@@ -1958,7 +1958,8 @@
       "labels": "Labels",
       "assignee": "Responsável",
       "priority": "Prioridade",
-      "status": "Status"
+      "status": "Status",
+      "release": "Release"
     },
     "props": {
       "setPriority": "Definir prioridade",

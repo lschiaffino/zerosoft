@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { TRACK_RELEASES_CHANGED } from './trackEvents';
+import { TRACK_LIVE_CHANGED, TRACK_RELEASES_CHANGED } from './trackEvents';
 
 /** Lo que los selectores necesitan de un release (lib/track-releases). */
 export interface ReleaseOption {
@@ -54,11 +54,18 @@ export function useReleases(enabled = true): ReleaseOption[] {
       cache = null;
       run();
     };
+    // Cambios de otros que vio el sondeo de la página (la firma incluye los releases del team).
+    const onLive = () => {
+      cache = null;
+      run();
+    };
     window.addEventListener(TRACK_RELEASES_CHANGED, run);
+    window.addEventListener(TRACK_LIVE_CHANGED, onLive);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       window.removeEventListener(TRACK_RELEASES_CHANGED, run);
+      window.removeEventListener(TRACK_LIVE_CHANGED, onLive);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [enabled]);

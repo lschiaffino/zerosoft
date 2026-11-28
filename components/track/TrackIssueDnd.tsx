@@ -40,6 +40,7 @@ type IssueSnapshot = {
   milestone_id?: string | null;
   plan_id: string | null;
   plan_milestone_id?: string | null;
+  release_id?: string | null;
   sub_order?: number | null;
   labels: string;
 };
@@ -208,11 +209,15 @@ export default function TrackIssueDnd() {
         priority: ['priority', (b) => b.priority],
         cycle: ['cycleId', (b) => b.cycle_id],
         assignee: ['assigneeId', (b) => b.assignee_id],
+        release: ['releaseId', (b) => b.release_id ?? null],
       };
       const f = field[kind];
       if (!f) return;
       const next = value === 'none' ? null : value;
-      const todo = before.filter((b) => f[1](b) !== next);
+      // Un release es de un team: los issues de otros teams no entran (el servidor tampoco los acepta).
+      const releaseTeam =
+        kind === 'release' && next ? document.querySelector<HTMLElement>(`[data-track-drop="release:${CSS.escape(value)}"]`)?.dataset.trackDropTeam : undefined;
+      const todo = before.filter((b) => f[1](b) !== next && (!releaseTeam || b.project_id === releaseTeam));
       if (!todo.length) return;
       await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
       changed();

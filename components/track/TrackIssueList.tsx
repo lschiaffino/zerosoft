@@ -1199,6 +1199,12 @@ export default function TrackIssueList({
           labels={cmdLabels}
           priorities={ui.priorities}
           canDelete={canDelete}
+          canRelease={(() => {
+            // Como "Add to release…" de ⌘K: los seleccionados de un mismo team que tiene releases.
+            const teams = new Set(store.issues.filter((i) => selection.selected.has(i.id)).map((i) => i.project_id));
+            const only = teams.size === 1 ? [...teams][0] : null;
+            return Boolean(only && releases.some((r) => r.project_id === only));
+          })()}
           onApply={async () => undefined}
           onDelete={async () => deleteIssues([...selection.selected])}
           onClear={selection.clear}

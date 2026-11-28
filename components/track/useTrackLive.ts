@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { TRACK_LIVE_CHANGED } from './trackEvents';
 
 /** Cada cuánto se sondea con la pestaña visible (sin websockets en el stack). */
 export const LIVE_INTERVAL_MS = 4000;
@@ -52,7 +53,11 @@ export function useTrackLive(
         if (!res.ok || !alive) return;
         const data = (await res.json()) as { sig: string; viewers?: LiveViewer[] };
         if (data.viewers) setViewers(data.viewers);
-        if ((last !== null && data.sig !== last) || (last === null && syncOnStart)) onChangeRef.current();
+        if ((last !== null && data.sig !== last) || (last === null && syncOnStart)) {
+          onChangeRef.current();
+          // Otros que dependen de lo mismo sin sondear por su cuenta (los selectores de releases).
+          if (last !== null) window.dispatchEvent(new Event(TRACK_LIVE_CHANGED));
+        }
         last = data.sig;
       } catch {
         // Sin red: se reintenta en el próximo tick.

@@ -246,23 +246,26 @@ export async function listPresence(issueId: string, exceptUserId: string): Promi
 export async function projectSignature(projectId: string): Promise<string> {
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t
+      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM track_releases WHERE project_id = ?) AS r
        FROM track_issues WHERE project_id = ?`,
     )
-    .get(projectId, projectId)) as { n: number; u: string | null; t: number };
-  return `${row.n}:${row.u ?? ''}:${row.t}`;
+    .get(projectId, projectId, projectId)) as { n: number; u: string | null; t: number; r: string | null };
+  // Los releases del team también: crear, renombrar o borrar uno pone al día listas y selectores.
+  return `${row.n}:${row.u ?? ''}:${row.t}:${row.r ?? ''}`;
 }
 
 export async function workspaceSignature(teamId: string | null, ownerId: string): Promise<string> {
   const s = scope(teamId, ownerId);
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u
+      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(r.updated_at), '') FROM track_releases r JOIN track_projects p ON p.id = r.project_id WHERE ${s.where}) AS r
        FROM track_issues i JOIN track_projects p ON p.id = i.project_id
        WHERE ${s.where}`,
     )
-    .get(s.arg)) as { n: number; u: string | null };
-  return `${row.n}:${row.u ?? ''}`;
+    .get(s.arg, s.arg)) as { n: number; u: string | null; r: string | null };
+  return `${row.n}:${row.u ?? ''}:${row.r ?? ''}`;
 }
 
 /** Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios, reacciones y adjuntos. */

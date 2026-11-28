@@ -16,6 +16,7 @@ import TrackIcon from './TrackIcon';
 import { pushNotice } from './trackUndo';
 import { TRACK_RELEASES_CHANGED } from './trackEvents';
 import { releaseLabel, releasesChanged } from './useReleases';
+import { useTrackLive } from './useTrackLive';
 
 type Status = TrackReleaseWithProgress['status'];
 const STATUS_ORDER: Status[] = ['in_progress', 'planned', 'released'];
@@ -78,6 +79,8 @@ export default function ReleasesPage({
     setRows(((await res.json()) as { rows: TrackReleaseWithProgress[] }).rows);
   }, [t]);
 
+  // Cambios de otros (un release nuevo, renombrado, issues que se cierran): la lista se pone al día sola.
+  useTrackLive({ workspace: true }, () => void reload());
   // Cambios desde otra pestaña de la app (la página de un release, ⌘K): la lista se pone al día.
   useEffect(() => {
     const on = () => void reload();
