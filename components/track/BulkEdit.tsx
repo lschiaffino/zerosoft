@@ -115,6 +115,8 @@ interface BulkBarProps {
   labels: WorkspaceLabel[];
   priorities: Array<{ value: string; label: string }>;
   canDelete: boolean;
+  /** La selección es de un team con releases: "Release" abre la misma página de ⌘K. */
+  canRelease?: boolean;
   onApply: (patch: BulkPatch) => Promise<void>;
   onDelete: () => Promise<void>;
   onClear: () => void;
@@ -126,7 +128,7 @@ interface BulkBarProps {
  * asignado, labels, project, cycle, padre, mover de team), con filtro tipeado.
  * ⌘⌫ borra (con Deshacer) desde la paleta; acá queda el botón con confirmación.
  */
-export function BulkBar({ count, cycles, canDelete, onDelete, onClear }: BulkBarProps) {
+export function BulkBar({ count, cycles, canDelete, canRelease = false, onDelete, onClear }: BulkBarProps) {
   const t = useTranslations('track');
   const tb = useTranslations('track.ux.bulk');
   const [busy, setBusy] = useState(false);
@@ -148,13 +150,15 @@ export function BulkBar({ count, cycles, canDelete, onDelete, onClear }: BulkBar
       className="btn btn-ghost btn-sm track-bulk-action"
       disabled={busy}
       onClick={() => openCommandMenu(page)}
-      aria-keyshortcuts={shortcut.replace('⇧', 'Shift+').replace('⌘', 'Meta+')}
+      aria-keyshortcuts={shortcut ? shortcut.replace('⇧', 'Shift+').replace('⌘', 'Meta+') : undefined}
       data-testid={testId}
     >
       {label}
-      <kbd className="kbd track-kbd" aria-hidden>
-        {shortcut}
-      </kbd>
+      {shortcut && (
+        <kbd className="kbd track-kbd" aria-hidden>
+          {shortcut}
+        </kbd>
+      )}
     </button>
   );
 
@@ -167,6 +171,7 @@ export function BulkBar({ count, cycles, canDelete, onDelete, onClear }: BulkBar
       {action('labels', tb('labels'), 'L', 'track-bulk-labels')}
       {action('project', tb('project'), '⇧P', 'track-bulk-project')}
       {cycles.length > 0 && action('cycle', tb('cycle'), '⇧C', 'track-bulk-cycle')}
+      {canRelease && action('release', tb('release'), '', 'track-bulk-release')}
       {action('parent', tb('parent'), '⌘⇧P', 'track-bulk-parent')}
       {action('move-team', tb('move'), '⌘⇧M', 'track-bulk-move')}
       {canDelete &&

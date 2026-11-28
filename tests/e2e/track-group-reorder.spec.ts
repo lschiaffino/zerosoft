@@ -128,9 +128,14 @@ test('lista: arrastrar el asa, ⌘Z, flechas, menú del grupo y el orden recorda
 
 test('tablero: arrastrar una columna y moverla desde su menú', async ({ page, request }) => {
   const s = await seed(request);
+  // Una tarjeta en la última columna (Sin prioridad), fuera de la vista a 1280.
+  await ok(request.post(`/api/track/projects/${s.team}/issues`, { data: { title: `No priority ${uid()}` } }));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/team/${s.team}?group=priority&view=board`, { waitUntil: 'networkidle' });
   await expect(columns(page).first()).toBeVisible();
+  // Las tarjetas de columnas fuera de la vista no corren la página de costado (solo scrollea el tablero).
+  await expect(columns(page).last().getByTestId('track-select-card')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const before = await columnOrder(page);
   expect(before.length).toBeGreaterThan(2);
   const col = (key: string) => page.locator(`[data-testid="track-board-column"][data-group-key="${key}"]`);

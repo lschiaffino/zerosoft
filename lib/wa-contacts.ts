@@ -136,6 +136,8 @@ export async function rememberContacts(scope: ContactScope, items: ContactInput[
   const db = getDb();
   const at = now.toISOString();
   const renamed: Renamed[] = [];
+  // ¿Se aprendió un par lid ↔ teléfono nuevo? Cambia quién es interno (lib/internal-contacts.ts): se marca una vez.
+  let learned = false;
   for (const it of mergeInputs(items).slice(0, 5000)) {
     const phone = it.phone ?? '';
     const lid = it.lid ?? '';
@@ -162,6 +164,9 @@ export async function rememberContacts(scope: ContactScope, items: ContactInput[
       };
       const before = displayName(base ?? extra[0]);
       const after = displayName(merged);
+      // Un par nuevo, o una fila con su propio par que se junta con esta (ese par deja de estar): cambia la libreta.
+      if (merged.phone && merged.lid && !(base && base.phone === merged.phone && base.lid === merged.lid)) learned = true;
+      if (extra.some((r) => r.phone && r.lid)) learned = true;
       if (extra.length) {
         await db.prepare(`DELETE FROM wa_contacts WHERE id IN (${extra.map(() => '?').join(',')})`).run(...extra.map((r) => r.id));
         // La foto guardada de la fila que se junta pasa a la principal (si esta no tenía).
@@ -195,6 +200,12 @@ export async function rememberContacts(scope: ContactScope, items: ContactInput[
     } catch {
       // Un contacto roto (o dos escrituras a la vez sobre el mismo) no frena el resto.
     }
+  }
+  if (learned) {
+    await db
+      .prepare('INSERT INTO wa_lid_stamps (app, scope, updated_at) VALUES (?, ?, ?) ON CONFLICT(app, scope) DO UPDATE SET updated_at = excluded.updated_at')
+      .run(scope.app, scope.userId, at)
+      .catch(() => undefined);
   }
   return renamed;
 }
