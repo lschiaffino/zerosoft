@@ -420,6 +420,8 @@
     "closed": "Fechado"
   },
   "broadcasts": {
+    "mentionAll": "Mencionar todos em cada grupo ({word})",
+    "mentionAllHelp": "Todos os membros de cada grupo recebem o aviso. Nas conversas individuais a palavra não sai.",
     "title": "Envios em massa",
     "desc": "Envie uma mensagem para muitos grupos e conversas, agora ou depois, num ritmo que protege o seu número.",
     "new": "Novo envio em massa",

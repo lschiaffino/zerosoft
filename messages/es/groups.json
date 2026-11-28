@@ -420,6 +420,8 @@
     "closed": "Cerrado"
   },
   "broadcasts": {
+    "mentionAll": "Mencionar a todos en cada grupo ({word})",
+    "mentionAllHelp": "Les llega el aviso a todos los miembros de cada grupo. En los chats 1:1 la palabra no sale.",
     "title": "Envíos masivos",
     "desc": "Enviá un mensaje a muchos grupos y chats, ahora o más tarde, a un ritmo que cuida tu número.",
     "new": "Nuevo envío masivo",

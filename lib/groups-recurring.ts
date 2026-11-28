@@ -15,6 +15,8 @@ import { GroupsError, getNumberRow } from './groups';
 import { clampPerMinute } from './groups-rules';
 import { normalizePoll, parsePoll, type PollInput } from './groups-polls';
 import { isValidTimezone, nextRun, normalizeRule, upcomingRuns, type RecurrenceRule } from './groups-recurrence';
+import { cleanWaMentionPicks } from './wa-compose-mentions';
+import { onlyMentionAll } from './wa-mention-all';
 
 const nowIso = () => new Date().toISOString();
 
@@ -176,8 +178,9 @@ export async function createRecurring(ws: string, actor: string, input: Recurrin
   await shareScheduledMedia(ws, target.numberId, input.media?.url);
   const id = randomUUID();
   const now = nowIso();
-  const { cleanWaMentionPicks } = await import('./wa-compose-mentions');
-  const picks = !poll && target.chatIds.length === 1 ? cleanWaMentionPicks(input.mentions) : [];
+  // A varios chats, solo "@all" (vale en cualquier grupo; lib/groups-broadcasts.ts lo saca en un chat 1:1).
+  const cleanPicks = !poll ? cleanWaMentionPicks(input.mentions) : [];
+  const picks = target.chatIds.length === 1 ? cleanPicks : onlyMentionAll(cleanPicks);
   await getDb()
     .prepare(
       `INSERT INTO groups_recurring (id, user_id, number_id, name, body, media_url, media_type, media_name, poll, chat_ids, rule, timezone,
@@ -346,8 +349,8 @@ export async function runDueRecurring(now = new Date(), limit = 50): Promise<num
           at,
           r.id,
           r.poll,
-          // Las menciones van solo a un único chat (cada grupo tiene otra gente).
-          alive.length === 1 ? (r.mentions ?? '') : '',
+          // Las menciones van a un único chat (cada grupo tiene otra gente); a varios, solo "@all".
+          alive.length === 1 ? (r.mentions ?? '') : JSON.stringify(onlyMentionAll(cleanWaMentionPicks(r.mentions))),
         );
       for (const c of alive) {
         await db.prepare('INSERT OR IGNORE INTO groups_broadcast_recipients (id, broadcast_id, chat_id) VALUES (?, ?, ?)').run(randomUUID(), id, c.id);

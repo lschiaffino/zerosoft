@@ -17,6 +17,7 @@ import { maskPhoneText, unmaskEdit } from './groups-mask';
 import { normalizePoll, parsePoll, type PollInput } from './groups-polls';
 import { allowedSends, chatVariables, clampPerMinute, renderVariables, sendGapMs } from './groups-rules';
 import { applyWaMentionPicks, cleanWaMentionPicks } from './wa-compose-mentions';
+import { dropMentionAllToken, onlyMentionAll } from './wa-mention-all';
 
 const nowIso = () => new Date().toISOString();
 
@@ -201,8 +202,10 @@ export async function createBroadcast(ws: string, actor: string, input: CreateBr
     if (!target) throw new GroupsError('invalid_reply');
     replyToId = input.replyToId;
   }
-  // Menciones: las de un programado a un grupo (en un envío masivo cada chat tiene otra gente).
-  const picks = kind === 'scheduled' && mine.length === 1 && !poll && !voice ? cleanWaMentionPicks(input.mentions) : [];
+  // Menciones: las de un programado a un grupo; en un envío a varios, solo "@all" (cada chat tiene otra gente,
+  // pero "todos" vale en cualquier grupo; en un chat 1:1 la palabra se saca al mandar).
+  const cleanPicks = !poll && !voice ? cleanWaMentionPicks(input.mentions) : [];
+  const picks = kind === 'scheduled' && mine.length === 1 ? cleanPicks : onlyMentionAll(cleanPicks);
   await db
     .prepare(
       `INSERT INTO groups_broadcasts (id, user_id, number_id, name, body, media_url, media_type, media_name, media_kind, media_duration, kind, status, scheduled_at,
@@ -596,7 +599,10 @@ export async function processBroadcasts(
               : null;
             // Menciones guardadas: "@Nombre" sale como "@<teléfono>" con la lista, igual que al mandar en el momento.
             // También en el pie de un archivo (foto, video, documento); una nota de voz no tiene pie.
-            const out = chat.kind === 'group' && b.media_kind !== 'voice' ? applyWaMentionPicks(text, b.mentions) : { body: text, mentions: [] };
+            const out =
+              chat.kind === 'group' && b.media_kind !== 'voice'
+                ? applyWaMentionPicks(text, b.mentions)
+                : { body: onlyMentionAll(cleanWaMentionPicks(b.mentions)).length ? dropMentionAllToken(text) : text, mentions: [] };
             const msg = await sendMessage(b.user_id, b.created_by, chat.id, {
               replyToId: quoted ? b.reply_to_id : null,
               poll: parsePoll(b.poll),
