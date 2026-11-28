@@ -90,6 +90,8 @@ export async function applyUnsubscribe(userId: string, scope: UnsubscribeScope):
   const exists = await getDb().prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!exists) return null;
   const current = await getEmailPrefs(userId);
+  // Ya estaba de baja: nada que escribir (el mismo link se puede abrir o mandar muchas veces).
+  if (current.unsubscribedAll || (scope !== 'all' && current.optedOut.includes(scope) && (scope !== 'digest' || !current.digest))) return current;
   if (scope === 'all') return saveEmailPrefs(userId, { ...current, unsubscribedAll: true });
   const optedOut = current.optedOut.includes(scope) ? current.optedOut : [...current.optedOut, scope];
   return saveEmailPrefs(userId, { ...current, optedOut, digest: scope === 'digest' ? false : current.digest });

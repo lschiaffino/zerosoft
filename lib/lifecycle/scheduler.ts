@@ -41,6 +41,7 @@ const DIGEST_RECHECK_MS = 6 * HOUR;
 export type LifecycleMode = 'resend' | 'console' | 'off';
 
 let warnedOff = false;
+let warnedNoLinks = false;
 
 /** De dónde salen los emails: Resend, el log (LIFECYCLE_EMAILS=console) o ninguno. */
 export function lifecycleMode(env: Record<string, string | undefined> = process.env): LifecycleMode {
@@ -195,7 +196,14 @@ async function deliver(d: Delivery, send: Sender, now: Date): Promise<'sent' | '
   const category = TEMPLATE_CATEGORY[d.template];
   // Sin links de baja firmados no sale nada (ni se reclama la fila: sale cuando esté configurado).
   const links = lifecycleLinks(d.userId, category, d.signals.locale);
-  if (!links) return 'failed';
+  if (!links) {
+    if (!warnedNoLinks) {
+      warnedNoLinks = true;
+      // eslint-disable-next-line no-console
+      console.warn('[lifecycle] emails off: unsubscribe links need the session configuration');
+    }
+    return 'failed';
+  }
   const id = `lcs_${crypto.randomUUID()}`;
   const stamp = now.toISOString();
   const inserted = await db
