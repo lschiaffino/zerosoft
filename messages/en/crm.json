@@ -5148,7 +5148,10 @@
       "private": "Private to me",
       "team": "Shared with {team}",
       "teamPlain": "One sales team",
-      "everyone": "Everyone"
+      "everyone": "Everyone",
+      "peoplePlain": "Specific people and teams",
+      "people": "Shared with {count, plural, one {# person or team} other {# people and teams}}",
+      "peopleShared": "Shared with specific people"
     },
     "access": {
       "view": "Can view",
@@ -5188,7 +5191,20 @@
       "team": "Sales team",
       "noTeams": "Create a sales team in CRM settings to share with one team.",
       "hint": "Everyone sees only the records they have access to. Totals never include records or fields hidden from them.",
-      "save": "Save"
+      "save": "Save",
+      "add": "Add people or teams",
+      "addPh": "Choose a person or team",
+      "addNone": "Everyone is already added",
+      "people": "People",
+      "teams": "Sales teams",
+      "list": "Shared with",
+      "kindPerson": "Person",
+      "kindTeam": "Sales team",
+      "accessFor": "Access for {name}",
+      "remove": "Remove {name}",
+      "peopleEmpty": "Add at least one person or team.",
+      "rowView": "Can view",
+      "rowEdit": "Can view and edit"
     },
     "filters": {
       "label": "Dashboard filters",
@@ -5400,7 +5416,11 @@
     },
     "drill": {
       "objectsLabel": "Records to show",
-      "objects": { "deal": "Deals", "contact": "Contacts", "company": "Companies" },
+      "objects": {
+        "deal": "Deals",
+        "contact": "Contacts",
+        "company": "Companies"
+      },
       "close": "Close",
       "empty": "No records.",
       "truncated": "Showing the first {count}. Narrow the filters to see the rest.",
