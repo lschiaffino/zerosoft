@@ -46,10 +46,12 @@ async function member(browser: Browser) {
   await p.goto('/en/app', { waitUntil: 'domcontentloaded' });
   await p.close();
   const id = String((await sql('SELECT id FROM users WHERE email = ?', [email]))[0].id);
-  let team = (await sql("SELECT id FROM teams WHERE owner_id = 'demo' ORDER BY created_at, id LIMIT 1"))[0]?.id as string | undefined;
+  // El workspace del usuario demo (su id depende de la base).
+  const demo = String((await sql("SELECT id FROM users WHERE email = 'demo@zerosoft.ai'"))[0].id);
+  let team = (await sql('SELECT id FROM teams WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [demo]))[0]?.id as string | undefined;
   if (!team) {
     team = `team-${uid()}`;
-    await sql("INSERT INTO teams (id, name, owner_id) VALUES (?, 'Demo team', 'demo')", [team]);
+    await sql("INSERT INTO teams (id, name, owner_id) VALUES (?, 'Demo team', ?)", [team, demo]);
   }
   await sql("UPDATE users SET onboarded_at = datetime('now'), active_team_id = ? WHERE id = ?", [team, id]);
   await sql("INSERT INTO team_members (team_id, user_id, role, apps) VALUES (?, ?, 'member', '[\"crm\"]')", [team, id]);
