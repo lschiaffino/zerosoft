@@ -72,22 +72,38 @@ function movedRefs(raw: string | null | undefined, fallbackTo: string): MovedRef
 }
 
 /**
- * A dónde van los vínculos: el original o, si el original también es un
- * duplicado (A de B, B de C), el final de la cadena, que es el que se cierra.
- * Solo un issue que quien mira ve; si no, el original.
+ * A dónde van los vínculos del duplicado `dup`: el original o, si el original
+ * también es un duplicado (A de B, B de C), lo más lejos en la cadena que se
+ * pueda, porque el final es el que se cierra. Se avanza mientras el siguiente
+ * existe, no está archivado, quien mira lo ve y pasa la regla de audiencia:
+ * `copy` para los vínculos fijos (quien ve el destino ve el duplicado) y
+ * `synced` para los que sincronizan (además, al revés). null: no van.
  */
-async function refTarget(original: TrackIssueWithStatus, viewer: string | null): Promise<TrackIssueWithStatus> {
+async function refTargets(
+  dup: TrackIssueWithStatus,
+  original: TrackIssueWithStatus,
+  viewer: string | null,
+): Promise<{ copy: string | null; synced: string | null }> {
+  const passes = async (to: TrackIssueWithStatus) => {
+    const copy = await projectAudienceWithin(to.project_id, dup.project_id);
+    return { copy, synced: copy && (await projectAudienceWithin(dup.project_id, to.project_id)) };
+  };
+  const first = await passes(original);
+  const out = { copy: first.copy ? original.id : null, synced: first.synced ? original.id : null };
   let cur = original;
-  for (let hop = 0; hop < 20; hop++) {
+  for (let hop = 0; hop < 20 && (out.copy === cur.id || out.synced === cur.id); hop++) {
     const next = (await getDb()
       .prepare('SELECT original_id FROM track_issue_duplicates WHERE issue_id = ? AND summary_activity_id IS NOT NULL')
       .get(cur.id)) as { original_id: string } | undefined;
     if (!next) break;
     const row = await getIssue(next.original_id);
-    if (!row || (viewer && !(await projectVisibleTo(row.project_id, viewer)))) break;
+    if (!row || row.archived_at || (viewer && !(await projectVisibleTo(row.project_id, viewer)))) break;
+    const ok = await passes(row);
+    if (out.copy === cur.id && ok.copy) out.copy = row.id;
+    if (out.synced === cur.id && ok.synced) out.synced = row.id;
     cur = row;
   }
-  return cur;
+  return out;
 }
 
 export type DuplicateError = 'invalid_duplicate' | 'not_found' | 'not_in_triage' | 'busy';
@@ -343,19 +359,23 @@ export async function markIssueDuplicate(
   }
   // Vínculos de afuera (como Linear), al final de la cadena de duplicados. El issue de GitHub
   // sincronizado queda: sus cambios de título y estado pisarían los del original.
-  const target = await refTarget(original, viewer);
-  const toTarget = target.id === original.id ? canCopy : await projectAudienceWithin(target.project_id, issue.project_id);
-  if (toTarget) {
-    const sameAudience = await projectAudienceWithin(issue.project_id, target.project_id);
+  const targets = await refTargets(fresh, original, viewer);
+  if (targets.copy || targets.synced) {
     const rows = (await db
       .prepare(`SELECT id, provider FROM track_external_refs WHERE issue_id = ? AND provider NOT IN (${KEEP_REF_PROVIDERS.map(() => '?').join(', ')})`)
       .all(issue.id, ...KEEP_REF_PROVIDERS)) as Array<{ id: string; provider: string }>;
-    refsMoved = rows.filter((r) => sameAudience || !SYNCED_REF_PROVIDERS.has(r.provider)).map((r) => ({ id: r.id, to: target.id }));
+    refsMoved = rows.flatMap((r) => {
+      const to = SYNCED_REF_PROVIDERS.has(r.provider) ? targets.synced : targets.copy;
+      return to ? [{ id: r.id, to }] : [];
+    });
     if (refsMoved.length) {
       await record('moved_refs = ?', JSON.stringify(refsMoved));
-      await db
-        .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${refsMoved.map(() => '?').join(', ')})`)
-        .run(target.id, issue.id, ...refsMoved.map((r) => r.id));
+      for (const to of new Set(refsMoved.map((r) => r.to))) {
+        const refIds = refsMoved.filter((r) => r.to === to).map((r) => r.id);
+        await db
+          .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${refIds.map(() => '?').join(', ')})`)
+          .run(to, issue.id, ...refIds);
+      }
     }
   }
   // El resumen cuenta los que llegaron a este original (no los que siguieron hasta el final de la cadena).

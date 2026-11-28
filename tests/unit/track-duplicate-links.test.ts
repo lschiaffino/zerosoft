@@ -143,6 +143,33 @@ describe('Track: marcar duplicado pasa los vínculos de afuera', () => {
     expect(await refsOf(root.id)).toEqual([]);
   });
 
+  it('cadena: los vínculos avanzan solo hasta donde pasan la regla de audiencia (ni a un archivado)', async () => {
+    const s = await setup();
+    const viewAs = <T,>(fn: () => Promise<T>) => runAsTrackViewer(s.owner.id, fn, 'app');
+    // Duplicado y original en Other; el final de la cadena en Open (el invitado ve Open y no Other).
+    const original = await createIssue(s.other.id, s.owner.id, { title: 'Other original' }, { source: 'app' });
+    const root = await createIssue(s.open.id, s.owner.id, { title: 'Open root' }, { source: 'app' });
+    expect((await viewAs(() => markIssueDuplicate(original.id, root.id, s.owner.id))).ok).toBe(true);
+    await link(s.otherDup.id, s.team.id);
+    const res = await viewAs(() => markIssueDuplicate(s.otherDup.id, original.id, s.owner.id));
+    // Todo se queda en el original de Other: pasar a Open dejaría el texto de Other a la vista del invitado.
+    expect(res.ok && res.moved.links).toBe(3);
+    expect(await refsOf(original.id)).toEqual(MOVED);
+    expect(await refsOf(root.id)).toEqual([]);
+    expect(await viewAs(() => unmarkIssueDuplicate(s.otherDup.id, s.owner.id))).toBe(true);
+    expect(await refsOf(s.otherDup.id)).toEqual(ALL);
+
+    // Un final de cadena archivado no recibe nada: se quedan en el original.
+    const root2 = await createIssue(s.open.id, s.owner.id, { title: 'Archived root' }, { source: 'app' });
+    expect((await viewAs(() => markIssueDuplicate(s.original.id, root2.id, s.owner.id))).ok).toBe(true);
+    await getDb().prepare("UPDATE track_issues SET archived_at = datetime('now') WHERE id = ?").run(root2.id);
+    await link(s.dup.id, s.team.id);
+    const res2 = await viewAs(() => markIssueDuplicate(s.dup.id, s.original.id, s.owner.id));
+    expect(res2.ok && res2.moved.links).toBe(3);
+    expect(await refsOf(s.original.id)).toEqual(MOVED);
+    expect(await refsOf(root2.id)).toEqual([]);
+  });
+
   it('acceso: anónimo, otro workspace, team privado sin acceso, invitado, miembro y owner', async () => {
     const s = await setup();
     await link(s.dup.id, s.team.id);

@@ -960,6 +960,11 @@ export default function IssueDetailClient({
         await Promise.all([refreshIssue(), refreshActivities(), refreshRelations()]);
       } else {
         await refreshChildren();
+        // Un sub-issue marcado (o desmarcado) como duplicado de este: sus vínculos y el resumen llegan o se van.
+        if (!mark || mark.original?.id === issueRef.current.id) {
+          setLinksRefresh((n) => n + 1);
+          await refreshActivities();
+        }
       }
     },
     [refreshIssue, refreshActivities, refreshRelations, refreshChildren],
