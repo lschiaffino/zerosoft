@@ -76,6 +76,13 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     const v = sp.get(tabParam);
     return v === 'issues' || v === 'updates' ? v : 'overview';
   });
+  // En el panel, J/K entre avisos del mismo project no lo vuelven a montar: la pestaña sigue a la del aviso.
+  const panelNotice = panel ? sp.get('n') : null;
+  const panelTab = panel ? sp.get('ptab') : null;
+  useEffect(() => {
+    if (!panel) return;
+    setTab(panelTab === 'issues' || panelTab === 'updates' ? panelTab : 'overview');
+  }, [panel, panelNotice, panelTab]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
