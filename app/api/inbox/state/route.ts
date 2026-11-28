@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   return withOwnerWs(async (owner, { ws }) => {
     // "Por responder" sin lo interno del workspace (lib/internal-contacts.ts); un cambio ahí cambia la versión.
-    const iv = await internalVersion(ws);
+    const iv = await internalVersion(ws, { inboxOwner: owner });
     return versioned(req, versionTag('s', await ownerRev(owner), iv), async () => {
       const [accounts, folders, counts, snippets] = await Promise.all([listAccounts(owner), listFolders(owner), inboxCounts(owner, new Date(), await loadInternalSet(ws, { inboxOwner: owner })), listSnippets(owner)]);
       return {

@@ -156,15 +156,21 @@ export async function updateInternalSettings(ws: string, patch: Partial<Internal
  * La versión de lo interno del workspace (ajustes, contactos y las líneas de la regla): va primero en la versión
  * de las listas que responden 304 (Inbox) y en la caché de los reportes, así un cambio se ve ya. Una sola lectura.
  */
-export async function internalVersion(ws: string): Promise<string> {
-  // Solo los teléfonos que entran en la regla, en orden (el estado de conexión de una línea no cambia nada).
+export async function internalVersion(ws: string, opts: { inboxOwner?: string } = {}): Promise<string> {
+  // Solo los teléfonos que entran en la regla, en orden (el estado de conexión de una línea no cambia nada), y
+  // cuándo la libreta aprendió un lid nuevo (de las líneas del workspace y, con `inboxOwner`, de su Inbox).
   const row = (await getDb()
     .prepare(
       `SELECT (SELECT updated_at FROM internal_contact_settings WHERE workspace_id = ?) AS s,
-              (SELECT group_concat(phone) FROM (SELECT phone FROM groups_numbers WHERE user_id = ? AND phone <> '' AND provider <> 'sample' ORDER BY phone)) AS n`,
+              (SELECT group_concat(phone) FROM (SELECT phone FROM groups_numbers WHERE user_id = ? AND phone <> '' AND provider <> 'sample' ORDER BY phone)) AS n,
+              (SELECT updated_at FROM wa_lid_stamps WHERE app = 'lines' AND scope = ?) AS l,
+              (SELECT updated_at FROM wa_lid_stamps WHERE app = 'inbox' AND scope = ?) AS i`,
     )
-    .get(ws, ws)) as { s: string | null; n: string | null } | undefined;
-  return createHash('sha256').update(`${ws}|${row?.s ?? ''}|${row?.n ?? ''}`).digest('base64url').slice(0, 16);
+    .get(ws, ws, ws, opts.inboxOwner ?? '')) as { s: string | null; n: string | null; l: string | null; i: string | null } | undefined;
+  return createHash('sha256')
+    .update(`${ws}|${row?.s ?? ''}|${row?.n ?? ''}|${row?.l ?? ''}|${row?.i ?? ''}`)
+    .digest('base64url')
+    .slice(0, 16);
 }
 
 async function touchInternal(ws: string, now: Date): Promise<void> {
