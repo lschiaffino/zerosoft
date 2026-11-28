@@ -41,8 +41,11 @@ test('deal type: opción propia en Ajustes, elegida en la ficha y archivada', as
     await page.getByTestId('property-options-input-dealType').press('Enter');
     await expect(section.locator('li', { has: page.locator('input[value="Renewal"]') })).toHaveCount(1);
 
+    // Un workspace nuevo puede no tener pipeline todavía: uno propio con una etapa.
+    const created = await ok<{ id: string }>(ctx.request.post('/api/crm/pipelines', { data: { name: `C5 ${uid()}` } }));
+    await ok(ctx.request.post(`/api/crm/pipelines/${created.id}/stages`, { data: { name: 'Intro' } }));
     const pipelines = await ok<{ rows: Array<{ id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> }> }>(ctx.request.get('/api/crm/pipelines'));
-    const pipe = pipelines.rows[0];
+    const pipe = pipelines.rows.find((r) => r.id === created.id)!;
     const stage = pipe.stages.find((s) => !s.is_won && !s.is_lost)!;
 
     for (const width of [1280, 390]) {
