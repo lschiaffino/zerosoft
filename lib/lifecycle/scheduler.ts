@@ -41,6 +41,7 @@ const DIGEST_RECHECK_MS = 6 * HOUR;
 export type LifecycleMode = 'resend' | 'console' | 'off';
 
 let warnedOff = false;
+let warnedNoLinks = false;
 
 /** De dónde salen los emails: Resend, el log (LIFECYCLE_EMAILS=console) o ninguno. */
 export function lifecycleMode(env: Record<string, string | undefined> = process.env): LifecycleMode {
@@ -173,13 +174,19 @@ interface Delivery {
   app?: LifecycleSignals['apps'][number];
 }
 
-/** Links de baja y preferencias de una persona. */
+/**
+ * Links de baja y preferencias de una persona. null si no se pueden firmar (producción sin secreto): entonces
+ * estos emails no salen, porque no pueden salir sin una baja que funcione.
+ */
 export function lifecycleLinks(userId: string, category: LifecycleCategory, locale: string, origin = siteUrl()) {
+  const one = unsubscribeToken(userId, category);
+  const all = unsubscribeToken(userId, 'all');
+  if (!one || !all) return null;
   return {
-    unsubscribeUrl: `${origin}/${locale}/email/unsubscribe?t=${encodeURIComponent(unsubscribeToken(userId, category))}`,
-    unsubscribeAllUrl: `${origin}/${locale}/email/unsubscribe?t=${encodeURIComponent(unsubscribeToken(userId, 'all'))}`,
+    unsubscribeUrl: `${origin}/${locale}/email/unsubscribe?t=${encodeURIComponent(one)}`,
+    unsubscribeAllUrl: `${origin}/${locale}/email/unsubscribe?t=${encodeURIComponent(all)}`,
     preferencesUrl: `${origin}/${locale}/app/settings/notifications`,
-    oneClickUrl: `${origin}/api/email/unsubscribe?t=${encodeURIComponent(unsubscribeToken(userId, category))}`,
+    oneClickUrl: `${origin}/api/email/unsubscribe?t=${encodeURIComponent(one)}`,
   };
 }
 
@@ -187,6 +194,16 @@ export function lifecycleLinks(userId: string, category: LifecycleCategory, loca
 async function deliver(d: Delivery, send: Sender, now: Date): Promise<'sent' | 'failed' | 'duplicate'> {
   const db = getDb();
   const category = TEMPLATE_CATEGORY[d.template];
+  // Sin links de baja firmados no sale nada (ni se reclama la fila: sale cuando esté configurado).
+  const links = lifecycleLinks(d.userId, category, d.signals.locale);
+  if (!links) {
+    if (!warnedNoLinks) {
+      warnedNoLinks = true;
+      // eslint-disable-next-line no-console
+      console.warn('[lifecycle] emails off: unsubscribe links need the session configuration');
+    }
+    return 'failed';
+  }
   const id = `lcs_${crypto.randomUUID()}`;
   const stamp = now.toISOString();
   const inserted = await db
@@ -206,7 +223,6 @@ async function deliver(d: Delivery, send: Sender, now: Date): Promise<'sent' | '
     if (retried.changes !== 1) return 'duplicate';
     sendId = row.id;
   }
-  const links = lifecycleLinks(d.userId, category, d.signals.locale);
   const team = d.signals.teamName;
   const email = renderLifecycleEmail({
     template: d.template,

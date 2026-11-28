@@ -19,6 +19,7 @@ export async function sendLifecycleTest(formData: FormData): Promise<void> {
   const template: LifecycleTemplate = (LIFECYCLE_TEMPLATES as readonly string[]).includes(raw) ? (raw as LifecycleTemplate) : 'welcome';
   const mailLocale = (['en', 'es', 'pt'] as const).find((l) => l === formData.get('mailLocale')) ?? (locale as LifecycleLocale);
   const links = lifecycleLinks(me.id, TEMPLATE_CATEGORY[template], mailLocale);
+  if (!links) redirect(`/${locale}/app/settings/lifecycle?${new URLSearchParams({ template, lang: mailLocale, error: 'not_configured' }).toString()}`);
   const email = renderLifecycleEmail({
     ...sampleRenderInput(template, mailLocale, siteUrl()),
     email: me.email,

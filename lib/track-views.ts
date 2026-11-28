@@ -494,6 +494,8 @@ export function groupDropTarget(groupBy: IssueGroupBy, key: string, byName = fal
   if (groupBy === 'project') return key ? `team:${key}` : undefined;
   if (groupBy === 'planMilestone') return `planMilestone:${key || 'none'}`;
   if (groupBy === 'plan') return `plan:${key || 'none'}`;
+  // Release: solo issues de su team (TrackIssueDnd lo mira en la lista de releases); "Sin release" los saca.
+  if (groupBy === 'release') return `release:${key || 'none'}`;
   return undefined;
 }
 

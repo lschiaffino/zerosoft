@@ -58,6 +58,7 @@ import type { WaMessageInfo } from '@/lib/wa-receipts';
 import MessageInfo from './wa/MessageInfo';
 import MentionTextarea from './wa/MentionTextarea';
 import RichText from './wa/RichText';
+import LongText, { openReadMore } from './wa/LongText';
 import EmojiPicker from './wa/EmojiPicker';
 import { useEmojiSuggest } from './wa/useEmojiSuggest';
 import MediaViewer from './wa/MediaViewer';
@@ -533,6 +534,7 @@ export default function ChatThread(props: ThreadProps) {
       return;
     }
     if (target) {
+      openReadMore(target);
       target.scrollIntoView({ block: 'center' });
       target.classList.add('is-target');
       return;
@@ -1384,6 +1386,7 @@ export default function ChatThread(props: ThreadProps) {
       showToast(t('thread.pinnedOld'));
       return;
     }
+    openReadMore(el);
     el.scrollIntoView({ block: 'center' });
     document.querySelectorAll('.gr-msg.is-target').forEach((x) => x.classList.remove('is-target'));
     el.classList.add('is-target');
@@ -2336,7 +2339,7 @@ export default function ChatThread(props: ThreadProps) {
                           <span key={i}>{seg.text}</span>
                         ),
                       )
-                    : <RichText text={m.body} mentions={mentionsFor(m)} />}
+                    : <LongText text={m.body} mentions={mentionsFor(m)} label={t('wa.readMore')} />}
                 {/* Lugar para la hora flotante (como en WhatsApp: el texto no se pisa con la hora). */}
                 <span className="wa-spacer" aria-hidden="true" style={{ width: `${Math.ceil(time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0))}px` }} />
               </p>

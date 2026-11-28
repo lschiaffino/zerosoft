@@ -179,6 +179,13 @@ test('390 y los cinco aspectos: lista y página del release sin scroll lateral',
     }
     await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
     await page.emulateMedia({ colorScheme: 'light' });
+    if (path.includes(release.id)) {
+      // La fecha entra entera con la letra del teléfono y el identificador de las notas no se parte.
+      expect((await page.getByTestId('track-release-date-input').boundingBox())!.width).toBeGreaterThanOrEqual(160);
+      const codes = page.getByTestId('track-release-notes').locator('code');
+      expect(await codes.count()).toBeGreaterThan(0);
+      expect(await codes.evaluateAll((els) => els.every((el) => el.getClientRects().length === 1))).toBe(true);
+    }
   }
   // Sacar un issue con el dedo: la cruz se ve sin hover y mide 40px.
   const remove = page.getByTestId('track-release-issue-remove').first();

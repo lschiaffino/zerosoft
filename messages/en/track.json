@@ -1962,7 +1962,8 @@
       "labels": "Labels",
       "assignee": "Assignee",
       "priority": "Priority",
-      "status": "Status"
+      "status": "Status",
+      "release": "Release"
     },
     "props": {
       "setPriority": "Set priority",
@@ -2044,6 +2045,8 @@
     "updatedOne": "Updated {id}.",
     "updatedMany": "Updated {count} issues.",
     "reordered": "Moved {id}.",
+    "releaseOtherTeam": "Only issues of the release’s team can join it.",
+    "updateFailed": "Could not update the issues.",
     "menu": {
       "label": "Issue actions",
       "status": "Status",

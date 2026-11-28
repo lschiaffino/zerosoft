@@ -168,6 +168,30 @@ describe('contactos internos: el mismo número de otra forma y los lids', () => 
     expect((await loadInternalSet(other.id)).lids.size).toBe(0);
   });
 
+  it('la versión de lo interno cambia cuando la libreta aprende un lid nuevo (no con un nombre)', async () => {
+    const { rememberContacts } = await import('@/lib/wa-contacts');
+    const { internalVersion } = await import('@/lib/internal-contacts');
+    const u = await makeUser('int-ver');
+    const n = await line(u.id, OTHER);
+    const other = await makeUser('int-ver-inbox');
+    const acc = await inboxAccount(other.id);
+    const v0 = await internalVersion(u.id);
+    // Solo un nombre: nada cambia.
+    await rememberContacts({ app: 'lines', accountId: n.id, userId: u.id }, [{ phone: AR9, push: 'Persona Equipo' }], new Date(Date.now() + 1000));
+    expect(await internalVersion(u.id)).toBe(v0);
+    // El par lid ↔ teléfono nuevo: cambia (y el mismo par otra vez, no).
+    await rememberContacts({ app: 'lines', accountId: n.id, userId: u.id }, [{ phone: AR9, lid: LID }], new Date(Date.now() + 2000));
+    const v1 = await internalVersion(u.id);
+    expect(v1).not.toBe(v0);
+    await rememberContacts({ app: 'lines', accountId: n.id, userId: u.id }, [{ phone: AR9, lid: LID }], new Date(Date.now() + 3000));
+    expect(await internalVersion(u.id)).toBe(v1);
+    // Lo que aprende el Inbox de una persona cuenta solo con esa persona.
+    const vi = await internalVersion(u.id, { inboxOwner: other.id });
+    await rememberContacts({ app: 'inbox', accountId: acc.id, userId: other.id }, [{ phone: MX1, lid: '111111111111302' }], new Date(Date.now() + 4000));
+    expect(await internalVersion(u.id, { inboxOwner: other.id })).not.toBe(vi);
+    expect(await internalVersion(u.id)).toBe(v1);
+  });
+
   it('Lines: quien escribe solo con su lid es interno si la libreta lo une a un teléfono interno', async () => {
     const u = await makeUser('int-lid');
     const n = await line(u.id, OTHER);

@@ -514,6 +514,13 @@ export default function TrackIssueList({
 
   const orderedIds = useMemo(() => visible.map((i) => i.id), [visible]);
   const selection = useIssueSelection(orderedIds);
+  // Como "Add to release…" de ⌘K: los seleccionados son de un mismo team que tiene releases.
+  const canRelease = useMemo(() => {
+    if (!selection.selected.size) return false;
+    const teams = new Set(store.issues.filter((i) => selection.selected.has(i.id)).map((i) => i.project_id));
+    const only = teams.size === 1 ? [...teams][0] : null;
+    return Boolean(only && releases.some((r) => r.project_id === only));
+  }, [selection.selected, store.issues, releases]);
 
   // Borrar con ventana para deshacer (barra, ⌘K o ⌘⌫): salen de la lista al
   // instante y el DELETE se manda cuando vence el toast.
@@ -1199,6 +1206,7 @@ export default function TrackIssueList({
           labels={cmdLabels}
           priorities={ui.priorities}
           canDelete={canDelete}
+          canRelease={canRelease}
           onApply={async () => undefined}
           onDelete={async () => deleteIssues([...selection.selected])}
           onClear={selection.clear}

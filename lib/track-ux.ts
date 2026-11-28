@@ -6,7 +6,8 @@
 import { getDb } from './db';
 import type { TrackIssueViewRow } from './schema/types';
 import type { IssueSort } from './track-views';
-import { trackVisibleSql } from './track-access';
+import { createHash } from 'crypto';
+import { currentTrackViewer, trackVisibleSql } from './track-access';
 
 function nowIso() {
   return new Date().toISOString();
@@ -244,25 +245,64 @@ export async function listPresence(issueId: string, exceptUserId: string): Promi
  * se crea, edita o borra un issue. El cliente sondea y recarga si cambió.
  */
 export async function projectSignature(projectId: string): Promise<string> {
+  return (await projectLiveSignatures(projectId)).sig;
+}
+
+/**
+ * La firma del team y, aparte, la de sus releases (`rel`): con `rel` los
+ * selectores de release se recargan solo cuando cambió un release.
+ */
+export async function projectLiveSignatures(projectId: string): Promise<{ sig: string; rel: string }> {
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t
+      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM track_releases WHERE project_id = ?) AS r
        FROM track_issues WHERE project_id = ?`,
     )
-    .get(projectId, projectId)) as { n: number; u: string | null; t: number };
-  return `${row.n}:${row.u ?? ''}:${row.t}`;
+    .get(projectId, projectId, projectId)) as { n: number; u: string | null; t: number; r: string | null };
+  // Los releases del team también: crear, renombrar o borrar uno pone al día listas (sus grupos) y selectores.
+  return { sig: `${row.n}:${row.u ?? ''}:${row.t}:${row.r ?? ''}`, rel: row.r ?? '' };
+}
+
+/**
+ * Firma de los issues y releases del workspace que la persona ve (sin los
+ * teams privados ajenos ni, para un invitado, los teams que no le tocan).
+ * Va como hash: los totales y las fechas de lo que no ve no salen.
+ */
+/** Solo la parte de releases del team (para el issue abierto: sus selectores de release). */
+export async function projectReleaseSignature(projectId: string): Promise<string> {
+  const row = (await getDb()
+    .prepare(`SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') AS r FROM track_releases WHERE project_id = ?`)
+    .get(projectId)) as { r: string | null };
+  return row.r ?? '';
 }
 
 export async function workspaceSignature(teamId: string | null, ownerId: string): Promise<string> {
-  const s = scope(teamId, ownerId);
+  return (await workspaceLiveSignatures(teamId, ownerId)).sig;
+}
+
+export async function workspaceLiveSignatures(teamId: string | null, ownerId: string): Promise<{ sig: string; rel: string }> {
+  const viewer = await currentTrackViewer();
+  const issues = visibleScope(teamId, ownerId, 'p', viewer);
+  const releases = visibleScope(teamId, ownerId, 'rp', viewer);
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u
+      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(r.updated_at), '') FROM track_releases r JOIN track_projects rp ON rp.id = r.project_id WHERE ${releases.where}) AS r
        FROM track_issues i JOIN track_projects p ON p.id = i.project_id
-       WHERE ${s.where}`,
+       WHERE ${issues.where}`,
     )
-    .get(s.arg)) as { n: number; u: string | null };
-  return `${row.n}:${row.u ?? ''}`;
+    .get(...releases.args, ...issues.args)) as { n: number; u: string | null; r: string | null };
+  const hash = (v: string) => createHash('sha256').update(v).digest('base64url').slice(0, 22);
+  return { sig: hash(`${row.n}:${row.u ?? ''}:${row.r ?? ''}`), rel: hash(row.r ?? '') };
+}
+
+/** Alcance del workspace con el alias dado, y si hay quien mira, solo los teams que ve. */
+function visibleScope(teamId: string | null, ownerId: string, alias: string, viewer: string | null): { where: string; args: string[] } {
+  const base = teamId ? `${alias}.team_id = ?` : `(${alias}.team_id IS NULL AND ${alias}.owner_id = ?)`;
+  if (!viewer) return { where: base, args: [teamId ?? ownerId] };
+  const v = trackVisibleSql(alias, viewer);
+  return { where: `(${base} AND ${v.sql})`, args: [teamId ?? ownerId, ...v.args] };
 }
 
 /** Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios, reacciones y adjuntos. */

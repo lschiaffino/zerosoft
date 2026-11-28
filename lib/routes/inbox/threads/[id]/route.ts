@@ -58,7 +58,7 @@ export async function GET(req: Request, ctx: Ctx) {
     const extraRev = same.length > 1 ? await sameChatRev(owner, same.slice(1)) : '';
     // Quién es interno es del workspace (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si
     // hay que armar el chat.
-    const iv = await internalVersion(ws);
+    const iv = await internalVersion(ws, { inboxOwner: owner });
     return versioned(req, versionTag('t', rev ?? 0, `${iv},${id},${around ?? ''}${extraRev}`), async () => buildDetail(owner, id, around, await loadInternalSet(ws, { inboxOwner: owner })));
   });
 }
