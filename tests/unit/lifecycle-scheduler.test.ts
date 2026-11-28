@@ -220,7 +220,7 @@ describe('señales desde la base', () => {
 describe('preferencias y bajas', () => {
   it('el token de baja es por persona y categoría, y no se puede falsificar', async () => {
     const u = await makeUser('unsub');
-    const tok = unsubscribeToken(u.id, 'tips');
+    const tok = unsubscribeToken(u.id, 'tips')!;
     expect(parseUnsubscribeToken(tok)).toEqual({ userId: u.id, scope: 'tips' });
     const [body] = tok.split('.');
     const forged = `${Buffer.from(`${u.id}|all`).toString('base64url')}.${tok.split('.')[1]}`;
@@ -228,6 +228,52 @@ describe('preferencias y bajas', () => {
     expect(parseUnsubscribeToken(`${body}.x`)).toBeNull();
     expect(parseUnsubscribeToken('')).toBeNull();
     expect(parseUnsubscribeToken(null)).toBeNull();
+    // En producción sin secreto no hay tokens (ni se aceptan): nada fijo que se pueda adivinar.
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXTAUTH_SECRET', '');
+    vi.stubEnv('AUTH_SECRET', '');
+    try {
+      expect(unsubscribeToken(u.id, 'tips')).toBeNull();
+      expect(parseUnsubscribeToken(tok)).toBeNull();
+      vi.stubEnv('NEXTAUTH_SECRET', 'otro-secreto');
+      expect(parseUnsubscribeToken(tok)).toBeNull();
+      expect(parseUnsubscribeToken(unsubscribeToken(u.id, 'tips'))).toEqual({ userId: u.id, scope: 'tips' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('sin secreto en producción no sale ningún email (ni se reclama): no hay baja que funcione', async () => {
+    const now = new Date();
+    const u = await newUser(HOUR, { entryApp: 'docs' }, now);
+    await ensureStateRows(now, 1_000_000);
+    await onlyDue(u.id);
+    const { send, calls } = fakeSender();
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXTAUTH_SECRET', '');
+    vi.stubEnv('AUTH_SECRET', '');
+    try {
+      await runLifecycleEmails({ mode: 'console', send, now });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(calls).toHaveLength(0);
+    expect(await sendsOf(u.id)).toEqual([]);
+  });
+
+  it('la ruta de baja: el límite por IP cuenta solo los tokens que no sirven', async () => {
+    const { POST } = await import('@/app/api/email/unsubscribe/route');
+    const { NextRequest } = await import('next/server');
+    const u = await makeUser('unsub-limit');
+    const ip = `10.77.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+    const post = (t: string) => POST(new NextRequest(`http://x/api/email/unsubscribe?t=${encodeURIComponent(t)}`, { method: 'POST', headers: { 'x-forwarded-for': ip }, body: 'List-Unsubscribe=One-Click' }));
+    // Muchas bajas buenas desde la misma IP (un servidor de correo compartido): todas pasan.
+    for (let i = 0; i < 35; i++) expect((await post(unsubscribeToken(u.id, 'tips')!)).status).toBe(200);
+    // Los que no sirven sí cuentan: después del límite, 429.
+    const statuses: number[] = [];
+    for (let i = 0; i < 32; i++) statuses.push((await post(`nada-${i}`)).status);
+    expect(statuses.slice(0, 30).every((st) => st === 400)).toBe(true);
+    expect(statuses.at(-1)).toBe(429);
   });
 
   it('la baja de una categoría deja las otras; volver a guardar las reactiva', async () => {
