@@ -164,7 +164,9 @@ export async function rememberContacts(scope: ContactScope, items: ContactInput[
       };
       const before = displayName(base ?? extra[0]);
       const after = displayName(merged);
+      // Un par nuevo, o una fila con su propio par que se junta con esta (ese par deja de estar): cambia la libreta.
       if (merged.phone && merged.lid && !(base && base.phone === merged.phone && base.lid === merged.lid)) learned = true;
+      if (extra.some((r) => r.phone && r.lid)) learned = true;
       if (extra.length) {
         await db.prepare(`DELETE FROM wa_contacts WHERE id IN (${extra.map(() => '?').join(',')})`).run(...extra.map((r) => r.id));
         // La foto guardada de la fila que se junta pasa a la principal (si esta no tenía).
