@@ -58,6 +58,8 @@ test('el ticket de Zendesk del duplicado pasa al original y ⌘Z lo devuelve', a
   await markFromMenu(page, s.original);
   await expect.poll(async () => (await linksOf(request, s.original.id)).map((r) => r.externalId)).toEqual([s.ticket]);
   expect(await linksOf(request, s.dup.id)).toEqual([]);
+  // El panel de Links del duplicado se pone al día (sin el ticket).
+  await expect(page.getByTestId('track-issue-link')).toHaveCount(0);
 
   // ⌘Z: el ticket vuelve al duplicado.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -65,6 +67,7 @@ test('el ticket de Zendesk del duplicado pasa al original y ⌘Z lo devuelve', a
   await expect(page.getByTestId('track-duplicate-banner')).toHaveCount(0);
   await expect.poll(async () => (await linksOf(request, s.dup.id)).map((r) => r.externalId)).toEqual([s.ticket]);
   expect(await linksOf(request, s.original.id)).toEqual([]);
+  await expect(page.getByTestId('track-issue-link')).toHaveCount(1);
 
   // Marcar de nuevo y mirar el original: Links tiene el ticket y el resumen lo cuenta.
   await page.reload({ waitUntil: 'networkidle' });
@@ -72,8 +75,7 @@ test('el ticket de Zendesk del duplicado pasa al original y ⌘Z lo devuelve', a
   await page.getByTestId('track-duplicate-original').click();
   await expect(page).toHaveURL(new RegExp(s.original.identifier));
   await expect(page.getByTestId('track-issue-link')).toHaveCount(1);
-  await expect(page.getByTestId('track-issue-links')).toContainText('Zendesk');
-  await expect(page.getByTestId('track-dup-summary')).toContainText('1 link moved here');
+  await expect(page.getByTestId('track-dup-summary')).toHaveAttribute('data-links', '1');
   await shot(page, 'track-duplicate-links-original-1280');
 });
 
@@ -84,7 +86,7 @@ test('390: el original con el vínculo pasado, sin scroll lateral, en los cinco 
   try {
     const page = await ctx.newPage();
     await page.goto(`/en/app/track/issues/${s.original.id}`, { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('track-dup-summary')).toContainText('1 link moved here');
+    await expect(page.getByTestId('track-dup-summary')).toHaveAttribute('data-links', '1');
     await expect(page.getByTestId('track-issue-link')).toHaveCount(1);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });

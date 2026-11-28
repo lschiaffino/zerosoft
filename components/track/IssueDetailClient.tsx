@@ -296,6 +296,8 @@ export default function IssueDetailClient({
   const [subComposer, setSubComposer] = useState<{ title?: string; description?: string } | null>(null);
   // Secciones que no se muestran vacías (como Linear): se abren desde el menú "+".
   const [linksSignal, setLinksSignal] = useState(0);
+  // Marcar o quitar un duplicado mueve sus vínculos: el panel de Links se vuelve a pedir.
+  const [linksRefresh, setLinksRefresh] = useState(0);
   const [summarizeSignal, setSummarizeSignal] = useState(0);
   const [requestSignal, setRequestSignal] = useState(0);
   const subscriptionApi = useRef<{ subscribed: boolean; toggle: () => void } | null>(null);
@@ -952,6 +954,7 @@ export default function IssueDetailClient({
     async (targetId: string, mark: DuplicateMarkView | null) => {
       if (targetId === issueRef.current.id) {
         setDupMark(mark);
+        setLinksRefresh((n) => n + 1);
         const res = await fetch(`/api/track/projects/${issueRef.current.project_id}/statuses`).catch(() => null);
         if (res?.ok) setTeamStatuses(((await res.json()) as { rows: TrackStatusRow[] }).rows);
         await Promise.all([refreshIssue(), refreshActivities(), refreshRelations()]);
@@ -1675,7 +1678,7 @@ export default function IssueDetailClient({
           )}
 
           <IssueGithubPanel data={github} />
-          <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} />
+          <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} refreshKey={linksRefresh} />
 
           <IssueAttachments
             issueId={issue.id}

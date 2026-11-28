@@ -7,10 +7,12 @@
  * - deja la relación "duplicates" entre los dos;
  * - suscribe al original a los suscriptos del duplicado que lo pueden ver;
  * - pasa los pedidos de clientes al original;
- * - pasa sus adjuntos de afuera (hilo de Slack, ticket de Zendesk o Intercom,
- *   issue de Sentry, link de Figma) al original, como Linear: los avisos de
- *   esas integraciones siguen al original. Los comentarios, los archivos
- *   subidos y los pull requests (se vinculan por el identificador) quedan;
+ * - pasa sus vínculos de afuera (hilo de Slack, ticket de Zendesk o Intercom,
+ *   issue de Sentry, link de Figma) al original, o al final de la cadena si
+ *   el original también es un duplicado, como Linear. Los que sincronizan
+ *   (Slack, Zendesk, Intercom, Sentry) solo pasan entre teams con la misma
+ *   audiencia. Los comentarios, los archivos subidos, los pull requests (se
+ *   vinculan por el identificador) y el issue de GitHub sincronizado quedan;
  * - deja en el original una entrada con el resumen del duplicado.
  *
  * Lo que se copia (título y extracto, pedidos, adjuntos) solo se copia si todo el que ve
@@ -43,8 +45,50 @@ import { STATUS_CATEGORY_COLORS } from './track-color';
 
 export const DUPLICATE_STATUS_NAMES: Record<'en' | 'es' | 'pt', string> = { en: 'Duplicate', es: 'Duplicado', pt: 'Duplicado' };
 
-/** Adjuntos que no pasan al original: el issue de GitHub sincronizado es el mismo issue, no un vínculo. */
+/** Vínculos que no pasan al original: el issue de GitHub sincronizado es el mismo issue, no un vínculo. */
 const KEEP_REF_PROVIDERS = ['github_issue'] as const;
+/**
+ * Vínculos que sincronizan (respuestas de Slack que entran como comentarios,
+ * comentarios y notas que salen al hilo o al ticket): pasan solo entre teams
+ * con la misma audiencia, así nada de un team privado sale ni entra a otro.
+ */
+const SYNCED_REF_PROVIDERS = new Set(['slack_thread', 'zendesk', 'intercom', 'sentry']);
+
+/** Un vínculo movido y el issue al que fue (la raíz si el original también era un duplicado). */
+type MovedRef = { id: string; to: string };
+
+function movedRefs(raw: string | null | undefined, fallbackTo: string): MovedRef[] {
+  try {
+    const v = JSON.parse(raw ?? '[]') as unknown;
+    if (!Array.isArray(v)) return [];
+    return v.flatMap((x): MovedRef[] => {
+      if (typeof x === 'string') return [{ id: x, to: fallbackTo }];
+      if (x && typeof x === 'object' && typeof (x as MovedRef).id === 'string' && typeof (x as MovedRef).to === 'string') return [x as MovedRef];
+      return [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A dónde van los vínculos: el original o, si el original también es un
+ * duplicado (A de B, B de C), el final de la cadena, que es el que se cierra.
+ * Solo un issue que quien mira ve; si no, el original.
+ */
+async function refTarget(original: TrackIssueWithStatus, viewer: string | null): Promise<TrackIssueWithStatus> {
+  let cur = original;
+  for (let hop = 0; hop < 20; hop++) {
+    const next = (await getDb()
+      .prepare('SELECT original_id FROM track_issue_duplicates WHERE issue_id = ? AND summary_activity_id IS NOT NULL')
+      .get(cur.id)) as { original_id: string } | undefined;
+    if (!next) break;
+    const row = await getIssue(next.original_id);
+    if (!row || (viewer && !(await projectVisibleTo(row.project_id, viewer)))) break;
+    cur = row;
+  }
+  return cur;
+}
 
 export type DuplicateError = 'invalid_duplicate' | 'not_found' | 'not_in_triage' | 'busy';
 
@@ -210,7 +254,7 @@ export async function markIssueDuplicate(
       moved: {
         subscribers: ids(current.moved_subscribers).length,
         requests: ids(current.moved_requests).length,
-        links: ids(current.moved_refs).length,
+        links: movedRefs(current.moved_refs, current.original_id).filter((r) => r.to === current.original_id).length,
       },
     };
   }
@@ -285,7 +329,7 @@ export async function markIssueDuplicate(
   // Pedidos de clientes, adjuntos y resumen: solo si quien ve el original ve también el duplicado.
   const canCopy = await projectAudienceWithin(original.project_id, issue.project_id);
   let movedRequests: string[] = [];
-  let movedRefs: string[] = [];
+  let refsMoved: MovedRef[] = [];
   if (canCopy) {
     movedRequests = ((await db.prepare('SELECT id FROM track_customer_requests WHERE issue_id = ?').all(issue.id)) as Array<{ id: string }>).map(
       (r) => r.id,
@@ -296,20 +340,26 @@ export async function markIssueDuplicate(
         .prepare(`UPDATE track_customer_requests SET issue_id = ?, updated_at = ? WHERE issue_id = ? AND id IN (${movedRequests.map(() => '?').join(', ')})`)
         .run(original.id, now, issue.id, ...movedRequests);
     }
-    // Adjuntos de afuera (como Linear). El issue de GitHub sincronizado queda: sus cambios de título
-    // y estado pisarían los del original.
-    movedRefs = (
-      (await db
-        .prepare(`SELECT id FROM track_external_refs WHERE issue_id = ? AND provider NOT IN (${KEEP_REF_PROVIDERS.map(() => '?').join(', ')})`)
-        .all(issue.id, ...KEEP_REF_PROVIDERS)) as Array<{ id: string }>
-    ).map((r) => r.id);
-    if (movedRefs.length) {
-      await record('moved_refs = ?', JSON.stringify(movedRefs));
+  }
+  // Vínculos de afuera (como Linear), al final de la cadena de duplicados. El issue de GitHub
+  // sincronizado queda: sus cambios de título y estado pisarían los del original.
+  const target = await refTarget(original, viewer);
+  const toTarget = target.id === original.id ? canCopy : await projectAudienceWithin(target.project_id, issue.project_id);
+  if (toTarget) {
+    const sameAudience = await projectAudienceWithin(issue.project_id, target.project_id);
+    const rows = (await db
+      .prepare(`SELECT id, provider FROM track_external_refs WHERE issue_id = ? AND provider NOT IN (${KEEP_REF_PROVIDERS.map(() => '?').join(', ')})`)
+      .all(issue.id, ...KEEP_REF_PROVIDERS)) as Array<{ id: string; provider: string }>;
+    refsMoved = rows.filter((r) => sameAudience || !SYNCED_REF_PROVIDERS.has(r.provider)).map((r) => ({ id: r.id, to: target.id }));
+    if (refsMoved.length) {
+      await record('moved_refs = ?', JSON.stringify(refsMoved));
       await db
-        .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${movedRefs.map(() => '?').join(', ')})`)
-        .run(original.id, issue.id, ...movedRefs);
+        .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${refsMoved.map(() => '?').join(', ')})`)
+        .run(target.id, issue.id, ...refsMoved.map((r) => r.id));
     }
   }
+  // El resumen cuenta los que llegaron a este original (no los que siguieron hasta el final de la cadena).
+  const linksHere = refsMoved.filter((r) => r.to === original.id).length;
   const counts = (await db
     .prepare(
       `SELECT (SELECT COUNT(*) FROM track_issue_comments WHERE issue_id = ?) AS comments,
@@ -330,7 +380,7 @@ export async function markIssueDuplicate(
     attachments: canCopy ? Number(counts.attachments) : 0,
     subscribers: canCopy ? movedSubscribers.length : 0,
     requests: movedRequests.length,
-    links: movedRefs.length,
+    links: linksHere,
     ...(opts.via ? { via: opts.via.source, viaAuthor: opts.via.author ?? null } : {}),
   });
   await record('summary_activity_id = ?', summary.id);
@@ -340,7 +390,7 @@ export async function markIssueDuplicate(
     issue: (await getIssue(issue.id)) as TrackIssueWithStatus,
     original,
     previousOriginalId,
-    moved: { subscribers: movedSubscribers.length, requests: movedRequests.length, links: movedRefs.length },
+    moved: { subscribers: movedSubscribers.length, requests: movedRequests.length, links: linksHere },
   };
 }
 
@@ -397,12 +447,13 @@ export async function unmarkIssueDuplicate(issueId: string, actorId: string): Pr
       .prepare(`UPDATE track_customer_requests SET issue_id = ?, updated_at = ? WHERE issue_id = ? AND id IN (${reqs.map(() => '?').join(', ')})`)
       .run(issueId, new Date().toISOString(), mark.original_id, ...reqs);
   }
-  // Los adjuntos que siguen en el original vuelven (uno que se borró o se volvió a vincular, no).
-  const refs = ids(mark.moved_refs);
-  if (refs.length) {
+  // Los vínculos que siguen donde fueron vuelven (uno que se borró o se volvió a vincular, no).
+  const byTarget = new Map<string, string[]>();
+  for (const r of movedRefs(mark.moved_refs, mark.original_id)) byTarget.set(r.to, [...(byTarget.get(r.to) ?? []), r.id]);
+  for (const [to, refIds] of byTarget) {
     await db
-      .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${refs.map(() => '?').join(', ')})`)
-      .run(issueId, mark.original_id, ...refs);
+      .prepare(`UPDATE track_external_refs SET issue_id = ?, updated_at = datetime('now') WHERE issue_id = ? AND id IN (${refIds.map(() => '?').join(', ')})`)
+      .run(issueId, to, ...refIds);
   }
   if (mark.summary_activity_id) {
     await db.prepare('DELETE FROM track_issue_activities WHERE id = ? AND issue_id = ?').run(mark.summary_activity_id, mark.original_id);
