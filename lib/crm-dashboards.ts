@@ -372,7 +372,8 @@ export async function updateDashboard(viewer: Viewer, id: string, patch: Dashboa
   // Personas y equipos elegidos: se validan contra el workspace antes de guardar nada.
   const vis = patch.visibility ?? current.visibility;
   let nextShares: DashboardShare[] | null = null;
-  if (vis === 'people') {
+  // Solo cuando se toca el acceso (quien edita sin administrar no recibe la lista y no la cambia).
+  if (vis === 'people' && (patch.visibility !== undefined || patch.shares !== undefined)) {
     if (patch.shares !== undefined) {
       const people = new Set((await workspacePeople(viewer.workspaceId, db)).map((p) => p.id));
       const teamIds = new Set(
