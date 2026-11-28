@@ -16,7 +16,7 @@ import { SOURCES, ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import { toCsv, type ReportAggregateResult, type ReportViz } from '@/lib/crm-report-builder';
 import type { DashboardView } from '@/lib/crm-dashboards';
-import type { DashboardVisibility, DashboardAccess, TileData } from '@/lib/crm-dashboards-schema';
+import type { DashboardVisibility, DashboardAccess, DashboardShare, TileData } from '@/lib/crm-dashboards-schema';
 import {
   DATE_PRESETS,
   LIBRARY,
@@ -43,6 +43,8 @@ interface Props {
   pipelines: Array<{ id: string; name: string }>;
   owners: Array<{ id: string; name: string }>;
   teams: Array<{ id: string; name: string }>;
+  /** Personas del workspace, para compartir con personas puntuales. */
+  people?: Array<{ id: string; name: string }>;
   customReports: Array<{ id: string; name: string }>;
   locale: string;
   baseCurrency?: string;
@@ -145,6 +147,7 @@ export default function DashboardsView({
   pipelines,
   owners,
   teams,
+  people = [],
   customReports,
   locale,
   baseCurrency = 'USD',
@@ -939,7 +942,11 @@ export default function DashboardsView({
       ? t('dash.visibility.private')
       : b.visibility === 'team'
         ? t('dash.visibility.team', { team: teams.find((x) => x.id === b.team_id)?.name ?? t('dash.visibility.teamPlain') })
-        : t('dash.visibility.everyone');
+        : b.visibility === 'people'
+          ? b.canManage && b.shares.length
+            ? t('dash.visibility.people', { count: b.shares.length })
+            : t('dash.visibility.peopleShared')
+          : t('dash.visibility.everyone');
 
   const rangeOptions = DATE_PRESETS.map((p) => ({ value: p, label: t(`dash.ranges.${p}`) }));
   const ownerOptions = [{ value: '', label: t('dash.filters.allOwners') }, ...owners.map((o) => ({ value: o.id, label: o.name }))];
@@ -1245,6 +1252,7 @@ export default function DashboardsView({
           t={t}
           board={active}
           teams={teams}
+          people={people}
           onClose={() => setDialog(null)}
           onSave={async (body) => {
             if (await patchBoard(active.id, body)) setDialog(null);
@@ -1357,7 +1365,7 @@ function VisibilityIcon({ visibility }: { visibility: string }) {
     <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden className="cdb-meta-icon">
       {visibility === 'private' ? (
         <path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v6.5h-9Z" fill="none" stroke="currentColor" strokeWidth="1.3" />
-      ) : visibility === 'team' ? (
+      ) : visibility === 'team' || visibility === 'people' ? (
         <path d="M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 13.5c.4-2.4 2.2-4 4.5-4s4.1 1.6 4.5 4M11 2.8a2.3 2.3 0 0 1 0 4.4M12.5 9.8c1 .6 1.8 1.8 2 3.7" fill="none" stroke="currentColor" strokeWidth="1.3" />
       ) : (
         <path d="M8 14.5A6.5 6.5 0 1 0 8 1.5a6.5 6.5 0 0 0 0 13ZM1.5 8h13M8 1.5c1.8 2 2.6 4.1 2.6 6.5S9.8 12.5 8 14.5C6.2 12.5 5.4 10.4 5.4 8S6.2 3.5 8 1.5Z" fill="none" stroke="currentColor" strokeWidth="1.2" />
@@ -1586,19 +1594,30 @@ function ShareDialog({
   t,
   board,
   teams,
+  people,
   onClose,
   onSave,
 }: {
   t: T;
   board: DashboardView;
   teams: Array<{ id: string; name: string }>;
+  people: Array<{ id: string; name: string }>;
   onClose: () => void;
-  onSave: (b: { visibility: DashboardVisibility; teamId: string | null; access: DashboardAccess }) => void;
+  onSave: (b: { visibility: DashboardVisibility; teamId: string | null; access: DashboardAccess; shares?: DashboardShare[] }) => void;
 }) {
   const [visibility, setVisibility] = useState<DashboardVisibility>(board.visibility as DashboardVisibility);
   const [teamId, setTeamId] = useState<string>(board.team_id ?? teams[0]?.id ?? '');
   const [access, setAccess] = useState<DashboardAccess>(board.access === 'view' ? 'view' : 'edit');
-  const canSave = visibility !== 'team' || !!teamId;
+  const [shares, setShares] = useState<DashboardShare[]>(board.shares ?? []);
+  const nameOf = (s: DashboardShare) =>
+    (s.kind === 'person' ? people.find((p) => p.id === s.id)?.name : teams.find((x) => x.id === s.id)?.name) ?? t('dash.tile.formerMember');
+  const chosen = new Set(shares.map((s) => `${s.kind}:${s.id}`));
+  // El dueño ya lo ve: no se ofrece.
+  const ownerId = board.owner_id ?? board.user_id;
+  const freePeople = people.filter((p) => p.id !== ownerId && !chosen.has(`person:${p.id}`));
+  const freeTeams = teams.filter((x) => !chosen.has(`team:${x.id}`));
+  const canSave = visibility === 'team' ? !!teamId : visibility === 'people' ? shares.length > 0 : true;
+  const options: DashboardVisibility[] = ['private', 'people', 'team', 'everyone'];
   return (
     <Modal
       title={t('dash.share.title')}
@@ -1612,8 +1631,16 @@ function ShareDialog({
           <button
             type="button"
             className="btn btn-sm btn-primary"
+            data-testid="cdb-share-save"
             disabled={!canSave}
-            onClick={() => onSave({ visibility, teamId: visibility === 'team' ? teamId : null, access })}
+            onClick={() =>
+              onSave({
+                visibility,
+                teamId: visibility === 'team' ? teamId : null,
+                access,
+                ...(visibility === 'people' ? { shares } : {}),
+              })
+            }
           >
             {t('dash.share.save')}
           </button>
@@ -1623,10 +1650,17 @@ function ShareDialog({
       <div className="cdb-form">
         <fieldset className="cdb-choice">
           <legend className="label">{t('dash.share.who')}</legend>
-          {(['private', 'team', 'everyone'] as const).map((v) => (
+          {options.map((v) => (
             <label key={v} className={`cdb-choice-item${visibility === v ? ' is-on' : ''}`}>
-              <input type="radio" name="cdb-vis" value={v} checked={visibility === v} disabled={(v === 'team' && !teams.length) || (v === 'private' && !board.isOwner)} onChange={() => setVisibility(v)} />
-              <span>{v === 'team' ? t('dash.visibility.teamPlain') : t(`dash.visibility.${v}`)}</span>
+              <input
+                type="radio"
+                name="cdb-vis"
+                value={v}
+                checked={visibility === v}
+                disabled={(v === 'team' && !teams.length) || (v === 'private' && !board.isOwner)}
+                onChange={() => setVisibility(v)}
+              />
+              <span>{v === 'team' ? t('dash.visibility.teamPlain') : v === 'people' ? t('dash.visibility.peoplePlain') : t(`dash.visibility.${v}`)}</span>
             </label>
           ))}
         </fieldset>
@@ -1642,8 +1676,86 @@ function ShareDialog({
             </select>
           </label>
         )}
-        {!teams.length && <p className="ui-help">{t('dash.share.noTeams')}</p>}
-        {visibility !== 'private' && (
+        {visibility === 'team' && !teams.length && <p className="ui-help">{t('dash.share.noTeams')}</p>}
+        {visibility === 'people' && (
+          <div className="cdb-share-people" data-testid="cdb-share-people">
+            <label className="ui-field">
+              <span className="label">{t('dash.share.add')}</span>
+              <select
+                className="select"
+                value=""
+                data-testid="cdb-share-add"
+                disabled={!freePeople.length && !freeTeams.length}
+                onChange={(e) => {
+                  const [kind, id] = e.target.value.split(':') as ['person' | 'team', string];
+                  if (!id) return;
+                  setShares((prev) => [...prev, { kind, id, access: 'view' }]);
+                }}
+              >
+                <option value="">{freePeople.length || freeTeams.length ? t('dash.share.addPh') : t('dash.share.addNone')}</option>
+                {freePeople.length > 0 && (
+                  <optgroup label={t('dash.share.people')}>
+                    {freePeople.map((p) => (
+                      <option key={p.id} value={`person:${p.id}`}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {freeTeams.length > 0 && (
+                  <optgroup label={t('dash.share.teams')}>
+                    {freeTeams.map((x) => (
+                      <option key={x.id} value={`team:${x.id}`}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+            {shares.length ? (
+              <ul className="cdb-share-list" aria-label={t('dash.share.list')}>
+                {shares.map((s) => {
+                  const name = nameOf(s);
+                  return (
+                    <li key={`${s.kind}:${s.id}`} className="cdb-share-row" data-testid="cdb-share-row">
+                      <span className="cdb-share-name">
+                        <span className="cdb-share-label">{name}</span>
+                        <span className="cdb-muted">{s.kind === 'team' ? t('dash.share.kindTeam') : t('dash.share.kindPerson')}</span>
+                      </span>
+                      <select
+                        className="select cdb-share-access"
+                        aria-label={t('dash.share.accessFor', { name })}
+                        value={s.access}
+                        onChange={(e) => {
+                          const next = e.target.value === 'edit' ? 'edit' : 'view';
+                          setShares((prev) => prev.map((x) => (x.kind === s.kind && x.id === s.id ? { ...x, access: next } : x)));
+                        }}
+                      >
+                        {(['view', 'edit'] as const).map((v) => (
+                          <option key={v} value={v}>
+                            {t(v === 'edit' ? 'dash.share.rowEdit' : 'dash.share.rowView')}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost cdb-share-remove"
+                        aria-label={t('dash.share.remove', { name })}
+                        onClick={() => setShares((prev) => prev.filter((x) => !(x.kind === s.kind && x.id === s.id)))}
+                      >
+                        <CrmIcon name="x" size={14} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="ui-help">{t('dash.share.peopleEmpty')}</p>
+            )}
+          </div>
+        )}
+        {(visibility === 'team' || visibility === 'everyone') && (
           <fieldset className="cdb-choice">
             <legend className="label">{t('dash.share.what')}</legend>
             {(['view', 'edit'] as const).map((v) => (

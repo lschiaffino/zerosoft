@@ -6,8 +6,11 @@
  * - 'private': solo su dueño.
  * - 'team': su dueño, quienes están en el equipo de ventas `team_id` y los admins.
  * - 'everyone': todo el workspace.
+ * - 'people': su dueño, los admins y las personas o equipos de ventas de
+ *   crm_dashboard_shares, cada uno con su acceso ('view' o 'edit').
  * El dueño y los admins (en uno que no es privado) editan y comparten. El
- * resto edita los tiles si `access` es 'edit'; si es 'view', solo mira.
+ * resto edita los tiles si `access` es 'edit' (en 'people', el de su fila);
+ * si es 'view', solo mira.
  *
  * Los datos de cada tile se calculan con la persona que mira (su alcance y
  * sus campos ocultos), nunca con quien creó el dashboard.
@@ -37,6 +40,7 @@ import { computeLibraryReport, drillLibraryReport, type ReportContext } from './
 import {
   WIDGET_DEFAULT_SIZE,
   type DashboardAccess,
+  type DashboardShare,
   type DashboardVisibility,
   type DashboardWidgetConfig,
   type DashboardWidgetType,
@@ -56,6 +60,15 @@ export interface DashboardView extends CrmDashboardWithWidgets {
   isOwner: boolean;
   isDefault: boolean;
   ownerName: string | null;
+  /** Con quién se comparte (visibilidad 'people'); solo para quien lo administra. */
+  shares: DashboardShare[];
+}
+
+/** Fila de crm_dashboard_shares. */
+export interface DashboardShareRow {
+  kind: 'person' | 'team';
+  target_id: string;
+  access: DashboardAccess;
 }
 
 /** Item de layout bulk (tras drag/resize). Coincide con dashboardLayoutItemSchema. */
@@ -93,18 +106,59 @@ export function dashboardRights(
   row: Pick<CrmDashboardRow, 'owner_id' | 'visibility' | 'team_id' | 'access' | 'user_id'>,
   viewer: Viewer,
   teams: ReadonlySet<string>,
+  shares: readonly DashboardShareRow[] = [],
 ): { canView: boolean; canEdit: boolean; canManage: boolean; isOwner: boolean } {
   if (row.user_id !== viewer.workspaceId) return { canView: false, canEdit: false, canManage: false, isOwner: false };
   const owner = row.owner_id ?? row.user_id;
   const isOwner = owner === viewer.personId;
   const admin = isAdminViewer(viewer);
   const vis = row.visibility || 'everyone';
+  // Visibilidad 'people': el mejor acceso entre su fila de persona y las de sus equipos.
+  let shared: DashboardAccess | null = null;
+  if (vis === 'people') {
+    for (const s of shares) {
+      const mine = (s.kind === 'person' && s.target_id === viewer.personId) || (s.kind === 'team' && teams.has(s.target_id));
+      if (mine && shared !== 'edit') shared = s.access === 'edit' ? 'edit' : 'view';
+    }
+  }
   let canView = isOwner;
   if (!canView && vis === 'everyone') canView = true;
   if (!canView && vis === 'team') canView = admin || (!!row.team_id && teams.has(row.team_id));
+  if (!canView && vis === 'people') canView = admin || shared !== null;
   const canManage = isOwner || (canView && admin);
-  const canEdit = canManage || (canView && row.access === 'edit');
+  const canEdit = canManage || (canView && (vis === 'people' ? shared === 'edit' : row.access === 'edit'));
   return { canView, canEdit, canManage, isOwner };
+}
+
+/** Filas de crm_dashboard_shares de varios dashboards del workspace. */
+async function sharesFor(workspaceId: string, ids: string[], db: Db): Promise<Map<string, DashboardShareRow[]>> {
+  const out = new Map<string, DashboardShareRow[]>(ids.map((id) => [id, []]));
+  if (!ids.length) return out;
+  const rows = (await db
+    .prepare(
+      `SELECT dashboard_id, kind, target_id, access FROM crm_dashboard_shares
+       WHERE user_id = ? AND dashboard_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at ASC`,
+    )
+    .all(workspaceId, ...ids)) as Array<DashboardShareRow & { dashboard_id: string }>;
+  for (const r of rows) out.get(r.dashboard_id)?.push({ kind: r.kind, target_id: r.target_id, access: r.access === 'edit' ? 'edit' : 'view' });
+  return out;
+}
+
+const shareDto = (rows: readonly DashboardShareRow[]): DashboardShare[] => rows.map((r) => ({ kind: r.kind, id: r.target_id, access: r.access }));
+
+/** Personas del workspace (su dueño y los miembros que no son invitados). */
+export async function workspacePeople(workspaceId: string, db: Db = getDb()): Promise<DashboardOwner[]> {
+  const rows = (await db
+    .prepare(
+      `SELECT u.id, u.email, u.name FROM users u WHERE u.id = ?
+       UNION
+       SELECT u.id, u.email, u.name FROM team_members m JOIN teams t ON t.id = m.team_id JOIN users u ON u.id = m.user_id
+       WHERE t.owner_id = ? AND m.role != 'guest'`,
+    )
+    .all(workspaceId, workspaceId)) as Array<{ id: string; email: string | null; name: string | null }>;
+  return rows
+    .map((r) => ({ id: r.id, email: r.email ?? '', name: r.name }))
+    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 }
 
 async function personNames(workspaceId: string, db: Db): Promise<Map<string, string>> {
@@ -143,7 +197,8 @@ export async function listVisibleDashboards(viewer: Viewer, db: Db = getDb()): P
     .prepare('SELECT * FROM crm_dashboards WHERE user_id = ? ORDER BY position ASC, created_at ASC')
     .all(viewer.workspaceId)) as CrmDashboardRow[];
   const teams = await salesTeamsOf(viewer, db);
-  const visible = rows.map((r) => ({ r, rights: dashboardRights(r, viewer, teams) })).filter((x) => x.rights.canView);
+  const shares = await sharesFor(viewer.workspaceId, rows.filter((r) => r.visibility === 'people').map((r) => r.id), db);
+  const visible = rows.map((r) => ({ r, rights: dashboardRights(r, viewer, teams, shares.get(r.id)) })).filter((x) => x.rights.canView);
   const widgets = await widgetsFor(visible.map((x) => x.r.id), db);
   const def = await defaultDashboardId(viewer, db);
   const names = await personNames(viewer.workspaceId, db);
@@ -155,6 +210,7 @@ export async function listVisibleDashboards(viewer: Viewer, db: Db = getDb()): P
     isOwner: rights.isOwner,
     isDefault: r.id === def,
     ownerName: names.get(r.owner_id ?? r.user_id) ?? null,
+    shares: rights.canManage ? shareDto(shares.get(r.id) ?? []) : [],
   }));
 }
 
@@ -164,7 +220,8 @@ export async function getDashboardFor(viewer: Viewer, id: string, db: Db = getDb
     | CrmDashboardRow
     | undefined;
   if (!row) return null;
-  const rights = dashboardRights(row, viewer, await salesTeamsOf(viewer, db));
+  const shares = row.visibility === 'people' ? ((await sharesFor(viewer.workspaceId, [row.id], db)).get(row.id) ?? []) : [];
+  const rights = dashboardRights(row, viewer, await salesTeamsOf(viewer, db), shares);
   if (!rights.canView) return null;
   const widgets = await widgetsFor([row.id], db);
   const names = await personNames(viewer.workspaceId, db);
@@ -176,6 +233,7 @@ export async function getDashboardFor(viewer: Viewer, id: string, db: Db = getDb
     isOwner: rights.isOwner,
     isDefault: (await defaultDashboardId(viewer, db)) === row.id,
     ownerName: names.get(row.owner_id ?? row.user_id) ?? null,
+    shares: rights.canManage ? shareDto(shares) : [],
   };
 }
 
@@ -270,6 +328,7 @@ export interface DashboardPatch {
   visibility?: DashboardVisibility;
   teamId?: string | null;
   access?: DashboardAccess;
+  shares?: DashboardShare[];
   filters?: DashboardFilters;
   isDefault?: true;
   order?: Array<{ id: string; position: number; size?: TileSize }>;
@@ -280,7 +339,7 @@ export interface DashboardPatch {
 export async function updateDashboard(viewer: Viewer, id: string, patch: DashboardPatch, db: Db = getDb()): Promise<DashboardView | null> {
   const current = await getDashboardFor(viewer, id, db);
   if (!current) throw new DashboardError('not_found');
-  const sharing = patch.visibility !== undefined || patch.teamId !== undefined || patch.access !== undefined;
+  const sharing = patch.visibility !== undefined || patch.teamId !== undefined || patch.access !== undefined || patch.shares !== undefined;
   const editing = patch.name !== undefined || patch.order !== undefined || patch.layout !== undefined || patch.filters !== undefined;
   if (sharing && !current.canManage) throw new DashboardError('forbidden');
   if (editing && !current.canEdit) throw new DashboardError('forbidden');
@@ -310,6 +369,32 @@ export async function updateDashboard(viewer: Viewer, id: string, patch: Dashboa
     sets.push('access = ?');
     args.push(patch.access);
   }
+  // Personas y equipos elegidos: se validan contra el workspace antes de guardar nada.
+  const vis = patch.visibility ?? current.visibility;
+  let nextShares: DashboardShare[] | null = null;
+  // Solo cuando se toca el acceso (quien edita sin administrar no recibe la lista y no la cambia).
+  if (vis === 'people' && (patch.visibility !== undefined || patch.shares !== undefined)) {
+    if (patch.shares !== undefined) {
+      const people = new Set((await workspacePeople(viewer.workspaceId, db)).map((p) => p.id));
+      const teamIds = new Set(
+        ((await db.prepare('SELECT id FROM crm_sales_teams WHERE user_id = ?').all(viewer.workspaceId)) as Array<{ id: string }>).map((r) => r.id),
+      );
+      const seen = new Set<string>();
+      nextShares = [];
+      for (const sh of patch.shares) {
+        if (!(sh.kind === 'person' ? people.has(sh.id) : teamIds.has(sh.id))) throw new DashboardError('invalid_input');
+        const key = `${sh.kind}:${sh.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        nextShares.push(sh);
+      }
+    }
+    const count = nextShares ? nextShares.length : current.visibility === 'people' ? current.shares.length : 0;
+    // "Personas elegidas" sin nadie sería un privado disfrazado: se pide al menos una.
+    if (!count) throw new DashboardError('invalid_input');
+  } else if (patch.shares?.length) {
+    throw new DashboardError('invalid_input');
+  }
   if (patch.filters !== undefined) {
     sets.push('filters = ?');
     args.push(JSON.stringify(parseDashboardFilters(patch.filters)));
@@ -318,6 +403,17 @@ export async function updateDashboard(viewer: Viewer, id: string, patch: Dashboa
     await db
       .prepare(`UPDATE crm_dashboards SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ? AND user_id = ?`)
       .run(...args, id, viewer.workspaceId);
+  }
+  if (nextShares) {
+    await db.prepare('DELETE FROM crm_dashboard_shares WHERE dashboard_id = ? AND user_id = ?').run(id, viewer.workspaceId);
+    for (const sh of nextShares) {
+      await db
+        .prepare(`INSERT INTO crm_dashboard_shares (dashboard_id, user_id, kind, target_id, access, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))`)
+        .run(id, viewer.workspaceId, sh.kind, sh.id, sh.access);
+    }
+  } else if (vis !== 'people' && patch.visibility !== undefined) {
+    // Deja de ser "personas elegidas": la lista vieja no vuelve sola si se elige otra vez.
+    await db.prepare('DELETE FROM crm_dashboard_shares WHERE dashboard_id = ? AND user_id = ?').run(id, viewer.workspaceId);
   }
   for (const item of patch.order ?? []) {
     if (item.size) {
@@ -347,6 +443,7 @@ export async function updateDashboard(viewer: Viewer, id: string, patch: Dashboa
 export async function deleteDashboard(viewer: Viewer, id: string, db: Db = getDb()): Promise<void> {
   await requireRight(viewer, id, 'canManage', db);
   await db.prepare('DELETE FROM crm_dashboard_widgets WHERE dashboard_id = ?').run(id);
+  await db.prepare('DELETE FROM crm_dashboard_shares WHERE dashboard_id = ? AND user_id = ?').run(id, viewer.workspaceId);
   await db.prepare('DELETE FROM crm_dashboards WHERE id = ? AND user_id = ?').run(id, viewer.workspaceId);
   // Quien lo tenía de default vuelve al primero que ve.
   await db

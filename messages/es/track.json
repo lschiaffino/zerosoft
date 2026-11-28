@@ -1714,6 +1714,7 @@
       "dupAttachments": "{count, plural, one {# archivo} other {# archivos}}",
       "dupSubscribers": "{count, plural, one {# suscripto pasó} other {# suscriptos pasaron}} acá",
       "dupRequests": "{count, plural, one {# pedido de cliente pasó} other {# pedidos de clientes pasaron}} acá",
+      "dupLinks": "{count, plural, one {# vínculo pasó} other {# vínculos pasaron}} acá",
       "dupMergedHidden": "{user} marcó un issue de otro team como duplicado de este issue",
       "releaseAdded": "{user} sumó este issue al release {to}",
       "releaseRemoved": "{user} sacó este issue del release {from}",

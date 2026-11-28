@@ -53,7 +53,11 @@ export type DashboardWidgetConfig = z.infer<typeof dashboardWidgetConfigSchema>;
 
 // ---------- Dashboards ----------
 
-export const DASHBOARD_VISIBILITIES = ['private', 'team', 'everyone'] as const;
+/**
+ * 'people': personas y equipos de ventas elegidos (crm_dashboard_shares), cada
+ * uno con ver o editar. 'team' (un solo equipo) queda para los de antes.
+ */
+export const DASHBOARD_VISIBILITIES = ['private', 'team', 'everyone', 'people'] as const;
 export type DashboardVisibility = (typeof DASHBOARD_VISIBILITIES)[number];
 export const DASHBOARD_ACCESS = ['view', 'edit'] as const;
 export type DashboardAccess = (typeof DASHBOARD_ACCESS)[number];
@@ -83,6 +87,15 @@ export const dashboardOrderItemSchema = z.object({
   size: z.enum(TILE_SIZES).optional(),
 });
 
+/** Con quién se comparte un dashboard de visibilidad 'people'. */
+export const dashboardShareSchema = z.object({
+  kind: z.enum(['person', 'team']),
+  id,
+  access: z.enum(DASHBOARD_ACCESS),
+});
+export type DashboardShare = z.infer<typeof dashboardShareSchema>;
+export const MAX_DASHBOARD_SHARES = 100;
+
 /** PATCH /api/crm/dashboards/[id]: nombre, layout, acceso, filtros guardados o default. */
 export const dashboardPatchSchema = z
   .object({
@@ -92,6 +105,8 @@ export const dashboardPatchSchema = z
     visibility: z.enum(DASHBOARD_VISIBILITIES).optional(),
     teamId: id.nullish(),
     access: z.enum(DASHBOARD_ACCESS).optional(),
+    /** Visibilidad 'people': la lista entera (reemplaza la anterior). */
+    shares: z.array(dashboardShareSchema).max(MAX_DASHBOARD_SHARES).optional(),
     filters: dashboardFiltersSchema.optional(),
     isDefault: z.literal(true).optional(),
   })
