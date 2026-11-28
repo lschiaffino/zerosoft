@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 
 /**
@@ -33,7 +33,7 @@ async function sql(statement: string, args: Array<string | number | null> = []) 
 }
 
 /** Otra persona del workspace demo con el CRM (cookie zs_e2e_as). */
-async function member(browser: Browser) {
+async function member(browser: Browser, demoReq: APIRequestContext) {
   const email = `dash-share-${uid()}@darwin-e2e.io`;
   const ctx = await browser.newContext({ baseURL: `http://localhost:${BASE}` });
   await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: `http://localhost:${BASE}` }]);
@@ -41,7 +41,8 @@ async function member(browser: Browser) {
   await p.goto('/en/app', { waitUntil: 'domcontentloaded' });
   await p.close();
   const id = String((await sql('SELECT id FROM users WHERE email = ?', [email]))[0].id);
-  // El workspace del usuario demo (su id depende de la base).
+  // El workspace del usuario demo (su id depende de la base; el primer pedido del demo lo crea).
+  await demoReq.get('/api/crm/dashboards');
   const demo = String((await sql("SELECT id FROM users WHERE email = 'demo@zerosoft.ai'"))[0].id);
   let team = (await sql('SELECT id FROM teams WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [demo]))[0]?.id as string | undefined;
   if (!team) {
@@ -57,8 +58,8 @@ for (const width of [1280, 390]) {
   test(`compartir con una persona puntual a ${width}px: ella lo ve sin editar, otra no`, async ({ page, request, browser }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width, height: 900 });
-    const chosen = await member(browser);
-    const other = await member(browser);
+    const chosen = await member(browser, request);
+    const other = await member(browser, request);
     const name = `Shared ${uid()}`;
     const created = await request.post('/api/crm/dashboards', { data: { name, template: 'blank' } });
     expect(created.ok(), await created.text()).toBe(true);
