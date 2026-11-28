@@ -8,13 +8,8 @@ import InboxPaneMissing from '@/components/track/InboxPaneMissing';
 export const dynamic = 'force-dynamic';
 
 /** El project de un aviso (updates, recordatorios, comentarios), en el panel de la bandeja. */
-export default async function TrackInboxProjectPage(props: {
-  params: Promise<{ locale: string; planId: string }>;
-  searchParams: Promise<{ n?: string }>;
-}) {
+export default async function TrackInboxProjectPage(props: { params: Promise<{ locale: string; planId: string }> }) {
   const { locale, planId } = await props.params;
-  // Cada aviso monta el project de nuevo: J/K entre dos avisos del mismo project cambian la pestaña.
-  const { n } = await props.searchParams;
   const user = await requireUser(locale);
   // Mismo alcance que la página del project: uno de otro workspace o que no se ve responde como borrado.
   const plan = await inboxEntityFor('project', planId, user);
@@ -23,7 +18,8 @@ export default async function TrackInboxProjectPage(props: {
     <InboxEntityPane kind="project" id={plan.id}>
       <div className="track-page ui-page tp-page track-inbox-entity-page">
         <Suspense fallback={null}>
-          <PlanPage key={n ?? ''} planId={plan.id} panel />
+          {/* Sin key por aviso: J/K entre avisos del mismo project no lo vuelven a cargar (PlanPage sigue la pestaña). */}
+          <PlanPage planId={plan.id} panel />
         </Suspense>
       </div>
     </InboxEntityPane>
