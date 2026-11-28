@@ -1510,7 +1510,8 @@
         "team": "team reminders",
         "reengagement": "reminders",
         "digest": "the weekly summary",
-        "dailyBrief": "the daily brief email"
+        "dailyBrief": "the daily brief email",
+        "crmDashboard": "the scheduled emails of this dashboard"
       }
     }
   },

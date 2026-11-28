@@ -114,6 +114,29 @@ export const dashboardPatchSchema = z
     message: 'invalid_input',
   });
 
+// ---------- Envío programado por email ----------
+
+export const SCHEDULE_FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
+export type ScheduleFrequency = (typeof SCHEDULE_FREQUENCIES)[number];
+export const MAX_SCHEDULE_RECIPIENTS = 25;
+export const MAX_SCHEDULES_PER_DASHBOARD = 10;
+
+/** POST /api/crm/dashboards/schedules: mandar un dashboard por email a personas del workspace. */
+export const dashboardScheduleCreateSchema = z.object({
+  dashboardId: id,
+  frequency: z.enum(SCHEDULE_FREQUENCIES),
+  /** Hora local (0-23) en `timezone`. */
+  hour: z.number().int().min(0).max(23),
+  /** Semanal: 0 domingo ... 6 sábado. */
+  weekday: z.number().int().min(0).max(6).default(1),
+  /** Mensual: día 1 a 28 (todos los meses lo tienen). */
+  monthday: z.number().int().min(1).max(28).default(1),
+  timezone: z.string().trim().min(1).max(64),
+  recipients: z.array(id).min(1).max(MAX_SCHEDULE_RECIPIENTS),
+  note: z.string().trim().max(500).default(''),
+});
+export type DashboardScheduleInput = z.infer<typeof dashboardScheduleCreateSchema>;
+
 /** PATCH /api/crm/dashboards: reordenar dashboards (tabs). */
 export const dashboardReorderSchema = z.object({
   ids: z.array(id).min(1).max(100),

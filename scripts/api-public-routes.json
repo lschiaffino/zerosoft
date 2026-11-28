@@ -23,6 +23,7 @@
   "app/api/chat/unsubscribe/route.ts": "Chat widget: visitor identity",
   "app/api/chat/visitor/route.ts": "Chat widget: visitor identity",
   "app/api/chat/widget.js/route.ts": "embeddable script",
+  "app/api/crm/dashboards/schedules/unsubscribe/route.ts": "share link: signed unsubscribe token",
   "app/api/crm/forms/embed.js/route.ts": "embeddable script",
   "app/api/crm/media/upload/route.ts": "retired client upload: always 501, no data",
   "app/api/crm/voice/consent/route.ts": "webhook: verified signature or secret",
