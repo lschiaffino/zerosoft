@@ -1108,6 +1108,7 @@
     "own_number": "Ese es el número de esta misma línea.",
     "not_on_whatsapp": "Ese número no tiene WhatsApp. Revisalo, con el código de país.",
     "chat_no_access": "Esta línea ya tiene un chat con ese número y no tenés acceso. Pedíselo a un admin.",
+    "join_no_access": "La línea entró al grupo, pero no tenés acceso a ese chat. Pedíselo a un admin.",
     "history_rate_limited": "Ya pediste los mensajes de este chat hace un momento. Probá de nuevo en un minuto.",
     "history_failed": "Tu teléfono no respondió. Fijate que tenga internet y probá de nuevo.",
     "voice_too_short": "Grabá al menos un segundo para programarla."
@@ -2119,6 +2120,38 @@
         "film": "Película"
       }
     },
+    "brief": {
+      "title": "Hoy",
+      "dismiss": "Ocultar hasta mañana",
+      "hidden": "Oculto hasta mañana",
+      "undo": "Deshacer",
+      "dismissError": "No se pudo ocultar. Probá de nuevo.",
+      "restoreError": "No se pudo volver a mostrar. Probá de nuevo.",
+      "unnamed": "Chat",
+      "andMore": "{list} y {n} más",
+      "kind": {
+        "waiting": "{n, plural, one {chat espera tu respuesta} other {chats esperan tu respuesta}}",
+        "sla": "{n, plural, one {ticket cerca de su SLA} other {tickets cerca de su SLA}}",
+        "groups": "{n, plural, one {grupo sin asignar sin respuesta} other {grupos sin asignar sin respuesta}}",
+        "tickets": "{n, plural, one {ticket nuevo} other {tickets nuevos}}",
+        "tasks": "{n, plural, one {tarea para hoy} other {tareas para hoy}}",
+        "mentions": "{n, plural, one {mención en una nota} other {menciones en notas}}",
+        "reply": "{n, plural, one {chat por responder} other {chats por responder}}",
+        "reminders": "{n, plural, one {recordatorio vencido} other {recordatorios vencidos}}",
+        "unreadGroups": "{n, plural, one {grupo con mensajes sin leer} other {grupos con mensajes sin leer}}",
+        "groupMentions": "{n, plural, one {mención en un grupo} other {menciones en grupos}}"
+      },
+      "emailOn": "Te llega por email cada mañana. Cambiar",
+      "emailOff": "Recibirlo por email cada mañana",
+      "email": {
+        "subject": "Tu día en zerosoft",
+        "heading": "Hoy",
+        "intro": "Esto es lo que te espera.",
+        "open": "Abrir {app}",
+        "footer": "Te llega este email porque prendiste el resumen del día. Lo cambiás en Ajustes › Avisos.",
+        "unsubscribe": "Darte de baja de este email"
+      }
+    },
     "internal": {
       "tag": "Interno",
       "title": "Contactos internos",
@@ -2367,6 +2400,7 @@
         "not_connected": "Este número de WhatsApp no está conectado.",
         "groups_unsupported": "Este número no puede unirse a grupos (API de WhatsApp Cloud).",
         "rate_limited": "Demasiados intentos. Esperá un momento y probá de nuevo.",
+        "join_no_access": "La línea entró al grupo, pero no tenés acceso a ese chat. Pedíselo a un admin.",
         "failed": "No se pudo entrar al grupo. Probá de nuevo o abrilo en WhatsApp."
       }
     },
