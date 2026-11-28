@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { Link, useRouter } from '@/i18n/navigation';
 import { inboxListHref } from '@/lib/track-inbox-panel';
 import TrackIcon from './TrackIcon';
@@ -16,6 +17,10 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
   const ti = useTranslations('track.inbox.panel');
   const router = useRouter();
   const close = () => router.replace(inboxListHref(window.location.search), { scroll: false });
+  // El aviso abierto (n) y su ancla (pat): J/K entre avisos del mismo project cambian solo estos.
+  const sp = useSearchParams();
+  const notice = sp.get('n');
+  const anchorParam = sp.get('pat');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,8 +38,13 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
 
   // El ancla del aviso (?pat=comments): se baja el panel hasta ahí cuando el contenido llegó.
   useEffect(() => {
-    const anchor = new URLSearchParams(window.location.search).get('pat');
-    if (!anchor || !/^[a-z-]{1,40}$/.test(anchor)) return;
+    const anchor = anchorParam;
+    if (!anchor || !/^[a-z-]{1,40}$/.test(anchor)) {
+      // Otro aviso sin ancla: el panel vuelve arriba.
+      const pane = document.querySelector<HTMLElement>('.track-inbox-pane');
+      if (pane) pane.scrollTop = 0;
+      return;
+    }
     let tries = 0;
     const timer = window.setInterval(() => {
       const pane = document.querySelector<HTMLElement>('.track-inbox-pane');
@@ -52,7 +62,7 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [id]);
+  }, [id, notice, anchorParam]);
 
   const page = kind === 'project' ? `/app/track/projects/${id}` : `/app/track/initiatives/${id}`;
   return (

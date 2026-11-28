@@ -186,6 +186,47 @@ test('1280: el project y la iniciativa se abren al lado; Esc, la cruz y J/K', as
   await expect(pane(page).getByTestId('track-inbox-entity')).toHaveCount(0);
 });
 
+const paneScroll = (page: Page) => pane(page).evaluate((el) => el.scrollTop);
+
+test('J/K entre avisos del mismo project no vuelven a cargar el project del panel', async ({ page, request }) => {
+  const s = await seed(request);
+  // Bajo: los comentarios quedan fuera de la vista hasta que el panel baja.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await openInbox(page, s);
+  await row(page, s.notes.plan).locator('.track-inbox-link').click();
+  const plan = pane(page).getByTestId('tp-plan-page');
+  await expect(plan).toBeVisible();
+  // El panel bajó hasta los comentarios (Overview es más alto que el panel a esta altura).
+  await expect(pane(page).getByTestId('track-entity-comments')).toBeInViewport();
+  await expect.poll(() => paneScroll(page)).toBeGreaterThan(0);
+  // Una marca en el DOM del project y la cuenta de pedidos de su página: si se vuelve a montar, se pierden.
+  await plan.evaluate((el) => el.setAttribute('data-e2e-mounted', '1'));
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.url().includes(`/api/track/plans/${s.plan.id}?series=1`)) loads++;
+  });
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await row(page, s.notes.plan).locator('.track-inbox-link').focus();
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?.*ptab=updates`));
+  await expect(pane(page).getByTestId('tp-tab-updates')).toHaveAttribute('aria-selected', 'true');
+  await expect(plan).toHaveAttribute('data-e2e-mounted', '1');
+  // El update no tiene ancla: el panel vuelve arriba.
+  await expect.poll(() => paneScroll(page)).toBe(0);
+
+  // K: vuelve al comentario, en Overview y con el panel bajado hasta los comentarios, sin recargar.
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?(?=.*n=${s.notes.plan})(?!.*ptab=)`));
+  await expect(pane(page).getByTestId('tp-tab-overview')).toHaveAttribute('aria-selected', 'true');
+  // El ancla del aviso se vuelve a seguir sin volver a montar el panel: baja otra vez desde arriba.
+  await expect.poll(() => paneScroll(page)).toBeGreaterThan(0);
+  await expect(pane(page).getByTestId('track-entity-comments')).toBeInViewport();
+  await expect(plan).toHaveAttribute('data-e2e-mounted', '1');
+  expect(loads).toBe(0);
+  await shot(page, 'track-inbox-entity-jk-same-project-1280');
+});
+
 test('1366: el issue del panel muestra las propiedades arriba y "Clear" entra en un renglón', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1366, height: 820 });
