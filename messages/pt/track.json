@@ -1710,6 +1710,7 @@
       "dupAttachments": "{count, plural, one {# arquivo} other {# arquivos}}",
       "dupSubscribers": "{count, plural, one {# seguidor veio} other {# seguidores vieram}} para cá",
       "dupRequests": "{count, plural, one {# pedido de cliente veio} other {# pedidos de clientes vieram}} para cá",
+      "dupLinks": "{count, plural, one {# vínculo veio} other {# vínculos vieram}} para cá",
       "dupMergedHidden": "{user} marcou um issue de outro team como duplicado deste issue",
       "releaseAdded": "{user} adicionou este issue ao release {to}",
       "releaseRemoved": "{user} tirou este issue do release {from}",

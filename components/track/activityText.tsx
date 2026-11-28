@@ -223,6 +223,7 @@ export function describeActivity(
           n('attachments') ? tt('dupAttachments', { count: n('attachments') }) : '',
           n('subscribers') ? tt('dupSubscribers', { count: n('subscribers') }) : '',
           n('requests') ? tt('dupRequests', { count: n('requests') }) : '',
+          n('links') ? tt('dupLinks', { count: n('links') }) : '',
         ].filter(Boolean);
         if (!relatedIssueId) return tt('dupMergedHidden', { user: name });
         return (

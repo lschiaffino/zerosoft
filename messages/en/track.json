@@ -1710,6 +1710,7 @@
       "dupAttachments": "{count, plural, one {# file} other {# files}}",
       "dupSubscribers": "{count, plural, one {# subscriber} other {# subscribers}} moved here",
       "dupRequests": "{count, plural, one {# customer request} other {# customer requests}} moved here",
+      "dupLinks": "{count, plural, one {# link} other {# links}} moved here",
       "dupMergedHidden": "{user} marked an issue from another team as a duplicate of this issue",
       "releaseAdded": "{user} added this issue to release {to}",
       "releaseRemoved": "{user} removed this issue from release {from}",
