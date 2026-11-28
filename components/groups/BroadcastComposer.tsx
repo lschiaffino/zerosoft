@@ -102,8 +102,10 @@ export default function BroadcastComposer({
   // "@all" (o "@todos"): menciona a todos en cada grupo del envío (en un chat 1:1 la palabra no sale). Solo si la
   // línea lo puede mandar y hay algún grupo elegido.
   const allWord = mentionAllWord(locale);
-  const mentionAllOk = (number?.caps.mentionAll ?? false) && chosen.some((c) => c.kind === 'group');
-  const mentions = mentionAllOk && hasMentionAllToken(body) ? [{ phone: MENTION_ALL, label: allWord }] : undefined;
+  const canMentionAll = (number?.caps.mentionAll ?? false) && number?.provider !== 'sample';
+  const mentionAllOk = canMentionAll && chosen.some((c) => c.kind === 'group');
+  // Con la palabra en el texto va siempre (aunque después no quede ningún grupo): así en los 1:1 no sale.
+  const mentions = canMentionAll && hasMentionAllToken(body) ? [{ phone: MENTION_ALL, label: allWord }] : undefined;
   const pollPayload = content === 'poll' ? { question: poll.question, options: poll.options.map((o) => o.trim()).filter(Boolean), multi: poll.multi } : null;
 
   async function submit() {

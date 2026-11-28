@@ -37,11 +37,15 @@ export function hasMentionAllToken(text: string): boolean {
  */
 export function dropMentionAllToken(text: string): string {
   if (!hasMentionAllToken(text)) return text;
-  const all = new RegExp(TOKEN.source, 'giu');
-  // Sin la palabra y sin el espacio que la separaba: "Hola @all, mañana" queda "Hola, mañana".
-  const out = text.replace(all, (whole: string, before: string, _w: string, at: number, src: string) => {
+  // La palabra con la puntuación que la sigue ("@todos, …", "@all: …"), para sacarla entera al principio de un renglón.
+  const all = new RegExp(`${TOKEN.source}([ \\t]*[,:;])?`, 'giu');
+  const out = text.replace(all, (whole: string, before: string, _w: string, punct: string | undefined, at: number, src: string) => {
+    // Al principio del texto o de un renglón: sin la palabra ni su puntuación ("@todos, mañana" → "mañana").
+    if (before === '' || before === '\n') return before;
     const next = src[at + whole.length] ?? '';
-    return /[ \t]/.test(before) && (next === '' || /[\s,.;:!?)]/.test(next)) ? '' : before;
+    // En el medio, sin la palabra ni el espacio que la separaba ("Hola @all, mañana" → "Hola, mañana").
+    if (/[ \t]/.test(before) && (punct || next === '' || /[\s.!?)]/.test(next))) return punct ? punct.trim() : '';
+    return before + (punct ?? '');
   });
   return out
     .replace(/[ \t]{2,}/g, ' ')

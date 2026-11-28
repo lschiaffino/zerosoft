@@ -350,7 +350,7 @@ export async function runDueRecurring(now = new Date(), limit = 50): Promise<num
           r.id,
           r.poll,
           // Las menciones van a un único chat (cada grupo tiene otra gente); a varios, solo "@all".
-          alive.length === 1 ? (r.mentions ?? '') : JSON.stringify(onlyMentionAll(cleanWaMentionPicks(r.mentions))),
+          alive.length === 1 ? (r.mentions ?? '') : onlyMentionAll(cleanWaMentionPicks(r.mentions)).length ? JSON.stringify(onlyMentionAll(cleanWaMentionPicks(r.mentions))) : '',
         );
       for (const c of alive) {
         await db.prepare('INSERT OR IGNORE INTO groups_broadcast_recipients (id, broadcast_id, chat_id) VALUES (?, ?, ?)').run(randomUUID(), id, c.id);

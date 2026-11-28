@@ -245,6 +245,10 @@ describe('@all: lo que sale a WhatsApp', () => {
     expect(dropMentionAllToken('@todos reunión')).toBe('reunión');
     expect(dropMentionAllToken('escribí a ana@all.com')).toBe('escribí a ana@all.com');
     expect(dropMentionAllToken('línea 1 @all\nlínea 2')).toBe('línea 1\nlínea 2');
+    expect(dropMentionAllToken('@todos, mañana')).toBe('mañana');
+    expect(dropMentionAllToken('Hola\n@all: x')).toBe('Hola\nx');
+    expect(dropMentionAllToken('@todos\nReunión')).toBe('\nReunión');
+    expect(dropMentionAllToken('Hola @allison')).toBe('Hola @allison');
     expect(onlyMentionAll([{ phone: A }, { phone: MENTION_ALL }, { phone: MENTION_ALL }])).toEqual([{ phone: MENTION_ALL }]);
   });
 

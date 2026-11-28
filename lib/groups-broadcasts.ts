@@ -602,7 +602,7 @@ export async function processBroadcasts(
             const out =
               chat.kind === 'group' && b.media_kind !== 'voice'
                 ? applyWaMentionPicks(text, b.mentions)
-                : { body: onlyMentionAll(cleanWaMentionPicks(b.mentions)).length ? dropMentionAllToken(text) : text, mentions: [] };
+                : { body: (onlyMentionAll(cleanWaMentionPicks(b.mentions)).length && dropMentionAllToken(text).trim()) || text, mentions: [] };
             const msg = await sendMessage(b.user_id, b.created_by, chat.id, {
               replyToId: quoted ? b.reply_to_id : null,
               poll: parsePoll(b.poll),
