@@ -1,14 +1,18 @@
+import fs from 'fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 
 /**
  * CRM Dashboards: mandar un dashboard por email (Acciones › Enviar por email).
- * El owner programa uno mensual para otra persona, lo ve en la lista y lo
- * frena; quien solo mira lo programa para sí. El envío en sí (los números de
- * cada destinatario) lo prueban los tests unitarios con el mailer falso.
+ * El owner programa uno mensual para otra persona y lo ve en la lista; a
+ * 1280 el cron lo manda (email capturado, nunca real) y la persona se da de
+ * baja con el link del email; a 390 el owner lo frena. Quien solo mira lo
+ * programa para sí. Los números de cada destinatario los prueban los tests
+ * unitarios con el mailer falso.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
 const BASE = Number(process.env.E2E_PORT) || 3210;
+const CRON = { authorization: 'Bearer e2e-cron' };
 
 test.describe.configure({ timeout: 150_000 });
 
@@ -49,7 +53,7 @@ async function member(browser: Browser) {
   }
   await sql("UPDATE users SET onboarded_at = datetime('now'), active_team_id = ? WHERE id = ?", [team, id]);
   await sql("INSERT INTO team_members (team_id, user_id, role, apps) VALUES (?, ?, 'member', '[\"crm\"]')", [team, id]);
-  return { ctx, id };
+  return { ctx, id, email };
 }
 
 async function openEmailDialog(page: Page) {
@@ -66,7 +70,8 @@ for (const width of [1280, 390]) {
     const errors = watchErrors(page);
     await page.setViewportSize({ width, height: 900 });
     const other = await member(browser);
-    const created = await request.post('/api/crm/dashboards', { data: { name: `Emailed ${uid()}`, template: 'blank', visibility: 'everyone' } });
+    const name = `Emailed ${uid()}`;
+    const created = await request.post('/api/crm/dashboards', { data: { name, template: 'sales', visibility: 'everyone' } });
     expect(created.ok(), await created.text()).toBe(true);
     const d = (await created.json()) as { id: string };
 
@@ -89,8 +94,37 @@ for (const width of [1280, 390]) {
     await expect(dialog).toBeHidden();
     dialog = await openEmailDialog(page);
     await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(1);
-    await dialog.getByTestId('cdb-email-stop').click();
-    await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(0);
+    const scheduleId = (await (await saved).json()) as { id: string };
+    const file = process.env.E2E_MAIL_FILE;
+    if (width === 1280 && file) {
+      // Vencido: el cron de cada hora lo manda a la persona, con el link al dashboard y el de baja.
+      await sql("UPDATE crm_dashboard_schedules SET next_run_at = '2000-01-01T00:00:00.000Z' WHERE id = ?", [scheduleId.id]);
+      expect((await request.get('/api/cron/tick', { headers: CRON })).ok()).toBe(true);
+      const mail = fs.existsSync(file)
+        ? fs
+            .readFileSync(file, 'utf8')
+            .trim()
+            .split('\n')
+            .map((l) => JSON.parse(l) as { to: string; subject: string; text: string })
+            .find((m) => m.to === other.email && m.subject.includes(name))
+        : undefined;
+      expect(mail?.text).toContain(`/app/crm/dashboards?d=${d.id}`);
+      const unsub = /(\/en\/email\/unsubscribe\?t=\S+)/.exec(mail?.text ?? '')?.[1];
+      expect(unsub).toBeTruthy();
+      await page.keyboard.press('Escape');
+      // La baja: abrir el link no cambia nada; el botón la confirma y el envío (sin nadie más) desaparece.
+      const pu = await other.ctx.newPage();
+      await pu.goto(unsub!, { waitUntil: 'networkidle' });
+      const card = pu.getByTestId('email-unsubscribe');
+      await expect(card).toBeVisible();
+      await card.getByRole('button').click();
+      await expect(card.getByRole('status')).toBeVisible();
+      dialog = await openEmailDialog(page);
+      await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(0);
+    } else {
+      await dialog.getByTestId('cdb-email-stop').click();
+      await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(0);
+    }
     await page.keyboard.press('Escape');
 
     // Solo mirar: la otra persona se ve elegida a sí misma y nada más.
