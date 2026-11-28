@@ -3,7 +3,7 @@ import { addMember, createTeam } from '@/lib/teams';
 import { createIssue, createProject } from '@/lib/track-data';
 import { addProjectAccess, runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { createRelease, deleteRelease, updateRelease } from '@/lib/track-releases';
-import { projectLiveSignatures, projectSignature, workspaceLiveSignatures, workspaceSignature } from '@/lib/track-ux';
+import { projectLiveSignatures, projectReleaseSignature, projectSignature, workspaceLiveSignatures, workspaceSignature } from '@/lib/track-ux';
 import { groupDropTarget } from '@/lib/track-views';
 import { makeUser } from './helpers';
 
@@ -74,6 +74,7 @@ describe('Track: releases en vivo y como destino de arrastre', () => {
     expect((await as(guest.id)).rel).not.toBe(s2.guest.rel);
     // La del team trae su parte de releases aparte (la usan los selectores).
     expect((await projectLiveSignatures(open.id)).rel).toMatch(/^1\//);
+    expect(await projectReleaseSignature(open.id)).toBe((await projectLiveSignatures(open.id)).rel);
   });
 
   it('los grupos y columnas de release son destino de arrastre ("Sin release" incluido)', () => {

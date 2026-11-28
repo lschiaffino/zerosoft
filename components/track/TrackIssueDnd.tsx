@@ -25,7 +25,7 @@ import { openCommandMenu } from '@/lib/cmdk-context';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { branchNameFor } from '@/lib/track-branch';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
-import { releaseOptions } from './useReleases';
+import { invalidateReleases, releaseOptions, type ReleaseOption } from './useReleases';
 
 export const ISSUES_DRAG_TYPE = 'application/x-track-issues';
 const ROW = '[data-issue-row][data-issue-key]';
@@ -103,9 +103,16 @@ function moveIssue(id: string, teamId: string, identifier?: string) {
     .then((r) => json<IssueSnapshot & { droppedLabels?: string[] }>(r));
 }
 
-/** Team de un release (de la lista que ya cargaron los selectores); null si quien mira no lo ve. */
+/**
+ * Team de un release (de la lista que ya cargaron los selectores); null si quien mira no lo ve. Si no
+ * está (alguien lo acaba de crear), la lista se vuelve a pedir una vez.
+ */
 async function releaseTeamOf(releaseId: string): Promise<string | null> {
-  return (await releaseOptions()).find((r) => r.id === releaseId)?.project_id ?? null;
+  const find = (rows: ReleaseOption[]) => rows.find((r) => r.id === releaseId)?.project_id ?? null;
+  const hit = find(await releaseOptions());
+  if (hit) return hit;
+  invalidateReleases();
+  return find(await releaseOptions());
 }
 
 function changed() {
@@ -206,13 +213,15 @@ export default function TrackIssueDnd() {
         const relFor = (b: IssueSnapshot | undefined) =>
           relNext === undefined || !b || (b.release_id ?? null) === relNext || (relNext && b.project_id !== relTeam) ? {} : { releaseId: relNext };
         const byId = new Map(before.map((b) => [b.id, b]));
+        const skipped = relNext ? before.some((b) => (b.release_id ?? null) !== relNext && b.project_id !== relTeam) : false;
         await Promise.all(
           patches.map(([id, subOrder]) =>
             patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}), ...(ids.includes(id) ? relFor(byId.get(id)) : {}) }),
           ),
         );
         changed();
-        pushUndo(one ? t('reordered', { id: one }) : t('updatedMany', { count: before.length }), async () => {
+        const moved = one ? t('reordered', { id: one }) : t('updatedMany', { count: before.length });
+        pushUndo(skipped ? `${moved} ${t('releaseOtherTeam')}` : moved, async () => {
           await Promise.all(
             before.map((b) =>
               patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id, ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}) }),
@@ -237,11 +246,17 @@ export default function TrackIssueDnd() {
       const next = value === 'none' ? null : value;
       // Un release es de un team: los issues de otros teams no entran (el servidor tampoco los acepta).
       const releaseTeam = kind === 'release' && next ? await releaseTeamOf(next) : null;
-      if (kind === 'release' && next && !releaseTeam) return;
+      if (kind === 'release' && next && !releaseTeam) {
+        pushNotice(t('updateFailed'));
+        return;
+      }
       const wanted = before.filter((b) => f[1](b) !== next);
       const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
-      if (wanted.length > todo.length) pushNotice(t('releaseOtherTeam'));
-      if (!todo.length) return;
+      const skipped = wanted.length > todo.length;
+      if (!todo.length) {
+        if (skipped) pushNotice(t('releaseOtherTeam'));
+        return;
+      }
       const results = await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
       changed();
       // Lo que el servidor rechazó no cuenta en el aviso ni en Deshacer.
@@ -256,9 +271,9 @@ export default function TrackIssueDnd() {
           ? done.length === 1
             ? t('addedToProject', { id: done[0].identifier, name })
             : t('addedManyToProject', { count: done.length, name })
-          : done.length === 1
-            ? t('updatedOne', { id: done[0].identifier })
-            : t('updatedMany', { count: done.length });
+          : (done.length === 1 ? t('updatedOne', { id: done[0].identifier }) : t('updatedMany', { count: done.length })) +
+            // El aviso va en el mismo toast: uno aparte quedaría tapado por el de Deshacer.
+            (skipped ? ` ${t('releaseOtherTeam')}` : '');
       pushUndo(
         label,
         async () => {

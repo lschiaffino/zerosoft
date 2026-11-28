@@ -79,15 +79,26 @@ export default function ReleasesPage({
     setRows(((await res.json()) as { rows: TrackReleaseWithProgress[] }).rows);
   }, [t]);
 
+  // El sondeo y el aviso de releases llegan juntos cuando cambia un release: una sola recarga.
+  const queued = useRef(false);
+  const reloadSoon = useCallback(() => {
+    if (queued.current) return;
+    queued.current = true;
+    window.setTimeout(() => {
+      queued.current = false;
+      void reload();
+    }, 0);
+  }, [reload]);
+
   // Cambios de otros (un release nuevo, renombrado, issues que se cierran): la lista se pone al día sola.
   // syncOnStart: lo que cambió entre el render del servidor y el primer sondeo también se trae.
-  useTrackLive({ workspace: true }, () => void reload(), { syncOnStart: true });
+  useTrackLive({ workspace: true }, reloadSoon, { syncOnStart: true });
   // Cambios desde otra pestaña de la app (la página de un release, ⌘K): la lista se pone al día.
   useEffect(() => {
-    const on = () => void reload();
+    const on = () => reloadSoon();
     window.addEventListener(TRACK_RELEASES_CHANGED, on);
     return () => window.removeEventListener(TRACK_RELEASES_CHANGED, on);
-  }, [reload]);
+  }, [reloadSoon]);
 
   // ?new=1 (⌘K › New release) abre el alta, también estando ya en esta página, y se consume:
   // recargar no la vuelve a abrir.

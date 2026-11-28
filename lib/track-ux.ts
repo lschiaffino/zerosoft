@@ -269,6 +269,14 @@ export async function projectLiveSignatures(projectId: string): Promise<{ sig: s
  * teams privados ajenos ni, para un invitado, los teams que no le tocan).
  * Va como hash: los totales y las fechas de lo que no ve no salen.
  */
+/** Solo la parte de releases del team (para el issue abierto: sus selectores de release). */
+export async function projectReleaseSignature(projectId: string): Promise<string> {
+  const row = (await getDb()
+    .prepare(`SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') AS r FROM track_releases WHERE project_id = ?`)
+    .get(projectId)) as { r: string | null };
+  return row.r ?? '';
+}
+
 export async function workspaceSignature(teamId: string | null, ownerId: string): Promise<string> {
   return (await workspaceLiveSignatures(teamId, ownerId)).sig;
 }

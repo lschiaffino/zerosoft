@@ -22,7 +22,11 @@ export function releaseOptions(): Promise<ReleaseOption[]> {
   if (!cache) {
     loadedAt = Date.now();
     cache = fetch('/api/track/releases?options=1')
-      .then((r) => (r.ok ? (r.json() as Promise<{ rows: ReleaseOption[] }>) : { rows: [] }))
+      .then((r) => {
+        // Un error no queda guardado: la próxima vez se vuelve a pedir.
+        if (!r.ok) cache = null;
+        return r.ok ? (r.json() as Promise<{ rows: ReleaseOption[] }>) : { rows: [] };
+      })
       .then((d) => d.rows)
       .catch(() => {
         cache = null;
@@ -30,6 +34,11 @@ export function releaseOptions(): Promise<ReleaseOption[]> {
       });
   }
   return cache;
+}
+
+/** La próxima lectura vuelve a pedir la lista (sin avisar a los selectores). */
+export function invalidateReleases() {
+  cache = null;
 }
 
 /** Avisa que los releases cambiaron (crear, renombrar, borrar, o el sondeo vio cambios de otros): los selectores se recargan. */

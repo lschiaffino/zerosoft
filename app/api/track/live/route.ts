@@ -7,6 +7,7 @@ import {
   leavePresence,
   listPresence,
   projectLiveSignatures,
+  projectReleaseSignature,
   touchPresence,
   workspaceLiveSignatures,
 } from '@/lib/track-ux';
@@ -48,8 +49,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (present) await touchPresence(issueId, me);
-    const [sig, viewers, team] = await Promise.all([issueSignature(issueId), listPresence(issueId, me), projectLiveSignatures(found.issue.project_id)]);
-    return NextResponse.json({ sig, viewers, rel: team.rel });
+    const [sig, viewers, rel] = await Promise.all([issueSignature(issueId), listPresence(issueId, me), projectReleaseSignature(found.issue.project_id)]);
+    return NextResponse.json({ sig, viewers, rel });
   }
   if (projectId) {
     const project = await getProject(projectId);
