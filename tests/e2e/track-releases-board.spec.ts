@@ -49,7 +49,6 @@ test('tablero por release: arrastrar una tarjeta a la columna del release, ⌘Z 
   await page.goto(`/en/app/track/team/${s.team}?group=release&view=board`, { waitUntil: 'networkidle' });
   const column = page.locator(`[data-track-drop="release:${s.release}"]`);
   await expect(column).toBeVisible();
-  await expect(column).toHaveAttribute('data-track-drop-team', s.team);
   await page.locator(`.track-board-card[data-issue-key="${s.a.id}"]`).dragTo(column);
   await expect.poll(() => releaseOf(request, s.a.id)).toBe(s.release);
   await expect(column.locator(`.track-board-card[data-issue-key="${s.a.id}"]`)).toBeVisible();
@@ -57,6 +56,42 @@ test('tablero por release: arrastrar una tarjeta a la columna del release, ⌘Z 
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => releaseOf(request, s.a.id)).toBeNull();
+});
+
+test('Issues de dos teams: al release solo entra el de su team; "No release" lo saca y ⌘Z lo devuelve', async ({ page, request }) => {
+  const s = await seed(request);
+  const other = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `RelC ${s.tag}` } }));
+  const c = await ok<Issue>(request.post(`/api/track/projects/${other.id}/issues`, { data: { title: `Other team ${s.tag}` } }));
+  // Una vista de Issues (todo el workspace) con solo los de esta prueba, en tablero por release.
+  const view = await ok<{ id: string }>(
+    request.post('/api/track/list-views', {
+      data: { key: 'workspace-issues', name: `Releases ${s.tag}`, viewType: 'board', sort: 'newest', filters: { q: s.tag, groupBy: 'release' } },
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/issues?savedView=${view.id}`, { waitUntil: 'networkidle' });
+  const card = (id: string) => page.locator(`.track-board-card[data-issue-key="${id}"]`);
+  const column = page.locator(`[data-track-drop="release:${s.release}"]`);
+  await expect(column).toBeVisible();
+  await expect(card(c.id)).toBeVisible();
+
+  // Selección de los dos teams, soltada en el release: entra el del team, el otro queda (con un aviso).
+  await card(s.a.id).click({ modifiers: ['ControlOrMeta'] });
+  await card(c.id).click({ modifiers: ['ControlOrMeta'] });
+  await expect(page.locator('.track-board-card.is-selected')).toHaveCount(2);
+  await card(s.a.id).dragTo(column);
+  await expect.poll(() => releaseOf(request, s.a.id)).toBe(s.release);
+  expect(await releaseOf(request, c.id)).toBeNull();
+  await shot(page, 'track-releases-board-two-teams-1280');
+
+  // "No release" lo saca; ⌘Z lo devuelve.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.track-board-card.is-selected')).toHaveCount(0);
+  await card(s.inside.id).dragTo(page.locator('[data-track-drop="release:none"]'));
+  await expect.poll(() => releaseOf(request, s.inside.id)).toBeNull();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => releaseOf(request, s.inside.id)).toBe(s.release);
 });
 
 test('lista: la barra de selección tiene Release y suma los seleccionados', async ({ page, request }) => {
@@ -78,7 +113,9 @@ test('lista: la barra de selección tiene Release y suma los seleccionados', asy
 test('la lista de releases se pone al día sola cuando otro crea uno', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1280, height: 800 });
+  const firstPoll = page.waitForResponse((r) => r.url().endsWith('/api/track/live'));
   await page.goto('/en/app/track/releases', { waitUntil: 'networkidle' });
+  await firstPoll;
   await expect(page.getByTestId('track-release-row').filter({ hasText: `Spring ${s.tag}` })).toHaveCount(1);
   // Otro crea uno (la API, sin tocar la página): aparece sin recargar.
   await ok(request.post('/api/track/releases', { data: { projectId: s.team, name: `Summer ${s.tag}` } }));

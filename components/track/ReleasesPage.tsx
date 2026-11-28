@@ -80,7 +80,8 @@ export default function ReleasesPage({
   }, [t]);
 
   // Cambios de otros (un release nuevo, renombrado, issues que se cierran): la lista se pone al día sola.
-  useTrackLive({ workspace: true }, () => void reload());
+  // syncOnStart: lo que cambió entre el render del servidor y el primer sondeo también se trae.
+  useTrackLive({ workspace: true }, () => void reload(), { syncOnStart: true });
   // Cambios desde otra pestaña de la app (la página de un release, ⌘K): la lista se pone al día.
   useEffect(() => {
     const on = () => void reload();

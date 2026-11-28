@@ -2040,6 +2040,8 @@
     "updatedOne": "Updated {id}.",
     "updatedMany": "Updated {count} issues.",
     "reordered": "Moved {id}.",
+    "releaseOtherTeam": "Only issues of the release’s team can join it.",
+    "updateFailed": "Could not update the issues.",
     "menu": {
       "label": "Issue actions",
       "status": "Status",

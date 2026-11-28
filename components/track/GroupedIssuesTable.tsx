@@ -244,7 +244,6 @@ export default function GroupedIssuesTable({
             data-group-key={g.key}
             // Soltar issues arrastrados en el grupo cambia esa propiedad (TrackIssueDnd), como Linear.
             data-track-drop={groupDropTarget(groupBy, g.key, !!statusByName)}
-            data-track-drop-team={groupBy === "release" && g.key ? g.issues[0]?.project_id : undefined}
           >
             <h2 className="track-mytasks-title track-group-title">
               <GroupReorderControls

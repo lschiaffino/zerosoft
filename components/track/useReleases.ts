@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { TRACK_LIVE_CHANGED, TRACK_RELEASES_CHANGED } from './trackEvents';
+import { TRACK_RELEASES_CHANGED } from './trackEvents';
 
 /** Lo que los selectores necesitan de un release (lib/track-releases). */
 export interface ReleaseOption {
@@ -15,9 +15,12 @@ export interface ReleaseOption {
 
 // Una sola carga por página para todos los que la piden (sidebar del issue, ⌘K, filtros).
 let cache: Promise<ReleaseOption[]> | null = null;
+let loadedAt = 0;
 
-function load(): Promise<ReleaseOption[]> {
+/** Los releases que la persona ve (una sola carga compartida); también para quien no es un componente. */
+export function releaseOptions(): Promise<ReleaseOption[]> {
   if (!cache) {
+    loadedAt = Date.now();
     cache = fetch('/api/track/releases?options=1')
       .then((r) => (r.ok ? (r.json() as Promise<{ rows: ReleaseOption[] }>) : { rows: [] }))
       .then((d) => d.rows)
@@ -29,7 +32,7 @@ function load(): Promise<ReleaseOption[]> {
   return cache;
 }
 
-/** Avisa que los releases cambiaron (crear, renombrar, borrar): los selectores se recargan. */
+/** Avisa que los releases cambiaron (crear, renombrar, borrar, o el sondeo vio cambios de otros): los selectores se recargan. */
 export function releasesChanged() {
   cache = null;
   window.dispatchEvent(new Event(TRACK_RELEASES_CHANGED));
@@ -46,26 +49,20 @@ export function useReleases(enabled = true): ReleaseOption[] {
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    const run = () => void load().then((r) => alive && setRows(r));
+    const run = () => void releaseOptions().then((r) => alive && setRows(r));
     run();
-    // Releases de otros (un compañero creó uno): se vuelven a pedir al volver a la pestaña.
+    // Releases de otros (un compañero creó uno): se vuelven a pedir al volver a la pestaña, una vez para todos.
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      cache = null;
+      if (Date.now() - loadedAt > 2000) cache = null;
       run();
     };
-    // Cambios de otros que vio el sondeo de la página (la firma incluye los releases del team).
-    const onLive = () => {
-      cache = null;
-      run();
-    };
+    // releasesChanged(): de esta pestaña o del sondeo (/api/track/live trae la firma de los releases).
     window.addEventListener(TRACK_RELEASES_CHANGED, run);
-    window.addEventListener(TRACK_LIVE_CHANGED, onLive);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
       window.removeEventListener(TRACK_RELEASES_CHANGED, run);
-      window.removeEventListener(TRACK_LIVE_CHANGED, onLive);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [enabled]);

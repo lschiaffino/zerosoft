@@ -6,9 +6,9 @@ import {
   issueSignature,
   leavePresence,
   listPresence,
-  projectSignature,
+  projectLiveSignatures,
   touchPresence,
-  workspaceSignature,
+  workspaceLiveSignatures,
 } from '@/lib/track-ux';
 import { invalidBody, notFound, unauthorized } from '@/lib/track-http';
 
@@ -26,8 +26,9 @@ const liveSchema = z.object({
 
 /**
  * Sondeo de cambios (sin websockets): devuelve una firma que cambia cuando
- * alguien crea, edita o borra algo. Con `issueId` además registra y devuelve
- * quién más tiene el issue abierto.
+ * alguien crea, edita o borra algo, y `rel`, la de los releases del team (o
+ * del workspace) que se ven, para los selectores de release. Con `issueId`
+ * además registra y devuelve quién más tiene el issue abierto.
  */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -47,14 +48,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
     if (present) await touchPresence(issueId, me);
-    const [sig, viewers] = await Promise.all([issueSignature(issueId), listPresence(issueId, me)]);
-    return NextResponse.json({ sig, viewers });
+    const [sig, viewers, team] = await Promise.all([issueSignature(issueId), listPresence(issueId, me), projectLiveSignatures(found.issue.project_id)]);
+    return NextResponse.json({ sig, viewers, rel: team.rel });
   }
   if (projectId) {
     const project = await getProject(projectId);
     if (!project || !(await canAccessTrackProject(project, teamId, user.id))) return notFound();
-    return NextResponse.json({ sig: await projectSignature(projectId) });
+    return NextResponse.json(await projectLiveSignatures(projectId));
   }
-  if (workspace) return NextResponse.json({ sig: await workspaceSignature(teamId, user.id) });
+  if (workspace) return NextResponse.json(await workspaceLiveSignatures(teamId, user.id));
   return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
 }

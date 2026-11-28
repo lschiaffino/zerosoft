@@ -10,7 +10,8 @@
  * - Destinos: data-track-drop="team:<id>" (mover de team: identificador nuevo,
  *   el viejo sigue resolviendo, estado equivalente, sin cycle ni labels del
  *   team anterior), "plan:<id>" (project), "status:", "priority:", "cycle:",
- *   "assignee:", "planMilestone:" (grupos de la lista) y, con orden Manual, otra fila (reordenar).
+ *   "assignee:", "planMilestone:", "release:" (grupos de la lista; a un release solo
+ *   entran los issues de su team) y, con orden Manual, otra fila (reordenar).
  * - Cada cambio deja Deshacer en el toast (y ⌘Z). Mover de team deshace con el
  *   mismo identificador de antes.
  * - Auto-scroll cerca de los bordes; un team cerrado del sidebar se abre si se
@@ -24,6 +25,7 @@ import { openCommandMenu } from '@/lib/cmdk-context';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
 import { branchNameFor } from '@/lib/track-branch';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
+import { releaseOptions } from './useReleases';
 
 export const ISSUES_DRAG_TYPE = 'application/x-track-issues';
 const ROW = '[data-issue-row][data-issue-key]';
@@ -99,6 +101,11 @@ function moveIssue(id: string, teamId: string, identifier?: string) {
   })
     .catch(() => null)
     .then((r) => json<IssueSnapshot & { droppedLabels?: string[] }>(r));
+}
+
+/** Team de un release (de la lista que ya cargaron los selectores); null si quien mira no lo ve. */
+async function releaseTeamOf(releaseId: string): Promise<string | null> {
+  return (await releaseOptions()).find((r) => r.id === releaseId)?.project_id ?? null;
 }
 
 function changed() {
@@ -191,12 +198,26 @@ export default function TrackIssueDnd() {
         const lo = prev ?? (next !== null ? next - 1024 * (ids.length + 1) : 0);
         const hi = next ?? lo + 1024 * (ids.length + 1);
         before.forEach((b, i) => patches.push([b.id, lo + ((hi - lo) * (i + 1)) / (before.length + 1)]));
-        // Soltar sobre una fila de otro grupo de status también cambia el status, como Linear.
+        // Soltar sobre una fila de otro grupo de status (o de release) también cambia ese valor, como Linear.
         const group = row?.closest<HTMLElement>('[data-track-drop^="status:"]')?.dataset.trackDrop?.slice(7);
-        await Promise.all(patches.map(([id, subOrder]) => patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}) })));
+        const relDrop = row?.closest<HTMLElement>('[data-track-drop^="release:"]')?.dataset.trackDrop?.slice(8);
+        const relNext = relDrop === undefined ? undefined : relDrop === 'none' ? null : relDrop;
+        const relTeam = relNext ? await releaseTeamOf(relNext) : null;
+        const relFor = (b: IssueSnapshot | undefined) =>
+          relNext === undefined || !b || (b.release_id ?? null) === relNext || (relNext && b.project_id !== relTeam) ? {} : { releaseId: relNext };
+        const byId = new Map(before.map((b) => [b.id, b]));
+        await Promise.all(
+          patches.map(([id, subOrder]) =>
+            patchIssue(id, { subOrder, ...(group && ids.includes(id) ? { statusId: group } : {}), ...(ids.includes(id) ? relFor(byId.get(id)) : {}) }),
+          ),
+        );
         changed();
         pushUndo(one ? t('reordered', { id: one }) : t('updatedMany', { count: before.length }), async () => {
-          await Promise.all(before.map((b) => patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id })));
+          await Promise.all(
+            before.map((b) =>
+              patchIssue(b.id, { subOrder: b.sub_order ?? null, statusId: b.status_id, ...(relDrop !== undefined ? { releaseId: b.release_id ?? null } : {}) }),
+            ),
+          );
           changed();
         });
         return;
@@ -215,29 +236,37 @@ export default function TrackIssueDnd() {
       if (!f) return;
       const next = value === 'none' ? null : value;
       // Un release es de un team: los issues de otros teams no entran (el servidor tampoco los acepta).
-      const releaseTeam =
-        kind === 'release' && next ? document.querySelector<HTMLElement>(`[data-track-drop="release:${CSS.escape(value)}"]`)?.dataset.trackDropTeam : undefined;
-      const todo = before.filter((b) => f[1](b) !== next && (!releaseTeam || b.project_id === releaseTeam));
+      const releaseTeam = kind === 'release' && next ? await releaseTeamOf(next) : null;
+      if (kind === 'release' && next && !releaseTeam) return;
+      const wanted = before.filter((b) => f[1](b) !== next);
+      const todo = wanted.filter((b) => !releaseTeam || b.project_id === releaseTeam);
+      if (wanted.length > todo.length) pushNotice(t('releaseOtherTeam'));
       if (!todo.length) return;
-      await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
+      const results = await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
       changed();
+      // Lo que el servidor rechazó no cuenta en el aviso ni en Deshacer.
+      const done = todo.filter((_, i) => results[i]);
+      if (!done.length) {
+        pushNotice(t('updateFailed'));
+        return;
+      }
       const name = kind === 'plan' ? (document.querySelector<HTMLElement>(`[data-track-drop="plan:${CSS.escape(value)}"]`)?.dataset.trackDropName ?? '') : '';
       const label =
         kind === 'plan'
-          ? todo.length === 1
-            ? t('addedToProject', { id: todo[0].identifier, name })
-            : t('addedManyToProject', { count: todo.length, name })
-          : todo.length === 1
-            ? t('updatedOne', { id: todo[0].identifier })
-            : t('updatedMany', { count: todo.length });
+          ? done.length === 1
+            ? t('addedToProject', { id: done[0].identifier, name })
+            : t('addedManyToProject', { count: done.length, name })
+          : done.length === 1
+            ? t('updatedOne', { id: done[0].identifier })
+            : t('updatedMany', { count: done.length });
       pushUndo(
         label,
         async () => {
-          await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: f[1](b) })));
+          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: f[1](b) })));
           changed();
         },
         async () => {
-          await Promise.all(todo.map((b) => patchIssue(b.id, { [f[0]]: next })));
+          await Promise.all(done.map((b) => patchIssue(b.id, { [f[0]]: next })));
           changed();
         },
       );

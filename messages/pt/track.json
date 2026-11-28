@@ -2040,6 +2040,8 @@
     "updatedOne": "{id} atualizado.",
     "updatedMany": "{count} issues atualizados.",
     "reordered": "{id} movido.",
+    "releaseOtherTeam": "Só os issues do team do release podem entrar nele.",
+    "updateFailed": "Não foi possível atualizar os issues.",
     "menu": {
       "label": "Ações do issue",
       "status": "Status",

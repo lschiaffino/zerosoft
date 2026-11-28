@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { TRACK_LIVE_CHANGED } from './trackEvents';
+import { releasesChanged } from './useReleases';
 
 /** Cada cuánto se sondea con la pestaña visible (sin websockets en el stack). */
 export const LIVE_INTERVAL_MS = 4000;
@@ -38,6 +38,8 @@ export function useTrackLive(
     const body = JSON.parse(key) as Record<string, unknown>;
     const isIssue = 'issueId' in body;
     let last: string | null = null;
+    // Firma de los releases (del team o del workspace): si cambia, los selectores de release se recargan una vez.
+    let lastRel: string | null = null;
     let alive = true;
     let busy = false;
 
@@ -51,14 +53,12 @@ export function useTrackLive(
           body: JSON.stringify(isIssue ? { ...body, present: true } : body),
         });
         if (!res.ok || !alive) return;
-        const data = (await res.json()) as { sig: string; viewers?: LiveViewer[] };
+        const data = (await res.json()) as { sig: string; rel?: string; viewers?: LiveViewer[] };
         if (data.viewers) setViewers(data.viewers);
-        if ((last !== null && data.sig !== last) || (last === null && syncOnStart)) {
-          onChangeRef.current();
-          // Otros que dependen de lo mismo sin sondear por su cuenta (los selectores de releases).
-          if (last !== null) window.dispatchEvent(new Event(TRACK_LIVE_CHANGED));
-        }
+        if ((last !== null && data.sig !== last) || (last === null && syncOnStart)) onChangeRef.current();
+        if (data.rel !== undefined && lastRel !== null && data.rel !== lastRel) releasesChanged();
         last = data.sig;
+        lastRel = data.rel ?? null;
       } catch {
         // Sin red: se reintenta en el próximo tick.
       } finally {

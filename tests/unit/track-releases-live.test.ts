@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createTeam } from '@/lib/teams';
-import { createProject } from '@/lib/track-data';
+import { addMember, createTeam } from '@/lib/teams';
+import { createIssue, createProject } from '@/lib/track-data';
+import { addProjectAccess, runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { createRelease, deleteRelease, updateRelease } from '@/lib/track-releases';
-import { projectSignature, workspaceSignature } from '@/lib/track-ux';
+import { projectLiveSignatures, projectSignature, workspaceLiveSignatures, workspaceSignature } from '@/lib/track-ux';
 import { groupDropTarget } from '@/lib/track-views';
 import { makeUser } from './helpers';
 
@@ -32,6 +33,47 @@ describe('Track: releases en vivo y como destino de arrastre', () => {
     // Otro workspace no se entera de nada de esto.
     await createRelease(theirs.id, other.id, { name: 'Theirs 1' });
     expect((await sigs())[1]).toBe(s3[1]);
+  });
+
+  it('privacidad: lo de un team privado no mueve la firma del workspace de quien no lo ve (miembro sin acceso, invitado)', async () => {
+    const owner = await makeUser('rl-pown');
+    const member = await makeUser('rl-pmem');
+    const insider = await makeUser('rl-pins');
+    const guest = await makeUser('rl-pgst');
+    const team = await createTeam(owner.id, 'Acme');
+    for (const u of [member, insider, guest]) await addMember(team.id, u.id);
+    const open = await createProject(owner.id, team.id, { name: 'Open', slug: `ro-${crypto.randomUUID().slice(0, 6)}` });
+    const secret = await createProject(owner.id, team.id, { name: 'Secret', slug: `rs-${crypto.randomUUID().slice(0, 6)}` });
+    const other = await createProject(owner.id, team.id, { name: 'Other', slug: `rx-${crypto.randomUUID().slice(0, 6)}` });
+    await setProjectVisibility(secret.id, 'private', owner.id);
+    await addProjectAccess(secret.id, insider.id, owner.id);
+    await setGuest(team.id, guest.email, [open.id], owner.id);
+    const as = (who: string) => runAsTrackViewer(who, () => workspaceLiveSignatures(team.id, owner.id), 'app');
+    const all = async () => ({ member: await as(member.id), insider: await as(insider.id), guest: await as(guest.id), owner: await as(owner.id) });
+    const s0 = await all();
+    // La firma va como hash: ni el total ni la fecha de nada salen tal cual.
+    expect(s0.member.sig).not.toMatch(/:/);
+    expect(s0.member.rel).not.toMatch(/\//);
+
+    // Un release y un issue en el team privado: solo lo notan quien está adentro y el owner.
+    await createRelease(secret.id, owner.id, { name: 'Hidden' });
+    await createIssue(secret.id, owner.id, { title: 'Hidden issue' }, { source: 'app' });
+    const s1 = await all();
+    expect(s1.member).toEqual(s0.member);
+    expect(s1.guest).toEqual(s0.guest);
+    expect(s1.insider.rel).not.toBe(s0.insider.rel);
+    expect(s1.owner.sig).not.toBe(s0.owner.sig);
+
+    // Un team abierto que el invitado no tiene: el miembro lo nota, el invitado no.
+    await createRelease(other.id, owner.id, { name: 'Other 1' });
+    const s2 = await all();
+    expect(s2.guest).toEqual(s1.guest);
+    expect(s2.member.rel).not.toBe(s1.member.rel);
+    // Y el de su team, sí.
+    await createRelease(open.id, owner.id, { name: 'Open 1' });
+    expect((await as(guest.id)).rel).not.toBe(s2.guest.rel);
+    // La del team trae su parte de releases aparte (la usan los selectores).
+    expect((await projectLiveSignatures(open.id)).rel).toMatch(/^1\//);
   });
 
   it('los grupos y columnas de release son destino de arrastre ("Sin release" incluido)', () => {

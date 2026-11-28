@@ -211,7 +211,6 @@ export default function IssuesBoard({
             key={colKey || 'none'}
             className={`track-board-column${isOver && !isSource ? ' is-drop-target' : ''}${reorder.itemClass(colKey)}`}
             data-track-drop={drop}
-            data-track-drop-team={groupBy === 'release' && colKey ? colIssues[0]?.project_id : undefined}
             data-testid="track-board-column"
             data-group-key={colKey}
             onDragOver={ownDrop ? (e) => onColumnDragOver(e, colKey) : undefined}

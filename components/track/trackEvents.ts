@@ -11,6 +11,3 @@ export const TRACK_ISSUES_CHANGED = 'zs:track-issues-changed';
 
 /** Releases creados, renombrados o borrados: selectores y listas de releases se recargan. */
 export const TRACK_RELEASES_CHANGED = 'zs:track-releases-changed';
-
-/** El sondeo en vivo (useTrackLive) vio cambios de otros: selectores sin sondeo propio se ponen al día. */
-export const TRACK_LIVE_CHANGED = 'zs:track-live-changed';
