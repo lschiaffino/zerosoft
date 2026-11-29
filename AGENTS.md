@@ -29,7 +29,8 @@ the person who opens the pull request must understand and test the change.
 - Crons: `app/api/cron/minute` (every minute), `app/api/cron/tick` (hourly),
   `app/api/cron/robots` (every 5 minutes), `app/api/cron/send-render` (every
   minute), `app/api/cron/calls` (every minute: Calls scheduling, the recording
-  bot and transcription).
+  bot and transcription), `app/api/cron/cost-report` (11:30 and 17:30 UTC:
+  the daily Vercel cost email, `lib/vercel-cost-report.ts`).
 - Separate services: `services/calls-bot/` (the Calls meeting bot, Docker on
   Railway; protocol in `docs/calls-bot.md`). Not part of the Next.js build.
 - Enterprise code: `ee/`. Do not edit it in outside contributions.
