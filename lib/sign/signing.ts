@@ -155,7 +155,11 @@ export async function sendOtp(r: Resolved, meta: Meta): Promise<{ to: string }> 
   const expires = new Date(Date.now() + OTP_TTL_MS).toISOString();
   await getDb().prepare('UPDATE sign_recipients SET otp_hash = ?, otp_expires_at = ?, otp_attempts = 0 WHERE id = ?').run(hashOtp(r.recipient.id, code), expires, r.recipient.id);
   const locale = signLocale(r.env.locale);
-  await emailTo(r.env, r.recipient.email, 'otpSubject', [signCopy(locale, 'otpLine', { code })], { title: r.env.title });
+  // Si el email no salió, se dice (no "te mandamos el código"). El código queda guardado: si el envío se cortó
+  // por tiempo y llega igual, sirve.
+  if (!(await emailTo(r.env, r.recipient.email, 'otpSubject', [signCopy(locale, 'otpLine', { code })], { title: r.env.title }))) {
+    throw new SignError('otp_email_failed', 502);
+  }
   await addEvent(r.env.id, 'otp_sent', { recipientId: r.recipient.id, ip: meta.ip, ua: meta.ua });
   return { to: maskEmail(r.recipient.email) };
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import FormSection from '@/components/ui/FormSection';
@@ -24,8 +25,9 @@ type Usage = Record<OptionProperty, Record<string, number>>;
 export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: { initial: OptionSets; usage: Usage; canEdit: boolean }) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [sets, setSets] = useState(initial);
-  const [usage, setUsage] = useState(initialUsage);
+  // Otro admin cambia algo: la página se recarga sola (en vivo) y la lista toma lo nuevo.
+  const [sets, setSets] = useSyncedState(initial);
+  const [usage, setUsage] = useSyncedState(initialUsage);
   const [drafts, setDrafts] = useState<Record<OptionProperty, string>>({ lifecycle: '', leadStatus: '', dealType: '', priority: '', source: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

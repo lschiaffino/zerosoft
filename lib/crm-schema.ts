@@ -18,6 +18,7 @@ import {
 import { TASK_REPEATS } from './crm-task-repeat';
 import { MAX_OPTION_LABEL, OPTION_PROPERTIES, OPTION_VALUE_RE } from './crm-property-options-shared';
 import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared';
+import { cleanTimeZone } from './crm-contact-props';
 import { TASK_PRIORITIES } from './tasks-shared';
 
 // ---------- Primitivas compartidas ----------
@@ -93,6 +94,19 @@ export const contactCreateSchema = z.object({
   website: shortText.optional(),
   city: shortText.optional(),
   country: shortText.optional(),
+  // Propiedades de fábrica de HubSpot (lib/crm-contact-props.ts).
+  mobilePhone: shortText.optional(),
+  streetAddress: shortText.optional(),
+  state: shortText.optional(),
+  postalCode: shortText.optional(),
+  /** Zona horaria IANA ("America/New_York") o '' para sacarla. */
+  timeZone: z
+    .string()
+    .trim()
+    .max(64)
+    .refine((v) => cleanTimeZone(v) !== null, { message: 'invalid_time_zone' })
+    .optional(),
+  linkedinUrl: shortText.optional(),
   lifecycleStage: lifecycleStage.optional(),
   leadStatus: leadStatus.optional(),
   source: source.optional(),
@@ -525,6 +539,13 @@ export const importContactRowSchema = z.object({
   website: shortText.optional(),
   city: shortText.optional(),
   country: shortText.optional(),
+  mobilePhone: shortText.optional(),
+  streetAddress: shortText.optional(),
+  state: shortText.optional(),
+  postalCode: shortText.optional(),
+  /** Texto del archivo: lib/crm-import.ts la valida (una que no existe se ignora con un aviso). */
+  timeZone: z.string().trim().max(64).optional(),
+  linkedinUrl: shortText.optional(),
   /** Clave o nombre de una opción del workspace (lib/crm-import.ts la resuelve; una desconocida se ignora). */
   lifecycleStage: z.string().trim().max(80).optional(),
   leadStatus: z.string().trim().max(80).optional(),

@@ -41,10 +41,10 @@ vi.mock('@/lib/email', async (orig) => ({
     // Un proceso que se corta mientras manda: nunca vuelve.
     if (mail.hang) return new Promise(() => undefined);
     // Resend ya recibió un envío con esta clave.
-    if (mail.conflict) return { ok: false, status: 409, error: 'Same idempotency key used with a different request payload.' };
+    if (mail.conflict) return { ok: false, status: 409, error: 'Same idempotency key used with a different request payload.', code: 'idempotency_conflict', retryable: false };
     // El primero con esta clave todavía se está procesando.
-    if (mail.inProgress) return { ok: false, status: 409, error: 'Same idempotency key used while original request is still in progress.' };
-    if (mail.fail) return { ok: false };
+    if (mail.inProgress) return { ok: false, status: 409, error: 'Same idempotency key used while original request is still in progress.', code: 'idempotency_in_progress', retryable: true };
+    if (mail.fail) return { ok: false, code: 'provider', retryable: true };
     mail.sent.push(o);
     return { ok: true };
   },
