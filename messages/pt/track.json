@@ -758,7 +758,8 @@
       "support": "suporte",
       "import": "importação",
       "recurring": "issue recorrente",
-      "form": "um formulário de pedidos"
+      "form": "um formulário de pedidos",
+      "email": "e-mail"
     },
     "emptyBody": "Os issues que chegam pela API, Chat, Flow ou GitHub esperam aqui até alguém aceitá-los.",
     "createdInApp": "Criado no app"
@@ -1542,7 +1543,8 @@
       "system": "sistema",
       "triage": "Triage",
       "agent": "Agente",
-      "linear": "Linear"
+      "linear": "Linear",
+      "email": "e-mail"
     }
   },
   "issueLinks": {
@@ -1740,7 +1742,8 @@
       "subissueRemovedHidden": "{user} removeu um sub-issue de outro team",
       "releaseAdded": "{user} adicionou este issue ao release {to}",
       "releaseRemoved": "{user} tirou este issue do release {from}",
-      "releaseChange": "{user} passou este issue do release {from} para {to}"
+      "releaseChange": "{user} passou este issue do release {from} para {to}",
+      "createdViaEmail": "{user} criou este issue por e-mail"
     },
     "sub": {
       "title": "Sub-issues",
@@ -2200,6 +2203,43 @@
       "labels": "Quem cria e edita etiquetas da equipe",
       "templates": "Quem cria e edita templates e formulários de pedidos",
       "members": "Quem adiciona membros a uma equipe privada"
+    }
+  },
+  "emailIntake": {
+    "title": "Entrada por e-mail",
+    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada e-mail vira um issue deste team: o assunto é o título, a mensagem é a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. Quem escreve não recebe resposta nem avisos.",
+    "unavailable": "A entrada por e-mail não está configurada neste servidor: falta um domínio de entrada de e-mail.",
+    "emptyTitle": "Ainda não há endereços",
+    "emptyBody": "Crie um endereço e encaminhe os pedidos para ele, ou compartilhe com seus clientes.",
+    "emptyMember": "Um dono do team pode criar um endereço para este team.",
+    "create": "Criar endereço",
+    "add": "Adicionar endereço",
+    "teamAddress": "Endereço do team",
+    "templateAddress": "Modelo: {name}",
+    "address": "Endereço",
+    "copy": "Copiar",
+    "copied": "Endereço copiado.",
+    "copyError": "Não foi possível copiar o endereço.",
+    "enabled": "Aceitar e-mails",
+    "off": "Desligado: e-mails para este endereço são ignorados.",
+    "rotate": "Novo endereço",
+    "rotateTitle": "Gerar um endereço novo?",
+    "rotateBody": "O endereço atual para de funcionar na hora. Quem usa vai precisar do novo.",
+    "rotateConfirm": "Gerar endereço novo",
+    "rotated": "O endereço novo está pronto.",
+    "template": "Modelo",
+    "noTemplate": "Sem modelo",
+    "templateHelp": "O status, a prioridade, o responsável, as etiquetas e a estimativa do modelo se aplicam a cada issue. O e-mail define o título e a descrição.",
+    "ownersOnly": "Só os donos do team e os admins do workspace podem mudar estes endereços.",
+    "error": "Não foi possível salvar a mudança.",
+    "loadError": "Não foi possível carregar os endereços.",
+    "limit": "Este team já tem {count} endereços, o máximo.",
+    "replies": "Respostas a um e-mail que já criou um issue não criam outro.",
+    "limits": "Cada endereço recebe até {count} e-mails por dia, com anexos de até 10 MB cada.",
+    "issue": {
+      "from": "**De:** {sender}",
+      "noSubject": "E-mail sem assunto",
+      "attachmentsNotSaved": "Anexos que não foram salvos: {names}"
     }
   }
 }

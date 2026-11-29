@@ -32,6 +32,7 @@ const TemplatesPanel = dynamic(() => import('./TemplatesPanel'));
 const RecurringPanel = dynamic(() => import('./RecurringPanel'));
 const TriagePanel = dynamic(() => import('./TriagePanel'));
 const TriageSettingsPanel = dynamic(() => import('./triage/TriageSettingsPanel'));
+const EmailIntakeSettings = dynamic(() => import('./EmailIntakeSettings'));
 const CyclesPanel = dynamic(() => import('./CyclesPanel'));
 
 interface ProjectPageClientProps {
@@ -391,6 +392,7 @@ export default function ProjectPageClient({
                   {t('triage.enableHelp')}
                 </p>
                 {!teamCan.owner && <p className="ui-help">{t('triage.adminOnly')}</p>}
+                <EmailIntakeSettings projectId={projectId} templates={templates.map((tpl) => ({ id: tpl.id, name: tpl.name }))} />
                 <TriageSettingsPanel projectId={projectId} isAdmin={teamCan.owner} members={members} statuses={statuses} />
               </div>
             ),
