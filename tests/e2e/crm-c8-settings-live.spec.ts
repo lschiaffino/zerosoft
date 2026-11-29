@@ -62,14 +62,19 @@ for (const width of [1280, 390]) {
       await expect(seatLabel).toHaveValue('Seat count', { timeout: 40_000 });
       await noSideScroll(page);
 
-      // Un cambio propio: al salir del nombre, el foco queda en el campo siguiente de la misma fila.
+      // Un cambio propio no vuelve a armar la fila: se sale del nombre al grupo de la misma fila y lo
+      // que se escribe ahí mientras se guarda el nombre queda (con el foco).
+      const row = page.locator('[data-testid="cf-item"][data-field="seat_count"]');
+      const group = row.getByTestId('cf-group');
       await seatLabel.fill('Seats total');
       const saved = page.waitForResponse((r) => r.url().includes(`/api/crm/custom-fields/${seat.id}`) && r.request().method() === 'PATCH');
-      await seatLabel.press('Tab');
+      await group.click();
+      await group.pressSequentially('Ops');
       expect((await saved).ok()).toBe(true);
       await page.waitForTimeout(500);
-      const focused = await page.evaluate(() => document.activeElement?.closest('[data-testid="cf-item"]')?.getAttribute('data-field') ?? null);
-      expect(focused).toBe('seat_count');
+      await expect(group).toBeFocused();
+      await expect(group).toHaveValue('Ops');
+      await expect(seatLabel).toHaveValue('Seats total');
     } finally {
       await ctx.close();
     }
