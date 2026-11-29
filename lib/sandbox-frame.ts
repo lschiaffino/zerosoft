@@ -10,6 +10,12 @@
  * Solo en el navegador.
  */
 
+/**
+ * El aviso de que el iframe está listo. Los diagramas de Track y Docs (public/sandbox/mermaid-render.js) mandan el
+ * nombre que ya usaban, así una pestaña abierta con la versión anterior de la página sigue andando.
+ */
+const READY_TYPES = new Set(['zs-sandbox-ready', 'zs-mermaid-ready']);
+
 /** Lo que tarda como mucho en cargar (Mermaid pesa unos MB) o en contestar un pedido. */
 export const SANDBOX_TIMEOUT_MS = 20_000;
 
@@ -81,7 +87,7 @@ function open(path: string, slot: Slot): Promise<Frame | null> {
       if (e.source !== frame.contentWindow || e.origin !== 'null') return;
       const port = e.ports[0];
       const d = e.data as { type?: string; nonce?: string } | null;
-      if (d?.type !== 'zs-sandbox-ready' || d.nonce !== nonce || !port || slot.current?.frame !== frame || slot.current.port) return;
+      if (!READY_TYPES.has(d?.type ?? '') || d?.nonce !== nonce || !port || slot.current?.frame !== frame || slot.current.port) return;
       window.clearTimeout(timer);
       window.removeEventListener('message', listener);
       slot.current.port = port;

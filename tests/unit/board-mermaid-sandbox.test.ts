@@ -8,10 +8,21 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const sandbox = vi.hoisted(() => ({ reply: null as Record<string, unknown> | null, asked: [] as Array<{ path: string; message: Record<string, unknown> }>, reset: [] as string[] }));
+const sandbox = vi.hoisted(() => ({
+  reply: null as Record<string, unknown> | null,
+  asked: [] as Array<{ path: string; message: Record<string, unknown> }>,
+  reset: [] as string[],
+  delayMs: 0,
+  inFlight: 0,
+  most: 0,
+}));
 vi.mock('@/lib/sandbox-frame', () => ({
   sandboxRequest: async (path: string, message: Record<string, unknown>) => {
     sandbox.asked.push({ path, message });
+    sandbox.inFlight++;
+    sandbox.most = Math.max(sandbox.most, sandbox.inFlight);
+    if (sandbox.delayMs) await new Promise((r) => setTimeout(r, sandbox.delayMs));
+    sandbox.inFlight--;
     return sandbox.reply;
   },
   resetSandbox: (path: string) => sandbox.reset.push(path),
@@ -23,6 +34,8 @@ afterEach(() => {
   sandbox.reply = null;
   sandbox.asked = [];
   sandbox.reset = [];
+  sandbox.delayMs = 0;
+  sandbox.most = 0;
 });
 
 const SVG = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64')}`;
@@ -30,7 +43,17 @@ const SVG = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.
 describe('Board: Mermaid a formas en el iframe con sandbox', () => {
   it('pide la conversión al iframe de Board y devuelve solo formas y SVG como data URL', async () => {
     sandbox.reply = {
-      elements: [{ type: 'rectangle', id: 'a' }, { type: 'arrow', id: 'b' }, 'junk', null, [1], { id: 'no-type' }],
+      elements: [
+        { type: 'rectangle', id: 'a', link: 'https://example.com/x', customData: { generationData: { html: '<script>' } } },
+        { type: 'arrow', id: 'b', link: 'javascript:alert(1)' },
+        { type: 'iframe', id: 'c', customData: { generationData: { status: 'done', html: '<script>' } } },
+        { type: 'embeddable', id: 'd', link: 'https://example.com/embed' },
+        { type: 'freedraw', id: 'e' },
+        'junk',
+        null,
+        [1],
+        { id: 'no-type' },
+      ],
       files: {
         f1: { id: 'f1', mimeType: 'image/svg+xml', dataURL: SVG, created: 1 },
         f2: { id: 'f2', mimeType: 'image/png', dataURL: 'data:image/png;base64,AAAA' },
@@ -41,8 +64,26 @@ describe('Board: Mermaid a formas en el iframe con sandbox', () => {
     };
     const r = await parseMermaidToExcalidraw('flowchart TD\n  A --> B', { themeVariables: { fontSize: '16px' } });
     expect(sandbox.asked).toEqual([{ path: '/sandbox/mermaid-excalidraw.html', message: { type: 'zs-m2e-parse', text: 'flowchart TD\n  A --> B', fontSize: 16 } }]);
-    expect(r.elements).toEqual([{ type: 'rectangle', id: 'a' }, { type: 'arrow', id: 'b' }]);
+    // Solo las formas del conversor; sin customData y con link solo si es http(s).
+    expect(r.elements).toEqual([{ type: 'rectangle', id: 'a', link: 'https://example.com/x' }, { type: 'arrow', id: 'b' }]);
     expect(r.files).toEqual({ f1: { id: 'f1', mimeType: 'image/svg+xml', dataURL: SVG, created: 1 } });
+  });
+
+  it('de a un pedido por vez (el diálogo convierte mientras se escribe)', async () => {
+    sandbox.reply = { elements: [{ type: 'text', id: 't' }], files: {} };
+    sandbox.delayMs = 20;
+    const texts = ['graph TD\n A-->B', 'graph TD\n A-->C', 'graph TD\n A-->D'];
+    const results = await Promise.all(texts.map((t) => parseMermaidToExcalidraw(t)));
+    expect(results.every((r) => r.elements.length === 1)).toBe(true);
+    // Los tres se mandaron, en orden y nunca dos a la vez.
+    expect(sandbox.asked.map((a) => a.message.text)).toEqual(texts);
+    expect(sandbox.most).toBe(1);
+    // Uno que falla no traba los que siguen.
+    sandbox.reply = { error: 'Parse error' };
+    const failing = parseMermaidToExcalidraw('graph TD\n A-->');
+    await expect(failing).rejects.toThrow('Parse error');
+    sandbox.reply = { elements: [{ type: 'text', id: 'u' }], files: {} };
+    expect((await parseMermaidToExcalidraw('graph TD\n A-->E')).elements).toHaveLength(1);
   });
 
   it('errores: el del texto llega tal cual; sin iframe o sin Mermaid, un aviso y el iframe se arma de nuevo', async () => {

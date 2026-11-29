@@ -101,14 +101,14 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     // Página e iframes hablan solo por el canal que abre cada iframe (con el número del fragmento); nada se manda
     // a "cualquier ventana" ('*') y los iframes no escuchan mensajes de ventanas.
     const frame = readFileSync('lib/sandbox-frame.ts', 'utf8');
-    expect(frame).toContain('d.nonce !== nonce');
+    expect(frame).toContain('d?.nonce !== nonce');
     expect(frame).toContain('crypto.getRandomValues');
     expect(frame).toContain("e.origin !== 'null'");
     expect(frame).toContain("frame.setAttribute('sandbox', 'allow-scripts')");
-    for (const name of ['mermaid-render', 'mermaid-excalidraw']) {
+    for (const [name, ready] of [['mermaid-render', 'zs-mermaid-ready'], ['mermaid-excalidraw', 'zs-sandbox-ready']]) {
       const js = readFileSync(`public/sandbox/${name}.js`, 'utf8');
       expect(js, name).toContain('new MessageChannel()');
-      expect(js, name).toMatch(/window\.parent\.postMessage\(\{ type: 'zs-sandbox-ready', nonce: window\.location\.hash\.slice\(1\) \}, new URL\(window\.location\.href\)\.origin, \[channel\.port2\]\)/);
+      expect(js, name).toContain(`window.parent.postMessage({ type: '${ready}', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);`);
       expect(js, name).not.toMatch(/addEventListener\(\s*'message'/);
       expect(js, name).not.toMatch(/postMessage\([^;]*['"]\*['"]/);
     }
