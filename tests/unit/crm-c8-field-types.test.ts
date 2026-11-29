@@ -11,7 +11,7 @@ import { NextRequest } from 'next/server';
 import { createContact, createCustomField, listContacts, listCustomFields } from '@/lib/crm';
 import { coerceCustomFieldValue, customDateTime, filterTypeFor, formatCustomFieldValue } from '@/lib/crm-custom-fields';
 import { hubspotFieldType } from '@/lib/crm-import-hubspot';
-import { importContacts } from '@/lib/crm-import';
+import { importContacts, type MappedContactRow } from '@/lib/crm-import';
 import { mapCustom } from '@/lib/crm-hubspot-sync/inbound-map';
 import { toHubspot, type OutboundCtx } from '@/lib/crm-hubspot-sync/outbound-map';
 import { customPropFields } from '@/components/crm/customPropFields';
@@ -157,7 +157,7 @@ describe('tipos nuevos: propiedad, filtros e import', () => {
     const ws = w.owner.id;
     await createCustomField(ws, { entity: 'contacts', name: 'kickoff', label: 'Kickoff', type: 'datetime' });
     await createCustomField(ws, { entity: 'contacts', name: 'notes', label: 'Notes', type: 'textarea' });
-    const rows = [
+    const rows: MappedContactRow[] = [
       { email: `a-${uid()}@example.test`, firstName: 'ImpA', custom: { kickoff: '2026-11-29 15:30', notes: 'uno\r\ndos' } },
       { email: `b-${uid()}@example.test`, firstName: 'ImpB', custom: { kickoff: '29/11/2026' } },
       { email: `c-${uid()}@example.test`, firstName: 'ImpC', custom: { kickoff: 'someday' } },
