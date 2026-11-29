@@ -16,6 +16,7 @@ import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields } from './customPropFields';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
+import { timeZoneOptions } from '@/lib/crm-contact-props';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 
 export type PreviewType = 'contact' | 'company' | 'deal' | 'lead';
@@ -30,6 +31,12 @@ interface PreviewContact {
   website: string;
   city: string;
   country: string;
+  mobile_phone?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  time_zone?: string;
+  linkedin_url?: string;
   lifecycle_stage: string;
   lead_status: string;
   source: string;
@@ -395,6 +402,26 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         { key: 'website', label: t('contacts.form.website'), type: 'text', value: c.website },
         { key: 'city', label: t('contacts.form.city'), type: 'text', value: c.city },
         { key: 'country', label: t('contacts.form.country'), type: 'text', value: c.country },
+        {
+          key: 'mobilePhone',
+          label: t('contacts.form.mobilePhone'),
+          type: 'text',
+          inputType: 'tel',
+          value: c.mobile_phone ?? '',
+          display: formatPhoneDisplay(c.mobile_phone ?? ''),
+        },
+        {
+          key: 'linkedinUrl',
+          label: t('contacts.form.linkedinUrl'),
+          type: 'text',
+          inputType: 'url',
+          value: c.linkedin_url ?? '',
+          href: /^https?:\/\//i.test(c.linkedin_url ?? '') ? c.linkedin_url : undefined,
+        },
+        { key: 'timeZone', label: t('contacts.form.timeZone'), type: 'select', value: c.time_zone ?? '', options: timeZoneOptions(c.time_zone ?? '') },
+        { key: 'streetAddress', label: t('contacts.form.streetAddress'), type: 'text', value: c.street_address ?? '' },
+        { key: 'state', label: t('contacts.form.state'), type: 'text', value: c.state ?? '' },
+        { key: 'postalCode', label: t('contacts.form.postalCode'), type: 'text', value: c.postal_code ?? '' },
       ];
     }
     if (type === 'lead') {

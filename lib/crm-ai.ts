@@ -264,7 +264,11 @@ export async function buildRecordContext(
       c.email && `email ${c.email}`,
       c.job_title && `job title ${c.job_title}`,
       c.phone && `phone ${c.phone}`,
-      [c.city, c.country].filter(Boolean).join(', '),
+      c.mobile_phone && `mobile ${c.mobile_phone}`,
+      // Ciudad, provincia y país; la dirección y el código postal no van al modelo.
+      [c.city, c.state, c.country].filter(Boolean).join(', '),
+      c.time_zone && `time zone ${c.time_zone}`,
+      c.linkedin_url && `LinkedIn ${c.linkedin_url}`,
       c.lifecycle_stage && `lifecycle ${optName('lifecycle', c.lifecycle_stage)}`,
       c.lead_status && `lead status ${optName('leadStatus', c.lead_status)}`,
       c.source && `source ${optName('source', c.source)}`,
