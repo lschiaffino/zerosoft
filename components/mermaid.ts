@@ -133,13 +133,6 @@ async function draw(text: string, dark: boolean): Promise<MermaidResult> {
         for (const a of DROP_ATTRS) node.removeAttribute(a);
       });
     }
-    let type = '';
-    try {
-      type = mermaid.detectType(text);
-    } catch {
-      return { error: 'syntax' };
-    }
-    if (!MERMAID_TYPES.has(type)) return { error: 'unsupported' };
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
@@ -154,6 +147,14 @@ async function draw(text: string, dark: boolean): Promise<MermaidResult> {
       journey: { textPlacement: 'tspan' },
       secure: SECURE_KEYS,
     });
+    // El tipo, antes de dibujar (los detectores de Mermaid se registran en initialize).
+    let type = '';
+    try {
+      type = mermaid.detectType(text);
+    } catch {
+      return { error: 'syntax' };
+    }
+    if (!MERMAID_TYPES.has(type)) return { error: 'unsupported' };
     let svg = '';
     drawing = true;
     try {
