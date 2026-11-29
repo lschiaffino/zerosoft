@@ -147,7 +147,8 @@ export function describeActivity(
   };
   switch (activity.type) {
     case 'created':
-      return labels.created.replace('{user}', name);
+      // Entró por email (lib/track-email-intake.ts): "creó este issue por email".
+      return meta.source === 'email' ? tt('createdViaEmail', { user: name }) : labels.created.replace('{user}', name);
     case 'status_change':
       return change('status', labels.statusChange);
     case 'assignee_change': {
