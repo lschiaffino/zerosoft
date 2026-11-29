@@ -21,7 +21,7 @@ import { userCanUseApp } from './workspace';
 import { blockedAppsFor } from './workspace-apps';
 import { localDayIn, localHourIn } from './track-recurrence';
 import { cleanTimeZone } from './daily-brief';
-import { runAsTrackViewer } from './track-access';
+import { runAsTrackViewer, trackVisibleSql } from './track-access';
 import { listPulse, type PulseItem } from './track-pulse';
 import { importedAuthor } from './track-planning-core';
 import type { WorkspaceScope } from './track-plans';
@@ -53,16 +53,14 @@ export async function updatesEmailFrequency(userId: string): Promise<UpdatesEmai
 }
 
 /**
- * Prende, cambia o apaga el resumen. Al prenderlo (desde apagado) empieza de cero: el primero trae lo del último
- * día o la última semana. Pasar de diario a semanal (o al revés) sigue desde el último que salió: nada se repite
- * ni se pierde.
+ * Prende, cambia o apaga el resumen. Cada workspace sigue desde lo último que se le mandó (como mucho, una
+ * semana atrás): prenderlo de nuevo, o pasar de diario a semanal, no repite lo que ya salió.
  */
 export async function setUpdatesEmail(userId: string, frequency: UpdatesEmailFrequency, timeZone = '', now = new Date()): Promise<void> {
   await getDb()
     .prepare(
-      `INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, sent_day, last_sent_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?)
+      `INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, sent_day, updated_at) VALUES (?, ?, ?, NULL, ?)
        ON CONFLICT(user_id) DO UPDATE SET
-         last_sent_at = CASE WHEN track_updates_email_prefs.frequency = 'off' THEN NULL ELSE track_updates_email_prefs.last_sent_at END,
          frequency = excluded.frequency, updated_at = excluded.updated_at,
          time_zone = CASE WHEN excluded.time_zone <> '' THEN excluded.time_zone ELSE track_updates_email_prefs.time_zone END`,
     )
@@ -105,7 +103,7 @@ export function updateExcerpt(body: string): string {
  * Lo que la persona puede ver ahora, como lo arma la sesión: el alcance de Track de su workspace activo, o null si
  * no puede abrir Track (dos pasos que no tiene, la app apagada para ella, invitada).
  */
-async function trackScopeOf(user: UserRow): Promise<WorkspaceScope | null> {
+export async function trackScopeOf(user: UserRow): Promise<WorkspaceScope | null> {
   const { owner, team, workspace, role, apps } = await resolveWorkspace(user);
   if (owner.id !== user.id && workspace?.require_mfa && !mfaEnabled(user)) return null;
   if (role === 'guest') return null;
@@ -127,15 +125,33 @@ function authorOf(i: PulseItem): string {
 /** Tope de updates que se leen para un email (de a páginas): con más, el email dice cuántos quedaron afuera. */
 const UPDATES_EMAIL_SCAN = 1000;
 
+/** Clave del workspace para la ventana de lo mandado. */
+export function workspaceKey(scope: WorkspaceScope): string {
+  return `${scope.teamId ?? ''}:${scope.ownerId}`;
+}
+
 /**
- * Los updates "para mí" entre `since` (excluido) y `until` (incluido), con el acceso de hoy (o [] si ya no puede
- * verlos). Sin los propios (ya los conoce; los importados de Linear no son de quien los importó).
+ * Projects de `planIds` vinculados a un team que la persona no ve (privado o, para un invitado, fuera de los
+ * suyos): sus updates no van por email, aunque el feed los muestre.
  */
-export async function updatesFor(userId: string, since: string, until: string): Promise<{ items: PulseItem[]; more: number }> {
-  const user = await getUserById(userId);
-  if (!user?.email) return { items: [], more: 0 };
-  const scope = await trackScopeOf(user);
-  if (!scope) return { items: [], more: 0 };
+async function plansWithHiddenTeams(planIds: string[], userId: string): Promise<Set<string>> {
+  if (!planIds.length) return new Set();
+  const v = trackVisibleSql('p', userId);
+  const rows = (await getDb()
+    .prepare(
+      `SELECT DISTINCT pt.plan_id FROM track_plan_teams pt JOIN track_projects p ON p.id = pt.project_id
+       WHERE pt.plan_id IN (${planIds.map(() => '?').join(', ')}) AND NOT (${v.sql})`,
+    )
+    .all(...planIds, ...v.args)) as Array<{ plan_id: string }>;
+  return new Set(rows.map((r) => r.plan_id));
+}
+
+/**
+ * Los updates "para mí" del workspace `scope` entre `since` (excluido) y `until` (incluido), con el acceso de hoy.
+ * Sin los propios (ya los conoce; los importados de Linear no son de quien los importó) y sin los de projects
+ * vinculados a un team que la persona no ve.
+ */
+export async function updatesFor(userId: string, scope: WorkspaceScope, since: string, until: string): Promise<{ items: PulseItem[]; more: number }> {
   // Las fechas se comparan como instantes (ISO o "YYYY-MM-DD HH:MM:SS" de SQLite); la base filtra desde el día.
   const from = instant(since);
   const to = instant(until);
@@ -157,7 +173,9 @@ export async function updatesFor(userId: string, since: string, until: string): 
     if (!page.nextBefore) break;
     before = page.nextBefore;
   }
-  return { items: fresh.slice(0, UPDATES_EMAIL_MAX), more: Math.max(0, fresh.length - UPDATES_EMAIL_MAX) };
+  const hidden = await plansWithHiddenTeams([...new Set(fresh.filter((i) => i.kind === 'project').map((i) => i.parent_id))], userId);
+  const visible = fresh.filter((i) => i.kind !== 'project' || !hidden.has(i.parent_id));
+  return { items: visible.slice(0, UPDATES_EMAIL_MAX), more: Math.max(0, visible.length - UPDATES_EMAIL_MAX) };
 }
 
 /** El email (texto y HTML). Todo lo que viene de la base sale escapado en el HTML. */
@@ -212,7 +230,6 @@ interface Candidate {
   locale: string | null;
   tz: string;
   sent_day: string | null;
-  last_sent_at: string | null;
 }
 
 /**
@@ -231,7 +248,7 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
   const candidatesAfter = async (afterDay: string, afterId: string) =>
     (await db
       .prepare(
-        `SELECT p.user_id, p.frequency, p.sent_day, p.last_sent_at, u.locale, COALESCE(NULLIF(p.time_zone, ''), NULLIF(u.time_zone, ''), 'UTC') AS tz
+        `SELECT p.user_id, p.frequency, p.sent_day, u.locale, COALESCE(NULLIF(p.time_zone, ''), NULLIF(u.time_zone, ''), 'UTC') AS tz
          FROM track_updates_email_prefs p JOIN users u ON u.id = p.user_id
          WHERE p.frequency IN ('daily', 'weekly') AND u.email <> '' AND (p.sent_day IS NULL OR p.sent_day < ?)
            AND (COALESCE(p.sent_day, ''), p.user_id) > (?, ?)
@@ -256,23 +273,45 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
         .run(day, c.user_id, day);
       if (!claimed.changes) continue;
       let ok = false;
+      // La ventana del workspace se adelanta antes de mandar (si el proceso se corta después de mandar, no se
+      // repite); si el envío falla, vuelve a donde estaba.
+      let restoreWindow: (() => Promise<unknown>) | null = null;
       try {
-        // Desde el último que salió (como mucho, una semana atrás); hasta ahora, que queda como el nuevo comienzo.
-        const window = (frequency === 'daily' ? 1 : 7) * 86_400_000;
-        const floor = now.getTime() - 7 * 86_400_000;
-        const since = c.last_sent_at && instant(c.last_sent_at) > floor ? c.last_sent_at : new Date(c.last_sent_at ? floor : now.getTime() - window).toISOString();
-        // El fin de la ventana se toma justo antes de leer (lo que llegue después va en el próximo).
-        const until = (opts.now ? now : new Date()).toISOString();
-        const { items, more } = await updatesFor(c.user_id, since, until);
-        const done = () => db.prepare('UPDATE track_updates_email_prefs SET last_sent_at = ? WHERE user_id = ?').run(until, c.user_id);
-        if (!items.length) {
-          // Sin nada nuevo no sale; el próximo cuenta desde acá (así la ventana no se corre).
-          await done();
+        const user = await getUserById(c.user_id);
+        const scope = user?.email ? await trackScopeOf(user) : null;
+        if (!user?.email || !scope) {
           ok = true;
           continue;
         }
-        const user = (await db.prepare('SELECT email FROM users WHERE id = ?').get(c.user_id)) as { email: string } | undefined;
-        if (!user?.email) {
+        const key = workspaceKey(scope);
+        const prev = (await db.prepare('SELECT last_sent_at FROM track_updates_email_windows WHERE user_id = ? AND workspace_key = ?').get(c.user_id, key)) as
+          | { last_sent_at: string }
+          | undefined;
+        // Desde lo último que se le mandó de este workspace (como mucho, una semana atrás); la primera vez, el
+        // último día o la última semana. El fin se toma justo antes de leer (lo que llegue después va en el próximo).
+        const window = (frequency === 'daily' ? 1 : 7) * 86_400_000;
+        const floor = now.getTime() - 7 * 86_400_000;
+        const since = prev && instant(prev.last_sent_at) > floor ? prev.last_sent_at : new Date(prev ? floor : now.getTime() - window).toISOString();
+        const until = (opts.now ? now : new Date()).toISOString();
+        const moved = await db
+          .prepare(
+            prev
+              ? 'UPDATE track_updates_email_windows SET last_sent_at = ? WHERE user_id = ? AND workspace_key = ? AND last_sent_at = ?'
+              : 'INSERT OR IGNORE INTO track_updates_email_windows (last_sent_at, user_id, workspace_key) VALUES (?, ?, ?)',
+          )
+          .run(...(prev ? [until, c.user_id, key, prev.last_sent_at] : [until, c.user_id, key]));
+        // Otro tick ya tomó esta ventana: no se manda dos veces.
+        if (!moved.changes) {
+          ok = true;
+          continue;
+        }
+        restoreWindow = () =>
+          prev
+            ? db.prepare('UPDATE track_updates_email_windows SET last_sent_at = ? WHERE user_id = ? AND workspace_key = ? AND last_sent_at = ?').run(prev.last_sent_at, c.user_id, key, until)
+            : db.prepare('DELETE FROM track_updates_email_windows WHERE user_id = ? AND workspace_key = ? AND last_sent_at = ?').run(c.user_id, key, until);
+        const { items, more } = await updatesFor(c.user_id, scope, since, until);
+        if (!items.length) {
+          // Sin nada nuevo no sale; el próximo cuenta desde acá.
           ok = true;
           continue;
         }
@@ -285,16 +324,16 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
           headers: updatesUnsubscribeHeaders(links),
         });
         ok = res.ok;
-        if (res.ok) {
-          sent++;
-          await done();
-        }
+        if (res.ok) sent++;
       } catch (err) {
         // Sin datos de la persona en el log: solo que falló.
         // eslint-disable-next-line no-console
         console.error('[track-updates-email] failed', (err as Error)?.name ?? 'error');
       } finally {
-        if (!ok) await db.prepare('UPDATE track_updates_email_prefs SET sent_day = ? WHERE user_id = ? AND sent_day = ?').run(c.sent_day, c.user_id, day);
+        if (!ok) {
+          await db.prepare('UPDATE track_updates_email_prefs SET sent_day = ? WHERE user_id = ? AND sent_day = ?').run(c.sent_day, c.user_id, day);
+          await restoreWindow?.();
+        }
       }
     }
     if (Date.now() - started > budget) break;

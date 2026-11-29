@@ -6,7 +6,8 @@ import { createPlan, setPlanFollow } from '@/lib/track-plans';
 import { planCreateSchema } from '@/lib/track-planning-schema';
 import { createPlanUpdate } from '@/lib/track-plan-updates';
 import { saveWorkspaceAppRule } from '@/lib/workspace-apps';
-import { setGuest } from '@/lib/track-access';
+import { addProjectAccess, setGuest, setProjectVisibility } from '@/lib/track-access';
+import { createProject } from '@/lib/track-data';
 import { createInitiative } from '@/lib/track-initiatives';
 import { createInitiativeUpdate } from '@/lib/track-initiative-updates';
 import { initiativeCreateSchema } from '@/lib/track-planning-schema';
@@ -191,6 +192,41 @@ describe('Track: resumen de updates por email', () => {
     expect(m.text).toContain('And 112 more in Track › Updates');
     expect(m.text).toContain('Growth tue-many');
     expect(m.text).not.toContain('Mine ');
+  });
+
+  it('lo de otro workspace no se pierde: espera a que la persona vuelva a ese workspace', async () => {
+    const at = monday();
+    const s = await setup('tue-ws', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    // Pasa a su workspace propio: el update nuevo del equipo no va en el email de ese día…
+    await getDb().prepare('UPDATE users SET active_team_id = NULL WHERE id = ?').run(s.w.member.id);
+    const d2 = new Date(at.getTime() + 86_400_000);
+    await s.post(s.w.friend.id, 'While away');
+    await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE body = ?').run(new Date(d2.getTime() - 3_600_000).toISOString(), 'While away');
+    mail.sent = [];
+    expect(await sendTrackUpdatesEmails({ now: d2 })).toBe(0);
+    // …ni se da por mandado: al volver al equipo, sale.
+    await getDb().prepare('UPDATE users SET active_team_id = ? WHERE id = ?').run(s.w.team.id, s.w.member.id);
+    expect(await sendTrackUpdatesEmails({ now: new Date(d2.getTime() + 86_400_000) })).toBe(1);
+    expect(mail.sent[0].text).toContain('While away');
+    expect(mail.sent[0].text).not.toContain('Beta slipped');
+  });
+
+  it('un project vinculado a un team privado: solo le llega a quien ve ese team', async () => {
+    const at = monday();
+    const s = await setup('tue-priv', at);
+    const secret = await createProject(s.w.owner.id, s.w.team.id, { name: 'Secret', slug: `sec-${crypto.randomUUID().slice(0, 6)}` });
+    await setProjectVisibility(secret.id, 'private', s.w.owner.id);
+    await getDb().prepare('INSERT INTO track_plan_teams (plan_id, project_id) VALUES (?, ?)').run(s.plan.id, secret.id);
+    // El miembro sigue el project pero no ve el team privado; el amigo, sí.
+    await setPlanFollow(s.plan.id, s.w.friend.id, true);
+    await addProjectAccess(secret.id, s.w.friend.id, s.w.owner.id);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    await setUpdatesEmail(s.w.friend.id, 'daily', 'UTC');
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    expect(mail.sent.map((m) => m.to)).toEqual([s.w.friend.email]);
+    expect(JSON.stringify(mail.sent)).not.toContain(s.w.member.email);
   });
 
   it('semanal: solo los lunes a la mañana; diario: entre las 8 y las 11 de su zona', () => {
