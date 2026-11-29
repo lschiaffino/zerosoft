@@ -13,6 +13,7 @@
  */
 import { createTranslator } from 'next-intl';
 import { getDb, getUserById, type UserRow } from './db';
+import type { TeamRow } from './schema/types';
 import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
 import { siteUrl } from './board-urls';
 import { mfaEnabled } from './account-security';
@@ -310,7 +311,7 @@ async function workspaceKeysOf(userId: string): Promise<string[]> {
        UNION SELECT t.id, t.owner_id, t.keyed_by FROM teams t JOIN team_members m ON m.team_id = t.id
        WHERE m.user_id = ? AND t.owner_id <> ? AND m.role <> 'guest'`,
     )
-    .all(userId, userId, userId)) as Array<{ id: string; owner_id: string; keyed_by: string | null }>;
+    .all(userId, userId, userId)) as Array<Pick<TeamRow, 'id' | 'owner_id' | 'keyed_by'>>;
   const keys = new Set([workspaceKey({ teamId: null, ownerId: userId })]);
   for (const t of rows) keys.add(workspaceKey({ teamId: teamKeyed(t) ? t.id : null, ownerId: t.owner_id }));
   return [...keys];
