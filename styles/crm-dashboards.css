@@ -497,6 +497,20 @@ dialog.ui-drawer.cdb-library { width: min(560px, 100vw); }
 .cdb-choice-text { display: flex; flex-direction: column; gap: 2px; }
 .cdb-choice-text .cdb-muted { font-size: 0.8125rem; }
 .cdb-viz-choice { flex-direction: row; flex-wrap: wrap; }
+
+/* Compartir con personas y equipos puntuales. */
+.cdb-share-people { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cdb-share-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.cdb-share-row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.cdb-share-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 0.875rem; }
+.cdb-share-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cdb-share-name .cdb-muted { font-size: 0.75rem; }
+.cdb-share-access { width: auto; flex: none; max-width: 48%; }
+.cdb-share-remove { flex: none; min-width: 32px; padding-inline: 6px; }
+@media (max-width: 640px) {
+  .cdb-share-remove, .cdb-share-access { min-height: 40px; }
+  .cdb-share-remove { min-width: 40px; }
+}
 .cdb-viz-choice > legend { width: 100%; }
 
 /* ---------- Drill-down ---------- */

@@ -184,6 +184,8 @@ export function describeActivity(
       if (meta.field === 'subissue') {
         const child = String(meta.child ?? '');
         const childId = String(meta.childId ?? '');
+        // Un sub-issue de un team que quien mira no ve llega sin identificador (lib/track-data listIssueActivities).
+        if (!child && !childId) return tt(meta.action === 'removed' ? 'subissueRemovedHidden' : 'subissueAddedHidden', { user: name });
         const link = childId ? (
           <Link href={`/app/track/issues/${childId}`} className="track-activity-link">
             {child}
@@ -223,6 +225,7 @@ export function describeActivity(
           n('attachments') ? tt('dupAttachments', { count: n('attachments') }) : '',
           n('subscribers') ? tt('dupSubscribers', { count: n('subscribers') }) : '',
           n('requests') ? tt('dupRequests', { count: n('requests') }) : '',
+          n('links') ? tt('dupLinks', { count: n('links') }) : '',
         ].filter(Boolean);
         if (!relatedIssueId) return tt('dupMergedHidden', { user: name });
         return (
@@ -237,7 +240,7 @@ export function describeActivity(
             )}{' '}
             {tt('dupMergedAfter')}
             {(title || excerpt || counts.length > 0) && (
-              <span className="track-dup-summary" data-testid="track-dup-summary">
+              <span className="track-dup-summary" data-testid="track-dup-summary" data-links={n('links')}>
                 {title && <span className="track-dup-summary-title">{title}</span>}
                 {excerpt && <span className="track-dup-summary-excerpt">{excerpt}</span>}
                 {counts.length > 0 && <span className="track-dup-summary-counts">{counts.join(' · ')}</span>}
@@ -246,6 +249,8 @@ export function describeActivity(
           </>
         );
       }
+      // Una relación con un issue de un team que quien mira no ve llega sin identificador (lib/track-data listIssueActivities).
+      if (!relatedIssueId) return tt('relationHidden', { user: name });
       return (
         <>
           {labels.relationAdded.replace('{user}', name)}{' '}

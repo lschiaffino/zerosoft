@@ -263,6 +263,13 @@
   padding-bottom: 0;
 }
 
+/* En el teléfono el campo usa letra más grande: con 140px se cortaba "mm/dd/yyyy". */
+@media (max-width: 640px) {
+  .track-release-date {
+    width: 168px;
+  }
+}
+
 .track-release-team {
   color: var(--ink-2);
 }
@@ -464,6 +471,11 @@
   padding: 8px 0;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+/* El identificador del issue (QAT-12) no se parte en dos líneas. */
+.track-release-notes-view code {
+  white-space: nowrap;
 }
 
 .track-release-notes-view h1 {

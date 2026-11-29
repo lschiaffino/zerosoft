@@ -427,5 +427,6 @@
     },
     "adminsOnly": "Solo los admins del grupo pueden cambiar estos ajustes.",
     "saved": "Cambiaron los ajustes del grupo"
-  }
+  },
+  "readMore": "Leer más"
 }

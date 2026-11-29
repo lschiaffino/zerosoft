@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { Link, useRouter } from '@/i18n/navigation';
 import { inboxListHref } from '@/lib/track-inbox-panel';
 import TrackIcon from './TrackIcon';
@@ -16,6 +17,11 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
   const ti = useTranslations('track.inbox.panel');
   const router = useRouter();
   const close = () => router.replace(inboxListHref(window.location.search), { scroll: false });
+  // El aviso abierto (n) y su ancla (pat): J/K entre avisos del mismo project cambian solo estos.
+  const sp = useSearchParams();
+  const notice = sp.get('n');
+  // El recordatorio de update (pnew) baja hasta el composer, sin darle el foco (J/K siguen en la lista).
+  const anchorParam = sp.get('pat') ?? (sp.get('pnew') === '1' ? 'tp-compose-form' : null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,8 +39,13 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
 
   // El ancla del aviso (?pat=comments): se baja el panel hasta ahí cuando el contenido llegó.
   useEffect(() => {
-    const anchor = new URLSearchParams(window.location.search).get('pat');
-    if (!anchor || !/^[a-z-]{1,40}$/.test(anchor)) return;
+    const anchor = anchorParam;
+    if (!anchor || !/^[a-z-]{1,40}$/.test(anchor)) {
+      // Otro aviso sin ancla: el panel vuelve arriba.
+      const pane = document.querySelector<HTMLElement>('.track-inbox-pane');
+      if (pane) pane.scrollTop = 0;
+      return;
+    }
     let tries = 0;
     const timer = window.setInterval(() => {
       const pane = document.querySelector<HTMLElement>('.track-inbox-pane');
@@ -44,15 +55,20 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
         return;
       }
       window.clearInterval(timer);
-      // En la compu el panel scrollea solo; en el teléfono, la página.
-      if (pane.scrollHeight > pane.clientHeight + 1 && getComputedStyle(pane).overflowY !== 'visible') {
-        pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+      // En la compu el panel scrollea solo (si no le sobra alto, no se mueve nada: la página de atrás tampoco);
+      // en el teléfono, la página.
+      const paneBox = pane.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      // El composer del recordatorio: solo si no se ve entero (arriba quedan el título y las pestañas).
+      if (anchor === 'tp-compose-form' && box.top >= paneBox.top && box.bottom <= Math.min(paneBox.bottom, window.innerHeight)) return;
+      if (getComputedStyle(pane).overflowY !== 'visible') {
+        pane.scrollTop += box.top - paneBox.top - 12;
       } else {
         el.scrollIntoView({ block: 'start' });
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [id]);
+  }, [id, notice, anchorParam]);
 
   const page = kind === 'project' ? `/app/track/projects/${id}` : `/app/track/initiatives/${id}`;
   return (

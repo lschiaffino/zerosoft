@@ -6,7 +6,8 @@
 import { getDb } from './db';
 import type { TrackIssueViewRow } from './schema/types';
 import type { IssueSort } from './track-views';
-import { trackVisibleSql } from './track-access';
+import { createHash } from 'crypto';
+import { currentTrackViewer, trackVisibleSql } from './track-access';
 
 function nowIso() {
   return new Date().toISOString();
@@ -244,46 +245,99 @@ export async function listPresence(issueId: string, exceptUserId: string): Promi
  * se crea, edita o borra un issue. El cliente sondea y recarga si cambió.
  */
 export async function projectSignature(projectId: string): Promise<string> {
+  return (await projectLiveSignatures(projectId)).sig;
+}
+
+/**
+ * La firma del team y, aparte, la de sus releases (`rel`): con `rel` los
+ * selectores de release se recargan solo cuando cambió un release.
+ */
+export async function projectLiveSignatures(projectId: string): Promise<{ sig: string; rel: string }> {
   const row = (await getDb()
     .prepare(
-      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t
+      `SELECT COUNT(*) AS n, MAX(updated_at) AS u, (SELECT COUNT(*) FROM track_issues WHERE project_id = ? AND triage = 1) AS t,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') FROM track_releases WHERE project_id = ?) AS r
        FROM track_issues WHERE project_id = ?`,
     )
-    .get(projectId, projectId)) as { n: number; u: string | null; t: number };
-  return `${row.n}:${row.u ?? ''}:${row.t}`;
+    .get(projectId, projectId, projectId)) as { n: number; u: string | null; t: number; r: string | null };
+  // Los releases del team también: crear, renombrar o borrar uno pone al día listas (sus grupos) y selectores.
+  return { sig: `${row.n}:${row.u ?? ''}:${row.t}:${row.r ?? ''}`, rel: row.r ?? '' };
+}
+
+/**
+ * Firma de los issues y releases del workspace que la persona ve (sin los
+ * teams privados ajenos ni, para un invitado, los teams que no le tocan).
+ * Va como hash: los totales y las fechas de lo que no ve no salen.
+ */
+/** Solo la parte de releases del team (para el issue abierto: sus selectores de release). */
+export async function projectReleaseSignature(projectId: string): Promise<string> {
+  const row = (await getDb()
+    .prepare(`SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') AS r FROM track_releases WHERE project_id = ?`)
+    .get(projectId)) as { r: string | null };
+  return row.r ?? '';
 }
 
 export async function workspaceSignature(teamId: string | null, ownerId: string): Promise<string> {
-  const s = scope(teamId, ownerId);
-  const row = (await getDb()
-    .prepare(
-      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u
-       FROM track_issues i JOIN track_projects p ON p.id = i.project_id
-       WHERE ${s.where}`,
-    )
-    .get(s.arg)) as { n: number; u: string | null };
-  return `${row.n}:${row.u ?? ''}`;
+  return (await workspaceLiveSignatures(teamId, ownerId)).sig;
 }
 
-/** Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios, reacciones y adjuntos. */
+export async function workspaceLiveSignatures(teamId: string | null, ownerId: string): Promise<{ sig: string; rel: string }> {
+  const viewer = await currentTrackViewer();
+  const issues = visibleScope(teamId, ownerId, 'p', viewer);
+  const releases = visibleScope(teamId, ownerId, 'rp', viewer);
+  const row = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n, MAX(i.updated_at) AS u,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(r.updated_at), '') FROM track_releases r JOIN track_projects rp ON rp.id = r.project_id WHERE ${releases.where}) AS r
+       FROM track_issues i JOIN track_projects p ON p.id = i.project_id
+       WHERE ${issues.where}`,
+    )
+    .get(...releases.args, ...issues.args)) as { n: number; u: string | null; r: string | null };
+  const hash = (v: string) => createHash('sha256').update(v).digest('base64url').slice(0, 22);
+  return { sig: hash(`${row.n}:${row.u ?? ''}:${row.r ?? ''}`), rel: hash(row.r ?? '') };
+}
+
+/** Alcance del workspace con el alias dado, y si hay quien mira, solo los teams que ve. */
+function visibleScope(teamId: string | null, ownerId: string, alias: string, viewer: string | null): { where: string; args: string[] } {
+  const base = teamId ? `${alias}.team_id = ?` : `(${alias}.team_id IS NULL AND ${alias}.owner_id = ?)`;
+  if (!viewer) return { where: base, args: [teamId ?? ownerId] };
+  const v = trackVisibleSql(alias, viewer);
+  return { where: `(${base} AND ${v.sql})`, args: [teamId ?? ownerId, ...v.args] };
+}
+
+/**
+ * Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios,
+ * reacciones y adjuntos. Los sub-issues y las relaciones cuentan solo los de
+ * teams que quien mira ve (como la ficha), y va como hash: ni cuántos hay ni
+ * cuándo cambió uno que no ve salen de acá.
+ */
 export async function issueSignature(issueId: string): Promise<string> {
+  const viewer = await currentTrackViewer();
+  const v = viewer ? trackVisibleSql('vp', viewer) : null;
+  const seen = (col: string) => (v ? ` AND EXISTS (SELECT 1 FROM track_projects vp WHERE vp.id = ${col} AND ${v.sql})` : '');
+  const vArgs = v?.args ?? [];
   const row = (await getDb()
     .prepare(
       `SELECT
          (SELECT updated_at FROM track_issues WHERE id = ?) AS u,
-         (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') || '/' || COALESCE(SUM(COALESCE(sub_order, 0)), 0)
-            FROM track_issues WHERE parent_id = ?) AS ch,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(ch.updated_at), '') || '/' || COALESCE(SUM(COALESCE(ch.sub_order, 0)), 0)
+            FROM track_issues ch WHERE ch.parent_id = ?${seen('ch.project_id')}) AS ch,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(created_at), '') FROM track_issue_activities WHERE issue_id = ?) AS a,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(COALESCE(updated_at, created_at)), '') || '/' || COALESCE(MAX(resolved_at), '') || '/' || COUNT(resolved_at)
             FROM track_issue_comments WHERE issue_id = ?) AS c,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(r.created_at), '')
             FROM track_comment_reactions r JOIN track_issue_comments c ON c.id = r.comment_id WHERE c.issue_id = ?) AS r,
          (SELECT COUNT(*) FROM track_issue_attachments WHERE issue_id = ?) AS f,
-         (SELECT COUNT(*) FROM track_issue_relations WHERE issue_id = ? OR related_issue_id = ?) AS rel`,
+         (SELECT COUNT(*) FROM track_issue_relations rl
+            JOIN track_issues ri ON ri.id = CASE WHEN rl.issue_id = ? THEN rl.related_issue_id ELSE rl.issue_id END
+            WHERE (rl.issue_id = ? OR rl.related_issue_id = ?)${seen('ri.project_id')}) AS rel`,
     )
-    .get(issueId, issueId, issueId, issueId, issueId, issueId, issueId, issueId)) as Record<string, string | number | null>;
+    .get(issueId, issueId, ...vArgs, issueId, issueId, issueId, issueId, issueId, issueId, issueId, ...vArgs)) as Record<string, string | number | null>;
   if (row.u == null) return 'gone';
-  return [row.u, row.ch, row.a, row.c, row.r, row.f, row.rel].join('|');
+  return createHash('sha256')
+    .update([row.u, row.ch, row.a, row.c, row.r, row.f, row.rel].join('|'))
+    .digest('base64url')
+    .slice(0, 22);
 }
 
 // ---------- Referencias a issues ----------

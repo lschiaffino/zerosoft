@@ -15,22 +15,29 @@ import { DEFAULT_PREFS, isLifecycleCategory, LIFECYCLE_CATEGORIES, type EmailPre
 
 export type UnsubscribeScope = LifecycleCategory | 'all';
 
-function secret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || 'zerosoft-lifecycle';
+/** El secreto de la sesión. Solo en desarrollo hay uno fijo; en producción sin secreto no hay tokens. */
+function secret(): string | null {
+  const s = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || '';
+  if (s) return s;
+  return process.env.NODE_ENV === 'production' ? null : 'zerosoft-lifecycle';
 }
 
-function sign(payload: string): string {
-  return createHmac('sha256', secret()).update(`lifecycle-unsub|${payload}`).digest('base64url').slice(0, 32);
+function sign(key: string, payload: string): string {
+  return createHmac('sha256', key).update(`lifecycle-unsub|${payload}`).digest('base64url').slice(0, 32);
 }
 
-/** Token de baja: <userId>.<scope>.<firma>, en base64url para que viaje bien en la URL. */
-export function unsubscribeToken(userId: string, scope: UnsubscribeScope): string {
+/** Token de baja: <userId>.<scope>.<firma>, en base64url para que viaje bien en la URL. null si no hay secreto. */
+export function unsubscribeToken(userId: string, scope: UnsubscribeScope): string | null {
+  const key = secret();
+  if (!key) return null;
   const payload = `${userId}|${scope}`;
-  return `${Buffer.from(payload).toString('base64url')}.${sign(payload)}`;
+  return `${Buffer.from(payload).toString('base64url')}.${sign(key, payload)}`;
 }
 
 export function parseUnsubscribeToken(token: unknown): { userId: string; scope: UnsubscribeScope } | null {
   if (typeof token !== 'string' || token.length > 400) return null;
+  const key = secret();
+  if (!key) return null;
   const [body, sig] = token.split('.');
   if (!body || !sig) return null;
   let payload: string;
@@ -39,7 +46,7 @@ export function parseUnsubscribeToken(token: unknown): { userId: string; scope: 
   } catch {
     return null;
   }
-  const expected = Buffer.from(sign(payload));
+  const expected = Buffer.from(sign(key, payload));
   const got = Buffer.from(sig);
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
   const [userId, scope] = payload.split('|');
@@ -83,6 +90,8 @@ export async function applyUnsubscribe(userId: string, scope: UnsubscribeScope):
   const exists = await getDb().prepare('SELECT id FROM users WHERE id = ?').get(userId);
   if (!exists) return null;
   const current = await getEmailPrefs(userId);
+  // Ya estaba de baja: nada que escribir (el mismo link se puede abrir o mandar muchas veces).
+  if (current.unsubscribedAll || (scope !== 'all' && current.optedOut.includes(scope) && (scope !== 'digest' || !current.digest))) return current;
   if (scope === 'all') return saveEmailPrefs(userId, { ...current, unsubscribedAll: true });
   const optedOut = current.optedOut.includes(scope) ? current.optedOut : [...current.optedOut, scope];
   return saveEmailPrefs(userId, { ...current, optedOut, digest: scope === 'digest' ? false : current.digest });

@@ -186,6 +186,116 @@ test('1280: el project y la iniciativa se abren al lado; Esc, la cruz y J/K', as
   await expect(pane(page).getByTestId('track-inbox-entity')).toHaveCount(0);
 });
 
+const paneScroll = (page: Page) => pane(page).evaluate((el) => el.scrollTop);
+
+test('J/K entre avisos del mismo project no vuelven a cargar el project del panel', async ({ page, request }) => {
+  const s = await seed(request);
+  // Bajo: los comentarios quedan fuera de la vista hasta que el panel baja.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await openInbox(page, s);
+  await row(page, s.notes.plan).locator('.track-inbox-link').click();
+  const plan = pane(page).getByTestId('tp-plan-page');
+  await expect(plan).toBeVisible();
+  // El panel bajó hasta los comentarios (Overview es más alto que el panel a esta altura).
+  await expect(pane(page).getByTestId('track-entity-comments')).toBeInViewport();
+  await expect.poll(() => paneScroll(page)).toBeGreaterThan(0);
+  // Una marca en el DOM del project y la cuenta de pedidos de su página: si se vuelve a montar, se pierden.
+  await plan.evaluate((el) => el.setAttribute('data-e2e-mounted', '1'));
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.url().includes(`/api/track/plans/${s.plan.id}?series=1`)) loads++;
+  });
+
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await row(page, s.notes.plan).locator('.track-inbox-link').focus();
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?.*ptab=updates`));
+  await expect(pane(page).getByTestId('tp-tab-updates')).toHaveAttribute('aria-selected', 'true');
+  await expect(plan).toHaveAttribute('data-e2e-mounted', '1');
+  // El update no tiene ancla: el panel vuelve arriba.
+  await expect.poll(() => paneScroll(page)).toBe(0);
+
+  // K: vuelve al comentario, en Overview y con el panel bajado hasta los comentarios, sin recargar.
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?(?=.*n=${s.notes.plan})(?!.*ptab=)`));
+  await expect(pane(page).getByTestId('tp-tab-overview')).toHaveAttribute('aria-selected', 'true');
+  // El ancla del aviso se vuelve a seguir sin volver a montar el panel: baja otra vez desde arriba.
+  await expect.poll(() => paneScroll(page)).toBeGreaterThan(0);
+  await expect(pane(page).getByTestId('track-entity-comments')).toBeInViewport();
+  await expect(plan).toHaveAttribute('data-e2e-mounted', '1');
+  expect(loads).toBe(0);
+  await shot(page, 'track-inbox-entity-jk-same-project-1280');
+});
+
+test('recordatorio de update: con clic y con J/K el panel baja al composer sin darle el foco, y J/K siguen en la lista', async ({ page, request }) => {
+  const s = await seed(request);
+  // Un recordatorio del mismo project entre el comentario y el update (mismo "De" para el filtro).
+  const reminder = crypto.randomUUID();
+  const db = e2eDb();
+  try {
+    await db.execute({
+      sql: 'INSERT INTO notifications (id, user_id, type, title, body, href, read_at, source_type, source_id, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [
+        reminder,
+        'demo',
+        'track_reminder',
+        `Time to post an update on ${s.plan.name}`,
+        null,
+        `/app/track/projects/${s.plan.id}?tab=updates&new=1`,
+        null,
+        'track_plan',
+        s.plan.id,
+        JSON.stringify({ planName: s.plan.name, kind: 'reminder', actorId: s.actor, actorName: 'Ana Pérez' }),
+        new Date(Date.now() - 1.2 * 3_600_000).toISOString(),
+      ],
+    });
+  } finally {
+    db.close();
+  }
+  const composerFocused = () => page.evaluate(() => Boolean(document.activeElement?.closest('#tp-compose-form')));
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await openInbox(page, s);
+
+  // Clic: Updates con el composer a la vista, sin foco; J pasa al aviso siguiente.
+  await row(page, reminder).locator('.track-inbox-link').click();
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?.*pnew=1`));
+  await expect(pane(page).getByTestId('tp-tab-updates')).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport({ ratio: 1 });
+  expect(await composerFocused()).toBe(false);
+  // La lista de atrás no se movió.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await shot(page, 'track-inbox-reminder-composer-1280');
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`n=${s.notes.update}`));
+  expect(await composerFocused()).toBe(false);
+
+  // J/K: K vuelve al recordatorio (lo mismo que el clic) y otra K sigue hasta el comentario.
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport({ ratio: 1 });
+  expect(await composerFocused()).toBe(false);
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`n=${s.notes.plan}`));
+  await expect(pane(page).getByTestId('tp-tab-overview')).toHaveAttribute('aria-selected', 'true');
+
+  // Desde Overview (el composer se monta al cambiar de pestaña), J tampoco le da el foco.
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
+  await expect(pane(page).getByTestId('tp-update-body')).toBeVisible();
+  expect(await composerFocused()).toBe(false);
+  // "Write update" (con Updates ya abierto) sí le da el foco.
+  await pane(page).getByTestId('tp-side-write-update').click();
+  await expect.poll(composerFocused).toBe(true);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Para escribir, también un clic en el texto.
+  await pane(page).getByTestId('tp-update-body').click();
+  expect(await composerFocused()).toBe(true);
+
+  // En la página del project (?new=1, sin la bandeja), el recordatorio enfoca el composer como siempre.
+  await page.goto(`/en/app/track/projects/${s.plan.id}?tab=updates&new=1`, { waitUntil: 'networkidle' });
+  await expect.poll(composerFocused).toBe(true);
+});
+
 test('1366: el issue del panel muestra las propiedades arriba y "Clear" entra en un renglón', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1366, height: 820 });
