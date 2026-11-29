@@ -33,6 +33,8 @@ export interface JournalInput {
   sourceType: 'invoice' | 'credit_note' | 'bill' | 'payment' | 'expense' | 'manual' | 'reversal' | 'void' | 'shop_order' | 'bank' | 'transfer' | 'depreciation' | 'disposal' | 'opening' | 'batch';
   sourceId?: string | null;
   reversalOf?: string | null;
+  /** Fecha en que el cron postea la reversa (solo asientos manuales). */
+  autoReverseOn?: string | null;
   lines: JournalLineInput[];
 }
 
@@ -70,8 +72,8 @@ async function writeJournal(db: Db, ws: string, person: string | null, input: Om
   if (!bumped.changes) throw new BooksError('conflict', 409);
   const id = newId('jnl');
   await db
-    .prepare('INSERT INTO books_journals (id, workspace_id, number, date, memo, source_type, source_id, reversal_of, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, ws, number, input.date, clean(input.memo ?? '', 300), input.sourceType, input.sourceId ?? null, input.reversalOf ?? null, person, nowDb());
+    .prepare('INSERT INTO books_journals (id, workspace_id, number, date, memo, source_type, source_id, reversal_of, auto_reverse_on, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, ws, number, input.date, clean(input.memo ?? '', 300), input.sourceType, input.sourceId ?? null, input.reversalOf ?? null, input.autoReverseOn ?? null, person, nowDb());
   for (const l of lines) {
     await db
       .prepare('INSERT INTO books_journal_lines (id, journal_id, workspace_id, account_id, debit, credit, contact_id, tax_rate_id, description, tracking_a, tracking_b) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -162,6 +164,8 @@ export interface JournalDto {
   sourceId: string | null;
   reversalOf: string | null;
   reversedBy: string | null;
+  /** Día en que se postea la reversa automática; null si no tiene. */
+  autoReverseOn: string | null;
   createdBy: string | null;
   createdAt: string;
   total: number;
@@ -197,6 +201,7 @@ export async function getJournal(ws: string, id: string): Promise<JournalDto | n
     sourceId: (j.source_id as string) ?? null,
     reversalOf: (j.reversal_of as string) ?? null,
     reversedBy: (j.reversed_by as string) ?? null,
+    autoReverseOn: (j.auto_reverse_on as string) ?? null,
     createdBy: (j.created_by as string) ?? null,
     createdAt: String(j.created_at),
     total: dto.reduce((s, l) => s + l.debit, 0),
@@ -231,6 +236,7 @@ export async function listJournals(
     sourceId: (j.source_id as string) ?? null,
     reversalOf: (j.reversal_of as string) ?? null,
     reversedBy: (j.reversed_by as string) ?? null,
+    autoReverseOn: (j.auto_reverse_on as string) ?? null,
     createdBy: (j.created_by as string) ?? null,
     createdAt: String(j.created_at),
     total: Number(j.total),
@@ -238,10 +244,13 @@ export async function listJournals(
 }
 
 /** Asiento manual (contador): debe = haber, fecha abierta. */
-export async function createManualJournal(actor: BooksActor, input: { date: string; memo?: string; lines: JournalLineInput[] }): Promise<JournalDto> {
+export async function createManualJournal(actor: BooksActor, input: { date: string; memo?: string; reverseOn?: string | null; lines: JournalLineInput[] }): Promise<JournalDto> {
   assertCan(actor, 'accounting.write');
   if (!Array.isArray(input.lines) || input.lines.length > 200) throw new BooksError('invalid_input');
-  const id = await postJournal(actor.ws, actor.person, { date: input.date, memo: input.memo, sourceType: 'manual', lines: input.lines });
+  // Reversa automática: tiene que ser una fecha válida y posterior al asiento.
+  const reverseOn = input.reverseOn || null;
+  if (reverseOn && (!isValidDate(reverseOn) || !isValidDate(input.date) || reverseOn <= input.date)) throw new BooksError('invalid_reverse_date', 422);
+  const id = await postJournal(actor.ws, actor.person, { date: input.date, memo: input.memo, sourceType: 'manual', autoReverseOn: reverseOn, lines: input.lines });
   await audit(actor, 'journal.create', 'journal', id, clean(input.memo ?? '', 120));
   return (await getJournal(actor.ws, id))!;
 }
@@ -329,3 +338,39 @@ export function balanceRounding(lines: JournalLineInput[], fxAccountId: string):
   return [...n, diff > 0 ? { accountId: fxAccountId, credit: diff, description: 'Rounding' } : { accountId: fxAccountId, debit: -diff, description: 'Rounding' }];
 }
 
+
+/**
+ * Cron: postea las reversas automáticas vencidas (asientos manuales con
+ * `auto_reverse_on` <= hoy que siguen sin reversa). Cada una usa la fecha
+ * pedida, o la de hoy si esa quedó en un período cerrado. La marca
+ * `reversed_by` con compare-and-set evita reversas dobles si corren dos
+ * cron a la vez. Un asiento que falla no frena a los demás.
+ */
+export async function runAutoReversals(opts: { today?: string; limit?: number } = {}): Promise<{ reversed: number; failed: number }> {
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const due = (await getDb()
+    .prepare(
+      `SELECT id, workspace_id, number, auto_reverse_on FROM books_journals
+       WHERE auto_reverse_on IS NOT NULL AND auto_reverse_on <= ? AND reversed_by IS NULL AND source_type = 'manual'
+       ORDER BY auto_reverse_on ASC, number ASC LIMIT ?`,
+    )
+    .all(today, opts.limit ?? 200)) as Array<{ id: string; workspace_id: string; number: number; auto_reverse_on: string }>;
+  let reversed = 0;
+  let failed = 0;
+  for (const j of due) {
+    try {
+      const settings = await ensureBooks(j.workspace_id);
+      const date = isLocked(j.auto_reverse_on, settings.lock_date) ? today : j.auto_reverse_on;
+      const id = await reverseJournal(j.workspace_id, null, j.id, { date, memo: `Auto-reversal of #${j.number}` });
+      await audit({ ws: j.workspace_id, person: null }, 'journal.autoreverse', 'journal', j.id, `#${j.number} -> ${id}`);
+      reversed++;
+    } catch (err) {
+      // Ya revertido a mano entre la consulta y la reversa: no cuenta como falla.
+      if (err instanceof BooksError && err.code === 'already_reversed') continue;
+      // Cierre posterior a hoy: queda para cuando se abra el período.
+      failed++;
+      console.error('[books] auto-reversal', j.id, err);
+    }
+  }
+  return { reversed, failed };
+}

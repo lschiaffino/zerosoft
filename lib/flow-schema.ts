@@ -670,7 +670,10 @@ export const WEBHOOK_RESPOND = ['immediately', 'reply_node'] as const;
 
 /** Campos de CRM que puede escribir "CRM: actualizar registro" (claves de ContactInput, CompanyInput, DealInput). */
 export const CRM_UPDATE_FIELDS = {
-  contact: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'city', 'country', 'lifecycleStage', 'leadStatus', 'source', 'ownerId', 'companyId'],
+  contact: [
+    'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'city', 'country', 'lifecycleStage', 'leadStatus', 'source', 'ownerId', 'companyId',
+    'mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl',
+  ],
   company: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycleStage', 'ownerId'],
   deal: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'lostReason', 'ownerId', 'companyId'],
 } as const;

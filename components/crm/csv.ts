@@ -16,6 +16,12 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'website',
     'city',
     'country',
+    'mobilePhone',
+    'streetAddress',
+    'state',
+    'postalCode',
+    'timeZone',
+    'linkedinUrl',
     'lifecycleStage',
     'leadStatus',
     'source',
@@ -65,6 +71,9 @@ export function normHeader(h: string): string {
   return h.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
 }
 
+/** Propiedades de fábrica de contacto nuevas (C8): una propia con el mismo nombre gana el auto-mapeo. */
+const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl']);
+
 /** Aliases normalizados (lower, sin nada que no sea [a-z0-9]) → campo destino. */
 const ALIASES: Record<string, string> = {
   firstname: 'firstName',
@@ -82,7 +91,36 @@ const ALIASES: Record<string, string> = {
   phone: 'phone',
   telefono: 'phone',
   tel: 'phone',
-  mobile: 'phone',
+  // Celular: su propia propiedad (antes iba al teléfono).
+  mobile: 'mobilePhone',
+  mobilephone: 'mobilePhone',
+  mobilephonenumber: 'mobilePhone',
+  cell: 'mobilePhone',
+  cellphone: 'mobilePhone',
+  celular: 'mobilePhone',
+  movil: 'mobilePhone',
+  address: 'streetAddress',
+  streetaddress: 'streetAddress',
+  street: 'streetAddress',
+  direccion: 'streetAddress',
+  endereco: 'streetAddress',
+  state: 'state',
+  region: 'state',
+  stateregion: 'state',
+  province: 'state',
+  provincia: 'state',
+  zip: 'postalCode',
+  zipcode: 'postalCode',
+  postalcode: 'postalCode',
+  postcode: 'postalCode',
+  codigopostal: 'postalCode',
+  cep: 'postalCode',
+  timezone: 'timeZone',
+  zonahoraria: 'timeZone',
+  fusohorario: 'timeZone',
+  linkedin: 'linkedinUrl',
+  linkedinurl: 'linkedinUrl',
+  linkedinprofile: 'linkedinUrl',
   jobtitle: 'jobTitle',
   title: 'jobTitle',
   cargo: 'jobTitle',
@@ -275,7 +313,11 @@ export function guessMapping(
     const norm = normHeader(h);
     const entityHit = ENTITY_ALIASES[entity][norm];
     const generic = ALIASES[norm];
+    // Propiedades de contacto que antes había que crear como propias (LinkedIn, Zip, State…): si el
+    // workspace ya tiene una propia con ese nombre exacto, la columna sigue yendo a esa.
+    const ownFirst = generic && NEW_BUILTINS.has(generic) ? custom.get(norm) : undefined;
     const hit =
+      ownFirst ||
       (entityHit && valid.has(entityHit) ? entityHit : '') ||
       (generic && valid.has(generic) ? generic : '') ||
       custom.get(norm) ||
@@ -297,12 +339,17 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     lastname: 'lastName',
     email: 'email',
     phonenumber: 'phone',
-    mobilephonenumber: 'phone',
+    mobilephonenumber: 'mobilePhone',
     jobtitle: 'jobTitle',
     websiteurl: 'website',
     city: 'city',
     countryregion: 'country',
     country: 'country',
+    streetaddress: 'streetAddress',
+    stateregion: 'state',
+    postalcode: 'postalCode',
+    timezone: 'timeZone',
+    linkedinurl: 'linkedinUrl',
     lifecyclestage: 'lifecycleStage',
     leadstatus: 'leadStatus',
     originalsource: 'source',
@@ -366,11 +413,16 @@ const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = 
     fullname: 'fullName',
     email: 'email',
     phone: 'phone',
-    mobile: 'phone',
-    mobilephone: 'phone',
+    mobile: 'mobilePhone',
+    mobilephone: 'mobilePhone',
     title: 'jobTitle',
     mailingcity: 'city',
     mailingcountry: 'country',
+    mailingstreet: 'streetAddress',
+    mailingstate: 'state',
+    mailingstateprovince: 'state',
+    mailingpostalcode: 'postalCode',
+    mailingzippostalcode: 'postalCode',
     city: 'city',
     country: 'country',
     leadsource: 'source',

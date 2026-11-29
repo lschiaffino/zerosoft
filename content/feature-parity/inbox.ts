@@ -44,9 +44,9 @@ const parity: ProductParity = {
     row('gmail', 'channels', ['Gmail', 'Gmail', 'Gmail'], 'partial', {
       weight: 2,
       detail: [
-        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Sending attachments is not there yet. Tested against a mocked Gmail API',
-        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Todavía no se mandan adjuntos. Probado contra la API de Gmail simulada',
-        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). Ainda não dá para enviar anexos. Testado contra a API do Gmail simulada',
+        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Replies and new emails carry attachments too (up to 10 files and 17 MB). Tested against a mocked Gmail API',
+        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Las respuestas y los correos nuevos también llevan adjuntos (hasta 10 archivos y 17 MB). Probado contra la API de Gmail simulada',
+        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). As respostas e os e-mails novos também levam anexos (até 10 arquivos e 17 MB). Testado contra a API do Gmail simulada',
       ],
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
@@ -157,7 +157,13 @@ const parity: ProductParity = {
       ],
     }),
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
-    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'missing'),
+    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
+      detail: [
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
+      ],
+    }),
 
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {

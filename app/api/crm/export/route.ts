@@ -19,7 +19,8 @@ const ENTITIES: readonly ExportEntity[] = ['contacts', 'companies', 'deals', 'ac
 const COLUMNS: Record<ExportEntity, string[]> = {
   contacts: [
     'id', 'user_id', 'owner_id', 'owner_email', 'first_name', 'last_name', 'email', 'phone', 'job_title', 'website',
-    'city', 'country', 'lifecycle_stage', 'lead_status', 'source', 'company_id', 'custom',
+    'city', 'country', 'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone', 'linkedin_url',
+    'lifecycle_stage', 'lead_status', 'source', 'company_id', 'custom',
     'created_at', 'updated_at',
   ],
   companies: [

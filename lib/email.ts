@@ -1,10 +1,12 @@
+import { createHash } from 'crypto';
 import { appendFileSync } from 'fs';
 
 /**
  * Email — envío simple de confirmaciones. Sin dependencias externas.
  * - Resend: si existe RESEND_API_KEY se envía vía fetch.
  * - Sin RESEND_API_KEY: loguea en consola (desarrollo/demo).
- * Si Resend está configurado y falla, devuelve ok:false (para poder reintentar).
+ * Si Resend está configurado y falla (o no contesta en EMAIL_TIMEOUT_MS), devuelve ok:false con el motivo
+ * (code) y si conviene reintentar (retryable). Nunca tira una excepción.
  *
  * Templates: mínimos, blanco/negro, monospace (marca zerosoft). El brand_color
  * del event type solo aparece como acento pequeño.
@@ -32,6 +34,72 @@ interface SendOptions {
   headers?: Record<string, string>;
   /** Resend no manda dos veces con la misma clave (24 h): para reintentos tras una respuesta perdida. */
   idempotencyKey?: string;
+  /** Cuánto se espera a Resend antes de cortar (por defecto 10 s; 20 s con adjuntos). */
+  timeoutMs?: number;
+}
+
+/**
+ * Por qué no salió un email (con Resend):
+ * - timeout: Resend no contestó a tiempo y se cortó. Puede haber salido igual: un reintento con la misma
+ *   idempotencyKey y el mismo contenido no lo repite.
+ * - network: no se pudo hablar con Resend.
+ * - rate_limited: 429 (por segundo, o la cuota del día o del mes).
+ * - idempotency_in_progress: 409, otro envío con la misma clave se está procesando; se puede reintentar después.
+ * - idempotency_conflict: 409, la clave ya se usó en las últimas 24 h con otro contenido. Resend no dice si aquel
+ *   salió: no sirve reintentar con esa clave; quien la armó decide (otra clave, o darlo por mandado).
+ * - rejected: Resend lo rechazó (datos, dominio, clave de API): reintentar igual no sirve.
+ * - provider: error de Resend (5xx); se puede reintentar.
+ */
+export type EmailErrorCode = 'timeout' | 'network' | 'rate_limited' | 'idempotency_in_progress' | 'idempotency_conflict' | 'rejected' | 'provider';
+
+export interface SendEmailResult {
+  ok: boolean;
+  provider?: string;
+  id?: string;
+  error?: string;
+  status?: number;
+  retryAfter?: number;
+  /** Solo si no salió. */
+  code?: EmailErrorCode;
+  /** Solo si no salió: si tiene sentido reintentar el mismo envío (misma clave y contenido) más tarde. */
+  retryable?: boolean;
+}
+
+/** Por defecto, cuánto se espera a Resend (un envío colgado no traba un login ni un cron). */
+export const EMAIL_TIMEOUT_MS = 10_000;
+
+function resendErrorCode(status: number, name: string | undefined): EmailErrorCode {
+  // Solo un 409 que dice que la clave se usó con otro contenido es un conflicto; uno que no se pudo leer se trata
+  // como "en curso" (se reintenta), para no dar por mandado algo que no se sabe.
+  if (status === 409) return name === 'invalid_idempotent_request' ? 'idempotency_conflict' : 'idempotency_in_progress';
+  if (status === 429) return 'rate_limited';
+  if (status >= 500) return 'provider';
+  return 'rejected';
+}
+
+function retryableCode(code: EmailErrorCode): boolean {
+  return code !== 'idempotency_conflict' && code !== 'rejected';
+}
+
+/**
+ * Para un envío cuya idempotencyKey identifica un email que sale una sola vez (la confirmación de un pedido, una
+ * campaña a una persona): ¿ya lo tiene Resend? Sí si salió, o si esa clave ya se usó en las últimas 24 h con otro
+ * contenido (409): un intento anterior de ese mismo email llegó a Resend (por ejemplo, uno que se cortó por tiempo y
+ * salió igual) y mandarlo de nuevo lo repetiría. Resend no documenta si guarda la clave de un intento que falló:
+ * para emails que se arman de nuevo en cada intento y donde uno repetido molesta poco (resúmenes), mejor una clave
+ * que incluya el contenido (emailContentKey), así un reintento con otro contenido sale.
+ */
+export function emailAccepted(res: SendEmailResult): boolean {
+  return res.ok || res.code === 'idempotency_conflict';
+}
+
+/**
+ * Una idempotencyKey corta (hasta 256 caracteres en Resend) para `parts` y el contenido del email: el mismo email
+ * reintentado lleva la misma clave (Resend no lo repite); uno que cambió entre intentos lleva otra.
+ */
+export function emailContentKey(prefix: string, parts: string[], mail: { to: string; subject: string; text: string; html?: string }): string {
+  const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('base64url').slice(0, 22);
+  return `${prefix}/${hash(parts)}/${hash([mail.to, mail.subject, mail.text, mail.html ?? ''])}`;
 }
 
 function fromEmail(): string {
@@ -69,13 +137,19 @@ export function appSender(): string {
   return 'zerosoft <notifications@zerosoft.ai>';
 }
 
-async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean; error?: string; status?: number; retryAfter?: number }> {
+async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean; error?: string; status?: number; retryAfter?: number; code?: EmailErrorCode }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { ok: false };
 
+  // Un Resend que no contesta no traba a quien manda: se corta a los N segundos (también si se cuelga leyendo la
+  // respuesta) y vuelve como error, para que se pueda reintentar.
+  const controller = new AbortController();
+  const ms = opts.timeoutMs ?? (opts.attachments?.length ? 2 * EMAIL_TIMEOUT_MS : EMAIL_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), ms);
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         authorization: `Bearer ${apiKey}`,
         'content-type': 'application/json',
@@ -96,11 +170,23 @@ async function sendResend(opts: SendOptions): Promise<{ id?: string; ok: boolean
         })),
       }),
     });
-    const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
-    if (!res.ok) return { ok: false, error: data.message ?? `resend_${res.status}`, status: res.status, retryAfter: Number(res.headers.get('retry-after')) || undefined };
+    // Aceptado (2xx): salió, aunque la respuesta no se pueda leer entera.
+    const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data.message ?? `resend_${res.status}`,
+        status: res.status,
+        retryAfter: Number(res.headers.get('retry-after')) || undefined,
+        code: resendErrorCode(res.status, data.name),
+      };
+    }
     return { ok: true, id: data.id };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'resend_error' };
+    if (controller.signal.aborted) return { ok: false, error: 'resend_timeout', code: 'timeout' };
+    return { ok: false, error: err instanceof Error ? err.message : 'resend_error', code: 'network' };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -146,13 +232,14 @@ function captureEmail(opts: SendOptions): void {
   }
 }
 
-export async function sendEmail(opts: SendOptions): Promise<{ ok: boolean; provider?: string; id?: string; error?: string; status?: number; retryAfter?: number }> {
+export async function sendEmail(opts: SendOptions): Promise<SendEmailResult> {
   if (process.env.RESEND_API_KEY) {
     const resend = await sendResend(opts);
     if (resend.ok) return { ok: true, provider: 'resend', id: resend.id };
+    const code = resend.code ?? 'provider';
     // eslint-disable-next-line no-console
-    console.error(`[email:resend] failed to=${maskAddress(opts.to)} error=${resend.error ?? 'unknown'}`);
-    return { ok: false, provider: 'resend', error: resend.error ?? 'resend_error', status: resend.status, retryAfter: resend.retryAfter };
+    console.error(`[email:resend] failed to=${maskAddress(opts.to)} code=${code} error=${resend.error ?? 'unknown'}`);
+    return { ok: false, provider: 'resend', error: resend.error ?? 'resend_error', status: resend.status, retryAfter: resend.retryAfter, code, retryable: retryableCode(code) };
   }
 
   const mock = sendMock(opts);

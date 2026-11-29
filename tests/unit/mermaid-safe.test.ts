@@ -83,18 +83,38 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     for (const t of ['architecture', 'eventmodeling', 'block', 'kanban', 'packet']) expect(MERMAID_TYPES.has(t)).toBe(false);
   });
 
-  it('el iframe donde se dibuja no puede pedir nada a la red (página y header)', async () => {
+  it('los iframes con sandbox no pueden pedir nada a la red (páginas y header) y hablan solo por su canal', async () => {
     const { readFileSync } = await import('node:fs');
-    const html = readFileSync('public/sandbox/mermaid.html', 'utf8');
-    const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
-    for (const directive of ["default-src 'none'", "script-src 'self'", 'img-src data:', 'font-src data:', "connect-src 'none'", "base-uri 'none'"]) {
-      expect(meta, directive).toContain(directive);
+    for (const name of ['mermaid', 'mermaid-excalidraw']) {
+      const html = readFileSync(`public/sandbox/${name}.html`, 'utf8');
+      const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
+      for (const directive of ["default-src 'none'", "script-src 'self'", 'img-src data:', 'font-src data:', "connect-src 'none'", "base-uri 'none'"]) {
+        expect(meta, `${name}: ${directive}`).toContain(directive);
+      }
+      expect(meta, name).not.toMatch(/https?:|\*|unsafe-eval/);
+      // Solo scripts propios.
+      for (const src of html.match(/<script[^>]*src="([^"]+)"/g) ?? []) expect(src, name).toMatch(/src="\/(vendor|sandbox)\//);
+      expect(html, name).not.toMatch(/<script>(?!\s*<\/script>)/);
     }
-    expect(meta).not.toMatch(/https?:|\*|unsafe-eval/);
     const config = readFileSync('next.config.mjs', 'utf8');
     expect(config).toMatch(/source: '\/sandbox\/:path\*'[\s\S]{0,400}default-src 'none'; script-src 'self'[^"]*img-src data:[^"]*connect-src 'none'[^"]*frame-ancestors 'self'/);
-    // El script que responde solo escucha al padre.
-    expect(readFileSync('public/sandbox/mermaid-render.js', 'utf8')).toContain('e.source !== window.parent');
+    // Página e iframes hablan solo por el canal que abre cada iframe (con el número del fragmento); nada se manda
+    // a "cualquier ventana" ('*') y los iframes no escuchan mensajes de ventanas.
+    const frame = readFileSync('lib/sandbox-frame.ts', 'utf8');
+    expect(frame).toContain('d?.nonce !== nonce');
+    expect(frame).toContain('crypto.getRandomValues');
+    expect(frame).toContain("e.origin !== 'null'");
+    expect(frame).toContain("frame.setAttribute('sandbox', 'allow-scripts')");
+    for (const [name, ready] of [['mermaid-render', 'zs-mermaid-ready'], ['mermaid-excalidraw', 'zs-sandbox-ready']]) {
+      const js = readFileSync(`public/sandbox/${name}.js`, 'utf8');
+      expect(js, name).toContain('new MessageChannel()');
+      expect(js, name).toContain(`window.parent.postMessage({ type: '${ready}', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);`);
+      expect(js, name).not.toMatch(/addEventListener\(\s*'message'/);
+      expect(js, name).not.toMatch(/postMessage\([^;]*['"]\*['"]/);
+    }
+    for (const file of ['components/mermaid.ts', 'lib/sandbox-frame.ts', 'lib/board/mermaid-to-excalidraw-sandbox.ts']) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/postMessage\([^;]*['"]\*['"]/);
+    }
   });
 
   it('el tamaño sale del viewBox', () => {

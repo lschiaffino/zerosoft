@@ -24,6 +24,11 @@ export const CONTACT_FORM_PROPS = [
   'website',
   'city',
   'country',
+  'mobilePhone',
+  'streetAddress',
+  'state',
+  'postalCode',
+  'linkedinUrl',
 ] as const;
 /** Propiedades de la empresa (se crea o se busca por nombre/dominio). */
 export const COMPANY_FORM_PROPS = ['name', 'domain', 'industry', 'website', 'phone', 'city', 'country'] as const;
