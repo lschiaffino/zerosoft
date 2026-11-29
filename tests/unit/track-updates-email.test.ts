@@ -194,6 +194,20 @@ describe('Track: resumen de updates por email', () => {
     expect(m.text).not.toContain('Mine ');
   });
 
+  it('semanal que sale más tarde la semana siguiente: nada entre los dos envíos queda afuera', async () => {
+    const at = monday();
+    const s = await setup('tue-late', at);
+    await setUpdatesEmail(s.w.member.id, 'weekly', 'UTC');
+    const first = new Date(at.getTime() + 17 * 60_000); // lunes 9:17
+    expect(await sendTrackUpdatesEmails({ now: first })).toBe(1);
+    await s.post(s.w.friend.id, 'Right after');
+    await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE body = ?').run(new Date(first.getTime() + 13 * 60_000).toISOString(), 'Right after');
+    mail.sent = [];
+    // El lunes siguiente sale a las 10:17 (el tick de las 9 falló o no llegó).
+    expect(await sendTrackUpdatesEmails({ now: new Date(first.getTime() + 7 * 86_400_000 + 3_600_000) })).toBe(1);
+    expect(mail.sent[0].text).toContain('Right after');
+  });
+
   it('lo de otro workspace no se pierde: espera a que la persona vuelva a ese workspace', async () => {
     const at = monday();
     const s = await setup('tue-ws', at);

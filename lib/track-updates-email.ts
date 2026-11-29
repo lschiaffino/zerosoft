@@ -157,6 +157,7 @@ export async function updatesFor(userId: string, scope: WorkspaceScope, since: s
   const to = instant(until);
   const sinceDay = new Date(from).toISOString().slice(0, 10);
   const fresh: PulseItem[] = [];
+  const seen = new Set<string>();
   let before: string | null = null;
   for (let read = 0; read < UPDATES_EMAIL_SCAN; ) {
     const page: { items: PulseItem[]; nextBefore: string | null } = await runAsTrackViewer(
@@ -166,11 +167,15 @@ export async function updatesFor(userId: string, scope: WorkspaceScope, since: s
     );
     read += page.items.length;
     for (const i of page.items) {
+      const key = `${i.kind}:${i.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const at = instant(i.created_at);
       const own = i.user_id === userId && !importedAuthor(i.meta);
       if (at > from && at <= to && !own) fresh.push(i);
     }
-    if (!page.nextBefore) break;
+    // Un cursor que no avanza (una fecha que no se puede leer como cursor) no vuelve a leer lo mismo.
+    if (!page.nextBefore || page.nextBefore === before) break;
     before = page.nextBefore;
   }
   const hidden = await plansWithHiddenTeams([...new Set(fresh.filter((i) => i.kind === 'project').map((i) => i.parent_id))], userId);
@@ -234,9 +239,10 @@ interface Candidate {
 
 /**
  * Los emails de la mañana (tick horario), como sendDailyBriefEmails: de a páginas, primero quienes hace más que no
- * lo reciben. Cada persona se reclama antes de armarlo (sent_day, compare-and-set) para que dos ticks a la vez no lo
- * manden dos veces; si el envío falla, el reclamo se devuelve. Sin updates nuevos no sale nada (y el próximo cuenta
- * desde el último que salió). Devuelve cuántos salieron.
+ * lo reciben. Cada persona se reclama por día (sent_day, compare-and-set) para que dos ticks a la vez no lo manden
+ * dos veces. El email es del workspace activo y cubre desde lo último que se le mandó de ese workspace: esa ventana
+ * se adelanta antes de mandar (si el proceso se corta después de mandar, no se repite) y, si el envío falla, vuelve
+ * atrás junto con el día. Sin updates nuevos no sale nada. Devuelve cuántos salieron.
  */
 export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number; budgetMs?: number } = {}): Promise<number> {
   const now = opts.now ?? new Date();
@@ -287,11 +293,11 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
         const prev = (await db.prepare('SELECT last_sent_at FROM track_updates_email_windows WHERE user_id = ? AND workspace_key = ?').get(c.user_id, key)) as
           | { last_sent_at: string }
           | undefined;
-        // Desde lo último que se le mandó de este workspace (como mucho, una semana atrás); la primera vez, el
-        // último día o la última semana. El fin se toma justo antes de leer (lo que llegue después va en el próximo).
+        // Desde lo último que se le mandó de este workspace (sin tope: lo de un workspace al que vuelve después de
+        // semanas también sale; el email muestra 20 y dice cuántos más); la primera vez, el último día o la última
+        // semana. El fin se toma justo antes de leer (lo que llegue después va en el próximo).
         const window = (frequency === 'daily' ? 1 : 7) * 86_400_000;
-        const floor = now.getTime() - 7 * 86_400_000;
-        const since = prev && instant(prev.last_sent_at) > floor ? prev.last_sent_at : new Date(prev ? floor : now.getTime() - window).toISOString();
+        const since = prev ? prev.last_sent_at : new Date(now.getTime() - window).toISOString();
         const until = (opts.now ? now : new Date()).toISOString();
         const moved = await db
           .prepare(
@@ -322,6 +328,8 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
           from: appSender(),
           ...buildUpdatesEmail(items, more, frequency, locale, links?.pageUrl),
           headers: updatesUnsubscribeHeaders(links),
+          // Un reintento tras una respuesta perdida no lo manda dos veces (misma persona, workspace y ventana).
+          idempotencyKey: `track-updates/${c.user_id}/${key}/${since}`,
         });
         ok = res.ok;
         if (res.ok) sent++;
