@@ -314,3 +314,9 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-compose-attach { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ib-compose-attach .ib-compose-files { margin: 0; width: 100%; }
 .ib-compose-attach-btn, .ib-attach-btn { min-height: 40px; min-width: 40px; }
+
+/* Formato del correo (negrita, cursiva, link, lista) y la firma de cada cuenta de Gmail. */
+.ib-format { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; margin-left: 2px; border-left: 1px solid var(--line); }
+.ib-format-btn, .ib-composer-tools .ib-attach-btn { min-width: 40px; min-height: 40px; }
+.ib-signature { flex: 1 1 100%; display: grid; gap: 6px; margin-top: 6px; min-width: 0; }
+.ib-signature .textarea { width: 100%; max-width: 60ch; font-size: 0.8125rem; }

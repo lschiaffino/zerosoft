@@ -401,7 +401,7 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
   }).catch(() => null);
 }
 
-const fakeSent: Array<{ to: string; subject: string; text: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+const fakeSent: Array<{ to: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
 export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
@@ -467,17 +467,21 @@ async function sendGmail(
   localId?: string,
 ): Promise<string> {
   const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
+  // Formato liviano (negrita, cursiva, links, listas) y la firma de la cuenta (lib/inbox/email-format.ts).
+  const { emailParts } = await import('./email-format');
+  const parts = emailParts(input.text, account.signature ?? '');
   const mime = buildMime({
     from: account.address,
     to: input.to,
     subject: input.subject,
-    text: input.text,
+    text: parts.text,
+    ...(parts.html ? { html: parts.html } : {}),
     ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
     ...(files.length ? { attachments: files } : {}),
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ to: input.to, subject: input.subject, text: input.text, ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
+    fakeSent.push({ to: input.to, subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -493,7 +497,8 @@ async function sendGmail(
   // Los adjuntos van en el mensaje como en uno recibido: las partes "1", "2"... del multipart/mixed (lib/gmail.ts
   // buildMime), así se bajan igual desde Gmail.
   const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: input.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
   // Ya salió: la copia subida no se guarda (el archivo queda en Gmail).
   if (input.uploads?.length) {
     const { deleteOwnedUploads } = await import('../uploads');
