@@ -191,7 +191,21 @@ test('Lines: votar desde el chat, ver los votos y la confirmación del eco, a 12
   await small.getByRole('button', { name: 'View votes' }).click();
   await noSideScroll(page);
   await shot(small, 'lines-vote-390');
-  expect(errors, errors.join('\n')).toEqual([]);
+  // Esc cierra la lista de votos y nada más: el chat sigue abierto (a 390, el Esc del chat vuelve a la lista).
+  await small.getByRole('region', { name: 'Votes' }).click();
+  await page.keyboard.press('Escape');
+  await expect(small.getByRole('region', { name: 'Votes' })).toBeHidden();
+  await expect(small).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/inbox/${p.chatId}`));
+
+  // Si el voto no sale (un motor sin sendPollVote), vuelve atrás y lo dice.
+  await sql('UPDATE groups_messages SET provider_message_id = ? WHERE id = ?', [`novote-${p.pid}`, p.messageId]);
+  const wednesday = small.getByRole('radio', { name: /^Wednesday/ });
+  await small.getByRole('radio', { name: /^Monday/ }).click();
+  await expect(page.locator('.ui-toast[data-tone="error"]')).toHaveText(/can’t vote from here/);
+  await expect(wednesday).toHaveAttribute('aria-checked', 'true');
+  await expect(small.getByRole('radio', { name: /^Monday/ })).toHaveAttribute('aria-checked', 'false');
+  expect(errors.filter((e) => !e.startsWith('502 ')), errors.join('\n')).toEqual([]);
   await ctx.close();
 });
 

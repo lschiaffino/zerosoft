@@ -376,7 +376,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         await db
           .prepare(
             `INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at`,
+             ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at WHERE groups_poll_votes.pending = 0`,
           )
           .run(msg.id, voter, voter === 'me' ? '' : (ev.voterName ?? '').slice(0, 120), JSON.stringify(voteOptions(poll, ev.options)), nowIso());
       } else if (ev.type === 'contact') {

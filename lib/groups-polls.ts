@@ -51,6 +51,12 @@ export interface PollDto extends PollInput {
 /** Clave del voto de la cuenta misma en groups_poll_votes e inbox_poll_votes. */
 export const POLL_ME = 'me';
 
+/**
+ * Cuánto se espera el eco de un voto mandado desde acá: mientras tanto se ve "esperando a WhatsApp" y el eco de un
+ * voto anterior no lo pisa. Pasado ese tiempo sin eco (un motor que no avisa el voto propio), se muestra como votado.
+ */
+export const POLL_PENDING_MS = 2 * 60_000;
+
 /** Un voto guardado, como sale de la base. `options`: JSON con los nombres elegidos. */
 export interface PollVoteRow {
   voter: string;
@@ -145,7 +151,7 @@ export function voterPhone(voter: string): string {
  * Resultado con quién votó: un voto por persona (el último), contado como en tallyPoll. `names`: nombres de la
  * libreta para quien votó sin nombre de perfil (por teléfono).
  */
-export function pollWithVotes(poll: PollInput, rows: PollVoteRow[], names: Map<string, string> = new Map()): PollDto {
+export function pollWithVotes(poll: PollInput, rows: PollVoteRow[], names: Map<string, string> = new Map(), now = Date.now()): PollDto {
   const votes: PollVote[] = [];
   for (const r of rows) {
     const picked = [...new Set(parseOptions(r.options).filter((o) => poll.options.includes(o)))];
@@ -158,7 +164,7 @@ export function pollWithVotes(poll: PollInput, rows: PollVoteRow[], names: Map<s
       phone,
       options: poll.options.filter((o) => used.includes(o)),
       ...(me ? { me: true } : {}),
-      ...(me && r.pending ? { pending: true } : {}),
+      ...(me && r.pending && now - Date.parse(r.updated_at) < POLL_PENDING_MS ? { pending: true } : {}),
       at: r.updated_at,
     });
   }

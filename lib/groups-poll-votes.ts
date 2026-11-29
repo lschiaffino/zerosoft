@@ -8,7 +8,7 @@ import { getDb } from './db';
 import { emitEventSoon } from './events';
 import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
 import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
-import { castOwnVote, dropLidTwin, lidVoterPhone, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
+import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
 import { namesByPhone } from './wa-contacts';
 import {
   GroupsError,
@@ -72,7 +72,7 @@ export async function ingestLinesVote(number: NumberRow, ev: PollVoteEvent): Pro
   if (!voter) return 'ignored';
   const options = voteOptions(poll, ev.options);
   const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', options);
-  await dropLidTwin('groups_poll_votes', msg.id, voter, ev.voterLid).catch(() => null);
+  await joinLidTwin('groups_poll_votes', { app: 'lines', accountId: number.id, userId: number.user_id }, msg.id, voter, ev.voterLid).catch(() => null);
   if (change === 'same' || change === 'confirmed') return 'duplicate';
   const chat = await getChatRow(number.user_id, msg.chat_id);
   const dto = await linesPollOf(msg);
@@ -108,6 +108,9 @@ export async function voteOnPoll(ws: string, messageId: string, raw: unknown[]):
   // Solo opciones de la encuesta, y una sola si no deja varias (voteOptions); las que no son se ignoran.
   const options = voteOptions(poll, raw.filter((x) => typeof x === 'string').slice(0, 12));
   if (raw.length && !options.length) throw new GroupsError('invalid_poll');
+  // El mismo voto que ya tiene la línea: no sale otra vez (WhatsApp no avisaría nada y quedaría esperando el eco).
+  const current = await ownVote('groups_poll_votes', msg.id);
+  if (current.length === options.length && current.every((o, i) => o === options[i])) return { ...toMessageDto(msg), poll: await linesPollOf(msg) };
   const undo = await castOwnVote('groups_poll_votes', msg.id, options);
   try {
     await provider.sendPollVote(chat.provider_chat_id, msg.provider_message_id, options);

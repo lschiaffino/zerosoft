@@ -671,7 +671,7 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .gr-msg-out .wa-poll-why { background: var(--wa-quote-out); }
 .wa-poll-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: 4px; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
 .wa-poll-more {
-  min-height: 40px; margin: 0 -4px 0 auto; padding: 0 8px; font: inherit; font-weight: 600; color: var(--wa-primary);
+  min-height: 40px; margin: 0 0 0 auto; padding: 0 8px; font: inherit; font-weight: 600; color: var(--wa-primary);
   background: transparent; border: 0; border-radius: var(--radius-1); cursor: pointer;
 }
 .wa-poll-more:hover { background: color-mix(in srgb, var(--wa-primary) 10%, transparent); }

@@ -9,7 +9,7 @@ import { PROVIDER_CAPS, ProviderError, type InboundEvent, type ProviderKind } fr
 import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput } from '../groups-polls';
 import { namesByPhone } from '../wa-contacts';
 import { pokeLive } from '../wa-live';
-import { castOwnVote, dropLidTwin, lidVoterPhone, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
+import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
 import { InboxError, type MessageDto, type WaMessageMeta } from './types';
 import { waProviderFor } from './whatsapp';
@@ -46,7 +46,7 @@ export async function ingestInboxVote(account: AccountRow, ev: PollVoteEvent): P
   const voter = pollVoterKey(ev, account.address, await lidVoterPhone('inbox', account.id, ev));
   if (!voter) return false;
   const change = await storeIncomingVote('inbox_poll_votes', msg.id, voter, ev.voterName ?? '', voteOptions(poll, ev.options));
-  await dropLidTwin('inbox_poll_votes', msg.id, voter, ev.voterLid).catch(() => null);
+  await joinLidTwin('inbox_poll_votes', { app: 'inbox', accountId: account.id, userId: account.owner_id }, msg.id, voter, ev.voterLid).catch(() => null);
   return change !== 'same';
 }
 
@@ -108,11 +108,14 @@ export async function voteOnInboxPoll(owner: string, messageId: string, raw: str
   if (!provider.caps.pollVote || !provider.sendPollVote) throw new InboxError('poll_vote_unsupported', 400);
   const options = voteOptions(poll, raw.slice(0, 12));
   if (raw.length && !options.length) throw new InboxError('invalid_input', 400);
-  const undo = await castOwnVote('inbox_poll_votes', msg.id, options);
+  // El mismo voto que ya tiene la cuenta: no sale otra vez (WhatsApp no avisaría nada y quedaría esperando el eco).
+  const current = await ownVote('inbox_poll_votes', msg.id);
+  const same = current.length === options.length && current.every((o, i) => o === options[i]);
+  const undo = same ? null : await castOwnVote('inbox_poll_votes', msg.id, options);
   try {
-    await provider.sendPollVote(thread.external_id, msg.external_id, options);
+    if (undo) await provider.sendPollVote(thread.external_id, msg.external_id, options);
   } catch (err) {
-    await undoOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
+    if (undo) await undoOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
     if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('poll_vote_unsupported', 400);
     throw new InboxError(err instanceof ProviderError && err.code === 'not_connected' ? 'not_connected' : 'send_failed', 502);
   }

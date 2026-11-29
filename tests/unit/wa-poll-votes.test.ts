@@ -13,7 +13,10 @@ import { connectNumber, createNumber, getNumberRowById, ingestEvents, listChats,
 import { PROVIDER_CAPS, type FetchLike, type InboundEvent } from '@/lib/groups-provider';
 import { parseEvolutionWebhook, parseWahaWebhook, wahaProvider } from '@/lib/groups-provider-bridge';
 import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
-import { POLL_ME, normalizePoll, pollVoterKey, pollWithVotes, toggleVote, withMyVote } from '@/lib/groups-polls';
+import { POLL_ME, POLL_PENDING_MS, normalizePoll, pollVoterKey, pollWithVotes, toggleVote, withMyVote } from '@/lib/groups-polls';
+import { castOwnVote, storeIncomingVote, undoOwnVote } from '@/lib/wa-poll-votes';
+import migration from '@/lib/schema/migration-files/20261129_0311_wa_poll_votes';
+import { getClient } from '@/lib/db';
 import { ingestLinesVote, voteOnPoll } from '@/lib/groups-poll-votes';
 import { listMessages as listInboxMessages, listThreads, type AccountRow } from '@/lib/inbox/core';
 import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
@@ -129,7 +132,8 @@ describe('conteos y voto propio (puro)', () => {
     list.map(([voter, options, pending, name], i) => ({ voter, voter_name: name ?? '', options: JSON.stringify(options), pending: pending ?? 0, updated_at: `2026-11-29T03:0${i}:00.000Z` }));
 
   it('cuenta un voto por persona, ignora opciones ajenas y lo vacío, y dice quién votó', () => {
-    const dto = pollWithVotes(pollOf(), rows([[ANA, ['Martes'], 0, 'Ana Prueba'], [BEA, ['Lunes', 'Martes']], [POLL_ME, ['Martes'], 1], ['5490000000103', []], ['5490000000104', ['Otro']]]), new Map([[BEA, 'Bea Libreta']]));
+    const now = Date.parse('2026-11-29T03:03:00.000Z');
+    const dto = pollWithVotes(pollOf(), rows([[ANA, ['Martes'], 0, 'Ana Prueba'], [BEA, ['Lunes', 'Martes']], [POLL_ME, ['Martes'], 1], ['5490000000103', []], ['5490000000104', ['Otro']]]), new Map([[BEA, 'Bea Libreta']]), now);
     expect(dto.voters).toBe(3);
     // Sin varias respuestas, cuenta la primera de cada persona.
     expect(dto.results).toEqual([
@@ -144,6 +148,8 @@ describe('conteos y voto propio (puro)', () => {
       [BEA, 'Bea Libreta', false],
       [ANA, 'Ana Prueba', false],
     ]);
+    // Sin eco pasado el tiempo de espera (un motor que no avisa el voto propio): ya no se muestra "esperando".
+    expect(pollWithVotes(pollOf(), rows([[POLL_ME, ['Martes'], 1]]), new Map(), now + POLL_PENDING_MS).votes?.[0].pending).toBeUndefined();
     const multi = pollWithVotes(pollOf(true), rows([[BEA, ['Lunes', 'Martes']]]));
     expect(multi.results.map((r) => r.votes)).toEqual([1, 1, 0]);
     expect(multi.voters).toBe(1);
@@ -276,13 +282,71 @@ describe('Lines: votos guardados', () => {
     await expect(voteOnPoll(p.ws, p.messageId, ['Otro'])).rejects.toMatchObject({ code: 'invalid_poll' });
   });
 
-  it('si el proveedor no lo manda, el voto vuelve a lo que era', async () => {
+  it('si el proveedor no lo manda, el voto vuelve a lo que era (también si no había voto)', async () => {
     const p = await linesPoll('lpv-fail');
+    const realPid = p.pid;
+    await getDb().prepare('UPDATE groups_messages SET provider_message_id = ? WHERE id = ?').run(`novote-${realPid}`, p.messageId);
+    await expect(voteOnPoll(p.ws, p.messageId, ['Lunes'])).rejects.toMatchObject({ code: 'poll_vote_unsupported' });
+    expect(await getDb().prepare("SELECT 1 FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(p.messageId)).toBeUndefined();
+    await getDb().prepare('UPDATE groups_messages SET provider_message_id = ? WHERE id = ?').run(realPid, p.messageId);
     await voteOnPoll(p.ws, p.messageId, ['Martes']);
     // Una encuesta cuyo id hace fallar al falso como un motor de WAHA sin sendPollVote (501).
     await getDb().prepare('UPDATE groups_messages SET provider_message_id = ? WHERE id = ?').run(`novote-${p.pid}`, p.messageId);
     await expect(voteOnPoll(p.ws, p.messageId, ['Lunes'])).rejects.toMatchObject({ code: 'poll_vote_unsupported' });
     expect(await linesDto(p.ws, p.chatId, p.messageId)).toMatchObject({ voters: 1, mine: ['Martes'] });
+  });
+
+  it('el mismo voto otra vez no sale de nuevo por el proveedor', async () => {
+    const p = await linesPoll('lpv-same');
+    await voteOnPoll(p.ws, p.messageId, ['Lunes']);
+    await voteOnPoll(p.ws, p.messageId, ['Lunes']);
+    expect(fakeSent(p.row.id).filter((x) => x.kind === 'vote')).toHaveLength(1);
+  });
+
+  it('el eco de un voto anterior no pisa al pendiente; pasado el tiempo de espera, el teléfono manda', async () => {
+    const p = await linesPoll('lpv-stale');
+    await voteOnPoll(p.ws, p.messageId, ['Lunes']);
+    await voteOnPoll(p.ws, p.messageId, ['Martes']);
+    // Llega tarde el eco del primero: no cambia nada.
+    const stale = await ingestEvents(p.row, [vote(p.pid, { fromMe: true, voterPhone: '', voterName: '', options: ['Lunes'] })]);
+    expect(stale.duplicates).toBe(1);
+    expect(await linesDto(p.ws, p.chatId, p.messageId)).toMatchObject({ mine: ['Martes'] });
+    // El del segundo confirma.
+    await ingestEvents(p.row, [vote(p.pid, { fromMe: true, voterPhone: '', voterName: '', options: ['Martes'] })]);
+    expect((await linesDto(p.ws, p.chatId, p.messageId)).votes?.find((v) => v.me)?.pending).toBeUndefined();
+    // Un voto pendiente viejo (sin eco): lo que se vota en el teléfono lo reemplaza.
+    await voteOnPoll(p.ws, p.messageId, ['Miércoles']);
+    await getDb().prepare("UPDATE groups_poll_votes SET updated_at = ? WHERE message_id = ? AND voter = 'me'").run(new Date(Date.now() - POLL_PENDING_MS - 1000).toISOString(), p.messageId);
+    await ingestEvents(p.row, [vote(p.pid, { fromMe: true, voterPhone: '', voterName: '', options: ['Lunes'] })]);
+    expect(await linesDto(p.ws, p.chatId, p.messageId)).toMatchObject({ mine: ['Lunes'] });
+  });
+
+  it('deshacer un voto que falló no toca el que otra persona mandó mientras tanto; dos entregas a la vez cuentan una', async () => {
+    const p = await linesPoll('lpv-race');
+    const a = await castOwnVote('groups_poll_votes', p.messageId, ['Lunes'], '2026-11-29T03:00:00.000Z');
+    await castOwnVote('groups_poll_votes', p.messageId, ['Martes'], '2026-11-29T03:00:01.000Z');
+    await undoOwnVote('groups_poll_votes', p.messageId, a);
+    expect(await getDb().prepare("SELECT options FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(p.messageId)).toEqual({ options: '["Martes"]' });
+    const both = await Promise.all([storeIncomingVote('groups_poll_votes', p.messageId, BEA, 'Bea', ['Lunes']), storeIncomingVote('groups_poll_votes', p.messageId, BEA, 'Bea', ['Lunes'])]);
+    expect(both.sort()).toEqual(['new', 'same']);
+  });
+
+  it('primero con teléfono y lid, después solo por lid: la misma persona', async () => {
+    const p = await linesPoll('lpv-lid2');
+    await ingestEvents(p.row, [vote(p.pid, { voterLid: '900000000000003', options: ['Lunes'] })]);
+    await ingestEvents(p.row, [vote(p.pid, { voterPhone: '', voterName: '', voterLid: '900000000000003', options: ['Martes'] })]);
+    const dto = await linesDto(p.ws, p.chatId, p.messageId);
+    expect(dto.voters).toBe(1);
+    expect(dto.votes?.[0]).toMatchObject({ phone: ANA, options: ['Martes'] });
+  });
+
+  it('la migración pasa a voto propio el que la línea tenía guardado con su teléfono (corre dos veces sin romper)', async () => {
+    const p = await linesPoll('lpv-mig');
+    await getDb().prepare("INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, '', '[\"Lunes\"]', ?)").run(p.messageId, LINE_PHONE, new Date().toISOString());
+    await migration.up(getClient());
+    await migration.up(getClient());
+    const rows = await getDb().prepare('SELECT voter FROM groups_poll_votes WHERE message_id = ?').all(p.messageId);
+    expect(rows).toEqual([{ voter: 'me' }]);
   });
 
   it('solo las líneas que pueden votar: Cloud API, Evolution y los datos de ejemplo no', async () => {

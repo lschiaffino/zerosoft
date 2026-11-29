@@ -51,17 +51,45 @@ export default function PollCard({
   const max = Math.max(1, shown.voters);
   const votes = shown.votes ?? [];
 
-  async function pick(option: string) {
-    if (!enabled || busy || !onVote) return;
-    const next = toggleVote(poll, mine, option);
-    const before = latest.current;
-    setLocal(next);
+  // Un voto a la vez: lo que se toca mientras sale otro (varias opciones seguidas) sale apenas termina, con la
+  // última elección. Así ningún toque se pierde y los votos llegan a WhatsApp en orden.
+  const choice = useRef<string[] | null>(null);
+  const inflight = useRef(false);
+  const queued = useRef<string[] | null>(null);
+  async function send(next: string[]) {
+    if (!onVote) return;
+    inflight.current = true;
     setBusy(true);
+    const before = latest.current;
     const ok = await onVote(next).catch(() => false);
+    const again = queued.current;
+    queued.current = null;
+    if (ok && again) return void send(again);
+    inflight.current = false;
     setBusy(false);
-    // Salió: si la encuesta ya llegó actualizada, queda esa; si no, la que llegue reemplaza a lo provisorio.
+    choice.current = null;
+    // Salió: si la encuesta ya llegó actualizada, queda esa; si no, la que llegue reemplaza a lo provisorio. Si no
+    // salió, vuelve a lo que dice el servidor.
     if (ok && latest.current === before) settled.current = true;
     else setLocal(null);
+  }
+  function pick(option: string) {
+    if (!enabled) return;
+    const next = toggleVote(poll, choice.current ?? mine, option);
+    choice.current = next;
+    setLocal(next);
+    if (inflight.current) queued.current = next;
+    else void send(next);
+  }
+  // Flechas: de una opción a la otra (como un grupo de radios).
+  function moveFocus(e: KeyboardEvent<HTMLElement>) {
+    const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir) return;
+    const opts = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.wa-poll-opt')];
+    const at = opts.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    e.preventDefault();
+    opts[(at + dir + opts.length) % opts.length]?.focus();
   }
 
   function closeOnEsc(e: KeyboardEvent<HTMLElement>) {
@@ -91,6 +119,7 @@ export default function PollCard({
         role={poll.multi ? 'group' : 'radiogroup'}
         aria-label={poll.question}
         aria-describedby={!enabled && reason ? reasonId : undefined}
+        onKeyDown={moveFocus}
       >
         {shown.results.map((r) => {
           const on = mine.includes(r.option);
