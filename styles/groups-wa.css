@@ -2172,3 +2172,9 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
   .gr-inbox .gr-details.is-open { left: 0; width: 100vw; border-left: 0; box-shadow: none; }
   .wa-dtab { min-height: 56px; font-size: 0.75rem; }
 }
+
+/* Deshacer envío (components/chat-style/UndoSendBar.tsx): arriba del campo de escribir, en Lines e Inbox. */
+.wa-undo-send { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 10px; margin: 0 0 6px; font-size: var(--wa-fs-ui, 0.875rem); color: var(--wa-text, inherit); background: var(--wa-panel-header, var(--ui-field)); border: 1px solid var(--wa-border, var(--chrome-line)); border-radius: var(--radius-1); }
+.wa-undo-send-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wa-undo-send-actions { display: flex; flex: none; gap: 6px; }
+@media (max-width: 640px) { .wa-undo-send-actions > .btn { min-height: 40px; } }

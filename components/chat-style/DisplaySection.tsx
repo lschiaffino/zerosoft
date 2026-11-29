@@ -13,7 +13,7 @@ import { useChatStyle } from './ChatStyle';
 const UI = { section: 'ui-section', head: 'ui-section-head', title: 'ui-section-title', help: 'ui-help' };
 const INBOX = { section: 'ib-section', head: 'ib-section-head', title: 'ib-h2', help: 'ib-help' };
 
-const CHOICES: DisplayChoice[] = ['textSize', 'linkPreviews', 'mediaSize', 'density', 'bubbleWidth', 'wallpaper'];
+const CHOICES: DisplayChoice[] = ['textSize', 'linkPreviews', 'mediaSize', 'density', 'bubbleWidth', 'wallpaper', 'undoSend'];
 
 /** Imágenes de muestra (se dibujan en el navegador: no salen a ningún sitio). */
 function useSampleImages(): { link: string; photo: string } {
@@ -171,6 +171,7 @@ export default function DisplaySection({ variant = 'ui' }: { variant?: 'ui' | 'i
                     </button>
                   ))}
                 </span>
+                {key === 'undoSend' && <span className={c.help}>{t('undoSend.help')}</span>}
               </div>
             ))}
             <label className="ui-check wa-display-check">

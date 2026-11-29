@@ -239,6 +239,15 @@
       "pattern": "Con dibujo",
       "plain": "Liso"
     },
+    "undoSend": {
+      "label": "Deshacer envío",
+      "off": "No",
+      "5": "5 s",
+      "10": "10 s",
+      "20": "20 s",
+      "30": "30 s",
+      "help": "Después de apretar enviar, el mensaje espera este tiempo con Deshacer arriba del campo. Para mensajes de WhatsApp y emails."
+    },
     "groupAvatars": "Mostrar las fotos al lado de los mensajes en grupos",
     "sample": {
       "author": "Ana",
@@ -266,6 +275,11 @@
   "retry": "Reintentar",
   "removeUnsent": "Quitar",
   "deleteQueued": "Borrar antes de que salga",
+  "undoSend": {
+    "in": "Sale en {n} s",
+    "undo": "Deshacer",
+    "now": "Enviar ya"
+  },
   "uploading": "Subiendo {name}",
   "newChat": {
     "title": "Chat nuevo",

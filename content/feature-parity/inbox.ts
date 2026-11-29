@@ -149,7 +149,13 @@ const parity: ProductParity = {
       competitorHas: false,
       detail: ['Voice dictation in any field (Alt+Space) and from the reply field', 'Dictado de Voice en cualquier campo (Alt+Espacio) y desde el campo de respuesta', 'Ditado do Voice em qualquer campo (Alt+Espaço) e pelo campo de resposta'],
     }),
-    row('undo-send', 'writing', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'missing'),
+    row('undo-send', 'writing', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'have', {
+      detail: [
+        'Off by default; pick 5, 10, 20 or 30 seconds in Settings › Display (per person, the same in Lines). A WhatsApp text shows in the chat right away and waits; a reply or an email waits with the text in the field. A bar above the field counts down with Undo (the text goes back to the field and nothing is sent), Send now, and Ctrl or ⌘+Z with the field empty. Files, voice notes and stickers send right away. Closing the tab while something waits asks first',
+        'Apagado por defecto; elegí 5, 10, 20 o 30 segundos en Ajustes › Visualización (por persona, el mismo en Lines). Un texto de WhatsApp aparece en el chat ya y espera; una respuesta o un correo esperan con el texto en el campo. Una barra arriba del campo cuenta los segundos con Deshacer (el texto vuelve al campo y no sale nada), Enviar ya, y Ctrl o ⌘+Z con el campo vacío. Archivos, notas de voz y stickers salen al instante. Cerrar la pestaña con algo esperando pide confirmación',
+        'Desligado por padrão; escolha 5, 10, 20 ou 30 segundos em Configurações › Exibição (por pessoa, o mesmo no Lines). Um texto de WhatsApp aparece na conversa na hora e espera; uma resposta ou um e-mail esperam com o texto no campo. Uma barra acima do campo conta os segundos com Desfazer (o texto volta para o campo e nada é enviado), Enviar agora, e Ctrl ou ⌘+Z com o campo vazio. Arquivos, notas de voz e figurinhas saem na hora. Fechar a aba com algo esperando pede confirmação',
+      ],
+    }),
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
     row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'missing'),
 
