@@ -772,7 +772,7 @@ export async function submitForm(
     if (lc && optionRank(optionSets.lifecycle, lc) > optionRank(optionSets.lifecycle, existing.lifecycle_stage)) {
       patch.lifecycleStage = lc;
     }
-    if (!existing.source && formOptions.source) patch.source = formOptions.source;
+    if (!existing.source && s.source) patch.source = formOptions.source || 'form';
     contact = Object.keys(patch).length
       ? ((await crm.updateContact(workspaceId, existing.id, patch as never, db, 'form')) ?? existing)
       : existing;

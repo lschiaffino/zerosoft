@@ -15,10 +15,12 @@ import {
   defaultOptions,
   defaultOptionSets,
   isAllowedOption,
+  matchOption,
   MAX_OPTION_LABEL,
   MAX_OPTIONS,
   OPTION_PROPERTIES,
   optionHelpers,
+  optionPropertyOf,
   type OptionHelpers,
   type OptionProperty,
   type OptionSets,
@@ -212,6 +214,24 @@ export async function assertOptionValues(
   for (const [prop, value, current] of checks) {
     if (!isAllowedOption(all[prop], value, current)) throw new CrmRefError('invalid_option');
   }
+}
+
+/**
+ * Un valor de una propiedad con opciones que llega como texto libre de una
+ * automatización, un flujo o un robot: la opción del workspace con esa clave o
+ * ese nombre, si se puede guardar. Si no es ninguna, el texto tal cual (el
+ * guardado lo rechaza con invalid_option), salvo el origen: ahí va 'other',
+ * para que el sistema nunca falle por un origen que no existe. Un campo sin
+ * opciones vuelve tal cual.
+ */
+export async function resolveOptionInput(ws: string, field: string, raw: string, db: Db = getDb()): Promise<string> {
+  const prop = optionPropertyOf(field);
+  const v = raw.trim();
+  if (!prop || !v) return raw;
+  const sets = await listOptionSets(ws, db);
+  const hit = matchOption(sets[prop], v);
+  if (hit && (isAllowedOption(sets[prop], hit) || (prop === 'source' && isBuiltinValue('source', hit)))) return hit;
+  return prop === 'source' ? 'other' : raw;
 }
 
 /** Claves de fábrica (para quien necesita saber si un valor existe en HubSpot tal cual). */

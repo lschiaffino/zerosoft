@@ -62,10 +62,6 @@ interface StageOption {
   is_lost: 0 | 1;
 }
 
-interface Option {
-  value: string;
-  label: string;
-}
 
 interface DealsTableProps {
   rows: DealRow[];

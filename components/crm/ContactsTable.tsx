@@ -152,7 +152,6 @@ export default function ContactsTable({
     setBulkNotice(null);
   }
 
-
   // Encabezados con el menú de columna (ordenar, mover, quitar), como en HubSpot.
   const H = (id: string, label: string, opts: { asc?: string; desc?: string; className?: string; card?: string } = {}) => (
     <HeaderCell id={id} label={label} sort={sort} {...opts} />
