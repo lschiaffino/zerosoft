@@ -1002,7 +1002,9 @@ async function withPreviewMentions(owner: string, threads: ThreadDto[]): Promise
   const items = threads.map((t) => ({ accountId: t.channel === 'whatsapp' && t.preview.includes('@') ? t.accountId : '', text: t.preview }));
   if (!items.some((i) => i.accountId)) return threads;
   const { mentionSelf, resolveTextMentions, someoneWord } = await import('../wa-contacts');
-  const texts = await resolveTextMentions('inbox', items, { someone: () => someoneWord(owner), self: mentionSelf('inbox', owner) }).catch(() => items.map((i) => i.text));
+  const texts = await resolveTextMentions('inbox', items, { someone: () => someoneWord(owner), self: mentionSelf('inbox', owner), phoneNames: (await import('../wa-lid-members')).inboxPhoneNames(owner) }).catch(() =>
+    items.map((i) => i.text),
+  );
   threads.forEach((t, i) => (t.preview = texts[i]));
   return threads;
 }
@@ -1181,6 +1183,11 @@ export async function listMessages(
       // Tarjetas de contacto: la foto de cada persona, si está guardada.
       const { withCardPictures } = await import('../wa-contact-pictures');
       await withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null);
+    }
+    // Encuestas: los votos en vivo y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). Solo si la página trae alguna.
+    if (page.messages.some((m) => m.meta?.poll)) {
+      const { withInboxPolls } = await import('./wa-polls');
+      await withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id).catch(() => null);
     }
   }
   return page;

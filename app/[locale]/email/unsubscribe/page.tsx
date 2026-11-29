@@ -6,6 +6,7 @@ import UnsubscribeConfirm from '@/components/settings/UnsubscribeConfirm';
 import { parseUnsubscribeToken } from '@/lib/lifecycle/prefs';
 import { parseBriefUnsubscribeToken } from '@/lib/daily-brief-unsub';
 import { parseScheduleUnsubscribeToken } from '@/lib/crm-dashboard-unsub';
+import { parseUpdatesUnsubscribeToken } from '@/lib/track-updates-email-unsub';
 import '@/styles/email-unsubscribe.css';
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +21,8 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 /**
  * Baja de los emails de ciclo de vida (link del pie de cada email), del email del resumen del día
- * (lib/daily-brief-unsub.ts) y de un envío programado de un dashboard del CRM (lib/crm-dashboard-unsub.ts).
- * Abrirla no cambia nada.
+ * (lib/daily-brief-unsub.ts), del resumen de updates de Track (lib/track-updates-email-unsub.ts) y de un envío
+ * programado de un dashboard del CRM (lib/crm-dashboard-unsub.ts). Abrirla no cambia nada.
  */
 export default async function EmailUnsubscribePage(props: Props) {
   const { locale } = await props.params;
@@ -30,6 +31,7 @@ export default async function EmailUnsubscribePage(props: Props) {
   const parsed = parseUnsubscribeToken(token);
   const brief = parsed ? null : parseBriefUnsubscribeToken(token);
   const dashboard = parsed || brief ? null : parseScheduleUnsubscribeToken(token);
+  const updates = parsed || brief || dashboard ? null : parseUpdatesUnsubscribeToken(token);
   const t = await getTranslations({ locale, namespace: 'settings.emailPrefs.unsub' });
   return (
     <main className="eu-page">
@@ -44,6 +46,10 @@ export default async function EmailUnsubscribePage(props: Props) {
       ) : dashboard && token ? (
         <ClientMessages locale={locale} namespaces={['settings.emailPrefs']}>
           <UnsubscribeConfirm token={token} category="crmDashboard" endpoint="/api/crm/dashboards/schedules/unsubscribe" />
+        </ClientMessages>
+      ) : updates && token ? (
+        <ClientMessages locale={locale} namespaces={['settings.emailPrefs']}>
+          <UnsubscribeConfirm token={token} category="trackUpdates" endpoint="/api/track-updates-email/unsubscribe" />
         </ClientMessages>
       ) : (
         <div className="eu-card" data-testid="email-unsubscribe-invalid">

@@ -1,4 +1,13 @@
 {
+  "trackUpdatesEmail": {
+    "title": "Resumo de updates do Track",
+    "desc": "Os updates novos dos projects e iniciativas que você segue no workspace em que está, por e-mail de manhã. Só é enviado quando há algo novo.",
+    "label": "Me enviar o resumo",
+    "off": "Desligado",
+    "daily": "Toda manhã",
+    "weekly": "Às segundas de manhã",
+    "saveError": "Não foi possível salvar. Tente de novo."
+  },
   "title": "Configurações",
   "desc": "Sua conta, o workspace e os ajustes de cada app.",
   "tabs": {
@@ -1511,7 +1520,8 @@
         "reengagement": "os lembretes",
         "digest": "o resumo semanal",
         "dailyBrief": "o e-mail do resumo do dia",
-        "crmDashboard": "os envios agendados deste dashboard"
+        "crmDashboard": "os envios agendados deste dashboard",
+        "trackUpdates": "o e-mail do resumo de updates do Track"
       }
     }
   },

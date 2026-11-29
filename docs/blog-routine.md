@@ -82,7 +82,7 @@ ciertos:
 1. `npx vitest run tests/unit/seo.test.ts tests/unit/sitemap-llms.test.ts tests/unit/copy-lint.test.ts`.
    Estos tests fallan si un post tiene links internos rotos, frontmatter incompleto o rayas largas en el título, si el
    sitemap repite URLs o pierde hreflang, o si llms.txt deja de listar una app.
-2. `NODE_OPTIONS=--max-old-space-size=6144 npx next build`, después `npx next start -p 3999 &` y
+2. `NODE_OPTIONS=--max-old-space-size=10240 npx next build`, después `npx next start -p 3999 &` y
    `node scripts/seo-check.mjs http://localhost:3999`. Arreglá todo `ERROR` (título repetido, canonical mal, falta
    description, h1 de más, link interno roto). Los `aviso` de redirects internos: cambiá el link al destino final.
 3. Si un error no es de contenido (rompió una página o un componente), no lo arregles a ciegas: describilo en el

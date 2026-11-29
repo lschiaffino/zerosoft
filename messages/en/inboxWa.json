@@ -54,8 +54,6 @@
   "deleted": "This message was deleted",
   "showDeleted": "Show",
   "viewOnce": "View once message. Open it on your phone",
-  "pollMulti": "Select one or more",
-  "pollSingle": "Select one",
   "deletedTag": "Deleted for everyone · kept here",
   "receivedOnLine": "Received on {line}",
   "sentFromLine": "Sent from {line}",
@@ -241,6 +239,15 @@
       "pattern": "Pattern",
       "plain": "Plain"
     },
+    "undoSend": {
+      "label": "Undo send",
+      "off": "Off",
+      "5": "5 s",
+      "10": "10 s",
+      "20": "20 s",
+      "30": "30 s",
+      "help": "After you press send, the message waits this long with Undo above the field. For WhatsApp messages and emails."
+    },
     "groupAvatars": "Show photos next to messages in groups",
     "sample": {
       "author": "Ana",
@@ -268,6 +275,11 @@
   "retry": "Retry",
   "removeUnsent": "Remove",
   "deleteQueued": "Delete before it sends",
+  "undoSend": {
+    "in": "Sending in {n} s",
+    "undo": "Undo",
+    "now": "Send now"
+  },
   "uploading": "Uploading {name}",
   "newChat": {
     "title": "New chat",

@@ -5059,7 +5059,8 @@
   "listBar": {
     "contactOwner": "Responsável pelo contato",
     "companyOwner": "Responsável pela empresa",
-    "lifecycleStage": "Estágio do ciclo de vida",
+    "contactLifecycle": "Estágio do ciclo de vida",
+    "companyLifecycle": "Estágio do ciclo de vida",
     "noOwner": "Sem responsável",
     "export": "Exportar",
     "openRecord": "Abrir registro",

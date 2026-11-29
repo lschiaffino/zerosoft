@@ -13,12 +13,16 @@
  * - Leads: el contacto, la empresa y el deal que no ve valen todos lo mismo.
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
  *   sus tags y las asociaciones a registros que ve.
+ * - Ajustes (settingsSignature): los nombres propios de las propiedades y sus
+ *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos.
  */
 import { createHash } from 'node:crypto';
 import { getDb, type Db } from './db';
 import { activityScopeSql, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { hiddenFieldsFor, isUnrestricted, redactRow, type FieldViewer } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS } from './crm-record-scope';
+import { listPropertyLabels } from './crm-property-labels';
+import { listOptionSets } from './crm-property-options';
 
 export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
@@ -193,4 +197,16 @@ async function visibleAssociations(ws: string, kind: LiveKind, id: string, scope
     await count('SELECT contact_id FROM crm_deal_contacts WHERE deal_id = ?', 'crm_contacts', 'c', [id]),
     await count('SELECT company_id FROM crm_deal_companies WHERE deal_id = ?', 'crm_companies', 'co', [id]),
   ];
+}
+
+/**
+ * Firma de los ajustes del workspace que cambian cómo se nombra el CRM: los
+ * nombres propios de las propiedades de fábrica y las opciones de las
+ * propiedades (nombres, orden, archivadas). Las da el layout del CRM a todas
+ * sus páginas; cuando cambia, la vista recarga el layout (router.refresh) y
+ * toma los nombres nuevos sin recargar la página.
+ */
+export async function settingsSignature(workspaceId: string, db: Db = getDb()): Promise<string> {
+  const [labels, options] = await Promise.all([listPropertyLabels(workspaceId, db), listOptionSets(workspaceId, db)]);
+  return hash([labels, options]);
 }

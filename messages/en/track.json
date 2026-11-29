@@ -1,4 +1,21 @@
 {
+  "updatesEmail": {
+    "subjectDaily": "{n, plural, one {# new update} other {# new updates}} on what you follow",
+    "subjectWeekly": "{n, plural, one {# new update} other {# new updates}} on what you follow this week",
+    "heading": "Updates on what you follow",
+    "introDaily": "{n, plural, one {# new update} other {# new updates}} on projects and initiatives you follow:",
+    "introWeekly": "{n, plural, one {# new update} other {# new updates}} on projects and initiatives you follow:",
+    "health": {
+      "on_track": "On track",
+      "at_risk": "At risk",
+      "off_track": "Off track"
+    },
+    "more": "And {n} more in Track › Updates",
+    "openAll": "Open Track › Updates",
+    "footerDaily": "You get this summary each morning because you turned it on in Settings › Notifications.",
+    "footerWeekly": "You get this summary on Monday mornings because you turned it on in Settings › Notifications.",
+    "unsubscribe": "Unsubscribe from this email"
+  },
   "sidebar": {
     "overview": "Overview",
     "myTasks": "My issues",

@@ -1,0 +1,19 @@
+/**
+ * El build de Next dentro de la imagen de Docker tiene el mismo heap que el job build de CI. El de Docker
+ * quedó en 6 GB cuando el de CI pasó a 10 y el job docker de main se cortaba sin memoria.
+ */
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+
+describe('heap del build de la imagen de Docker', () => {
+  it('no es menor que el del job build de CI', () => {
+    const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
+    const ci = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+    const docker = Number(/^ARG NODE_HEAP_MB=(\d+)$/m.exec(dockerfile)?.[1]);
+    expect(dockerfile).toMatch(/^RUN .*NODE_OPTIONS=--max-old-space-size=\$\{NODE_HEAP_MB\} .*npm run build/m);
+    const buildJob = ci.slice(ci.indexOf('\n  build:'), ci.indexOf('\n  e2e:'));
+    const build = Number(/max-old-space-size=(\d+)/.exec(buildJob)?.[1]);
+    expect(build).toBeGreaterThan(0);
+    expect(docker).toBeGreaterThanOrEqual(build);
+  });
+});

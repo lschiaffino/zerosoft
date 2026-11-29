@@ -4,9 +4,11 @@
  *
  * Cada propiedad renombrable de contactos, empresas y deals tiene las claves de
  * traducción (namespace `crm`) que la nombran en la UI: el formulario, la ficha,
- * la columna de la tabla, el filtro, la tarjeta del board y el historial usan
- * esas claves, así que un nombre propio se aplica cambiando lo que devuelven.
- * La primera clave es la del nombre de siempre.
+ * la columna de la tabla, el filtro, la tarjeta del board, el historial y los
+ * campos de los reportes usan esas claves, así que un nombre propio se aplica
+ * cambiando lo que devuelven. La primera clave es la del nombre de siempre.
+ * Donde una sola clave nombra la propiedad de varios objetos (las columnas del
+ * detalle de un dashboard), la vista usa `customPropertyLabel`.
  */
 export const LABEL_ENTITIES = ['contacts', 'companies', 'deals'] as const;
 export type LabelEntity = (typeof LABEL_ENTITIES)[number];
@@ -18,43 +20,43 @@ export const LABEL_PROPERTIES: Record<LabelEntity, Record<string, readonly strin
   contacts: {
     firstName: ['contacts.form.firstName'],
     lastName: ['contacts.form.lastName'],
-    email: ['contacts.form.email', 'contacts.table.email'],
-    phone: ['contacts.form.phone', 'contacts.table.phone'],
-    jobTitle: ['contacts.form.jobTitle'],
+    email: ['contacts.form.email', 'contacts.table.email', 'reportBuilder.fields.contact.email'],
+    phone: ['contacts.form.phone', 'contacts.table.phone', 'reportBuilder.fields.contact.phone'],
+    jobTitle: ['contacts.form.jobTitle', 'reportBuilder.fields.contact.jobTitle'],
     website: ['contacts.form.website'],
-    city: ['contacts.form.city'],
-    country: ['contacts.form.country'],
-    lifecycleStage: ['contacts.form.lifecycle', 'contacts.table.lifecycle'],
-    leadStatus: ['contacts.form.leadStatus', 'contacts.table.leadStatus', 'contacts.filterLeadStatus'],
-    source: ['contacts.form.source', 'contacts.table.source', 'contacts.filterSource'],
+    city: ['contacts.form.city', 'reportBuilder.fields.contact.city'],
+    country: ['contacts.form.country', 'reportBuilder.fields.contact.country'],
+    lifecycleStage: ['contacts.form.lifecycle', 'contacts.table.lifecycle', 'listBar.contactLifecycle', 'reportBuilder.fields.contact.lifecycle'],
+    leadStatus: ['contacts.form.leadStatus', 'contacts.table.leadStatus', 'contacts.filterLeadStatus', 'reportBuilder.fields.contact.leadStatus'],
+    source: ['contacts.form.source', 'contacts.table.source', 'contacts.filterSource', 'reportBuilder.fields.contact.source'],
     companyId: ['contacts.form.company', 'contacts.table.company'],
-    ownerId: ['contacts.form.owner', 'listBar.contactOwner'],
+    ownerId: ['contacts.form.owner', 'listBar.contactOwner', 'reportBuilder.fields.contact.owner'],
   },
   companies: {
-    name: ['companies.form.name', 'companies.table.name'],
-    domain: ['companies.form.domain', 'companies.table.domain'],
-    industry: ['companies.form.industry', 'companies.table.industry', 'companies.filterIndustry'],
-    employees: ['companies.form.employees', 'companies.table.employees'],
+    name: ['companies.form.name', 'companies.table.name', 'reportBuilder.fields.company.name'],
+    domain: ['companies.form.domain', 'companies.table.domain', 'reportBuilder.fields.company.domain'],
+    industry: ['companies.form.industry', 'companies.table.industry', 'companies.filterIndustry', 'reportBuilder.fields.company.industry'],
+    employees: ['companies.form.employees', 'companies.table.employees', 'reportBuilder.fields.company.employees'],
     phone: ['companies.form.phone', 'companies.table.phone'],
     website: ['companies.form.website'],
-    city: ['companies.form.city'],
-    country: ['companies.form.country'],
-    lifecycleStage: ['companies.form.lifecycle', 'companies.table.lifecycle'],
-    ownerId: ['companies.form.owner', 'listBar.companyOwner'],
+    city: ['companies.form.city', 'reportBuilder.fields.company.city'],
+    country: ['companies.form.country', 'reportBuilder.fields.company.country'],
+    lifecycleStage: ['companies.form.lifecycle', 'companies.table.lifecycle', 'listBar.companyLifecycle', 'reportBuilder.fields.company.lifecycle'],
+    ownerId: ['companies.form.owner', 'listBar.companyOwner', 'reportBuilder.fields.company.owner'],
   },
   deals: {
-    name: ['deals.form.name', 'deals.table.name'],
-    amount: ['deals.form.amount', 'deals.table.amount'],
+    name: ['deals.form.name', 'deals.table.name', 'reportBuilder.fields.deal.name'],
+    amount: ['deals.form.amount', 'deals.table.amount', 'reportBuilder.fields.deal.amount'],
     currency: ['deals.form.currency'],
-    closeDate: ['deals.form.closeDate', 'deals.table.closeDate'],
-    stageId: ['deals.form.stage', 'deals.table.stage'],
-    priority: ['deals.form.priority', 'deals.table.priority'],
-    source: ['deals.form.source', 'deals.table.source', 'deals.filterSource'],
+    closeDate: ['deals.form.closeDate', 'deals.table.closeDate', 'reportBuilder.fields.deal.closeDate'],
+    stageId: ['deals.form.stage', 'deals.table.stage', 'reportBuilder.fields.deal.stage'],
+    priority: ['deals.form.priority', 'deals.table.priority', 'reportBuilder.fields.deal.priority'],
+    source: ['deals.form.source', 'deals.table.source', 'deals.filterSource', 'reportBuilder.fields.deal.source'],
     dealType: ['deals.form.dealType'],
     nextStep: ['deals.form.nextStep'],
     description: ['deals.form.description'],
     wonReason: ['deals.form.wonReason'],
-    ownerId: ['deals.form.owner', 'deals.filterOwner'],
+    ownerId: ['deals.form.owner', 'deals.filterOwner', 'reportBuilder.fields.deal.owner'],
   },
 };
 
@@ -80,6 +82,18 @@ export function labelOverrides(labels: readonly PropertyLabel[]): Record<string,
     for (const key of LABEL_PROPERTIES[l.entity][l.property]) out[key] = l.label;
   }
   return out;
+}
+
+/**
+ * El nombre propio de una propiedad, o null si tiene el de siempre. Para las
+ * vistas donde una sola clave de traducción nombra la propiedad de varios
+ * objetos (p. ej. "Owner" en el detalle de un dashboard): el nombre propio del
+ * objeto que se ve, y si no tiene, el texto de siempre de esa vista.
+ */
+export function customPropertyLabel(overrides: Record<string, string>, entity: LabelEntity, property: string): string | null {
+  if (!isLabelEntity(entity) || !isLabelProperty(entity, property)) return null;
+  const key = LABEL_PROPERTIES[entity][property][0];
+  return Object.hasOwn(overrides, key) ? overrides[key] : null;
 }
 
 /**

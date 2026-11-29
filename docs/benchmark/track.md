@@ -109,7 +109,7 @@ Leyenda: **tiene** / **parcial** / **falta** / **mejor** (mejor que el incumbent
 | Notificaciones a Slack / Teams | parcial | Slack: avisos por proyecto a canales (creado, cambio de estado, completado, comentario). Teams solo con Flow |
 | Comentarios sobre el texto de la descripción | falta | (2026-11-23) |
 | Hilos de comentarios en projects e iniciativas | falta | (2026-11-23) Solo en sus updates |
-| Pulse (feed y resumen diario de updates) | parcial | (2026-11-23) Track › Updates: feed de updates de proyectos e iniciativas, Para mí (lead, miembro o seguidor; iniciativas que lidera o con sus proyectos) y Todos, paginado. Los updates avisan a seguidores en el Inbox, pero el resumen diario por email solo lleva avisos de issues (source_type track_issue): falta el email de resumen de updates y el audio |
+| Pulse (feed y resumen diario de updates) | parcial | (2026-11-23) Track › Updates: feed de updates de proyectos e iniciativas, Para mí (lead, miembro o seguidor; iniciativas que lidera o con sus proyectos) y Todos, paginado. Los updates avisan a seguidores en el Inbox, pero el resumen diario por email solo lleva avisos de issues (source_type track_issue). (T7, 2026-11-29) Resumen de updates por email (lib/track-updates-email.ts): diario o los lunes, entre las 8 y las 11 de la zona de la persona, con los updates nuevos de lo que sigue (lo de Para mí, sin los propios); se prende en Ajustes › Avisos, baja de un clic firmada (List-Unsubscribe) y acceso mirado al mandarlo (workspace activo, dos pasos, app, invitados). Falta el audio |
 
 ### Planificación
 

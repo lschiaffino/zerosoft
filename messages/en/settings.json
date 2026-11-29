@@ -1,4 +1,13 @@
 {
+  "trackUpdatesEmail": {
+    "title": "Track updates summary",
+    "desc": "New updates on projects and initiatives you follow in the workspace you're in, by email in the morning. Only sent when there is something new.",
+    "label": "Send me the summary",
+    "off": "Off",
+    "daily": "Every morning",
+    "weekly": "Monday mornings",
+    "saveError": "Could not save. Try again."
+  },
   "title": "Settings",
   "desc": "Your account, the workspace and the settings of each app.",
   "tabs": {
@@ -1511,7 +1520,8 @@
         "reengagement": "reminders",
         "digest": "the weekly summary",
         "dailyBrief": "the daily brief email",
-        "crmDashboard": "the scheduled emails of this dashboard"
+        "crmDashboard": "the scheduled emails of this dashboard",
+        "trackUpdates": "the Track updates summary email"
       }
     }
   },

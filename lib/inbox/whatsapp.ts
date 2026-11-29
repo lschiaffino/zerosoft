@@ -11,7 +11,7 @@
 import { fakeProvider, fakeProviderAllowed } from '../groups-provider-fake';
 import { deleteManagedInstance, managedEnv, managedProvider, newManagedInstance, queueManagedDelete, validManagedConfig, type ManagedEnv } from '../groups-provider-managed';
 import { cleanPushName } from '../groups-provider-bridge';
-import { META_AI_JID, ProviderError, type MediaRef, isBotJid, isLidJid, lidDigits, phoneDigits, type ConnectState, type GroupsProvider, type InboundEvent } from '../groups-provider';
+import { META_AI_JID, PROVIDER_CAPS, ProviderError, type ProviderCaps, type MediaRef, isBotJid, isLidJid, lidDigits, phoneDigits, type ConnectState, type GroupsProvider, type InboundEvent } from '../groups-provider';
 import { getDb } from '../db';
 import { fetchStateOf, logMediaFailure } from '../wa-media-wire';
 import { eagerWorthy } from '../wa-media-jobs';
@@ -83,11 +83,23 @@ export function waProviderFor(account: AccountRow): GroupsProvider {
   if (account.provider === 'managed') {
     const cfg = readAccountConfig<{ session: string; instanceToken: string }>(account);
     const env = inboxBridgeEnv();
-    if (!validManagedConfig(cfg) || !env) throw new InboxError('not_connected', 409);
+    // Sin servidor configurado no se arregla volviendo a vincular: se dice eso, no "no conectada".
+    if (!env) throw new InboxError('whatsapp_unavailable', 503);
+    if (!validManagedConfig(cfg)) throw new InboxError('not_connected', 409);
     // Inbox pide el historial completo al vincular (Groups no).
     return managedProvider(cfg, { env, fullHistory: true });
   }
   throw new InboxError('not_connected', 409);
+}
+
+/**
+ * Lo que puede hacer el servidor de la cuenta, sin armar el proveedor (que lanza si falta la configuración).
+ * Para mostrar (los ajustes de un grupo al abrirlo): leer no tiene que romperse por una configuración incompleta.
+ */
+export function waCapsFor(account: Pick<AccountRow, 'kind' | 'provider'>): ProviderCaps | null {
+  if (account.kind !== 'whatsapp') return null;
+  if (account.provider === 'fake' || account.provider === 'managed') return PROVIDER_CAPS[account.provider];
+  return null;
 }
 
 function statusOf(s: ConnectState['status']): AccountStatus {
@@ -474,6 +486,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'presence':
           await storePresence(account, e);
           break;
+        case 'poll_vote': {
+          // Un voto por persona; el propio (también el eco de uno mandado desde acá) no cuenta dos veces (lib/inbox/wa-polls.ts).
+          const { ingestInboxVote } = await import('./wa-polls');
+          await ingestInboxVote(account, e);
+          break;
+        }
         case 'edit':
           await db
             .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')
@@ -727,8 +745,15 @@ export async function fetchWhatsappMedia(account: AccountRow, mediaRef: string):
   const ref = readMediaRef(mediaRef);
   if (!ref) throw new InboxError('not_found', 404);
   const connected = account.status === 'connected';
-  // Desvinculada (sin instancia): tira not_connected (409), no es que el archivo no exista.
-  const p = waProviderFor(account);
+  // Desvinculada (sin instancia) o sin servidor configurado: not_connected (409), no es que el archivo no exista.
+  // Para los archivos las dos son lo mismo: se reintenta cuando la línea vuelve (la tarea queda "offline").
+  let p: GroupsProvider;
+  try {
+    p = waProviderFor(account);
+  } catch (err) {
+    if (err instanceof InboxError && err.code === 'whatsapp_unavailable') throw new InboxError('not_connected', 409);
+    throw err;
+  }
   if (!p.fetchMedia) throw new InboxError('not_found', 404);
   try {
     return await p.fetchMedia(ref, MAX_MEDIA_BYTES);

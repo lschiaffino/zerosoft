@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
-import { LIVE_ENTITIES, MAX_LIVE_IDS, listSignature, recordSignature } from '@/lib/crm-live';
+import { LIVE_ENTITIES, MAX_LIVE_IDS, listSignature, recordSignature, settingsSignature } from '@/lib/crm-live';
 import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -21,13 +21,19 @@ const liveSchema = z.union([
     /** Ficha o vista previa de un registro. */
     record: z.object({ kind: z.enum(['contact', 'company', 'deal']), id }),
   }),
+  z.object({
+    /** Solo los ajustes (una página del CRM sin tabla ni ficha en vivo: reportes, dashboards, ajustes). */
+    settings: z.literal(true),
+  }),
 ]);
 
 /**
  * CRM en vivo (sin websockets, como Track): devuelve una firma que cambia
  * cuando un compañero cambia algo que esta persona ve, y la vista recarga por
  * sus rutas de siempre (que aplican el alcance). Nunca devuelve datos: la firma
- * se arma solo con los registros y campos que ve (lib/crm-live.ts).
+ * se arma solo con los registros y campos que ve (lib/crm-live.ts). `labels`
+ * es la firma de los nombres de propiedades y opciones del workspace: cuando
+ * cambia, la vista recarga el layout del CRM con los nombres nuevos.
  */
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -35,12 +41,19 @@ export async function POST(req: NextRequest) {
   const parsed = liveSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   const viewer = sessionFieldViewer(user);
-  const scope = await sessionScope(user);
   const body = parsed.data;
-  if ('record' in body) {
-    const sig = await recordSignature(viewer, scope, body.record.kind, body.record.id);
-    if (sig === null) return notFound();
-    return NextResponse.json({ sig });
+  if ('settings' in body) {
+    const labels = await settingsSignature(viewer.workspaceId);
+    return NextResponse.json({ sig: labels, labels });
   }
-  return NextResponse.json({ sig: await listSignature(viewer, scope, body.list, { ids: body.ids, pipelineId: body.pipelineId }) });
+  const scope = await sessionScope(user);
+  // Sin la firma de nombres (falló su lectura), la de los datos sigue llegando.
+  const labelsSig = settingsSignature(viewer.workspaceId).catch(() => undefined);
+  if ('record' in body) {
+    const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), labelsSig]);
+    if (sig === null) return notFound();
+    return NextResponse.json({ sig, labels });
+  }
+  const [sig, labels] = await Promise.all([listSignature(viewer, scope, body.list, { ids: body.ids, pipelineId: body.pipelineId }), labelsSig]);
+  return NextResponse.json({ sig, labels });
 }

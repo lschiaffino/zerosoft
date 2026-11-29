@@ -12,6 +12,10 @@ import { useSlashMenu } from '@/components/ui/useSlashMenu';
 import type { SlashCommand } from '@/lib/slash-commands';
 import { useAiSlashCommands } from '@/components/ai/slash-commands';
 import { useInboxComposerCommands } from './slash-commands';
+import UndoSendBar from '@/components/chat-style/UndoSendBar';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { newClientId } from '@/lib/optimistic-send';
+import { holdSend, undoSendMs } from '@/lib/undo-send';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -55,6 +59,7 @@ const Composer = forwardRef<
   const area = useRef<HTMLTextAreaElement>(null);
   const saved = useRef(thread.draft);
   const email = thread.channel === 'gmail';
+  const undoMs = undoSendMs(useChatDisplay().undoSend);
 
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
@@ -89,6 +94,13 @@ const Composer = forwardRef<
     if (!body || busy || disabled || paused) return;
     setBusy('send');
     draft.sending();
+    // Deshacer envío (Ajustes › Visualización): el correo espera con el texto en el campo; deshecho, queda como estaba.
+    if (!(await holdSend(newClientId(), `inbox:${thread.id}`, undoMs))) {
+      setBusy('');
+      draft.failed(text);
+      area.current?.focus();
+      return;
+    }
     const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body } });
     setBusy('');
     if (!r.ok) {
@@ -100,7 +112,7 @@ const Composer = forwardRef<
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, busy, disabled, thread.id, onSent, onError, ai.clearUndo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -163,6 +175,7 @@ const Composer = forwardRef<
 
   return (
     <div className="ib-composer" data-tour="inbox-composer" aria-busy={busy !== '' || undefined}>
+      <UndoSendBar scope={`inbox:${thread.id}`} onUndone={() => area.current?.focus()} />
       <AiComposeBar ai={ai} tone="app" />
       {slash.menu}
       {!slash.open && snipQ !== null && matches.length > 0 && (
@@ -184,7 +197,7 @@ const Composer = forwardRef<
       <textarea
         id={`ib-compose-${thread.id}`}
         ref={area}
-        readOnly={paused}
+        readOnly={paused || busy !== ''}
         aria-busy={paused || undefined}
         className="textarea ib-textarea"
         rows={1}

@@ -196,10 +196,10 @@ export default function CompanyFilters({
         className={`filter-select${lifecycle ? ' on' : ''}`}
         value={lifecycle}
         onChange={(e) => go({ lifecycle: e.target.value || undefined })}
-        aria-label={t('listBar.lifecycleStage')}
+        aria-label={t('listBar.companyLifecycle')}
         data-testid="companies-lifecycle-filter"
       >
-        <option value="">{t('listBar.lifecycleStage')}</option>
+        <option value="">{t('listBar.companyLifecycle')}</option>
         {lifecycles.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -244,7 +244,7 @@ export default function CompanyFilters({
     owner: t('listBar.companyOwner'),
     created: t('dateFilter.created'),
     activity: t('dateFilter.activity'),
-    lifecycle: t('listBar.lifecycleStage'),
+    lifecycle: t('listBar.companyLifecycle'),
     industry: t('companies.filterIndustry'),
     tag: t('tags.filter'),
   };
