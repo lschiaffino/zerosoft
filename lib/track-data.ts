@@ -2709,7 +2709,61 @@ export async function deleteIssueAttachment(id: string, issueId: string): Promis
 
 // ---------- Activity ----------
 
+/** Lo que en la actividad nombra a otro issue: relaciones (relatedIssueId), sub-issues (childId) y padre (fromId / toId). */
+function referencedIssueIds(type: string, meta: Record<string, unknown>): string[] {
+  const str = (v: unknown) => (typeof v === 'string' && v ? [v] : []);
+  if (type === 'relation_added' || type === 'relation_removed') return str(meta.relatedIssueId);
+  if (type === 'cycle_change' && meta.field === 'subissue') return str(meta.childId);
+  if (type === 'cycle_change' && meta.field === 'parent') return [...str(meta.fromId), ...str(meta.toId)];
+  return [];
+}
+
+/** Marca de un issue que quien mira no ve (el padre de antes o el nuevo): sin identificador ni link. */
+const HIDDEN_ISSUE_MARK = '—';
+
+/**
+ * La actividad de un issue, con lo que nombra de otros issues solo si quien mira los ve (como las relaciones y los
+ * sub-issues de la ficha): una relación, un sub-issue o un padre de un team que no ve sale sin identificador, título
+ * ni link.
+ */
 export async function listIssueActivities(issueId: string): Promise<TrackIssueActivityWithAuthor[]> {
+  const rows = await listIssueActivitiesRaw(issueId);
+  const viewer = await currentTrackViewer();
+  if (!viewer) return rows;
+  const parsed = rows.map((r) => {
+    let meta: Record<string, unknown> = {};
+    try {
+      const v: unknown = typeof r.meta === 'string' ? JSON.parse(r.meta) : r.meta;
+      if (v && typeof v === 'object' && !Array.isArray(v)) meta = v as Record<string, unknown>;
+    } catch {
+      meta = {};
+    }
+    return { r, meta, refs: referencedIssueIds(r.type, meta) };
+  });
+  const ids = [...new Set(parsed.flatMap((p) => p.refs))];
+  if (!ids.length) return rows;
+  const f = await viewerIssueFilter();
+  const seen = new Set(
+    ((await getDb()
+      .prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${ids.map(() => '?').join(', ')})${f.sql}`)
+      .all(...ids, ...f.args)) as Array<{ id: string }>).map((x) => x.id),
+  );
+  return parsed.map(({ r, meta, refs }) => {
+    if (refs.every((id) => seen.has(id))) return r;
+    const out: Record<string, unknown> = { ...meta };
+    if (r.type === 'relation_added' || r.type === 'relation_removed') {
+      Object.assign(out, { relatedIssueId: '', identifier: '', title: '', excerpt: '' });
+    } else if (meta.field === 'subissue') {
+      Object.assign(out, { childId: '', child: '' });
+    } else {
+      if (typeof meta.fromId === 'string' && meta.fromId && !seen.has(meta.fromId)) Object.assign(out, { fromId: '', from: HIDDEN_ISSUE_MARK });
+      if (typeof meta.toId === 'string' && meta.toId && !seen.has(meta.toId)) Object.assign(out, { toId: '', to: HIDDEN_ISSUE_MARK });
+    }
+    return { ...r, meta: JSON.stringify(out) };
+  });
+}
+
+async function listIssueActivitiesRaw(issueId: string): Promise<TrackIssueActivityWithAuthor[]> {
   return (await getDb()
     .prepare(
       `SELECT a.*, u.name AS user_name, u.email AS user_email
