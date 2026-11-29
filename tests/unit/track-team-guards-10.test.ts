@@ -13,8 +13,8 @@ import { NextRequest } from 'next/server';
 import { realUserId, type SessionUser } from '@/lib/session';
 import type { UserRow } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
-import { createProject, getProject } from '@/lib/track-data';
-import { addProjectAccess, runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
+import { createIssue, createProject, getIssue, getProject, updateProject } from '@/lib/track-data';
+import { addProjectAccess, removeProjectAccess, runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { setTeamPermissions, setTeamRole, teamCapabilities, DEFAULT_TEAM_PERMISSIONS } from '@/lib/track-team-roles';
 import { makeUser } from './helpers';
 
@@ -49,9 +49,10 @@ async function setup(label: string) {
   return { owner, lead, guest, insider, team, a, secret, users: { admin: as(owner), lead: as(lead), guest: as(guest), insider: as(insider) } };
 }
 
-async function call(user: SessionUser, run: () => Promise<Response>): Promise<{ status: number; body: Record<string, unknown> }> {
+async function call(user: SessionUser, run: () => Promise<Response | undefined>): Promise<{ status: number; body: Record<string, unknown> }> {
   session.user = user;
   const res = await runAsTrackViewer(realUserId(user), run, 'app');
+  if (!res) throw new Error('la ruta no respondió');
   return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
 }
 
@@ -95,5 +96,18 @@ describe('roles por team: invitados, labels y reglas de triage', () => {
     const ruleId = String(created.body.id);
     const patch = await call(s.users.lead, () => triageRuleRoute.PATCH(req('/x', 'PATCH', { actions: { moveToProjectId: s.secret.id } }), p(ruleId)));
     expect(patch.status).toBe(400);
+  });
+
+  it('triage: si quien armó la regla pierde el acceso al team privado, la regla ya no manda issues ahí', async () => {
+    const s = await setup('tg-triage-run');
+    await updateProject(s.a.id, { triageEnabled: true });
+    await updateProject(s.secret.id, { triageEnabled: true });
+    const ok = await call(s.users.insider, () => triageRulesRoute.POST(req('/x', 'POST', { name: 'To secret', conditions: [], actions: { moveToProjectId: s.secret.id } }), p(s.a.id)));
+    expect(ok.status).toBe(201);
+    const first = await createIssue(s.a.id, s.owner.id, { title: 'Goes there', description: [] }, { source: 'chat' });
+    expect((await getIssue(first.id))!.project_id).toBe(s.secret.id);
+    await removeProjectAccess(s.secret.id, s.insider.id);
+    const second = await createIssue(s.a.id, s.owner.id, { title: 'Stays here', description: [] }, { source: 'chat' });
+    expect((await getIssue(second.id))!.project_id).toBe(s.a.id);
   });
 });

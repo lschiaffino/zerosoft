@@ -225,7 +225,7 @@ function cleanConditions(raw: RuleCondition[]): RuleCondition[] {
 }
 
 /** Valida que asignado, labels, estado y cycle sean del proyecto/workspace. */
-async function cleanActions(projectId: string, raw: RuleActions, actorId?: string): Promise<RuleActions> {
+async function cleanActions(projectId: string, raw: RuleActions, actorId: string): Promise<RuleActions> {
   const db = getDb();
   const out: RuleActions = {};
   if (raw.priority) {
@@ -267,7 +267,7 @@ async function cleanActions(projectId: string, raw: RuleActions, actorId?: strin
     ])) as Array<{ team_id: string | null; owner_id: string | null; status?: string } | undefined>;
     // Solo un team activo del mismo workspace, y que quien arma la regla vea (un team privado ajeno, no).
     if (!from || !to || to.status === 'archived' || projectWorkspaceId(from) !== projectWorkspaceId(to)) throw new TriageError('invalid_team');
-    if (actorId && !(await projectVisibleTo(raw.moveToProjectId, actorId))) throw new TriageError('invalid_team');
+    if (!(await projectVisibleTo(raw.moveToProjectId, actorId))) throw new TriageError('invalid_team');
     out.moveToProjectId = raw.moveToProjectId;
     delete out.acceptStatusId;
     delete out.cycleId;
@@ -297,7 +297,7 @@ export async function createTriageRule(projectId: string, input: TriageRuleInput
   return (await getTriageRule(id)) as TriageRule;
 }
 
-export async function updateTriageRule(rule: TriageRule, input: TriageRuleInput, actorId?: string): Promise<TriageRule> {
+export async function updateTriageRule(rule: TriageRule, input: TriageRuleInput, actorId: string): Promise<TriageRule> {
   const fields: string[] = [];
   const args: Array<string | number> = [];
   if (input.name !== undefined) {
@@ -392,6 +392,22 @@ function descriptionText(raw: string): string {
 }
 
 /**
+ * ¿Quien armó la regla que manda al team `target` lo sigue viendo? Una regla vieja, o de alguien que perdió el
+ * acceso a ese team (privado), no manda issues ahí.
+ */
+async function ruleAuthorSees(matched: Array<{ id: string }>, target: string): Promise<boolean> {
+  if (!matched.length) return false;
+  const row = (await getDb()
+    .prepare(
+      `SELECT created_by FROM track_triage_rules
+       WHERE id IN (${matched.map(() => '?').join(', ')}) AND json_extract(actions, '$.moveToProjectId') = ?
+       ORDER BY position ASC LIMIT 1`,
+    )
+    .get(...matched.map((m) => m.id), target)) as { created_by: string | null } | undefined;
+  return Boolean(row?.created_by) && (await projectVisibleTo(target, row!.created_by!));
+}
+
+/**
  * Mueve un issue que está en triage a otro team y lo deja en la cola de triage
  * de ese team si la tiene activa (moveIssueToTeam lo saca de triage).
  */
@@ -454,7 +470,7 @@ export async function onIssueEnteredTriage(issue: TrackIssueWithStatus, hops = 0
     }
     // A la cola de triage de otro team: ahí corren sus reglas y su responsable de turno.
     // Hasta 3 saltos, así dos teams que se mandan issues entre sí no giran para siempre.
-    if (a.moveToProjectId && hops < 3) {
+    if (a.moveToProjectId && hops < 3 && (await ruleAuthorSees(plan.matched, a.moveToProjectId))) {
       const moved = await moveTriagedIssue(issue.id, a.moveToProjectId, actor);
       if (moved) return moved.triage === 1 ? onIssueEnteredTriage(moved, hops + 1) : moved;
     }
