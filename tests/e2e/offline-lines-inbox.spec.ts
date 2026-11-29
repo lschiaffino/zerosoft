@@ -406,12 +406,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR
 
 /** El clientId de un envío de archivo: en el JSON (Lines, y archivos grandes de Inbox) o en el formulario (Inbox). */
 function clientIdOf(r: Request): string {
-  try {
+  const type = (r.headers()['content-type'] ?? '').toLowerCase();
+  if (type.startsWith('application/json')) {
     const json = (r.postDataJSON() ?? {}) as { clientId?: string; media?: unknown };
-    return json.media || r.url().endsWith('/media') ? String(json.clientId ?? '') : '';
-  } catch {
-    return /name="clientId"\r\n\r\n([\w-]+)/.exec(r.postData() ?? '')?.[1] ?? '';
+    return json.media || new URL(r.url()).pathname.endsWith('/media') ? String(json.clientId ?? '') : '';
   }
+  return /name="clientId"\r\n\r\n([\w-]+)/.exec(r.postDataBuffer()?.toString('latin1') ?? '')?.[1] ?? '';
 }
 
 /** Los POST de archivos de las pestañas, con su clientId. */
@@ -426,7 +426,10 @@ function watchFileSends(pages: Page[], path: RegExp): string[] {
   return ids;
 }
 
-const unsentPhotos = (page: Page) => page.locator('[data-testid="wa-message"][data-unsent="true"]').filter({ has: page.locator('img') });
+/** Lo que todavía no salió (en un chat nuevo, solo lo de la prueba). Una foto y un documento: dos fotos seguidas se juntan en un álbum. */
+const unsentPhotos = (page: Page) => page.locator('[data-testid="wa-message"][data-unsent="true"]');
+/** Un PDF mínimo. */
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
 const photos = (page: Page) => page.getByTestId('wa-message').filter({ has: page.locator('img') });
 
 /** Cuántos archivos guardó el navegador para la cola sin conexión (lib/offline-files.ts). */
@@ -453,7 +456,8 @@ function storedFiles(page: Page): Promise<number> {
 }
 
 async function attachOffline(page: Page, input: Locator, name: string) {
-  await input.setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
+  const pdf = name.endsWith('.pdf');
+  await input.setInputFiles({ name, mimeType: pdf ? 'application/pdf' : 'image/png', buffer: pdf ? PDF : PNG });
   const send = page.getByTestId('attach-send');
   await expect(send).toBeEnabled();
   await send.click();
@@ -461,13 +465,13 @@ async function attachOffline(page: Page, input: Locator, name: string) {
 }
 
 test.describe('Archivos sin red', () => {
-  test('Lines: dos fotos mandadas sin red quedan en cola, una se borra antes de salir y la otra sale sola al volver la red, una vez', async ({ page, context, request }) => {
+  test('Lines: una foto y un documento mandados sin red quedan en cola, el documento se borra antes de salir y la foto sale sola al volver la red, una vez', async ({ page, context, request }) => {
     const name = await lineChat(request);
     await openLinesChat(page, name);
     const sends = watchFileSends([page], LINES_SEND);
     await context.setOffline(true);
     await attachOffline(page, page.locator('input[type=file]').first(), 'uno.png');
-    await attachOffline(page, page.locator('input[type=file]').first(), 'dos.png');
+    await attachOffline(page, page.locator('input[type=file]').first(), 'dos.pdf');
     await expect(unsentPhotos(page)).toHaveCount(2);
     await expect(unsentPhotos(page).first()).toHaveAttribute('data-status', 'queued');
     await expect(unsentPhotos(page).first().locator('.wa-ticks.is-queued')).toBeVisible();
