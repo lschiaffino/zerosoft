@@ -251,7 +251,7 @@ test('Lines: una línea de ejemplo no vota desde acá: opciones deshabilitadas c
 // Inbox
 // ---------------------------------------------------------------------------
 
-async function inboxPoll(ctx: BrowserContext, email: string, opts: { dm?: boolean } = {}) {
+async function inboxPoll(ctx: BrowserContext, email: string, opts: { dm?: boolean; multi?: boolean } = {}) {
   await ctx.request.post('/api/inbox/whatsapp', waLinkIp());
   await expect.poll(async () => ((await (await ctx.request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 15_000 }).toBe('connected');
   const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?", [email]);
@@ -264,7 +264,7 @@ async function inboxPoll(ctx: BrowserContext, email: string, opts: { dm?: boolea
   const sender = opts.dm ? name : 'Ana Test';
   const pid = `in-poll-${uid()}`;
   await events(ctx.request, hook, [
-    { type: 'message', chatId: gid, isGroup: !opts.dm, ...(opts.dm ? {} : { chatName: name }), fromMe: false, senderPhone: voter, senderName: sender, providerMessageId: pid, body: '', poll: { question: 'Which time?', options: ['10:00', '11:00', '12:00'], multi: true }, timestamp: new Date().toISOString() },
+    { type: 'message', chatId: gid, isGroup: !opts.dm, ...(opts.dm ? {} : { chatName: name }), fromMe: false, senderPhone: voter, senderName: sender, providerMessageId: pid, body: '', poll: { question: 'Which time?', options: ['10:00', '11:00', '12:00'], multi: opts.multi ?? true }, timestamp: new Date().toISOString() },
     { type: 'poll_vote', chatId: gid, pollProviderMessageId: pid, voterPhone: voter, voterName: sender, options: ['11:00'] },
   ]);
   const hit = (await (await ctx.request.get(`/api/inbox/threads?q=${encodeURIComponent(name)}`)).json()) as { threads: Array<{ id: string; title: string }> };
@@ -292,6 +292,8 @@ test('Inbox: votar con varias respuestas, el eco y quién votó, a 1280 y a 390'
   await expect(poll.getByText('Select one or more')).toBeVisible();
   await expect(poll.getByText('1 person voted')).toBeVisible();
   await tapTargets(poll);
+  // Con varias respuestas cada casilla tiene su lugar en el Tab (sin roving tabindex).
+  for (const l of ['10:00', '11:00', '12:00']) expect(await poll.getByRole('checkbox', { name: new RegExp(`^${l}`) }).getAttribute('tabindex')).toBeNull();
   const ten = poll.getByRole('checkbox', { name: /^10:00/ });
   const eleven = poll.getByRole('checkbox', { name: /^11:00/ });
   await ten.click();
@@ -359,6 +361,100 @@ test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas 
   expect(errors, errors.join('\n')).toEqual([]);
   await ctx.close();
 });
+
+// ---------------------------------------------------------------------------
+// Teclado
+// ---------------------------------------------------------------------------
+
+/**
+ * Una sola respuesta: un grupo de radios con un solo lugar en el Tab (roving tabindex). Sin voto propio el lugar es de
+ * la primera; las flechas (y Inicio/Fin) mueven el foco sin votar; Tab sale del grupo y Mayús+Tab vuelve a la elegida;
+ * Espacio vota.
+ */
+async function radioKeys(page: Page, poll: Locator, labels: string[], mine: () => Promise<string>) {
+  const votes: string[] = [];
+  const onRequest = (r: { method(): string; url(): string; postData(): string | null }) => {
+    if ((r.method() === 'POST' || r.method() === 'PATCH') && /\/messages\/[^/]+$/.test(r.url()) && (r.postData() ?? '').includes('"vote"')) votes.push(r.url());
+  };
+  page.on('request', onRequest);
+  const radio = (label: string) => poll.getByRole('radio', { name: new RegExp(`^${label}`) });
+  const stops = async () => Promise.all(labels.map(async (l) => (await radio(l).getAttribute('tabindex')) ?? ''));
+  const focusedOn = (label: string) => expect(radio(label)).toBeFocused();
+  try {
+    await expect.poll(stops).toEqual(['0', '-1', '-1']);
+    await radio(labels[0]).focus();
+    await page.keyboard.press('ArrowDown');
+    await focusedOn(labels[1]);
+    await expect.poll(stops).toEqual(['-1', '0', '-1']);
+    await page.keyboard.press('End');
+    await focusedOn(labels[2]);
+    await page.keyboard.press('ArrowDown');
+    await focusedOn(labels[0]);
+    await page.keyboard.press('ArrowUp');
+    await focusedOn(labels[2]);
+    await page.keyboard.press('Home');
+    await focusedOn(labels[0]);
+    // Recorrer no votó nada.
+    for (const l of labels) await expect(radio(l)).toHaveAttribute('aria-checked', 'false');
+    expect(votes).toEqual([]);
+    // Espacio vota la que tiene el foco; el lugar en el Tab pasa a la elegida.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await expect(radio(labels[1])).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(() => votes.length).toBe(1);
+    // Espacio otra vez sobre la elegida no saca el voto (como un radio); Suprimir sí.
+    await page.keyboard.press('Space');
+    await expect(radio(labels[1])).toHaveAttribute('aria-checked', 'true');
+    expect(votes).toHaveLength(1);
+    // Tab sale del grupo (ninguna otra opción lo toma) y Mayús+Tab vuelve a la elegida.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    for (const l of labels) await expect(radio(l)).not.toBeFocused();
+    await expect.poll(stops).toEqual(['-1', '0', '-1']);
+    await page.keyboard.press('Shift+Tab');
+    await focusedOn(labels[1]);
+    expect(votes).toHaveLength(1);
+    await expect.poll(mine).toBe(JSON.stringify([labels[1]]));
+    // Suprimir sobre la elegida saca el voto (también en lo guardado).
+    await page.keyboard.press('Delete');
+    await expect(radio(labels[1])).toHaveAttribute('aria-checked', 'false');
+    await expect.poll(mine).not.toContain(labels[1]);
+    // Vuelve a votar para lo que sigue.
+    await page.keyboard.press('Space');
+    await expect(radio(labels[1])).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(mine).toBe(JSON.stringify([labels[1]]));
+  } finally {
+    page.off('request', onRequest);
+  }
+}
+
+for (const width of [1280, 390]) {
+  test(`teclado: una sola respuesta es un grupo de radios, en Lines y en Inbox (${width})`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+    test.slow(process.env.E2E_DEV === '1');
+    const { ctx, page, email } = await person(browser, { width });
+    const errors = watchErrors(page);
+    const lines = await linesPoll(ctx.request);
+    const lp = await openLinesChat(page, lines.chatId);
+    await lp.scrollIntoViewIfNeeded();
+    await radioKeys(page, lp, ['Monday', 'Tuesday', 'Wednesday'], async () => String((await sql("SELECT options FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'", [lines.messageId]))[0]?.options ?? ''));
+    await noSideScroll(page);
+    await shot(lp, `keys-lines-${width}`);
+
+    const inbox = await inboxPoll(ctx, email, { multi: false });
+    const ip = await openInboxChat(page, inbox.threadId);
+    await ip.scrollIntoViewIfNeeded();
+    await expect(ip.getByText('Select one')).toBeVisible();
+    await radioKeys(page, ip, ['10:00', '11:00', '12:00'], async () =>
+      String((await sql("SELECT v.options FROM inbox_poll_votes v JOIN inbox_messages m ON m.id = v.message_id WHERE m.external_id = ? AND v.voter = 'me'", [inbox.pid]))[0]?.options ?? ''),
+    );
+    await noSideScroll(page);
+    await shot(ip, `keys-inbox-${width}`);
+    expect(errors, errors.join('\n')).toEqual([]);
+    await ctx.close();
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Aspectos
