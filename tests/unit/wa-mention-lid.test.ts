@@ -20,10 +20,11 @@ import { cleanMentions, connectNumber, createNumber, getNumberRowById, ingestEve
 import { loadChatPage } from '@/lib/groups-page';
 import { maskLidMember, maskMessage, updatePlatformSettings, viewerFrom, DEFAULT_PLATFORM } from '@/lib/groups-access';
 import { rememberContacts } from '@/lib/wa-contacts';
-import { findThread, getAccountById, listMessages as listInboxMessages, upsertThread } from '@/lib/inbox/core';
-import { connectWhatsapp } from '@/lib/inbox/whatsapp';
-import { applyChatInfo, parseThreadInfo, refreshChatInfo, waDetails } from '@/lib/inbox/wa-meta';
-import { sendWaMessage } from '@/lib/inbox/wa-actions';
+import { findThread, getAccountById, getThread, listMessages as listInboxMessages, listThreads, upsertThread } from '@/lib/inbox/core';
+import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
+import { applyChatInfo, parseThreadInfo, refreshChatInfo, sharedContent, waDetails } from '@/lib/inbox/wa-meta';
+import { searchMessages } from '@/lib/inbox/message-search';
+import { sendWaMessage, starMessage } from '@/lib/inbox/wa-actions';
 import { createBatch } from '@/lib/inbox/schedule';
 import { sendScheduledNow } from '@/lib/inbox/send';
 import { makeUser } from './helpers';
@@ -384,6 +385,39 @@ describe('Inbox con el WhatsApp falso', () => {
     await applyChatInfo(thread, { name: '', about: '', pictureUrl: '', participants: [{ phone: PHONE_A, role: 'member' }] });
     await applyChatInfo((await findThread(account.id, thread.external_id))!, { name: '', about: '', pictureUrl: '', participants: [], lidParticipants: [] });
     expect(parseThreadInfo((await findThread(account.id, thread.external_id))!.info).lids).toEqual([LID_ONLY, LID_TWIN, LID_NAMELESS]);
+  });
+
+  it('la vista previa de la lista nombra al lid con su gemelo como la burbuja (el chat 1:1), sin el teléfono', async () => {
+    const { owner, account, thread, gid } = await inboxGroup('lid-mention-inbox-preview');
+    await ingestWhatsappEvents(account, [
+      { type: 'message', chatId: gid, isGroup: true, fromMe: false, senderPhone: PHONE_A, senderName: 'Persona Uno', providerMessageId: `pv-${thread.id}`, body: `@${LID_TWIN} ¿venís?`, timestamp: new Date().toISOString() },
+    ]);
+    const row = (await listThreads(owner, { view: 'whatsapp' })).find((t) => t.id === thread.id)!;
+    expect(row.preview).toBe('@Tina (vecina) ¿venís?');
+    expect(row.preview).not.toContain(TWIN_PHONE);
+    expect((await getThread(owner, thread.id)).preview).toBe('@Tina (vecina) ¿venís?');
+    // Lo mismo en la búsqueda y en los destacados.
+    const hit = (await searchMessages(owner, 'venís')).hits.find((h) => h.threadId === thread.id)!;
+    expect(hit.snippet).toContain('@Tina (vecina)');
+    expect(hit.snippet).not.toContain(TWIN_PHONE);
+    const msg = (await listInboxMessages(owner, thread.id)).messages.find((m) => m.body.includes('venís'))!;
+    await starMessage(owner, msg.id, true);
+    expect((await sharedContent(owner, thread.id, 'starred')).map((m) => m.body)).toEqual(['@Tina (vecina) ¿venís?']);
+  });
+
+  it('la vista previa no toma el nombre de un chat 1:1 sacado de Inbox ni de otra cuenta', async () => {
+    const { owner, account, thread, gid } = await inboxGroup('lid-mention-inbox-preview-scope');
+    // El chat 1:1 con el gemelo, sacado de Inbox: ya no nombra.
+    await getDb().prepare("UPDATE inbox_threads SET removed_at = ? WHERE account_id = ? AND kind = 'dm' AND handle = ?").run(new Date().toISOString(), account.id, TWIN_PHONE);
+    // Otra persona tiene un chat 1:1 con el mismo teléfono y otro nombre: no se cruza.
+    const other = await inboxGroup('lid-mention-inbox-preview-other');
+    await getDb().prepare('UPDATE inbox_threads SET title = ? WHERE account_id = ? AND handle = ?').run('Nombre Ajeno', other.account.id, TWIN_PHONE);
+    await ingestWhatsappEvents(account, [
+      { type: 'message', chatId: gid, isGroup: true, fromMe: false, senderPhone: PHONE_A, senderName: 'Persona Uno', providerMessageId: `pv2-${thread.id}`, body: `@${LID_TWIN} hola`, timestamp: new Date().toISOString() },
+    ]);
+    const preview = (await getThread(owner, thread.id)).preview;
+    expect(preview).not.toContain('Nombre Ajeno');
+    expect(preview).not.toContain('Tina');
   });
 
   it('manda la mención por lid, en el momento y programada, y el hilo la muestra con el nombre', async () => {

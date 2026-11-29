@@ -354,6 +354,12 @@ export interface TextMentionOptions {
    */
   someone?: string | (() => Promise<string>);
   /**
+   * Nombres que la app sabe por teléfono además de la libreta (Inbox: el título del chat 1:1 con ese teléfono),
+   * para los que la libreta conoce sin nombre. Un lid con su teléfono gemelo sale con ese nombre, como en la
+   * burbuja (lib/wa-lid-members.ts), en lugar del teléfono. Se pide una vez por cuenta y solo si hace falta.
+   */
+  phoneNames?: (accountId: string, phones: string[]) => Promise<Map<string, string>>;
+  /**
    * Cómo se escribe el teléfono cuando no hay nombre (por defecto "+<teléfono>").
    * `id`: los dígitos del texto (el mismo teléfono, o un lid). Si devuelve '',
    * la mención queda como una que no se sabe de quién es.
@@ -388,9 +394,11 @@ export async function resolveTextMentions(
     // Lo que sabe la libreta vale para toda la cuenta; la lista guardada de mencionados, solo para su mensaje.
     const labels = new Map<string, string>();
     const me = opts.self ? await opts.self(accountId).catch(() => null) : null;
+    const unnamed = opts.phoneNames ? [...new Set(digits.map((d) => rows.get(d)).filter((r) => r?.phone && !displayName(r)).map((r) => r!.phone))] : [];
+    const byPhone = unnamed.length ? await opts.phoneNames!(accountId, unnamed).catch(() => new Map<string, string>()) : new Map<string, string>();
     for (const d of digits) {
       const r = rows.get(d);
-      const label = me && (d === me.phone || r?.phone === me.phone) ? me.label : displayName(r) || (r?.phone ? phoneLabel(r.phone, d) : '');
+      const label = me && (d === me.phone || r?.phone === me.phone) ? me.label : displayName(r) || (r?.phone ? byPhone.get(r.phone) || phoneLabel(r.phone, d) : '');
       if (label) labels.set(d, label);
     }
     for (const i of idx) {

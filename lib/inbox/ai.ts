@@ -73,7 +73,7 @@ export async function nameMentions(owner: string, accountId: string, rows: Array
   const named = await resolveTextMentions(
     'inbox',
     rows.map((r) => ({ accountId: r.body && r.body.includes('@') ? accountId : '', text: r.body ?? '', mentions: mentionsOf(r.meta) })),
-    { someone: () => someoneWord(owner) },
+    { someone: () => someoneWord(owner), phoneNames: (await import('../wa-lid-members')).inboxPhoneNames(owner) },
   ).catch(() => rows.map((r) => r.body));
   rows.forEach((r, i) => (r.body = named[i]));
 }

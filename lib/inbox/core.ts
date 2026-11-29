@@ -1002,7 +1002,9 @@ async function withPreviewMentions(owner: string, threads: ThreadDto[]): Promise
   const items = threads.map((t) => ({ accountId: t.channel === 'whatsapp' && t.preview.includes('@') ? t.accountId : '', text: t.preview }));
   if (!items.some((i) => i.accountId)) return threads;
   const { mentionSelf, resolveTextMentions, someoneWord } = await import('../wa-contacts');
-  const texts = await resolveTextMentions('inbox', items, { someone: () => someoneWord(owner), self: mentionSelf('inbox', owner) }).catch(() => items.map((i) => i.text));
+  const texts = await resolveTextMentions('inbox', items, { someone: () => someoneWord(owner), self: mentionSelf('inbox', owner), phoneNames: (await import('../wa-lid-members')).inboxPhoneNames(owner) }).catch(() =>
+    items.map((i) => i.text),
+  );
   threads.forEach((t, i) => (t.preview = texts[i]));
   return threads;
 }
