@@ -83,10 +83,10 @@ async function lastCard(panel: Locator): Promise<Locator> {
 
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+// Un workspace por test (cada describe): el asistente cuenta cada llamada al modelo contra el tope por minuto
+// del workspace (lib/ai.ts assertAiRate, 30 por minuto). Con uno solo para todo el archivo, los tests seguidos
+// lo pasaban en un runner rápido y el último pedido volvía "Too many requests" sin tarjeta.
 for (const width of [1280, 390]) {
-  // Un workspace por test: el asistente cuenta cada llamada al modelo contra el tope por minuto del
-  // workspace (lib/ai.ts assertAiRate, 30 por minuto). Con uno solo para todo el archivo, los tests seguidos
-  // lo pasaban en un runner rápido y el último pedido volvía "Too many requests" sin tarjeta.
   test.describe('own workspace', () => {
     ownWorkspace('assistant-chat-actions');
     test(`Lines: nota, programado y borrador con tarjeta (${width})`, async ({ page, request }) => {
@@ -153,9 +153,6 @@ for (const width of [1280, 390]) {
     });
   });
 
-  // Un workspace por test: el asistente cuenta cada llamada al modelo contra el tope por minuto del
-  // workspace (lib/ai.ts assertAiRate, 30 por minuto). Con uno solo para todo el archivo, los tests seguidos
-  // lo pasaban en un runner rápido y el último pedido volvía "Too many requests" sin tarjeta.
   test.describe('own workspace', () => {
     ownWorkspace('assistant-chat-actions');
     test(`Lines: etiqueta, ticket y cerrar con tarjeta (${width})`, async ({ page, request }) => {
@@ -208,9 +205,6 @@ for (const width of [1280, 390]) {
     });
   });
 
-  // Un workspace por test: el asistente cuenta cada llamada al modelo contra el tope por minuto del
-  // workspace (lib/ai.ts assertAiRate, 30 por minuto). Con uno solo para todo el archivo, los tests seguidos
-  // lo pasaban en un runner rápido y el último pedido volvía "Too many requests" sin tarjeta.
   test.describe('own workspace', () => {
     const email = ownWorkspace('assistant-chat-actions');
     test(`Inbox: carpeta y archivar con tarjeta (${width})`, async ({ page, request }) => {
@@ -245,9 +239,6 @@ for (const width of [1280, 390]) {
     });
   });
 
-  // Un workspace por test: el asistente cuenta cada llamada al modelo contra el tope por minuto del
-  // workspace (lib/ai.ts assertAiRate, 30 por minuto). Con uno solo para todo el archivo, los tests seguidos
-  // lo pasaban en un runner rápido y el último pedido volvía "Too many requests" sin tarjeta.
   test.describe('own workspace', () => {
     const email = ownWorkspace('assistant-chat-actions');
     test(`Inbox: nota y programado con tarjeta (${width})`, async ({ page, request }) => {
