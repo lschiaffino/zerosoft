@@ -15,6 +15,7 @@ import { assertRefs, CrmRefError } from './crm-refs';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import { SOURCES } from './crm-constants';
+import { assertOptionValues, isAllowedOption, isBuiltinValue, listOptionSets } from './crm-property-options';
 
 export const LEAD_STAGE_KINDS = ['open', 'qualified', 'disqualified'] as const;
 export type LeadStageKind = (typeof LEAD_STAGE_KINDS)[number];
@@ -335,6 +336,8 @@ async function defaultName(workspaceId: string, data: LeadInput, db: Db): Promis
 
 export async function createLead(workspaceId: string, data: LeadInput, db: Db = getDb()): Promise<CrmLeadRow> {
   await assertRefs(workspaceId, { contactId: data.contactId, companyId: data.companyId, ownerId: data.ownerId }, db);
+  // Origen: una opción del workspace (las de fábrica siempre valen; '' lo deja sin origen).
+  await assertOptionValues(workspaceId, { source: data.source }, null, db);
   const stages = await ensureLeadStages(workspaceId, {}, db);
   let stageId = data.stageId;
   if (stageId && !stages.some((s) => s.id === stageId)) throw new CrmRefError('invalid_stage');
@@ -379,6 +382,7 @@ export async function updateLead(
     | undefined;
   if (!existing) return null;
   await assertRefs(workspaceId, { contactId: data.contactId, companyId: data.companyId, ownerId: data.ownerId }, db);
+  await assertOptionValues(workspaceId, { source: data.source }, existing, db);
   if (data.stageId && !(await getStage(workspaceId, data.stageId, db))) throw new CrmRefError('invalid_stage');
   const sets: Array<[string, string | number | null]> = [];
   if (data.name !== undefined) sets.push(['name', data.name]);
@@ -453,7 +457,9 @@ export async function convertLead(
     pipelineId = p.id;
     stageId ??= p.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? p.stages[0]?.id;
   }
-  const source = (LEAD_SOURCES as readonly string[]).includes(lead.source) ? lead.source : undefined;
+  // El origen viaja al deal si sigue valiendo (uno de fábrica, o uno propio activo); si no, el deal nace sin origen.
+  const sourceSets = lead.source && !isBuiltinValue('source', lead.source) ? await listOptionSets(workspaceId, db) : null;
+  const source = lead.source && (!sourceSets || isAllowedOption(sourceSets.source, lead.source)) ? lead.source : undefined;
   const res = await createDeal(workspaceId, {
     pipelineId,
     stageId,

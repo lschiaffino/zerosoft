@@ -10,15 +10,14 @@ import { MAX_REQUIRED_FIELDS } from './crm-stage-rules';
 import { CALL_CHANNELS, MAX_CALL_OUTCOMES } from './crm-calls';
 import {
   ACTIVITY_TYPES,
-  PRIORITIES,
   RECURRING_INTERVALS,
-  SOURCES,
   TAG_COLORS,
   TAG_ENTITIES,
   TASK_KINDS,
 } from './crm-constants';
 import { TASK_REPEATS } from './crm-task-repeat';
 import { MAX_OPTION_LABEL, OPTION_PROPERTIES, OPTION_VALUE_RE } from './crm-property-options-shared';
+import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared';
 import { TASK_PRIORITIES } from './tasks-shared';
 
 // ---------- Primitivas compartidas ----------
@@ -74,8 +73,10 @@ const isoDate = z
  */
 const lifecycleStage = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 const leadStatus = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
-const source = z.enum(SOURCES);
-const priority = z.enum(PRIORITIES);
+/** Origen de contactos, deals y leads: una clave de opción (las de fábrica, SOURCES, o las propias del workspace). */
+const source = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
+/** Prioridad del deal: una clave de opción (las de fábrica, PRIORITIES, o las propias del workspace). */
+const priority = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 /** Tipo de deal: una clave de opción (las de fábrica, DEAL_TYPES, o las propias del workspace); '' lo deja sin elegir. */
 const dealType = z.union([z.string().trim().toLowerCase().regex(OPTION_VALUE_RE), z.literal('')]);
 const activityType = z.enum(ACTIVITY_TYPES);
@@ -527,7 +528,8 @@ export const importContactRowSchema = z.object({
   /** Clave o nombre de una opción del workspace (lib/crm-import.ts la resuelve; una desconocida se ignora). */
   lifecycleStage: z.string().trim().max(80).optional(),
   leadStatus: z.string().trim().max(80).optional(),
-  source: source.optional(),
+  // Origen: el texto del archivo; el import lo busca por clave o nombre entre las opciones del workspace.
+  source: z.string().trim().max(80).optional(),
   /** Email (o nombre) de una persona del workspace. */
   ownerEmail: shortText.optional(),
   /** Empresa a asociar como primaria (se busca por dominio, luego nombre; se crea si falta). */
@@ -560,8 +562,9 @@ export const importDealRowSchema = z.object({
   currency: currency.optional(),
   closeDate: z.string().trim().max(60).optional(),
   ownerEmail: shortText.optional(),
-  priority: priority.optional(),
-  source: source.optional(),
+  // Prioridad y origen: el texto del archivo; el import los busca por clave o nombre entre las opciones del workspace.
+  priority: z.string().trim().max(80).optional(),
+  source: z.string().trim().max(80).optional(),
   description: longText.optional(),
   /** Tipo de deal tal como viene ("New Business"); lib/crm-import.ts lo normaliza. */
   dealType: shortText.optional(),
@@ -715,6 +718,13 @@ export const fieldPermissionsSchema = z.object({
 
 const optionProperty = z.enum(OPTION_PROPERTIES);
 const optionValue = z.string().regex(OPTION_VALUE_RE);
+
+/** Renombrar una propiedad de fábrica de contactos, empresas o deals; `label` vacío vuelve al nombre de siempre. */
+export const propertyLabelSchema = z.object({
+  entity: z.enum(LABEL_ENTITIES),
+  property: z.string().trim().min(1).max(40),
+  label: z.string().max(MAX_PROPERTY_LABEL * 2),
+});
 
 /** Ajustes › Datos › Opciones: agregar, renombrar, archivar o restaurar y ordenar. */
 export const propertyOptionsSchema = z.discriminatedUnion('action', [

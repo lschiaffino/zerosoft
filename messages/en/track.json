@@ -1706,6 +1706,8 @@
       "projectChange": "{user} moved the issue from {from} to {to}",
       "projectRemoved": "{user} removed the issue from {from}",
       "teamMoved": "{user} moved the issue from {from} to {to} ({fromId} → {toId})",
+      "teamMovedHidden": "{user} moved the issue from {from} to {to}",
+      "anotherTeam": "another team",
       "fieldSet": "{user} set {field} to {to}",
       "fieldCleared": "{user} removed {field}",
       "assignedTo": "{user} assigned to {to}",

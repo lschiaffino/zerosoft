@@ -267,7 +267,7 @@ export async function buildRecordContext(
       [c.city, c.country].filter(Boolean).join(', '),
       c.lifecycle_stage && `lifecycle ${optName('lifecycle', c.lifecycle_stage)}`,
       c.lead_status && `lead status ${optName('leadStatus', c.lead_status)}`,
-      c.source && `source ${c.source}`,
+      c.source && `source ${optName('source', c.source)}`,
       score ? `lead score ${score}` : '',
       `created ${day(c.created_at)}`,
     ].filter(Boolean);
@@ -332,13 +332,14 @@ export async function buildRecordContext(
       companies: d.companies.length,
     };
     lines.push(`Deal: ${title}`);
+    const dealOptName = optionName ?? (await optionNamer(workspaceId));
     const facts = [
       `${dl.amount} ${dl.currency}`,
       d.pipeline && `pipeline ${d.pipeline.name}`,
       stage && `stage ${stage.name} (${stage.probability}% probability${stage.is_won ? ', won' : stage.is_lost ? ', lost' : ''})`,
       dl.close_date && `close date ${day(dl.close_date)}`,
-      dl.priority && `priority ${dl.priority}`,
-      dl.source && `source ${dl.source}`,
+      dl.priority && `priority ${dealOptName('priority', dl.priority)}`,
+      dl.source && `source ${dealOptName('source', dl.source)}`,
       dl.lost_reason && `lost reason ${dl.lost_reason}`,
       `created ${day(dl.created_at)}`,
     ].filter(Boolean);

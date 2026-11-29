@@ -17,7 +17,6 @@ import { listTasks, searchAll } from './crm';
 import { buildRecordContext, crmModel, LOCALE_NAME, type AiRecordEntity } from './crm-ai';
 import { canSeeEntity, scopeAnd, type OwnerScope } from './crm-visibility';
 import type { FakeCallInfo, FakeStep } from './crm-ai-fake';
-import { PRIORITIES } from './crm-constants';
 import { aiOptionHelpers, builtinChoices, choicesForPrompt, matchChoice } from './crm-ai-options';
 import { optionPropertyOf, type LabeledOption, type OptionHelpers, type OptionProperty } from './crm-property-options';
 
@@ -74,7 +73,7 @@ const API_BASE: Record<AiRecordEntity, string> = {
 
 /**
  * Campos que el asistente puede proponer cambiar (nombre de la API → tipo).
- * 'option': Lifecycle stage y Lead status, con las opciones activas del
+ * 'option': Lifecycle stage, Lead status y la prioridad del deal, con las opciones activas del
  * workspace (las propias y renombradas incluidas, las archivadas no).
  */
 export const EDITABLE_FIELDS: Record<AiRecordEntity, Record<string, 'text' | 'number' | 'date' | 'option' | readonly string[]>> = {
@@ -104,7 +103,7 @@ export const EDITABLE_FIELDS: Record<AiRecordEntity, Record<string, 'text' | 'nu
     name: 'text',
     amount: 'number',
     closeDate: 'date',
-    priority: PRIORITIES,
+    priority: 'option',
     description: 'text',
   },
 };
@@ -155,7 +154,7 @@ interface ToolContext {
   proposals: AssistantProposal[];
   toolCalls: string[];
   locale: string;
-  /** Opciones de Lifecycle stage y Lead status del workspace, con nombres en el idioma del pedido. */
+  /** Opciones del workspace (lifecycle, lead status, prioridad…), con nombres en el idioma del pedido. */
   options: OptionHelpers;
 }
 
@@ -461,7 +460,7 @@ function buildTools(ctx: ToolContext): ToolSet {
         `Propose changing one property of a record. Editable fields: contact ${Object.keys(EDITABLE_FIELDS.contact).join(', ')}; company ${Object.keys(EDITABLE_FIELDS.company).join(', ')}; deal ${Object.keys(EDITABLE_FIELDS.deal).join(', ')}.`,
         `lifecycleStage (contact and company) must be one of: ${choicesForPrompt(ctx.options.choices('lifecycle'))}.`,
         `leadStatus (contact) must be one of: ${choicesForPrompt(ctx.options.choices('leadStatus'))}.`,
-        `deal priority must be one of: ${PRIORITIES.join(', ')}.`,
+        `deal priority must be one of: ${choicesForPrompt(ctx.options.choices('priority'))}.`,
         'Option lists are JSON data (name and key): pass the option key (or its exact name) as the value. Nothing changes until the user confirms.',
       ].join(' '),
       inputSchema: z.object({

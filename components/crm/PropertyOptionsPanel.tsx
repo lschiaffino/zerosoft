@@ -15,7 +15,7 @@ import {
 type Usage = Record<OptionProperty, Record<string, number>>;
 
 /**
- * Ajustes › Datos › Opciones de Lifecycle stage y Lead status, como "Edit
+ * Ajustes › Datos › Opciones de propiedades (lifecycle, lead status, deal type, prioridad), como "Edit
  * property" de HubSpot: agregar, renombrar (Enter guarda, Esc vuelve),
  * ordenar con ↑ ↓ y archivar o restaurar. Archivar no borra: los registros
  * que la tienen la siguen mostrando, solo deja de ofrecerse. Solo owner y
@@ -26,7 +26,7 @@ export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: 
   const router = useRouter();
   const [sets, setSets] = useState(initial);
   const [usage, setUsage] = useState(initialUsage);
-  const [drafts, setDrafts] = useState<Record<OptionProperty, string>>({ lifecycle: '', leadStatus: '', dealType: '' });
+  const [drafts, setDrafts] = useState<Record<OptionProperty, string>>({ lifecycle: '', leadStatus: '', dealType: '', priority: '', source: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,8 +93,13 @@ export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: 
                 maxLength={MAX_OPTION_LABEL}
                 disabled={!canEdit || busy || o.archived}
                 onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v && v !== name) void send(prop, { action: 'update', value: o.value, label: v });
+                  const input = e.target;
+                  const v = input.value.trim();
+                  // Rechazado (nombre repetido): el campo vuelve al nombre guardado, así no parece que se guardó.
+                  if (v && v !== name)
+                    void send(prop, { action: 'update', value: o.value, label: v }).then((ok) => {
+                      if (!ok) input.value = name;
+                    });
                   else if (!v && o.builtin && o.label) void send(prop, { action: 'update', value: o.value, label: '' });
                   else if (!v) e.target.value = name;
                 }}
