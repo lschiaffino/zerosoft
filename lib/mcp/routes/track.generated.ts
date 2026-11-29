@@ -105,11 +105,10 @@ import * as r102 from "@/lib/routes/track/templates/[id]/route";
 import * as r103 from "@/lib/routes/track/templates/[id]/submit/route";
 import * as r104 from "@/lib/routes/track/triage-rules/[id]/route";
 import * as r105 from "@/app/api/track/updates/route";
-import * as r106 from "@/app/api/track/updates-email/route";
-import * as r107 from "@/lib/routes/track/views/[id]/route";
-import * as r108 from "@/lib/routes/track/views/[id]/default/route";
-import * as r109 from "@/lib/routes/track/views/[id]/favorite/route";
-import * as r110 from "@/app/api/track/views/favorites/route";
+import * as r106 from "@/lib/routes/track/views/[id]/route";
+import * as r107 from "@/lib/routes/track/views/[id]/default/route";
+import * as r108 from "@/lib/routes/track/views/[id]/favorite/route";
+import * as r109 from "@/app/api/track/views/favorites/route";
 
 export const routes: Record<string, unknown> = {
   "/api/track/access": r0,
@@ -218,9 +217,8 @@ export const routes: Record<string, unknown> = {
   "/api/track/templates/[id]/submit": r103,
   "/api/track/triage-rules/[id]": r104,
   "/api/track/updates": r105,
-  "/api/track/updates-email": r106,
-  "/api/track/views/[id]": r107,
-  "/api/track/views/[id]/default": r108,
-  "/api/track/views/[id]/favorite": r109,
-  "/api/track/views/favorites": r110,
+  "/api/track/views/[id]": r106,
+  "/api/track/views/[id]/default": r107,
+  "/api/track/views/[id]/favorite": r108,
+  "/api/track/views/favorites": r109,
 };

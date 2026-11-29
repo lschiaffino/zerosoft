@@ -16,7 +16,7 @@ export default function UnsubscribeConfirm({
   token: string;
   category: string | null;
   /** A dónde va el POST: los de ciclo de vida, el resumen del día o el resumen de updates de Track. */
-  endpoint?: '/api/email/unsubscribe' | '/api/daily-brief/unsubscribe' | '/api/track/updates-email/unsubscribe';
+  endpoint?: '/api/email/unsubscribe' | '/api/daily-brief/unsubscribe' | '/api/track-updates-email/unsubscribe';
 }) {
   const t = useTranslations('settings.emailPrefs.unsub');
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');

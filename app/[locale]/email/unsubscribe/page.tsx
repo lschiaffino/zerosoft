@@ -43,7 +43,7 @@ export default async function EmailUnsubscribePage(props: Props) {
         </ClientMessages>
       ) : updates && token ? (
         <ClientMessages locale={locale} namespaces={['settings.emailPrefs']}>
-          <UnsubscribeConfirm token={token} category="trackUpdates" endpoint="/api/track/updates-email/unsubscribe" />
+          <UnsubscribeConfirm token={token} category="trackUpdates" endpoint="/api/track-updates-email/unsubscribe" />
         </ClientMessages>
       ) : (
         <div className="eu-card" data-testid="email-unsubscribe-invalid">

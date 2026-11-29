@@ -1,7 +1,7 @@
 {
   "trackUpdatesEmail": {
     "title": "Resumo de updates do Track",
-    "desc": "Os updates novos dos projects e iniciativas que você segue, por email de manhã. Só é enviado quando há algo novo.",
+    "desc": "Os updates novos dos projects e iniciativas que você segue no workspace em que está, por e-mail de manhã. Só é enviado quando há algo novo.",
     "label": "Me enviar o resumo",
     "off": "Desligado",
     "daily": "Toda manhã",

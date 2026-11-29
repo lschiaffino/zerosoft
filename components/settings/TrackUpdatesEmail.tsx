@@ -20,7 +20,7 @@ export default function TrackUpdatesEmail({ initial }: { initial: Frequency }) {
       title={t('title')}
       description={t('desc')}
       onSubmit={async () => {
-        const res = await fetch('/api/track/updates-email', {
+        const res = await fetch('/api/track-updates-email', {
           method: 'PATCH',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ frequency: value, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
@@ -29,20 +29,22 @@ export default function TrackUpdatesEmail({ initial }: { initial: Frequency }) {
         setValue(((await res.json()) as { frequency: Frequency }).frequency);
       }}
     >
-      <label className="label" htmlFor="track-updates-email-frequency">
-        {t('label')}
-      </label>
-      <select
-        id="track-updates-email-frequency"
-        className="input"
-        value={value}
-        onChange={(e) => setValue(e.target.value as Frequency)}
-        data-testid="track-updates-email"
-      >
-        <option value="off">{t('off')}</option>
-        <option value="daily">{t('daily')}</option>
-        <option value="weekly">{t('weekly')}</option>
-      </select>
+      <div className="ui-field">
+        <label className="label" htmlFor="track-updates-email-frequency">
+          {t('label')}
+        </label>
+        <select
+          id="track-updates-email-frequency"
+          className="select"
+          value={value}
+          onChange={(e) => setValue(e.target.value as Frequency)}
+          data-testid="track-updates-email"
+        >
+          <option value="off">{t('off')}</option>
+          <option value="daily">{t('daily')}</option>
+          <option value="weekly">{t('weekly')}</option>
+        </select>
+      </div>
     </FormSection>
   );
 }

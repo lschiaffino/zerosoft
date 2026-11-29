@@ -1,7 +1,7 @@
 {
   "updatesEmail": {
-    "subjectDaily": "{n, plural, one {# new update} other {# new updates}} on your projects today",
-    "subjectWeekly": "{n, plural, one {# new update} other {# new updates}} on your projects this week",
+    "subjectDaily": "{n, plural, one {# new update} other {# new updates}} on what you follow",
+    "subjectWeekly": "{n, plural, one {# new update} other {# new updates}} on what you follow this week",
     "heading": "Updates on what you follow",
     "introDaily": "{n, plural, one {# new update} other {# new updates}} on projects and initiatives you follow:",
     "introWeekly": "{n, plural, one {# new update} other {# new updates}} on projects and initiatives you follow:",

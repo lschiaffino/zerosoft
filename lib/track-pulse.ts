@@ -56,7 +56,7 @@ const FOR_ME_PLAN = `(
 export async function listPulse(
   scope: WorkspaceScope,
   me: string,
-  opts: { tab?: PulseTab; before?: string | null; limit?: number } = {},
+  opts: { tab?: PulseTab; before?: string | null; limit?: number; sinceDay?: string | null } = {},
 ): Promise<{ items: PulseItem[]; nextBefore: string | null }> {
   if (await planningClosed(scope)) return { items: [], nextBefore: null };
   const limit = Math.min(Math.max(opts.limit ?? PULSE_PAGE, 1), 100);
@@ -72,8 +72,19 @@ export async function listPulse(
     : '1 = 1';
   const iniFilterArgs = forMe ? [me, me, me, me, me] : [];
   // Mismo orden que el ORDER BY de afuera: (created_at, id) descendente.
-  const cursor = before ? 'AND (x.created_at < ? OR (x.created_at = ? AND x.id < ?))' : '';
-  const cursorArgs = before ? [before.at, before.at, before.id] : [];
+  const cursorParts: string[] = [];
+  const cursorArgs: string[] = [];
+  if (before) {
+    cursorParts.push('AND (x.created_at < ? OR (x.created_at = ? AND x.id < ?))');
+    cursorArgs.push(before.at, before.at, before.id);
+  }
+  // Desde un día (YYYY-MM-DD, el resumen por email): lo de antes ni se lee.
+  const sinceDay = opts.sinceDay && /^\d{4}-\d{2}-\d{2}$/.test(opts.sinceDay) ? opts.sinceDay : null;
+  if (sinceDay) {
+    cursorParts.push('AND x.created_at >= ?');
+    cursorArgs.push(sinceDay);
+  }
+  const cursor = cursorParts.join(' ');
 
   const rows = (await getDb()
     .prepare(

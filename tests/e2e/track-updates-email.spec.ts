@@ -26,7 +26,7 @@ async function sql(statement: string, args: Array<string | number> = []): Promis
 }
 
 async function me(request: APIRequestContext): Promise<string> {
-  expect((await request.get('/api/track/updates-email')).ok()).toBe(true);
+  expect((await request.get('/api/track-updates-email')).ok()).toBe(true);
   const [u] = await sql("SELECT id FROM users WHERE email = 'demo@zerosoft.ai'");
   return String(u.id);
 }
@@ -111,8 +111,9 @@ test('la baja sin sesión: la página confirma, el clic único apaga y un token 
 
   // Clic único (RFC 8058): con la firma cambiada o con el token del resumen del día, nada.
   await sql("UPDATE track_updates_email_prefs SET frequency = 'weekly' WHERE user_id = ?", [id]);
-  const oneClick = (t: string) => request.post(`/api/track/updates-email/unsubscribe?t=${encodeURIComponent(t)}`, { form: { 'List-Unsubscribe': 'One-Click' } });
-  expect((await oneClick(`${token.slice(0, -2)}xx`)).status()).toBe(400);
+  const oneClick = (t: string) => request.post(`/api/track-updates-email/unsubscribe?t=${encodeURIComponent(t)}`, { form: { 'List-Unsubscribe': 'One-Click' } });
+  // Firma con un carácter cambiado (siempre distinto del real).
+  expect((await oneClick(`${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`)).status()).toBe(400);
   expect((await oneClick(briefToken)).status()).toBe(400);
   expect(await frequency(id)).toBe('weekly');
   expect((await oneClick(token)).ok()).toBe(true);

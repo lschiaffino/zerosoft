@@ -1,7 +1,7 @@
 {
   "updatesEmail": {
-    "subjectDaily": "{n, plural, one {# update novo} other {# updates novos}} nos seus projects hoje",
-    "subjectWeekly": "{n, plural, one {# update novo} other {# updates novos}} nos seus projects esta semana",
+    "subjectDaily": "{n, plural, one {# update novo} other {# updates novos}} no que você segue",
+    "subjectWeekly": "{n, plural, one {# update novo} other {# updates novos}} no que você segue nesta semana",
     "heading": "Updates do que você segue",
     "introDaily": "{n, plural, one {# update novo} other {# updates novos}} em projects e iniciativas que você segue:",
     "introWeekly": "{n, plural, one {# update novo} other {# updates novos}} em projects e iniciativas que você segue:",
@@ -14,7 +14,7 @@
     "openAll": "Abrir Track › Updates",
     "footerDaily": "Você recebe este resumo toda manhã porque o ativou em Ajustes › Avisos.",
     "footerWeekly": "Você recebe este resumo às segundas de manhã porque o ativou em Ajustes › Avisos.",
-    "unsubscribe": "Cancelar este email"
+    "unsubscribe": "Cancelar este e-mail"
   },
   "sidebar": {
     "overview": "Visão geral",

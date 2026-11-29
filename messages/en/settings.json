@@ -1,7 +1,7 @@
 {
   "trackUpdatesEmail": {
     "title": "Track updates summary",
-    "desc": "New updates on projects and initiatives you follow, by email in the morning. Only sent when there is something new.",
+    "desc": "New updates on projects and initiatives you follow in the workspace you're in, by email in the morning. Only sent when there is something new.",
     "label": "Send me the summary",
     "off": "Off",
     "daily": "Every morning",

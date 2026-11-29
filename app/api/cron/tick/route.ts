@@ -129,7 +129,7 @@ export async function GET(req: NextRequest) {
   // Resumen del día de Lines e Inbox por email, a la mañana de cada persona (lib/daily-brief-email.ts).
   const dailyBriefs = await sendDailyBriefEmails({ limit: 500 }).catch(() => null);
   // Resumen de updates de Track (projects e iniciativas que la persona sigue), diario o los lunes (lib/track-updates-email.ts).
-  const trackUpdatesEmails = await sendTrackUpdatesEmails({ limit: 500 }).catch(() => null);
+  const trackUpdatesEmails = await sendTrackUpdatesEmails({ limit: 500, budgetMs: 25_000 }).catch(() => null);
   // Link: revisión semanal de destinos contra Safe Browsing (claim por fila) y
   // limpieza de las visitas para deep linking diferido (viven una hora).
   const linkSafety = await recheckLinkSafety({ limit: 500 }).catch(() => null);

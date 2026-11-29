@@ -6,6 +6,10 @@ import { createPlan, setPlanFollow } from '@/lib/track-plans';
 import { planCreateSchema } from '@/lib/track-planning-schema';
 import { createPlanUpdate } from '@/lib/track-plan-updates';
 import { saveWorkspaceAppRule } from '@/lib/workspace-apps';
+import { setGuest } from '@/lib/track-access';
+import { createInitiative } from '@/lib/track-initiatives';
+import { createInitiativeUpdate } from '@/lib/track-initiative-updates';
+import { initiativeCreateSchema } from '@/lib/track-planning-schema';
 import { briefUnsubscribeToken } from '@/lib/daily-brief-unsub';
 import {
   buildUpdatesEmail,
@@ -26,17 +30,18 @@ import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
 const session = vi.hoisted(() => ({ user: null as SessionUser | null }));
 vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCurrentUser: async () => session.user }));
-const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }> }));
+const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }>, fail: false }));
 vi.mock('@/lib/email', async (orig) => ({
   ...((await orig()) as object),
   sendEmail: async (o: { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }) => {
+    if (mail.fail) return { ok: false };
     mail.sent.push(o);
     return { ok: true };
   },
 }));
 
-const route = await import('@/app/api/track/updates-email/route');
-const unsub = await import('@/app/api/track/updates-email/unsubscribe/route');
+const route = await import('@/app/api/track-updates-email/route');
+const unsub = await import('@/app/api/track-updates-email/unsubscribe/route');
 
 const PRIVATE = 'texto del update que solo ve el workspace';
 let day = 0;
@@ -46,6 +51,7 @@ const monday = () => new Date(Date.UTC(2027, 0, 4 + 7 * day++, 9));
 beforeEach(() => {
   vi.stubEnv('RATE_LIMIT_DISABLED', 'true');
   mail.sent = [];
+  mail.fail = false;
 });
 
 /** Workspace con un project que el miembro sigue y un update del owner (fechado poco antes de `at`). */
@@ -78,7 +84,7 @@ describe('Track: resumen de updates por email', () => {
     // El owner no recibe su propio update.
     expect(mail.sent.map((m) => m.to)).toEqual([s.w.member.email]);
     const m = mail.sent[0];
-    expect(m.subject).toBe('1 new update on your projects today');
+    expect(m.subject).toBe('1 new update on what you follow');
     expect(m.text).toContain(`Launch tue-ok · At risk`);
     expect(m.text).toContain('Beta slipped a week.');
     expect(m.text).toContain(`/en/app/track/projects/${s.plan.id}?tab=updates`);
@@ -87,7 +93,7 @@ describe('Track: resumen de updates por email', () => {
     const headers = m.headers ?? {};
     expect(headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     const oneClick = /^<(.+)>$/.exec(headers['List-Unsubscribe'] ?? '')?.[1] ?? '';
-    expect(oneClick).toMatch(/\/api\/track\/updates-email\/unsubscribe\?t=tu1\./);
+    expect(oneClick).toMatch(/\/api\/track-updates-email\/unsubscribe\?t=tu1\./);
     expect(parseUpdatesUnsubscribeToken(new URL(oneClick).searchParams.get('t'))).toEqual({ userId: s.w.member.id });
     expect(m.text).toMatch(/Unsubscribe from this email: \S+\/en\/email\/unsubscribe\?t=tu1\./);
 
@@ -110,6 +116,8 @@ describe('Track: resumen de updates por email', () => {
       const s = await setup(label, at);
       await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
       await setUpdatesEmail(s.w.stranger.id, 'daily', 'UTC');
+      // El de otro workspace con una fila de seguidor que le quedó del project: igual nada.
+      await setPlanFollow(s.plan.id, s.w.stranger.id, true);
       await restrict(s);
       expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
       expect(mail.sent).toEqual([]);
@@ -126,9 +134,63 @@ describe('Track: resumen de updates por email', () => {
 
     await blocked('tue-unfollow', (s) => setPlanFollow(s.plan.id, s.w.member.id, false));
     await blocked('tue-guest', (s) => getDb().prepare("UPDATE team_members SET role = 'guest' WHERE team_id = ? AND user_id = ?").run(s.w.team.id, s.w.member.id));
+    // Invitado de Track (sin planificación), aunque siga el project.
+    await blocked('tue-tguest', (s) => setGuest(s.w.team.id, s.w.member.email, [], s.w.owner.id));
     await blocked('tue-app', (s) => saveWorkspaceAppRule(s.w.owner.id, 'track', { mode: 'some', people: [s.w.friend.id], teams: [], denied: [] }, s.w.owner.id));
     await blocked('tue-mfa', (s) => getDb().prepare('UPDATE teams SET require_mfa = 1 WHERE id = ?').run(s.w.team.id));
     await blocked('tue-gone', (s) => getDb().prepare('DELETE FROM team_members WHERE team_id = ? AND user_id = ?').run(s.w.team.id, s.w.member.id));
+  });
+
+  it('semanal sale los lunes con la semana; pasar a diario no repite ni pierde; un envío que falla se reintenta', async () => {
+    const at = monday();
+    const s = await setup('tue-week', at);
+    await setUpdatesEmail(s.w.member.id, 'weekly', 'UTC');
+    // Martes: no; lunes: sí.
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() - 6 * 86_400_000) })).toBe(0);
+    mail.fail = true;
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
+    // Falló: el día vuelve a estar libre y la próxima hora sale.
+    mail.fail = false;
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 3_600_000) })).toBe(1);
+    expect(mail.sent[0].subject).toBe('1 new update on what you follow this week');
+    // Pasa a diario: lo ya mandado no se repite; lo nuevo, sí.
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    mail.sent = [];
+    const tue = new Date(at.getTime() + 86_400_000);
+    await s.post(s.w.friend.id, 'After the weekly');
+    await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE body = ?').run(new Date(tue.getTime() - 3_600_000).toISOString(), 'After the weekly');
+    expect(await sendTrackUpdatesEmails({ now: tue })).toBe(1);
+    expect(mail.sent[0].text).toContain('After the weekly');
+    expect(mail.sent[0].text).not.toContain('Beta slipped');
+  });
+
+  it('muchos updates: veinte en el email y cuántos más; también los de iniciativas', async () => {
+    const at = monday();
+    const s = await setup('tue-many', at);
+    const scope = { teamId: s.w.team.id, ownerId: s.w.owner.id };
+    const initiative = await createInitiative(scope, s.w.owner.id, initiativeCreateSchema.parse({ name: 'Growth tue-many' }));
+    await getDb().prepare('INSERT INTO track_initiative_plans (initiative_id, plan_id) VALUES (?, ?)').run(initiative.id, s.plan.id);
+    const iu = await createInitiativeUpdate(initiative, s.w.owner.id, { health: 'on_track', body: 'Initiative going well' });
+    await getDb().prepare('UPDATE track_initiative_updates SET created_at = ? WHERE id = ?').run(new Date(at.getTime() - 1_800_000).toISOString(), iu.id);
+    for (let i = 0; i < 130; i++) {
+      await getDb()
+        .prepare("INSERT INTO track_plan_updates (id, plan_id, user_id, health, body, meta, created_at) VALUES (?, ?, ?, 'on_track', ?, '{}', ?)")
+        .run(crypto.randomUUID(), s.plan.id, s.w.friend.id, `Bulk ${i}`, new Date(at.getTime() - 7_200_000 + i * 1000).toISOString());
+    }
+    // Y unas cuantas del propio miembro, que no cuentan.
+    for (let i = 0; i < 30; i++) {
+      await getDb()
+        .prepare("INSERT INTO track_plan_updates (id, plan_id, user_id, health, body, meta, created_at) VALUES (?, ?, ?, 'on_track', ?, '{}', ?)")
+        .run(crypto.randomUUID(), s.plan.id, s.w.member.id, `Mine ${i}`, new Date(at.getTime() - 600_000 + i * 1000).toISOString());
+    }
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    const m = mail.sent[0];
+    // 130 + el del owner + el de la iniciativa.
+    expect(m.subject).toBe('132 new updates on what you follow');
+    expect(m.text).toContain('And 112 more in Track › Updates');
+    expect(m.text).toContain('Growth tue-many');
+    expect(m.text).not.toContain('Mine ');
   });
 
   it('semanal: solo los lunes a la mañana; diario: entre las 8 y las 11 de su zona', () => {
@@ -160,7 +222,7 @@ describe('Track: resumen de updates por email', () => {
       'es',
       'https://zerosoft.test/es/email/unsubscribe?t=tu1.x.y',
     );
-    expect(email.subject).toBe('4 updates nuevos en tus projects esta semana');
+    expect(email.subject).toBe('4 updates nuevos en lo que seguís esta semana');
     expect(email.html).not.toMatch(/<img src=x|<script>|<b>Ana/);
     expect(email.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(email.text).toContain('Y 3 más en Track › Updates');
@@ -170,7 +232,7 @@ describe('Track: resumen de updates por email', () => {
   it('ajuste y baja: anónimo, otro token, token inválido, miembro y owner', async () => {
     const w = await workspaceWithMember('tue-api');
     const patch = (body: unknown) =>
-      route.PATCH(new Request('http://x/api/track/updates-email', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+      route.PATCH(new Request('http://x/api/track-updates-email', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
     // Anónimo.
     session.user = null;
     expect((await route.GET()).status).toBe(401);
@@ -189,7 +251,7 @@ describe('Track: resumen de updates por email', () => {
     session.user = null;
 
     // Baja sin sesión: un token de otra baja (el resumen del día) o uno roto no sirven.
-    const post = (t: string) => unsub.POST(new NextRequest(`http://x/api/track/updates-email/unsubscribe?t=${encodeURIComponent(t)}`, { method: 'POST' }));
+    const post = (t: string) => unsub.POST(new NextRequest(`http://x/api/track-updates-email/unsubscribe?t=${encodeURIComponent(t)}`, { method: 'POST' }));
     expect((await post(briefUnsubscribeToken(w.member.id)!)).status).toBe(400);
     expect((await post(`tu1.${Buffer.from(w.member.id).toString('base64url')}.forged`)).status).toBe(400);
     expect(await updatesEmailFrequency(w.member.id)).toBe('weekly');

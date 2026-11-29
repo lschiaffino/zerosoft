@@ -1,7 +1,7 @@
 {
   "updatesEmail": {
-    "subjectDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en tus projects hoy",
-    "subjectWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en tus projects esta semana",
+    "subjectDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en lo que seguís",
+    "subjectWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en lo que seguís esta semana",
     "heading": "Updates de lo que seguís",
     "introDaily": "{n, plural, one {# update nuevo} other {# updates nuevos}} en projects e iniciativas que seguís:",
     "introWeekly": "{n, plural, one {# update nuevo} other {# updates nuevos}} en projects e iniciativas que seguís:",

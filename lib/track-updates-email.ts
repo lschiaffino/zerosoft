@@ -23,6 +23,7 @@ import { localDayIn, localHourIn } from './track-recurrence';
 import { cleanTimeZone } from './daily-brief';
 import { runAsTrackViewer } from './track-access';
 import { listPulse, type PulseItem } from './track-pulse';
+import { importedAuthor } from './track-planning-core';
 import type { WorkspaceScope } from './track-plans';
 import { updatesUnsubscribeHeaders, updatesUnsubscribeLinks } from './track-updates-email-unsub';
 import en from '@/messages/en/track.json';
@@ -52,15 +53,16 @@ export async function updatesEmailFrequency(userId: string): Promise<UpdatesEmai
 }
 
 /**
- * Prende, cambia o apaga el resumen. Al prenderlo (o cambiar de frecuencia) cuenta desde ahora: el primero no trae
- * updates viejos de más.
+ * Prende, cambia o apaga el resumen. Al prenderlo (desde apagado) empieza de cero: el primero trae lo del último
+ * día o la última semana. Pasar de diario a semanal (o al revés) sigue desde el último que salió: nada se repite
+ * ni se pierde.
  */
 export async function setUpdatesEmail(userId: string, frequency: UpdatesEmailFrequency, timeZone = '', now = new Date()): Promise<void> {
   await getDb()
     .prepare(
       `INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, sent_day, last_sent_at, updated_at) VALUES (?, ?, ?, NULL, NULL, ?)
        ON CONFLICT(user_id) DO UPDATE SET
-         last_sent_at = CASE WHEN excluded.frequency <> track_updates_email_prefs.frequency THEN NULL ELSE track_updates_email_prefs.last_sent_at END,
+         last_sent_at = CASE WHEN track_updates_email_prefs.frequency = 'off' THEN NULL ELSE track_updates_email_prefs.last_sent_at END,
          frequency = excluded.frequency, updated_at = excluded.updated_at,
          time_zone = CASE WHEN excluded.time_zone <> '' THEN excluded.time_zone ELSE track_updates_email_prefs.time_zone END`,
     )
@@ -117,16 +119,44 @@ function instant(at: string): number {
   return Number.isFinite(t) ? t : 0;
 }
 
-/** Los updates "para mí" posteriores a `since`, con el acceso de hoy (o [] si ya no puede verlos). */
-export async function updatesFor(userId: string, since: string): Promise<{ items: PulseItem[]; more: number }> {
+/** Quién escribió el update: el autor importado (de Linear) o la persona. */
+function authorOf(i: PulseItem): string {
+  return importedAuthor(i.meta)?.name || i.user_name || i.user_email;
+}
+
+/** Tope de updates que se leen para un email (de a páginas): con más, el email dice cuántos quedaron afuera. */
+const UPDATES_EMAIL_SCAN = 1000;
+
+/**
+ * Los updates "para mí" entre `since` (excluido) y `until` (incluido), con el acceso de hoy (o [] si ya no puede
+ * verlos). Sin los propios (ya los conoce; los importados de Linear no son de quien los importó).
+ */
+export async function updatesFor(userId: string, since: string, until: string): Promise<{ items: PulseItem[]; more: number }> {
   const user = await getUserById(userId);
   if (!user?.email) return { items: [], more: 0 };
   const scope = await trackScopeOf(user);
   if (!scope) return { items: [], more: 0 };
-  const { items } = await runAsTrackViewer(userId, () => listPulse(scope, userId, { tab: 'for_me', limit: 100 }), 'app');
-  // Los propios no: ya los conoce. Las fechas se comparan como instantes (ISO o "YYYY-MM-DD HH:MM:SS" de SQLite).
+  // Las fechas se comparan como instantes (ISO o "YYYY-MM-DD HH:MM:SS" de SQLite); la base filtra desde el día.
   const from = instant(since);
-  const fresh = items.filter((i) => instant(i.created_at) > from && i.user_id !== userId);
+  const to = instant(until);
+  const sinceDay = new Date(from).toISOString().slice(0, 10);
+  const fresh: PulseItem[] = [];
+  let before: string | null = null;
+  for (let read = 0; read < UPDATES_EMAIL_SCAN; ) {
+    const page: { items: PulseItem[]; nextBefore: string | null } = await runAsTrackViewer(
+      userId,
+      () => listPulse(scope, userId, { tab: 'for_me', limit: 100, before, sinceDay }),
+      'app',
+    );
+    read += page.items.length;
+    for (const i of page.items) {
+      const at = instant(i.created_at);
+      const own = i.user_id === userId && !importedAuthor(i.meta);
+      if (at > from && at <= to && !own) fresh.push(i);
+    }
+    if (!page.nextBefore) break;
+    before = page.nextBefore;
+  }
   return { items: fresh.slice(0, UPDATES_EMAIL_MAX), more: Math.max(0, fresh.length - UPDATES_EMAIL_MAX) };
 }
 
@@ -149,7 +179,7 @@ export function buildUpdatesEmail(
   const htmlParts: string[] = [escapeHtml(textParts[0])];
   for (const i of items) {
     const health = t(`health.${i.health}`);
-    const who = i.user_name || i.user_email;
+    const who = authorOf(i);
     const excerpt = updateExcerpt(i.body);
     const href = hrefOf(i);
     textParts.push(`${i.parent_name} · ${health} · ${who}${excerpt ? `\n${excerpt}` : ''}\n${href}`);
@@ -227,10 +257,17 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
       if (!claimed.changes) continue;
       let ok = false;
       try {
+        // Desde el último que salió (como mucho, una semana atrás); hasta ahora, que queda como el nuevo comienzo.
         const window = (frequency === 'daily' ? 1 : 7) * 86_400_000;
-        const since = c.last_sent_at ?? new Date(now.getTime() - window).toISOString();
-        const { items, more } = await updatesFor(c.user_id, since);
+        const floor = now.getTime() - 7 * 86_400_000;
+        const since = c.last_sent_at && instant(c.last_sent_at) > floor ? c.last_sent_at : new Date(c.last_sent_at ? floor : now.getTime() - window).toISOString();
+        // El fin de la ventana se toma justo antes de leer (lo que llegue después va en el próximo).
+        const until = (opts.now ? now : new Date()).toISOString();
+        const { items, more } = await updatesFor(c.user_id, since, until);
+        const done = () => db.prepare('UPDATE track_updates_email_prefs SET last_sent_at = ? WHERE user_id = ?').run(until, c.user_id);
         if (!items.length) {
+          // Sin nada nuevo no sale; el próximo cuenta desde acá (así la ventana no se corre).
+          await done();
           ok = true;
           continue;
         }
@@ -250,7 +287,7 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
         ok = res.ok;
         if (res.ok) {
           sent++;
-          await db.prepare('UPDATE track_updates_email_prefs SET last_sent_at = ? WHERE user_id = ?').run(now.toISOString(), c.user_id);
+          await done();
         }
       } catch (err) {
         // Sin datos de la persona en el log: solo que falló.
