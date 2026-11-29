@@ -546,6 +546,14 @@ const parity: ProductParity = {
       competitorHas: true,
     },
     {
+      id: 'peek-edit',
+      area: 'ux',
+      label: { en: 'Peek (Space) that edits the whole issue', es: 'Vista rápida (Espacio) que edita el issue entero', pt: 'Visualização rápida (Espaço) que edita o issue inteiro' },
+      detail: { en: 'Space on a row opens the issue at the side without leaving the list. Linear\'s peek is a preview; here you also rename it (click or R), edit the description with the same editor and autosave, change properties with S, P, A and the chips, add sub-issues one after another and mark them done, and comment. Title changes go through the list row with ⌘Z', es: 'Espacio sobre una fila abre el issue al costado sin salir de la lista. La de Linear es una vista previa; acá además se renombra (clic o R), se edita la descripción con el mismo editor y guardado, se cambian propiedades con S, P, A y los chips, se agregan sub-issues seguidos y se marcan hechos, y se comenta. El título cambia en la fila de la lista, con ⌘Z', pt: 'Espaço sobre uma linha abre o issue ao lado sem sair da lista. A do Linear é uma prévia; aqui também se renomeia (clique ou R), edita a descrição com o mesmo editor e salvamento, muda propriedades com S, P, A e os chips, adiciona sub-issues em sequência e os marca como concluídos, e comenta. O título muda na linha da lista, com ⌘Z' },
+      status: 'have',
+      competitorHas: true,
+    },
+    {
       id: 'property-shortcuts',
       area: 'ux',
       label: { en: 'Property shortcuts (S, P, A, L) and G to navigate', es: 'Atajos de propiedad (S, P, A, L) y G para navegar', pt: 'Atalhos de propriedade (S, P, A, L) e G para navegar' },
