@@ -22,11 +22,23 @@ function handlesOf(m: Mentionable): string[] {
   return out.filter(Boolean);
 }
 
+/** El carácter entero (también uno de dos mitades, como "𝐀") que empieza en `i`; '' al final. */
+function charAt(text: string, i: number): string {
+  const cp = text.codePointAt(i);
+  return cp === undefined ? '' : String.fromCodePoint(cp);
+}
+
+/** El carácter entero que termina justo antes de `i`. */
+function charBefore(text: string, i: number): string {
+  const c = text.charCodeAt(i - 1);
+  return i >= 2 && c >= 0xdc00 && c <= 0xdfff ? text.slice(i - 2, i) : text.charAt(i - 1);
+}
+
 /** Lo que sigue a la mención no puede continuar la palabra (letra, número, _ o @). */
 function boundaryAfter(text: string, end: number): boolean {
-  const next = text.charAt(end);
+  const next = charAt(text, end);
   // "-" seguido de una letra o un número sigue la palabra ("@all-hands" no es "@all").
-  if (/[-\u2010\u2011]/.test(next) && /[\p{L}\p{N}]/u.test(text.charAt(end + 1))) return false;
+  if (/[-\u2010\u2011]/.test(next) && /[\p{L}\p{N}]/u.test(charAt(text, end + 1))) return false;
   return !next || !/[\p{L}\p{N}_@]/u.test(next);
 }
 
@@ -34,7 +46,7 @@ function boundaryAfter(text: string, end: number): boolean {
 function boundaryBefore(text: string, at: number): boolean {
   if (at === 0) return true;
   // "@@all" o "x@@all" no es una mención (igual que lo que decide el servidor, lib/wa-mention-all.ts).
-  return !/[\p{L}\p{N}_.@]/u.test(text.charAt(at - 1));
+  return !/[\p{L}\p{N}_.@]/u.test(charBefore(text, at));
 }
 
 export interface MentionHit {
@@ -43,13 +55,26 @@ export interface MentionHit {
   id: string;
 }
 
+/**
+ * Minúsculas sin cambiar el largo: los índices sobre el texto en minúsculas siguen valiendo para el original
+ * ("İ" pasa a dos caracteres con toLowerCase y corría todo lo que sigue).
+ */
+function lowerSameLength(s: string): string {
+  let out = '';
+  for (const ch of s) {
+    const l = ch.toLowerCase();
+    out += l.length === ch.length ? l : ch;
+  }
+  return out;
+}
+
 /** Menciones del texto, en orden y sin superponerse. */
 export function findMentionHits(text: string, people: Mentionable[]): MentionHit[] {
   if (!text.includes('@') || people.length === 0) return [];
   const handles = people
-    .flatMap((p) => handlesOf(p).map((h) => ({ id: p.id, handle: h.toLowerCase() })))
+    .flatMap((p) => handlesOf(p).map((h) => ({ id: p.id, handle: lowerSameLength(h) })))
     .sort((a, b) => b.handle.length - a.handle.length);
-  const lower = text.toLowerCase();
+  const lower = lowerSameLength(text);
   const hits: MentionHit[] = [];
   for (let i = lower.indexOf('@'); i !== -1; i = lower.indexOf('@', i + 1)) {
     if (!boundaryBefore(text, i)) continue;
