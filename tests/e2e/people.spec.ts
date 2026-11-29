@@ -72,11 +72,26 @@ function addDays(iso: string, n: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Un lunes al menos 30 días adelante (las personas del test no tienen país: sin feriados). */
+/**
+ * El próximo lunes (desde mañana) cuyo lunes a miércoles cae en este año: el saldo que muestra la pantalla es el del
+ * año, y un pedido del año que viene sale del saldo de ese año. Los últimos días de diciembre no hay: el del año que
+ * viene (las personas del test no tienen país: sin feriados).
+ */
 function futureMonday(): string {
-  let d = addDays(new Date().toISOString().slice(0, 10), 30);
+  const today = new Date().toISOString().slice(0, 10);
+  let d = addDays(today, 1);
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1);
   return d;
+}
+
+/** ¿El pedido de lunes a miércoles desde `mon` cae en este año (y baja el saldo que se ve)? */
+function inThisYear(mon: string): boolean {
+  return addDays(mon, 2).slice(0, 4) === new Date().toISOString().slice(0, 4);
+}
+
+/** Una fecha (AAAA-MM-DD) como la muestra la pantalla en inglés: "Nov 28, 2026". */
+function shortDate(iso: string): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -161,7 +176,7 @@ test('una persona pide días, su manager aprueba, el saldo baja y Cal la muestra
     // El saldo disponible bajó 3 días.
     await emp.page.goto('/en/app/people/time-off', { waitUntil: 'networkidle' });
     await expect(emp.page.getByTestId('people-requests').locator('[data-status="approved"]')).toBeVisible();
-    await expect(card.getByTestId('people-available')).toHaveText(String(before - 3));
+    await expect(card.getByTestId('people-available')).toHaveText(String(inThisYear(mon) ? before - 3 : before));
 
     // Cal: la licencia es un bloqueo en su disponibilidad.
     await emp.page.goto('/en/app/calendar/availability', { waitUntil: 'networkidle' });
@@ -182,7 +197,9 @@ test('onboarding: una ficha nueva sale con la checklist de la plantilla', async 
   await page.goto('/en/app/people?new=1', { waitUntil: 'networkidle' });
   const dialog = page.getByRole('dialog', { name: 'Add person' });
   await dialog.getByLabel('Name').fill(name);
-  await dialog.getByLabel('Start date').fill('2026-12-01');
+  // Un ingreso dentro de 60 días: las tareas siguen por vencer cuando corre el test.
+  const start = addDays(new Date().toISOString().slice(0, 10), 60);
+  await dialog.getByLabel('Start date').fill(start);
   await dialog.getByLabel('Onboarding checklist').selectOption({ label: 'New hire' });
   await dialog.getByRole('button', { name: 'Add person' }).click();
   await expect(page).toHaveURL(/\/en\/app\/people\/emp_/);
@@ -193,8 +210,8 @@ test('onboarding: una ficha nueva sale con la checklist de la plantilla', async 
   await expect(list).toContainText('0 of 5 done');
   // Vencimientos relativos al ingreso: IT 3 días antes, el 1:1 del manager al día siguiente.
   await expect(list.getByText('Prepare laptop and accounts')).toBeVisible();
-  await expect(list).toContainText('due Nov 28, 2026');
-  await expect(list).toContainText('due Dec 2, 2026');
+  await expect(list).toContainText(`due ${shortDate(addDays(start, -3))}`);
+  await expect(list).toContainText(`due ${shortDate(addDays(start, 1))}`);
   await list.getByRole('checkbox', { name: /Prepare laptop and accounts/ }).check();
   await expect(page.getByTestId('people-checklist').filter({ hasText: name })).toContainText('1 of 5 done');
   expect(errors, errors.join('\n')).toEqual([]);
