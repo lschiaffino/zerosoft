@@ -1325,7 +1325,9 @@
     "title": "Track: Create issues from email with a per-project intake address",
     "description": "Linear gives each team a unique intake email; new emails become issues in triage with sender and attachments, and replies do not create new issues (https://linear.app/integrations/create-issues-via-email, https://linear.app/docs/customer-requests). Track already has a triage queue for non-app sources (lib/track-bulk.ts, source column) but no email entry point. Customers and non-users report bugs by email, so this turns Track into a lightweight help desk for small teams. First scope: a per-project address using the existing inbound email handling, issues created with source email and triage on, sender stored on the issue, attachments copied.\n\nPriority: low. Effort: M. Compared with Linear.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-29-track-email-intake"
   },
   {
     "title": "Track: Log activity and emit events when completing a cycle moves issues",
