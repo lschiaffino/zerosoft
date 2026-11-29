@@ -9,7 +9,7 @@ import { EPHEMERAL_OPTIONS, phoneDigits, isValidPhone, splitPhones, ProviderErro
 import { getDb } from '../db';
 import { avatarVersion, listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
 import { InboxError, type GroupSettingsDto, type ParticipantDto } from './types';
-import { waProviderFor } from './whatsapp';
+import { waCapsFor, waProviderFor } from './whatsapp';
 import { applyChatInfo, groupParticipants, parseThreadInfo, refreshChatInfo } from './wa-meta';
 import { MAX_MEMBER_TARGETS, participantError, type MemberAction, type MemberTargetResult } from '../wa-group-members';
 import { GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX } from '../wa-group-limits';
@@ -251,14 +251,15 @@ export async function updateGroupSettingsThread(
 /** Los ajustes del grupo para el panel: lo guardado, el rol de la cuenta y lo que deja hacer el servidor. */
 export function groupSettingsOf(thread: Pick<ThreadRow, 'info'>, account: AccountRow): GroupSettingsDto {
   const info = parseThreadInfo(thread.info);
-  const caps = waProviderFor(account).caps;
+  // Sin armar el proveedor: una cuenta con la configuración incompleta igual abre el grupo (lo que falla es actuar).
+  const caps = waCapsFor(account);
   return {
     announce: !!info.announce,
     locked: !!info.locked,
     ephemeral: info.ephemeral ?? 0,
     role: selfRoleIn(thread, phoneDigits(account.address)),
-    canEphemeral: caps.ephemeral,
-    canRemovePicture: !!caps.pictureRemove,
+    canEphemeral: !!caps?.ephemeral,
+    canRemovePicture: !!caps?.pictureRemove,
   };
 }
 
