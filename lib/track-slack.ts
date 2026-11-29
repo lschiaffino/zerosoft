@@ -202,6 +202,7 @@ function fakeResponse(method: string, body: Record<string, unknown>): Record<str
       channels: [
         { id: 'C_GENERAL', name: 'general', is_private: false },
         { id: 'C_ENG', name: 'eng', is_private: false },
+        { id: 'C_PRIVATE', name: 'leadership', is_private: true },
       ],
     };
   }
@@ -273,10 +274,11 @@ export async function slackCall(
   return json;
 }
 
-export async function listSlackChannels(workspaceId: string): Promise<Array<{ id: string; name: string }>> {
+/** Canales donde está el bot: los públicos y los privados (`private`, que solo ven los admins del workspace). */
+export async function listSlackChannels(workspaceId: string): Promise<Array<{ id: string; name: string; private: boolean }>> {
   const out = await slackCall(workspaceId, 'conversations.list', { types: 'public_channel,private_channel', exclude_archived: true, limit: 200 });
-  const channels = (out.channels as Array<{ id: string; name: string }> | undefined) ?? [];
-  return channels.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name));
+  const channels = (out.channels as Array<{ id: string; name: string; is_private?: boolean }> | undefined) ?? [];
+  return channels.map((c) => ({ id: c.id, name: c.name, private: c.is_private === true })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // ---------- Canales por proyecto ----------
