@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-11-28',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -149,6 +149,14 @@ const parity: ProductParity = {
         'Chats you opened open without a connection. A text written offline shows with the clock, survives a reload, can be deleted before it goes, and sends in order and once when the connection is back (also with two tabs open); if the server rejects it, it stays as not sent with retry. Files need a connection: they stay in the tray. Tested with the fake provider',
         'Los chats que abriste se abren sin conexión. Un texto escrito sin red aparece con el reloj, sobrevive a recargar, se puede borrar antes de que salga y sale en orden y una sola vez al volver la conexión (también con dos pestañas abiertas); si el servidor lo rechaza, queda como no enviado con reintentar. Los archivos necesitan conexión: quedan en la bandeja. Probado con el proveedor falso',
         'As conversas que você abriu abrem sem conexão. Um texto escrito sem conexão aparece com o relógio, sobrevive a recarregar, pode ser apagado antes de sair e sai em ordem e uma única vez quando a conexão volta (também com duas abas abertas); se o servidor recusar, fica como não enviado com tentar de novo. Arquivos precisam de conexão: ficam na bandeja. Testado com o provedor falso',
+      ],
+    }),
+    row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {
+      competitorHas: false,
+      detail: [
+        'Off by default; pick 5, 10, 20 or 30 seconds in Settings › Appearance › Display (per person, the same in Inbox). A text shows in the chat right away and waits; a bar above the field counts down with Undo (the text and its quote go back to the field and nothing reaches WhatsApp), Send now, and Ctrl or ⌘+Z with the field empty. Files, voice notes, stickers and internal notes send right away. Closing the tab while something waits asks first',
+        'Apagado por defecto; elegí 5, 10, 20 o 30 segundos en Ajustes › Apariencia › Visualización (por persona, el mismo en Inbox). Un texto aparece en el chat ya y espera; una barra arriba del campo cuenta los segundos con Deshacer (el texto y su cita vuelven al campo y a WhatsApp no llega nada), Enviar ya, y Ctrl o ⌘+Z con el campo vacío. Archivos, notas de voz, stickers y notas internas salen al instante. Cerrar la pestaña con algo esperando pide confirmación',
+        'Desligado por padrão; escolha 5, 10, 20 ou 30 segundos em Configurações › Aparência › Exibição (por pessoa, o mesmo no Inbox). Um texto aparece na conversa na hora e espera; uma barra acima do campo conta os segundos com Desfazer (o texto e a citação voltam para o campo e nada chega ao WhatsApp), Enviar agora, e Ctrl ou ⌘+Z com o campo vazio. Arquivos, notas de voz, figurinhas e notas internas saem na hora. Fechar a aba com algo esperando pede confirmação',
       ],
     }),
     row('reactions', 'inbox', ['Reactions', 'Reacciones', 'Reações'], 'partial', {

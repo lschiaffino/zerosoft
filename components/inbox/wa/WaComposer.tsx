@@ -34,6 +34,9 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent } from '@/lib/ui/chat-sent';
 import { keepFocus } from '@/components/groups/wa/keyboard';
 import { phoneLabel } from './util';
+import UndoSendBar from '@/components/chat-style/UndoSendBar';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { holdSend, undoSendMs } from '@/lib/undo-send';
 
 /**
  * Campo de WhatsApp como en WhatsApp Web: emoji, el campo que crece, y
@@ -157,8 +160,11 @@ const WaComposer = forwardRef<
   // Textos que no salieron → su clientId, para que reintentarlos no los duplique si en verdad habían salido.
   const retryIds = useRef(new Map<string, string>());
   // Lo último que se sabe de este composer, para cuando la respuesta de un envío llega tarde (incluso desmontado).
-  const latest = useRef({ text, mounted: true });
+  const latest = useRef({ text, mounted: true, threadId: thread.id });
   latest.current.text = text;
+  latest.current.threadId = thread.id;
+  // Deshacer envío (Ajustes › Visualización): cuánto espera lo que se manda antes de salir.
+  const undoMs = undoSendMs(useChatDisplay().undoSend);
   useEffect(() => {
     const l = latest.current;
     l.mounted = true;
@@ -263,7 +269,7 @@ const WaComposer = forwardRef<
       linkPv.reset();
       saved.current = '';
       ai.clearUndo();
-      void inboxQueue(threadId)(async () => {
+      const sendNow = () => void inboxQueue(threadId)(async () => {
         // Sin respuesta en 30 s: no salió (el texto vuelve al campo). Si en verdad salió, mandarlo de nuevo con el mismo
         // clientId no lo duplica. La cola del chat no se traba.
         const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${via || threadId}/messages`, {
@@ -291,6 +297,24 @@ const WaComposer = forwardRef<
         // Salió: la provisoria se va y entra la página del servidor de ese chat, que ya trae el mensaje guardado.
         pendingSends.emit({ type: 'sent', threadId, messages: r.data.messages, id: temp.id });
       });
+      if (undoMs <= 0) {
+        sendNow();
+        return;
+      }
+      // Deshacer envío: la burbuja ya está; sale cuando se cumple el tiempo (o con Enviar ya). Deshecho: la burbuja se
+      // va y el texto vuelve al campo, delante de lo escrito después (o queda como borrador de su chat).
+      void holdSend(clientId, `inbox:${threadId}`, undoMs).then((go) => {
+        if (go) return sendNow();
+        pendingSends.emit({ type: 'drop', threadId, id: temp.id });
+        const here = latest.current.mounted && latest.current.threadId === threadId;
+        const after = here ? latest.current.text : '';
+        const back = after.trim() ? `${body}\n${after}` : body;
+        draft.failed(back);
+        if (here) {
+          setText(back);
+          area.current?.focus();
+        }
+      });
       return;
     }
     setBusy('send');
@@ -299,6 +323,13 @@ const WaComposer = forwardRef<
     const replyKey = `${replyToId}\n${out}`;
     const replyClientId = retryIds.current.get(replyKey) ?? newClientId();
     retryIds.current.delete(replyKey);
+    // Deshacer envío: la respuesta espera con el texto y la cita en el campo; deshecha, queda todo como estaba.
+    if (!(await holdSend(replyClientId, `inbox:${thread.id}`, undoMs))) {
+      setBusy('');
+      draft.failed(text);
+      area.current?.focus();
+      return;
+    }
     // Por la misma cola del chat: una respuesta no se adelanta a un texto que todavía está saliendo.
     const r = await inboxQueue(thread.id)(() =>
       api<{ messages: MessageDto[] }>(`/api/inbox/threads/${via || thread.id}/messages`, {
@@ -320,7 +351,7 @@ const WaComposer = forwardRef<
     ai.clearUndo();
     if (replyToId) onCancelBanner();
     onSent(r.data.messages);
-  }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, busy, disabled, editing, thread.id, via, replyToId, onSaveEdit, onCancelBanner, onSent, onError, ai.clearUndo, linkPv.linkPreview, linkPv.reset, mentionPool, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Un sticker del panel de emojis (pestaña Stickers): sale por la cola del chat, como respuesta si hay una cita. */
   const sendSticker = async (stickerId: string): Promise<boolean> => {
@@ -462,6 +493,7 @@ const WaComposer = forwardRef<
   return (
     // Con el chip de la AI ("Pulir", "Insertado · Deshacer") el composer se hace lugar arriba: nunca tapa la conversación.
     <div className={`wa-composer ib-wa-composer`} data-tour="inbox-composer" aria-busy={busy !== '' || undefined}>
+      <UndoSendBar scope={`inbox:${thread.id}`} onUndone={() => area.current?.focus()} />
       {above}
       {banner}
       {linkPv.card}
