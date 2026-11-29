@@ -40,7 +40,7 @@
     "resizeDetails": "Redimensionar o painel de detalhes",
     "resizeHint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original.",
     "search": "Buscar conversas e mensagens",
-    "searchPlaceholder": "Buscar conversas e mensagens  /",
+    "searchPlaceholder": "Buscar (/)",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Conversas e grupos",

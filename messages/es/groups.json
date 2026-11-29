@@ -40,7 +40,7 @@
     "resizeDetails": "Cambiar el ancho del panel de detalles",
     "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver al original.",
     "search": "Buscar chats y mensajes",
-    "searchPlaceholder": "Buscar chats y mensajes  /",
+    "searchPlaceholder": "Buscar (/)",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Chats y grupos",
