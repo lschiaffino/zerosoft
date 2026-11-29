@@ -18,6 +18,8 @@
   function render(d) {
     var id = 'zsm' + ++seq;
     var done;
+    // Sin Mermaid (no cargó): no es un error del texto.
+    if (!window.mermaid) return Promise.resolve({ error: 'unavailable' });
     try {
       window.mermaid.initialize({
         startOnLoad: false,

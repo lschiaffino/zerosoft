@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { fitDiagramSize, isMermaidLang, MERMAID_MAX, MERMAID_MAX_SIDE, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
 
 const SVG = (inner: string, attrs = '') =>
@@ -55,6 +55,8 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
       'sequenceDiagram\n  participant A; properties A: {"icon": "https://x.invalid"}',
       'sequenceDiagram\n  A->>A: hi;properties A: {}',
       'sequenceDiagram;properties A: {}',
+      'sequenceDiagram\r  participant A\r  properties A: {"icon": "https://x.invalid/i.png"}',
+      'sequenceDiagram\r\n  participant A\r\n  details A: {}',
       'sequenceDiagram properties A: {}',
     ]) {
       expect(mermaidSourceIsAllowed(bad), bad).toBe(false);
@@ -96,6 +98,11 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     expect(svgViewBoxSize(SVG(''))).toEqual({ width: 121, height: 80 });
     expect(svgViewBoxSize('<svg viewBox="0 0 0 10">')).toBeNull();
     expect(svgViewBoxSize('<svg>')).toBeNull();
+    // Un diagrama gigante (con %%{init}%% o miles de nodos) se achica sin deformarse: no estira la página.
+    expect(fitDiagramSize({ width: 121, height: 80 })).toEqual({ width: 121, height: 80 });
+    expect(fitDiagramSize({ width: 30_000_000, height: 20_000_000 })).toEqual({ width: MERMAID_MAX_SIDE, height: 2731 });
+    expect(fitDiagramSize({ width: 28_092, height: 2_035_157 })).toEqual({ width: 57, height: MERMAID_MAX_SIDE });
+    expect(fitDiagramSize({ width: 1, height: 9_000_000 })).toEqual({ width: 1, height: MERMAID_MAX_SIDE });
   });
 
   it('Markdown: un bloque ```mermaid queda como código escapado dentro de .track-mermaid (el cliente dibuja)', () => {

@@ -35,3 +35,4 @@ content/changelog-entries.generated.ts
 lib/schema/migration-files.generated.ts
 # Mermaid para el iframe de diagramas (se copia de node_modules en next.config.mjs)
 public/vendor/mermaid.min.js
+public/vendor/.mermaid-*.tmp

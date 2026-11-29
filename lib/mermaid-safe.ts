@@ -56,7 +56,8 @@ export const MERMAID_TYPES: ReadonlySet<string> = new Set([
 export function mermaidSourceIsAllowed(source: string): boolean {
   if (/@\s*\{/.test(source)) return false;
   if (source.includes('\\') || /\b(?:url|image|image-set|cross-fade|element|src|paint)\s*\(/i.test(source)) return false;
-  const statements = source.split(/[\n;]/).map((s) => s.replace(/^\s*sequenceDiagram\b/i, ''));
+  // Mermaid toma \r (y \r\n) como fin de línea: cuenta como separador.
+  const statements = source.split(/[\r\n;]/).map((s) => s.replace(/^\s*sequenceDiagram\b/i, ''));
   return !statements.some((s) => /^\s*(properties|details)\b/i.test(s));
 }
 
@@ -86,6 +87,15 @@ export function mermaidSvgIsSafe(svg: string): boolean {
     if (BAD_VALUE.some((re) => re.test(s[1]))) return false;
   }
   return true;
+}
+
+/** Lado máximo de la imagen de un diagrama: uno más grande se achica sin deformarse, así no estira la página. */
+export const MERMAID_MAX_SIDE = 4096;
+
+/** El tamaño con que se muestra un diagrama de `size`: el mismo, o achicado hasta MERMAID_MAX_SIDE por lado. */
+export function fitDiagramSize(size: { width: number; height: number }): { width: number; height: number } {
+  const k = Math.min(1, MERMAID_MAX_SIDE / Math.max(size.width, size.height));
+  return { width: Math.max(1, Math.round(size.width * k)), height: Math.max(1, Math.round(size.height * k)) };
 }
 
 /** Ancho y alto del viewBox del SVG (para darle tamaño a la imagen), o null. */

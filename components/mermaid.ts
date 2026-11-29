@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { fitDiagramSize, isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 
 /**
  * Diagramas Mermaid en el cliente (Markdown de Track, el editor de issues y
@@ -109,10 +109,18 @@ export function useDiagramTheme(): DiagramTheme {
 
 /** El iframe con sandbox que dibuja (uno por página), listo para recibir. */
 let sandbox: Promise<HTMLIFrameElement | null> | null = null;
+/** El iframe actual y quien escucha sus mensajes (para sacarlo cuando se descarta). */
+let current: { frame: HTMLIFrameElement; listener: (e: MessageEvent) => void } | null = null;
 const pending = new Map<string, (r: { svg: string | null; error: string | null }) => void>();
 
-/** Descarta el iframe (se vuelve a crear con el próximo diagrama); lo pendiente sale como no disponible. */
+/**
+ * Descarta el iframe (se vuelve a crear con el próximo diagrama); lo pendiente sale como no disponible. Solo el
+ * actual: un timer que quedó de uno viejo no tira el nuevo.
+ */
 function dropSandbox(frame: HTMLIFrameElement) {
+  if (current?.frame !== frame) return;
+  window.removeEventListener('message', current.listener);
+  current = null;
   sandbox = null;
   frame.remove();
   for (const [id, done] of pending) {
@@ -140,7 +148,7 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
       dropSandbox(frame);
       resolve(null);
     }, SANDBOX_TIMEOUT_MS);
-    window.addEventListener('message', (e) => {
+    const listener = (e: MessageEvent) => {
       // Solo lo que manda nuestro iframe (su origen es opaco: se reconoce por la ventana).
       if (e.source !== frame.contentWindow) return;
       const d = e.data as { type?: string; id?: string; svg?: string | null; error?: string | null } | null;
@@ -151,7 +159,9 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
         pending.get(d.id)?.({ svg: typeof d.svg === 'string' ? d.svg : null, error: typeof d.error === 'string' ? d.error : null });
         pending.delete(d.id);
       }
-    });
+    };
+    current = { frame, listener };
+    window.addEventListener('message', listener);
     document.body.appendChild(frame);
   });
   return sandbox;
@@ -166,6 +176,8 @@ async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string
     const timer = window.setTimeout(() => {
       pending.delete(id);
       resolve({ svg: null, error: 'unavailable' });
+      // Un iframe que no contesta se reemplaza: lo que sigue no espera detrás de él.
+      dropSandbox(frame);
     }, SANDBOX_TIMEOUT_MS);
     pending.set(id, (r) => {
       window.clearTimeout(timer);
@@ -201,8 +213,10 @@ async function draw(text: string, dark: boolean): Promise<MermaidResult> {
     root.removeAttribute('style');
     root.removeAttribute('width');
     root.removeAttribute('height');
-    const size = svgViewBoxSize(`<svg viewBox="${root.getAttribute('viewBox') ?? ''}">`);
-    if (!size) return { error: 'syntax' };
+    const box = svgViewBoxSize(`<svg viewBox="${root.getAttribute('viewBox') ?? ''}">`);
+    if (!box) return { error: 'syntax' };
+    // Uno gigante (por su config o por miles de nodos) se achica: no estira la página.
+    const size = fitDiagramSize(box);
     root.setAttribute('width', String(size.width));
     root.setAttribute('height', String(size.height));
     const xml = new XMLSerializer().serializeToString(root);
@@ -222,7 +236,8 @@ export function renderMermaid(
   theme: DiagramTheme = currentDiagramTheme(),
   stillWanted: () => boolean = () => true,
 ): Promise<MermaidResult> {
-  const text = source.trim();
+  // Mermaid lee un \r como fin de línea: se normaliza antes de revisar el texto, y se dibuja el mismo que se revisó.
+  const text = source.replace(/\r\n?/g, '\n').trim();
   if (!text || typeof window === 'undefined') return Promise.resolve({ error: 'syntax' });
   if (text.length > MERMAID_MAX || !mermaidSourceIsAllowed(text)) return Promise.resolve({ error: 'unsupported' });
   const key = `${theme}\u0000${text}`;
