@@ -225,7 +225,7 @@ function cleanConditions(raw: RuleCondition[]): RuleCondition[] {
 }
 
 /** Valida que asignado, labels, estado y cycle sean del proyecto/workspace. */
-async function cleanActions(projectId: string, raw: RuleActions): Promise<RuleActions> {
+async function cleanActions(projectId: string, raw: RuleActions, actorId?: string): Promise<RuleActions> {
   const db = getDb();
   const out: RuleActions = {};
   if (raw.priority) {
@@ -265,8 +265,9 @@ async function cleanActions(projectId: string, raw: RuleActions): Promise<RuleAc
       db.prepare('SELECT team_id, owner_id FROM track_projects WHERE id = ?').get(projectId),
       db.prepare("SELECT team_id, owner_id, status FROM track_projects WHERE id = ?").get(raw.moveToProjectId),
     ])) as Array<{ team_id: string | null; owner_id: string | null; status?: string } | undefined>;
-    // Solo un team activo del mismo workspace.
+    // Solo un team activo del mismo workspace, y que quien arma la regla vea (un team privado ajeno, no).
     if (!from || !to || to.status === 'archived' || projectWorkspaceId(from) !== projectWorkspaceId(to)) throw new TriageError('invalid_team');
+    if (actorId && !(await projectVisibleTo(raw.moveToProjectId, actorId))) throw new TriageError('invalid_team');
     out.moveToProjectId = raw.moveToProjectId;
     delete out.acceptStatusId;
     delete out.cycleId;
@@ -279,7 +280,7 @@ export async function createTriageRule(projectId: string, input: TriageRuleInput
   const name = (input.name ?? '').trim().slice(0, 120);
   if (!name) throw new TriageError('missing_name');
   const conditions = cleanConditions(input.conditions ?? []);
-  const actions = await cleanActions(projectId, input.actions ?? {});
+  const actions = await cleanActions(projectId, input.actions ?? {}, userId);
   if (Object.keys(actions).length === 0) throw new TriageError('missing_action');
   const db = getDb();
   const max = (await db.prepare('SELECT COALESCE(MAX(position), -1) AS p FROM track_triage_rules WHERE project_id = ?').get(projectId)) as {
@@ -296,7 +297,7 @@ export async function createTriageRule(projectId: string, input: TriageRuleInput
   return (await getTriageRule(id)) as TriageRule;
 }
 
-export async function updateTriageRule(rule: TriageRule, input: TriageRuleInput): Promise<TriageRule> {
+export async function updateTriageRule(rule: TriageRule, input: TriageRuleInput, actorId?: string): Promise<TriageRule> {
   const fields: string[] = [];
   const args: Array<string | number> = [];
   if (input.name !== undefined) {
@@ -314,7 +315,7 @@ export async function updateTriageRule(rule: TriageRule, input: TriageRuleInput)
     args.push(JSON.stringify(cleanConditions(input.conditions)));
   }
   if (input.actions) {
-    const actions = await cleanActions(rule.projectId, input.actions);
+    const actions = await cleanActions(rule.projectId, input.actions, actorId);
     if (Object.keys(actions).length === 0) throw new TriageError('missing_action');
     fields.push('actions = ?');
     args.push(JSON.stringify(actions));

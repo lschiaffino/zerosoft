@@ -35,7 +35,7 @@ async function load(id: string) {
   const a = await projectAccess(rule.projectId);
   if (!a.ok) return { res: a.res } as const;
   if (!a.teamOwner) return { res: trackError(403, 'forbidden') } as const;
-  return { rule } as const;
+  return { rule, actorId: a.actorId } as const;
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
@@ -44,7 +44,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   try {
-    return NextResponse.json(await updateTriageRule(l.rule, parsed.data));
+    return NextResponse.json(await updateTriageRule(l.rule, parsed.data, l.actorId));
   } catch (err) {
     return domainError(err);
   }

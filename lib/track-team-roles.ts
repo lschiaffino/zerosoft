@@ -22,7 +22,7 @@ import { getDb } from './db';
 import { isGuest } from './track-access';
 import type { TrackProjectRow } from './schema/types';
 
-import { capabilitiesFor, parseTeamPermissions, type TeamCapabilities, type TeamPermissions } from './track-team-areas';
+import { adminOnlyCapabilities, capabilitiesFor, parseTeamPermissions, type TeamCapabilities, type TeamPermissions } from './track-team-areas';
 
 export * from './track-team-areas';
 
@@ -59,7 +59,9 @@ export async function isTeamGuest(project: Pick<TrackProjectRow, 'team_id' | 'ow
 /** Qué puede la persona en el team (ya se sabe que lo ve). */
 export async function teamCapabilities(project: ProjectLike, personId: string, workspaceAdmin: boolean): Promise<TeamCapabilities> {
   const permissions = parseTeamPermissions(project.team_permissions);
-  const teamOwner = (await isTeamOwner(project.id, personId)) && !(await isTeamGuest(project, personId));
+  // Un invitado no maneja nada del team: ni es dueño ni le tocan las áreas abiertas a los miembros.
+  if (await isTeamGuest(project, personId)) return adminOnlyCapabilities(workspaceAdmin);
+  const teamOwner = await isTeamOwner(project.id, personId);
   return capabilitiesFor({ workspaceAdmin, teamOwner, permissions });
 }
 
