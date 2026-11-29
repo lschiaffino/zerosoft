@@ -444,7 +444,7 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
                     e.stopPropagation();
                     setComposing(false);
                     setTitle('');
-                    // El foco vuelve a la fila "+ Agregar sub-issue" (un segundo Esc no saca del issue).
+                    // El foco vuelve a la fila "+ Agregar sub-issue"; desde ahí, otro Esc sale del issue como en cualquier otro lugar.
                     window.setTimeout(() => addRowRef.current?.querySelector('button')?.focus(), 0);
                   }
                 }}

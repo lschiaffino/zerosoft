@@ -37,7 +37,7 @@ for (const vp of [
   { name: 'phone', width: 390, height: 844, touch: true },
 ]) {
   test.describe(`sub-issues (${vp.width})`, () => {
-    test.use({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch });
+    test.use({ viewport: { width: vp.width, height: vp.height }, hasTouch: vp.touch, isMobile: vp.touch });
 
     test(`fila "+ Add sub-issue" al final: crea varios seguidos, abajo y en orden, Esc vuelve a la fila`, async ({ page, request }) => {
       test.slow();
