@@ -1051,7 +1051,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     if (e.key === 'Backspace' && !mod && block) {
       const r = caretRange();
       // Al principio del bloque que sigue a un diagrama: el cursor pasa al final del código (la vista no se borra).
-      if (r?.collapsed && textBefore(block) === '' && block.previousElementSibling?.classList.contains('rt-mermaid-preview')) {
+      if (r?.collapsed && textBefore(block) === '' && !block.querySelector('img') && block.previousElementSibling?.classList.contains('rt-mermaid-preview')) {
         const pre = block.previousElementSibling.previousElementSibling;
         if (pre?.tagName === 'PRE') {
           e.preventDefault();

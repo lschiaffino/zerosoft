@@ -50,6 +50,25 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     expect(mermaidSourceIsAllowed('sequenceDiagram\n  participant A\n  properties A: {"icon": "https://x.invalid/i.png"}')).toBe(false);
     expect(mermaidSourceIsAllowed('sequenceDiagram\n  DETAILS A: x')).toBe(false);
     expect(mermaidSourceIsAllowed('sequenceDiagram\n  A->>B: the details are below')).toBe(true);
+    // También después de `;` o pegado al encabezado.
+    for (const bad of [
+      'sequenceDiagram\n  participant A; properties A: {"icon": "https://x.invalid"}',
+      'sequenceDiagram\n  A->>A: hi;properties A: {}',
+      'sequenceDiagram;properties A: {}',
+      'sequenceDiagram properties A: {}',
+    ]) {
+      expect(mermaidSourceIsAllowed(bad), bad).toBe(false);
+    }
+    // CSS que carga algo, también escondido con escapes.
+    for (const bad of [
+      'stateDiagram-v2\n  classDef c fill:url(https://x.invalid)',
+      'stateDiagram-v2\n  classDef c mask-image:URL(https://x.invalid)',
+      'stateDiagram-v2\n  classDef c fill:u\\72l(https://x.invalid)',
+      'classDiagram\n  style A fill:image-set("https://x.invalid" 1x)',
+    ]) {
+      expect(mermaidSourceIsAllowed(bad), bad).toBe(false);
+    }
+    expect(mermaidSourceIsAllowed('stateDiagram-v2\n  classDef c fill:#f9f,stroke:#333\n  A --> B')).toBe(true);
   });
 
   it('solo se dibujan los tipos revisados (architecture y eventmodeling, no)', () => {

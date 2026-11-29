@@ -46,11 +46,17 @@ export const MERMAID_TYPES: ReadonlySet<string> = new Set([
  * ¿Se puede dibujar este texto (antes de saber su tipo)? Fuera:
  * - la sintaxis extendida (`A@{ … }`), que permite `img:` (y escapes que lo esconden);
  * - las propiedades y detalles de un participante (`properties A: {"icon": …}`, `details A: …`), que ponen una
- *   imagen o leen un elemento de la página.
- * Mermaid pediría esa imagen mientras dibuja, desde el navegador de cada persona que mira. Se ven como código.
+ *   imagen o leen un elemento de la página: se mira cada sentencia (por línea y por `;`, también pegada al
+ *   encabezado `sequenceDiagram`);
+ * - CSS que carga algo (`url(`, `image(`, `image-set(`…) en estilos y classDef, y escapes de CSS (`\72`) que lo
+ *   esconderían.
+ * Mermaid pediría eso mientras dibuja, desde el navegador de cada persona que mira. Se ven como código.
  */
 export function mermaidSourceIsAllowed(source: string): boolean {
-  return !/@\s*\{/.test(source) && !/^\s*(properties|details)\b/im.test(source);
+  if (/@\s*\{/.test(source)) return false;
+  if (/\\[0-9a-f]|\b(?:url|image|image-set|cross-fade|element|src|paint)\s*\(/i.test(source)) return false;
+  const statements = source.split(/[\n;]/).map((s) => s.replace(/^\s*sequenceDiagram\b/i, ''));
+  return !statements.some((s) => /^\s*(properties|details)\b/i.test(s));
 }
 
 // Etiquetas que un diagrama nunca necesita: scripts, HTML embebido, links o recursos de afuera.

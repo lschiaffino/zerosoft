@@ -37,6 +37,8 @@ const LEAKY = [
   '```mermaid\n---\nconfig:\n  themeCSS: "div, g { background: url(https://leak-css.invalid/a.png) }"\n  htmlLabels: true\n---\nflowchart TD\n  A["<b>bold</b>"] --> B\n```',
   '```mermaid\nsequenceDiagram\n  participant A\n  properties A: {"icon": "https://leak-seq.invalid/i.png"}\n  A->>A: hi\n```',
   '```mermaid\narchitecture-beta\n  service s1 "<img src=https://leak-arch.invalid/a.png>"[T]\n```',
+  '```mermaid\nsequenceDiagram properties A: {"icon": "https://leak-seq2.invalid/i.png"}\n  A->>A: hi\n```',
+  '```mermaid\nstateDiagram-v2\n  classDef c mask-image:url(https://leak-css2.invalid/m.png)\n  A --> B\n  class A c\n```',
 ];
 
 /** Falla el test si algo abre un diálogo (alert), pide algo a un host .invalid o deja un SVG de Mermaid en la página. */
