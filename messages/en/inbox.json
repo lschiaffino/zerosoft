@@ -57,7 +57,11 @@
     "older": "Load earlier messages",
     "empty": "No messages yet. Say hello.",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "attachments": "Attachments",
+    "attachmentDownload": "Download {name}, {size}",
+    "attachmentOpen": "Open {name} in Gmail, {size}",
+    "attachmentInGmail": "{size} · open in Gmail"
   },
   "actions": {
     "back": "Back to the list",

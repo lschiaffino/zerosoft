@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto } from '@/lib/inbox/types';
 import { avatarHue, longWhen, api } from './api';
 import Avatar from '@/components/groups/wa/Avatar';
+import { fileSize } from '@/components/groups/wa/format';
+import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
 import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle } from './Composer';
@@ -77,6 +79,13 @@ function Media({ m }: { m: MessageDto }) {
   );
 }
 
+/** Lo que dice el ícono de un adjunto: la extensión (PDF, ZIP), o el tipo si no tiene. */
+function attachmentLabel(name: string, type: string): string {
+  const sub = type.split('/')[1]?.split(/[+.;-]/)[0] ?? '';
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? (sub && sub !== 'vnd' && sub.length <= 4 ? sub : '');
+  return ext.slice(0, 4).toUpperCase() || '·';
+}
+
 function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boolean }) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
@@ -99,6 +108,35 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
           </button>
         )}
         {quoted && showQuote && <div className="ib-mail-body ib-quoted">{quoted}</div>}
+        {!!m.meta?.attachments?.length && (
+          <ul className="ib-mail-atts" aria-label={t('attachments')} data-testid="mail-attachments">
+            {m.meta.attachments.map((a, i) => {
+              // Uno grande se abre en Gmail (zerosoft no lo baja): pestaña nueva. Sin tamaño conocido, también en otra
+              // pestaña: si resulta grande, el servidor lleva a Gmail en vez de bajar su página como archivo.
+              const big = a.size > EMAIL_ATTACHMENT_MAX_BYTES;
+              const newTab = big || !a.size;
+              const size = fileSize(a.size, locale);
+              return (
+                <li key={`${i}-${a.name}`}>
+                  <a
+                    className="ib-mail-att"
+                    href={`/api/inbox/media/${encodeURIComponent(m.id)}?att=${i}`}
+                    {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : { download: a.name })}
+                    aria-label={big ? t('attachmentOpen', { name: a.name, size }) : t('attachmentDownload', { name: a.name, size })}
+                  >
+                    <span className="ib-mail-att-icon" aria-hidden="true">
+                      {attachmentLabel(a.name, a.type)}
+                    </span>
+                    <span className="ib-mail-att-name" title={a.name}>
+                      {a.name}
+                    </span>
+                    <span className="ib-dim ib-mail-att-size">{big ? t('attachmentInGmail', { size }) : size}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </article>
     );
   }

@@ -15,7 +15,10 @@ type Ctx = { params: Promise<{ id: string }> };
 
 const INLINE = /^(image\/(jpeg|png|webp|gif)|audio\/(ogg|mpeg|mp4|aac|webm|wav)|video\/(mp4|webm))$/;
 
-/** Archivo de un mensaje de WhatsApp (foto, audio, video, documento): la copia guardada o, la primera vez, bajado del servidor. */
+/**
+ * Archivo de un mensaje de WhatsApp (foto, audio, video, documento): la copia guardada o, la primera vez, bajado del
+ * servidor. Con ?att=<n>, el adjunto n de un correo de Gmail.
+ */
 export async function GET(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const thumbOnly = new URL(req.url).searchParams.get('thumb') === '1';
@@ -50,6 +53,29 @@ export async function GET(req: Request, ctx: Ctx) {
       });
     }
     const thread = await getThreadRow(owner, msg.thread_id);
+    // ?att=<n>: el adjunto n de un correo de Gmail. Se pide a Gmail con la cuenta de ese correo y siempre se baja
+    // (nunca se muestra en la página); uno más grande que lo que devuelve una función se abre en Gmail.
+    const att = new URL(req.url).searchParams.get('att');
+    if (att !== null) {
+      if (thread.channel !== 'gmail' || !/^\d{1,2}$/.test(att) || !msg.external_id) throw new InboxError('not_found', 404);
+      const { emailAttachmentOf, emailAttachmentBytes, gmailThreadUrl, EMAIL_ATTACHMENT_MAX_BYTES } = await import('@/lib/inbox/gmail');
+      const ref = emailAttachmentOf(msg.meta, Number(att));
+      if (!ref) throw new InboxError('not_found', 404);
+      const account = await getAccount(owner, thread.account_id);
+      if (ref.size > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(gmailThreadUrl(account, thread.external_id), 302);
+      const bytes = await emailAttachmentBytes(account, msg.external_id, ref);
+      if (bytes.length > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(gmailThreadUrl(account, thread.external_id), 302);
+      const filename = ref.name.replace(/[^\w.-]+/g, '_').slice(0, 120) || 'file';
+      return new NextResponse(new Uint8Array(bytes), {
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(Array.from(ref.name).slice(0, 200).join(''))}`,
+          'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; sandbox",
+          'cache-control': 'private, no-store',
+        },
+      });
+    }
     if (thread.channel !== 'whatsapp' || !msg.media_ref) throw new InboxError('not_found', 404);
     const account = await getAccount(owner, thread.account_id);
     // La copia guardada si está; si no, se baja del servidor de WhatsApp y se guarda (lib/inbox/media-store.ts).

@@ -57,7 +57,11 @@
     "older": "Ver mensajes anteriores",
     "empty": "Todavía no hay mensajes. Saludá.",
     "today": "Hoy",
-    "yesterday": "Ayer"
+    "yesterday": "Ayer",
+    "attachments": "Adjuntos",
+    "attachmentDownload": "Bajar {name}, {size}",
+    "attachmentOpen": "Abrir {name} en Gmail, {size}",
+    "attachmentInGmail": "{size} · abrir en Gmail"
   },
   "actions": {
     "back": "Volver a la lista",

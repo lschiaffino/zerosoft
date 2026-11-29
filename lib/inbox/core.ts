@@ -1104,6 +1104,10 @@ interface MessageRow {
 
 /** Meta para el navegador: la imagen grande del link va por la ruta del mensaje, sin la clave ni los bytes. */
 function publicMeta(meta: WaMessageMeta | null, id: string): WaMessageMeta | null {
+  // Adjuntos de un correo: a la pantalla, sin la parte del mensaje de Gmail (eso queda en el servidor).
+  if (Array.isArray(meta?.attachments)) {
+    meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0 })) };
+  }
   if (!meta?.link) return meta;
   return { ...meta, link: publicLink(meta.link, `/api/inbox/media/${id}?link=1`) };
 }
