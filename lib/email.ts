@@ -69,7 +69,9 @@ export interface SendEmailResult {
 export const EMAIL_TIMEOUT_MS = 10_000;
 
 function resendErrorCode(status: number, name: string | undefined): EmailErrorCode {
-  if (status === 409) return name === 'concurrent_idempotent_requests' ? 'idempotency_in_progress' : 'idempotency_conflict';
+  // Solo un 409 que dice que la clave se usó con otro contenido es un conflicto; uno que no se pudo leer se trata
+  // como "en curso" (se reintenta), para no dar por mandado algo que no se sabe.
+  if (status === 409) return name === 'invalid_idempotent_request' ? 'idempotency_conflict' : 'idempotency_in_progress';
   if (status === 429) return 'rate_limited';
   if (status >= 500) return 'provider';
   return 'rejected';

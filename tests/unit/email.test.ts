@@ -79,6 +79,9 @@ describe('sendEmail', () => {
     expect(await sendEmail({ ...msg, idempotencyKey: 'k1' })).toMatchObject({ ok: false, status: 409, code: 'idempotency_in_progress', retryable: true });
     reply(409, 'invalid_idempotent_request');
     expect(await sendEmail({ ...msg, idempotencyKey: 'k1' })).toMatchObject({ ok: false, status: 409, code: 'idempotency_conflict', retryable: false });
+    // Un 409 sin nombre (no se pudo leer): en curso, se reintenta.
+    reply(409, '');
+    expect(await sendEmail({ ...msg, idempotencyKey: 'k1' })).toMatchObject({ ok: false, code: 'idempotency_in_progress', retryable: true });
     reply(429, 'rate_limit_exceeded');
     expect(await sendEmail(msg)).toMatchObject({ ok: false, code: 'rate_limited', retryable: true, retryAfter: 2 });
     reply(422, 'validation_error');

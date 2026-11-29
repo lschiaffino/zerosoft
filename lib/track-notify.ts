@@ -318,15 +318,21 @@ export async function sendImmediateTrackEmails(opts: { now?: Date; limit?: numbe
     if (res.retryable) {
       await db.prepare('UPDATE track_notify_prefs SET cursor_at = ? WHERE user_id = ? AND cursor_at = ?').run(u.cursor_at, u.user_id, cutoff);
     }
-    // Resend caído o sin contestar: los demás esperan al próximo minuto (cada intento esperaría hasta el corte).
-    if (systemicEmailFailure(res)) break;
+    // Resend sin contestar: los demás esperan al próximo minuto (cada intento esperaría hasta el corte).
+    if (await pauseAfterFailure(res)) break;
   }
   return sent;
 }
 
-/** Un fallo que le va a pasar igual al próximo email (Resend no contesta, está caído o pide esperar). */
-function systemicEmailFailure(res: SendEmailResult): boolean {
-  return res.code === 'timeout' || res.code === 'network' || res.code === 'provider' || res.code === 'rate_limited';
+/**
+ * Después de un envío que falló: con Resend sin contestar (o sin red), true (el resto de la tanda espera al próximo
+ * tick: cada intento esperaría hasta el corte); con el límite de Resend (429), espera lo que pide (hasta 3 s) y
+ * sigue con los demás.
+ */
+async function pauseAfterFailure(res: SendEmailResult): Promise<boolean> {
+  if (res.code === 'timeout' || res.code === 'network') return true;
+  if (res.code === 'rate_limited') await new Promise((r) => setTimeout(r, Math.min(Math.max(res.retryAfter ?? 1, 0.5), 3) * 1000));
+  return false;
 }
 
 interface DigestCandidate {
@@ -408,7 +414,7 @@ export async function sendTrackDigests(opts: { now?: Date; limit?: number } = {}
         .prepare('UPDATE track_notify_prefs SET digest_day = ?, cursor_at = ? WHERE user_id = ? AND digest_day = ? AND cursor_at = ?')
         .run(c.digest_day, c.cursor_at, c.user_id, day, nowTs);
     }
-    if (systemicEmailFailure(res)) break;
+    if (await pauseAfterFailure(res)) break;
   }
   return sent;
 }

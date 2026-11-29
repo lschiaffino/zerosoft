@@ -11,9 +11,9 @@ export default {
   items: [
     {
       product: 'track',
-      en: 'If the email service doesn\'t answer within a few seconds, the send is cut off and tried again later instead of waiting. Track notification emails (right away or the daily summary) and the updates summary are retried when a send fails, without arriving twice if the first one went out after all.',
-      es: 'Si el servicio de email no contesta en unos segundos, el envío se corta y se vuelve a intentar después en vez de quedar esperando. Los emails de avisos de Track (al momento o el resumen diario) y el resumen de updates se reintentan cuando un envío falla, sin llegar dos veces si el primero salió igual.',
-      pt: 'Se o serviço de e-mail não responder em alguns segundos, o envio é interrompido e tentado de novo depois, em vez de ficar esperando. Os e-mails de avisos do Track (na hora ou o resumo diário) e o resumo de updates são reenviados quando um envio falha, sem chegar duas vezes se o primeiro saiu mesmo assim.',
+      en: 'If the email service doesn\'t answer within a few seconds, the send is cut off and tried again later instead of waiting. Track notification emails (right away or the daily summary) and the updates summary are retried when a send fails; if the first one went out after all and nothing changed, the retry isn\'t delivered again.',
+      es: 'Si el servicio de email no contesta en unos segundos, el envío se corta y se vuelve a intentar después en vez de quedar esperando. Los emails de avisos de Track (al momento o el resumen diario) y el resumen de updates se reintentan cuando un envío falla; si el primero salió igual y no cambió nada, el reintento no vuelve a llegar.',
+      pt: 'Se o serviço de e-mail não responder em alguns segundos, o envio é interrompido e tentado de novo depois, em vez de ficar esperando. Os e-mails de avisos do Track (na hora ou o resumo diário) e o resumo de updates são reenviados quando um envio falha; se o primeiro saiu mesmo assim e nada mudou, o reenvio não chega de novo.',
     },
     {
       product: 'sign',
