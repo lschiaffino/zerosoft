@@ -24,7 +24,7 @@ import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
 import { isTempId } from '@/lib/optimistic-send';
 import { applyPending, keepPending, pendingSends, showQueued, unsentInbox, withoutStale } from './wa/pending';
-import { inboxOutbox } from './wa/outbox';
+import { inboxOutbox, restoreInboxPreviews } from './wa/outbox';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
@@ -568,6 +568,8 @@ export default function InboxApp(props: {
     unsentInbox.setOwner(props.me);
     // La conversación pudo cargarse antes de saber quién es la persona: sus burbujas en cola aparecen ahora.
     showQueued();
+    // Archivos mandados sin red antes de recargar: la burbuja vuelve a mostrar la foto desde lo guardado.
+    void restoreInboxPreviews();
     inboxOutbox.start();
   }, [props.me]);
   /**

@@ -607,12 +607,13 @@ const WaConversation = forwardRef<
     // Una burbuja que todavía se está mandando no existe en el servidor: copiar el texto; si no salió, reintentar o quitar.
     if (isTempId(m.id)) {
       const items: MenuItem[] = m.body ? [{ key: 'copy', label: w('copy'), onSelect: () => void copy(m) }] : [];
-      if (m.status === 'failed' && m.hasMedia) {
+      // De la cola sin conexión (un texto o un archivo mandado sin red): borrarlo antes de que salga; si el servidor
+      // lo rechazó, reintentar o quitar.
+      const queued = queuedText(m.id);
+      if (!queued && m.status === 'failed' && m.hasMedia) {
         items.push({ key: 'retry', label: w('retry'), onSelect: () => retryInboxMedia(m.id) });
         items.push({ key: 'remove', label: w('removeUnsent'), danger: true, onSelect: () => discardInboxMedia(m.id) });
       }
-      // Un texto de la cola sin conexión: borrarlo antes de que salga; si el servidor lo rechazó, reintentar o quitar.
-      const queued = !m.hasMedia ? queuedText(m.id) : undefined;
       if (queued?.status === 'queued') items.push({ key: 'remove', label: w('deleteQueued'), danger: true, onSelect: () => discardInboxText(m.id) });
       if (queued?.status === 'failed') {
         items.push({ key: 'retry', label: w('retry'), onSelect: () => retryInboxText(m.id) });

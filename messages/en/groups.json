@@ -938,7 +938,7 @@
     "invalid_domain": "Enter your company's domain (like company.com). Free email domains like gmail.com can't be internal.",
     "too_many": "There are too many marked contacts. Remove some first.",
     "generic": "Something went wrong. Try again.",
-    "offline_files": "Files need a connection. They stay here and you can send them when you are back online. Text messages are queued and go out on their own.",
+    "offline_file_lost": "This file was sent without a connection and is no longer saved in this browser. Remove it and send it again.",
     "unauthorized": "Your session ended. Sign in again.",
     "forbidden": "You don’t have permission to do that.",
     "not_found": "It no longer exists.",

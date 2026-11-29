@@ -142,7 +142,7 @@
     "not_connected": "La cuenta no está conectada. Vinculala de nuevo en Ajustes de Inbox.",
     "send_failed": "El mensaje no salió. Probá de nuevo.",
     "interrupted": "El envío se cortó. Fijate si salió antes de reintentar.",
-    "offline_files": "Los archivos necesitan conexión. Quedan acá y los podés mandar cuando vuelva la red. Los textos quedan en cola y salen solos.",
+    "offline_file_lost": "Este archivo se mandó sin conexión y ya no está guardado en este navegador. Quitalo y mandalo de nuevo.",
     "whatsapp_unavailable": "La vinculación de WhatsApp no está configurada en este servidor.",
     "whatsapp_unreachable": "El servidor de WhatsApp no respondió. Probá en un minuto.",
     "whatsapp_error": "WhatsApp no aceptó la vinculación. Probá de nuevo.",
