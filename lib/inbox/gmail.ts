@@ -265,6 +265,14 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
   },
   { id: 'fake-t2', from: 'Banco <avisos@banco.example.test>', subject: 'Tu resumen de cuenta', text: 'Ya está disponible tu resumen del mes.' },
   { id: 'fake-t3', from: 'Martín <martin@example.test>', subject: 'Asado el sábado', text: '¿Venís el sábado? Confirmame así compro.' },
+  // Una invitación de calendario (entra en la división Calendario).
+  {
+    id: 'fake-t4',
+    from: 'Lucía Gómez <lucia@example.test>',
+    subject: 'Invitación: Revisión del contrato',
+    text: 'Te invito a revisar el contrato juntos. Aceptá o rechazá desde tu calendario.',
+    attachments: [{ part: '1', name: 'invite.ics', type: 'text/calendar', size: 1_240 }],
+  },
 ];
 
 /** Hilos falsos de la cuenta de prueba (una vez). */

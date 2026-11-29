@@ -82,12 +82,12 @@ const parity: ProductParity = {
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
       detail: ['F. If they reply in the meantime the reminder clears by itself', 'F. Si contesta antes, el recordatorio se borra solo', 'F. Se responderem antes, o lembrete some sozinho'],
     }),
-    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'partial', {
+    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'have', {
       weight: 2,
       detail: [
-        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. No calendar split',
-        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Sin split de calendario',
-        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Sem split de calendário',
+        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites, internal for your team) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. A Calendar split with a Gmail account: only the emails with a calendar invitation, with the .ics to download (also when it comes inside the message). No newsletter split',
+        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos, internos de tu equipo) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Un split Calendario con una cuenta de Gmail: solo los correos con una invitación de calendario, con el .ics para bajar (también cuando viene dentro del mensaje). Sin split de newsletters',
+        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos, internos da sua equipe) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Um split Calendário com uma conta do Gmail: só os e-mails com um convite de calendário, com o .ics para baixar (também quando vem dentro da mensagem). Sem split de newsletters',
       ],
     }),
     row('folders', 'triage', ['Folders and subfolders', 'Carpetas y subcarpetas', 'Pastas e subpastas'], 'have', {

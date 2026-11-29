@@ -12,6 +12,7 @@
     "groups": "Grupos",
     "favorites": "Favoritos",
     "vip": "VIP",
+    "calendar": "Calendário",
     "internal": "Internos",
     "pinned": "Fixados",
     "snoozed": "Adiados",
@@ -21,7 +22,7 @@
     "nofolder": "Sem pasta",
     "removed": "Removidos do Inbox"
   },
-  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP" },
+  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendário" },
   "when": {
     "title": { "snooze": "Adiar até", "followUp": "Lembrar se não responder", "sendLater": "Enviar mais tarde" },
     "followUpHelp": "Se até lá a pessoa não responder, a conversa volta para o topo da caixa.",
@@ -212,6 +213,7 @@
       "groups": "Nenhum grupo aqui",
       "favorites": "Ainda não há favoritos. Adicione uma conversa pelo menu dela ou com o clique direito.",
       "vip": "Ainda não há conversas VIP. Marque uma pessoa como VIP pelo menu da conversa: as conversas de WhatsApp e os e-mails dela aparecem aqui.",
+      "calendar": "Nenhum convite. Os e-mails com um convite de calendário aparecem aqui.",
       "internal": "Não há conversas com contatos internos. São as pessoas da equipe e os números ou e-mails da empresa que os admins do workspace marcam em Ajustes.",
       "pinned": "Nada fixado. Aperte P em uma conversa para fixar.",
       "snoozed": "Nada adiado. Aperte H em uma conversa para adiar.",

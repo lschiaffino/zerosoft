@@ -91,6 +91,7 @@ const LEAVES: Partial<Record<InboxView, ThreadAction['action'][]>> = {
   pinned: ['unpin', 'archive'],
   favorites: ['unfavorite', 'done', 'snooze', 'archive'],
   vip: ['unvip', 'done', 'snooze', 'archive'],
+  calendar: ['done', 'snooze', 'archive'],
   // Posponer archiva: en Archivados el chat pospuesto sigue ahí; sacarlo de Archivados cancela el pospuesto.
   archived: ['unarchive', 'undone'],
   snoozed: ['unsnooze', 'done', 'unarchive', 'undone'],
@@ -1148,7 +1149,10 @@ export default function InboxApp(props: {
   const accounts = state.accounts;
   const noAccounts = accounts.length === 0;
   const detailAccount = detail ? accounts.find((a) => a.id === detail.thread.accountId) : null;
-  const tabView = folder ? null : TABS.includes(view) ? view : null;
+  // Calendario (los correos con una invitación) solo con una cuenta de Gmail.
+  const hasGmail = accounts.some((a) => a.kind === 'gmail');
+  const tabs: InboxView[] = hasGmail || view === 'calendar' ? [...TABS, 'calendar'] : TABS;
+  const tabView = folder ? null : tabs.includes(view) ? view : null;
 
   // El botón de la barra de selección: desarchiva si todo lo elegido está en Archivados (archivado o "hecho"), también
   // buscando desde otra vista; antes miraba solo la vista y ofrecía "Archivar" para chats ya archivados.
@@ -1448,7 +1452,7 @@ export default function InboxApp(props: {
           )}
           {tabView && !q && (
             <nav ref={tabsEdges} className="ui-tabs ib-tabs" aria-label={t('list.filters')} data-tour={noAccounts ? undefined : 'inbox-filters'}>
-              {TABS.map((v) => (
+              {tabs.map((v) => (
                 <Link key={v} href={viewHref(v)} prefetch={false} className={`ui-tab${v === view ? ' is-active' : ''}`} aria-current={v === view ? 'page' : undefined} data-testid={`inbox-tab-${v}`}>
                   {t(`tabs.${v}`)}
                 </Link>
@@ -1469,7 +1473,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...(hasGmail || view === 'calendar' ? ['calendar'] : []), 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>

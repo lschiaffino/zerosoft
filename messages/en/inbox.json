@@ -12,6 +12,7 @@
     "groups": "Groups",
     "favorites": "Favorites",
     "vip": "VIP",
+    "calendar": "Calendar",
     "internal": "Internal",
     "pinned": "Pinned",
     "snoozed": "Snoozed",
@@ -21,7 +22,7 @@
     "nofolder": "No folder",
     "removed": "Removed from Inbox"
   },
-  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP" },
+  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar" },
   "when": {
     "title": { "snooze": "Snooze until", "followUp": "Remind me if there is no reply", "sendLater": "Send later" },
     "followUpHelp": "If they have not written back by then, the chat comes back to the top of your inbox.",
@@ -212,6 +213,7 @@
       "groups": "No groups here",
       "favorites": "No favorites yet. Add a chat from its menu or with a right click.",
       "vip": "No VIP chats yet. Mark a person as VIP from the chat menu: their WhatsApp chats and emails show up here.",
+      "calendar": "No invitations. Emails with a calendar invite show up here.",
       "internal": "No chats with internal contacts. They are teammates and company numbers or addresses your workspace admins mark in Settings.",
       "pinned": "Nothing pinned. Press P on a chat to pin it.",
       "snoozed": "Nothing snoozed. Press H on a chat to snooze it.",
