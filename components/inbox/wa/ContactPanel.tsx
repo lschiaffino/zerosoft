@@ -22,6 +22,7 @@ import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
 import { GroupDescriptionEdit, GroupNameEdit } from './GroupInfoEdit';
+import { GroupPhoto, GroupSettingsCard, canEditGroupInfo } from './GroupSettings';
 import GroupMembers, { type GroupMember } from '@/components/groups/wa/GroupMembers';
 import type { ParticipantDto } from '@/lib/inbox/types';
 import type { MemberTargetResult } from '@/lib/wa-group-members';
@@ -102,6 +103,8 @@ export default function ContactPanel({
   const name = chatName(thread, w('group'));
   // Nombre y descripción del grupo con su lápiz (se cambian en WhatsApp).
   const editable = group && thread.channel === 'whatsapp';
+  // El nombre y la descripción: sin lápiz si el grupo deja editar la info solo a los admins y el número no lo es.
+  const infoEditable = editable && (!wa?.settings || canEditGroupInfo(wa.settings));
   const [summary, setSummary] = useState<Summary | null>(null);
   const [summaryBusy, setSummaryBusy] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -256,10 +259,17 @@ export default function ContactPanel({
       </header>
       <div className="ib-wa-details-body">
         <section className="ib-wa-card ib-wa-hero">
-          <button type="button" className="ib-wa-hero-photo" onClick={() => thread.avatar && setPhotoOpen(true)} aria-label={w('viewPhoto')} disabled={!thread.avatar}>
-            <Avatar name={name} kind={group ? 'group' : 'dm'} src={thread.avatar || undefined} seed={thread.id} size={112} />
-          </button>
-          {editable ? (
+          {editable && !thread.leftAt && wa?.settings && canEditGroupInfo(wa.settings) ? (
+            // La foto del grupo se cambia desde acá, como en WhatsApp Web (components/inbox/wa/GroupSettings.tsx).
+            <GroupPhoto threadId={thread.id} name={name} avatar={thread.avatar} settings={wa.settings} onView={() => setPhotoOpen(true)} onSaved={onChanged} onToast={onToast} onError={onError}>
+              <Avatar name={name} kind="group" src={thread.avatar || undefined} seed={thread.id} size={112} />
+            </GroupPhoto>
+          ) : (
+            <button type="button" className="ib-wa-hero-photo" onClick={() => thread.avatar && setPhotoOpen(true)} aria-label={w('viewPhoto')} disabled={!thread.avatar}>
+              <Avatar name={name} kind={group ? 'group' : 'dm'} src={thread.avatar || undefined} seed={thread.id} size={112} />
+            </button>
+          )}
+          {infoEditable ? (
             <GroupNameEdit threadId={thread.id} value={name} onSaved={onChanged} onToast={onToast} onError={onError} />
           ) : (
             <p className="ib-wa-hero-name" dir="auto">
@@ -290,7 +300,7 @@ export default function ContactPanel({
         {(wa?.about || group) && (
           <section className="ib-wa-card">
             <h3 className="ib-wa-card-title">{group ? w('description') : w('about')}</h3>
-            {editable ? (
+            {infoEditable ? (
               <GroupDescriptionEdit threadId={thread.id} value={wa?.about ?? ''} onSaved={onChanged} onToast={onToast} onError={onError} />
             ) : wa?.about ? (
               <p className="ib-wa-about" dir="auto">
@@ -301,6 +311,9 @@ export default function ContactPanel({
             )}
             {group && wa?.createdAt && <p className="ib-wa-muted">{w('createdOn', { date: new Date(wa.createdAt).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) })}</p>}
           </section>
+        )}
+        {editable && !thread.leftAt && wa?.settings && (
+          <GroupSettingsCard threadId={thread.id} settings={wa.settings} onSaved={onChanged} onToast={onToast} onError={onError} />
         )}
 
 

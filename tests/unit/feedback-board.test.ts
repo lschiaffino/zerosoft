@@ -374,7 +374,7 @@ describe('board: notificaciones', () => {
     expect(sent.map((m) => m.to)).toEqual([a.email]);
     expect(sent[0].text).toContain('/api/board/unsubscribe?');
     expect(sent[0].text).toContain('#entry-1');
-    const token = unsubscribeToken(item.id, a.id);
+    const token = unsubscribeToken(item.id, a.id)!;
     expect(verifyUnsubscribeToken(item.id, a.id, token)).toBe(true);
     expect(verifyUnsubscribeToken(item.id, b.id, token)).toBe(false);
   });

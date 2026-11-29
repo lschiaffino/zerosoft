@@ -71,7 +71,7 @@ export function isInboxBlobUrl(raw: string): boolean {
  * tiene que ser de la persona), una URL firmada de nuestro dominio que vence
  * en minutos; nunca la del storage.
  */
-async function providerUrl(owner: string, url: string): Promise<string> {
+export async function providerUrl(owner: string, url: string): Promise<string> {
   if (!isFileUrlPath(url)) return url;
   const { ownedFileRow, signedFileUrl } = await import('../files/store');
   const row = await ownedFileRow(url, { userId: owner });

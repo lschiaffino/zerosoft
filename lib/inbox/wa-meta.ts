@@ -146,6 +146,12 @@ export interface ThreadInfo {
   isBusiness: boolean;
   /** Bloqueado desde Inbox (WhatsApp no avisa el estado a los dispositivos vinculados). */
   blocked?: boolean;
+  /** Grupo: solo los admins mandan mensajes. */
+  announce?: boolean;
+  /** Grupo: solo los admins editan la info (nombre, descripción, foto, mensajes temporales). */
+  locked?: boolean;
+  /** Grupo: mensajes temporales en segundos (0 apagados). */
+  ephemeral?: number;
 }
 
 export function parseThreadInfo(raw: string | undefined | null): ThreadInfo {
@@ -161,6 +167,9 @@ export function parseThreadInfo(raw: string | undefined | null): ThreadInfo {
       createdAt: Number(v.createdAt) || null,
       isBusiness: v.isBusiness === true,
       blocked: v.blocked === true,
+      ...(typeof v.announce === 'boolean' ? { announce: v.announce } : {}),
+      ...(typeof v.locked === 'boolean' ? { locked: v.locked } : {}),
+      ...(Number.isFinite(Number(v.ephemeral)) && v.ephemeral !== undefined && v.ephemeral !== null ? { ephemeral: Math.max(0, Number(v.ephemeral)) } : {}),
     };
   } catch {
     return empty;
@@ -179,8 +188,13 @@ export async function applyChatInfo(thread: Pick<ThreadRow, 'id' | 'kind' | 'tit
   const db = getDb();
   const name = info.name.trim().slice(0, 200);
   const keepTitle = thread.kind === 'group' ? !name : !name || (thread.title && thread.title !== thread.handle);
+  const before = parseThreadInfo(thread.info);
   // Los participantes por lid: los que dio el servidor o, si esta vez no vinieron (un cambio de miembros armado acá), los de antes.
-  const lids = thread.kind === 'group' ? (reportedLids(info) ?? parseThreadInfo(thread.info).lids ?? []) : [];
+  const lids = thread.kind === 'group' ? (reportedLids(info) ?? before.lids ?? []) : [];
+  // Los ajustes del grupo: los que diga WhatsApp; si no los dice, quedan los que ya sabíamos (de un aviso o de acá).
+  const announce = info.announce ?? before.announce;
+  const locked = info.locked ?? before.locked;
+  const ephemeral = info.ephemeral ?? before.ephemeral;
   const stored: ThreadInfo = {
     about: info.about.slice(0, 2000),
     participants: (info.participants ?? []).slice(0, 2000),
@@ -189,7 +203,10 @@ export async function applyChatInfo(thread: Pick<ThreadRow, 'id' | 'kind' | 'tit
     createdAt: info.createdAt ?? null,
     isBusiness: !!info.isBusiness,
     // Lo que se marcó desde acá queda (el servidor no lo informa).
-    blocked: parseThreadInfo(thread.info).blocked,
+    blocked: before.blocked,
+    ...(announce !== undefined ? { announce } : {}),
+    ...(locked !== undefined ? { locked } : {}),
+    ...(ephemeral !== undefined ? { ephemeral } : {}),
   };
   await db
     .prepare(`UPDATE inbox_threads SET avatar_url = ?, info = ?, info_at = ?${keepTitle ? '' : ', title = ?'} WHERE id = ?`)
@@ -391,6 +408,7 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     blocked: !!info.blocked,
     commonGroups: thread.kind === 'dm' && thread.handle ? await commonGroups(owner, thread) : [],
     phone: thread.kind === 'dm' ? await threadPhone(owner, thread) : '',
+    ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
   };
 }
 

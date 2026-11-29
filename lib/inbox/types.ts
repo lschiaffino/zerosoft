@@ -183,6 +183,22 @@ export interface ParticipantDto {
 }
 
 /** Info del contacto o del grupo (panel de la derecha y subtítulo de la cabecera). */
+/** Ajustes de un grupo de WhatsApp para el panel de info (lib/inbox/wa-group-members.ts). */
+export interface GroupSettingsDto {
+  /** Solo los admins mandan mensajes. */
+  announce: boolean;
+  /** Solo los admins editan la info (nombre, descripción, foto, mensajes temporales). */
+  locked: boolean;
+  /** Mensajes temporales en segundos (0 apagados). */
+  ephemeral: number;
+  /** El rol de la cuenta en el grupo según los participantes guardados (null si no se sabe). */
+  role: 'member' | 'admin' | 'superadmin' | null;
+  /** El servidor de WhatsApp cambia los mensajes temporales. */
+  canEphemeral: boolean;
+  /** El servidor de WhatsApp saca la foto del grupo (si no, solo la cambia). */
+  canRemovePicture: boolean;
+}
+
 export interface WaDetailsDto {
   /** "Info" del contacto o descripción del grupo. */
   about: string;
@@ -201,6 +217,8 @@ export interface WaDetailsDto {
   commonGroups?: Array<{ id: string; title: string; avatar: string }>;
   /** Teléfono del contacto (chat 1:1), resuelto aunque el chat esté guardado por lid; '' si no se sabe. */
   phone?: string;
+  /** Grupo: sus ajustes (quién escribe, quién edita, mensajes temporales) y lo que la cuenta puede cambiar. */
+  settings?: GroupSettingsDto;
 }
 
 export interface MessageReaction {

@@ -286,12 +286,20 @@ async function prepareRecipients(c: Pick<ChatCampaign, 'id' | 'widget_id' | 'aud
 
 // ---------- Baja ----------
 
-function secret(): string {
-  return process.env.CHAT_VISITOR_SECRET || process.env.NEXTAUTH_SECRET || 'zerosoft-chat-visitor';
+let warnedNoSecret = false;
+
+/** El secreto de los links de baja. Solo en desarrollo hay uno fijo; en producción sin secreto no hay tokens (ni envíos). */
+function secret(): string | null {
+  const s = process.env.CHAT_VISITOR_SECRET || process.env.NEXTAUTH_SECRET || '';
+  if (s) return s;
+  return process.env.NODE_ENV === 'production' ? null : 'zerosoft-chat-visitor';
 }
 
-export function unsubscribeToken(visitorId: string): string {
-  const sig = createHmac('sha256', secret()).update(`unsub:${visitorId}`).digest('base64url').slice(0, 32);
+/** Token de baja; null si no hay secreto. */
+export function unsubscribeToken(visitorId: string): string | null {
+  const key = secret();
+  if (!key) return null;
+  const sig = createHmac('sha256', key).update(`unsub:${visitorId}`).digest('base64url').slice(0, 32);
   return `${visitorId}.${sig}`;
 }
 
@@ -299,7 +307,9 @@ export function verifyUnsubscribeToken(token: string): string | null {
   const dot = token.lastIndexOf('.');
   if (dot <= 0) return null;
   const id = token.slice(0, dot);
-  const expected = Buffer.from(unsubscribeToken(id));
+  const want = unsubscribeToken(id);
+  if (!want) return null;
+  const expected = Buffer.from(want);
   const given = Buffer.from(token);
   return expected.length === given.length && timingSafeEqual(expected, given) ? id : null;
 }
@@ -339,6 +349,15 @@ export function isRetryableSend(res: { status?: number; error?: string }): boole
 
 export async function processChatCampaigns(opts: { limit?: number; origin?: string; campaignId?: string; gapMs?: number } = {}): Promise<{ sent: number; failed: number; retried: number }> {
   const db = getDb();
+  // Sin links de baja firmados no sale nada (ni se reclama un envío: sale cuando esté configurado).
+  if (!secret()) {
+    if (!warnedNoSecret) {
+      warnedNoSecret = true;
+      // eslint-disable-next-line no-console
+      console.warn('[chat] campaign emails off: unsubscribe links need the session configuration');
+    }
+    return { sent: 0, failed: 0, retried: 0 };
+  }
   const limit = opts.limit ?? 90;
   const origin = opts.origin ?? process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL ?? 'https://zerosoft.ai';
   const gap = opts.gapMs ?? (process.env.RESEND_API_KEY ? SEND_GAP_MS : 0);
@@ -403,7 +422,13 @@ export async function processChatCampaigns(opts: { limit?: number; origin?: stri
     }
     const subject = fillCampaignText(r.subject, { name: r.visitor_name, email: r.email });
     const body = fillCampaignText(r.body, { name: r.visitor_name, email: r.email });
-    const link = `${origin}/api/chat/unsubscribe?t=${encodeURIComponent(unsubscribeToken(r.visitor_id))}`;
+    const token = unsubscribeToken(r.visitor_id);
+    if (!token) {
+      // Sin link de baja no sale: el envío vuelve a la cola.
+      await db.prepare("UPDATE chat_campaign_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND visitor_id = ?").run(r.campaign_id, r.visitor_id);
+      continue;
+    }
+    const link = `${origin}/api/chat/unsubscribe?t=${encodeURIComponent(token)}`;
     const res = await sendEmail({
       to: r.email,
       subject,
