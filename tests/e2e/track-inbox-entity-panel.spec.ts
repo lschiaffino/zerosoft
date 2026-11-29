@@ -260,8 +260,10 @@ test('recordatorio de update: con clic y con J/K el panel baja al composer sin d
   await row(page, reminder).locator('.track-inbox-link').click();
   await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?.*pnew=1`));
   await expect(pane(page).getByTestId('tp-tab-updates')).toHaveAttribute('aria-selected', 'true');
-  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport();
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport({ ratio: 1 });
   expect(await composerFocused()).toBe(false);
+  // La lista de atrás no se movió.
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await shot(page, 'track-inbox-reminder-composer-1280');
   await page.keyboard.press('j');
   await expect(page).toHaveURL(new RegExp(`n=${s.notes.update}`));
@@ -270,7 +272,7 @@ test('recordatorio de update: con clic y con J/K el panel baja al composer sin d
   // J/K: K vuelve al recordatorio (lo mismo que el clic) y otra K sigue hasta el comentario.
   await page.keyboard.press('k');
   await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
-  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport();
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport({ ratio: 1 });
   expect(await composerFocused()).toBe(false);
   await page.keyboard.press('k');
   await expect(page).toHaveURL(new RegExp(`n=${s.notes.plan}`));
@@ -281,9 +283,17 @@ test('recordatorio de update: con clic y con J/K el panel baja al composer sin d
   await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
   await expect(pane(page).getByTestId('tp-update-body')).toBeVisible();
   expect(await composerFocused()).toBe(false);
-  // Para escribir, un clic en el texto.
+  // "Write update" (con Updates ya abierto) sí le da el foco.
+  await pane(page).getByTestId('tp-side-write-update').click();
+  await expect.poll(composerFocused).toBe(true);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Para escribir, también un clic en el texto.
   await pane(page).getByTestId('tp-update-body').click();
   expect(await composerFocused()).toBe(true);
+
+  // En la página del project (?new=1, sin la bandeja), el recordatorio enfoca el composer como siempre.
+  await page.goto(`/en/app/track/projects/${s.plan.id}?tab=updates&new=1`, { waitUntil: 'networkidle' });
+  await expect.poll(composerFocused).toBe(true);
 });
 
 test('1366: el issue del panel muestra las propiedades arriba y "Clear" entra en un renglón', async ({ page, request }) => {

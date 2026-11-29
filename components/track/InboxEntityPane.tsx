@@ -55,9 +55,14 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
         return;
       }
       window.clearInterval(timer);
-      // En la compu el panel scrollea solo; en el teléfono, la página.
-      if (pane.scrollHeight > pane.clientHeight + 1 && getComputedStyle(pane).overflowY !== 'visible') {
-        pane.scrollTop += el.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+      // En la compu el panel scrollea solo (si no le sobra alto, no se mueve nada: la página de atrás tampoco);
+      // en el teléfono, la página.
+      const paneBox = pane.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      // El composer del recordatorio: solo si no se ve entero (arriba quedan el título y las pestañas).
+      if (anchor === 'tp-compose-form' && box.top >= paneBox.top && box.bottom <= Math.min(paneBox.bottom, window.innerHeight)) return;
+      if (getComputedStyle(pane).overflowY !== 'visible') {
+        pane.scrollTop += box.top - paneBox.top - 12;
       } else {
         el.scrollIntoView({ block: 'start' });
       }

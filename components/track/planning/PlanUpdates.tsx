@@ -1,12 +1,12 @@
 'use client';
 
 import LocalText from '@/components/ui/LocalText';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import { MarkdownView } from '@/components/track/MarkdownView';
-import RichEditor from '@/components/track/RichEditor';
+import RichEditor, { type RichEditorHandle } from '@/components/track/RichEditor';
 import KeyPicker from '@/components/track/KeyPicker';
 import type { PlanSummary, PlanEvent } from '@/lib/track-plans';
 import type { PlanUpdate, PlanUpdateComment, PlanUpdateReaction } from '@/lib/track-plan-updates';
@@ -32,11 +32,14 @@ export default function PlanUpdates({
   plan,
   meta,
   composeOpen,
+  focusSignal = 0,
   onPosted,
 }: {
   plan: PlanSummary;
   meta: PlansMeta | null;
   composeOpen: boolean;
+  /** Sube con cada "Write update": el composer (ya montado) toma el foco. */
+  focusSignal?: number;
   onPosted: () => Promise<void>;
 }) {
   const t = useTranslations('trackPlanning');
@@ -54,6 +57,12 @@ export default function PlanUpdates({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const editorRef = useRef<RichEditorHandle | null>(null);
+  useEffect(() => {
+    if (!focusSignal) return;
+    editorRef.current?.focus();
+    document.getElementById('tp-compose-form')?.scrollIntoView({ block: 'nearest' });
+  }, [focusSignal]);
 
   const load = useCallback(async () => {
     const res = await api<{ rows: PlanUpdate[]; events: PlanEvent[]; me: string; admin?: boolean }>(`/api/track/plans/${plan.id}/updates`);
@@ -141,6 +150,7 @@ export default function PlanUpdates({
           ))}
         </fieldset>
         <RichEditor
+          ref={editorRef}
           key={composerKey}
           value={body}
           onChange={setBody}

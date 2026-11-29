@@ -94,6 +94,8 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
   const [summary, setSummary] = useState('');
   // "Write update" lleva a Updates con el foco en el texto.
   const [focusCompose, setFocusCompose] = useState(false);
+  // "Write update" con Updates ya abierto: el composer ya está montado, se le pide el foco.
+  const [composeSignal, setComposeSignal] = useState(0);
   const [latest, setLatest] = useState<LatestUpdate | null | undefined>(undefined);
 
   // En el panel, J/K entre avisos del mismo project no lo vuelven a montar: la pestaña sigue a la del
@@ -243,6 +245,7 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
   };
   const writeUpdate = () => {
     setFocusCompose(true);
+    setComposeSignal((n) => n + 1);
     selectTab('updates');
   };
 
@@ -363,6 +366,7 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
             // la bandeja no (ni con clic ni con J/K): el panel baja hasta el composer y J/K siguen moviendo la
             // lista; "Write update" sí lo enfoca, porque lo pide quien escribe.
             composeOpen={focusCompose || (!panel && sp.get('new') === '1')}
+            focusSignal={composeSignal}
             onPosted={load}
           />
         )}
