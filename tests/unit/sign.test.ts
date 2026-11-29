@@ -2,7 +2,7 @@ import os from 'os';
 import path from 'path';
 import { readFileSync, existsSync } from 'fs';
 import { createHash } from 'crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
 import { getDb, upsertUser } from '@/lib/db';
 import { canUseApp, ensureWorkspace } from '@/lib/workspace';
@@ -524,6 +524,25 @@ describe('Sign: arreglos de la QA', () => {
     expect(Number(row.otp_attempts)).toBe(OTP_MAX_ATTEMPTS);
     // Con los 5 gastados, el código correcto ya no entra.
     await expect(verifyOtp(r, code, meta)).rejects.toMatchObject({ code: 'otp_locked' });
+  });
+
+  it('OTP: si el email con el código no sale, se dice (no "te lo mandamos")', async () => {
+    const { env, a } = await draft(w.owner, { otp: true });
+    await sendEnvelope(w.owner, env.id);
+    const r = (await resolveToken(linkFrom(mails(a).at(-1)!.text)!))!;
+    // Resend configurado pero sin contestar a tiempo (o caído).
+    vi.stubEnv('RESEND_API_KEY', 'k');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ name: 'application_error', message: 'down' }), { status: 500 })));
+    try {
+      await expect(sendOtp(r, meta)).rejects.toMatchObject({ code: 'otp_email_failed', status: 502 });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+    // Con el email andando, sale y el código sirve.
+    await sendOtp(r, meta);
+    expect(codeFrom(mails(a).at(-1)!.text)).toMatch(/^\d{6}$/);
   });
 
   it('el cierre verifica que el original sea el que se envió', async () => {

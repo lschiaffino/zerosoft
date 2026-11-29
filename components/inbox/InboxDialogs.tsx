@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { FOLDER_COLORS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
+import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { splitSubject } from '@/lib/ai-compose';
@@ -187,8 +188,11 @@ export function ComposeDialog({
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // Adjuntos del correo nuevo (los mismos que en el campo de respuesta).
+  const att = useEmailAttachments((code) => setErr(te.has(code) ? te(code) : te('generic')));
   useEffect(() => {
     if (open) {
+      att.clear();
       setTo('');
       setSubject('');
       setBody('');
@@ -226,7 +230,10 @@ export function ComposeDialog({
     setErr('');
     const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', {
       method: 'POST',
-      json: channel === 'whatsapp' ? { channel, to, body: body || undefined } : { channel, to, subject, body, accountId: gmail[0]?.id },
+      json:
+        channel === 'whatsapp'
+          ? { channel, to, body: body || undefined }
+          : { channel, to, subject, body, accountId: gmail[0]?.id, ...(att.payload.length ? { attachments: att.payload } : {}) },
     });
     setBusy(false);
     if (!r.ok) {
@@ -288,7 +295,7 @@ export function ComposeDialog({
                 rows={5}
                 value={body}
                 maxLength={8000}
-                required={channel === 'gmail'}
+                required={channel === 'gmail' && att.payload.length === 0}
                 onChange={(e) => setBody(e.target.value)}
                 onKeyDown={(e) => {
                   // ⌘J (Ctrl+J): "Ayudame a escribir", igual que en el campo de respuesta.
@@ -300,6 +307,12 @@ export function ComposeDialog({
                 }}
               />
             </div>
+            {channel === 'gmail' && (
+              <div className="ib-compose-attach">
+                <AttachmentList state={att} disabled={busy} />
+                <AttachButton state={att} disabled={busy} className="btn btn-ghost btn-sm ib-compose-attach-btn" />
+              </div>
+            )}
             {err && (
               <p className="ui-error" role="alert">
                 {err}
@@ -310,7 +323,7 @@ export function ComposeDialog({
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || (channel === 'gmail' && (att.uploading || att.failed))}>
               {busy ? t('sending') : channel === 'whatsapp' && !body.trim() ? t('openChat') : t('send')}
             </button>
           </div>

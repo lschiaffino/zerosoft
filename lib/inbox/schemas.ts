@@ -29,8 +29,16 @@ export const threadPatchSchema = z.union([
   z.object({ title: z.string().min(1).max(200) }),
 ]);
 
+/** Archivos subidos (/api/inbox/upload o directo al storage) para mandar con un correo: hasta 10. */
+const emailUploads = z
+  .array(z.object({ url: z.string().min(1).max(2000), name: z.string().min(1).max(200), type: z.string().max(100).default('application/octet-stream') }))
+  .max(10);
+
 export const sendSchema = z.object({
-  body: z.string().min(1).max(LIMITS.message),
+  /** Vacío solo en un correo con adjuntos. */
+  body: z.string().max(LIMITS.message),
+  /** Correo: los archivos a adjuntar. */
+  attachments: emailUploads.optional(),
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -149,7 +157,8 @@ export const composeSchema = z.discriminatedUnion('channel', [
     accountId: id.optional(),
     to: z.string().min(3).max(1000),
     subject: z.string().max(300).default(''),
-    body: z.string().min(1).max(LIMITS.message),
+    body: z.string().max(LIMITS.message),
+    attachments: emailUploads.optional(),
   }),
 ]);
 

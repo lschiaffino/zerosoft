@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { resetSandbox, sandboxRequest } from '@/lib/sandbox-frame';
 import { fitDiagramSize, isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 
 /**
@@ -71,9 +72,8 @@ const cache = new Map<string, MermaidImage>();
 const CACHE_MAX = 30;
 // De a uno por vez (el iframe también los dibuja en fila).
 let queue: Promise<unknown> = Promise.resolve();
-let seq = 0;
-/** Cuánto se espera al iframe (cargar Mermaid la primera vez y dibujar). */
-const SANDBOX_TIMEOUT_MS = 20_000;
+/** La página que dibuja, en un iframe con sandbox y sin red (lib/sandbox-frame.ts). */
+const SANDBOX_PAGE = '/sandbox/mermaid.html';
 
 /** El tema de la página (data-theme o el del sistema). */
 export function currentDiagramTheme(): DiagramTheme {
@@ -107,112 +107,19 @@ export function useDiagramTheme(): DiagramTheme {
   return theme;
 }
 
-/** El iframe con sandbox que dibuja (uno por página) y el canal que abrió para hablar con esta página. */
-interface Sandbox {
-  frame: HTMLIFrameElement;
-  port: MessagePort;
-}
-let sandbox: Promise<Sandbox | null> | null = null;
-/** El iframe actual, su canal (cuando avisa que está listo) y quien espera ese aviso. */
-let current: { frame: HTMLIFrameElement; port: MessagePort | null; listener: (e: MessageEvent) => void } | null = null;
-const pending = new Map<string, (r: { svg: string | null; error: string | null }) => void>();
-
-/**
- * Descarta el iframe (se vuelve a crear con el próximo diagrama); lo pendiente sale como no disponible. Solo el
- * actual: un timer que quedó de uno viejo no tira el nuevo.
- */
-function dropSandbox(frame: HTMLIFrameElement) {
-  if (current?.frame !== frame) return;
-  window.removeEventListener('message', current.listener);
-  current.port?.close();
-  current = null;
-  sandbox = null;
-  frame.remove();
-  for (const [id, done] of pending) {
-    pending.delete(id);
-    done({ svg: null, error: 'unavailable' });
-  }
-}
-
-/**
- * Los textos y los SVG van solo por un MessageChannel que abre el iframe y le pasa a esta página al cargar (con el
- * origen del sitio como destino): nada se manda a "cualquier ventana", y si el iframe llegara a cargar otra página,
- * esa no tiene el canal.
- */
-function sandboxFrame(): Promise<Sandbox | null> {
-  if (sandbox) return sandbox;
-  sandbox = new Promise((resolve) => {
-    const frame = document.createElement('iframe');
-    // Si el iframe navegara a otra página (no debería: no hay cómo desde un diagrama), se descarta.
-    let loads = 0;
-    frame.addEventListener('load', () => {
-      if (++loads > 1) dropSandbox(frame);
-    });
-    frame.setAttribute('sandbox', 'allow-scripts');
-    frame.setAttribute('aria-hidden', 'true');
-    frame.setAttribute('tabindex', '-1');
-    frame.title = 'Diagram renderer';
-    // Un número al azar en el fragmento: el iframe lo devuelve al avisar que está listo. Una página que haya hecho
-    // navegar al iframe (por ejemplo, desde afuera, si esta página quedó dentro de otra) no lo conoce.
-    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
-    frame.src = `/sandbox/mermaid.html#${nonce}`;
-    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0;visibility:hidden;pointer-events:none;';
-    const timer = window.setTimeout(() => {
-      dropSandbox(frame);
-      resolve(null);
-    }, SANDBOX_TIMEOUT_MS);
-    const listener = (e: MessageEvent) => {
-      // Solo el primer aviso de nuestro iframe (su origen es opaco: se reconoce por la ventana), con su número y su
-      // canal.
-      if (e.source !== frame.contentWindow || e.origin !== 'null') return;
-      const port = e.ports[0];
-      const d = e.data as { type?: string; nonce?: string } | null;
-      if (d?.type !== 'zs-mermaid-ready' || d.nonce !== nonce || !port || current?.frame !== frame || current.port) return;
-      window.clearTimeout(timer);
-      window.removeEventListener('message', listener);
-      current.port = port;
-      port.onmessage = (m: MessageEvent) => {
-        const d = m.data as { type?: string; id?: string; svg?: string | null; error?: string | null } | null;
-        if (d?.type !== 'zs-mermaid-result' || typeof d.id !== 'string') return;
-        pending.get(d.id)?.({ svg: typeof d.svg === 'string' ? d.svg : null, error: typeof d.error === 'string' ? d.error : null });
-        pending.delete(d.id);
-      };
-      resolve({ frame, port });
-    };
-    current = { frame, port: null, listener };
-    window.addEventListener('message', listener);
-    document.body.appendChild(frame);
-  });
-  return sandbox;
-}
-
-/** El SVG del diagrama, dibujado en el iframe; o por qué no. */
+/** El SVG del diagrama, dibujado en el iframe con sandbox; o por qué no. */
 async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: MermaidError }> {
-  const box = await sandboxFrame();
-  if (!box) return { error: 'unavailable' };
-  const { frame, port } = box;
-  if (!frame.isConnected) {
-    // Lo sacaron de la página: el próximo diagrama arma otro.
-    dropSandbox(frame);
-    return { error: 'unavailable' };
-  }
-  const id = `zs-mermaid-${++seq}`;
-  const reply = await new Promise<{ svg: string | null; error: string | null }>((resolve) => {
-    const timer = window.setTimeout(() => {
-      pending.delete(id);
-      resolve({ svg: null, error: 'unavailable' });
-      // Un iframe que no contesta se reemplaza: lo que sigue no espera detrás de él.
-      dropSandbox(frame);
-    }, SANDBOX_TIMEOUT_MS);
-    pending.set(id, (r) => {
-      window.clearTimeout(timer);
-      resolve(r);
-    });
-    port.postMessage({ type: 'zs-mermaid-render', id, text, theme: dark ? 'dark' : 'light', types: [...MERMAID_TYPES], secure: SECURE_KEYS });
+  const reply = await sandboxRequest<{ svg?: string | null; error?: string | null }>(SANDBOX_PAGE, {
+    type: 'zs-mermaid-render',
+    text,
+    theme: dark ? 'dark' : 'light',
+    types: [...MERMAID_TYPES],
+    secure: SECURE_KEYS,
   });
-  if (reply.svg) return { svg: reply.svg };
+  if (!reply) return { error: 'unavailable' };
+  if (typeof reply.svg === 'string' && reply.svg) return { svg: reply.svg };
   // Mermaid no cargó en ese iframe (sin conexión): el próximo diagrama prueba con otro.
-  if (reply.error === 'unavailable') dropSandbox(frame);
+  if (reply.error === 'unavailable') resetSandbox(SANDBOX_PAGE);
   return { error: reply.error === 'unsupported' || reply.error === 'unavailable' ? reply.error : 'syntax' };
 }
 

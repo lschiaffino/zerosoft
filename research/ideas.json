@@ -3450,5 +3450,41 @@
     "description": "Excalidraw exports PNG and SVG with the scene embedded so the file reopens as an editable board (release notes: https://github.com/excalidraw/excalidraw/releases). Board exports PDF of frames and has exportToSvg code in lib/boards.ts and components/board/ExcalidrawCanvas.tsx, but the editor menu does not offer SVG or an embedded-scene PNG, and import (lib/board-import.ts) reads .excalidraw files only. Designers on a small team want to drop a diagram in a doc and edit it later. First scope: add Export as SVG and PNG with scene to the board menu, and make the importer read the embedded scene.",
     "product": "board",
     "kind": "idea"
+  },
+  {
+    "title": "Books: Add repeating manual journals for prepayments and fixed accruals",
+    "description": "Xero lets you save a manual journal as a repeating journal under Accounting, Advanced, Manual Journals, for releasing a prepayment or posting a fixed monthly accrual (https://www.caltrix.asia/blog/xero-recurring-transactions-setup-for-malaysian-businesses/ describes the New Repeating Journal option). Today lib/books-ledger.ts only creates one-off manual entries (createManualJournal), and lib/books-recurring.ts repeats invoices and bills but not journals. A small team that books rent prepayments or a monthly provision retypes the same entry every month. First scope: a template table with frequency, next date and end date, run by the existing Books cron, posting through postJournal with the same period lock checks.",
+    "product": "books",
+    "kind": "idea"
+  },
+  {
+    "title": "Books: Find and recode posted transactions in bulk",
+    "description": "Xero's Find and Recode searches posted transaction lines by account, contact, date and amount, then recodes them to another account or tracking category, either on the source documents or through a draft manual journal (https://accaud.app/insights/xero-find-and-recode). Books has no bulk correction: lib/books-ledger.ts only reverses one manual entry at a time and documents have to be voided and reissued. When an accountant finds twelve invoices on the wrong income account, that is hours of work. First scope: a search over journal lines (lib/books-reports.ts has the account filters), a preview, and a single balanced recode journal that moves the selected amounts, so the ledger stays immutable.",
+    "product": "books",
+    "kind": "idea"
+  },
+  {
+    "title": "Books: Add a short-term cash flow forecast report",
+    "description": "Xero shows a short-term cash flow report that projects the bank balance for the next weeks from unpaid invoices, bills and repeating transactions (see the short-term cash flow report in Xero Central). Books reports (lib/books-reports.ts) are all historical: P&L, balance sheet, aging and tax. A small team wants to know whether payroll fits next month. First scope: a report that starts from the current bank balance and adds open invoice and bill due dates plus the next run of lib/books-recurring.ts items, grouped by week for 12 weeks, with an overdue bucket and CSV export.",
+    "product": "books",
+    "kind": "idea"
+  },
+  {
+    "title": "Books: Schedule a one-off invoice to be emailed on a chosen date",
+    "description": "Xero lets you pick a send date and time for a one-off invoice from the dropdown next to the Send button (https://productideas.xero.com/forums/967115-invoices-quotes/suggestions/45048526-repeating-invoices-schedule-a-specific-time-for). Books sends right away from emailDocument in lib/books-integrations.ts, and only recurring invoices can auto-send. Teams that bill on the first of the month approve invoices earlier and forget to send them. First scope: a send_at column on approved invoices, a field in the send dialog, and a step in runBooksCron that claims each due row with compare-and-set before emailing, with a visible 'scheduled for' state and a cancel action.",
+    "product": "books",
+    "kind": "idea"
+  },
+  {
+    "title": "Books: Attach files to invoices, bills and journal entries",
+    "description": "Xero allows attachments on invoices, bills, credit notes, spend money and manual journals, with a files library to reuse them (see Add attachments in Xero Central). Books attaches receipts to expenses only (lib/books-files.ts), so a signed purchase order or a supplier PDF has to live outside the app. An auditor asks for support for a journal and the team searches email. First scope: reuse the existing file storage for documents and manual journals, show a paperclip list on the editor and view pages, enforce workspace scoping on download, and include the files in the shared view link only for invoices when the sender ticks it.",
+    "product": "books",
+    "kind": "idea"
+  },
+  {
+    "title": "Books: Export reports as PDF and spreadsheet, not only CSV",
+    "description": "Xero exports every report to PDF, Excel and Google Sheets with the report title, period and company in the header (see Export reports in Xero Central). Books exports CSV only (app/api/books/export/route.ts), so a founder sending the P&L to a bank or an investor has to format it by hand. First scope: a print-ready PDF for P&L, balance sheet and aging using the same renderer as invoice PDFs (lib/books-pdf.ts), and an xlsx download with one sheet per report and number cells instead of text. Keep CSV as it is.",
+    "product": "books",
+    "kind": "idea"
   }
 ]

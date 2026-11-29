@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Xero',
   alsoCompared: ['QuickBooks Online', 'Alegra', 'Colppy', 'Odoo Invoicing'],
-  lastReviewed: '2026-11-18',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'invoicing', label: loc(['Invoicing', 'Facturación', 'Faturamento']) },
     { id: 'einvoicing', label: loc(['E-invoicing', 'Factura electrónica', 'Nota fiscal eletrônica']) },
@@ -209,6 +209,9 @@ const parity: ProductParity = {
     }),
     row('financial-year', 'accounting', ['Financial year with automatic year-end', 'Ejercicio con cierre anual automático', 'Exercício com encerramento automático'], 'have'),
     row('opening-balances', 'accounting', ['Opening (conversion) balances', 'Saldos iniciales', 'Saldos iniciais'], 'have'),
+    row('auto-reversing-journals', 'accounting', ['Manual journals that reverse themselves on a date', 'Asientos manuales con reversa automática en una fecha', 'Lançamentos manuais com estorno automático em uma data'], 'have', {
+      detail: ['The daily run posts the opposite entry on the chosen date, or today if that period is closed', 'La corrida diaria registra el asiento contrario en la fecha elegida, o hoy si ese período está cerrado', 'A rotina diária faz o lançamento contrário na data escolhida, ou hoje se o período estiver fechado'],
+    }),
     row('repeating-journals', 'accounting', ['Repeating manual journals', 'Asientos manuales recurrentes', 'Lançamentos manuais recorrentes'], 'missing'),
     row('find-recode', 'accounting', ['Find and recode posted transactions', 'Buscar y recodificar movimientos registrados', 'Localizar e recodificar lançamentos'], 'missing', {
       detail: ['Posted entries are corrected with a reversal', 'Lo registrado se corrige con una reversa', 'O que foi lançado se corrige com um estorno'],

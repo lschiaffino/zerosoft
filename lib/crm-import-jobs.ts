@@ -54,6 +54,7 @@ import {
 } from './crm-import-source';
 import { HUBSPOT_REQUIRED_SCOPES, HUBSPOT_SCOPES, createHubspotSource } from './crm-import-hubspot';
 import { createPipedriveSource } from './crm-import-pipedrive';
+import { cleanSourceTimeZone } from './crm-contact-props';
 import { fakeDatasetFromToken, fakeHubspotFetch, fakeImportAllowed, fakePipedriveFetch, isFakeToken } from './crm-import-fake';
 import {
   ensureMigrated,
@@ -784,6 +785,20 @@ function inEnum<T extends string>(list: readonly T[], v: string): T | null {
   return (list as readonly string[]).includes(v) ? (v as T) : null;
 }
 
+/**
+ * Zona horaria de un contacto de otro CRM: IANA con su nombre canónico. HubSpot
+ * la manda como "america_slash_argentina_slash_buenos_aires". Una que no existe
+ * queda vacía con un aviso.
+ */
+function importTimeZone(ctx: WriteCtx, src: SrcContact): string {
+  const raw = (src.timeZone ?? '').trim();
+  if (!raw) return '';
+  const tz = cleanSourceTimeZone(raw);
+  if (tz) return tz;
+  pushError(ctx, `contact ${src.id}: unknown time zone "${raw.slice(0, 60)}", imported without it`);
+  return '';
+}
+
 /** Columna = valor solo para lo que vino con dato (re-import: lo ajeno manda, lo vacío no pisa). */
 function nonEmpty(cols: Array<[string, string | number | null]>): Array<[string, string | number | null]> {
   return cols.filter(([, v]) => v !== '' && v !== null && v !== undefined);
@@ -906,6 +921,12 @@ async function writeContact(ctx: WriteCtx, src: SrcContact, extMap: Map<string, 
     ['website', src.website.slice(0, 300)],
     ['city', src.city.slice(0, 120)],
     ['country', src.country.slice(0, 120)],
+    ['mobile_phone', (src.mobilePhone ?? '').slice(0, 60)],
+    ['street_address', (src.streetAddress ?? '').slice(0, 300)],
+    ['state', (src.state ?? '').slice(0, 120)],
+    ['postal_code', (src.postalCode ?? '').slice(0, 40)],
+    ['time_zone', importTimeZone(ctx, src)],
+    ['linkedin_url', (src.linkedinUrl ?? '').slice(0, 300)],
     ['lifecycle_stage', lifecycle ?? ''],
     ['lead_status', leadStatus ?? ''],
     ['source', source],
