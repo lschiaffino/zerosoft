@@ -5,6 +5,7 @@ import ClientMessages from '@/components/i18n/ClientMessages';
 import UnsubscribeConfirm from '@/components/settings/UnsubscribeConfirm';
 import { parseUnsubscribeToken } from '@/lib/lifecycle/prefs';
 import { parseBriefUnsubscribeToken } from '@/lib/daily-brief-unsub';
+import { parseUpdatesUnsubscribeToken } from '@/lib/track-updates-email-unsub';
 import '@/styles/email-unsubscribe.css';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 }
 
 /**
- * Baja de los emails de ciclo de vida (link del pie de cada email) y del email del resumen del día
- * (lib/daily-brief-unsub.ts). Abrirla no cambia nada.
+ * Baja de los emails de ciclo de vida (link del pie de cada email), del email del resumen del día
+ * (lib/daily-brief-unsub.ts) y del resumen de updates de Track (lib/track-updates-email-unsub.ts). Abrirla no
+ * cambia nada.
  */
 export default async function EmailUnsubscribePage(props: Props) {
   const { locale } = await props.params;
@@ -27,6 +29,7 @@ export default async function EmailUnsubscribePage(props: Props) {
   setRequestLocale(locale);
   const parsed = parseUnsubscribeToken(token);
   const brief = parsed ? null : parseBriefUnsubscribeToken(token);
+  const updates = parsed || brief ? null : parseUpdatesUnsubscribeToken(token);
   const t = await getTranslations({ locale, namespace: 'settings.emailPrefs.unsub' });
   return (
     <main className="eu-page">
@@ -37,6 +40,10 @@ export default async function EmailUnsubscribePage(props: Props) {
       ) : brief && token ? (
         <ClientMessages locale={locale} namespaces={['settings.emailPrefs']}>
           <UnsubscribeConfirm token={token} category="dailyBrief" endpoint="/api/daily-brief/unsubscribe" />
+        </ClientMessages>
+      ) : updates && token ? (
+        <ClientMessages locale={locale} namespaces={['settings.emailPrefs']}>
+          <UnsubscribeConfirm token={token} category="trackUpdates" endpoint="/api/track-updates-email/unsubscribe" />
         </ClientMessages>
       ) : (
         <div className="eu-card" data-testid="email-unsubscribe-invalid">
