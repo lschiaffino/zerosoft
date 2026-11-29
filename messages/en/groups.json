@@ -1484,6 +1484,7 @@
       "ticket_updated": "Ticket updated",
       "ticket_deleted": "Ticket deleted",
       "reported": "Reported",
+      "poll_voted": "Poll votes",
       "hubspot_company": "HubSpot company"
     },
     "actions": {
@@ -1508,6 +1509,8 @@
       "assignedSelf": "assigned the chat to themselves",
       "hubspot_company": "replaced the HubSpot company {previous} with {company}, the one this group has in its other lines",
       "reported": "reported a message",
+      "poll_voted": "voted in a poll for the line",
+      "poll_unvoted": "removed the line’s vote in a poll",
       "reportedBlocked": "reported a message and blocked the contact",
       "reportedLeft": "reported a message and exited the group",
       "imported": "imported from Periskope: {kind}, {applied} rows"

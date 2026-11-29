@@ -6,6 +6,7 @@
  */
 import { getDb } from './db';
 import { emitEventSoon } from './events';
+import { recordAudit } from './groups-audit';
 import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
 import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
 import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
@@ -18,6 +19,7 @@ import {
   getNumberRow,
   providerErrorCode,
   providerFor,
+  sendGate,
   toMessageDto,
   type MessageDto,
   type MessageRow,
@@ -92,7 +94,7 @@ export async function ingestLinesVote(number: NumberRow, ev: PollVoteEvent): Pro
  * pendiente y se manda; si el proveedor falla, vuelve a lo que había. `options` vacío saca el voto. Devuelve el
  * mensaje con la encuesta actualizada.
  */
-export async function voteOnPoll(ws: string, messageId: string, raw: unknown[]): Promise<MessageDto> {
+export async function voteOnPoll(ws: string, actor: string | null, messageId: string, raw: unknown[]): Promise<MessageDto> {
   const msg = await getMessageRow(ws, messageId);
   const poll = parsePoll(msg?.poll);
   if (!msg || !poll) throw new GroupsError('not_found', 404);
@@ -111,7 +113,10 @@ export async function voteOnPoll(ws: string, messageId: string, raw: unknown[]):
   // El mismo voto que ya tiene la línea: no sale otra vez (WhatsApp no avisaría nada y quedaría esperando el eco).
   const current = await ownVote('groups_poll_votes', msg.id);
   if (current.length === options.length && current.every((o, i) => o === options[i])) return { ...toMessageDto(msg), poll: await linesPollOf(msg) };
-  const undo = await castOwnVote('groups_poll_votes', msg.id, options);
+  // Un voto sale a WhatsApp como un mensaje: cuenta en el tope de envíos de la línea (cambiar el voto una y otra vez
+  // también es una ráfaga para WhatsApp).
+  await sendGate(number.id);
+  const undo = await castOwnVote('groups_poll_votes', msg.id, options, actor);
   try {
     await provider.sendPollVote(chat.provider_chat_id, msg.provider_message_id, options);
   } catch (err) {
@@ -119,6 +124,8 @@ export async function voteOnPoll(ws: string, messageId: string, raw: unknown[]):
     const code = providerErrorCode(err);
     throw new GroupsError(code === 'unsupported' ? 'poll_vote_unsupported' : code, 502);
   }
+  // Quién votó por la línea, en el registro del chat (sin las opciones: alcanza con cuántas).
+  await recordAudit(ws, { chatId: chat.id, chatName: chat.name, actorId: actor, action: 'poll_voted', detail: { messageId: msg.id, count: options.length } });
   const fresh = await linesPollOf(msg);
   await emitEventSoon(ws, 'groups.poll.voted', {
     poll: { messageId: msg.id, question: poll.question, options: poll.options },

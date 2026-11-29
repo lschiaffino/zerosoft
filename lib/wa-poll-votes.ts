@@ -28,6 +28,7 @@ interface Stored {
   pending: number | null;
   voter_name: string;
   updated_at: string;
+  voted_by?: string | null;
 }
 
 const MAX_NAME = 120;
@@ -42,7 +43,7 @@ function sameOptions(a: string, b: string[]): boolean {
 }
 
 async function stored(table: VoteTable, messageId: string, voter: string): Promise<Stored | null> {
-  return ((await getDb().prepare(`SELECT options, pending, voter_name, updated_at FROM ${table} WHERE message_id = ? AND voter = ?`).get(messageId, voter)) as Stored | undefined) ?? null;
+  return ((await getDb().prepare(`SELECT options, pending, voter_name, updated_at, voted_by FROM ${table} WHERE message_id = ? AND voter = ?`).get(messageId, voter)) as Stored | undefined) ?? null;
 }
 
 /**
@@ -68,7 +69,7 @@ export async function storeIncomingVote(table: VoteTable, messageId: string, vot
   const r = await getDb()
     .prepare(
       `INSERT INTO ${table} (message_id, voter, voter_name, options, pending, updated_at) VALUES (?, ?, ?, ?, 0, ?)
-       ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, pending = 0, updated_at = excluded.updated_at,
+       ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, pending = 0, updated_at = excluded.updated_at, voted_by = NULL,
          voter_name = CASE WHEN excluded.voter_name != '' THEN excluded.voter_name ELSE ${table}.voter_name END
        WHERE ${table}.options IS NOT excluded.options OR ${table}.pending = 1`,
     )
@@ -95,16 +96,20 @@ export interface OwnVoteUndo {
   at: string;
 }
 
-/** Guarda el voto propio que se va a mandar, como pendiente hasta el eco. Devuelve con qué deshacerlo. */
-export async function castOwnVote(table: VoteTable, messageId: string, options: string[], at = new Date().toISOString()): Promise<OwnVoteUndo> {
+/**
+ * Guarda el voto propio que se va a mandar, como pendiente hasta el eco, con quién lo mandó (`actor`: la persona del
+ * equipo en Lines, la dueña en Inbox; un voto que después cambia desde el teléfono lo deja en NULL). Devuelve con qué
+ * deshacerlo.
+ */
+export async function castOwnVote(table: VoteTable, messageId: string, options: string[], actor: string | null, at = new Date().toISOString()): Promise<OwnVoteUndo> {
   const prev = await stored(table, messageId, POLL_ME);
   const json = JSON.stringify(options);
   await getDb()
     .prepare(
-      `INSERT INTO ${table} (message_id, voter, voter_name, options, pending, updated_at) VALUES (?, ?, '', ?, 1, ?)
-       ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, pending = 1, updated_at = excluded.updated_at`,
+      `INSERT INTO ${table} (message_id, voter, voter_name, options, pending, updated_at, voted_by) VALUES (?, ?, '', ?, 1, ?, ?)
+       ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, pending = 1, updated_at = excluded.updated_at, voted_by = excluded.voted_by`,
     )
-    .run(messageId, POLL_ME, json, at);
+    .run(messageId, POLL_ME, json, at, actor);
   return { prev, options: json, at };
 }
 
@@ -119,8 +124,8 @@ export async function undoOwnVote(table: VoteTable, messageId: string, undo: Own
     return;
   }
   await getDb()
-    .prepare(`UPDATE ${table} SET options = ?, pending = ?, updated_at = ? WHERE ${mine}`)
-    .run(undo.prev.options, undo.prev.pending ?? 0, undo.prev.updated_at, messageId, POLL_ME, undo.options, undo.at);
+    .prepare(`UPDATE ${table} SET options = ?, pending = ?, updated_at = ?, voted_by = ? WHERE ${mine}`)
+    .run(undo.prev.options, undo.prev.pending ?? 0, undo.prev.updated_at, undo.prev.voted_by ?? null, messageId, POLL_ME, undo.options, undo.at);
 }
 
 /** Los votos de esas encuestas, por mensaje. */

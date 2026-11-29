@@ -23,6 +23,7 @@ async function addColumn(c: Client, sql: string): Promise<void> {
  *   y el borrado de un voto en Lines (Lines ya avisaba un voto nuevo o
  *   cambiado, lib/schema/wa-live-triggers.ts).
  * - Los votos de la línea guardados con su teléfono pasan a 'me'.
+ * - `voted_by` en las dos tablas: quién mandó el voto propio desde la app.
  *
  * Idempotente y tolera correr en paralelo: addColumn, IF NOT EXISTS y cada
  * trigger se recrea igual (DROP IF EXISTS + CREATE IF NOT EXISTS).
@@ -66,6 +67,9 @@ export default {
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (message_id, voter)
       )`);
+    // Quién mandó el voto propio desde la app (la persona del equipo en Lines, la dueña en Inbox); NULL si no salió de acá.
+    await addColumn(c, 'ALTER TABLE groups_poll_votes ADD COLUMN voted_by TEXT');
+    await addColumn(c, 'ALTER TABLE inbox_poll_votes ADD COLUMN voted_by TEXT');
     for (const [name, body] of WA_LIVE_VOTE_TRIGGERS) {
       await c.execute(`DROP TRIGGER IF EXISTS ${name}`);
       await c.execute(`CREATE TRIGGER IF NOT EXISTS ${name} ${body}`);

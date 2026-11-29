@@ -28,6 +28,15 @@ export async function POST(req: Request, ctx: Ctx) {
 export async function PATCH(req: Request, ctx: Ctx) {
   const limited = await limitByIp(req, 'inbox-message-action', 240, 60).catch(() => null);
   if (limited) return limited;
+  // Un voto sale a WhatsApp como un mensaje: cuenta también en el tope de envíos (el mismo que mandar un mensaje).
+  const peek = (await req
+    .clone()
+    .json()
+    .catch(() => null)) as { action?: unknown } | null;
+  if (peek?.action === 'vote') {
+    const sendLimited = await limitByIp(req, 'inbox-send', 120, 60).catch(() => null);
+    if (sendLimited) return sendLimited;
+  }
   const { id } = await ctx.params;
   return withOwner(async (owner) => {
     const body = await parseBody(req, messageActionSchema);

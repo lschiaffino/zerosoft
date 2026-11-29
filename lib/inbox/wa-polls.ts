@@ -111,7 +111,7 @@ export async function voteOnInboxPoll(owner: string, messageId: string, raw: str
   // El mismo voto que ya tiene la cuenta: no sale otra vez (WhatsApp no avisaría nada y quedaría esperando el eco).
   const current = await ownVote('inbox_poll_votes', msg.id);
   const same = current.length === options.length && current.every((o, i) => o === options[i]);
-  const undo = same ? null : await castOwnVote('inbox_poll_votes', msg.id, options);
+  const undo = same ? null : await castOwnVote('inbox_poll_votes', msg.id, options, owner);
   try {
     if (undo) await provider.sendPollVote(thread.external_id, msg.external_id, options);
   } catch (err) {

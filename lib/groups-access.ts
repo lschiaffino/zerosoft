@@ -458,8 +458,9 @@ export function maskMessage(viewer: GroupsViewer | null | undefined, m: MessageD
     },
     // La respuesta que cita un mensaje de otro chat: el teléfono de quien lo mandó, oculto.
     ...(m.replyQuote ? { replyQuote: { ...m.replyQuote, senderPhone: m.replyQuote.senderPhone ? maskField(m.replyQuote.senderPhone) : '' } } : {}),
-    // Quién votó en una encuesta: el nombre queda; el teléfono, enmascarado.
-    ...(m.poll?.votes ? { poll: { ...m.poll, votes: m.poll.votes.map((v) => ({ ...v, phone: v.phone ? maskField(v.phone) : '' })) } } : {}),
+    // Quién votó en una encuesta: el teléfono, enmascarado; el nombre también pasa por la máscara (un nombre de perfil
+    // puede ser el número).
+    ...(m.poll?.votes ? { poll: { ...m.poll, votes: m.poll.votes.map((v) => ({ ...v, name: maskPhoneText(v.name), phone: v.phone ? maskField(v.phone) : '' })) } } : {}),
   };
 }
 

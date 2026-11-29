@@ -9,7 +9,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { connectNumber, createNumber, getNumberRowById, ingestEvents, listChats, sendMessage } from '@/lib/groups';
-import { updatePlatformSettings } from '@/lib/groups-access';
+import { groupsViewer, updatePlatformSettings } from '@/lib/groups-access';
+import { handleRpc } from '@/lib/groups-mcp';
+import { createApiKey } from '@/lib/api-auth';
 import { setLineAccess } from '@/lib/groups-lines';
 import { normalizePoll } from '@/lib/groups-polls';
 import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
@@ -38,6 +40,9 @@ afterEach(() => {
 });
 
 const VOTER = '5490000000201';
+// Un nombre de perfil que es un teléfono (inventado), escrito como lo pondría una persona.
+const NAME_PHONE = '+54 9 0000 000299';
+const NAME_PHONE_DIGITS = '5490000000299';
 const GROUP = '120363000000000902@g.us';
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const json = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
@@ -60,8 +65,10 @@ async function linesWorld(label: string) {
   await ingestEvents(row, [{ type: 'poll_vote', chatId: GROUP, pollProviderMessageId: pid, voterPhone: VOTER, voterName: '', options: ['Martes'] }]);
   // Solo `friend` (y los admins) ve la línea; `member`, no.
   await setLineAccess(ws, n.id, { ownerId: ws, visibility: 'restricted', personIds: [w.friend.id], teamIds: [] });
-  return { w, ws, row, chatId: chat.id, pollId: poll.id };
+  return { w, ws, row, chatId: chat.id, pollId: poll.id, pid };
 }
+
+const v1Thread = await import('@/lib/routes/v1/groups/chats/[id]/messages/route');
 
 const linesVote = (id: string, options: string[]) => linesMessage.POST(new Request(`http://localhost/api/groups/messages/${id}`, json({ action: 'vote', options })), ctx(id));
 const linesRead = (chatId: string) => linesThread.GET(new Request(`http://localhost/api/groups/chats/${chatId}/messages`), ctx(chatId));
@@ -105,6 +112,49 @@ describe('Lines: votar y ver los votos sigue el acceso al chat', () => {
     const thread = await read.text();
     expect(thread).not.toContain(VOTER);
     expect(thread).toContain('•••');
+  });
+
+  it('quien no ve teléfonos tampoco los ve en el nombre de quien votó: ni en la ruta, ni por MCP, ni por la API v1', async () => {
+    const x = await linesWorld('pva-names');
+    await updatePlatformSettings(x.ws, { maskRoles: ['member'] });
+    // Un nombre de perfil que es un número (pasa: WhatsApp manda el que la persona puso).
+    await ingestEvents(x.row, [{ type: 'poll_vote', chatId: GROUP, pollProviderMessageId: x.pid, voterPhone: NAME_PHONE_DIGITS, voterName: NAME_PHONE, options: ['Lunes'] }]);
+    const leaks = (text: string) => {
+      for (const d of [NAME_PHONE_DIGITS, NAME_PHONE, VOTER, '0000 000299']) expect(text).not.toContain(d);
+    };
+    session.user = asMember(x.w.owner, x.w.friend);
+    const voted = await linesVote(x.pollId, ['Martes']);
+    expect(voted.status).toBe(200);
+    const votedText = await voted.text();
+    leaks(votedText);
+    expect(votedText).toContain('•••');
+    const thread = await linesRead(x.chatId);
+    leaks(await thread.text());
+    // MCP (get_messages) con la mirada de esa persona.
+    const viewer = await groupsViewer(x.ws, x.w.friend.id, 'member');
+    const mcp = await handleRpc({ ws: x.ws, personId: x.w.friend.id, scopes: ['groups:read'], viewer }, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_messages', arguments: { chatId: x.chatId } } });
+    const mcpText = JSON.stringify(mcp);
+    expect(mcpText).toContain('voters');
+    leaks(mcpText);
+    // API v1 con una key de esa persona.
+    const key = await createApiKey(x.ws, 'k', x.w.friend.id, ['groups:read']);
+    const v1 = await v1Thread.GET(new Request(`http://localhost/api/v1/groups/chats/${x.chatId}/messages`, { headers: { authorization: `Bearer ${key.key}` } }), ctx(x.chatId));
+    expect(v1.status).toBe(200);
+    const v1Text = await v1.text();
+    expect(v1Text).toContain('voters');
+    leaks(v1Text);
+    // El owner (sin máscara) los ve.
+    session.user = asOwner(x.w.owner);
+    expect(await (await linesRead(x.chatId)).text()).toContain(NAME_PHONE_DIGITS);
+  });
+
+  it('el voto queda a nombre de quien lo mandó y en el registro del chat', async () => {
+    const x = await linesWorld('pva-actor');
+    session.user = asMember(x.w.owner, x.w.friend);
+    expect((await linesVote(x.pollId, ['Lunes'])).status).toBe(200);
+    expect(await getDb().prepare("SELECT voted_by FROM groups_poll_votes WHERE message_id = ? AND voter = 'me'").get(x.pollId)).toEqual({ voted_by: x.w.friend.id });
+    const audit = (await getDb().prepare("SELECT actor_id, actor_kind FROM groups_audit WHERE chat_id = ? AND action = 'poll_voted'").all(x.chatId)) as Array<{ actor_id: string; actor_kind: string }>;
+    expect(audit).toEqual([{ actor_id: x.w.friend.id, actor_kind: 'person' }]);
   });
 
   it('un admin y el owner votan y ven el número de quien votó', async () => {
@@ -162,6 +212,32 @@ describe('Inbox: solo la dueña vota y ve los votos', () => {
       expect((await inboxRead(x.threadId)).status).toBe(404);
     }
     expect(fakeSent(`inbox-${x.account.id}`).some((s) => s.kind === 'vote')).toBe(false);
+  });
+
+  it('un voto cuenta en el tope de envíos (el mismo que mandar un mensaje) y, lleno, no sale', async () => {
+    const x = await inboxWorld('ipva-gate');
+    vi.stubEnv('RATE_LIMIT_DISABLED', 'false');
+    vi.stubEnv('TRUST_PROXY', '0');
+    session.user = asOwner(x.w.owner);
+    const key = 'inbox-send:unknown';
+    const windows = [0, 60_000].map((d) => Math.floor((Date.now() + d) / 60_000) * 60_000);
+    const fill = async (count: number) => {
+      for (const w of windows) {
+        await getDb()
+          .prepare('INSERT INTO rate_limits (key, window_start, count, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT (key, window_start) DO UPDATE SET count = excluded.count')
+          .run(key, w, count, w + 120_000);
+      }
+    };
+    const used = async () => ((await getDb().prepare('SELECT MAX(count) AS n FROM rate_limits WHERE key = ?').get(key)) as { n: number }).n;
+    await fill(10);
+    expect((await inboxVote(x.messageId, ['Lunes'])).status).toBe(200);
+    expect(await used()).toBe(11);
+    await fill(120);
+    const refused = await inboxVote(x.messageId, ['Martes']);
+    expect(refused.status).toBe(429);
+    expect(fakeSent(`inbox-${x.account.id}`).filter((s) => s.kind === 'vote')).toHaveLength(1);
+    expect(await getDb().prepare("SELECT options FROM inbox_poll_votes WHERE message_id = ? AND voter = 'me'").get(x.messageId)).toEqual({ options: '["Lunes"]' });
+    await getDb().prepare('DELETE FROM rate_limits WHERE key = ?').run(key);
   });
 
   it('la dueña vota y ve quién votó', async () => {
