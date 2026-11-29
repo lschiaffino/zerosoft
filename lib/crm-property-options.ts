@@ -1,6 +1,6 @@
 /**
- * CRM: opciones editables de Lifecycle stage, Lead status, Deal type y la
- * prioridad del deal del workspace (Ajustes › Datos › Opciones de
+ * CRM: opciones editables de Lifecycle stage, Lead status, Deal type, la
+ * prioridad del deal y el origen del workspace (Ajustes › Datos › Opciones de
  * propiedades). Server-only.
  *
  * Sin filas para una propiedad, el workspace usa las de fábrica. La primera
@@ -15,10 +15,12 @@ import {
   defaultOptions,
   defaultOptionSets,
   isAllowedOption,
+  matchOption,
   MAX_OPTION_LABEL,
   MAX_OPTIONS,
   OPTION_PROPERTIES,
   optionHelpers,
+  optionPropertyOf,
   type OptionHelpers,
   type OptionProperty,
   type OptionSets,
@@ -175,7 +177,7 @@ export async function reorderOptions(ws: string, prop: OptionProperty, values: s
   return listOptions(ws, prop, db);
 }
 
-/** Cuántos registros del workspace tienen cada valor (contactos + empresas en lifecycle; deals en deal type y prioridad). */
+/** Cuántos registros del workspace tienen cada valor (contactos + empresas en lifecycle; deals en deal type y prioridad; contactos, deals y leads en origen). */
 export async function optionUsage(ws: string, prop: OptionProperty, db: Db = getDb()): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   const add = (rows: Array<{ v: string; n: number }>) => {
@@ -188,22 +190,27 @@ export async function optionUsage(ws: string, prop: OptionProperty, db: Db = get
     add((await db.prepare('SELECT lead_status AS v, COUNT(*) AS n FROM crm_contacts WHERE user_id = ? GROUP BY lead_status').all(ws)) as Array<{ v: string; n: number }>);
   } else if (prop === 'dealType') {
     add((await db.prepare("SELECT deal_type AS v, COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND deal_type <> '' GROUP BY deal_type").all(ws)) as Array<{ v: string; n: number }>);
-  } else {
+  } else if (prop === 'priority') {
     add((await db.prepare("SELECT priority AS v, COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND priority <> '' GROUP BY priority").all(ws)) as Array<{ v: string; n: number }>);
+  } else {
+    for (const table of ['crm_contacts', 'crm_deals', 'crm_leads']) {
+      add((await db.prepare(`SELECT source AS v, COUNT(*) AS n FROM ${table} WHERE user_id = ? AND source <> '' GROUP BY source`).all(ws)) as Array<{ v: string; n: number }>);
+    }
   }
   return out;
 }
 
 /**
- * Chequeo de escritura: lifecycle, lead status, deal type y prioridad tienen
- * que ser una opción activa del workspace, o el valor que el registro ya
- * tenía. Un deal type '' (sin elegir) siempre vale. CrmRefError ('invalid_option') si no (las
+ * Chequeo de escritura: lifecycle, lead status, deal type, prioridad y origen
+ * tienen que ser una opción activa del workspace, o el valor que el registro
+ * ya tenía. Un deal type o un origen '' (sin elegir) siempre vale, y un origen
+ * de fábrica también. CrmRefError ('invalid_option') si no (las
  * rutas lo devuelven como 400).
  */
 export async function assertOptionValues(
   ws: string,
-  data: { lifecycleStage?: string | null; leadStatus?: string | null; dealType?: string | null; priority?: string | null },
-  existing: { lifecycle_stage?: string | null; lead_status?: string | null; deal_type?: string | null; priority?: string | null } | null = null,
+  data: { lifecycleStage?: string | null; leadStatus?: string | null; dealType?: string | null; priority?: string | null; source?: string | null },
+  existing: { lifecycle_stage?: string | null; lead_status?: string | null; deal_type?: string | null; priority?: string | null; source?: string | null } | null = null,
   db: Db = getDb(),
   sets?: OptionSets,
 ): Promise<void> {
@@ -212,11 +219,32 @@ export async function assertOptionValues(
   if (data.leadStatus !== undefined && data.leadStatus !== null) checks.push(['leadStatus', data.leadStatus, existing?.lead_status]);
   if (data.dealType) checks.push(['dealType', data.dealType, existing?.deal_type]);
   if (data.priority) checks.push(['priority', data.priority, existing?.priority]);
+  // Origen: las de fábrica valen siempre (formularios, chats, imports y apps las ponen solas, aunque estén
+  // archivadas para elegir); una propia tiene que estar activa.
+  if (data.source && !isBuiltinValue('source', data.source)) checks.push(['source', data.source, existing?.source]);
   if (!checks.length) return;
   const all = sets ?? (await listOptionSets(ws, db));
   for (const [prop, value, current] of checks) {
     if (!isAllowedOption(all[prop], value, current)) throw new CrmRefError('invalid_option');
   }
+}
+
+/**
+ * Un valor de una propiedad con opciones que llega como texto libre de una
+ * automatización, un flujo o un robot: la opción del workspace con esa clave o
+ * ese nombre, si se puede guardar. Si no es ninguna, el texto tal cual (el
+ * guardado lo rechaza con invalid_option), salvo el origen: ahí va 'other',
+ * para que el sistema nunca falle por un origen que no existe. Un campo sin
+ * opciones vuelve tal cual.
+ */
+export async function resolveOptionInput(ws: string, field: string, raw: string, db: Db = getDb()): Promise<string> {
+  const prop = optionPropertyOf(field);
+  const v = raw.trim();
+  if (!prop || !v) return raw;
+  const sets = await listOptionSets(ws, db);
+  const hit = matchOption(sets[prop], v);
+  if (hit && (isAllowedOption(sets[prop], hit) || (prop === 'source' && isBuiltinValue('source', hit)))) return hit;
+  return prop === 'source' ? 'other' : raw;
 }
 
 /** Claves de fábrica (para quien necesita saber si un valor existe en HubSpot tal cual). */

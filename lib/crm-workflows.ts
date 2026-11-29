@@ -1352,7 +1352,11 @@ async function executeAction(
                 : updateDeal;
           await updater(userId, targetId, { custom }, undefined, '');
         } else {
-          const payload: Record<string, unknown> = { [apiFieldKey(field)]: value };
+          const apiKey = apiFieldKey(field);
+          // Propiedades con opciones: la del workspace por clave o nombre (lib/crm-property-options.ts).
+          const { optionPropertyOf, resolveOptionInput } = await import('./crm-property-options');
+          const resolved = typeof value === 'string' && optionPropertyOf(apiKey) ? await resolveOptionInput(userId, apiKey, value) : value;
+          const payload: Record<string, unknown> = { [apiKey]: resolved };
           const updater =
             entity === 'contact'
               ? updateContact

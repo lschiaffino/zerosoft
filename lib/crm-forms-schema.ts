@@ -3,7 +3,6 @@
  * (cliente), la página pública /f/<key> y lib/crm-forms.ts (servidor).
  */
 import { z } from 'zod';
-import { SOURCES } from './crm-constants';
 import { OPTION_VALUE_RE } from './crm-property-options-shared';
 import { compareText, isEmail, isPhone, urlParamsOf as sharedUrlParamsOf } from './form-engine';
 
@@ -197,7 +196,8 @@ export const formSettingsSchema = z.object({
   // Opciones del workspace (lib/crm-property-options.ts); una que ya no está activa se ignora al enviar.
   lifecycleStage: z.union([z.literal(''), z.string().regex(OPTION_VALUE_RE)]),
   leadStatus: z.union([z.literal(''), z.string().regex(OPTION_VALUE_RE)]),
-  source: z.enum(['', ...SOURCES]),
+  // Origen de los contactos del formulario: '' (form) o una clave de opción; que siga activa se mira al enviar.
+  source: z.union([z.literal(''), z.string().trim().toLowerCase().regex(OPTION_VALUE_RE)]),
   ownerId: z.string().max(64),
   listId: z.string().max(64),
   tagIds: z.array(z.string().min(1).max(64)).max(20),

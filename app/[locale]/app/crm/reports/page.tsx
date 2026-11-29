@@ -4,7 +4,7 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { quotaProgress } from '@/lib/crm-quotas';
 import QuotaProgressList from '@/components/crm/QuotaProgressList';
-import { getCrmReports, listPipelinesWithStages, SOURCES } from '@/lib/crm';
+import { getCrmReports, listPipelinesWithStages } from '@/lib/crm';
 import { optionHelpersFor } from '@/lib/crm-property-options';
 import { listMembers } from '@/lib/teams';
 import {
@@ -74,9 +74,7 @@ export default async function CrmReportsPage(
 
   const filters: ReportFilters = {
     pipelineId: one(searchParams.pipeline),
-    source: (SOURCES as readonly string[]).includes(one(searchParams.source) ?? '')
-      ? one(searchParams.source)
-      : undefined,
+    source: crmOpts.values('source').includes(one(searchParams.source) ?? '') ? one(searchParams.source) : undefined,
     priority: crmOpts.values('priority').includes(one(searchParams.priority) ?? '') ? one(searchParams.priority) : undefined,
     ownerId: one(searchParams.owner),
     ownerIds: scope ?? undefined,
@@ -172,7 +170,7 @@ export default async function CrmReportsPage(
         timeseries={timeseries}
         byOwner={byOwner}
         owners={owners}
-        sources={SOURCES.map((v) => ({ value: v, label: t(`enums.source.${v}`) }))}
+        sources={crmOpts.all('source')}
         priorities={crmOpts.all('priority')}
         sourcePerformance={sourcePerformance}
         ownerPerformance={ownerPerformance}

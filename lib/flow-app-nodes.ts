@@ -147,6 +147,10 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     } else if (key === 'email') {
       if (str && !EMAIL_RE.test(str)) throw new StepError('invalid_email');
       patch[key] = str.toLowerCase();
+    } else if (key === 'lifecycleStage' || key === 'leadStatus' || key === 'priority' || key === 'dealType' || key === 'source') {
+      // Propiedades con opciones: la del workspace por clave o nombre ("Customer", "Urgent"…).
+      const { resolveOptionInput } = await import('./crm-property-options');
+      patch[key] = await resolveOptionInput(ws, key, str);
     } else {
       patch[key] = str.slice(0, 5000);
     }

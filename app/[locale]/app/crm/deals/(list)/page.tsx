@@ -1,6 +1,5 @@
 import { dealScoresFor } from '@/lib/crm-ai';
 import ScoreDealsButton from '@/components/crm/ScoreDealsButton';
-import { getTranslations } from 'next-intl/server';
 import { fieldAccessFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
@@ -13,7 +12,6 @@ import {
   listDeals,
   listDealsForBoard,
   listPipelinesWithStages,
-  SOURCES,
   type BoardStage,
   parseCustom,
 } from '@/lib/crm';
@@ -50,6 +48,7 @@ import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import { resolveCardLayout } from '@/lib/crm-layouts';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -134,7 +133,8 @@ export default async function DealsPage(props: DealsPageProps) {
     sessionScope(user),
     listPipelinesWithStages(user.id),
   ]);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   // Deal type: las opciones del workspace (Ajustes › Datos).
   const crmOpts = optionHelpersWith(await optionSetsP, t);
 
@@ -144,7 +144,7 @@ export default async function DealsPage(props: DealsPageProps) {
 
   // Prioridad: las opciones del workspace (las archivadas al final, para filtrar los deals que las tienen).
   const priorities = crmOpts.all('priority');
-  const sources = SOURCES.map((value) => ({ value, label: t(`enums.source.${value}`) }));
+  const sources = crmOpts.all('source');
 
   if (!pipeline) {
     return (
@@ -215,7 +215,7 @@ export default async function DealsPage(props: DealsPageProps) {
   const priorityParam = state.priority ?? '';
   const priority = crmOpts.values('priority').includes(priorityParam) ? priorityParam : '';
   const sourceParam = state.source ?? '';
-  const source = (SOURCES as readonly string[]).includes(sourceParam) ? sourceParam : '';
+  const source = crmOpts.values('source').includes(sourceParam) ? sourceParam : '';
   const owner = state.owner ?? '';
   const createdFrom = state.createdFrom ?? '';
   const createdTo = state.createdTo ?? '';
@@ -476,7 +476,7 @@ export default async function DealsPage(props: DealsPageProps) {
         options: pipeline.stages.map((s) => ({ value: s.id, label: s.name })),
       },
       { key: 'priority', label: t('deals.form.priority'), type: 'select', options: crmOpts.choices('priority') },
-      { key: 'source', label: t('deals.form.source'), type: 'select', options: sources },
+      { key: 'source', label: t('deals.form.source'), type: 'select', options: crmOpts.choices('source') },
       { key: 'closeDate', label: t('deals.form.closeDate'), type: 'date', nullable: true },
       {
         key: 'currency',
@@ -534,7 +534,6 @@ export default async function DealsPage(props: DealsPageProps) {
                 is_won: s.is_won,
                 is_lost: s.is_lost,
               }))}
-              sources={sources}
               locale={locale}
               allTags={tagOptions}
               bulkFields={bulkFields}

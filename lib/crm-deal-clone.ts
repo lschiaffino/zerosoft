@@ -61,6 +61,8 @@ export function buildDealCloneBody(
   activeDealTypes?: readonly string[],
   /** Prioridades activas: una archivada no viaja y la copia toma la de por defecto. Sin la lista, viaja. */
   activePriorities?: readonly string[],
+  /** Orígenes que se pueden guardar (activos y los de fábrica): uno propio archivado no viaja. Sin la lista, viaja. */
+  allowedSources?: readonly string[],
 ): Record<string, unknown> | null {
   const stageId = cloneStageId(stages, deal.stage_id);
   if (!stageId) return null;
@@ -70,7 +72,6 @@ export function buildDealCloneBody(
     name: cloneName(deal.name, suffix),
     amount: deal.amount,
     currency: deal.currency,
-    source: deal.source,
     description: deal.description,
     custom: parseCustom(deal.custom),
     contactIds: links.contactIds,
@@ -83,5 +84,7 @@ export function buildDealCloneBody(
   if (deal.deal_type && (!activeDealTypes || activeDealTypes.includes(deal.deal_type))) body.dealType = deal.deal_type;
   if (deal.next_step) body.nextStep = deal.next_step;
   if (deal.priority && (!activePriorities || activePriorities.includes(deal.priority))) body.priority = deal.priority;
+  // Sin origen, no se manda: la API no acepta uno vacío.
+  if (deal.source && (!allowedSources || allowedSources.includes(deal.source))) body.source = deal.source;
   return body;
 }

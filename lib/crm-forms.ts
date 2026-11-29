@@ -30,7 +30,7 @@ import {
   type FormStatus,
   type FormSubmitBody,
 } from './crm-forms-schema';
-import { isAllowedOption, listOptionSets, optionRank, type OptionSets } from './crm-property-options';
+import { isAllowedOption, isBuiltinValue, listOptionSets, optionRank, type OptionSets } from './crm-property-options';
 import { isWorkspacePerson } from './crm-refs';
 import { emitEvent } from './events';
 import { csvCell, looksLikeSpam } from './form-engine';
@@ -537,13 +537,18 @@ export type SubmitResult =
   | { ok: false; error: 'not_found' | 'paused' | 'invalid' | 'captcha'; fieldErrors?: Record<string, FieldError> };
 
 /**
- * Lifecycle y lead status del formulario que siguen siendo opciones activas
- * del workspace: una que se archivó después no rompe el envío, se ignora.
+ * Lifecycle, lead status y origen del formulario que siguen siendo opciones
+ * activas del workspace: una que se archivó después no rompe el envío, se
+ * ignora (un origen de fábrica siempre vale; sin origen, el de siempre: form).
  */
-function activeFormOptions(s: { lifecycleStage: string; leadStatus: string }, sets: OptionSets): { lifecycleStage: string; leadStatus: string } {
+function activeFormOptions(
+  s: { lifecycleStage: string; leadStatus: string; source: string },
+  sets: OptionSets,
+): { lifecycleStage: string; leadStatus: string; source: string } {
   return {
     lifecycleStage: s.lifecycleStage && isAllowedOption(sets.lifecycle, s.lifecycleStage) ? s.lifecycleStage : '',
     leadStatus: s.leadStatus && isAllowedOption(sets.leadStatus, s.leadStatus) ? s.leadStatus : '',
+    source: s.source && (isBuiltinValue('source', s.source) || isAllowedOption(sets.source, s.source)) ? s.source : '',
   };
 }
 
@@ -673,7 +678,7 @@ export async function submitForm(
             country: mapped.contact.country,
             lifecycleStage: formOptions.lifecycleStage || undefined,
             leadStatus: formOptions.leadStatus || undefined,
-            source: s.source || 'form',
+            source: formOptions.source || 'form',
             companyId,
             ownerId: ownerValid,
             custom: Object.keys(contactCustom).length ? contactCustom : undefined,
@@ -767,7 +772,7 @@ export async function submitForm(
     if (lc && optionRank(optionSets.lifecycle, lc) > optionRank(optionSets.lifecycle, existing.lifecycle_stage)) {
       patch.lifecycleStage = lc;
     }
-    if (!existing.source && s.source) patch.source = s.source;
+    if (!existing.source && s.source) patch.source = formOptions.source || 'form';
     contact = Object.keys(patch).length
       ? ((await crm.updateContact(workspaceId, existing.id, patch as never, db, 'form')) ?? existing)
       : existing;
@@ -806,7 +811,7 @@ export async function submitForm(
           company: mapped.company.name ?? '',
           form: form.name,
         }),
-        source: s.source || 'form',
+        source: formOptions.source || 'form',
         ownerId: contact.owner_id ?? null,
         contactIds: [contact.id],
         companyId: contact.company_id ?? companyId,

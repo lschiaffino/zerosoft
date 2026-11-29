@@ -8,7 +8,7 @@ import { getDb } from '@/lib/db';
 import { ensureLeadStages, getLead } from '@/lib/crm-leads';
 import { listPipelinesWithStages, listTimeline, parseCustom } from '@/lib/crm';
 import { getCrmSettings } from '@/lib/crm-currency';
-import { SOURCES } from '@/lib/crm-constants';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
 import { withActivityFiles } from '@/lib/crm-files';
@@ -40,6 +40,8 @@ export default async function LeadPage(props: {
   const tab = parseRecordTab(sp.tab);
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
+  // Origen: el nombre y las opciones del workspace (una archivada que el lead ya tiene se conserva).
+  const crmOpts = await optionHelpersFor(user.id, t);
   const scope = await sessionScope(user);
   const lead = await getLead(user.id, id, scope);
   if (!lead || !canSeeOwner(scope, lead.owner_id, user.id)) notFound();
@@ -195,7 +197,7 @@ export default async function LeadPage(props: {
                 </div>
                 <div>
                   <dt>{t('leads.form.source')}</dt>
-                  <dd>{(SOURCES as readonly string[]).includes(lead.source) ? t(`enums.source.${lead.source}`) : '—'}</dd>
+                  <dd>{crmOpts.label('source', lead.source) || '—'}</dd>
                 </div>
                 <div>
                   <dt>{t('leads.columns.lastActivity')}</dt>
@@ -234,7 +236,7 @@ export default async function LeadPage(props: {
         label: t('leads.form.source'),
         type: 'select',
         value: lead.source,
-        options: [{ value: '', label: '—' }, ...SOURCES.map((s) => ({ value: s, label: t(`enums.source.${s}`) }))],
+        options: [{ value: '', label: '—' }, ...crmOpts.choices('source', lead.source || null)],
       },
       { key: 'disqualifyReason', label: t('leads.disqualify.reason'), type: 'text', value: lead.disqualify_reason },
       { key: 'ownerId', label: t('leads.form.owner'), type: 'select', value: lead.owner_id ?? user.id, options: owners },

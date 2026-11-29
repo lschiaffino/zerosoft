@@ -1,4 +1,3 @@
-import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
@@ -13,6 +12,7 @@ import DynamicListFilter from '@/components/crm/DynamicListFilter';
 import { listFieldsFor } from '@/components/crm/listFieldsData';
 import { formatDate } from '@/lib/utils';
 import ListMembers, { type MemberRow } from '@/components/crm/ListMembers';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,8 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
   } = params;
 
   const user = await requireUser(locale);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
 
   // Una lista que filtra por un campo que la persona tiene oculto no se le muestra (lib/crm-list-access.ts).
   const detail = await listForViewer(sessionFieldViewer(user), id, await sessionScope(user));
