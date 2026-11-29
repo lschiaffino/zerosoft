@@ -7,7 +7,7 @@ import { coerceFieldValue, runAssistant } from '@/lib/crm-ai-assistant';
 import { aiOptionHelpers } from '@/lib/crm-ai-options';
 import { applyFieldFollowup, generateFollowups } from '@/lib/crm-ai-followup';
 import type { FieldViewer } from '@/lib/crm-field-perms';
-import { addOption, updateOption } from '@/lib/crm-property-options';
+import { addOption, updateOption, type OptionProperty } from '@/lib/crm-property-options';
 import { makeUser } from './helpers';
 import { mockModel, scriptedModel } from './ai-mock';
 
@@ -59,7 +59,7 @@ describe('coerceFieldValue con las opciones del workspace', () => {
     const b = await makeUser('c5-opt-b');
     await addOption(b.id, 'lifecycle', 'Secret tier');
     const opts = await aiOptionHelpers(a.u.id, 'en');
-    const choices = (prop: 'lifecycle' | 'leadStatus') => opts.choices(prop);
+    const choices = (prop: OptionProperty) => opts.choices(prop);
 
     expect(coerceFieldValue('contact', 'lifecycleStage', 'trial USER', choices)).toBe(a.trial.value);
     expect(coerceFieldValue('contact', 'lifecycleStage', a.trial.value, choices)).toBe(a.trial.value);
