@@ -180,6 +180,20 @@ for (const width of [1280, 390]) {
       expect(jids).toEqual(expect.arrayContaining([`${one}@s.whatsapp.net`, `${two}@s.whatsapp.net`]));
       expect(JSON.parse(String(out.meta)).mentions).toEqual(['all']);
       await expect(page.locator('.gr-msg', { hasText: 'Mañana a las 9 @all' })).toBeVisible();
+
+      // Escrita a mano, la otra palabra también menciona a todos con la pantalla en inglés, como en el envío a
+      // varios chats (lib/wa-mention-all.ts hasMentionAllToken): "@todos" se pinta y sale con la marca.
+      await input.pressSequentially('@todos');
+      await expect(pop).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(pop).toBeHidden();
+      await input.pressSequentially(', listo');
+      await expect(page.locator('.wa-input-mirror .wa-input-mention')).toHaveText('@todos');
+      const sentAgain = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/groups\/chats\/[^/]+\/messages$/.test(r.url()));
+      await page.keyboard.press('Enter');
+      const again = (await sentAgain).postDataJSON() as { body: string; mentions?: string[] };
+      expect(again.body).toBe('@todos, listo');
+      expect(again.mentions).toEqual(['all']);
       await noSideScroll(page);
       expect(errors).toEqual([]);
     });

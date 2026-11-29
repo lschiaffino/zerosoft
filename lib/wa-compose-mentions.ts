@@ -79,7 +79,10 @@ export function waMentionables(participants: ReadonlyArray<WaParticipant>, picke
     // tomadas por personas, no se ofrece (mencionaría a una persona en vez de al grupo).
     const taken = new Set(out.map((p) => (p.name ?? '').toLowerCase()));
     const word = [all, ...MENTION_ALL_WORDS].find((w) => !taken.has(w.toLowerCase()));
-    if (word) out.push({ id: MENTION_ALL, name: word, email: taken.has(MENTION_ALL) ? word : MENTION_ALL });
+    // La otra palabra también lo menciona (escrita a mano), en cualquier idioma, como en el envío a varios chats
+    // (hasMentionAllToken): "@todos" con la pantalla en inglés, "@all" en español. Si es el nombre de alguien, no.
+    const other = MENTION_ALL_WORDS.find((w) => w !== word?.toLowerCase() && !taken.has(w));
+    if (word) out.push({ id: MENTION_ALL, name: word, email: other ?? word });
   }
   return out;
 }

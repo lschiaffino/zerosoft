@@ -91,10 +91,35 @@ describe('@all: el campo', () => {
     expect(serializeWaMentions('@ALL atención', people)).toEqual({ body: '@ALL atención', mentions: [MENTION_ALL] });
     // Dentro de otra palabra o de un email no menciona.
     expect(serializeWaMentions('info@all.com y @allanamos y @todosmal', people)).toEqual({ body: 'info@all.com y @allanamos y @todosmal', mentions: [] });
-    // En inglés, solo "@all".
+    // Con la pantalla en inglés, "@todos" escrito a mano también (como en el envío a varios chats); el campo escribe "@all".
     const en = waMentionables(members, undefined, 'all');
-    expect(serializeWaMentions('@todos no, @all sí', en)).toEqual({ body: '@todos no, @all sí', mentions: [MENTION_ALL] });
+    expect(en.find((p) => p.id === MENTION_ALL)?.name).toBe('all');
+    expect(serializeWaMentions('@todos y @all', en)).toEqual({ body: '@todos y @all', mentions: [MENTION_ALL] });
     expect(waMentionHits('ping @all', en).map((h) => h.id)).toEqual([MENTION_ALL]);
+    expect(waMentionHits('ping @Todos', en).map((h) => h.id)).toEqual([MENTION_ALL]);
+  });
+
+  it('el chat y el envío a varios chats reconocen lo mismo, en cada idioma', () => {
+    const texts = [
+      '@all', '@todos', 'Hola @Todos!', '@ALL atención', '¡@todos!', '(@all)', '\n@todos, mañana', 'ok👋@all', 'fin @todos.',
+      'a@all.com', 'x.@all', '_@all', '@@all', 'x@@all', '@allá', '@allison', '@todosmal', '@all_', '@all@x', '@all1',
+      '@all-hands', '@todos\u2011equipo', '@todos - mañana', '@all\u2010 sí',
+      // Mayúsculas que cambian de largo o se pliegan distinto: tienen que dar lo mismo en los dos.
+      'İ @all', 'İstanbul @todos', '@todoſ', '@aLL',
+      // Letras de dos mitades (fuera del plano básico): siguen siendo letras de un lado y del otro.
+      '@all\u{1D400}', '\u{1D400}@all', '@todos-\u{1D400}', '\u{1F44B}@all',
+    ];
+    for (const locale of ['en', 'es', 'pt']) {
+      const people = waMentionables(members, undefined, mentionAllWord(locale));
+      for (const t of texts) {
+        const chat = serializeWaMentions(t, people).mentions.includes(MENTION_ALL);
+        expect({ locale, t, chat }).toEqual({ locale, t, chat: hasMentionAllToken(t) });
+      }
+    }
+    expect(hasMentionAllToken('@todoſ')).toBe(false);
+    expect(hasMentionAllToken('İ @all')).toBe(true);
+    // Sacar la palabra de un 1:1 saca solo lo que menciona.
+    expect(dropMentionAllToken('@all hola @todoſ')).toBe('hola @todoſ');
   });
 
   it('un programado guarda "todos" y vuelve a mencionar a todos al salir', () => {

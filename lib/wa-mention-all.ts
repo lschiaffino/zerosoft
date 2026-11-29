@@ -13,7 +13,7 @@
 /** El id de "todos" en la lista de menciones de un mensaje. */
 export const MENTION_ALL = 'all';
 
-/** Las palabras que mencionan a todos: "all" en cualquier idioma y la del idioma. */
+/** Las palabras que mencionan a todos, en cualquier idioma: "all" y "todos" (el campo y el envío a varios chats aceptan las dos). */
 export const MENTION_ALL_WORDS = ['all', 'todos'] as const;
 
 /** La palabra que escribe el campo al elegir "todos" en la lista. */
@@ -25,7 +25,10 @@ export function mentionAllWord(locale: string | null | undefined): string {
 }
 
 // Palabra entera: ni "@allison" ni "@all-hands" ("-" seguido de una letra o un número sigue siendo la misma palabra).
-const TOKEN = /(^|[^\p{L}\p{N}_.@])@(all|todos)(?![\p{L}\p{N}_@]|[-\u2010\u2011][\p{L}\p{N}])/iu;
+// Los mismos bordes que el campo (lib/crm-mentions.ts boundaryBefore/boundaryAfter), así el envío a varios chats y el
+// chat reconocen lo mismo (tests/unit/wa-mention-all.test.ts los compara). Mayúsculas letra por letra, sin la bandera
+// `i`: con `iu` "ſ" (s larga) o "K" (Kelvin) contarían como "s" o "k", y el campo no los toma.
+const TOKEN = /(^|[^\p{L}\p{N}_.@])@([aA][lL][lL]|[tT][oO][dD][oO][sS])(?![\p{L}\p{N}_@]|[-\u2010\u2011][\p{L}\p{N}])/u;
 
 /** El texto tiene "@all" o "@todos" como palabra (no dentro de un email ni de otra palabra). */
 export function hasMentionAllToken(text: string): boolean {
@@ -39,7 +42,7 @@ export function hasMentionAllToken(text: string): boolean {
 export function dropMentionAllToken(text: string): string {
   if (!hasMentionAllToken(text)) return text;
   // La palabra con la puntuación que la sigue ("@todos, …", "@all: …"), para sacarla entera al principio de un renglón.
-  const all = new RegExp(`${TOKEN.source}([ \\t]*[,:;])?`, 'giu');
+  const all = new RegExp(`${TOKEN.source}([ \\t]*[,:;])?`, 'gu');
   const out = text.replace(all, (whole: string, before: string, _w: string, punct: string | undefined, at: number, src: string) => {
     // Al principio del texto o de un renglón: sin la palabra ni su puntuación ("@todos, mañana" → "mañana").
     if (before === '' || before === '\n') return before;
