@@ -156,6 +156,14 @@ export interface CrmContactRow {
   website: string;
   city: string;
   country: string;
+  /** Propiedades de fábrica de HubSpot (lib/crm-contact-props.ts): '' = sin valor. */
+  mobile_phone?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  /** Zona horaria IANA (America/Argentina/Buenos_Aires) o ''. */
+  time_zone?: string;
+  linkedin_url?: string;
   lifecycle_stage: string;
   lead_status: string;
   source: string;

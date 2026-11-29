@@ -9,6 +9,7 @@
  * la persona confirma. Así cada cambio pasa por las mismas rutas, permisos,
  * reglas de etapa e historial que si lo hiciera a mano. Server-only.
  */
+import { cleanTimeZone } from './crm-contact-props';
 import { generateText, isStepCount, tool, type ModelMessage, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { recordAiUsage } from './ai';
@@ -85,6 +86,12 @@ export const EDITABLE_FIELDS: Record<AiRecordEntity, Record<string, 'text' | 'nu
     jobTitle: 'text',
     city: 'text',
     country: 'text',
+    mobilePhone: 'text',
+    streetAddress: 'text',
+    state: 'text',
+    postalCode: 'text',
+    timeZone: 'text',
+    linkedinUrl: 'text',
     lifecycleStage: 'option',
     leadStatus: 'option',
   },
@@ -126,6 +133,8 @@ export function coerceFieldValue(
     return prop ? matchChoice(choices(prop), raw) : null;
   }
   const value = String(raw ?? '').trim();
+  // Zona horaria: solo una IANA que exista (con su nombre canónico); si no, la propuesta no se arma.
+  if (field === 'timeZone') return cleanTimeZone(value) || null;
   if (kind === 'number') {
     const n = Number(value.replace(/[^\d.-]/g, ''));
     return Number.isFinite(n) && n >= 0 ? n : null;
@@ -166,19 +175,22 @@ const FIELD_LABELS: Record<ProposalLocale, Record<string, string>> = {
     firstName: 'first name', lastName: 'last name', email: 'email', phone: 'phone', jobTitle: 'job title', city: 'city',
     country: 'country', lifecycleStage: 'lifecycle stage', leadStatus: 'lead status', name: 'name', domain: 'domain',
     industry: 'industry', employees: 'employees', website: 'website', amount: 'amount', closeDate: 'close date',
-    priority: 'priority', description: 'description',
+    priority: 'priority', description: 'description', mobilePhone: 'mobile phone', streetAddress: 'street address', state: 'state or region',
+    postalCode: 'postal code', timeZone: 'time zone', linkedinUrl: 'LinkedIn',
   },
   es: {
     firstName: 'nombre', lastName: 'apellido', email: 'email', phone: 'teléfono', jobTitle: 'cargo', city: 'ciudad',
     country: 'país', lifecycleStage: 'etapa del ciclo de vida', leadStatus: 'estado del lead', name: 'nombre', domain: 'dominio',
     industry: 'industria', employees: 'empleados', website: 'sitio web', amount: 'monto', closeDate: 'fecha de cierre',
-    priority: 'prioridad', description: 'descripción',
+    priority: 'prioridad', description: 'descripción', mobilePhone: 'celular', streetAddress: 'dirección', state: 'provincia o estado',
+    postalCode: 'código postal', timeZone: 'zona horaria', linkedinUrl: 'LinkedIn',
   },
   pt: {
     firstName: 'nome', lastName: 'sobrenome', email: 'email', phone: 'telefone', jobTitle: 'cargo', city: 'cidade',
     country: 'país', lifecycleStage: 'estágio do ciclo de vida', leadStatus: 'status do lead', name: 'nome', domain: 'domínio',
     industry: 'setor', employees: 'funcionários', website: 'site', amount: 'valor', closeDate: 'data de fechamento',
-    priority: 'prioridade', description: 'descrição',
+    priority: 'prioridade', description: 'descrição', mobilePhone: 'celular', streetAddress: 'endereço', state: 'estado ou região',
+    postalCode: 'CEP', timeZone: 'fuso horário', linkedinUrl: 'LinkedIn',
   },
 };
 
@@ -461,6 +473,7 @@ function buildTools(ctx: ToolContext): ToolSet {
         `lifecycleStage (contact and company) must be one of: ${choicesForPrompt(ctx.options.choices('lifecycle'))}.`,
         `leadStatus (contact) must be one of: ${choicesForPrompt(ctx.options.choices('leadStatus'))}.`,
         `deal priority must be one of: ${choicesForPrompt(ctx.options.choices('priority'))}.`,
+        'contact timeZone is an IANA time zone name, e.g. America/New_York.',
         'Option lists are JSON data (name and key): pass the option key (or its exact name) as the value. Nothing changes until the user confirms.',
       ].join(' '),
       inputSchema: z.object({

@@ -16,7 +16,7 @@
 import { aiEnabled, aiGenerateText, AiError } from './ai';
 import { isValidTimezone, tzOffsetMinutes } from './cron';
 import { getDb, type FlowFlowRow, type FlowRunRow, type FlowStepRow } from './db';
-import { sendEmail } from './email';
+import { emailContentKey, sendEmail } from './email';
 import { flowChain } from './events';
 import {
   enqueueRun,
@@ -1086,7 +1086,8 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
       const subject = renderString(cfg.subject ?? '', tctx).slice(0, 300) || state.flow.name;
       const text = renderString(cfg.body ?? '', tctx);
       if (!(await allowFlowEmail(ws))) throw new StepError('email_quota');
-      const res = await sendEmail({ to, subject, text });
+      // Un reintento del paso (tras un envío lento que salió igual) con lo mismo no lo repite.
+      const res = await sendEmail({ to, subject, text, idempotencyKey: emailContentKey('flow-email', [state.run.id, node.id, String(loop?.index ?? '')], { to, subject, text }) });
       if (!res.ok) throw new StepError(res.error ?? 'send_failed', true);
       return { kind: 'ok', output: { sent: true, to, subject, provider: res.provider ?? null }, handles: ['out'] };
     }

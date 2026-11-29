@@ -3,9 +3,9 @@
  * con cada firma de tabla o ficha, `labels`: la firma de los nombres propios de
  * las propiedades de fábrica y de las opciones del workspace; `{ settings:
  * true }` trae solo eso (páginas sin tabla ni ficha en vivo). Cambia cuando un
- * admin renombra, igual para todos los del workspace (lo que ya leen en Ajustes
- * › Datos), y nunca por lo de otro workspace. Accesos: anónimo, otro
- * workspace, member sin acceso a un registro, member con un campo oculto,
+ * admin renombra (lo que ya leen en Ajustes › Datos, más las propiedades
+ * propias que cada uno ve) y nunca por lo de otro workspace. Accesos: anónimo,
+ * otro workspace, member sin acceso a un registro, member con un campo oculto,
  * owner. Datos inventados.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,18 +85,24 @@ describe('nombres en vivo: /api/crm/live', () => {
     session.user = asOwner(w.owner);
     const owner = (await live({ settings: true })).labels;
     session.user = asMember(w.owner, w.member);
-    expect((await live({ settings: true })).labels).toBe(owner);
+    // La firma incluye las propiedades propias que cada uno ve (C8): el owner ve la oculta, el member no.
+    const member = (await live({ settings: true })).labels;
+    expect(member).not.toBe(owner);
+    // Un nombre propio sí lo ven los dos: mueve las dos firmas.
+    await setPropertyLabel(ws, 'deals', 'priority', 'Urgency');
+    const memberRenamed = (await live({ settings: true })).labels;
+    expect(memberRenamed).not.toBe(member);
     // La ficha que no ve: 404 como siempre, sin firma de nada.
     const hidden = await post({ record: { kind: 'contact', id: theirs.id } });
     expect(hidden.status).toBe(404);
     expect(await hidden.json()).not.toHaveProperty('labels');
 
     // Otro workspace renombra: la de este no se mueve.
-    await setPropertyLabel(w.stranger.id, 'deals', 'priority', 'Urgency');
+    await setPropertyLabel(w.stranger.id, 'deals', 'source', 'Channel');
     await updateOption(w.stranger.id, 'lifecycle', 'lead', { label: 'Prospect' });
-    expect((await live({ settings: true })).labels).toBe(owner);
+    expect((await live({ settings: true })).labels).toBe(memberRenamed);
     session.user = asOwner(w.stranger);
-    expect((await live({ settings: true })).labels).not.toBe(owner);
+    expect((await live({ settings: true })).labels).not.toBe(memberRenamed);
   });
 });
 

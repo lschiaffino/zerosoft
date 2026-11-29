@@ -16,6 +16,7 @@ import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
+import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -60,6 +61,10 @@ const Composer = forwardRef<
   const saved = useRef(thread.draft);
   const email = thread.channel === 'gmail';
   const undoMs = undoSendMs(useChatDisplay().undoSend);
+  // Correo: los archivos a adjuntar (components/inbox/EmailAttachments.tsx).
+  const att = useEmailAttachments(onError);
+  const canSend = (text.trim() !== '' || (email && att.payload.length > 0)) && !att.uploading && !att.failed;
+
 
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
@@ -91,7 +96,8 @@ const Composer = forwardRef<
 
   const send = useCallback(async () => {
     const body = text.trim();
-    if (!body || busy || disabled || paused) return;
+    const attachments = email ? att.payload : [];
+    if ((!body && !attachments.length) || att.uploading || att.failed || busy || disabled || paused) return;
     setBusy('send');
     draft.sending();
     // Deshacer envío (Ajustes › Visualización): el correo espera con el texto en el campo; deshecho, queda como estaba.
@@ -101,7 +107,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body } });
+    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}) } });
     setBusy('');
     if (!r.ok) {
       draft.failed(text);
@@ -109,10 +115,11 @@ const Composer = forwardRef<
       return;
     }
     setText('');
+    att.clear();
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -252,8 +259,10 @@ const Composer = forwardRef<
           }
         }}
       />
+      {email && <AttachmentList state={att} disabled={busy !== ''} />}
       <div className="ib-composer-bar">
         <div className="ib-composer-tools">
+          {email && <AttachButton state={att} disabled={disabled || busy !== ''} />}
           <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} disabled={disabled} />
           <button
             type="button"
@@ -296,10 +305,10 @@ const Composer = forwardRef<
           </button>
         </div>
         <div className="ib-composer-send">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== ''} onClick={() => onSendLater(text.trim())}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0} onClick={() => onSendLater(text.trim())}>
             {t('later')}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !text.trim() || busy !== ''} onClick={() => void send()}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !canSend || busy !== ''} onClick={() => void send()}>
             {busy === 'send' ? t('sending') : t('send')}
           </button>
         </div>
