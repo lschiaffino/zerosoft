@@ -383,10 +383,11 @@ describe('People con la base', () => {
   it('un manager solo aprueba a sus reportes, y aprobar baja el saldo y bloquea Cal', async () => {
     const carla = await ctxOf(w, w.users.carla);
     const vacation = (await listPolicies(w.owner)).find((p) => p.kind === 'vacation')!;
-    // Un lunes a miércoles futuro sin feriados de AR: 3 días hábiles. El saldo se mira el día anterior: a fin
-    // de año el lunes cae en el año siguiente, con su propio saldo (y el pedido sigue siendo futuro).
+    // Un lunes a miércoles futuro sin feriados de AR: 3 días hábiles.
     const mon = futureMonday();
-    const asOf = addDays(mon, -1);
+    // Cerca de fin de año ese lunes cae en el año que viene, y lo de otro año sale del saldo de ese año: el saldo se
+    // mira desde el 1 de enero del año del pedido (o desde hoy, si es este año).
+    const asOf = mon.slice(0, 4) > new Date().toISOString().slice(0, 4) ? `${mon.slice(0, 4)}-01-01` : undefined;
     const before = (await balancesFor(carla, ids.carla, asOf)).find((b) => b.policy.id === vacation.id)!.balance.available;
     const req = await createRequest(carla, { policyId: vacation.id, startDate: mon, endDate: addDays(mon, 2) });
     expect(req.days).toBe(3);
