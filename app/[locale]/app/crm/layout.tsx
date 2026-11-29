@@ -4,6 +4,7 @@ import ClientMessages from '@/components/i18n/ClientMessages';
 import CrmObjectsBranch from '@/components/crm/CrmObjectsBranch';
 import OfflineSync from '@/components/crm/OfflineSync';
 import CallDock from '@/components/crm/CallDock';
+import CrmSettingsLive from '@/components/crm/CrmSettingsLive';
 import '@/styles/crm.css';
 import '@/styles/import-shared.css';
 import '@/styles/crm-records.css';
@@ -49,6 +50,7 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
         <CrmAssistant />
       </CrmViewerProvider>
       <CallDock />
+      {user && <CrmSettingsLive />}
     </ClientMessages>
   );
 }
