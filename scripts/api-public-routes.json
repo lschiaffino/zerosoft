@@ -36,6 +36,7 @@
   "app/api/cron/send-render/route.ts": "cron: CRON_SECRET",
   "app/api/cron/tick/route.ts": "cron: CRON_SECRET",
   "app/api/daily-brief/unsubscribe/route.ts": "share link: unguessable token",
+  "app/api/track-updates-email/unsubscribe/route.ts": "Track updates summary email one-click unsubscribe (RFC 8058): authenticated by a signed token in the link (lib/track-updates-email-unsub.ts), only turns that email off; rate-limited on invalid tokens",
   "app/api/desktop/download/route.ts": "public by design",
   "app/api/desktop/token/route.ts": "auth / OAuth endpoint",
   "app/api/desktop/update/latest-mac.yml/route.ts": "public by design",
