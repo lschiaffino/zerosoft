@@ -180,6 +180,37 @@ describe('quién programa y para quién', () => {
     expect((await del(owner(s), forFriend.id)).status).toBe(204);
     expect(await rows(owner(s))).toEqual([]);
   });
+
+  it('cambiar un envío: cuándo sale, a quién y la nota; con las mismas reglas que el alta', async () => {
+    const s = await setup('sched-edit');
+    const d = await makeDashboard(s, 'everyone');
+    const forFriend = await json<{ id: string }>(await schedule(owner(s), { dashboardId: d.id, recipients: [s.ws, s.w.friend.id] }));
+    const own = await json<{ id: string }>(await schedule(member(s), { dashboardId: d.id, recipients: [s.w.member.id] }));
+    const patch = (u: SessionUser | null, id: string, body: Record<string, unknown>) =>
+      as(u, () => schedRoute.PATCH(send('PATCH', { frequency: 'daily', hour: 8, timezone: 'UTC', ...body }, `http://x?id=${id}`)));
+
+    const res = await patch(owner(s), forFriend.id, { frequency: 'monthly', monthday: 15, hour: 9, recipients: [s.w.friend.id], note: 'Hi' });
+    expect(res.status).toBe(200);
+    const row = await json<{ frequency: string; monthday: number; hour: number; note: string; nextRunAt: string; recipients: Array<{ id: string }> }>(res);
+    expect(row).toMatchObject({ frequency: 'monthly', monthday: 15, hour: 9, note: 'Hi' });
+    expect(row.recipients.map((p) => p.id)).toEqual([s.w.friend.id]);
+    expect(new Date(row.nextRunAt).getUTCDate()).toBe(15);
+    expect(new Date(row.nextRunAt).getUTCHours()).toBe(9);
+
+    // Sin sesión 401; otro workspace 404; quien lo recibe pero no lo creó 403; id que no existe 404.
+    expect((await patch(null, forFriend.id, { recipients: [s.ws] })).status).toBe(401);
+    expect((await patch(asOwner(s.w.stranger), forFriend.id, { recipients: [s.w.stranger.id] })).status).toBe(404);
+    expect((await patch(friend(s), forFriend.id, { recipients: [s.w.friend.id] })).status).toBe(403);
+    expect((await patch(owner(s), 'nope', { recipients: [s.ws] })).status).toBe(404);
+    // Sin destinatarios o con una zona inválida, 400.
+    expect((await patch(owner(s), forFriend.id, { recipients: [] })).status).toBe(400);
+    expect((await patch(owner(s), forFriend.id, { recipients: [s.ws], timezone: 'Not/AZone' })).status).toBe(400);
+
+    // Quien solo mira cambia el suyo, pero sigue siendo solo para sí.
+    await as(owner(s), () => dashRoute.PATCH(send('PATCH', { access: 'view' }), ctx(d.id)));
+    expect((await patch(member(s), own.id, { recipients: [s.w.member.id, s.w.friend.id] })).status).toBe(403);
+    expect((await patch(member(s), own.id, { frequency: 'weekly', weekday: 5, recipients: [s.w.member.id] })).status).toBe(200);
+  });
 });
 
 describe('el envío', () => {

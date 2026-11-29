@@ -521,6 +521,15 @@ dialog.ui-drawer.cdb-library { width: min(560px, 100vw); }
 .cdb-email-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; overflow-wrap: anywhere; }
 .cdb-email-when { font-size: 0.875rem; font-weight: 600; }
 .cdb-email-warn { color: var(--bad-ink); }
+.cdb-email-acts { display: flex; gap: 6px; flex-shrink: 0; }
+/* El que se está cambiando: una marca a la izquierda, sin mover el texto. */
+.cdb-email-row[aria-current='true'] { box-shadow: inset 2px 0 0 var(--accent); padding-left: 10px; }
+.cdb-email-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.cdb-email-head > h3 { margin: 0; }
+@media (max-width: 480px) {
+  .cdb-email-row { flex-wrap: wrap; }
+  .cdb-email-acts { width: 100%; }
+}
 .cdb-email-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .cdb-email-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-1); }
 .cdb-email-people li + li { border-top: 1px solid var(--line); }
