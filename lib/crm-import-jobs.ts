@@ -785,7 +785,6 @@ function inEnum<T extends string>(list: readonly T[], v: string): T | null {
   return (list as readonly string[]).includes(v) ? (v as T) : null;
 }
 
-/** Columna = valor solo para lo que vino con dato (re-import: lo ajeno manda, lo vacío no pisa). */
 /**
  * Zona horaria de un contacto de otro CRM: IANA con su nombre canónico. HubSpot
  * la manda como "america_slash_argentina_slash_buenos_aires". Una que no existe
@@ -800,6 +799,7 @@ function importTimeZone(ctx: WriteCtx, src: SrcContact): string {
   return '';
 }
 
+/** Columna = valor solo para lo que vino con dato (re-import: lo ajeno manda, lo vacío no pisa). */
 function nonEmpty(cols: Array<[string, string | number | null]>): Array<[string, string | number | null]> {
   return cols.filter(([, v]) => v !== '' && v !== null && v !== undefined);
 }

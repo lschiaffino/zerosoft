@@ -71,6 +71,9 @@ export function normHeader(h: string): string {
   return h.toLowerCase().trim().replace(/[^a-z0-9]/g, '');
 }
 
+/** Propiedades de fábrica de contacto nuevas (C8): una propia con el mismo nombre gana el auto-mapeo. */
+const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl']);
+
 /** Aliases normalizados (lower, sin nada que no sea [a-z0-9]) → campo destino. */
 const ALIASES: Record<string, string> = {
   firstname: 'firstName',
@@ -310,7 +313,11 @@ export function guessMapping(
     const norm = normHeader(h);
     const entityHit = ENTITY_ALIASES[entity][norm];
     const generic = ALIASES[norm];
+    // Propiedades de contacto que antes había que crear como propias (LinkedIn, Zip, State…): si el
+    // workspace ya tiene una propia con ese nombre exacto, la columna sigue yendo a esa.
+    const ownFirst = generic && NEW_BUILTINS.has(generic) ? custom.get(norm) : undefined;
     const hit =
+      ownFirst ||
       (entityHit && valid.has(entityHit) ? entityHit : '') ||
       (generic && valid.has(generic) ? generic : '') ||
       custom.get(norm) ||

@@ -9,6 +9,7 @@
  * la persona confirma. Así cada cambio pasa por las mismas rutas, permisos,
  * reglas de etapa e historial que si lo hiciera a mano. Server-only.
  */
+import { cleanTimeZone } from './crm-contact-props';
 import { generateText, isStepCount, tool, type ModelMessage, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { recordAiUsage } from './ai';
@@ -132,6 +133,8 @@ export function coerceFieldValue(
     return prop ? matchChoice(choices(prop), raw) : null;
   }
   const value = String(raw ?? '').trim();
+  // Zona horaria: solo una IANA que exista (con su nombre canónico); si no, la propuesta no se arma.
+  if (field === 'timeZone') return cleanTimeZone(value) || null;
   if (kind === 'number') {
     const n = Number(value.replace(/[^\d.-]/g, ''));
     return Number.isFinite(n) && n >= 0 ? n : null;
@@ -470,6 +473,7 @@ function buildTools(ctx: ToolContext): ToolSet {
         `lifecycleStage (contact and company) must be one of: ${choicesForPrompt(ctx.options.choices('lifecycle'))}.`,
         `leadStatus (contact) must be one of: ${choicesForPrompt(ctx.options.choices('leadStatus'))}.`,
         `deal priority must be one of: ${choicesForPrompt(ctx.options.choices('priority'))}.`,
+        'contact timeZone is an IANA time zone name, e.g. America/New_York.',
         'Option lists are JSON data (name and key): pass the option key (or its exact name) as the value. Nothing changes until the user confirms.',
       ].join(' '),
       inputSchema: z.object({

@@ -613,6 +613,8 @@ export async function importContacts(
       row.leadStatus = rowOption(optionSets, 'leadStatus', row.leadStatus, rowNo, result.errors);
       row.source = rowSource(optionSets, row.source, rowNo, result.errors);
       row.timeZone = rowTimeZone(row.timeZone, rowNo, result.errors);
+      // Sin teléfono, el celular también va al teléfono (las llamadas y el match de Inbox y Lines usan ese).
+      if (!row.phone?.trim() && row.mobilePhone?.trim()) row.phone = row.mobilePhone;
       // Valor único repetido: la fila se saltea antes de crear su empresa.
       const taken = await catchUnique(assertUniqueCustom(userId, 'contacts', existing?.id ?? null, customVals, {}, tdb));
       if (taken instanceof CrmUniqueValueError) {

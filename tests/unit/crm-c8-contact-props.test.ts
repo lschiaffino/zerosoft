@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createContact, mergeContacts, updateContact } from '@/lib/crm';
 import { buildRecordContext } from '@/lib/crm-ai';
+import { coerceFieldValue } from '@/lib/crm-ai-assistant';
 import { CrmRefError } from '@/lib/crm-refs';
 import { cleanSourceTimeZone, cleanTimeZone, timeZoneOptions } from '@/lib/crm-contact-props';
 import { importContacts } from '@/lib/crm-import';
@@ -47,6 +48,14 @@ describe('propiedades de contacto: zona horaria (puro)', () => {
     expect(cleanTimeZone('Mars/Base')).toBeNull();
     expect(cleanSourceTimeZone('america_slash_new_york')).toBe('America/New_York');
     expect(cleanSourceTimeZone('nowhere_slash_land')).toBeNull();
+    // Como la muestra el selector, sin desfases sueltos; UTC está en la lista.
+    expect(cleanTimeZone('America/New York')).toBe('America/New_York');
+    expect(cleanTimeZone('+03:00')).toBeNull();
+    expect(cleanTimeZone('america_slash_new_york')).toBe('America/New_York');
+    expect(timeZoneOptions('').some((o) => o.value === 'UTC')).toBe(true);
+    // El asistente de IA solo propone una zona que existe.
+    expect(coerceFieldValue('contact', 'timeZone', 'america/new_york')).toBe('America/New_York');
+    expect(coerceFieldValue('contact', 'timeZone', 'Eastern Time')).toBeNull();
     const opts = timeZoneOptions('Custom/Zone');
     expect(opts[0]).toEqual({ value: '', label: '—' });
     expect(opts.some((o) => o.value === 'Custom/Zone')).toBe(true);
@@ -115,6 +124,18 @@ describe('propiedades de contacto: import, merge, formularios e IA', () => {
     expect(res.errors.some((e) => e.includes('time zone') && e.includes('Mars/Base'))).toBe(true);
     const row = (await getDb().prepare('SELECT mobile_phone, state, time_zone FROM crm_contacts WHERE user_id = ? AND email = ?').get(ws, email)) as Record<string, string>;
     expect(row).toEqual({ mobile_phone: PROPS.mobilePhone, state: 'Buenos Aires', time_zone: '' });
+
+    // Solo celular: también va al teléfono (llamadas y match de Inbox y Lines); con teléfono, no se pisa.
+    const onlyMobile = `mob-${uid()}@example.test`;
+    const both = `both-${uid()}@example.test`;
+    await importContacts(ws, [{ email: onlyMobile, mobilePhone: '+54 11 3333 0000' }, { email: both, phone: '+54 11 2222 0000', mobilePhone: '+54 11 3333 1111' }], 'skip');
+    const phones = (await getDb().prepare('SELECT email, phone, mobile_phone FROM crm_contacts WHERE user_id = ? AND email IN (?, ?)').all(ws, onlyMobile, both)) as Array<Record<string, string>>;
+    expect(phones.find((p) => p.email === onlyMobile)).toMatchObject({ phone: '+54 11 3333 0000', mobile_phone: '+54 11 3333 0000' });
+    expect(phones.find((p) => p.email === both)).toMatchObject({ phone: '+54 11 2222 0000', mobile_phone: '+54 11 3333 1111' });
+  });
+
+  it('import CSV: si el workspace ya tiene una propiedad propia con ese nombre, la columna sigue yendo a esa', () => {
+    expect(guessMapping(['LinkedIn', 'Zip', 'Mobile'], 'contacts', [{ name: 'linkedin', label: 'LinkedIn' }])).toEqual(['custom.linkedin', 'postalCode', 'mobilePhone']);
   });
 
   it('merge: el que queda completa lo que le falta con el otro', async () => {
