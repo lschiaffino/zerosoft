@@ -69,7 +69,7 @@ async function dmRows(userId: string) {
 }
 
 test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1280 y 390)', async ({ request, browser, baseURL }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(600_000);
   // El admin conecta el Slack (falso) del workspace.
   const install = await request.get('/api/track/slack/install', { maxRedirects: 0 });
   expect(install.status(), await install.text()).toBeGreaterThanOrEqual(300);
@@ -78,6 +78,7 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
   const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Slack DM ${uid()}` } }));
   const email = `slackdm-${uid()}@example.test`;
   const person = await joinAs(request, browser, baseURL!, email);
+  const contexts = [person.ctx];
   try {
     const p = await person.ctx.newPage();
     await p.setViewportSize({ width: 1280, height: 800 });
@@ -106,6 +107,18 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     expect(JSON.parse(String(prefs?.slack_types))).toEqual(['assigned', 'mentions']);
     await noHorizontalScroll(p);
 
+    // 390 en un teléfono (tacto), antes del cron: cambiar un tipo y guardar, sin scroll lateral, áreas de 40 px y los cinco aspectos.
+    await p.close();
+    const phoneCtx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
+    await phoneCtx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
+    contexts.push(phoneCtx);
+    const p2 = await phoneCtx.newPage();
+    // Con next dev el servidor se puede reiniciar justo ahí (memoria): se vuelve a abrir.
+    await expect(async () => {
+      await p2.goto('/en/app/track/settings?tab=notifications', { waitUntil: 'networkidle' });
+    }).toPass({ timeout: 120_000 });
+    await runPhone(p2);
+
     // El demo le asigna un issue y después comenta (el comentario no lo eligió).
     const issue = await ok<{ id: string }>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: `Slack DM ${uid()}`, assigneeId: person.id } }));
     await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: 'Looking into it' } }));
@@ -116,7 +129,8 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     await expect
       .poll(
         async () => {
-          await request.get('/api/cron/minute', { headers: CRON, timeout: 150_000 });
+          // Con next dev, compilar el cron puede reiniciar el servidor: ese pedido se corta y se vuelve a pedir.
+          await request.get('/api/cron/minute', { headers: CRON, timeout: 150_000 }).catch(() => null);
           return (await dmRows(person.id)).filter((r) => r.status === 'sent').length;
         },
         { timeout: 300_000, intervals: [3_000, 5_000, 5_000] },
@@ -128,10 +142,26 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     const comments = await sql("SELECT id FROM notifications WHERE user_id = ? AND type = 'comment' AND source_id = ?", [person.id, issue.id]);
     for (const c of comments) expect(rows.map((r) => r.notification_id)).not.toContain(c.id);
 
-    // 390: cambiar un tipo y guardar, sin scroll lateral, áreas de 40 px y los cinco aspectos.
-    await p.setViewportSize(PHONE);
-    await p.reload({ waitUntil: 'networkidle' });
-    await expect(section).toHaveAttribute('data-state', 'on');
+    // Apagar y desvincular (en el teléfono, recargado: con next dev el cron pudo reiniciar el servidor).
+    await expect(async () => {
+      await p2.reload({ waitUntil: 'networkidle' });
+      await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'on', { timeout: 10_000 });
+    }).toPass({ timeout: 120_000 });
+    const unlinked = p2.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'DELETE');
+    await p2.getByTestId('track-slack-dm-disconnect').click();
+    expect((await unlinked).status()).toBe(200);
+    await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'unlinked');
+    expect(await sql('SELECT 1 FROM track_slack_links WHERE user_id = ?', [person.id])).toHaveLength(0);
+  } finally {
+    for (const c of contexts) await c.close().catch(() => undefined);
+    await request.delete('/api/track/integrations/slack');
+    await sql("DELETE FROM team_members WHERE team_id IN (SELECT id FROM teams WHERE owner_id = 'demo') AND user_id = ?", [person.id]);
+    await sql("UPDATE team_invites SET status = 'revoked' WHERE email = ?", [email]);
+  }
+
+  async function runPhone(p: Page) {
+    const section = p.getByTestId('track-slack-dm');
+    await expect(section).toHaveAttribute('data-state', 'on', { timeout: 60_000 });
     await p.getByTestId('track-slack-dm-type-status').check();
     const saved390 = p.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'PUT');
     await section.locator('button[type="submit"]').click();
@@ -155,18 +185,6 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     }
     await p.evaluate(() => document.documentElement.removeAttribute('data-look'));
     await p.emulateMedia({ colorScheme: 'light' });
-
-    // Apagar y desvincular.
-    const unlinked = p.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'DELETE');
-    await p.getByTestId('track-slack-dm-disconnect').click();
-    expect((await unlinked).status()).toBe(200);
-    await expect(section).toHaveAttribute('data-state', 'unlinked');
-    expect(await sql('SELECT 1 FROM track_slack_links WHERE user_id = ?', [person.id])).toHaveLength(0);
-  } finally {
-    await person.ctx.close();
-    await request.delete('/api/track/integrations/slack');
-    await sql("DELETE FROM team_members WHERE team_id IN (SELECT id FROM teams WHERE owner_id = 'demo') AND user_id = ?", [person.id]);
-    await sql("UPDATE team_invites SET status = 'revoked' WHERE email = ?", [email]);
   }
 });
 
