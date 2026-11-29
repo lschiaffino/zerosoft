@@ -278,7 +278,7 @@ export async function slackCall(
 export async function listSlackChannels(workspaceId: string): Promise<Array<{ id: string; name: string; private: boolean }>> {
   const out = await slackCall(workspaceId, 'conversations.list', { types: 'public_channel,private_channel', exclude_archived: true, limit: 200 });
   const channels = (out.channels as Array<{ id: string; name: string; is_private?: boolean }> | undefined) ?? [];
-  return channels.map((c) => ({ id: c.id, name: c.name, private: c.is_private === true })).sort((a, b) => a.name.localeCompare(b.name));
+  return channels.map((c) => ({ id: c.id, name: c.name, private: c.is_private !== false })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // ---------- Canales por proyecto ----------

@@ -74,14 +74,17 @@ export async function POST(req: NextRequest) {
   if (!(await getSlackConnection(a.ws))) return trackError(409, 'slack_not_connected');
   // El canal tiene que ser uno de los que esta persona puede elegir (o el que el team ya tenía); el nombre sale de
   // Slack, no del pedido.
-  let channels: Array<{ id: string; name: string }>;
-  try {
-    channels = await channelsFor(a.ws, a.admin);
-  } catch {
-    return trackError(502, 'slack_error');
-  }
   const existing = (await listChannelSubs(a.ws, { forViewer: true })).find((s) => s.projectId === project.id && s.channelId === parsed.data.channelId);
-  const channel = channels.find((c) => c.id === parsed.data.channelId) ?? (existing ? { id: existing.channelId, name: existing.channelName } : null);
+  let channel: { id: string; name: string } | null = existing ? { id: existing.channelId, name: existing.channelName } : null;
+  if (!channel) {
+    let channels: Array<{ id: string; name: string }>;
+    try {
+      channels = await channelsFor(a.ws, a.admin);
+    } catch {
+      return trackError(502, 'slack_error');
+    }
+    channel = channels.find((c) => c.id === parsed.data.channelId) ?? null;
+  }
   if (!channel) return trackError(400, 'invalid_channel');
   await saveChannelSub(a.ws, { ...parsed.data, channelName: channel.name });
   await recordAudit({

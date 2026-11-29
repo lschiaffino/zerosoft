@@ -40,9 +40,10 @@ async function setup(label: string) {
   return { team, a, users: { admin: as(owner), lead: as(lead), dev: as(dev) } };
 }
 
-async function call(user: SessionUser | null, run: () => Promise<Response>): Promise<{ status: number; text: string }> {
+async function call(user: SessionUser | null, run: () => Promise<Response | undefined>): Promise<{ status: number; text: string }> {
   session.user = user;
   const res = user ? await runAsTrackViewer(realUserId(user), run, 'app') : await run();
+  if (!res) throw new Error('la ruta no respondió');
   return { status: res.status, text: await res.text() };
 }
 
