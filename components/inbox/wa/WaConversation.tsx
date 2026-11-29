@@ -335,6 +335,8 @@ const WaConversation = forwardRef<
   // Nombres de los participantes (para remitentes, menciones y "escribiendo").
   const names = useMemo(() => {
     const m = new Map<string, string>();
+    // Quienes solo se ven por su lid, por sus dígitos (así sale "@<lid>" en el texto): las menciones llevan su nombre.
+    for (const p of wa?.lidMembers ?? []) if (p.name) m.set(p.lid, p.name);
     for (const p of wa?.participants ?? []) if (p.name) m.set(p.phone, p.name);
     for (const msg of messages) if (!msg.fromMe && msg.senderHandle && msg.senderName && !m.has(msg.senderHandle)) m.set(msg.senderHandle, msg.senderName);
     if (wa?.myPhone) m.set(wa.myPhone, w('you'));
@@ -346,8 +348,15 @@ const WaConversation = forwardRef<
   // "@" en un grupo (el campo del chat y el pie de los archivos): los participantes, sin la cuenta misma.
   // Participantes internos (del equipo o de la empresa; lib/internal-contacts.ts): "Interno" al lado de su nombre.
   const internalPhones = useMemo(() => new Set((wa?.participants ?? []).filter((p) => p.internal).map((p) => p.phone)), [wa]);
+  // Quienes solo se ven por su lid (sin teléfono) también: se mencionan por su nombre y salen como "@<lid>" (lib/wa-lid-members.ts).
   const groupMentionables = useMemo(
-    () => (group ? (wa?.participants ?? []).filter((p) => !p.me).map((p) => ({ phone: p.phone, name: p.name, avatar: p.avatar })) : undefined),
+    () =>
+      group
+        ? [
+            ...(wa?.participants ?? []).filter((p) => !p.me).map((p) => ({ phone: p.phone, name: p.name, avatar: p.avatar })),
+            ...(wa?.lidMembers ?? []).map((p) => ({ phone: '', lid: p.lid, name: p.name, avatar: p.picture })),
+          ]
+        : undefined,
     [group, wa],
   );
   // "@all" (o "@todos"): todo el grupo. El WhatsApp de Inbox va por Evolution, que lo manda (lib/wa-mention-all.ts).
