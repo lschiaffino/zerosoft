@@ -603,7 +603,7 @@ export async function sharedContent(owner: string, threadId: string, kind: Share
     bodies = await resolveTextMentions(
       'inbox',
       rows.map((r, i) => ({ accountId: r.body.includes('@') ? thread.account_id : '', text: r.body, mentions: metas[i].mentions })),
-      { someone: () => someoneWord(owner) },
+      { someone: () => someoneWord(owner), phoneNames: (await import('../wa-lid-members')).inboxPhoneNames(owner) },
     ).catch(() => bodies);
   }
   return rows.map((r, i) => {

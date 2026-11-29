@@ -88,18 +88,35 @@ export async function resolveLidMembers(scope: LidMemberScope, lids: ReadonlyArr
   // Inbox: sin nombre en la libreta, el del chat 1:1 con su teléfono (como los participantes por teléfono).
   const unnamed = found.filter((m) => !m.name && m.twin);
   if (scope.app === 'inbox' && scope.ownerId && unnamed.length) {
-    const phones = [...new Set(unnamed.map((m) => m.twin))].slice(0, 500);
-    const dms = (await getDb()
-      .prepare(
-        `SELECT handle, title FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND kind = 'dm' AND removed_at IS NULL AND handle IN (${phones.map(() => '?').join(',')})`,
-      )
-      .all(scope.ownerId, scope.accountId, ...phones)
-      .catch(() => [])) as Array<{ handle: string; title: string }>;
-    const byPhone = new Map(dms.filter((d) => d.title && d.title !== d.handle).map((d) => [d.handle, lidMemberName(d.title)]));
+    const byPhone = await inboxDmNames(scope.ownerId, scope.accountId, unnamed.map((m) => m.twin)).catch(() => new Map<string, string>());
     for (const m of unnamed) m.name = byPhone.get(m.twin) ?? '';
   }
   return found
     .filter((m) => m.name)
     .map((m) => ({ lid: m.lid, name: m.name, ...(m.picture ? { picture: m.picture } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Inbox: el nombre del chat 1:1 de la cuenta con cada teléfono (sin los que son el número mismo ni los genéricos).
+ * Es el nombre que la burbuja le da a quien la libreta conoce sin nombre (por lid o por teléfono); la vista previa,
+ * los destacados, la búsqueda y el asistente usan el mismo (resolveTextMentions con `phoneNames`).
+ */
+export async function inboxDmNames(ownerId: string, accountId: string, phones: ReadonlyArray<string>): Promise<Map<string, string>> {
+  const list = [...new Set(phones.filter((p) => /^\d{5,20}$/.test(p)))].slice(0, 500);
+  const out = new Map<string, string>();
+  if (!ownerId || !accountId || !list.length) return out;
+  const rows = (await getDb()
+    .prepare(`SELECT handle, title FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND kind = 'dm' AND removed_at IS NULL AND handle IN (${list.map(() => '?').join(',')})`)
+    .all(ownerId, accountId, ...list)) as Array<{ handle: string; title: string }>;
+  for (const r of rows) {
+    const name = r.title && r.title !== r.handle ? lidMemberName(r.title) : '';
+    if (name && !out.has(r.handle)) out.set(r.handle, name);
+  }
+  return out;
+}
+
+/** `phoneNames` de resolveTextMentions para Inbox (lib/wa-contacts.ts): los nombres de los chats 1:1 de la dueña. */
+export function inboxPhoneNames(ownerId: string): (accountId: string, phones: string[]) => Promise<Map<string, string>> {
+  return (accountId, phones) => inboxDmNames(ownerId, accountId, phones);
 }

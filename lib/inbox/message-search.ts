@@ -251,7 +251,7 @@ export async function searchMessages(
     const texts = await resolveTextMentions(
       'inbox',
       hits.map((h, i) => ({ accountId: shown[i].channel === 'whatsapp' ? shown[i].account_id : '', text: h.snippet })),
-      { someone: () => someoneWord(owner) },
+      { someone: () => someoneWord(owner), phoneNames: (await import('../wa-lid-members')).inboxPhoneNames(owner) },
     ).catch(() => hits.map((h) => h.snippet));
     hits.forEach((h, i) => (h.snippet = texts[i]));
   }
