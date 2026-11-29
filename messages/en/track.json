@@ -1733,6 +1733,9 @@
       "dupRequests": "{count, plural, one {# customer request} other {# customer requests}} moved here",
       "dupLinks": "{count, plural, one {# link} other {# links}} moved here",
       "dupMergedHidden": "{user} marked an issue from another team as a duplicate of this issue",
+      "relationHidden": "{user} added a relation to an issue from another team",
+      "subissueAddedHidden": "{user} added a sub-issue from another team",
+      "subissueRemovedHidden": "{user} removed a sub-issue from another team",
       "releaseAdded": "{user} added this issue to release {to}",
       "releaseRemoved": "{user} removed this issue from release {from}",
       "releaseChange": "{user} moved this issue from release {from} to {to}"

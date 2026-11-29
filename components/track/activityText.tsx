@@ -184,6 +184,8 @@ export function describeActivity(
       if (meta.field === 'subissue') {
         const child = String(meta.child ?? '');
         const childId = String(meta.childId ?? '');
+        // Un sub-issue de un team que quien mira no ve llega sin identificador (lib/track-data listIssueActivities).
+        if (!child && !childId) return tt(meta.action === 'removed' ? 'subissueRemovedHidden' : 'subissueAddedHidden', { user: name });
         const link = childId ? (
           <Link href={`/app/track/issues/${childId}`} className="track-activity-link">
             {child}
@@ -247,6 +249,8 @@ export function describeActivity(
           </>
         );
       }
+      // Una relación con un issue de un team que quien mira no ve llega sin identificador (lib/track-data listIssueActivities).
+      if (!relatedIssueId) return tt('relationHidden', { user: name });
       return (
         <>
           {labels.relationAdded.replace('{user}', name)}{' '}
