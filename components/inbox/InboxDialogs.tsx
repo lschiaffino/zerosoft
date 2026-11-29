@@ -191,8 +191,9 @@ export function ComposeDialog({
   // Adjuntos del correo nuevo (los mismos que en el campo de respuesta).
   const att = useEmailAttachments((code) => setErr(te.has(code) ? te(code) : te('generic')));
   useEffect(() => {
+    // Cerrado sin mandar (o abierto de nuevo): lo subido para el correo anterior se borra (no lo que está saliendo).
+    att.discard();
     if (open) {
-      att.clear();
       setTo('');
       setSubject('');
       setBody('');
@@ -227,6 +228,7 @@ export function ComposeDialog({
   const submit = async () => {
     if (busy) return;
     setBusy(true);
+    if (channel === 'gmail') att.sendingStart(att.payload.map((a) => a.url));
     setErr('');
     const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', {
       method: 'POST',
@@ -237,9 +239,14 @@ export function ComposeDialog({
     });
     setBusy(false);
     if (!r.ok) {
+      att.sendingEnd();
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
       return;
     }
+    att.sendingEnd();
+    // Salió por correo: el servidor ya borró lo subido. Si salió por WhatsApp, lo adjuntado para el correo sobra.
+    if (channel === 'gmail') att.clear();
+    else att.discard();
     onCreated(r.data.thread);
   };
   return (
