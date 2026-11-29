@@ -8,7 +8,7 @@
  * (los tests lo mockean). En tests y demo (INBOX_FAKE=1) una cuenta falsa con
  * hilos de ejemplo y envíos en memoria.
  */
-import { buildMime, gmailSend, parseAddressList, parseGmailMessage, type ParsedGmailMessage } from '../gmail';
+import { buildMime, gmailAttachmentBytes, gmailSend, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type ParsedGmailMessage } from '../gmail';
 import { googleAuthUrl, gmailRedirectUri } from '../integrations';
 import { getDb } from '../db';
 import { seal } from '../secret-box';
@@ -231,7 +231,15 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       sentAt: m.internalDate,
       history: opts.initial || !existed,
       read: !m.labelIds.includes('UNREAD'),
+      // Los adjuntos: solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide a Gmail al bajarlo.
+      ...(m.attachments?.length ? { meta: JSON.stringify({ attachments: m.attachments }) } : {}),
     });
+    // Un correo guardado antes de leer adjuntos: al volver a pasar por el hilo, se completan (solo si no tiene meta).
+    if (m.attachments?.length) {
+      await getDb()
+        .prepare("UPDATE inbox_messages SET meta = ? WHERE thread_id = ? AND external_id = ? AND (meta IS NULL OR meta = '')")
+        .run(JSON.stringify({ attachments: m.attachments }), thread.id, m.id);
+    }
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
   const inInbox = sorted.some((m) => m.labelIds.includes('INBOX'));
@@ -244,8 +252,17 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   return thread;
 }
 
-const FAKE_THREADS = [
-  { id: 'fake-t1', from: 'Ana Pérez <ana@example.test>', subject: 'Contrato de alquiler', text: 'Hola, te mando el contrato para que lo revises. Avisame si está todo bien.' },
+const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: string; attachments?: GmailAttachmentRef[] }> = [
+  {
+    id: 'fake-t1',
+    from: 'Ana Pérez <ana@example.test>',
+    subject: 'Contrato de alquiler',
+    text: 'Hola, te mando el contrato para que lo revises. Avisame si está todo bien.',
+    attachments: [
+      { part: '1', name: 'contrato-alquiler.pdf', type: 'application/pdf', size: 48_213 },
+      { part: '2', name: 'planos-del-departamento.zip', type: 'application/zip', size: 12_400_000 },
+    ],
+  },
   { id: 'fake-t2', from: 'Banco <avisos@banco.example.test>', subject: 'Tu resumen de cuenta', text: 'Ya está disponible tu resumen del mes.' },
   { id: 'fake-t3', from: 'Martín <martin@example.test>', subject: 'Asado el sábado', text: '¿Venís el sábado? Confirmame así compro.' },
 ];
@@ -257,7 +274,7 @@ async function syncFake(account: AccountRow): Promise<number> {
   for (const [i, t] of FAKE_THREADS.entries()) {
     const at = new Date(Date.now() - (i + 1) * 3600_000).toISOString();
     await applyGmailThread(account, t.id, [
-      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: '', internalDate: at },
+      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: '', internalDate: at, ...(t.attachments ? { attachments: t.attachments } : {}) },
     ]);
     n++;
   }
@@ -446,4 +463,38 @@ async function sendGmail(
 
 export async function gmailAccounts(owner: string): Promise<AccountRow[]> {
   return (await listAccounts(owner)).filter((a) => a.kind === 'gmail');
+}
+
+export { EMAIL_ATTACHMENT_MAX_BYTES } from './attachments-shared';
+
+/** El adjunto `index` de un correo guardado, como lo guardó la sincronización (lib/gmail.ts collectBodies). */
+export function emailAttachmentOf(meta: string | null | undefined, index: number): GmailAttachmentRef | null {
+  if (!meta || !Number.isInteger(index) || index < 0) return null;
+  try {
+    const list = (JSON.parse(meta) as { attachments?: unknown }).attachments;
+    const a = Array.isArray(list) ? (list[index] as Partial<GmailAttachmentRef> | undefined) : undefined;
+    if (!a || typeof a.part !== 'string' || typeof a.name !== 'string') return null;
+    return { part: a.part, name: a.name, type: typeof a.type === 'string' ? a.type : 'application/octet-stream', size: Number(a.size) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** El hilo en Gmail, en la cuenta de ese correo (para abrir ahí un adjunto grande). */
+export function gmailThreadUrl(account: Pick<AccountRow, 'address'>, threadExternalId: string): string {
+  return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(account.address)}#all/${encodeURIComponent(threadExternalId)}`;
+}
+
+/** Los bytes de un adjunto, pedidos a Gmail con la cuenta del correo (la cuenta de prueba devuelve un archivo de ejemplo). */
+export async function emailAttachmentBytes(account: AccountRow, gmailMessageId: string, att: GmailAttachmentRef): Promise<Buffer> {
+  if (account.provider === 'fake') {
+    if (!inboxFakeAllowed()) throw new InboxError('gmail_unavailable', 503);
+    return Buffer.from(`Archivo de ejemplo: ${att.name}\n`, 'utf8');
+  }
+  const bytes = await gmailAttachmentBytes(await accessToken(account), gmailMessageId, att.part).catch((err: unknown) => {
+    if (err instanceof InboxError) throw err;
+    throw new InboxError('attachment_unavailable', 502);
+  });
+  if (!bytes) throw new InboxError('not_found', 404);
+  return bytes;
 }

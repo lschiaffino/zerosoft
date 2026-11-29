@@ -57,7 +57,11 @@
     "older": "Ver mensagens anteriores",
     "empty": "Ainda não há mensagens. Diga oi.",
     "today": "Hoje",
-    "yesterday": "Ontem"
+    "yesterday": "Ontem",
+    "attachments": "Anexos",
+    "attachmentDownload": "Baixar {name}, {size}",
+    "attachmentOpen": "Abrir {name} no Gmail, {size}",
+    "attachmentInGmail": "{size} · abrir no Gmail"
   },
   "actions": {
     "back": "Voltar para a lista",
