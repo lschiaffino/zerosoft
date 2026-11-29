@@ -22,7 +22,7 @@ import { can, effectiveRole, visibleAreas } from '@/lib/books-roles';
 import { accountTemplate, SYSTEM_KEYS, taxTemplate } from '@/lib/books-templates';
 import { accountByKey, booksActor, createContact, createItem, ensureBooks, getItem, listTaxRates, setRole, updateSettings } from '@/lib/books';
 import { approveDocument, createCreditNote, createDraft, getDocRow, getDocument, recordPayment, updateDraft, voidDocument } from '@/lib/books-docs';
-import { createManualJournal, isBalanced, normalizeLines, postJournal, reverseManualJournal } from '@/lib/books-ledger';
+import { createManualJournal, getJournal, isBalanced, normalizeLines, postJournal, reverseManualJournal, runAutoReversals } from '@/lib/books-ledger';
 import { balanceSheet, profitAndLoss, agingBucket, taxReport, taxBookCsv, aging } from '@/lib/books-reports';
 import { createBankAccount, dedupeKeys, importStatement, listTxns, parseCsvStatement, parseOfx, rankCandidates, reconcile, scoreCandidate, suggestions } from '@/lib/books-bank';
 import { createRecurring, markOverdue, nextRunDate, runRecurring, sendReminders } from '@/lib/books-recurring';
@@ -950,5 +950,65 @@ describe('books QA: tipos y CSV bancario en ARS', () => {
     // Un extracto en ARS con punto decimal (1 o 2 dígitos) se lee bien en automático y con el formato forzado.
     expect(parseCsvStatement('date,description,amount\n2026-03-01,Fee,-12.10\n', 'ARS').txns[0].amount).toBe(-1210);
     expect(parseCsvStatement('date;description;amount\n2026-03-01;Big;1,500.00\n', 'ARS', { amountFormat: 'dot' }).txns[0].amount).toBe(150000);
+  });
+});
+
+describe('books: reversa automática de asientos manuales', () => {
+  const lines = (cash: string, equity: string) => [{ accountId: cash, debit: 500 }, { accountId: equity, credit: 500 }];
+
+  it('rechaza una fecha de reversa que no es posterior al asiento', async () => {
+    const a = await workspace('generic');
+    const cash = (await accountByKey(a.ws, 'cash')).id;
+    const equity = (await accountByKey(a.ws, 'equity')).id;
+    await expectCode(createManualJournal(a, { date: '2026-03-31', reverseOn: '2026-03-31', lines: lines(cash, equity) }), 'invalid_reverse_date');
+    await expectCode(createManualJournal(a, { date: '2026-03-31', reverseOn: 'nope', lines: lines(cash, equity) }), 'invalid_reverse_date');
+  });
+
+  it('postea la reversa el día pedido, una sola vez, y deja el original marcado', async () => {
+    const a = await workspace('generic');
+    const cash = (await accountByKey(a.ws, 'cash')).id;
+    const equity = (await accountByKey(a.ws, 'equity')).id;
+    const j = await createManualJournal(a, { date: '2026-03-31', memo: 'Accrual', reverseOn: '2026-04-01', lines: lines(cash, equity) });
+    expect(j.autoReverseOn).toBe('2026-04-01');
+    const plain = await createManualJournal(a, { date: '2026-03-31', memo: 'Sin reversa', lines: lines(cash, equity) });
+    expect(plain.autoReverseOn).toBeNull();
+    // Antes de la fecha no pasa nada.
+    expect((await runAutoReversals({ today: '2026-03-31' })).reversed).toBe(0);
+    expect((await getJournal(a.ws, j.id))!.reversedBy).toBeNull();
+    // Ese día se postea; otra corrida no la duplica.
+    expect((await runAutoReversals({ today: '2026-04-01' })).reversed).toBeGreaterThanOrEqual(1);
+    const after = (await getJournal(a.ws, j.id))!;
+    expect(after.reversedBy).toBeTruthy();
+    const rev = (await getJournal(a.ws, after.reversedBy!))!;
+    expect(rev.date).toBe('2026-04-01');
+    expect(rev.reversalOf).toBe(j.id);
+    expect(rev.lines.find((l) => l.accountId === cash)!.credit).toBe(500);
+    await runAutoReversals({ today: '2026-04-02' });
+    const n = (await getDb().prepare("SELECT COUNT(*) AS n FROM books_journals WHERE workspace_id = ? AND reversal_of = ?").get(a.ws, j.id)) as { n: number };
+    expect(Number(n.n)).toBe(1);
+    expect((await getJournal(a.ws, plain.id))!.reversedBy).toBeNull();
+  });
+
+  it('si el asiento ya se revirtió a mano, el cron no hace nada', async () => {
+    const a = await workspace('generic');
+    const cash = (await accountByKey(a.ws, 'cash')).id;
+    const equity = (await accountByKey(a.ws, 'equity')).id;
+    const j = await createManualJournal(a, { date: '2026-03-31', reverseOn: '2026-04-01', lines: lines(cash, equity) });
+    await reverseManualJournal(a, j.id, '2026-03-31');
+    const r = await runAutoReversals({ today: '2026-04-05' });
+    expect(r.failed).toBe(0);
+    const n = (await getDb().prepare('SELECT COUNT(*) AS n FROM books_journals WHERE workspace_id = ? AND reversal_of = ?').get(a.ws, j.id)) as { n: number };
+    expect(Number(n.n)).toBe(1);
+  });
+
+  it('con el período cerrado, la reversa va a la fecha de hoy', async () => {
+    const a = await workspace('generic');
+    const cash = (await accountByKey(a.ws, 'cash')).id;
+    const equity = (await accountByKey(a.ws, 'equity')).id;
+    const j = await createManualJournal(a, { date: '2026-03-31', reverseOn: '2026-04-01', lines: lines(cash, equity) });
+    await updateSettings(a, { lockDate: '2026-04-30' });
+    await runAutoReversals({ today: '2026-05-02' });
+    const after = (await getJournal(a.ws, j.id))!;
+    expect((await getJournal(a.ws, after.reversedBy!))!.date).toBe('2026-05-02');
   });
 });

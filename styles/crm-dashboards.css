@@ -511,6 +511,22 @@ dialog.ui-drawer.cdb-library { width: min(560px, 100vw); }
   .cdb-share-remove, .cdb-share-access { min-height: 40px; }
   .cdb-share-remove { min-width: 40px; }
 }
+
+/* Envío programado por email. */
+.cdb-email-section, .cdb-email-new { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cdb-email-section > h3, .cdb-email-new > h3 { margin: 0; }
+.cdb-email-new { padding-top: 16px; border-top: 1px solid var(--line); }
+.cdb-email-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.cdb-email-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.cdb-email-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.cdb-email-when { font-size: 0.875rem; font-weight: 600; }
+.cdb-email-warn { color: var(--bad-ink); }
+.cdb-email-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.cdb-email-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.cdb-email-people li + li { border-top: 1px solid var(--line); }
+.cdb-email-person { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; cursor: pointer; font-size: 0.875rem; }
+.cdb-email-person input { accent-color: var(--ink); }
+.cdb-email-person span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cdb-viz-choice > legend { width: 100%; }
 
 /* ---------- Drill-down ---------- */

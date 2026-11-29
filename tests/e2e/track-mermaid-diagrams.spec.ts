@@ -130,32 +130,50 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   expect(await saved()).not.toMatch(/data:image|rt-mermaid|<img/);
 });
 
-test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que lo intenta', async ({ page }) => {
+test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que lo intenta, y solo escucha su canal', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/en/app/track', { waitUntil: 'networkidle' });
-  const results = await page.evaluate(async (texts) => {
+  const { results, direct, nonce } = await page.evaluate(async (texts) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
-    frame.src = '/sandbox/mermaid.html';
+    frame.src = '/sandbox/mermaid.html#n0nce42';
     frame.style.cssText = 'position:fixed;left:-10000px;width:1200px;height:800px';
     const out: Array<{ id: string; svg: boolean; error: string | null }> = [];
-    await new Promise<void>((resolve) => {
+    const types = ['stateDiagram', 'state', 'sequence', 'flowchart', 'flowchart-v2'];
+    const secure = ['secure', 'securityLevel'];
+    // El iframe abre un canal y se lo pasa a la página (con el número del fragmento): los textos van solo por ahí.
+    let direct = 0;
+    let nonce = '';
+    const port = await new Promise<MessagePort>((resolve) => {
       window.addEventListener('message', (e) => {
         if (e.source !== frame.contentWindow) return;
-        const d = e.data as { type: string; id?: string; svg?: string | null; error?: string | null };
-        if (d.type === 'zs-mermaid-ready') {
-          texts.forEach((text, i) =>
-            frame.contentWindow!.postMessage({ type: 'zs-mermaid-render', id: String(i), text, theme: 'light', types: ['stateDiagram', 'state', 'sequence', 'flowchart', 'flowchart-v2'], secure: ['secure', 'securityLevel'] }, '*'),
-          );
-        } else if (d.type === 'zs-mermaid-result') {
-          out.push({ id: d.id!, svg: Boolean(d.svg), error: d.error ?? null });
-          if (out.length === texts.length) resolve();
+        const d = e.data as { type?: string; id?: string; nonce?: string };
+        if (d.id === 'direct') direct++;
+        if (d.type === 'zs-mermaid-ready' && e.ports[0]) {
+          nonce = d.nonce ?? '';
+          resolve(e.ports[0]);
         }
       });
       document.body.appendChild(frame);
     });
-    return out;
+    // Un texto mandado a la ventana del iframe (no por el canal) no se dibuja: no escucha a nadie más (ni contesta
+    // por el canal ni a la ventana).
+    port.onmessage = (m) => {
+      const d = m.data as { type: string; id: string; svg?: string | null; error?: string | null };
+      if (d.id === 'direct') direct++;
+      else out.push({ id: d.id, svg: Boolean(d.svg), error: d.error ?? null });
+    };
+    frame.contentWindow!.postMessage({ type: 'zs-mermaid-render', id: 'direct', text: 'graph TD\n  A --> B', theme: 'light', types, secure }, '*');
+    texts.forEach((text, i) => port.postMessage({ type: 'zs-mermaid-render', id: String(i), text, theme: 'light', types, secure }));
+    await new Promise<void>((resolve) => {
+      const check = () => (out.length === texts.length ? resolve() : setTimeout(check, 100));
+      check();
+    });
+    await new Promise((r) => setTimeout(r, 1000));
+    return { results: out, direct, nonce };
   }, RAW);
+  expect(direct).toBe(0);
+  expect(nonce).toBe('n0nce42');
   expect(results).toHaveLength(RAW.length);
   // Dibujó (los pedidos los frenó la política del iframe, no un filtro) y nada llegó a la red.
   expect(results.filter((r) => r.svg).length).toBeGreaterThan(0);

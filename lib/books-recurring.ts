@@ -366,7 +366,8 @@ export async function runBooksCron(opts: { today?: string; budgetMs?: number } =
   const recurring = await runRecurring({ today: opts.today, budgetMs: opts.budgetMs }).catch((err) => (console.error('[books] cron recurring', err), null));
   const overdue = await markOverdue({ today: opts.today }).catch(() => null);
   const reminders = await sendReminders({ today: opts.today }).catch(() => null);
+  const autoReversals = await import('./books-ledger').then((m) => m.runAutoReversals({ today: opts.today })).catch(() => null);
   // Pedidos de Shop que quedaron a medias (borrador o sin cobrar) o sin registrar.
   const shop = await import('./books-integrations').then((m) => m.retryShopPosting()).catch(() => null);
-  return { recurring, overdue, reminders, shop };
+  return { recurring, overdue, reminders, autoReversals, shop };
 }

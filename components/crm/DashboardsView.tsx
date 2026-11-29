@@ -66,7 +66,7 @@ interface DrillState {
   returnFocus: HTMLElement | null;
 }
 
-type Dialog = null | 'create' | 'rename' | 'share' | 'delete' | 'library' | { edit: string };
+type Dialog = null | 'create' | 'rename' | 'share' | 'email' | 'delete' | 'library' | { edit: string };
 
 const SIZE_W: Record<TileSize, number> = { small: 3, medium: 6, wide: 12 };
 
@@ -571,6 +571,7 @@ export default function DashboardsView({
       onSelect: () => void createBoard({ name: t('dash.cloneName', { name: active.name }).slice(0, 200), cloneFrom: active.id }),
     });
     if (active.canManage) items.push({ key: 'share', label: t('dash.actions.share'), onSelect: () => setDialog('share') });
+    items.push({ key: 'email', label: t('dash.actions.email'), onSelect: () => setDialog('email') });
     if (!active.isDefault) items.push({ key: 'default', label: t('dash.actions.setDefault'), onSelect: () => void patchBoard(active.id, { isDefault: true }) });
     if (active.canManage) items.push({ key: 'delete', label: t('dash.actions.delete'), danger: true, divider: true, onSelect: () => setDialog('delete') });
     setMenu({ anchor: anchorFrom(el, t('dash.actions.menu')), items });
@@ -1260,6 +1261,9 @@ export default function DashboardsView({
           }}
         />
       )}
+      {dialog === 'email' && active && (
+        <EmailDialog t={t} board={active} locale={locale} onClose={() => setDialog(null)} onDone={(msg) => flash(msg)} />
+      )}
       {editing && (
         <EditTileDialog
           t={t}
@@ -1768,6 +1772,287 @@ function ShareDialog({
           </fieldset>
         )}
         <p className="ui-help">{t('dash.share.hint')}</p>
+      </div>
+    </Modal>
+  );
+}
+
+interface ScheduleRow {
+  id: string;
+  frequency: 'daily' | 'weekly' | 'monthly';
+  hour: number;
+  weekday: number;
+  monthday: number;
+  timezone: string;
+  recipients: Array<{ id: string; name: string }>;
+  note: string;
+  nextRunAt: string;
+  lastSentAt: string | null;
+  lastError: string | null;
+  canDelete: boolean;
+}
+
+/**
+ * "Email this dashboard" de HubSpot: los envíos programados del dashboard
+ * (cuándo, a quién, el próximo) y uno nuevo, diario, semanal o mensual, a la
+ * hora elegida en la zona de quien lo programa. Los destinatarios son
+ * personas que ven el dashboard; quien solo mira lo programa para sí.
+ */
+function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: DashboardView; locale: string; onClose: () => void; onDone: (msg: string) => void }) {
+  const tz = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  }, []);
+  const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [rows, setRows] = useState<ScheduleRow[]>([]);
+  const [eligible, setEligible] = useState<Array<{ id: string; name: string }>>([]);
+  const [selfId, setSelfId] = useState<string | null>(null);
+  const [frequency, setFrequency] = useState<ScheduleRow['frequency']>('weekly');
+  const [weekday, setWeekday] = useState(1);
+  const [monthday, setMonthday] = useState(1);
+  const [hour, setHour] = useState(8);
+  const [recipients, setRecipients] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onlySelf = !board.canEdit;
+
+  const load = useCallback(async () => {
+    setState('loading');
+    const res = await fetch(`/api/crm/dashboards/schedules?dashboardId=${encodeURIComponent(board.id)}`).catch(() => null);
+    if (!res || !res.ok) {
+      setState('error');
+      return;
+    }
+    const data = (await res.json()) as { rows: ScheduleRow[]; eligible: Array<{ id: string; name: string }>; self: string };
+    setRows(data.rows);
+    setEligible(data.eligible);
+    setSelfId(data.self);
+    // Quien solo mira lo programa para sí: queda elegido.
+    if (onlySelf) setRecipients(new Set(data.eligible.filter((p) => p.id === data.self).map((p) => p.id)));
+    setState('ready');
+  }, [board.id, onlySelf]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const timeFmt = useMemo(() => new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }), [locale]);
+  const dayFmt = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }), [locale]);
+  const whenFmt = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }), [locale]);
+  const time = (h: number) => timeFmt.format(new Date(Date.UTC(2023, 0, 1, h)));
+  // El 1 de enero de 2023 fue domingo (0).
+  const dayName = (d: number) => dayFmt.format(new Date(Date.UTC(2023, 0, 1 + d)));
+  const whenOf = (r: Pick<ScheduleRow, 'frequency' | 'hour' | 'weekday' | 'monthday'>) =>
+    r.frequency === 'daily'
+      ? t('dash.email.when.daily', { time: time(r.hour) })
+      : r.frequency === 'weekly'
+        ? t('dash.email.when.weekly', { day: dayName(r.weekday), time: time(r.hour) })
+        : t('dash.email.when.monthly', { day: r.monthday, time: time(r.hour) });
+  const dateOf = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : whenFmt.format(d);
+  };
+
+  const options = onlySelf ? eligible.filter((p) => p.id === selfId) : eligible;
+  const canCreate = state === 'ready' && recipients.size > 0 && !busy;
+
+  async function create() {
+    if (!canCreate) return;
+    setBusy(true);
+    setError(null);
+    const res = await fetch('/api/crm/dashboards/schedules', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dashboardId: board.id, frequency, hour, weekday, monthday, timezone: tz, recipients: [...recipients], note }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res || !res.ok) {
+      const code = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : null;
+      setError(code === 'recipient_not_allowed' || code === 'too_many' ? t(`dash.email.errors.${code}`) : t('dash.email.errors.generic'));
+      return;
+    }
+    const row = (await res.json()) as ScheduleRow;
+    setRows((prev) => [...prev, row]);
+    setNote('');
+    if (!onlySelf) setRecipients(new Set());
+    onDone(t('dash.email.created'));
+  }
+
+  async function stop(id: string) {
+    setError(null);
+    const res = await fetch(`/api/crm/dashboards/schedules?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null);
+    if (!res || !res.ok) {
+      setError(t('dash.email.errors.generic'));
+      return;
+    }
+    setRows((prev) => prev.filter((r) => r.id !== id));
+    onDone(t('dash.email.stopped'));
+  }
+
+  return (
+    <Modal
+      title={t('dash.email.title')}
+      onClose={onClose}
+      testId="cdb-email"
+      foot={
+        <>
+          <button type="button" className="btn btn-sm" onClick={onClose}>
+            {t('dash.email.close')}
+          </button>
+          <button type="submit" form="cdb-email-form" className="btn btn-sm btn-primary" data-testid="cdb-email-create" disabled={!canCreate}>
+            {t('dash.email.create')}
+          </button>
+        </>
+      }
+    >
+      <div className="cdb-form">
+        {state === 'loading' && (
+          <p className="cdb-muted" role="status" aria-live="polite">
+            {t('dash.email.loading')}
+          </p>
+        )}
+        {state === 'error' && (
+          <p className="form-error" role="alert">
+            {t('dash.email.loadError')}
+          </p>
+        )}
+        {state === 'ready' && (
+          <section className="cdb-email-section" aria-labelledby="cdb-email-scheduled">
+            <h3 className="label" id="cdb-email-scheduled">
+              {t('dash.email.scheduled')}
+            </h3>
+            {rows.length ? (
+              <ul className="cdb-email-list" data-testid="cdb-email-list">
+                {rows.map((r) => {
+                  const when = whenOf(r);
+                  return (
+                    <li key={r.id} className="cdb-email-row" data-testid="cdb-email-row">
+                      <span className="cdb-email-text">
+                        <span className="cdb-email-when">{when}</span>
+                        <span className="cdb-muted">{t('dash.email.to', { names: r.recipients.map((p) => p.name).join(', ') })}</span>
+                        <span className="cdb-muted">{t('dash.email.next', { when: dateOf(r.nextRunAt) })}</span>
+                        {r.lastError && <span className="cdb-email-warn">{t('dash.email.paused')}</span>}
+                      </span>
+                      {r.canDelete && (
+                        <button type="button" className="btn btn-sm" data-testid="cdb-email-stop" aria-label={t('dash.email.stopFor', { when })} onClick={() => void stop(r.id)}>
+                          {t('dash.email.stop')}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="cdb-muted">{t('dash.email.none')}</p>
+            )}
+          </section>
+        )}
+        {state === 'ready' && (
+          <form
+            id="cdb-email-form"
+            className="cdb-form cdb-email-new"
+            aria-labelledby="cdb-email-new"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+          >
+            <h3 className="label" id="cdb-email-new">
+              {t('dash.email.new')}
+            </h3>
+            <div className="cdb-email-grid">
+              <label className="ui-field">
+                <span className="label">{t('dash.email.frequency')}</span>
+                <select className="select" data-testid="cdb-email-frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as ScheduleRow['frequency'])}>
+                  {(['daily', 'weekly', 'monthly'] as const).map((f) => (
+                    <option key={f} value={f}>
+                      {t(`dash.email.freq.${f}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {frequency === 'weekly' && (
+                <label className="ui-field">
+                  <span className="label">{t('dash.email.weekday')}</span>
+                  <select className="select" data-testid="cdb-email-weekday" value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
+                    {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                      <option key={d} value={d}>
+                        {dayName(d)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {frequency === 'monthly' && (
+                <label className="ui-field">
+                  <span className="label">{t('dash.email.monthday')}</span>
+                  <select className="select" data-testid="cdb-email-monthday" value={monthday} onChange={(e) => setMonthday(Number(e.target.value))}>
+                    {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label className="ui-field">
+                <span className="label">{t('dash.email.hour')}</span>
+                <select className="select" data-testid="cdb-email-hour" value={hour} onChange={(e) => setHour(Number(e.target.value))}>
+                  {Array.from({ length: 24 }, (_, i) => i).map((h) => (
+                    <option key={h} value={h}>
+                      {time(h)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="ui-help">{t('dash.email.tz', { tz })}</p>
+            <fieldset className="cdb-choice">
+              <legend className="label">{t('dash.email.recipients')}</legend>
+              {options.length ? (
+                <ul className="cdb-email-people" data-testid="cdb-email-recipients">
+                  {options.map((p) => (
+                    <li key={p.id}>
+                      <label className="cdb-email-person">
+                        <input
+                          type="checkbox"
+                          value={p.id}
+                          checked={recipients.has(p.id)}
+                          disabled={onlySelf}
+                          onChange={(e) => {
+                            const on = e.target.checked;
+                            setRecipients((prev) => {
+                              const next = new Set(prev);
+                              if (on) next.add(p.id);
+                              else next.delete(p.id);
+                              return next;
+                            });
+                          }}
+                        />
+                        <span>{p.name}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="cdb-muted">{t('dash.email.noRecipients')}</p>
+              )}
+              <p className="ui-help">{onlySelf ? t('dash.email.onlyYou') : t('dash.email.recipientsHint')}</p>
+            </fieldset>
+            <label className="ui-field">
+              <span className="label">{t('dash.email.note')}</span>
+              <textarea className="textarea" rows={2} maxLength={500} value={note} placeholder={t('dash.email.notePh')} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+          </form>
+        )}
       </div>
     </Modal>
   );
