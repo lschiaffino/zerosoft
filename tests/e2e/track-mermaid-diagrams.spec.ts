@@ -81,6 +81,22 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   for (const [i, leak] of LEAKY.entries()) await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Leaky ${i}\n\n${leak}` } }));
   await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Same flow\n\n${DIAGRAM}` } }));
   const g = guard(page);
+  // Diagnóstico: qué pasa con los bloques de Markdown (atributos que se ponen, nodos que se reemplazan).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __mm: string[] };
+    w.__mm = [];
+    new MutationObserver((list) => {
+      for (const m of list) {
+        const t = m.target as HTMLElement;
+        if (m.type === 'attributes' && t.classList?.contains('track-mermaid')) w.__mm.push(`attr ${m.attributeName}=${t.getAttribute(m.attributeName!)}`);
+        for (const n of Array.from(m.removedNodes)) if ((n as HTMLElement).querySelector?.('.track-mermaid')) w.__mm.push(`removed ${(n as HTMLElement).className}`);
+        for (const n of Array.from(m.addedNodes)) if ((n as HTMLElement).querySelector?.('.track-mermaid') || (n as HTMLElement).classList?.contains('track-mermaid')) w.__mm.push(`added ${(n as HTMLElement).className}`);
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mermaid'] });
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.log('[console]', m.text().slice(0, 300));
+  });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
 
@@ -90,7 +106,10 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   await expect(page.locator('pre[data-lang="mermaid"]')).toBeVisible();
   // Comentario (Markdown): el diagrama en lugar del código.
   const comments = page.locator('.track-activity-comment');
-  await expectDiagram(comments.filter({ hasText: 'Same flow' }));
+  await expectDiagram(comments.filter({ hasText: 'Same flow' })).catch(async (e) => {
+    console.log('[mm]', JSON.stringify(await page.evaluate(() => (window as unknown as { __mm: string[] }).__mm.slice(0, 60))));
+    throw e;
+  });
   await expect(comments.filter({ hasText: 'Same flow' }).locator('pre')).toBeHidden();
   await shot(page, 'mermaid-issue-1280');
 
@@ -129,7 +148,7 @@ test('project: el diagrama de un update se ve en Updates', async ({ page, reques
 test('Docs: un bloque de código en Mermaid muestra el diagrama debajo', async ({ page, request }) => {
   const doc = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title: `Diagram ${uid()}` } }));
   const res = await request.patch(`/api/docs/pages/${doc.id}`, {
-    data: { content: [{ id: 'm1', type: 'code', language: 'Mermaid', content: 'graph LR\n  A[Draft] --&gt; B[Review] --&gt; C[Published]' }] },
+    data: { content: [{ id: 'm1', type: 'code', language: 'Mermaid', content: 'graph LR\n  A[Draft] --> B[Review] --> C[Published]' }] },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
   const g = guard(page);
