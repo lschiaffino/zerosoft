@@ -11,6 +11,7 @@ import DailyBriefEmail from '@/components/settings/DailyBriefEmail';
 import { briefEmailOn } from '@/lib/daily-brief';
 import TrackUpdatesEmail from '@/components/settings/TrackUpdatesEmail';
 import { updatesEmailFrequency } from '@/lib/track-updates-email';
+import { userCanUseApp } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,8 +33,8 @@ export default async function NotificationsSettingsPage(props: { params: Promise
       <EmailPreferences initial={prefs} />
       {/* El resumen del día de Lines e Inbox por email (lib/daily-brief.ts). */}
       <DailyBriefEmail initial={brief} />
-      {/* El resumen de updates de Track por email (lib/track-updates-email.ts). */}
-      <TrackUpdatesEmail initial={updates} />
+      {/* El resumen de updates de Track por email (lib/track-updates-email.ts): con Track, o si quedó prendido (para apagarlo). */}
+      {(userCanUseApp(user, 'track') || updates !== 'off') && <TrackUpdatesEmail initial={updates} />}
       <FormSection setting="notifications-apps" title={t('appsTitle')} description={t('appsDesc')}>
         <ul className="st-links">
           <li>
