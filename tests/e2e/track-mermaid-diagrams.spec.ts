@@ -29,18 +29,30 @@ const DIAGRAM = '```mermaid\ngraph TD\n  Start[Request] --> Review{Approved?}\n 
 const HOSTILE =
   '```mermaid\n%%{init: {"securityLevel": "loose"}}%%\ngraph TD\n  A["<img src=x onerror=alert(1)>"] --> B["<script>alert(2)</script>"]\n  click A call alert(3)\n  click B "javascript:alert(4)"\n```';
 
-/** Falla el test si algo abre un diálogo (alert) o si aparece un SVG de Mermaid en la página. */
+// Intentos de que el navegador de quien mira pida algo afuera mientras se dibuja: un nodo con imagen, etiquetas
+// HTML prendidas con una directiva (con una imagen adentro) y CSS del tema con url().
+const LEAKY = [
+  '```mermaid\nflowchart TD\n  A@{ img: "https://leak-img.invalid/p.png", label: "x" } --> B\n```',
+  '```mermaid\n%%{init: {"htmlLabels": true, "flowchart": {"htmlLabels": true}}}%%\nflowchart TD\n  A["<img src=https://leak-html.invalid/p.png>"] --> B\n```',
+  '```mermaid\n---\nconfig:\n  themeCSS: "div, g { background: url(https://leak-css.invalid/a.png) }"\n  htmlLabels: true\n---\nflowchart TD\n  A["<b>bold</b>"] --> B\n```',
+];
+
+/** Falla el test si algo abre un diálogo (alert), pide algo a un host .invalid o deja un SVG de Mermaid en la página. */
 function guard(page: Page) {
   const dialogs: string[] = [];
+  const leaks: string[] = [];
   page.on('dialog', (d) => {
     dialogs.push(d.message());
     void d.dismiss();
   });
+  page.on('request', (r) => {
+    if (/\.invalid\//.test(r.url())) leaks.push(r.url());
+  });
   return {
     async check() {
       expect(dialogs).toEqual([]);
+      expect(leaks).toEqual([]);
       expect(await page.locator('svg[id^="zs-mermaid"], svg[aria-roledescription]').count()).toBe(0);
-      expect(await page.evaluate(() => Boolean((window as unknown as { __pwned?: boolean }).__pwned))).toBe(false);
     },
   };
 }
@@ -62,6 +74,7 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   const description = `Flow for ${tag}\n\n${DIAGRAM}`;
   const issue = await ok<{ id: string; description: string }>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: `Diagram ${tag}`, description } }));
   await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Hostile one\n\n${HOSTILE}` } }));
+  for (const [i, leak] of LEAKY.entries()) await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Leaky ${i}\n\n${leak}` } }));
   await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Same flow\n\n${DIAGRAM}` } }));
   const g = guard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -80,16 +93,21 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   // El hostil: dibujado sin HTML ni clics, o como código con el aviso; nunca un alert.
   const hostile = comments.filter({ hasText: 'Hostile one' });
   await expect(hostile.locator('[data-mermaid="ok"], [data-mermaid="error"]')).toHaveCount(1, { timeout: 20_000 });
+  // Los que pedirían algo afuera se muestran como código (con el aviso), sin pedir nada.
+  for (let i = 0; i < LEAKY.length; i++) {
+    await expect(comments.filter({ hasText: `Leaky ${i}` }).locator('[data-mermaid="ok"], [data-mermaid="error"]')).toHaveCount(1, { timeout: 20_000 });
+  }
   await g.check();
 
-  // Escribir en la descripción no guarda la vista del diagrama.
-  await page.locator('pre[data-lang="mermaid"]').click();
+  // Escribir en la descripción guarda el texto, nunca la vista del diagrama.
+  const code = page.locator('pre[data-lang="mermaid"]');
+  await code.click();
   await page.keyboard.press('End');
-  await page.keyboard.type(' ');
-  await page.locator('body').click({ position: { x: 5, y: 5 } });
-  await expect
-    .poll(async () => ((await (await request.get(`/api/track/issues/${issue.id}`)).json()) as { description: string }).description, { timeout: 15_000 })
-    .not.toMatch(/data:image|rt-mermaid|<img/);
+  await page.keyboard.type(` saved-${tag}`);
+  await code.blur();
+  const saved = async () => ((await (await request.get(`/api/track/issues/${issue.id}`)).json()) as { description: string }).description;
+  await expect.poll(saved, { timeout: 15_000 }).toContain(`saved-${tag}`);
+  expect(await saved()).not.toMatch(/data:image|rt-mermaid|<img/);
 });
 
 test('project: el diagrama de un update se ve en Updates', async ({ page, request }) => {

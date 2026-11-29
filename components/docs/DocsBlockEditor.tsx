@@ -527,7 +527,7 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
         />
         {/* Código en Mermaid: el diagrama debajo, cuando se deja de escribir. */}
         {block.type === 'code' && isMermaidLang(block.language) && (
-          <MermaidDiagram html={block.content} delay={600} className="docs-mermaid" />
+          <MermaidDiagram html={block.content} delay={600} keepLast className="docs-mermaid" />
         )}
         {isCheck && <TodoAccessorySlot block={block} />}
       </div>

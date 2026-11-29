@@ -66,6 +66,8 @@ describe('vista de diagramas Mermaid en el editor', () => {
     );
     expect(nodesToMarkdown(parse(html))).toBe('```mermaid\ngraph TD; A-->B\n```\n\nDespués');
     expect(roundTrip('```mermaid\ngraph TD; A-->B\n```')).toBe('```mermaid\ngraph TD; A-->B\n```');
+    // Solo la vista del editor: un data-rt-skip pegado en otra cosa no esconde texto.
+    expect(nodesToMarkdown(parse('<p data-rt-skip="">visible</p>'))).toBe('visible');
   });
 });
 

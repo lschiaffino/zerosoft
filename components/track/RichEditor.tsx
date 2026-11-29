@@ -29,7 +29,7 @@ import {
 import { safeHexColor } from '@/lib/track-color';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph, type RefInfo } from './issueRefs';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
-import { syncEditorMermaid } from '../mermaid';
+import { onDiagramThemeChange, syncEditorMermaid } from '../mermaid';
 
 export interface MentionMember {
   id: string;
@@ -252,12 +252,14 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     if (delay) mermaidTimer.current = window.setTimeout(run, delay);
     else run();
   }, []);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Otro tema: los diagramas se vuelven a dibujar.
+    const off = onDiagramThemeChange(() => syncMermaid());
+    return () => {
+      off();
       if (mermaidTimer.current) window.clearTimeout(mermaidTimer.current);
-    },
-    [],
-  );
+    };
+  }, [syncMermaid]);
 
   const load = useCallback(
     (markdown: string) => {
@@ -307,12 +309,12 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     const isEmpty = !md && !root.querySelector('img, hr, table, li, pre, [data-toggle], [data-callout]');
     setEmpty(isEmpty);
     setTooLong(md.length > TRACK_MARKDOWN_MAX);
+    // El diagrama se vuelve a dibujar (o vuelve, si se borró su vista) cuando se deja de escribir un momento.
+    syncMermaid(700);
     if (md === lastMd.current) return;
     lastMd.current = md;
     prevValue.current = md;
     onChangeRef.current(md);
-    // El diagrama se vuelve a dibujar cuando se deja de escribir un momento.
-    syncMermaid(700);
   }, [syncMermaid]);
 
   useImperativeHandle(

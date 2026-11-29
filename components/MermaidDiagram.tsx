@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { htmlToFlatText } from '@/lib/docs-richtext';
-import { renderMermaid, type MermaidImage } from './mermaid';
+import { renderMermaid, useDiagramTheme, type MermaidImage } from './mermaid';
 
 /**
  * Un diagrama Mermaid como imagen (Docs: bloques de código en Mermaid). Se
@@ -15,14 +15,18 @@ export default function MermaidDiagram({
   source,
   html,
   delay = 0,
+  keepLast = false,
   className = '',
 }: {
   source?: string;
   html?: string;
   delay?: number;
+  /** En el editor: mientras se escribe y el texto no dibuja, queda el último diagrama bueno (sin parpadeo). */
+  keepLast?: boolean;
   className?: string;
 }) {
   const t = useTranslations('common.mermaid');
+  const theme = useDiagramTheme();
   const [state, setState] = useState<{ image: MermaidImage | null } | null>(null);
 
   useEffect(() => {
@@ -33,13 +37,13 @@ export default function MermaidDiagram({
       return;
     }
     const timer = window.setTimeout(() => {
-      void renderMermaid(text).then((image) => alive && setState({ image }));
+      void renderMermaid(text, theme, () => alive).then((image) => alive && setState((prev) => (image || !keepLast || !prev?.image ? { image } : prev)));
     }, delay);
     return () => {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [source, html, delay]);
+  }, [source, html, delay, theme, keepLast]);
 
   if (!state) return null;
   if (!state.image) {

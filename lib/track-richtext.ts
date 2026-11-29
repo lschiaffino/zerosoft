@@ -152,7 +152,7 @@ function attr(n: RtNode, key: string): string | null {
 }
 /** Lo que el editor agrega y no es contenido (la vista de un diagrama Mermaid): no se guarda. */
 function skipped(n: RtNode): boolean {
-  return attr(n, 'data-rt-skip') !== null;
+  return attr(n, 'data-rt-skip') !== null && /(^|\s)rt-mermaid-preview(\s|$)/.test(attr(n, 'class') ?? '');
 }
 function isBlock(n: RtNode): boolean {
   return n.nodeType === 1 && BLOCKS.has(name(n));

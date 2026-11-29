@@ -432,7 +432,8 @@ body:has(.cal-hide-powered) .powered-by {
 }
 .zs-mermaid-img {
   display: inline-block;
-  max-width: 100%;
+  /* Tamaño propio: uno ancho se desplaza dentro de su marco (no se achica hasta no leerse). */
+  max-width: none;
   height: auto;
 }
 .zs-mermaid-error {
@@ -440,10 +441,27 @@ body:has(.cal-hide-powered) .powered-by {
   font-size: 0.8125rem;
   color: var(--muted);
 }
-/* Dibujado: en la vista se ve el diagrama; el código, solo si no se pudo dibujar. */
+/* Dibujado: en la vista se ve el diagrama; el código queda para el lector de pantalla y para copiar (y a la vista si no se pudo dibujar). */
 .track-mermaid[data-mermaid='ok'] > pre,
 .dbv-mermaid-block:has(> .zs-mermaid) > pre {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: pre;
+  border: 0;
+}
+.track-mermaid,
+.dbv-mermaid-block {
+  position: relative;
+}
+/* En el editor de Docs, debajo del código y a lo ancho del bloque. */
+.docs-mermaid {
+  flex-basis: 100%;
+  margin: 0 8px 8px;
 }
 /* En el editor de Track, debajo del bloque de código (no se edita). */
 .rt-mermaid-preview {

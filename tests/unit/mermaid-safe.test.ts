@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMermaidLang, MERMAID_MAX, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { isMermaidLang, MERMAID_MAX, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
 
 const SVG = (inner: string, attrs = '') =>
@@ -27,13 +27,25 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
       SVG('<image href="https://evil.test/p.png"></image>'),
       SVG('<style>@import url(https://evil.test/a.css);</style>'),
       SVG('<rect style="fill:url(https://evil.test/a)"></rect>'),
-      SVG('<text>javascript:alert(1)</text>'),
+      SVG('<rect fill="javascript:alert(1)"></rect>'),
       SVG('<iframe src="x"></iframe>'),
+      SVG('<svg:script>x</svg:script>'),
+      SVG('<g><set attributeName="href" to="https://evil.test"></set></g>'),
       '<div>not svg</div>',
       '',
     ]) {
       expect(mermaidSvgIsSafe(bad), bad).toBe(false);
     }
+  });
+
+  it('el texto de las etiquetas no cuenta: "javascript: tips" o "onClick=save" pueden ser un título', () => {
+    expect(mermaidSvgIsSafe(SVG('<text>javascript: tips</text><text>Button onClick=save</text><text>url(https://x.test)</text>'))).toBe(true);
+  });
+
+  it('no se dibujan nodos con la sintaxis extendida (A@{ img: … } pediría la imagen al dibujar)', () => {
+    expect(mermaidSourceIsAllowed('graph TD\n  A --> B')).toBe(true);
+    expect(mermaidSourceIsAllowed('flowchart TD\n  A@{ img: "https://x.invalid/p.png" }')).toBe(false);
+    expect(mermaidSourceIsAllowed('flowchart TD\n  A @ { "\\x69mg": "https://x.invalid" }')).toBe(false);
   });
 
   it('el tamaño sale del viewBox', () => {

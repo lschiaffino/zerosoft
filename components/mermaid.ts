@@ -1,16 +1,21 @@
 'use client';
 
-import { MERMAID_MAX, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { useEffect, useState } from 'react';
+import { isMermaidLang, MERMAID_MAX, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 
 /**
  * Diagramas Mermaid en el cliente (Markdown de Track, el editor de issues y
  * projects, y los bloques de código de Docs). Mermaid y DOMPurify se cargan
  * solo cuando hay un diagrama.
  *
- * Seguridad: Mermaid corre con securityLevel "strict" (sin HTML en las
- * etiquetas ni clics), el SVG pasa por DOMPurify sin foreignObject, links ni
- * imágenes, se revisa otra vez como texto (lib/mermaid-safe) y se muestra
- * como `<img>`: un SVG cargado como imagen no corre scripts ni pide recursos.
+ * Seguridad: Mermaid corre con securityLevel "strict" (sin clics) y sin
+ * etiquetas HTML, y las claves que podrían aflojarlo (htmlLabels, themeCSS,
+ * themeVariables…) quedan en `secure`, así una directiva %%{init}%% o el
+ * front-matter no las cambian. Los nodos con imagen (`A@{ img: … }`) no se
+ * dibujan: Mermaid las pediría mientras dibuja. El SVG pasa por DOMPurify sin
+ * foreignObject, links ni imágenes, se revisa otra vez (lib/mermaid-safe) y
+ * se muestra como `<img>`: un SVG cargado como imagen no corre scripts ni
+ * pide recursos.
  */
 
 export interface MermaidImage {
@@ -26,16 +31,75 @@ export interface MermaidLabels {
   error: string;
 }
 
-const cache = new Map<string, Promise<MermaidImage | null>>();
+export type DiagramTheme = 'light' | 'dark';
+
+/** Claves de config que el texto del diagrama no puede cambiar (directivas y front-matter). */
+const SECURE_KEYS = [
+  'secure',
+  'securityLevel',
+  'startOnLoad',
+  'maxTextSize',
+  'maxEdges',
+  'suppressErrorRendering',
+  'htmlLabels',
+  'themeCSS',
+  'themeVariables',
+  'fontFamily',
+  'altFontFamily',
+  'arrowMarkerAbsolute',
+  'dompurifyConfig',
+];
+
+// Solo los diagramas dibujados (los que fallan se vuelven a intentar: pudo ser un corte de red).
+const cache = new Map<string, MermaidImage>();
+const CACHE_MAX = 30;
 // Mermaid no admite dos render a la vez: van en fila.
 let queue: Promise<unknown> = Promise.resolve();
 let seq = 0;
 
-function prefersDark(): boolean {
+/** El tema de la página (data-theme o el del sistema). */
+export function currentDiagramTheme(): DiagramTheme {
+  if (typeof document === 'undefined') return 'light';
   const t = document.documentElement.dataset.theme;
-  if (t === 'dark') return true;
-  if (t === 'light') return false;
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  if (t === 'dark') return 'dark';
+  if (t === 'light') return 'light';
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/** Llama a `fn` cuando cambia el tema (el de la app o el del sistema). */
+export function onDiagramThemeChange(fn: () => void): () => void {
+  const mo = new MutationObserver(fn);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+  mq?.addEventListener('change', fn);
+  return () => {
+    mo.disconnect();
+    mq?.removeEventListener('change', fn);
+  };
+}
+
+/** El tema actual, al día (para volver a dibujar los diagramas al cambiarlo). */
+export function useDiagramTheme(): DiagramTheme {
+  const [theme, setTheme] = useState<DiagramTheme>('light');
+  useEffect(() => {
+    const update = () => setTheme(currentDiagramTheme());
+    update();
+    return onDiagramThemeChange(update);
+  }, []);
+  return theme;
+}
+
+/** Donde Mermaid dibuja (lo necesita en el documento para medir el texto): fuera de la vista y del lector de pantalla. */
+function renderHost(): HTMLElement {
+  let host = document.getElementById('zs-mermaid-host');
+  if (!host) {
+    host = document.createElement('div');
+    host.id = 'zs-mermaid-host';
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;visibility:hidden;pointer-events:none;';
+    document.body.appendChild(host);
+  }
+  return host;
 }
 
 async function draw(text: string, dark: boolean): Promise<MermaidImage | null> {
@@ -52,8 +116,11 @@ async function draw(text: string, dark: boolean): Promise<MermaidImage | null> {
       maxEdges: 500,
       suppressErrorRendering: true,
       fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+      secure: SECURE_KEYS,
     });
-    const { svg } = await mermaid.render(id, text);
+    const { svg } = await mermaid.render(id, text, renderHost());
+    // Un diagrama que usa HTML embebido (foreignObject) perdería el texto al sanearlo: se muestra el código.
+    if (/<\s*foreignObject/i.test(svg)) return null;
     const holder = DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },
       ADD_TAGS: ['style'],
@@ -83,23 +150,34 @@ async function draw(text: string, dark: boolean): Promise<MermaidImage | null> {
   }
 }
 
-/** El diagrama de `source` como imagen (cacheado por texto y tema), o null si no se puede dibujar. */
-export function renderMermaid(source: string): Promise<MermaidImage | null> {
+/**
+ * El diagrama de `source` como imagen, o null si no se puede (o no se debe) dibujar. `stillWanted`: si cuando le
+ * toca el turno ya no hace falta (el texto cambió), no se dibuja.
+ */
+export function renderMermaid(
+  source: string,
+  theme: DiagramTheme = currentDiagramTheme(),
+  stillWanted: () => boolean = () => true,
+): Promise<MermaidImage | null> {
   const text = source.trim();
-  if (!text || text.length > MERMAID_MAX || typeof window === 'undefined') return Promise.resolve(null);
-  const dark = prefersDark();
-  const key = `${dark ? 'd' : 'l'}\u0000${text}`;
-  let hit = cache.get(key);
-  if (!hit) {
-    hit = queue.then(
-      () => draw(text, dark),
-      () => draw(text, dark),
-    );
-    queue = hit;
-    cache.set(key, hit);
-    if (cache.size > 100) cache.delete(cache.keys().next().value as string);
-  }
-  return hit;
+  if (!text || text.length > MERMAID_MAX || typeof window === 'undefined' || !mermaidSourceIsAllowed(text)) return Promise.resolve(null);
+  const key = `${theme}\u0000${text}`;
+  const hit = cache.get(key);
+  if (hit) return Promise.resolve(hit);
+  const run = async () => {
+    if (!stillWanted()) return null;
+    const again = cache.get(key);
+    if (again) return again;
+    const image = await draw(text, theme === 'dark');
+    if (image) {
+      cache.set(key, image);
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    }
+    return image;
+  };
+  const p = queue.then(run, run);
+  queue = p;
+  return p;
 }
 
 /** `<img>` del diagrama (para las vistas que arman el DOM a mano). */
@@ -111,6 +189,7 @@ export function mermaidImg(image: MermaidImage, alt: string): HTMLImageElement {
   img.height = image.height;
   img.alt = alt;
   img.decoding = 'async';
+  img.draggable = false;
   img.setAttribute('data-testid', 'mermaid-diagram');
   return img;
 }
@@ -118,15 +197,17 @@ export function mermaidImg(image: MermaidImage, alt: string): HTMLImageElement {
 /**
  * Markdown ya renderizado (MarkdownView): cada `.track-mermaid` (un bloque
  * ```mermaid) muestra su diagrama arriba del código; si no se puede dibujar,
- * queda el código con un aviso.
+ * queda el código con un aviso. Con otro tema, se vuelve a dibujar.
  */
-export function hydrateMarkdownMermaid(root: HTMLElement, labels: MermaidLabels): () => void {
+export function hydrateMarkdownMermaid(root: HTMLElement, labels: MermaidLabels, theme: DiagramTheme): () => void {
   let alive = true;
-  const boxes = Array.from(root.querySelectorAll<HTMLElement>('.track-mermaid:not([data-mermaid])'));
+  const boxes = Array.from(root.querySelectorAll<HTMLElement>('.track-mermaid')).filter((b) => b.dataset.mermaidTheme !== theme);
   for (const box of boxes) {
     const source = box.querySelector('code')?.textContent ?? '';
+    box.querySelectorAll(':scope > .zs-mermaid, :scope > .zs-mermaid-error').forEach((n) => n.remove());
     box.dataset.mermaid = 'loading';
-    void renderMermaid(source).then((image) => {
+    box.dataset.mermaidTheme = theme;
+    void renderMermaid(source, theme, () => alive && box.isConnected).then((image) => {
       if (!alive || !box.isConnected) return;
       if (!image) {
         box.dataset.mermaid = 'error';
@@ -146,48 +227,58 @@ export function hydrateMarkdownMermaid(root: HTMLElement, labels: MermaidLabels)
   return () => {
     alive = false;
     // Los que no llegaron a dibujarse se vuelven a tomar en la próxima pasada.
-    for (const box of boxes) if (box.dataset.mermaid === 'loading') delete box.dataset.mermaid;
+    for (const box of boxes) {
+      if (box.dataset.mermaid === 'loading') {
+        delete box.dataset.mermaid;
+        delete box.dataset.mermaidTheme;
+      }
+    }
   };
 }
 
 const PREVIEW = 'rt-mermaid-preview';
-const previewSource = new WeakMap<HTMLElement, string>();
+const previewOf = new WeakMap<HTMLElement, HTMLElement>();
+const previewKey = new WeakMap<HTMLElement, string>();
 
 /**
  * Editor (RichEditor): debajo de cada bloque ```mermaid va una vista del
- * diagrama que no se edita ni se guarda (`data-rt-skip`, lib/track-richtext).
- * Se llama al cargar y después de escribir; quita las vistas que quedaron
- * sueltas.
+ * diagrama que no se edita ni se guarda (`.rt-mermaid-preview[data-rt-skip]`,
+ * lib/track-richtext). Cada bloque conserva su vista (si quedó en otro lugar,
+ * vuelve debajo del bloque); se quitan las que quedaron sueltas.
  */
-export function syncEditorMermaid(root: HTMLElement, labels: MermaidLabels): void {
-  const blocks = Array.from(root.querySelectorAll<HTMLElement>('pre[data-lang]')).filter((pre) => pre.dataset.lang?.toLowerCase() === 'mermaid');
+export function syncEditorMermaid(root: HTMLElement, labels: MermaidLabels, theme: DiagramTheme = currentDiagramTheme()): void {
+  const blocks = Array.from(root.querySelectorAll<HTMLElement>('pre[data-lang]')).filter((pre) => isMermaidLang(pre.dataset.lang));
   const keep = new Set<HTMLElement>();
   for (const pre of blocks) {
     const source = (pre.textContent ?? '').replace(/​/g, '').trim();
-    let preview = pre.nextElementSibling as HTMLElement | null;
-    if (!preview?.classList.contains(PREVIEW)) {
+    let preview = previewOf.get(pre);
+    if (!preview || !root.contains(preview)) {
       preview = document.createElement('div');
       preview.className = PREVIEW;
       preview.contentEditable = 'false';
       preview.setAttribute('data-rt-skip', '');
-      pre.after(preview);
+      previewOf.set(pre, preview);
     }
+    if (pre.nextElementSibling !== preview) pre.after(preview);
     keep.add(preview);
-    if (previewSource.get(preview) === source) continue;
-    previewSource.set(preview, source);
+    const key = `${theme}\u0000${source}`;
+    if (previewKey.get(preview) === key) continue;
+    previewKey.set(preview, key);
     const target = preview;
-    void renderMermaid(source).then((image) => {
-      if (!target.isConnected || previewSource.get(target) !== source) return;
-      target.replaceChildren();
+    void renderMermaid(source, theme, () => previewKey.get(target) === key && target.isConnected).then((image) => {
+      if (!target.isConnected || previewKey.get(target) !== key) return;
+      // Mientras se escribe y el texto no dibuja, queda el último diagrama bueno (sin parpadeo); vacío, nada.
       if (!image) {
-        if (!source) return;
-        const note = document.createElement('p');
-        note.className = 'zs-mermaid-error';
-        note.textContent = labels.error;
-        target.appendChild(note);
+        if (!source) target.replaceChildren();
+        else if (!target.querySelector('img')) {
+          const note = document.createElement('p');
+          note.className = 'zs-mermaid-error';
+          note.textContent = labels.error;
+          target.replaceChildren(note);
+        }
         return;
       }
-      target.appendChild(mermaidImg(image, labels.alt));
+      target.replaceChildren(mermaidImg(image, labels.alt));
     });
   }
   for (const el of Array.from(root.querySelectorAll<HTMLElement>(`.${PREVIEW}`))) {

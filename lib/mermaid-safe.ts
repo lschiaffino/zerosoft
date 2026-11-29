@@ -2,10 +2,11 @@
  * Diagramas Mermaid (Track y Docs): lo que se puede probar sin navegador.
  *
  * El diagrama se dibuja en el cliente (components/mermaid.ts) con
- * securityLevel "strict", el SVG pasa por DOMPurify y se muestra como una
- * imagen (`<img src="data:image/svg+xml…">`): un SVG cargado como imagen no
- * corre scripts ni pide nada de afuera. Antes de mostrarlo, mermaidSvgIsSafe
- * lo vuelve a revisar como texto: si algo se coló, no se muestra.
+ * securityLevel "strict" y la config bloqueada, el SVG pasa por DOMPurify y
+ * se muestra como una imagen (`<img src="data:image/svg+xml…">`): un SVG
+ * cargado como imagen no corre scripts ni pide nada de afuera. Antes de
+ * dibujar, mermaidSourceIsAllowed descarta lo que haría que Mermaid pida algo
+ * mientras dibuja; antes de mostrarlo, mermaidSvgIsSafe revisa el SVG.
  */
 
 /** Tope del texto de un diagrama (Mermaid acepta 50 000; uno de verdad entra en mucho menos). */
@@ -16,27 +17,41 @@ export function isMermaidLang(lang: string | null | undefined): boolean {
   return (lang ?? '').trim().split(/\s+/)[0]?.toLowerCase() === 'mermaid';
 }
 
-// Lo que un SVG de diagrama nunca necesita: scripts, manejadores de eventos, HTML embebido,
-// links o recursos de afuera.
-const UNSAFE = [
-  /<\s*script/i,
-  /<\s*foreignObject/i,
-  /<\s*iframe/i,
-  /<\s*object/i,
-  /<\s*embed/i,
-  /<\s*image\b/i,
-  /<\s*a\b/i,
-  /\son[a-z]+\s*=/i,
-  /(?:java|vb)script\s*:/i,
-  /\s(?:xlink:)?href\s*=/i,
-  /@import/i,
-  /url\(\s*['"]?\s*(?!#)/i,
-];
+/**
+ * ¿Se puede dibujar este texto? La sintaxis de nodo extendida (`A@{ … }`) permite `img:` (y escapes que lo
+ * esconden): Mermaid pediría esa imagen mientras dibuja, desde el navegador de cada persona que mira. Esos
+ * diagramas se muestran como código.
+ */
+export function mermaidSourceIsAllowed(source: string): boolean {
+  return !/@\s*\{/.test(source);
+}
 
-/** Revisión final del SVG ya saneado: true si se puede mostrar. */
+// Etiquetas que un diagrama nunca necesita: scripts, HTML embebido, links o recursos de afuera.
+const BAD_TAGS = /^(script|foreignobject|iframe|object|embed|image|a|use|link|meta|base|audio|video|animate|set)$/i;
+// Lo que no se acepta en un valor de atributo o en un <style>: scripts y recursos de afuera.
+const BAD_VALUE = [/(?:java|vb)script\s*:/i, /@import/i, /url\(\s*['"]?\s*(?!#)/i, /expression\s*\(/i];
+
+/**
+ * Revisión final del SVG ya saneado: true si se puede mostrar. Mira las etiquetas, los atributos y el CSS
+ * (no el texto de las etiquetas del diagrama: "javascript: tips" puede ser un título).
+ */
 export function mermaidSvgIsSafe(svg: string): boolean {
   if (!svg || !/^\s*<svg[\s>]/i.test(svg)) return false;
-  return !UNSAFE.some((re) => re.test(svg));
+  for (const m of svg.matchAll(/<\s*\/?\s*([a-zA-Z][\w:-]*)([^>]*)>/g)) {
+    const tag = m[1];
+    const attrs = m[2] ?? '';
+    if (BAD_TAGS.test(tag.replace(/^svg:/i, ''))) return false;
+    for (const a of attrs.matchAll(/([^\s=/]+)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/g)) {
+      const name = a[1].toLowerCase();
+      const value = a[2];
+      if (/^on/.test(name) || name === 'href' || name === 'xlink:href' || name === 'src') return false;
+      if (BAD_VALUE.some((re) => re.test(value))) return false;
+    }
+  }
+  for (const s of svg.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
+    if (BAD_VALUE.some((re) => re.test(s[1]))) return false;
+  }
+  return true;
 }
 
 /** Ancho y alto del viewBox del SVG (para darle tamaño a la imagen), o null. */

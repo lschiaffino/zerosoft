@@ -105,7 +105,7 @@ export default function DocsBlocksView({
         if (isMermaidLang(b.language)) {
           return (
             <div key={b.id} className="dbv-mermaid-block">
-              <MermaidDiagram html={b.content} />
+              <MermaidDiagram html={b.content} delay={400} />
               <pre>
                 <code dangerouslySetInnerHTML={{ __html: b.content }} />
               </pre>
