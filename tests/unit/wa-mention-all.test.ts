@@ -241,7 +241,7 @@ describe('@all: lo que sale a WhatsApp', () => {
   });
 
   it('palabra entera: "@all-hands", "@allison" o "@todos-los-días" no mencionan a todos (campo y envíos)', () => {
-    for (const t of ['reunión @all-hands', 'hola @allison', '@todos-los-días', 'x@all', '@all_x']) {
+    for (const t of ['reunión @all-hands', 'reunión @all\u2011hands', 'hola @allison', '@todos-los-días', 'x@all', '@all_x', 'x@@all']) {
       expect(hasMentionAllToken(t)).toBe(false);
       expect(dropMentionAllToken(t)).toBe(t);
       expect(applyWaMentionPicks(t, [{ phone: MENTION_ALL, label: 'all' }]).mentions).not.toContain(MENTION_ALL);
@@ -251,6 +251,7 @@ describe('@all: lo que sale a WhatsApp', () => {
     const pool = waMentionables(members, undefined, 'all');
     expect(serializeWaMentions('reunión @all-hands', pool).mentions).toEqual([]);
     expect(serializeWaMentions('reunión @all hoy', pool).mentions).toEqual([MENTION_ALL]);
+    expect(serializeWaMentions('reunión @@all hoy', pool).mentions).toEqual([]);
   });
 
   it('el texto sin "@all" para un 1:1: solo la palabra, el resto igual', () => {

@@ -26,14 +26,15 @@ function handlesOf(m: Mentionable): string[] {
 function boundaryAfter(text: string, end: number): boolean {
   const next = text.charAt(end);
   // "-" seguido de una letra o un número sigue la palabra ("@all-hands" no es "@all").
-  if (next === '-' && /[\p{L}\p{N}]/u.test(text.charAt(end + 1))) return false;
+  if (/[-\u2010\u2011]/.test(next) && /[\p{L}\p{N}]/u.test(text.charAt(end + 1))) return false;
   return !next || !/[\p{L}\p{N}_@]/u.test(next);
 }
 
 /** Lo que precede al @ no puede ser parte de una palabra (así un email no menciona). */
 function boundaryBefore(text: string, at: number): boolean {
   if (at === 0) return true;
-  return !/[\p{L}\p{N}_.]/u.test(text.charAt(at - 1));
+  // "@@all" o "x@@all" no es una mención (igual que lo que decide el servidor, lib/wa-mention-all.ts).
+  return !/[\p{L}\p{N}_.@]/u.test(text.charAt(at - 1));
 }
 
 export interface MentionHit {
