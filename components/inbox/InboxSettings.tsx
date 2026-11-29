@@ -341,6 +341,7 @@ function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDt
                   {t('remove')}
                 </button>
               </span>
+              <SignatureField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -637,6 +638,62 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           <Link href="/app/voice/settings">{th('dictation')}</Link>
         </p>
       </section>
+    </div>
+  );
+}
+
+/**
+ * La firma de una cuenta de Gmail: se agrega al final de las respuestas y los correos nuevos, con el mismo formato
+ * que el correo (**negrita**, *cursiva*, [texto](link)). Se guarda con el botón; Esc vuelve a lo guardado.
+ */
+function SignatureField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const saved = account.signature ?? '';
+  const [value, setValue] = useState(saved);
+  const [state, setState] = useState<'' | 'saving' | 'saved' | 'error'>('');
+  useEffect(() => setValue(saved), [saved]);
+  const id = `ib-sig-${account.id}`;
+  const save = async () => {
+    setState('saving');
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, signature: value } });
+    setState(r.ok ? 'saved' : 'error');
+    if (r.ok) onSaved();
+  };
+  return (
+    <div className="ib-signature">
+      <label className="label" htmlFor={id}>
+        {t('signature')}
+      </label>
+      <textarea
+        id={id}
+        className="textarea"
+        rows={3}
+        maxLength={2000}
+        value={value}
+        placeholder={t('signaturePlaceholder')}
+        data-testid="gmail-signature"
+        onChange={(e) => {
+          setValue(e.target.value);
+          setState('');
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && value !== saved) {
+            e.preventDefault();
+            e.stopPropagation();
+            setValue(saved);
+          }
+        }}
+      />
+      <p className="ib-help">{t('signatureHelp')}</p>
+      <div className="ib-row">
+        <button type="button" className="btn btn-secondary btn-sm" disabled={value === saved || state === 'saving'} onClick={() => void save()}>
+          {state === 'saving' ? t('signatureSaving') : t('signatureSave')}
+        </button>
+        <span className="ib-help" role="status">
+          {state === 'saved' ? t('signatureSaved') : state === 'error' ? te('generic') : ''}
+        </span>
+      </div>
     </div>
   );
 }
