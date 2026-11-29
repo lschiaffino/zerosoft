@@ -305,25 +305,39 @@ function visibleScope(teamId: string | null, ownerId: string, alias: string, vie
   return { where: `(${base} AND ${v.sql})`, args: [teamId ?? ownerId, ...v.args] };
 }
 
-/** Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios, reacciones y adjuntos. */
+/**
+ * Firma del issue abierto: el issue, sus sub-issues, actividad, comentarios,
+ * reacciones y adjuntos. Los sub-issues y las relaciones cuentan solo los de
+ * teams que quien mira ve (como la ficha), y va como hash: ni cuántos hay ni
+ * cuándo cambió uno que no ve salen de acá.
+ */
 export async function issueSignature(issueId: string): Promise<string> {
+  const viewer = await currentTrackViewer();
+  const v = viewer ? trackVisibleSql('vp', viewer) : null;
+  const seen = (col: string) => (v ? ` AND EXISTS (SELECT 1 FROM track_projects vp WHERE vp.id = ${col} AND ${v.sql})` : '');
+  const vArgs = v?.args ?? [];
   const row = (await getDb()
     .prepare(
       `SELECT
          (SELECT updated_at FROM track_issues WHERE id = ?) AS u,
-         (SELECT COUNT(*) || '/' || COALESCE(MAX(updated_at), '') || '/' || COALESCE(SUM(COALESCE(sub_order, 0)), 0)
-            FROM track_issues WHERE parent_id = ?) AS ch,
+         (SELECT COUNT(*) || '/' || COALESCE(MAX(ch.updated_at), '') || '/' || COALESCE(SUM(COALESCE(ch.sub_order, 0)), 0)
+            FROM track_issues ch WHERE ch.parent_id = ?${seen('ch.project_id')}) AS ch,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(created_at), '') FROM track_issue_activities WHERE issue_id = ?) AS a,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(COALESCE(updated_at, created_at)), '') || '/' || COALESCE(MAX(resolved_at), '') || '/' || COUNT(resolved_at)
             FROM track_issue_comments WHERE issue_id = ?) AS c,
          (SELECT COUNT(*) || '/' || COALESCE(MAX(r.created_at), '')
             FROM track_comment_reactions r JOIN track_issue_comments c ON c.id = r.comment_id WHERE c.issue_id = ?) AS r,
          (SELECT COUNT(*) FROM track_issue_attachments WHERE issue_id = ?) AS f,
-         (SELECT COUNT(*) FROM track_issue_relations WHERE issue_id = ? OR related_issue_id = ?) AS rel`,
+         (SELECT COUNT(*) FROM track_issue_relations rl
+            JOIN track_issues ri ON ri.id = CASE WHEN rl.issue_id = ? THEN rl.related_issue_id ELSE rl.issue_id END
+            WHERE (rl.issue_id = ? OR rl.related_issue_id = ?)${seen('ri.project_id')}) AS rel`,
     )
-    .get(issueId, issueId, issueId, issueId, issueId, issueId, issueId, issueId)) as Record<string, string | number | null>;
+    .get(issueId, issueId, ...vArgs, issueId, issueId, issueId, issueId, issueId, issueId, issueId, ...vArgs)) as Record<string, string | number | null>;
   if (row.u == null) return 'gone';
-  return [row.u, row.ch, row.a, row.c, row.r, row.f, row.rel].join('|');
+  return createHash('sha256')
+    .update([row.u, row.ch, row.a, row.c, row.r, row.f, row.rel].join('|'))
+    .digest('base64url')
+    .slice(0, 22);
 }
 
 // ---------- Referencias a issues ----------
