@@ -440,6 +440,23 @@ section.lk-block { padding-bottom: 0; }
   .lk-row .lk-copy { opacity: 0; }
   .lk-row:hover .lk-copy, .lk-row:focus-within .lk-copy, .lk-copy[data-copied] { opacity: 1; }
 }
+/*
+ * Con la tabla angosta (1280 con el sidebar abierto) la columna de acciones
+ * quedaba pasada del borde: el botón de borrar (y el "¿Borrar?") solo se
+ * alcanzaba scrolleando de costado. Se acortan las columnas de texto y la de
+ * acciones queda fija a la derecha, con el fondo de la fila.
+ */
+@media (min-width: 721px) {
+  .links-page .table-wrap { container-type: inline-size; }
+  .links-table .lk-col-actions { position: sticky; right: 0; z-index: 1; background: var(--bg); }
+  /* Mismo fondo que la fila (también mientras dura su transición y en los otros aspectos). */
+  .links-table .lk-row:is(:hover, [data-active], [aria-selected='true']) > .lk-col-actions { background: inherit; }
+  @container (max-width: 1100px) {
+    .links-table .lk-col-link { max-width: 200px; }
+    .links-table .lk-col-dest { max-width: 160px; }
+    .links-table .lk-col-date .lk-cell-sub { max-width: 140px; }
+  }
+}
 .lk-bulkbar {
   position: sticky;
   top: var(--band-h, 48px);
