@@ -420,6 +420,8 @@
     "closed": "Closed"
   },
   "broadcasts": {
+    "mentionAll": "Mention everyone in each group ({word})",
+    "mentionAllHelp": "Every member of each group gets notified. In one-on-one chats the word is left out.",
     "title": "Broadcasts",
     "desc": "Send one message to many groups and chats, now or later, at a pace that protects your number.",
     "new": "New broadcast",

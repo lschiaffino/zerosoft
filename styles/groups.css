@@ -1040,3 +1040,7 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 @media (max-width: 720px) {
   .gr-pk-start { --btn-h: 40px; min-height: 40px; }
 }
+
+/* Envío a varios chats: "Mencionar a todos en cada grupo" (@all), con su ayuda al lado; 40 px para tocarlo. */
+[data-testid="broadcast-mention-all"] { align-items: center; }
+[data-testid="broadcast-mention-all"] .btn { min-height: 40px; }

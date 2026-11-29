@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { MENTION_ALL, hasMentionAllToken, mentionAllWord } from '@/lib/wa-mention-all';
 import { useRouter } from '@/i18n/navigation';
 import type { ChatDto, LabelDto, NumberDto, PropertyDef } from '@/lib/groups';
 import { chatVariables, renderVariables } from '@/lib/groups-rules';
@@ -30,6 +31,7 @@ export default function BroadcastComposer({
   initialWhen?: 'now' | 'later' | 'repeat';
 }) {
   const t = useTranslations('groups');
+  const locale = useLocale();
   const errText = useErrorText();
   const router = useRouter();
   const firstNumber = defaultNumberId(numbers, chats.find((c) => preselected.includes(c.id))?.numberId);
@@ -71,8 +73,11 @@ export default function BroadcastComposer({
   const vars = ['name', 'first_name', 'phone', ...properties.map((p) => `prop.${p.key}`)];
 
   function insertVar(v: string) {
+    insertText(`{{${v}}}`);
+  }
+
+  function insertText(token: string) {
     const el = bodyRef.current;
-    const token = `{{${v}}}`;
     if (!el) return setBody((b) => b + token);
     const start = el.selectionStart ?? body.length;
     const next = body.slice(0, start) + token + body.slice(el.selectionEnd ?? start);
@@ -94,6 +99,13 @@ export default function BroadcastComposer({
 
   const number = numbers.find((n) => n.id === numberId);
   const pollsOk = number?.caps.polls ?? false;
+  // "@all" (o "@todos"): menciona a todos en cada grupo del envío (en un chat 1:1 la palabra no sale). Solo si la
+  // línea lo puede mandar y hay algún grupo elegido.
+  const allWord = mentionAllWord(locale);
+  const canMentionAll = (number?.caps.mentionAll ?? false) && number?.provider !== 'sample';
+  const mentionAllOk = canMentionAll && chosen.some((c) => c.kind === 'group');
+  // Con la palabra en el texto va siempre (aunque después no quede ningún grupo): así en los 1:1 no sale.
+  const mentions = canMentionAll && hasMentionAllToken(body) ? [{ phone: MENTION_ALL, label: allWord }] : undefined;
   const pollPayload = content === 'poll' ? { question: poll.question, options: poll.options.map((o) => o.trim()).filter(Boolean), multi: poll.multi } : null;
 
   async function submit() {
@@ -109,7 +121,7 @@ export default function BroadcastComposer({
       if (bad) return setError(errText(bad));
       setBusy(true);
       const res = await api<{ id: string }>('/api/groups/recurring', {
-        body: { numberId, name, body, media: pollPayload ? null : media, poll: pollPayload, chatIds: chosen.map((c) => c.id), rule, timezone, endsAt: endsIso(endsAt), perMinute },
+        body: { numberId, name, body, media: pollPayload ? null : media, poll: pollPayload, chatIds: chosen.map((c) => c.id), rule, timezone, endsAt: endsIso(endsAt), perMinute, ...(mentions && !pollPayload ? { mentions } : {}) },
       });
       setBusy(false);
       if (!res.data) return setError(errText(res.error));
@@ -124,7 +136,7 @@ export default function BroadcastComposer({
     }
     setBusy(true);
     const res = await api<{ id: string }>('/api/groups/broadcasts', {
-      body: { numberId, name, body, media: pollPayload ? null : media, poll: pollPayload, chatIds: chosen.map((c) => c.id), scheduledAt, perMinute },
+      body: { numberId, name, body, media: pollPayload ? null : media, poll: pollPayload, chatIds: chosen.map((c) => c.id), scheduledAt, perMinute, ...(mentions && !pollPayload ? { mentions } : {}) },
     });
     setBusy(false);
     if (!res.data) return setError(errText(res.error));
@@ -191,6 +203,16 @@ export default function BroadcastComposer({
               </button>
             ))}
           </div>
+          {mentionAllOk && (
+            <div className="gr-vars" data-testid="broadcast-mention-all">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => insertText(`@${allWord} `)} aria-describedby="bc-mention-all-help">
+                {t('broadcasts.mentionAll', { word: `@${allWord}` })}
+              </button>
+              <span className="ui-help" id="bc-mention-all-help">
+                {t('broadcasts.mentionAllHelp')}
+              </span>
+            </div>
+          )}
           <div className="gr-inline-form">
             <label className="btn btn-secondary btn-sm">
               {t('thread.attach')}

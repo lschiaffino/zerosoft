@@ -31,6 +31,36 @@ export function hasMentionAllToken(text: string): boolean {
   return !!text && text.includes('@') && TOKEN.test(text);
 }
 
+/**
+ * El texto sin "@all"/"@todos" (para un chat 1:1 de un envío a varios: ahí no hay a quién mencionar). Los espacios
+ * que quedan de más se juntan; el resto del texto no cambia.
+ */
+export function dropMentionAllToken(text: string): string {
+  if (!hasMentionAllToken(text)) return text;
+  // La palabra con la puntuación que la sigue ("@todos, …", "@all: …"), para sacarla entera al principio de un renglón.
+  const all = new RegExp(`${TOKEN.source}([ \\t]*[,:;])?`, 'giu');
+  const out = text.replace(all, (whole: string, before: string, _w: string, punct: string | undefined, at: number, src: string) => {
+    // Al principio del texto o de un renglón: sin la palabra ni su puntuación ("@todos, mañana" → "mañana").
+    if (before === '' || before === '\n') return before;
+    const next = src[at + whole.length] ?? '';
+    // En el medio, sin la palabra ni el espacio que la separaba ("Hola @all, mañana" → "Hola, mañana").
+    if (/[ \t]/.test(before) && (punct || next === '' || /[\s.!?)]/.test(next))) return punct ? punct.trim() : '';
+    return before + (punct ?? '');
+  });
+  return out
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+(\n|$)/g, '$1')
+    .replace(/(^|\n)[ \t]+/g, '$1');
+}
+
+/**
+ * Las menciones de un envío a varios chats: solo "@all" (cada grupo tiene otra gente, pero "todos" vale en
+ * cualquiera). `picks` ya limpias (cleanWaMentionPicks).
+ */
+export function onlyMentionAll<T extends { phone: string }>(picks: T[]): T[] {
+  return picks.filter((p) => p.phone === MENTION_ALL).slice(0, 1);
+}
+
 /** La lista de menciones partida: si menciona a todos y los teléfonos (o lids) sueltos. */
 export function splitMentionAll(mentions: ReadonlyArray<string> | null | undefined): { all: boolean; ids: string[] } {
   const list = mentions ?? [];
