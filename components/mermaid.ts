@@ -152,17 +152,22 @@ function sandboxFrame(): Promise<Sandbox | null> {
     frame.setAttribute('aria-hidden', 'true');
     frame.setAttribute('tabindex', '-1');
     frame.title = 'Diagram renderer';
-    frame.src = '/sandbox/mermaid.html';
+    // Un número al azar en el fragmento: el iframe lo devuelve al avisar que está listo. Una página que haya hecho
+    // navegar al iframe (por ejemplo, desde afuera, si esta página quedó dentro de otra) no lo conoce.
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    frame.src = `/sandbox/mermaid.html#${nonce}`;
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0;visibility:hidden;pointer-events:none;';
     const timer = window.setTimeout(() => {
       dropSandbox(frame);
       resolve(null);
     }, SANDBOX_TIMEOUT_MS);
     const listener = (e: MessageEvent) => {
-      // Solo el primer aviso de nuestro iframe (su origen es opaco: se reconoce por la ventana), con su canal.
+      // Solo el primer aviso de nuestro iframe (su origen es opaco: se reconoce por la ventana), con su número y su
+      // canal.
       if (e.source !== frame.contentWindow || e.origin !== 'null') return;
       const port = e.ports[0];
-      if ((e.data as { type?: string } | null)?.type !== 'zs-mermaid-ready' || !port || current?.frame !== frame || current.port) return;
+      const d = e.data as { type?: string; nonce?: string } | null;
+      if (d?.type !== 'zs-mermaid-ready' || d.nonce !== nonce || !port || current?.frame !== frame || current.port) return;
       window.clearTimeout(timer);
       window.removeEventListener('message', listener);
       current.port = port;

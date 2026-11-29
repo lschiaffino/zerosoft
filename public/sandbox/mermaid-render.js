@@ -75,5 +75,6 @@
         channel.port1.postMessage({ type: 'zs-mermaid-result', id: d.id, svg: r.svg || null, error: r.error || null });
       });
   };
-  window.parent.postMessage({ type: 'zs-mermaid-ready' }, new URL(window.location.href).origin, [channel.port2]);
+  // Con el número que la página puso en el fragmento: así sabe que este es el iframe que ella cargó.
+  window.parent.postMessage({ type: 'zs-mermaid-ready', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);
 })();

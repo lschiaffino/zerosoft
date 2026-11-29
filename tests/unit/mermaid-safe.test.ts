@@ -97,7 +97,9 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     const render = readFileSync('public/sandbox/mermaid-render.js', 'utf8');
     const page = readFileSync('components/mermaid.ts', 'utf8');
     expect(render).toContain('new MessageChannel()');
-    expect(render).toMatch(/window\.parent\.postMessage\(\{ type: 'zs-mermaid-ready' \}, new URL\(window\.location\.href\)\.origin, \[channel\.port2\]\)/);
+    expect(render).toMatch(/window\.parent\.postMessage\(\{ type: 'zs-mermaid-ready', nonce: window\.location\.hash\.slice\(1\) \}, new URL\(window\.location\.href\)\.origin, \[channel\.port2\]\)/);
+    expect(page).toContain('d.nonce !== nonce');
+    expect(page).toContain('crypto.getRandomValues');
     expect(render).not.toMatch(/addEventListener\(\s*'message'/);
     for (const src of [render, page]) expect(src).not.toMatch(/postMessage\([^;]*['"]\*['"]/);
     expect(page).toContain("e.origin !== 'null'");

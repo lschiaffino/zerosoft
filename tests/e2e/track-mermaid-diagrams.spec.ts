@@ -133,23 +133,31 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
 test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que lo intenta, y solo escucha su canal', async ({ page }) => {
   const g = await guard(page);
   await page.goto('/en/app/track', { waitUntil: 'networkidle' });
-  const { results, direct } = await page.evaluate(async (texts) => {
+  const { results, direct, nonce } = await page.evaluate(async (texts) => {
     const frame = document.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts');
-    frame.src = '/sandbox/mermaid.html';
+    frame.src = '/sandbox/mermaid.html#n0nce42';
     frame.style.cssText = 'position:fixed;left:-10000px;width:1200px;height:800px';
     const out: Array<{ id: string; svg: boolean; error: string | null }> = [];
     const types = ['stateDiagram', 'state', 'sequence', 'flowchart', 'flowchart-v2'];
     const secure = ['secure', 'securityLevel'];
-    // El iframe abre un canal y se lo pasa a la página: los textos van solo por ahí.
+    // El iframe abre un canal y se lo pasa a la página (con el número del fragmento): los textos van solo por ahí.
+    let direct = 0;
+    let nonce = '';
     const port = await new Promise<MessagePort>((resolve) => {
       window.addEventListener('message', (e) => {
-        if (e.source === frame.contentWindow && (e.data as { type?: string }).type === 'zs-mermaid-ready' && e.ports[0]) resolve(e.ports[0]);
+        if (e.source !== frame.contentWindow) return;
+        const d = e.data as { type?: string; id?: string; nonce?: string };
+        if (d.id === 'direct') direct++;
+        if (d.type === 'zs-mermaid-ready' && e.ports[0]) {
+          nonce = d.nonce ?? '';
+          resolve(e.ports[0]);
+        }
       });
       document.body.appendChild(frame);
     });
-    // Un texto mandado a la ventana del iframe (no por el canal) no se dibuja: no escucha a nadie más.
-    let direct = 0;
+    // Un texto mandado a la ventana del iframe (no por el canal) no se dibuja: no escucha a nadie más (ni contesta
+    // por el canal ni a la ventana).
     port.onmessage = (m) => {
       const d = m.data as { type: string; id: string; svg?: string | null; error?: string | null };
       if (d.id === 'direct') direct++;
@@ -162,9 +170,10 @@ test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que 
       check();
     });
     await new Promise((r) => setTimeout(r, 1000));
-    return { results: out, direct };
+    return { results: out, direct, nonce };
   }, RAW);
   expect(direct).toBe(0);
+  expect(nonce).toBe('n0nce42');
   expect(results).toHaveLength(RAW.length);
   // Dibujó (los pedidos los frenó la política del iframe, no un filtro) y nada llegó a la red.
   expect(results.filter((r) => r.svg).length).toBeGreaterThan(0);
