@@ -5,19 +5,19 @@ import { isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, merm
 
 /**
  * Diagramas Mermaid en el cliente (Markdown de Track, el editor de issues y
- * projects, y los bloques de código de Docs). Mermaid y DOMPurify se cargan
- * solo cuando hay un diagrama.
+ * projects, y los bloques de código de Docs).
  *
- * Seguridad: Mermaid corre con securityLevel "strict" (sin clics) y sin
- * etiquetas HTML, y las claves que podrían aflojarlo (htmlLabels, themeCSS,
- * themeVariables…) quedan en `secure`, así una directiva %%{init}%% o el
- * front-matter no las cambian. Solo se dibujan los tipos revisados
- * (MERMAID_TYPES), sin nodos extendidos ni propiedades de participantes, y
- * mientras dibuja no puede quedar ninguna imagen ni link en lo que Mermaid
- * sanea (hooks de DOMPurify): nada se pide afuera. El SVG pasa por DOMPurify sin
- * foreignObject, links ni imágenes, se revisa otra vez (lib/mermaid-safe) y
- * se muestra como `<img>`: un SVG cargado como imagen no corre scripts ni
- * pide recursos.
+ * Seguridad: Mermaid no corre en la página. Dibuja en un iframe con sandbox
+ * (origen opaco, sin cookies ni acceso a la página) y una política que no deja
+ * pedir nada a la red (public/sandbox/mermaid.html): ni imágenes, ni CSS que
+ * cargue algo, ni fuentes, ni fetch. Antes de mandarle el texto se descarta lo
+ * que intentaría pedir algo (lib/mermaid-safe: sintaxis extendida, propiedades
+ * de participantes, url(), escapes con barra invertida); allá corre con
+ * securityLevel "strict", sin etiquetas HTML, con las claves que podrían
+ * aflojarlo en `secure` y solo los tipos revisados (MERMAID_TYPES). El SVG
+ * que vuelve pasa por DOMPurify sin foreignObject, links ni imágenes, se
+ * revisa otra vez y se muestra como `<img>`: un SVG cargado como imagen no
+ * corre scripts ni pide recursos.
  */
 
 export interface MermaidImage {
@@ -59,15 +59,12 @@ const SECURE_KEYS = [
 
 // Solo los diagramas dibujados (los que fallan se vuelven a intentar: pudo ser un corte de red).
 const cache = new Map<string, MermaidImage>();
-// Mientras Mermaid dibuja: lo que sanea no puede traer imágenes, medios ni links (nada que pida algo afuera).
-let drawing = false;
-const DROP_TAGS = new Set(['img', 'image', 'video', 'audio', 'source', 'picture', 'iframe', 'object', 'embed', 'link', 'track', 'input']);
-const DROP_ATTRS = ['src', 'srcset', 'href', 'xlink:href', 'poster', 'background', 'action', 'formaction', 'data'];
-let hooked = false;
 const CACHE_MAX = 30;
-// Mermaid no admite dos render a la vez: van en fila.
+// De a uno por vez (el iframe también los dibuja en fila).
 let queue: Promise<unknown> = Promise.resolve();
 let seq = 0;
+/** Cuánto se espera al iframe (cargar Mermaid la primera vez y dibujar). */
+const SANDBOX_TIMEOUT_MS = 20_000;
 
 /** El tema de la página (data-theme o el del sistema). */
 export function currentDiagramTheme(): DiagramTheme {
@@ -101,71 +98,73 @@ export function useDiagramTheme(): DiagramTheme {
   return theme;
 }
 
-/** Donde Mermaid dibuja (lo necesita en el documento para medir el texto): fuera de la vista y del lector de pantalla. */
-function renderHost(): HTMLElement {
-  let host = document.getElementById('zs-mermaid-host');
-  if (!host) {
-    host = document.createElement('div');
-    host.id = 'zs-mermaid-host';
-    host.setAttribute('aria-hidden', 'true');
-    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;visibility:hidden;pointer-events:none;';
-    document.body.appendChild(host);
-  }
-  return host;
+/** El iframe con sandbox que dibuja (uno por página), listo para recibir. */
+let sandbox: Promise<HTMLIFrameElement | null> | null = null;
+const pending = new Map<string, (r: { svg: string | null; error: string | null }) => void>();
+
+function sandboxFrame(): Promise<HTMLIFrameElement | null> {
+  if (sandbox) return sandbox;
+  sandbox = new Promise((resolve) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.setAttribute('tabindex', '-1');
+    frame.title = 'Diagram renderer';
+    frame.src = '/sandbox/mermaid.html';
+    frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0;visibility:hidden;pointer-events:none;';
+    const timer = window.setTimeout(() => {
+      sandbox = null;
+      frame.remove();
+      resolve(null);
+    }, SANDBOX_TIMEOUT_MS);
+    window.addEventListener('message', (e) => {
+      // Solo lo que manda nuestro iframe (su origen es opaco: se reconoce por la ventana).
+      if (e.source !== frame.contentWindow) return;
+      const d = e.data as { type?: string; id?: string; svg?: string | null; error?: string | null } | null;
+      if (d?.type === 'zs-mermaid-ready') {
+        window.clearTimeout(timer);
+        resolve(frame);
+      } else if (d?.type === 'zs-mermaid-result' && typeof d.id === 'string') {
+        pending.get(d.id)?.({ svg: typeof d.svg === 'string' ? d.svg : null, error: typeof d.error === 'string' ? d.error : null });
+        pending.delete(d.id);
+      }
+    });
+    document.body.appendChild(frame);
+  });
+  return sandbox;
+}
+
+/** El SVG del diagrama, dibujado en el iframe; o por qué no. */
+async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: 'syntax' | 'unsupported' }> {
+  const frame = await sandboxFrame();
+  if (!frame?.contentWindow) return { error: 'syntax' };
+  const id = `zs-mermaid-${++seq}`;
+  const reply = await new Promise<{ svg: string | null; error: string | null }>((resolve) => {
+    const timer = window.setTimeout(() => {
+      pending.delete(id);
+      resolve({ svg: null, error: 'syntax' });
+    }, SANDBOX_TIMEOUT_MS);
+    pending.set(id, (r) => {
+      window.clearTimeout(timer);
+      resolve(r);
+    });
+    frame.contentWindow!.postMessage(
+      { type: 'zs-mermaid-render', id, text, theme: dark ? 'dark' : 'light', types: [...MERMAID_TYPES], secure: SECURE_KEYS },
+      '*',
+    );
+  });
+  if (reply.svg) return { svg: reply.svg };
+  return { error: reply.error === 'unsupported' ? 'unsupported' : 'syntax' };
 }
 
 async function draw(text: string, dark: boolean): Promise<MermaidResult> {
-  const id = `zs-mermaid-${++seq}`;
   try {
-    const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([import('mermaid'), import('dompurify')]);
-    // Mermaid sanea las etiquetas con esta misma copia de DOMPurify: mientras dibuja, nada de imágenes ni links.
-    if (!hooked) {
-      hooked = true;
-      DOMPurify.addHook('uponSanitizeElement', (node, data) => {
-        const tag = String(data.tagName).toLowerCase();
-        if (!drawing || !DROP_TAGS.has(tag)) return;
-        // DOMPurify lo saca él mismo (vale solo para esta llamada: cada sanitize arma su lista de nuevo).
-        if (data.allowedTags) data.allowedTags[tag] = false;
-        else node.parentNode?.removeChild(node);
-      });
-      DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-        if (!drawing || !(node instanceof Element)) return;
-        for (const a of DROP_ATTRS) node.removeAttribute(a);
-      });
-    }
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: dark ? 'dark' : 'default',
-      htmlLabels: false,
-      flowchart: { htmlLabels: false },
-      maxTextSize: MERMAID_MAX,
-      maxEdges: 500,
-      suppressErrorRendering: true,
-      fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
-      // El texto de journey va como SVG (por defecto usa HTML embebido).
-      journey: { textPlacement: 'tspan' },
-      secure: SECURE_KEYS,
-    });
-    // El tipo, antes de dibujar (los detectores de Mermaid se registran en initialize).
-    let type = '';
-    try {
-      type = mermaid.detectType(text);
-    } catch {
-      return { error: 'syntax' };
-    }
-    if (!MERMAID_TYPES.has(type)) return { error: 'unsupported' };
-    let svg = '';
-    drawing = true;
-    try {
-      ({ svg } = await mermaid.render(id, text, renderHost()));
-    } catch {
-      return { error: 'syntax' };
-    } finally {
-      drawing = false;
-    }
+    const drawn = await drawInSandbox(text, dark);
+    if (!('svg' in drawn)) return drawn;
+    const svg = drawn.svg;
     // Un diagrama que usa HTML embebido (foreignObject) perdería el texto al sanearlo: se muestra el código.
     if (/<\s*foreignObject/i.test(svg)) return { error: 'unsupported' };
+    const { default: DOMPurify } = await import('dompurify');
     const holder = DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },
       ADD_TAGS: ['style'],
@@ -188,11 +187,6 @@ async function draw(text: string, dark: boolean): Promise<MermaidResult> {
     return { image: { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`, ...size } };
   } catch {
     return { error: 'syntax' };
-  } finally {
-    drawing = false;
-    // Lo que Mermaid deja en el documento mientras dibuja (o si falla).
-    document.getElementById(id)?.remove();
-    document.getElementById(`d${id}`)?.remove();
   }
 }
 

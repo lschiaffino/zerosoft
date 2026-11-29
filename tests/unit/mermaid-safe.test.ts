@@ -64,6 +64,8 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
       'stateDiagram-v2\n  classDef c fill:url(https://x.invalid)',
       'stateDiagram-v2\n  classDef c mask-image:URL(https://x.invalid)',
       'stateDiagram-v2\n  classDef c fill:u\\72l(https://x.invalid)',
+      'stateDiagram-v2\n  classDef c mask-image:u\\rl(https://x.invalid/m.png)',
+      'flowchart TD\n  A["a\\b"] --> B',
       'classDiagram\n  style A fill:image-set("https://x.invalid" 1x)',
     ]) {
       expect(mermaidSourceIsAllowed(bad), bad).toBe(false);
@@ -74,6 +76,20 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
   it('solo se dibujan los tipos revisados (architecture y eventmodeling, no)', () => {
     for (const t of ['flowchart-v2', 'sequence', 'classDiagram', 'stateDiagram', 'er', 'gantt', 'pie', 'journey']) expect(MERMAID_TYPES.has(t)).toBe(true);
     for (const t of ['architecture', 'eventmodeling', 'block', 'kanban', 'packet']) expect(MERMAID_TYPES.has(t)).toBe(false);
+  });
+
+  it('el iframe donde se dibuja no puede pedir nada a la red (página y header)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const html = readFileSync('public/sandbox/mermaid.html', 'utf8');
+    const meta = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
+    for (const directive of ["default-src 'none'", "script-src 'self'", 'img-src data:', 'font-src data:', "connect-src 'none'", "base-uri 'none'"]) {
+      expect(meta, directive).toContain(directive);
+    }
+    expect(meta).not.toMatch(/https?:|\*|unsafe-eval/);
+    const config = readFileSync('next.config.mjs', 'utf8');
+    expect(config).toMatch(/source: '\/sandbox\/:path\*'[\s\S]{0,400}default-src 'none'; script-src 'self'[^"]*img-src data:[^"]*connect-src 'none'[^"]*frame-ancestors 'self'/);
+    // El script que responde solo escucha al padre.
+    expect(readFileSync('public/sandbox/mermaid-render.js', 'utf8')).toContain('e.source !== window.parent');
   });
 
   it('el tamaño sale del viewBox', () => {

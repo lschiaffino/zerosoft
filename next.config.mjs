@@ -1,11 +1,21 @@
 import createNextIntlPlugin from 'next-intl/plugin';
-import { existsSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 
 // Changelog y migraciones de a un archivo por cambio: se arman las listas antes de dev y build. La imagen Docker
 // final no trae scripts/ (las listas ya quedaron compiladas en el build), así que ahí se saltea.
 if (existsSync(new URL('./scripts/gen-fragments.mjs', import.meta.url))) {
   const { genFragments } = await import('./scripts/gen-fragments.mjs');
   genFragments();
+}
+
+// Mermaid para el iframe con sandbox que dibuja los diagramas (public/sandbox/mermaid.html): se copia de
+// node_modules a public/vendor antes de dev y build (no va en el repo).
+{
+  const from = new URL('./node_modules/mermaid/dist/mermaid.min.js', import.meta.url);
+  if (existsSync(from)) {
+    mkdirSync(new URL('./public/vendor/', import.meta.url), { recursive: true });
+    copyFileSync(from, new URL('./public/vendor/mermaid.min.js', import.meta.url));
+  }
 }
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
@@ -160,6 +170,19 @@ const nextConfig = {
       {
         source: '/:locale(en|es|pt)/app/pulse/replay/:id',
         headers: [{ key: 'Content-Security-Policy', value: "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'self' about:; frame-ancestors 'self'" }],
+      },
+      // Diagramas Mermaid: se dibujan en un iframe con sandbox que no puede pedir nada a la red (ni imágenes, ni
+      // CSS que cargue algo, ni fetch). Solo lo enmarca la app.
+      {
+        source: '/sandbox/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+          },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
       },
       // Snippet de Analytics: se importa como módulo desde sitios de terceros.
       { source: '/:file(zs\\.js|zs\\.mjs)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=3600' }] },

@@ -46,6 +46,9 @@ export function MarkdownView({
 }) {
   const interactive = Boolean(onToggleTask);
   const html = useMemo(() => renderTrackMarkdown(source, { interactive }), [source, interactive]);
+  // El mismo objeto mientras el HTML no cambie: React vuelve a escribir innerHTML cuando la prop cambia de
+  // identidad, y eso borraría lo que se le agregó al DOM (diagramas, referencias resueltas) en cada render.
+  const inner = useMemo(() => ({ __html: html }), [html]);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const tm = useTranslations('common.mermaid');
@@ -146,7 +149,7 @@ export function MarkdownView({
           router.push(url.pathname.replace(/^\/[a-z]{2}(?=\/app\/)/, ''));
         }
       }}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={inner}
     />
   );
 }

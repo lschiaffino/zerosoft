@@ -39,18 +39,31 @@ const LEAKY = [
   '```mermaid\narchitecture-beta\n  service s1 "<img src=https://leak-arch.invalid/a.png>"[T]\n```',
   '```mermaid\nsequenceDiagram properties A: {"icon": "https://leak-seq2.invalid/i.png"}\n  A->>A: hi\n```',
   '```mermaid\nstateDiagram-v2\n  classDef c mask-image:url(https://leak-css2.invalid/m.png)\n  A --> B\n  class A c\n```',
+  '```mermaid\nstateDiagram-v2\n  classDef c mask-image:u\\rl(https://leak-css3.invalid/m.png)\n  A --> B\n  class A c\n```',
 ];
 
-/** Falla el test si algo abre un diálogo (alert), pide algo a un host .invalid o deja un SVG de Mermaid en la página. */
-function guard(page: Page) {
+/** Textos que piden algo afuera, mandados directo al iframe (sin los filtros de la página): su política los frena. */
+const RAW = [
+  'stateDiagram-v2\n  classDef c mask-image:u\\rl(https://raw-esc.invalid/m.png)\n  A --> B\n  class A c',
+  'stateDiagram-v2\n  classDef c fill:url(https://raw-url.invalid/m.png)\n  A --> B\n  class A c',
+  'sequenceDiagram\n  participant A\n  properties A: {"icon": "https://raw-seq.invalid/i.png"}\n  A->>A: hi',
+  '%%{init: {"htmlLabels": true}}%%\nflowchart TD\n  A["<img src=https://raw-html.invalid/p.png>"] --> B',
+];
+
+/**
+ * Falla el test si algo abre un diálogo (alert), si un pedido a un host .invalid llega a la red (desde la página o
+ * desde el iframe que dibuja) o si queda un SVG de Mermaid en la página.
+ */
+async function guard(page: Page) {
   const dialogs: string[] = [];
   const leaks: string[] = [];
   page.on('dialog', (d) => {
     dialogs.push(d.message());
     void d.dismiss();
   });
-  page.on('request', (r) => {
-    if (/\.invalid\//.test(r.url())) leaks.push(r.url());
+  await page.context().route(/\.invalid\//, (route) => {
+    leaks.push(route.request().url());
+    return route.abort();
   });
   return {
     async check() {
@@ -80,23 +93,7 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Hostile one\n\n${HOSTILE}` } }));
   for (const [i, leak] of LEAKY.entries()) await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Leaky ${i}\n\n${leak}` } }));
   await ok(request.post(`/api/track/issues/${issue.id}/comments`, { data: { body: `Same flow\n\n${DIAGRAM}` } }));
-  const g = guard(page);
-  // Diagnóstico: qué pasa con los bloques de Markdown (atributos que se ponen, nodos que se reemplazan).
-  await page.addInitScript(() => {
-    const w = window as unknown as { __mm: string[] };
-    w.__mm = [];
-    new MutationObserver((list) => {
-      for (const m of list) {
-        const t = m.target as HTMLElement;
-        if (m.type === 'attributes' && t.classList?.contains('track-mermaid')) w.__mm.push(`attr ${m.attributeName}=${t.getAttribute(m.attributeName!)}`);
-        for (const n of Array.from(m.removedNodes)) if ((n as HTMLElement).querySelector?.('.track-mermaid')) w.__mm.push(`removed ${(n as HTMLElement).className}`);
-        for (const n of Array.from(m.addedNodes)) if ((n as HTMLElement).querySelector?.('.track-mermaid') || (n as HTMLElement).classList?.contains('track-mermaid')) w.__mm.push(`added ${(n as HTMLElement).className}`);
-      }
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-mermaid'] });
-  });
-  page.on('console', (m) => {
-    if (m.type() === 'error') console.log('[console]', m.text().slice(0, 300));
-  });
+  const g = await guard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
 
@@ -106,10 +103,7 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   await expect(page.locator('pre[data-lang="mermaid"]')).toBeVisible();
   // Comentario (Markdown): el diagrama en lugar del código.
   const comments = page.locator('.track-activity-comment');
-  await expectDiagram(comments.filter({ hasText: 'Same flow' })).catch(async (e) => {
-    console.log('[mm]', JSON.stringify(await page.evaluate(() => (window as unknown as { __mm: string[] }).__mm.slice(0, 60))));
-    throw e;
-  });
+  await expectDiagram(comments.filter({ hasText: 'Same flow' }));
   await expect(comments.filter({ hasText: 'Same flow' }).locator('pre')).toBeHidden();
   await shot(page, 'mermaid-issue-1280');
 
@@ -133,12 +127,45 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   expect(await saved()).not.toMatch(/data:image|rt-mermaid|<img/);
 });
 
+test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que lo intenta', async ({ page }) => {
+  const g = await guard(page);
+  await page.goto('/en/app/track', { waitUntil: 'networkidle' });
+  const results = await page.evaluate(async (texts) => {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.src = '/sandbox/mermaid.html';
+    frame.style.cssText = 'position:fixed;left:-10000px;width:1200px;height:800px';
+    const out: Array<{ id: string; svg: boolean; error: string | null }> = [];
+    await new Promise<void>((resolve) => {
+      window.addEventListener('message', (e) => {
+        if (e.source !== frame.contentWindow) return;
+        const d = e.data as { type: string; id?: string; svg?: string | null; error?: string | null };
+        if (d.type === 'zs-mermaid-ready') {
+          texts.forEach((text, i) =>
+            frame.contentWindow!.postMessage({ type: 'zs-mermaid-render', id: String(i), text, theme: 'light', types: ['stateDiagram', 'state', 'sequence', 'flowchart', 'flowchart-v2'], secure: ['secure', 'securityLevel'] }, '*'),
+          );
+        } else if (d.type === 'zs-mermaid-result') {
+          out.push({ id: d.id!, svg: Boolean(d.svg), error: d.error ?? null });
+          if (out.length === texts.length) resolve();
+        }
+      });
+      document.body.appendChild(frame);
+    });
+    return out;
+  }, RAW);
+  expect(results).toHaveLength(RAW.length);
+  // Dibujó (los pedidos los frenó la política del iframe, no un filtro) y nada llegó a la red.
+  expect(results.filter((r) => r.svg).length).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  await g.check();
+});
+
 test('project: el diagrama de un update se ve en Updates', async ({ page, request }) => {
   const tag = uid();
   const plan = await ok<{ plan?: { id: string }; id?: string }>(request.post('/api/track/plans', { data: { name: `Flow ${tag}` } }));
   const planId = (plan.plan?.id ?? plan.id)!;
   await ok(request.post(`/api/track/plans/${planId}/updates`, { data: { health: 'on_track', body: `Where we are\n\n${DIAGRAM}` } }));
-  const g = guard(page);
+  const g = await guard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/track/projects/${planId}?tab=updates`, { waitUntil: 'networkidle' });
   await expectDiagram(page.locator('.tp-updates'));
@@ -151,7 +178,7 @@ test('Docs: un bloque de código en Mermaid muestra el diagrama debajo', async (
     data: { content: [{ id: 'm1', type: 'code', language: 'Mermaid', content: 'graph LR\n  A[Draft] --> B[Review] --> C[Published]' }] },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
-  const g = guard(page);
+  const g = await guard(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
   await expectDiagram(page.locator('.docs-mermaid'));

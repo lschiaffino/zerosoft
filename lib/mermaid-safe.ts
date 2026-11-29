@@ -48,13 +48,14 @@ export const MERMAID_TYPES: ReadonlySet<string> = new Set([
  * - las propiedades y detalles de un participante (`properties A: {"icon": …}`, `details A: …`), que ponen una
  *   imagen o leen un elemento de la página: se mira cada sentencia (por línea y por `;`, también pegada al
  *   encabezado `sequenceDiagram`);
- * - CSS que carga algo (`url(`, `image(`, `image-set(`…) en estilos y classDef, y escapes de CSS (`\72`) que lo
- *   esconderían.
+ * - CSS que carga algo (`url(`, `image(`, `image-set(`…) en estilos y classDef, y cualquier barra invertida
+ *   (los escapes de CSS, como `u\rl(` o `\72`, lo esconderían).
+ * Igual, el iframe donde se dibuja no puede pedir nada a la red: esto es una capa más.
  * Mermaid pediría eso mientras dibuja, desde el navegador de cada persona que mira. Se ven como código.
  */
 export function mermaidSourceIsAllowed(source: string): boolean {
   if (/@\s*\{/.test(source)) return false;
-  if (/\\[0-9a-f]|\b(?:url|image|image-set|cross-fade|element|src|paint)\s*\(/i.test(source)) return false;
+  if (source.includes('\\') || /\b(?:url|image|image-set|cross-fade|element|src|paint)\s*\(/i.test(source)) return false;
   const statements = source.split(/[\n;]/).map((s) => s.replace(/^\s*sequenceDiagram\b/i, ''));
   return !statements.some((s) => /^\s*(properties|details)\b/i.test(s));
 }
