@@ -293,8 +293,17 @@ export default function Timeline({
   };
   const all = useMemo(() => {
     const ids = new Set(items.map((i) => i.id));
-    return [...items, ...more.filter((i) => !ids.has(i.id))].filter((i) => i.type !== 'change' || (i.change && changeFieldName(i.change) !== null));
-  }, [items, more, changeLabels]); // eslint-disable-line react-hooks/exhaustive-deps
+    return (
+      [...items, ...more.filter((i) => !ids.has(i.id))]
+        .filter((i) => i.type !== 'change' || (i.change && changeFieldName(i.change) !== null))
+        // La búsqueda encuentra un cambio por su frase y por quién lo hizo (lo mismo que se lee en la línea).
+        .map((i) => {
+          if (i.type !== 'change' || !i.change) return i;
+          const { text, by } = changeText(i.change);
+          return { ...i, subject: by ? `${text} ${by}` : text };
+        })
+    );
+  }, [items, more, changeLabels, crmOpts, locale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTab] = useState<TimelineTab>('all');
   const [types, setTypes] = useState<TimelineType[]>([...TIMELINE_TYPES]);
@@ -1213,13 +1222,8 @@ export default function Timeline({
     return v.length > 80 ? `${v.slice(0, 79)}…` : v;
   }
 
-  /**
-   * Cambio de una propiedad: una línea ("Lead status changed from New to Connected · Ana"), como en
-   * HubSpot. El automático de lifecycle dice por qué (deal creado o ganado). Un valor que la persona no
-   * puede ver nombrado (una empresa que no ve) sale como "—", sin decir que quedó vacío.
-   */
-  function renderChange(item: TimelineItem & { change: NonNullable<TimelineItem['change']> }) {
-    const c = item.change;
+  /** La frase de un cambio y quién lo hizo (o por qué, si fue automático): la línea y la búsqueda usan lo mismo. */
+  function changeText(c: NonNullable<TimelineItem['change']>): { text: string; by: string } {
     const reason = c.reason && t.has(`propertyOptions.reasons.${c.reason}`) ? t(`propertyOptions.reasons.${c.reason}`) : '';
     const from = c.fromPrivate ? '—' : changeValue(c, c.from);
     const to = c.toPrivate ? '—' : changeValue(c, c.to);
@@ -1232,7 +1236,17 @@ export default function Timeline({
           : !to
             ? tl('change.cleared', { field, from })
             : tl('change.changed', { field, from, to });
-    const by = reason || c.actor || '';
+    return { text, by: reason || c.actor || '' };
+  }
+
+  /**
+   * Cambio de una propiedad: una línea ("Lead status changed from New to Connected · Ana"), como en
+   * HubSpot. El automático de lifecycle dice por qué (deal creado o ganado). Un valor que la persona no
+   * puede ver nombrado (una empresa que no ve) sale como "—", sin decir que quedó vacío.
+   */
+  function renderChange(item: TimelineItem & { change: NonNullable<TimelineItem['change']> }) {
+    const { text, by } = changeText(item.change);
+    const c = item.change;
     return (
       <article key={item.id} className="tl-item atl-change" data-testid="crm-timeline-change" data-type="change" data-field={c.field}>
         {/* Un punto, no una flecha: la línea no se despliega ni se toca. */}
