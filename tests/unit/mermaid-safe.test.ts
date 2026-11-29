@@ -93,8 +93,14 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     expect(meta).not.toMatch(/https?:|\*|unsafe-eval/);
     const config = readFileSync('next.config.mjs', 'utf8');
     expect(config).toMatch(/source: '\/sandbox\/:path\*'[\s\S]{0,400}default-src 'none'; script-src 'self'[^"]*img-src data:[^"]*connect-src 'none'[^"]*frame-ancestors 'self'/);
-    // El script que responde solo escucha al padre.
-    expect(readFileSync('public/sandbox/mermaid-render.js', 'utf8')).toContain('e.source !== window.parent');
+    // Página e iframe hablan solo por el canal que abre el iframe; nada se manda a "cualquier ventana" ('*').
+    const render = readFileSync('public/sandbox/mermaid-render.js', 'utf8');
+    const page = readFileSync('components/mermaid.ts', 'utf8');
+    expect(render).toContain('new MessageChannel()');
+    expect(render).toMatch(/window\.parent\.postMessage\(\{ type: 'zs-mermaid-ready' \}, new URL\(window\.location\.href\)\.origin, \[channel\.port2\]\)/);
+    expect(render).not.toMatch(/addEventListener\(\s*'message'/);
+    for (const src of [render, page]) expect(src).not.toMatch(/postMessage\([^;]*['"]\*['"]/);
+    expect(page).toContain("e.origin !== 'null'");
   });
 
   it('el tamaño sale del viewBox', () => {
