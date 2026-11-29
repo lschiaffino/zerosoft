@@ -192,9 +192,10 @@ async function sendChain(id: string, now: Date, deadline: number, out: { sent: n
     const due = Date.parse(next.send_at);
     let wait = due - clock().getTime();
     if (wait > INLINE_WAIT_MS || Date.now() + Math.max(wait, 0) + 5_000 > deadline) return;
-    // setTimeout puede volver unos ms antes según Date.now() (libuv mide con el reloj de su vuelta): se
-    // espera hasta la hora, si no la parte siguiente no se toma (send_at > ahora) y la secuencia se corta.
-    while (wait > 0) {
+    // setTimeout puede volver unos ms antes según Date.now() (los timers usan el reloj monótono de libuv, en
+    // ms enteros, y Date.now() el de pared): se espera hasta la hora, si no la parte siguiente no se toma
+    // (send_at > ahora) y la secuencia se corta hasta la próxima corrida.
+    while (wait > 0 && Date.now() < deadline) {
       await new Promise((res) => setTimeout(res, wait));
       wait = due - clock().getTime();
     }

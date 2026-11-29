@@ -121,14 +121,15 @@ describe('Programados de varios mensajes: cron', () => {
   });
 
   it('una espera corta que vuelve unos ms antes de hora no corta la secuencia', async () => {
-    // setTimeout puede volver unos ms antes según Date.now() (libuv mide con el reloj de su vuelta):
-    // la parte siguiente igual sale en la misma corrida.
+    // setTimeout puede volver unos ms antes según Date.now() (reloj monótono de libuv vs. reloj de pared):
+    // la parte siguiente igual sale en la misma corrida. Acá vuelven a mitad de la espera, así sin el arreglo
+    // falla siempre.
     const { owner, thread, sent } = await chat();
     const now = new Date();
     const created = await createBatch(owner, { threadId: thread.id, sendAt: at(now, 600).toISOString(), parts: [{ body: 'uno' }, { body: 'dos', delaySec: 1 }, { body: 'tres', delaySec: 1 }] }, now);
     const realSetTimeout = globalThis.setTimeout;
     const early = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) =>
-      realSetTimeout(fn, ms && ms > 50 ? ms - 3 : ms)) as typeof setTimeout);
+      realSetTimeout(fn, ms && ms > 50 ? Math.floor(ms / 2) : ms)) as typeof setTimeout);
     try {
       const out = await sendScheduledNow(created[0].id, new Date(), Date.now() + 25_000);
       expect(out).toEqual({ sent: 3, failed: 0 });
