@@ -160,7 +160,8 @@ test.describe('Track como Linear', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
     await page.getByTestId('track-save-view').click();
-    await page.getByLabel('Name').fill('Solo altas');
+    // Exacto: el sidebar lista equipos de otras pruebas con nombres al azar ("Cmdk wnamef" contiene "name").
+    await page.getByLabel('Name', { exact: true }).fill('Solo altas');
     await page.getByTestId('track-save-view-shared').check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByTestId('track-saved-views')).toContainText('Solo altas');

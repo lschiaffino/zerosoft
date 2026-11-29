@@ -66,7 +66,7 @@ test('reporte propio: armar, guardar, CSV, dashboard, renombrar y borrar', async
   await expect(page.getByTestId('rb-bars')).toContainText('Negotiation');
 
   const name = `Pipeline by stage ${uid()}`;
-  await page.getByLabel('Name').fill(name);
+  await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/reports\/custom\/[0-9a-f-]{36}/);
   await expect(page.getByText('Unsaved changes')).toHaveCount(0);
