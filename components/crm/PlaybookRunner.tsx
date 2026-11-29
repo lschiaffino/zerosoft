@@ -77,7 +77,7 @@ export default function PlaybookRunner({ playbook, entity, entityId, values = {}
   const enumLabel = (q: PlaybookQuestion, v: string): string => {
     if (q.property.endsWith(':lifecycleStage')) return crmOpts.label('lifecycle', v);
     if (q.property.endsWith(':leadStatus')) return crmOpts.label('leadStatus', v);
-    if (q.property.endsWith(':priority')) return t(`enums.priority.${v}`);
+    if (q.property.endsWith(':priority')) return crmOpts.label('priority', v);
     return v;
   };
 
@@ -124,7 +124,7 @@ export default function PlaybookRunner({ playbook, entity, entityId, values = {}
     const set = (v: string) => setAnswers((a) => ({ ...a, [q.id]: v }));
     const id = `${titleId}-${q.id}`;
     const optionProp = optionPropertyOf(q.property.split(':')[1] ?? '');
-    // Lifecycle y lead status: las opciones activas del workspace (Ajustes › Datos).
+    // Lifecycle, lead status y prioridad: las opciones activas del workspace (Ajustes › Datos).
     const enumValues = optionProp ? crmOpts.choices(optionProp).map((o) => o.value) : ENUM_PROPERTIES[q.property];
     if (enumValues || q.type === 'select') {
       const opts = enumValues ? [...enumValues] : q.options;

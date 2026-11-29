@@ -16,7 +16,7 @@ import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields } from './customPropFields';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
-import { PRIORITIES, SOURCES } from '@/lib/crm-constants';
+import { SOURCES } from '@/lib/crm-constants';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 
 export type PreviewType = 'contact' | 'company' | 'deal' | 'lead';
@@ -449,7 +449,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         label: t('deals.form.priority'),
         type: 'select',
         value: d.priority,
-        options: PRIORITIES.map((v) => ({ value: v, label: t(`enums.priority.${v}`) })),
+        options: crmOpts.choices('priority', d.priority || null),
       },
       {
         key: 'dealType',

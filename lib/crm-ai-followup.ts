@@ -22,7 +22,6 @@
 import { z } from 'zod';
 import { getDb } from './db';
 import type { CompanyInput, ContactInput, DealInput } from './crm';
-import { PRIORITIES } from './crm-constants';
 import { aiOptionHelpers, matchChoice } from './crm-ai-options';
 import type { OptionHelpers } from './crm-property-options';
 import { coerceCustomFieldValue, fieldCurrency, fieldOptions } from './crm-custom-fields';
@@ -45,8 +44,8 @@ export interface FieldOption {
   type: FieldType;
   options: string[];
   /**
-   * Enums: clave de traducción (`enums.<enumKey>.<valor>`). lifecycle y
-   * leadStatus usan las opciones activas del workspace (useCrmOptions en la UI).
+   * Enums: clave de traducción (`enums.<enumKey>.<valor>`). lifecycle,
+   * leadStatus y priority usan las opciones activas del workspace (useCrmOptions en la UI).
    */
   enumKey?: 'lifecycle' | 'leadStatus' | 'priority';
   /** lifecycle y leadStatus: valor → nombre en el idioma del pedido, archivadas incluidas (las propias son opt_…). */
@@ -141,7 +140,7 @@ export const STANDARD_FIELDS: Record<AiRecordEntity, Record<string, StandardFiel
   deal: {
     amount: { type: 'currency', column: 'amount' },
     closeDate: { type: 'date', column: 'close_date' },
-    priority: { type: 'select', column: 'priority', options: PRIORITIES, enumKey: 'priority' },
+    priority: { type: 'select', column: 'priority', enumKey: 'priority' },
     nextStep: { type: 'text', column: 'next_step' },
     description: { type: 'longtext', column: 'description' },
   },
@@ -219,8 +218,8 @@ export async function fieldCatalog(
   for (const rec of records) {
     const name = recordName(rec.entity, rec.row);
     for (const [key, f] of Object.entries(STANDARD_FIELDS[rec.entity])) {
-      // Lifecycle y lead status: las opciones activas del workspace (una archivada no se propone).
-      const prop = f.enumKey === 'lifecycle' || f.enumKey === 'leadStatus' ? f.enumKey : null;
+      // Lifecycle, lead status y prioridad: las opciones activas del workspace (una archivada no se propone).
+      const prop = f.enumKey === 'lifecycle' || f.enumKey === 'leadStatus' || f.enumKey === 'priority' ? f.enumKey : null;
       if (prop && !options) options = await aiOptionHelpers(viewer.workspaceId, locale);
       const choices = prop && options ? options.choices(prop) : null;
       out.push({
