@@ -11,12 +11,13 @@ export const dynamic = 'force-dynamic';
  * El clic de "cancelar" de los clientes de correo (List-Unsubscribe-Post) trae el token en la URL.
  */
 export async function POST(req: NextRequest) {
-  const limited = await limitByIp(req, 'asub-unsub', 30, 600);
-  if (limited) return limited;
+  // El límite por IP cuenta solo los intentos con un token que no sirve: los clics únicos llegan desde servidores
+  // compartidos de los correos y uno válido se puede repetir sin daño.
+  const invalid = async () => (await limitByIp(req, 'asub-unsub', 30, 600)) ?? NextResponse.json({ error: 'invalid_token' }, { status: 400 });
   const inUrl = req.nextUrl.searchParams.get('t');
-  if (inUrl) return (await unsubscribe(inUrl)) ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'invalid_token' }, { status: 400 });
+  if (inUrl) return (await unsubscribe(inUrl)) ? NextResponse.json({ ok: true }) : invalid();
   const parsed = z.object({ token: z.string().max(600).optional(), confirm: z.string().max(700).optional() }).safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: 'invalid_token' }, { status: 400 });
+  if (!parsed.success) return invalid();
   const ok = parsed.data.confirm ? await confirmRecipient(parsed.data.confirm) : parsed.data.token ? await unsubscribe(parsed.data.token) : false;
-  return ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'invalid_token' }, { status: 400 });
+  return ok ? NextResponse.json({ ok: true }) : invalid();
 }
