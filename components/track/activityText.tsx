@@ -196,6 +196,10 @@ export function describeActivity(
         return <>{tt(meta.action === 'removed' ? 'subissueRemoved' : 'subissueAdded', { user: name })} {link}</>;
       }
       if (meta.field === 'team') {
+        // Un team que quien mira no ve llega sin nombre (lib/track-data listIssueActivities): "otro team".
+        if (meta.fromHidden === true || meta.toHidden === true) {
+          return tt('teamMovedHidden', { user: name, from: meta.fromHidden === true ? tt('anotherTeam') : from, to: meta.toHidden === true ? tt('anotherTeam') : to });
+        }
         return tt('teamMoved', {
           user: name,
           from,
