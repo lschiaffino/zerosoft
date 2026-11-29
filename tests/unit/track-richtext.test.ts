@@ -58,6 +58,45 @@ function parse(html: string): RtNode {
 }
 const roundTrip = (md: string) => nodesToMarkdown(parse(renderEditorHtml(md)));
 
+describe('vista de diagramas Mermaid en el editor', () => {
+  it('lo marcado con data-rt-skip (la vista del diagrama) no se guarda', () => {
+    const html = `${renderEditorHtml('```mermaid\ngraph TD; A-->B\n```\n\nDespués')}`.replace(
+      '</pre>',
+      '</pre><div class="rt-mermaid-preview" contenteditable="false" data-rt-skip=""><img src="data:image/svg+xml,x" alt="Diagram"></div>',
+    );
+    expect(nodesToMarkdown(parse(html))).toBe('```mermaid\ngraph TD; A-->B\n```\n\nDespués');
+    expect(roundTrip('```mermaid\ngraph TD; A-->B\n```')).toBe('```mermaid\ngraph TD; A-->B\n```');
+    // Solo la vista del editor: un data-rt-skip pegado en otra cosa no esconde texto.
+    expect(nodesToMarkdown(parse('<p data-rt-skip="">visible</p>'))).toBe('visible');
+  });
+
+  it('la vista del diagrama (con su aviso de error) tampoco se guarda dentro de una lista, un toggle o un callout', () => {
+    const preview =
+      '<div class="rt-mermaid-preview" contenteditable="false" data-rt-skip=""><p class="zs-mermaid-error">This diagram could not be drawn.</p></div>';
+    const withPreview = (md: string) => nodesToMarkdown(parse(renderEditorHtml(md).split('</pre>').join(`</pre>${preview}`)));
+    for (const md of [
+      '- item\n\n  ```mermaid\n  graph TD; A--\n  ```',
+      '> cita\n>\n> ```mermaid\n> graph TD; A-->B\n> ```',
+      '```mermaid\ngraph TD; A-->B\n```',
+    ]) {
+      const out = withPreview(md);
+      expect(out).not.toContain('could not be drawn');
+      expect(out).toBe(roundTrip(md));
+    }
+    // En un toggle y en un callout, armados a mano como los deja el editor.
+    const code = renderEditorHtml('```mermaid\ngraph TD; A-->B\n```');
+    for (const html of [
+      `<details><summary>Más</summary>${code}${preview}</details>`,
+      `<div data-callout="note"><div>${code}${preview}</div></div>`,
+      `<ul><li><p>item</p>${code}${preview}</li></ul>`,
+    ]) {
+      const out = nodesToMarkdown(parse(html));
+      expect(out).toContain('graph TD; A-->B');
+      expect(out).not.toContain('could not be drawn');
+    }
+  });
+});
+
 describe('track-richtext: markdown ↔ editor', () => {
   it('conserva el markdown de siempre al pasar por el editor', () => {
     const cases = [

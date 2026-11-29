@@ -10,6 +10,8 @@ import { DocsDesignPreview } from './DocsDesignEmbed';
 import DbReadOnly from './database/DbReadOnly';
 import { BookmarkCard, EmbedFrame } from './DocsLinkCards';
 import { columnRatio } from '@/lib/docs-columns';
+import { isMermaidLang } from '@/lib/mermaid-safe';
+import MermaidDiagram from '../MermaidDiagram';
 import { renderTex, texFromContent, withInlineMath } from '@/lib/docs-math';
 import 'katex/dist/katex.min.css';
 import '@/styles/docs-blocks-shared.css';
@@ -99,6 +101,17 @@ export default function DocsBlocksView({
           </div>
         );
       case 'code':
+        // Mermaid: el diagrama (dibujado en el cliente, como imagen); el código queda debajo si no se puede dibujar.
+        if (isMermaidLang(b.language)) {
+          return (
+            <div key={b.id} className="dbv-mermaid-block">
+              <MermaidDiagram html={b.content} delay={400} />
+              <pre>
+                <code dangerouslySetInnerHTML={{ __html: b.content }} />
+              </pre>
+            </div>
+          );
+        }
         return (
           <pre key={b.id}>
             <code dangerouslySetInnerHTML={{ __html: b.content }} />
