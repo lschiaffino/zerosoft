@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
-import { createLabel, listLabels, projectWorkspaceId, trackWorkspaceId } from '@/lib/track-labels';
+import { getCurrentUser, realUserId } from '@/lib/session';
+import { canCreateWorkspaceLabels, createLabel, listLabels, projectWorkspaceId, trackWorkspaceId } from '@/lib/track-labels';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
 import { labelCreateSchema } from '@/lib/track-schema';
 import { invalidBody, trackError, unauthorized } from '@/lib/track-http';
@@ -22,7 +22,11 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const rows = await listLabels(ws, sp.get('counts') === '1');
   const team = sp.get('projectId') ?? sp.get('teamId');
-  return NextResponse.json({ rows: team ? rows.filter((l) => !l.project_id || l.project_id === team) : rows });
+  // `canCreate`: si puede crear labels generales (un invitado de Track no): el selector no le ofrece "Crear".
+  return NextResponse.json({
+    rows: team ? rows.filter((l) => !l.project_id || l.project_id === team) : rows,
+    canCreate: await canCreateWorkspaceLabels(ws, realUserId(user)),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -41,6 +45,9 @@ export async function POST(req: NextRequest) {
     // Labels del team: según el permiso del team (lib/track-team-roles).
     if (!(await teamCan(user, project, 'labels'))) return trackError(403, 'forbidden');
     if (parsed.data.parentId && !(await teamLabelParentOk(ws, parsed.data.parentId, project.id))) return trackError(400, 'invalid_parent');
+  } else if (!(await canCreateWorkspaceLabels(ws, realUserId(user)))) {
+    // Un label general vale para todo el workspace: un invitado de Track no lo crea.
+    return trackError(403, 'forbidden');
   }
   const res = await createLabel(ws, parsed.data);
   if (!res.ok) return res.reason === 'not_found' ? trackError(400, 'invalid_parent') : trackError(409, 'duplicate_label');

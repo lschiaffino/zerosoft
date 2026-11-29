@@ -8,7 +8,7 @@
 import type { InStatement } from '@libsql/client';
 import { getClient, getDb } from './db';
 import type { TrackProjectRow } from './db';
-import { currentVisibleSql } from './track-access';
+import { currentTrackViewer, currentVisibleSql, isGuest } from './track-access';
 import { safeHexColor } from './track-color';
 import type { IssueLabel } from './track-schema';
 
@@ -141,6 +141,16 @@ async function validParent(workspaceId: string, parentId: string, selfId: string
   return parent.id;
 }
 
+/**
+ * ¿Quien mira puede crear labels generales del workspace? Todos menos los
+ * invitados de Track (ellos solo usan los que ya hay). Sin persona (cron,
+ * importador del sistema), sí.
+ */
+export async function canCreateWorkspaceLabels(workspaceId: string, personId?: string | null): Promise<boolean> {
+  const who = personId ?? (await currentTrackViewer());
+  return !who || !(await isGuest(workspaceId, who));
+}
+
 /** Busca por nombre (sin distinguir mayúsculas) o lo crea. */
 export async function findOrCreateLabel(workspaceId: string, name: string, color?: string): Promise<TrackLabel> {
   const existing = await getLabelByName(workspaceId, name);
@@ -240,10 +250,15 @@ export async function normalizeIssueLabels(
   input: Array<{ id?: string; name?: string; color?: string }>,
 ): Promise<IssueLabel[]> {
   const out: IssueLabel[] = [];
+  // Un invitado de Track nombra labels que ya existen; uno nuevo no se crea (se descarta).
+  let create: boolean | null = null;
   for (const raw of input) {
     let label: TrackLabel | undefined;
     if (raw.id) label = await getLabel(workspaceId, raw.id);
-    if (!label && raw.name?.trim()) label = await findOrCreateLabel(workspaceId, raw.name, raw.color);
+    if (!label && raw.name?.trim()) {
+      create ??= await canCreateWorkspaceLabels(workspaceId);
+      label = create ? await findOrCreateLabel(workspaceId, raw.name, raw.color) : await getLabelByName(workspaceId, raw.name);
+    }
     if (label && !out.some((l) => l.id === label!.id)) out.push({ id: label.id, name: label.name, color: label.color });
   }
   return out;
