@@ -72,11 +72,7 @@ function addDays(iso: string, n: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }
 
-/**
- * El próximo lunes (desde mañana) cuyo lunes a miércoles cae en este año: el saldo que muestra la pantalla es el del
- * año, y un pedido del año que viene sale del saldo de ese año. Los últimos días de diciembre no hay: el del año que
- * viene (las personas del test no tienen país: sin feriados).
- */
+/** El próximo lunes, desde mañana (las personas del test no tienen país: sin feriados). */
 function futureMonday(): string {
   const today = new Date().toISOString().slice(0, 10);
   let d = addDays(today, 1);
@@ -84,9 +80,12 @@ function futureMonday(): string {
   return d;
 }
 
-/** ¿El pedido de lunes a miércoles desde `mon` cae en este año (y baja el saldo que se ve)? */
+/**
+ * ¿El pedido que empieza `mon` baja el saldo que se ve? La pantalla muestra el saldo del año y un pedido sale del
+ * saldo del año en que empieza (lib/people-time.ts): en los últimos días de diciembre el lunes ya es del año que viene.
+ */
 function inThisYear(mon: string): boolean {
-  return addDays(mon, 2).slice(0, 4) === new Date().toISOString().slice(0, 4);
+  return mon.slice(0, 4) === new Date().toISOString().slice(0, 4);
 }
 
 /** Una fecha (AAAA-MM-DD) como la muestra la pantalla en inglés: "Nov 28, 2026". */
