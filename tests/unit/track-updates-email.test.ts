@@ -8,6 +8,7 @@ import { createPlanUpdate } from '@/lib/track-plan-updates';
 import { saveWorkspaceAppRule } from '@/lib/workspace-apps';
 import { addProjectAccess, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { createProject } from '@/lib/track-data';
+import { addMember } from '@/lib/teams';
 import { createInitiative } from '@/lib/track-initiatives';
 import { createInitiativeUpdate } from '@/lib/track-initiative-updates';
 import { initiativeCreateSchema } from '@/lib/track-planning-schema';
@@ -31,10 +32,16 @@ import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
 const session = vi.hoisted(() => ({ user: null as SessionUser | null }));
 vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCurrentUser: async () => session.user }));
-const mail = vi.hoisted(() => ({ sent: [] as Array<{ to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }>, fail: false }));
+type Sent = { to: string; subject: string; text: string; html?: string; headers?: Record<string, string>; idempotencyKey?: string };
+const mail = vi.hoisted(() => ({ sent: [] as Sent[], keys: [] as string[], fail: false, conflict: false, hang: false }));
 vi.mock('@/lib/email', async (orig) => ({
   ...((await orig()) as object),
-  sendEmail: async (o: { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }) => {
+  sendEmail: async (o: Sent) => {
+    mail.keys.push(o.idempotencyKey ?? '');
+    // Un proceso que se corta mientras manda: nunca vuelve.
+    if (mail.hang) return new Promise(() => undefined);
+    // Resend ya recibió un envío con esta clave.
+    if (mail.conflict) return { ok: false, status: 409 };
     if (mail.fail) return { ok: false };
     mail.sent.push(o);
     return { ok: true };
@@ -52,8 +59,16 @@ const monday = () => new Date(Date.UTC(2027, 0, 4 + 7 * day++, 9));
 beforeEach(() => {
   vi.stubEnv('RATE_LIMIT_DISABLED', 'true');
   mail.sent = [];
+  mail.keys = [];
   mail.fail = false;
+  mail.conflict = false;
+  mail.hang = false;
 });
+
+/** Fecha la creación de un update (los de prueba se crean "ahora"). */
+async function dateUpdate(body: string, at: Date) {
+  await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE body = ?').run(at.toISOString(), body);
+}
 
 /** Workspace con un project que el miembro sigue y un update del owner (fechado poco antes de `at`). */
 async function setup(label: string, at: Date) {
@@ -243,7 +258,97 @@ describe('Track: resumen de updates por email', () => {
     expect(JSON.stringify(mail.sent)).not.toContain(s.w.member.email);
   });
 
-  it('semanal: solo los lunes a la mañana; diario: entre las 8 y las 11 de su zona', () => {
+  it('un envío que falla o se corta se retoma con la misma ventana y la misma clave; uno que Resend ya recibió no se repite', async () => {
+    const at = monday();
+    const s = await setup('tue-crash', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    // Falla: la ventana queda pendiente, con su clave.
+    mail.fail = true;
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
+    const failedKey = mail.keys[0];
+    expect(failedKey).toMatch(/^track-updates\//);
+    // Llega otro update; el reintento manda la misma ventana (misma clave) y el nuevo va en el próximo.
+    mail.fail = false;
+    await s.post(s.w.friend.id, 'Between tries');
+    await dateUpdate('Between tries', new Date(at.getTime() + 600_000));
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 3_600_000) })).toBe(1);
+    expect(mail.keys[1]).toBe(failedKey);
+    expect(mail.sent[0].text).toContain('Beta slipped');
+    expect(mail.sent[0].text).not.toContain('Between tries');
+
+    // Al otro día el proceso se corta mientras manda (nunca vuelve).
+    mail.sent = [];
+    mail.keys = [];
+    const d2 = new Date(at.getTime() + 86_400_000);
+    mail.hang = true;
+    void sendTrackUpdatesEmails({ now: d2 });
+    await vi.waitFor(() => expect(mail.keys).toHaveLength(1));
+    mail.hang = false;
+    const cutKey = mail.keys[0];
+    // Cinco minutos después todavía cuenta como "mandándose": nadie lo toca.
+    expect(await sendTrackUpdatesEmails({ now: new Date(d2.getTime() + 5 * 60_000) })).toBe(0);
+    expect(mail.keys).toHaveLength(1);
+    // En el tick siguiente se retoma con la misma clave (si el primero salió, Resend no lo repite), y no se pierde.
+    expect(await sendTrackUpdatesEmails({ now: new Date(d2.getTime() + 3_600_000) })).toBe(1);
+    expect(mail.keys[1]).toBe(cutKey);
+    expect(mail.sent[0].text).toContain('Between tries');
+    expect(mail.sent[0].text).not.toContain('Beta slipped');
+
+    // Resend ya lo había recibido (409): la ventana avanza y no se reintenta.
+    mail.sent = [];
+    mail.keys = [];
+    const d3 = new Date(at.getTime() + 2 * 86_400_000);
+    await s.post(s.w.friend.id, 'Third day');
+    await dateUpdate('Third day', new Date(d3.getTime() - 3_600_000));
+    mail.conflict = true;
+    expect(await sendTrackUpdatesEmails({ now: d3 })).toBe(1);
+    mail.conflict = false;
+    expect(await sendTrackUpdatesEmails({ now: new Date(d3.getTime() + 3_600_000) })).toBe(0);
+    expect(await sendTrackUpdatesEmails({ now: new Date(d3.getTime() + 86_400_000) })).toBe(0);
+    expect(mail.keys).toHaveLength(1);
+  });
+
+  it('prenderlo de nuevo después de meses no manda todo lo de la pausa', async () => {
+    const at = monday();
+    const s = await setup('tue-pause', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC', new Date(at.getTime() - 86_400_000));
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    await setUpdatesEmail(s.w.member.id, 'off', 'UTC', new Date(at.getTime() + 3_600_000));
+    const later = new Date(at.getTime() + 91 * 86_400_000);
+    await s.post(s.w.friend.id, 'During the pause');
+    await dateUpdate('During the pause', new Date(at.getTime() + 30 * 86_400_000));
+    await s.post(s.w.friend.id, 'Just before');
+    await dateUpdate('Just before', new Date(later.getTime() - 2 * 3_600_000));
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC', new Date(later.getTime() - 3_600_000));
+    mail.sent = [];
+    expect(await sendTrackUpdatesEmails({ now: later })).toBe(1);
+    expect(mail.sent[0].text).toContain('Just before');
+    expect(mail.sent[0].text).not.toContain('During the pause');
+  });
+
+  it('otro workspace tiene su ventana desde que se prendió: al volver, sale todo lo de ahí, no solo el último día', async () => {
+    const at = monday();
+    const a = await setup('tue-wsa', at);
+    const b = await setup('tue-wsb', at);
+    // El miembro de A también es miembro de B y sigue su project; está en A.
+    await addMember(b.w.team.id, a.w.member.id, 'member');
+    await setPlanFollow(b.plan.id, a.w.member.id, true);
+    await getDb().prepare('UPDATE users SET active_team_id = ? WHERE id = ?').run(a.w.team.id, a.w.member.id);
+    await setUpdatesEmail(a.w.member.id, 'daily', 'UTC');
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    expect(mail.sent[0].text).toContain('Launch tue-wsa');
+    expect(mail.sent[0].text).not.toContain('Launch tue-wsb');
+    await b.post(b.w.friend.id, 'Early in B');
+    await dateUpdate('Early in B', new Date(at.getTime() + 2 * 86_400_000));
+    // Diez días después vuelve a B.
+    await getDb().prepare('UPDATE users SET active_team_id = ? WHERE id = ?').run(b.w.team.id, a.w.member.id);
+    mail.sent = [];
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 10 * 86_400_000) })).toBe(1);
+    expect(mail.sent[0].text).toContain('Early in B');
+    expect(mail.sent[0].text).not.toContain('Launch tue-wsa');
+  });
+
+  it('semanal: los lunes a la mañana (o después, si el del lunes no salió); diario: entre las 8 y las 11 de su zona', () => {
     const mon = new Date('2027-03-01T09:00:00Z');
     const tue = new Date('2027-03-02T09:00:00Z');
     expect(updatesEmailDue('weekly', 'UTC', null, mon)).toBe('2027-03-01');
@@ -254,6 +359,14 @@ describe('Track: resumen de updates por email', () => {
     // 09:00 en Buenos Aires = 12:00 UTC.
     expect(updatesEmailDue('daily', 'America/Argentina/Buenos_Aires', null, new Date('2027-03-02T12:00:00Z'))).toBe('2027-03-02');
     expect(updatesEmailDue('off', 'UTC', null, mon)).toBeNull();
+    // El del lunes no salió: la mañana siguiente (o cualquiera de esa semana), si ya le había llegado antes y no lo
+    // cambió esta semana.
+    const before = '2027-02-01T00:00:00Z';
+    expect(updatesEmailDue('weekly', 'UTC', '2027-02-22', tue, before)).toBe('2027-03-02');
+    expect(updatesEmailDue('weekly', 'UTC', '2027-02-22', new Date('2027-03-07T09:00:00Z'), before)).toBe('2027-03-07');
+    expect(updatesEmailDue('weekly', 'UTC', '2027-03-01', tue, before)).toBeNull();
+    expect(updatesEmailDue('weekly', 'UTC', null, tue, before)).toBeNull();
+    expect(updatesEmailDue('weekly', 'UTC', '2027-02-22', tue, '2027-03-02T08:00:00Z')).toBeNull();
   });
 
   it('el texto del email sale escapado y corto', () => {
