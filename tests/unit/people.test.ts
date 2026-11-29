@@ -383,9 +383,12 @@ describe('People con la base', () => {
   it('un manager solo aprueba a sus reportes, y aprobar baja el saldo y bloquea Cal', async () => {
     const carla = await ctxOf(w, w.users.carla);
     const vacation = (await listPolicies(w.owner)).find((p) => p.kind === 'vacation')!;
-    const before = (await balancesFor(carla, ids.carla)).find((b) => b.policy.id === vacation.id)!.balance.available;
     // Un lunes a miércoles futuro sin feriados de AR: 3 días hábiles.
     const mon = futureMonday();
+    // Cerca de fin de año ese lunes cae en el año que viene, y lo de otro año sale del saldo de ese año: el saldo se
+    // mira desde el 1 de enero del año del pedido (o desde hoy, si es este año).
+    const asOf = mon.slice(0, 4) > new Date().toISOString().slice(0, 4) ? `${mon.slice(0, 4)}-01-01` : undefined;
+    const before = (await balancesFor(carla, ids.carla, asOf)).find((b) => b.policy.id === vacation.id)!.balance.available;
     const req = await createRequest(carla, { policyId: vacation.id, startDate: mon, endDate: addDays(mon, 2) });
     expect(req.days).toBe(3);
     expect(req.status).toBe('pending');
@@ -396,7 +399,7 @@ describe('People con la base', () => {
     const done = await decideRequest(await ctxOf(w, w.users.manager), req.id, 'approve');
     expect(done.status).toBe('approved');
     await expect(decideRequest(w.hr, req.id, 'approve')).rejects.toMatchObject({ code: 'not_pending' });
-    const after = (await balancesFor(carla, ids.carla)).find((b) => b.policy.id === vacation.id)!.balance;
+    const after = (await balancesFor(carla, ids.carla, asOf)).find((b) => b.policy.id === vacation.id)!.balance;
     expect(after.available).toBe(before - 3);
     expect(after.scheduled).toBe(3);
     const slot = (await getDb().prepare('SELECT * FROM calendar_blocked_slots WHERE user_id = ? AND starts_at = ?').get(w.users.carla, `${mon}T00:00:00.000Z`)) as
