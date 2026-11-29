@@ -9,6 +9,8 @@ import FormSection from '@/components/ui/FormSection';
 import EmailPreferences from '@/components/settings/EmailPreferences';
 import DailyBriefEmail from '@/components/settings/DailyBriefEmail';
 import { briefEmailOn } from '@/lib/daily-brief';
+import TrackUpdatesEmail from '@/components/settings/TrackUpdatesEmail';
+import { updatesEmailFrequency } from '@/lib/track-updates-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,11 +26,14 @@ export default async function NotificationsSettingsPage(props: { params: Promise
   const t = await getTranslations({ locale, namespace: 'settings.emailPrefs' });
   const prefs = await getEmailPrefs(realUserId(user)).catch(() => ({ ...DEFAULT_PREFS, optedOut: [] }));
   const brief = await briefEmailOn(realUserId(user)).catch(() => false);
+  const updates = await updatesEmailFrequency(realUserId(user)).catch(() => 'off' as const);
   return (
     <div className="st-stack">
       <EmailPreferences initial={prefs} />
       {/* El resumen del día de Lines e Inbox por email (lib/daily-brief.ts). */}
       <DailyBriefEmail initial={brief} />
+      {/* El resumen de updates de Track por email (lib/track-updates-email.ts). */}
+      <TrackUpdatesEmail initial={updates} />
       <FormSection setting="notifications-apps" title={t('appsTitle')} description={t('appsDesc')}>
         <ul className="st-links">
           <li>

@@ -1,4 +1,13 @@
 {
+  "trackUpdatesEmail": {
+    "title": "Resumen de updates de Track",
+    "desc": "Los updates nuevos de los projects e iniciativas que seguís, por email a la mañana. Solo sale cuando hay algo nuevo.",
+    "label": "Mandarme el resumen",
+    "off": "Apagado",
+    "daily": "Cada mañana",
+    "weekly": "Los lunes a la mañana",
+    "saveError": "No se pudo guardar. Probá de nuevo."
+  },
   "title": "Ajustes",
   "desc": "Tu cuenta, el workspace y los ajustes de cada app.",
   "tabs": {
@@ -1510,7 +1519,8 @@
         "team": "los avisos sobre tu equipo",
         "reengagement": "los recordatorios",
         "digest": "el resumen semanal",
-        "dailyBrief": "el email del resumen del día"
+        "dailyBrief": "el email del resumen del día",
+        "trackUpdates": "el email del resumen de updates de Track"
       }
     }
   },
