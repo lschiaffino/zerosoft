@@ -47,7 +47,7 @@ import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentio
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
 import { ScheduledStrip, notifyScheduledChanged, useWhenLabels } from './Scheduled';
-import { DEFAULT_RULE, PollResults, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
+import { DEFAULT_RULE, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
 import type { RecurrenceRule } from '@/lib/groups-recurrence';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './wa/Avatar';
@@ -61,6 +61,9 @@ import RichText from './wa/RichText';
 import LongText, { openReadMore } from './wa/LongText';
 import EmojiPicker from './wa/EmojiPicker';
 import { useEmojiSuggest } from './wa/useEmojiSuggest';
+import UndoSendBar from '@/components/chat-style/UndoSendBar';
+import { useChatDisplay } from '@/components/chat-style/ChatStyle';
+import { holdSend, undoSendMs } from '@/lib/undo-send';
 import MediaViewer from './wa/MediaViewer';
 import AttachPreview from './wa/AttachPreview';
 import type { GifItem } from './wa/GifPanel';
@@ -142,6 +145,7 @@ import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
+import PollCard from './wa/PollCard';
 import { createSticker } from './wa/StickerPanel';
 import LiveWaveform from './wa/LiveWaveform';
 import { useComposerLinkPreview } from './wa/ComposerLinkPreview';
@@ -413,6 +417,10 @@ export default function ChatThread(props: ThreadProps) {
   const [voiceLater, setVoiceLater] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const draftKey = linesDraftKey(props.me, props.chat.id);
+  // Deshacer envío (Ajustes › Visualización): cuánto espera un texto antes de salir.
+  const undoMs = undoSendMs(useChatDisplay().undoSend);
+  const openChatId = useRef(props.chat.id);
+  openChatId.current = props.chat.id;
   // Desde el clic en otro chat hasta que se abre, este composer queda en pausa.
   const leaving = useLeavingChat(props.chat.id);
 
@@ -996,7 +1004,7 @@ export default function ChatThread(props: ThreadProps) {
       // Texto solo: la burbuja aparece ya y el envío sigue por detrás (el composer queda libre para el próximo).
       // En un grupo, "@Nombre" sale como "@<teléfono>" con la lista de mencionados: WhatsApp avisa y muestra el nombre.
       const out = chat.kind === 'group' ? serializeWaMentions(text, waPeople) : { body: text, mentions: [] };
-      sendTextNow(out.body, base.replyToId, out.mentions, !linkPv.linkPreview);
+      sendTextNow(out.body, base.replyToId, out.mentions, !linkPv.linkPreview, text);
       pickedWa.current.clear();
     }
     // Respondido: el chat deja de esperar (el servidor ya lo marcó).
@@ -1016,10 +1024,31 @@ export default function ChatThread(props: ThreadProps) {
    * guardado la reemplaza, o queda como no enviada con reintentar. El envío y lo pendiente viven fuera de este
    * componente (./optimistic.ts): si falla cuando ya se abrió otro chat, al volver a este la burbuja sigue acá.
    */
-  function sendTextNow(body: string, replyToId: string | null, mentions: string[] = [], noPreview = false) {
-    void sendLinesText(
-      unsentLines.add({ chatId: chat.id, body, replyToId, ...(mentions.length ? { mentions } : {}), ...(noPreview ? { noPreview: true } : {}), ...(via ? { via } : {}) }).clientId,
-    );
+  function sendTextNow(body: string, replyToId: string | null, mentions: string[] = [], noPreview = false, undoable?: string) {
+    const cid = unsentLines.add({ chatId: chat.id, body, replyToId, ...(mentions.length ? { mentions } : {}), ...(noPreview ? { noPreview: true } : {}), ...(via ? { via } : {}) }).clientId;
+    // Deshacer envío: la burbuja ya está; sale cuando se cumple el tiempo. Sin red va directo a la cola de siempre.
+    if (undoable === undefined || undoMs <= 0 || isOffline()) return void sendLinesText(cid);
+    const chatId = chat.id;
+    const me = props.me;
+    const quote = replyTo;
+    void holdSend(cid, `lines:${chatId}`, undoMs).then((go) => {
+      if (go) return void sendLinesText(cid);
+      // Deshecho: la burbuja se va y el texto vuelve al campo (delante de lo escrito después), con su cita.
+      discardLinesSend(cid);
+      if (openChatId.current === chatId) {
+        setText((now) => (now.trim() ? `${undoable}\n${now}` : undoable));
+        if (quote) setReplyTo((r) => r ?? quote);
+        setMode('reply');
+      } else {
+        try {
+          const key = linesDraftKey(me, chatId);
+          const now = window.sessionStorage.getItem(key) ?? '';
+          window.sessionStorage.setItem(key, now.trim() ? `${undoable}\n${now}` : undoable);
+        } catch {
+          // Sin storage: sin borradores.
+        }
+      }
+    });
   }
   // Lo pendiente de este chat, a la vista: al abrirlo (lo que no salió antes sigue acá) y cada vez que cambia.
   useEffect(() => {
@@ -1281,6 +1310,19 @@ export default function ChatThread(props: ThreadProps) {
       if (!mine && emoji === props.ticketEmoji) showToast(t('thread.ticketByReaction'));
     } else showToast(errText(res.error), true);
   }
+
+  // Votar en una encuesta como la línea (lib/groups-poll-votes.ts). La encuesta ya lo muestra; si no salió, vuelve atrás.
+  async function vote(m: MessageDto, options: string[]): Promise<boolean> {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'vote', options } });
+    if (res.data) {
+      merge([res.data]);
+      return true;
+    }
+    showToast(errText(res.error), true);
+    return false;
+  }
+  // La línea no vota desde acá (Cloud API, datos de ejemplo, un proveedor sin el endpoint): se vota en el teléfono.
+  const pollVoteBlocked = !props.caps.pollVote || Boolean(props.sample);
 
   // Info del mensaje: quién lo recibió y lo leyó, con sus horas (enmascarado si esta persona no ve teléfonos).
   function openInfo(m: MessageDto) {
@@ -2337,7 +2379,12 @@ export default function ChatThread(props: ThreadProps) {
             />
           )}
           {m.poll && !hidden ? (
-            <PollResults poll={m.poll} />
+            <PollCard
+              poll={m.poll}
+              canVote={!pollVoteBlocked && !isTempId(m.id) && !m.deletedAt && m.status !== 'failed' && !chat.leftAt && (m.direction === 'in' || m.direction === 'out')}
+              reason={pollVoteBlocked ? t('polls.voteFromPhone') : undefined}
+              onVote={(options) => vote(m, options)}
+            />
           ) : (
             caption &&
             !hidden && (
@@ -2758,6 +2805,7 @@ export default function ChatThread(props: ThreadProps) {
         </div>
 
         <ScheduledStrip chatId={chat.id} onToast={showToast} />
+        <UndoSendBar scope={`lines:${chat.id}`} onUndone={() => inputRef.current?.focus()} />
         {searchOpen && (
           <ChatSearchPanel chatKey={chat.id} chatName={chat.name} group={chat.kind === 'group'} search={searchChat} onPick={(h, covering) => void jumpToHit(h, covering)} onClose={() => setSearchOpen(false)} />
         )}

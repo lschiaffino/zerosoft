@@ -394,20 +394,26 @@ export function parseWahaWebhook(body: unknown): InboundEvent[] {
       return [{ type: 'session', status: wahaStatus(p.status), phone: me.id ? phoneDigits(String(me.id)) : undefined }];
     }
     case 'poll.vote': {
-      // { vote: { from, to, participant?, fromMe, selectedOptions }, poll: { id, to, from } }
+      // { vote: { id, from, to, participant?, fromMe, selectedOptions, timestamp }, poll: { id, to, from, fromMe } }
+      // (PollVotePayload de WAHA). El voto propio (fromMe: desde el teléfono, o el eco de uno mandado con
+      // sendPollVote) también llega: queda como el voto de la cuenta, sin contar dos veces.
       const vote = (p.vote ?? {}) as Json;
       const poll = (p.poll ?? {}) as Json;
       const pollId = idString(poll.id);
       const chatId = String(poll.fromMe === false ? poll.from ?? '' : poll.to ?? vote.to ?? '');
-      if (!pollId || vote.fromMe === true) return [];
-      const voter = String(vote.participant ?? (isGroupJid(String(vote.from ?? '')) ? '' : vote.from) ?? '');
+      if (!pollId) return [];
+      const fromMe = vote.fromMe === true;
+      const voter = fromMe ? '' : String(vote.participant ?? (isGroupJid(String(vote.from ?? '')) ? '' : vote.from) ?? '');
+      const voterLid = lidDigits(voter);
       return [
         {
           type: 'poll_vote',
           chatId: chatId || String(vote.to ?? ''),
           pollProviderMessageId: pollId,
           voterPhone: phoneDigits(voter),
-          voterName: String(((vote._data ?? {}) as Json).notifyName ?? ''),
+          voterName: fromMe ? '' : String(((vote._data ?? {}) as Json).notifyName ?? ''),
+          ...(voterLid ? { voterLid } : {}),
+          ...(fromMe ? { fromMe: true } : {}),
           options: Array.isArray(vote.selectedOptions) ? (vote.selectedOptions as Array<string | number>) : [],
         },
       ];
@@ -549,6 +555,16 @@ export function wahaProvider(
         poll: { name: poll.question, options: poll.options, multipleAnswers: poll.multi },
       })) as Json;
       return { id: idString(r.id) || String((r.key as Json | undefined)?.id ?? '') };
+    },
+    // POST /api/sendPollVote (MessagePollVoteRequest): el id de la encuesta como lo dio WAHA ("<fromMe>_<chat>_<id>"
+    // o el id solo con GOWS) y los nombres de las opciones. Un motor que no lo implementa (NOWEB) responde 501.
+    async sendPollVote(chatId, pollMessageId, options) {
+      try {
+        await api('/api/sendPollVote', 'POST', { session: cfg.session || 'default', chatId, pollMessageId, votes: options });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 501) throw new ProviderError('unsupported', 501);
+        throw err;
+      }
     },
     sendTemplate: async () => {
       throw new ProviderError('unsupported');
@@ -1015,14 +1031,26 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
   const chatLid = isGroup ? '' : firstLid(key.remoteJid, key.remoteJidAlt, key.senderLid, m.senderLid);
   const pollUpdate = ((m.message ?? {}) as Json).pollUpdateMessage as Json | undefined;
   if (pollUpdate) {
-    // Evolution manda el voto descifrado en vote.selectedOptions (si el gateway lo descifra).
+    // Evolution (2.3.x, MESSAGES_UPSERT) manda el voto descifrado en vote.selectedOptions: los nombres de las opciones
+    // (si no lo pudo descifrar, no trae la lista). El propio (fromMe: votado en el teléfono) también cuenta, como el
+    // de la cuenta. Quién votó: el teléfono si WhatsApp lo da (participantAlt), y su lid para la libreta.
     const target = String(((pollUpdate.pollCreationMessageKey ?? {}) as Json).id ?? '');
     const vote = (pollUpdate.vote ?? m.pollVote ?? {}) as Json;
     const selected = Array.isArray(vote.selectedOptions) ? (vote.selectedOptions as Array<string | number>) : null;
-    if (target && selected && !fromMe) {
-      return [{ type: 'poll_vote', chatId, pollProviderMessageId: target, voterPhone: phoneDigits(isGroup ? participant : chatId), voterName: pushName, options: selected }];
-    }
-    return [];
+    if (!target || !selected) return [];
+    if (fromMe) return [{ type: 'poll_vote', chatId, pollProviderMessageId: target, voterPhone: '', voterName: '', fromMe: true, options: selected }];
+    const voterLid = senderLid || lidDigits(isGroup ? participant : chatId);
+    return [
+      {
+        type: 'poll_vote',
+        chatId,
+        pollProviderMessageId: target,
+        voterPhone: phoneDigits(isGroup ? participant : chatId),
+        voterName: pushName,
+        ...(voterLid ? { voterLid } : {}),
+        options: selected,
+      },
+    ];
   }
   const content = baileysContent((m.message ?? {}) as Json, m.contextInfo);
   const sender = isGroup ? participant : fromMe ? '' : chatId;
@@ -1254,21 +1282,26 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
         // PLAYED (un audio escuchado) llega como 'read' con la marca: la Info del mensaje lo muestra aparte.
         const played = String(u.status ?? '').toUpperCase() === 'PLAYED';
         if (st && id) out.push({ type: 'status', providerMessageId: id, status: st, ...(isLidJid(rj) ? { chatId: rj } : {}), ...(played ? { played: true } : {}) });
-        // Resultado agregado de una encuesta: [{ name, voters: [jid] }] → un voto por persona.
+        // Resultado agregado de una encuesta: [{ name, voters: [jid] }] → un voto por persona. Evolution lo arma con
+        // getAggregateVotesInPollMessage sobre el voto que acaba de llegar (el mismo que trae MESSAGES_UPSERT), sin
+        // el id propio: un voto propio sale sin jid y no se cuenta acá (lo trae el upsert). Un jid "@lid" va como lid
+        // (la libreta lo pasa al teléfono): si no, el mismo voto quedaba dos veces, por teléfono y por lid.
         const agg = Array.isArray(u.pollUpdates) ? (u.pollUpdates as Json[]) : null;
         if (agg && id) {
           const byVoter = new Map<string, string[]>();
           for (const opt of agg) {
             for (const v of Array.isArray(opt.voters) ? (opt.voters as unknown[]) : []) {
-              const phone = phoneDigits(idString(v));
-              if (!phone) continue;
-              byVoter.set(phone, [...(byVoter.get(phone) ?? []), String(opt.name ?? '')]);
+              const jid = idString(v);
+              const key = phoneDigits(jid) ? `p:${phoneDigits(jid)}` : lidDigits(jid) ? `l:${lidDigits(jid)}` : '';
+              if (!key) continue;
+              byVoter.set(key, [...(byVoter.get(key) ?? []), String(opt.name ?? '')]);
             }
           }
           const uk = (u.key ?? {}) as Json;
           const chatId = pnJid(String(u.remoteJid ?? uk.remoteJid ?? ''), uk.remoteJidAlt, u.remoteJidAlt);
-          for (const [phone, options] of byVoter) {
-            out.push({ type: 'poll_vote', chatId, pollProviderMessageId: id, voterPhone: phone, voterName: '', options });
+          for (const [key, options] of byVoter) {
+            const digits = key.slice(2);
+            out.push({ type: 'poll_vote', chatId, pollProviderMessageId: id, voterPhone: key.startsWith('p:') ? digits : '', voterName: '', ...(key.startsWith('l:') ? { voterLid: digits } : {}), options });
           }
         }
       }

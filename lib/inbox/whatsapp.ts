@@ -474,6 +474,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
         case 'presence':
           await storePresence(account, e);
           break;
+        case 'poll_vote': {
+          // Un voto por persona; el propio (también el eco de uno mandado desde acá) no cuenta dos veces (lib/inbox/wa-polls.ts).
+          const { ingestInboxVote } = await import('./wa-polls');
+          await ingestInboxVote(account, e);
+          break;
+        }
         case 'edit':
           await db
             .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')

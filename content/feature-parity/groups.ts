@@ -151,6 +151,14 @@ const parity: ProductParity = {
         'As conversas que você abriu abrem sem conexão. Um texto escrito sem conexão aparece com o relógio, sobrevive a recarregar, pode ser apagado antes de sair e sai em ordem e uma única vez quando a conexão volta (também com duas abas abertas); se o servidor recusar, fica como não enviado com tentar de novo. Arquivos precisam de conexão: ficam na bandeja. Testado com o provedor falso',
       ],
     }),
+    row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {
+      competitorHas: false,
+      detail: [
+        'Off by default; pick 5, 10, 20 or 30 seconds in Settings › Appearance › Display (per person, the same in Inbox). A text shows in the chat right away and waits; a bar above the field counts down with Undo (the text and its quote go back to the field and nothing reaches WhatsApp), Send now, and Ctrl or ⌘+Z with the field empty. Files, voice notes, stickers and internal notes send right away. Closing the tab while something waits asks first',
+        'Apagado por defecto; elegí 5, 10, 20 o 30 segundos en Ajustes › Apariencia › Visualización (por persona, el mismo en Inbox). Un texto aparece en el chat ya y espera; una barra arriba del campo cuenta los segundos con Deshacer (el texto y su cita vuelven al campo y a WhatsApp no llega nada), Enviar ya, y Ctrl o ⌘+Z con el campo vacío. Archivos, notas de voz, stickers y notas internas salen al instante. Cerrar la pestaña con algo esperando pide confirmación',
+        'Desligado por padrão; escolha 5, 10, 20 ou 30 segundos em Configurações › Aparência › Exibição (por pessoa, o mesmo no Inbox). Um texto aparece na conversa na hora e espera; uma barra acima do campo conta os segundos com Desfazer (o texto e a citação voltam para o campo e nada chega ao WhatsApp), Enviar agora, e Ctrl ou ⌘+Z com o campo vazio. Arquivos, notas de voz, figurinhas e notas internas saem na hora. Fechar a aba com algo esperando pede confirmação',
+      ],
+    }),
     row('reactions', 'inbox', ['Reactions', 'Reacciones', 'Reações'], 'partial', {
       detail: [
         'Any emoji, and a click on the reactions shows who reacted (photo, name, number hidden for people who cannot see numbers) and removes your own. Tested against a simulated gateway; not yet tried with real WhatsApp',
@@ -490,9 +498,9 @@ const parity: ProductParity = {
     row('delivery-log', 'broadcasts', ['Live status per recipient', 'Estado en vivo por destinatario', 'Status ao vivo por destinatário'], 'have'),
     row('polls', 'broadcasts', ['Polls in broadcasts', 'Encuestas en envíos', 'Enquetes nos envios'], 'partial', {
       detail: [
-        'In chats, broadcasts and recurring messages, with live results from WAHA votes; Evolution counts votes when the gateway sends them decrypted; the Meta Cloud API has no polls. Tested against a simulated gateway; not yet tried with real WhatsApp',
-        'En chats, envíos y recurrentes, con resultados en vivo de los votos de WAHA; Evolution los cuenta cuando el gateway los manda descifrados; la Cloud API de Meta no tiene encuestas. Probado contra un gateway simulado; falta probarlo con WhatsApp real',
-        'Em chats, envios e recorrentes, com resultados ao vivo dos votos do WAHA; o Evolution conta quando o gateway manda os votos decifrados; a Cloud API da Meta não tem enquetes. Testado contra um gateway simulado; falta testar com WhatsApp real',
+        'In chats, broadcasts and recurring messages, with live results and who voted (masked numbers for people who can’t see phones). Anyone who can see the chat votes as the line from the poll itself on WAHA lines (WEBJS and GOWS engines); Evolution has no vote endpoint, so there and on sample lines the options show disabled with a note to vote from the phone. Votes arrive from WAHA and from Evolution when the gateway decrypts them; the Meta Cloud API has no polls. Tested with the fake provider and a mocked WAHA; not yet tried with real WhatsApp',
+        'En chats, envíos y recurrentes, con resultados en vivo y quién votó (números enmascarados para quien no ve teléfonos). Quien ve el chat vota como la línea desde la encuesta en las líneas WAHA (motores WEBJS y GOWS); Evolution no tiene endpoint para votar, así que ahí y en las líneas de ejemplo las opciones se ven deshabilitadas con un aviso para votar desde el teléfono. Los votos llegan de WAHA y de Evolution cuando el gateway los descifra; la Cloud API de Meta no tiene encuestas. Probado con el proveedor falso y un WAHA simulado; falta probarlo con WhatsApp real',
+        'Em conversas, envios e recorrentes, com resultados ao vivo e quem votou (números mascarados para quem não vê telefones). Quem vê a conversa vota como a linha pela própria enquete nas linhas WAHA (motores WEBJS e GOWS); o Evolution não tem endpoint para votar, então lá e nas linhas de exemplo as opções aparecem desativadas com um aviso para votar pelo celular. Os votos chegam do WAHA e do Evolution quando o gateway os decifra; a Cloud API da Meta não tem enquetes. Testado com o provedor falso e um WAHA simulado; falta testar com WhatsApp real',
       ],
     }),
     row('no-send-credits', 'broadcasts', ['No per-seat send credits', 'Sin créditos de envío por licencia', 'Sem créditos de envio por licença'], 'better', { competitorHas: false }),

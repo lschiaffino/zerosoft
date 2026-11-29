@@ -13,6 +13,8 @@
  *   referencia; fakeFailArchives(n) hace fallar los próximos n (reintentos).
  * - El webhook acepta eventos ya normalizados: { events: InboundEvent[] }.
  * - Edita, borra para todos, fija y reenvía (lo deja en `sent` para los tests).
+ * - Vota en encuestas como WAHA (sendPollVote, kind 'vote' en `sent`); el eco
+ *   no llega solo: el test lo manda por el webhook (poll_vote con fromMe).
  * - Entrar por invitación: cualquier código de 6+ letras entra a un grupo
  *   nuevo, salvo los que empiezan con "bad" (link vencido) y los que empiezan
  *   con "approve" (el grupo pide aprobación: queda la solicitud). Un código de
@@ -88,12 +90,14 @@ interface FakeGroup extends GroupInfo {
 export interface FakeSent {
   chatId: string;
   text: string;
-  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'contact' | 'read' | 'block' | 'archive';
+  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
   media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean };
   /** Teléfonos mencionados (textos en grupos), como los pidió la app. */
   mentions?: string[];
+  /** Voto en una encuesta: el id de la encuesta y las opciones, como los recibiría WAHA (sendPollVote). */
+  vote?: { pollId: string; options: string[] };
   /** Reenvío: la marca que pidió la app (score y, si va, el original), como la recibe el gateway (tests). */
   forward?: { score: number; key?: { id: string; remoteJid: string; fromMe: boolean } };
   /**
@@ -676,6 +680,14 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       throw new ProviderError('unsupported');
     },
     sendPoll: async (chatId, poll) => send(chatId, `${poll.question} [${poll.options.join(' | ')}]`, 'poll'),
+    // Como WAHA: el voto sale y el eco llega después por el webhook (un test lo manda con fromMe: true). Un id de
+    // encuesta que empieza con "novote" falla como un motor que no vota (501).
+    sendPollVote: async (chatId, pollId, options) => {
+      requireConnected();
+      if (pollId.startsWith('novote')) throw new ProviderError('unsupported', 501);
+      send(chatId, options.join(' | '), 'vote');
+      s.sent[s.sent.length - 1].vote = { pollId, options: [...options] };
+    },
     sendContact: async (chatId, contacts) => send(chatId, contacts.map((c) => `${c.name} +${c.phone}`).join(' | '), 'contact'),
     markRead: async (chatId, ids) => {
       send(chatId, ids.join(','), 'read');

@@ -13,6 +13,7 @@ import { connectNumber, createNumber, disconnectNumber, getChat, getNumberRowByI
 import { ECHO_WINDOW_MS, PACE_GAP_MS, RETRY_BACKOFF_MS, flushArchivePush, paceDelay, queueArchivePush, getArchivePush, isArchiveEcho, pickRef, runArchivePushes, secondsOf } from '@/lib/wa-archive-sync';
 import { fetchLive, latestLiveId, liveBatch, livePoll } from '@/lib/wa-live';
 import { WA_LIVE_MESSAGE_TRIGGERS, WA_LIVE_TRIGGERS } from '@/lib/schema/wa-live-triggers';
+import { WA_LIVE_VOTE_TRIGGERS } from '@/lib/schema/migration-files/20261129_0311_wa_poll_votes';
 import { makeUser } from './helpers';
 import { planOf } from './read-probe';
 
@@ -419,7 +420,7 @@ describe('la línea no puede sincronizar el archivado (app_state_unavailable)', 
 describe('aviso en vivo de las listas', () => {
   it('los triggers existen (una migración que reconstruya las tablas tiene que recrearlos)', async () => {
     const rows = (await getDb().prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'wa_live_%'").all()) as Array<{ name: string }>;
-    expect(rows.map((r) => r.name).sort()).toEqual([...WA_LIVE_TRIGGERS, ...WA_LIVE_MESSAGE_TRIGGERS].map(([n]) => n).sort());
+    expect(rows.map((r) => r.name).sort()).toEqual([...WA_LIVE_TRIGGERS, ...WA_LIVE_MESSAGE_TRIGGERS, ...WA_LIVE_VOTE_TRIGGERS].map(([n]) => n).sort());
   });
 
   it('la consulta va por índice: sin cambios no recorre la tabla', async () => {

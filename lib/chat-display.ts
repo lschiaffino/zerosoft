@@ -16,6 +16,8 @@ export const DISPLAY_OPTIONS = {
   mediaSize: ['small', 'default', 'large'],
   bubbleWidth: ['default', 'wide'],
   wallpaper: ['pattern', 'plain'],
+  /** Deshacer envío: segundos que espera lo que se manda antes de salir (lib/undo-send.ts). */
+  undoSend: ['off', '5', '10', '20', '30'],
 } as const;
 
 type Options = typeof DISPLAY_OPTIONS;
@@ -33,6 +35,7 @@ export const DEFAULT_DISPLAY: ChatDisplay = {
   mediaSize: 'default',
   bubbleWidth: 'default',
   wallpaper: 'pattern',
+  undoSend: 'off',
   groupAvatars: true,
 };
 
