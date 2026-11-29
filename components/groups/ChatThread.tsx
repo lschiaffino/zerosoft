@@ -2122,7 +2122,9 @@ export default function ChatThread(props: ThreadProps) {
         data-unsent={isTempId(m.id) ? 'true' : undefined}
         data-line={lineNames.size > 1 ? m.chatId : undefined}
         onContextMenu={(e) => {
-          if (selecting || (e.target as HTMLElement).closest('a, input, textarea, video, audio')) return;
+          // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
+          // documento en cola) no sirve de nada: ahí el menú es el de la burbuja (borrarla antes de que salga).
+          if (selecting || (e.target as HTMLElement).closest(isTempId(m.id) ? 'input, textarea, video, audio' : 'a, input, textarea, video, audio')) return;
           e.preventDefault();
           openMenuIn(e.currentTarget, pointerOf(e));
         }}
