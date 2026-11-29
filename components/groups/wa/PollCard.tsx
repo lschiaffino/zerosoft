@@ -81,16 +81,38 @@ export default function PollCard({
     if (inflight.current) queued.current = next;
     else void send(next);
   }
-  // Flechas: de una opción a la otra (como un grupo de radios).
+  // Flechas: de una opción a la otra (y vuelta al principio); Inicio y Fin, la primera y la última.
+  // Con una sola respuesta es un grupo de radios con un solo lugar en el orden del Tab (roving tabindex): Tab entra
+  // por la elegida (o la primera, sin voto) y sale del grupo. Las flechas solo mueven el foco, no votan: cada voto
+  // sale a WhatsApp como un mensaje, y recorrer las opciones mandaría uno por tecla. Espacio o Enter votan.
   function moveFocus(e: KeyboardEvent<HTMLElement>) {
-    const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-    if (!dir) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const opts = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('.wa-poll-opt')];
     const at = opts.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
+    if (at < 0 || !opts.length) return;
+    const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1 : dir ? (at + dir + opts.length) % opts.length : -1;
+    if (to < 0) return;
     e.preventDefault();
-    opts[(at + dir + opts.length) % opts.length]?.focus();
+    opts[to]?.focus();
   }
+  // Una sola respuesta, desde el teclado (como un radio): Espacio o Enter sobre la elegida no hace nada (no saca el voto
+  // sin querer); Suprimir o Retroceso sobre la elegida lo saca. Con el mouse o el dedo, tocarla otra vez lo saca, como
+  // en WhatsApp. Un clic de teclado (o del lector de pantalla) llega con detail 0.
+  function onOptionClick(e: { detail: number }, option: string, on: boolean) {
+    if (!poll.multi && on && e.detail === 0) return;
+    pick(option);
+  }
+  function onOptionKey(e: KeyboardEvent<HTMLButtonElement>, option: string, on: boolean) {
+    if (poll.multi || !on || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pick(option);
+  }
+  // La opción con el lugar en el Tab (solo radios): la que tiene el foco mientras está adentro; si no, la elegida o la primera.
+  const [active, setActive] = useState<string | null>(null);
+  const options = shown.results.map((r) => r.option);
+  const tabStop = poll.multi ? null : active && options.includes(active) ? active : (mine.find((o) => options.includes(o)) ?? options[0] ?? null);
 
   function closeOnEsc(e: KeyboardEvent<HTMLElement>) {
     if (e.key !== 'Escape' || !open) return;
@@ -120,6 +142,10 @@ export default function PollCard({
         aria-label={poll.question}
         aria-describedby={!enabled && reason ? reasonId : undefined}
         onKeyDown={moveFocus}
+        onBlur={(e) => {
+          // Al salir del grupo, el lugar en el Tab vuelve a la elegida.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setActive(null);
+        }}
       >
         {shown.results.map((r) => {
           const on = mine.includes(r.option);
@@ -131,8 +157,11 @@ export default function PollCard({
               aria-checked={on}
               aria-disabled={!enabled || undefined}
               aria-label={`${r.option}, ${t('polls.voteCount', { n: r.votes })}`}
+              tabIndex={tabStop === null ? undefined : r.option === tabStop ? 0 : -1}
+              onFocus={poll.multi ? undefined : () => setActive(r.option)}
               className={`wa-poll-opt${on ? ' is-on' : ''}`}
-              onClick={() => void pick(r.option)}
+              onClick={(e) => onOptionClick(e, r.option, on)}
+              onKeyDown={(e) => onOptionKey(e, r.option, on)}
             >
               <span className={`wa-poll-mark${poll.multi ? ' is-multi' : ''}`} aria-hidden="true">
                 {on && <CheckIcon size={12} />}
