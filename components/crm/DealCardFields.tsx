@@ -170,8 +170,8 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
   }
 
   const showClose = keys.includes('closeDate') && !!deal.close_date;
-  // Solo la alta: media y baja en cada tarjeta serían ruido (como HubSpot, que destaca la alta).
-  const showPriority = keys.includes('priority') && deal.priority === 'high';
+  // La alta y las propias del workspace: media y baja en cada tarjeta serían ruido (como HubSpot, que destaca la alta).
+  const showPriority = keys.includes('priority') && !!deal.priority && deal.priority !== 'low' && deal.priority !== 'medium';
   const ownerId = deal.owner_id ?? deal.user_id ?? null;
   const ownerName = keys.includes('ownerId') && ownerId ? owners.get(ownerId) : undefined;
 

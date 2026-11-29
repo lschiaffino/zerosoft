@@ -849,6 +849,11 @@ async function insertRecord(ctx: PageCtx, object: SyncObject, hubspotId: string,
     cols.push(['pipeline_id', target.pipelineId], ['stage_id', target.id], ['position', Number(pos) + 1024], ['closed_at', closedAt], ['lost_reason', target.lost ? (remote.lost_reason ?? '') : '']);
     // Sin moneda en HubSpot: la moneda base del workspace (como el importador).
     if (!cols.some(([c]) => c === 'currency')) cols.push(['currency', (await getCrmSettings(ws, db)).baseCurrency]);
+    // Prioridad: la de por defecto del workspace (medium si sigue activa), como createDeal.
+    if (!cols.some(([c]) => c === 'priority')) {
+      const { defaultOptionValue, listOptionSets } = await import('../crm-property-options');
+      cols.push(['priority', defaultOptionValue((await listOptionSets(ws, db)).priority, 'priority')]);
+    }
   }
   const marks = cols.map(() => '?').join(', ');
   const names = cols.map(([c]) => c).join(', ');

@@ -28,6 +28,7 @@ vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCu
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 
 const route = await import('@/app/api/crm/property-options/route');
+const importRoute = await import('@/app/api/crm/import/route');
 const dealRoute = await import('@/lib/routes/crm/deals/[id]/route');
 
 const ENV_KEYS = ['AI_GATEWAY_API_KEY', 'VERCEL_OIDC_TOKEN', 'VERCEL', 'AI_ENABLED', 'AI_FREE_TOKENS_PER_MONTH', 'CRM_AI_FAKE', 'RATE_LIMIT_DISABLED'];
@@ -150,6 +151,25 @@ describe('prioridad del deal: opciones del workspace', () => {
     const links = { contactIds: [], companyId: null, companyIds: [] };
     expect(buildDealCloneBody(base, stages, links, '(copy)', undefined, ['low', 'medium'])).not.toHaveProperty('priority');
     expect(buildDealCloneBody({ ...base, priority: 'low' }, stages, links, '(copy)', undefined, ['low', 'medium'])).toMatchObject({ priority: 'low' });
+  });
+
+  it('import por la ruta: un nombre de varias palabras llega y se guarda con su clave', async () => {
+    const w = await workspaceWithMember('c6-prio-route-import');
+    const ws = w.owner.id;
+    const veryHigh = await addOption(ws, 'priority', 'Very high');
+    const p = await createPipeline(ws, 'Ventas');
+    await createStage(ws, p.id, { name: 'Abierto' });
+    session.user = asOwner(w.owner);
+    const res = await importRoute.POST(
+      new NextRequest('http://x/api/crm/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ entity: 'deals', mode: 'skip', rows: [{ name: 'Imp route prio', priority: 'Very high' }] }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const row = (await getDb().prepare("SELECT priority FROM crm_deals WHERE user_id = ? AND name = 'Imp route prio'").get(ws)) as { priority: string };
+    expect(row.priority).toBe(veryHigh.value);
   });
 
   it('IA: el asistente ofrece y propone una prioridad propia; la ficha que lee la nombra', async () => {

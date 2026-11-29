@@ -15,7 +15,7 @@
  */
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
-import { isAllowedOption, listOptionSets, matchOption, type OptionProperty, type OptionSets } from './crm-property-options';
+import { isAllowedOption, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
 import { setParentCompany } from './crm-assoc';
@@ -76,7 +76,7 @@ async function catchUnique<T>(p: Promise<T>): Promise<T | CrmUniqueValueError> {
  * clave, por el mapeo de HubSpot o por nombre). Una desconocida o archivada se
  * deja afuera con un aviso: la fila se importa igual.
  */
-function rowOption(sets: OptionSets, prop: Exclude<OptionProperty, 'dealType'>, raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
+function rowOption(sets: OptionSets, prop: 'lifecycle' | 'leadStatus', raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
   const v = (raw ?? '').trim();
   if (!v) return undefined;
   const field = prop === 'lifecycle' ? 'lifecycleStage' : 'leadStatus';
