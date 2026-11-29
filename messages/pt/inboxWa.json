@@ -404,5 +404,6 @@
   "exitGroupTitle": "Sair de \"{name}\"?",
   "exitGroupBody": "Você vai deixar de receber as mensagens deste grupo. A conversa fica aqui como histórico, somente leitura.",
   "exitGroupDone": "Você saiu do grupo",
-  "leftNote": "Você não é mais membro deste grupo."
+  "leftNote": "Você não é mais membro deste grupo.",
+  "readMore": "Ler mais"
 }

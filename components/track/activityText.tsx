@@ -223,6 +223,7 @@ export function describeActivity(
           n('attachments') ? tt('dupAttachments', { count: n('attachments') }) : '',
           n('subscribers') ? tt('dupSubscribers', { count: n('subscribers') }) : '',
           n('requests') ? tt('dupRequests', { count: n('requests') }) : '',
+          n('links') ? tt('dupLinks', { count: n('links') }) : '',
         ].filter(Boolean);
         if (!relatedIssueId) return tt('dupMergedHidden', { user: name });
         return (
@@ -237,7 +238,7 @@ export function describeActivity(
             )}{' '}
             {tt('dupMergedAfter')}
             {(title || excerpt || counts.length > 0) && (
-              <span className="track-dup-summary" data-testid="track-dup-summary">
+              <span className="track-dup-summary" data-testid="track-dup-summary" data-links={n('links')}>
                 {title && <span className="track-dup-summary-title">{title}</span>}
                 {excerpt && <span className="track-dup-summary-excerpt">{excerpt}</span>}
                 {counts.length > 0 && <span className="track-dup-summary-counts">{counts.join(' · ')}</span>}

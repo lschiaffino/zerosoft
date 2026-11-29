@@ -5148,7 +5148,10 @@
       "private": "Só eu",
       "team": "Compartilhado com {team}",
       "teamPlain": "Uma equipe de vendas",
-      "everyone": "Todo o workspace"
+      "everyone": "Todo o workspace",
+      "peoplePlain": "Pessoas e equipes específicas",
+      "people": "Compartilhado com {count, plural, one {# pessoa ou equipe} other {# pessoas e equipes}}",
+      "peopleShared": "Compartilhado com pessoas específicas"
     },
     "access": {
       "view": "Podem ver",
@@ -5188,7 +5191,20 @@
       "team": "Equipe de vendas",
       "noTeams": "Crie uma equipe de vendas nas configurações do CRM para compartilhar com uma equipe.",
       "hint": "Cada pessoa vê só os registros aos quais tem acesso. Os totais nunca incluem registros nem campos ocultos para ela.",
-      "save": "Salvar"
+      "save": "Salvar",
+      "add": "Adicionar pessoas ou equipes",
+      "addPh": "Escolha uma pessoa ou equipe",
+      "addNone": "Todos já foram adicionados",
+      "people": "Pessoas",
+      "teams": "Equipes de vendas",
+      "list": "Compartilhado com",
+      "kindPerson": "Pessoa",
+      "kindTeam": "Equipe de vendas",
+      "accessFor": "Acesso de {name}",
+      "remove": "Remover {name}",
+      "peopleEmpty": "Adicione pelo menos uma pessoa ou equipe.",
+      "rowView": "Pode ver",
+      "rowEdit": "Pode ver e editar"
     },
     "filters": {
       "label": "Filtros do dashboard",
@@ -5400,7 +5416,11 @@
     },
     "drill": {
       "objectsLabel": "Registros exibidos",
-      "objects": { "deal": "Negócios", "contact": "Contatos", "company": "Empresas" },
+      "objects": {
+        "deal": "Negócios",
+        "contact": "Contatos",
+        "company": "Empresas"
+      },
       "close": "Fechar",
       "empty": "Nenhum registro.",
       "truncated": "Mostrando os primeiros {count}. Refine os filtros para ver o resto.",

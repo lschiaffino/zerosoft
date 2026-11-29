@@ -2351,6 +2351,9 @@ dialog.tp-modal:has(.track-attach-preview-img, .track-attach-preview-pdf) {
   grid-auto-columns: minmax(264px, 1fr);
   gap: 12px;
   align-items: start;
+  /* Bloque contenedor de lo absoluto de adentro (el checkbox oculto de cada tarjeta):
+     sin esto escapa del scroll del tablero y la página entera se corre de costado. */
+  position: relative;
   overflow-x: auto;
   padding-bottom: 8px;
 }

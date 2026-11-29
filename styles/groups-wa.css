@@ -426,6 +426,9 @@
 .gr-inbox .wa-text { margin: 0; color: var(--wa-text); word-break: break-word; }
 .gr-inbox .wa-text a { color: var(--wa-link); text-decoration: none; overflow-wrap: anywhere; word-break: break-all; }
 .gr-inbox .wa-text a:hover { text-decoration: underline; }
+.gr-inbox .wa-text .wa-read-more { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; }
+.gr-inbox .wa-text .wa-read-more:hover { text-decoration: underline; }
+.gr-inbox .wa-text .wa-read-more:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .gr-inbox .wa-text.is-emoji { font-size: 2.25rem; line-height: 1.15; }
 .wa-spacer { display: inline-block; width: 48px; height: 1px; vertical-align: bottom; }
 

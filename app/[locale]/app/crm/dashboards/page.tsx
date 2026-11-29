@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/session';
 import { listPipelinesWithStages } from '@/lib/crm';
 import { listSalesTeams } from '@/lib/crm-visibility';
 import { listCustomReports } from '@/lib/crm-custom-reports';
-import { ensureStarterDashboard, listVisibleDashboards, tilesOf } from '@/lib/crm-dashboards';
+import { ensureStarterDashboard, listVisibleDashboards, tilesOf, workspacePeople } from '@/lib/crm-dashboards';
 import { sessionTileViewer } from '@/lib/crm-dashboards-session';
 import { parseDashboardFilters } from '@/lib/crm-dashboard-library';
 import DashboardsView from '@/components/crm/DashboardsView';
@@ -35,6 +35,8 @@ export default async function CrmDashboardsPage(props: {
     getCrmSettings(user.id),
     missingRates(user.id),
   ]);
+  // Las personas del workspace, para compartir con personas puntuales (solo si administra alguno).
+  const people = dashboards.some((x) => x.canManage) ? await workspacePeople(user.id) : [];
   const active = dashboards.find((x) => x.id === d) ?? dashboards.find((x) => x.isDefault) ?? dashboards[0] ?? null;
   const initialTiles = active ? await tilesOf(tv, active, parseDashboardFilters(active.filters)) : {};
 
@@ -50,6 +52,7 @@ export default async function CrmDashboardsPage(props: {
         pipelines={pipelines.map((p) => ({ id: p.id, name: p.name }))}
         owners={tv.owners.map((o) => ({ id: o.id, name: o.name || o.email }))}
         teams={teams.map((x) => ({ id: x.id, name: x.name }))}
+        people={people.map((p) => ({ id: p.id, name: p.name || p.email }))}
         customReports={reports.map((r) => ({ id: r.id, name: r.name }))}
         locale={locale}
         baseCurrency={crmSettings.baseCurrency}
