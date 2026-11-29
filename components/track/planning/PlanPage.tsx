@@ -355,7 +355,17 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
             testId="tp-plan-issues"
           />
         )}
-        {tab === 'updates' && <PlanUpdates plan={plan} meta={meta} composeOpen={focusCompose || sp.get(panel ? 'pnew' : 'new') === '1'} onPosted={load} />}
+        {tab === 'updates' && (
+          <PlanUpdates
+            plan={plan}
+            meta={meta}
+            // El recordatorio de update (?new=1) pone el foco en el texto en la página del project. En el panel de
+            // la bandeja no (ni con clic ni con J/K): el panel baja hasta el composer y J/K siguen moviendo la
+            // lista; "Write update" sí lo enfoca, porque lo pide quien escribe.
+            composeOpen={focusCompose || (!panel && sp.get('new') === '1')}
+            onPosted={load}
+          />
+        )}
       </div>
 
       {tab !== 'issues' && (

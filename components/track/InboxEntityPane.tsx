@@ -20,7 +20,8 @@ export default function InboxEntityPane({ kind, id, children }: { kind: 'project
   // El aviso abierto (n) y su ancla (pat): J/K entre avisos del mismo project cambian solo estos.
   const sp = useSearchParams();
   const notice = sp.get('n');
-  const anchorParam = sp.get('pat');
+  // El recordatorio de update (pnew) baja hasta el composer, sin darle el foco (J/K siguen en la lista).
+  const anchorParam = sp.get('pat') ?? (sp.get('pnew') === '1' ? 'tp-compose-form' : null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -227,6 +227,65 @@ test('J/K entre avisos del mismo project no vuelven a cargar el project del pane
   await shot(page, 'track-inbox-entity-jk-same-project-1280');
 });
 
+test('recordatorio de update: con clic y con J/K el panel baja al composer sin darle el foco, y J/K siguen en la lista', async ({ page, request }) => {
+  const s = await seed(request);
+  // Un recordatorio del mismo project entre el comentario y el update (mismo "De" para el filtro).
+  const reminder = crypto.randomUUID();
+  const db = e2eDb();
+  try {
+    await db.execute({
+      sql: 'INSERT INTO notifications (id, user_id, type, title, body, href, read_at, source_type, source_id, meta, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [
+        reminder,
+        'demo',
+        'track_reminder',
+        `Time to post an update on ${s.plan.name}`,
+        null,
+        `/app/track/projects/${s.plan.id}?tab=updates&new=1`,
+        null,
+        'track_plan',
+        s.plan.id,
+        JSON.stringify({ planName: s.plan.name, kind: 'reminder', actorId: s.actor, actorName: 'Ana Pérez' }),
+        new Date(Date.now() - 1.2 * 3_600_000).toISOString(),
+      ],
+    });
+  } finally {
+    db.close();
+  }
+  const composerFocused = () => page.evaluate(() => Boolean(document.activeElement?.closest('#tp-compose-form')));
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await openInbox(page, s);
+
+  // Clic: Updates con el composer a la vista, sin foco; J pasa al aviso siguiente.
+  await row(page, reminder).locator('.track-inbox-link').click();
+  await expect(page).toHaveURL(new RegExp(`/app/track/inbox/project/${s.plan.id}\\?.*pnew=1`));
+  await expect(pane(page).getByTestId('tp-tab-updates')).toHaveAttribute('aria-selected', 'true');
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport();
+  expect(await composerFocused()).toBe(false);
+  await shot(page, 'track-inbox-reminder-composer-1280');
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`n=${s.notes.update}`));
+  expect(await composerFocused()).toBe(false);
+
+  // J/K: K vuelve al recordatorio (lo mismo que el clic) y otra K sigue hasta el comentario.
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
+  await expect(pane(page).getByTestId('tp-update-body')).toBeInViewport();
+  expect(await composerFocused()).toBe(false);
+  await page.keyboard.press('k');
+  await expect(page).toHaveURL(new RegExp(`n=${s.notes.plan}`));
+  await expect(pane(page).getByTestId('tp-tab-overview')).toHaveAttribute('aria-selected', 'true');
+
+  // Desde Overview (el composer se monta al cambiar de pestaña), J tampoco le da el foco.
+  await page.keyboard.press('j');
+  await expect(page).toHaveURL(new RegExp(`n=${reminder}`));
+  await expect(pane(page).getByTestId('tp-update-body')).toBeVisible();
+  expect(await composerFocused()).toBe(false);
+  // Para escribir, un clic en el texto.
+  await pane(page).getByTestId('tp-update-body').click();
+  expect(await composerFocused()).toBe(true);
+});
+
 test('1366: el issue del panel muestra las propiedades arriba y "Clear" entra en un renglón', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1366, height: 820 });
