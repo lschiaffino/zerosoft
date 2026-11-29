@@ -127,7 +127,7 @@ describe('reportes propios', () => {
 
 describe('campañas', () => {
   it('el token de baja no se falsifica', () => {
-    const t = unsubscribeToken('abc');
+    const t = unsubscribeToken('abc')!;
     expect(verifyUnsubscribeToken(t)).toBe('abc');
     expect(verifyUnsubscribeToken(`xyz.${t.split('.')[1]}`)).toBeNull();
     expect(verifyUnsubscribeToken('nada')).toBeNull();

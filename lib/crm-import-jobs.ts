@@ -731,12 +731,16 @@ interface WriteCtx {
   options?: OptionSets;
 }
 
-/** Lifecycle o lead status ajeno → el nuestro: el mapeo de fábrica y, si no, una opción propia del workspace con ese nombre. */
+/**
+ * Lifecycle o lead status ajeno → el nuestro: primero una opción del workspace
+ * con esa clave o ese nombre (una propia que se llama "Attempted to contact"
+ * gana), después el mapeo de fábrica.
+ */
 function optionFor(ctx: WriteCtx, prop: 'lifecycle' | 'leadStatus', raw: string): string | null {
+  const own = ctx.options ? matchOption(ctx.options[prop], raw) : null;
+  if (own) return own;
   const field = prop === 'lifecycle' ? 'lifecycleStage' : 'leadStatus';
-  const builtin = inEnum<string>(prop === 'lifecycle' ? LIFECYCLE_STAGES : LEAD_STATUSES, normalizeImportValue(field, raw));
-  if (builtin) return builtin;
-  return ctx.options ? matchOption(ctx.options[prop], raw) : null;
+  return inEnum<string>(prop === 'lifecycle' ? LIFECYCLE_STAGES : LEAD_STATUSES, normalizeImportValue(field, raw)) ?? null;
 }
 
 function ownerFor(ctx: WriteCtx, srcOwner: string): string {

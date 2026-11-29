@@ -24,22 +24,28 @@ function page(title: string, inner: string, status = 200) {
   );
 }
 
+/**
+ * El límite por IP cuenta solo los intentos con un token que no sirve: los clics únicos de los correos llegan desde
+ * servidores compartidos (muchas bajas buenas desde la misma IP) y uno válido se puede repetir sin daño.
+ */
+async function invalid(req: Request, c: (typeof COPY)['en']) {
+  return (await limitByIp(req, 'chat-unsubscribe', 30, 600)) ?? page(c.title, `<p>${escapeHtml(c.bad)}</p>`, 400);
+}
+
 /** GET pide confirmación (los antivirus abren los links); POST da de baja, también con un clic desde el cliente de correo. */
 export async function GET(req: Request) {
   const c = copy(req);
   const token = new URL(req.url).searchParams.get('t') ?? '';
-  if (!verifyUnsubscribeToken(token)) return page(c.title, `<p>${escapeHtml(c.bad)}</p>`, 400);
+  if (!verifyUnsubscribeToken(token)) return invalid(req, c);
   return page(c.title, `<p>${escapeHtml(c.ask)}</p><form method="post"><input type="hidden" name="t" value="${escapeHtml(token)}"><button type="submit">${escapeHtml(c.button)}</button></form>`);
 }
 
 export async function POST(req: Request) {
-  const limited = await limitByIp(req, 'chat-unsubscribe', 30, 60);
-  if (limited) return limited;
   const c = copy(req);
   const url = new URL(req.url);
   const form = await req.formData().catch(() => null);
   const token = String(form?.get('t') ?? url.searchParams.get('t') ?? '');
   const id = verifyUnsubscribeToken(token);
-  if (!id || !(await unsubscribeVisitor(id))) return page(c.title, `<p>${escapeHtml(c.bad)}</p>`, 400);
+  if (!id || !(await unsubscribeVisitor(id))) return invalid(req, c);
   return page(c.title, `<p>${escapeHtml(c.done)}</p>`);
 }
