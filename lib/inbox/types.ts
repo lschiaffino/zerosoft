@@ -43,6 +43,8 @@ export interface InboxAccountDto {
   backfilling: boolean;
   /** WhatsApp: archivar no llega al teléfono y viceversa; hay que volver a vincular. */
   archiveSyncBroken?: boolean;
+  /** Gmail: la firma que va al final de lo que se manda. */
+  signature?: string;
 }
 
 export interface ThreadDto {

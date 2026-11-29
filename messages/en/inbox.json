@@ -31,6 +31,8 @@
     "cancel": "Cancel"
   },
   "composer": {
+    "formatting": "Formatting",
+    "format": { "bold": "Bold", "italic": "Italic", "link": "Link", "list": "List", "boldHint": "Bold (⌘B)", "italicHint": "Italic (⌘I)", "linkHint": "Link: the selected text points to the address you type", "listHint": "List: each selected line becomes an item" },
     "snippets": "Snippets",
     "label": "Message",
     "labelEmail": "Reply",
@@ -44,7 +46,7 @@
     "sending": "Sending…",
     "send": "Send",
     "hint": "Enter sends · Shift+Enter new line · ⌘J help me write · ; snippets · / commands",
-    "hintEmail": "⌘Enter sends · ⌘J help me write · ; snippets · / commands",
+    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘J help me write · ; snippets · / commands",
     "attach": "Attach files",
     "attachments": "Files to send",
     "attachmentUploading": "Uploading…",
@@ -438,6 +440,12 @@
       "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it."
     },
     "gmail": {
+      "signature": "Signature",
+      "signaturePlaceholder": "Ana Pérez\nSales, Example Co.",
+      "signatureHelp": "Added at the end of every reply and new email from this account. **bold**, *italic* and [text](https://link) work.",
+      "signatureSave": "Save signature",
+      "signatureSaving": "Saving…",
+      "signatureSaved": "Signature saved",
       "intro": "Connect Gmail with Google. Archive also archives in Gmail, and read state stays in sync.",
       "synced": "Synced {when}",
       "syncPending": "First sync in progress",
