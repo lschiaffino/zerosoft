@@ -251,17 +251,21 @@ test('Lines: una línea de ejemplo no vota desde acá: opciones deshabilitadas c
 // Inbox
 // ---------------------------------------------------------------------------
 
-async function inboxPoll(ctx: BrowserContext, email: string) {
+async function inboxPoll(ctx: BrowserContext, email: string, opts: { dm?: boolean } = {}) {
   await ctx.request.post('/api/inbox/whatsapp', waLinkIp());
   await expect.poll(async () => ((await (await ctx.request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 15_000 }).toBe('connected');
   const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?", [email]);
   const hook = `/api/inbox/webhook/${String(acc.id)}/${String(acc.webhook_secret)}`;
-  const gid = GROUP();
   const name = `Poll chat ${uid()}`;
+  // Un 1:1 con una persona propia (su nombre es el del chat) o un grupo.
+  const phone = `54900000${Math.floor(10000 + Math.random() * 89999)}`;
+  const gid = opts.dm ? `${phone}@s.whatsapp.net` : GROUP();
+  const voter = opts.dm ? phone : ANA;
+  const sender = opts.dm ? name : 'Ana Test';
   const pid = `in-poll-${uid()}`;
   await events(ctx.request, hook, [
-    { type: 'message', chatId: gid, isGroup: true, chatName: name, fromMe: false, senderPhone: ANA, senderName: 'Ana Test', providerMessageId: pid, body: '', poll: { question: 'Which time?', options: ['10:00', '11:00', '12:00'], multi: true }, timestamp: new Date().toISOString() },
-    { type: 'poll_vote', chatId: gid, pollProviderMessageId: pid, voterPhone: ANA, voterName: 'Ana Test', options: ['11:00'] },
+    { type: 'message', chatId: gid, isGroup: !opts.dm, ...(opts.dm ? {} : { chatName: name }), fromMe: false, senderPhone: voter, senderName: sender, providerMessageId: pid, body: '', poll: { question: 'Which time?', options: ['10:00', '11:00', '12:00'], multi: true }, timestamp: new Date().toISOString() },
+    { type: 'poll_vote', chatId: gid, pollProviderMessageId: pid, voterPhone: voter, voterName: sender, options: ['11:00'] },
   ]);
   const hit = (await (await ctx.request.get(`/api/inbox/threads?q=${encodeURIComponent(name)}`)).json()) as { threads: Array<{ id: string; title: string }> };
   const thread = hit.threads.find((t) => t.title === name)!;
@@ -334,7 +338,8 @@ test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas 
   test.slow(process.env.E2E_DEV === '1');
   const { ctx, page, email } = await person(browser);
   const errors = watchErrors(page);
-  const p = await inboxPoll(ctx, email);
+  // Un chat 1:1: los ajustes de un grupo le preguntan al servidor qué deja hacer, y en las pruebas no hay Evolution.
+  const p = await inboxPoll(ctx, email, { dm: true });
   // Como el Evolution administrado (sin endpoint para votar). Desconectada: en las pruebas no hay servidor de Evolution,
   // y con la cuenta conectada abrir el chat le pediría datos (privacidad, fotos) y daría "no conectada".
   await sql("UPDATE inbox_accounts SET provider = 'managed', status = 'disconnected' WHERE id = ?", [p.accountId]);
