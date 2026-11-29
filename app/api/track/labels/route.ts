@@ -22,7 +22,11 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const rows = await listLabels(ws, sp.get('counts') === '1');
   const team = sp.get('projectId') ?? sp.get('teamId');
-  return NextResponse.json({ rows: team ? rows.filter((l) => !l.project_id || l.project_id === team) : rows });
+  // `canCreate`: si puede crear labels generales (un invitado de Track no): el selector no le ofrece "Crear".
+  return NextResponse.json({
+    rows: team ? rows.filter((l) => !l.project_id || l.project_id === team) : rows,
+    canCreate: await canCreateWorkspaceLabels(ws, realUserId(user)),
+  });
 }
 
 export async function POST(req: NextRequest) {

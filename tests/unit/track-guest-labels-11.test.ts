@@ -47,6 +47,18 @@ describe('labels generales: no los crea un invitado de Track', () => {
     expect(await post(s.users.owner, { name: name(), color: '#0000ff' })).toBe(201);
     expect(await canCreateWorkspaceLabels(s.ws, s.guest.id)).toBe(false);
     expect(await canCreateWorkspaceLabels(s.ws, s.dev.id)).toBe(true);
+    // El selector no le ofrece "Crear" al invitado.
+    session.user = s.users.guest;
+    const list = await runAsTrackViewer(s.guest.id, () => labelsRoute.GET(new NextRequest('http://x/api/track/labels')), 'app');
+    expect(((await list!.json()) as { canCreate: boolean }).canCreate).toBe(false);
+  });
+
+  it('por la API: el invitado no crea labels; un miembro sí', async () => {
+    const s = await setup('tgl-api');
+    const { apiCreateLabel } = await import('@/lib/track-api-ops');
+    const ctx = (personId: string) => ({ auth: { user: s.owner, personId, role: 'member' }, via: 'api' }) as never;
+    await expect(apiCreateLabel(ctx(s.guest.id), { name: `G${crypto.randomUUID().slice(0, 5)}`, projectId: s.a.id })).rejects.toMatchObject({ status: 403 });
+    await expect(apiCreateLabel(ctx(s.dev.id), { name: `M${crypto.randomUUID().slice(0, 5)}`, projectId: s.a.id })).resolves.toMatchObject({ workspaceId: s.ws });
   });
 
   it('desde un issue: el invitado usa labels que existen; uno nuevo no se crea', async () => {

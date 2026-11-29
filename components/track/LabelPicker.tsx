@@ -18,17 +18,21 @@ export function labelsForTeam<T extends { project_id?: string | null }>(labels: 
   return labels.filter((l) => !l.project_id || (teamId ? l.project_id === teamId : false));
 }
 
-let cache: Promise<WorkspaceLabel[]> | null = null;
+let cache: Promise<{ rows: WorkspaceLabel[]; canCreate: boolean }> | null = null;
+
+function load(refresh: boolean): Promise<{ rows: WorkspaceLabel[]; canCreate: boolean }> {
+  if (!cache || refresh) {
+    cache = fetch('/api/track/labels')
+      .then((r) => (r.ok ? (r.json() as Promise<{ rows: WorkspaceLabel[]; canCreate?: boolean }>) : { rows: [], canCreate: false }))
+      .then((d) => ({ rows: d.rows, canCreate: d.canCreate !== false }))
+      .catch(() => ({ rows: [], canCreate: false }));
+  }
+  return cache;
+}
 
 /** Labels del workspace (cacheados por página; `refresh` fuerza recarga). */
 export function fetchWorkspaceLabels(refresh = false): Promise<WorkspaceLabel[]> {
-  if (!cache || refresh) {
-    cache = fetch('/api/track/labels')
-      .then((r) => (r.ok ? (r.json() as Promise<{ rows: WorkspaceLabel[] }>) : { rows: [] }))
-      .then((d) => d.rows)
-      .catch(() => []);
-  }
-  return cache;
+  return load(refresh).then((d) => d.rows);
 }
 
 /**
@@ -43,11 +47,17 @@ export function invalidateWorkspaceLabels(): void {
  * Labels del workspace. Con `fresh` se vuelven a pedir al montar (la vista del
  * proyecto, para no ofrecer labels borrados o de otro workspace).
  */
-export function useWorkspaceLabels(fresh = false): [WorkspaceLabel[], () => void] {
+export function useWorkspaceLabels(fresh = false): [WorkspaceLabel[], () => void, boolean] {
   const [labels, setLabels] = useState<WorkspaceLabel[]>([]);
+  // Un invitado de Track no crea labels generales (la API los descarta): sin "Crear".
+  const [canCreateLabels, setCanCreate] = useState(false);
   useEffect(() => {
     let alive = true;
-    void fetchWorkspaceLabels(fresh).then((l) => alive && setLabels(l));
+    void load(fresh).then((d) => {
+      if (!alive) return;
+      setLabels(d.rows);
+      setCanCreate(d.canCreate);
+    });
     return () => {
       alive = false;
     };
@@ -55,7 +65,7 @@ export function useWorkspaceLabels(fresh = false): [WorkspaceLabel[], () => void
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const refresh = () => void fetchWorkspaceLabels(true).then(setLabels);
-  return [labels, refresh];
+  return [labels, refresh, canCreateLabels];
 }
 
 interface LabelPickerProps {
@@ -67,7 +77,7 @@ interface LabelPickerProps {
 /** Selector de labels del workspace con alta rápida por nombre. */
 export default function LabelPicker({ value, onChange }: LabelPickerProps) {
   const t = useTranslations('track');
-  const [all, refresh] = useWorkspaceLabels();
+  const [all, refresh, canCreateLabels] = useWorkspaceLabels();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -97,7 +107,7 @@ export default function LabelPicker({ value, onChange }: LabelPickerProps) {
 
   // Combobox WAI-ARIA: el foco queda en el input y la opción activa se
   // anuncia con aria-activedescendant (flechas para moverse, Enter elige).
-  const canCreate = Boolean(q) && !exact;
+  const canCreate = Boolean(q) && !exact && canCreateLabels;
   const itemCount = options.length + (canCreate ? 1 : 0);
   const expanded = open && itemCount > 0;
   const optionId = (i: number) => `${listId}-opt-${i}`;
