@@ -600,10 +600,15 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           return {
             name: g.name || s.chatNames?.get(chatId) || `Grupo ${digits.slice(-4)}`,
             about: g.description ?? '',
-            pictureUrl: g.picture || pic,
+            // Una foto puesta con setGroupPicture vuelve como una imagen inventada distinta (como WhatsApp, que da
+            // su propia URL); sacada, sin foto.
+            pictureUrl: g.picture === undefined ? pic : g.picture ? (g.picture.startsWith('data:') ? g.picture : fakePicture(g.picture)) : '',
             participants,
             ...(lidParticipants.length ? { lidParticipants } : {}),
             size: g.participants.length + (g.lids?.length ?? 0),
+            announce: g.announce ?? false,
+            locked: g.locked ?? false,
+            ephemeral: g.ephemeral ?? 0,
           };
         }
         return { name: s.chatNames?.get(chatId) ?? `Grupo ${digits.slice(-4)}`, about: '', pictureUrl: pic, participants: [{ phone: '15550000001', role: 'superadmin' }], size: 1 };
@@ -799,13 +804,19 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
     async updateGroupSettings(groupId, patch) {
       requireConnected();
       const g = group(groupId);
+      // Como WhatsApp: quién escribe y quién edita, solo un admin; los mensajes temporales, también un miembro si el
+      // grupo deja editar a todos.
+      const member = g.participants.find((p) => p.phone === '15550000001')?.role === 'member';
+      if (member && (patch.announce !== undefined || patch.locked !== undefined || g.locked)) throw new ProviderError('not_group_admin', 403);
       if (patch.announce !== undefined) g.announce = patch.announce;
       if (patch.locked !== undefined) g.locked = patch.locked;
       if (patch.ephemeral !== undefined) g.ephemeral = patch.ephemeral;
     },
     async setGroupPicture(groupId, image) {
       requireConnected();
-      group(groupId).picture = image?.url ?? '';
+      const g = group(groupId);
+      if (g.locked && g.participants.find((p) => p.phone === '15550000001')?.role === 'member') throw new ProviderError('not_group_admin', 403);
+      g.picture = image?.url ?? '';
     },
     async joinGroup(code) {
       requireConnected();
