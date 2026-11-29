@@ -70,6 +70,8 @@ export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['star', 'unstar', 'hide', 'pin', 'unpin']) }),
   z.object({ action: z.literal('forward'), to: z.array(id).min(1).max(5) }),
   z.object({ action: z.literal('report'), block: z.boolean().optional(), leave: z.boolean().optional() }),
+  // Votar en una encuesta (vacío saca el voto): nombres de las opciones, como los muestra la encuesta.
+  z.object({ action: z.literal('vote'), options: z.array(z.string().max(100)).max(12) }),
 ]);
 
 const rule = z

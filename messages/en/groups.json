@@ -1044,6 +1044,7 @@
     "poll_options": "A poll needs at least 2 different options.",
     "poll_too_many_options": "Up to 12 options.",
     "invalid_poll": "Invalid poll.",
+    "poll_vote_unsupported": "This line can’t vote from here. Vote from the phone.",
     "invalid_recurrence": "Pick how it repeats.",
     "invalid_time": "Invalid time.",
     "invalid_days": "Pick at least one day.",
@@ -1483,6 +1484,7 @@
       "ticket_updated": "Ticket updated",
       "ticket_deleted": "Ticket deleted",
       "reported": "Reported",
+      "poll_voted": "Poll votes",
       "hubspot_company": "HubSpot company"
     },
     "actions": {
@@ -1507,6 +1509,8 @@
       "assignedSelf": "assigned the chat to themselves",
       "hubspot_company": "replaced the HubSpot company {previous} with {company}, the one this group has in its other lines",
       "reported": "reported a message",
+      "poll_voted": "voted in a poll for the line",
+      "poll_unvoted": "removed the line’s vote in a poll",
       "reportedBlocked": "reported a message and blocked the contact",
       "reportedLeft": "reported a message and exited the group",
       "imported": "imported from Periskope: {kind}, {applied} rows"
@@ -1766,7 +1770,18 @@
     "modeText": "Message",
     "modePoll": "Poll",
     "unsupported": "This number uses the Meta Cloud API, which has no polls. Send from a WAHA or Evolution number.",
-    "badge": "poll"
+    "badge": "poll",
+    "selectOne": "Select one",
+    "selectMany": "Select one or more",
+    "viewVotes": "View votes",
+    "hideVotes": "Hide votes",
+    "votesTitle": "Votes",
+    "voteCount": "{n, plural, one {# vote} other {# votes}}",
+    "you": "You",
+    "someone": "Someone",
+    "sending": "Waiting for WhatsApp",
+    "voteFromPhone": "Vote from the phone: this line can’t vote from here.",
+    "voteFromPhoneAccount": "Vote from the phone: this WhatsApp can’t vote from here."
   },
   "sample": {
     "badge": "Sample",

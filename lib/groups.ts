@@ -71,7 +71,7 @@ import type { MentionMap } from './wa-mentions';
 import { headerWebhookTarget, type WebhookTarget } from './wa-webhook-secret';
 import { storedForwardScore, type ForwardFlag } from './wa-forward';
 import { chatAccessSql, maskChat, numberAccessSql, scopeChatCrmRefs, type GroupsViewer } from './groups-access';
-import { parsePoll, pollPreview, tallyPoll, voteOptions, type PollDto, type PollInput } from './groups-polls';
+import { parsePoll, pollPreview, pollWithVotes, type PollDto, type PollInput, type PollVoteRow } from './groups-polls';
 import { DEFAULT_SETTINGS, matchKeyword, mediaKind, normalizeSettings, propertyText, reactionCreatesTicket, type GroupsSettings } from './groups-rules';
 import { lineColor, type LineColor } from './line-colors';
 import type { NumberStats } from './groups-number-stats';
@@ -1893,7 +1893,8 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     translations: parseJson<MessageTranslations>(row.translations, {}),
     meta,
     needsReply: row.needs_reply == null ? null : Boolean(row.needs_reply),
-    ...(poll ? { poll: tallyPoll(poll, parseJson<string[]>(row.poll_votes, []).map((v) => parseJson<string[]>(v, []))) } : {}),
+    // Los votos vienen como [{ voter, voter_name, options, pending, updated_at }] (listMessages); sin ellos, sin votos.
+    ...(poll ? { poll: pollWithVotes(poll, parseJson<PollVoteRow[]>(row.poll_votes, []).filter((v) => v && typeof v.voter === 'string')) } : {}),
     ...(typeof row.rn === 'number' ? { seq: row.rn } : {}),
   };
 }
@@ -1935,7 +1936,7 @@ export async function listMessages(
     .prepare(
       `SELECT * FROM (
          SELECT m.*, m.rowid AS rn, (SELECT t.id FROM groups_tickets t WHERE t.message_id = m.id) AS ticket_id,
-           CASE WHEN m.poll != '' THEN (SELECT json_group_array(v.options) FROM groups_poll_votes v WHERE v.message_id = m.id) END AS poll_votes
+           CASE WHEN m.poll != '' THEN (SELECT json_group_array(json_object('voter', v.voter, 'voter_name', v.voter_name, 'options', v.options, 'pending', v.pending, 'updated_at', v.updated_at)) FROM groups_poll_votes v WHERE v.message_id = m.id) END AS poll_votes
          FROM groups_messages m WHERE ${where.join(' AND ')}
          ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?
        ) ORDER BY created_at ASC, rn ASC`,
@@ -1951,6 +1952,11 @@ export async function listMessages(
         )
       : rows;
   const out = kept.map(toMessageDto);
+  // Quién votó sin nombre de perfil (el agregado de Evolution no lo trae): el nombre de la libreta de la línea.
+  if (out.some((m) => m.poll?.votes?.some((v) => !v.name && v.phone))) {
+    const { withLinesVoterNames } = await import('./groups-poll-votes');
+    await withLinesVoterNames(kept, out).catch(() => null);
+  }
   // Quién escribió es interno (lib/internal-contacts.ts): "Interno" al lado de su nombre.
   if (out.some((m) => m.direction === 'in' && m.senderPhone)) {
     const internal = await loadInternalSet(ws);
@@ -3261,38 +3267,13 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         }
         if (ev.emoji) await maybeTicketFromReaction(ws, msg, ev.emoji, null);
       } else if (ev.type === 'poll_vote') {
-        const msg = (await getDb()
-          .prepare('SELECT * FROM groups_messages WHERE number_id = ? AND provider_message_id = ?')
-          .get(number.id, ev.pollProviderMessageId)) as MessageRow | undefined;
-        const poll = parsePoll(msg?.poll);
-        if (!msg || !poll || !ev.voterPhone) {
-          res.ignored++;
-          continue;
-        }
-        const options = voteOptions(poll, ev.options);
-        // El mismo voto otra vez (un reintento del proveedor) no cambia nada ni vuelve a avisar.
-        const vote = await getDb()
-          .prepare(
-            `INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at,
-               voter_name = CASE WHEN excluded.voter_name != '' THEN excluded.voter_name ELSE groups_poll_votes.voter_name END
-             WHERE groups_poll_votes.options IS NOT excluded.options`,
-          )
-          .run(msg.id, phoneDigits(ev.voterPhone), (ev.voterName ?? '').slice(0, 120), JSON.stringify(options), nowIso());
-        if (vote.changes === 0) {
-          res.duplicates++;
-          continue;
-        }
-        const chat = await getChatRow(ws, msg.chat_id);
-        const dto = (await listMessages(ws, msg.chat_id, { limit: 500 })).find((m) => m.id === msg.id);
-        if (chat && dto?.poll) {
-          await emitEventSoon(ws, 'groups.poll.voted', {
-            poll: { messageId: msg.id, question: poll.question, options: poll.options },
-            vote: { voter: phoneDigits(ev.voterPhone), voterName: ev.voterName ?? '', options },
-            results: dto.poll.results,
-            chat: chatEventInfo(chat),
-          });
-        }
+        // Un voto por persona (el último reemplaza al anterior); el de la línea, también el eco de uno mandado desde
+        // la app, va como el voto propio y no cuenta dos veces (lib/groups-poll-votes.ts). El mismo voto otra vez
+        // (un reintento del proveedor) no cambia nada ni vuelve a avisar.
+        const { ingestLinesVote } = await import('./groups-poll-votes');
+        const out = await ingestLinesVote(number, ev);
+        if (out === 'ignored') res.ignored++;
+        else if (out === 'duplicate') res.duplicates++;
       } else if (ev.type === 'status') {
         // Nunca vuelve atrás (read no pasa a delivered).
         const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };

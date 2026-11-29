@@ -1044,6 +1044,7 @@
     "poll_options": "Una encuesta necesita al menos 2 opciones distintas.",
     "poll_too_many_options": "Hasta 12 opciones.",
     "invalid_poll": "Encuesta inválida.",
+    "poll_vote_unsupported": "Esta línea no puede votar desde acá. Votá desde el teléfono.",
     "invalid_recurrence": "Elegí cómo se repite.",
     "invalid_time": "Hora inválida.",
     "invalid_days": "Elegí al menos un día.",
@@ -1483,6 +1484,7 @@
       "ticket_updated": "Ticket actualizado",
       "ticket_deleted": "Ticket borrado",
       "reported": "Reportados",
+      "poll_voted": "Votos en encuestas",
       "hubspot_company": "Empresa de HubSpot"
     },
     "actions": {
@@ -1507,6 +1509,8 @@
       "assignedSelf": "se asignó el chat",
       "hubspot_company": "reemplazó la empresa de HubSpot {previous} por {company}, la que este grupo tiene en sus otras líneas",
       "reported": "reportó un mensaje",
+      "poll_voted": "votó en una encuesta por la línea",
+      "poll_unvoted": "sacó el voto de la línea en una encuesta",
       "reportedBlocked": "reportó un mensaje y bloqueó al contacto",
       "reportedLeft": "reportó un mensaje y salió del grupo",
       "imported": "importó de Periskope: {kind}, {applied} filas"
@@ -1766,7 +1770,18 @@
     "modeText": "Mensaje",
     "modePoll": "Encuesta",
     "unsupported": "Este número usa la Cloud API de Meta, que no tiene encuestas. Mandala desde un número WAHA o Evolution.",
-    "badge": "encuesta"
+    "badge": "encuesta",
+    "selectOne": "Elegí una",
+    "selectMany": "Elegí una o más",
+    "viewVotes": "Ver votos",
+    "hideVotes": "Ocultar votos",
+    "votesTitle": "Votos",
+    "voteCount": "{n, plural, one {# voto} other {# votos}}",
+    "you": "Vos",
+    "someone": "Alguien",
+    "sending": "Esperando a WhatsApp",
+    "voteFromPhone": "Votá desde el teléfono: esta línea no puede votar desde acá.",
+    "voteFromPhoneAccount": "Votá desde el teléfono: este WhatsApp no puede votar desde acá."
   },
   "sample": {
     "badge": "Ejemplo",

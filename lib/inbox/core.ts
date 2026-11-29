@@ -1182,6 +1182,11 @@ export async function listMessages(
       const { withCardPictures } = await import('../wa-contact-pictures');
       await withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null);
     }
+    // Encuestas: los votos en vivo y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). Solo si la página trae alguna.
+    if (page.messages.some((m) => m.meta?.poll)) {
+      const { withInboxPolls } = await import('./wa-polls');
+      await withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id).catch(() => null);
+    }
   }
   return page;
 }

@@ -54,8 +54,6 @@
   "deleted": "This message was deleted",
   "showDeleted": "Show",
   "viewOnce": "View once message. Open it on your phone",
-  "pollMulti": "Select one or more",
-  "pollSingle": "Select one",
   "deletedTag": "Deleted for everyone · kept here",
   "receivedOnLine": "Received on {line}",
   "sentFromLine": "Sent from {line}",

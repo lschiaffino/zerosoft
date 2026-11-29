@@ -3,7 +3,6 @@
 import { useId, useMemo } from 'react';
 import LocalText from '@/components/ui/LocalText';
 import { useLocale, useTranslations } from 'next-intl';
-import { type PollDto } from '@/lib/groups-polls';
 export { PollFields } from './wa/PollFields';
 import { normalizeRule, upcomingRuns, type RecurrenceRule } from '@/lib/groups-recurrence';
 
@@ -170,38 +169,6 @@ export function RecurrenceFields({
           <LocalText>{next.length ? t('recurring.next', { list: next.map((d) => d.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone })).join(' · ') }) : t('recurring.noNext')}</LocalText>
         </p>
       )}
-    </div>
-  );
-}
-
-
-/** Resultados de una encuesta (barras con el porcentaje). */
-export function PollResults({ poll }: { poll: PollDto }) {
-  const t = useTranslations('groups');
-  // Como WhatsApp: cada barra es la parte de las personas que votaron (la más votada no llena siempre la barra).
-  const max = Math.max(1, poll.voters, ...poll.results.map((r) => r.votes));
-  return (
-    <div className="gr-poll" role="group" aria-label={t('polls.aria', { question: poll.question })}>
-      <p className="gr-poll-q">
-        <strong>{poll.question}</strong>
-      </p>
-      <ul className="gr-poll-results">
-        {poll.results.map((r) => (
-          <li key={r.option}>
-            <span className="gr-poll-label">
-              <span>{r.option}</span>
-              <span className="num">{r.votes}</span>
-            </span>
-            <span className="gr-poll-bar" aria-hidden="true">
-              <i style={{ width: `${(r.votes / max) * 100}%` }} />
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="ui-help">
-        {t('polls.voters', { n: poll.voters })}
-        {poll.multi ? ` · ${t('polls.multiShort')}` : ''}
-      </p>
     </div>
   );
 }
