@@ -1044,6 +1044,7 @@
     "poll_options": "Uma enquete precisa de pelo menos 2 opções diferentes.",
     "poll_too_many_options": "Até 12 opções.",
     "invalid_poll": "Enquete inválida.",
+    "poll_vote_unsupported": "Esta linha não pode votar daqui. Vote pelo celular.",
     "invalid_recurrence": "Escolha como repete.",
     "invalid_time": "Hora inválida.",
     "invalid_days": "Escolha pelo menos um dia.",
@@ -1765,7 +1766,18 @@
     "modeText": "Mensagem",
     "modePoll": "Enquete",
     "unsupported": "Este número usa a Cloud API da Meta, que não tem enquetes. Envie de um número WAHA ou Evolution.",
-    "badge": "enquete"
+    "badge": "enquete",
+    "selectOne": "Escolha uma",
+    "selectMany": "Escolha uma ou mais",
+    "viewVotes": "Ver votos",
+    "hideVotes": "Ocultar votos",
+    "votesTitle": "Votos",
+    "voteCount": "{n, plural, one {# voto} other {# votos}}",
+    "you": "Você",
+    "someone": "Alguém",
+    "sending": "Aguardando o WhatsApp",
+    "voteFromPhone": "Vote pelo celular: esta linha não pode votar daqui.",
+    "voteFromPhoneAccount": "Vote pelo celular: este WhatsApp não pode votar daqui."
   },
   "sample": {
     "badge": "Exemplo",

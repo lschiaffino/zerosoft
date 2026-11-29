@@ -52,7 +52,7 @@ import {
   type NumberRow,
 } from './groups';
 import { isBotJid, isGroupJid, isLidJid, phoneDigits, type GroupsProvider, type InboundEvent } from './groups-provider';
-import { parsePoll, pollPreview, voteOptions } from './groups-polls';
+import { parsePoll, pollPreview, pollVoterKey, voteOptions } from './groups-polls';
 import { defaultBridgeFetch } from './groups-provider-bridge';
 import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-wa-names';
 import { phoneForLid, resolveLidChats } from './wa-contacts';
@@ -367,7 +367,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
         const target = await messageId(ev.pollProviderMessageId);
         const msg = target ? ((await db.prepare('SELECT * FROM groups_messages WHERE id = ?').get(target.id)) as MessageRow | undefined) : undefined;
         const poll = parsePoll(msg?.poll);
-        if (!msg || !poll || !ev.voterPhone) {
+        // Como en vivo (lib/groups-poll-votes.ts): el voto de la línea va como el propio; uno sin teléfono, por su lid.
+        const voter = pollVoterKey(ev, number.phone);
+        if (!msg || !poll || !voter) {
           res.ignored++;
           continue;
         }
@@ -376,7 +378,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
             `INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at`,
           )
-          .run(msg.id, phoneDigits(ev.voterPhone), (ev.voterName ?? '').slice(0, 120), JSON.stringify(voteOptions(poll, ev.options)), nowIso());
+          .run(msg.id, voter, voter === 'me' ? '' : (ev.voterName ?? '').slice(0, 120), JSON.stringify(voteOptions(poll, ev.options)), nowIso());
       } else if (ev.type === 'contact') {
         await applyContact(number, ev);
       } else res.ignored++;

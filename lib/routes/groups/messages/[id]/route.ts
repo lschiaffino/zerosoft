@@ -13,7 +13,8 @@ export const dynamic = 'force-dynamic';
  * Acciones sobre un mensaje: { action: 'react', emoji } (emoji vacío quita la
  * reacción), { action: 'ticket', title?, priority?, assigneeId? },
  * { action: 'edit', body } (nota o mensaje propio), { action: 'pin' | 'unpin' },
- * { action: 'forward', chatIds } y { action: 'report', block?, leave? }.
+ * { action: 'forward', chatIds }, { action: 'report', block?, leave? } y
+ * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto).
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await groupsSession({ write: true });
@@ -28,6 +29,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const mask = <T extends { message: MessageDto | null }>(res: T): T => ({ ...res, message: res.message ? maskMessage(guard.viewer, res.message) : null });
   try {
     if (b.action === 'react') return NextResponse.json(maskMessage(guard.viewer, await reactToMessage(s.ws, s.me, id, str(b.emoji, 16) ?? '')));
+    if (b.action === 'vote') {
+      // La línea vota como una cuenta de WhatsApp: quien ve el chat (chatGuard, arriba) vota por ella.
+      if (!Array.isArray(b.options)) return groupsError(400, 'invalid_poll');
+      const { voteOnPoll } = await import('@/lib/groups-poll-votes');
+      return NextResponse.json(maskMessage(guard.viewer, await voteOnPoll(s.ws, id, strArr(b.options, 12))));
+    }
     if (b.action === 'ticket') {
       const msg = await getMessageRow(s.ws, id);
       if (!msg) return groupsError(404, 'not_found');

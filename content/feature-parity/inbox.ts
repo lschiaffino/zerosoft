@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-11-28',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -294,9 +294,9 @@ const parity: ProductParity = {
     }),
     row('wa-media-view', 'whatsapp', ['Photos, video, voice notes, documents, stickers, locations, contacts, polls', 'Fotos, video, notas de voz, documentos, stickers, ubicaciones, contactos, encuestas', 'Fotos, vídeo, notas de voz, documentos, figurinhas, localizações, contatos, enquetes'], 'partial', {
       detail: [
-        'Viewer for photos and videos, photos sent together grouped in an album, voice notes with speed control. Polls are read only (vote on the phone). View once is not delivered to linked devices',
-        'Visor de fotos y videos, fotos mandadas juntas en un álbum, notas de voz con velocidad. Las encuestas se ven pero se votan en el teléfono. "Ver una vez" no llega a los dispositivos vinculados',
-        'Visualizador de fotos e vídeos, fotos enviadas juntas num álbum, notas de voz com velocidade. As enquetes aparecem mas se vota no celular. "Visualização única" não chega aos aparelhos vinculados',
+        'Viewer for photos and videos, photos sent together grouped in an album, voice notes with speed control. Polls show live vote counts and who voted, but you vote on the phone: our WhatsApp server has no way to send a vote, so the options show disabled with that note (voting from the app is built and tested only with the fake provider). View once is not delivered to linked devices',
+        'Visor de fotos y videos, fotos mandadas juntas en un álbum, notas de voz con velocidad. Las encuestas muestran los votos en vivo y quién votó, pero se vota en el teléfono: nuestro servidor de WhatsApp no tiene cómo mandar un voto, así que las opciones se ven deshabilitadas con ese aviso (votar desde la app está hecho y probado solo con el proveedor falso). "Ver una vez" no llega a los dispositivos vinculados',
+        'Visualizador de fotos e vídeos, fotos enviadas juntas num álbum, notas de voz com velocidade. As enquetes mostram os votos ao vivo e quem votou, mas se vota no celular: nosso servidor de WhatsApp não tem como enviar um voto, então as opções aparecem desativadas com esse aviso (votar pelo app está pronto e testado só com o provedor falso). "Visualização única" não chega aos aparelhos vinculados',
       ],
     }),
     row('wa-stickers', 'whatsapp', ['Stickers and GIFs: see, send, favorites', 'Stickers y GIF: verlos, mandarlos, favoritos', 'Figurinhas e GIFs: ver, enviar, favoritas'], 'partial', {

@@ -199,7 +199,7 @@ test('conversación como WhatsApp: burbujas, nombres de color, cita, reacciones,
   await expect(thread.locator('.wa-doc', { hasText: 'Lista de compras.pdf' })).toBeVisible();
   await expect(thread.locator('.wa-location', { hasText: 'Plaza de prueba' })).toBeVisible();
   await expect(thread.locator('.wa-contact', { hasText: 'Eva Prueba' })).toBeVisible();
-  await expect(thread.locator('.ib-wa-poll', { hasText: '¿A qué hora?' })).toBeVisible();
+  await expect(thread.locator('.wa-poll', { hasText: '¿A qué hora?' })).toBeVisible();
   await expect(thread.locator('.gr-forwarded')).toHaveText(/Forwarded/);
   await expect(thread.locator('.wa-deleted', { hasText: 'This message was deleted' })).toBeVisible();
   await expect(thread.locator('.wa-day').first()).toBeVisible();

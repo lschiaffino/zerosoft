@@ -639,9 +639,51 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-contact-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; color: #fff; background: #dfe5e7; border-radius: 50%; }
 .wa-contact-text { display: flex; flex-direction: column; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
 .wa-contact-text strong { font-size: var(--wa-fs-ui); font-weight: 500; color: var(--wa-text); }
-.gr-inbox .gr-poll { min-width: min(300px, 62vw); padding: 2px 2px 12px; }
-.gr-inbox .gr-poll-bar { height: 6px; border-radius: 3px; background: rgba(134, 150, 160, 0.3); }
-.gr-inbox .gr-poll-bar i { background: var(--wa-primary); }
+/* Encuesta (components/groups/wa/PollCard.tsx, Lines e Inbox): opciones que se tocan para votar, con su barra y
+   su cantidad; "Ver votos" despliega quién votó. Todo con los tokens --wa-*: sigue al tema y a cada aspecto. */
+.wa-poll { width: min(300px, 64vw); max-width: 100%; box-sizing: border-box; padding: 2px 0 14px; color: var(--wa-text); }
+.wa-poll-q { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 2px; font-size: var(--wa-fs-ui); line-height: 1.35; overflow-wrap: anywhere; }
+.wa-poll-q svg { flex: none; margin-top: 1px; color: var(--wa-text-2); }
+.wa-poll-q strong { font-weight: 600; }
+.wa-poll-hint { margin: 0 0 6px 22px; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
+.wa-poll-options { display: flex; flex-direction: column; gap: 2px; }
+.wa-poll-opt {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 6px 4px; box-sizing: border-box;
+  font: inherit; text-align: left; color: inherit; background: transparent; border: 0; border-radius: var(--radius-1); cursor: pointer;
+}
+.wa-poll-opt:hover:not([aria-disabled='true']) { background: color-mix(in srgb, var(--wa-text) 5%, transparent); }
+.wa-poll-opt:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-poll-opt[aria-disabled='true'] { cursor: default; }
+.wa-poll-opt[aria-disabled='true'] .wa-poll-mark { opacity: 0.55; }
+.wa-poll-mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; box-sizing: border-box;
+  color: var(--wa-badge-ink); border: 2px solid var(--wa-text-2); border-radius: 50%;
+}
+.wa-poll-mark.is-multi { border-radius: var(--radius-1); }
+.wa-poll-opt.is-on .wa-poll-mark { background: var(--wa-badge); border-color: var(--wa-badge); }
+.wa-poll-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.wa-poll-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.wa-poll-label { min-width: 0; font-size: var(--wa-fs-preview); line-height: 1.3; overflow-wrap: anywhere; }
+.wa-poll-count { flex: none; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
+.wa-poll-bar { display: block; height: 6px; overflow: hidden; background: color-mix(in srgb, var(--wa-text-2) 28%, transparent); border-radius: 2px; }
+.wa-poll-bar i { display: block; height: 100%; background: var(--wa-primary); border-radius: inherit; transition: width 0.2s ease; }
+.wa-poll-why { margin: 4px 0 0; padding: 6px 8px; font-size: var(--wa-fs-small); line-height: 1.35; color: var(--wa-text-2); background: var(--wa-quote-bg); border-radius: var(--radius-1); }
+.gr-msg-out .wa-poll-why { background: var(--wa-quote-out); }
+.wa-poll-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: 4px; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
+.wa-poll-more {
+  min-height: 40px; margin: 0 -4px 0 auto; padding: 0 8px; font: inherit; font-weight: 600; color: var(--wa-primary);
+  background: transparent; border: 0; border-radius: var(--radius-1); cursor: pointer;
+}
+.wa-poll-more:hover { background: color-mix(in srgb, var(--wa-primary) 10%, transparent); }
+.wa-poll-more:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-poll-votes { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 8px; background: var(--wa-quote-bg); border-radius: var(--radius-1); outline: none; }
+.gr-msg-out .wa-poll-votes { background: var(--wa-quote-out); }
+.wa-poll-who h4 { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 2px; font-size: var(--wa-fs-small); font-weight: 600; color: var(--wa-text); overflow-wrap: anywhere; }
+.wa-poll-who h4 .num { flex: none; font-weight: 400; color: var(--wa-text-2); }
+.wa-poll-who ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.wa-poll-who li { display: flex; align-items: center; gap: 6px; min-height: 22px; font-size: var(--wa-fs-preview); color: var(--wa-text); overflow-wrap: anywhere; }
+.wa-poll-who li.is-me .wa-poll-who-name { font-weight: 600; }
+.wa-poll-pending { display: inline-flex; align-items: center; gap: 3px; font-size: var(--wa-fs-meta); color: var(--wa-text-2); }
 
 .wa-to-end {
   position: absolute; right: 16px; bottom: 16px; z-index: 5; display: inline-flex; align-items: center; justify-content: center; width: var(--wa-bar-btn); height: var(--wa-bar-btn);

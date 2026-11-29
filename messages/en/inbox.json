@@ -175,7 +175,8 @@
     "media_unavailable": "This file is no longer available on WhatsApp.",
     "group_failed": "WhatsApp could not create the group. Try again in a moment.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
-    "history_failed": "Your phone did not answer. Check that it is online and try again."
+    "history_failed": "Your phone did not answer. Check that it is online and try again.",
+    "poll_vote_unsupported": "This WhatsApp can’t vote from here. Vote from the phone."
   },
   "empty": {
     "connectTitle": "Connect WhatsApp or Gmail",

@@ -47,7 +47,7 @@ import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentio
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
 import { ScheduledStrip, notifyScheduledChanged, useWhenLabels } from './Scheduled';
-import { DEFAULT_RULE, PollResults, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
+import { DEFAULT_RULE, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
 import type { RecurrenceRule } from '@/lib/groups-recurrence';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './wa/Avatar';
@@ -142,6 +142,7 @@ import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
+import PollCard from './wa/PollCard';
 import { createSticker } from './wa/StickerPanel';
 import LiveWaveform from './wa/LiveWaveform';
 import { useComposerLinkPreview } from './wa/ComposerLinkPreview';
@@ -1267,6 +1268,19 @@ export default function ChatThread(props: ThreadProps) {
     } else showToast(errText(res.error), true);
   }
 
+  // Votar en una encuesta como la línea (lib/groups-poll-votes.ts). La encuesta ya lo muestra; si no salió, vuelve atrás.
+  async function vote(m: MessageDto, options: string[]): Promise<boolean> {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'vote', options } });
+    if (res.data) {
+      merge([res.data]);
+      return true;
+    }
+    showToast(errText(res.error), true);
+    return false;
+  }
+  // La línea no vota desde acá (Cloud API, datos de ejemplo, un proveedor sin el endpoint): se vota en el teléfono.
+  const pollVoteBlocked = !props.caps.pollVote || Boolean(props.sample);
+
   // Info del mensaje: quién lo recibió y lo leyó, con sus horas (enmascarado si esta persona no ve teléfonos).
   function openInfo(m: MessageDto) {
     const row = document.getElementById(`m-${m.id}`);
@@ -2322,7 +2336,12 @@ export default function ChatThread(props: ThreadProps) {
             />
           )}
           {m.poll && !hidden ? (
-            <PollResults poll={m.poll} />
+            <PollCard
+              poll={m.poll}
+              canVote={!pollVoteBlocked && !isTempId(m.id) && !m.deletedAt && m.status !== 'failed' && !chat.leftAt && (m.direction === 'in' || m.direction === 'out')}
+              reason={pollVoteBlocked ? t('polls.voteFromPhone') : undefined}
+              onVote={(options) => vote(m, options)}
+            />
           ) : (
             caption &&
             !hidden && (

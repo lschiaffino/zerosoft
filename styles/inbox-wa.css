@@ -137,13 +137,6 @@
 .ib-wa-thread .gr-emoji-picker button.is-mine { background: var(--wa-row-active); }
 
 
-/* Encuesta (solo lectura: se vota en el teléfono). */
-.ib-wa-poll { width: min(280px, 62vw); max-width: 100%; box-sizing: border-box; padding: 2px 2px 14px; }
-.ib-wa-poll-q { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-weight: 500; color: var(--wa-text); }
-.ib-wa-poll ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.ib-wa-poll li { padding: 5px 10px; font-size: var(--wa-fs-preview); color: var(--wa-text); background: var(--wa-quote-bg); border-radius: 6px; }
-.ib-wa-poll-note { margin: 6px 0 0; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
-
 /* Campo: la lista de snippets flota arriba. */
 .ib-wa-composer { position: relative; }
 .ib-wa-composer .ib-snippets { bottom: calc(100% + 4px); }
@@ -258,8 +251,7 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 .ib-app.gr-inbox[data-chat-style='zerosoft'] .wa-row-main { min-height: 58px; }
 .ib-app.gr-inbox[data-chat-style='zerosoft'] .ib-row-btn { min-height: 58px; }
 .ib-app.gr-inbox[data-chat-style='zerosoft'] .wa-linkcard,
-.ib-app.gr-inbox[data-chat-style='zerosoft'] .wa-invite,
-.ib-app.gr-inbox[data-chat-style='zerosoft'] .ib-wa-poll li { border-radius: var(--radius-1); }
+.ib-app.gr-inbox[data-chat-style='zerosoft'] .wa-invite { border-radius: var(--radius-1); }
 
 /* Miniatura de la foto o el video del último mensaje en la fila. */
 .wa-row-thumb { flex: none; width: 18px; height: 18px; object-fit: cover; border-radius: 2px; }
