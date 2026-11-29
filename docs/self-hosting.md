@@ -12,11 +12,11 @@ cp .env.example .env          # set NEXTAUTH_URL, NEXTAUTH_SECRET, SHORT_DOMAIN 
 docker compose up -d          # http://localhost:3000, put any HTTPS reverse proxy in front
 ```
 
-Building the image takes a machine with about 12 GB of memory: the Next.js
-build uses up to 10 GB of Node heap. To change that limit, pass
-`--build-arg NODE_HEAP_MB=8192` (or set `args` under `build` in
-`docker-compose.yml`); below what the build needs, it stops with "JavaScript
-heap out of memory".
+Building the image takes about 12 GB of memory (on Docker Desktop, the
+memory of its VM, often 8 GB by default): the Next.js build uses up to 10 GB
+of Node heap. To change that limit, build with
+`docker compose build --build-arg NODE_HEAP_MB=8192`; below what the build
+needs, it stops with "JavaScript heap out of memory" or gets killed.
 
 Data lives in two volumes: `zerosoft-data` (the SQLite file) and
 `zerosoft-uploads` (attachments). Back them up and you have everything.
