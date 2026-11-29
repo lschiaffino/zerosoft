@@ -38,6 +38,8 @@ interface GroupedIssuesTableProps {
   groupLabels: { noCycle: string; noLabel: string; noMilestone?: string; noProject?: string; noRelease?: string };
   /** Milestones del project en orden (agrupar por milestone). */
   milestones?: Array<{ id: string; name: string }>;
+  /** Releases de la vista: con "Mostrar grupos vacíos", los no publicados son grupos aunque no tengan issues. */
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string; team?: string }>;
   /** "Show empty groups": status, prioridad y milestones sin issues también se ven. */
   showEmpty?: boolean;
   priorities: Array<{ value: string; label: string }>;
@@ -106,6 +108,7 @@ export default function GroupedIssuesTable({
   nested = false,
   onAddInGroup,
   milestones,
+  releases,
   showEmpty = false,
   subGroupBy = "none",
   counts,
@@ -121,7 +124,7 @@ export default function GroupedIssuesTable({
   const idWidth = useMemo(() => identifierWidth(issues), [issues]);
   const sub = subGroupBy !== "none" && subGroupBy !== groupBy ? subGroupBy : null;
   const groups = useMemo<Group[]>(() => {
-    const ctx: GroupContext = { statuses, projectNames, statusByName, activeFirst: true, milestones, includeEmpty: showEmpty };
+    const ctx: GroupContext = { statuses, projectNames, statusByName, activeFirst: true, milestones, releases, includeEmpty: showEmpty };
     // Como Linear: cada issue en su propio grupo (un sub-issue en el de su
     // status, no en el del padre); dentro del grupo va debajo de su padre si
     // el padre también está ahí (IssuesTable con `nested`).
@@ -129,7 +132,7 @@ export default function GroupedIssuesTable({
       ...g,
       subs: sub ? groupIssues(g.issues, sub, { ...ctx, includeEmpty: false }) : null,
     }));
-  }, [issues, groupBy, sub, statuses, projectNames, statusByName, milestones, showEmpty]);
+  }, [issues, groupBy, sub, statuses, projectNames, statusByName, milestones, releases, showEmpty]);
   // Orden propio de los grupos (arrastrar el asa o el menú del encabezado), como Linear.
   const ordered = useMemo(() => orderGroups(groups, groupOrder), [groups, groupOrder]);
   const reorder = useGroupReorder(

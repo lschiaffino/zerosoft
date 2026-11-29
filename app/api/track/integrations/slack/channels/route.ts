@@ -27,6 +27,15 @@ async function mayManage(user: SessionUser, admin: boolean, projectId: string | 
   return admin || (await teamCanById(user, projectId, 'owner'));
 }
 
+/**
+ * Los canales que se ofrecen: a los admins, todos donde está el bot; al dueño de un team, solo los públicos (los
+ * nombres de los canales privados del workspace no son suyos).
+ */
+async function channelsFor(ws: string, admin: boolean): Promise<Array<{ id: string; name: string }>> {
+  const all = await listSlackChannels(ws);
+  return all.filter((c) => admin || !c.private).map(({ id, name }) => ({ id, name }));
+}
+
 /** Canales de Slack disponibles. Con ?projectId, también los avisos de ese team. */
 export async function GET(req: NextRequest) {
   const a = await slackCtx();
@@ -37,7 +46,7 @@ export async function GET(req: NextRequest) {
   if (!conn) return projectId ? NextResponse.json({ connected: false, channels: [], subs: [] }) : trackError(409, 'slack_not_connected');
   let channels: Array<{ id: string; name: string }>;
   try {
-    channels = await listSlackChannels(a.ws);
+    channels = await channelsFor(a.ws, a.admin);
   } catch {
     return trackError(502, 'slack_error');
   }
@@ -63,13 +72,27 @@ export async function POST(req: NextRequest) {
   if (!project || !(await canAccessTrackProject(project, a.user.team?.id ?? null, a.user.id))) return trackError(400, 'invalid_project');
   if (!(await mayManage(a.user, a.admin, project.id))) return trackError(403, 'forbidden');
   if (!(await getSlackConnection(a.ws))) return trackError(409, 'slack_not_connected');
-  await saveChannelSub(a.ws, parsed.data);
+  // El canal tiene que ser uno de los que esta persona puede elegir (o el que el team ya tenía); el nombre sale de
+  // Slack, no del pedido.
+  const existing = (await listChannelSubs(a.ws, { forViewer: true })).find((s) => s.projectId === project.id && s.channelId === parsed.data.channelId);
+  let channel: { id: string; name: string } | null = existing ? { id: existing.channelId, name: existing.channelName } : null;
+  if (!channel) {
+    let channels: Array<{ id: string; name: string }>;
+    try {
+      channels = await channelsFor(a.ws, a.admin);
+    } catch {
+      return trackError(502, 'slack_error');
+    }
+    channel = channels.find((c) => c.id === parsed.data.channelId) ?? null;
+  }
+  if (!channel) return trackError(400, 'invalid_channel');
+  await saveChannelSub(a.ws, { ...parsed.data, channelName: channel.name });
   await recordAudit({
     workspaceId: a.ws,
     actorId: realUserId(a.user),
     action: 'integration.updated',
     entityType: 'integration',
-    entityLabel: `Slack #${parsed.data.channelName || parsed.data.channelId} · ${project.name}`,
+    entityLabel: `Slack #${channel.name || channel.id} · ${project.name}`,
     projectId: project.id,
     data: { events: parsed.data.events },
   });

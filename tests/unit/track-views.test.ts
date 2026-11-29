@@ -41,6 +41,34 @@ describe('track-views', () => {
     expect(issueOrderBy('due')).toMatch(/^i\.due_date IS NULL, i\.due_date ASC/);
   });
 
+  it('por release: los releases sin publicar son grupos aunque estén vacíos y "Sin release" está siempre al final', () => {
+    const releases = [
+      { id: 'r1', name: 'Spring', version: '1.0', status: 'planned' },
+      { id: 'r2', name: 'Summer', version: null, status: 'in_progress' },
+      { id: 'r3', name: 'Winter', version: '0.9', status: 'released' },
+    ];
+    const list = [issue({ release_id: 'r1', release_name: 'Spring', release_version: '1.0' })];
+    const withEmpty = groupIssues(list, 'release', { releases, includeEmpty: true });
+    expect(withEmpty.map((g) => [g.key, g.name, g.issues.length])).toEqual([
+      ['r1', 'Spring 1.0', 1],
+      ['r2', 'Summer', 0],
+      ['', '', 0],
+    ]);
+    // Uno publicado aparece solo si tiene issues.
+    const shipped = groupIssues([issue({ release_id: 'r3', release_name: 'Winter', release_version: '0.9' })], 'release', { releases, includeEmpty: true });
+    expect(shipped.map((g) => g.key)).toEqual(['r1', 'r2', 'r3', '']);
+    // Sin "grupos vacíos" (la lista por defecto), solo los que tienen issues.
+    expect(groupIssues(list, 'release', { releases }).map((g) => g.key)).toEqual(['r1']);
+    // Varios teams: el team al lado; y las versiones en orden numérico.
+    const teams = [
+      { id: 'a', name: '2.0', status: 'planned', team: 'Web' },
+      { id: 'b', name: '2.0', status: 'planned', team: 'Mobile' },
+      { id: 'c', name: 'v1.10', status: 'planned', team: 'Web' },
+      { id: 'd', name: 'v1.9', status: 'planned', team: 'Web' },
+    ];
+    expect(groupIssues([], 'release', { releases: teams, includeEmpty: true }).map((g) => g.name)).toEqual(['2.0 · Mobile', '2.0 · Web', 'v1.9 · Web', 'v1.10 · Web', '']);
+  });
+
   it('agrupa por prioridad en orden y deja "sin valor" al final', () => {
     const list = [issue({ priority: 'low' }), issue({ priority: 'urgent' }), issue({ priority: 'low' })];
     const groups = groupIssues(list, 'priority');
