@@ -70,6 +70,8 @@ export function customFilterFields(defs: CrmCustomFieldRow[], owners: AdvFilterO
   });
 }
 
+// Las propiedades de fábrica se nombran con la clave de su objeto (contacts.form.*, …): un nombre propio del
+// workspace (Ajustes › Datos) se ve también en el panel de filtros.
 export function contactFilterFields(
   opts: Common & {
     companies: AdvFilterOption[];
@@ -88,15 +90,15 @@ export function contactFilterFields(
     { key: 'name', label: t('filters.field.name'), type: 'text', group },
     { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', group },
     { key: 'lastName', label: t('contacts.form.lastName'), type: 'text', group },
-    { key: 'email', label: t('filters.field.email'), type: 'text', group },
+    { key: 'email', label: t('contacts.form.email'), type: 'text', group },
     { key: 'phone', label: t('contacts.form.phone'), type: 'text', group },
     { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text', group },
-    { key: 'company', label: t('filters.field.company'), type: 'select', group, options: opts.companies },
+    { key: 'company', label: t('contacts.form.company'), type: 'select', group, options: opts.companies },
     { key: 'companyName', label: t('filters.field.companyName'), type: 'text', group },
-    { key: 'lifecycle', label: t('filters.field.lifecycle'), type: 'select', group, options: opts.lifecycles },
-    { key: 'leadStatus', label: t('filters.field.leadStatus'), type: 'select', group, options: opts.leadStatuses },
-    { key: 'owner', label: t('filters.field.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
-    { key: 'source', label: t('filters.field.source'), type: 'select', group, options: opts.sources },
+    { key: 'lifecycle', label: t('contacts.form.lifecycle'), type: 'select', group, options: opts.lifecycles },
+    { key: 'leadStatus', label: t('contacts.form.leadStatus'), type: 'select', group, options: opts.leadStatuses },
+    { key: 'owner', label: t('contacts.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    { key: 'source', label: t('contacts.form.source'), type: 'select', group, options: opts.sources },
     { key: 'website', label: t('contacts.form.website'), type: 'text', group },
     { key: 'city', label: t('contacts.form.city'), type: 'text', group },
     { key: 'country', label: t('contacts.form.country'), type: 'text', group },
@@ -128,11 +130,11 @@ export function companyFilterFields(
   const { t } = opts;
   const group = t('filters.groupCompany');
   return [
-    { key: 'name', label: t('filters.field.name'), type: 'text', group },
-    { key: 'domain', label: t('filters.field.domain'), type: 'text', group },
-    { key: 'industry', label: t('filters.field.industry'), type: 'select', group, options: opts.industries },
-    { key: 'lifecycle', label: t('filters.field.lifecycle'), type: 'select', group, options: opts.lifecycles },
-    { key: 'owner', label: t('filters.field.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    { key: 'name', label: t('companies.form.name'), type: 'text', group },
+    { key: 'domain', label: t('companies.form.domain'), type: 'text', group },
+    { key: 'industry', label: t('companies.form.industry'), type: 'select', group, options: opts.industries },
+    { key: 'lifecycle', label: t('companies.form.lifecycle'), type: 'select', group, options: opts.lifecycles },
+    { key: 'owner', label: t('companies.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
     { key: 'phone', label: t('companies.form.phone'), type: 'text', group },
     { key: 'website', label: t('companies.form.website'), type: 'text', group },
     { key: 'city', label: t('companies.form.city'), type: 'text', group },
@@ -163,9 +165,9 @@ export function dealFilterFields(
   const { t } = opts;
   const group = t('filters.groupDeal');
   return [
-    { key: 'name', label: t('filters.field.name'), type: 'text', group },
-    { key: 'amount', label: t('filters.field.amount'), type: 'number', group },
-    { key: 'stage', label: t('filters.field.stage'), type: 'select', group, options: opts.stages },
+    { key: 'name', label: t('deals.form.name'), type: 'text', group },
+    { key: 'amount', label: t('deals.form.amount'), type: 'number', group },
+    { key: 'stage', label: t('deals.form.stage'), type: 'select', group, options: opts.stages },
     {
       key: 'status',
       label: t('filters.field.dealStatus'),
@@ -174,10 +176,10 @@ export function dealFilterFields(
       options: (['open', 'won', 'lost'] as const).map((v) => ({ value: v, label: t(`filters.dealStatus.${v}`) })),
       ops: ['is', 'isnot'],
     },
-    { key: 'owner', label: t('filters.field.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
-    { key: 'closeDate', label: t('filters.field.closeDate'), type: 'date', group },
-    { key: 'priority', label: t('filters.field.priority'), type: 'select', group, options: opts.priorities },
-    { key: 'source', label: t('filters.field.source'), type: 'select', group, options: opts.sources },
+    { key: 'owner', label: t('deals.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    { key: 'closeDate', label: t('deals.form.closeDate'), type: 'date', group },
+    { key: 'priority', label: t('deals.form.priority'), type: 'select', group, options: opts.priorities },
+    { key: 'source', label: t('deals.form.source'), type: 'select', group, options: opts.sources },
     { key: 'companyName', label: t('filters.field.companyName'), type: 'text', group },
     { key: 'currency', label: t('deals.form.currency'), type: 'select', group, options: opts.currencies },
     { key: 'forecastCategory', label: t('filters.field.forecastCategory'), type: 'select', group, options: opts.forecastCategories },

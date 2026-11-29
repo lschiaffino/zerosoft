@@ -1,4 +1,3 @@
-import { getTranslations } from 'next-intl/server';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedLeads from '@/components/crm/RelatedLeads';
 import { fieldAccessFor, hiddenFieldsFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -59,6 +58,7 @@ import PhoneTouch from '@/components/crm/PhoneTouch';
 import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
 import CompanyDuplicatesPanel from '@/components/crm/CompanyDuplicatesPanel';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,7 +74,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
 
   const user = await requireUser(locale);
   const scope = await sessionScope(user);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   const crmOpts = await optionHelpersFor(user.id, t);
 
   const rawDetail = await getCompany(user.id, id);

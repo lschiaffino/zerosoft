@@ -5623,6 +5623,16 @@
     },
     "changedTo": "Lifecycle stage changed automatically from {from} to {to}"
   },
+  "propertyLabels": {
+    "title": "Property names",
+    "desc": "Give the built-in properties of contacts, companies and deals your own names, for example Customer stage for Lifecycle stage. The new name shows on records, tables, filters, forms and cards. Leave a field empty to use the default name.",
+    "entities": {
+      "contacts": "Contacts",
+      "companies": "Companies",
+      "deals": "Deals"
+    },
+    "nameOf": "Name for {name}"
+  },
   "comments": {
     "add": "Comment",
     "count": "{count, plural, one {# comment} other {# comments}}",

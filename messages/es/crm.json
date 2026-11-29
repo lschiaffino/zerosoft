@@ -5623,6 +5623,16 @@
     },
     "changedTo": "La etapa del ciclo de vida pasó sola de {from} a {to}"
   },
+  "propertyLabels": {
+    "title": "Nombres de propiedades",
+    "desc": "Ponele tus propios nombres a las propiedades de fábrica de contactos, empresas y deals, por ejemplo Etapa del cliente en lugar de Lifecycle stage. El nombre nuevo se ve en las fichas, las tablas, los filtros, los formularios y las tarjetas. Dejá un campo vacío para usar el nombre de siempre.",
+    "entities": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals"
+    },
+    "nameOf": "Nombre para {name}"
+  },
   "comments": {
     "add": "Comentar",
     "count": "{count, plural, one {# comentario} other {# comentarios}}",

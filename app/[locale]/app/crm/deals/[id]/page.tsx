@@ -1,4 +1,3 @@
-import { getTranslations } from 'next-intl/server';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
@@ -61,6 +60,7 @@ import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
 import { parseDbUtc } from '@/lib/utils';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,7 +79,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const optionSetsP = listOptionSets(user.id);
   optionSetsP.catch(() => {});
   const scope = await sessionScope(user);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   // Una archivada que el deal ya tiene se conserva en su selector.
   const crmOpts = optionHelpersWith(await optionSetsP, t);
 

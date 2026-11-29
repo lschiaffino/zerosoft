@@ -1,6 +1,5 @@
 import { listSequences } from '@/lib/crm-sequences';
 import { fieldAccessFor, redactRow, scoreSqlRules, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { listsForViewer } from '@/lib/crm-list-access';
@@ -41,6 +40,7 @@ import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,7 +88,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
   for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP]) p?.catch(() => {});
   const scope = await scopeP;
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   const crmOpts = await optionHelpersFor(user.id, t);
 
   // Permisos por campo: sin los ocultos; los de solo lectura no se editan en masa.

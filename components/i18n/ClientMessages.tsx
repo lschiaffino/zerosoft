@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import { pickMessages, type MessageTree } from '@/lib/i18n-messages';
+import { applyMessageOverrides } from '@/lib/crm-property-labels-shared';
 import MessagesScope from './MessagesScope';
 
 /**
@@ -17,14 +18,21 @@ export default async function ClientMessages({
   locale,
   namespaces,
   root = false,
+  overrides,
   children,
 }: {
   locale: string;
   namespaces: string[];
   root?: boolean;
+  /**
+   * Textos del namespace crm cambiados por el workspace (clave → texto), como
+   * los nombres propios de las propiedades de fábrica (lib/crm-property-labels.ts).
+   */
+  overrides?: Record<string, string>;
   children: ReactNode;
 }) {
-  const messages = pickMessages((await getMessages({ locale })) as MessageTree, namespaces);
+  const picked = pickMessages((await getMessages({ locale })) as MessageTree, namespaces);
+  const messages = overrides ? (applyMessageOverrides(picked, overrides, 'crm') as MessageTree) : picked;
   if (root) {
     return (
       <NextIntlClientProvider locale={locale} messages={messages}>

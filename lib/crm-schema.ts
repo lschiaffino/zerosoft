@@ -17,6 +17,7 @@ import {
 } from './crm-constants';
 import { TASK_REPEATS } from './crm-task-repeat';
 import { MAX_OPTION_LABEL, OPTION_PROPERTIES, OPTION_VALUE_RE } from './crm-property-options-shared';
+import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared';
 import { TASK_PRIORITIES } from './tasks-shared';
 
 // ---------- Primitivas compartidas ----------
@@ -719,6 +720,13 @@ const optionProperty = z.enum(OPTION_PROPERTIES);
 const optionValue = z.string().regex(OPTION_VALUE_RE);
 
 /** Ajustes › Datos › Opciones: agregar, renombrar, archivar o restaurar y ordenar. */
+/** Renombrar una propiedad de fábrica de contactos, empresas o deals; `label` vacío vuelve al nombre de siempre. */
+export const propertyLabelSchema = z.object({
+  entity: z.enum(LABEL_ENTITIES),
+  property: z.string().trim().min(1).max(40),
+  label: z.string().max(MAX_PROPERTY_LABEL * 2),
+});
+
 export const propertyOptionsSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('add'), property: optionProperty, label: z.string().trim().min(1).max(MAX_OPTION_LABEL) }),
   z.object({

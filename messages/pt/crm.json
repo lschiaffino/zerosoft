@@ -5623,6 +5623,16 @@
     },
     "changedTo": "O estágio do ciclo de vida mudou sozinho de {from} para {to}"
   },
+  "propertyLabels": {
+    "title": "Nomes de propriedades",
+    "desc": "Dê seus próprios nomes às propriedades padrão de contatos, empresas e negócios, por exemplo Estágio do cliente em vez de Lifecycle stage. O nome novo aparece nos registros, tabelas, filtros, formulários e cartões. Deixe um campo vazio para usar o nome padrão.",
+    "entities": {
+      "contacts": "Contatos",
+      "companies": "Empresas",
+      "deals": "Negócios"
+    },
+    "nameOf": "Nome para {name}"
+  },
   "comments": {
     "add": "Comentar",
     "count": "{count, plural, one {# comentário} other {# comentários}}",

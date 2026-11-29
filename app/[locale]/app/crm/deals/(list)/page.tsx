@@ -1,6 +1,5 @@
 import { dealScoresFor } from '@/lib/crm-ai';
 import ScoreDealsButton from '@/components/crm/ScoreDealsButton';
-import { getTranslations } from 'next-intl/server';
 import { fieldAccessFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
@@ -49,6 +48,7 @@ import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import { resolveCardLayout } from '@/lib/crm-layouts';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,7 +133,8 @@ export default async function DealsPage(props: DealsPageProps) {
     sessionScope(user),
     listPipelinesWithStages(user.id),
   ]);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   // Deal type: las opciones del workspace (Ajustes › Datos).
   const crmOpts = optionHelpersWith(await optionSetsP, t);
 
