@@ -17,9 +17,9 @@ import { listViewContext, sessionViewViewer } from './crm-views';
 import { SAVED_VIEW_PARAM, resolveViewState, type ViewQuery } from './crm-views-shared';
 import { isExtraSort } from './crm-list-sort';
 import { getUserTimeZone } from './user-tz';
+import { OPTION_VALUE_RE } from './crm-property-options-shared';
 import {
   ACTIVITY_DATE_SORTS,
-  PRIORITIES,
   SOURCES,
   listCompanyIds,
   listContactIds,
@@ -147,7 +147,8 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
     ...common,
     pipelineId: pipeline.id,
     stageId,
-    priority: (PRIORITIES as readonly string[]).includes(state.priority ?? '') ? state.priority : undefined,
+    // Prioridad: una clave de opción (las del workspace incluidas); el filtro es una igualdad.
+    priority: state.priority && OPTION_VALUE_RE.test(state.priority) ? state.priority : undefined,
     source: (SOURCES as readonly string[]).includes(state.source ?? '') ? state.source : undefined,
     closeFrom: day(state.closeFrom),
     closeTo: day(state.closeTo),

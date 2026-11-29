@@ -13,7 +13,6 @@ import {
   listDeals,
   listDealsForBoard,
   listPipelinesWithStages,
-  PRIORITIES,
   SOURCES,
   type BoardStage,
   parseCustom,
@@ -143,7 +142,8 @@ export default async function DealsPage(props: DealsPageProps) {
   const pipeline = pipelines.find((p) => p.id === pipelineParam) ?? pipelines[0];
   const view = one(searchParams.view) === 'table' ? 'table' : 'board';
 
-  const priorities = PRIORITIES.map((value) => ({ value, label: t(`enums.priority.${value}`) }));
+  // Prioridad: las opciones del workspace (las archivadas al final, para filtrar los deals que las tienen).
+  const priorities = crmOpts.all('priority');
   const sources = SOURCES.map((value) => ({ value, label: t(`enums.source.${value}`) }));
 
   if (!pipeline) {
@@ -213,7 +213,7 @@ export default async function DealsPage(props: DealsPageProps) {
   const viewStageId = pipeline.stages.some((s) => s.id === stageParam) ? stageParam : '';
   const stageId = view === 'table' ? viewStageId : '';
   const priorityParam = state.priority ?? '';
-  const priority = (PRIORITIES as readonly string[]).includes(priorityParam) ? priorityParam : '';
+  const priority = crmOpts.values('priority').includes(priorityParam) ? priorityParam : '';
   const sourceParam = state.source ?? '';
   const source = (SOURCES as readonly string[]).includes(sourceParam) ? sourceParam : '';
   const owner = state.owner ?? '';
@@ -444,9 +444,7 @@ export default async function DealsPage(props: DealsPageProps) {
         stageId: d.stage_id,
         stage: d.stage_name ?? '—',
         priority: d.priority,
-        priorityLabel: (PRIORITIES as readonly string[]).includes(d.priority)
-          ? t(`enums.priority.${d.priority}`)
-          : d.priority,
+        priorityLabel: crmOpts.label('priority', d.priority),
         source: d.source,
         closeDate: formatCloseDate(d.close_date, locale),
         closeDateIso: d.close_date ?? '',
@@ -477,7 +475,7 @@ export default async function DealsPage(props: DealsPageProps) {
         type: 'select',
         options: pipeline.stages.map((s) => ({ value: s.id, label: s.name })),
       },
-      { key: 'priority', label: t('deals.form.priority'), type: 'select', options: priorities },
+      { key: 'priority', label: t('deals.form.priority'), type: 'select', options: crmOpts.choices('priority') },
       { key: 'source', label: t('deals.form.source'), type: 'select', options: sources },
       { key: 'closeDate', label: t('deals.form.closeDate'), type: 'date', nullable: true },
       {

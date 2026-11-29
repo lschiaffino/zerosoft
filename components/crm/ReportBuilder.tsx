@@ -21,7 +21,7 @@ import {
   type ReportResult,
   type ReportSource,
 } from '@/lib/crm-report-builder';
-import { ACTIVITY_TYPES, PRIORITIES, SOURCES } from '@/lib/crm-constants';
+import { ACTIVITY_TYPES, SOURCES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import ReportChart, { resultToCsvRows, useReportFormat } from './ReportChart';
 
@@ -232,7 +232,7 @@ export default function ReportBuilder({ report, customFields, dashboards, people
       case 'source':
         return fromList(SOURCES, 'source');
       case 'priority':
-        return fromList(PRIORITIES, 'priority');
+        return crmOpts.all('priority');
       case 'activityType':
         return fromList(ACTIVITY_TYPES.filter((a) => a !== 'task'), 'activityType');
       case 'owner':

@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ACTIVITY_TYPES,
-  PRIORITIES,
   SOURCES,
 } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
@@ -664,8 +663,8 @@ export default function ReportsView({
   const lifecycleLabel = (n: string) => crmOpts.label('lifecycle', n) || n;
   const activityLabel = (n: string) =>
     (ACTIVITY_TYPES as readonly string[]).includes(n) ? t(`enums.activityType.${n}`) : n;
-  const priorityLabel = (n: string) =>
-    (PRIORITIES as readonly string[]).includes(n) ? t(`enums.priority.${n}`) : n;
+  // Prioridad: el nombre que le puso el workspace (renombradas y propias).
+  const priorityLabel = (n: string) => crmOpts.label('priority', n) || n;
 
   return (
     <div className="reports">

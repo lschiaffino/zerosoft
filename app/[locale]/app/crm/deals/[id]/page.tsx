@@ -13,7 +13,7 @@ import DealSplitsPanel from '@/components/crm/DealSplitsPanel';
 import { canSeeActivity, canSeeOwner, scopeDealDetail, sessionScope, scopeAnd } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { getDeal, nextTaskFor, parseCustom, PRIORITIES, SOURCES } from '@/lib/crm';
+import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import DangerDelete from '@/components/crm/DangerDelete';
 import CloneDeal from '@/components/crm/CloneDeal';
@@ -158,9 +158,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       )
     : '';
 
-  const priorityLabel = (PRIORITIES as readonly string[]).includes(deal.priority)
-    ? t(`enums.priority.${deal.priority}`)
-    : deal.priority;
+  // Prioridad: el nombre que le puso el workspace (una propia no tiene traducción).
+  const priorityLabel = crmOpts.label('priority', deal.priority);
 
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
@@ -192,7 +191,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     forecast_category: t('reportBuilder.fields.deal.forecastCategory'),
   };
   const historyValues: Record<string, Record<string, string>> = {
-    priority: Object.fromEntries(PRIORITIES.map((v) => [v, t(`enums.priority.${v}`)])),
+    priority: crmOpts.labelMap('priority'),
     source: Object.fromEntries(SOURCES.map((v) => [v, t(`enums.source.${v}`)])),
     deal_type: crmOpts.labelMap('dealType'),
     forecast_category: Object.fromEntries(
@@ -216,6 +215,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     t('deals.detail.cloneSuffix'),
     // Un tipo archivado no viaja a la copia.
     crmOpts.choices('dealType').map((o) => o.value),
+    crmOpts.choices('priority').map((o) => o.value),
   );
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
@@ -414,7 +414,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       label: t('deals.form.priority'),
       type: 'select',
       value: deal.priority,
-      options: PRIORITIES.map((v) => ({ value: v, label: t(`enums.priority.${v}`) })),
+      options: crmOpts.choices('priority', deal.priority || null),
     },
     {
       key: 'source',

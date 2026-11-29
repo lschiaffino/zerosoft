@@ -1,6 +1,7 @@
 /**
- * CRM: opciones editables de Lifecycle stage, Lead status y Deal type (como
- * HubSpot), la parte pura que usan el servidor y el cliente.
+ * CRM: opciones editables de Lifecycle stage, Lead status, Deal type y la
+ * prioridad del deal (como HubSpot), la parte pura que usan el servidor y el
+ * cliente.
  *
  * Cada opción tiene una clave (`value`) que es lo que guardan los registros y
  * no cambia nunca, y un nombre (`label`). Las de fábrica tienen `label` null
@@ -8,9 +9,9 @@
  * ofrece para elegir, pero los registros que la tienen la siguen mostrando
  * con su nombre.
  */
-import { DEAL_TYPES, LEAD_STATUSES, LIFECYCLE_STAGES } from './crm-constants';
+import { DEAL_TYPES, LEAD_STATUSES, LIFECYCLE_STAGES, PRIORITIES } from './crm-constants';
 
-export const OPTION_PROPERTIES = ['lifecycle', 'leadStatus', 'dealType'] as const;
+export const OPTION_PROPERTIES = ['lifecycle', 'leadStatus', 'dealType', 'priority'] as const;
 export type OptionProperty = (typeof OPTION_PROPERTIES)[number];
 
 /** Opciones de fábrica de cada propiedad, en su orden. */
@@ -18,6 +19,7 @@ export const BUILTIN_OPTIONS: Record<OptionProperty, readonly string[]> = {
   lifecycle: LIFECYCLE_STAGES,
   leadStatus: LEAD_STATUSES,
   dealType: DEAL_TYPES,
+  priority: PRIORITIES,
 };
 
 /** Clave de una opción: la de fábrica o `opt_` + letras y números. */
@@ -40,11 +42,16 @@ export function defaultOptions(prop: OptionProperty): PropertyOption[] {
 }
 
 export function defaultOptionSets(): OptionSets {
-  return { lifecycle: defaultOptions('lifecycle'), leadStatus: defaultOptions('leadStatus'), dealType: defaultOptions('dealType') };
+  return {
+    lifecycle: defaultOptions('lifecycle'),
+    leadStatus: defaultOptions('leadStatus'),
+    dealType: defaultOptions('dealType'),
+    priority: defaultOptions('priority'),
+  };
 }
 
 export function isOptionProperty(v: unknown): v is OptionProperty {
-  return v === 'lifecycle' || v === 'leadStatus' || v === 'dealType';
+  return v === 'lifecycle' || v === 'leadStatus' || v === 'dealType' || v === 'priority';
 }
 
 /** La propiedad de las opciones de un campo de registro (`lifecycleStage`, `lifecycle_stage`, …). */
@@ -52,12 +59,13 @@ export function optionPropertyOf(field: string): OptionProperty | null {
   if (field === 'lifecycleStage' || field === 'lifecycle_stage' || field === 'lifecycle') return 'lifecycle';
   if (field === 'leadStatus' || field === 'lead_status') return 'leadStatus';
   if (field === 'dealType' || field === 'deal_type') return 'dealType';
+  if (field === 'priority') return 'priority';
   return null;
 }
 
 /** Valor por defecto de un alta: el de siempre si sigue activo; si no, la primera opción activa. */
-export function defaultOptionValue(options: PropertyOption[], prop: 'lifecycle' | 'leadStatus'): string {
-  const preferred = prop === 'lifecycle' ? 'lead' : 'new';
+export function defaultOptionValue(options: PropertyOption[], prop: 'lifecycle' | 'leadStatus' | 'priority'): string {
+  const preferred = prop === 'lifecycle' ? 'lead' : prop === 'priority' ? 'medium' : 'new';
   const active = options.filter((o) => !o.archived);
   return active.find((o) => o.value === preferred)?.value ?? active[0]?.value ?? preferred;
 }

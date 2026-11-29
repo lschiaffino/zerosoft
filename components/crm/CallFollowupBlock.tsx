@@ -140,7 +140,7 @@ function useLabels(): Labels {
     no: t('followup.no'),
     // Lifecycle y lead status: el nombre que les puso el workspace (las propias no tienen traducción).
     enumLabel: (k, v) =>
-      k === 'lifecycle' || k === 'leadStatus'
+      k === 'lifecycle' || k === 'leadStatus' || k === 'priority'
         ? opts.label(k, v)
         : tc.has(`enums.${k}.${v}` as 'enums.priority.low')
           ? tc(`enums.${k}.${v}` as 'enums.priority.low')

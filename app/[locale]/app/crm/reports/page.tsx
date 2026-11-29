@@ -4,7 +4,8 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { quotaProgress } from '@/lib/crm-quotas';
 import QuotaProgressList from '@/components/crm/QuotaProgressList';
-import { getCrmReports, listPipelinesWithStages, PRIORITIES, SOURCES } from '@/lib/crm';
+import { getCrmReports, listPipelinesWithStages, SOURCES } from '@/lib/crm';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 import { listMembers } from '@/lib/teams';
 import {
   defaultBucket,
@@ -56,6 +57,8 @@ export default async function CrmReportsPage(
 
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
+  // Prioridad: las opciones del workspace (las archivadas también, para filtrar deals que las tienen).
+  const crmOpts = await optionHelpersFor(user.id, t);
   // Visibilidad por owner: un member restringido solo ve sus owners visibles.
   const scope = await sessionScope(user);
 
@@ -74,9 +77,7 @@ export default async function CrmReportsPage(
     source: (SOURCES as readonly string[]).includes(one(searchParams.source) ?? '')
       ? one(searchParams.source)
       : undefined,
-    priority: (PRIORITIES as readonly string[]).includes(one(searchParams.priority) ?? '')
-      ? one(searchParams.priority)
-      : undefined,
+    priority: crmOpts.values('priority').includes(one(searchParams.priority) ?? '') ? one(searchParams.priority) : undefined,
     ownerId: one(searchParams.owner),
     ownerIds: scope ?? undefined,
   };
@@ -172,7 +173,7 @@ export default async function CrmReportsPage(
         byOwner={byOwner}
         owners={owners}
         sources={SOURCES.map((v) => ({ value: v, label: t(`enums.source.${v}`) }))}
-        priorities={PRIORITIES.map((v) => ({ value: v, label: t(`enums.priority.${v}`) }))}
+        priorities={crmOpts.all('priority')}
         sourcePerformance={sourcePerformance}
         ownerPerformance={ownerPerformance}
         activityLeaderboard={activityLeaderboard}

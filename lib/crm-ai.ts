@@ -332,12 +332,13 @@ export async function buildRecordContext(
       companies: d.companies.length,
     };
     lines.push(`Deal: ${title}`);
+    const dealOptName = optionName ?? (await optionNamer(workspaceId));
     const facts = [
       `${dl.amount} ${dl.currency}`,
       d.pipeline && `pipeline ${d.pipeline.name}`,
       stage && `stage ${stage.name} (${stage.probability}% probability${stage.is_won ? ', won' : stage.is_lost ? ', lost' : ''})`,
       dl.close_date && `close date ${day(dl.close_date)}`,
-      dl.priority && `priority ${dl.priority}`,
+      dl.priority && `priority ${dealOptName('priority', dl.priority)}`,
       dl.source && `source ${dl.source}`,
       dl.lost_reason && `lost reason ${dl.lost_reason}`,
       `created ${day(dl.created_at)}`,

@@ -20,7 +20,7 @@ import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
-import { DEAL_TYPES, PRIORITIES, SOURCES, type DealType } from './crm-constants';
+import { DEAL_TYPES, SOURCES, type DealType } from './crm-constants';
 import {
   createCompany,
   createContact,
@@ -98,6 +98,16 @@ function rowDealType(sets: OptionSets, raw: string | undefined, rowNo: number, e
   const hit = matchOption(sets.dealType, v) ?? importDealType(v) ?? null;
   if (hit && isAllowedOption(sets.dealType, hit)) return hit;
   errors.push(`Row ${rowNo}: deal type "${v.slice(0, 60)}" is not an active option, left out`);
+  return undefined;
+}
+
+/** Prioridad de una fila → una opción activa del workspace (por clave o nombre); una desconocida o archivada queda afuera con un aviso. */
+function rowPriority(sets: OptionSets, raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
+  const v = (raw ?? '').trim();
+  if (!v) return undefined;
+  const hit = matchOption(sets.priority, v);
+  if (hit && isAllowedOption(sets.priority, hit)) return hit;
+  errors.push(`Row ${rowNo}: priority "${v.slice(0, 60)}" is not an active option, left out`);
   return undefined;
 }
 
@@ -766,9 +776,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         : undefined;
       const closeDate = parseImportDate(raw.closeDate);
       if (raw.closeDate && !closeDate) result.errors.push(`Row ${rowNo}: invalid close date "${raw.closeDate}", skipped`);
-      const priority = raw.priority && (PRIORITIES as readonly string[]).includes(raw.priority.toLowerCase())
-        ? raw.priority.toLowerCase()
-        : undefined;
+      const priority = rowPriority(optionSets, raw.priority, rowNo, result.errors);
       const source = raw.source ? normalizeImportValue('source', raw.source) : undefined;
       const dealType = rowDealType(optionSets, raw.dealType, rowNo, result.errors);
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
