@@ -79,10 +79,21 @@ function cleanLabel(label: string): string {
   return label.replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_LABEL);
 }
 
-/** ¿Hay otra opción (activa o archivada) que ya se llama así? Las de fábrica sin renombrar se comparan por su clave. */
-function nameTaken(options: PropertyOption[], label: string, except?: string): boolean {
-  const l = label.toLowerCase();
-  return options.some((o) => o.value !== except && (o.label ?? '').toLowerCase() === l);
+/**
+ * ¿Ese nombre ya es de otra opción (activa o archivada)? Sin mayúsculas ni
+ * acentos. Cuentan los nombres propios y, de cada una de fábrica, su clave y
+ * su nombre traducido en todos los idiomas aunque esté renombrada: una propia
+ * que se llama como una de fábrica la confunden la IA y el import. Una de
+ * fábrica sí puede volver a llamarse como ella misma.
+ */
+async function nameTaken(prop: OptionProperty, options: PropertyOption[], label: string, except?: string): Promise<boolean> {
+  const { builtinNamesOf, normalizeOptionName } = await import('./crm-option-names');
+  const l = normalizeOptionName(label);
+  if (options.some((o) => o.value !== except && o.label && normalizeOptionName(o.label) === l)) return true;
+  for (const [value, names] of builtinNamesOf(prop)) {
+    if (value !== except && names.includes(l)) return true;
+  }
+  return false;
 }
 
 function newValue(): string {
@@ -96,7 +107,7 @@ export async function addOption(ws: string, prop: OptionProperty, label: string,
   await materialize(ws, prop, db);
   const options = await listOptions(ws, prop, db);
   if (options.length >= MAX_OPTIONS) throw new OptionError('option_limit');
-  if (nameTaken(options, name)) throw new OptionError('option_duplicate');
+  if (await nameTaken(prop, options, name)) throw new OptionError('option_duplicate');
   const value = newValue();
   const pos = (await db
     .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM crm_property_options WHERE user_id = ? AND property = ?')
@@ -129,7 +140,7 @@ export async function updateOption(
   if (patch.label !== undefined) {
     const name = cleanLabel(patch.label);
     if (!name && !current.builtin) throw new OptionError('invalid_input');
-    if (name && nameTaken(options, name, value)) throw new OptionError('option_duplicate');
+    if (name && (await nameTaken(prop, options, name, value))) throw new OptionError('option_duplicate');
     label = name;
   }
   let archived = current.archived;
