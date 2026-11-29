@@ -49,8 +49,11 @@ describe('nombres de propiedades: puros', () => {
     expect(o).toEqual({
       'contacts.form.lifecycle': 'Customer stage',
       'contacts.table.lifecycle': 'Customer stage',
+      'listBar.contactLifecycle': 'Customer stage',
+      'reportBuilder.fields.contact.lifecycle': 'Customer stage',
       'deals.form.priority': 'Urgency',
       'deals.table.priority': 'Urgency',
+      'reportBuilder.fields.deal.priority': 'Urgency',
     });
   });
 

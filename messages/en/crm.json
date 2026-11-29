@@ -5059,7 +5059,8 @@
   "listBar": {
     "contactOwner": "Contact owner",
     "companyOwner": "Company owner",
-    "lifecycleStage": "Lifecycle stage",
+    "contactLifecycle": "Lifecycle stage",
+    "companyLifecycle": "Lifecycle stage",
     "noOwner": "No owner",
     "export": "Export",
     "openRecord": "Open record",

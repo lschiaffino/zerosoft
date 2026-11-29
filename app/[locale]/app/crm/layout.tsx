@@ -50,7 +50,7 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
       <Suspense fallback={null}>
         <OfflineSync />
       </Suspense>
-      <CrmViewerProvider isAdmin={!!user && isWorkspaceAdmin(user)} personId={user ? realUserId(user) : ''} options={options}>
+      <CrmViewerProvider isAdmin={!!user && isWorkspaceAdmin(user)} personId={user ? realUserId(user) : ''} options={options} labels={labelOverrides}>
         <CrmObjectsBranch />
         {props.children}
         <CrmAssistant />

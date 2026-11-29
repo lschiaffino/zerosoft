@@ -227,10 +227,10 @@ export default function ContactsFilters({
         className={`filter-select${lifecycle ? ' on' : ''}`}
         value={lifecycle}
         onChange={(e) => go({ lifecycle: e.target.value || undefined })}
-        aria-label={t('listBar.lifecycleStage')}
+        aria-label={t('listBar.contactLifecycle')}
         data-testid="contacts-lifecycle-filter"
       >
-        <option value="">{t('listBar.lifecycleStage')}</option>
+        <option value="">{t('listBar.contactLifecycle')}</option>
         {crmOpts.all('lifecycle').map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -276,7 +276,7 @@ export default function ContactsFilters({
     created: t('dateFilter.created'),
     activity: t('dateFilter.activity'),
     leadStatus: t('contacts.filterLeadStatus'),
-    lifecycle: t('listBar.lifecycleStage'),
+    lifecycle: t('listBar.contactLifecycle'),
     source: t('contacts.filterSource'),
     tag: t('tags.filter'),
   };

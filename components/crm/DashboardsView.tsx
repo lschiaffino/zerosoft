@@ -13,7 +13,8 @@ import ReportChart, { useReportFormat } from './ReportChart';
 import DashChart, { ChartTable, type ChartText } from './dash/DashChart';
 import { bucketLabel, bucketsSpanYears } from '@/lib/crm-buckets';
 import { ACTIVITY_TYPES } from '@/lib/crm-constants';
-import { useCrmOptions } from './CrmViewer';
+import { useCrmOptions, useCrmPropertyLabel } from './CrmViewer';
+import { drillEntity, drillStatusProperty } from './dash/drillHeads';
 import { toCsv, type ReportAggregateResult, type ReportViz } from '@/lib/crm-report-builder';
 import type { DashboardView } from '@/lib/crm-dashboards';
 import type { DashboardVisibility, DashboardAccess, DashboardShare, TileData } from '@/lib/crm-dashboards-schema';
@@ -638,10 +639,10 @@ export default function DashboardsView({
     } else {
       const res = data.report.result;
       if (res.kind === 'aggregate') {
-        header = [...res.dimensions.map((d) => d.label ?? d.key), title];
+        header = [...res.dimensions.map((d) => rfmt.fieldLabel(d)), title];
         rows = res.rows.map((r) => [...r.keys.map((k) => (k ? res.labels[`owner:${k}`] ?? res.labels[`stage:${k}`] ?? res.labels[`pipeline:${k}`] ?? k : '')), r.value]);
       } else {
-        header = res.columns.map((c) => c.label ?? c.key);
+        header = res.columns.map((c) => rfmt.fieldLabel(c));
         rows = res.rows.map((r) => r.cells);
       }
     }
@@ -2006,8 +2007,22 @@ function DrillPanel({
     if (res?.objects && !res.objects.includes('activity')) setObjects(res.objects.filter((o): o is 'deal' | 'contact' | 'company' => o !== 'activity'));
   }, [res]);
   const shownObject = drill.segment.object ?? res?.object;
+  // Las columnas con el nombre propio de la propiedad del objeto que se ve (Ajustes › Datos), si tiene;
+  // la de estado, según lo que traen las filas (etapa, lifecycle u origen).
+  const customLabel = useCrmPropertyLabel();
+  const entity = drillEntity(res?.object);
+  const statusProp = drillStatusProperty(res?.object, res?.rows[0]?.statusKind);
   const statusHead =
-    res?.object === 'deal' ? t('dash.drill.cols.stage') : res?.object === 'activity' ? t('dash.drill.cols.type') : res?.object === 'company' ? t('dash.drill.cols.lifecycle') : t('dash.drill.cols.status');
+    (statusProp && customLabel(...statusProp)) ??
+    (res?.object === 'deal'
+      ? t('dash.drill.cols.stage')
+      : res?.object === 'activity'
+        ? t('dash.drill.cols.type')
+        : res?.object === 'company'
+          ? t('dash.drill.cols.lifecycle')
+          : t('dash.drill.cols.status'));
+  const amountHead = customLabel('deals', 'amount') ?? t('dash.drill.cols.amount');
+  const ownerHead = (entity && customLabel(entity, 'ownerId')) ?? t('dash.drill.cols.owner');
   return (
     <div
       className="cdb-drill-overlay"
@@ -2067,12 +2082,12 @@ function DrillPanel({
                   <th scope="col">{t('dash.drill.cols.name')}</th>
                   {res.object === 'deal' && (
                     <th scope="col" className="num">
-                      {t('dash.drill.cols.amount')}
+                      {amountHead}
                     </th>
                   )}
                   <th scope="col">{statusHead}</th>
                   <th scope="col" className="cdb-col-owner">
-                    {t('dash.drill.cols.owner')}
+                    {ownerHead}
                   </th>
                   <th scope="col">{t('dash.drill.cols.date')}</th>
                 </tr>
