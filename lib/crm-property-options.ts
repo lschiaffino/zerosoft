@@ -1,6 +1,7 @@
 /**
- * CRM: opciones editables de Lifecycle stage, Lead status y Deal type del
- * workspace (Ajustes › Datos › Opciones de propiedades). Server-only.
+ * CRM: opciones editables de Lifecycle stage, Lead status, Deal type y la
+ * prioridad del deal del workspace (Ajustes › Datos › Opciones de
+ * propiedades). Server-only.
  *
  * Sin filas para una propiedad, el workspace usa las de fábrica. La primera
  * edición las copia a crm_property_options y desde ahí manda la tabla. Las
@@ -174,7 +175,7 @@ export async function reorderOptions(ws: string, prop: OptionProperty, values: s
   return listOptions(ws, prop, db);
 }
 
-/** Cuántos registros del workspace tienen cada valor (contactos + empresas en lifecycle; deals en deal type). */
+/** Cuántos registros del workspace tienen cada valor (contactos + empresas en lifecycle; deals en deal type y prioridad). */
 export async function optionUsage(ws: string, prop: OptionProperty, db: Db = getDb()): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   const add = (rows: Array<{ v: string; n: number }>) => {
@@ -185,22 +186,24 @@ export async function optionUsage(ws: string, prop: OptionProperty, db: Db = get
     add((await db.prepare('SELECT lifecycle_stage AS v, COUNT(*) AS n FROM crm_companies WHERE user_id = ? GROUP BY lifecycle_stage').all(ws)) as Array<{ v: string; n: number }>);
   } else if (prop === 'leadStatus') {
     add((await db.prepare('SELECT lead_status AS v, COUNT(*) AS n FROM crm_contacts WHERE user_id = ? GROUP BY lead_status').all(ws)) as Array<{ v: string; n: number }>);
-  } else {
+  } else if (prop === 'dealType') {
     add((await db.prepare("SELECT deal_type AS v, COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND deal_type <> '' GROUP BY deal_type").all(ws)) as Array<{ v: string; n: number }>);
+  } else {
+    add((await db.prepare("SELECT priority AS v, COUNT(*) AS n FROM crm_deals WHERE user_id = ? AND priority <> '' GROUP BY priority").all(ws)) as Array<{ v: string; n: number }>);
   }
   return out;
 }
 
 /**
- * Chequeo de escritura: lifecycle, lead status y deal type tienen que ser una
- * opción activa del workspace, o el valor que el registro ya tenía. Un deal
- * type '' (sin elegir) siempre vale. CrmRefError ('invalid_option') si no (las
+ * Chequeo de escritura: lifecycle, lead status, deal type y prioridad tienen
+ * que ser una opción activa del workspace, o el valor que el registro ya
+ * tenía. Un deal type '' (sin elegir) siempre vale. CrmRefError ('invalid_option') si no (las
  * rutas lo devuelven como 400).
  */
 export async function assertOptionValues(
   ws: string,
-  data: { lifecycleStage?: string | null; leadStatus?: string | null; dealType?: string | null },
-  existing: { lifecycle_stage?: string | null; lead_status?: string | null; deal_type?: string | null } | null = null,
+  data: { lifecycleStage?: string | null; leadStatus?: string | null; dealType?: string | null; priority?: string | null },
+  existing: { lifecycle_stage?: string | null; lead_status?: string | null; deal_type?: string | null; priority?: string | null } | null = null,
   db: Db = getDb(),
   sets?: OptionSets,
 ): Promise<void> {
@@ -208,6 +211,7 @@ export async function assertOptionValues(
   if (data.lifecycleStage !== undefined && data.lifecycleStage !== null) checks.push(['lifecycle', data.lifecycleStage, existing?.lifecycle_stage]);
   if (data.leadStatus !== undefined && data.leadStatus !== null) checks.push(['leadStatus', data.leadStatus, existing?.lead_status]);
   if (data.dealType) checks.push(['dealType', data.dealType, existing?.deal_type]);
+  if (data.priority) checks.push(['priority', data.priority, existing?.priority]);
   if (!checks.length) return;
   const all = sets ?? (await listOptionSets(ws, db));
   for (const [prop, value, current] of checks) {

@@ -170,8 +170,8 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
   }
 
   const showClose = keys.includes('closeDate') && !!deal.close_date;
-  // Solo la alta: media y baja en cada tarjeta serían ruido (como HubSpot, que destaca la alta).
-  const showPriority = keys.includes('priority') && deal.priority === 'high';
+  // La alta y las propias del workspace: media y baja en cada tarjeta serían ruido (como HubSpot, que destaca la alta).
+  const showPriority = keys.includes('priority') && !!deal.priority && deal.priority !== 'low' && deal.priority !== 'medium';
   const ownerId = deal.owner_id ?? deal.user_id ?? null;
   const ownerName = keys.includes('ownerId') && ownerId ? owners.get(ownerId) : undefined;
 
@@ -203,7 +203,7 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M6 15l6-6 6 6" />
             </svg>
-            {t.has(`enums.priority.${deal.priority}`) ? t(`enums.priority.${deal.priority}`) : deal.priority}
+            {crmOpts.label('priority', deal.priority)}
           </span>
         )}
         {footExtra}

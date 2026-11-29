@@ -10,7 +10,6 @@ import { MAX_REQUIRED_FIELDS } from './crm-stage-rules';
 import { CALL_CHANNELS, MAX_CALL_OUTCOMES } from './crm-calls';
 import {
   ACTIVITY_TYPES,
-  PRIORITIES,
   RECURRING_INTERVALS,
   SOURCES,
   TAG_COLORS,
@@ -75,7 +74,8 @@ const isoDate = z
 const lifecycleStage = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 const leadStatus = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 const source = z.enum(SOURCES);
-const priority = z.enum(PRIORITIES);
+/** Prioridad del deal: una clave de opción (las de fábrica, PRIORITIES, o las propias del workspace). */
+const priority = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 /** Tipo de deal: una clave de opción (las de fábrica, DEAL_TYPES, o las propias del workspace); '' lo deja sin elegir. */
 const dealType = z.union([z.string().trim().toLowerCase().regex(OPTION_VALUE_RE), z.literal('')]);
 const activityType = z.enum(ACTIVITY_TYPES);
@@ -560,7 +560,8 @@ export const importDealRowSchema = z.object({
   currency: currency.optional(),
   closeDate: z.string().trim().max(60).optional(),
   ownerEmail: shortText.optional(),
-  priority: priority.optional(),
+  // Prioridad: el texto del archivo; el import la busca por clave o nombre entre las opciones del workspace.
+  priority: z.string().trim().max(80).optional(),
   source: source.optional(),
   description: longText.optional(),
   /** Tipo de deal tal como viene ("New Business"); lib/crm-import.ts lo normaliza. */

@@ -15,7 +15,7 @@ import {
 type Usage = Record<OptionProperty, Record<string, number>>;
 
 /**
- * Ajustes › Datos › Opciones de Lifecycle stage y Lead status, como "Edit
+ * Ajustes › Datos › Opciones de propiedades (lifecycle, lead status, deal type, prioridad), como "Edit
  * property" de HubSpot: agregar, renombrar (Enter guarda, Esc vuelve),
  * ordenar con ↑ ↓ y archivar o restaurar. Archivar no borra: los registros
  * que la tienen la siguen mostrando, solo deja de ofrecerse. Solo owner y
@@ -26,7 +26,7 @@ export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: 
   const router = useRouter();
   const [sets, setSets] = useState(initial);
   const [usage, setUsage] = useState(initialUsage);
-  const [drafts, setDrafts] = useState<Record<OptionProperty, string>>({ lifecycle: '', leadStatus: '', dealType: '' });
+  const [drafts, setDrafts] = useState<Record<OptionProperty, string>>({ lifecycle: '', leadStatus: '', dealType: '', priority: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
