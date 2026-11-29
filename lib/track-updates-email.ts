@@ -353,15 +353,16 @@ async function deliverWindow(o: {
     if (!took.changes) return 'busy';
     until = row.pending_until;
   } else {
-    // Sin pendiente, o uno tan viejo que su clave ya venció: una ventana nueva hasta ahora.
+    // Sin pendiente, o uno tan viejo que su clave ya venció: una ventana nueva hasta ahora (salvo que otro tick
+    // esté mandando ese viejo justo ahora).
     if (o.retryOnly) return 'empty';
     if (instant(o.until) <= instant(row.last_sent_at)) return 'empty';
     const took = await db
       .prepare(
         `UPDATE track_updates_email_windows SET pending_until = ?, pending_at = ?, sending_at = ?
-         WHERE user_id = ? AND workspace_key = ? AND last_sent_at = ? AND pending_until IS ?`,
+         WHERE user_id = ? AND workspace_key = ? AND last_sent_at = ? AND pending_until IS ? AND (sending_at IS NULL OR sending_at < ?)`,
       )
-      .run(o.until, nowIso, nowIso, user.id, key, row.last_sent_at, row.pending_until);
+      .run(o.until, nowIso, nowIso, user.id, key, row.last_sent_at, row.pending_until, new Date(o.now.getTime() - SENDING_STALE_MS).toISOString());
     if (!took.changes) return 'busy';
     until = o.until;
   }
@@ -391,8 +392,9 @@ async function deliverWindow(o: {
       // Misma persona, workspace y ventana: la misma clave.
       idempotencyKey: `track-updates/${user.id}/${key}/${since}/${until}`,
     });
-    // 409: Resend ya recibió un envío con esta clave (salió, o está saliendo).
-    if (res.ok || res.status === 409) {
+    // 409: Resend ya recibió un envío con esta clave. Si todavía lo está procesando, se mira de nuevo en el
+    // próximo tick (con la misma clave Resend contesta lo que pasó); si no, ya salió.
+    if (res.ok || (res.status === 409 && !/in progress/i.test(res.error ?? ''))) {
       await commit();
       return 'sent';
     }
@@ -400,7 +402,10 @@ async function deliverWindow(o: {
     return 'failed';
   } catch (err) {
     await release().catch(() => undefined);
-    throw err;
+    // Sin datos de la persona en el log: solo que falló.
+    // eslint-disable-next-line no-console
+    console.error('[track-updates-email] failed', (err as Error)?.name ?? 'error');
+    return 'failed';
   }
 }
 
@@ -439,11 +444,15 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
   let sent = 0;
   let attempted = 0;
   let after = { day: '', id: '' };
+  // Una persona por tick: la que falló queda con el día tomado y su pendiente, y la página siguiente la vería otra vez.
+  const visited = new Set<string>();
   for (let page = await candidatesAfter(after.day, after.id); page.length && attempted < maxSends; page = await candidatesAfter(after.day, after.id)) {
     const last = page[page.length - 1];
     after = { day: last.sent_day ?? '', id: last.user_id };
     for (const c of page) {
       if (Date.now() - started > budget || attempted >= maxSends) break;
+      if (visited.has(c.user_id)) continue;
+      visited.add(c.user_id);
       const frequency = parseUpdatesFrequency(c.frequency);
       if (!frequency || frequency === 'off') continue;
       let day = updatesEmailDue(frequency, c.tz, c.sent_day, now, c.updated_at);
@@ -461,17 +470,21 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
       let ok = true;
       try {
         const user = await getUserById(c.user_id);
-        const scope = user?.email ? await trackScopeOf(user) : null;
-        // Sin acceso hoy: nada (lo pendiente espera a que vuelva a tenerlo).
-        if (!user?.email || !scope) continue;
-        const key = workspaceKey(scope);
+        if (!user?.email) continue;
+        const scope = await trackScopeOf(user);
+        const key = scope ? workspaceKey(scope) : null;
         if (day) {
-          // Cada workspace, con su ventana desde que el resumen está prendido (la primera vez, un día o una semana).
+          // Cada workspace, con su ventana desde que el resumen está prendido (la primera vez, un día o una semana),
+          // aunque hoy no pueda abrir Track en el activo.
           const floor = new Date(now.getTime() - lookbackMs(frequency)).toISOString();
-          for (const k of new Set([key, ...(await workspaceKeysOf(user.id))])) {
+          for (const k of new Set([...(key ? [key] : []), ...(await workspaceKeysOf(user.id))])) {
             await db.prepare('INSERT OR IGNORE INTO track_updates_email_windows (user_id, workspace_key, last_sent_at) VALUES (?, ?, ?)').run(user.id, k, floor);
           }
         }
+        // Sin acceso hoy: nada (lo pendiente espera a que vuelva a tenerlo).
+        if (!scope || !key) continue;
+        // Un envío que falla queda pendiente y el día queda tomado: lo reintenta el próximo tick (aunque ya no sea
+        // la hora), así un semanal no sale dos veces en la semana.
         const result = await deliverWindow({
           user,
           scope,
@@ -484,14 +497,13 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
           retryOnly: !day,
         });
         if (result === 'sent') sent++;
-        if (result === 'failed') ok = false;
       } catch (err) {
         ok = false;
         // Sin datos de la persona en el log: solo que falló.
         // eslint-disable-next-line no-console
         console.error('[track-updates-email] failed', (err as Error)?.name ?? 'error');
       } finally {
-        // Si falló, el día vuelve a estar libre: el próximo tick de la mañana lo reintenta.
+        // Si falló antes de tomar la ventana, el día vuelve a estar libre: el próximo tick de la mañana lo reintenta.
         if (!ok && day) await db.prepare('UPDATE track_updates_email_prefs SET sent_day = ? WHERE user_id = ? AND sent_day = ?').run(c.sent_day, c.user_id, day);
       }
     }

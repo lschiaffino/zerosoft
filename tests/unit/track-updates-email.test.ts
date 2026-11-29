@@ -33,7 +33,7 @@ import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 const session = vi.hoisted(() => ({ user: null as SessionUser | null }));
 vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCurrentUser: async () => session.user }));
 type Sent = { to: string; subject: string; text: string; html?: string; headers?: Record<string, string>; idempotencyKey?: string };
-const mail = vi.hoisted(() => ({ sent: [] as Sent[], keys: [] as string[], fail: false, conflict: false, hang: false }));
+const mail = vi.hoisted(() => ({ sent: [] as Sent[], keys: [] as string[], fail: false, conflict: false, inProgress: false, hang: false }));
 vi.mock('@/lib/email', async (orig) => ({
   ...((await orig()) as object),
   sendEmail: async (o: Sent) => {
@@ -41,7 +41,9 @@ vi.mock('@/lib/email', async (orig) => ({
     // Un proceso que se corta mientras manda: nunca vuelve.
     if (mail.hang) return new Promise(() => undefined);
     // Resend ya recibió un envío con esta clave.
-    if (mail.conflict) return { ok: false, status: 409 };
+    if (mail.conflict) return { ok: false, status: 409, error: 'Same idempotency key used with a different request payload.' };
+    // El primero con esta clave todavía se está procesando.
+    if (mail.inProgress) return { ok: false, status: 409, error: 'Same idempotency key used while original request is still in progress.' };
     if (mail.fail) return { ok: false };
     mail.sent.push(o);
     return { ok: true };
@@ -62,6 +64,7 @@ beforeEach(() => {
   mail.keys = [];
   mail.fail = false;
   mail.conflict = false;
+  mail.inProgress = false;
   mail.hang = false;
 });
 
@@ -165,7 +168,7 @@ describe('Track: resumen de updates por email', () => {
     expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() - 6 * 86_400_000) })).toBe(0);
     mail.fail = true;
     expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
-    // Falló: el día vuelve a estar libre y la próxima hora sale.
+    // Falló: queda pendiente y la próxima hora sale.
     mail.fail = false;
     expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 3_600_000) })).toBe(1);
     expect(mail.sent[0].subject).toBe('1 new update on what you follow this week');
@@ -306,6 +309,64 @@ describe('Track: resumen de updates por email', () => {
     expect(await sendTrackUpdatesEmails({ now: new Date(d3.getTime() + 3_600_000) })).toBe(0);
     expect(await sendTrackUpdatesEmails({ now: new Date(d3.getTime() + 86_400_000) })).toBe(0);
     expect(mail.keys).toHaveLength(1);
+  });
+
+  it('el semanal que falla y se reintenta fuera de hora no sale otra vez al día siguiente', async () => {
+    const at = monday();
+    const s = await setup('tue-wretry', at);
+    await setUpdatesEmail(s.w.member.id, 'weekly', 'UTC');
+    // Lunes 11:00: falla. 12:00 (ya fuera de hora): el reintento sale.
+    const eleven = new Date(at.getTime() + 2 * 3_600_000);
+    mail.fail = true;
+    expect(await sendTrackUpdatesEmails({ now: eleven })).toBe(0);
+    mail.fail = false;
+    expect(await sendTrackUpdatesEmails({ now: new Date(eleven.getTime() + 3_600_000) })).toBe(1);
+    // Martes a la mañana, con algo nuevo: la semana ya tuvo su email.
+    await s.post(s.w.friend.id, 'Tuesday news');
+    await dateUpdate('Tuesday news', new Date(at.getTime() + 86_400_000 - 3_600_000));
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 86_400_000) })).toBe(0);
+    expect(mail.sent).toHaveLength(1);
+  });
+
+  it('dos ticks a la vez mandan un solo email; un 409 de un envío que sigue en curso no da la ventana por mandada', async () => {
+    const at = monday();
+    const s = await setup('tue-race', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    const [a, b] = await Promise.all([sendTrackUpdatesEmails({ now: at }), sendTrackUpdatesEmails({ now: at })]);
+    expect(a + b).toBe(1);
+    expect(mail.sent).toHaveLength(1);
+
+    const d2 = new Date(at.getTime() + 86_400_000);
+    await s.post(s.w.friend.id, 'Second day');
+    await dateUpdate('Second day', new Date(d2.getTime() - 3_600_000));
+    mail.sent = [];
+    mail.keys = [];
+    mail.inProgress = true;
+    expect(await sendTrackUpdatesEmails({ now: d2 })).toBe(0);
+    mail.inProgress = false;
+    expect(await sendTrackUpdatesEmails({ now: new Date(d2.getTime() + 3_600_000) })).toBe(1);
+    expect(mail.keys).toEqual([mail.keys[0], mail.keys[0]]);
+    expect(mail.sent[0].text).toContain('Second day');
+  });
+
+  it('un pendiente de más de 23 horas (su clave ya venció) no se reintenta igual: sale todo desde lo último mandado', async () => {
+    const at = monday();
+    const s = await setup('tue-expire', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    // Falla todo el día (Resend caído).
+    mail.fail = true;
+    for (let h = 0; h < 3; h++) await sendTrackUpdatesEmails({ now: new Date(at.getTime() + h * 3_600_000) });
+    const firstKey = mail.keys[0];
+    mail.fail = false;
+    // Al otro día, más de 23 horas después del primer intento: una ventana nueva, con lo viejo y lo nuevo.
+    const d2 = new Date(at.getTime() + 86_400_000 + 30 * 60_000);
+    await s.post(s.w.friend.id, 'Next morning');
+    await dateUpdate('Next morning', new Date(d2.getTime() - 3_600_000));
+    mail.keys = [];
+    expect(await sendTrackUpdatesEmails({ now: d2 })).toBe(1);
+    expect(mail.keys[0]).not.toBe(firstKey);
+    expect(mail.sent[0].text).toContain('Beta slipped');
+    expect(mail.sent[0].text).toContain('Next morning');
   });
 
   it('prenderlo de nuevo después de meses no manda todo lo de la pausa', async () => {
