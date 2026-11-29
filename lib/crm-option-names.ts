@@ -12,11 +12,14 @@ import { BUILTIN_OPTIONS, type OptionProperty } from './crm-property-options-sha
 
 const ENUMS: Array<Record<string, Record<string, string>>> = [en.enums, es.enums, pt.enums];
 
-/** Minúsculas, sin acentos ni espacios de más: "Clienté " y "cliente" son el mismo nombre. */
+/**
+ * Minúsculas, sin acentos, sin caracteres invisibles ni de ancho completo y sin
+ * espacios de más: "Clienté ", "Ｃliente" y "cliente" son el mismo nombre.
+ */
 export function normalizeOptionName(s: string): string {
   return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .normalize('NFKD')
+    .replace(/[\p{M}\p{Cf}]/gu, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();

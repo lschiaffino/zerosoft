@@ -78,6 +78,32 @@ describe('nombres de opciones: al agregar y renombrar', () => {
     expect((await listOptionSets(u.id)).lifecycle.find((o) => o.value === partner.value)?.label).toBe('Reseller');
   });
 
+  it('archivadas, claves opt_, caracteres invisibles y de ancho completo también cuentan', async () => {
+    const u = await makeUser('c6-names-edge');
+    const partner = await addOption(u.id, 'lifecycle', 'Partner');
+    await updateOption(u.id, 'lifecycle', partner.value, { archived: true });
+    expect(await code(addOption(u.id, 'lifecycle', 'partner'))).toBe('option_duplicate');
+    expect(await code(addOption(u.id, 'lifecycle', partner.value))).toBe('option_duplicate');
+    expect(await code(addOption(u.id, 'lifecycle', 'Clien\u200bte'))).toBe('option_duplicate');
+    expect(await code(addOption(u.id, 'lifecycle', '\uff23liente'))).toBe('option_duplicate');
+    // Un nombre con un carácter invisible se guarda sin él.
+    const vip = await addOption(u.id, 'lifecycle', 'V\u200bIP');
+    expect(vip.label).toBe('VIP');
+    // Renombrar a sí misma con otras mayúsculas: vale.
+    expect(await code(updateOption(u.id, 'lifecycle', vip.value, { label: 'vip' }))).toBe('ok');
+  });
+
+  it('el import prefiere una propia con ese nombre antes que el mapeo de otros CRMs', async () => {
+    const u = await makeUser('c6-names-import');
+    const attempted = await addOption(u.id, 'leadStatus', 'Attempted to contact');
+    const { importContacts } = await import('@/lib/crm-import');
+    const res = await importContacts(u.id, [{ email: `att-${Math.random().toString(36).slice(2, 8)}@example.test`, firstName: 'Ari', leadStatus: 'Attempted to contact' }], 'skip');
+    expect(res.created).toBe(1);
+    const { getDb } = await import('@/lib/db');
+    const row = (await getDb().prepare("SELECT lead_status FROM crm_contacts WHERE user_id = ? AND first_name = 'Ari'").get(u.id)) as { lead_status: string };
+    expect(row.lead_status).toBe(attempted.value);
+  });
+
   it('las propias de otro workspace no reservan nombres', async () => {
     const a = await makeUser('c6-names-a');
     const b = await makeUser('c6-names-b');

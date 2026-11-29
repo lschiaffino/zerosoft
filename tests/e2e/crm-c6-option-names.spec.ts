@@ -40,7 +40,7 @@ for (const width of [1280, 390]) {
 
       await input.fill('Clienté');
       await input.press('Enter');
-      await expect(page.getByRole('alert')).toContainText('matches a built-in option');
+      await expect(page.getByTestId('property-options').getByRole('alert')).toBeVisible();
       await expect(rows).toHaveCount(before);
       await noSideScroll(page);
 

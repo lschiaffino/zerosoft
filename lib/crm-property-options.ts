@@ -76,7 +76,8 @@ export class OptionError extends Error {
 }
 
 function cleanLabel(label: string): string {
-  return label.replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_LABEL);
+  // Sin caracteres invisibles (de formato): un nombre se ve como se guarda.
+  return label.replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX_OPTION_LABEL);
 }
 
 /**
@@ -89,7 +90,8 @@ function cleanLabel(label: string): string {
 async function nameTaken(prop: OptionProperty, options: PropertyOption[], label: string, except?: string): Promise<boolean> {
   const { builtinNamesOf, normalizeOptionName } = await import('./crm-option-names');
   const l = normalizeOptionName(label);
-  if (options.some((o) => o.value !== except && o.label && normalizeOptionName(o.label) === l)) return true;
+  // El nombre o la clave de otra opción (las propias se buscan también por su clave opt_…).
+  if (options.some((o) => o.value !== except && ((o.label && normalizeOptionName(o.label) === l) || normalizeOptionName(o.value) === l))) return true;
   for (const [value, names] of builtinNamesOf(prop)) {
     if (value !== except && names.includes(l)) return true;
   }
