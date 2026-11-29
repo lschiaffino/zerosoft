@@ -2,7 +2,7 @@
  * Track en vivo: la firma del issue abierto (POST /api/track/live) no delata
  * sub-issues ni relaciones de un team privado que quien mira no ve: no cambia
  * cuando cambian, y no se puede leer (es un hash). Miradas: miembro sin el
- * team privado, miembro con acceso y owner. Datos inventados.
+ * team privado y miembro con acceso. Datos inventados.
  */
 import { describe, expect, it } from 'vitest';
 import { createIssue, createProject } from '@/lib/track-data';
@@ -41,6 +41,15 @@ describe('firma en vivo del issue: sin lo de teams que no se ven', () => {
     await touch(s.hidden.id);
     expect(await sigAs(s.w.member.id, s.issue.id)).toBe(member0);
     expect(await sigAs(s.w.friend.id, s.issue.id)).not.toBe(friend1);
+  });
+
+  it('una relación del issue visible hacia uno privado (la otra dirección) tampoco', async () => {
+    const s = await setup('tls-out');
+    const member0 = await sigAs(s.w.member.id, s.issue.id);
+    const friend0 = await sigAs(s.w.friend.id, s.issue.id);
+    await getDb().prepare("INSERT INTO track_issue_relations (id, issue_id, related_issue_id, type) VALUES (?, ?, ?, 'blocks')").run(crypto.randomUUID(), s.issue.id, s.hidden.id);
+    expect(await sigAs(s.w.member.id, s.issue.id)).toBe(member0);
+    expect(await sigAs(s.w.friend.id, s.issue.id)).not.toBe(friend0);
   });
 
   it('lo del issue mismo sí cambia la firma para todos; uno que no existe es "gone"', async () => {
