@@ -4,6 +4,7 @@ import ClientMessages from '@/components/i18n/ClientMessages';
 import CrmObjectsBranch from '@/components/crm/CrmObjectsBranch';
 import OfflineSync from '@/components/crm/OfflineSync';
 import CallDock from '@/components/crm/CallDock';
+import CrmSettingsLive from '@/components/crm/CrmSettingsLive';
 import '@/styles/crm.css';
 import '@/styles/import-shared.css';
 import '@/styles/crm-records.css';
@@ -22,6 +23,7 @@ import { CrmViewerProvider } from '@/components/crm/CrmViewer';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { listOptionSets } from '@/lib/crm-property-options';
 import { propertyLabelOverrides } from '@/lib/crm-property-labels';
+import { settingsSignature } from '@/lib/crm-live';
 import '@/styles/crm-reports.css';
 import '@/styles/crm-dashboards.css';
 
@@ -35,9 +37,14 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
   const { locale } = await props.params;
   const user = await getCurrentUser();
   // Opciones de las propiedades del workspace y los nombres propios de las de fábrica, para el cliente.
-  const [options, labelOverrides] = user
-    ? await Promise.all([listOptionSets(user.id).catch(() => undefined), propertyLabelOverrides(user.id).catch(() => undefined)])
-    : [undefined, undefined];
+  // Y la firma de esos nombres, para que las pestañas tomen en vivo los cambios (lib/crm-live.ts).
+  const [options, labelOverrides, labelsSig] = user
+    ? await Promise.all([
+        listOptionSets(user.id).catch(() => undefined),
+        propertyLabelOverrides(user.id).catch(() => undefined),
+        settingsSignature(user.id).catch(() => undefined),
+      ])
+    : [undefined, undefined, undefined];
   return (
     <ClientMessages locale={locale} namespaces={['crm', 'trackTriage.customers', 'track.ux.editor']} overrides={labelOverrides}>
       <Suspense fallback={null}>
@@ -49,6 +56,7 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
         <CrmAssistant />
       </CrmViewerProvider>
       <CallDock />
+      {user && <CrmSettingsLive initial={labelsSig} />}
     </ClientMessages>
   );
 }
