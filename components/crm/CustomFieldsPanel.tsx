@@ -6,6 +6,7 @@ import { useRouter } from '@/i18n/navigation';
 import { CRM_CUSTOM_FIELD_TYPES, type CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldCurrency, UNIQUE_FIELD_ENTITIES, UNIQUE_FIELD_TYPES } from '@/lib/crm-custom-fields';
 import { RemoveIcon } from './RowTools';
+import { useSyncedState } from './useSyncedState';
 
 interface CustomFieldsPanelProps {
   initialFields: CrmCustomFieldRow[];
@@ -56,7 +57,8 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
   const t = useTranslations('crm');
   const router = useRouter();
   const ENTITIES = entities ?? FIXED_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }));
-  const [fields, setFields] = useState<CrmCustomFieldRow[]>(initialFields);
+  // Otro admin crea, cambia o borra una propiedad: la página se recarga sola (en vivo) y la lista la toma.
+  const [fields, setFields] = useSyncedState<CrmCustomFieldRow[]>(initialFields);
   const [entity, setEntity] = useState<string>(ENTITIES[0]?.value ?? 'contacts');
   const [label, setLabel] = useState('');
   const [name, setName] = useState('');
@@ -295,7 +297,8 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
             <div className="cf-group" key={en.value}>
               {ENTITIES.length > 1 && <p className="label cf-group-title">{en.label}</p>}
               {rows.map((f) => (
-                <div className="cf-item" key={f.id} data-testid="cf-item" data-field={f.name}>
+                // La fila se vuelve a armar si cambia lo que muestra (los campos toman el valor nuevo).
+                <div className="cf-item" key={`${f.id}:${f.label}:${f.options}:${f.group_name ?? ''}:${f.description ?? ''}:${f.is_unique ?? 0}`} data-testid="cf-item" data-field={f.name}>
                 <div className="cf-row">
                   <input
                     className="input"

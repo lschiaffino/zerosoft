@@ -24,6 +24,7 @@ import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { listOptionSets } from '@/lib/crm-property-options';
 import { propertyLabelOverrides } from '@/lib/crm-property-labels';
 import { settingsSignature } from '@/lib/crm-live';
+import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import '@/styles/crm-reports.css';
 import '@/styles/crm-dashboards.css';
 
@@ -42,7 +43,7 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
     ? await Promise.all([
         listOptionSets(user.id).catch(() => undefined),
         propertyLabelOverrides(user.id).catch(() => undefined),
-        settingsSignature(user.id).catch(() => undefined),
+        settingsSignature(sessionFieldViewer(user)).catch(() => undefined),
       ])
     : [undefined, undefined, undefined];
   return (
