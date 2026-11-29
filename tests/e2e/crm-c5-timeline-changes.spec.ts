@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * CRM C5: los cambios de propiedades de la ficha salen en el timeline (una línea cada uno, como en
- * HubSpot), no cuentan como actividad y se esconden con la casilla "Property changes" del filtro, que
- * queda recordada. El menú cierra con Esc. A 1280 y a 390 (sin scroll lateral). Datos inventados.
+ * HubSpot), no cuentan como actividad, la búsqueda los encuentra por su frase (C6) y se esconden con la
+ * casilla "Property changes" del filtro, que queda recordada. El menú cierra con Esc. A 1280 y a 390 (sin scroll lateral). Datos inventados.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
 const DESKTOP = { width: 1280, height: 900 };
@@ -44,6 +44,18 @@ for (const [name, viewport] of [
       // Un cambio no es actividad: la pestaña cuenta solo la nota.
       await expect(panel(page).getByTestId('timeline-tab-all').locator('.tl-count')).toHaveText('1');
       await noSideScroll(page);
+
+      // La búsqueda encuentra un cambio por lo que dice la línea (C6).
+      const search = panel(page).getByTestId('timeline-search');
+      await search.fill('connected');
+      await expect(change(page, 'lead_status')).toBeVisible();
+      await expect(change(page, 'job_title')).toHaveCount(0);
+      await expect(panel(page).getByTestId('crm-timeline-item').filter({ hasText: note })).toHaveCount(0);
+      await search.fill(`Analyst ${tag}`);
+      await expect(change(page, 'job_title')).toBeVisible();
+      await expect(change(page, 'lead_status')).toHaveCount(0);
+      await search.fill('');
+      await expect(change(page, 'lead_status')).toBeVisible();
 
       const filter = panel(page).getByTestId('timeline-filter');
       await filter.click();
