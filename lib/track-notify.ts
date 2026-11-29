@@ -20,7 +20,7 @@
 import { ownerSpaceSql } from './workspace';
 import { getDb } from './db';
 import { trackVisibleExpr } from './track-access';
-import { escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { escapeHtml, renderBrandedHtml, sendEmail, emailContentKey, type SendEmailResult } from './email';
 import { createNotification } from './notifications';
 import { visibleNotifications, type LinesAccessCache } from './notification-access';
 import { siteUrl } from './board-urls';
@@ -304,10 +304,36 @@ export async function sendImmediateTrackEmails(opts: { now?: Date; limit?: numbe
     const { items, total } = await mailItems(u.user_id, where, args, IMMEDIATE_MAX_ITEMS);
     if (items.length === 0) continue;
     const mail = buildTrackEmail(items, mailLocale(u.locale), 'immediate', total, await desktopNoteFor(u.user_id, mailLocale(u.locale)));
-    const res = await sendEmail({ to: u.email, ...mail }).catch(() => null);
-    if (res?.ok) sent++;
+    const res = await sendEmail({
+      to: u.email,
+      ...mail,
+      // El mismo email reintentado (tras un corte por tiempo) no sale dos veces: la clave es de desde dónde cuenta y
+      // de lo que dice (el fin de la ventana avanza en cada intento).
+      idempotencyKey: emailContentKey('track-notify', [u.user_id, u.cursor_at ?? ''], { to: u.email, ...mail }),
+    });
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    // Si se puede reintentar, el cursor vuelve atrás y el próximo minuto lo intenta de nuevo.
+    if (res.retryable) {
+      await db.prepare('UPDATE track_notify_prefs SET cursor_at = ? WHERE user_id = ? AND cursor_at = ?').run(u.cursor_at, u.user_id, cutoff);
+    }
+    // Resend sin contestar: los demás esperan al próximo minuto (cada intento esperaría hasta el corte).
+    if (await pauseAfterFailure(res)) break;
   }
   return sent;
+}
+
+/**
+ * Después de un envío que falló: con Resend sin contestar (o sin red), true (el resto de la tanda espera al próximo
+ * tick: cada intento esperaría hasta el corte); con el límite de Resend (429), espera lo que pide (hasta 3 s) y
+ * sigue con los demás.
+ */
+async function pauseAfterFailure(res: SendEmailResult): Promise<boolean> {
+  if (res.code === 'timeout' || res.code === 'network') return true;
+  if (res.code === 'rate_limited') await new Promise((r) => setTimeout(r, Math.min(Math.max(res.retryAfter ?? 1, 0.5), 3) * 1000));
+  return false;
 }
 
 interface DigestCandidate {
@@ -374,8 +400,22 @@ export async function sendTrackDigests(opts: { now?: Date; limit?: number } = {}
     await db.prepare('UPDATE track_notify_prefs SET cursor_at = ? WHERE user_id = ?').run(nowTs, c.user_id);
     if (items.length === 0) continue;
     const mail = buildTrackEmail(items, mailLocale(c.locale), 'digest', total, await desktopNoteFor(c.user_id, mailLocale(c.locale)));
-    const res = await sendEmail({ to: c.email, ...mail }).catch(() => null);
-    if (res?.ok) sent++;
+    const res = await sendEmail({
+      to: c.email,
+      ...mail,
+      idempotencyKey: emailContentKey('track-digest', [c.user_id, day], { to: c.email, ...mail }),
+    });
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    // Si se puede reintentar, el día y el cursor vuelven atrás: el próximo tick de la mañana lo intenta de nuevo.
+    if (res.retryable) {
+      await db
+        .prepare('UPDATE track_notify_prefs SET digest_day = ?, cursor_at = ? WHERE user_id = ? AND digest_day = ? AND cursor_at = ?')
+        .run(c.digest_day, c.cursor_at, c.user_id, day, nowTs);
+    }
+    if (await pauseAfterFailure(res)) break;
   }
   return sent;
 }

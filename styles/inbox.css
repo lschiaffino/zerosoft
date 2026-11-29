@@ -302,3 +302,15 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
   .ib-sched > .ib-row .btn { min-height: 0; height: auto; padding: 2px 6px; font-size: 0.75rem; font-weight: 400; color: var(--ink-3, var(--ink-2)); }
   .ib-sched > .ib-row .btn:hover:not(:disabled), .ib-sched > .ib-row .btn:focus-visible { color: var(--ink); background: var(--ui-hover); }
 }
+
+/* Archivos para mandar con un correo: una fila por archivo arriba de los botones del campo; el nombre se corta. */
+.ib-compose-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ib-compose-file { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 300px; min-height: 44px; padding: 1px 1px 1px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); }
+.ib-compose-file.is-failed { border-color: var(--bad-ink); }
+.ib-compose-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.ib-compose-file-meta { flex: none; font-size: 0.6875rem; }
+.ib-compose-file.is-failed .ib-compose-file-meta { color: var(--bad-ink); }
+.ib-compose-file-remove { flex: none; min-width: 40px; min-height: 40px; }
+.ib-compose-attach { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ib-compose-attach .ib-compose-files { margin: 0; width: 100%; }
+.ib-compose-attach-btn, .ib-attach-btn { min-height: 40px; min-width: 40px; }

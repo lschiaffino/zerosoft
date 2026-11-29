@@ -9,7 +9,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
 import { ChatCollabError } from './chat-collab';
-import { escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { emailAccepted, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
 
 export const CAMPAIGN_AUDIENCES = ['all', 'verified'] as const;
 export const CAMPAIGN_MAX_RECIPIENTS = 5000;
@@ -341,8 +341,12 @@ export const RETRY_DELAYS_MS = [120_000, 600_000, 3_600_000, 21_600_000];
 /** Entre un envío y otro: el límite por defecto de Resend es de 2 por segundo. */
 const SEND_GAP_MS = 550;
 
-/** Pura: 429 y 5xx (o sin respuesta del proveedor) se reintentan; lo demás no se va a arreglar solo. */
-export function isRetryableSend(res: { status?: number; error?: string }): boolean {
+/**
+ * Pura: 429 y 5xx (o sin respuesta del proveedor, o un corte por tiempo) se reintentan, y también un 409 de un envío
+ * con la misma clave que Resend todavía procesa; lo demás no se va a arreglar solo.
+ */
+export function isRetryableSend(res: { status?: number; error?: string; retryable?: boolean }): boolean {
+  if (res.retryable !== undefined) return res.retryable;
   if (res.status === undefined) return true;
   return res.status === 429 || res.status >= 500;
 }
@@ -442,8 +446,9 @@ export async function processChatCampaigns(opts: { limit?: number; origin?: stri
       headers: { 'List-Unsubscribe': `<${link}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       // Misma clave en cada reintento: si se perdió la respuesta, Resend no lo manda de nuevo.
       idempotencyKey: `chat-campaign/${r.campaign_id}/${r.visitor_id}`,
-    }).catch((): { ok: false; status?: number; retryAfter?: number } => ({ ok: false }));
-    if (res.ok) {
+    }).catch((): SendEmailResult => ({ ok: false }));
+    // Salió, o ya lo tenía Resend (un intento anterior con esta misma clave llegó, aunque se cortara la respuesta).
+    if (emailAccepted(res)) {
       await db.prepare("UPDATE chat_campaign_recipients SET status = 'sent', sent_at = ? WHERE campaign_id = ? AND visitor_id = ?").run(new Date().toISOString(), r.campaign_id, r.visitor_id);
       sent += 1;
     } else if (isRetryableSend(res) && Number(r.attempts) < RETRY_DELAYS_MS.length) {

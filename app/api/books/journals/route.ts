@@ -21,10 +21,10 @@ export async function GET(req: NextRequest) {
   });
 }
 
-/** POST { date, memo, lines: [{ accountId, debit, credit, description }] }: asiento manual (tiene que balancear). */
+/** POST { date, memo, reverseOn?, lines: [{ accountId, debit, credit, description }] }: asiento manual (tiene que balancear). */
 export async function POST(req: NextRequest) {
   return handle(async ({ actor }) => {
     const b = await readJson(req);
-    return { journal: await createManualJournal(actor, { date: String(b.date ?? ''), memo: b.memo ? String(b.memo) : '', lines: Array.isArray(b.lines) ? (b.lines as JournalLineInput[]) : [] }) };
+    return { journal: await createManualJournal(actor, { date: String(b.date ?? ''), memo: b.memo ? String(b.memo) : '', reverseOn: b.reverseOn ? String(b.reverseOn) : null, lines: Array.isArray(b.lines) ? (b.lines as JournalLineInput[]) : [] }) };
   }, 201);
 }
