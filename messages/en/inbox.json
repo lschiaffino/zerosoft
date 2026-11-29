@@ -184,6 +184,7 @@
     "storage_unavailable": "This server has nowhere to store files.",
     "upload_failed": "The file could not be uploaded. Try again.",
     "invalid_file": "That file is not an inbox-zero export.",
+    "media_reattach": "This file was attached with an older version and can't be sent. Attach it again.",
     "media_unavailable": "This file is no longer available on WhatsApp.",
     "group_failed": "WhatsApp could not create the group. Try again in a moment.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
