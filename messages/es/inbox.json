@@ -31,6 +31,8 @@
     "cancel": "Cancelar"
   },
   "composer": {
+    "formatting": "Formato",
+    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" },
     "snippets": "Snippets",
     "label": "Mensaje",
     "labelEmail": "Respuesta",
@@ -44,7 +46,7 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘J ayudame a escribir · ; snippets · / comandos",
     "attach": "Adjuntar archivos",
     "attachments": "Archivos para mandar",
     "attachmentUploading": "Subiendo…",
@@ -438,6 +440,12 @@
       "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo."
     },
     "gmail": {
+      "signature": "Firma",
+      "signaturePlaceholder": "Ana Pérez\nVentas, Empresa de Ejemplo",
+      "signatureHelp": "Se agrega al final de cada respuesta y correo nuevo de esta cuenta. Andan **negrita**, *cursiva* y [texto](https://link).",
+      "signatureSave": "Guardar firma",
+      "signatureSaving": "Guardando…",
+      "signatureSaved": "Firma guardada",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",
