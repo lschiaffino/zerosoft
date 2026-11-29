@@ -108,6 +108,8 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
 
   const allowed = CRM_UPDATE_FIELDS[entity] as readonly string[];
   const patch: Record<string, unknown> = {};
+  // Campos que llegaron vacíos y se dejan como están (la prioridad de un deal nunca queda vacía).
+  const kept: string[] = [];
   let custom: Record<string, unknown> | null = null;
   for (const f of Array.isArray(cfg.fields) ? (cfg.fields as Array<{ key?: string; value?: unknown }>) : []) {
     const rawKey = String(f?.key ?? '').trim();
@@ -147,6 +149,9 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     } else if (key === 'email') {
       if (str && !EMAIL_RE.test(str)) throw new StepError('invalid_email');
       patch[key] = str.toLowerCase();
+    } else if (key === 'priority' && !str) {
+      // Un deal siempre tiene prioridad: vacía (p. ej. una variable sin valor) la deja como está.
+      kept.push(key);
     } else if (key === 'lifecycleStage' || key === 'leadStatus' || key === 'priority' || key === 'dealType' || key === 'source') {
       // Propiedades con opciones: la del workspace por clave o nombre ("Customer", "Urgent"…).
       const { resolveOptionInput } = await import('./crm-property-options');
@@ -158,7 +163,7 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
   if (custom) patch.custom = custom;
 
   const stage = entity === 'deal' ? text(cfg, 'stage', tctx) : '';
-  if (Object.keys(patch).length === 0 && !stage) throw new StepError('missing_fields');
+  if (Object.keys(patch).length === 0 && !stage && !kept.length) throw new StepError('missing_fields');
 
   const crm = await import('./crm');
   if (Object.keys(patch).length > 0) {
@@ -185,6 +190,7 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     entity,
     id,
     changed: [...Object.keys(patch), ...(stage ? ['stage'] : [])],
+    ...(kept.length ? { unchanged: kept } : {}),
     ...(stageName ? { stage: stageName } : {}),
     record: recordOutput(updated),
   };

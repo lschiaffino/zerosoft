@@ -2200,6 +2200,8 @@ export async function updateDeal(
   const setIds = data.contactIds ? await ownedContactIds(userId, data.contactIds, db) : undefined;
   const addIds = await ownedContactIds(userId, data.addContactIds ?? [], db);
   const patch: Record<string, unknown> = { ...data };
+  // Un deal siempre tiene prioridad: una vacía (automatizaciones, flujos, syncs) no la borra.
+  if (typeof patch.priority === 'string' && !patch.priority.trim()) delete patch.priority;
   if (typeof patch.currency === 'string') patch.currency = patch.currency.toUpperCase();
   if (data.amountOverride !== undefined) patch.amountOverride = data.amountOverride ? 1 : 0;
   // Editar el amount a mano en un deal con line items lo fija (override).
