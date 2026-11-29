@@ -153,7 +153,7 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
         if (deal.deal_type) rows.push({ key: k, label: label(k), value: crmOpts.label('dealType', deal.deal_type) });
         break;
       case 'source':
-        if (deal.source) rows.push({ key: k, label: label(k), value: t.has(`enums.source.${deal.source}`) ? t(`enums.source.${deal.source}`) : deal.source });
+        if (deal.source) rows.push({ key: k, label: label(k), value: crmOpts.label('source', deal.source) });
         break;
       case 'nextStep':
         if (deal.next_step) rows.push({ key: k, label: label(k), value: deal.next_step });

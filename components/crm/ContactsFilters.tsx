@@ -55,7 +55,6 @@ interface ContactsFiltersProps {
   /** Query param `filters` crudo (advanced filter builder); se preserva al navegar. */
   advanced?: string;
   sort: ContactSort;
-  sources: string[];
   owners: Array<{ value: string; label: string }>;
   customFields: CustomFieldOption[];
   /** Params que se conservan al filtrar (vista activa, columnas; lib/crm-views-shared.ts). */
@@ -89,7 +88,6 @@ export default function ContactsFilters({
   custom,
   advanced,
   sort,
-  sources,
   owners,
   customFields,
   keep = {},
@@ -249,9 +247,9 @@ export default function ContactsFilters({
         data-testid="contacts-source-filter"
       >
         <option value="">{t('contacts.filterSource')}</option>
-        {sources.map((v) => (
-          <option key={v} value={v}>
-            {t(`enums.source.${v}`)}
+        {crmOpts.all('source').map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
           </option>
         ))}
       </select>
@@ -393,9 +391,9 @@ export default function ContactsFilters({
               onChange={(e) => go({ source: e.target.value || undefined })}
             >
               <option value="">{t('common.all')}</option>
-              {sources.map((v) => (
-                <option key={v} value={v}>
-                  {t(`enums.source.${v}`)}
+              {crmOpts.all('source').map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
                 </option>
               ))}
             </select>

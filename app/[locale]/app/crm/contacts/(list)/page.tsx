@@ -1,6 +1,5 @@
 import { listSequences } from '@/lib/crm-sequences';
 import { fieldAccessFor, redactRow, scoreSqlRules, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { listsForViewer } from '@/lib/crm-list-access';
@@ -10,7 +9,6 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import {
   ACTIVITY_DATE_SORTS,
-  SOURCES,
   listCompanies,
   listContacts,
   parseCustom,
@@ -42,6 +40,7 @@ import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,7 +88,8 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
   for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP]) p?.catch(() => {});
   const scope = await scopeP;
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   const crmOpts = await optionHelpersFor(user.id, t);
 
   // Permisos por campo: sin los ocultos; los de solo lectura no se editan en masa.
@@ -145,7 +145,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
     companies,
     lifecycles: crmOpts.all('lifecycle'),
     leadStatuses: crmOpts.all('leadStatus'),
-    sources: SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+    sources: crmOpts.all('source'),
     scores: [
       { key: 'score', label: primaryScore?.name ?? t('scoring.column') },
       // Los otros scores por puntos y cada score con umbrales por tramo (Hot, Warm…).
@@ -254,7 +254,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
       key: 'source',
       label: t('contacts.form.source'),
       type: 'select',
-      options: SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+      options: crmOpts.choices('source'),
     },
     { key: 'companyId', label: t('contacts.form.company'), type: 'select', options: companies, nullable: true },
     { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text' },
@@ -362,7 +362,6 @@ export default async function ContactsPage(props: ContactsPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
-        sources={[...SOURCES]}
         owners={owners}
         customFields={customFields}
         keep={keep}
@@ -403,7 +402,6 @@ export default async function ContactsPage(props: ContactsPageProps) {
           <ContactsTable
             rows={tableRows}
             customColumns={customColumns(customFieldDefs)}
-            sources={[...SOURCES]}
             sort={sort}
             companies={companies}
             locale={locale}

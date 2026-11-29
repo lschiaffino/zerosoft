@@ -1,4 +1,3 @@
-import { getTranslations } from 'next-intl/server';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
@@ -61,6 +60,7 @@ import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
 import { parseDbUtc } from '@/lib/utils';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -79,7 +79,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const optionSetsP = listOptionSets(user.id);
   optionSetsP.catch(() => {});
   const scope = await sessionScope(user);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   // Una archivada que el deal ya tiene se conserva en su selector.
   const crmOpts = optionHelpersWith(await optionSetsP, t);
 
@@ -192,7 +193,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   };
   const historyValues: Record<string, Record<string, string>> = {
     priority: crmOpts.labelMap('priority'),
-    source: Object.fromEntries(SOURCES.map((v) => [v, t(`enums.source.${v}`)])),
+    source: crmOpts.labelMap('source'),
     deal_type: crmOpts.labelMap('dealType'),
     forecast_category: Object.fromEntries(
       ['pipeline', 'best_case', 'commit', 'omit'].map((v) => [v, t(`forecast.category.${v}`)]).concat([['', t('forecast.category.auto', { category: t('forecast.byStage') })]]),
@@ -216,6 +217,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     // Un tipo archivado no viaja a la copia.
     crmOpts.choices('dealType').map((o) => o.value),
     crmOpts.choices('priority').map((o) => o.value),
+    [...crmOpts.choices('source').map((o) => o.value), ...SOURCES],
   );
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
@@ -424,7 +426,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       // La API no acepta source vacío: solo se muestra '—' si ya está vacío (no-op).
       options: [
         ...(deal.source === '' ? [{ value: '', label: '—' }] : []),
-        ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+        ...crmOpts.choices('source', deal.source || null),
       ],
     },
     { key: 'description', label: t('deals.form.description'), type: 'text', value: deal.description },

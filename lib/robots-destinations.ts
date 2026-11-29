@@ -172,7 +172,8 @@ async function sendToCrm(
         updated += 1;
       } else {
         try {
-          await crm.createContact(workspaceId, { ...data, email, source: `robot:${robot.name}`.slice(0, 100) });
+          // Origen: 'other' (uno de fábrica); el robot queda en el historial de su corrida.
+          await crm.createContact(workspaceId, { ...data, email, source: 'other' });
           created += 1;
         } catch (err) {
           // Otra corrida creó el mismo email mientras tanto: no se duplica.

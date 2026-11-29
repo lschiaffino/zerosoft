@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { SOURCES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
 
@@ -198,11 +197,8 @@ export default function StageRequirementsDialog({
         );
       case 'priority':
       case 'source': {
-        // Prioridad: las opciones activas del workspace (Ajustes › Datos).
-        const list =
-          f.type === 'priority'
-            ? crmOpts.choices('priority')
-            : SOURCES.map((o) => ({ value: o as string, label: t(`enums.source.${o}` as 'enums.source.organic') }));
+        // Prioridad y origen: las opciones activas del workspace (Ajustes › Datos).
+        const list = crmOpts.choices(f.type);
         return (
           <select id={id} className="select" value={str} onChange={(e) => set(f.key, e.target.value)}>
             <option value="">—</option>

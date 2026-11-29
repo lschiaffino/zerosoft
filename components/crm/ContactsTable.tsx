@@ -62,7 +62,6 @@ interface ContactsTableProps {
   rows: ContactRow[];
   /** Columnas de custom fields (ocultas por defecto). */
   customColumns?: CustomColumn[];
-  sources: string[];
   sort: string;
   companies?: Option[];
   locale: string;
@@ -87,7 +86,6 @@ interface ContactsTableProps {
 /** Tabla de contactos con selección múltiple, bulk bar, selector de columnas, edición inline y preview. */
 export default function ContactsTable({
   rows,
-  sources,
   sort,
   companies = [],
   locale,
@@ -154,8 +152,6 @@ export default function ContactsTable({
     setBulkNotice(null);
   }
 
-  const sourceOpts = sources.map((v) => ({ value: v, label: t(`enums.source.${v}`) }));
-
   // Encabezados con el menú de columna (ordenar, mover, quitar), como en HubSpot.
   const H = (id: string, label: string, opts: { asc?: string; desc?: string; className?: string; card?: string } = {}) => (
     <HeaderCell id={id} label={label} sort={sort} {...opts} />
@@ -170,7 +166,7 @@ export default function ContactsTable({
     source: H('source', t('contacts.table.source')),
     score: H('score', t('scoring.column'), { asc: 'score_asc', desc: 'score', className: 'num' }),
     tags: H('tags', t('tags.column')),
-    owner: H('owner', t('filters.field.owner'), { asc: 'owner', desc: 'owner_desc' }),
+    owner: H('owner', t('contacts.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     created: H('created', t('contacts.table.created'), { asc: 'oldest', desc: 'newest', className: 'num cell-date' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
@@ -282,7 +278,7 @@ export default function ContactsTable({
               field="source"
               value={row.source}
               type="select"
-              options={sourceOpts}
+              options={crmOpts.choices('source', row.source || null)}
               className="muted"
             />
           </td>

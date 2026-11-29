@@ -224,9 +224,15 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
     if (!def) return null;
     switch (def.input) {
       case 'select': {
-        // Lifecycle, lead status, deal type y prioridad: las opciones activas del workspace (Ajustes › Datos › Opciones).
+        // Lifecycle, lead status, deal type, prioridad y origen: las opciones activas del workspace (Ajustes › Datos › Opciones).
         const optionProp =
-          def.enumKey === 'lifecycle' || def.enumKey === 'leadStatus' || def.enumKey === 'dealType' || def.enumKey === 'priority' ? def.enumKey : null;
+          def.enumKey === 'lifecycle' ||
+          def.enumKey === 'leadStatus' ||
+          def.enumKey === 'dealType' ||
+          def.enumKey === 'priority' ||
+          def.enumKey === 'source'
+            ? def.enumKey
+            : null;
         return wrap(
           select(
             optionProp

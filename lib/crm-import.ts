@@ -15,12 +15,12 @@
  */
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
-import { isAllowedOption, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
+import { isAllowedOption, isBuiltinValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
-import { DEAL_TYPES, SOURCES, type DealType } from './crm-constants';
+import { DEAL_TYPES, type DealType } from './crm-constants';
 import {
   createCompany,
   createContact,
@@ -99,6 +99,20 @@ function rowDealType(sets: OptionSets, raw: string | undefined, rowNo: number, e
   const hit = matchOption(sets.dealType, v) ?? importDealType(v) ?? null;
   if (hit && isAllowedOption(sets.dealType, hit)) return hit;
   errors.push(`Row ${rowNo}: deal type "${v.slice(0, 60)}" is not an active option, left out`);
+  return undefined;
+}
+
+/**
+ * Origen de una fila → una opción del workspace: por clave o nombre y, si no,
+ * el mapeo de otros CRMs ("Organic search" → organic). Uno de fábrica vale
+ * siempre; uno propio tiene que estar activo. Si no, queda afuera con un aviso.
+ */
+function rowSource(sets: OptionSets, raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
+  const v = (raw ?? '').trim();
+  if (!v) return undefined;
+  const hit = matchOption(sets.source, v) ?? matchOption(sets.source, normalizeImportValue('source', v));
+  if (hit && (isBuiltinValue('source', hit) || isAllowedOption(sets.source, hit))) return hit;
+  errors.push(`Row ${rowNo}: source "${v.slice(0, 60)}" is not an active option, left out`);
   return undefined;
 }
 
@@ -580,6 +594,7 @@ export async function importContacts(
       const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       row.leadStatus = rowOption(optionSets, 'leadStatus', row.leadStatus, rowNo, result.errors);
+      row.source = rowSource(optionSets, row.source, rowNo, result.errors);
       // Valor único repetido: la fila se saltea antes de crear su empresa.
       const taken = await catchUnique(assertUniqueCustom(userId, 'contacts', existing?.id ?? null, customVals, {}, tdb));
       if (taken instanceof CrmUniqueValueError) {
@@ -778,7 +793,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       const closeDate = parseImportDate(raw.closeDate);
       if (raw.closeDate && !closeDate) result.errors.push(`Row ${rowNo}: invalid close date "${raw.closeDate}", skipped`);
       const priority = rowPriority(optionSets, raw.priority, rowNo, result.errors);
-      const source = raw.source ? normalizeImportValue('source', raw.source) : undefined;
+      const source = rowSource(optionSets, raw.source, rowNo, result.errors);
       const dealType = rowDealType(optionSets, raw.dealType, rowNo, result.errors);
       const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
       const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
@@ -847,7 +862,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         ...(currency ? { currency } : {}),
         ...(closeDate ? { closeDate } : {}),
         ...(priority ? { priority } : {}),
-        ...(source && (SOURCES as readonly string[]).includes(source) ? { source } : {}),
+        ...(source ? { source } : {}),
         ...(raw.description ? { description: raw.description } : {}),
         ...(dealType ? { dealType } : {}),
         ...(raw.nextStep?.trim() ? { nextStep: raw.nextStep.trim().slice(0, 500) } : {}),

@@ -400,6 +400,7 @@ async function crmContactNode(ws: string, cfg: Record<string, unknown>, tctx: Re
   if (!email && !firstName && !lastName) throw new StepError('missing_contact');
   const phone = renderString(cfg.phone ?? '', tctx).trim();
   const { createContact, updateContact } = await import('./crm');
+  const { resolveOptionInput } = await import('./crm-property-options');
   const { catchEmailTaken, ContactEmailTakenError, findContactByEmail } = await import('./crm-contact-email');
   // El email es la identidad del contacto: si ya existe se usa ese y solo se
   // completa lo que tenía vacío (nunca se pisa ni se duplica).
@@ -411,7 +412,8 @@ async function crmContactNode(ws: string, cfg: Record<string, unknown>, tctx: Re
         firstName,
         lastName,
         phone,
-        source: renderString(cfg.source ?? 'flow', tctx).trim() || 'flow',
+        // Origen: una opción del workspace por clave o nombre; si no es ninguna, 'other' (nunca falla por esto).
+        source: await resolveOptionInput(ws, 'source', renderString(cfg.source ?? 'flow', tctx).trim() || 'other'),
       }),
     );
     if (!(c instanceof ContactEmailTakenError)) {

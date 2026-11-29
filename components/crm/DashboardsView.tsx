@@ -12,7 +12,7 @@ import CrmIcon from './CrmIcon';
 import ReportChart, { useReportFormat } from './ReportChart';
 import DashChart, { ChartTable, type ChartText } from './dash/DashChart';
 import { bucketLabel, bucketsSpanYears } from '@/lib/crm-buckets';
-import { SOURCES, ACTIVITY_TYPES } from '@/lib/crm-constants';
+import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import { toCsv, type ReportAggregateResult, type ReportViz } from '@/lib/crm-report-builder';
 import type { DashboardView } from '@/lib/crm-dashboards';
@@ -220,7 +220,7 @@ export default function DashboardsView({
   const enumLabel = useCallback(
     (kind: string | null, key: string, label: string | null, withYear = false): string => {
       if (kind === 'bucket') return bucketLabel(key, locale, withYear);
-      if (kind === 'source') return (SOURCES as readonly string[]).includes(key) ? t(`enums.source.${key}`) : key;
+      if (kind === 'source') return crmOpts.label('source', key) || key;
       if (kind === 'lifecycle') return crmOpts.label('lifecycle', key) || key;
       if (kind === 'forecastCategory') return ['closed_won', 'commit', 'best_case', 'pipeline'].includes(key) ? t(`dash.forecastCat.${key}`) : key;
       if (kind === 'activityType') return (ACTIVITY_TYPES as readonly string[]).includes(key) ? t(`enums.activityType.${key}`) : key;
