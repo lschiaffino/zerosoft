@@ -28,7 +28,7 @@ describe('Lines en el MCP: esquemas de las escrituras más usadas', () => {
       const op = OPERATIONS.find((o) => o.method === method && o.path === url);
       expect(op, key).toBeTruthy();
       expect(op!.quality, key).toBe('real');
-      const body = (op!.inputSchema as { properties: { body: Schema } }).properties.body;
+      const body = (op!.inputSchema as unknown as { properties: { body: Schema } }).properties.body;
       expect(body, key).toEqual(hand.body);
       // Nada de lo que la derivación juntaba de más (métodos de string, campos de tipos internos).
       for (const junk of ['toLowerCase', 'slice', 'includes', 'map', 'authorKind', 'forward', 'voter']) expect(Object.keys(body.properties ?? {}), key).not.toContain(junk);
