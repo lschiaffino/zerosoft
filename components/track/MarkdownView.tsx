@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
+import { hydrateMarkdownMermaid } from '../mermaid';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph } from './issueRefs';
 
 export interface MarkdownLabels {
@@ -46,6 +48,16 @@ export function MarkdownView({
   const html = useMemo(() => renderTrackMarkdown(source, { interactive }), [source, interactive]);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const tm = useTranslations('common.mermaid');
+  const mermaidAlt = tm('alt');
+  const mermaidError = tm('error');
+
+  // Bloques ```mermaid: el diagrama arriba del código (dibujado en el cliente, como imagen).
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !html.includes('track-mermaid')) return;
+    return hydrateMarkdownMermaid(root, { alt: mermaidAlt, error: mermaidError });
+  }, [html, mermaidAlt, mermaidError]);
 
   // Completa las referencias ya resueltas que haya en el DOM. Se vuelve a
   // consultar el DOM en cada pasada: React puede reemplazar el HTML (p. ej. al

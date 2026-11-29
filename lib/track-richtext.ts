@@ -150,6 +150,10 @@ function name(n: RtNode): string {
 function attr(n: RtNode, key: string): string | null {
   return n.getAttribute ? n.getAttribute(key) : null;
 }
+/** Lo que el editor agrega y no es contenido (la vista de un diagrama Mermaid): no se guarda. */
+function skipped(n: RtNode): boolean {
+  return attr(n, 'data-rt-skip') !== null;
+}
 function isBlock(n: RtNode): boolean {
   return n.nodeType === 1 && BLOCKS.has(name(n));
 }
@@ -207,7 +211,7 @@ function inlineNode(n: RtNode): string {
   if (n.nodeType === 3) return escapeInline(cleanText(n.textContent ?? ''));
   if (n.nodeType !== 1) return '';
   const tag = name(n);
-  if (SKIP.has(tag)) return '';
+  if (SKIP.has(tag) || skipped(n)) return '';
   const md = attr(n, 'data-md');
   if (md !== null) return md;
   switch (tag) {
@@ -269,7 +273,7 @@ function blocks(parent: RtNode): string[] {
     inline = [];
   };
   for (const n of kids(parent)) {
-    if (n.nodeType === 1 && SKIP.has(name(n))) continue;
+    if (n.nodeType === 1 && (SKIP.has(name(n)) || skipped(n))) continue;
     if (isBlock(n)) {
       flush();
       const b = block(n);

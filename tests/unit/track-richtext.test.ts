@@ -58,6 +58,17 @@ function parse(html: string): RtNode {
 }
 const roundTrip = (md: string) => nodesToMarkdown(parse(renderEditorHtml(md)));
 
+describe('vista de diagramas Mermaid en el editor', () => {
+  it('lo marcado con data-rt-skip (la vista del diagrama) no se guarda', () => {
+    const html = `${renderEditorHtml('```mermaid\ngraph TD; A-->B\n```\n\nDespués')}`.replace(
+      '</pre>',
+      '</pre><div class="rt-mermaid-preview" contenteditable="false" data-rt-skip=""><img src="data:image/svg+xml,x" alt="Diagram"></div>',
+    );
+    expect(nodesToMarkdown(parse(html))).toBe('```mermaid\ngraph TD; A-->B\n```\n\nDespués');
+    expect(roundTrip('```mermaid\ngraph TD; A-->B\n```')).toBe('```mermaid\ngraph TD; A-->B\n```');
+  });
+});
+
 describe('track-richtext: markdown ↔ editor', () => {
   it('conserva el markdown de siempre al pasar por el editor', () => {
     const cases = [

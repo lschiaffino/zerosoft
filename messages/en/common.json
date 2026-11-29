@@ -1,4 +1,8 @@
 {
+  "mermaid": {
+    "alt": "Diagram",
+    "error": "This diagram could not be drawn. Check its syntax."
+  },
   "meta": {
     "tagline": "Twenty-one open-source apps for your team.",
     "description": "Open-source business apps: CRM, support chat, AI agents, automations, docs and more. Run them on your server for $0 or use zerosoft Cloud.",

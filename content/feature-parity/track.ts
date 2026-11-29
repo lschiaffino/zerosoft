@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-11-28',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -658,8 +658,8 @@ const parity: ProductParity = {
       id: 'editor-diagrams-callouts',
       area: 'issues',
       label: { en: 'Mermaid diagrams and callouts in the editor', es: 'Diagramas Mermaid y callouts en el editor', pt: 'Diagramas Mermaid e callouts no editor' },
-      detail: { en: 'Callouts (note, tip, important, warning, caution) and collapsible blocks; no Mermaid diagrams', es: 'Callouts (nota, tip, importante, advertencia, cuidado) y bloques colapsables; sin diagramas Mermaid', pt: 'Callouts (nota, dica, importante, aviso, cuidado) e blocos recolhíveis; sem diagramas Mermaid' },
-      status: 'partial',
+      detail: { en: 'Callouts (note, tip, important, warning, caution) and collapsible blocks; ```mermaid code blocks drawn as diagrams in issue and project descriptions (below the code while editing), comments and updates, drawn in the browser as a sandboxed image', es: 'Callouts (nota, tip, importante, advertencia, cuidado) y bloques colapsables; los bloques ```mermaid se dibujan como diagramas en descripciones de issues y projects (debajo del código al editar), comentarios y updates, en el navegador como una imagen aislada', pt: 'Callouts (nota, dica, importante, aviso, cuidado) e blocos recolhíveis; os blocos ```mermaid viram diagramas em descrições de issues e projects (abaixo do código ao editar), comentários e updates, desenhados no navegador como uma imagem isolada' },
+      status: 'have',
       competitorHas: true,
     },
     {

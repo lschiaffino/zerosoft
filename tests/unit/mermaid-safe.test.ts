@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { isMermaidLang, MERMAID_MAX, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { renderTrackMarkdown } from '@/lib/track-markdown';
+
+const SVG = (inner: string, attrs = '') =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120.5 80"${attrs}><style>#m .node rect{fill:#eee}</style><g><path marker-end="url(#m_pointEnd)" d="M0 0L10 10"></path><text>A</text></g>${inner}</svg>`;
+
+describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
+  it('reconoce ```mermaid y el "Mermaid" de Docs', () => {
+    expect(isMermaidLang('mermaid')).toBe(true);
+    expect(isMermaidLang('Mermaid')).toBe(true);
+    expect(isMermaidLang(' mermaid title')).toBe(true);
+    expect(isMermaidLang('js')).toBe(false);
+    expect(isMermaidLang(undefined)).toBe(false);
+    expect(MERMAID_MAX).toBeGreaterThan(1000);
+  });
+
+  it('acepta un SVG de diagrama (estilos y marcadores internos) y rechaza scripts, eventos, HTML, links y recursos de afuera', () => {
+    expect(mermaidSvgIsSafe(SVG(''))).toBe(true);
+    for (const bad of [
+      SVG('<script>alert(1)</script>'),
+      SVG('<foreignObject><div>x</div></foreignObject>'),
+      SVG('', ' onload="alert(1)"'),
+      SVG('<g onclick="x()"></g>'),
+      SVG('<a href="https://evil.test"><text>x</text></a>'),
+      SVG('<use xlink:href="https://evil.test/s.svg#x"></use>'),
+      SVG('<image href="https://evil.test/p.png"></image>'),
+      SVG('<style>@import url(https://evil.test/a.css);</style>'),
+      SVG('<rect style="fill:url(https://evil.test/a)"></rect>'),
+      SVG('<text>javascript:alert(1)</text>'),
+      SVG('<iframe src="x"></iframe>'),
+      '<div>not svg</div>',
+      '',
+    ]) {
+      expect(mermaidSvgIsSafe(bad), bad).toBe(false);
+    }
+  });
+
+  it('el tamaño sale del viewBox', () => {
+    expect(svgViewBoxSize(SVG(''))).toEqual({ width: 121, height: 80 });
+    expect(svgViewBoxSize('<svg viewBox="0 0 0 10">')).toBeNull();
+    expect(svgViewBoxSize('<svg>')).toBeNull();
+  });
+
+  it('Markdown: un bloque ```mermaid queda como código escapado dentro de .track-mermaid (el cliente dibuja)', () => {
+    const html = renderTrackMarkdown('```mermaid\ngraph TD; A["<img src=x onerror=alert(1)>"]-->B\n```');
+    expect(html).toContain('<div class="track-mermaid"><pre class="track-code">');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(html).not.toMatch(/<img/);
+    // Otro lenguaje sigue igual (resaltado, sin el contenedor).
+    expect(renderTrackMarkdown('```js\nconst a = 1\n```')).not.toContain('track-mermaid');
+  });
+});

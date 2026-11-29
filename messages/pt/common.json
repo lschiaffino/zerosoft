@@ -1,4 +1,8 @@
 {
+  "mermaid": {
+    "alt": "Diagrama",
+    "error": "Não foi possível desenhar este diagrama. Confira a sintaxe."
+  },
   "meta": {
     "tagline": "Vinte e um apps open source para o seu time.",
     "description": "Apps open source para empresas: CRM, chat de suporte, agentes de IA, automações, docs e mais. Rode no seu servidor por $0 ou use a zerosoft Cloud.",

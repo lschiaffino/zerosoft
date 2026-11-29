@@ -2,6 +2,8 @@
 
 import { memo, useContext, forwardRef, useLayoutEffect, useMemo, useRef } from 'react';
 import { DocsTodoAccessory } from './DocsTodoAccessory';
+import MermaidDiagram from '../MermaidDiagram';
+import { isMermaidLang } from '@/lib/mermaid-safe';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import type { DocsBlock, DocsBlockType, DocsButtonConfig } from '@/lib/docs-types';
@@ -523,6 +525,10 @@ const DocsBlockEditor = forwardRef<HTMLDivElement, DocsBlockEditorProps>(
           onFocus={() => onFocus(index)}
           onClick={onLinkClick}
         />
+        {/* Código en Mermaid: el diagrama debajo, cuando se deja de escribir. */}
+        {block.type === 'code' && isMermaidLang(block.language) && (
+          <MermaidDiagram html={block.content} delay={600} className="docs-mermaid" />
+        )}
         {isCheck && <TodoAccessorySlot block={block} />}
       </div>
     );

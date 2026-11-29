@@ -419,3 +419,42 @@ body:has(.cal-hide-powered) .powered-by {
 .powered-by a:hover {
   color: var(--ink);
 }
+
+/* Diagramas Mermaid (Track y Docs, components/mermaid.ts): el SVG va como imagen. */
+.zs-mermaid {
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  overflow-x: auto;
+  text-align: center;
+}
+.zs-mermaid-img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+.zs-mermaid-error {
+  margin: 4px 0 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+/* Dibujado: en la vista se ve el diagrama; el código, solo si no se pudo dibujar. */
+.track-mermaid[data-mermaid='ok'] > pre,
+.dbv-mermaid-block:has(> .zs-mermaid) > pre {
+  display: none;
+}
+/* En el editor de Track, debajo del bloque de código (no se edita). */
+.rt-mermaid-preview {
+  user-select: none;
+}
+.rt-mermaid-preview:has(img) {
+  margin: 4px 0 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  overflow-x: auto;
+  text-align: center;
+}
