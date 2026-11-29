@@ -159,7 +159,11 @@ export async function updateInternalSettings(ws: string, patch: Partial<Internal
  * `sql`: condición sobre `groups_numbers zn` (null = todas); `sig`: lo que cambia si cambia lo que ve (para la
  * versión). null = ninguna libreta.
  */
-async function linesBookFor(ws: string, inboxOwner: string | undefined): Promise<{ sql: { sql: string; args: string[] } | null; sig: string } | null> {
+async function linesBookFor(
+  ws: string,
+  inboxOwner: string | undefined,
+  opts: { withSig?: boolean } = {},
+): Promise<{ sql: { sql: string; args: string[] } | null; sig: string } | null> {
   if (!inboxOwner || inboxOwner === ws) return { sql: null, sig: 'all' };
   const { personCanUseApp } = await import('./workspace-apps');
   const access = await personCanUseApp(ws, inboxOwner, 'groups');
@@ -169,6 +173,8 @@ async function linesBookFor(ws: string, inboxOwner: string | undefined): Promise
   if (viewer.restricted) return null;
   const sql = numberAccessSql(viewer, 'zn');
   if (!sql) return { sql: null, sig: 'all' };
+  // La lista de líneas que ve solo hace falta para la versión.
+  if (!opts.withSig) return { sql, sig: '' };
   const seen = (await getDb()
     .prepare(`SELECT zn.id FROM groups_numbers zn WHERE zn.user_id = ? AND ${sql.sql} ORDER BY zn.id`)
     .all(ws, ...sql.args)) as Array<{ id: string }>;
@@ -191,7 +197,7 @@ export async function internalVersion(ws: string, opts: { inboxOwner?: string } 
     )
     .get(ws, ws, ws, opts.inboxOwner ?? '')) as { s: string | null; n: string | null; l: string | null; i: string | null } | undefined;
   // Las libretas de las líneas que esa persona ve (linesBookFor): solo importan si alguna aprendió un lid.
-  const book = opts.inboxOwner && row?.l ? await linesBookFor(ws, opts.inboxOwner) : null;
+  const book = opts.inboxOwner && row?.l ? await linesBookFor(ws, opts.inboxOwner, { withSig: true }) : null;
   const bookSig = opts.inboxOwner && row?.l ? (book ? book.sig : 'none') : '';
   return createHash('sha256')
     .update(`${ws}|${row?.s ?? ''}|${row?.n ?? ''}|${row?.l ?? ''}|${row?.i ?? ''}|${bookSig}`)
@@ -218,7 +224,8 @@ export interface InternalSet {
   domains: string[];
   /**
    * Lids de WhatsApp de alguien interno: el par lid ↔ teléfono de la libreta (wa_contacts, lib/wa-dedupe.ts) de las
-   * líneas del workspace y, con `inboxOwner`, de las cuentas de Inbox de esa persona.
+   * líneas del workspace (con `inboxOwner`, solo de las que esa persona ve) y, con `inboxOwner`, de las cuentas de
+   * Inbox de esa persona.
    */
   lids: Set<string>;
 }
