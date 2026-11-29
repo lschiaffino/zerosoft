@@ -297,10 +297,11 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
             <div className="cf-group" key={en.value}>
               {ENTITIES.length > 1 && <p className="label cf-group-title">{en.label}</p>}
               {rows.map((f) => (
-                // La fila se vuelve a armar si cambia lo que muestra (los campos toman el valor nuevo).
-                <div className="cf-item" key={`${f.id}:${f.label}:${f.options}:${f.group_name ?? ''}:${f.description ?? ''}:${f.is_unique ?? 0}`} data-testid="cf-item" data-field={f.name}>
+                <div className="cf-item" key={f.id} data-testid="cf-item" data-field={f.name}>
                 <div className="cf-row">
                   <input
+                    // Cada campo se vuelve a armar solo si cambia su valor (otro admin, en vivo): el resto conserva el foco.
+                    key={`label:${f.label}`}
                     className="input"
                     type="text"
                     defaultValue={f.label}
@@ -318,6 +319,7 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                   <span className="badge">{t(`settings.types.${f.type}`)}</span>
                   {f.type === 'currency' ? (
                     <select
+                      key={`currency:${f.options}`}
                       className="filter-select"
                       defaultValue={fieldCurrency(f)}
                       aria-label={t('settings.fieldCurrency')}
@@ -331,6 +333,7 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                     </select>
                   ) : WITH_OPTIONS.has(f.type) ? (
                     <input
+                      key={`options:${f.options}`}
                       className="input"
                       type="text"
                       defaultValue={parseOptions(f.options).join(', ')}
@@ -385,6 +388,7 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                   <label className="cf-meta-field">
                     <span className="cf-meta-label">{t('settings.fieldGroup')}</span>
                     <input
+                      key={`group:${f.group_name ?? ''}`}
                       className="input"
                       type="text"
                       defaultValue={f.group_name ?? ''}
@@ -402,6 +406,7 @@ export default function CustomFieldsPanel({ initialFields, entities, canEditUniq
                   <label className="cf-meta-field cf-desc">
                     <span className="cf-meta-label">{t('settings.fieldDescription')}</span>
                     <input
+                      key={`description:${f.description ?? ''}`}
                       className="input"
                       type="text"
                       defaultValue={f.description ?? ''}

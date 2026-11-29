@@ -9,7 +9,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createCustomField, deleteCustomField, updateCustomField } from '@/lib/crm';
-import { MEMBER_SUBJECT, setFieldPermissions } from '@/lib/crm-field-perms';
+import { MEMBER_SUBJECT, sessionFieldViewer, setFieldPermissions } from '@/lib/crm-field-perms';
+import { settingsSignature } from '@/lib/crm-live';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -73,5 +74,36 @@ describe('Ajustes › Datos en vivo: propiedades propias', () => {
     // Otro workspace crea una propiedad: la de este no se mueve.
     await createCustomField(w.stranger.id, { entity: 'contacts', name: 'theirs', label: 'Theirs', type: 'text' });
     expect(await settings()).toBe(afterVisible);
+  });
+
+  it('la firma con la que arma el layout es la misma que da la ruta (owner y member actuando en el workspace)', async () => {
+    const w = await workspaceWithMember('c8-live-seed');
+    const ws = w.owner.id;
+    const secret = await createCustomField(ws, { entity: 'contacts', name: 'secret', label: 'Secret', type: 'text' });
+    await setFieldPermissions(ws, secret.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
+    await createCustomField(ws, { entity: 'deals', name: 'tier', label: 'Tier', type: 'text' });
+    for (const user of [asOwner(w.owner), asMember(w.owner, w.member)]) {
+      session.user = user;
+      expect(await settingsSignature(sessionFieldViewer(user))).toBe(await settings());
+    }
+  });
+
+  it('member: crear o borrar una propiedad oculta para él no le mueve la firma; pasarla a solo lectura sí', async () => {
+    const w = await workspaceWithMember('c8-live-hidden-2');
+    const ws = w.owner.id;
+    session.user = asMember(w.owner, w.member);
+    const base = await settings();
+    const hidden = await createCustomField(ws, { entity: 'contacts', name: 'hidden_one', label: 'Hidden one', type: 'text' });
+    await setFieldPermissions(ws, hidden.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
+    expect(await settings()).toBe(base);
+    // Ahora la ve (solo lectura): la firma se mueve.
+    await setFieldPermissions(ws, hidden.id, [{ subject: MEMBER_SUBJECT, access: 'read' }]);
+    const visible = await settings();
+    expect(visible).not.toBe(base);
+    // Oculta otra vez y borrada: vuelve a la de antes.
+    await setFieldPermissions(ws, hidden.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
+    expect(await settings()).toBe(base);
+    await deleteCustomField(ws, hidden.id);
+    expect(await settings()).toBe(base);
   });
 });

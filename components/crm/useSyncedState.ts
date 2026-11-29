@@ -10,12 +10,15 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
  */
 export function useSyncedState<T>(initial: T): [T, Dispatch<SetStateAction<T>>] {
   const [state, setState] = useState(initial);
-  const seen = useRef(JSON.stringify(initial));
+  // Lo último que mandó el servidor, serializado (se calcula recién cuando cambia la referencia).
+  const seen = useRef<{ ref: T; json: string } | null>(null);
   useEffect(() => {
-    const next = JSON.stringify(initial);
-    if (next === seen.current) return;
-    seen.current = next;
-    setState(initial);
+    if (seen.current?.ref === initial) return;
+    const json = JSON.stringify(initial);
+    const first = seen.current === null;
+    const changed = !first && json !== seen.current!.json;
+    seen.current = { ref: initial, json };
+    if (changed) setState(initial);
   }, [initial]);
   return [state, setState];
 }

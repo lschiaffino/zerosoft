@@ -212,6 +212,9 @@ async function visibleAssociations(ws: string, kind: LiveKind, id: string, scope
 export async function settingsSignature(viewer: FieldViewer, db: Db = getDb()): Promise<string> {
   const ws = viewer.workspaceId;
   const [labels, options, fields] = await Promise.all([listPropertyLabels(ws, db), listOptionSets(ws, db), visibleFieldDefinitions(viewer, db)]);
-  const defs = fields.map((f) => [f.id, f.entity, f.name, f.label, f.type, f.options, f.position, f.group_name ?? '', f.description ?? '', f.is_unique ?? 0]);
+  // Por id: con posiciones empatadas (altas por API o import) el orden de SQLite no mueve la firma.
+  const defs = fields
+    .map((f) => [f.id, f.entity, f.name, f.label, f.type, f.options, f.position, f.group_name ?? '', f.description ?? '', f.is_unique ?? 0])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   return hash([labels, options, defs]);
 }

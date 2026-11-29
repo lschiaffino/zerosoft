@@ -2,8 +2,9 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /**
  * CRM C8: Ajustes › Datos abierto en una pestaña toma en vivo, sin recargar, lo
- * que otra sesión cambia: el nombre propio de una propiedad, el nombre de una
- * opción y una propiedad propia nueva. Un workspace propio. A 1280 y a 390,
+ * que cambia otro pedido al servidor (como otra sesión): el nombre propio de una
+ * propiedad, el nombre de una opción, una propiedad propia renombrada y una
+ * nueva; y un cambio propio no le saca el foco a la fila. Un workspace propio. A 1280 y a 390,
  * sin scroll lateral. Datos inventados.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -41,11 +42,16 @@ for (const width of [1280, 390]) {
       const high = page.getByTestId('option-priority-high').locator('input');
       await expect(high).toHaveValue('High');
       await expect(page.locator('[data-testid="cf-item"][data-field="plan_tier"]')).toHaveCount(0);
+      const seat = await ok<{ id: string }>(ctx.request.post('/api/crm/custom-fields', { data: { entity: 'contacts', name: 'seat_count', label: 'Seats', type: 'text' } }));
+      await page.reload({ waitUntil: 'networkidle' });
+      const seatLabel = page.locator('[data-testid="cf-item"][data-field="seat_count"] input').first();
+      await expect(seatLabel).toHaveValue('Seats');
 
-      // Otra sesión: renombra la prioridad, una opción y crea una propiedad.
+      // Otro pedido al servidor (como otra sesión): renombra la prioridad, una opción, una propiedad propia y crea otra.
       await ok(ctx.request.post('/api/crm/property-labels', { data: { entity: 'deals', property: 'priority', label: 'Urgency' } }));
       await ok(ctx.request.post('/api/crm/property-options', { data: { action: 'update', property: 'priority', value: 'high', label: 'Hot' } }));
       await ok(ctx.request.post('/api/crm/custom-fields', { data: { entity: 'contacts', name: 'plan_tier', label: 'Plan tier', type: 'text' } }));
+      await ok(ctx.request.patch(`/api/crm/custom-fields/${seat.id}`, { data: { label: 'Seat count' } }));
 
       // La pestaña abierta los toma sola (sondeo de ajustes del layout, cada 15 s).
       await expect(label).toHaveValue('Urgency', { timeout: 40_000 });
@@ -53,7 +59,17 @@ for (const width of [1280, 390]) {
       const field = page.locator('[data-testid="cf-item"][data-field="plan_tier"]');
       await expect(field).toHaveCount(1, { timeout: 40_000 });
       await expect(field.locator('input').first()).toHaveValue('Plan tier');
+      await expect(seatLabel).toHaveValue('Seat count', { timeout: 40_000 });
       await noSideScroll(page);
+
+      // Un cambio propio: al salir del nombre, el foco queda en el campo siguiente de la misma fila.
+      await seatLabel.fill('Seats total');
+      const saved = page.waitForResponse((r) => r.url().includes(`/api/crm/custom-fields/${seat.id}`) && r.request().method() === 'PATCH');
+      await seatLabel.press('Tab');
+      expect((await saved).ok()).toBe(true);
+      await page.waitForTimeout(500);
+      const focused = await page.evaluate(() => document.activeElement?.closest('[data-testid="cf-item"]')?.getAttribute('data-field') ?? null);
+      expect(focused).toBe('seat_count');
     } finally {
       await ctx.close();
     }
