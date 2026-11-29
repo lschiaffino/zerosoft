@@ -53,6 +53,8 @@ import { fieldAccessFor, listFieldPermissions, sessionFieldViewer, visibleFieldD
 import AppsPanel from '@/components/crm/AppsPanel';
 import AssociationLabelsPanel from '@/components/crm/AssociationLabelsPanel';
 import { LifecycleAutoSetting, PropertyOptionsPanel } from '@/components/crm/PropertyOptionsPanel';
+import { PropertyLabelsPanel } from '@/components/crm/PropertyLabelsPanel';
+import { LABEL_ENTITIES, LABEL_PROPERTIES, listPropertyLabels, type LabelEntity } from '@/lib/crm-property-labels';
 import { listOptionSets, optionUsage } from '@/lib/crm-property-options';
 import CreateFormPanel from '@/components/crm/CreateFormPanel';
 import { resolveCreateForm } from '@/lib/crm-create-form';
@@ -209,14 +211,18 @@ export default async function CrmSettingsPage(props: {
     );
   } else if (tab === 'data') {
     const viewer = sessionFieldViewer(user);
-    const [optionSets, lifecycleUsage, leadStatusUsage, crmSettingsData] = await Promise.all([
+    const [optionSets, lifecycleUsage, leadStatusUsage, dealTypeUsage, priorityUsage, sourceUsage, crmSettingsData, propertyLabels] = await Promise.all([
       listOptionSets(user.id),
       // Cuántos registros tiene cada opción cuenta todo el workspace: solo para quien lo ve todo (admins).
       admin ? optionUsage(user.id, 'lifecycle') : Promise.resolve({}),
       admin ? optionUsage(user.id, 'leadStatus') : Promise.resolve({}),
+      admin ? optionUsage(user.id, 'dealType') : Promise.resolve({}),
+      admin ? optionUsage(user.id, 'priority') : Promise.resolve({}),
+      admin ? optionUsage(user.id, 'source') : Promise.resolve({}),
       getCrmSettings(user.id),
+      listPropertyLabels(user.id),
     ]);
-    const optionUsageMap = { lifecycle: lifecycleUsage, leadStatus: leadStatusUsage };
+    const optionUsageMap = { lifecycle: lifecycleUsage, leadStatus: leadStatusUsage, dealType: dealTypeUsage, priority: priorityUsage, source: sourceUsage };
     const [customFields, tags, objects, permissions, salesTeams, assocLabels, contactForm, companyForm, dealForm] = await Promise.all([
       visibleFieldDefinitions(viewer),
       listTags(user.id, undefined, await sessionScope(user)),
@@ -246,6 +252,16 @@ export default async function CrmSettingsPage(props: {
           <PropertyOptionsPanel initial={optionSets} usage={optionUsageMap} canEdit={admin} />
         </FormSection>
         <LifecycleAutoSetting initial={crmSettingsData.lifecycleAuto} canEdit={admin} />
+        <FormSection setting="crm-property-labels" title={t('propertyLabels.title')} description={t('propertyLabels.desc')}>
+          <PropertyLabelsPanel
+            initial={propertyLabels}
+            // El nombre de siempre de cada propiedad (este `t` no tiene los nombres propios).
+            defaults={Object.fromEntries(
+              LABEL_ENTITIES.map((e) => [e, Object.fromEntries(Object.entries(LABEL_PROPERTIES[e]).map(([prop, keys]) => [prop, t(keys[0])]))]),
+            ) as Record<LabelEntity, Record<string, string>>}
+            canEdit={admin}
+          />
+        </FormSection>
         <FormSection setting="crm-create-form" title={t('createForm.title')} description={t('createForm.desc')}>
           <CreateFormPanel
             initial={{ contacts: plain(contactForm), companies: plain(companyForm), deals: plain(dealForm) }}

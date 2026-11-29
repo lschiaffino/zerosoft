@@ -69,7 +69,7 @@ import ScheduledList from '../ScheduledList';
 import { useInboxThreadCommands } from '../slash-commands';
 import { typingLabel } from './ChatRow';
 import { GroupEventLine, NewGroupCard } from '@/components/groups/wa/GroupEvent';
-import { parseEvent } from '@/lib/wa-group-events';
+import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { forwardedMany } from '@/lib/wa-forward';
 import type { WaMentionPick } from '@/lib/wa-compose-mentions';
 import { mentionAllWord } from '@/lib/wa-mention-all';
@@ -171,6 +171,9 @@ const WaConversation = forwardRef<
   const group = thread.kind === 'group';
   // Ya no es miembro del grupo (salió o la sacaron): historial de solo lectura, como en WhatsApp.
   const left = group && !!thread.leftAt;
+  // El grupo deja escribir solo a los admins y el número no lo es: sin campo de mensaje, como en WhatsApp.
+  const adminsOnly = group && !left && adminsOnlyFor(wa?.settings?.announce, wa?.settings?.role);
+  const readOnly = left || adminsOnly;
   const name = chatName(thread, w('group'));
   const tg = useTranslations('groups.wa.newGroup');
   // El aviso de creación del grupo (para la tarjeta del grupo sin mensajes: quién lo creó).
@@ -332,6 +335,8 @@ const WaConversation = forwardRef<
   // Nombres de los participantes (para remitentes, menciones y "escribiendo").
   const names = useMemo(() => {
     const m = new Map<string, string>();
+    // Quienes solo se ven por su lid, por sus dígitos (así sale "@<lid>" en el texto): las menciones llevan su nombre.
+    for (const p of wa?.lidMembers ?? []) if (p.name) m.set(p.lid, p.name);
     for (const p of wa?.participants ?? []) if (p.name) m.set(p.phone, p.name);
     for (const msg of messages) if (!msg.fromMe && msg.senderHandle && msg.senderName && !m.has(msg.senderHandle)) m.set(msg.senderHandle, msg.senderName);
     if (wa?.myPhone) m.set(wa.myPhone, w('you'));
@@ -343,8 +348,15 @@ const WaConversation = forwardRef<
   // "@" en un grupo (el campo del chat y el pie de los archivos): los participantes, sin la cuenta misma.
   // Participantes internos (del equipo o de la empresa; lib/internal-contacts.ts): "Interno" al lado de su nombre.
   const internalPhones = useMemo(() => new Set((wa?.participants ?? []).filter((p) => p.internal).map((p) => p.phone)), [wa]);
+  // Quienes solo se ven por su lid (sin teléfono) también: se mencionan por su nombre y salen como "@<lid>" (lib/wa-lid-members.ts).
   const groupMentionables = useMemo(
-    () => (group ? (wa?.participants ?? []).filter((p) => !p.me).map((p) => ({ phone: p.phone, name: p.name, avatar: p.avatar })) : undefined),
+    () =>
+      group
+        ? [
+            ...(wa?.participants ?? []).filter((p) => !p.me).map((p) => ({ phone: p.phone, name: p.name, avatar: p.avatar })),
+            ...(wa?.lidMembers ?? []).map((p) => ({ phone: '', lid: p.lid, name: p.name, avatar: p.picture })),
+          ]
+        : undefined,
     [group, wa],
   );
   // "@all" (o "@todos"): todo el grupo. El WhatsApp de Inbox va por Evolution, que lo manda (lib/wa-mention-all.ts).
@@ -607,10 +619,9 @@ const WaConversation = forwardRef<
     // responder en privado, mensaje a quien lo mandó | eliminar.
     if (!m.revoked) {
       if (m.fromMe) items.push({ key: 'info', label: w('info'), onSelect: () => openInfo(m) });
-      if (!left) {
-        items.push({ key: 'reply', label: w('reply'), onSelect: () => startReply(m) });
-        items.push({ key: 'react', label: w('react'), onSelect: () => setFullPickerFor(m.id) });
-      }
+      // Solo admins escriben: un miembro no responde, pero reacciona (como en WhatsApp).
+      if (!readOnly) items.push({ key: 'reply', label: w('reply'), onSelect: () => startReply(m) });
+      if (!left) items.push({ key: 'react', label: w('react'), onSelect: () => setFullPickerFor(m.id) });
       const url = m.hasMedia && m.mediaType !== 'sticker' && !m.meta?.viewOnce ? inboxMediaUrl(m) : '';
       if (url) items.push({ key: 'download', label: w('download'), onSelect: () => downloadFile(url, m.mediaName) });
       items.push({ key: 'star', label: m.starred ? w('unstar') : w('star'), onSelect: () => void act(m, { action: m.starred ? 'unstar' : 'star' }) });
@@ -618,7 +629,7 @@ const WaConversation = forwardRef<
       // Texto y cualquier archivo (audios incluidos), como WhatsApp; "ver una vez" no.
       if (canForwardMsg(m)) items.push({ key: 'forward', label: w('forward'), onSelect: () => selection.startForward(m.id) });
       if (m.body) items.push({ key: 'copy', label: w('copy'), onSelect: () => void copy(m) });
-      if (canEdit(m) && !left) items.push({ key: 'edit', label: w('edit'), onSelect: () => startEdit(m) });
+      if (canEdit(m) && !readOnly) items.push({ key: 'edit', label: w('edit'), onSelect: () => startEdit(m) });
       if (m.mediaType === 'sticker' && m.hasMedia) items.push({ key: 'stickerFav', label: ws('addFavorite'), onSelect: () => void favoriteSticker(m) });
       // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
       if (group && props.onMessagePerson && canReplyPrivately({ group, fromMe: m.fromMe, deleted: !!m.revoked, senderPhone: m.senderHandle, myPhone: wa?.myPhone })) {
@@ -903,7 +914,7 @@ const WaConversation = forwardRef<
     const caption = !!body && !poll && !(kind === 'document' && body === m.mediaName);
     const spacer = Math.ceil(time.length * 6.6 + (m.fromMe ? 26 : 8) + (m.edited ? 52 : 0) + (m.starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + (m.meta?.reported ? 16 : 0));
     const gestures = swipeAndHold({
-      onSwipe: selecting || left || m.revoked || isTempId(m.id) ? undefined : () => startReply(m),
+      onSwipe: selecting || readOnly || m.revoked || isTempId(m.id) ? undefined : () => startReply(m),
       onHold: (el) => (selecting ? toggleSelected(m.id) : setHeld({ id: m.id, el })),
     });
     const selected = !album && (selecting?.has(m.id) || held?.id === m.id);
@@ -1219,13 +1230,13 @@ const WaConversation = forwardRef<
       className={`gr-thread wa-thread ib-wa-thread${dragging ? ' is-dragging' : ''}`}
       aria-label={name}
       onDragEnter={(e) => {
-        if (!connected || left || !hasFiles(e.dataTransfer)) return;
+        if (!connected || readOnly || !hasFiles(e.dataTransfer)) return;
         e.preventDefault();
         dragDepth.current++;
         setDragging(true);
       }}
       onDragOver={(e) => {
-        if (!connected || left || !hasFiles(e.dataTransfer)) return;
+        if (!connected || readOnly || !hasFiles(e.dataTransfer)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }}
@@ -1238,7 +1249,7 @@ const WaConversation = forwardRef<
         e.preventDefault();
         dragDepth.current = 0;
         setDragging(false);
-        if (connected && !left) tray.add(filesFrom(e.dataTransfer));
+        if (connected && !readOnly) tray.add(filesFrom(e.dataTransfer));
       }}
     >
       <header className="gr-thread-head wa-head">
@@ -1373,9 +1384,9 @@ const WaConversation = forwardRef<
             ]}
           />
         </div>
-      ) : left ? (
+      ) : readOnly ? (
         <div className="wa-composer ib-wa-composer is-left">
-          <LeftGroupBar />
+          <LeftGroupBar adminsOnly={adminsOnly} />
         </div>
       ) : recording ? (
         <div className="wa-composer ib-wa-composer">

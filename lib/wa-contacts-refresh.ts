@@ -20,6 +20,7 @@ import type { GroupsProvider } from './groups-provider';
 import type { WaApp } from './wa-contacts';
 import { privacyStale, refreshPrivacy } from './wa-privacy';
 import { refreshContactPictures } from './wa-contact-pictures';
+import { reportedLids } from './wa-lid-members';
 
 /** Cada cuánto se repasa una cuenta entera. */
 export const REFRESH_EVERY_MS = 24 * 3600_000;
@@ -335,6 +336,9 @@ export async function refreshLinesDaily(now = new Date(), deadline = Date.now() 
           const about = info.about.slice(0, 2000);
           if (about !== chat.description) await db.prepare('UPDATE groups_chats SET description = ? WHERE id = ?').run(about, chat.id);
           if (info.participants?.length) await groups.storeMembers(chat.id, info.participants);
+          // Quienes solo se ven por su lid: se pueden mencionar (lib/wa-lid-members.ts). Sin el dato, quedan los de antes.
+          const lids = reportedLids(info);
+          if (lids) await groups.storeLidMembers(chat.id, lids);
           // De paso, las fotos de algunos participantes que nunca se pidieron o vencieron.
           const phones = (info.participants ?? []).map((p) => p.phone).filter((p) => p && p !== number.phone);
           await refreshContactPictures({ app: 'lines', accountId: number.id, userId: number.user_id }, provider, phones, { now, deadline, limit: PICTURES_PER_CHAT, gapMs });

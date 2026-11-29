@@ -5627,15 +5627,21 @@
     "goneBack": "Volver a la lista"
   },
   "propertyOptions": {
-    "title": "Opciones de etapa del ciclo de vida y estado del lead",
-    "desc": "Agregá, renombrá, ordená y archivá las opciones de estas dos propiedades. Los registros conservan una opción archivada; solo deja de ofrecerse. Un nombre nuevo aparece en todos los registros.",
+    "title": "Opciones de propiedades",
+    "desc": "Agregá, renombrá, ordená y archivá las opciones de estas propiedades. Los registros conservan una opción archivada; solo deja de ofrecerse. Un nombre nuevo aparece en todos los registros.",
     "properties": {
       "lifecycle": "Etapa del ciclo de vida",
-      "leadStatus": "Estado del lead"
+      "leadStatus": "Estado del lead",
+      "dealType": "Tipo de deal",
+      "priority": "Prioridad del deal",
+      "source": "Origen (contactos, deals y leads)"
     },
     "placeholders": {
       "lifecycle": "Etapa nueva, por ejemplo Partner",
-      "leadStatus": "Estado nuevo, por ejemplo En seguimiento"
+      "leadStatus": "Estado nuevo, por ejemplo En seguimiento",
+      "dealType": "Tipo nuevo, por ejemplo Renovación",
+      "priority": "Prioridad nueva, por ejemplo Urgente",
+      "source": "Origen nuevo, por ejemplo Partner"
     },
     "add": "Agregar opción",
     "addLabel": "Opción nueva de {property}",
@@ -5648,7 +5654,7 @@
     "errors": {
       "option_not_found": "Esa opción ya no existe. Recargá la página.",
       "option_limit": "Esta propiedad ya tiene el máximo de opciones.",
-      "option_duplicate": "Ya hay otra opción con ese nombre.",
+      "option_duplicate": "Ya hay otra opción con ese nombre, o coincide con una de fábrica.",
       "option_last_active": "Dejá al menos una opción activa.",
       "invalid_input": "Escribí un nombre para la opción."
     },
@@ -5661,6 +5667,16 @@
       "deal_won": "se ganó un deal"
     },
     "changedTo": "La etapa del ciclo de vida pasó sola de {from} a {to}"
+  },
+  "propertyLabels": {
+    "title": "Nombres de propiedades",
+    "desc": "Ponele tus propios nombres a las propiedades de fábrica de contactos, empresas y deals, por ejemplo Etapa del cliente en lugar de Etapa del lifecycle. El nombre nuevo se ve en las fichas, las tablas, los filtros, los formularios y las tarjetas. Dejá un campo vacío para usar el nombre de siempre.",
+    "entities": {
+      "contacts": "Contactos",
+      "companies": "Empresas",
+      "deals": "Deals"
+    },
+    "nameOf": "Nombre para {name}"
   },
   "comments": {
     "add": "Comentar",

@@ -43,10 +43,10 @@ export function useReportFormat(locale: string, baseCurrency = 'USD') {
           return labels[`${col.enum}:${v}`] ?? (col.enum === 'owner' ? t('reportBuilder.unknownPerson') : v);
         case 'lifecycle':
         case 'leadStatus':
+        case 'priority':
+        case 'source':
           // Las opciones del workspace (renombradas y propias); un valor que ya no es opción, tal cual.
           return crmOpts.label(col.enum, v) || v;
-        case 'source':
-        case 'priority':
         case 'activityType': {
           const key = `enums.${col.enum}.${v}`;
           return t.has(key) ? t(key) : v;

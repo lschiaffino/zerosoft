@@ -10,6 +10,7 @@ import {
   getNumberRow,
   getSettings,
   listLabels,
+  listLidMembers,
   listMembers,
   listMessages,
   listPeople,
@@ -21,7 +22,7 @@ import { listPinned, listTeams } from './groups-inbox';
 import { isWorkspaceAdmin } from './session';
 import { userCanUseApp } from './workspace';
 import { canSeeRecord, sessionScope } from './crm-visibility';
-import { canSeeChat, groupsViewer, maskChat, maskMember, maskMessage, type GroupsViewer } from './groups-access';
+import { canSeeChat, groupsViewer, maskChat, maskLidMember, maskMember, maskMessage, type GroupsViewer } from './groups-access';
 
 /** Quién mira en una página de Groups (acceso por etiqueta y teléfonos ocultos). */
 export function pageViewer(user: SessionUser): Promise<GroupsViewer> {
@@ -40,9 +41,11 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
   const chatIds = raw.lines?.length ? await sameChatIds(ws, viewer, rawRow) : undefined;
   const chat = maskChat(viewer, raw);
   const db = getDb();
-  const [messages, members, people, labels, quickReplies, properties, number, settings, agents, pinned, teams] = await Promise.all([
+  const [messages, members, lidMembers, people, labels, quickReplies, properties, number, settings, agents, pinned, teams] = await Promise.all([
     listMessages(ws, chatId, { chatIds }),
     listMembers(ws, chatId),
+    // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre (lib/wa-lid-members.ts).
+    raw.kind === 'group' ? listLidMembers(ws, chatId).catch(() => []) : Promise.resolve([]),
     listPeople(ws),
     listLabels(ws, viewer),
     listQuickReplies(ws),
@@ -100,6 +103,7 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
     chat: { ...chat, crmContactId: contactSeen ? chat.crmContactId : null, crmCompanyId: companySeen ? chat.crmCompanyId : null },
     messages: messages.map((m) => maskMessage(viewer, m)),
     members: members.map((m) => maskMember(viewer, m, chat.id)),
+    lidMembers: lidMembers.map((m) => maskLidMember(viewer, m)),
     people,
     labels: labels.map((l) => ({ id: l.id, name: l.name, color: l.color })),
     quickReplies,

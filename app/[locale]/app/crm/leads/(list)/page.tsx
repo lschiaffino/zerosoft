@@ -4,7 +4,7 @@ import { realUserId, requireUser } from '@/lib/session';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
 import { ensureLeadStages, listLeads, listLeadsForBoard } from '@/lib/crm-leads';
-import { SOURCES } from '@/lib/crm-constants';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 import { ownerOptions } from '@/lib/crm-owners';
 import LocalDate from '@/components/ui/LocalDate';
 import PageHeader from '@/components/ui/PageHeader';
@@ -37,6 +37,8 @@ export default async function LeadsPage(props: {
   const [{ locale }, sp] = await Promise.all([props.params, props.searchParams]);
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
+  // Origen: las opciones activas del workspace (Ajustes › Datos).
+  const crmOpts = await optionHelpersFor(user.id, t);
   const scope = await sessionScope(user);
   // La primera vez se siembran las etapas de HubSpot en el idioma de quien entra.
   const stages = await ensureLeadStages(user.id, {
@@ -84,7 +86,7 @@ export default async function LeadsPage(props: {
       companies={companyRows.map((c) => ({ value: c.id, label: c.name }))}
       owners={owners}
       stages={stages.filter((s) => s.kind === 'open').map((s) => ({ value: s.id, label: s.name }))}
-      sources={SOURCES.map((s) => ({ value: s, label: t(`enums.source.${s}`) }))}
+      sources={crmOpts.choices('source')}
       defaultOwner={realUserId(user)}
     />
   );

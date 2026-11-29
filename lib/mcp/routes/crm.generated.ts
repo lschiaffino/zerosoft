@@ -54,77 +54,77 @@ import * as r51 from "@/lib/routes/crm/dashboards/[id]/widgets/route";
 import * as r52 from "@/app/api/crm/dashboards/data/route";
 import * as r53 from "@/app/api/crm/dashboards/drill/route";
 import * as r54 from "@/app/api/crm/dashboards/schedules/route";
-import * as r55 from "@/app/api/crm/dashboards/schedules/unsubscribe/route";
-import * as r56 from "@/lib/routes/crm/dashboards/widgets/[widgetId]/route";
-import * as r57 from "@/app/api/crm/deals/route";
-import * as r58 from "@/lib/routes/crm/deals/[id]/route";
-import * as r59 from "@/lib/routes/crm/deals/[id]/approvals/route";
-import * as r60 from "@/lib/routes/crm/deals/[id]/files/route";
-import * as r61 from "@/lib/routes/crm/deals/[id]/line-items/route";
-import * as r62 from "@/lib/routes/crm/deals/[id]/line-items/[itemId]/route";
-import * as r63 from "@/lib/routes/crm/deals/[id]/move/route";
-import * as r64 from "@/lib/routes/crm/deals/[id]/splits/route";
-import * as r65 from "@/app/api/crm/deals/bulk/route";
-import * as r66 from "@/app/api/crm/documents/route";
-import * as r67 from "@/lib/routes/crm/documents/[id]/route";
-import * as r68 from "@/lib/routes/crm/documents/[id]/file/route";
-import * as r69 from "@/lib/routes/crm/documents/[id]/links/route";
-import * as r70 from "@/app/api/crm/email-settings/route";
-import * as r71 from "@/app/api/crm/email-templates/route";
-import * as r72 from "@/lib/routes/crm/email-templates/[id]/route";
-import * as r73 from "@/app/api/crm/email-templates/preview/route";
-import * as r74 from "@/app/api/crm/emails/route";
-import * as r75 from "@/app/api/crm/emails/draft/route";
-import * as r76 from "@/app/api/crm/exchange-rates/route";
-import * as r77 from "@/app/api/crm/export/route";
-import * as r78 from "@/app/api/crm/extension/download/route";
-import * as r79 from "@/app/api/crm/field-permissions/route";
-import * as r80 from "@/lib/routes/crm/field-permissions/[fieldId]/route";
-import * as r81 from "@/app/api/crm/forecast/route";
-import * as r82 from "@/lib/routes/crm/forecast/deals/[id]/route";
-import * as r83 from "@/app/api/crm/forecast/submissions/route";
-import * as r84 from "@/app/api/crm/forms/route";
-import * as r85 from "@/lib/routes/crm/forms/[id]/route";
-import * as r86 from "@/lib/routes/crm/forms/[id]/submissions/route";
-import * as r87 from "@/app/api/crm/history/route";
-import * as r88 from "@/app/api/crm/hubspot-sync/route";
-import * as r89 from "@/app/api/crm/hubspot-sync/conflicts/route";
-import * as r90 from "@/app/api/crm/hubspot-sync/inbound/route";
-import * as r91 from "@/app/api/crm/hubspot-sync/inbound/run/route";
-import * as r92 from "@/app/api/crm/hubspot-sync/outbound/route";
-import * as r93 from "@/app/api/crm/hubspot-sync/preview/route";
-import * as r94 from "@/app/api/crm/hubspot-sync/preview/run/route";
-import * as r95 from "@/app/api/crm/import/route";
-import * as r96 from "@/app/api/crm/import/jobs/route";
-import * as r97 from "@/lib/routes/crm/import/jobs/[id]/route";
-import * as r98 from "@/app/api/crm/import/jobs/[id]/run/route";
-import * as r99 from "@/app/api/crm/import/presets/route";
-import * as r100 from "@/lib/routes/crm/import/presets/[id]/route";
-import * as r101 from "@/app/api/crm/layouts/route";
-import * as r102 from "@/app/api/crm/lead-stages/route";
-import * as r103 from "@/lib/routes/crm/lead-stages/[id]/route";
-import * as r104 from "@/app/api/crm/leads/route";
-import * as r105 from "@/lib/routes/crm/leads/[id]/route";
-import * as r106 from "@/lib/routes/crm/leads/[id]/convert/route";
-import * as r107 from "@/app/api/crm/lists/route";
-import * as r108 from "@/lib/routes/crm/lists/[id]/route";
-import * as r109 from "@/lib/routes/crm/lists/[id]/members/route";
-import * as r110 from "@/lib/routes/crm/logo/[domain]/route";
-import * as r111 from "@/app/api/crm/meeting-links/route";
-import * as r112 from "@/app/api/crm/mentionables/route";
-import * as r113 from "@/app/api/crm/objects/route";
-import * as r114 from "@/lib/routes/crm/objects/[id]/route";
-import * as r115 from "@/lib/routes/crm/objects/[id]/import/route";
-import * as r116 from "@/lib/routes/crm/objects/[id]/records/route";
-import * as r117 from "@/app/api/crm/pipelines/route";
-import * as r118 from "@/lib/routes/crm/pipelines/[id]/route";
-import * as r119 from "@/lib/routes/crm/pipelines/[id]/stages/route";
-import * as r120 from "@/lib/routes/crm/pipelines/[id]/stages/reorder/route";
-import * as r121 from "@/app/api/crm/playbooks/route";
-import * as r122 from "@/lib/routes/crm/playbooks/[id]/route";
-import * as r123 from "@/lib/routes/crm/playbooks/[id]/runs/route";
-import * as r124 from "@/app/api/crm/products/route";
-import * as r125 from "@/lib/routes/crm/products/[id]/route";
+import * as r55 from "@/lib/routes/crm/dashboards/widgets/[widgetId]/route";
+import * as r56 from "@/app/api/crm/deals/route";
+import * as r57 from "@/lib/routes/crm/deals/[id]/route";
+import * as r58 from "@/lib/routes/crm/deals/[id]/approvals/route";
+import * as r59 from "@/lib/routes/crm/deals/[id]/files/route";
+import * as r60 from "@/lib/routes/crm/deals/[id]/line-items/route";
+import * as r61 from "@/lib/routes/crm/deals/[id]/line-items/[itemId]/route";
+import * as r62 from "@/lib/routes/crm/deals/[id]/move/route";
+import * as r63 from "@/lib/routes/crm/deals/[id]/splits/route";
+import * as r64 from "@/app/api/crm/deals/bulk/route";
+import * as r65 from "@/app/api/crm/documents/route";
+import * as r66 from "@/lib/routes/crm/documents/[id]/route";
+import * as r67 from "@/lib/routes/crm/documents/[id]/file/route";
+import * as r68 from "@/lib/routes/crm/documents/[id]/links/route";
+import * as r69 from "@/app/api/crm/email-settings/route";
+import * as r70 from "@/app/api/crm/email-templates/route";
+import * as r71 from "@/lib/routes/crm/email-templates/[id]/route";
+import * as r72 from "@/app/api/crm/email-templates/preview/route";
+import * as r73 from "@/app/api/crm/emails/route";
+import * as r74 from "@/app/api/crm/emails/draft/route";
+import * as r75 from "@/app/api/crm/exchange-rates/route";
+import * as r76 from "@/app/api/crm/export/route";
+import * as r77 from "@/app/api/crm/extension/download/route";
+import * as r78 from "@/app/api/crm/field-permissions/route";
+import * as r79 from "@/lib/routes/crm/field-permissions/[fieldId]/route";
+import * as r80 from "@/app/api/crm/forecast/route";
+import * as r81 from "@/lib/routes/crm/forecast/deals/[id]/route";
+import * as r82 from "@/app/api/crm/forecast/submissions/route";
+import * as r83 from "@/app/api/crm/forms/route";
+import * as r84 from "@/lib/routes/crm/forms/[id]/route";
+import * as r85 from "@/lib/routes/crm/forms/[id]/submissions/route";
+import * as r86 from "@/app/api/crm/history/route";
+import * as r87 from "@/app/api/crm/hubspot-sync/route";
+import * as r88 from "@/app/api/crm/hubspot-sync/conflicts/route";
+import * as r89 from "@/app/api/crm/hubspot-sync/inbound/route";
+import * as r90 from "@/app/api/crm/hubspot-sync/inbound/run/route";
+import * as r91 from "@/app/api/crm/hubspot-sync/outbound/route";
+import * as r92 from "@/app/api/crm/hubspot-sync/preview/route";
+import * as r93 from "@/app/api/crm/hubspot-sync/preview/run/route";
+import * as r94 from "@/app/api/crm/import/route";
+import * as r95 from "@/app/api/crm/import/jobs/route";
+import * as r96 from "@/lib/routes/crm/import/jobs/[id]/route";
+import * as r97 from "@/app/api/crm/import/jobs/[id]/run/route";
+import * as r98 from "@/app/api/crm/import/presets/route";
+import * as r99 from "@/lib/routes/crm/import/presets/[id]/route";
+import * as r100 from "@/app/api/crm/layouts/route";
+import * as r101 from "@/app/api/crm/lead-stages/route";
+import * as r102 from "@/lib/routes/crm/lead-stages/[id]/route";
+import * as r103 from "@/app/api/crm/leads/route";
+import * as r104 from "@/lib/routes/crm/leads/[id]/route";
+import * as r105 from "@/lib/routes/crm/leads/[id]/convert/route";
+import * as r106 from "@/app/api/crm/lists/route";
+import * as r107 from "@/lib/routes/crm/lists/[id]/route";
+import * as r108 from "@/lib/routes/crm/lists/[id]/members/route";
+import * as r109 from "@/lib/routes/crm/logo/[domain]/route";
+import * as r110 from "@/app/api/crm/meeting-links/route";
+import * as r111 from "@/app/api/crm/mentionables/route";
+import * as r112 from "@/app/api/crm/objects/route";
+import * as r113 from "@/lib/routes/crm/objects/[id]/route";
+import * as r114 from "@/lib/routes/crm/objects/[id]/import/route";
+import * as r115 from "@/lib/routes/crm/objects/[id]/records/route";
+import * as r116 from "@/app/api/crm/pipelines/route";
+import * as r117 from "@/lib/routes/crm/pipelines/[id]/route";
+import * as r118 from "@/lib/routes/crm/pipelines/[id]/stages/route";
+import * as r119 from "@/lib/routes/crm/pipelines/[id]/stages/reorder/route";
+import * as r120 from "@/app/api/crm/playbooks/route";
+import * as r121 from "@/lib/routes/crm/playbooks/[id]/route";
+import * as r122 from "@/lib/routes/crm/playbooks/[id]/runs/route";
+import * as r123 from "@/app/api/crm/products/route";
+import * as r124 from "@/lib/routes/crm/products/[id]/route";
+import * as r125 from "@/app/api/crm/property-labels/route";
 import * as r126 from "@/app/api/crm/property-options/route";
 import * as r127 from "@/app/api/crm/quotas/route";
 import * as r128 from "@/lib/routes/crm/quotas/[id]/route";
@@ -244,77 +244,77 @@ export const routes: Record<string, unknown> = {
   "/api/crm/dashboards/data": r52,
   "/api/crm/dashboards/drill": r53,
   "/api/crm/dashboards/schedules": r54,
-  "/api/crm/dashboards/schedules/unsubscribe": r55,
-  "/api/crm/dashboards/widgets/[widgetId]": r56,
-  "/api/crm/deals": r57,
-  "/api/crm/deals/[id]": r58,
-  "/api/crm/deals/[id]/approvals": r59,
-  "/api/crm/deals/[id]/files": r60,
-  "/api/crm/deals/[id]/line-items": r61,
-  "/api/crm/deals/[id]/line-items/[itemId]": r62,
-  "/api/crm/deals/[id]/move": r63,
-  "/api/crm/deals/[id]/splits": r64,
-  "/api/crm/deals/bulk": r65,
-  "/api/crm/documents": r66,
-  "/api/crm/documents/[id]": r67,
-  "/api/crm/documents/[id]/file": r68,
-  "/api/crm/documents/[id]/links": r69,
-  "/api/crm/email-settings": r70,
-  "/api/crm/email-templates": r71,
-  "/api/crm/email-templates/[id]": r72,
-  "/api/crm/email-templates/preview": r73,
-  "/api/crm/emails": r74,
-  "/api/crm/emails/draft": r75,
-  "/api/crm/exchange-rates": r76,
-  "/api/crm/export": r77,
-  "/api/crm/extension/download": r78,
-  "/api/crm/field-permissions": r79,
-  "/api/crm/field-permissions/[fieldId]": r80,
-  "/api/crm/forecast": r81,
-  "/api/crm/forecast/deals/[id]": r82,
-  "/api/crm/forecast/submissions": r83,
-  "/api/crm/forms": r84,
-  "/api/crm/forms/[id]": r85,
-  "/api/crm/forms/[id]/submissions": r86,
-  "/api/crm/history": r87,
-  "/api/crm/hubspot-sync": r88,
-  "/api/crm/hubspot-sync/conflicts": r89,
-  "/api/crm/hubspot-sync/inbound": r90,
-  "/api/crm/hubspot-sync/inbound/run": r91,
-  "/api/crm/hubspot-sync/outbound": r92,
-  "/api/crm/hubspot-sync/preview": r93,
-  "/api/crm/hubspot-sync/preview/run": r94,
-  "/api/crm/import": r95,
-  "/api/crm/import/jobs": r96,
-  "/api/crm/import/jobs/[id]": r97,
-  "/api/crm/import/jobs/[id]/run": r98,
-  "/api/crm/import/presets": r99,
-  "/api/crm/import/presets/[id]": r100,
-  "/api/crm/layouts": r101,
-  "/api/crm/lead-stages": r102,
-  "/api/crm/lead-stages/[id]": r103,
-  "/api/crm/leads": r104,
-  "/api/crm/leads/[id]": r105,
-  "/api/crm/leads/[id]/convert": r106,
-  "/api/crm/lists": r107,
-  "/api/crm/lists/[id]": r108,
-  "/api/crm/lists/[id]/members": r109,
-  "/api/crm/logo/[domain]": r110,
-  "/api/crm/meeting-links": r111,
-  "/api/crm/mentionables": r112,
-  "/api/crm/objects": r113,
-  "/api/crm/objects/[id]": r114,
-  "/api/crm/objects/[id]/import": r115,
-  "/api/crm/objects/[id]/records": r116,
-  "/api/crm/pipelines": r117,
-  "/api/crm/pipelines/[id]": r118,
-  "/api/crm/pipelines/[id]/stages": r119,
-  "/api/crm/pipelines/[id]/stages/reorder": r120,
-  "/api/crm/playbooks": r121,
-  "/api/crm/playbooks/[id]": r122,
-  "/api/crm/playbooks/[id]/runs": r123,
-  "/api/crm/products": r124,
-  "/api/crm/products/[id]": r125,
+  "/api/crm/dashboards/widgets/[widgetId]": r55,
+  "/api/crm/deals": r56,
+  "/api/crm/deals/[id]": r57,
+  "/api/crm/deals/[id]/approvals": r58,
+  "/api/crm/deals/[id]/files": r59,
+  "/api/crm/deals/[id]/line-items": r60,
+  "/api/crm/deals/[id]/line-items/[itemId]": r61,
+  "/api/crm/deals/[id]/move": r62,
+  "/api/crm/deals/[id]/splits": r63,
+  "/api/crm/deals/bulk": r64,
+  "/api/crm/documents": r65,
+  "/api/crm/documents/[id]": r66,
+  "/api/crm/documents/[id]/file": r67,
+  "/api/crm/documents/[id]/links": r68,
+  "/api/crm/email-settings": r69,
+  "/api/crm/email-templates": r70,
+  "/api/crm/email-templates/[id]": r71,
+  "/api/crm/email-templates/preview": r72,
+  "/api/crm/emails": r73,
+  "/api/crm/emails/draft": r74,
+  "/api/crm/exchange-rates": r75,
+  "/api/crm/export": r76,
+  "/api/crm/extension/download": r77,
+  "/api/crm/field-permissions": r78,
+  "/api/crm/field-permissions/[fieldId]": r79,
+  "/api/crm/forecast": r80,
+  "/api/crm/forecast/deals/[id]": r81,
+  "/api/crm/forecast/submissions": r82,
+  "/api/crm/forms": r83,
+  "/api/crm/forms/[id]": r84,
+  "/api/crm/forms/[id]/submissions": r85,
+  "/api/crm/history": r86,
+  "/api/crm/hubspot-sync": r87,
+  "/api/crm/hubspot-sync/conflicts": r88,
+  "/api/crm/hubspot-sync/inbound": r89,
+  "/api/crm/hubspot-sync/inbound/run": r90,
+  "/api/crm/hubspot-sync/outbound": r91,
+  "/api/crm/hubspot-sync/preview": r92,
+  "/api/crm/hubspot-sync/preview/run": r93,
+  "/api/crm/import": r94,
+  "/api/crm/import/jobs": r95,
+  "/api/crm/import/jobs/[id]": r96,
+  "/api/crm/import/jobs/[id]/run": r97,
+  "/api/crm/import/presets": r98,
+  "/api/crm/import/presets/[id]": r99,
+  "/api/crm/layouts": r100,
+  "/api/crm/lead-stages": r101,
+  "/api/crm/lead-stages/[id]": r102,
+  "/api/crm/leads": r103,
+  "/api/crm/leads/[id]": r104,
+  "/api/crm/leads/[id]/convert": r105,
+  "/api/crm/lists": r106,
+  "/api/crm/lists/[id]": r107,
+  "/api/crm/lists/[id]/members": r108,
+  "/api/crm/logo/[domain]": r109,
+  "/api/crm/meeting-links": r110,
+  "/api/crm/mentionables": r111,
+  "/api/crm/objects": r112,
+  "/api/crm/objects/[id]": r113,
+  "/api/crm/objects/[id]/import": r114,
+  "/api/crm/objects/[id]/records": r115,
+  "/api/crm/pipelines": r116,
+  "/api/crm/pipelines/[id]": r117,
+  "/api/crm/pipelines/[id]/stages": r118,
+  "/api/crm/pipelines/[id]/stages/reorder": r119,
+  "/api/crm/playbooks": r120,
+  "/api/crm/playbooks/[id]": r121,
+  "/api/crm/playbooks/[id]/runs": r122,
+  "/api/crm/products": r123,
+  "/api/crm/products/[id]": r124,
+  "/api/crm/property-labels": r125,
   "/api/crm/property-options": r126,
   "/api/crm/quotas": r127,
   "/api/crm/quotas/[id]": r128,

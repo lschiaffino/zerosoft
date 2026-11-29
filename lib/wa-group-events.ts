@@ -16,7 +16,8 @@
  * - Los "stubs" (messageStubType GROUP_CREATE, GROUP_PARTICIPANT_LEAVE…) no
  *   llegan: Evolution los descarta en messages.upsert y en el historial porque
  *   no traen `message`. Por eso lo anterior a este cambio no se puede rearmar.
- * - Cambios de asunto, descripción o foto: Evolution emite `groups.update`,
+ * - Cambios de asunto, descripción, foto o ajustes (solo admins escriben o
+ *   editan, mensajes temporales): Evolution emite `groups.update`,
  *   pero su filtro de webhooks compara GROUPS_UPDATE contra la opción
  *   GROUP_UPDATE y nunca coincide, y la foto solo llega como stub. El parche
  *   0008 de infra/evolution arregla las dos cosas (la foto sale como
@@ -24,7 +25,7 @@
  *   también al hacerlo.
  */
 
-export const WA_GROUP_EVENT_TYPES = ['create', 'add', 'remove', 'leave', 'join', 'promote', 'demote', 'subject', 'description', 'icon'] as const;
+export const WA_GROUP_EVENT_TYPES = ['create', 'add', 'remove', 'leave', 'join', 'promote', 'demote', 'subject', 'description', 'icon', 'announce', 'locked', 'ephemeral'] as const;
 export type WaGroupEventType = (typeof WA_GROUP_EVENT_TYPES)[number];
 
 /** Una persona del aviso: `p` son los dígitos del teléfono (o "<dígitos>@lid"), o "me"; `n`, el nombre si se conoce. */
@@ -41,6 +42,11 @@ export interface WaGroupEvent {
   who?: WaGroupPerson[];
   /** Asunto del grupo (al crearlo o al cambiarlo). */
   subject?: string;
+  /**
+   * Ajustes: 1 o 0 para solo admins escriben (announce) o editan la info (locked); los segundos de los mensajes
+   * temporales (ephemeral, 0 los apaga).
+   */
+  v?: number;
 }
 
 /** Marca de la vista previa de la lista cuando lo último del chat es un aviso de sistema. */
@@ -80,6 +86,7 @@ export function parseEvent(raw: unknown): WaGroupEvent | null {
     ...(by ? { by } : {}),
     ...(who.length ? { who } : {}),
     ...(typeof o.subject === 'string' && o.subject ? { subject: o.subject.slice(0, 200) } : {}),
+    ...(typeof o.v === 'number' && Number.isFinite(o.v) && o.v >= 0 ? { v: Math.round(o.v) } : {}),
   };
 }
 
@@ -123,7 +130,7 @@ export function groupEventId(e: WaGroupEvent, at: string, chatId: string): strin
   if (e.t === 'create') return `sys:create:${chat}`;
   const minute = String(at).slice(0, 16);
   const who = (e.who ?? []).map((w) => w.p).sort().join(',');
-  const extra = e.t === 'subject' || e.t === 'description' ? `:${simpleHash(e.subject ?? '')}` : '';
+  const extra = e.t === 'subject' || e.t === 'description' ? `:${simpleHash(e.subject ?? '')}` : e.v !== undefined ? `:${e.v}` : '';
   return `sys:${e.t}:${chat}:${e.by?.p ?? ''}:${who}:${minute}${extra}`.slice(0, 280);
 }
 
@@ -189,7 +196,34 @@ export function groupEventMessage(e: WaGroupEvent, name: (p: WaGroupPerson) => s
       return { key: pick('descriptionMe', 'description', 'descriptionUnknown'), values: { by } };
     case 'icon':
       return { key: pick('iconMe', 'icon', 'iconUnknown'), values: { by } };
+    case 'announce':
+      return { key: pick(e.v ? 'announceOnMe' : 'announceOffMe', e.v ? 'announceOn' : 'announceOff', e.v ? 'announceOnUnknown' : 'announceOffUnknown'), values: { by } };
+    case 'locked':
+      return { key: pick(e.v ? 'lockedOnMe' : 'lockedOffMe', e.v ? 'lockedOn' : 'lockedOff', e.v ? 'lockedOnUnknown' : 'lockedOffUnknown'), values: { by } };
+    case 'ephemeral':
+      return e.v
+        ? { key: pick('ephemeralOnMe', 'ephemeralOn', 'ephemeralOnUnknown'), values: { by, span: ephemeralSpan(e.v) } }
+        : { key: pick('ephemeralOffMe', 'ephemeralOff', 'ephemeralOffUnknown'), values: { by } };
   }
+}
+
+/**
+ * La duración de los mensajes temporales para el texto del aviso (un "select" de las traducciones): las tres de
+ * WhatsApp y, si llega otra, 'other' (el texto no dice cuánto).
+ */
+export function ephemeralSpan(seconds: number): 'day' | 'week' | 'quarter' | 'other' {
+  if (seconds === 86_400) return 'day';
+  if (seconds === 604_800) return 'week';
+  if (seconds === 7_776_000) return 'quarter';
+  return 'other';
+}
+
+/**
+ * El grupo deja escribir solo a los admins y la cuenta es un miembro común: el campo de mensaje cambia por "Solo los
+ * admins pueden enviar mensajes" (components/groups/wa/LeftGroupBar.tsx). Si no se sabe el rol, se deja escribir.
+ */
+export function adminsOnlyFor(announce: boolean | undefined, role: string | null | undefined): boolean {
+  return !!announce && role === 'member';
 }
 
 /** Nombre para mostrar de una persona del aviso: su nombre, el teléfono con "+", o "alguien" para un lid sin nombre. */

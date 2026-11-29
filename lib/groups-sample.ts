@@ -641,6 +641,7 @@ export async function clearSampleData(ws: string): Promise<boolean> {
       await db.prepare(`DELETE FROM groups_broadcast_recipients WHERE chat_id IN (${marks})`).run(...chatIds);
       await db.prepare(`DELETE FROM groups_messages WHERE user_id = ? AND chat_id IN (${marks})`).run(ws, ...chatIds);
       await db.prepare(`DELETE FROM groups_members WHERE chat_id IN (${marks})`).run(...chatIds);
+      await db.prepare(`DELETE FROM groups_member_lids WHERE chat_id IN (${marks})`).run(...chatIds);
       await db.prepare(`DELETE FROM groups_chat_labels WHERE chat_id IN (${marks})`).run(...chatIds);
     }
     await db.prepare('DELETE FROM groups_broadcasts WHERE user_id = ? AND number_id = ?').run(ws, row.id);

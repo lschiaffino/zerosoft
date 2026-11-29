@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyWaMentionPicks, cleanWaMentionPicks, serializeWaMentions, waMentionables, waMentionHits, waMentionPicks, waMentionSuggestions } from '@/lib/wa-compose-mentions';
-import { MENTION_ALL, hasMentionAllToken, keepMentionAll, mentionAllWord, mentionSendOpts, splitMentionAll } from '@/lib/wa-mention-all';
+import { MENTION_ALL, dropMentionAllToken, hasMentionAllToken, keepMentionAll, mentionAllWord, mentionSendOpts, onlyMentionAll, splitMentionAll } from '@/lib/wa-mention-all';
 import { captionMentions } from '@/lib/inbox/wa-media';
 import { PROVIDER_CAPS, type FetchLike } from '@/lib/groups-provider';
 import { evolutionProvider, wahaProvider } from '@/lib/groups-provider-bridge';
@@ -183,6 +183,87 @@ describe('@all: lo que sale a WhatsApp', () => {
     vi.stubEnv('GROUPS_FAKE', '1');
     vi.stubEnv('RATE_LIMIT_DISABLED', 'true');
     resetFakeProvider();
+  });
+
+  it('Lines, envío a varios chats: "@all" vale en cada grupo; en un 1:1 la palabra se saca; otras menciones no pasan', async () => {
+    const { createBroadcast, processBroadcasts } = await import('@/lib/groups-broadcasts');
+    const user = await makeUser('wa-mention-all-bc');
+    const n = await createNumber(user.id, user.id, { provider: 'fake' });
+    await connectNumber(user.id, n.id);
+    const st = (globalThis as unknown as { __groupsFake: Map<string, { connectedAt: number | null }> }).__groupsFake.get(n.id);
+    if (st) st.connectedAt = Date.now() - 5000;
+    const g1 = '120363000000000311@g.us';
+    const g2 = '120363000000000312@g.us';
+    fakeProvider(n.id).parseWebhook({ events: [{ type: 'fake_contacts', contacts: members.map((m) => ({ ...m, groups: [g1, g2] })) }] });
+    const row = (await getNumberRowById(n.id))!;
+    await ingestEvents(row, [
+      { type: 'message', chatId: g1, isGroup: true, fromMe: false, senderPhone: A, senderName: 'Persona Uno', providerMessageId: 'BC-ALL-1', body: 'hola' },
+      { type: 'message', chatId: g2, isGroup: true, fromMe: false, senderPhone: B, senderName: 'Persona Dos', providerMessageId: 'BC-ALL-2', body: 'hola' },
+      { type: 'message', chatId: `${A}@s.whatsapp.net`, isGroup: false, fromMe: false, senderPhone: A, senderName: 'Persona Uno', providerMessageId: 'BC-ALL-3', body: 'hola' },
+    ]);
+    const chats = (await listChats(user.id, user.id)).rows;
+    expect(chats).toHaveLength(3);
+    const before = fakeSent(n.id).length;
+    const b = await createBroadcast(user.id, user.id, {
+      numberId: n.id,
+      body: 'Reunión @all mañana a las 9',
+      chatIds: chats.map((c) => c.id),
+      // Una persona de un grupo no pasa a un envío a varios; "@all" sí.
+      mentions: [{ phone: A, label: 'Persona Uno' }, { phone: MENTION_ALL, label: 'all' }],
+    } as Parameters<typeof createBroadcast>[2]);
+    expect(cleanWaMentionPicks((await getDb().prepare('SELECT mentions FROM groups_broadcasts WHERE id = ?').get(b.id) as { mentions: string }).mentions)).toEqual([{ phone: MENTION_ALL, label: 'all' }]);
+    await processBroadcasts({ broadcastId: b.id, gapMs: 0 });
+    const out = fakeSent(n.id).slice(before).filter((s) => s.kind === 'text');
+    expect(out).toHaveLength(3);
+    const groups = out.filter((s) => s.chatId.endsWith('@g.us'));
+    expect(groups).toHaveLength(2);
+    for (const g of groups) expect(g).toMatchObject({ text: 'Reunión @all mañana a las 9', mentionAll: true });
+    const dm = out.find((s) => !s.chatId.endsWith('@g.us'))!;
+    expect(dm.text).toBe('Reunión mañana a las 9');
+    expect(dm).not.toHaveProperty('mentionAll');
+
+    // Lo mismo en uno que se repite a varios chats: guarda solo "@all" y cada vuelta lo lleva.
+    const { createRecurring, runDueRecurring } = await import('@/lib/groups-recurring');
+    const r = await createRecurring(user.id, user.id, {
+      numberId: n.id,
+      body: 'Recordatorio @all',
+      chatIds: chats.map((c) => c.id),
+      rule: { freq: 'daily', interval: 1, time: '09:00' },
+      timezone: 'UTC',
+      mentions: [{ phone: B, label: 'Persona Dos' }, { phone: MENTION_ALL, label: 'all' }],
+    } as Parameters<typeof createRecurring>[2]);
+    const stored = (await getDb().prepare('SELECT mentions FROM groups_recurring WHERE id = ?').get(r.id)) as { mentions: string };
+    expect(cleanWaMentionPicks(stored.mentions)).toEqual([{ phone: MENTION_ALL, label: 'all' }]);
+    await getDb().prepare('UPDATE groups_recurring SET next_run_at = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), r.id);
+    await runDueRecurring(new Date());
+    const run = (await getDb().prepare('SELECT mentions FROM groups_broadcasts WHERE recurring_id = ?').get(r.id)) as { mentions: string } | undefined;
+    expect(cleanWaMentionPicks(run?.mentions)).toEqual([{ phone: MENTION_ALL, label: 'all' }]);
+  });
+
+  it('palabra entera: "@all-hands", "@allison" o "@todos-los-días" no mencionan a todos (campo y envíos)', () => {
+    for (const t of ['reunión @all-hands', 'reunión @all\u2011hands', 'hola @allison', '@todos-los-días', 'x@all', '@all_x', 'x@@all']) {
+      expect(hasMentionAllToken(t)).toBe(false);
+      expect(dropMentionAllToken(t)).toBe(t);
+      expect(applyWaMentionPicks(t, [{ phone: MENTION_ALL, label: 'all' }]).mentions).not.toContain(MENTION_ALL);
+    }
+    for (const t of ['@all-', '@all.', 'hola @all, mañana', '(@todos)', '@all - hoy']) expect(hasMentionAllToken(t)).toBe(true);
+    // En el campo, "@all-hands" no queda marcado como la mención de todos.
+    const pool = waMentionables(members, undefined, 'all');
+    expect(serializeWaMentions('reunión @all-hands', pool).mentions).toEqual([]);
+    expect(serializeWaMentions('reunión @all hoy', pool).mentions).toEqual([MENTION_ALL]);
+    expect(serializeWaMentions('reunión @@all hoy', pool).mentions).toEqual([]);
+  });
+
+  it('el texto sin "@all" para un 1:1: solo la palabra, el resto igual', () => {
+    expect(dropMentionAllToken('Hola @all, mañana')).toBe('Hola, mañana');
+    expect(dropMentionAllToken('@todos reunión')).toBe('reunión');
+    expect(dropMentionAllToken('escribí a ana@all.com')).toBe('escribí a ana@all.com');
+    expect(dropMentionAllToken('línea 1 @all\nlínea 2')).toBe('línea 1\nlínea 2');
+    expect(dropMentionAllToken('@todos, mañana')).toBe('mañana');
+    expect(dropMentionAllToken('Hola\n@all: x')).toBe('Hola\nx');
+    expect(dropMentionAllToken('@todos\nReunión')).toBe('\nReunión');
+    expect(dropMentionAllToken('Hola @allison')).toBe('Hola @allison');
+    expect(onlyMentionAll([{ phone: A }, { phone: MENTION_ALL }, { phone: MENTION_ALL }])).toEqual([{ phone: MENTION_ALL }]);
   });
 
   it('Lines: manda la marca, avisa a cada participante, la guarda y la repite al reintentar', async () => {

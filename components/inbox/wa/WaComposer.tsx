@@ -13,7 +13,7 @@ import type { GifItem } from '@/components/groups/wa/GifPanel';
 import Avatar from '@/components/groups/wa/Avatar';
 import MentionTextarea from '@/components/groups/wa/MentionTextarea';
 import { findMentionHits, mentionQueryAt, mentionText } from '@/lib/crm-mentions';
-import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionables, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
+import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
@@ -75,8 +75,8 @@ const WaComposer = forwardRef<
     onMic?: () => void;
     /** Pegar fotos o archivos en el campo (van a la vista previa). */
     onPasteFiles?: (files: File[]) => void;
-    /** Participantes para mencionar con "@" (grupos). */
-    mentionables?: Array<{ phone: string; name: string; avatar?: string }>;
+    /** Participantes para mencionar con "@" (grupos). Quien solo se ve por su lid va con `phone: ''` y su `lid`. */
+    mentionables?: Array<{ phone: string; name: string; avatar?: string; lid?: string }>;
     /** "@all" en un grupo: la palabra ("all" o "todos"), cuántos avisa y el grupo para el avatar (lib/wa-mention-all.ts). */
     mentionAll?: { word: string; count: number; name: string; picture?: string; seed: string } | null;
     /** Se escribió algo (para mandar "escribiendo"). */
@@ -183,7 +183,7 @@ const WaComposer = forwardRef<
 
   // Menciones (grupos): "@" abre los participantes; en el campo la mención se ve en verde y al mandar sale como
   // mención de WhatsApp ("@<teléfono>" con la lista de mencionados), que le avisa a la persona.
-  const mentionPics = useMemo(() => new Map((mentionables ?? []).filter((p) => p.avatar).map((p) => [p.phone, p.avatar!])), [mentionables]);
+  const mentionPics = useMemo(() => new Map((mentionables ?? []).filter((p) => p.avatar).map((p) => [waMentionId(p), p.avatar!])), [mentionables]);
   const mentionPool = useMemo(() => (mentionables?.length ? waMentionables(mentionables, picked.current, mentionAll?.word) : null), [mentionables, pickedVersion, mentionAll?.word]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Programar lo escrito: en un grupo, con las menciones (al salir "@Nombre" pasa a "@<teléfono>", como al mandar ya). */
   const later = () => {
@@ -487,16 +487,18 @@ const WaComposer = forwardRef<
               ) : (
                 <button
                   type="button"
-                  title={phoneLabel(p.id)}
+                  title={waMentionLid(p.id) ? (p.name ?? '') : phoneLabel(p.id)}
+                  {...(waMentionLid(p.id) ? { 'data-testid': 'mention-lid' } : {})}
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => i !== mentionIdx && setMentionIdx(i)}
                   onClick={() => insertMention(p)}
                 >
                   <Avatar name={p.name || p.id} kind="dm" size={32} src={mentionPics.get(p.id) || undefined} seed={p.id} />
                   <span className="wa-mention-who">
-                    {/* Sin nombre, el teléfono con formato de WhatsApp (+1 555 000 0000), como en la lista de miembros (y en Lines). */}
-                    <span className="wa-mention-name">{!p.name || p.name === p.id ? phoneLabel(p.id) : p.name}</span>
-                    {p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
+                    {/* Sin nombre, el teléfono con formato de WhatsApp (+1 555 000 0000), como en la lista de miembros (y en Lines).
+                        Quien solo se ve por su lid: su nombre, sin segundo renglón (no tiene teléfono a la vista). */}
+                    <span className="wa-mention-name">{!waMentionLid(p.id) && (!p.name || p.name === p.id) ? phoneLabel(p.id) : p.name}</span>
+                    {!waMentionLid(p.id) && p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
                   </span>
                 </button>
               )}
