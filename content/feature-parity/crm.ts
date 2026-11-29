@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-11-28',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },

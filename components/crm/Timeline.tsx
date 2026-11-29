@@ -291,6 +291,42 @@ export default function Timeline({
     if (c.field.startsWith('custom.')) return c.label || null;
     return changeLabels?.fields[c.field] ?? (c.field === 'lifecycle_stage' && c.reason ? c.field : null);
   };
+  // changeValue y changeText corren dentro del memo de abajo: van antes y solo leen lo que ya está definido.
+  /** Valor de un cambio, con el nombre de la opción, del enum, la fecha o el monto; '' si quedó vacío. */
+  function changeValue(c: NonNullable<TimelineItem['change']>, v: string): string {
+    const field = c.field;
+    // Primero el nombre de la ficha: también nombra el vacío ("Automática" en forecast).
+    const mapped = changeLabels?.values?.[field]?.[v];
+    if (mapped) return mapped;
+    if (!v) return '';
+    if (field === 'lifecycle_stage') return crmOpts.label('lifecycle', v);
+    if (field === 'lead_status') return crmOpts.label('leadStatus', v);
+    const kind = c.valueType ?? (field === 'close_date' ? 'date' : field === 'amount' || field === 'employees' ? 'number' : '');
+    if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDay(v.slice(0, 10), locale);
+    if (kind === 'boolean') return v === 'true' ? t('common.yes') : v === 'false' ? t('common.no') : v;
+    if ((kind === 'number' || kind === 'currency') && v.trim() !== '' && Number.isFinite(Number(v))) {
+      return kind === 'currency' ? formatMoney(Number(v), c.currency || 'USD', locale, true) : new Intl.NumberFormat(locale).format(Number(v));
+    }
+    return v.length > 80 ? `${v.slice(0, 79)}…` : v;
+  }
+
+  /** La frase de un cambio y quién lo hizo (o por qué, si fue automático): la línea y la búsqueda usan lo mismo. */
+  function changeText(c: NonNullable<TimelineItem['change']>): { text: string; by: string } {
+    const reason = c.reason && t.has(`propertyOptions.reasons.${c.reason}`) ? t(`propertyOptions.reasons.${c.reason}`) : '';
+    const from = c.fromPrivate ? '—' : changeValue(c, c.from);
+    const to = c.toPrivate ? '—' : changeValue(c, c.to);
+    const field = changeFieldName(c) ?? c.field;
+    const text =
+      c.field === 'lifecycle_stage' && c.reason
+        ? t('propertyOptions.changedTo', { from: from || '—', to: to || '—' })
+        : !from
+          ? tl('change.set', { field, to })
+          : !to
+            ? tl('change.cleared', { field, from })
+            : tl('change.changed', { field, from, to });
+    return { text, by: reason || c.actor || '' };
+  }
+
   const all = useMemo(() => {
     const ids = new Set(items.map((i) => i.id));
     return (
@@ -300,10 +336,10 @@ export default function Timeline({
         .map((i) => {
           if (i.type !== 'change' || !i.change) return i;
           const { text, by } = changeText(i.change);
-          return { ...i, subject: by ? `${text} ${by}` : text };
+          return { ...i, subject: by ? `${text} · ${by}` : text };
         })
     );
-  }, [items, more, changeLabels, crmOpts, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, more, changeLabels, crmOpts, locale, t, tl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTab] = useState<TimelineTab>('all');
   const [types, setTypes] = useState<TimelineType[]>([...TIMELINE_TYPES]);
@@ -1202,41 +1238,6 @@ export default function Timeline({
         {!item.external && <FilesPanel compact endpoint={`/api/crm/activities/${item.id}/files`} files={item.files ?? []} />}
       </>
     );
-  }
-
-  /** Valor de un cambio, con el nombre de la opción, del enum, la fecha o el monto; '' si quedó vacío. */
-  function changeValue(c: NonNullable<TimelineItem['change']>, v: string): string {
-    const field = c.field;
-    // Primero el nombre de la ficha: también nombra el vacío ("Automática" en forecast).
-    const mapped = changeLabels?.values?.[field]?.[v];
-    if (mapped) return mapped;
-    if (!v) return '';
-    if (field === 'lifecycle_stage') return crmOpts.label('lifecycle', v);
-    if (field === 'lead_status') return crmOpts.label('leadStatus', v);
-    const kind = c.valueType ?? (field === 'close_date' ? 'date' : field === 'amount' || field === 'employees' ? 'number' : '');
-    if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDay(v.slice(0, 10), locale);
-    if (kind === 'boolean') return v === 'true' ? t('common.yes') : v === 'false' ? t('common.no') : v;
-    if ((kind === 'number' || kind === 'currency') && v.trim() !== '' && Number.isFinite(Number(v))) {
-      return kind === 'currency' ? formatMoney(Number(v), c.currency || 'USD', locale, true) : new Intl.NumberFormat(locale).format(Number(v));
-    }
-    return v.length > 80 ? `${v.slice(0, 79)}…` : v;
-  }
-
-  /** La frase de un cambio y quién lo hizo (o por qué, si fue automático): la línea y la búsqueda usan lo mismo. */
-  function changeText(c: NonNullable<TimelineItem['change']>): { text: string; by: string } {
-    const reason = c.reason && t.has(`propertyOptions.reasons.${c.reason}`) ? t(`propertyOptions.reasons.${c.reason}`) : '';
-    const from = c.fromPrivate ? '—' : changeValue(c, c.from);
-    const to = c.toPrivate ? '—' : changeValue(c, c.to);
-    const field = changeFieldName(c) ?? c.field;
-    const text =
-      c.field === 'lifecycle_stage' && c.reason
-        ? t('propertyOptions.changedTo', { from: from || '—', to: to || '—' })
-        : !from
-          ? tl('change.set', { field, to })
-          : !to
-            ? tl('change.cleared', { field, from })
-            : tl('change.changed', { field, from, to });
-    return { text, by: reason || c.actor || '' };
   }
 
   /**
