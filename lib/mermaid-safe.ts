@@ -18,12 +18,39 @@ export function isMermaidLang(lang: string | null | undefined): boolean {
 }
 
 /**
- * ¿Se puede dibujar este texto? La sintaxis de nodo extendida (`A@{ … }`) permite `img:` (y escapes que lo
- * esconden): Mermaid pediría esa imagen mientras dibuja, desde el navegador de cada persona que mira. Esos
- * diagramas se muestran como código.
+ * Tipos de diagrama que se dibujan (los revisados: ninguno pide nada afuera al dibujarse con esta config). Los
+ * demás (architecture, eventmodeling, block, packet, kanban…) se muestran como código.
+ */
+export const MERMAID_TYPES: ReadonlySet<string> = new Set([
+  'flowchart',
+  'flowchart-v2',
+  'graph',
+  'sequence',
+  'classDiagram',
+  'class',
+  'stateDiagram',
+  'state',
+  'er',
+  'gantt',
+  'pie',
+  'gitGraph',
+  'journey',
+  'timeline',
+  'quadrantChart',
+  'xychart',
+  'mindmap',
+  'requirement',
+]);
+
+/**
+ * ¿Se puede dibujar este texto (antes de saber su tipo)? Fuera:
+ * - la sintaxis extendida (`A@{ … }`), que permite `img:` (y escapes que lo esconden);
+ * - las propiedades y detalles de un participante (`properties A: {"icon": …}`, `details A: …`), que ponen una
+ *   imagen o leen un elemento de la página.
+ * Mermaid pediría esa imagen mientras dibuja, desde el navegador de cada persona que mira. Se ven como código.
  */
 export function mermaidSourceIsAllowed(source: string): boolean {
-  return !/@\s*\{/.test(source);
+  return !/@\s*\{/.test(source) && !/^\s*(properties|details)\b/im.test(source);
 }
 
 // Etiquetas que un diagrama nunca necesita: scripts, HTML embebido, links o recursos de afuera.

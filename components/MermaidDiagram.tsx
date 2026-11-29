@@ -27,7 +27,8 @@ export default function MermaidDiagram({
 }) {
   const t = useTranslations('common.mermaid');
   const theme = useDiagramTheme();
-  const [state, setState] = useState<{ image: MermaidImage | null } | null>(null);
+  // La imagen buena (la última, en el editor) y el aviso si el texto actual no dibuja.
+  const [state, setState] = useState<{ image: MermaidImage | null; error: 'syntax' | 'unsupported' | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -37,7 +38,11 @@ export default function MermaidDiagram({
       return;
     }
     const timer = window.setTimeout(() => {
-      void renderMermaid(text, theme, () => alive).then((image) => alive && setState((prev) => (image || !keepLast || !prev?.image ? { image } : prev)));
+      void renderMermaid(text, theme, () => alive).then((result) => {
+        if (!alive) return;
+        if ('image' in result) setState({ image: result.image, error: null });
+        else setState((prev) => ({ image: keepLast ? (prev?.image ?? null) : null, error: result.error }));
+      });
     }, delay);
     return () => {
       alive = false;
@@ -46,18 +51,18 @@ export default function MermaidDiagram({
   }, [source, html, delay, theme, keepLast]);
 
   if (!state) return null;
-  if (!state.image) {
-    return (
-      <p className={`zs-mermaid-error ${className}`.trim()} role="status">
-        {t('error')}
-      </p>
-    );
-  }
+  const note = state.error ? (
+    <p className={`zs-mermaid-error ${state.image ? '' : className}`.trim()} role="status">
+      {t(state.error === 'unsupported' ? 'unsupported' : 'error')}
+    </p>
+  ) : null;
+  if (!state.image) return note;
   return (
     <figure className={`zs-mermaid ${className}`.trim()}>
       {/* SVG saneado como imagen (data:): no corre scripts ni pide recursos. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="zs-mermaid-img" src={state.image.url} width={state.image.width} height={state.image.height} alt={t('alt')} data-testid="mermaid-diagram" />
+      {note}
     </figure>
   );
 }

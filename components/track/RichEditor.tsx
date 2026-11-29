@@ -239,8 +239,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
 
   // Bloques ```mermaid: debajo, la vista del diagrama (no se edita ni se guarda; components/mermaid.ts).
   const tm = useTranslations('common.mermaid');
-  const mermaidLabels = useRef({ alt: '', error: '' });
-  mermaidLabels.current = { alt: tm('alt'), error: tm('error') };
+  const mermaidLabels = useRef({ alt: '', error: '', unsupported: '' });
+  mermaidLabels.current = { alt: tm('alt'), error: tm('error'), unsupported: tm('unsupported') };
   const mermaidTimer = useRef<number | null>(null);
   const syncMermaid = useCallback((delay = 0) => {
     if (mermaidTimer.current) window.clearTimeout(mermaidTimer.current);
@@ -968,7 +968,9 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
           ensureTrailingNewline(pre);
           const p = document.createElement('p');
           p.appendChild(document.createElement('br'));
-          pre.after(p);
+          // Debajo de la vista del diagrama, si tiene (así no salta cuando la vista vuelve a su lugar).
+          const next = pre.nextElementSibling;
+          (next?.classList.contains('rt-mermaid-preview') ? next : pre).after(p);
           placeCaret(p, 0);
         } else {
           // Salto de línea como texto (no <br>): así el bloque guarda el código tal cual.
@@ -1048,6 +1050,25 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }
     if (e.key === 'Backspace' && !mod && block) {
       const r = caretRange();
+      // Al principio del bloque que sigue a un diagrama: el cursor pasa al final del código (la vista no se borra).
+      if (r?.collapsed && textBefore(block) === '' && block.previousElementSibling?.classList.contains('rt-mermaid-preview')) {
+        const pre = block.previousElementSibling.previousElementSibling;
+        if (pre?.tagName === 'PRE') {
+          e.preventDefault();
+          const code = pre.querySelector('code') ?? pre;
+          const end = document.createRange();
+          end.selectNodeContents(code);
+          end.collapse(false);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(end);
+          if (!(block.textContent ?? '').trim() && !block.querySelector('img, hr, table')) {
+            block.remove();
+            emit();
+          }
+          return;
+        }
+      }
       if (r?.collapsed && textBefore(block) === '') {
         const tag = block.tagName;
         // Título de un colapsable vacío por dentro: vuelve a ser un párrafo.

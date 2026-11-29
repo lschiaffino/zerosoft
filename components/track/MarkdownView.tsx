@@ -51,14 +51,15 @@ export function MarkdownView({
   const tm = useTranslations('common.mermaid');
   const mermaidAlt = tm('alt');
   const mermaidError = tm('error');
+  const mermaidUnsupported = tm('unsupported');
   const diagramTheme = useDiagramTheme();
 
   // Bloques ```mermaid: el diagrama arriba del código (dibujado en el cliente, como imagen; otra vez si cambia el tema).
   useEffect(() => {
     const root = ref.current;
     if (!root || !html.includes('track-mermaid')) return;
-    return hydrateMarkdownMermaid(root, { alt: mermaidAlt, error: mermaidError }, diagramTheme);
-  }, [html, mermaidAlt, mermaidError, diagramTheme]);
+    return hydrateMarkdownMermaid(root, { alt: mermaidAlt, error: mermaidError, unsupported: mermaidUnsupported }, diagramTheme);
+  }, [html, mermaidAlt, mermaidError, mermaidUnsupported, diagramTheme]);
 
   // Completa las referencias ya resueltas que haya en el DOM. Se vuelve a
   // consultar el DOM en cada pasada: React puede reemplazar el HTML (p. ej. al

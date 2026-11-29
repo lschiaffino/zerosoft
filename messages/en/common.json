@@ -1,7 +1,8 @@
 {
   "mermaid": {
     "alt": "Diagram",
-    "error": "This diagram could not be drawn. Check its syntax."
+    "error": "This diagram could not be drawn. Check its syntax.",
+    "unsupported": "This diagram uses a type or options that aren't drawn here (images, icons or @{…} shapes), so you see its code."
   },
   "meta": {
     "tagline": "Twenty-one open-source apps for your team.",

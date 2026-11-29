@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMermaidLang, MERMAID_MAX, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
+import { isMermaidLang, MERMAID_MAX, MERMAID_TYPES, mermaidSourceIsAllowed, mermaidSvgIsSafe, svgViewBoxSize } from '@/lib/mermaid-safe';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
 
 const SVG = (inner: string, attrs = '') =>
@@ -46,6 +46,15 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
     expect(mermaidSourceIsAllowed('graph TD\n  A --> B')).toBe(true);
     expect(mermaidSourceIsAllowed('flowchart TD\n  A@{ img: "https://x.invalid/p.png" }')).toBe(false);
     expect(mermaidSourceIsAllowed('flowchart TD\n  A @ { "\\x69mg": "https://x.invalid" }')).toBe(false);
+    // Las propiedades de un participante (íconos) tampoco: el lexer no distingue mayúsculas.
+    expect(mermaidSourceIsAllowed('sequenceDiagram\n  participant A\n  properties A: {"icon": "https://x.invalid/i.png"}')).toBe(false);
+    expect(mermaidSourceIsAllowed('sequenceDiagram\n  DETAILS A: x')).toBe(false);
+    expect(mermaidSourceIsAllowed('sequenceDiagram\n  A->>B: the details are below')).toBe(true);
+  });
+
+  it('solo se dibujan los tipos revisados (architecture y eventmodeling, no)', () => {
+    for (const t of ['flowchart-v2', 'sequence', 'classDiagram', 'stateDiagram', 'er', 'gantt', 'pie', 'journey']) expect(MERMAID_TYPES.has(t)).toBe(true);
+    for (const t of ['architecture', 'eventmodeling', 'block', 'kanban', 'packet']) expect(MERMAID_TYPES.has(t)).toBe(false);
   });
 
   it('el tamaño sale del viewBox', () => {
