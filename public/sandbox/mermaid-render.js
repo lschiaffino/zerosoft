@@ -1,7 +1,8 @@
 /*
- * Dibuja diagramas Mermaid dentro del iframe con sandbox (public/sandbox/mermaid.html). La página que lo
- * contiene manda { type: 'zs-mermaid-render', id, text, theme, types, secure } y recibe
- * { type: 'zs-mermaid-result', id, svg } o { ..., error }. Solo se aceptan mensajes del padre.
+ * Dibuja diagramas Mermaid dentro del iframe con sandbox (public/sandbox/mermaid.html). Al cargar le pasa a la
+ * página que lo contiene un MessageChannel (solo si es de este sitio); por ese canal la página manda
+ * { type: 'zs-mermaid-render', id, text, theme, types, secure } y recibe { type: 'zs-mermaid-result', id, svg } o
+ * { ..., error }. No escucha mensajes de ninguna ventana.
  */
 (function () {
   'use strict';
@@ -59,8 +60,11 @@
     });
   }
 
-  window.addEventListener('message', function (e) {
-    if (e.source !== window.parent) return;
+  // Un canal propio con la página que abrió el iframe: los textos llegan y los SVG vuelven solo por acá. El aviso
+  // de que está listo (con el otro extremo del canal) va únicamente al origen de este sitio, el mismo de esta página
+  // (el iframe tiene origen opaco, pero su dirección es la del sitio).
+  var channel = new MessageChannel();
+  channel.port1.onmessage = function (e) {
     var d = e.data || {};
     if (d.type !== 'zs-mermaid-render' || typeof d.id !== 'string' || typeof d.text !== 'string' || !Array.isArray(d.types) || !Array.isArray(d.secure)) return;
     queue = queue
@@ -68,9 +72,9 @@
         return render(d);
       })
       .then(function (r) {
-        window.parent.postMessage({ type: 'zs-mermaid-result', id: d.id, svg: r.svg || null, error: r.error || null }, '*');
+        channel.port1.postMessage({ type: 'zs-mermaid-result', id: d.id, svg: r.svg || null, error: r.error || null });
       });
-  });
-
-  window.parent.postMessage({ type: 'zs-mermaid-ready' }, '*');
+  };
+  // Con el número que la página puso en el fragmento: así sabe que este es el iframe que ella cargó.
+  window.parent.postMessage({ type: 'zs-mermaid-ready', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);
 })();

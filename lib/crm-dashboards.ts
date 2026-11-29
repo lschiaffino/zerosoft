@@ -444,6 +444,7 @@ export async function deleteDashboard(viewer: Viewer, id: string, db: Db = getDb
   await requireRight(viewer, id, 'canManage', db);
   await db.prepare('DELETE FROM crm_dashboard_widgets WHERE dashboard_id = ?').run(id);
   await db.prepare('DELETE FROM crm_dashboard_shares WHERE dashboard_id = ? AND user_id = ?').run(id, viewer.workspaceId);
+  await db.prepare('DELETE FROM crm_dashboard_schedules WHERE dashboard_id = ? AND user_id = ?').run(id, viewer.workspaceId);
   await db.prepare('DELETE FROM crm_dashboards WHERE id = ? AND user_id = ?').run(id, viewer.workspaceId);
   // Quien lo tenía de default vuelve al primero que ve.
   await db

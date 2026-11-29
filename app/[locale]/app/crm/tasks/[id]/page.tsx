@@ -270,6 +270,7 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
           <section className="record-summary-block">
             <AssociationPanel
               title={t('tasks.detail.contact')}
+              searchType={task.contact_id ? undefined : 'contact'}
               records={
                 task.contact_id && task.contact_name
                   ? [
@@ -292,6 +293,7 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
           <section className="record-summary-block">
             <AssociationPanel
               title={t('tasks.detail.company')}
+              searchType={task.company_id ? undefined : 'company'}
               records={
                 task.company_id && task.company_name
                   ? [
@@ -314,6 +316,7 @@ export default async function TaskDetailPage(props: TaskDetailPageProps) {
           <section className="record-summary-block">
             <AssociationPanel
               title={t('tasks.detail.deal')}
+              searchType={task.deal_id ? undefined : 'deal'}
               records={
                 task.deal_id && task.deal_name
                   ? [
