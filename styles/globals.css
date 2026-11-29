@@ -430,11 +430,16 @@ body:has(.cal-hide-powered) .powered-by {
   overflow-x: auto;
   text-align: center;
 }
-.zs-mermaid-img {
+/* Con el marco en el selector: le gana al `img { max-width: 100% }` del editor y de la vista. */
+:is(.zs-mermaid, .rt-mermaid-preview) .zs-mermaid-img {
   display: inline-block;
-  /* Tamaño propio: uno ancho se desplaza dentro de su marco (no se achica hasta no leerse). */
+  /* Tamaño propio: uno ancho se desplaza dentro de su marco (no se achica hasta no leerse); uno alto no se aplasta. */
   max-width: none;
+  max-height: none;
   height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 .zs-mermaid-error {
   margin: 4px 0 8px;
