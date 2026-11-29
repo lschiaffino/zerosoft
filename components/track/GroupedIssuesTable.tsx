@@ -39,7 +39,7 @@ interface GroupedIssuesTableProps {
   /** Milestones del project en orden (agrupar por milestone). */
   milestones?: Array<{ id: string; name: string }>;
   /** Releases de la vista: con "Mostrar grupos vacíos", los no publicados son grupos aunque no tengan issues. */
-  releases?: Array<{ id: string; name: string; version?: string | null; status?: string }>;
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string; team?: string }>;
   /** "Show empty groups": status, prioridad y milestones sin issues también se ven. */
   showEmpty?: boolean;
   priorities: Array<{ value: string; label: string }>;

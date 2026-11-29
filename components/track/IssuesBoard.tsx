@@ -48,7 +48,7 @@ interface IssuesBoardProps {
   /** Milestones del project en orden (columnas por milestone). */
   milestones?: Array<{ id: string; name: string }>;
   /** Releases de los teams de la vista: los no publicados son columnas aunque estén vacíos (para soltarles issues). */
-  releases?: Array<{ id: string; name: string; version?: string | null; status?: string }>;
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string; team?: string }>;
   labels: {
     noAssignee: string;
     empty: string;

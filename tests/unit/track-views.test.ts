@@ -59,6 +59,14 @@ describe('track-views', () => {
     expect(shipped.map((g) => g.key)).toEqual(['r1', 'r2', 'r3', '']);
     // Sin "grupos vacíos" (la lista por defecto), solo los que tienen issues.
     expect(groupIssues(list, 'release', { releases }).map((g) => g.key)).toEqual(['r1']);
+    // Varios teams: el team al lado; y las versiones en orden numérico.
+    const teams = [
+      { id: 'a', name: '2.0', status: 'planned', team: 'Web' },
+      { id: 'b', name: '2.0', status: 'planned', team: 'Mobile' },
+      { id: 'c', name: 'v1.10', status: 'planned', team: 'Web' },
+      { id: 'd', name: 'v1.9', status: 'planned', team: 'Web' },
+    ];
+    expect(groupIssues([], 'release', { releases: teams, includeEmpty: true }).map((g) => g.name)).toEqual(['2.0 · Mobile', '2.0 · Web', 'v1.9 · Web', 'v1.10 · Web', '']);
   });
 
   it('agrupa por prioridad en orden y deja "sin valor" al final', () => {

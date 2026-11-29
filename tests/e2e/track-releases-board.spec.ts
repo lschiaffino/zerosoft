@@ -111,7 +111,7 @@ test('tablero por release: un release sin issues es una columna y recibe una tar
   await shot(page, 'track-releases-board-empty-column-1280');
 
   // Con todos en un release, "No release" sigue ahí para sacarlos.
-  for (const id of [s.b.id]) await ok(request.post(`/api/track/releases/${s.release}/issues`, { data: { issueIds: [id] } }));
+  await ok(request.post(`/api/track/releases/${s.release}/issues`, { data: { issueIds: [s.b.id] } }));
   await page.reload({ waitUntil: 'networkidle' });
   const none = page.locator('[data-track-drop="release:none"]');
   await expect(none).toBeVisible();

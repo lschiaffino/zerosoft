@@ -258,7 +258,7 @@ export interface GroupContext {
    * son grupos aunque estén vacíos, así se les puede soltar issues, y "Sin
    * release" también está siempre (para sacarlos).
    */
-  releases?: Array<{ id: string; name: string; version?: string | null; status?: string }>;
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string; team?: string }>;
   /** Statuses en orden: definen columnas aunque estén vacías (agrupar por status). */
   statuses?: Array<{ id: string; name: string; color: string; category: string }>;
   /** Nombres de proyecto por id. */
@@ -327,9 +327,11 @@ export function groupIssues<T extends GroupableIssue>(
   if (groupBy === 'planMilestone' && ctx.milestones) {
     for (const m of ctx.milestones) add(m.id, { name: m.name }, null);
   }
+  // Nombre del release: "Spring 1.0", con el team al lado si la vista tiene varios ("Spring 1.0 · Web").
+  const releaseName = new Map((ctx.releases ?? []).map((r) => [r.id, [[r.name, r.version].filter(Boolean).join(' '), r.team].filter(Boolean).join(' · ')]));
   if (groupBy === 'release' && ctx.releases && ctx.includeEmpty) {
     for (const r of ctx.releases) {
-      if (r.status !== 'released') add(r.id, { name: [r.name, r.version].filter(Boolean).join(' ') }, null);
+      if (r.status !== 'released') add(r.id, { name: releaseName.get(r.id) ?? r.name }, null);
     }
     add('', { name: '' }, null);
   }
@@ -362,7 +364,11 @@ export function groupIssues<T extends GroupableIssue>(
         add(issue.plan_id ?? '', { name: issue.plan_name ?? '' }, issue);
         break;
       case 'release':
-        add(issue.release_id ?? '', { name: [issue.release_name, issue.release_version].filter(Boolean).join(' ') }, issue);
+        add(
+          issue.release_id ?? '',
+          { name: (issue.release_id && releaseName.get(issue.release_id)) || [issue.release_name, issue.release_version].filter(Boolean).join(' ') },
+          issue,
+        );
         break;
       case 'label': {
         const list = parseLabelList(issue.labels);
@@ -386,8 +392,9 @@ export function groupIssues<T extends GroupableIssue>(
   } else if (groupBy === 'planMilestone' && ctx.milestones) {
     // El orden de los milestones del project (como Linear), no el alfabético.
   } else if (groupBy !== 'status' || !ctx.statuses) {
-    // Por nombre; status sin lista de referencia también.
-    out.sort((a, b) => (a.key === '' ? 1 : b.key === '' ? -1 : a.name.localeCompare(b.name)));
+    // Por nombre; status sin lista de referencia también. Las versiones de los releases, en orden (1.9 antes que 1.10).
+    const opts = groupBy === 'release' ? { numeric: true } : undefined;
+    out.sort((a, b) => (a.key === '' ? 1 : b.key === '' ? -1 : a.name.localeCompare(b.name, undefined, opts)));
   }
   if (groupBy === 'status' && ctx.activeFirst) {
     const rank = (g: IssueGroup<T>) => {
