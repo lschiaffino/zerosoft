@@ -659,7 +659,8 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; box-sizing: border-box;
   color: var(--wa-badge-ink); border: 2px solid var(--wa-text-2); border-radius: 50%;
 }
-.wa-poll-mark.is-multi { border-radius: var(--radius-1); }
+/* Casilla cuadrada en todos los aspectos (con el radio de Clásico o Líquido quedaba redonda, como un radio). */
+.wa-poll-mark.is-multi { border-radius: min(var(--radius-1), 4px); }
 .wa-poll-opt.is-on .wa-poll-mark { background: var(--wa-badge); border-color: var(--wa-badge); }
 .wa-poll-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .wa-poll-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }

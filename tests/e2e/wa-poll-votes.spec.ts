@@ -108,6 +108,8 @@ async function linesPoll(request: APIRequestContext) {
   const sent = await request.post(`/api/groups/chats/${chatId}/messages`, { data: { poll: { question: 'Which day?', options: ['Monday', 'Tuesday', 'Wednesday'], multi: false } } });
   expect(sent.ok(), await sent.text()).toBe(true);
   const { id: messageId } = (await sent.json()) as { id: string };
+  // La ruta del voto, compilada antes (con next dev la primera vez tarda): un id que no existe da 404.
+  expect((await request.post('/api/groups/messages/warm-up', { data: { action: 'vote', options: [] }, timeout: 120_000 })).status()).toBe(404);
   const [row] = await sql('SELECT provider_message_id FROM groups_messages WHERE id = ?', [messageId]);
   const pid = String(row.provider_message_id);
   await events(request, line.hook, [{ type: 'poll_vote', chatId: gid, pollProviderMessageId: pid, voterPhone: ANA, voterName: 'Ana Test', options: ['Tuesday'] }]);
@@ -123,6 +125,8 @@ async function openLinesChat(page: Page, chatId: string) {
 
 test('Lines: votar desde el chat, ver los votos y la confirmación del eco, a 1280 y a 390', async ({ browser }) => {
   test.setTimeout(240_000);
+  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+  test.slow(process.env.E2E_DEV === '1');
   const { ctx, page } = await person(browser);
   const errors = watchErrors(page);
   const p = await linesPoll(ctx.request);
@@ -211,6 +215,8 @@ test('Lines: votar desde el chat, ver los votos y la confirmación del eco, a 12
 
 test('Lines: una línea de ejemplo no vota desde acá: opciones deshabilitadas con el motivo, a 1280 y a 390', async ({ browser }) => {
   test.setTimeout(180_000);
+  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+  test.slow(process.env.E2E_DEV === '1');
   const { ctx, page, email } = await person(browser);
   const errors = watchErrors(page);
   const res = await ctx.request.post('/api/groups/sample', { data: { locale: 'en' } });
@@ -228,7 +234,8 @@ test('Lines: una línea de ejemplo no vota desde acá: opciones deshabilitadas c
     const first = poll.locator('.wa-poll-opt').first();
     await expect(first).toHaveAttribute('aria-disabled', 'true');
     const before = await first.getAttribute('aria-checked');
-    await first.click();
+    // Deshabilitada con aria-disabled (sigue en el orden del teclado para leerla): tocarla no hace nada.
+    await first.click({ force: true });
     await expect(first).toHaveAttribute('aria-checked', before!);
     // Los votos de ejemplo se ven igual.
     await expect(poll.getByText(/people voted/)).toBeVisible();
@@ -258,6 +265,8 @@ async function inboxPoll(ctx: BrowserContext, email: string) {
   ]);
   const hit = (await (await ctx.request.get(`/api/inbox/threads?q=${encodeURIComponent(name)}`)).json()) as { threads: Array<{ id: string; title: string }> };
   const thread = hit.threads.find((t) => t.title === name)!;
+  // La ruta del voto, compilada antes (con next dev la primera vez tarda): un id que no existe da 404.
+  expect((await ctx.request.patch('/api/inbox/messages/warm-up', { data: { action: 'vote', options: [] }, timeout: 120_000 })).status()).toBe(404);
   return { accountId: String(acc.id), hook, gid, pid, threadId: thread.id };
 }
 
@@ -270,6 +279,8 @@ async function openInboxChat(page: Page, threadId: string) {
 
 test('Inbox: votar con varias respuestas, el eco y quién votó, a 1280 y a 390', async ({ browser }) => {
   test.setTimeout(240_000);
+  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+  test.slow(process.env.E2E_DEV === '1');
   const { ctx, page, email } = await person(browser);
   const errors = watchErrors(page);
   const p = await inboxPoll(ctx, email);
@@ -295,7 +306,8 @@ test('Inbox: votar con varias respuestas, el eco y quién votó, a 1280 y a 390'
   await events(ctx.request, p.hook, [{ type: 'poll_vote', chatId: p.gid, pollProviderMessageId: p.pid, voterPhone: '', voterName: '', fromMe: true, options: ['10:00', '11:00'] }]);
   await poll.getByRole('button', { name: 'View votes' }).click();
   const votes = poll.getByRole('region', { name: 'Votes' });
-  await expect(votes.getByText('Waiting for WhatsApp')).toBeHidden({ timeout: 20_000 });
+  // El voto propio sale una vez por opción elegida; ya confirmado, ninguna dice "esperando".
+  await expect(votes.getByText('Waiting for WhatsApp')).toHaveCount(0, { timeout: 20_000 });
   await expect(votes.getByText('Ana Test')).toBeVisible();
   await expect(votes.getByText('You').first()).toBeVisible();
   await expect(poll.getByText('2 people voted')).toBeVisible();
@@ -318,6 +330,8 @@ test('Inbox: votar con varias respuestas, el eco y quién votó, a 1280 y a 390'
 
 test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas con el motivo', async ({ browser }) => {
   test.setTimeout(180_000);
+  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+  test.slow(process.env.E2E_DEV === '1');
   const { ctx, page, email } = await person(browser);
   const errors = watchErrors(page);
   const p = await inboxPoll(ctx, email);
@@ -330,7 +344,7 @@ test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas 
     await expect(poll.getByTestId('wa-poll-why')).toHaveText('Vote from the phone: this WhatsApp can’t vote from here.');
     const opt = poll.getByRole('checkbox', { name: /^10:00/ });
     await expect(opt).toHaveAttribute('aria-disabled', 'true');
-    await opt.click();
+    await opt.click({ force: true });
     await expect(opt).toHaveAttribute('aria-checked', 'false');
     await noSideScroll(page);
     await shot(poll, `inbox-disabled-${width}`);
@@ -346,6 +360,8 @@ test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas 
 
 test('la encuesta en los cinco aspectos: claro a 1280 y oscuro a 390, en Lines y en Inbox', async ({ browser }) => {
   test.setTimeout(420_000);
+  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
+  test.slow(process.env.E2E_DEV === '1');
   const owner = await person(browser);
   const lines = await linesPoll(owner.ctx.request);
   const inbox = await inboxPoll(owner.ctx, owner.email);
