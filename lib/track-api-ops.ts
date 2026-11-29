@@ -31,7 +31,7 @@ import {
   updateProject,
   type TrackIssueWithStatus,
 } from './track-data';
-import { createLabel, listLabels, projectWorkspaceId } from './track-labels';
+import { canCreateWorkspaceLabels, createLabel, listLabels, projectWorkspaceId } from './track-labels';
 import { listTeamOwnerIds, makeCreatorOwner, teamCapabilities } from './track-team-roles';
 import { issueOrderBy, issueSearchClause, ISSUE_SORTS } from './track-views';
 import { linkSupportUrls } from './track-support';
@@ -516,6 +516,8 @@ export async function apiCreateLabel(ctx: TrackApiCtx, input: { name: string; co
     const project = await accessibleProject(ctx, input.projectId);
     const ws = projectWorkspaceId(project);
     if (!ws) throw new TrackApiError(404, 'not_found', 'Project not found.');
+    // Los labels son del workspace: un invitado de Track no los crea.
+    if (!(await canCreateWorkspaceLabels(ws, ctx.auth.personId))) throw new TrackApiError(403, 'forbidden', 'Guests cannot create labels.');
     const res = await createLabel(ws, { name: input.name, color: input.color });
     if (!res.ok) throw new TrackApiError(409, 'duplicate', 'A label with that name already exists.');
     return { id: res.label.id, name: res.label.name, color: res.label.color, workspaceId: ws };

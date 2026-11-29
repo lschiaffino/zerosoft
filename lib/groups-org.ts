@@ -194,6 +194,7 @@ export async function leaveGroup(ws: string, chatId: string): Promise<ChatDto> {
     .prepare("UPDATE groups_chats SET left_at = ?, status = 'closed', awaiting_since = NULL, flagged_at = NULL, invite_link = '', updated_at = ? WHERE id = ?")
     .run(now, now, chatId);
   await db.prepare('DELETE FROM groups_members WHERE chat_id = ?').run(chatId);
+  await db.prepare('DELETE FROM groups_member_lids WHERE chat_id = ?').run(chatId);
   await refreshMemberCount(chatId);
   // El aviso "Saliste" en el chat, como en WhatsApp (el teléfono no se lo avisa a la línea).
   const { linesOwnGroupEvent } = await import('./wa-group-system');

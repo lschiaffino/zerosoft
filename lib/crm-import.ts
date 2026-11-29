@@ -80,7 +80,8 @@ function rowOption(sets: OptionSets, prop: Exclude<OptionProperty, 'dealType'>, 
   const v = (raw ?? '').trim();
   if (!v) return undefined;
   const field = prop === 'lifecycle' ? 'lifecycleStage' : 'leadStatus';
-  const hit = matchOption(sets[prop], normalizeImportValue(field, v)) ?? matchOption(sets[prop], v);
+  // Primero el texto tal cual (una propia que se llama "Attempted to contact" gana); después el mapeo de otros CRMs.
+  const hit = matchOption(sets[prop], v) ?? matchOption(sets[prop], normalizeImportValue(field, v));
   if (hit && isAllowedOption(sets[prop], hit)) return hit;
   errors.push(`Row ${rowNo}: ${prop === 'lifecycle' ? 'lifecycle stage' : 'lead status'} "${v.slice(0, 60)}" is not an active option, left out`);
   return undefined;

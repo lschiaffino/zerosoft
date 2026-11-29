@@ -473,6 +473,14 @@ export function maskMember(viewer: GroupsViewer | null | undefined, m: MemberDto
   return { ...m, phone: maskField(m.phone), masked: true, ...(chatId ? { ref: memberRef(chatId, m.phone) } : {}) };
 }
 
+/**
+ * Alguien del grupo que solo se ve por su lid, para quien mira: un lid no es un teléfono, pero con los teléfonos
+ * ocultos el nombre tampoco puede traer uno (lib/wa-lid-members.ts ya descarta los nombres que son números).
+ */
+export function maskLidMember<T extends { name: string }>(viewer: GroupsViewer | null | undefined, m: T): T {
+  return viewer?.mask ? { ...m, name: maskPhoneText(m.name) } : m;
+}
+
 /** Nombre visible de una fila de chat (para listas armadas a mano: tickets, reportes, export). */
 export function maskedChatName(viewer: GroupsViewer | null | undefined, row: Pick<ChatRow, 'name' | 'phone' | 'provider_chat_id'>): string {
   if (row.name) return row.name;

@@ -5605,7 +5605,7 @@
     "errors": {
       "option_not_found": "That option no longer exists. Reload the page.",
       "option_limit": "This property already has the maximum number of options.",
-      "option_duplicate": "Another option already has that name.",
+      "option_duplicate": "Another option already has that name, or it matches a built-in option.",
       "option_last_active": "Keep at least one active option.",
       "invalid_input": "Write a name for the option."
     },

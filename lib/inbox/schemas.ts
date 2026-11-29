@@ -5,6 +5,8 @@ import { LIMITS } from './types';
 
 const id = z.string().min(1).max(60);
 const iso = z.string().min(1).max(40);
+/** Una mención: teléfono (dígitos), "<lid>@lid" (quien en el grupo solo se ve por su lid) o "all" (todo el grupo). */
+const MENTION_ID = /^(\d{6,16}|\d{5,20}@lid|all)$/;
 
 export const actionSchema: z.ZodType<ThreadAction> = z.discriminatedUnion('action', [
   z.object({ action: z.enum(['done', 'undone', 'read', 'unread', 'pin', 'unpin', 'favorite', 'unfavorite', 'vip', 'unvip', 'archive', 'unarchive', 'unsnooze', 'clearFollowUp', 'seen']) }),
@@ -31,8 +33,8 @@ export const sendSchema = z.object({
   body: z.string().min(1).max(LIMITS.message),
   sendAt: iso.optional(),
   replyTo: id.optional(),
-  /** Teléfonos mencionados y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
-  mentions: z.array(z.string().regex(/^(\d{6,16}|all)$/)).max(50).optional(),
+  /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
+  mentions: z.array(z.string().regex(MENTION_ID)).max(50).optional(),
   /** false: WhatsApp sin vista previa del link (la persona la sacó en el composer). */
   linkPreview: z.boolean().optional(),
   /** Id que puso la pantalla al mandar: vuelve en meta.cid y reemplaza su burbuja provisoria (lib/optimistic-send.ts). */
@@ -125,9 +127,9 @@ const part = z.object({
     .optional(),
   /** Mensaje del chat (nuestro id) que cita. */
   replyTo: id.optional(),
-  /** Menciones en un grupo: "@label" en el texto es la persona con ese teléfono (lib/wa-compose-mentions.ts). */
+  /** Menciones en un grupo: "@label" en el texto es la persona con ese teléfono o lid (lib/wa-compose-mentions.ts). */
   mentions: z
-    .array(z.object({ phone: z.string().regex(/^(\d{6,16}|all)$/), label: z.string().max(200) }))
+    .array(z.object({ phone: z.string().regex(MENTION_ID), label: z.string().max(200) }))
     .max(50)
     .optional(),
 });

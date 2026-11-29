@@ -13,35 +13,64 @@ import { MENTION_ALL, MENTION_ALL_WORDS } from './wa-mention-all';
 
 /** Un participante del grupo que se puede mencionar. */
 export interface WaParticipant {
+  /** Teléfono (dígitos); '' para quien en el grupo solo se ve por su lid. */
   phone: string;
   name: string;
+  /** Lid (dígitos) de quien no tiene teléfono a la vista: se menciona por su lid, como en WhatsApp. */
+  lid?: string;
 }
 
 const PHONE = /^\d{6,16}$/;
+const LID_DIGITS = /^\d{5,20}$/;
+const LID_ID = /^(\d{5,20})@lid$/i;
 
-/** Lo que el campo escribe por una persona: su nombre (un solo renglón) o, sin nombre, su teléfono. */
+/**
+ * El id con que se menciona a alguien: su teléfono o, si solo se ve su lid, "<lid>@lid" (en un programado el lid
+ * viene guardado en `phone`). '' si no tiene ninguno.
+ */
+export function waMentionId(p: Pick<WaParticipant, 'phone' | 'lid'>): string {
+  const phone = String(p.phone ?? '').trim();
+  if (PHONE.test(phone)) return phone;
+  const saved = LID_ID.exec(phone);
+  if (saved) return `${saved[1]}@lid`;
+  // Solo quien no tiene teléfono: un teléfono enmascarado ("+54 ••• 00") no pasa a mencionarse por lid.
+  return !phone && p.lid && LID_DIGITS.test(p.lid) ? `${p.lid}@lid` : '';
+}
+
+/** Una mención por lid ("<lid>@lid"): los dígitos que van en el texto. '' si es un teléfono (o "all"). */
+export function waMentionLid(id: string): string {
+  return LID_ID.exec(String(id ?? ''))?.[1] ?? '';
+}
+
+/** Lo que el campo escribe por una persona: su nombre (un solo renglón) o, sin nombre, su teléfono. Quien solo tiene lid, nunca sus dígitos. */
 export function waMentionLabel(p: WaParticipant): string {
-  return (p.name || '').replace(/\s+/g, ' ').trim() || p.phone;
+  return (p.name || '').replace(/\s+/g, ' ').trim() || (PHONE.test(p.phone) ? p.phone : '');
 }
 
 /**
  * Participantes como "mencionables": id = teléfono, nombre = lo que se escribe
  * y el teléfono como segundo texto (así "@5491155…" escrito a mano también
- * menciona). `picked` (etiqueta → teléfono, lo elegido en la lista) va
- * primero: con dos personas del mismo nombre gana la que se eligió.
+ * menciona). Quien solo se ve por su lid va con id "<lid>@lid", sin segundo
+ * texto, y solo si tiene nombre (sin nombre no hay cómo elegirlo, y sus
+ * dígitos nunca se muestran). `picked` (etiqueta → id, lo elegido en la lista)
+ * va primero: con dos personas del mismo nombre gana la que se eligió.
  */
 export function waMentionables(participants: ReadonlyArray<WaParticipant>, picked?: ReadonlyMap<string, string>, all?: string | null): Mentionable[] {
   const out: Mentionable[] = [];
   const seen = new Set<string>();
-  const add = (phone: string, label: string) => {
-    if (!PHONE.test(phone)) return;
-    const key = `${phone}\n${label.toLowerCase()}`;
+  const add = (id: string, label: string) => {
+    const lid = waMentionLid(id);
+    if (!PHONE.test(id) && !(lid && label)) return;
+    const key = `${id}\n${label.toLowerCase()}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ id: phone, name: label || null, email: phone });
+    out.push({ id, name: label || null, email: lid ? '' : id });
   };
-  for (const [label, phone] of picked ?? []) add(phone, label);
-  for (const p of participants) add(p.phone, waMentionLabel(p));
+  for (const [label, id] of picked ?? []) add(id, label);
+  for (const p of participants) {
+    const id = waMentionId(p);
+    if (id) add(id, waMentionLabel(p));
+  }
   // "@all" (y la palabra del idioma, "@todos"): menciona a todo el grupo. Solo donde el proveedor lo manda
   // (quien llama pasa la palabra; sin ella no se ofrece). Va al final: con alguien que se llama igual ("Todos"),
   // gana esa persona (findMentionHits desempata por orden) y "todos" pasa a escribirse "@all".
@@ -87,8 +116,9 @@ export function waMentionHits(text: string, people: Mentionable[]): MentionHit[]
 }
 
 /**
- * El texto para WhatsApp: cada "@Nombre" pasa a "@<teléfono>" y vuelve la
- * lista de teléfonos mencionados, sin repetir.
+ * El texto para WhatsApp: cada "@Nombre" pasa a "@<teléfono>" (o "@<lid>" para
+ * quien solo se ve por su lid, como lo escribe WhatsApp) y vuelve la lista de
+ * mencionados ("<teléfono>" o "<lid>@lid"), sin repetir.
  */
 export function serializeWaMentions(text: string, people: Mentionable[]): { body: string; mentions: string[] } {
   const hits = findMentionHits(text, people);
@@ -98,7 +128,7 @@ export function serializeWaMentions(text: string, people: Mentionable[]): { body
   const mentions: string[] = [];
   for (const h of hits) {
     // "@all" queda como se escribió ("@all" o "@todos"): WhatsApp avisa a todos por la marca, no por el texto.
-    body += h.id === MENTION_ALL ? text.slice(pos, h.end) : `${text.slice(pos, h.start)}@${h.id}`;
+    body += h.id === MENTION_ALL ? text.slice(pos, h.end) : `${text.slice(pos, h.start)}@${waMentionLid(h.id) || h.id}`;
     pos = h.end;
     if (!mentions.includes(h.id)) mentions.push(h.id);
   }
@@ -115,6 +145,7 @@ export function serializeWaMentions(text: string, people: Mentionable[]): { body
  * uno mandado en el momento.
  */
 export interface WaMentionPick {
+  /** Teléfono, "<lid>@lid" (quien solo se ve por su lid) o "all". */
   phone: string;
   label: string;
 }
@@ -144,9 +175,12 @@ export function cleanWaMentionPicks(raw: unknown): WaMentionPick[] {
   const out: WaMentionPick[] = [];
   for (const it of list) {
     const o = (it ?? {}) as { phone?: unknown; label?: unknown };
-    const phone = typeof o.phone === 'string' ? o.phone : '';
+    const given = typeof o.phone === 'string' ? o.phone : '';
     const label = typeof o.label === 'string' ? o.label.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
-    if (!PHONE.test(phone) && !(phone === MENTION_ALL && label)) continue;
+    // Un lid va con su etiqueta: es lo único que lo nombra en el texto guardado.
+    const lid = waMentionLid(given);
+    const phone = lid ? `${lid}@lid` : given;
+    if (!PHONE.test(phone) && !((phone === MENTION_ALL || lid) && label)) continue;
     if (!out.some((p) => p.phone === phone && p.label === label)) out.push({ phone, label });
     if (out.length >= 50) break;
   }

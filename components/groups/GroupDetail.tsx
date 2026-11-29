@@ -15,7 +15,7 @@ export default function GroupDetail({ data }: { data: ThreadProps }) {
   const locale = useLocale();
   const mediaText = useMediaText();
   // "@<dígitos>" → "@Nombre", como en la conversación.
-  const { textOf } = useLinesMentions(data.members);
+  const { textOf } = useLinesMentions(data.members, data.lidMembers);
   const [chat, setChat] = useState(data.chat);
   const recent = data.messages.filter((m) => m.direction === 'in' || m.direction === 'out').slice(-10);
   return (
