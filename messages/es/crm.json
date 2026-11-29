@@ -5609,7 +5609,7 @@
     "errors": {
       "option_not_found": "Esa opción ya no existe. Recargá la página.",
       "option_limit": "Esta propiedad ya tiene el máximo de opciones.",
-      "option_duplicate": "Ya hay otra opción con ese nombre.",
+      "option_duplicate": "Ya hay otra opción con ese nombre, o coincide con una de fábrica.",
       "option_last_active": "Dejá al menos una opción activa.",
       "invalid_input": "Escribí un nombre para la opción."
     },

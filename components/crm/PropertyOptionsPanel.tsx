@@ -93,8 +93,13 @@ export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: 
                 maxLength={MAX_OPTION_LABEL}
                 disabled={!canEdit || busy || o.archived}
                 onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v && v !== name) void send(prop, { action: 'update', value: o.value, label: v });
+                  const input = e.target;
+                  const v = input.value.trim();
+                  // Rechazado (nombre repetido): el campo vuelve al nombre guardado, así no parece que se guardó.
+                  if (v && v !== name)
+                    void send(prop, { action: 'update', value: o.value, label: v }).then((ok) => {
+                      if (!ok) input.value = name;
+                    });
                   else if (!v && o.builtin && o.label) void send(prop, { action: 'update', value: o.value, label: '' });
                   else if (!v) e.target.value = name;
                 }}
