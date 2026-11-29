@@ -67,6 +67,7 @@ import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommu
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { timeZoneOptions } from '@/lib/crm-contact-props';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,6 +133,12 @@ export default async function ContactDetailPage(props: {
     website: t('contacts.form.website'),
     city: t('contacts.form.city'),
     country: t('contacts.form.country'),
+    mobile_phone: t('contacts.form.mobilePhone'),
+    street_address: t('contacts.form.streetAddress'),
+    state: t('contacts.form.state'),
+    postal_code: t('contacts.form.postalCode'),
+    time_zone: t('contacts.form.timeZone'),
+    linkedin_url: t('contacts.form.linkedinUrl'),
     lifecycle_stage: t('contacts.form.lifecycle'),
     lead_status: t('contacts.form.leadStatus'),
     source: t('contacts.form.source'),
@@ -299,7 +306,33 @@ export default async function ContactDetailPage(props: {
     { key: 'phone', label: t('contacts.form.phone'), type: 'text', value: contact.phone, display: formatPhoneDisplay(contact.phone) },
     { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text', value: contact.job_title },
     { key: 'website', label: t('contacts.form.website'), type: 'text', value: contact.website },
+    {
+      key: 'mobilePhone',
+      label: t('contacts.form.mobilePhone'),
+      type: 'text',
+      inputType: 'tel',
+      value: contact.mobile_phone ?? '',
+      display: formatPhoneDisplay(contact.mobile_phone ?? ''),
+    },
+    {
+      key: 'linkedinUrl',
+      label: t('contacts.form.linkedinUrl'),
+      type: 'text',
+      inputType: 'url',
+      value: contact.linkedin_url ?? '',
+      href: /^https?:\/\//i.test(contact.linkedin_url ?? '') ? contact.linkedin_url : undefined,
+    },
+    {
+      key: 'timeZone',
+      label: t('contacts.form.timeZone'),
+      type: 'select',
+      value: contact.time_zone ?? '',
+      options: timeZoneOptions(contact.time_zone ?? ''),
+    },
+    { key: 'streetAddress', label: t('contacts.form.streetAddress'), type: 'text', value: contact.street_address ?? '' },
     { key: 'city', label: t('contacts.form.city'), type: 'text', value: contact.city },
+    { key: 'state', label: t('contacts.form.state'), type: 'text', value: contact.state ?? '' },
+    { key: 'postalCode', label: t('contacts.form.postalCode'), type: 'text', value: contact.postal_code ?? '' },
     { key: 'country', label: t('contacts.form.country'), type: 'text', value: contact.country },
     {
       key: 'lifecycleStage',
@@ -362,8 +395,9 @@ export default async function ContactDetailPage(props: {
     {
       id: 'about',
       title: t('contacts.detail.aboutSection'),
-      keys: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'city', 'country'],
+      keys: ['firstName', 'lastName', 'email', 'phone', 'mobilePhone', 'jobTitle', 'website', 'linkedinUrl', 'timeZone'],
     },
+    { id: 'address', title: t('contacts.detail.addressSection'), keys: ['streetAddress', 'city', 'state', 'postalCode', 'country'] },
     { id: 'lifecycle', title: t('contacts.detail.lifecycleSection'), keys: ['lifecycleStage', 'leadStatus', 'source'] },
     { id: 'ownership', title: t('contacts.detail.ownershipSection'), keys: ['ownerId', 'companyId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.

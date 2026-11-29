@@ -100,6 +100,7 @@
     "otp_wrong": "Esse código não está certo.",
     "otp_locked": "Códigos errados demais. Peça um novo.",
     "otp_expired": "O código venceu. Peça um novo.",
+    "otp_email_failed": "Não conseguimos enviar o código por e-mail. Tente de novo em alguns minutos.",
     "otp_none": "Primeiro peça um código.",
     "otp_not_required": "Este envelope não pede código.",
     "consent_required": "Primeiro aceite assinar eletronicamente.",

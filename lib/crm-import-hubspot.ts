@@ -110,6 +110,7 @@ const BASE_PROPS: Record<string, string[]> = {
   ],
   contacts: [
     'firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country',
+    'address', 'state', 'zip', 'hs_timezone',
     'lifecyclestage', 'hs_lead_status', 'hs_analytics_source', 'hubspot_owner_id',
   ],
   deals: [
@@ -312,11 +313,17 @@ export function createHubspotSource(token: string, opts: HubspotOptions = {}): C
       firstName: val(o, 'firstname'),
       lastName: val(o, 'lastname'),
       email: val(o, 'email').toLowerCase(),
+      // Sin teléfono, el celular también va al teléfono (las llamadas usan ese).
       phone: val(o, 'phone') || val(o, 'mobilephone'),
       jobTitle: val(o, 'jobtitle'),
       website: val(o, 'website'),
       city: val(o, 'city'),
       country: val(o, 'country'),
+      mobilePhone: val(o, 'mobilephone'),
+      streetAddress: val(o, 'address'),
+      state: val(o, 'state'),
+      postalCode: val(o, 'zip'),
+      timeZone: val(o, 'hs_timezone'),
       lifecycleStage: val(o, 'lifecyclestage'),
       leadStatus: val(o, 'hs_lead_status'),
       source: val(o, 'hs_analytics_source'),

@@ -297,7 +297,10 @@ export async function listSystemChanges(ws: string, rec: TimelineRecordRef, limi
 
 /** Propiedades de fábrica que el timeline muestra, por registro (columnas de crm_property_events). */
 const CHANGE_FIELDS: Record<TimelineRecordKind, ReadonlySet<string>> = {
-  contact: new Set(['first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'source', 'company_id', 'owner_id']),
+  contact: new Set([
+    'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'source', 'company_id', 'owner_id',
+    'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone', 'linkedin_url',
+  ]),
   company: new Set([
     'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id', 'parent_company_id',
     'description', 'founded_year', 'linkedin_url', 'twitter_url', 'facebook_url', 'instagram_url',

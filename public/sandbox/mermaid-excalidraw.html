@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Donde Board pasa un texto Mermaid a formas de Excalidraw (lib/board/mermaid-to-excalidraw-sandbox.ts): el texto
+  que alguien escribe, pega o le pide a la IA. Va en un iframe con sandbox (origen opaco: sin cookies ni acceso a la
+  página) y esta política: nada sale a la red mientras Mermaid lo dibuja para medirlo (ni imágenes, ni CSS que cargue
+  algo, ni fuentes, ni fetch). Corren Mermaid (/vendor/mermaid.min.js), el conversor de Excalidraw
+  (/vendor/mermaid-to-excalidraw.js, armado de node_modules al armar el sitio) y el script que responde. La página
+  recibe solo las formas y, para los tipos que se insertan como imagen, el SVG como data URL.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Diagram</title>
+</head>
+<body>
+<script src="/vendor/mermaid.min.js"></script>
+<script src="/vendor/mermaid-to-excalidraw.js"></script>
+<script src="/sandbox/mermaid-excalidraw.js"></script>
+</body>
+</html>

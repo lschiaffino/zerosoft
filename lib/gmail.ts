@@ -7,6 +7,7 @@
  */
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
 
 export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
@@ -249,6 +250,38 @@ export interface MimeInput {
   references?: string;
   messageId?: string;
   headers?: Record<string, string>;
+  /** Adjuntos: con ellos el mensaje va como multipart/mixed (el cuerpo primero, parte "0"; los archivos, "1", "2"...). */
+  attachments?: Array<{ filename: string; mimetype: string; data: Buffer }>;
+}
+
+/** El cuerpo como parte MIME (sus encabezados, línea vacía y contenido): texto, o texto y HTML (multipart/alternative). */
+function mimeBody(text: string, html?: string): string[] {
+  const textPart = wrap76(Buffer.from(text, 'utf8').toString('base64'));
+  if (!html) return ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart];
+  const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+  return [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    textPart,
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrap76(Buffer.from(html, 'utf8').toString('base64')),
+    `--${boundary}--`,
+  ];
+}
+
+/** Nombre de archivo para Content-Disposition: ASCII seguro y, si hace falta, la versión UTF-8 (RFC 2231). */
+function dispositionFilename(name: string): string {
+  const clean = name.replace(/[\r\n"\\]+/g, ' ').trim() || 'file';
+  const ascii = clean.replace(/[^\x20-\x7E]/g, '_');
+  // eslint-disable-next-line no-control-regex
+  return /^[\x20-\x7E]*$/.test(clean) ? `filename="${ascii}"` : `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
 /** Mensaje RFC 822 (multipart/alternative si hay HTML), listo para base64url. */
@@ -264,6 +297,24 @@ export function buildMime(input: MimeInput): string {
   if (input.references) lines.push(`References: ${input.references}`);
   for (const [k, v] of Object.entries(input.headers ?? {})) lines.push(`${k}: ${encodeHeader(v)}`);
   const textPart = wrap76(Buffer.from(input.text, 'utf8').toString('base64'));
+  if (input.attachments?.length) {
+    // multipart/mixed: el cuerpo (texto, o texto y HTML) y después cada archivo.
+    const mixed = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...mimeBody(input.text, input.html));
+    for (const a of input.attachments) {
+      const type = /^[\w.+-]+\/[\w.+-]+$/.test(a.mimetype) ? a.mimetype : 'application/octet-stream';
+      lines.push(
+        `--${mixed}`,
+        `Content-Type: ${type}`,
+        `Content-Disposition: attachment; ${dispositionFilename(a.filename)}`,
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrap76(a.data.toString('base64')),
+      );
+    }
+    lines.push(`--${mixed}--`);
+    return lines.join('\r\n');
+  }
   if (!input.html) {
     lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart);
     return lines.join('\r\n');
@@ -292,6 +343,30 @@ export async function gmailSend(
   mime: string,
   threadId?: string | null,
 ): Promise<{ id: string; threadId: string }> {
+  // Grande (con adjuntos): por la subida de Gmail (hasta 35 MB); el envío con JSON corta en unos 5 MB.
+  if (mime.length > 3_000_000) {
+    const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+    const body = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(threadId ? { threadId } : {}),
+      `--${boundary}`,
+      'Content-Type: message/rfc822',
+      '',
+      mime,
+      `--${boundary}--`,
+    ].join('\r\n');
+    const res = await fetch(`${GMAIL_UPLOAD_API}/messages/send?uploadType=multipart`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/related; boundary=${boundary}` },
+      body,
+    }).catch(() => null);
+    if (!res) throw new GmailApiError(0, 'network_error');
+    if (!res.ok) throw new GmailApiError(res.status, `gmail_${res.status}`);
+    const data = (await res.json().catch(() => ({}))) as { id?: string; threadId?: string };
+    return { id: data.id ?? '', threadId: data.threadId ?? '' };
+  }
   const raw = Buffer.from(mime, 'utf8').toString('base64url');
   const data = await gmailRequest<{ id?: string; threadId?: string }>(token, '/messages/send', {
     method: 'POST',
