@@ -7,7 +7,7 @@
  */
 import { randomBytes } from 'crypto';
 import { getDb } from './db';
-import { escapeHtml, namedSender, renderBrandedHtml, sendEmail } from './email';
+import { emailAccepted, escapeHtml, namedSender, renderBrandedHtml, sendEmail } from './email';
 import { getStore, newId, nowDb, type StoreRow } from './shop';
 import { formatMoney } from './shop-money';
 import { claimShopEmail, optOut, releaseEmailClaim } from './shop-email-guard';
@@ -134,7 +134,8 @@ async function sendReminder(store: StoreRow, row: Record<string, unknown>): Prom
     headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     ...(store.contact_email ? { replyTo: store.contact_email } : {}),
   });
-  if (!res.ok) {
+  // Salió, o ya lo tenía Resend (un intento anterior de este mismo aviso llegó aunque se cortara la respuesta).
+  if (!emailAccepted(res)) {
     await releaseEmailClaim(claim.id);
     return 'failed';
   }
