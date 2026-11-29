@@ -94,6 +94,31 @@ test('Issues de dos teams: al release solo entra el de su team; "No release" lo 
   await expect.poll(() => releaseOf(request, s.inside.id)).toBe(s.release);
 });
 
+test('tablero por release: un release sin issues es una columna y recibe una tarjeta; "No release" está aunque todos tengan uno', async ({ page, request }) => {
+  const s = await seed(request);
+  const empty = await ok<{ id: string }>(request.post('/api/track/releases', { data: { projectId: s.team, name: `Autumn ${s.tag}`, status: 'in_progress' } }));
+  const shipped = await ok<{ id: string }>(request.post('/api/track/releases', { data: { projectId: s.team, name: `Old ${s.tag}`, status: 'released' } }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/en/app/track/team/${s.team}?group=release&view=board`, { waitUntil: 'networkidle' });
+  const column = page.locator(`[data-track-drop="release:${empty.id}"]`);
+  await expect(column).toBeVisible();
+  await expect(column.locator('.track-board-card')).toHaveCount(0);
+  // Uno publicado sin issues no ocupa una columna.
+  await expect(page.locator(`[data-track-drop="release:${shipped.id}"]`)).toHaveCount(0);
+  await page.locator(`.track-board-card[data-issue-key="${s.a.id}"]`).dragTo(column);
+  await expect.poll(() => releaseOf(request, s.a.id)).toBe(empty.id);
+  await expect(column.locator(`.track-board-card[data-issue-key="${s.a.id}"]`)).toBeVisible();
+  await shot(page, 'track-releases-board-empty-column-1280');
+
+  // Con todos en un release, "No release" sigue ahí para sacarlos.
+  await ok(request.post(`/api/track/releases/${s.release}/issues`, { data: { issueIds: [s.b.id] } }));
+  await page.reload({ waitUntil: 'networkidle' });
+  const none = page.locator('[data-track-drop="release:none"]');
+  await expect(none).toBeVisible();
+  await page.locator(`.track-board-card[data-issue-key="${s.b.id}"]`).dragTo(none);
+  await expect.poll(() => releaseOf(request, s.b.id)).toBeNull();
+});
+
 test('lista: la barra de selección tiene Release y suma los seleccionados', async ({ page, request }) => {
   const s = await seed(request);
   await page.setViewportSize({ width: 1280, height: 800 });

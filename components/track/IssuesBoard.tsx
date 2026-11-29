@@ -47,6 +47,8 @@ interface IssuesBoardProps {
   statusByName?: boolean;
   /** Milestones del project en orden (columnas por milestone). */
   milestones?: Array<{ id: string; name: string }>;
+  /** Releases de los teams de la vista: los no publicados son columnas aunque estén vacíos (para soltarles issues). */
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string; team?: string }>;
   labels: {
     noAssignee: string;
     empty: string;
@@ -107,6 +109,7 @@ export default function IssuesBoard({
   selection,
   statusByName = false,
   milestones,
+  releases,
   groupOrder,
   onReorderGroups,
   onResetGroupOrder,
@@ -117,13 +120,18 @@ export default function IssuesBoard({
   const [overStatusId, setOverStatusId] = useState<string | null>(null);
   const counts = countsProp ?? (groupBy === 'status' ? statusTotals : undefined);
 
-  // Status, prioridad y milestones muestran todas sus columnas aunque estén
+  // Status, prioridad, milestones y releases sin publicar muestran todas sus columnas aunque estén
   // vacías; el resto, solo los valores que tienen issues (más "sin valor" al final).
   const natural = groupIssues(issues, groupBy, {
     statuses,
     projectNames,
     milestones,
-    includeEmpty: groupBy === 'status' || groupBy === 'priority' || (groupBy === 'planMilestone' && Boolean(milestones?.length)),
+    releases,
+    includeEmpty:
+      groupBy === 'status' ||
+      groupBy === 'priority' ||
+      (groupBy === 'planMilestone' && Boolean(milestones?.length)) ||
+      (groupBy === 'release' && Boolean(releases)),
   }).filter((g) => groupBy !== 'status' || g.key !== '' || g.issues.length > 0);
   // Orden propio de las columnas (arrastrar el asa o el menú de la columna), como Linear.
   const columns = orderGroups(natural, groupOrder);
