@@ -159,9 +159,9 @@ const parity: ProductParity = {
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
     row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
       detail: [
-        'Attachments: see and download the ones you receive, and send files with a reply or a new email. No formatting or signatures yet',
-        'Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Todavía sin formato ni firmas',
-        'Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Ainda sem formatação nem assinaturas',
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
       ],
     }),
 
