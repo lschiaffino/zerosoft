@@ -5165,7 +5165,8 @@
       "clone": "Duplicar",
       "share": "Gerenciar acesso",
       "setDefault": "Definir como padrão",
-      "delete": "Excluir dashboard"
+      "delete": "Excluir dashboard",
+      "email": "Enviar por email"
     },
     "addReport": "Adicionar relatório",
     "create": {
@@ -5443,6 +5444,50 @@
       "noDashTitle": "Nenhum dashboard para mostrar",
       "noDashBody": "Crie um dashboard, ou comece pelo modelo de vendas com 12 relatórios prontos.",
       "noData": "Ainda não há dados do CRM neste período. Os relatórios se preenchem conforme sua equipe cadastra negócios, contatos e atividades."
+    },
+    "email": {
+      "title": "Enviar este dashboard por email",
+      "scheduled": "Envios agendados",
+      "none": "Ainda não há envios agendados.",
+      "new": "Novo envio agendado",
+      "frequency": "Frequência",
+      "freq": {
+        "daily": "Diário",
+        "weekly": "Semanal",
+        "monthly": "Mensal"
+      },
+      "weekday": "Dia da semana",
+      "monthday": "Dia do mês",
+      "hour": "Horário",
+      "recipients": "Destinatários",
+      "recipientsHint": "Só pessoas que veem este dashboard. Cada uma recebe os números que pode ver.",
+      "onlyYou": "Você pode ver este dashboard, então só pode agendá-lo para você.",
+      "noRecipients": "Ninguém mais vê este dashboard ainda. Compartilhe-o primeiro.",
+      "note": "Nota (opcional)",
+      "notePh": "Aparece no topo do email",
+      "create": "Agendar",
+      "close": "Fechar",
+      "stop": "Parar",
+      "stopFor": "Parar {when}",
+      "when": {
+        "daily": "Todos os dias às {time}",
+        "weekly": "Toda {day} às {time}",
+        "monthly": "Dia {day} de cada mês às {time}"
+      },
+      "next": "Próximo: {when}",
+      "last": "Último envio: {when}",
+      "paused": "Da última vez não saiu: quem o agendou não vê mais este dashboard.",
+      "to": "Para: {names}",
+      "tz": "Horários em {tz}.",
+      "created": "Envio agendado",
+      "stopped": "Envio parado",
+      "loading": "Carregando os envios agendados",
+      "loadError": "Não foi possível carregar os envios agendados. Tente de novo.",
+      "errors": {
+        "recipient_not_allowed": "Um dos destinatários não vê mais este dashboard.",
+        "too_many": "Este dashboard já tem 10 envios agendados.",
+        "generic": "Não foi possível salvar. Tente de novo."
+      }
     }
   },
   "layouts": {
