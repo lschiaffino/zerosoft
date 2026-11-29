@@ -104,7 +104,10 @@ test('issue: el diagrama de la descripción y el de un comentario se ven; el hos
   // Comentario (Markdown): el diagrama en lugar del código.
   const comments = page.locator('.track-activity-comment');
   await expectDiagram(comments.filter({ hasText: 'Same flow' }));
-  await expect(comments.filter({ hasText: 'Same flow' }).locator('pre')).toBeHidden();
+  // El código queda solo para lectores de pantalla (oculto a la vista, 1 px): el diagrama lo reemplaza.
+  const code = comments.filter({ hasText: 'Same flow' }).locator('.track-mermaid[data-mermaid="ok"] > pre');
+  await expect(code).toHaveCount(1);
+  expect((await code.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
   await shot(page, 'mermaid-issue-1280');
 
   // El hostil: dibujado sin HTML ni clics, o como código con el aviso; nunca un alert.
