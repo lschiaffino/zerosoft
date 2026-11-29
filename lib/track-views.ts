@@ -253,6 +253,12 @@ type GroupableIssue = Pick<
 };
 
 export interface GroupContext {
+  /**
+   * Releases que se conocen (agrupar por release): los que no están publicados
+   * son grupos aunque estén vacíos, así se les puede soltar issues, y "Sin
+   * release" también está siempre (para sacarlos).
+   */
+  releases?: Array<{ id: string; name: string; version?: string | null; status?: string }>;
   /** Statuses en orden: definen columnas aunque estén vacías (agrupar por status). */
   statuses?: Array<{ id: string; name: string; color: string; category: string }>;
   /** Nombres de proyecto por id. */
@@ -320,6 +326,12 @@ export function groupIssues<T extends GroupableIssue>(
   }
   if (groupBy === 'planMilestone' && ctx.milestones) {
     for (const m of ctx.milestones) add(m.id, { name: m.name }, null);
+  }
+  if (groupBy === 'release' && ctx.releases && ctx.includeEmpty) {
+    for (const r of ctx.releases) {
+      if (r.status !== 'released') add(r.id, { name: [r.name, r.version].filter(Boolean).join(' ') }, null);
+    }
+    add('', { name: '' }, null);
   }
 
   for (const issue of issues) {
