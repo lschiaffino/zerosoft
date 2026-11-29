@@ -938,7 +938,7 @@
     "invalid_domain": "Escribí el dominio de tu empresa (como empresa.com). Los dominios de correo gratis como gmail.com no pueden ser internos.",
     "too_many": "Hay demasiados contactos marcados. Sacá algunos primero.",
     "generic": "Algo salió mal. Probá de nuevo.",
-    "offline_files": "Los archivos necesitan conexión. Quedan acá y los podés mandar cuando vuelva la red. Los textos quedan en cola y salen solos.",
+    "offline_file_lost": "Este archivo se mandó sin conexión y ya no está guardado en este navegador. Quitalo y mandalo de nuevo.",
     "unauthorized": "Tu sesión terminó. Iniciá sesión de nuevo.",
     "forbidden": "No tenés permiso para hacer eso.",
     "not_found": "Ya no existe.",

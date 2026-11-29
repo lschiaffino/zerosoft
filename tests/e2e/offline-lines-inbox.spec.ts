@@ -399,3 +399,193 @@ test.describe('390 de ancho', () => {
   });
 });
 
+// ---------------------------------------------------------------- Archivos sin red
+
+/** Una foto chica (PNG de 2x2). */
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+
+/** El clientId de un envío de archivo: en el JSON (Lines, y archivos grandes de Inbox) o en el formulario (Inbox). */
+function clientIdOf(r: Request): string {
+  const type = (r.headers()['content-type'] ?? '').toLowerCase();
+  if (type.startsWith('application/json')) {
+    const json = (r.postDataJSON() ?? {}) as { clientId?: string; media?: unknown };
+    return json.media || new URL(r.url()).pathname.endsWith('/media') ? String(json.clientId ?? '') : '';
+  }
+  // Un formulario con el archivo (Inbox, por XHR): Chromium no le da el cuerpo a Playwright cuando lleva un Blob.
+  // Solo llevan formulario los envíos de archivos, así que cuenta igual aunque no se lea el clientId.
+  if (type.startsWith('multipart/form-data')) {
+    return /name="clientId"\r\n\r\n([\w-]+)/.exec(r.postDataBuffer()?.toString('latin1') ?? '')?.[1] ?? 'form';
+  }
+  return '';
+}
+
+/** Los POST de archivos de las pestañas, con su clientId. */
+function watchFileSends(pages: Page[], path: RegExp): string[] {
+  const ids: string[] = [];
+  const onRequest = (r: Request) => {
+    if (r.method() !== 'POST' || !path.test(new URL(r.url()).pathname)) return;
+    const id = clientIdOf(r);
+    if (id) ids.push(id);
+  };
+  for (const p of pages) p.on('request', onRequest);
+  return ids;
+}
+
+/** Lo que todavía no salió (en un chat nuevo, solo lo de la prueba). Una foto y un documento: dos fotos seguidas se juntan en un álbum. */
+const unsentPhotos = (page: Page) => page.locator('[data-testid="wa-message"][data-unsent="true"]');
+/** Un PDF mínimo. */
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+const photos = (page: Page) => page.getByTestId('wa-message').filter({ has: page.locator('img') });
+
+/** Cuántos archivos guardó el navegador para la cola sin conexión (lib/offline-files.ts). */
+function storedFiles(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const req = indexedDB.open('zs-outbox-files');
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('files')) {
+            db.close();
+            return resolve(0);
+          }
+          const c = db.transaction('files').objectStore('files').count();
+          c.onsuccess = () => {
+            db.close();
+            resolve(c.result);
+          };
+        };
+        req.onerror = () => resolve(0);
+      }),
+  );
+}
+
+async function attachOffline(page: Page, input: Locator, name: string) {
+  const pdf = name.endsWith('.pdf');
+  await input.setInputFiles({ name, mimeType: pdf ? 'application/pdf' : 'image/png', buffer: pdf ? PDF : PNG });
+  const send = page.getByTestId('attach-send');
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(send).toHaveCount(0);
+}
+
+test.describe('Archivos sin red', () => {
+  test('Lines: una foto y un documento mandados sin red quedan en cola, el documento se borra antes de salir y la foto sale sola al volver la red, una vez', async ({ page, context, request }) => {
+    const name = await lineChat(request);
+    await openLinesChat(page, name);
+    const sends = watchFileSends([page], LINES_SEND);
+    await context.setOffline(true);
+    await attachOffline(page, page.locator('input[type=file]').first(), 'uno.png');
+    await attachOffline(page, page.locator('input[type=file]').first(), 'dos.pdf');
+    await expect(unsentPhotos(page)).toHaveCount(2);
+    await expect(unsentPhotos(page).first()).toHaveAttribute('data-status', 'queued');
+    await expect(unsentPhotos(page).first().locator('.wa-ticks.is-queued')).toBeVisible();
+    // La copia local se ve mientras espera.
+    expect(await unsentPhotos(page).first().locator('img').first().getAttribute('src')).toMatch(/^blob:/);
+    await expect.poll(() => storedFiles(page)).toBe(2);
+    expect(sends).toEqual([]);
+    await noSideScroll(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-lines-file.png` });
+
+    // Borrar la segunda antes de que salga (menú de la burbuja: Esc y un clic afuera lo cierran).
+    await unsentPhotos(page).nth(1).click({ button: 'right' });
+    await expect(page.getByTestId('menu-remove')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu-remove')).toHaveCount(0);
+    await unsentPhotos(page).nth(1).click({ button: 'right' });
+    await expect(page.getByTestId('menu-remove')).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByTestId('menu-remove')).toHaveCount(0);
+    await unsentPhotos(page).nth(1).click({ button: 'right' });
+    await page.getByTestId('menu-remove').click();
+    await expect(unsentPhotos(page)).toHaveCount(1);
+    await expect.poll(() => storedFiles(page)).toBe(1);
+
+    await context.setOffline(false);
+    await expect(unsentPhotos(page)).toHaveCount(0, { timeout: 30_000 });
+    expect(sends).toHaveLength(1);
+    // Ya salió: el navegador no guarda más el archivo.
+    await expect.poll(() => storedFiles(page)).toBe(0);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(photos(page)).toHaveCount(1, { timeout: OPEN_MS });
+  });
+
+  test('Inbox: una foto mandada sin red queda en cola y sale sola al volver la red, una vez', async ({ page, context, request }) => {
+    const name = await inboxChat(request);
+    await openInboxChat(page, name);
+    const sends = watchFileSends([page], /^\/api\/inbox\/threads\/[^/]+\/media$/);
+    await context.setOffline(true);
+    await attachOffline(page, page.locator('.ib-wa-attach input[type=file]').first(), 'uno.png');
+    await expect(unsentPhotos(page)).toHaveCount(1);
+    await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');
+    await expect(unsentPhotos(page).locator('.wa-ticks.is-queued')).toBeVisible();
+    expect(await unsentPhotos(page).locator('img').first().getAttribute('src')).toMatch(/^blob:/);
+    await expect.poll(() => storedFiles(page)).toBe(1);
+    expect(sends).toEqual([]);
+    await noSideScroll(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-inbox-file.png` });
+
+    // El menú de la burbuja en cola ofrece borrarla; Esc y un clic afuera lo cierran.
+    await unsentPhotos(page).click({ button: 'right' });
+    await expect(page.getByTestId('menu-remove')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu-remove')).toHaveCount(0);
+    await unsentPhotos(page).click({ button: 'right' });
+    await expect(page.getByTestId('menu-remove')).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(page.getByTestId('menu-remove')).toHaveCount(0);
+
+    await context.setOffline(false);
+    await expect(unsentPhotos(page)).toHaveCount(0, { timeout: 30_000 });
+    expect(sends).toHaveLength(1);
+    await expect.poll(() => storedFiles(page)).toBe(0);
+  });
+
+  test('Lines: recargar sin red, la foto en cola sigue ahí (guardada en el navegador) y sale al volver la red', async ({ page, context, request }) => {
+    test.skip(!withSw, 'Recargar sin red necesita el service worker (CI=1, o E2E_SW=1 con NEXT_PUBLIC_SW_DEV=1).');
+    const name = await lineChat(request);
+    await openLinesChat(page, name);
+    await cacheCurrentView(page);
+    const sends = watchFileSends([page], LINES_SEND);
+    await context.setOffline(true);
+    await attachOffline(page, page.locator('input[type=file]').first(), 'guardada.png');
+    await expect(unsentPhotos(page)).toHaveCount(1);
+    await expect.poll(() => storedFiles(page)).toBe(1);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 30_000 });
+    await expect(unsentPhotos(page)).toHaveCount(1, { timeout: 20_000 });
+    await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');
+    // La copia local sale de lo guardado.
+    await expect(unsentPhotos(page).locator('img').first()).toHaveAttribute('src', /^blob:/);
+    await context.setOffline(false);
+    await expect(unsentPhotos(page)).toHaveCount(0, { timeout: 30_000 });
+    expect(sends).toHaveLength(1);
+  });
+});
+
+test.describe('Archivos sin red a 390', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('Lines e Inbox: la foto en cola se ve bien y sin scroll lateral', async ({ page, context, request }) => {
+    const line = await lineChat(request);
+    await openLinesChat(page, line);
+    await context.setOffline(true);
+    await attachOffline(page, page.locator('input[type=file]').first(), 'chica.png');
+    await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');
+    await noSideScroll(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-lines-file-390.png` });
+    await context.setOffline(false);
+    await expect(unsentPhotos(page)).toHaveCount(0, { timeout: 30_000 });
+
+    const chat = await inboxChat(request);
+    await openInboxChat(page, chat);
+    await context.setOffline(true);
+    await attachOffline(page, page.locator('.ib-wa-attach input[type=file]').first(), 'chica.png');
+    await expect(unsentPhotos(page)).toHaveAttribute('data-status', 'queued');
+    await noSideScroll(page);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/offline-inbox-file-390.png` });
+    await context.setOffline(false);
+    await expect(unsentPhotos(page)).toHaveCount(0, { timeout: 30_000 });
+  });
+});
+
