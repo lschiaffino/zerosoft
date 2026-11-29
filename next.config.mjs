@@ -1,5 +1,6 @@
 import createNextIntlPlugin from 'next-intl/plugin';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // Changelog y migraciones de a un archivo por cambio: se arman las listas antes de dev y build. La imagen Docker
 // final no trae scripts/ (las listas ya quedaron compiladas en el build), así que ahí se saltea.
@@ -31,6 +32,19 @@ try {
   // Sin permiso de escritura: se usa la copia que haya (o los diagramas se ven como código).
 }
 
+// El conversor de Mermaid a formas de Excalidraw para el iframe con sandbox de Board
+// (public/sandbox/mermaid-excalidraw.html): se arma de node_modules con esbuild (scripts/sandbox) antes de dev y
+// build, solo si falta o cambió. La imagen Docker final no trae scripts/: ahí ya viene armado del build.
+if (existsSync(new URL('./scripts/sandbox/build-mermaid-to-excalidraw.mjs', import.meta.url))) {
+  try {
+    const { ensureMermaidToExcalidrawBundle } = await import('./scripts/sandbox/build-mermaid-to-excalidraw.mjs');
+    await ensureMermaidToExcalidrawBundle(fileURLToPath(new URL('.', import.meta.url)));
+  } catch (err) {
+    // Sin esbuild o sin permiso de escritura: Board avisa que no pudo pasar el Mermaid a formas.
+    console.warn('[board] mermaid-to-excalidraw sandbox bundle not built:', err instanceof Error ? err.message : err);
+  }
+}
+
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
 // El host de nuestro Blob no es secreto (está en cada URL pública) y el Markdown lo necesita en el navegador.
@@ -55,6 +69,17 @@ const nextConfig = {
   // Keep it external so it is required from node_modules at runtime.
   // playwright-core (runner local de Robots) se carga de node_modules en runtime.
   serverExternalPackages: ['geoip-lite', 'playwright-core', '@napi-rs/canvas'],
+  // Board: Excalidraw importa el conversor de Mermaid a formas para el diálogo de texto a diagrama y para pegar
+  // Mermaid. Ese import va a lib/board/mermaid-to-excalidraw-sandbox.ts, que corre el conversor en un iframe con
+  // sandbox y sin red (el conversor real dibuja el diagrama con Mermaid para medirlo).
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@excalidraw/mermaid-to-excalidraw$': fileURLToPath(new URL('./lib/board/mermaid-to-excalidraw-sandbox.ts', import.meta.url)),
+    };
+    return config;
+  },
+  turbopack: { resolveAlias: { '@excalidraw/mermaid-to-excalidraw': './lib/board/mermaid-to-excalidraw-sandbox.ts' } },
   // La descarga de la extensión de Chrome arma el zip leyendo extensions/chrome en runtime.
   outputFileTracingIncludes: {
     // Send: pdf.js (worker y fuentes estándar) y el lienzo nativo se cargan en runtime.

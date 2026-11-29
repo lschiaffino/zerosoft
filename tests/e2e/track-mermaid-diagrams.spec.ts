@@ -149,7 +149,7 @@ test('el iframe que dibuja no pide nada a la red, aunque le llegue un texto que 
         if (e.source !== frame.contentWindow) return;
         const d = e.data as { type?: string; id?: string; nonce?: string };
         if (d.id === 'direct') direct++;
-        if (d.type === 'zs-mermaid-ready' && e.ports[0]) {
+        if (d.type === 'zs-sandbox-ready' && e.ports[0]) {
           nonce = d.nonce ?? '';
           resolve(e.ports[0]);
         }

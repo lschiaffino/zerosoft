@@ -76,5 +76,5 @@
       });
   };
   // Con el número que la página puso en el fragmento: así sabe que este es el iframe que ella cargó.
-  window.parent.postMessage({ type: 'zs-mermaid-ready', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);
+  window.parent.postMessage({ type: 'zs-sandbox-ready', nonce: window.location.hash.slice(1) }, new URL(window.location.href).origin, [channel.port2]);
 })();
