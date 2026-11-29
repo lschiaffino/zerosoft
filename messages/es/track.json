@@ -2034,6 +2034,9 @@
       "unmark": "Quitar duplicado",
       "unmarked": "{id} ya no es un duplicado",
       "error": "No se pudo cambiar el duplicado. Probá de nuevo."
+    },
+    "created": {
+      "offscreen": "{id} creado. El orden de esta lista lo ubica en otro lugar; puede quedar fuera de la pantalla."
     }
   },
   "teamSettings": {

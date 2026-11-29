@@ -58,7 +58,8 @@ interface ProjectPageClientProps {
 const TEAM_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'priority', 'plan', 'cycle', 'label', 'release'];
 const TEAM_LAYOUTS: readonly ListLayout[] = ['list', 'board', 'calendar', 'gantt'];
 // Como Linear: agrupada por estado, los más nuevos arriba.
-const TEAM_DEFAULTS = { group: 'status' as const, sort: 'newest' as const, props: ['id', 'priority', 'labels', 'cycle', 'due', 'assignee'] as Array<'id' | 'priority' | 'labels' | 'cycle' | 'due' | 'assignee'> };
+// Orden manual como el resto de las listas (y el tablero de Linear): el issue nuevo queda donde se creó.
+const TEAM_DEFAULTS = { group: 'status' as const, sort: 'manual' as const, props: ['id', 'priority', 'labels', 'cycle', 'due', 'assignee'] as Array<'id' | 'priority' | 'labels' | 'cycle' | 'due' | 'assignee'> };
 
 async function api<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, options);

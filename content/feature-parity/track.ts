@@ -533,7 +533,7 @@ const parity: ProductParity = {
       id: 'quick-create',
       area: 'ux',
       label: { en: 'Quick create with C, Create more and inline syntax', es: 'Creación rápida con C, Create more y sintaxis en el título', pt: 'Criação rápida com C, Create more e sintaxe no título' },
-      detail: { en: 'Prefills team and status; !high and @tomorrow in the title', es: 'Precarga equipo y estado; !high y @tomorrow en el título', pt: 'Pré-preenche equipe e status; !high e @tomorrow no título' },
+      detail: { en: 'Prefills team and status; !high and @tomorrow in the title. The new issue lands where the view\'s order puts it (Manual: at the bottom of its group, where the + New issue row is), is scrolled into view and highlighted for a moment', es: 'Precarga equipo y estado; !high y @tomorrow en el título. El issue nuevo queda donde lo pone el orden de la vista (Manual: abajo de su grupo, donde está la fila + Nuevo issue), se trae a la vista y se marca un momento', pt: 'Pré-preenche equipe e status; !high e @tomorrow no título. O issue novo fica onde a ordem da visualização o coloca (Manual: no fim do seu grupo, onde está a linha + Novo issue), é trazido à vista e destacado por um momento' },
       status: 'have',
       competitorHas: true,
       weight: 2,

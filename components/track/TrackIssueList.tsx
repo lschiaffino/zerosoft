@@ -52,10 +52,11 @@ import SavedViewsMenu from './SavedViewsMenu';
 import TrackIcon from './TrackIcon';
 import { BulkBar, useIssueSelection } from './BulkEdit';
 import { TrackToast, useToday } from './InlineEditors';
-import { useCreateShortcut, useIssueStore, type IssueDraft, type ProjectMap } from './useIssueStore';
+import { isPendingIssue, useCreateShortcut, useIssueStore, type IssueDraft, type ProjectMap } from './useIssueStore';
 import { labelsForTeam, useWorkspaceLabels } from './LabelPicker';
 import { rowTargetId, useTrackCommands } from './trackCommands';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
@@ -570,7 +571,15 @@ export default function TrackIssueList({
   }, [createTeamIds, scope.projectId, projects]);
   const create = (projectId: string, draft: IssueDraft) =>
     store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, ...draft }, prefs.sort).then((created) => {
-      if (created) pages.adjustTotal(1);
+      if (created) {
+        pages.adjustTotal(1);
+        // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
+        if (!isPendingIssue(created)) {
+          window.setTimeout(() => {
+            if (!revealIssue(created.id)) pushNotice(tx('created.offscreen', { id: created.identifier }));
+          }, 60);
+        }
+      }
       return created;
     });
   const fromPreset = (preset: GroupPreset, projectId: string): Partial<IssueDraft> => {

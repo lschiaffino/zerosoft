@@ -769,3 +769,35 @@
     transition: none;
   }
 }
+
+/* Issue recién creado: se marca un momento donde quedó (fila de la lista o tarjeta del tablero). */
+tr[data-issue-key].is-new {
+  animation: track-new-row 1.6s ease-out;
+}
+
+[data-issue-key].is-new:not(tr) {
+  animation: track-new-card 1.6s ease-out;
+}
+
+@keyframes track-new-row {
+  0%,
+  40% {
+    background-color: var(--ui-selected);
+  }
+}
+
+@keyframes track-new-card {
+  0%,
+  40% {
+    box-shadow: inset 0 0 0 100vmax var(--ui-selected);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-issue-key].is-new,
+  [data-issue-key].is-new:not(tr) {
+    animation: none;
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+}
