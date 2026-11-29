@@ -40,7 +40,7 @@ for (const viewport of [
     await field.scrollIntoViewIfNeeded();
     await expect(field).toBeVisible();
     const url = page.getByTestId('flow-api-run-url');
-    await expect(url).toHaveValue(new RegExp(`/api/v1/flows/${id}/runs$`));
+    await expect(url).toHaveValue(new RegExp(`^https?://[^/]+/api/v1/flows/${id}/runs$`));
     await expect(field.getByRole('link')).toHaveAttribute('href', /\/docs#section-flows$/);
     await noHorizontalScroll(page);
     const endpoint = new URL(await url.inputValue()).pathname;
