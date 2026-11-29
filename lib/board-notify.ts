@@ -97,23 +97,33 @@ function fill(tpl: string, vars: Record<string, string>): string {
   return tpl.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
 }
 
-function secret(): string {
-  return process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || 'zerosoft-board';
+/** El secreto de la sesión. Solo en desarrollo hay uno fijo; en producción sin secreto no hay tokens (ni emails). */
+function secret(): string | null {
+  const s = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || '';
+  if (s) return s;
+  return process.env.NODE_ENV === 'production' ? null : 'zerosoft-board';
 }
 
 /** Token para desuscribirse de un ítem sin sesión (link del email). */
-export function unsubscribeToken(itemId: string, userId: string): string {
-  return createHmac('sha256', secret()).update(`board-unsub:${itemId}:${userId}`).digest('hex').slice(0, 32);
+export function unsubscribeToken(itemId: string, userId: string): string | null {
+  const key = secret();
+  if (!key) return null;
+  return createHmac('sha256', key).update(`board-unsub:${itemId}:${userId}`).digest('hex').slice(0, 32);
 }
 
 export function verifyUnsubscribeToken(itemId: string, userId: string, token: string): boolean {
-  const expected = Buffer.from(unsubscribeToken(itemId, userId));
+  const want = unsubscribeToken(itemId, userId);
+  if (!want) return false;
+  const expected = Buffer.from(want);
   const got = Buffer.from(token);
   return expected.length === got.length && timingSafeEqual(expected, got);
 }
 
-export function unsubscribeUrl(itemId: string, userId: string): string {
-  const q = new URLSearchParams({ i: itemId, u: userId, t: unsubscribeToken(itemId, userId) });
+/** El link de baja del email; null si no hay secreto (entonces el email no sale; el aviso in-app sí). */
+export function unsubscribeUrl(itemId: string, userId: string): string | null {
+  const token = unsubscribeToken(itemId, userId);
+  if (!token) return null;
+  const q = new URLSearchParams({ i: itemId, u: userId, t: token });
   return `${siteUrl()}/api/board/unsubscribe?${q.toString()}`;
 }
 
@@ -170,6 +180,8 @@ export async function notifyStatusChange(item: RoadmapItemRow, from: string | nu
         ? `${absoluteBoardUrl(lang, '/changelog')}#${item.shipped_changelog_id}`
         : null;
     const unsub = unsubscribeUrl(item.id, sub.user_id);
+    // Sin un link de baja que funcione, el email no sale.
+    if (!unsub) continue;
     const paragraphs = [
       escapeHtml(fill(c.body, { title: item.title, status })),
       ...(changelogUrl
@@ -234,6 +246,8 @@ async function notifyPrivateShipped(item: RoadmapItemRow): Promise<{ notified: n
     const pageUrl = `${siteUrl()}/${lang}${requestPath(item.id)}`;
     const shipped = requestChangelogUrl(lang, item.shipped_changelog_id);
     const unsub = unsubscribeUrl(item.id, sub.user_id);
+    // Sin un link de baja que funcione, el email no sale.
+    if (!unsub) continue;
     const paragraphs = [
       escapeHtml(fill(c.body, vars)),
       ...(shipped ? [fill(escapeHtml(COPY[lang].shipped), { url: `<a href="${escapeHtml(shipped)}">${escapeHtml(shipped)}</a>` })] : []),

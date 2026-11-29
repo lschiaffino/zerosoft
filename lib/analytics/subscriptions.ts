@@ -251,38 +251,57 @@ export async function deleteSubscription(projectId: string, id: string): Promise
 
 // ---------- Darse de baja ----------
 
-const secret = () => process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || process.env.ENCRYPTION_KEY || '';
-const signUnsub = (id: string, email: string) => createHmac('sha256', `analytics-sub:${secret()}`).update(`${id}\n${email}`).digest('base64url').slice(0, 32);
+/**
+ * El secreto de los links de baja y de confirmación. Solo en desarrollo hay uno fijo; en producción sin secreto no
+ * hay tokens, y estos emails no salen (no pueden salir sin una baja que funcione).
+ */
+function secret(): string | null {
+  const s = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || process.env.ENCRYPTION_KEY || '';
+  if (s) return s;
+  return process.env.NODE_ENV === 'production' ? null : 'zerosoft-analytics-dev';
+}
+const signUnsub = (key: string, id: string, email: string) => createHmac('sha256', `analytics-sub:${key}`).update(`${id}\n${email}`).digest('base64url').slice(0, 32);
 
-export function unsubscribeToken(id: string, email: string): string {
-  return `${id}.${Buffer.from(email).toString('base64url')}.${signUnsub(id, email)}`;
+/** Token de baja; null si no hay secreto. */
+export function unsubscribeToken(id: string, email: string): string | null {
+  const key = secret();
+  if (!key) return null;
+  return `${id}.${Buffer.from(email).toString('base64url')}.${signUnsub(key, id, email)}`;
 }
 
 export function parseUnsubscribeToken(token: string): { id: string; email: string } | null {
+  const key = secret();
+  if (!key) return null;
   const [id, enc, sig] = token.split('.');
   if (!id || !enc || !sig) return null;
   const email = Buffer.from(enc, 'base64url').toString();
-  const want = Buffer.from(signUnsub(id, email));
+  const want = Buffer.from(signUnsub(key, id, email));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   return { id, email };
 }
 
-const signConfirm = (id: string, email: string, exp: number) => createHmac('sha256', `analytics-sub-confirm:${secret()}`).update(`${id}\n${email}\n${exp}`).digest('base64url').slice(0, 32);
+const signConfirm = (key: string, id: string, email: string, exp: number) =>
+  createHmac('sha256', `analytics-sub-confirm:${key}`).update(`${id}\n${email}\n${exp}`).digest('base64url').slice(0, 32);
 
-export function confirmToken(id: string, email: string, now = Date.now()): string {
+/** Token de confirmación; null si no hay secreto. */
+export function confirmToken(id: string, email: string, now = Date.now()): string | null {
+  const key = secret();
+  if (!key) return null;
   const exp = now + CONFIRM_DAYS * DAY;
-  return `${id}.${Buffer.from(email).toString('base64url')}.${exp}.${signConfirm(id, email, exp)}`;
+  return `${id}.${Buffer.from(email).toString('base64url')}.${exp}.${signConfirm(key, id, email, exp)}`;
 }
 
 /** Quien recibió el aviso confirma que quiere los reportes. El token vence y solo sirve para su dirección. */
 export async function confirmRecipient(token: string, now = Date.now()): Promise<boolean> {
+  const key = secret();
+  if (!key) return false;
   const [id, enc, expRaw, sig] = token.split('.');
   if (!id || !enc || !expRaw || !sig) return false;
   const email = Buffer.from(enc, 'base64url').toString();
   const exp = Number(expRaw);
   if (!Number.isFinite(exp) || exp < now) return false;
-  const want = Buffer.from(signConfirm(id, email, exp));
+  const want = Buffer.from(signConfirm(key, id, email, exp));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return false;
   const row = (await getDb().prepare('SELECT s.recipients, s.recipient_state, p.workspace_id FROM analytics_subscriptions s JOIN analytics_projects p ON p.id = s.project_id WHERE s.id = ?').get(id)) as { recipients: string; recipient_state: string; workspace_id: string } | undefined;
@@ -321,29 +340,48 @@ const COPY: Record<string, { noticeSubject: string; notice: string; confirmSubje
 };
 const copy = (locale: string) => COPY[locale] ?? COPY.en;
 
-const unsubLink = (id: string, email: string, locale: string) => `${siteUrl()}/${locale}/stats/unsubscribe?t=${encodeURIComponent(unsubscribeToken(id, email))}`;
-const unsubHeaders = (id: string, email: string) => ({
-  'List-Unsubscribe': `<${siteUrl()}/api/analytics/sub-unsubscribe?t=${encodeURIComponent(unsubscribeToken(id, email))}>`,
-  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-});
+/** El link de baja (pie) y el de un clic (List-Unsubscribe); null sin secreto: entonces el email no sale. */
+function unsubLinks(id: string, email: string, locale: string): { link: string; headers: Record<string, string> } | null {
+  const token = unsubscribeToken(id, email);
+  if (!token) return null;
+  const t = encodeURIComponent(token);
+  return {
+    link: `${siteUrl()}/${locale}/stats/unsubscribe?t=${t}`,
+    headers: { 'List-Unsubscribe': `<${siteUrl()}/api/analytics/sub-unsubscribe?t=${t}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+  };
+}
+
+let warnedNoSecret = false;
+function warnNoSecret(): void {
+  if (warnedNoSecret) return;
+  warnedNoSecret = true;
+  // eslint-disable-next-line no-console
+  console.warn('[analytics] subscription emails off: unsubscribe links need the session configuration');
+}
 
 /** El primer email no lleva nada escrito por quien suscribe: ni nombre ni mensaje. Quien no es del workspace confirma. */
 async function notifyRecipients(s: SubscriptionDto, recipients: string[], locale: string): Promise<void> {
   const c = copy(locale);
   for (const to of recipients) {
-    const unsub = unsubLink(s.id, to, locale);
+    const links = unsubLinks(s.id, to, locale);
+    const confirm = confirmToken(s.id, to);
+    if (!links || !confirm) {
+      warnNoSecret();
+      return;
+    }
+    const unsub = links.link;
     if (s.recipientState[to] === 'confirmed') {
-      await sendEmail({ to, subject: c.noticeSubject, text: `${c.notice}\n\n${c.unsub}: ${unsub}`, html: `<p>${escapeHtml(c.notice)}</p><p><a href="${escapeHtml(unsub)}">${escapeHtml(c.unsub)}</a></p>`, from: appSender(), headers: unsubHeaders(s.id, to) }).catch(() => null);
+      await sendEmail({ to, subject: c.noticeSubject, text: `${c.notice}\n\n${c.unsub}: ${unsub}`, html: `<p>${escapeHtml(c.notice)}</p><p><a href="${escapeHtml(unsub)}">${escapeHtml(c.unsub)}</a></p>`, from: appSender(), headers: links.headers }).catch(() => null);
       continue;
     }
-    const link = `${siteUrl()}/${locale}/stats/unsubscribe?confirm=${encodeURIComponent(confirmToken(s.id, to))}`;
+    const link = `${siteUrl()}/${locale}/stats/unsubscribe?confirm=${encodeURIComponent(confirm)}`;
     await sendEmail({
       to,
       subject: c.confirmSubject,
       text: `${c.confirmBody}\n\n${c.confirm}: ${link}\n\n${c.unsub}: ${unsub}`,
       html: `<p>${escapeHtml(c.confirmBody)}</p><p><a href="${escapeHtml(link)}">${escapeHtml(c.confirm)}</a></p><p style="font-size:12px;color:#666"><a href="${escapeHtml(unsub)}">${escapeHtml(c.unsub)}</a></p>`,
       from: appSender(),
-      headers: unsubHeaders(s.id, to),
+      headers: links.headers,
     }).catch(() => null);
   }
 }
@@ -406,13 +444,18 @@ export async function deliverSubscription(project: ProjectRow, s: SubscriptionDt
   let error: string | null = null;
   for (const to of s.recipients) {
     if (s.recipientState[to] !== 'confirmed') continue;
+    const links = unsubLinks(s.id, to, locale);
+    if (!links) {
+      warnNoSecret();
+      return 'not_configured';
+    }
     if (!(await takeEmail(project.workspace_id))) return 'email_limit';
-    const link = unsubLink(s.id, to, locale);
+    const link = links.link;
     const res = await sendEmail({
       to,
       subject: s.name,
       from: appSender(),
-      headers: unsubHeaders(s.id, to),
+      headers: links.headers,
       text: [...(s.message ? [s.message, ''] : []), ...body.text, `${c.open}: ${siteUrl()}${path}`, '', `${c.unsub}: ${link}`].join('\n'),
       html: `${s.message ? `<p>${escapeHtml(s.message)}</p>` : ''}${body.html.join('')}<p style="margin-top:20px"><a href="${escapeHtml(`${siteUrl()}${path}`)}">${escapeHtml(c.open)}</a></p><p style="font-size:12px;color:#666"><a href="${escapeHtml(link)}">${escapeHtml(c.unsub)}</a></p>`,
     }).catch(() => ({ ok: false, error: 'send_failed' }));
@@ -423,6 +466,11 @@ export async function deliverSubscription(project: ProjectRow, s: SubscriptionDt
 
 /** Cron: entrega lo vencido. Cada fila se reclama antes de mandar. */
 export async function runSubscriptionsCron(opts: { budgetMs?: number; now?: number } = {}): Promise<{ sent: number; failed: number }> {
+  // Sin links de baja firmados no sale nada (ni se reclama una fila: sale cuando esté configurado).
+  if (!secret()) {
+    warnNoSecret();
+    return { sent: 0, failed: 0 };
+  }
   const now = opts.now ?? Date.now();
   const until = Date.now() + (opts.budgetMs ?? 8000);
   const db = getDb();
