@@ -145,7 +145,12 @@ describe('migración de los programados que quedaron en el Blob público', () =>
     const inboxUrl = `https://${HOST}/inbox/foto-sched-Ab12.png`;
     originals.set(inboxUrl, PNG);
     const now = new Date();
-    await createBatch(owner, { threadId: thread.id, sendAt: new Date(now.getTime() + 3600_000).toISOString(), parts: [{ body: '', media: { url: inboxUrl, name: 'foto.png', type: 'image/png' } }], key: 'k-sched-migrate' }, now);
+    // Un programado de antes (con la URL pública del Blob): hoy ya no se puede crear así, solo migrar.
+    await getDb()
+      .prepare(
+        "INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, created_at, updated_at) VALUES (?, ?, ?, '', ?, 'pending', ?, 0, 0, ?, 'foto.png', 'image/png', 'image', ?, ?)",
+      )
+      .run(`isc_${crypto.randomUUID()}`, owner, thread.id, new Date(now.getTime() + 3600_000).toISOString(), `ibb_${crypto.randomUUID()}`, inboxUrl, now.toISOString(), now.toISOString());
     const { user, number, chat } = await lines('sched-migrate-lines');
     const linesUrl = `https://${HOST}/chat/77777777-2222-4333-8444-555555555555-plan.png`;
     originals.set(linesUrl, PNG);

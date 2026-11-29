@@ -1072,6 +1072,7 @@
     "missing_tree": "Escreva as opções, uma por linha.",
     "bridge_unavailable": "O servidor de conexão por QR não está configurado. Tente de novo quando estiver disponível.",
     "media_too_large": "Passa do limite do WhatsApp: 16 MB para mensagens de voz e 100 MB para qualquer outro arquivo.",
+    "media_reattach": "Este arquivo foi anexado com uma versão anterior e não pode ser enviado. Anexe de novo.",
     "invalid_media": "Esse arquivo não pode ser enviado como mensagem de voz.",
     "too_many_files": "Até 10 arquivos por vez.",
     "client_upload_unavailable": "O envio direto não está disponível aqui. Arquivos de até 4,5 MB funcionam.",

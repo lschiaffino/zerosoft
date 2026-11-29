@@ -96,6 +96,7 @@
     "mic_denied": "El navegador no dejó usar el micrófono.",
     "file_too_large": "El archivo es demasiado grande para WhatsApp.",
     "media_too_large": "El archivo es demasiado grande para WhatsApp.",
+    "media_reattach": "Este archivo se adjuntó con una versión anterior y no se puede mandar. Adjuntalo de nuevo.",
     "invalid_media": "Ese archivo no se puede mandar como mensaje de voz.",
     "edit_window": "WhatsApp deja editar un mensaje solo durante los primeros 15 minutos.",
     "delete_window": "Ya es tarde para eliminar este mensaje para todos.",
