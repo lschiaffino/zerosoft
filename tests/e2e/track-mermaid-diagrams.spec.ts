@@ -199,6 +199,9 @@ test('390: la descripción con un diagrama ancho no tiene scroll lateral, en los
     const page = await ctx.newPage();
     await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
     await expectDiagram(page.locator('.rt-mermaid-preview'));
+    // Ancho propio: se desplaza dentro de su marco en vez de achicarse hasta no leerse.
+    const img = page.locator('.rt-mermaid-preview').getByTestId('mermaid-diagram').first();
+    expect(await img.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(PHONE.width);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       for (const look of LOOKS) {
