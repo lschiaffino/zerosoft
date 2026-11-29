@@ -38,6 +38,7 @@ export default {
         created_at TEXT NOT NULL
       )`,
     );
-    await client.execute('CREATE INDEX IF NOT EXISTS idx_track_email_intake_msg ON track_email_intake_received (address_id, message_id)');
+    // Un mismo Message-ID entra una sola vez por dirección (el reclamo choca con este índice).
+    await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_track_email_intake_msg ON track_email_intake_received (address_id, message_id) WHERE message_id IS NOT NULL');
   },
 } satisfies Migration;

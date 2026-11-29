@@ -30,9 +30,8 @@ import pt from '@/messages/pt/track.json';
 import { getDb } from './db';
 import type { TrackProjectRow } from './db';
 import { inboundDomain, parseFrom, rejectReason, stripQuotedReply, type InboundAttachment, type InboundAuth } from './chat-email';
-import { emitEventSoon } from './events';
 import { rateLimit } from './rate-limit';
-import { isGuest, projectVisibleTo, runAsTrackViewer, trackEventAudience } from './track-access';
+import { isGuest, projectVisibleTo, runAsTrackViewer } from './track-access';
 import { createIssue, createIssueAttachment, getProject, type TrackIssueWithStatus } from './track-data';
 import { storeTrackFile } from './track-files';
 import { workspaceOwnerId, workspacePersonByEmail } from './track-integrations';
@@ -231,9 +230,17 @@ function plainMd(s: string): string {
   return s.replace(/[\\`*_[\]()<>~|#]/g, (c) => `\\${c}`);
 }
 
+/**
+ * Como texto, sin formato y sin links automáticos: ni una dirección web ni un email se vuelven link (uno con "_"
+ * quedaría cortado y apuntando a otra dirección).
+ */
+function plainText(s: string): string {
+  return plainMd(s).replace(/[:.@]/g, (c) => `\\${c}`);
+}
+
 export function senderLine(from: { email: string | null; name: string | null }): string {
-  const email = from.email ?? '';
-  return plainMd(from.name ? `${from.name} (${email})` : email);
+  const email = plainText(from.email ?? '');
+  return from.name ? `${plainText(from.name)} (${email})` : email;
 }
 
 type IntakeStrings = typeof en.emailIntake.issue;
@@ -243,9 +250,10 @@ function stringsFor(locale: string | null | undefined): IntakeStrings {
 }
 
 export function composeIntakeDescription(args: { sender: string; body: string; notSaved: string[]; strings: IntakeStrings }): string {
-  const parts = [args.strings.from.replace('{sender}', args.sender)];
+  // Con función de reemplazo: un nombre o un archivo con "$&" no cambia el texto.
+  const parts = [args.strings.from.replace('{sender}', () => args.sender)];
   if (args.body) parts.push(args.body);
-  if (args.notSaved.length) parts.push(plainMd(args.strings.attachmentsNotSaved.replace('{names}', args.notSaved.join(', '))));
+  if (args.notSaved.length) parts.push(args.strings.attachmentsNotSaved.replace('{names}', () => plainMd(args.notSaved.join(', '))));
   return parts.join('\n\n').slice(0, TRACK_MARKDOWN_MAX);
 }
 
@@ -324,25 +332,24 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
     if (hit) return { status: 'skipped', reason: 'reply' };
   }
   const messageId = normalizeMessageId(email.messageId ?? email.headers['message-id']);
-  if (messageId) {
-    // El mismo email que llega dos veces con otro id (reenviado por otra casilla): uno solo.
-    const seen = await db.prepare('SELECT 1 AS hit FROM track_email_intake_received WHERE address_id = ? AND message_id = ? LIMIT 1').get(address.id, messageId);
-    if (seen) return { status: 'skipped', reason: 'duplicate' };
-  }
+  // El reclamo es único por id de Resend y por Message-ID en la dirección (índice único): un reintento del webhook o
+  // el mismo email que llega dos veces con otro id (reenviado por otra casilla) crean un solo issue, aunque lleguen
+  // a la vez.
   const claim = await db
     .prepare("INSERT OR IGNORE INTO track_email_intake_received (email_id, address_id, workspace_id, message_id, status, created_at) VALUES (?, ?, ?, ?, 'processing', ?)")
     .run(emailKey, address.id, ws, messageId, new Date().toISOString());
   if (claim.changes === 0) return { status: 'skipped', reason: 'duplicate' };
 
+  // Topes del día, del más chico al más grande: un remitente que ya pasó el suyo no gasta el de la dirección ni el
+  // del workspace (no deja sin intake a los demás). El remitente va como hash: la tabla de topes no guarda emails.
   const day = 86_400;
-  const limits = [
-    await rateLimit(`track-email:${address.id}`, TRACK_EMAIL_DAILY, day),
-    await rateLimit(`track-email-ws:${ws}`, TRACK_EMAIL_WORKSPACE_DAILY, day),
-    // El remitente va como hash: la tabla de topes no guarda direcciones de email.
-    await rateLimit(`track-email-from:${address.id}:${createHash('sha256').update(from.email).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day),
-  ];
-  if (limits.some((l) => !l.ok)) {
-    await setClaim(emailKey, 'rate_limited');
+  const capped =
+    !(await rateLimit(`track-email-from:${address.id}:${createHash('sha256').update(from.email).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day)).ok ||
+    !(await rateLimit(`track-email:${address.id}`, TRACK_EMAIL_DAILY, day)).ok ||
+    !(await rateLimit(`track-email-ws:${ws}`, TRACK_EMAIL_WORKSPACE_DAILY, day)).ok;
+  if (capped) {
+    // Sin issue no queda registrado: si lo mandan de nuevo otro día, entra.
+    await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
     return { status: 'skipped', reason: 'rate_limited' };
   }
 
@@ -352,7 +359,7 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
   try {
     const creator = (await memberCreator(ws, ownerId, project, from.email, email.authentication)) ?? (await fallbackCreator(ws, ownerId, project, address.created_by));
     if (!creator) {
-      await setClaim(emailKey, 'no_creator');
+      await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
       return { status: 'skipped', reason: 'no_creator' };
     }
     creatorId = creator;
@@ -387,21 +394,13 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
   if (failed.length) {
     try {
       const locale = ((await db.prepare('SELECT locale FROM users WHERE id = ?').get(ownerId)) as { locale?: string | null } | undefined)?.locale;
-      const note = plainMd(stringsFor(locale).attachmentsNotSaved.replace('{names}', failed.join(', ')));
+      const note = stringsFor(locale).attachmentsNotSaved.replace('{names}', () => plainMd(failed.join(', ')));
       const row = (await db.prepare('SELECT description FROM track_issues WHERE id = ?').get(issue.id)) as { description: string } | undefined;
       await db.prepare('UPDATE track_issues SET description = ? WHERE id = ?').run(`${row?.description ?? ''}\n\n${note}`.slice(0, TRACK_MARKDOWN_MAX), issue.id);
     } catch (err) {
       console.error('[track-email] note not saved', (err as Error)?.name ?? 'Error');
     }
   }
-  await emitEventSoon(
-    ownerId,
-    'issue.created',
-    {
-      issue: { id: issue.id, identifier: issue.identifier, title: issue.title, priority: issue.priority, status: issue.status_name ?? null, assigneeId: issue.assignee_id },
-      project: { id: project.id, name: project.name },
-    },
-    { audience: trackEventAudience(project) },
-  ).catch(() => undefined);
+  // issue.created (webhooks y Flow) ya lo emite createIssue para issues que no vienen de la app.
   return { status: 'created', issueId: issue.id, identifier: issue.identifier };
 }

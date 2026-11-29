@@ -6,6 +6,7 @@
  * workspace nunca crea nada en otro, quién ve y quién cambia las direcciones,
  * y el webhook con CHAT_INBOUND_FAKE.
  */
+import { createHash } from 'crypto';
 import os from 'os';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -25,12 +26,15 @@ import {
   parseTrackAddress,
   processTrackInbound,
   referencedMessageIds,
+  composeIntakeDescription,
   senderLine,
   TRACK_EMAIL_DAILY,
+  TRACK_EMAIL_SENDER_DAILY,
   trackIntakeAddress,
   updateIntakeAddress,
   type TrackInboundEmail,
 } from '@/lib/track-email-intake';
+import { renderTrackMarkdown } from '@/lib/track-markdown';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -38,7 +42,11 @@ vi.mock('@/lib/session', async (orig) => ({
   ...((await orig()) as object),
   getCurrentUser: async () => session.user,
 }));
-vi.mock('@/lib/events', () => ({ emitEvent: async () => {}, emitEventSoon: async () => {} }));
+const events = vi.hoisted(() => ({ emitted: [] as string[] }));
+vi.mock('@/lib/events', () => ({
+  emitEvent: async (_ws: string, type: string) => void events.emitted.push(type),
+  emitEventSoon: async (_ws: string, type: string) => void events.emitted.push(type),
+}));
 
 const route = await import('@/lib/routes/track/projects/[id]/email-intake/route');
 const inbound = await import('@/app/api/chat/inbound-email/route');
@@ -146,7 +154,16 @@ describe('dirección, asunto y cuerpo (puro)', () => {
   });
 
   it('el remitente no puede inyectar Markdown en la línea "De:"', () => {
-    expect(senderLine({ name: '[click](https://evil.test) *x*', email: 'a_b@c.test' })).toBe('\\[click\\]\\(https://evil.test\\) \\*x\\* \\(a\\_b@c.test\\)');
+    // Ni link, ni énfasis, ni una dirección web o un email que se vuelvan link solos: se lee como texto (el email con
+    // "_" entero, no cortado en otro).
+    for (const name of ['[click](https://evil.test) *x*', 'https://evil.test', 'www.evil.test', 'ana@evil.test']) {
+      const html = renderTrackMarkdown(composeIntakeDescription({ sender: senderLine({ name, email: 'a_b@c.test' }), body: '', notSaved: [], strings: { from: 'From: {sender}' } as never }));
+      expect(html, name).not.toMatch(/<a |<em>|<strong>/);
+      expect(html, name).toContain('evil');
+      expect(html, name).toContain('a_b@c.test');
+    }
+    // Un nombre con "$&" no cambia el texto de alrededor.
+    expect(composeIntakeDescription({ sender: senderLine({ name: 'A $& B', email: 'a@c.test' }), body: '', notSaved: [], strings: { from: 'From: {sender}' } as never })).toBe('From: A $& B (a\\@c\\.test)');
   });
 });
 
@@ -162,7 +179,8 @@ describe('del email al issue', () => {
     expect(issue.source).toBe('email');
     expect(issue.triage).toBe(1);
     expect(issue.title).toBe('Checkout button does nothing');
-    expect(issue.description).toContain('casey@customer.test');
+    // Guardado sin formato (así no se vuelve link); se lee entero.
+    expect(renderTrackMarkdown(issue.description)).toContain('casey@customer.test');
     expect(issue.description).toContain('Clicking pay does nothing.');
     expect(issue.description).not.toContain('old text');
     // Remitente de afuera: crea el dueño del workspace.
@@ -225,6 +243,34 @@ describe('del email al issue', () => {
       .run(`track-email:${row.id}`, start, TRACK_EMAIL_DAILY, start + day);
     expect(await processTrackInbound(token, email())).toEqual({ status: 'skipped', reason: 'rate_limited' });
     expect(await issueCount(project.id)).toBe(0);
+  });
+
+  it('un remitente que pasó su tope no gasta el de la dirección; issue.created sale una sola vez; un Message-ID repetido entra una vez', async () => {
+    const s = await setup();
+    const project = s.project;
+    const { row, token } = await intake(project.id, s.lead.id);
+    const day = 86_400_000;
+    const start = Math.floor(Date.now() / day) * day;
+    const senderKey = `track-email-from:${row.id}:${createHash('sha256').update('loud@spam.test').digest('hex').slice(0, 24)}`;
+    await getDb()
+      .prepare('INSERT INTO rate_limits (key, window_start, count, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT (key, window_start) DO UPDATE SET count = excluded.count')
+      .run(senderKey, start, TRACK_EMAIL_SENDER_DAILY, start + day);
+    for (let i = 0; i < 5; i++) expect(await processTrackInbound(token, email({ from: 'loud@spam.test' }))).toEqual({ status: 'skipped', reason: 'rate_limited' });
+    const used = (await getDb().prepare('SELECT COALESCE(SUM(count), 0) AS n FROM rate_limits WHERE key = ?').get(`track-email:${row.id}`)) as { n: number };
+    expect(Number(used.n)).toBe(0);
+    // Otro remitente entra, y el evento sale una sola vez por issue.
+    events.emitted = [];
+    expect((await processTrackInbound(token, email())).status).toBe('created');
+    // createIssue lo emite después (fuera de un request, apenas termina): una vez, no dos.
+    await vi.waitFor(() => expect(events.emitted.filter((t) => t === 'issue.created')).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(events.emitted.filter((t) => t === 'issue.created')).toHaveLength(1);
+    // El mismo email que llega a la vez con dos ids de Resend: un issue.
+    const messageId = `<${uid()}@customer.test>`;
+    const before = await issueCount(project.id);
+    const both = await Promise.all([processTrackInbound(token, email({ messageId })), processTrackInbound(token, email({ messageId }))]);
+    expect(both.filter((r) => r.status === 'created')).toHaveLength(1);
+    expect(await issueCount(project.id)).toBe(before + 1);
   });
 
   it('una dirección apagada o rotada deja de crear issues', async () => {
