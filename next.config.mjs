@@ -1,5 +1,5 @@
 import createNextIntlPlugin from 'next-intl/plugin';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 // Changelog y migraciones de a un archivo por cambio: se arman las listas antes de dev y build. La imagen Docker
 // final no trae scripts/ (las listas ya quedaron compiladas en el build), así que ahí se saltea.
@@ -19,8 +19,13 @@ try {
   if (want && (!existsSync(to) || !readFileSync(to).equals(want))) {
     mkdirSync(new URL('./public/vendor/', import.meta.url), { recursive: true });
     const tmp = new URL(`./public/vendor/.mermaid-${process.pid}.tmp`, import.meta.url);
-    writeFileSync(tmp, want);
-    renameSync(tmp, to);
+    try {
+      writeFileSync(tmp, want);
+      renameSync(tmp, to);
+    } finally {
+      // Si algo falló a mitad de camino, no queda la copia a medias en public.
+      rmSync(tmp, { force: true });
+    }
   }
 } catch {
   // Sin permiso de escritura: se usa la copia que haya (o los diagramas se ven como código).

@@ -57,6 +57,9 @@ describe('Mermaid: lo que se revisa antes de mostrar un diagrama', () => {
       'sequenceDiagram;properties A: {}',
       'sequenceDiagram\r  participant A\r  properties A: {"icon": "https://x.invalid/i.png"}',
       'sequenceDiagram\r\n  participant A\r\n  details A: {}',
+      'sequenceDiagram\n  loop x\n  A->>A: m\n  end properties A: {"icon": "https://x.invalid/i.png"}',
+      'sequenceDiagram\n  loop x\n  A->>A: m\n  end end details A: x',
+      'sequenceDiagram\n  A->>B: hi %% properties A: {"icon": "https://x.invalid/i.png"}',
       'sequenceDiagram properties A: {}',
     ]) {
       expect(mermaidSourceIsAllowed(bad), bad).toBe(false);

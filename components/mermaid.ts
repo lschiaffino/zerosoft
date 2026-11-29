@@ -170,7 +170,11 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
 /** El SVG del diagrama, dibujado en el iframe; o por qué no. */
 async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: MermaidError }> {
   const frame = await sandboxFrame();
-  if (!frame?.contentWindow) return { error: 'unavailable' };
+  if (!frame?.contentWindow) {
+    // Sin ventana (lo sacaron de la página): el próximo diagrama arma otro.
+    if (frame) dropSandbox(frame);
+    return { error: 'unavailable' };
+  }
   const id = `zs-mermaid-${++seq}`;
   const reply = await new Promise<{ svg: string | null; error: string | null }>((resolve) => {
     const timer = window.setTimeout(() => {
@@ -189,6 +193,8 @@ async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string
     );
   });
   if (reply.svg) return { svg: reply.svg };
+  // Mermaid no cargó en ese iframe (sin conexión): el próximo diagrama prueba con otro.
+  if (reply.error === 'unavailable') dropSandbox(frame);
   return { error: reply.error === 'unsupported' || reply.error === 'unavailable' ? reply.error : 'syntax' };
 }
 

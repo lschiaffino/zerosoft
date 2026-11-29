@@ -56,8 +56,11 @@ export const MERMAID_TYPES: ReadonlySet<string> = new Set([
 export function mermaidSourceIsAllowed(source: string): boolean {
   if (/@\s*\{/.test(source)) return false;
   if (source.includes('\\') || /\b(?:url|image|image-set|cross-fade|element|src|paint)\s*\(/i.test(source)) return false;
-  // Mermaid toma \r (y \r\n) como fin de línea: cuenta como separador.
-  const statements = source.split(/[\r\n;]/).map((s) => s.replace(/^\s*sequenceDiagram\b/i, ''));
+  // Los que agregan íconos o datos a un participante (properties/details con JSON), en cualquier lugar.
+  if (/\b(?:properties|details)\s+[^:\r\n;]+:\s*\{/i.test(source)) return false;
+  // Mermaid toma \r (y \r\n) como fin de línea: cuenta como separador. Una sentencia puede ir pegada al encabezado
+  // o después de un `end` en la misma línea.
+  const statements = source.split(/[\r\n;]/).map((s) => s.replace(/^\s*(?:(?:sequenceDiagram|end)\b\s*)*/i, ''));
   return !statements.some((s) => /^\s*(properties|details)\b/i.test(s));
 }
 
