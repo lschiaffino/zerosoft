@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
@@ -46,7 +47,7 @@ export default async function ObjectRecordPage(props: {
   const [owners, access] = await Promise.all([ownerOptions(user), fieldAccessFor(sessionFieldViewer(user), objectEntity(object.id))]);
   const ownerLabel = owners.find((o) => o.value === (record.owner_id ?? user.id))?.label ?? '—';
   const custom = parseCustom(redactCustomJson(record.custom, access.hidden));
-  const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners });
+  const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
 
   const header = (
     <PageHeader

@@ -140,7 +140,11 @@ export function fitProperty(def: HsPropDef | undefined, raw: string): { ok: true
   if (raw === '') return { ok: true, value: '' };
   if (def.type === 'number') return /^-?\d+(\.\d+)?$/.test(raw) ? { ok: true, value: raw } : { ok: false, code: 'value_not_accepted' };
   if (def.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? { ok: true, value: raw } : { ok: false, code: 'value_not_accepted' };
-  if (def.type === 'datetime') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? { ok: true, value: `${raw}T00:00:00.000Z` } : { ok: false, code: 'value_not_accepted' };
+  if (def.type === 'datetime') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { ok: true, value: `${raw}T00:00:00.000Z` };
+    // Una fecha con hora nuestra (ISO en UTC) va tal cual.
+    return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw) && !Number.isNaN(Date.parse(raw)) ? { ok: true, value: new Date(raw).toISOString() } : { ok: false, code: 'value_not_accepted' };
+  }
   if (def.type === 'bool') return raw === 'true' || raw === 'false' ? { ok: true, value: raw } : { ok: false, code: 'value_not_accepted' };
   if (def.type === 'enumeration' && def.options?.length) {
     const out: string[] = [];
@@ -176,6 +180,8 @@ function customOut(field: PlanField, raw: string): string | null {
       return typeof v === 'number' && Number.isFinite(v) ? String(v) : null;
     case 'date':
       return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null;
+    case 'datetime':
+      return typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
     case 'select':
       return label(v);
     case 'multiselect':

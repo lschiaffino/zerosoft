@@ -33,6 +33,9 @@ export function customBulkFields(
         return { ...base, type: 'number' };
       case 'date':
         return { ...base, type: 'date' };
+      case 'datetime':
+        // En masa se elige el día (queda a medianoche UTC; la hora se ajusta en cada ficha).
+        return { ...base, type: 'date' };
       default:
         return { ...base, type: 'text' };
     }

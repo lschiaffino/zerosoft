@@ -315,7 +315,8 @@ async function loadCustomDefs(workspaceId: string, objects: ReportObject[], view
 
 function customType(type: string): { type: ReportFieldType; enum?: ReportEnum } {
   if (type === 'number' || type === 'currency') return { type: 'number' };
-  if (type === 'date') return { type: 'date' };
+  // Una fecha con hora (ISO en UTC) también: SQLite la lee igual para agrupar por día, mes o año.
+  if (type === 'date' || type === 'datetime') return { type: 'date' };
   if (type === 'boolean') return { type: 'boolean' };
   if (type === 'user') return { type: 'select', enum: 'owner' };
   if (type === 'select') return { type: 'select', enum: 'options' };

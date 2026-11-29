@@ -227,6 +227,7 @@ export function mapCustom(fields: PlanField[], p: HsProps): { values: Values; sk
         .filter(Boolean)
         .join(',');
     } else if (v && f.type === 'date' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString().slice(0, 10);
+    else if (v && f.type === 'datetime' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString();
     if (f.type === 'user') continue;
     const coerced = v ? coerceCustom([{ name: f.name, type: f.type, options: JSON.stringify(f.options) }], { [f.name]: v }, 0, [])[f.name] : undefined;
     if (v && coerced === undefined) skip.push(`custom.${f.name}`);

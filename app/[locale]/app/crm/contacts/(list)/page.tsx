@@ -211,7 +211,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
     })
     .filter((cf) => cf.options.length > 0);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   // El score de cada fila sin los puntos de reglas sobre campos que la persona tiene ocultos (como la ficha).
   const tableRows: ContactRow[] = rows.map((r) => redactRow(r, fieldAccess.hidden)).map((c) => ({
     id: c.id,

@@ -255,7 +255,7 @@ const parity: ProductParity = {
       id: 'custom-fields',
       area: 'properties',
       label: { en: 'Custom properties', es: 'Campos propios', pt: 'Campos personalizados' },
-      detail: { en: 'Ten types: text, number, date, select, yes/no, multi-select, URL, phone, currency and user. Missing: multi-line and rich text, date with time, file, calculation and rollup', es: 'Diez tipos: texto, número, fecha, selección, sí/no, multi-selección, URL, teléfono, moneda y usuario. Faltan: texto de varias líneas y con formato, fecha con hora, archivo, cálculo y rollup', pt: 'Dez tipos: texto, número, data, seleção, sim/não, multi-seleção, URL, telefone, moeda e usuário. Faltam: texto de várias linhas e com formatação, data com hora, arquivo, cálculo e rollup' },
+      detail: { en: 'Twelve types: text, multi-line text, number, date, date and time (shown in each person’s time zone, filtered by day), select, yes/no, multi-select, URL, phone, currency and user. Missing: rich text, file, calculation and rollup', es: 'Doce tipos: texto, texto de varias líneas, número, fecha, fecha y hora (se ve en la zona de cada persona y se filtra por día), selección, sí/no, multi-selección, URL, teléfono, moneda y usuario. Faltan: texto con formato, archivo, cálculo y rollup', pt: 'Doze tipos: texto, texto de várias linhas, número, data, data e hora (aparece no fuso de cada pessoa e se filtra por dia), seleção, sim/não, multi-seleção, URL, telefone, moeda e usuário. Faltam: texto com formatação, arquivo, cálculo e rollup' },
       status: 'partial',
       competitorHas: true,
       weight: 2,

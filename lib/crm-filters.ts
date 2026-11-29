@@ -257,7 +257,10 @@ const unknown = (expr: string): string => `(${expr} IS NULL OR ${expr} = '')`;
 /** Expresión SQL de un custom field, según su tipo declarado. */
 function customExpr(alias: string, name: string, type: FilterFieldType): string {
   const base = `json_extract(${alias}.custom, '$.${name}')`;
-  return type === 'number' ? `CAST(${base} AS REAL)` : base;
+  if (type === 'number') return `CAST(${base} AS REAL)`;
+  // Fecha: el día 'YYYY-MM-DD' (una fecha con hora, ISO en UTC, se compara por su día).
+  if (type === 'date') return `substr(${base}, 1, 10)`;
+  return base;
 }
 
 function scoreCondition(rule: FilterCond, values: string[], rules: VisibleScoreRules | undefined): SqlCondition | null {
