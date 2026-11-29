@@ -137,7 +137,7 @@ import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
 import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
 import { NewGroupCard } from './wa/GroupEvent';
-import { parseEvent } from '@/lib/wa-group-events';
+import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
@@ -2915,9 +2915,10 @@ export default function ChatThread(props: ThreadProps) {
                 { key: 'delete', label: t('thread.deleteForAll'), icon: <Trash size={22} />, onClick: () => setDeletingSel(true), danger: true, disabled: !selectedMsgs().length || !selectedMsgs().every(canDelete) },
               ]}
             />
-          ) : chat.leftAt && mode === 'reply' && !editing ? (
-            // La línea ya no está en el grupo: el aviso de WhatsApp en lugar del campo; la nota interna sigue.
-            <LeftGroupBar />
+          ) : (chat.leftAt || adminsOnlyFor(chat.kind === 'group' && chat.announce, chat.selfRole)) && mode === 'reply' && !editing ? (
+            // La línea ya no está en el grupo, o el grupo deja escribir solo a los admins y la línea no lo es: el aviso
+            // de WhatsApp en lugar del campo; la nota interna sigue.
+            <LeftGroupBar adminsOnly={!chat.leftAt} />
           ) : recording ? (
             <div className="wa-bar wa-recording" role="group" aria-label={t('wa.recording')} aria-busy={voiceBusy || undefined}>
               <button type="button" className="wa-icon-btn" onClick={() => stopRecording(true)} disabled={voiceBusy} aria-label={t('wa.discardVoice')} title={t('wa.discardVoice')}>

@@ -27,7 +27,7 @@ type Dto = Awaited<ReturnType<typeof getSubscription>>;
 async function createSubscription(...args: Parameters<typeof createRaw>): Promise<NonNullable<Dto> | null> {
   const s = await createRaw(...args);
   if (!s || s === 'email_limit') return null;
-  for (const r of s.recipients) await confirmRecipient(confirmToken(s.id, r));
+  for (const r of s.recipients) await confirmRecipient(confirmToken(s.id, r)!);
   return getSubscription(args[0].id, s.id);
 }
 async function updateSubscription(...args: Parameters<typeof updateRaw>): Promise<NonNullable<Dto> | null> {
@@ -117,10 +117,10 @@ describe('subscriptions on stored data', () => {
     expect(await deliverSubscription(project, s)).toBeNull();
     expect(sent.filter((m) => m.to === 'out@other.org')).toEqual([]);
     // Un token vencido o tocado no sirve.
-    expect(await confirmRecipient(confirmToken(s.id, 'out@other.org', Date.now() - 30 * 86_400_000))).toBe(false);
-    expect(await confirmRecipient(`${confirmToken(s.id, 'out@other.org')}x`)).toBe(false);
-    expect(await confirmRecipient(confirmToken(s.id, 'nobody@other.org'))).toBe(false);
-    expect(await confirmRecipient(confirmToken(s.id, 'out@other.org'))).toBe(true);
+    expect(await confirmRecipient(confirmToken(s.id, 'out@other.org', Date.now() - 30 * 86_400_000)!)).toBe(false);
+    expect(await confirmRecipient(`${confirmToken(s.id, 'out@other.org')!}x`)).toBe(false);
+    expect(await confirmRecipient(confirmToken(s.id, 'nobody@other.org')!)).toBe(false);
+    expect(await confirmRecipient(confirmToken(s.id, 'out@other.org')!)).toBe(true);
     const after = (await getSubscription(project.id, s.id))!;
     expect(after.recipientState['out@other.org']).toBe('confirmed');
     await deliverSubscription(project, after);
@@ -139,7 +139,7 @@ describe('subscriptions on stored data', () => {
     if (!s || s === 'email_limit') throw new Error('no se creó');
     expect(s.recipientState[owner.email.toLowerCase()]).toBe('confirmed');
     expect(JSON.stringify(sent)).not.toContain('Hola');
-    await unsubscribe(unsubscribeToken(s.id, 'gone@other.org'));
+    await unsubscribe(unsubscribeToken(s.id, 'gone@other.org')!);
     sent.length = 0;
     // Volver a agregarla, acá o en otra suscripción, no le manda nada.
     const again = await updateRaw(project, s.id, { recipients: [owner.email, 'gone@other.org'] });
@@ -271,15 +271,15 @@ describe('subscriptions on stored data', () => {
     const { project, userId } = await setup();
     const insight = await createInsight(project.id, userId, { name: 'I', query: trend() });
     const s = (await createSubscription(project, userId, { name: 'U', insightId: insight.id, recipients: ['a@acme.com', 'b@acme.com'], schedule }))!;
-    expect(unsubscribeToken(s.id, 'a@acme.com')).toBeTruthy();
-    const token = unsubscribeToken(s.id, 'a@acme.com');
+    expect(unsubscribeToken(s.id, 'a@acme.com')!).toBeTruthy();
+    const token = unsubscribeToken(s.id, 'a@acme.com')!;
     expect(parseUnsubscribeToken(token)).toEqual({ id: s.id, email: 'a@acme.com' });
-    const tampered = unsubscribeToken(s.id, 'a@acme.com').replace(Buffer.from('a@acme.com').toString('base64url'), Buffer.from('b@acme.com').toString('base64url'));
+    const tampered = unsubscribeToken(s.id, 'a@acme.com')!.replace(Buffer.from('a@acme.com').toString('base64url'), Buffer.from('b@acme.com').toString('base64url'));
     expect(await unsubscribe(tampered)).toBe(false);
     expect((await getSubscription(project.id, s.id))?.recipients).toEqual(['a@acme.com', 'b@acme.com']);
     expect(await unsubscribe(token)).toBe(true);
     expect((await getSubscription(project.id, s.id))?.recipients).toEqual(['b@acme.com']);
-    await unsubscribe(unsubscribeToken(s.id, 'b@acme.com'));
+    await unsubscribe(unsubscribeToken(s.id, 'b@acme.com')!);
     const off = await getSubscription(project.id, s.id);
     expect(off?.enabled).toBe(false);
     expect(off?.nextAt).toBeNull();

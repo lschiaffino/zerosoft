@@ -238,6 +238,13 @@ function flagsOf(g: Json): { announce?: boolean; locked?: boolean } {
   return out;
 }
 
+/** Mensajes temporales en segundos (0 apagados) de la metadata del grupo; null si no vino. */
+export function ephemeralOf(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Math.round(Number(raw));
+  return Number.isFinite(n) && n >= 0 && n <= 366 * 86_400 ? n : null;
+}
+
 /** Tipo de media corto a partir del mimetype o del tipo de mensaje. */
 function shortType(mime: string): string {
   return mime || 'file';
@@ -1382,7 +1389,14 @@ export function parseEvolutionWebhook(body: unknown): InboundEvent[] {
         if (typeof g.desc === 'string') return [{ type: 'group', chatId: id, event: 'description', author }];
         // La foto (parche 0008: el mensaje de sistema GROUP_CHANGE_ICON sale como groups.update con `picture`).
         if (g.picture === 'changed' || g.picture === 'removed') return [{ type: 'group', chatId: id, event: 'icon', author }];
-        return [];
+        // Ajustes (Baileys los manda en groups.update con quién los cambió): solo admins escriben, solo admins editan,
+        // mensajes temporales. Pueden venir juntos.
+        const out: InboundEvent[] = [];
+        if (typeof g.announce === 'boolean') out.push({ type: 'group', chatId: id, event: 'announce', on: g.announce, author });
+        if (typeof g.restrict === 'boolean') out.push({ type: 'group', chatId: id, event: 'locked', on: g.restrict, author });
+        const eph = ephemeralOf(g.ephemeralDuration);
+        if (eph !== null) out.push({ type: 'group', chatId: id, event: 'ephemeral', seconds: eph, author });
+        return out;
       });
     }
     default:
@@ -1651,6 +1665,9 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           size: Number.isFinite(size) && size > 0 ? size : parts.length,
           ...(Number.isFinite(creation) && creation > 0 ? { createdAt: creation } : {}),
           ...(groupPerson(r.ownerPn, r.owner) ? { owner: groupPerson(r.ownerPn, r.owner) } : {}),
+          // Ajustes del grupo (metadata de Baileys): solo admins escriben, solo admins editan, mensajes temporales.
+          ...flagsOf(r),
+          ...(ephemeralOf(r.ephemeralDuration) !== null ? { ephemeral: ephemeralOf(r.ephemeralDuration)! } : {}),
         };
       }
       const r = (await api(`/chat/fetchProfile/${instance}`, 'POST', { number: chatId })) as Json;

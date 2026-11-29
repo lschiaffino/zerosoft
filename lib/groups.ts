@@ -660,6 +660,8 @@ export interface ChatDto {
   locked: boolean;
   ephemeral: number;
   leftAt: string | null;
+  /** Grupo: el rol de la línea según los miembros guardados (null si no se sabe). Solo en getChat. */
+  selfRole?: MemberRole | null;
   /** Silenciado (sin avisos push), como en WhatsApp. */
   muted: boolean;
   /** Marcado como no leído a mano (WhatsApp muestra un punto, sin número). */
@@ -882,6 +884,8 @@ export async function getChat(ws: string, id: string, locale?: string): Promise<
       if (about) dto.about = about;
     }
   }
+  // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
+  if (row.kind === 'group') dto.selfRole = await selfGroupRole(ws, row.id);
   return dto;
 }
 
