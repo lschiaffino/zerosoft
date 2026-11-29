@@ -153,6 +153,29 @@ export async function updateInternalSettings(ws: string, patch: Partial<Internal
 }
 
 /**
+ * Las libretas de las líneas que cuentan para el Inbox de `inboxOwner` en el workspace `ws`: las de las líneas que
+ * esa persona ve en Lines (lib/groups-access). Sin Lines, o si solo ve sus chats (la libreta no se le muestra),
+ * ninguna: un contacto guardado solo en una línea que no ve no la marca como interno ni delata que está ahí.
+ * `sql`: condición sobre `groups_numbers zn` (null = todas); `sig`: lo que cambia si cambia lo que ve (para la
+ * versión). null = ninguna libreta.
+ */
+async function linesBookFor(ws: string, inboxOwner: string | undefined): Promise<{ sql: { sql: string; args: string[] } | null; sig: string } | null> {
+  if (!inboxOwner || inboxOwner === ws) return { sql: null, sig: 'all' };
+  const { personCanUseApp } = await import('./workspace-apps');
+  const access = await personCanUseApp(ws, inboxOwner, 'groups');
+  if (!access) return null;
+  const { groupsViewer, numberAccessSql } = await import('./groups-access');
+  const viewer = await groupsViewer(ws, inboxOwner, access.role);
+  if (viewer.restricted) return null;
+  const sql = numberAccessSql(viewer, 'zn');
+  if (!sql) return { sql: null, sig: 'all' };
+  const seen = (await getDb()
+    .prepare(`SELECT zn.id FROM groups_numbers zn WHERE zn.user_id = ? AND ${sql.sql} ORDER BY zn.id`)
+    .all(ws, ...sql.args)) as Array<{ id: string }>;
+  return { sql, sig: seen.map((r) => r.id).join(',') };
+}
+
+/**
  * La versión de lo interno del workspace (ajustes, contactos y las líneas de la regla): va primero en la versión
  * de las listas que responden 304 (Inbox) y en la caché de los reportes, así un cambio se ve ya. Una sola lectura.
  */
@@ -167,8 +190,11 @@ export async function internalVersion(ws: string, opts: { inboxOwner?: string } 
               (SELECT updated_at FROM wa_lid_stamps WHERE app = 'inbox' AND scope = ?) AS i`,
     )
     .get(ws, ws, ws, opts.inboxOwner ?? '')) as { s: string | null; n: string | null; l: string | null; i: string | null } | undefined;
+  // Las libretas de las líneas que esa persona ve (linesBookFor): solo importan si alguna aprendió un lid.
+  const book = opts.inboxOwner && row?.l ? await linesBookFor(ws, opts.inboxOwner) : null;
+  const bookSig = opts.inboxOwner && row?.l ? (book ? book.sig : 'none') : '';
   return createHash('sha256')
-    .update(`${ws}|${row?.s ?? ''}|${row?.n ?? ''}|${row?.l ?? ''}|${row?.i ?? ''}`)
+    .update(`${ws}|${row?.s ?? ''}|${row?.n ?? ''}|${row?.l ?? ''}|${row?.i ?? ''}|${bookSig}`)
     .digest('base64url')
     .slice(0, 16);
 }
@@ -207,7 +233,8 @@ function addHandle(set: Set<string>, handle: string): void {
 /**
  * Lo interno del workspace `ws`. Los teléfonos van con su otra forma (Argentina con o sin el 9, México con o sin
  * el 1) y los lids de WhatsApp de esos teléfonos según la libreta. `inboxOwner`: la persona cuyo Inbox se mira
- * (sus lids de Inbox); sin eso, solo los de las líneas del workspace.
+ * (sus lids de Inbox, y de las líneas solo las libretas de las que ve: linesBookFor); sin eso, las de todas las
+ * líneas del workspace.
  */
 export async function loadInternalSet(ws: string, opts: { inboxOwner?: string } = {}): Promise<InternalSet> {
   const db = getDb();
@@ -231,19 +258,26 @@ export async function loadInternalSet(ws: string, opts: { inboxOwner?: string } 
   const phones = [...handles].filter((h) => handleKind(h) === 'phone');
   const lids = new Set<string>();
   if (phones.length) {
-    // La libreta, por sus índices (app, account_id, phone): las cuentas de las líneas del workspace y las de Inbox.
+    // La libreta, por sus índices (app, account_id, phone): las cuentas de las líneas del workspace (con
+    // `inboxOwner`, solo las que esa persona ve: linesBookFor) y las de su Inbox.
     const json = JSON.stringify(phones);
-    const inbox = opts.inboxOwner
-      ? `UNION SELECT c.lid FROM wa_contacts c WHERE c.app = 'inbox' AND c.account_id IN (SELECT id FROM inbox_accounts WHERE owner_id = ?)
-           AND c.phone IN (SELECT value FROM json_each(?)) AND c.lid <> ''`
-      : '';
-    const found = (await db
-      .prepare(
-        `SELECT c.lid FROM wa_contacts c WHERE c.app = 'lines' AND c.account_id IN (SELECT id FROM groups_numbers WHERE user_id = ?)
-           AND c.phone IN (SELECT value FROM json_each(?)) AND c.lid <> '' ${inbox} LIMIT ?`,
-      )
-      .all(...(opts.inboxOwner ? [ws, json, opts.inboxOwner, json] : [ws, json]), MAX_INTERNAL_CONTACTS * 4)) as Array<{ lid: string }>;
-    for (const r of found) lids.add(r.lid);
+    const book = await linesBookFor(ws, opts.inboxOwner);
+    const parts: string[] = [];
+    const args: Array<string | number> = [];
+    if (book) {
+      parts.push(`SELECT c.lid FROM wa_contacts c WHERE c.app = 'lines' AND c.account_id IN (SELECT zn.id FROM groups_numbers zn WHERE zn.user_id = ?${book.sql ? ` AND ${book.sql.sql}` : ''})
+           AND c.phone IN (SELECT value FROM json_each(?)) AND c.lid <> ''`);
+      args.push(ws, ...(book.sql?.args ?? []), json);
+    }
+    if (opts.inboxOwner) {
+      parts.push(`SELECT c.lid FROM wa_contacts c WHERE c.app = 'inbox' AND c.account_id IN (SELECT id FROM inbox_accounts WHERE owner_id = ?)
+           AND c.phone IN (SELECT value FROM json_each(?)) AND c.lid <> ''`);
+      args.push(opts.inboxOwner, json);
+    }
+    if (parts.length) {
+      const found = (await db.prepare(`${parts.join(' UNION ')} LIMIT ?`).all(...args, MAX_INTERNAL_CONTACTS * 4)) as Array<{ lid: string }>;
+      for (const r of found) lids.add(r.lid);
+    }
   }
   return { handles, excluded, domains: settings.domains, lids };
 }
