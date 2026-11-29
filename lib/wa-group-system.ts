@@ -32,7 +32,42 @@ export function eventFromInbound(ev: GroupInbound, myPhone: string, now = new Da
     return { e: { t: 'create', ...(who ? { by: personOf(who, myPhone) } : {}), ...(ev.subject ? { subject: ev.subject } : {}) }, at: nowIso(Number.isFinite(at.getTime()) ? at : now) };
   }
   if (!ev.author) return null;
-  return { e: { t: ev.event, by: personOf(ev.author, myPhone), ...(ev.subject ? { subject: ev.subject } : {}) }, at: nowIso(now) };
+  const v = ev.event === 'announce' || ev.event === 'locked' ? (ev.on ? 1 : 0) : ev.event === 'ephemeral' ? Math.max(0, Math.round(ev.seconds ?? 0)) : undefined;
+  return { e: { t: ev.event, by: personOf(ev.author, myPhone), ...(ev.subject ? { subject: ev.subject } : {}), ...(v !== undefined ? { v } : {}) }, at: nowIso(now) };
+}
+
+/** Lo que un aviso de ajustes cambia del grupo (solo admins escriben o editan, mensajes temporales); {} si no es de ajustes. */
+export function settingsOfEvent(e: WaGroupEvent): { announce?: boolean; locked?: boolean; ephemeral?: number } {
+  if (e.v === undefined) return {};
+  if (e.t === 'announce') return { announce: e.v === 1 };
+  if (e.t === 'locked') return { locked: e.v === 1 };
+  if (e.t === 'ephemeral') return { ephemeral: e.v };
+  return {};
+}
+
+/** Inbox: guarda los ajustes en la info del chat (la conversación y el panel los leen de ahí). */
+export async function applyInboxSettings(threadId: string, patch: { announce?: boolean; locked?: boolean; ephemeral?: number }): Promise<void> {
+  if (!Object.keys(patch).length) return;
+  const db = getDb();
+  const row = (await db.prepare('SELECT info FROM inbox_threads WHERE id = ?').get(threadId)) as { info: string | null } | undefined;
+  let info: Record<string, unknown> = {};
+  try {
+    info = row?.info ? (JSON.parse(row.info) as Record<string, unknown>) : {};
+  } catch {
+    info = {};
+  }
+  await db.prepare('UPDATE inbox_threads SET info = ?, rev = rev + 1 WHERE id = ?').run(JSON.stringify({ ...info, ...patch }), threadId);
+}
+
+/** Lines: guarda los ajustes en las columnas del chat. */
+export async function applyLinesSettings(chatId: string, patch: { announce?: boolean; locked?: boolean; ephemeral?: number }): Promise<void> {
+  const sets: string[] = [];
+  const args: number[] = [];
+  if (patch.announce !== undefined) (sets.push('announce = ?'), args.push(Number(patch.announce)));
+  if (patch.locked !== undefined) (sets.push('locked = ?'), args.push(Number(patch.locked)));
+  if (patch.ephemeral !== undefined) (sets.push('ephemeral = ?'), args.push(patch.ephemeral));
+  if (!sets.length) return;
+  await getDb().prepare(`UPDATE groups_chats SET ${sets.join(', ')} WHERE id = ?`).run(...args, chatId);
 }
 
 /** Los nombres de la libreta de la cuenta para quien hizo y a quién (la pantalla no vuelve a buscarlos). */
@@ -107,6 +142,7 @@ export async function inboxGroupEvent(account: AccountRow, ev: GroupInbound, now
   const e = await withNames({ app: 'inbox', accountId: account.id }, built.e);
   const added = await addInboxGroupEvent(thread, e, built.at);
   await applyInboxMembership(thread.id, e, built.at);
+  await applyInboxSettings(thread.id, settingsOfEvent(e));
   // Cambiaron los participantes (o es nuevo): los datos del grupo se vuelven a pedir en la próxima pasada.
   await getDb().prepare('UPDATE inbox_threads SET info_at = NULL WHERE id = ?').run(thread.id);
   if (added) pokeLive('inbox', account.owner_id);
@@ -198,6 +234,7 @@ export async function linesGroupEvent(number: NumberRow, ev: GroupInbound, now =
   }
   const e = await withNames({ app: 'lines', accountId: number.id }, built.e);
   const added = await addLinesGroupEvent(chat, e, built.at);
+  await applyLinesSettings(chat.id, settingsOfEvent(e));
   // Como en Inbox: si la línea salió o la sacaron desde el teléfono, el chat queda de solo lectura; volver a entrar lo abre.
   const change = selfMembershipChange(e);
   if (change === 'left') await db.prepare('UPDATE groups_chats SET left_at = COALESCE(left_at, ?) WHERE id = ?').run(built.at, chat.id);
@@ -206,7 +243,7 @@ export async function linesGroupEvent(number: NumberRow, ev: GroupInbound, now =
   return added;
 }
 
-/** Lines: un aviso de algo hecho desde zerosoft por la línea (crear, asunto, descripción). */
+/** Lines: un aviso de algo hecho desde zerosoft por la línea (crear, asunto, descripción, foto, ajustes). */
 export async function linesOwnGroupEvent(chat: Pick<ChatRow, 'id' | 'user_id' | 'number_id' | 'provider_chat_id'>, e: WaGroupEvent, at = nowIso()): Promise<boolean> {
   const added = await addLinesGroupEvent(chat, e, at);
   if (added) pokeLive('lines', chat.user_id);
