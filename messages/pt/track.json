@@ -866,7 +866,39 @@
     "timezone": "Fuso horário do resumo",
     "saved": "Salvo",
     "error": "Não foi possível salvar. Tente de novo.",
-    "mode": "Enviar por email"
+    "mode": "Enviar por email",
+    "tab": "Avisos"
+  },
+  "slackDm": {
+    "title": "Avisos pelo Slack",
+    "help": "Receba seus avisos do Track como mensagens diretas no Slack, pelo app que seu workspace conectou. Isso afeta só você.",
+    "notConfigured": "O Slack não está configurado neste servidor.",
+    "unavailable": "Este workspace não tem o Slack conectado. Um admin pode conectar em Configurações do Track, Integrações.",
+    "guest": "Convidados deste workspace não recebem as mensagens do Slack dele.",
+    "noAccess": "Você precisa de acesso ao Track neste workspace para receber as mensagens do Slack dele.",
+    "connect": "Ativar mensagens do Slack",
+    "connectHelp": "Procuramos em {team} uma conta do Slack com seu email, {email}.",
+    "noMatch": "Ninguém em {team} usa {email} no Slack. Use o mesmo email no Slack e aqui, e tente de novo.",
+    "linked": "Vamos escrever para @{handle} em {team}.",
+    "enabled": "Receber mensagens do Slack",
+    "typesLabel": "Me avisar sobre",
+    "types": {
+      "assigned": "Issues atribuídos a mim",
+      "mentions": "Menções",
+      "comments": "Comentários",
+      "status": "Mudanças de status",
+      "reminders": "Lembretes e alertas de SLA"
+    },
+    "noTypes": "Escolha pelo menos um, ou desative as mensagens do Slack.",
+    "disconnect": "Desativar e desvincular",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "loadError": "Não foi possível carregar seus ajustes do Slack.",
+    "message": {
+      "open": "Abrir no Track",
+      "manage": "Ajustes de avisos pelo Slack",
+      "slaRisk": "SLA em risco: {identifier}",
+      "slaBreach": "SLA vencido: {identifier}"
+    }
   },
   "autoCycles": {
     "title": "Ciclos automáticos",

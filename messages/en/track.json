@@ -866,7 +866,39 @@
     "timezone": "Time zone for the digest",
     "saved": "Saved",
     "error": "Could not save. Try again.",
-    "mode": "Email me"
+    "mode": "Email me",
+    "tab": "Notifications"
+  },
+  "slackDm": {
+    "title": "Slack notifications",
+    "help": "Get your Track notifications as direct messages in Slack, from the app your workspace connected. This only affects you.",
+    "notConfigured": "Slack is not set up on this server.",
+    "unavailable": "Slack is not connected to this workspace. An admin can connect it in Track settings, Integrations.",
+    "guest": "Guests of this workspace do not get Slack messages from it.",
+    "noAccess": "You need access to Track in this workspace to get its Slack messages.",
+    "connect": "Turn on Slack messages",
+    "connectHelp": "We look for a Slack account in {team} with your email, {email}.",
+    "noMatch": "No one in {team} uses {email} in Slack. Use the same email in Slack and here, then try again.",
+    "linked": "We'll message @{handle} in {team}.",
+    "enabled": "Send me Slack messages",
+    "typesLabel": "Message me about",
+    "types": {
+      "assigned": "Issues assigned to me",
+      "mentions": "Mentions",
+      "comments": "Comments",
+      "status": "Status changes",
+      "reminders": "Reminders and SLA alerts"
+    },
+    "noTypes": "Pick at least one, or turn Slack messages off.",
+    "disconnect": "Turn off and unlink",
+    "error": "Could not save. Try again.",
+    "loadError": "Could not load your Slack settings.",
+    "message": {
+      "open": "Open in Track",
+      "manage": "Slack notification settings",
+      "slaRisk": "SLA at risk: {identifier}",
+      "slaBreach": "SLA breached: {identifier}"
+    }
   },
   "autoCycles": {
     "title": "Automatic cycles",

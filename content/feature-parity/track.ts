@@ -369,8 +369,8 @@ const parity: ProductParity = {
     {
       id: 'slack',
       area: 'integrations',
-      label: { en: 'Slack: issues from messages and channel notifications', es: 'Slack: issues desde mensajes y avisos a canales', pt: 'Slack: issues a partir de mensagens e avisos em canais' },
-      detail: { en: 'Issues from a message (with synced thread) and from /track, channel notifications per team and issue link previews; no personal DMs or Asks', es: 'Issues desde un mensaje (con hilo sincronizado) y con /track, avisos a canales por equipo y vista previa de links de issues; sin DMs personales ni Asks', pt: 'Issues a partir de uma mensagem (com thread sincronizada) e com /track, avisos em canais por equipe e prévia de links de issues; sem DMs pessoais nem Asks' },
+      label: { en: 'Slack: issues from messages, channel notifications and personal DMs', es: 'Slack: issues desde mensajes, avisos a canales y DMs personales', pt: 'Slack: issues a partir de mensagens, avisos em canais e DMs pessoais' },
+      detail: { en: 'Issues from a message (with synced thread) and from /track, channel notifications per team, issue link previews, and personal notifications as direct messages from the app (account found by email, a choice per type, only through the Slack of the workspace they belong to); no Asks', es: 'Issues desde un mensaje (con hilo sincronizado) y con /track, avisos a canales por equipo, vista previa de links de issues y avisos personales por mensaje directo de la app (cuenta encontrada por email, elección por tipo, solo por el Slack del workspace al que pertenecen); sin Asks', pt: 'Issues a partir de uma mensagem (com thread sincronizada) e com /track, avisos em canais por equipe, prévia de links de issues e avisos pessoais por mensagem direta do app (conta encontrada pelo email, escolha por tipo, só pelo Slack do workspace a que pertencem); sem Asks' },
       status: 'partial',
       competitorHas: true,
       weight: 2,
