@@ -2728,8 +2728,6 @@ const HIDDEN_ISSUE_MARK = '—';
  */
 export async function listIssueActivities(issueId: string): Promise<TrackIssueActivityWithAuthor[]> {
   const rows = await listIssueActivitiesRaw(issueId);
-  const viewer = await currentTrackViewer();
-  if (!viewer) return rows;
   const parsed = rows.map((r) => {
     let meta: Record<string, unknown> = {};
     try {
@@ -2742,22 +2740,29 @@ export async function listIssueActivities(issueId: string): Promise<TrackIssueAc
   });
   const ids = [...new Set(parsed.flatMap((p) => p.refs))];
   if (!ids.length) return rows;
+  const viewer = await currentTrackViewer();
+  if (!viewer) return rows;
+  // Solo se tapa lo que existe y quien mira no ve: un issue borrado queda como se guardó (su identificador viejo).
   const f = await viewerIssueFilter();
-  const seen = new Set(
-    ((await getDb()
-      .prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${ids.map(() => '?').join(', ')})${f.sql}`)
-      .all(...ids, ...f.args)) as Array<{ id: string }>).map((x) => x.id),
-  );
+  const marks = ids.map(() => '?').join(', ');
+  const [existing, visible] = await Promise.all([
+    getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})`).all(...ids) as Promise<Array<{ id: string }>>,
+    getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})${f.sql}`).all(...ids, ...f.args) as Promise<Array<{ id: string }>>,
+  ]);
+  const seen = new Set(visible.map((x) => x.id));
+  const hidden = new Set(existing.map((x) => x.id).filter((id) => !seen.has(id)));
   return parsed.map(({ r, meta, refs }) => {
-    if (refs.every((id) => seen.has(id))) return r;
+    if (!refs.some((id) => hidden.has(id))) return r;
     const out: Record<string, unknown> = { ...meta };
     if (r.type === 'relation_added' || r.type === 'relation_removed') {
       Object.assign(out, { relatedIssueId: '', identifier: '', title: '', excerpt: '' });
+      // El resumen de un duplicado tampoco cuenta lo que trajo (como cuando se marca sin poder copiarlo).
+      if (meta.merged === true) Object.assign(out, { comments: 0, attachments: 0, subscribers: 0, links: 0 });
     } else if (meta.field === 'subissue') {
       Object.assign(out, { childId: '', child: '' });
     } else {
-      if (typeof meta.fromId === 'string' && meta.fromId && !seen.has(meta.fromId)) Object.assign(out, { fromId: '', from: HIDDEN_ISSUE_MARK });
-      if (typeof meta.toId === 'string' && meta.toId && !seen.has(meta.toId)) Object.assign(out, { toId: '', to: HIDDEN_ISSUE_MARK });
+      if (typeof meta.fromId === 'string' && hidden.has(meta.fromId)) Object.assign(out, { fromId: '', from: HIDDEN_ISSUE_MARK });
+      if (typeof meta.toId === 'string' && hidden.has(meta.toId)) Object.assign(out, { toId: '', to: HIDDEN_ISSUE_MARK });
     }
     return { ...r, meta: JSON.stringify(out) };
   });

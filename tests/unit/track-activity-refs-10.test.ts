@@ -53,6 +53,21 @@ describe('actividad de un issue: lo de teams que no se ven sale sin nombre', () 
     expect(meta.some((m) => m.meta.field === 'subissue' && m.meta.childId === '')).toBe(true);
   });
 
+  it('el padre de un team que no ve sale como "—"; un issue borrado queda como se guardó', async () => {
+    const s = await setup('tar-parent');
+    const { getDb } = await import('@/lib/db');
+    const orphan = await createIssue(s.issue.project_id, s.w.owner.id, { title: 'Child of private', priority: 'low', description: [] });
+    await runAsTrackViewer(s.w.friend.id, () => updateIssue(orphan.id, { parentId: s.hidden.id } as never, s.w.friend.id));
+    const rows = metaOf(await runAsTrackViewer(s.w.member.id, () => listIssueActivities(orphan.id)));
+    const parent = rows.find((m) => m.meta.field === 'parent');
+    expect(parent?.meta).toMatchObject({ to: '—', toId: '' });
+    expect(JSON.stringify(rows)).not.toContain(s.hidden.identifier);
+    // Un sub-issue visible que después se borra: la actividad del padre conserva su identificador.
+    await getDb().prepare('DELETE FROM track_issues WHERE id = ?').run(s.sibling.id);
+    const after = metaOf(await runAsTrackViewer(s.w.member.id, () => listIssueActivities(s.issue.id)));
+    expect(after.some((m) => m.meta.field === 'subissue' && m.meta.childId === s.sibling.id && m.meta.child === s.sibling.identifier)).toBe(true);
+  });
+
   it('con acceso al team privado se ve todo; también por la ruta de la API', async () => {
     const s = await setup('tar-friend');
     const rows = await runAsTrackViewer(s.w.friend.id, () => listIssueActivities(s.issue.id));

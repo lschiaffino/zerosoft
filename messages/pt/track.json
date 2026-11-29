@@ -1716,6 +1716,9 @@
       "dupRequests": "{count, plural, one {# pedido de cliente veio} other {# pedidos de clientes vieram}} para cá",
       "dupLinks": "{count, plural, one {# vínculo veio} other {# vínculos vieram}} para cá",
       "dupMergedHidden": "{user} marcou um issue de outro team como duplicado deste issue",
+      "relationHidden": "{user} adicionou uma relação com um issue de outro team",
+      "subissueAddedHidden": "{user} adicionou um sub-issue de outro team",
+      "subissueRemovedHidden": "{user} removeu um sub-issue de outro team",
       "releaseAdded": "{user} adicionou este issue ao release {to}",
       "releaseRemoved": "{user} tirou este issue do release {from}",
       "releaseChange": "{user} passou este issue do release {from} para {to}"
