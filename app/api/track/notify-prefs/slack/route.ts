@@ -41,7 +41,11 @@ export async function POST(req: Request) {
   // Cada intento es una consulta a Slack: pocas por minuto.
   const limited = await limitWrites('track-slack-link', who.me, 10, 60);
   if (limited) return limited;
-  const parsed = connectSchema.safeParse((await req.json().catch(() => ({}))) ?? {});
+  // Solo JSON: un formulario de otra página no puede vincular la cuenta de nadie.
+  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
+    return NextResponse.json({ error: 'json_required' }, { status: 415 });
+  }
+  const parsed = connectSchema.safeParse((await req.json().catch(() => null)) ?? {});
   if (!parsed.success) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   const res = await connectSlackDm(who.ws, who.me, { locale: parsed.data.locale });
   const state = await slackDmState(who.ws, who.me);

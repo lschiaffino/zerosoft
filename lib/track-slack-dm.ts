@@ -40,6 +40,10 @@ export type SlackDmType = (typeof SLACK_DM_TYPES)[number];
 export const SLACK_DM_DELAY_MS = 5_000;
 /** Tope de DMs por persona y vuelta del cron (el resto queda en la bandeja). */
 const SLACK_DM_MAX_PER_RUN = 30;
+/** Cuántos avisos de un minuto se miran por persona (de ahí salen los SLACK_DM_MAX_PER_RUN más importantes). */
+const SLACK_DM_SCAN = 500;
+/** Qué va primero cuando hay más que el tope. */
+const DM_PRIORITY: Record<SlackDmType, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4 };
 
 /** Avisos de Track que pueden ir por Slack (issues, comentarios, SLA, projects e iniciativas). */
 const DM_SOURCES = ['track_issue', 'track_comment', 'track_sla', 'track_plan', 'track_initiative'];
@@ -264,6 +268,8 @@ export async function connectSlackDm(workspaceId: string, personId: string, opts
     )
     .run(personId, workspaceId, conn.teamId, found.id, found.handle);
   await setSlackDmPrefs(personId, { enabled: true, locale: opts.locale }, opts.now);
+  // Cada vínculo arranca de ahora: lo que quedó sin mandar mientras no estaba vinculada no llega de golpe.
+  await getDb().prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run((opts.now ?? new Date()).toISOString(), personId);
   return { ok: true };
 }
 
@@ -325,7 +331,8 @@ export function slackDmMessage(item: TrackMailItem, locale: TrackMailLocale, cur
   return {
     text: slackEscape(detail ? `${line}: ${detail}` : line),
     blocks: [
-      { type: 'section', text: { type: 'mrkdwn', text: `*${slackEscape(line)}*${detail ? `\n${slackEscape(detail)}` : ''}` } },
+      // Texto plano: lo que escribió otra persona (un título) no se vuelve formato ni link en el DM.
+      { type: 'section', text: { type: 'plain_text', emoji: false, text: (detail ? `${line}\n${detail}` : line).slice(0, 3000) } },
       { type: 'actions', elements: [{ type: 'button', action_id: 'track_open', text: { type: 'plain_text', text: m.open }, url }] },
       { type: 'context', elements: [{ type: 'mrkdwn', text: `<${settings}|${slackEscape(m.manage)}>` }] },
     ],
@@ -339,10 +346,12 @@ export function slackDmMessage(item: TrackMailItem, locale: TrackMailLocale, cur
  * persona se reclama moviendo slack_cursor_at (compare-and-set): dos corridas
  * a la vez no mandan nada dos veces.
  */
-export async function sendSlackNotifications(opts: { now?: Date; limit?: number } = {}): Promise<number> {
+export async function sendSlackNotifications(opts: { now?: Date; limit?: number; budgetMs?: number } = {}): Promise<number> {
   const now = opts.now ?? new Date();
   const nowTs = now.toISOString();
   const cutoff = new Date(now.getTime() - SLACK_DM_DELAY_MS).toISOString();
+  // Con tiempo acotado: lo que no se manda acá queda en la cola de integraciones (la vacía su propio paso del cron).
+  const deadline = Date.now() + (opts.budgetMs ?? 20_000);
   const db = getDb();
   const users = (await db
     .prepare(
@@ -358,6 +367,7 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number 
     .all(nowTs, cutoff, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as Array<{ user_id: string; slack_cursor_at: string | null; slack_types: string | null }>;
   let queued = 0;
   for (const u of users) {
+    if (Date.now() > deadline) break;
     const claimed = await db
       .prepare("UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ? AND slack_enabled = 1 AND COALESCE(slack_cursor_at, '') = ?")
       .run(cutoff, u.user_id, u.slack_cursor_at ?? '');
@@ -369,11 +379,15 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number 
          WHERE n.user_id = ? AND ${DM_ROWS} AND n.created_at > ? AND n.created_at <= ?
          ORDER BY n.created_at ASC, n.id ASC LIMIT ?`,
       )
-      .all(u.user_id, nowTs, u.slack_cursor_at ?? '', cutoff, SLACK_DM_MAX_PER_RUN * 4)) as TrackMailItem[];
-    const wanted = rows.filter((r) => {
-      const c = dmCategory(r);
-      return c !== null && types.includes(c);
-    });
+      .all(u.user_id, nowTs, u.slack_cursor_at ?? '', cutoff, SLACK_DM_SCAN)) as TrackMailItem[];
+    // Los tipos que eligió, y como mucho SLACK_DM_MAX_PER_RUN por minuto (una edición masiva no manda cien DMs):
+    // primero lo más importante (asignaciones y menciones), así un cambio de estado en masa no deja afuera una
+    // asignación. Lo que queda afuera sigue en la bandeja y en el email.
+    const wanted = rows
+      .map((r) => ({ r, c: dmCategory(r) }))
+      .filter((x): x is { r: TrackMailItem; c: SlackDmType } => x.c !== null && types.includes(x.c))
+      .sort((a, b) => DM_PRIORITY[a.c] - DM_PRIORITY[b.c] || a.r.created_at.localeCompare(b.r.created_at))
+      .map((x) => x.r);
     if (!wanted.length) continue;
     const access = await notificationAccess(
       u.user_id,
@@ -385,23 +399,26 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number 
       .prepare('SELECT workspace_id FROM track_slack_links WHERE user_id = ?')
       .all(u.user_id)) as Array<{ workspace_id: string }>;
     const linked = new Set(links.map((l) => l.workspace_id));
-    let sent = 0;
+    const ids: string[] = [];
     for (const r of visible) {
-      if (sent >= SLACK_DM_MAX_PER_RUN) break;
+      if (ids.length >= SLACK_DM_MAX_PER_RUN) break;
       const ws = wsOf.get(r.id);
       // Solo por el Slack del workspace dueño del aviso, y solo si la persona se vinculó ahí.
       if (!ws || !linked.has(ws)) continue;
-      const id = await enqueueOutbox(ws, 'slack', 'dm', { notificationId: r.id, userId: u.user_id });
-      await runOutboxItem(id);
-      sent++;
+      ids.push(await enqueueOutbox(ws, 'slack', 'dm', { notificationId: r.id, userId: u.user_id }));
     }
-    queued += sent;
+    // Se mandan ahora mientras haya tiempo; el resto sale con la cola.
+    for (const id of ids) {
+      if (Date.now() > deadline) break;
+      await runOutboxItem(id);
+    }
+    queued += ids.length;
   }
   return queued;
 }
 
 /** Errores de Slack al mandar a la cuenta guardada que piden volver a buscarla por email. */
-const RECHECK = new Set(['channel_not_found', 'user_not_found', 'users_not_found', 'account_inactive', 'user_disabled', 'cannot_dm_bot']);
+const RECHECK = new Set(['channel_not_found', 'user_not_found', 'users_not_found', 'user_disabled', 'cannot_dm_bot']);
 
 async function postDm(workspaceId: string, link: SlackLink, message: { text: string; blocks: Array<Record<string, unknown>> }): Promise<void> {
   const post = (channel: string) =>
@@ -422,7 +439,8 @@ async function postDm(workspaceId: string, link: SlackLink, message: { text: str
       found = user?.email ? await lookupSlackUser(workspaceId, user.email) : null;
     } catch (lookupErr) {
       const le = lookupErr instanceof Error ? lookupErr.message : 'error';
-      if (le !== 'account_inactive' && le !== 'user_not_found') throw lookupErr;
+      // account_inactive es del token del bot (app apagada, workspace borrado): no es de la persona, no se desvincula.
+      if (le !== 'user_not_found' && le !== 'users_not_found') throw lookupErr;
       found = null;
     }
     if (!found) {
@@ -434,10 +452,11 @@ async function postDm(workspaceId: string, link: SlackLink, message: { text: str
       await logIntegrationEvent(workspaceId, 'slack', 'out', 'dm', `chat.postMessage · ${error}`, false);
       throw new IntegrationSkip(error);
     }
-    await getDb()
-      .prepare('UPDATE track_slack_links SET slack_user_id = ?, slack_handle = ? WHERE user_id = ? AND workspace_id = ?')
-      .run(found.id, found.handle, link.user_id, workspaceId);
-    await post(found.id);
+    // Ese email ahora es de otra cuenta de Slack: no se le manda nada a esa cuenta sin que la persona lo confirme
+    // (se desvincula y vuelve a vincularse desde Ajustes, donde ve a qué cuenta).
+    await unlink(link.user_id, workspaceId);
+    await logIntegrationEvent(workspaceId, 'slack', 'out', 'dm', `chat.postMessage · ${error} · account changed · unlinked`, false);
+    throw new IntegrationSkip('account_changed');
   }
 }
 

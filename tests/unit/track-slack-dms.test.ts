@@ -235,6 +235,42 @@ describe('Slack DMs: envío', () => {
     expect(rows.map(notificationOf)).not.toContain(old.id);
   });
 
+  it('una edición masiva: como mucho 30 DMs por minuto y la asignación va primero', async () => {
+    const w = await workspace('dmb');
+    const issue = await issueIn(w.project.id, w.owner.id);
+    expect((await connectSlackDm(w.team.id, w.member.id, { now: past() })).ok).toBe(true);
+    for (let i = 0; i < 45; i++) await notify(w.member.id, issue, 'status_change');
+    const assigned = await notify(w.member.id, issue, 'assigned');
+    await sendSlackNotifications({ now: later(), budgetMs: 60_000 });
+    const rows = await dms(w.member.id);
+    expect(rows).toHaveLength(30);
+    expect(rows.map(notificationOf)[0]).toBe(assigned.id);
+    // Lo que quedó afuera no se manda en el próximo minuto (sigue en la bandeja).
+    await sendSlackNotifications({ now: new Date(later().getTime() + 60_000) });
+    expect(await dms(w.member.id)).toHaveLength(30);
+  });
+
+  it('volver a vincularse arranca de ahora: lo de mientras estaba desvinculada no llega de golpe', async () => {
+    const w = await workspace('dmr');
+    const issue = await issueIn(w.project.id, w.owner.id);
+    expect((await connectSlackDm(w.team.id, w.member.id, { now: past() })).ok).toBe(true);
+    // El workspace desconecta Slack: el vínculo se borra pero los DMs siguen prendidos.
+    await getDb().prepare('DELETE FROM track_slack_links WHERE user_id = ?').run(w.member.id);
+    const old = await notify(w.member.id, issue, 'assigned');
+    await getDb().prepare('UPDATE notifications SET created_at = ? WHERE id = ?').run(new Date(Date.now() - 30 * 60_000).toISOString(), old.id);
+    await sendSlackNotifications({ now: later() });
+    expect((await connectSlackDm(w.team.id, w.member.id)).ok).toBe(true);
+    await sendSlackNotifications({ now: later() });
+    expect((await dms(w.member.id)).map(notificationOf)).not.toContain(old.id);
+  });
+
+  it('vincular pide JSON (un formulario de otra página no puede)', async () => {
+    const w = await workspace('dmj');
+    const form = new Request('http://x/api/track/notify-prefs/slack', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'locale=es' });
+    expect((await call(w.as(w.member), () => route.POST(form))).status).toBe(415);
+    expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
+  });
+
   it('dos corridas a la vez mandan cada aviso una sola vez', async () => {
     const w = await workspace('dmc');
     const issue = await issueIn(w.project.id, w.owner.id);
@@ -352,7 +388,7 @@ describe('Slack DMs: envío', () => {
     }
   });
 
-  it('la cuenta guardada cambió de id: se actualiza y el DM sale', async () => {
+  it('la cuenta guardada cambió de id: no se le manda a la cuenta nueva sin que la persona lo confirme (se desvincula)', async () => {
     const w = await workspace('dmi');
     const issue = await issueIn(w.project.id, w.owner.id);
     await getDb()
@@ -362,9 +398,11 @@ describe('Slack DMs: envío', () => {
     await notify(w.member.id, issue, 'assigned');
     await sendSlackNotifications({ now: later() });
     const rows = await dms(w.member.id);
-    expect(rows.map((r) => r.status)).toEqual(['sent']);
-    const link = await getSlackLink(w.member.id, w.team.id);
-    expect(link?.slack_user_id).toMatch(/^U[0-9A-F]{10}$/);
+    expect(rows.map((r) => r.status)).toEqual(['skipped']);
+    expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
+    // Vuelve a vincularse desde Ajustes (ve a qué cuenta) y ahí sí sale.
+    expect(await connectSlackDm(w.team.id, w.member.id)).toEqual({ ok: true });
+    expect((await getSlackLink(w.member.id, w.team.id))?.slack_user_id).toMatch(/^U[0-9A-F]{10}$/);
   });
 
   it('cuenta desactivada en Slack o persona que pasó a invitada: se desvincula', async () => {
@@ -448,7 +486,7 @@ describe('Slack DMs: el mensaje y los tipos', () => {
     expect(dmCategory({ type: 'mention', source_type: 'docs_comment' })).toBeNull();
   });
 
-  it('Block Kit: línea, detalle escapado y botón al issue en el idioma de la persona', () => {
+  it('Block Kit: línea, detalle como texto plano y botón al issue en el idioma de la persona', () => {
     const msg = slackDmMessage(
       {
         id: 'n1',
@@ -466,8 +504,10 @@ describe('Slack DMs: el mensaje y los tipos', () => {
     );
     expect(msg.text).toContain('WEB-7');
     expect(msg.text).toContain('New &amp; &lt;improved&gt;');
-    const section = msg.blocks[0] as { text: { text: string } };
-    expect(section.text.text).not.toContain('<improved>');
+    // El cuerpo va como texto plano: lo que escribió otra persona no se vuelve formato, link ni mención.
+    const section = msg.blocks[0] as { text: { type: string; text: string } };
+    expect(section.text.type).toBe('plain_text');
+    expect(section.text.text).toContain('New & <improved>');
     const actions = msg.blocks[1] as { elements: Array<{ url: string; text: { text: string } }> };
     expect(actions.elements[0].text.text).toBe('Abrir no Track');
     expect(actions.elements[0].url).toMatch(/\/pt\/app\/track\/issues\/i1$/);
