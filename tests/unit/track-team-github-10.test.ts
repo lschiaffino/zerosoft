@@ -38,9 +38,10 @@ async function setup(label: string) {
   return { owner, lead, dev, team, a, users: { admin: as(owner), lead: as(lead), dev: as(dev) } };
 }
 
-async function call(user: SessionUser | null, run: () => Promise<Response>): Promise<number> {
+async function call(user: SessionUser | null, run: () => Promise<Response | undefined>): Promise<number> {
   session.user = user;
   const res = user ? await runAsTrackViewer(realUserId(user), run, 'app') : await run();
+  if (!res) throw new Error('la ruta no respondió');
   return res.status;
 }
 const put = (body: Record<string, unknown>) => () => rulesRoute.PUT(req('/api/track/github/rules', 'PUT', body));
@@ -69,8 +70,8 @@ describe('GitHub Issues de un team: el repo es de los admins', () => {
     const s = await setup('tgh-new');
     session.user = s.users.dev;
     const created = await runAsTrackViewer(s.dev.id, () => projectsRoute.POST(req('/api/track/projects', 'POST', { name: 'Mine', slug: `m${crypto.randomUUID().slice(0, 5)}` })), 'app');
-    expect(created.status).toBe(201);
-    const mine = (await created.json()) as { id: string };
+    expect(created!.status).toBe(201);
+    const mine = (await created!.json()) as { id: string };
     expect(await call(s.users.dev, put({ projectId: mine.id, syncRepo: 'acme/private' }))).toBe(403);
     expect(await githubSyncRepoOf(mine.id)).toBeNull();
   });

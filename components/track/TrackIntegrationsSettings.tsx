@@ -633,7 +633,9 @@ const RULE_KEYS = ['onDraft', 'onOpen', 'onReview', 'onMerge'] as const;
  * PR y qué repo sincroniza. Con `projectId` (ajustes de un team) muestra solo
  * las reglas de ese team, que pueden cambiar sus dueños.
  */
-export function GithubExtras({ isAdmin, projectId: onlyProject }: { isAdmin: boolean; projectId?: string }) {
+export function GithubExtras({ isAdmin, repoAdmin, projectId: onlyProject }: { isAdmin: boolean; repoAdmin?: boolean; projectId?: string }) {
+  // El repo que sincroniza GitHub Issues solo lo cambian los admins del workspace (sin el dato, el mismo permiso).
+  const canRepo = repoAdmin ?? isAdmin;
   const t = useTranslations('track');
   const [projects, setProjects] = useState<MetaProject[]>([]);
   const [rules, setRules] = useState<RuleRow[] | null>(null);
@@ -779,7 +781,7 @@ export function GithubExtras({ isAdmin, projectId: onlyProject }: { isAdmin: boo
                             className="input data"
                             defaultValue={rule.syncRepo ?? ''}
                             placeholder="acme/web"
-                            disabled={!isAdmin}
+                            disabled={!canRepo}
                           />
                           <p className="ui-help">{t('github.syncRepoHelp')}</p>
                         </div>

@@ -59,10 +59,10 @@ export async function PUT(req: NextRequest) {
     await deleteGithubRules(project.id);
   } else if (parsed.data.reset) {
     // Un dueño vuelve a las reglas de status del workspace; el repo que eligió un admin queda.
-    const res = await saveGithubRules(project.id, { onDraft: null, onOpen: null, onReview: null, onMerge: null, syncRepo: currentRepo });
+    const res = await saveGithubRules(project.id, { onDraft: null, onOpen: null, onReview: null, onMerge: null, syncRepo: null }, { keepRepo: true });
     if (res !== 'ok') return trackError(400, res);
   } else {
-    const res = await saveGithubRules(project.id, { ...parsed.data, syncRepo: admin ? parsed.data.syncRepo || null : currentRepo });
+    const res = await saveGithubRules(project.id, { ...parsed.data, syncRepo: admin ? parsed.data.syncRepo || null : null }, { keepRepo: !admin });
     if (res !== 'ok') return trackError(400, res);
   }
   const ws = trackWorkspaceId(user.team?.id ?? null, user.id);

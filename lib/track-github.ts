@@ -571,19 +571,21 @@ async function rulesFor(projectId: string): Promise<GithubProjectRules | null> {
 export async function saveGithubRules(
   projectId: string,
   input: { onDraft: string | null; onOpen: string | null; onReview: string | null; onMerge: string | null; syncRepo: string | null },
+  opts: { keepRepo?: boolean } = {},
 ): Promise<'ok' | 'invalid_status'> {
   const db = getDb();
   const statuses = new Set(
     ((await db.prepare('SELECT id FROM track_statuses WHERE project_id = ?').all(projectId)) as Array<{ id: string }>).map((r) => r.id),
   );
   for (const v of [input.onDraft, input.onOpen, input.onReview, input.onMerge]) if (v && !statuses.has(v)) return 'invalid_status';
+  // `keepRepo`: el repo queda como está en la base (lo que cambia un dueño de team, que no elige el repo).
   await db
     .prepare(
       `INSERT INTO track_github_rules (project_id, on_draft, on_open, on_review, on_merge, sync_repo) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (project_id) DO UPDATE SET on_draft = excluded.on_draft, on_open = excluded.on_open, on_review = excluded.on_review,
-         on_merge = excluded.on_merge, sync_repo = excluded.sync_repo, updated_at = datetime('now')`,
+         on_merge = excluded.on_merge, sync_repo = ${opts.keepRepo ? 'track_github_rules.sync_repo' : 'excluded.sync_repo'}, updated_at = datetime('now')`,
     )
-    .run(projectId, input.onDraft, input.onOpen, input.onReview, input.onMerge, input.syncRepo?.trim().toLowerCase() || null);
+    .run(projectId, input.onDraft, input.onOpen, input.onReview, input.onMerge, opts.keepRepo ? null : input.syncRepo?.trim().toLowerCase() || null);
   return 'ok';
 }
 
