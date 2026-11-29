@@ -12,6 +12,7 @@
     "groups": "Grupos",
     "favorites": "Favoritos",
     "vip": "VIP",
+    "calendar": "Calendario",
     "internal": "Internos",
     "pinned": "Fijados",
     "snoozed": "Pospuestos",
@@ -21,7 +22,7 @@
     "nofolder": "Sin carpeta",
     "removed": "Sacados de Inbox"
   },
-  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP" },
+  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendario" },
   "when": {
     "title": { "snooze": "Posponer hasta", "followUp": "Recordame si no contesta", "sendLater": "Enviar más tarde" },
     "followUpHelp": "Si para esa hora no te escribió, el chat vuelve arriba de la bandeja.",
@@ -213,6 +214,7 @@
       "groups": "No hay grupos acá",
       "favorites": "Todavía no hay favoritos. Agregá un chat desde su menú o con clic derecho.",
       "vip": "Todavía no hay chats VIP. Marcá a una persona como VIP desde el menú del chat: sus chats de WhatsApp y sus correos aparecen acá.",
+      "calendar": "No hay invitaciones. Los correos con una invitación de calendario aparecen acá.",
       "internal": "No hay chats con contactos internos. Son las personas del equipo y los números o correos de la empresa que marcan los admins del workspace en Ajustes.",
       "pinned": "No hay nada fijado. Apretá P en un chat para fijarlo.",
       "snoozed": "No hay nada pospuesto. Apretá H en un chat para posponerlo.",

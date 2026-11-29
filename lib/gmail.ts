@@ -156,6 +156,14 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
     return;
   }
   const mime = (part.mimeType ?? '').toLowerCase();
+  // Una invitación de calendario puesta en el cuerpo, sin nombre de archivo (Outlook y otros): se lista como invite.ics,
+  // para bajarla y para que el correo entre en la división Calendario.
+  if (mime === 'text/calendar') {
+    if (part.partId !== undefined && out.attachments.length < 20) {
+      out.attachments.push({ part: part.partId.slice(0, 40), name: 'invite.ics', type: 'text/calendar', size: Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0) });
+    }
+    return;
+  }
   if (part.body?.data) {
     if (mime === 'text/plain') out.text.push(b64urlDecode(part.body.data));
     else if (mime === 'text/html') out.html.push(b64urlDecode(part.body.data));
@@ -204,7 +212,8 @@ function findPart(part: GmailPart | undefined, partId: string): GmailPart | null
 export async function gmailAttachmentBytes(token: string, messageId: string, partId: string): Promise<Buffer | null> {
   const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
   const part = findPart(data.payload, partId);
-  if (!part?.filename) return null;
+  // Un adjunto, o la invitación de calendario puesta en el cuerpo (listada como invite.ics).
+  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar')) return null;
   if (part.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
   const id = part.body?.attachmentId;
   if (!id) return null;

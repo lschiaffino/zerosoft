@@ -44,9 +44,9 @@ const parity: ProductParity = {
     row('gmail', 'channels', ['Gmail', 'Gmail', 'Gmail'], 'partial', {
       weight: 2,
       detail: [
-        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Replies and new emails carry attachments too (up to 10 files and 17 MB). Tested against a mocked Gmail API',
-        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Las respuestas y los correos nuevos también llevan adjuntos (hasta 10 archivos y 17 MB). Probado contra la API de Gmail simulada',
-        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). As respostas e os e-mails novos também levam anexos (até 10 arquivos e 17 MB). Testado contra a API do Gmail simulada',
+        'Google sign-in, threads from the last 60 days and changes every two minutes. Received emails read as text (without their own formatting); replies and new emails go out formatted, with the account signature. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Replies and new emails carry attachments too (up to 10 files and 17 MB). Tested against a mocked Gmail API',
+        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Los correos recibidos se leen como texto (sin su formato); las respuestas y los correos nuevos salen con formato y con la firma de la cuenta. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Las respuestas y los correos nuevos también llevan adjuntos (hasta 10 archivos y 17 MB). Probado contra la API de Gmail simulada',
+        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Os e-mails recebidos são lidos como texto (sem a formatação deles); as respostas e os e-mails novos saem formatados, com a assinatura da conta. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). As respostas e os e-mails novos também levam anexos (até 10 arquivos e 17 MB). Testado contra a API do Gmail simulada',
       ],
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
@@ -82,12 +82,12 @@ const parity: ProductParity = {
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
       detail: ['F. If they reply in the meantime the reminder clears by itself', 'F. Si contesta antes, el recordatorio se borra solo', 'F. Se responderem antes, o lembrete some sozinho'],
     }),
-    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'partial', {
+    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'have', {
       weight: 2,
       detail: [
-        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. No calendar split',
-        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Sin split de calendario',
-        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Sem split de calendário',
+        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites, internal for your team) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. A Calendar split with a Gmail account: only the emails with a calendar invitation, with the .ics to download (also when it comes inside the message). No newsletter split',
+        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos, internos de tu equipo) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Un split Calendario con una cuenta de Gmail: solo los correos con una invitación de calendario, con el .ics para bajar (también cuando viene dentro del mensaje). Sin split de newsletters',
+        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos, internos da sua equipe) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Um split Calendário com uma conta do Gmail: só os e-mails com um convite de calendário, com o .ics para baixar (também quando vem dentro da mensagem). Sem split de newsletters',
       ],
     }),
     row('folders', 'triage', ['Folders and subfolders', 'Carpetas y subcarpetas', 'Pastas e subpastas'], 'have', {
