@@ -87,7 +87,8 @@ test('My issues: Save view guarda una vista personal que se vuelve a abrir', asy
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   await page.getByTestId('track-save-view').click();
-  await page.getByLabel('Name').fill(name);
+  // Exacto: el sidebar lista equipos de otras pruebas con nombres al azar que pueden contener "name".
+  await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByTestId('track-saved-views')).toContainText(name);
 
