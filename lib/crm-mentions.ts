@@ -25,6 +25,8 @@ function handlesOf(m: Mentionable): string[] {
 /** Lo que sigue a la mención no puede continuar la palabra (letra, número, _ o @). */
 function boundaryAfter(text: string, end: number): boolean {
   const next = text.charAt(end);
+  // "-" seguido de una letra o un número sigue la palabra ("@all-hands" no es "@all").
+  if (next === '-' && /[\p{L}\p{N}]/u.test(text.charAt(end + 1))) return false;
   return !next || !/[\p{L}\p{N}_@]/u.test(next);
 }
 

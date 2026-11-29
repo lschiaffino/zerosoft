@@ -24,7 +24,8 @@ export function mentionAllWord(locale: string | null | undefined): string {
   return l === 'es' || l === 'pt' ? 'todos' : 'all';
 }
 
-const TOKEN = /(^|[^\p{L}\p{N}_.@])@(all|todos)(?![\p{L}\p{N}_@])/iu;
+// Palabra entera: ni "@allison" ni "@all-hands" ("-" seguido de una letra o un número sigue siendo la misma palabra).
+const TOKEN = /(^|[^\p{L}\p{N}_.@])@(all|todos)(?![\p{L}\p{N}_@]|-[\p{L}\p{N}])/iu;
 
 /** El texto tiene "@all" o "@todos" como palabra (no dentro de un email ni de otra palabra). */
 export function hasMentionAllToken(text: string): boolean {
