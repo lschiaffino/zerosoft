@@ -8,8 +8,16 @@
   var seq = 0;
   var queue = Promise.resolve();
 
+  function cleanup(id) {
+    var left = document.getElementById(id);
+    if (left) left.remove();
+    left = document.getElementById('d' + id);
+    if (left) left.remove();
+  }
+
   function render(d) {
     var id = 'zsm' + ++seq;
+    var done;
     try {
       window.mermaid.initialize({
         startOnLoad: false,
@@ -31,7 +39,7 @@
         return Promise.resolve({ error: 'syntax' });
       }
       if (d.types.indexOf(type) < 0) return Promise.resolve({ error: 'unsupported' });
-      return window.mermaid.render(id, d.text, document.getElementById('host')).then(
+      done = window.mermaid.render(id, d.text, document.getElementById('host')).then(
         function (r) {
           return { svg: r.svg };
         },
@@ -40,13 +48,13 @@
         },
       );
     } catch (e) {
-      return Promise.resolve({ error: 'syntax' });
-    } finally {
-      var left = document.getElementById(id);
-      if (left) left.remove();
-      left = document.getElementById('d' + id);
-      if (left) left.remove();
+      done = Promise.resolve({ error: 'syntax' });
     }
+    // Lo que Mermaid deja en la página se borra cuando termina de dibujar, no antes (lo usa mientras dibuja).
+    return done.then(function (r) {
+      cleanup(id);
+      return r;
+    });
   }
 
   window.addEventListener('message', function (e) {
