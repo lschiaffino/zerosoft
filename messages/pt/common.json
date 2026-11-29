@@ -2,7 +2,7 @@
   "mermaid": {
     "alt": "Diagrama",
     "error": "Não foi possível desenhar este diagrama. Confira a sintaxe.",
-    "unsupported": "Este diagrama usa um tipo ou opções que aqui não são desenhados (imagens, ícones ou formas com @{…}), então você vê o código."
+    "unsupported": "Este diagrama usa um tipo ou opções que aqui não são desenhados (como imagens, ícones ou formas estendidas com @), então você vê o código."
   },
   "meta": {
     "tagline": "Vinte e um apps open source para o seu time.",

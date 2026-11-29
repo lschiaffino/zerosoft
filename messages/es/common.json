@@ -2,7 +2,7 @@
   "mermaid": {
     "alt": "Diagrama",
     "error": "No se pudo dibujar este diagrama. Revisá la sintaxis.",
-    "unsupported": "Este diagrama usa un tipo u opciones que acá no se dibujan (imágenes, íconos o formas con @{…}), así que ves su código."
+    "unsupported": "Este diagrama usa un tipo u opciones que acá no se dibujan (como imágenes, íconos o formas extendidas con @), así que ves su código."
   },
   "meta": {
     "tagline": "Veintiuna apps open source para tu equipo.",
