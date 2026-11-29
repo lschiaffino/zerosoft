@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { deleteGithubRules, listGithubRules, saveGithubRules } from '@/lib/track-github';
+import { deleteGithubRules, githubSyncRepoOf, listGithubRules, saveGithubRules } from '@/lib/track-github';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
 import { recordAudit } from '@/lib/track-audit';
 import { githubAppConfigured } from '@/lib/track-github-app';
@@ -48,11 +48,21 @@ export async function PUT(req: NextRequest) {
   const project = await getProject(parsed.data.projectId);
   if (!project || !(await canAccessTrackProject(project, user.team?.id ?? null, user.id))) return trackError(404, 'not_found');
   // Las reglas de GitHub de un team: sus dueños o los admins (lib/track-team-roles).
-  if (!isWorkspaceAdmin(user) && !(await teamCan(user, project, 'owner'))) return trackError(403, 'forbidden');
-  if (parsed.data.reset) {
+  const admin = isWorkspaceAdmin(user);
+  if (!admin && !(await teamCan(user, project, 'owner'))) return trackError(403, 'forbidden');
+  // El repo de GitHub Issues que entra al team es del workspace (la instalación ve todos sus repos): solo lo
+  // eligen, cambian o sacan los admins. Un dueño cambia las reglas de status y deja el repo como está.
+  const currentRepo = await githubSyncRepoOf(project.id);
+  const askedRepo = parsed.data.syncRepo?.trim().toLowerCase() || null;
+  if (!admin && !parsed.data.reset && askedRepo && askedRepo !== currentRepo) return trackError(403, 'forbidden');
+  if (parsed.data.reset && (admin || !currentRepo)) {
     await deleteGithubRules(project.id);
+  } else if (parsed.data.reset) {
+    // Un dueño vuelve a las reglas de status del workspace; el repo que eligió un admin queda.
+    const res = await saveGithubRules(project.id, { onDraft: null, onOpen: null, onReview: null, onMerge: null, syncRepo: currentRepo });
+    if (res !== 'ok') return trackError(400, res);
   } else {
-    const res = await saveGithubRules(project.id, { ...parsed.data, syncRepo: parsed.data.syncRepo || null });
+    const res = await saveGithubRules(project.id, { ...parsed.data, syncRepo: admin ? parsed.data.syncRepo || null : currentRepo });
     if (res !== 'ok') return trackError(400, res);
   }
   const ws = trackWorkspaceId(user.team?.id ?? null, user.id);
@@ -63,7 +73,7 @@ export async function PUT(req: NextRequest) {
     entityType: 'integration',
     entityLabel: `GitHub · ${project.name}`,
     projectId: project.id,
-    data: parsed.data.reset ? { reset: true } : { syncRepo: parsed.data.syncRepo || null },
+    data: parsed.data.reset ? { reset: true } : { syncRepo: admin ? parsed.data.syncRepo || null : currentRepo },
   });
   return NextResponse.json({ rows: await listGithubRules(ws) });
 }

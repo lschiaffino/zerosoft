@@ -556,6 +556,12 @@ export async function listGithubRules(workspaceId: string): Promise<GithubProjec
   return rows.map(rulesFromRow);
 }
 
+/** El repo de GitHub Issues que sincroniza el proyecto, o null. */
+export async function githubSyncRepoOf(projectId: string): Promise<string | null> {
+  const row = (await getDb().prepare('SELECT sync_repo FROM track_github_rules WHERE project_id = ?').get(projectId)) as { sync_repo: string | null } | undefined;
+  return row?.sync_repo || null;
+}
+
 async function rulesFor(projectId: string): Promise<GithubProjectRules | null> {
   const row = (await getDb().prepare('SELECT * FROM track_github_rules WHERE project_id = ?').get(projectId)) as RulesRow | undefined;
   return row ? rulesFromRow(row) : null;
@@ -902,7 +908,7 @@ async function syncProjectFor(workspaceId: string, repo: string): Promise<string
   const r = (await getDb()
     .prepare(
       `SELECT r.project_id FROM track_github_rules r JOIN track_projects p ON p.id = r.project_id
-       WHERE COALESCE(p.team_id, p.owner_id) = ? AND r.sync_repo = ? AND p.status = 'active' LIMIT 1`,
+       WHERE COALESCE(p.team_id, p.owner_id) = ? AND r.sync_repo = ? AND p.status = 'active' ORDER BY r.rowid LIMIT 1`,
     )
     .get(workspaceId, repo.toLowerCase())) as { project_id: string } | undefined;
   return r?.project_id ?? null;
