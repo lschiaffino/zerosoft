@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import en from '@/messages/en/crm.json';
 import { BUILTIN_FIELDS } from '@/lib/crm-report-builder';
 import { applyMessageOverrides, customPropertyLabel, LABEL_PROPERTIES, labelOverrides, type LabelEntity } from '@/lib/crm-property-labels-shared';
+import { drillEntity, drillStatusProperty } from '@/components/crm/dash/drillHeads';
 
 /** Campo nativo de reportes → propiedad renombrable (los que nombran lo mismo). */
 const REPORT_FIELDS: Record<'contact' | 'company' | 'deal', [LabelEntity, Record<string, string>]> = {
@@ -60,5 +61,28 @@ describe('nombres propios en reportes, dashboards y la barra de filtros', () => 
     expect(customPropertyLabel(o, 'deals', 'constructor')).toBeNull();
     expect(customPropertyLabel(o, 'leads' as LabelEntity, 'ownerId')).toBeNull();
     expect(customPropertyLabel({}, 'deals', 'ownerId')).toBeNull();
+  });
+
+  it('la columna de estado del detalle sigue a lo que traen las filas: etapa, lifecycle u origen', () => {
+    const o = labelOverrides([
+      { entity: 'contacts', property: 'lifecycleStage', label: 'Customer stage' },
+      { entity: 'contacts', property: 'source', label: 'Channel' },
+      { entity: 'deals', property: 'stageId', label: 'Step' },
+    ]);
+    const head = (object: Parameters<typeof drillStatusProperty>[0], kind: Parameters<typeof drillStatusProperty>[1]) => {
+      const prop = drillStatusProperty(object, kind);
+      return prop ? customPropertyLabel(o, ...prop) : null;
+    };
+    expect(head('contact', 'lifecycle')).toBe('Customer stage');
+    // "Contactos nuevos por origen": las filas traen el origen, no el lifecycle.
+    expect(head('contact', 'source')).toBe('Channel');
+    expect(head('deal', 'stage')).toBe('Step');
+    expect(head('company', 'lifecycle')).toBeNull();
+    expect(head('activity', 'activityType')).toBeNull();
+    expect(head('deal', 'lifecycle')).toBeNull();
+    expect(head('company', 'source')).toBeNull();
+    expect(head(undefined, undefined)).toBeNull();
+    expect(drillEntity('deal')).toBe('deals');
+    expect(drillEntity('activity')).toBeNull();
   });
 });
