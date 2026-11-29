@@ -1188,7 +1188,7 @@ export default function InboxShell({
                   (c.markedUnread && c.unread <= 1 ? (
                     <span className="gr-unread is-dot" role="img" aria-label={t('wa.markedUnread')} />
                   ) : (
-                    <span className="gr-unread" aria-label={t('inbox.unread', { n: c.unread })}>
+                    <span className="gr-unread" aria-label={t('inbox.unread', { n: c.unread })} data-testid="row-unread">
                       {c.unread > 999 ? '999+' : c.unread}
                     </span>
                   ))}

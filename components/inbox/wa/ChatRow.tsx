@@ -110,7 +110,7 @@ export default function ChatRow({ th, extra, timeLabel, archivedTag }: { th: Thr
               </span>
             )}
             {unread && (
-              <span className={`wa-unread${muted ? ' is-muted' : ''}`} aria-label={w('unread', { n: th.unread })}>
+              <span className={`wa-unread${muted ? ' is-muted' : ''}`} aria-label={w('unread', { n: th.unread })} data-testid="row-unread">
                 {th.unread > 999 ? '999+' : th.unread}
               </span>
             )}

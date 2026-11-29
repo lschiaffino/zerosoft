@@ -2139,12 +2139,15 @@ function chatTouch(at: string, preview: string, incoming: boolean | 'internal', 
     // 'newest': lo que llega del teléfono desarchiva solo si es lo más nuevo del chat (uno viejo que llega tarde no).
     const sure = unarchive === 'newest' ? 0 : 1;
     return {
-      // El pospuesto termina cuando el chat sale de Archivados.
+      // El pospuesto termina cuando el chat sale de Archivados. Y como WhatsApp (y Inbox), una respuesta tuya, desde acá
+      // o desde el teléfono, deja el chat leído: sin globito ni "N mensajes no leídos" arriba de lo que ya contestaste.
       sql: `UPDATE groups_chats SET archived_at = CASE WHEN ? = 1 OR last_message_at IS NULL OR last_message_at <= ? THEN NULL ELSE archived_at END,
            snoozed_until = CASE WHEN ? = 1 OR last_message_at IS NULL OR last_message_at <= ? THEN NULL ELSE snoozed_until END,
            snooze_archived = CASE WHEN ? = 1 OR last_message_at IS NULL OR last_message_at <= ? THEN 0 ELSE snooze_archived END,
+           unread_count = CASE WHEN ? = 1 OR last_message_at IS NULL OR last_message_at <= ? THEN 0 ELSE unread_count END,
+           marked_unread = CASE WHEN ? = 1 OR last_message_at IS NULL OR last_message_at <= ? THEN 0 ELSE marked_unread END,
            last_message_at = ?, last_message_preview = ?, hidden_at = NULL, updated_at = ? WHERE ${where}`,
-      args: [sure, at, sure, at, sure, at, at, preview, at, ...whereArgs],
+      args: [sure, at, sure, at, sure, at, sure, at, sure, at, at, preview, at, ...whereArgs],
     };
   }
   return incoming

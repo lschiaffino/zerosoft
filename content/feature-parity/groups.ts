@@ -298,9 +298,9 @@ const parity: ProductParity = {
     }),
     row('close-reopen', 'inbox', ['Close, reopen and mark as read', 'Cerrar, reabrir y marcar leído', 'Fechar, reabrir e marcar como lida'], 'have', {
       detail: [
-        'Close, reopen, read or unread and pin chats to the top, one by one or in bulk, with E, U, P and X',
-        'Cerrar, reabrir, leído o no leído y fijar chats arriba, de a uno o en masa, con E, U, P y X',
-        'Fechar, reabrir, lida ou não lida e fixar chats no topo, um por um ou em massa, com E, U, P e X',
+        'Close, reopen, read or unread and pin chats to the top, one by one or in bulk, with E, U, P and X. Replying, from Lines or from the phone, marks the chat as read, like WhatsApp and Inbox',
+        'Cerrar, reabrir, leído o no leído y fijar chats arriba, de a uno o en masa, con E, U, P y X. Responder, desde Lines o desde el teléfono, deja el chat leído, como WhatsApp e Inbox',
+        'Fechar, reabrir, lida ou não lida e fixar chats no topo, um por um ou em massa, com E, U, P e X. Responder, pelo Lines ou pelo celular, deixa a conversa lida, como o WhatsApp e o Inbox',
       ],
     }),
     row('keyboard-inbox', 'inbox', ['Keyboard-first inbox', 'Bandeja manejable con teclado', 'Caixa operável pelo teclado'], 'better', {
