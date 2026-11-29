@@ -584,6 +584,7 @@ export function JournalNew({ accounts, currency, lockDate, tracking }: { account
   const [toast, push] = useToast();
   const [date, setDate] = useState(todayIso());
   const [memo, setMemo] = useState('');
+  const [reverseOn, setReverseOn] = useState('');
   const [lines, setLines] = useState<JLine[]>([
     { key: ++jSeq, accountId: '', debit: null, credit: null, description: '' },
     { key: ++jSeq, accountId: '', debit: null, credit: null, description: '' },
@@ -600,7 +601,7 @@ export function JournalNew({ accounts, currency, lockDate, tracking }: { account
     setBusy(true);
     const res = await api<{ journal?: JournalDto }>('/api/books/journals', {
       method: 'POST',
-      json: { date, memo, lines: lines.filter((l) => l.accountId).map((l) => ({ accountId: l.accountId, debit: l.debit ?? 0, credit: l.credit ?? 0, description: l.description, trackingA: l.trackingA ?? null, trackingB: l.trackingB ?? null })) },
+      json: { date, memo, reverseOn: reverseOn || null, lines: lines.filter((l) => l.accountId).map((l) => ({ accountId: l.accountId, debit: l.debit ?? 0, credit: l.credit ?? 0, description: l.description, trackingA: l.trackingA ?? null, trackingB: l.trackingB ?? null })) },
     });
     setBusy(false);
     if (!res.ok || !res.data.journal) return push(errText(res.data.error), 'bad');
@@ -621,6 +622,11 @@ export function JournalNew({ accounts, currency, lockDate, tracking }: { account
           <label className="ui-field">
             <span className="label">{t('journal.memo')}</span>
             <input className="input" maxLength={300} value={memo} onChange={(e) => setMemo(e.target.value)} />
+          </label>
+          <label className="ui-field">
+            <span className="label">{t('journal.reverseOn')}</span>
+            <input className="input" type="date" data-testid="journal-reverse-on" value={reverseOn} min={date || undefined} onChange={(e) => setReverseOn(e.target.value)} />
+            <span className="ui-help">{t('journal.reverseOnHelp')}</span>
           </label>
         </div>
         <div className="bk-table-wrap">
@@ -809,6 +815,9 @@ export function JournalView({ journal, currency, canWrite }: { journal: JournalD
             <li>
               <Link href={`/app/books/journal/${journal.reversalOf}`}>{t('journal.reversalOf')}</Link>
             </li>
+          )}
+          {journal.autoReverseOn && !journal.reversedBy && (
+            <li data-testid="journal-auto-reverse">{t('journal.autoReverseOn', { date: date(journal.autoReverseOn) })}</li>
           )}
           {journal.reversedBy && (
             <li>
