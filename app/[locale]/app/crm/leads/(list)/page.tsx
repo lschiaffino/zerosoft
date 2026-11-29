@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { Link } from '@/i18n/navigation';
 import { realUserId, requireUser } from '@/lib/session';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
@@ -147,7 +148,7 @@ export default async function LeadsPage(props: {
     body = empty && !hasFilters ? (
       <EmptyState title={t('leads.emptyTitle')} body={t('leads.emptyBody')} action={create('empty')} />
     ) : (
-      <LeadsBoard columns={columns} cardKeys={cardLayout.properties} cardCustomDefs={cardCustomDefs} locale={locale} />
+      <LeadsBoard columns={columns} cardKeys={cardLayout.properties} cardCustomDefs={cardCustomDefs} locale={locale} timeZone={await getUserTimeZone()} />
     );
   } else {
     const { rows, total } = await listLeads(user.id, {

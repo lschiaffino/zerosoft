@@ -478,8 +478,10 @@ export function coerceCustom(
       }
       case 'datetime': {
         // ISO o "YYYY-MM-DD HH:MM" (UTC); una fecha sola en cualquier formato del import, a medianoche UTC.
-        const day = customDateTime(v) ? null : parseImportDate(v);
-        const at = customDateTime(v) ?? (day ? `${day}T00:00:00.000Z` : null);
+        // Con una hora en otro formato ("11/29/2026 3:30 PM") no se adivina: queda afuera con aviso.
+        const exact = customDateTime(v);
+        const day = exact || /\d{1,2}:\d{2}/.test(v) ? null : parseImportDate(v);
+        const at = exact ?? (day ? `${day}T00:00:00.000Z` : null);
         if (!at) bad();
         else out[name] = at;
         break;

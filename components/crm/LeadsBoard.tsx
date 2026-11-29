@@ -33,12 +33,15 @@ export default function LeadsBoard({
   cardKeys = DEFAULT_LEAD_CARD_PROPERTIES,
   cardCustomDefs = [],
   locale,
+  timeZone,
 }: {
   columns: BoardColumn[];
   /** Propiedades de la tarjeta (Ajustes › Ventas › Tarjetas del board), ya sin las ocultas para quien mira. */
   cardKeys?: readonly string[];
   cardCustomDefs?: readonly CardCustomDef[];
   locale: string;
+  /** Zona de quien mira, para las fechas con hora de las tarjetas. */
+  timeZone?: string;
 }) {
   const t = useTranslations('crm');
   const openPreview = useLeadPreview();
@@ -151,6 +154,7 @@ export default function LeadsBoard({
                       keys={cardKeys}
                       customDefs={cardCustomDefs}
                       locale={locale}
+                      timeZone={timeZone}
                       footExtra={
                         <select
                           className="filter-select kb-move"

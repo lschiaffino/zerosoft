@@ -139,7 +139,8 @@ export function fitProperty(def: HsPropDef | undefined, raw: string): { ok: true
   if (def.readOnly) return { ok: false, code: 'read_only' };
   if (raw === '') return { ok: true, value: '' };
   if (def.type === 'number') return /^-?\d+(\.\d+)?$/.test(raw) ? { ok: true, value: raw } : { ok: false, code: 'value_not_accepted' };
-  if (def.type === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? { ok: true, value: raw } : { ok: false, code: 'value_not_accepted' };
+  // Una propiedad de fecha de HubSpot toma el día (también de una fecha y hora nuestra emparejada por nombre).
+  if (def.type === 'date') return /^\d{4}-\d{2}-\d{2}/.test(raw) ? { ok: true, value: raw.slice(0, 10) } : { ok: false, code: 'value_not_accepted' };
   if (def.type === 'datetime') {
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return { ok: true, value: `${raw}T00:00:00.000Z` };
     // Una fecha con hora nuestra (ISO en UTC) va tal cual.

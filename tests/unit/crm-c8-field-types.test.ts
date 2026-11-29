@@ -16,7 +16,8 @@ import { mapCustom } from '@/lib/crm-hubspot-sync/inbound-map';
 import { toHubspot, type OutboundCtx } from '@/lib/crm-hubspot-sync/outbound-map';
 import { customPropFields } from '@/components/crm/customPropFields';
 import { readCustomFields } from '@/components/crm/formPayload';
-import { getDb } from '@/lib/db';
+import { getClient, getDb } from '@/lib/db';
+import migration from '@/lib/schema/migration-files/20261129_1312_crm_custom_field_textarea_datetime';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -118,6 +119,39 @@ describe('tipos nuevos: propiedad, filtros e import', () => {
     expect(await names([{ f: 'custom:notes', o: 'contains', v: 'lunch' }])).toEqual(['Early']);
   });
 
+  it('filtros en la zona de quien mira: una fecha y hora cae en su día local; una fecha sola, igual que siempre', async () => {
+    const w = await workspaceWithMember('c8-types-filter-tz');
+    const ws = w.owner.id;
+    await createCustomField(ws, { entity: 'contacts', name: 'kickoff', label: 'Kickoff', type: 'datetime' });
+    await createCustomField(ws, { entity: 'contacts', name: 'due', label: 'Due', type: 'date' });
+    // 02:00 UTC del 30 = 21:00 del 29 en Nueva York.
+    await createContact(ws, { firstName: 'Evening', custom: { kickoff: '2026-11-30T02:00:00.000Z', due: '2026-11-29' } });
+    const customTypes = Object.fromEntries((await listCustomFields(ws, 'contacts')).map((d) => [d.name, filterTypeFor(d.type)]));
+    const ny = { viewerId: ws, timeZone: 'America/New_York', now: new Date('2026-11-29T23:00:00.000Z') };
+    const names = async (rules: Array<{ f: string; o: string; v?: string }>, env = ny) =>
+      (await listContacts(ws, { filters: { v: 1, groups: [{ rules }] } as never, customTypes, filterEnv: env as never, pageSize: 50 })).rows.map((r) => r.first_name);
+    expect(await names([{ f: 'custom:kickoff', o: 'on', v: '2026-11-29' }])).toEqual(['Evening']);
+    expect(await names([{ f: 'custom:kickoff', o: 'on', v: '2026-11-30' }])).toEqual([]);
+    expect(await names([{ f: 'custom:kickoff', o: 'today' }])).toEqual(['Evening']);
+    // En UTC, el mismo instante es del 30.
+    expect(await names([{ f: 'custom:kickoff', o: 'on', v: '2026-11-30' }], { ...ny, timeZone: 'UTC' })).toEqual(['Evening']);
+    // Una fecha sola no se corre con la zona.
+    expect(await names([{ f: 'custom:due', o: 'on', v: '2026-11-29' }])).toEqual(['Evening']);
+    expect(await names([{ f: 'custom:due', o: 'on', v: '2026-11-29' }], { ...ny, timeZone: 'Asia/Tokyo' })).toEqual(['Evening']);
+  });
+
+  it('la migración corre dos veces sin tocar las propiedades que ya había (grupo, ayuda, valor único)', async () => {
+    const w = await workspaceWithMember('c8-types-migration');
+    const ws = w.owner.id;
+    await createCustomField(ws, { entity: 'contacts', name: 'kept', label: 'Kept', type: 'text', group: 'Billing', description: 'Help', isUnique: true });
+    await migration.up(getClient());
+    await migration.up(getClient());
+    const [kept] = await listCustomFields(ws, 'contacts');
+    expect(kept).toMatchObject({ name: 'kept', label: 'Kept', group_name: 'Billing', description: 'Help', is_unique: 1 });
+    await createCustomField(ws, { entity: 'contacts', name: 'when_at', label: 'When', type: 'datetime' });
+    expect((await listCustomFields(ws, 'contacts')).map((f) => f.type)).toContain('datetime');
+  });
+
   it('import CSV: fecha con hora y texto de varias líneas; una fecha que no se entiende queda afuera con aviso', async () => {
     const w = await workspaceWithMember('c8-types-import');
     const ws = w.owner.id;
@@ -127,15 +161,19 @@ describe('tipos nuevos: propiedad, filtros e import', () => {
       { email: `a-${uid()}@example.test`, firstName: 'ImpA', custom: { kickoff: '2026-11-29 15:30', notes: 'uno\r\ndos' } },
       { email: `b-${uid()}@example.test`, firstName: 'ImpB', custom: { kickoff: '29/11/2026' } },
       { email: `c-${uid()}@example.test`, firstName: 'ImpC', custom: { kickoff: 'someday' } },
+      // Una hora en otro formato no se adivina (no queda a medianoche sin aviso).
+      { email: `d-${uid()}@example.test`, firstName: 'ImpD', custom: { kickoff: '11/29/2026 3:30 PM' } },
     ];
     const res = await importContacts(ws, rows, 'skip');
-    expect(res.created).toBe(3);
+    expect(res.created).toBe(4);
+    expect(res.errors.some((e) => e.includes('3:30 PM'))).toBe(true);
     expect(res.errors.some((e) => e.includes('someday'))).toBe(true);
     const got = (await getDb().prepare("SELECT first_name, custom FROM crm_contacts WHERE user_id = ? AND first_name LIKE 'Imp%'").all(ws)) as Array<{ first_name: string; custom: string }>;
     const by = Object.fromEntries(got.map((r) => [r.first_name, JSON.parse(r.custom) as Record<string, unknown>]));
     expect(by.ImpA).toEqual({ kickoff: '2026-11-29T15:30:00.000Z', notes: 'uno\ndos' });
     expect(by.ImpB.kickoff).toBe('2026-11-29T00:00:00.000Z');
     expect(by.ImpC.kickoff).toBeUndefined();
+    expect(by.ImpD.kickoff).toBeUndefined();
   });
 });
 

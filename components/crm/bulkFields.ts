@@ -8,7 +8,8 @@ export function customBulkFields(
   labels: { yes: string; no: string },
   owners: Array<{ value: string; label: string }> = [],
 ): BulkEditField[] {
-  return defs.map((def): BulkEditField => {
+  // Fecha y hora: no en masa (un día suelto quedaría a medianoche UTC, el día anterior al oeste); se edita en cada ficha.
+  return defs.filter((def) => def.type !== 'datetime').map((def): BulkEditField => {
     const key = `custom:${def.name}`;
     const base = { key, label: def.label, nullable: true };
     switch (def.type) {
@@ -32,9 +33,6 @@ export function customBulkFields(
       case 'currency':
         return { ...base, type: 'number' };
       case 'date':
-        return { ...base, type: 'date' };
-      case 'datetime':
-        // En masa se elige el día (queda a medianoche UTC; la hora se ajusta en cada ficha).
         return { ...base, type: 'date' };
       default:
         return { ...base, type: 'text' };

@@ -126,6 +126,12 @@ export default function StageRequirementsDialog({
     for (const f of req.missing) {
       const v = values[f.key];
       if (v === undefined || v === '') continue;
+      // Fecha y hora: la hora local del navegador → el instante en ISO UTC.
+      if (f.key.startsWith('custom:') && f.type === 'datetime') {
+        const d = new Date(String(v));
+        if (!Number.isNaN(d.getTime())) custom[f.key.slice(7)] = d.toISOString();
+        continue;
+      }
       if (f.key.startsWith('custom:')) custom[f.key.slice(7)] = v;
       else if (f.key === 'amount') fields.amount = Number(v);
       else fields[f.key] = v;
@@ -186,7 +192,10 @@ export default function StageRequirementsDialog({
       case 'date':
         return <input id={id} className="input" type="date" value={str} onChange={(e) => set(f.key, e.target.value)} />;
       case 'description':
+      case 'textarea':
         return <textarea id={id} className="textarea" rows={3} maxLength={5000} value={str} onChange={(e) => set(f.key, e.target.value)} />;
+      case 'datetime':
+        return <input id={id} className="input" type="datetime-local" value={str} onChange={(e) => set(f.key, e.target.value)} />;
       case 'boolean':
         return (
           <select id={id} className="select" value={v === true ? '1' : v === false ? '0' : ''} onChange={(e) => set(f.key, e.target.value === '' ? '' : e.target.value === '1')}>

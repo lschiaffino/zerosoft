@@ -43,6 +43,8 @@ interface DealCardFieldsProps {
   customDefs: readonly CardCustomDef[];
   owners: ReadonlyMap<string, string>;
   locale: string;
+  /** Zona de quien mira (las fechas con hora: igual en el servidor y el navegador). */
+  timeZone?: string;
   /** Lo que va al pie después de la fecha y la prioridad (score, deal estancado). */
   footExtra?: React.ReactNode;
 }
@@ -95,7 +97,7 @@ function instant(value: string | null | undefined, locale: string): string {
  * de cierre, la prioridad y el propietario al pie. Una propiedad vacía no
  * ocupa lugar. La usan el board y la vista previa de Ajustes.
  */
-export default function DealCardFields({ deal, keys, customDefs, owners, locale, footExtra }: DealCardFieldsProps) {
+export default function DealCardFields({ deal, keys, customDefs, owners, locale, timeZone, footExtra }: DealCardFieldsProps) {
   const t = useTranslations('crm');
   const crmOpts = useCrmOptions();
   const custom = parseCustom(deal.custom);
@@ -114,6 +116,7 @@ export default function DealCardFields({ deal, keys, customDefs, owners, locale,
         yes: t('common.yes'),
         no: t('common.no'),
         users: owners,
+        timeZone,
       });
       if (value) rows.push({ key: k, label: def.label, value });
       continue;

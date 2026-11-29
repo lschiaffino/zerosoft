@@ -19,7 +19,8 @@ export default {
     const createNew = sql
       .replace(/^CREATE TABLE\s+(IF NOT EXISTS\s+)?["`]?crm_custom_fields["`]?/i, 'CREATE TABLE crm_custom_fields_new')
       .replace(/CHECK\s*\(\s*type\s+IN\s*\(([^)]*)\)\s*\)/i, (_m, list: string) => `CHECK (type IN (${list}, 'textarea', 'datetime'))`);
-    if (!/'datetime'/.test(createNew)) throw new Error('crm_custom_fields: type CHECK not found');
+    // Sin un CHECK del tipo que reconocer, no hay nada que extender (y no se frena el arranque).
+    if (!/'datetime'/.test(createNew)) return;
     const extras = (
       await client.execute("SELECT type, sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = 'crm_custom_fields' AND sql IS NOT NULL")
     ).rows.map((r) =>

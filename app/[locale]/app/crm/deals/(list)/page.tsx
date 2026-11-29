@@ -637,6 +637,7 @@ export default async function DealsPage(props: DealsPageProps) {
             pipelineId={pipeline.id}
             stages={boardStages}
             locale={locale}
+            timeZone={await getUserTimeZone()}
             baseCurrency={currencyCtx.base}
             priorities={priorities}
             sources={sources}
