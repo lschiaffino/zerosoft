@@ -404,5 +404,6 @@
   "exitGroupTitle": "Exit \"{name}\"?",
   "exitGroupBody": "You will stop getting messages from this group. The chat stays here as history, read only.",
   "exitGroupDone": "You left the group",
-  "leftNote": "You are no longer a member of this group."
+  "leftNote": "You are no longer a member of this group.",
+  "readMore": "Read more"
 }

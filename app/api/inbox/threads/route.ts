@@ -27,8 +27,8 @@ export async function GET(req: Request) {
     // Sin cambios de la persona desde la última vez (una fila): 304 sin armar la lista. Quién es interno es del
     // workspace (lib/internal-contacts.ts): su versión va primero (el resto se corta si es largo) y lo interno se lee
     // solo si hay que armar la lista.
-    const iv = await internalVersion(ws);
-    return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws)));
+    const iv = await internalVersion(ws, { inboxOwner: owner });
+    return versioned(req, versionTag('l', await ownerRev(owner), `${iv}|${sp.toString()}`), async () => buildList(owner, sp, await loadInternalSet(ws, { inboxOwner: owner })));
   });
 }
 

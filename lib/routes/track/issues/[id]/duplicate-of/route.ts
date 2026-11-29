@@ -24,7 +24,7 @@ export async function GET(_req: NextRequest, props: { params: Promise<{ id: stri
   return NextResponse.json({ mark: await getDuplicateMark(a.issue.id) });
 }
 
-/** Marca el issue como duplicado del original (estado Duplicate, relación, suscriptos y pedidos al original). */
+/** Marca el issue como duplicado del original (estado Duplicate, relación; suscriptos, pedidos y vínculos de afuera pasan al original). */
 export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const a = await issueAccess((await props.params).id);
   if (!a.ok) return a.res;

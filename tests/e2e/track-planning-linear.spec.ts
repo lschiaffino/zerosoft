@@ -78,7 +78,7 @@ test('Project: labels con picker, crear en línea', async ({ page, request }) =>
 });
 
 test('Project: chips separados, tarjetas con aire y controles de hito del mismo alto', async ({ page, request }) => {
-  const plan = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Layout ${uid()}` } }));
+  const plan = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Layout ${uid()} with a name long enough to fill the breadcrumb` } }));
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/en/app/track/projects/${plan.id}`, { waitUntil: 'networkidle' });
@@ -92,8 +92,13 @@ test('Project: chips separados, tarjetas con aire y controles de hito del mismo 
       }
       const card = getComputedStyle(document.querySelector('.tp-card')!);
       const form = [...document.querySelectorAll('.tp-inline-form .input, .tp-inline-form .tp-chip, .tp-inline-form .btn')].map((el) => Math.round(el.getBoundingClientRect().height));
-      return { minGap, padTop: parseFloat(card.paddingTop), form, scroll: document.documentElement.scrollWidth - window.innerWidth };
+      // La miga de pan queda en una línea: el nombre largo se corta con … en vez de bajar.
+      const crumbs = document.querySelector('.tp-plan-topbar .tp-crumbs')!;
+      const crumbHeight = crumbs.getBoundingClientRect().height;
+      const lineHeight = parseFloat(getComputedStyle(crumbs).fontSize) * 2;
+      return { minGap, padTop: parseFloat(card.paddingTop), form, scroll: document.documentElement.scrollWidth - window.innerWidth, crumbHeight, lineHeight };
     });
+    expect(layout.crumbHeight).toBeLessThan(layout.lineHeight);
     expect(layout.minGap).toBeGreaterThanOrEqual(4);
     expect(layout.padTop).toBeGreaterThanOrEqual(12);
     expect(new Set(layout.form).size).toBe(1);

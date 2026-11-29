@@ -88,7 +88,7 @@ describe('Track: estado Duplicado', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { mark: { original: { id: string } }; moved: { subscribers: number; requests: number } };
     expect(body.mark.original.id).toBe(s.original.id);
-    expect(body.moved).toEqual({ subscribers: 1, requests: 1 });
+    expect(body.moved).toEqual({ subscribers: 1, requests: 1, links: 0 });
 
     const after = (await getIssue(s.dup.id))!;
     expect(after.status_category).toBe('cancelled');

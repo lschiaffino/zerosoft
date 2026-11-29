@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
 import { createLabel, listLabels, projectWorkspaceId, trackWorkspaceId } from '@/lib/track-labels';
-import { getProject } from '@/lib/track-data';
+import { canAccessTrackProject, getProject } from '@/lib/track-data';
 import { labelCreateSchema } from '@/lib/track-schema';
 import { invalidBody, trackError, unauthorized } from '@/lib/track-http';
+import { teamCan, teamLabelParentOk } from '@/lib/track-team-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,13 @@ export async function POST(req: NextRequest) {
   // Label de un team: el team tiene que ser de este workspace.
   if (parsed.data.projectId) {
     const project = await getProject(parsed.data.projectId);
-    if (!project || projectWorkspaceId(project) !== ws) return trackError(400, 'invalid_project');
+    // Un team de este workspace que la persona ve (un privado ajeno cuenta como inexistente).
+    if (!project || projectWorkspaceId(project) !== ws || !(await canAccessTrackProject(project, user.team?.id ?? null, user.id))) {
+      return trackError(400, 'invalid_project');
+    }
+    // Labels del team: según el permiso del team (lib/track-team-roles).
+    if (!(await teamCan(user, project, 'labels'))) return trackError(403, 'forbidden');
+    if (parsed.data.parentId && !(await teamLabelParentOk(ws, parsed.data.parentId, project.id))) return trackError(400, 'invalid_parent');
   }
   const res = await createLabel(ws, parsed.data);
   if (!res.ok) return res.reason === 'not_found' ? trackError(400, 'invalid_parent') : trackError(409, 'duplicate_label');

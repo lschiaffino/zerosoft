@@ -10,6 +10,7 @@ import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
 import Avatar from '@/components/groups/wa/Avatar';
 import RichText from '@/components/groups/wa/RichText';
+import LongText, { openReadMore } from '@/components/groups/wa/LongText';
 import MediaViewer, { type ViewerItem } from '@/components/groups/wa/MediaViewer';
 import { useInboxPersonSheet } from './person-sheet';
 import { canReplyPrivately } from '@/lib/wa-person';
@@ -446,6 +447,7 @@ const WaConversation = forwardRef<
       return;
     }
     anchor.unstick();
+    openReadMore(el);
     el.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
     setFlash(id);
     window.setTimeout(() => setFlash((f) => (f === id ? null : f)), 1500);
@@ -1091,7 +1093,7 @@ const WaConversation = forwardRef<
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
             <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">
-              <RichText text={body} mentions={mentionsFor(m)} />
+              <LongText text={body} mentions={mentionsFor(m)} label={w('readMore')} />
               <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
           )}
