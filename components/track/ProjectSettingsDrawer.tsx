@@ -470,12 +470,13 @@ function EstimatesPanel({ projectId, isAdmin }: { projectId: string; isAdmin: bo
   );
 }
 
-function IntegrationsPanel({ projectId, isAdmin }: { projectId: string | null; isAdmin: boolean }) {
+function IntegrationsPanel({ projectId, isAdmin, workspaceAdmin }: { projectId: string | null; isAdmin: boolean; workspaceAdmin: boolean }) {
   const t = useTranslations('track');
   return (
     <div className="track-team-integrations">
       {/* Las reglas de GitHub y los avisos de Slack de este team: los cambian sus dueños. */}
-      {projectId ? <GithubExtras isAdmin={isAdmin} projectId={projectId} /> : null}
+      {/* El repo de GitHub Issues es de los admins del workspace (el dueño lo ve, no lo cambia). */}
+      {projectId ? <GithubExtras isAdmin={isAdmin} repoAdmin={workspaceAdmin} projectId={projectId} /> : null}
       {projectId ? <TeamSlackChannels projectId={projectId} canEdit={isAdmin} /> : null}
       <p className="ui-help">{t('teamSettings.integrationsHelp')}</p>
       <ul className="track-team-links" role="list">
@@ -553,7 +554,7 @@ export default function ProjectSettingsDrawer({
       case 'estimates':
         return projectId ? <EstimatesPanel projectId={projectId} isAdmin={can.owner} /> : null;
       case 'integrations':
-        return <IntegrationsPanel projectId={projectId} isAdmin={can.owner} />;
+        return <IntegrationsPanel projectId={projectId} isAdmin={can.owner} workspaceAdmin={workspaceAdmin} />;
       case 'statuses':
         return (
           <>

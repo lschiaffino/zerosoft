@@ -162,7 +162,7 @@ describe('Track T3: entrada a triage', () => {
     const todo = statuses.find((s) => s.category === 'todo')!;
     const a = await createTriageRule(project.id, { name: 'A', conditions: [], actions: { priority: 'low' } }, owner.id);
     const b = await createTriageRule(project.id, { name: 'B', conditions: [{ field: 'source', op: 'is', values: ['api'] }], actions: { priority: 'high', acceptStatusId: todo.id } }, owner.id);
-    await updateTriageRule(b, { position: 0 });
+    await updateTriageRule(b, { position: 0 }, owner.id);
     expect((await listTriageRules(project.id)).map((r) => r.id)).toEqual([b.id, a.id]);
     const issue = await createIssue(project.id, owner.id, { title: 'From API' }, { source: 'api' });
     expect(issue.triage).toBe(0);

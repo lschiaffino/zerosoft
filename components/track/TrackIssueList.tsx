@@ -476,6 +476,15 @@ export default function TrackIssueList({
     () => (scope.projectId ? allReleases.filter((r) => r.project_id === scope.projectId) : allReleases),
     [allReleases, scope.projectId],
   );
+  // Agrupado por release: los releases de los teams que se ven en la vista (el de la página, o los de los
+  // issues cargados en las de varios teams) son grupos aunque estén vacíos, para soltarles issues.
+  const viewTeams = useMemo(() => new Set(store.issues.map((i) => i.project_id)), [store.issues]);
+  // Con issues de varios teams, el grupo lleva el team (dos teams pueden tener un "2.0").
+  const groupReleases = useMemo(() => {
+    if (scope.projectId) return releases;
+    const several = viewTeams.size > 1;
+    return releases.filter((r) => viewTeams.has(r.project_id)).map((r) => ({ ...r, team: several ? r.team_name : undefined }));
+  }, [releases, scope.projectId, viewTeams]);
   // Con varios teams, el team al lado (dos teams pueden tener un "2.0").
   const filterReleases = useMemo(
     () => releases.map((r) => ({ id: r.id, name: scope.projectId ? releaseLabel(r) : `${releaseLabel(r)} · ${r.team_name}` })),
@@ -984,6 +993,7 @@ export default function TrackIssueList({
           groupBy={boardGroup}
           projectNames={projectNames}
           milestones={milestones}
+          releases={groupReleases}
           statusByName={!singleTeam}
           selection={{ ...selection, label: t('bulk.select') }}
           counts={boardCounts}
@@ -1039,6 +1049,7 @@ export default function TrackIssueList({
         showColumns={shown}
         nested={prefs.showSub}
         milestones={milestones}
+        releases={groupReleases}
         showEmpty={prefs.emptyGroups}
         quickAddProjects={quickTeams.length > 1 ? quickTeams : undefined}
         onQuickCreate={(text, preset, pid) => quickCreate(text, preset, pid)}

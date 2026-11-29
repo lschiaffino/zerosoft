@@ -556,6 +556,12 @@ export async function listGithubRules(workspaceId: string): Promise<GithubProjec
   return rows.map(rulesFromRow);
 }
 
+/** El repo de GitHub Issues que sincroniza el proyecto, o null. */
+export async function githubSyncRepoOf(projectId: string): Promise<string | null> {
+  const row = (await getDb().prepare('SELECT sync_repo FROM track_github_rules WHERE project_id = ?').get(projectId)) as { sync_repo: string | null } | undefined;
+  return row?.sync_repo || null;
+}
+
 async function rulesFor(projectId: string): Promise<GithubProjectRules | null> {
   const row = (await getDb().prepare('SELECT * FROM track_github_rules WHERE project_id = ?').get(projectId)) as RulesRow | undefined;
   return row ? rulesFromRow(row) : null;
@@ -565,19 +571,21 @@ async function rulesFor(projectId: string): Promise<GithubProjectRules | null> {
 export async function saveGithubRules(
   projectId: string,
   input: { onDraft: string | null; onOpen: string | null; onReview: string | null; onMerge: string | null; syncRepo: string | null },
+  opts: { keepRepo?: boolean } = {},
 ): Promise<'ok' | 'invalid_status'> {
   const db = getDb();
   const statuses = new Set(
     ((await db.prepare('SELECT id FROM track_statuses WHERE project_id = ?').all(projectId)) as Array<{ id: string }>).map((r) => r.id),
   );
   for (const v of [input.onDraft, input.onOpen, input.onReview, input.onMerge]) if (v && !statuses.has(v)) return 'invalid_status';
+  // `keepRepo`: el repo queda como está en la base (lo que cambia un dueño de team, que no elige el repo).
   await db
     .prepare(
       `INSERT INTO track_github_rules (project_id, on_draft, on_open, on_review, on_merge, sync_repo) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (project_id) DO UPDATE SET on_draft = excluded.on_draft, on_open = excluded.on_open, on_review = excluded.on_review,
-         on_merge = excluded.on_merge, sync_repo = excluded.sync_repo, updated_at = datetime('now')`,
+         on_merge = excluded.on_merge, sync_repo = ${opts.keepRepo ? 'track_github_rules.sync_repo' : 'excluded.sync_repo'}, updated_at = datetime('now')`,
     )
-    .run(projectId, input.onDraft, input.onOpen, input.onReview, input.onMerge, input.syncRepo?.trim().toLowerCase() || null);
+    .run(projectId, input.onDraft, input.onOpen, input.onReview, input.onMerge, opts.keepRepo ? null : input.syncRepo?.trim().toLowerCase() || null);
   return 'ok';
 }
 
@@ -902,7 +910,7 @@ async function syncProjectFor(workspaceId: string, repo: string): Promise<string
   const r = (await getDb()
     .prepare(
       `SELECT r.project_id FROM track_github_rules r JOIN track_projects p ON p.id = r.project_id
-       WHERE COALESCE(p.team_id, p.owner_id) = ? AND r.sync_repo = ? AND p.status = 'active' LIMIT 1`,
+       WHERE COALESCE(p.team_id, p.owner_id) = ? AND r.sync_repo = ? AND p.status = 'active' ORDER BY r.rowid LIMIT 1`,
     )
     .get(workspaceId, repo.toLowerCase())) as { project_id: string } | undefined;
   return r?.project_id ?? null;
