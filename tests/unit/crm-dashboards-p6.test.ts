@@ -31,6 +31,7 @@ const listRoute = await import('@/app/api/crm/dashboards/route');
 const widgetsRoute = await import('@/lib/routes/crm/dashboards/[id]/widgets/route');
 const dataRoute = await import('@/app/api/crm/dashboards/data/route');
 const drillRoute = await import('@/app/api/crm/dashboards/drill/route');
+const builderDrillRoute = await import('@/app/api/crm/custom-reports/drill/route');
 
 beforeEach(() => {
   session.user = null;
@@ -234,6 +235,47 @@ describe('reportes propios: drill-down', () => {
     expect(await res.text()).not.toMatch(/77\d{4}|78\d{4}/);
     const o = await json<DrillResult>(await drill(owner(s), d.id, wid, ['782000']));
     expect(o.rows.map((r) => r.name)).toEqual(['Owner open']);
+  });
+});
+
+describe('constructor de reportes: drill-down de la config que se ve', () => {
+  const byStage = { source: 'deals', dimensions: [{ field: 'deal.stage' }], metric: { agg: 'sum', field: 'deal.amount' }, viz: 'bar' };
+  async function builderDrill(user: SessionUser | null, config: Record<string, unknown>, segment: Record<string, unknown>) {
+    session.user = user;
+    return builderDrillRoute.POST(send('POST', { config, segment }));
+  }
+
+  it('anónimo 401; otro workspace no ve nada; member con alcance "mine" solo lo suyo; config inválida 400', async () => {
+    const s = await setup('p6-builder-drill');
+    expect((await builderDrill(null, byStage, { keys: [s.open.id] })).status).toBe(401);
+    const x = await json<DrillResult>(await builderDrill(stranger(s), byStage, { keys: [s.open.id] }));
+    expect(x.total).toBe(0);
+    const o = await json<DrillResult>(await builderDrill(owner(s), byStage, { keys: [s.open.id] }));
+    expect(o.rows.map((r) => r.name).sort()).toEqual(['Member open', 'Owner open']);
+    const m = await json<DrillResult>(await builderDrill(member(s), byStage, { keys: [s.open.id] }));
+    expect(m.rows.map((r) => r.name)).toEqual(['Member open']);
+    expect(JSON.stringify(m)).not.toContain('Owner open');
+    expect((await builderDrill(owner(s), byStage, { keys: ['a', 'b'] })).status).toBe(400);
+    expect((await builderDrill(owner(s), { source: 'nope' }, {})).status).toBe(400);
+  });
+
+  it('objeto asociado con el alcance de quien mira; campo oculto 403 para member', async () => {
+    const s = await setup('p6-builder-assoc');
+    const acme = await createCompany(s.ws, { name: 'Acme hidden', industry: 'Retail', ownerId: s.ws });
+    const beta = await createCompany(s.ws, { name: 'Beta mine', industry: 'Retail', ownerId: s.w.member.id });
+    await associateDealCompany(s.ws, s.deals.ownerOpen.id, acme.id, { primary: true });
+    await associateDealCompany(s.ws, s.deals.memberOpen.id, beta.id, { primary: true });
+    const byIndustry = { source: 'deals', dimensions: [{ field: 'company.industry' }], metric: { agg: 'count' }, viz: 'bar' };
+    const o = await json<DrillResult>(await builderDrill(owner(s), byIndustry, { keys: ['Retail'], object: 'company' }));
+    expect(o.object).toBe('company');
+    expect(o.objects).toEqual(['deal', 'company']);
+    expect(o.rows.map((r) => r.name).sort()).toEqual(['Acme hidden', 'Beta mine']);
+    const m = await json<DrillResult>(await builderDrill(member(s), byIndustry, { keys: ['Retail'], object: 'company' }));
+    expect(m.rows.map((r) => r.name)).toEqual(['Beta mine']);
+
+    const hidden = await builderDrill(member(s), { source: 'deals', dimensions: [{ field: 'deal.custom:arr' }], metric: { agg: 'count' }, viz: 'bar' }, { keys: ['782000'] });
+    expect(hidden.status).toBe(403);
+    expect(await hidden.text()).not.toMatch(/77\d{4}|78\d{4}/);
   });
 });
 
