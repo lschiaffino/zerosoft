@@ -335,8 +335,9 @@ test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas 
   const { ctx, page, email } = await person(browser);
   const errors = watchErrors(page);
   const p = await inboxPoll(ctx, email);
-  // Como el Evolution administrado (sin endpoint para votar).
-  await sql("UPDATE inbox_accounts SET provider = 'managed' WHERE id = ?", [p.accountId]);
+  // Como el Evolution administrado (sin endpoint para votar). Desconectada: en las pruebas no hay servidor de Evolution,
+  // y con la cuenta conectada abrir el chat le pediría datos (privacidad, fotos) y daría "no conectada".
+  await sql("UPDATE inbox_accounts SET provider = 'managed', status = 'disconnected' WHERE id = ?", [p.accountId]);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
     const poll = await openInboxChat(page, p.threadId);
