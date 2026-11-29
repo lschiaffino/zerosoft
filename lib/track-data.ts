@@ -1492,6 +1492,9 @@ export async function moveIssueToTeam(
       to: to.name,
       fromIdentifier: issue.identifier,
       toIdentifier: identifier,
+      // Los teams, para no nombrar uno que quien mira no ve (listIssueActivities).
+      fromProjectId: issue.project_id,
+      toProjectId: targetProjectId,
     });
     if (issue.plan_id) {
       await db.prepare('INSERT OR IGNORE INTO track_plan_teams (plan_id, project_id) VALUES (?, ?)').run(issue.plan_id, targetProjectId);
@@ -2739,19 +2742,31 @@ export async function listIssueActivities(issueId: string): Promise<TrackIssueAc
     return { r, meta, refs: referencedIssueIds(r.type, meta) };
   });
   const ids = [...new Set(parsed.flatMap((p) => p.refs))];
-  if (!ids.length) return rows;
+  const moves = parsed.filter((p) => p.r.type === 'cycle_change' && p.meta.field === 'team');
+  if (!ids.length && !moves.length) return rows;
   const viewer = await currentTrackViewer();
   if (!viewer) return rows;
+  const hiddenTeams = moves.length ? await hiddenMoveTeams(issueId, moves.map((m) => m.meta), viewer) : new Map<Record<string, unknown>, { from: boolean; to: boolean }>();
   // Solo se tapa lo que existe y quien mira no ve: un issue borrado queda como se guardó (su identificador viejo).
   const f = await viewerIssueFilter();
   const marks = ids.map(() => '?').join(', ');
-  const [existing, visible] = await Promise.all([
-    getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})`).all(...ids) as Promise<Array<{ id: string }>>,
-    getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})${f.sql}`).all(...ids, ...f.args) as Promise<Array<{ id: string }>>,
-  ]);
+  const [existing, visible] = ids.length
+    ? await Promise.all([
+        getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})`).all(...ids) as Promise<Array<{ id: string }>>,
+        getDb().prepare(`SELECT i.id FROM track_issues i WHERE i.id IN (${marks})${f.sql}`).all(...ids, ...f.args) as Promise<Array<{ id: string }>>,
+      ])
+    : [[], []];
   const seen = new Set(visible.map((x) => x.id));
   const hidden = new Set(existing.map((x) => x.id).filter((id) => !seen.has(id)));
   return parsed.map(({ r, meta, refs }) => {
+    const team = hiddenTeams.get(meta);
+    if (team && (team.from || team.to)) {
+      // Un team que quien mira no ve sale como "otro team": ni su nombre ni el identificador que el issue tuvo ahí.
+      const out: Record<string, unknown> = { ...meta, fromProjectId: '', toProjectId: '' };
+      if (team.from) Object.assign(out, { from: '', fromIdentifier: '', fromHidden: true });
+      if (team.to) Object.assign(out, { to: '', toIdentifier: '', toHidden: true });
+      return { ...r, meta: JSON.stringify(out) };
+    }
     if (!refs.some((id) => hidden.has(id))) return r;
     const out: Record<string, unknown> = { ...meta };
     if (r.type === 'relation_added' || r.type === 'relation_removed') {
@@ -2766,6 +2781,47 @@ export async function listIssueActivities(issueId: string): Promise<TrackIssueAc
     }
     return { ...r, meta: JSON.stringify(out) };
   });
+}
+
+/**
+ * Movimientos de team de un issue: de cuáles el team de antes o el de después es uno que `viewer` no ve. El team
+ * sale del movimiento (fromProjectId / toProjectId) o, en los de antes de guardarlo, del identificador viejo
+ * (track_issue_aliases) o del actual. Uno que no se puede saber cuenta como que no se ve.
+ */
+async function hiddenMoveTeams(
+  issueId: string,
+  moves: Array<Record<string, unknown>>,
+  viewer: string,
+): Promise<Map<Record<string, unknown>, { from: boolean; to: boolean }>> {
+  const db = getDb();
+  const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+  const current = (await db.prepare('SELECT identifier, project_id FROM track_issues WHERE id = ?').get(issueId)) as
+    | { identifier: string; project_id: string }
+    | undefined;
+  const aliases = new Map(
+    ((await db.prepare('SELECT identifier, project_id FROM track_issue_aliases WHERE issue_id = ?').all(issueId)) as Array<{ identifier: string; project_id: string }>).map(
+      (a) => [a.identifier, a.project_id] as const,
+    ),
+  );
+  const teamOf = (projectId: unknown, identifier: unknown): string | null => {
+    const id = str(projectId);
+    if (id) return id;
+    const ident = str(identifier);
+    if (!ident) return null;
+    if (current?.identifier === ident) return current.project_id;
+    return aliases.get(ident) ?? null;
+  };
+  const resolved = moves.map((m) => ({ m, from: teamOf(m.fromProjectId, m.fromIdentifier), to: teamOf(m.toProjectId, m.toIdentifier) }));
+  const ids = [...new Set(resolved.flatMap((x) => [x.from, x.to]).filter((v): v is string => Boolean(v)))];
+  const v = trackVisibleSql('p', viewer);
+  const seen = new Set(
+    ids.length
+      ? ((await db.prepare(`SELECT p.id FROM track_projects p WHERE p.id IN (${ids.map(() => '?').join(', ')}) AND ${v.sql}`).all(...ids, ...v.args)) as Array<{ id: string }>).map(
+          (r) => r.id,
+        )
+      : [],
+  );
+  return new Map(resolved.map((x) => [x.m, { from: !x.from || !seen.has(x.from), to: !x.to || !seen.has(x.to) }]));
 }
 
 async function listIssueActivitiesRaw(issueId: string): Promise<TrackIssueActivityWithAuthor[]> {
