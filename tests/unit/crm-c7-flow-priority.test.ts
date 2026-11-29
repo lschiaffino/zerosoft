@@ -10,6 +10,7 @@ import { createFlow, getRunWithSteps } from '@/lib/flow';
 import { runFlowNow } from '@/lib/flow-http';
 import type { FlowGraph } from '@/lib/flow-schema';
 import { addOption } from '@/lib/crm-property-options';
+import { getDb } from '@/lib/db';
 import { makeUser } from './helpers';
 
 vi.mock('@/lib/session', () => ({ getCurrentUser: async () => null }));
@@ -64,7 +65,37 @@ describe('Flow: actualizar un deal con la prioridad vacía', () => {
       { key: 'name', value: 'Acme renewal' },
     ]);
     expect(mixed.status).toBe('success');
-    expect(mixed.output).toMatchObject({ changed: ['name'], record: { priority: 'high', name: 'Acme renewal' } });
+    expect(mixed.output).toMatchObject({ changed: ['name'], unchanged: ['priority'], record: { priority: 'high', name: 'Acme renewal' } });
+
+    // El paso que solo traía la prioridad vacía no tocó el deal: sin historial de prioridad.
+    const events = (await getDb()
+      .prepare("SELECT COUNT(*) AS n FROM crm_property_events WHERE user_id = ? AND entity_id = ? AND field = 'priority'")
+      .get(ws, deal.id)) as { n: number };
+    expect(Number(events.n)).toBe(0);
+  });
+
+  it('con un cambio de etapa en el mismo paso, la etapa se mueve y la prioridad queda', async () => {
+    const owner = await makeUser('c7-flow-prio-stage');
+    const ws = owner.id;
+    const p = await createPipeline(ws, 'Sales');
+    const intro = (await createStage(ws, p.id, { name: 'Intro' }))!;
+    await createStage(ws, p.id, { name: 'Demo' });
+    const res = await createDeal(ws, { pipelineId: p.id, stageId: intro.id, name: 'Acme', priority: 'high' });
+    if (!res.ok) throw new Error(res.reason);
+    const flow = await createFlow(ws, ws, {
+      name: 'prio stage',
+      graph: {
+        nodes: [
+          node('t', 'trigger.manual', { sample: JSON.stringify({ deal: res.deal.id }) }),
+          node('d', 'app.crm_update', { entity: 'deal', recordId: '{{trigger.deal}}', fields: [{ key: 'priority', value: '{{trigger.nope}}' }], stage: 'Demo' }),
+        ],
+        edges: [{ id: 't-d', source: 't', target: 'd', sourceHandle: null }],
+      },
+    });
+    if (!flow.ok) throw new Error(flow.error);
+    const run = await runFlowNow(ws, flow.flow.id, undefined);
+    const out = (run.ok ? run.run : null)?.steps.find((s) => s.nodeId === 'd')?.output;
+    expect(out).toMatchObject({ changed: ['stage'], unchanged: ['priority'], stage: 'Demo', record: { priority: 'high' } });
   });
 
   it('con un valor se guarda por clave o nombre, también una propia', async () => {
@@ -85,5 +116,13 @@ describe('Flow: actualizar un deal con la prioridad vacía', () => {
     const deal = await dealWith(ws, 'high');
     const updated = await updateDeal(ws, deal.id, { priority: '', name: 'Kept' });
     expect(updated).toMatchObject({ priority: 'high', name: 'Kept' });
+    // Solo espacios (una automatización con el campo en blanco): igual, sin fallar.
+    expect(await updateDeal(ws, deal.id, { priority: '   ' })).toMatchObject({ priority: 'high' });
+
+    // Al crear, una vacía toma la de siempre.
+    const p = await createPipeline(ws, 'Other');
+    const stage = (await createStage(ws, p.id, { name: 'Intro' }))!;
+    const created = await createDeal(ws, { pipelineId: p.id, stageId: stage.id, name: 'Blank prio', priority: '  ' });
+    expect(created.ok && created.deal.priority).toBe('medium');
   });
 });

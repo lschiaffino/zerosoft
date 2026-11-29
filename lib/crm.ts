@@ -2104,9 +2104,11 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
   await assertUniqueCustom(userId, 'deals', null, data.custom, {}, db);
   // Deal type y prioridad: una opción activa del workspace ('' deja el tipo sin elegir).
   const dealOptionSets = await listOptionSets(userId, db);
-  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority, source: data.source }, null, db, dealOptionSets);
+  // Una prioridad vacía cuenta como sin prioridad: un deal siempre tiene una.
+  const askedPriority = data.priority?.trim() ? data.priority : undefined;
+  await assertOptionValues(userId, { dealType: data.dealType, priority: askedPriority, source: data.source }, null, db, dealOptionSets);
   // Sin prioridad: la de siempre (medium) si sigue activa; si no, la primera activa.
-  const priority = data.priority ?? defaultOptionValue(dealOptionSets.priority, 'priority');
+  const priority = askedPriority ?? defaultOptionValue(dealOptionSets.priority, 'priority');
   const contactIds = await ownedContactIds(userId, data.contactIds ?? [], db);
   const currency = (data.currency || (await getCrmSettings(userId, db)).baseCurrency).toUpperCase();
   const id = crypto.randomUUID();
@@ -2196,12 +2198,12 @@ export async function updateDeal(
   await assertRefs(userId, { ownerId: data.ownerId, companyId: data.companyId }, db);
   for (const companyId of data.companyIds ?? []) await assertRefs(userId, { companyId }, db);
   await assertUniqueCustom(userId, 'deals', id, data.custom, parseCustom(existing.custom), db);
-  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority, source: data.source }, existing, db);
+  const patch: Record<string, unknown> = { ...data };
+  // Un deal siempre tiene prioridad: una vacía (de una automatización o un flujo) no la borra.
+  if (typeof patch.priority === 'string' && !patch.priority.trim()) delete patch.priority;
+  await assertOptionValues(userId, { dealType: data.dealType, priority: patch.priority as string | undefined, source: data.source }, existing, db);
   const setIds = data.contactIds ? await ownedContactIds(userId, data.contactIds, db) : undefined;
   const addIds = await ownedContactIds(userId, data.addContactIds ?? [], db);
-  const patch: Record<string, unknown> = { ...data };
-  // Un deal siempre tiene prioridad: una vacía (automatizaciones, flujos, syncs) no la borra.
-  if (typeof patch.priority === 'string' && !patch.priority.trim()) delete patch.priority;
   if (typeof patch.currency === 'string') patch.currency = patch.currency.toUpperCase();
   if (data.amountOverride !== undefined) patch.amountOverride = data.amountOverride ? 1 : 0;
   // Editar el amount a mano en un deal con line items lo fija (override).
