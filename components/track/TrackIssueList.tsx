@@ -574,11 +574,7 @@ export default function TrackIssueList({
       if (created) {
         pages.adjustTotal(1);
         // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
-        if (!isPendingIssue(created)) {
-          window.setTimeout(() => {
-            if (!revealIssue(created.id)) pushNotice(tx('created.offscreen', { id: created.identifier }));
-          }, 60);
-        }
+        if (!isPendingIssue(created)) revealIssue(created.id, () => pushNotice(tx('created.offscreen', { id: created.identifier })));
       }
       return created;
     });

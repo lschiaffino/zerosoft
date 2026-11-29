@@ -771,7 +771,7 @@
 }
 
 /* Issue recién creado: se marca un momento donde quedó (fila de la lista o tarjeta del tablero). */
-tr[data-issue-key].is-new {
+tr[data-issue-key].is-new > td {
   animation: track-new-row 1.6s ease-out;
 }
 
@@ -794,7 +794,7 @@ tr[data-issue-key].is-new {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-issue-key].is-new,
+  tr[data-issue-key].is-new > td,
   [data-issue-key].is-new:not(tr) {
     animation: none;
     outline: 2px solid var(--ink);
