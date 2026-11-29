@@ -2037,6 +2037,9 @@
       "unmark": "Unmark duplicate",
       "unmarked": "{id} is no longer a duplicate",
       "error": "Couldn't change the duplicate. Try again."
+    },
+    "created": {
+      "offscreen": "{id} created. This list's order puts it elsewhere; it may be off screen."
     }
   },
   "teamSettings": {
