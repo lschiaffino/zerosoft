@@ -5625,7 +5625,7 @@
   },
   "propertyLabels": {
     "title": "Nombres de propiedades",
-    "desc": "Ponele tus propios nombres a las propiedades de fábrica de contactos, empresas y deals, por ejemplo Etapa del cliente en lugar de Lifecycle stage. El nombre nuevo se ve en las fichas, las tablas, los filtros, los formularios y las tarjetas. Dejá un campo vacío para usar el nombre de siempre.",
+    "desc": "Ponele tus propios nombres a las propiedades de fábrica de contactos, empresas y deals, por ejemplo Etapa del cliente en lugar de Etapa del lifecycle. El nombre nuevo se ve en las fichas, las tablas, los filtros, los formularios y las tarjetas. Dejá un campo vacío para usar el nombre de siempre.",
     "entities": {
       "contacts": "Contactos",
       "companies": "Empresas",

@@ -500,7 +500,7 @@ function QuickCreateForm({
           />
           {fixedCompanyId && (
             <p className="qm-created" data-testid="quick-deal-company">
-              {t('contacts.form.company')}: <strong>{fixedCompanyName ?? '—'}</strong>
+              {t('deals.detail.company')}: <strong>{fixedCompanyName ?? '—'}</strong>
             </p>
           )}
           <div className="qm-row">

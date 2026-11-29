@@ -166,7 +166,7 @@ export default function ContactsTable({
     source: H('source', t('contacts.table.source')),
     score: H('score', t('scoring.column'), { asc: 'score_asc', desc: 'score', className: 'num' }),
     tags: H('tags', t('tags.column')),
-    owner: H('owner', t('filters.field.owner'), { asc: 'owner', desc: 'owner_desc' }),
+    owner: H('owner', t('contacts.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     created: H('created', t('contacts.table.created'), { asc: 'oldest', desc: 'newest', className: 'num cell-date' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),

@@ -702,7 +702,7 @@ export default function ReportsView({
           param="priority"
         />
         <FilterSelect
-          label={t('contacts.form.owner')}
+          label={t('filters.field.owner')}
           value={filters.ownerId ?? ''}
           options={owners.map((o) => ({ value: o.id, label: o.name ?? o.email }))}
           param="owner"
@@ -754,7 +754,7 @@ export default function ReportsView({
               <table className="table owner-table">
                 <thead>
                   <tr>
-                    <th>{t('contacts.form.owner')}</th>
+                    <th>{t('filters.field.owner')}</th>
                     <th className="th-num">{t('contacts.title')}</th>
                     <th className="th-num">{t('deals.title')}</th>
                     <th className="th-num">{t('reports.kpi.wonAmount')}</th>
@@ -1124,7 +1124,7 @@ export default function ReportsView({
             <table className="table performance-table">
               <thead>
                 <tr>
-                  <th>{t('contacts.form.owner')}</th>
+                  <th>{t('filters.field.owner')}</th>
                   <th className="th-num">{t('reports.contacts')}</th>
                   <th className="th-num">{t('reports.deals')}</th>
                   <th className="th-num">{t('reports.wonDeals')}</th>
@@ -1163,7 +1163,7 @@ export default function ReportsView({
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>{t('contacts.form.owner')}</th>
+                  <th>{t('filters.field.owner')}</th>
                   <th className="th-num">{t('reports.completedActivities')}</th>
                 </tr>
               </thead>

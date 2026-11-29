@@ -37,7 +37,9 @@ test('renombrar una propiedad de fábrica: ficha y tabla con el nombre nuevo, va
 
     await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'networkidle' });
     const row = page.getByTestId('label-contacts-lifecycleStage');
-    await expect(row).toContainText('Lifecycle stage');
+    // El nombre de siempre, leído de la fila (no del texto de la UI).
+    const fallback = ((await row.locator('.prop-labels-default').textContent()) ?? '').trim();
+    expect(fallback.length).toBeGreaterThan(0);
     const input = row.locator('input');
     const saved = page.waitForResponse((r) => r.url().endsWith('/api/crm/property-labels') && r.request().method() === 'POST');
     await input.fill('Customer stage');
@@ -63,7 +65,9 @@ test('renombrar una propiedad de fábrica: ficha y tabla con el nombre nuevo, va
     // Vacío: vuelve al nombre de siempre.
     await ok(ctx.request.post('/api/crm/property-labels', { data: { entity: 'contacts', property: 'lifecycleStage', label: '' } }));
     await page.goto(`/en/app/crm/contacts/${contact.id}?tab=properties`, { waitUntil: 'networkidle' });
-    await expect(page.locator('[data-prop="lifecycleStage"] .prop-label')).toHaveText('Lifecycle stage');
+    await expect(page.locator('[data-prop="lifecycleStage"] .prop-label')).toHaveText(fallback);
+    await page.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
+    await expect(page.locator('th[data-col="lifecycle"]')).not.toContainText('Customer stage');
   } finally {
     await ctx.close();
   }

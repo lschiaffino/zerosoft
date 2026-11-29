@@ -4,6 +4,7 @@
  * Las páginas del CRM los aplican con crmTranslations (servidor) y el layout
  * del CRM con los mensajes del cliente. Server-only.
  */
+import { cache } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { getDb, type Db } from './db';
 import {
@@ -33,9 +34,12 @@ export async function listPropertyLabels(ws: string, db: Db = getDb()): Promise<
   return rows.filter((r) => isLabelEntity(r.entity) && isLabelProperty(r.entity, r.property) && r.label) as PropertyLabel[];
 }
 
+/** Una lectura por pedido aunque la pidan el layout y la página. */
+const cachedOverrides = cache(async (ws: string) => labelOverrides(await listPropertyLabels(ws)));
+
 /** Clave de traducción → nombre propio del workspace. */
-export async function propertyLabelOverrides(ws: string, db: Db = getDb()): Promise<Record<string, string>> {
-  return labelOverrides(await listPropertyLabels(ws, db));
+export async function propertyLabelOverrides(ws: string, db?: Db): Promise<Record<string, string>> {
+  return db ? labelOverrides(await listPropertyLabels(ws, db)) : cachedOverrides(ws);
 }
 
 /** Cambia el nombre de una propiedad; vacío vuelve al de siempre. */

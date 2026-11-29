@@ -7,8 +7,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import en from '@/messages/en/crm.json';
+import es from '@/messages/es/crm.json';
+import pt from '@/messages/pt/crm.json';
 import {
   applyMessageOverrides,
+  LABEL_ENTITIES,
+  LABEL_PROPERTIES,
   cleanPropertyLabel,
   labelOverrides,
   listPropertyLabels,
@@ -72,9 +77,31 @@ describe('nombres de propiedades: puros', () => {
     expect(out.other).toBe(messages.other);
   });
 
-  it('limpia el nombre: invisibles, espacios y largo', () => {
-    expect(cleanPropertyLabel('  Customer​   stage ')).toBe('Customer stage');
+  it('limpia el nombre: invisibles, control, llaves y etiquetas, espacios, largo sin partir emojis', () => {
+    expect(cleanPropertyLabel('  Customer\u200b   stage ')).toBe('Customer stage');
     expect(cleanPropertyLabel('x'.repeat(80))).toHaveLength(60);
+    expect(cleanPropertyLabel('Stage {x} <b>')).toBe('Stage x b');
+    expect(cleanPropertyLabel('\u0007\u200b ')).toBe('');
+    expect(cleanPropertyLabel('...')).toBe('');
+    expect(Array.from(cleanPropertyLabel(`${'a'.repeat(59)}\u{1F600}\u{1F600}`))).toHaveLength(60);
+  });
+
+  it('cada clave que nombra una propiedad existe como texto en en, es y pt', () => {
+    for (const messages of [en, es, pt]) {
+      for (const entity of LABEL_ENTITIES) {
+        for (const keys of Object.values(LABEL_PROPERTIES[entity])) {
+          for (const key of keys) {
+            const value = key.split('.').reduce<unknown>((n, p) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[p] : undefined), messages);
+            expect(typeof value, key).toBe('string');
+          }
+        }
+      }
+    }
+  });
+
+  it('en el cliente un apóstrofo va doble (ICU), en el servidor tal cual', () => {
+    const out = applyMessageOverrides({ crm: { deals: { form: { owner: 'Owner' } } } }, { 'deals.form.owner': "Rock'n owner" }, 'crm');
+    expect(out.crm.deals.form.owner).toBe("Rock''n owner");
   });
 });
 
@@ -104,6 +131,7 @@ describe('nombres de propiedades: acceso a /api/crm/property-labels', () => {
     expect(((await res.json()) as { labels: unknown[] }).labels).toEqual([{ entity: 'deals', property: 'priority', label: 'Urgency' }]);
     expect((await route.POST(post({ entity: 'deals', property: 'nope', label: 'X' }))).status).toBe(404);
     expect((await route.POST(post({ entity: 'leads', property: 'source', label: 'X' }))).status).toBe(400);
+    expect((await route.POST(post({ entity: 'deals', property: 'priority', label: 'x'.repeat(200) }))).status).toBe(400);
 
     session.user = asMember(w.owner, w.member);
     const read = (await (await route.GET()).json()) as { labels: Array<{ label: string }> };

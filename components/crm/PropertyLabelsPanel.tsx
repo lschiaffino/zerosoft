@@ -25,19 +25,20 @@ export function PropertyLabelsPanel({
   const t = useTranslations('crm');
   const router = useRouter();
   const [labels, setLabels] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  // La fila que se está guardando: las demás siguen editables (Tab a la siguiente no pierde el foco).
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const current = (entity: LabelEntity, property: string) => labels.find((l) => l.entity === entity && l.property === property)?.label ?? '';
 
   async function save(entity: LabelEntity, property: string, label: string): Promise<boolean> {
-    setBusy(true);
+    setBusy(`${entity}.${property}`);
     setError(null);
     const res = await fetch('/api/crm/property-labels', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ entity, property, label }),
     }).catch(() => null);
-    setBusy(false);
+    setBusy(null);
     const data = (await res?.json().catch(() => null)) as { labels?: PropertyLabel[] } | null;
     if (!res?.ok || !data?.labels) {
       setError(t('errors.generic'));
@@ -70,7 +71,7 @@ export function PropertyLabelsPanel({
                     placeholder={fallback}
                     aria-label={t('propertyLabels.nameOf', { name: fallback })}
                     maxLength={MAX_PROPERTY_LABEL}
-                    disabled={!canEdit || busy}
+                    disabled={!canEdit || busy === `${entity}.${property}`}
                     onBlur={(e) => {
                       const input = e.target;
                       const v = input.value.trim();
@@ -81,7 +82,7 @@ export function PropertyLabelsPanel({
                     }}
                     onKeyDown={(e) => {
                       const el = e.target as HTMLInputElement;
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         el.blur();
                       }

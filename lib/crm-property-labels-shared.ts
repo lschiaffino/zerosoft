@@ -25,22 +25,22 @@ export const LABEL_PROPERTIES: Record<LabelEntity, Record<string, readonly strin
     city: ['contacts.form.city'],
     country: ['contacts.form.country'],
     lifecycleStage: ['contacts.form.lifecycle', 'contacts.table.lifecycle'],
-    leadStatus: ['contacts.form.leadStatus', 'contacts.table.leadStatus'],
-    source: ['contacts.form.source', 'contacts.table.source'],
+    leadStatus: ['contacts.form.leadStatus', 'contacts.table.leadStatus', 'contacts.filterLeadStatus'],
+    source: ['contacts.form.source', 'contacts.table.source', 'contacts.filterSource'],
     companyId: ['contacts.form.company', 'contacts.table.company'],
-    ownerId: ['contacts.form.owner'],
+    ownerId: ['contacts.form.owner', 'listBar.contactOwner'],
   },
   companies: {
     name: ['companies.form.name', 'companies.table.name'],
     domain: ['companies.form.domain', 'companies.table.domain'],
-    industry: ['companies.form.industry', 'companies.table.industry'],
+    industry: ['companies.form.industry', 'companies.table.industry', 'companies.filterIndustry'],
     employees: ['companies.form.employees', 'companies.table.employees'],
     phone: ['companies.form.phone', 'companies.table.phone'],
     website: ['companies.form.website'],
     city: ['companies.form.city'],
     country: ['companies.form.country'],
     lifecycleStage: ['companies.form.lifecycle', 'companies.table.lifecycle'],
-    ownerId: ['companies.form.owner'],
+    ownerId: ['companies.form.owner', 'listBar.companyOwner'],
   },
   deals: {
     name: ['deals.form.name', 'deals.table.name'],
@@ -49,12 +49,12 @@ export const LABEL_PROPERTIES: Record<LabelEntity, Record<string, readonly strin
     closeDate: ['deals.form.closeDate', 'deals.table.closeDate'],
     stageId: ['deals.form.stage', 'deals.table.stage'],
     priority: ['deals.form.priority', 'deals.table.priority'],
-    source: ['deals.form.source', 'deals.table.source'],
+    source: ['deals.form.source', 'deals.table.source', 'deals.filterSource'],
     dealType: ['deals.form.dealType'],
     nextStep: ['deals.form.nextStep'],
     description: ['deals.form.description'],
     wonReason: ['deals.form.wonReason'],
-    ownerId: ['deals.form.owner'],
+    ownerId: ['deals.form.owner', 'deals.filterOwner'],
   },
 };
 
@@ -82,13 +82,20 @@ export function labelOverrides(labels: readonly PropertyLabel[]): Record<string,
   return out;
 }
 
-/** Un nombre propio limpio: sin caracteres invisibles ni espacios de más, hasta MAX_PROPERTY_LABEL. */
+/**
+ * Un nombre propio limpio: sin caracteres de control ni invisibles, sin llaves
+ * ni signos de etiqueta (los textos del cliente pasan por ICU), sin espacios de
+ * más y hasta MAX_PROPERTY_LABEL caracteres (sin partir un emoji). '' si no
+ * queda ninguna letra ni número.
+ */
 export function cleanPropertyLabel(label: string): string {
-  return label
-    .replace(/\p{Cf}/gu, '')
+  const clean = label
+    .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    .replace(/[{}<>]/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_PROPERTY_LABEL);
+    .trim();
+  const cut = Array.from(clean).slice(0, MAX_PROPERTY_LABEL).join('').trim();
+  return /[\p{L}\p{N}]/u.test(cut) ? cut : '';
 }
 
 /**
@@ -119,6 +126,7 @@ export function applyMessageOverrides<M extends Record<string, unknown>>(message
     return { ...tree, [head]: set(node as Record<string, unknown>, rest, value) };
   };
   let out: Record<string, unknown> = messages;
-  for (const [key, value] of Object.entries(overrides)) out = set(out, (prefix ? `${prefix}.${key}` : key).split('.'), value);
+  // En el cliente el texto pasa por ICU: un apóstrofo va doble para que se lea tal cual.
+  for (const [key, value] of Object.entries(overrides)) out = set(out, (prefix ? `${prefix}.${key}` : key).split('.'), value.replace(/'/g, "''"));
   return out as M;
 }

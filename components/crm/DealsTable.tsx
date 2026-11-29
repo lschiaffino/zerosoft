@@ -162,7 +162,7 @@ export default function DealsTable({
     contacts: H('contacts', t('deals.table.contacts'), { className: 'num' }),
     company: H('company', t('deals.detail.company')),
     tags: H('tags', t('tags.column')),
-    owner: H('owner', t('filters.field.owner'), { asc: 'owner', desc: 'owner_desc' }),
+    owner: H('owner', t('deals.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     created: H('created', t('deals.table.created'), { asc: 'oldest', desc: 'newest', className: 'num cell-date' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
