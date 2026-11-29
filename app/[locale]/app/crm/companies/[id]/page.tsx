@@ -595,6 +595,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
 
       <RecordCard id="company.parent" label={t('companies.detail.parent')} addLabel={parent || parentHidden || allCompanies.length === 0 ? undefined : t('record.cards.add')}>
         <AssociationPanel
+          searchType={parent || parentHidden ? undefined : 'company'}
+          exclude={[company.id, ...children.map((c) => c.id)]}
           records={parent ? [{ id: parent.id, name: parent.name, href: `/app/crm/companies/${parent.id}` }] : []}
           options={parent || parentHidden ? [] : allCompanies.map((c) => ({ id: c.id, value: c.name }))}
           onAssociate={setCompanyParent.bind(null, company.id)}

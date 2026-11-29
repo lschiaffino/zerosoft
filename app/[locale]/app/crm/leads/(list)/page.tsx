@@ -214,7 +214,7 @@ export default async function LeadsPage(props: {
                     </td>
                     <td className="muted hide-sm" data-label={t('leads.columns.contact')}>
                       {l.contact_id ? (
-                        <Link href={`/app/crm/contacts/${l.contact_id}`}>{l.contact_name ?? l.contact_email}</Link>
+                        <Link href={`/app/crm/contacts/${l.contact_id}`} className="lead-ref">{l.contact_name ?? l.contact_email}</Link>
                       ) : l.contact_private ? (
                         <PrivateRecord label={t('common.privateRecord')} />
                       ) : (
@@ -223,7 +223,7 @@ export default async function LeadsPage(props: {
                     </td>
                     <td className="muted hide-sm" data-label={t('leads.columns.company')}>
                       {l.company_id ? (
-                        <Link href={`/app/crm/companies/${l.company_id}`}>{l.company_name}</Link>
+                        <Link href={`/app/crm/companies/${l.company_id}`} className="lead-ref">{l.company_name}</Link>
                       ) : l.company_private ? (
                         <PrivateRecord label={t('common.privateRecord')} />
                       ) : (

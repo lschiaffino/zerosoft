@@ -1520,6 +1520,7 @@
         "reengagement": "reminders",
         "digest": "the weekly summary",
         "dailyBrief": "the daily brief email",
+        "crmDashboard": "the scheduled emails of this dashboard",
         "trackUpdates": "the Track updates summary email"
       }
     }

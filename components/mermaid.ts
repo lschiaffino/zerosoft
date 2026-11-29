@@ -107,10 +107,14 @@ export function useDiagramTheme(): DiagramTheme {
   return theme;
 }
 
-/** El iframe con sandbox que dibuja (uno por página), listo para recibir. */
-let sandbox: Promise<HTMLIFrameElement | null> | null = null;
-/** El iframe actual y quien escucha sus mensajes (para sacarlo cuando se descarta). */
-let current: { frame: HTMLIFrameElement; listener: (e: MessageEvent) => void } | null = null;
+/** El iframe con sandbox que dibuja (uno por página) y el canal que abrió para hablar con esta página. */
+interface Sandbox {
+  frame: HTMLIFrameElement;
+  port: MessagePort;
+}
+let sandbox: Promise<Sandbox | null> | null = null;
+/** El iframe actual, su canal (cuando avisa que está listo) y quien espera ese aviso. */
+let current: { frame: HTMLIFrameElement; port: MessagePort | null; listener: (e: MessageEvent) => void } | null = null;
 const pending = new Map<string, (r: { svg: string | null; error: string | null }) => void>();
 
 /**
@@ -120,6 +124,7 @@ const pending = new Map<string, (r: { svg: string | null; error: string | null }
 function dropSandbox(frame: HTMLIFrameElement) {
   if (current?.frame !== frame) return;
   window.removeEventListener('message', current.listener);
+  current.port?.close();
   current = null;
   sandbox = null;
   frame.remove();
@@ -129,11 +134,16 @@ function dropSandbox(frame: HTMLIFrameElement) {
   }
 }
 
-function sandboxFrame(): Promise<HTMLIFrameElement | null> {
+/**
+ * Los textos y los SVG van solo por un MessageChannel que abre el iframe y le pasa a esta página al cargar (con el
+ * origen del sitio como destino): nada se manda a "cualquier ventana", y si el iframe llegara a cargar otra página,
+ * esa no tiene el canal.
+ */
+function sandboxFrame(): Promise<Sandbox | null> {
   if (sandbox) return sandbox;
   sandbox = new Promise((resolve) => {
     const frame = document.createElement('iframe');
-    // Si el iframe navegara a otra página (no debería: no hay cómo desde un diagrama), deja de recibir textos.
+    // Si el iframe navegara a otra página (no debería: no hay cómo desde un diagrama), se descarta.
     let loads = 0;
     frame.addEventListener('load', () => {
       if (++loads > 1) dropSandbox(frame);
@@ -142,25 +152,34 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
     frame.setAttribute('aria-hidden', 'true');
     frame.setAttribute('tabindex', '-1');
     frame.title = 'Diagram renderer';
-    frame.src = '/sandbox/mermaid.html';
+    // Un número al azar en el fragmento: el iframe lo devuelve al avisar que está listo. Una página que haya hecho
+    // navegar al iframe (por ejemplo, desde afuera, si esta página quedó dentro de otra) no lo conoce.
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    frame.src = `/sandbox/mermaid.html#${nonce}`;
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0;visibility:hidden;pointer-events:none;';
     const timer = window.setTimeout(() => {
       dropSandbox(frame);
       resolve(null);
     }, SANDBOX_TIMEOUT_MS);
     const listener = (e: MessageEvent) => {
-      // Solo lo que manda nuestro iframe (su origen es opaco: se reconoce por la ventana).
-      if (e.source !== frame.contentWindow) return;
-      const d = e.data as { type?: string; id?: string; svg?: string | null; error?: string | null } | null;
-      if (d?.type === 'zs-mermaid-ready') {
-        window.clearTimeout(timer);
-        resolve(frame);
-      } else if (d?.type === 'zs-mermaid-result' && typeof d.id === 'string') {
+      // Solo el primer aviso de nuestro iframe (su origen es opaco: se reconoce por la ventana), con su número y su
+      // canal.
+      if (e.source !== frame.contentWindow || e.origin !== 'null') return;
+      const port = e.ports[0];
+      const d = e.data as { type?: string; nonce?: string } | null;
+      if (d?.type !== 'zs-mermaid-ready' || d.nonce !== nonce || !port || current?.frame !== frame || current.port) return;
+      window.clearTimeout(timer);
+      window.removeEventListener('message', listener);
+      current.port = port;
+      port.onmessage = (m: MessageEvent) => {
+        const d = m.data as { type?: string; id?: string; svg?: string | null; error?: string | null } | null;
+        if (d?.type !== 'zs-mermaid-result' || typeof d.id !== 'string') return;
         pending.get(d.id)?.({ svg: typeof d.svg === 'string' ? d.svg : null, error: typeof d.error === 'string' ? d.error : null });
         pending.delete(d.id);
-      }
+      };
+      resolve({ frame, port });
     };
-    current = { frame, listener };
+    current = { frame, port: null, listener };
     window.addEventListener('message', listener);
     document.body.appendChild(frame);
   });
@@ -169,10 +188,12 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
 
 /** El SVG del diagrama, dibujado en el iframe; o por qué no. */
 async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: MermaidError }> {
-  const frame = await sandboxFrame();
-  if (!frame?.contentWindow) {
-    // Sin ventana (lo sacaron de la página): el próximo diagrama arma otro.
-    if (frame) dropSandbox(frame);
+  const box = await sandboxFrame();
+  if (!box) return { error: 'unavailable' };
+  const { frame, port } = box;
+  if (!frame.isConnected) {
+    // Lo sacaron de la página: el próximo diagrama arma otro.
+    dropSandbox(frame);
     return { error: 'unavailable' };
   }
   const id = `zs-mermaid-${++seq}`;
@@ -187,10 +208,7 @@ async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string
       window.clearTimeout(timer);
       resolve(r);
     });
-    frame.contentWindow!.postMessage(
-      { type: 'zs-mermaid-render', id, text, theme: dark ? 'dark' : 'light', types: [...MERMAID_TYPES], secure: SECURE_KEYS },
-      '*',
-    );
+    port.postMessage({ type: 'zs-mermaid-render', id, text, theme: dark ? 'dark' : 'light', types: [...MERMAID_TYPES], secure: SECURE_KEYS });
   });
   if (reply.svg) return { svg: reply.svg };
   // Mermaid no cargó en ese iframe (sin conexión): el próximo diagrama prueba con otro.

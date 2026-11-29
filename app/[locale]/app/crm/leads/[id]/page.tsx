@@ -280,6 +280,7 @@ export default async function LeadPage(props: {
           <section className="record-block">
             <AssociationPanel
               title={t('leads.summaryContact')}
+              searchType={lead.contact_id || lead.contact_private ? undefined : 'contact'}
               records={
                 lead.contact_id
                   ? [{ id: lead.contact_id, name: lead.contact_name ?? lead.contact_email ?? '', href: `/app/crm/contacts/${lead.contact_id}`, meta: lead.contact_email ?? undefined }]
@@ -295,6 +296,7 @@ export default async function LeadPage(props: {
           <section className="record-block">
             <AssociationPanel
               title={t('leads.summaryCompany')}
+              searchType={lead.company_id || lead.company_private ? undefined : 'company'}
               records={lead.company_id ? [{ id: lead.company_id, name: lead.company_name ?? '', href: `/app/crm/companies/${lead.company_id}` }] : []}
               options={lead.company_id || lead.company_private ? [] : companies.map((c) => ({ id: c.id, value: c.name }))}
               onAssociate={setLeadCompany.bind(null, lead.id)}

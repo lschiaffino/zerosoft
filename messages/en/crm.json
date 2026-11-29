@@ -5167,7 +5167,8 @@
       "clone": "Clone",
       "share": "Manage access",
       "setDefault": "Set as default",
-      "delete": "Delete dashboard"
+      "delete": "Delete dashboard",
+      "email": "Email this dashboard"
     },
     "addReport": "Add report",
     "create": {
@@ -5445,6 +5446,50 @@
       "noDashTitle": "No dashboards to show",
       "noDashBody": "Create a dashboard, or start from the Sales template with 12 ready-made reports.",
       "noData": "There's no CRM data in this period yet. Reports fill in as your team adds deals, contacts and activities."
+    },
+    "email": {
+      "title": "Email this dashboard",
+      "scheduled": "Scheduled emails",
+      "none": "No scheduled emails yet.",
+      "new": "New scheduled email",
+      "frequency": "Frequency",
+      "freq": {
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly"
+      },
+      "weekday": "Day of the week",
+      "monthday": "Day of the month",
+      "hour": "Time",
+      "recipients": "Recipients",
+      "recipientsHint": "Only people who can see this dashboard. Each one gets the numbers they can see.",
+      "onlyYou": "You can view this dashboard, so you can schedule it only for yourself.",
+      "noRecipients": "Nobody else can see this dashboard yet. Share it first.",
+      "note": "Note (optional)",
+      "notePh": "Shown at the top of the email",
+      "create": "Schedule",
+      "close": "Close",
+      "stop": "Stop",
+      "stopFor": "Stop {when}",
+      "when": {
+        "daily": "Daily at {time}",
+        "weekly": "Every {day} at {time}",
+        "monthly": "Day {day} of every month at {time}"
+      },
+      "next": "Next: {when}",
+      "last": "Last sent: {when}",
+      "paused": "Not sent last time: the person who scheduled it can no longer see this dashboard.",
+      "to": "To: {names}",
+      "tz": "Times in {tz}.",
+      "created": "Email scheduled",
+      "stopped": "Scheduled email stopped",
+      "loading": "Loading scheduled emails",
+      "loadError": "Couldn’t load the scheduled emails. Try again.",
+      "errors": {
+        "recipient_not_allowed": "One of the recipients can no longer see this dashboard.",
+        "too_many": "This dashboard already has 10 scheduled emails.",
+        "generic": "Couldn’t save. Try again."
+      }
     }
   },
   "layouts": {
