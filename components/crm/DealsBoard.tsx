@@ -193,7 +193,7 @@ export default function DealsBoard({
   useEffect(() => () => {
     if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
   }, []);
-  useCrmLive({ list: 'deals', ids: dealIds, pipelineId }, refreshWhenIdle);
+  useCrmLive({ list: 'deals', ids: dealIds, pipelineId }, refreshWhenIdle, { refresh: refreshWhenIdle });
 
   useEffect(() => {
     if (!moveMenuFor) return;

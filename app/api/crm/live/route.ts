@@ -47,14 +47,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ sig: labels, labels });
   }
   const scope = await sessionScope(user);
+  // Sin la firma de nombres (falló su lectura), la de los datos sigue llegando.
+  const labelsSig = settingsSignature(viewer.workspaceId).catch(() => undefined);
   if ('record' in body) {
-    const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), settingsSignature(viewer.workspaceId)]);
+    const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), labelsSig]);
     if (sig === null) return notFound();
     return NextResponse.json({ sig, labels });
   }
-  const [sig, labels] = await Promise.all([
-    listSignature(viewer, scope, body.list, { ids: body.ids, pipelineId: body.pipelineId }),
-    settingsSignature(viewer.workspaceId),
-  ]);
+  const [sig, labels] = await Promise.all([listSignature(viewer, scope, body.list, { ids: body.ids, pipelineId: body.pipelineId }), labelsSig]);
   return NextResponse.json({ sig, labels });
 }

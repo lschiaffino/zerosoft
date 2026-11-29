@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useRouter } from '@/i18n/navigation';
-import { labelsChanged, liveShared as shared } from './crmLiveShared';
+import { labelsChanged, liveActions, liveShared as shared, nextLiveRequest } from './crmLiveShared';
 
 /** Cada cuánto se sondea con la pestaña visible (como Track: sin websockets en el stack). */
 export const CRM_LIVE_INTERVAL_MS = 5000;
@@ -27,27 +27,43 @@ export type CrmLiveTarget =
  *
  * Cada respuesta trae también `labels`, la firma de los nombres propios de las
  * propiedades y de sus opciones (Ajustes › Datos). Si cambió, se recarga el
- * layout del CRM (router.refresh) para que la página tome los nombres nuevos,
- * también en las vistas que pasan su propio `onChange`.
+ * layout del CRM para que la página tome los nombres nuevos, también en las
+ * vistas que pasan su propio `onChange`: con `opts.refresh` (por defecto
+ * router.refresh), así un board espera a que termine un arrastre.
  *
  * `{ settings: true }` (el layout del CRM) sondea solo eso, cada
  * CRM_SETTINGS_INTERVAL_MS y solo cuando la página no tiene una tabla o una
  * ficha en vivo, que ya lo traen.
  */
-export function useCrmLive(target: CrmLiveTarget | null, onChange?: () => void, opts: { enabled?: boolean; onGone?: () => void } = {}): void {
+export function useCrmLive(
+  target: CrmLiveTarget | null,
+  onChange?: () => void,
+  opts: { enabled?: boolean; onGone?: () => void; refresh?: () => void } = {},
+): void {
   const router = useRouter();
-  const routerRef = useRef(router);
-  routerRef.current = router;
   const enabled = opts.enabled ?? true;
   const settingsOnly = !!target && 'settings' in target;
   const onChangeRef = useRef<() => void>(() => router.refresh());
   onChangeRef.current = onChange ?? (() => router.refresh());
-  const ownChangeRef = useRef(!!onChange);
-  ownChangeRef.current = !!onChange;
+  const refreshRef = useRef<() => void>(() => router.refresh());
+  refreshRef.current = opts.refresh ?? (() => router.refresh());
+  // La recarga por nombres ya es la de la vista: sin onChange propio, o el mismo que opts.refresh.
+  const refreshIsChangeRef = useRef(true);
+  refreshIsChangeRef.current = !onChange || onChange === opts.refresh;
   const onGoneRef = useRef(opts.onGone);
   onGoneRef.current = opts.onGone;
   // Más de 500 filas (un board grande): se firman las primeras y el resto cuenta por cantidad (lib/crm-live.ts).
   const key = target ? JSON.stringify('list' in target && target.ids ? { ...target, ids: target.ids.slice(0, 500) } : target) : '';
+
+  // Una tabla o ficha en la página, sondeando o pausada (board en medio de un arrastre): el sondeo de
+  // solo ajustes espera; cuando vuelve, su primera respuesta trae los nombres.
+  useEffect(() => {
+    if (!key || settingsOnly) return;
+    shared.active += 1;
+    return () => {
+      shared.active -= 1;
+    };
+  }, [key, settingsOnly]);
 
   useEffect(() => {
     if (!key || !enabled) return;
@@ -55,12 +71,12 @@ export function useCrmLive(target: CrmLiveTarget | null, onChange?: () => void, 
     let alive = true;
     let busy = false;
     let timer = 0;
-    if (!settingsOnly) shared.active += 1;
     const tick = async () => {
       // Sin red no se sondea (y el modo offline nunca lo encola: lib/offline-queue.ts NEVER_QUEUE).
       if (!alive || busy || document.visibilityState !== 'visible' || !navigator.onLine) return;
       if (settingsOnly && shared.active > 0) return;
       busy = true;
+      const request = nextLiveRequest();
       try {
         const res = await fetch('/api/crm/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: key });
         if (!alive) return;
@@ -73,12 +89,12 @@ export function useCrmLive(target: CrmLiveTarget | null, onChange?: () => void, 
         if (!res.ok) return;
         const data = (await res.json()) as { sig?: string; labels?: string };
         if (!alive) return;
-        const renamed = labelsChanged(data.labels);
-        if (renamed) routerRef.current.refresh();
-        if (settingsOnly || !data.sig) return;
-        // Sin onChange propio, la recarga por los nombres ya trae todo de nuevo.
-        if (last !== null && data.sig !== last && !(renamed && !ownChangeRef.current)) onChangeRef.current();
-        last = data.sig;
+        const renamed = labelsChanged(data.labels, request);
+        const sig = settingsOnly ? undefined : data.sig;
+        const act = liveActions({ renamed, dataChanged: !!sig && last !== null && sig !== last, refreshIsChange: refreshIsChangeRef.current });
+        if (act.refresh) refreshRef.current();
+        if (act.change) onChangeRef.current();
+        if (sig) last = sig;
       } catch {
         // Sin red: se reintenta en la próxima vuelta.
       } finally {
@@ -92,7 +108,6 @@ export function useCrmLive(target: CrmLiveTarget | null, onChange?: () => void, 
     window.addEventListener('focus', onVisible);
     return () => {
       alive = false;
-      if (!settingsOnly) shared.active -= 1;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);

@@ -15,7 +15,7 @@ import { MEMBER_SUBJECT, setFieldPermissions } from '@/lib/crm-field-perms';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { setPropertyLabel } from '@/lib/crm-property-labels';
 import { addOption, updateOption } from '@/lib/crm-property-options';
-import { labelsChanged } from '@/components/crm/crmLiveShared';
+import { labelsChanged, liveActions, liveShared, nextLiveRequest, seedLabels } from '@/components/crm/crmLiveShared';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -56,11 +56,14 @@ describe('nombres en vivo: /api/crm/live', () => {
     expect((await live({ list: 'contacts', ids: [contact.id] })).labels).toBe(base.labels);
     expect((await live({ record: { kind: 'contact', id: contact.id } })).labels).toBe(base.labels);
 
+    const listBefore = (await live({ list: 'contacts', ids: [contact.id] })).sig;
     await setPropertyLabel(ws, 'contacts', 'lifecycleStage', 'Customer stage');
     const renamed = (await live({ settings: true })).labels;
     expect(renamed).not.toBe(base.labels);
-    expect((await live({ list: 'contacts', ids: [contact.id] })).labels).toBe(renamed);
+    const listAfter = await live({ list: 'contacts', ids: [contact.id] });
+    expect(listAfter.labels).toBe(renamed);
     // Renombrar la propiedad no cambia la firma de la tabla (los datos son los mismos).
+    expect(listAfter.sig).toBe(listBefore);
     await setPropertyLabel(ws, 'contacts', 'lifecycleStage', '');
     expect((await live({ settings: true })).labels).toBe(base.labels);
 
@@ -99,11 +102,41 @@ describe('nombres en vivo: /api/crm/live', () => {
 
 describe('nombres en vivo: la pestaña recarga una sola vez por cambio', () => {
   it('la primera firma solo se guarda; la misma no recarga; una distinta sí, una vez', () => {
+    Object.assign(liveShared, { labels: null, applied: 0, sent: 0 });
     expect(labelsChanged(undefined)).toBe(false);
     expect(labelsChanged('a')).toBe(false);
     expect(labelsChanged('a')).toBe(false);
     expect(labelsChanged('b')).toBe(true);
     // Otro sondeo de la misma pestaña que ve la misma firma nueva no vuelve a recargar.
     expect(labelsChanged('b')).toBe(false);
+  });
+
+  it('una respuesta que salió antes y llegó después no vuelve la firma atrás', () => {
+    Object.assign(liveShared, { labels: 'old', applied: 0, sent: 0 });
+    const early = nextLiveRequest();
+    const late = nextLiveRequest();
+    expect(labelsChanged('new', late)).toBe(true);
+    expect(labelsChanged('old', early)).toBe(false);
+    expect(liveShared.labels).toBe('new');
+    expect(labelsChanged('new', nextLiveRequest())).toBe(false);
+  });
+
+  it('la firma con la que se armó el layout es el punto de partida', () => {
+    Object.assign(liveShared, { labels: null, applied: 0, sent: 0 });
+    seedLabels('render');
+    // Renombrada entre el render y el primer sondeo: se aplica.
+    expect(labelsChanged('renamed', nextLiveRequest())).toBe(true);
+    seedLabels(undefined);
+    expect(liveShared.labels).toBe('renamed');
+  });
+
+  it('sin recargar dos veces: la recarga por nombres cubre la de la vista si es la misma', () => {
+    // Tabla (sin onChange propio): un cambio de nombres y de datos a la vez, una recarga.
+    expect(liveActions({ renamed: true, dataChanged: true, refreshIsChange: true })).toEqual({ refresh: true, change: false });
+    // Vista previa (recarga sus datos aparte): las dos.
+    expect(liveActions({ renamed: true, dataChanged: true, refreshIsChange: false })).toEqual({ refresh: true, change: true });
+    expect(liveActions({ renamed: false, dataChanged: true, refreshIsChange: true })).toEqual({ refresh: false, change: true });
+    expect(liveActions({ renamed: true, dataChanged: false, refreshIsChange: false })).toEqual({ refresh: true, change: false });
+    expect(liveActions({ renamed: false, dataChanged: false, refreshIsChange: false })).toEqual({ refresh: false, change: false });
   });
 });
