@@ -163,6 +163,15 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-mail-time { margin-left: auto; font-size: 0.6875rem; }
 .ib-mail-subject { margin: 3px 0 6px; font-weight: 600; font-size: 0.8125rem; }
 .ib-mail-body { white-space: pre-wrap; font-size: 0.84375rem; line-height: 1.5; overflow-wrap: anywhere; max-width: 72ch; }
+/* Adjuntos de un correo: una fila por archivo, el nombre se corta (nunca empuja la página a los costados). */
+.ib-mail-atts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 72ch; }
+.ib-mail-atts li { min-width: 0; flex: 0 1 340px; }
+.ib-mail-att { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); color: inherit; text-decoration: none; min-width: 0; }
+.ib-mail-att:hover { background: var(--ui-hover); }
+.ib-mail-att:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ib-mail-att-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-1); background: var(--bg-soft); color: var(--c-inbox); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em; }
+.ib-mail-att-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.ib-mail-att-size { flex: none; font-size: 0.6875rem; }
 .ib-quoted { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--brand-gray-2); }
 .ib-quote-toggle { margin-top: 6px; }
 /* Zoom de la conversación (useConversationZoom): en el correo y los hilos sin el diseño de WhatsApp escala el texto del mensaje. */

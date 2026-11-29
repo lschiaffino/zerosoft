@@ -535,3 +535,9 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
   .row-exp-more { display: inline-flex; align-items: center; min-height: 40px; }
   .row-exp-state .link-btn { min-height: 40px; }
 }
+
+/* Leads a 390 (tabla en tarjetas): el contacto y la empresa de la fila son links uno debajo del otro;
+   con 40px de alto se tocan sin pisarse. */
+@media (max-width: 640px) {
+  .table-stack .lead-ref { display: inline-flex; align-items: center; min-height: 40px; }
+}
