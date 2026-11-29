@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { createIssue, createIssueActivity, createProject, getIssue, listIssueActivities, moveIssueToTeam } from '@/lib/track-data';
 import { addProjectAccess, runAsTrackViewer, setProjectVisibility } from '@/lib/track-access';
+import { getDb } from '@/lib/db';
 import { workspaceWithMember } from './access-helpers';
 
 const SECRET_TEAM = 'Zz Secret Team';
@@ -50,5 +51,21 @@ describe('movimiento de team: un team privado sale como "otro team"', () => {
     expect(member).toHaveLength(2);
     for (const m of member) expect(m).toMatchObject({ fromHidden: true, from: '', fromIdentifier: '' });
     expect(JSON.stringify(member)).not.toContain(SECRET_TEAM);
+  });
+
+  it('un sub-issue de un team visible que se mueve con su padre privado no lleva el nombre del team del padre', async () => {
+    const s = await setup('ttm-sub');
+    const parent = await createIssue(s.secret.id, s.w.owner.id, { title: 'Private parent', priority: 'low', description: [] });
+    const child = await createIssue(s.open.id, s.w.owner.id, { title: 'Visible child', priority: 'low', description: [] });
+    await getDb().prepare('UPDATE track_issues SET parent_id = ? WHERE id = ?').run(parent.id, child.id);
+    const other = await createProject(s.w.owner.id, s.w.team.id, { name: 'Beta', slug: `b${crypto.randomUUID().slice(0, 5)}` });
+    const childOld = child.identifier;
+    await runAsTrackViewer(s.w.owner.id, () => moveIssueToTeam(parent.id, other.id, s.w.owner.id));
+    // Un movimiento guardado antes con el nombre del team del padre: se lee con el del team del sub-issue.
+    await createIssueActivity(child.id, s.w.owner.id, 'cycle_change', { field: 'team', from: SECRET_TEAM, to: 'Beta', fromIdentifier: childOld, toIdentifier: (await getIssue(child.id))!.identifier });
+    const rows = teamRows(await runAsTrackViewer(s.w.member.id, () => listIssueActivities(child.id)));
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain(SECRET_TEAM);
+    for (const m of rows) expect(m).toMatchObject({ from: 'Alpha', to: 'Beta' });
   });
 });
