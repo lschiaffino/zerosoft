@@ -33,10 +33,19 @@ export interface MermaidLabels {
   error: string;
   /** Aviso cuando el diagrama usa un tipo u opciones que acá no se dibujan. */
   unsupported: string;
+  /** Aviso cuando no se pudo cargar lo que dibuja (sin conexión, por ejemplo). */
+  unavailable: string;
+}
+
+/** El aviso para cada motivo. */
+export function mermaidErrorLabel(labels: MermaidLabels, error: MermaidError): string {
+  return error === 'unsupported' ? labels.unsupported : error === 'unavailable' ? labels.unavailable : labels.error;
 }
 
 /** Un diagrama dibujado, o por qué no: error de sintaxis o algo que acá no se dibuja. */
-export type MermaidResult = { image: MermaidImage } | { error: 'syntax' | 'unsupported' };
+/** Por qué no se dibujó: error de sintaxis, algo que acá no se dibuja, o el dibujante no estuvo disponible. */
+export type MermaidError = 'syntax' | 'unsupported' | 'unavailable';
+export type MermaidResult = { image: MermaidImage } | { error: MermaidError };
 
 export type DiagramTheme = 'light' | 'dark';
 
@@ -102,10 +111,25 @@ export function useDiagramTheme(): DiagramTheme {
 let sandbox: Promise<HTMLIFrameElement | null> | null = null;
 const pending = new Map<string, (r: { svg: string | null; error: string | null }) => void>();
 
+/** Descarta el iframe (se vuelve a crear con el próximo diagrama); lo pendiente sale como no disponible. */
+function dropSandbox(frame: HTMLIFrameElement) {
+  sandbox = null;
+  frame.remove();
+  for (const [id, done] of pending) {
+    pending.delete(id);
+    done({ svg: null, error: 'unavailable' });
+  }
+}
+
 function sandboxFrame(): Promise<HTMLIFrameElement | null> {
   if (sandbox) return sandbox;
   sandbox = new Promise((resolve) => {
     const frame = document.createElement('iframe');
+    // Si el iframe navegara a otra página (no debería: no hay cómo desde un diagrama), deja de recibir textos.
+    let loads = 0;
+    frame.addEventListener('load', () => {
+      if (++loads > 1) dropSandbox(frame);
+    });
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.setAttribute('aria-hidden', 'true');
     frame.setAttribute('tabindex', '-1');
@@ -113,8 +137,7 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
     frame.src = '/sandbox/mermaid.html';
     frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:1200px;height:800px;border:0;visibility:hidden;pointer-events:none;';
     const timer = window.setTimeout(() => {
-      sandbox = null;
-      frame.remove();
+      dropSandbox(frame);
       resolve(null);
     }, SANDBOX_TIMEOUT_MS);
     window.addEventListener('message', (e) => {
@@ -135,14 +158,14 @@ function sandboxFrame(): Promise<HTMLIFrameElement | null> {
 }
 
 /** El SVG del diagrama, dibujado en el iframe; o por qué no. */
-async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: 'syntax' | 'unsupported' }> {
+async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string } | { error: MermaidError }> {
   const frame = await sandboxFrame();
-  if (!frame?.contentWindow) return { error: 'syntax' };
+  if (!frame?.contentWindow) return { error: 'unavailable' };
   const id = `zs-mermaid-${++seq}`;
   const reply = await new Promise<{ svg: string | null; error: string | null }>((resolve) => {
     const timer = window.setTimeout(() => {
       pending.delete(id);
-      resolve({ svg: null, error: 'syntax' });
+      resolve({ svg: null, error: 'unavailable' });
     }, SANDBOX_TIMEOUT_MS);
     pending.set(id, (r) => {
       window.clearTimeout(timer);
@@ -154,7 +177,7 @@ async function drawInSandbox(text: string, dark: boolean): Promise<{ svg: string
     );
   });
   if (reply.svg) return { svg: reply.svg };
-  return { error: reply.error === 'unsupported' ? 'unsupported' : 'syntax' };
+  return { error: reply.error === 'unsupported' || reply.error === 'unavailable' ? reply.error : 'syntax' };
 }
 
 async function draw(text: string, dark: boolean): Promise<MermaidResult> {
@@ -255,7 +278,7 @@ export function hydrateMarkdownMermaid(root: HTMLElement, labels: MermaidLabels,
         box.dataset.mermaid = 'error';
         const note = document.createElement('p');
         note.className = 'zs-mermaid-error';
-        note.textContent = result.error === 'unsupported' ? labels.unsupported : labels.error;
+        note.textContent = mermaidErrorLabel(labels, result.error);
         box.appendChild(note);
         return;
       }
@@ -317,7 +340,7 @@ export function syncEditorMermaid(root: HTMLElement, labels: MermaidLabels, them
         // Mientras se escribe y el texto no dibuja, queda el último diagrama bueno (sin parpadeo), con el aviso debajo.
         const note = document.createElement('p');
         note.className = 'zs-mermaid-error';
-        note.textContent = result.error === 'unsupported' ? labels.unsupported : labels.error;
+        note.textContent = mermaidErrorLabel(labels, result.error);
         const last = target.querySelector('img');
         target.replaceChildren(...(last ? [last, note] : [note]));
         return;

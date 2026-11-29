@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { htmlToFlatText } from '@/lib/docs-richtext';
-import { renderMermaid, useDiagramTheme, type MermaidImage } from './mermaid';
+import { renderMermaid, useDiagramTheme, type MermaidError, type MermaidImage } from './mermaid';
 
 /**
  * Un diagrama Mermaid como imagen (Docs: bloques de código en Mermaid). Se
@@ -28,7 +28,7 @@ export default function MermaidDiagram({
   const t = useTranslations('common.mermaid');
   const theme = useDiagramTheme();
   // La imagen buena (la última, en el editor) y el aviso si el texto actual no dibuja.
-  const [state, setState] = useState<{ image: MermaidImage | null; error: 'syntax' | 'unsupported' | null } | null>(null);
+  const [state, setState] = useState<{ image: MermaidImage | null; error: MermaidError | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +53,7 @@ export default function MermaidDiagram({
   if (!state) return null;
   const note = state.error ? (
     <p className={`zs-mermaid-error ${state.image ? '' : className}`.trim()} role="status">
-      {t(state.error === 'unsupported' ? 'unsupported' : 'error')}
+      {t(state.error === 'syntax' ? 'error' : state.error)}
     </p>
   ) : null;
   if (!state.image) return note;

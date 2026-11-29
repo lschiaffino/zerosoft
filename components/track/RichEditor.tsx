@@ -239,8 +239,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
 
   // Bloques ```mermaid: debajo, la vista del diagrama (no se edita ni se guarda; components/mermaid.ts).
   const tm = useTranslations('common.mermaid');
-  const mermaidLabels = useRef({ alt: '', error: '', unsupported: '' });
-  mermaidLabels.current = { alt: tm('alt'), error: tm('error'), unsupported: tm('unsupported') };
+  const mermaidLabels = useRef({ alt: '', error: '', unsupported: '', unavailable: '' });
+  mermaidLabels.current = { alt: tm('alt'), error: tm('error'), unsupported: tm('unsupported'), unavailable: tm('unavailable') };
   const mermaidTimer = useRef<number | null>(null);
   const syncMermaid = useCallback((delay = 0) => {
     if (mermaidTimer.current) window.clearTimeout(mermaidTimer.current);

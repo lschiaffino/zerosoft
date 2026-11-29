@@ -1,5 +1,5 @@
 import createNextIntlPlugin from 'next-intl/plugin';
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 
 // Changelog y migraciones de a un archivo por cambio: se arman las listas antes de dev y build. La imagen Docker
 // final no trae scripts/ (las listas ya quedaron compiladas en el build), así que ahí se saltea.
@@ -9,13 +9,17 @@ if (existsSync(new URL('./scripts/gen-fragments.mjs', import.meta.url))) {
 }
 
 // Mermaid para el iframe con sandbox que dibuja los diagramas (public/sandbox/mermaid.html): se copia de
-// node_modules a public/vendor antes de dev y build (no va en el repo).
-{
+// node_modules a public/vendor antes de dev y build (no va en el repo). Solo si falta o cambió: en la imagen
+// Docker (public de solo lectura para el usuario que corre el servidor) ya viene del build.
+try {
   const from = new URL('./node_modules/mermaid/dist/mermaid.min.js', import.meta.url);
-  if (existsSync(from)) {
+  const to = new URL('./public/vendor/mermaid.min.js', import.meta.url);
+  if (existsSync(from) && (!existsSync(to) || statSync(to).size !== statSync(from).size)) {
     mkdirSync(new URL('./public/vendor/', import.meta.url), { recursive: true });
-    copyFileSync(from, new URL('./public/vendor/mermaid.min.js', import.meta.url));
+    copyFileSync(from, to);
   }
+} catch {
+  // Sin permiso de escritura: se usa la copia que haya (o los diagramas se ven como código).
 }
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
