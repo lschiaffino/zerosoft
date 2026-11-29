@@ -1,0 +1,137 @@
+/**
+ * Lines: votos de las encuestas de WhatsApp (lib/wa-poll-votes.ts guarda,
+ * lib/groups-polls.ts cuenta). Lo que llega por el webhook de la línea y el
+ * voto de la línea mandado desde la app, por quien ve el chat (la ruta lo
+ * revisa con canSeeChat antes de llamar). Server-only.
+ */
+import { getDb } from './db';
+import { emitEventSoon } from './events';
+import { recordAudit } from './groups-audit';
+import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
+import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
+import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
+import { namesByPhone } from './wa-contacts';
+import {
+  GroupsError,
+  chatEventInfo,
+  getChatRow,
+  getMessageRow,
+  getNumberRow,
+  providerErrorCode,
+  providerFor,
+  sendGate,
+  toMessageDto,
+  type MessageDto,
+  type MessageRow,
+  type NumberRow,
+} from './groups';
+
+type PollVoteEvent = Extract<InboundEvent, { type: 'poll_vote' }>;
+
+/** La encuesta de un mensaje con sus votos y los nombres de la libreta de la línea para quien votó sin nombre. */
+export async function linesPollOf(msg: Pick<MessageRow, 'id' | 'poll' | 'number_id'>): Promise<PollDto | null> {
+  const poll = parsePoll(msg.poll);
+  if (!poll) return null;
+  const rows = (await readVotes('groups_poll_votes', [msg.id])).get(msg.id) ?? [];
+  const nameless = rows.filter((r) => !r.voter_name && /^\d{5,20}$/.test(r.voter)).map((r) => r.voter);
+  const names = nameless.length ? await namesByPhone({ app: 'lines', accountId: msg.number_id }, nameless).catch(() => new Map<string, string>()) : new Map<string, string>();
+  return pollWithVotes(poll, rows, names);
+}
+
+/**
+ * Los nombres de quienes votaron sin nombre de perfil (Evolution manda el agregado sin pushName), de la libreta
+ * de cada línea. Una consulta por línea, solo si hay alguno.
+ */
+export async function withLinesVoterNames(rows: Array<Pick<MessageRow, 'number_id'>>, messages: MessageDto[]): Promise<void> {
+  const byNumber = new Map<string, Set<string>>();
+  messages.forEach((m, i) => {
+    for (const v of m.poll?.votes ?? []) {
+      if (v.name || !v.phone || v.me) continue;
+      const n = rows[i]?.number_id;
+      if (n) byNumber.set(n, (byNumber.get(n) ?? new Set()).add(v.phone));
+    }
+  });
+  for (const [numberId, phones] of byNumber) {
+    const names = await namesByPhone({ app: 'lines', accountId: numberId }, [...phones]).catch(() => new Map<string, string>());
+    if (!names.size) continue;
+    messages.forEach((m, i) => {
+      if (rows[i]?.number_id !== numberId) return;
+      for (const v of m.poll?.votes ?? []) if (!v.name && v.phone && names.has(v.phone)) v.name = names.get(v.phone)!;
+    });
+  }
+}
+
+/**
+ * Un voto que llegó por el webhook de la línea. 'ignored': no es de una encuesta de esta línea o no se sabe de quién
+ * es; 'duplicate': el mismo voto otra vez (o la confirmación del propio). Un voto nuevo o cambiado avisa con el
+ * evento groups.poll.voted.
+ */
+export async function ingestLinesVote(number: NumberRow, ev: PollVoteEvent): Promise<'stored' | 'duplicate' | 'ignored'> {
+  const msg = (await getDb().prepare('SELECT * FROM groups_messages WHERE number_id = ? AND provider_message_id = ?').get(number.id, ev.pollProviderMessageId)) as MessageRow | undefined;
+  const poll = parsePoll(msg?.poll);
+  if (!msg || !poll) return 'ignored';
+  const voter = pollVoterKey(ev, number.phone, await lidVoterPhone('lines', number.id, ev));
+  if (!voter) return 'ignored';
+  const options = voteOptions(poll, ev.options);
+  const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', options);
+  await joinLidTwin('groups_poll_votes', { app: 'lines', accountId: number.id, userId: number.user_id }, msg.id, voter, ev.voterLid).catch(() => null);
+  if (change === 'same' || change === 'confirmed') return 'duplicate';
+  const chat = await getChatRow(number.user_id, msg.chat_id);
+  const dto = await linesPollOf(msg);
+  if (chat && dto) {
+    await emitEventSoon(number.user_id, 'groups.poll.voted', {
+      poll: { messageId: msg.id, question: poll.question, options: poll.options },
+      vote: { voter: voter === 'me' ? number.phone : voter.endsWith('@lid') ? '' : voter, voterName: ev.voterName ?? '', options, ...(voter === 'me' ? { fromMe: true } : {}) },
+      results: dto.results,
+      chat: chatEventInfo(chat),
+    });
+  }
+  return 'stored';
+}
+
+/**
+ * La línea vota en una encuesta del chat (desde la app, por una persona que ve el chat). Se guarda enseguida como
+ * pendiente y se manda; si el proveedor falla, vuelve a lo que había. `options` vacío saca el voto. Devuelve el
+ * mensaje con la encuesta actualizada.
+ */
+export async function voteOnPoll(ws: string, actor: string | null, messageId: string, raw: unknown[]): Promise<MessageDto> {
+  const msg = await getMessageRow(ws, messageId);
+  const poll = parsePoll(msg?.poll);
+  if (!msg || !poll) throw new GroupsError('not_found', 404);
+  if (msg.deleted_at) throw new GroupsError('invalid_poll');
+  if (!msg.provider_message_id || msg.direction === 'note' || msg.direction === 'system') throw new GroupsError('not_sent');
+  const chat = await getChatRow(ws, msg.chat_id);
+  const number = chat ? await getNumberRow(ws, chat.number_id) : null;
+  if (!chat || !number) throw new GroupsError('not_found', 404);
+  if (!PROVIDER_CAPS[number.provider]?.pollVote) throw new GroupsError('poll_vote_unsupported');
+  const provider = providerFor(number);
+  if (!provider.caps.pollVote || !provider.sendPollVote) throw new GroupsError('poll_vote_unsupported');
+  if (chat.left_at) throw new GroupsError('group_left');
+  // Solo opciones de la encuesta, y una sola si no deja varias (voteOptions); las que no son se ignoran.
+  const options = voteOptions(poll, raw.filter((x) => typeof x === 'string').slice(0, 12));
+  if (raw.length && !options.length) throw new GroupsError('invalid_poll');
+  // El mismo voto que ya tiene la línea: no sale otra vez (WhatsApp no avisaría nada y quedaría esperando el eco).
+  const current = await ownVote('groups_poll_votes', msg.id);
+  if (current.length === options.length && current.every((o, i) => o === options[i])) return { ...toMessageDto(msg), poll: await linesPollOf(msg) };
+  // Un voto sale a WhatsApp como un mensaje: cuenta en el tope de envíos de la línea (cambiar el voto una y otra vez
+  // también es una ráfaga para WhatsApp).
+  await sendGate(number.id);
+  const undo = await castOwnVote('groups_poll_votes', msg.id, options, actor);
+  try {
+    await provider.sendPollVote(chat.provider_chat_id, msg.provider_message_id, options);
+  } catch (err) {
+    await undoOwnVote('groups_poll_votes', msg.id, undo).catch(() => null);
+    const code = providerErrorCode(err);
+    throw new GroupsError(code === 'unsupported' ? 'poll_vote_unsupported' : code, 502);
+  }
+  // Quién votó por la línea, en el registro del chat (sin las opciones: alcanza con cuántas).
+  await recordAudit(ws, { chatId: chat.id, chatName: chat.name, actorId: actor, action: 'poll_voted', detail: { messageId: msg.id, count: options.length } });
+  const fresh = await linesPollOf(msg);
+  await emitEventSoon(ws, 'groups.poll.voted', {
+    poll: { messageId: msg.id, question: poll.question, options: poll.options },
+    vote: { voter: number.phone, voterName: '', options, fromMe: true },
+    results: fresh?.results ?? [],
+    chat: chatEventInfo(chat),
+  }).catch(() => null);
+  return { ...toMessageDto(msg), poll: fresh };
+}

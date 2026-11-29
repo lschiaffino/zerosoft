@@ -212,7 +212,7 @@ test('Lines: menú + como WhatsApp (cámara, contacto, encuesta, sticker nuevo)'
   await checkOrder(page, composer, 'lines');
   await camera(page, composer, thread, 'lines');
   await contact(page, composer, thread, 'lines');
-  await poll(page, composer, thread, 'lines', '.gr-msg-out .gr-poll');
+  await poll(page, composer, thread, 'lines', '.gr-msg-out .wa-poll');
   await newSticker(page, composer, thread);
   await shot(page, 'lines-attach-sent-1280');
 
@@ -252,7 +252,7 @@ test('Inbox: menú + como WhatsApp (cámara, contacto, encuesta, sticker nuevo)'
   await checkOrder(page, composer, 'inbox');
   await camera(page, composer, thread, 'inbox');
   await contact(page, composer, thread, 'inbox');
-  await poll(page, composer, thread, 'inbox', '.gr-msg-out .ib-wa-poll');
+  await poll(page, composer, thread, 'inbox', '.gr-msg-out .wa-poll');
   await newSticker(page, composer, thread);
   await shot(page, 'inbox-attach-sent-1280');
 

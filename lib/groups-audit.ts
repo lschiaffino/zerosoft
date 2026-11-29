@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   'imported',
   /** "Reportar" en el menú de un mensaje recibido (lib/groups-inbox.ts reportMessage): detail { messageId, blocked, left }. */
   'reported',
+  /** La línea votó en una encuesta desde la app (lib/groups-poll-votes.ts): detail { messageId, count } (0 = sacó el voto). */
+  'poll_voted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

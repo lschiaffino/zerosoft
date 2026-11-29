@@ -75,6 +75,12 @@ export interface ProviderCaps {
   ephemeral: boolean;
   /** Encuestas nativas de WhatsApp (la Cloud API de Meta no las tiene). */
   polls: boolean;
+  /**
+   * Votar desde la app en una encuesta del chat (sendPollVote). WAHA tiene POST /api/sendPollVote (los motores
+   * GOWS y WEBJS; NOWEB responde que no lo implementa); Evolution 2.3.7 no tiene endpoint para votar; la Cloud API
+   * no tiene encuestas. Sin esto se vota desde el teléfono.
+   */
+  pollVote: boolean;
   /** Mandar tarjetas de contacto (vCard). */
   contacts: boolean;
   /** Pedirle al teléfono el historial de un chat (los mensajes que no llegaron). Evolution con los parches de infra/evolution. */
@@ -87,13 +93,13 @@ export interface ProviderCaps {
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
-  cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
+  cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
+  evolution: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  managed: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
+  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -318,8 +324,13 @@ export type InboundEvent =
       chatId: string;
       /** Id del mensaje de la encuesta en el proveedor. */
       pollProviderMessageId: string;
+      /** Teléfono (dígitos) de quien votó; '' si WhatsApp solo dio su lid (va en voterLid). */
       voterPhone: string;
       voterName: string;
+      /** Lid (dígitos) de quien votó, si WhatsApp lo dio: con la libreta se pasa a su teléfono. */
+      voterLid?: string;
+      /** El voto es de la cuenta misma (desde el teléfono, o el eco de uno mandado desde la app). */
+      fromMe?: boolean;
       /** Opciones elegidas (nombres o índices); vacío = sacó su voto. */
       options: Array<string | number>;
     }
@@ -531,6 +542,11 @@ export interface GroupsProvider {
   sendTemplate(chatId: string, name: string, language: string, params: string[]): Promise<SendResult>;
   /** Encuesta nativa (solo si caps.polls). */
   sendPoll?(chatId: string, poll: { question: string; options: string[]; multi: boolean }): Promise<SendResult>;
+  /**
+   * Vota en una encuesta del chat como la cuenta (solo si caps.pollVote). `options`: los nombres elegidos; vacío
+   * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp.
+   */
+  sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void>;
   /** Tarjeta de contacto (vCard) nativa de WhatsApp. */
   sendContact?(chatId: string, contacts: Array<{ name: string; phone: string }>): Promise<SendResult>;
   /**

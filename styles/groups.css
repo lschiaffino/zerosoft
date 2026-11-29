@@ -924,12 +924,6 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-days { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .gr-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.875rem; }
 .gr-row-actions { justify-content: flex-end; flex-wrap: nowrap; }
-.gr-poll { min-width: min(260px, 100%); }
-.gr-poll-q { margin: 0 0 6px; }
-.gr-poll-results { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.gr-poll-label { display: flex; justify-content: space-between; gap: 8px; font-size: 0.875rem; }
-.gr-poll-bar { display: block; height: 4px; background: var(--line); border-radius: var(--radius-1); overflow: hidden; }
-.gr-poll-bar i { display: block; height: 100%; background: var(--c-groups); }
 @media (max-width: 640px) {
   .gr-report-filters .ui-field { max-width: none; flex-basis: calc(50% - 6px); }
   .gr-row-actions { flex-wrap: wrap; justify-content: flex-start; }

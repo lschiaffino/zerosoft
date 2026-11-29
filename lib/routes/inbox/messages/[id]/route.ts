@@ -24,10 +24,19 @@ export async function POST(req: Request, ctx: Ctx) {
   return withOwner(async (owner) => iJson({ transcript: await messageTranscript(owner, id, true, force) }));
 }
 
-/** Reaccionar, editar, destacar, fijar, borrar para mí, reenviar o reportar un mensaje de WhatsApp. */
+/** Reaccionar, editar, destacar, fijar, borrar para mí, reenviar, reportar o votar en la encuesta de un mensaje de WhatsApp. */
 export async function PATCH(req: Request, ctx: Ctx) {
   const limited = await limitByIp(req, 'inbox-message-action', 240, 60).catch(() => null);
   if (limited) return limited;
+  // Un voto sale a WhatsApp como un mensaje: cuenta también en el tope de envíos (el mismo que mandar un mensaje).
+  const peek = (await req
+    .clone()
+    .json()
+    .catch(() => null)) as { action?: unknown } | null;
+  if (peek?.action === 'vote') {
+    const sendLimited = await limitByIp(req, 'inbox-send', 120, 60).catch(() => null);
+    if (sendLimited) return sendLimited;
+  }
   const { id } = await ctx.params;
   return withOwner(async (owner) => {
     const body = await parseBody(req, messageActionSchema);
@@ -52,6 +61,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
         return iJson({ ok: true, ...(await forwardMessage(owner, id, body.to)) });
       case 'report':
         return iJson({ ok: true, ...(await reportMessage(owner, id, { block: body.block, leave: body.leave })) });
+      case 'vote': {
+        const { voteOnInboxPoll } = await import('@/lib/inbox/wa-polls');
+        return iJson({ ok: true, poll: await voteOnInboxPoll(owner, id, body.options) });
+      }
     }
     return iJson({ ok: true });
   });

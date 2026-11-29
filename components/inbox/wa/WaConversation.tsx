@@ -25,7 +25,7 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
-import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, PollIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash } from '@/components/groups/wa/icons';
+import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
 import type { MessageHit } from '@/lib/inbox/message-search';
@@ -62,6 +62,8 @@ import AttachPreview from '@/components/groups/wa/AttachPreview';
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import ContactPicker, { type ContactSource } from '@/components/groups/wa/ContactPicker';
 import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
+import PollCard from '@/components/groups/wa/PollCard';
+import { pollWithVotes } from '@/lib/groups-polls';
 import { createSticker } from '@/components/groups/wa/StickerPanel';
 import { newClientId } from '@/lib/optimistic-send';
 import { filesFrom, hasFiles } from '@/components/groups/wa/attachments';
@@ -161,6 +163,7 @@ const WaConversation = forwardRef<
   const w = useTranslations('inboxWa');
   const ws = useTranslations('groups.wa.stickers');
   const gw = useTranslations('groups.wa');
+  const tp = useTranslations('groups.polls');
   const tsheet = useTranslations('groups.wa.contactSheet');
   const gt = useTranslations('groups.thread');
   const router = useRouter();
@@ -531,6 +534,9 @@ const WaConversation = forwardRef<
     },
     [onError, onRefresh],
   );
+
+  // Votar en una encuesta como la cuenta (lib/inbox/wa-polls.ts): la encuesta ya lo muestra; si no salió, vuelve atrás.
+  const vote = (m: MessageDto, options: string[]) => act(m, { action: 'vote', options });
 
   const react = async (m: MessageDto, emoji: string) => {
     setPickerFor(null);
@@ -1090,17 +1096,12 @@ const WaConversation = forwardRef<
             />
           )}
           {poll && !hidden && (
-            <div className="ib-wa-poll">
-              <p className="ib-wa-poll-q">
-                <PollIcon size={16} /> {poll.question}
-              </p>
-              <ul>
-                {poll.options.map((o) => (
-                  <li key={o}>{o}</li>
-                ))}
-              </ul>
-              <p className="ib-wa-poll-note">{poll.multi ? w('pollMulti') : w('pollSingle')}</p>
-            </div>
+            <PollCard
+              poll={m.poll ?? pollWithVotes({ question: poll.question, options: poll.options, multi: !!poll.multi }, [])}
+              canVote={m.poll?.canVote === true && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'}
+              reason={m.poll?.canVote === false ? tp('voteFromPhoneAccount') : undefined}
+              onVote={(options) => vote(m, options)}
+            />
           )}
           {caption && !hidden && !(meta.location && body === [meta.location.name, meta.location.address].filter(Boolean).join(' · ')) && !(meta.contacts && body === meta.contacts.map((c) => c.name).join(', ')) && (
             <p className={`gr-pre wa-text${bigEmoji ? ' is-emoji' : ''}${editing?.id === m.id ? ' is-editing' : ''}`} dir="auto">

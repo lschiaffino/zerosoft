@@ -270,6 +270,8 @@ export interface MessageDto {
   mentionNames?: MentionNames;
   /** Conversación de varias cuentas (ThreadDto.lines): el chat (y con él la cuenta) por el que entró o salió. */
   threadId?: string;
+  /** Encuesta (meta.poll) con sus votos y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). */
+  poll?: import('../groups-polls').PollDto;
 }
 
 /** Una página de mensajes de WhatsApp trae, aparte, a quién son las menciones ("@<dígitos>" → nombre y teléfono). */
