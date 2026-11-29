@@ -4,7 +4,6 @@ import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedLeads from '@/components/crm/RelatedLeads';
 import { fieldAccessFor, hiddenFieldsFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
-import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { userCanUseApp, workspaceTeamId } from '@/lib/workspace';
@@ -15,7 +14,6 @@ import { contactScores, listScores } from '@/lib/crm-scoring';
 import { getDb } from '@/lib/db';
 import { optionHelpersFor } from '@/lib/crm-property-options';
 import {
-  SOURCES,
   getContact,
   listCompanies,
   listPipelinesWithStages,
@@ -68,6 +66,7 @@ import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
+import { crmTranslations } from '@/lib/crm-property-labels';
 
 export const dynamic = 'force-dynamic';
 
@@ -93,7 +92,8 @@ export default async function ContactDetailPage(props: {
 
   const user = await requireUser(locale);
   const scope = await sessionScope(user);
-  const t = await getTranslations({ locale, namespace: 'crm' });
+  // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
+  const t = await crmTranslations(locale, user.id);
   const crmOpts = await optionHelpersFor(user.id, t);
   const rawDetail = await getContact(user.id, id);
   if (!rawDetail || !canSeeOwner(scope, rawDetail.contact.owner_id, user.id)) notFound();
@@ -141,7 +141,7 @@ export default async function ContactDetailPage(props: {
   const historyValues: Record<string, Record<string, string>> = {
     lifecycle_stage: crmOpts.labelMap('lifecycle'),
     lead_status: crmOpts.labelMap('leadStatus'),
-    source: Object.fromEntries(SOURCES.map((v) => [v, t(`enums.source.${v}`)])),
+    source: crmOpts.labelMap('source'),
   };
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
@@ -323,7 +323,7 @@ export default async function ContactDetailPage(props: {
       // La API no acepta source vacío: solo se muestra '—' si ya está vacío (no-op).
       options: [
         ...(contact.source === '' ? [{ value: '', label: '—' }] : []),
-        ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+        ...crmOpts.choices('source', contact.source || null),
       ],
     },
     // `company` ya pasó por el alcance de la persona. Si la empresa principal existe pero no se

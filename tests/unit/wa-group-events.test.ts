@@ -139,7 +139,10 @@ describe('Evolution: lo que llega del servidor', () => {
     expect(parseEvolutionWebhook({ event: 'groups.update', data: [{ id: '1@g.us', picture: 'removed', authorPn: '5491100000002@s.whatsapp.net' }] })).toEqual([
       { type: 'group', chatId: '1@g.us', event: 'icon', author: '5491100000002' },
     ]);
-    expect(parseEvolutionWebhook({ event: 'groups.update', data: [{ id: '1@g.us', announce: true, author: '5491100000002@s.whatsapp.net' }] })).toEqual([]);
+    // Ajustes (solo admins escriben), con autor: un aviso (tests/unit/wa-group-settings.test.ts).
+    expect(parseEvolutionWebhook({ event: 'groups.update', data: [{ id: '1@g.us', announce: true, author: '5491100000002@s.whatsapp.net' }] })).toEqual([
+      { type: 'group', chatId: '1@g.us', event: 'announce', on: true, author: '5491100000002' },
+    ]);
     expect(parseEvolutionWebhook({ event: 'groups.update', data: [{ id: '1@g.us', subject: 'Todo', participants: [] }] })).toEqual([]);
     expect(parseEvolutionWebhook({ event: 'groups.update', data: [{ id: '1@g.us', subject: 'Sin autor' }] })).toEqual([]);
   });

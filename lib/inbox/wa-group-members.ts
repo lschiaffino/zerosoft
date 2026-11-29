@@ -5,10 +5,10 @@
  * corta antes con not_group_admin (403). El resultado vuelve por persona
  * (lib/wa-group-members.ts) y los participantes se vuelven a leer de WhatsApp.
  */
-import { phoneDigits, isValidPhone, splitPhones, ProviderError, type MemberRole } from '../groups-provider';
+import { EPHEMERAL_OPTIONS, phoneDigits, isValidPhone, splitPhones, ProviderError, type GroupSettingsPatch, type MemberRole } from '../groups-provider';
 import { getDb } from '../db';
-import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
-import { InboxError, type ParticipantDto } from './types';
+import { avatarVersion, listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
+import { InboxError, type GroupSettingsDto, type ParticipantDto } from './types';
 import { waProviderFor } from './whatsapp';
 import { applyChatInfo, groupParticipants, parseThreadInfo, refreshChatInfo } from './wa-meta';
 import { MAX_MEMBER_TARGETS, participantError, type MemberAction, type MemberTargetResult } from '../wa-group-members';
@@ -142,6 +142,124 @@ export async function updateGroupInfo(owner: string, threadId: string, raw: { na
   if (patch.name !== undefined) await addInboxGroupEvent(thread, { t: 'subject', by: { p: 'me' }, subject: title }, nowIso()).catch(() => false);
   if (patch.description !== undefined) await addInboxGroupEvent(thread, { t: 'description', by: { p: 'me' } }, nowIso()).catch(() => false);
   return { title, about };
+}
+
+/** Lo que se pide cambiar de los ajustes del grupo, limpio. invalid_input si no viene nada o algo no es válido. */
+export function cleanGroupSettingsPatch(raw: { announce?: unknown; locked?: unknown; ephemeral?: unknown; picture?: unknown }): {
+  announce?: boolean;
+  locked?: boolean;
+  ephemeral?: number;
+  picture?: { url: string; mimetype: string } | null;
+} {
+  const out: ReturnType<typeof cleanGroupSettingsPatch> = {};
+  if (raw.announce !== undefined) {
+    if (typeof raw.announce !== 'boolean') throw new InboxError('invalid_input', 400);
+    out.announce = raw.announce;
+  }
+  if (raw.locked !== undefined) {
+    if (typeof raw.locked !== 'boolean') throw new InboxError('invalid_input', 400);
+    out.locked = raw.locked;
+  }
+  if (raw.ephemeral !== undefined) {
+    const e = Number(raw.ephemeral);
+    if (!(EPHEMERAL_OPTIONS as readonly number[]).includes(e)) throw new InboxError('invalid_input', 400);
+    out.ephemeral = e;
+  }
+  if (raw.picture !== undefined) {
+    if (raw.picture === null) out.picture = null;
+    else {
+      const p = raw.picture as { url?: unknown; mimetype?: unknown };
+      const mimetype = typeof p?.mimetype === 'string' ? p.mimetype.toLowerCase() : '';
+      if (typeof p?.url !== 'string' || !/^image\/(png|jpe?g|webp)$/.test(mimetype)) throw new InboxError('invalid_image', 400);
+      out.picture = { url: p.url, mimetype };
+    }
+  }
+  if (!Object.keys(out).length) throw new InboxError('invalid_input', 400);
+  return out;
+}
+
+/**
+ * Ajustes del grupo en WhatsApp, como "Ajustes del grupo" de WhatsApp: la foto, quién manda mensajes, quién edita
+ * la info y los mensajes temporales. Quién escribe y quién edita los cambia solo un admin; la foto y los mensajes
+ * temporales, cualquiera si el grupo deja editar a todos (si no, un admin). Lo hecho queda como aviso en el chat
+ * (WhatsApp no avisa a los dispositivos vinculados lo que hace uno). Errores: not_group_admin (403), group_left y
+ * not_connected (409), unsupported (la foto no se puede sacar con este servidor), invalid_image, send_failed (502).
+ */
+export async function updateGroupSettingsThread(
+  owner: string,
+  threadId: string,
+  raw: { announce?: unknown; locked?: unknown; ephemeral?: unknown; picture?: unknown },
+): Promise<{ settings: GroupSettingsDto; avatar: string }> {
+  const { thread, account } = await groupThread(owner, threadId);
+  if (thread.left_at) throw new InboxError('group_left', 409);
+  const patch = cleanGroupSettingsPatch(raw);
+  const info = parseThreadInfo(thread.info);
+  const role = selfRoleIn(thread, phoneDigits(account.address));
+  const admin = role !== 'member';
+  if (!admin && (patch.announce !== undefined || patch.locked !== undefined)) throw new InboxError('not_group_admin', 403);
+  if (!admin && info.locked && (patch.ephemeral !== undefined || patch.picture !== undefined)) throw new InboxError('not_group_admin', 403);
+  const provider = waProviderFor(account);
+  if (patch.ephemeral !== undefined && !provider.caps.ephemeral) throw new InboxError('unsupported', 400);
+  if (patch.picture === null && !provider.caps.pictureRemove) throw new InboxError('unsupported', 400);
+  // Lo que no cambia no se manda (ni deja aviso).
+  if (patch.announce === !!info.announce) delete patch.announce;
+  if (patch.locked === !!info.locked) delete patch.locked;
+  if (patch.ephemeral !== undefined && patch.ephemeral === (info.ephemeral ?? 0)) delete patch.ephemeral;
+  const settings: GroupSettingsPatch = {};
+  if (patch.announce !== undefined) settings.announce = patch.announce;
+  if (patch.locked !== undefined) settings.locked = patch.locked;
+  if (patch.ephemeral !== undefined) settings.ephemeral = patch.ephemeral;
+  let pictureUrl: string | null | undefined;
+  if (patch.picture) {
+    const { isInboxBlobUrl, providerUrl } = await import('./wa-media');
+    if (!isInboxBlobUrl(patch.picture.url)) throw new InboxError('invalid_image', 400);
+    pictureUrl = await providerUrl(owner, patch.picture.url);
+  } else if (patch.picture === null) pictureUrl = null;
+  try {
+    if (Object.keys(settings).length) await provider.updateGroupSettings(thread.external_id, settings);
+    if (pictureUrl !== undefined) await provider.setGroupPicture(thread.external_id, pictureUrl ? { url: pictureUrl, mimetype: patch.picture!.mimetype } : null);
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === 'not_group_admin') throw new InboxError('not_group_admin', 403);
+    if (err instanceof ProviderError && err.code === 'not_connected') throw new InboxError('not_connected', 409);
+    if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('unsupported', 400);
+    throw new InboxError('send_failed', 502);
+  } finally {
+    // La foto ya la bajó el servidor de WhatsApp (o falló): la subida no queda guardada.
+    if (patch.picture) {
+      const { deleteOwnedUploads } = await import('../uploads');
+      await deleteOwnedUploads({ userId: owner }, [patch.picture.url], { folder: 'inbox' }).catch(() => null);
+    }
+  }
+  const { addInboxGroupEvent, applyInboxSettings } = await import('../wa-group-system');
+  await applyInboxSettings(thread.id, settings);
+  const at = nowIso();
+  const me = { p: 'me' };
+  if (settings.announce !== undefined) await addInboxGroupEvent(thread, { t: 'announce', by: me, v: settings.announce ? 1 : 0 }, at).catch(() => false);
+  if (settings.locked !== undefined) await addInboxGroupEvent(thread, { t: 'locked', by: me, v: settings.locked ? 1 : 0 }, at).catch(() => false);
+  if (settings.ephemeral !== undefined) await addInboxGroupEvent(thread, { t: 'ephemeral', by: me, v: settings.ephemeral }, at).catch(() => false);
+  if (pictureUrl !== undefined) {
+    await addInboxGroupEvent(thread, { t: 'icon', by: me }, at).catch(() => false);
+    // La foto nueva: se vuelve a pedir a WhatsApp (la URL de la foto cambia).
+    const row = (await getDb().prepare('SELECT * FROM inbox_threads WHERE id = ?').get(thread.id)) as ThreadRow;
+    await refreshChatInfo(account, row).catch(() => false);
+  }
+  await getDb().prepare('UPDATE inbox_threads SET updated_at = ? WHERE id = ? AND owner_id = ?').run(at, thread.id, owner);
+  const fresh = (await getDb().prepare('SELECT * FROM inbox_threads WHERE id = ?').get(thread.id)) as ThreadRow;
+  return { settings: groupSettingsOf(fresh, account), avatar: fresh.avatar_url ? `/api/inbox/avatar/${fresh.id}?v=${avatarVersion(fresh.avatar_url)}` : '' };
+}
+
+/** Los ajustes del grupo para el panel: lo guardado, el rol de la cuenta y lo que deja hacer el servidor. */
+export function groupSettingsOf(thread: Pick<ThreadRow, 'info'>, account: AccountRow): GroupSettingsDto {
+  const info = parseThreadInfo(thread.info);
+  const caps = waProviderFor(account).caps;
+  return {
+    announce: !!info.announce,
+    locked: !!info.locked,
+    ephemeral: info.ephemeral ?? 0,
+    role: selfRoleIn(thread, phoneDigits(account.address)),
+    canEphemeral: caps.ephemeral,
+    canRemovePicture: !!caps.pictureRemove,
+  };
 }
 
 /** El link de invitación del grupo (con `revoke`, uno nuevo y el anterior deja de andar). */

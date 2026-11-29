@@ -13,7 +13,9 @@
  *   por su lid, así que va "@<lid>" en el texto y "<lid>@lid" en la lista.
  *
  * zerosoft guarda y muestra el mensaje con "@<teléfono>" (el nombre sale de la
- * libreta); esto solo cambia lo que viaja al servidor de WhatsApp. Puro.
+ * libreta); esto solo cambia lo que viaja al servidor de WhatsApp. Quien en el
+ * grupo solo se ve por su lid (sin teléfono a la vista) se guarda y viaja con
+ * "@<lid>" y "<lid>@lid". Puro.
  */
 
 export type MentionAddressing = 'pn' | 'lid';
@@ -31,6 +33,41 @@ export interface MentionGroup {
 
 const DIGITS = /^\d{5,20}$/;
 const LID = /^(\d{5,20})@lid$/i;
+const PHONE_ID = /^\d{6,16}$/;
+
+/**
+ * Un id de la lista de menciones, como se guarda: un teléfono (dígitos) o
+ * "<lid>@lid" (quien en el grupo solo se ve por su lid, sin teléfono). Vuelve
+ * el id y los dígitos que lo escriben en el texto ("@<dígitos>", como
+ * WhatsApp); null si no es ninguno de los dos.
+ */
+export function mentionId(raw: unknown): { id: string; digits: string } | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (PHONE_ID.test(s)) return { id: s, digits: s };
+  const lid = LID.exec(s);
+  return lid ? { id: `${lid[1]}@lid`, digits: lid[1] } : null;
+}
+
+/**
+ * Las menciones de personas que valen para un texto: cada teléfono o lid de la
+ * lista que está escrito como "@<dígitos>" (no dentro de un email ni de otro
+ * número), sin repetir y hasta `max`. "all" no entra acá (lib/wa-mention-all.ts).
+ */
+export function writtenMentions(raw: unknown, text: string, max = 50): string[] {
+  if (!Array.isArray(raw) || !text || !text.includes('@')) return [];
+  const out: string[] = [];
+  const written = new Set<string>();
+  for (const m of raw) {
+    if (out.length >= max) break;
+    const hit = mentionId(m);
+    // Un "@<dígitos>" nombra a una sola persona: el primero de la lista (teléfono o lid) se queda con él.
+    if (!hit || written.has(hit.digits) || !new RegExp(`(^|[^\\w@])@${hit.digits}(?!\\d)`).test(text)) continue;
+    written.add(hit.digits);
+    out.push(hit.id);
+  }
+  return out;
+}
 
 /**
  * Cómo direcciona WhatsApp un grupo, según los ids de sus participantes (lo

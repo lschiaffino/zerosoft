@@ -110,7 +110,8 @@
     "not_group_admin": "Only group admins can change this, and your number is not an admin of the group.",
     "group_left": "You already left this group.",
     "invalid_contact": "That contact is not in your CRM.",
-    "invalid_company": "That company is not in your CRM."
+    "invalid_company": "That company is not in your CRM.",
+    "invalid_image": "Use a PNG, JPG or WebP image."
   },
   "groupEdit": {
     "editName": "Edit group name",
@@ -405,5 +406,27 @@
   "exitGroupBody": "You will stop getting messages from this group. The chat stays here as history, read only.",
   "exitGroupDone": "You left the group",
   "leftNote": "You are no longer a member of this group.",
+  "groupSettings": {
+    "title": "Group settings",
+    "photoMenu": "Group photo",
+    "changePhoto": "Change group photo",
+    "uploadPhoto": "Upload photo",
+    "removePhoto": "Remove photo",
+    "photoSaved": "Group photo changed",
+    "photoRemoved": "Group photo removed",
+    "membersSend": "Members can send messages",
+    "membersSendHint": "Off: only admins send messages to the group",
+    "membersEdit": "Members can edit the group info",
+    "membersEditHint": "Name, description, photo and disappearing messages",
+    "ephemeral": "Disappearing messages",
+    "ephemeralOptions": {
+      "0": "Off",
+      "86400": "24 hours",
+      "604800": "7 days",
+      "7776000": "90 days"
+    },
+    "adminsOnly": "Only group admins can change these settings.",
+    "saved": "Group settings changed"
+  },
   "readMore": "Read more"
 }

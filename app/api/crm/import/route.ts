@@ -51,7 +51,9 @@ function sanitizeRows(rows: Array<Record<string, string>>, schema: RowSchema): A
         if (value.replace(/[^\d]/g, '') && Number.isSafeInteger(n)) out.employees = n;
         continue;
       }
-      const normalized = normalizeImportValue(key, value);
+      // El origen se busca después entre las opciones del workspace (por nombre primero; el mapeo de otros
+      // CRMs, solo si no hay una propia con ese nombre): acá no se pisa.
+      const normalized = key === 'source' ? value : normalizeImportValue(key, value);
       for (const candidate of [normalized, normalized.toLowerCase()]) {
         const r = field.safeParse(candidate);
         if (r.success && r.data !== undefined) {

@@ -16,7 +16,6 @@ import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields } from './customPropFields';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
-import { DEAL_TYPES, PRIORITIES, SOURCES } from '@/lib/crm-constants';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 
 export type PreviewType = 'contact' | 'company' | 'deal' | 'lead';
@@ -391,7 +390,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           type: 'select',
           value: c.source,
           // La API no acepta source vacío: '—' solo si ya está vacío.
-          options: [...(c.source === '' ? [{ value: '', label: '—' }] : []), ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) }))],
+          options: [...(c.source === '' ? [{ value: '', label: '—' }] : []), ...crmOpts.choices('source', c.source || null)],
         },
         { key: 'website', label: t('contacts.form.website'), type: 'text', value: c.website },
         { key: 'city', label: t('contacts.form.city'), type: 'text', value: c.city },
@@ -411,7 +410,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           label: t('leads.form.source'),
           type: 'select',
           value: l.source,
-          options: [{ value: '', label: '—' }, ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) }))],
+          options: [{ value: '', label: '—' }, ...crmOpts.choices('source', l.source || null)],
         },
         { key: 'disqualifyReason', label: t('leads.disqualify.reason'), type: 'text', value: l.disqualify_reason ?? '' },
       ];
@@ -449,14 +448,14 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         label: t('deals.form.priority'),
         type: 'select',
         value: d.priority,
-        options: PRIORITIES.map((v) => ({ value: v, label: t(`enums.priority.${v}`) })),
+        options: crmOpts.choices('priority', d.priority || null),
       },
       {
         key: 'dealType',
         label: t('deals.form.dealType'),
         type: 'select',
         value: d.deal_type ?? '',
-        options: [{ value: '', label: '—' }, ...DEAL_TYPES.map((v) => ({ value: v as string, label: t(`enums.dealType.${v}`) }))],
+        options: [{ value: '', label: '—' }, ...crmOpts.choices('dealType', d.deal_type || null)],
       },
       { key: 'nextStep', label: t('deals.form.nextStep'), type: 'text', value: d.next_step ?? '' },
       {
@@ -464,7 +463,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         label: t('deals.form.source'),
         type: 'select',
         value: d.source,
-        options: [...(d.source === '' ? [{ value: '', label: '—' }] : []), ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) }))],
+        options: [...(d.source === '' ? [{ value: '', label: '—' }] : []), ...crmOpts.choices('source', d.source || null)],
       },
       { key: 'currency', label: t('deals.form.currency'), type: 'text', value: d.currency },
       { key: 'description', label: t('deals.form.description'), type: 'textarea', value: d.description },
