@@ -29,6 +29,7 @@ import {
 import { safeHexColor } from '@/lib/track-color';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph, type RefInfo } from './issueRefs';
 import TrackIcon, { type TrackIconName } from './TrackIcon';
+import { onDiagramThemeChange, syncEditorMermaid } from '../mermaid';
 
 export interface MentionMember {
   id: string;
@@ -236,6 +237,30 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }
   }, []);
 
+  // Bloques ```mermaid: debajo, la vista del diagrama (no se edita ni se guarda; components/mermaid.ts).
+  const tm = useTranslations('common.mermaid');
+  const mermaidLabels = useRef({ alt: '', error: '', unsupported: '', unavailable: '' });
+  mermaidLabels.current = { alt: tm('alt'), error: tm('error'), unsupported: tm('unsupported'), unavailable: tm('unavailable') };
+  const mermaidTimer = useRef<number | null>(null);
+  const syncMermaid = useCallback((delay = 0) => {
+    if (mermaidTimer.current) window.clearTimeout(mermaidTimer.current);
+    const run = () => {
+      mermaidTimer.current = null;
+      const root = rootRef.current;
+      if (root && root.querySelector('pre[data-lang], .rt-mermaid-preview')) syncEditorMermaid(root, mermaidLabels.current);
+    };
+    if (delay) mermaidTimer.current = window.setTimeout(run, delay);
+    else run();
+  }, []);
+  useEffect(() => {
+    // Otro tema: los diagramas se vuelven a dibujar.
+    const off = onDiagramThemeChange(() => syncMermaid());
+    return () => {
+      off();
+      if (mermaidTimer.current) window.clearTimeout(mermaidTimer.current);
+    };
+  }, [syncMermaid]);
+
   const load = useCallback(
     (markdown: string) => {
       const root = rootRef.current;
@@ -245,8 +270,9 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
       setEmpty(!lastMd.current);
       setTooLong(lastMd.current.length > TRACK_MARKDOWN_MAX);
       upgradeChips();
+      syncMermaid();
     },
-    [upgradeChips],
+    [upgradeChips, syncMermaid],
   );
 
   useLayoutEffect(() => {
@@ -283,11 +309,13 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     const isEmpty = !md && !root.querySelector('img, hr, table, li, pre, [data-toggle], [data-callout]');
     setEmpty(isEmpty);
     setTooLong(md.length > TRACK_MARKDOWN_MAX);
+    // El diagrama se vuelve a dibujar (o vuelve, si se borró su vista) cuando se deja de escribir un momento.
+    syncMermaid(700);
     if (md === lastMd.current) return;
     lastMd.current = md;
     prevValue.current = md;
     onChangeRef.current(md);
-  }, []);
+  }, [syncMermaid]);
 
   useImperativeHandle(
     ref,
@@ -940,7 +968,9 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
           ensureTrailingNewline(pre);
           const p = document.createElement('p');
           p.appendChild(document.createElement('br'));
-          pre.after(p);
+          // Debajo de la vista del diagrama, si tiene (así no salta cuando la vista vuelve a su lugar).
+          const next = pre.nextElementSibling;
+          (next?.classList.contains('rt-mermaid-preview') ? next : pre).after(p);
           placeCaret(p, 0);
         } else {
           // Salto de línea como texto (no <br>): así el bloque guarda el código tal cual.
@@ -1020,6 +1050,25 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }
     if (e.key === 'Backspace' && !mod && block) {
       const r = caretRange();
+      // Al principio del bloque que sigue a un diagrama: el cursor pasa al final del código (la vista no se borra).
+      if (r?.collapsed && textBefore(block) === '' && !block.querySelector('img') && block.previousElementSibling?.classList.contains('rt-mermaid-preview')) {
+        const pre = block.previousElementSibling.previousElementSibling;
+        if (pre?.tagName === 'PRE') {
+          e.preventDefault();
+          const code = pre.querySelector('code') ?? pre;
+          const end = document.createRange();
+          end.selectNodeContents(code);
+          end.collapse(false);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(end);
+          if (!(block.textContent ?? '').trim() && !block.querySelector('img, hr, table')) {
+            block.remove();
+            emit();
+          }
+          return;
+        }
+      }
       if (r?.collapsed && textBefore(block) === '') {
         const tag = block.tagName;
         // Título de un colapsable vacío por dentro: vuelve a ser un párrafo.

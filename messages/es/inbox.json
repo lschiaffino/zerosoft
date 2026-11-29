@@ -31,6 +31,8 @@
     "cancel": "Cancelar"
   },
   "composer": {
+    "formatting": "Formato",
+    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" },
     "snippets": "Snippets",
     "label": "Mensaje",
     "labelEmail": "Respuesta",
@@ -44,7 +46,12 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘J ayudame a escribir · ; snippets · / comandos"
+    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "attach": "Adjuntar archivos",
+    "attachments": "Archivos para mandar",
+    "attachmentUploading": "Subiendo…",
+    "attachmentFailed": "No se subió",
+    "attachmentRemove": "Sacar {name}"
   },
   "message": {
     "media": { "image": "Foto", "video": "Video", "audio": "Nota de voz", "document": "Documento", "sticker": "Sticker" },
@@ -57,7 +64,11 @@
     "older": "Ver mensajes anteriores",
     "empty": "Todavía no hay mensajes. Saludá.",
     "today": "Hoy",
-    "yesterday": "Ayer"
+    "yesterday": "Ayer",
+    "attachments": "Adjuntos",
+    "attachmentDownload": "Bajar {name}, {size}",
+    "attachmentOpen": "Abrir {name} en Gmail, {size}",
+    "attachmentInGmail": "{size} · abrir en Gmail"
   },
   "actions": {
     "back": "Volver a la lista",
@@ -156,6 +167,9 @@
     "date_in_past": "Elegí una hora en el futuro.",
     "too_long": "El mensaje es demasiado largo.",
     "too_many": "Llegaste al límite. Borrá uno primero.",
+    "attachments_too_large": "Los archivos suman más de 17 MB, lo máximo que lleva un correo. Mandá menos o más livianos.",
+    "attachments_too_many": "Un correo lleva hasta 10 archivos. Los demás quedaron afuera.",
+    "attachment_gone": "Un archivo ya no está disponible. Adjuntalo de nuevo.",
     "too_large": "El archivo es demasiado grande para un paso.",
     "ai_disabled": "La IA está apagada en este workspace.",
     "quota_exceeded": "Usaste el cupo de IA de este mes.",
@@ -426,6 +440,12 @@
       "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo."
     },
     "gmail": {
+      "signature": "Firma",
+      "signaturePlaceholder": "Ana Pérez\nVentas, Empresa de Ejemplo",
+      "signatureHelp": "Se agrega al final de cada respuesta y correo nuevo de esta cuenta. Andan **negrita**, *cursiva* y [texto](https://link).",
+      "signatureSave": "Guardar firma",
+      "signatureSaving": "Guardando…",
+      "signatureSaved": "Firma guardada",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",

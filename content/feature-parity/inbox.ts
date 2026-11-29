@@ -44,9 +44,9 @@ const parity: ProductParity = {
     row('gmail', 'channels', ['Gmail', 'Gmail', 'Gmail'], 'partial', {
       weight: 2,
       detail: [
-        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text, no attachments yet. Tested against a mocked Gmail API',
-        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano, todavía sin adjuntos. Probado contra la API de Gmail simulada',
-        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples, ainda sem anexos. Testado contra a API do Gmail simulada',
+        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Replies and new emails carry attachments too (up to 10 files and 17 MB). Tested against a mocked Gmail API',
+        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Las respuestas y los correos nuevos también llevan adjuntos (hasta 10 archivos y 17 MB). Probado contra la API de Gmail simulada',
+        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). As respostas e os e-mails novos também levam anexos (até 10 arquivos e 17 MB). Testado contra a API do Gmail simulada',
       ],
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
@@ -157,7 +157,13 @@ const parity: ProductParity = {
       ],
     }),
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
-    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'missing'),
+    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
+      detail: [
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
+      ],
+    }),
 
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
@@ -441,11 +447,11 @@ const parity: ProductParity = {
         'Deslizar uma mensagem para a direita para responder, uma conversa para a direita para lida e fixar ou para a esquerda para arquivar e mais (também com o mouse), segurar para soltar numa pasta. No navegador, não é um app nativo',
       ],
     }),
-    row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'partial', {
+    row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'have', {
       detail: [
-        'Stored as they arrive from WhatsApp and shown on the next refresh (a few seconds). Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp. Typing depends on WhatsApp sending presence',
-        'Se guardan al llegar de WhatsApp y se ven en la próxima actualización (unos segundos). Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp. "Escribiendo" depende de que WhatsApp mande la presencia',
-        'São salvas quando chegam do WhatsApp e aparecem na próxima atualização (alguns segundos). Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp. "Digitando" depende de o WhatsApp enviar a presença',
+        "With the chat open, a reaction from WhatsApp shows on its message as soon as it arrives, without reloading (the live channel the chat list uses), and one removed on the phone goes away the same way. Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp. Typing shows when WhatsApp sends the contact's presence, as on WhatsApp Web. The same in Lines. Tested with the fake provider",
+        'Con el chat abierto, una reacción de WhatsApp aparece en su mensaje apenas llega, sin recargar (por el canal en vivo que usa la lista de chats), y una que se saca desde el teléfono se va igual. Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp. "Escribiendo" aparece cuando WhatsApp manda la presencia del contacto, como en WhatsApp Web. Lo mismo en Lines. Probado con el proveedor falso',
+        'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp. "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
       ],
     }),
   ],

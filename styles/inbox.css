@@ -163,6 +163,15 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-mail-time { margin-left: auto; font-size: 0.6875rem; }
 .ib-mail-subject { margin: 3px 0 6px; font-weight: 600; font-size: 0.8125rem; }
 .ib-mail-body { white-space: pre-wrap; font-size: 0.84375rem; line-height: 1.5; overflow-wrap: anywhere; max-width: 72ch; }
+/* Adjuntos de un correo: una fila por archivo, el nombre se corta (nunca empuja la página a los costados). */
+.ib-mail-atts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 72ch; }
+.ib-mail-atts li { min-width: 0; flex: 0 1 340px; }
+.ib-mail-att { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); color: inherit; text-decoration: none; min-width: 0; }
+.ib-mail-att:hover { background: var(--ui-hover); }
+.ib-mail-att:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ib-mail-att-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-1); background: var(--bg-soft); color: var(--c-inbox); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.02em; }
+.ib-mail-att-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.ib-mail-att-size { flex: none; font-size: 0.6875rem; }
 .ib-quoted { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--brand-gray-2); }
 .ib-quote-toggle { margin-top: 6px; }
 /* Zoom de la conversación (useConversationZoom): en el correo y los hilos sin el diseño de WhatsApp escala el texto del mensaje. */
@@ -293,3 +302,21 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
   .ib-sched > .ib-row .btn { min-height: 0; height: auto; padding: 2px 6px; font-size: 0.75rem; font-weight: 400; color: var(--ink-3, var(--ink-2)); }
   .ib-sched > .ib-row .btn:hover:not(:disabled), .ib-sched > .ib-row .btn:focus-visible { color: var(--ink); background: var(--ui-hover); }
 }
+
+/* Archivos para mandar con un correo: una fila por archivo arriba de los botones del campo; el nombre se corta. */
+.ib-compose-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ib-compose-file { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 300px; min-height: 44px; padding: 1px 1px 1px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); }
+.ib-compose-file.is-failed { border-color: var(--bad-ink); }
+.ib-compose-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
+.ib-compose-file-meta { flex: none; font-size: 0.6875rem; }
+.ib-compose-file.is-failed .ib-compose-file-meta { color: var(--bad-ink); }
+.ib-compose-file-remove { flex: none; min-width: 40px; min-height: 40px; }
+.ib-compose-attach { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ib-compose-attach .ib-compose-files { margin: 0; width: 100%; }
+.ib-compose-attach-btn, .ib-attach-btn { min-height: 40px; min-width: 40px; }
+
+/* Formato del correo (negrita, cursiva, link, lista) y la firma de cada cuenta de Gmail. */
+.ib-format { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; margin-left: 2px; border-left: 1px solid var(--line); }
+.ib-format-btn, .ib-composer-tools .ib-attach-btn { min-width: 40px; min-height: 40px; }
+.ib-signature { flex: 1 1 100%; display: grid; gap: 6px; margin-top: 6px; min-width: 0; }
+.ib-signature .textarea { width: 100%; max-width: 60ch; font-size: 0.8125rem; }

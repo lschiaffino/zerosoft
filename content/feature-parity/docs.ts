@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-11-09',
+  lastReviewed: '2026-11-29',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -24,7 +24,7 @@ const parity: ProductParity = {
       id: 'basic-blocks',
       area: 'editing',
       label: { en: 'Text, headings, lists, to-dos, quotes, code, divider', es: 'Texto, títulos, listas, to-dos, citas, código, divisor', pt: 'Texto, títulos, listas, to-dos, citações, código, divisor' },
-      detail: { en: 'Headings H1 to H3; lists nest with Tab and change marker by level (1. a. i.); code blocks with a language and a copy button, without syntax colors', es: 'Títulos H1 a H3; las listas se anidan con Tab y cambian de marca por nivel (1. a. i.); bloques de código con lenguaje y botón de copiar, sin colores de sintaxis', pt: 'Títulos H1 a H3; as listas se aninham com Tab e mudam de marcador por nível (1. a. i.); blocos de código com linguagem e botão de copiar, sem cores de sintaxe' },
+      detail: { en: 'Headings H1 to H3; lists nest with Tab and change marker by level (1. a. i.); code blocks with a language and a copy button, without syntax colors; a Mermaid code block shows its diagram', es: 'Títulos H1 a H3; las listas se anidan con Tab y cambian de marca por nivel (1. a. i.); bloques de código con lenguaje y botón de copiar, sin colores de sintaxis; un bloque en Mermaid muestra su diagrama', pt: 'Títulos H1 a H3; as listas se aninham com Tab e mudam de marcador por nível (1. a. i.); blocos de código com linguagem e botão de copiar, sem cores de sintaxe; um bloco em Mermaid mostra seu diagrama' },
       status: 'have',
       competitorHas: true,
       weight: 2,

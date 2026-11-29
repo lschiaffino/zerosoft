@@ -270,6 +270,7 @@
       "associateCompany": "Asociar empresa…",
       "associateDeal": "+ Asociar deal",
       "aboutSection": "Sobre este contacto",
+      "addressSection": "Dirección",
       "lifecycleSection": "Lifecycle",
       "ownershipSection": "Asignación",
       "customFieldsSection": "Campos personalizados",
@@ -303,6 +304,12 @@
       "website": "Sitio web",
       "city": "Ciudad",
       "country": "País",
+      "mobilePhone": "Celular",
+      "streetAddress": "Dirección",
+      "state": "Provincia o estado",
+      "postalCode": "Código postal",
+      "timeZone": "Zona horaria",
+      "linkedinUrl": "LinkedIn",
       "lifecycle": "Etapa del lifecycle",
       "leadStatus": "Estado del lead",
       "source": "Origen",
@@ -1397,6 +1404,12 @@
       "website": "Sitio web",
       "city": "Ciudad",
       "country": "País",
+      "mobilePhone": "Celular",
+      "streetAddress": "Dirección",
+      "state": "Provincia o estado",
+      "postalCode": "Código postal",
+      "timeZone": "Zona horaria",
+      "linkedinUrl": "LinkedIn",
       "lifecycleStage": "Etapa del lifecycle",
       "leadStatus": "Estado del lead",
       "source": "Origen",
@@ -2244,7 +2257,12 @@
       "jobTitle": "Cargo",
       "website": "Sitio web",
       "city": "Ciudad",
-      "country": "País"
+      "country": "País",
+      "mobilePhone": "Celular",
+      "streetAddress": "Dirección",
+      "state": "Provincia o estado",
+      "postalCode": "Código postal",
+      "linkedinUrl": "LinkedIn"
     },
     "companyProps": {
       "name": "Nombre de la empresa",
@@ -5165,7 +5183,8 @@
       "clone": "Duplicar",
       "share": "Gestionar acceso",
       "setDefault": "Usar por defecto",
-      "delete": "Eliminar dashboard"
+      "delete": "Eliminar dashboard",
+      "email": "Enviar por email"
     },
     "addReport": "Agregar reporte",
     "create": {
@@ -5443,6 +5462,50 @@
       "noDashTitle": "No hay dashboards para mostrar",
       "noDashBody": "Creá un dashboard, o empezá con la plantilla de ventas y sus 12 reportes listos.",
       "noData": "Todavía no hay datos del CRM en este período. Los reportes se llenan a medida que tu equipo carga deals, contactos y actividades."
+    },
+    "email": {
+      "title": "Enviar este dashboard por email",
+      "scheduled": "Envíos programados",
+      "none": "Todavía no hay envíos programados.",
+      "new": "Nuevo envío programado",
+      "frequency": "Frecuencia",
+      "freq": {
+        "daily": "Diario",
+        "weekly": "Semanal",
+        "monthly": "Mensual"
+      },
+      "weekday": "Día de la semana",
+      "monthday": "Día del mes",
+      "hour": "Hora",
+      "recipients": "Destinatarios",
+      "recipientsHint": "Solo personas que ven este dashboard. Cada una recibe los números que puede ver.",
+      "onlyYou": "Podés ver este dashboard, así que solo lo podés programar para vos.",
+      "noRecipients": "Nadie más ve este dashboard todavía. Compartilo primero.",
+      "note": "Nota (opcional)",
+      "notePh": "Va arriba de todo en el email",
+      "create": "Programar",
+      "close": "Cerrar",
+      "stop": "Frenar",
+      "stopFor": "Frenar {when}",
+      "when": {
+        "daily": "Todos los días a las {time}",
+        "weekly": "Cada {day} a las {time}",
+        "monthly": "El día {day} de cada mes a las {time}"
+      },
+      "next": "Próximo: {when}",
+      "last": "Último envío: {when}",
+      "paused": "La última vez no salió: quien lo programó ya no ve este dashboard.",
+      "to": "Para: {names}",
+      "tz": "Horarios en {tz}.",
+      "created": "Envío programado",
+      "stopped": "Envío frenado",
+      "loading": "Cargando los envíos programados",
+      "loadError": "No se pudieron cargar los envíos programados. Probá de nuevo.",
+      "errors": {
+        "recipient_not_allowed": "Uno de los destinatarios ya no ve este dashboard.",
+        "too_many": "Este dashboard ya tiene 10 envíos programados.",
+        "generic": "No se pudo guardar. Probá de nuevo."
+      }
     }
   },
   "layouts": {

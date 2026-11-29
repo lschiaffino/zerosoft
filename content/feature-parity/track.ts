@@ -658,8 +658,8 @@ const parity: ProductParity = {
       id: 'editor-diagrams-callouts',
       area: 'issues',
       label: { en: 'Mermaid diagrams and callouts in the editor', es: 'Diagramas Mermaid y callouts en el editor', pt: 'Diagramas Mermaid e callouts no editor' },
-      detail: { en: 'Callouts (note, tip, important, warning, caution) and collapsible blocks; no Mermaid diagrams', es: 'Callouts (nota, tip, importante, advertencia, cuidado) y bloques colapsables; sin diagramas Mermaid', pt: 'Callouts (nota, dica, importante, aviso, cuidado) e blocos recolhíveis; sem diagramas Mermaid' },
-      status: 'partial',
+      detail: { en: 'Callouts (note, tip, important, warning, caution) and collapsible blocks; ```mermaid code blocks drawn as diagrams in issue and project descriptions (below the code while editing), comments and updates, drawn in the browser and shown as an image that cannot run scripts or load anything (diagram types or options that could, like images, icons or @{…} shapes, show as code)', es: 'Callouts (nota, tip, importante, advertencia, cuidado) y bloques colapsables; los bloques ```mermaid se dibujan como diagramas en descripciones de issues y projects (debajo del código al editar), comentarios y updates, dibujados en el navegador y mostrados como una imagen que no corre scripts ni carga nada (los tipos u opciones que podrían, como imágenes, íconos o formas con @{…}, se ven como código)', pt: 'Callouts (nota, dica, importante, aviso, cuidado) e blocos recolhíveis; os blocos ```mermaid viram diagramas em descrições de issues e projects (abaixo do código ao editar), comentários e updates, desenhados no navegador e mostrados como uma imagem que não roda scripts nem carrega nada (os tipos ou opções que poderiam, como imagens, ícones ou formas com @{…}, aparecem como código)' },
+      status: 'have',
       competitorHas: true,
     },
     {

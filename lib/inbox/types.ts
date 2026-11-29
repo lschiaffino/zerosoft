@@ -43,6 +43,8 @@ export interface InboxAccountDto {
   backfilling: boolean;
   /** WhatsApp: archivar no llega al teléfono y viceversa; hay que volver a vincular. */
   archiveSyncBroken?: boolean;
+  /** Gmail: la firma que va al final de lo que se manda. */
+  signature?: string;
 }
 
 export interface ThreadDto {
@@ -118,6 +120,8 @@ export interface ThreadDto {
 
 /** Datos de presentación de un mensaje de WhatsApp (los que manda el servidor). */
 export interface WaMessageMeta {
+  /** Correo: los adjuntos (nombre, tipo, tamaño en bytes). Se bajan por /api/inbox/media/<id>?att=<índice>. */
+  attachments?: Array<{ name: string; type: string; size: number }>;
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;

@@ -16,6 +16,8 @@ import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
+import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
+import { applyEmailFormat, type EmailFormat } from './email-format-ui';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -60,6 +62,10 @@ const Composer = forwardRef<
   const saved = useRef(thread.draft);
   const email = thread.channel === 'gmail';
   const undoMs = undoSendMs(useChatDisplay().undoSend);
+  // Correo: los archivos a adjuntar (components/inbox/EmailAttachments.tsx).
+  const att = useEmailAttachments(onError);
+  const canSend = (text.trim() !== '' || (email && att.payload.length > 0)) && !att.uploading && !att.failed;
+
 
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
@@ -91,7 +97,8 @@ const Composer = forwardRef<
 
   const send = useCallback(async () => {
     const body = text.trim();
-    if (!body || busy || disabled || paused) return;
+    const attachments = email ? att.payload : [];
+    if ((!body && !attachments.length) || att.uploading || att.failed || busy || disabled || paused) return;
     setBusy('send');
     draft.sending();
     // Deshacer envío (Ajustes › Visualización): el correo espera con el texto en el campo; deshecho, queda como estaba.
@@ -101,7 +108,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body } });
+    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}) } });
     setBusy('');
     if (!r.ok) {
       draft.failed(text);
@@ -109,10 +116,11 @@ const Composer = forwardRef<
       return;
     }
     setText('');
+    att.clear();
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -126,6 +134,18 @@ const Composer = forwardRef<
     }),
     [ai.openBar, ai.clearUndo, thread.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  /** Formato del correo sobre lo seleccionado (o en el cursor), con las marcas de lib/inbox/email-format.ts. */
+  const format = (kind: EmailFormat) => {
+    const el = area.current;
+    if (!el) return;
+    const next = applyEmailFormat(text, el.selectionStart ?? text.length, el.selectionEnd ?? text.length, kind);
+    setText(next.text);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  };
 
   const insertSnippet = (s: SnippetDto) => {
     const el = area.current;
@@ -227,6 +247,12 @@ const Composer = forwardRef<
               return;
             }
           }
+          // Correo: ⌘B negrita, ⌘I cursiva (lib/inbox/email-format.ts).
+          if (email && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'b' || e.key.toLowerCase() === 'i')) {
+            e.preventDefault();
+            format(e.key.toLowerCase() === 'b' ? 'bold' : 'italic');
+            return;
+          }
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
             e.preventDefault();
             e.stopPropagation();
@@ -252,8 +278,29 @@ const Composer = forwardRef<
           }
         }}
       />
+      {email && <AttachmentList state={att} disabled={busy !== ''} />}
       <div className="ib-composer-bar">
         <div className="ib-composer-tools">
+          {email && <AttachButton state={att} disabled={disabled || busy !== ''} />}
+          {email && (
+            <span className="ib-format" role="group" aria-label={t('formatting')}>
+              {(['bold', 'italic', 'link', 'list'] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon ib-format-btn"
+                  aria-label={t(`format.${k}`)}
+                  title={t(`format.${k}Hint`)}
+                  disabled={disabled || busy !== ''}
+                  // Sin robar el foco: la selección del campo sigue siendo la que se formatea.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => format(k)}
+                >
+                  <FormatIcon kind={k} />
+                </button>
+              ))}
+            </span>
+          )}
           <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} disabled={disabled} />
           <button
             type="button"
@@ -296,10 +343,10 @@ const Composer = forwardRef<
           </button>
         </div>
         <div className="ib-composer-send">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== ''} onClick={() => onSendLater(text.trim())}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0} onClick={() => onSendLater(text.trim())}>
             {t('later')}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !text.trim() || busy !== ''} onClick={() => void send()}>
+          <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !canSend || busy !== ''} onClick={() => void send()}>
             {busy === 'send' ? t('sending') : t('send')}
           </button>
         </div>
@@ -312,3 +359,34 @@ const Composer = forwardRef<
 });
 
 export default Composer;
+
+/** Íconos de formato del correo (trazos, como los demás del campo). */
+function FormatIcon({ kind }: { kind: EmailFormat }) {
+  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true } as const;
+  if (kind === 'bold') {
+    return (
+      <svg {...common}>
+        <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+      </svg>
+    );
+  }
+  if (kind === 'italic') {
+    return (
+      <svg {...common}>
+        <path d="M11 5h6M7 19h6M14 5l-4 14" />
+      </svg>
+    );
+  }
+  if (kind === 'link') {
+    return (
+      <svg {...common}>
+        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+    </svg>
+  );
+}

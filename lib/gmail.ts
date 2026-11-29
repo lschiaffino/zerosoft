@@ -7,6 +7,7 @@
  */
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
 
 export const GMAIL_READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
@@ -90,11 +91,20 @@ export async function gmailListMessages(
 // ---------- Parseo de mensajes ----------
 
 interface GmailPart {
+  partId?: string;
   mimeType?: string;
   filename?: string;
   headers?: Array<{ name: string; value: string }>;
-  body?: { data?: string; size?: number };
+  body?: { data?: string; size?: number; attachmentId?: string };
   parts?: GmailPart[];
+}
+
+/** Un adjunto de un correo: la parte del mensaje (partId) para pedirlo después, nombre, tipo y tamaño en bytes. */
+export interface GmailAttachmentRef {
+  part: string;
+  name: string;
+  type: string;
+  size: number;
 }
 
 interface GmailMessage {
@@ -121,15 +131,30 @@ export interface ParsedGmailMessage {
   text: string;
   html: string;
   internalDate: string; // ISO
+  /** Adjuntos (no los inline del HTML, como la imagen de una firma). Hasta 20. */
+  attachments?: GmailAttachmentRef[];
 }
 
 function b64urlDecode(data: string): string {
   return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 }
 
-function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[] }): void {
+function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[]; attachments: GmailAttachmentRef[] }): void {
   if (!part) return;
-  if (part.filename) return; // adjuntos: no se guardan
+  // Un adjunto: solo su referencia (el archivo se pide al bajarlo). También las imágenes puestas dentro del texto (inline
+  // con Content-ID): Inbox muestra el correo como texto, así que si no se listan no hay forma de verlas.
+  if (part.filename) {
+    if (part.partId !== undefined && out.attachments.length < 20) {
+      out.attachments.push({
+        part: part.partId.slice(0, 40),
+        // Cortado por caracteres (no por mitades de un emoji).
+        name: Array.from(part.filename.replace(/[\r\n]+/g, ' ')).slice(0, 200).join(''),
+        type: (part.mimeType ?? 'application/octet-stream').slice(0, 100),
+        size: Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0),
+      });
+    }
+    return;
+  }
   const mime = (part.mimeType ?? '').toLowerCase();
   if (part.body?.data) {
     if (mime === 'text/plain') out.text.push(b64urlDecode(part.body.data));
@@ -140,7 +165,7 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
 
 export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
   const headers = new Map((data.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]));
-  const bodies = { text: [] as string[], html: [] as string[] };
+  const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[] };
   collectBodies(data.payload, bodies);
   const internalMs = Number(data.internalDate ?? 0);
   return {
@@ -158,7 +183,33 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     text: bodies.text.join('\n'),
     html: bodies.html.join('\n'),
     internalDate: internalMs ? new Date(internalMs).toISOString() : new Date().toISOString(),
+    ...(bodies.attachments.length ? { attachments: bodies.attachments } : {}),
   };
+}
+
+function findPart(part: GmailPart | undefined, partId: string): GmailPart | null {
+  if (!part) return null;
+  if (part.partId === partId) return part;
+  for (const p of part.parts ?? []) {
+    const hit = findPart(p, partId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/**
+ * Los bytes de un adjunto: se relee el mensaje para tomar el attachmentId de esa parte (Gmail puede cambiarlo entre
+ * lecturas) y se pide el archivo. null si la parte ya no está o no es un adjunto.
+ */
+export async function gmailAttachmentBytes(token: string, messageId: string, partId: string): Promise<Buffer | null> {
+  const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
+  const part = findPart(data.payload, partId);
+  if (!part?.filename) return null;
+  if (part.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  const id = part.body?.attachmentId;
+  if (!id) return null;
+  const att = await gmailRequest<{ data?: string }>(token, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(id)}`);
+  return att.data ? Buffer.from(att.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : null;
 }
 
 export async function gmailGetMessage(token: string, id: string): Promise<ParsedGmailMessage> {
@@ -199,6 +250,38 @@ export interface MimeInput {
   references?: string;
   messageId?: string;
   headers?: Record<string, string>;
+  /** Adjuntos: con ellos el mensaje va como multipart/mixed (el cuerpo primero, parte "0"; los archivos, "1", "2"...). */
+  attachments?: Array<{ filename: string; mimetype: string; data: Buffer }>;
+}
+
+/** El cuerpo como parte MIME (sus encabezados, línea vacía y contenido): texto, o texto y HTML (multipart/alternative). */
+function mimeBody(text: string, html?: string): string[] {
+  const textPart = wrap76(Buffer.from(text, 'utf8').toString('base64'));
+  if (!html) return ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart];
+  const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+  return [
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    textPart,
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrap76(Buffer.from(html, 'utf8').toString('base64')),
+    `--${boundary}--`,
+  ];
+}
+
+/** Nombre de archivo para Content-Disposition: ASCII seguro y, si hace falta, la versión UTF-8 (RFC 2231). */
+function dispositionFilename(name: string): string {
+  const clean = name.replace(/[\r\n"\\]+/g, ' ').trim() || 'file';
+  const ascii = clean.replace(/[^\x20-\x7E]/g, '_');
+  // eslint-disable-next-line no-control-regex
+  return /^[\x20-\x7E]*$/.test(clean) ? `filename="${ascii}"` : `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
 /** Mensaje RFC 822 (multipart/alternative si hay HTML), listo para base64url. */
@@ -214,6 +297,24 @@ export function buildMime(input: MimeInput): string {
   if (input.references) lines.push(`References: ${input.references}`);
   for (const [k, v] of Object.entries(input.headers ?? {})) lines.push(`${k}: ${encodeHeader(v)}`);
   const textPart = wrap76(Buffer.from(input.text, 'utf8').toString('base64'));
+  if (input.attachments?.length) {
+    // multipart/mixed: el cuerpo (texto, o texto y HTML) y después cada archivo.
+    const mixed = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...mimeBody(input.text, input.html));
+    for (const a of input.attachments) {
+      const type = /^[\w.+-]+\/[\w.+-]+$/.test(a.mimetype) ? a.mimetype : 'application/octet-stream';
+      lines.push(
+        `--${mixed}`,
+        `Content-Type: ${type}`,
+        `Content-Disposition: attachment; ${dispositionFilename(a.filename)}`,
+        'Content-Transfer-Encoding: base64',
+        '',
+        wrap76(a.data.toString('base64')),
+      );
+    }
+    lines.push(`--${mixed}--`);
+    return lines.join('\r\n');
+  }
   if (!input.html) {
     lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart);
     return lines.join('\r\n');
@@ -242,6 +343,30 @@ export async function gmailSend(
   mime: string,
   threadId?: string | null,
 ): Promise<{ id: string; threadId: string }> {
+  // Grande (con adjuntos): por la subida de Gmail (hasta 35 MB); el envío con JSON corta en unos 5 MB.
+  if (mime.length > 3_000_000) {
+    const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+    const body = [
+      `--${boundary}`,
+      'Content-Type: application/json; charset=UTF-8',
+      '',
+      JSON.stringify(threadId ? { threadId } : {}),
+      `--${boundary}`,
+      'Content-Type: message/rfc822',
+      '',
+      mime,
+      `--${boundary}--`,
+    ].join('\r\n');
+    const res = await fetch(`${GMAIL_UPLOAD_API}/messages/send?uploadType=multipart`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': `multipart/related; boundary=${boundary}` },
+      body,
+    }).catch(() => null);
+    if (!res) throw new GmailApiError(0, 'network_error');
+    if (!res.ok) throw new GmailApiError(res.status, `gmail_${res.status}`);
+    const data = (await res.json().catch(() => ({}))) as { id?: string; threadId?: string };
+    return { id: data.id ?? '', threadId: data.threadId ?? '' };
+  }
   const raw = Buffer.from(mime, 'utf8').toString('base64url');
   const data = await gmailRequest<{ id?: string; threadId?: string }>(token, '/messages/send', {
     method: 'POST',

@@ -14,6 +14,7 @@
  */
 import { Marked, type Tokens } from 'marked';
 import { highlightCode, resolveLang } from './track-highlight';
+import { isMermaidLang } from './mermaid-safe';
 
 /**
  * Tope de descripciones y comentarios. Linear no tiene un límite práctico:
@@ -273,6 +274,10 @@ const md = new Marked({
       const lang = resolveLang(token.lang);
       const cls = lang ? ` class="language-${lang}"` : '';
       const label = token.lang ? `<span class="track-code-lang">${escapeHtml(token.lang.split(/\s+/)[0])}</span>` : '';
+      // Mermaid: el código queda (escapado, sin resaltar) y el cliente dibuja el diagrama arriba (components/mermaid.ts).
+      if (isMermaidLang(token.lang)) {
+        return `<div class="track-mermaid"><pre class="track-code">${label}<code>${escapeHtml(token.text)}</code></pre></div>\n`;
+      }
       // Sin lenguaje se resalta igual con las palabras clave más comunes (JS, Python).
       return `<pre class="track-code">${label}<code${cls}>${highlightCode(token.text, token.lang || 'generic')}</code></pre>\n`;
     },

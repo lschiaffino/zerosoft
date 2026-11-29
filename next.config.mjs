@@ -1,11 +1,48 @@
 import createNextIntlPlugin from 'next-intl/plugin';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // Changelog y migraciones de a un archivo por cambio: se arman las listas antes de dev y build. La imagen Docker
 // final no trae scripts/ (las listas ya quedaron compiladas en el build), así que ahí se saltea.
 if (existsSync(new URL('./scripts/gen-fragments.mjs', import.meta.url))) {
   const { genFragments } = await import('./scripts/gen-fragments.mjs');
   genFragments();
+}
+
+// Mermaid para el iframe con sandbox que dibuja los diagramas (public/sandbox/mermaid.html): se copia de
+// node_modules a public/vendor antes de dev y build (no va en el repo). Solo si falta o es distinta (se compara el
+// contenido): en la imagen Docker (public de solo lectura para el usuario que corre el servidor) ya viene del build.
+// Se escribe aparte y se renombra, así un servidor que la está sirviendo nunca lee una copia a medias.
+try {
+  const from = new URL('./node_modules/mermaid/dist/mermaid.min.js', import.meta.url);
+  const to = new URL('./public/vendor/mermaid.min.js', import.meta.url);
+  const want = existsSync(from) ? readFileSync(from) : null;
+  if (want && (!existsSync(to) || !readFileSync(to).equals(want))) {
+    mkdirSync(new URL('./public/vendor/', import.meta.url), { recursive: true });
+    const tmp = new URL(`./public/vendor/.mermaid-${process.pid}.tmp`, import.meta.url);
+    try {
+      writeFileSync(tmp, want);
+      renameSync(tmp, to);
+    } finally {
+      // Si algo falló a mitad de camino, no queda la copia a medias en public.
+      rmSync(tmp, { force: true });
+    }
+  }
+} catch {
+  // Sin permiso de escritura: se usa la copia que haya (o los diagramas se ven como código).
+}
+
+// El conversor de Mermaid a formas de Excalidraw para el iframe con sandbox de Board
+// (public/sandbox/mermaid-excalidraw.html): se arma de node_modules con esbuild (scripts/sandbox) antes de dev y
+// build, solo si falta o cambió. La imagen Docker final no trae scripts/: ahí ya viene armado del build.
+if (existsSync(new URL('./scripts/sandbox/build-mermaid-to-excalidraw.mjs', import.meta.url))) {
+  try {
+    const { ensureMermaidToExcalidrawBundle } = await import('./scripts/sandbox/build-mermaid-to-excalidraw.mjs');
+    await ensureMermaidToExcalidrawBundle(fileURLToPath(new URL('.', import.meta.url)));
+  } catch (err) {
+    // Sin esbuild o sin permiso de escritura: Board avisa que no pudo pasar el Mermaid a formas.
+    console.warn('[board] mermaid-to-excalidraw sandbox bundle not built:', err instanceof Error ? err.message : err);
+  }
 }
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
@@ -32,6 +69,17 @@ const nextConfig = {
   // Keep it external so it is required from node_modules at runtime.
   // playwright-core (runner local de Robots) se carga de node_modules en runtime.
   serverExternalPackages: ['geoip-lite', 'playwright-core', '@napi-rs/canvas'],
+  // Board: Excalidraw importa el conversor de Mermaid a formas para el diálogo de texto a diagrama y para pegar
+  // Mermaid. Ese import va a lib/board/mermaid-to-excalidraw-sandbox.ts, que corre el conversor en un iframe con
+  // sandbox y sin red (el conversor real dibuja el diagrama con Mermaid para medirlo).
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '@excalidraw/mermaid-to-excalidraw$': fileURLToPath(new URL('./lib/board/mermaid-to-excalidraw-sandbox.ts', import.meta.url)),
+    };
+    return config;
+  },
+  turbopack: { resolveAlias: { '@excalidraw/mermaid-to-excalidraw': './lib/board/mermaid-to-excalidraw-sandbox.ts' } },
   // La descarga de la extensión de Chrome arma el zip leyendo extensions/chrome en runtime.
   outputFileTracingIncludes: {
     // Send: pdf.js (worker y fuentes estándar) y el lienzo nativo se cargan en runtime.
@@ -160,6 +208,19 @@ const nextConfig = {
       {
         source: '/:locale(en|es|pt)/app/pulse/replay/:id',
         headers: [{ key: 'Content-Security-Policy', value: "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'self' about:; frame-ancestors 'self'" }],
+      },
+      // Diagramas Mermaid: se dibujan en un iframe con sandbox que no puede pedir nada a la red (ni imágenes, ni
+      // CSS que cargue algo, ni fetch). Solo lo enmarca la app.
+      {
+        source: '/sandbox/:path*',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value:
+              "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+          },
+          { key: 'X-Robots-Tag', value: 'noindex' },
+        ],
       },
       // Snippet de Analytics: se importa como módulo desde sitios de terceros.
       { source: '/:file(zs\\.js|zs\\.mjs)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }, { key: 'Cache-Control', value: 'public, max-age=3600' }] },

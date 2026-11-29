@@ -14,7 +14,7 @@
 import { createTranslator } from 'next-intl';
 import { getDb, getUserById, type UserRow } from './db';
 import type { TeamRow } from './schema/types';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail } from './email';
 import { siteUrl } from './board-urls';
 import { mfaEnabled } from './account-security';
 import { resolveWorkspace } from './teams';
@@ -384,17 +384,19 @@ async function deliverWindow(o: {
       return 'empty';
     }
     const links = updatesUnsubscribeLinks(user.id, o.locale, siteUrl());
+    const mail = buildUpdatesEmail(items, more, o.frequency, o.locale, links?.pageUrl);
     const res = await sendEmail({
       to: user.email,
       from: appSender(),
-      ...buildUpdatesEmail(items, more, o.frequency, o.locale, links?.pageUrl),
+      ...mail,
       headers: updatesUnsubscribeHeaders(links),
-      // Misma persona, workspace y ventana: la misma clave.
-      idempotencyKey: `track-updates/${user.id}/${key}/${since}/${until}`,
+      // Misma persona, workspace, ventana y contenido: la misma clave (Resend no lo repite tras una respuesta
+      // perdida). Si el contenido cambió entre intentos (un update editado, un acceso que se perdió), sale el nuevo.
+      idempotencyKey: emailContentKey('track-updates', [user.id, key, since, until], { to: user.email, ...mail }),
     });
-    // 409: Resend ya recibió un envío con esta clave. Si todavía lo está procesando, se mira de nuevo en el
-    // próximo tick (con la misma clave Resend contesta lo que pasó); si no, ya salió.
-    if (res.ok || (res.status === 409 && !/in progress/i.test(res.error ?? ''))) {
+    // Si Resend todavía procesa uno con la misma clave, se mira de nuevo en el próximo tick (con la misma clave
+    // contesta lo que pasó).
+    if (emailAccepted(res)) {
       await commit();
       return 'sent';
     }

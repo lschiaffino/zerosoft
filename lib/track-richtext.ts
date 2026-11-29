@@ -141,14 +141,19 @@ export interface RtNode {
 const BLOCKS = new Set(['DETAILS', 'SUMMARY', 'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'PRE', 'BLOCKQUOTE', 'HR', 'TABLE', 'FIGURE', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'TITLE', 'NOSCRIPT', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'SVG', 'IFRAME', 'OBJECT']);
 
+/** Los hijos de un nodo, sin lo que el editor agrega y no es contenido (ver skipped): ningún recorrido lo guarda. */
 function kids(n: RtNode): RtNode[] {
-  return Array.from(n.childNodes ?? []);
+  return Array.from(n.childNodes ?? []).filter((c) => !(c.nodeType === 1 && skipped(c)));
 }
 function name(n: RtNode): string {
   return n.nodeName.toUpperCase();
 }
 function attr(n: RtNode, key: string): string | null {
   return n.getAttribute ? n.getAttribute(key) : null;
+}
+/** Lo que el editor agrega y no es contenido (la vista de un diagrama Mermaid): no se guarda. */
+function skipped(n: RtNode): boolean {
+  return attr(n, 'data-rt-skip') !== null && /(^|\s)rt-mermaid-preview(\s|$)/.test(attr(n, 'class') ?? '');
 }
 function isBlock(n: RtNode): boolean {
   return n.nodeType === 1 && BLOCKS.has(name(n));
@@ -207,7 +212,7 @@ function inlineNode(n: RtNode): string {
   if (n.nodeType === 3) return escapeInline(cleanText(n.textContent ?? ''));
   if (n.nodeType !== 1) return '';
   const tag = name(n);
-  if (SKIP.has(tag)) return '';
+  if (SKIP.has(tag) || skipped(n)) return '';
   const md = attr(n, 'data-md');
   if (md !== null) return md;
   switch (tag) {
@@ -269,7 +274,7 @@ function blocks(parent: RtNode): string[] {
     inline = [];
   };
   for (const n of kids(parent)) {
-    if (n.nodeType === 1 && SKIP.has(name(n))) continue;
+    if (n.nodeType === 1 && (SKIP.has(name(n)) || skipped(n))) continue;
     if (isBlock(n)) {
       flush();
       const b = block(n);

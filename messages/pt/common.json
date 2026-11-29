@@ -1,4 +1,10 @@
 {
+  "mermaid": {
+    "alt": "Diagrama",
+    "error": "Não foi possível desenhar este diagrama. Confira a sintaxe.",
+    "unsupported": "Este diagrama usa um tipo ou opções que aqui não são desenhados (como imagens, ícones ou formas estendidas com @), então você vê o código.",
+    "unavailable": "Não foi possível desenhar este diagrama agora. O código está abaixo."
+  },
   "meta": {
     "tagline": "Vinte e um apps open source para o seu time.",
     "description": "Apps open source para empresas: CRM, chat de suporte, agentes de IA, automações, docs e mais. Rode no seu servidor por $0 ou use a zerosoft Cloud.",

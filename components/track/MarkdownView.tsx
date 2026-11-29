@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { renderTrackMarkdown } from '@/lib/track-markdown';
+import { hydrateMarkdownMermaid, useDiagramTheme } from '../mermaid';
 import { mentionLabel, refCache, rememberMembers, resolveRefs, statusGlyph } from './issueRefs';
 
 export interface MarkdownLabels {
@@ -44,8 +46,24 @@ export function MarkdownView({
 }) {
   const interactive = Boolean(onToggleTask);
   const html = useMemo(() => renderTrackMarkdown(source, { interactive }), [source, interactive]);
+  // El mismo objeto mientras el HTML no cambie: React vuelve a escribir innerHTML cuando la prop cambia de
+  // identidad, y eso borraría lo que se le agregó al DOM (diagramas, referencias resueltas) en cada render.
+  const inner = useMemo(() => ({ __html: html }), [html]);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const tm = useTranslations('common.mermaid');
+  const mermaidAlt = tm('alt');
+  const mermaidError = tm('error');
+  const mermaidUnsupported = tm('unsupported');
+  const mermaidUnavailable = tm('unavailable');
+  const diagramTheme = useDiagramTheme();
+
+  // Bloques ```mermaid: el diagrama arriba del código (dibujado en el cliente, como imagen; otra vez si cambia el tema).
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !html.includes('track-mermaid')) return;
+    return hydrateMarkdownMermaid(root, { alt: mermaidAlt, error: mermaidError, unsupported: mermaidUnsupported, unavailable: mermaidUnavailable }, diagramTheme);
+  }, [html, mermaidAlt, mermaidError, mermaidUnsupported, mermaidUnavailable, diagramTheme]);
 
   // Completa las referencias ya resueltas que haya en el DOM. Se vuelve a
   // consultar el DOM en cada pasada: React puede reemplazar el HTML (p. ej. al
@@ -132,7 +150,7 @@ export function MarkdownView({
           router.push(url.pathname.replace(/^\/[a-z]{2}(?=\/app\/)/, ''));
         }
       }}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={inner}
     />
   );
 }

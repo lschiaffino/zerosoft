@@ -3,6 +3,7 @@ import { iFail, iJson, inboxOwner, parseBody, withOwner } from '@/lib/inbox/http
 import { limitByIp } from '@/lib/rate-limit';
 import { sendCardSchema, sendSchema } from '@/lib/inbox/schemas';
 import { sendToThread } from '@/lib/inbox/send';
+import { InboxError } from '@/lib/inbox/types';
 import { sendWaCard, sendWaMessage } from '@/lib/inbox/wa-actions';
 
 export const runtime = 'nodejs';
@@ -39,11 +40,15 @@ export async function POST(req: Request, ctx: Ctx) {
       return iJson({ messages: page.messages, more: page.more, cursor: page.cursor }, 201);
     }
     const body = await parseBody(req, sendSchema);
+    const uploads = body.attachments ?? [];
+    // Sin texto solo un correo con adjuntos; programar con adjuntos de correo todavía no (sale ya).
+    if (!body.body.trim() && !uploads.length) throw new InboxError('invalid_input', 400);
+    if (uploads.length && (body.sendAt || body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
     if (body.sendAt) return iJson({ scheduled: await createScheduled(owner, id, body.body, body.sendAt) }, 201);
     const noPreview = body.linkPreview === false ? { linkPreview: false } : {};
     if (body.replyTo || body.mentions?.length || body.linkPreview === false) {
       await sendWaMessage(owner, id, body.body, { replyTo: body.replyTo, mentions: body.mentions, clientId: body.clientId, ...noPreview });
-    } else await sendToThread(owner, id, body.body, body.clientId);
+    } else await sendToThread(owner, id, body.body, body.clientId, uploads);
     const page = await listMessages(owner, id);
     return iJson({ messages: page.messages, more: page.more, cursor: page.cursor }, 201);
   } catch (err) {

@@ -9,7 +9,8 @@
  */
 import { localized, type NotificationText } from './notification-copy';
 import { getDb } from './db';
-import { escapeHtml, namedSender, renderBrandedHtml, sendEmail } from './email';
+import { createHash } from 'crypto';
+import { emailAccepted, escapeHtml, namedSender, renderBrandedHtml, sendEmail } from './email';
 import { personAppAccess } from './api-auth';
 import { DEFAULT_BRAND, normalizeBrand, normalizeSettings, parseJson } from './shop-schema';
 import { formatMoney } from './shop-money';
@@ -196,10 +197,16 @@ export async function sendOrderEmail(store: StoreRow, o: OrderRow, items: OrderI
   const html = renderBrandedHtml({ heading, paragraphs, brandColor: brand.accent, logoUrl: logo, eyebrow: store.name });
   const text = [lead, ...(!shippedKind && kind !== 'invoice' ? items.map((i) => `${i.title}${i.variant_title ? ` (${i.variant_title})` : ''} x${i.quantity}`) : []), `${c.total}: ${money(o.total_cents)}`, url].join('\n');
   const from = namedSender(store.name);
-  const res = await sendEmail({ to: o.email, subject, text, html, from, idempotencyKey: `shop:${EMAIL_KIND[kind]}:${emailRef}`, ...(store.contact_email ? { replyTo: store.contact_email } : {}) });
-  if (!res.ok) await releaseEmailClaim(claim.id);
-  await addOrderEvent(o, 'email', `${EVENT_LABEL[kind]} email ${res.ok ? 'sent' : 'failed'} to ${o.email}`);
-  return res.ok;
+  // La clave lleva la dirección (resumida): si la corrigen, el email sale a la nueva aunque el anterior haya llegado
+  // a Resend.
+  const toKey = createHash('sha256').update(o.email.trim().toLowerCase()).digest('base64url').slice(0, 12);
+  const res = await sendEmail({ to: o.email, subject, text, html, from, idempotencyKey: `shop:${EMAIL_KIND[kind]}:${emailRef}:${toKey}`, ...(store.contact_email ? { replyTo: store.contact_email } : {}) });
+  // Salió, o ya lo tenía Resend (un intento anterior de este mismo email llegó aunque se cortara la respuesta, y el
+  // pedido cambió desde entonces): no se libera para mandarlo de nuevo.
+  const done = emailAccepted(res);
+  if (!done) await releaseEmailClaim(claim.id);
+  await addOrderEvent(o, 'email', `${EVENT_LABEL[kind]} email ${done ? 'sent' : 'failed'} to ${o.email}`);
+  return done;
 }
 
 // ---------- CRM ----------
