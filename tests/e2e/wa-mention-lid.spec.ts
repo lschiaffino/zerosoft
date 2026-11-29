@@ -128,6 +128,8 @@ for (const width of [1280, 390]) {
       await expect.poll(async () => (await sql('SELECT l.lid FROM groups_member_lids l JOIN groups_chats c ON c.id = l.chat_id WHERE c.number_id = ?', [n.id])).map((r) => String(r.lid)), { timeout: 30_000 }).toEqual([hidden]);
 
       const [chat] = await sql('SELECT id FROM groups_chats WHERE number_id = ? AND provider_chat_id = ?', [n.id, gid]);
+      // La ruta de mensajes ya cargada (con `next dev` compila la primera vez, y el envío espera 30 s como mucho).
+      expect((await request.get(`/api/groups/chats/${String(chat.id)}/messages?limit=1`, { timeout: 180_000 })).ok()).toBe(true);
 
       try {
         await page.setViewportSize({ width, height: width > 500 ? 800 : 844 });
@@ -176,7 +178,8 @@ for (const width of [1280, 390]) {
         expect(payload.body).toBe(`Hola @${hidden} nos vemos`);
         expect(payload.mentions).toEqual([`${hidden}@lid`]);
         // Salió con el lid en la lista de mencionados (el falso devuelve los JIDs en el id) y así quedó guardada.
-        const row = async () => (await sql("SELECT provider_message_id, meta FROM groups_messages WHERE number_id = ? AND direction = 'out'", [n.id]))[0] ?? null;
+        const row = async () =>
+          (await sql("SELECT provider_message_id, meta FROM groups_messages WHERE number_id = ? AND direction = 'out' AND body = ?", [n.id, `Hola @${hidden} nos vemos`]))[0] ?? null;
         await expect.poll(async () => String((await row())?.provider_message_id ?? ''), { timeout: 30_000 }).toContain('~');
         const out = (await row())!;
         expect(String(out.provider_message_id).split('~')[1]).toBe(`${hidden}@lid`);
