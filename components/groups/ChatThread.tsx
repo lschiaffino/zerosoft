@@ -11,7 +11,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import type { ChatDto, ChatPresence, GroupsPerson, LabelDto, MemberDto, MessageDto, PropertyDef, QuickReply } from '@/lib/groups';
 import type { ProviderCaps } from '@/lib/groups-provider';
 import { findMentionHits, mentionQueryAt, mentionSegments, mentionSuggestions, mentionText, type Mentionable } from '@/lib/crm-mentions';
-import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionables, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
+import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionables, waMentionLid, waMentionPicks, waMentionSuggestions, type WaMentionPick } from '@/lib/wa-compose-mentions';
 import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
@@ -164,6 +164,8 @@ export interface ThreadProps {
   chat: ChatDto;
   messages: MessageDto[];
   members: MemberDto[];
+  /** Grupo: quienes solo se ven por su lid (sin teléfono), con nombre: se pueden mencionar (lib/wa-lid-members.ts). */
+  lidMembers?: Array<{ lid: string; name: string; picture?: string }>;
   people: GroupsPerson[];
   labels: LabelDto[];
   quickReplies: QuickReply[];
@@ -463,13 +465,21 @@ export default function ChatThread(props: ThreadProps) {
   // Miembros internos (del equipo o de la empresa; lib/internal-contacts.ts): "Interno" al lado de su nombre.
   // Con los teléfonos ocultos dos personas pueden verse igual ("+54 ••• 00"): ahí vale solo la marca del mensaje.
   const internalPhones = useMemo(() => new Set(props.members.filter((m) => m.internal && !(m as { masked?: boolean }).masked).map((m) => m.phone)), [props.members]);
+  // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre ("@<lid>" al salir, como WhatsApp).
+  const lidMembers = useMemo(() => (props.chat.kind === 'group' ? (props.lidMembers ?? []) : []), [props.chat.kind, props.lidMembers]);
   // "@" en el pie de un archivo (vista previa de adjuntos): los participantes del grupo, con su foto.
   const captionMentionables = useMemo(
-    () => (props.chat.kind === 'group' ? props.members.filter((m) => !m.me).map((m) => ({ phone: m.phone, name: m.name, avatar: m.picture || undefined })) : undefined),
-    [props.chat.kind, props.members],
+    () =>
+      props.chat.kind === 'group'
+        ? [
+            ...props.members.filter((m) => !m.me).map((m) => ({ phone: m.phone, name: m.name, avatar: m.picture || undefined })),
+            ...lidMembers.map((m) => ({ phone: '', lid: m.lid, name: m.name, avatar: m.picture || undefined })),
+          ]
+        : undefined,
+    [props.chat.kind, props.members, lidMembers],
   );
   // Menciones de WhatsApp ("@<dígitos>" → "@Nombre"): los miembros y, por mensaje, lo que resolvió el servidor (también lids).
-  const { labelsFor: mentionsFor, textOf } = useLinesMentions(props.members);
+  const { labelsFor: mentionsFor, textOf } = useLinesMentions(props.members, lidMembers);
   // Texto plano con las menciones nombradas (citas, fijados, copiar, tickets). Las notas internas no llevan menciones de WhatsApp.
   const waText = useCallback((m: MessageDto, text: string = m.body) => (m.direction === 'note' ? text : textOf(m, text)), [textOf]);
   // La tarea que sale de un mensaje lleva el texto con las menciones nombradas.
@@ -788,7 +798,12 @@ export default function ChatThread(props: ThreadProps) {
   // "@all" (o "@todos"): todo el grupo, solo si la línea lo puede mandar (lib/wa-mention-all.ts). Las notas internas no.
   const allWord = chat.kind === 'group' && props.caps.mentionAll && !props.sample ? mentionAllWord(locale) : null;
   // La línea misma no se ofrece: en WhatsApp uno no se menciona a sí mismo (Inbox hace lo mismo).
-  const waPeople = useMemo(() => waMentionables(props.members.filter((m) => !m.me), pickedWa.current, allWord), [props.members, pickedVersion, allWord]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waPeople = useMemo(
+    () => waMentionables([...props.members.filter((m) => !m.me), ...lidMembers.map((m) => ({ phone: '', lid: m.lid, name: m.name }))], pickedWa.current, allWord),
+    [props.members, lidMembers, pickedVersion, allWord], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // Fotos de la lista del "@": por teléfono o, para quien solo se ve por su lid, por su id de mención ("<lid>@lid").
+  const mentionPics = useMemo(() => new Map([...memberPics, ...lidMembers.filter((m) => m.picture).map((m) => [`${m.lid}@lid`, m.picture!] as const)]), [memberPics, lidMembers]);
   const mentionPool = mode === 'note' && !editing ? mentionPeople : waMentions ? waPeople : null;
   const mentionHits = useMemo(() => (mentionPool ? findMentionHits(text, mentionPool) : []), [text, mentionPool]);
   const mentionQuery = mentionPool ? mentionQueryAt(text, caret) : null;
@@ -796,7 +811,7 @@ export default function ChatThread(props: ThreadProps) {
   const mentionOpen = !!mentionQuery && composerFocused && mentionClosedAt !== mentionQuery.start && !mentionAlreadyDone(mentionQuery.start, caret, mentionHits);
   const mentionList = (q: string, pool: Mentionable[]) => (waMentions ? waMentionSuggestions(q, pool, 50) : mentionSuggestions(q, pool, 6));
   const mentionMatches = mentionOpen && mentionPool ? mentionList(mentionQuery.query, mentionPool) : [];
-  const memberCount = props.members.filter((m) => !m.me).length;
+  const memberCount = props.members.filter((m) => !m.me).length + lidMembers.length;
 
   // Idioma del cliente: el detectado en su último mensaje traducido.
   const customerLang = useMemo(() => {
@@ -2855,16 +2870,18 @@ export default function ChatThread(props: ThreadProps) {
                   ) : (
                     <button
                       type="button"
-                      title={waMentions ? phoneLabel(p.id) : p.email}
+                      title={waMentions ? (waMentionLid(p.id) ? (p.name ?? '') : phoneLabel(p.id)) : p.email}
+                      {...(waMentions && waMentionLid(p.id) ? { 'data-testid': 'mention-lid' } : {})}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => i !== mentionIndex && setMentionIndex(i)}
                       onClick={() => pickMention(i)}
                     >
-                      <Avatar name={p.name || p.email} kind="dm" size={32} src={(waMentions && memberPics.get(p.id)) || undefined} seed={p.id} />
+                      <Avatar name={p.name || p.email} kind="dm" size={32} src={(waMentions && mentionPics.get(p.id)) || undefined} seed={p.id} />
                       <span className="wa-mention-who">
-                        {/* Sin nombre, el teléfono con formato de WhatsApp (+1 555 000 0000), como en la lista de miembros. */}
-                        <span className="wa-mention-name">{waMentions && (!p.name || p.name === p.id) ? phoneLabel(p.id) : p.name || p.email}</span>
-                        {waMentions && p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
+                        {/* Sin nombre, el teléfono con formato de WhatsApp (+1 555 000 0000), como en la lista de miembros. Quien solo
+                            se ve por su lid va con su nombre y sin segundo renglón: no tiene teléfono a la vista. */}
+                        <span className="wa-mention-name">{waMentions && !waMentionLid(p.id) && (!p.name || p.name === p.id) ? phoneLabel(p.id) : p.name || p.email}</span>
+                        {waMentions && !waMentionLid(p.id) && p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
                       </span>
                     </button>
                   )}

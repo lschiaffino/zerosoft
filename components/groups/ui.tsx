@@ -140,14 +140,25 @@ export function useLeavingChat(chatId: string): boolean {
 
 /**
  * Menciones de WhatsApp de un chat de Lines ("@<dígitos>" → "@Nombre"): los
- * miembros por teléfono y, por mensaje, lo que resolvió el servidor (también
- * lids). Solo el teléfono: "@+teléfono"; nada: "@alguien", nunca los dígitos.
+ * miembros por teléfono, los que solo se ven por su lid y, por mensaje, lo que
+ * resolvió el servidor (también lids). Solo el teléfono: "@+teléfono"; nada:
+ * "@alguien", nunca los dígitos.
  * `labelsFor` es para RichText; `textOf`, para texto plano (citas, fijados, copiar).
  */
-export function useLinesMentions(members: ReadonlyArray<{ phone: string; name: string }>) {
+/** Sin participantes por lid (una referencia fija: la lista no cambia en cada render). */
+const NO_LID_MEMBERS: ReadonlyArray<{ lid: string; name: string }> = [];
+
+export function useLinesMentions(members: ReadonlyArray<{ phone: string; name: string }>, lidMembers: ReadonlyArray<{ lid: string; name: string }> = NO_LID_MEMBERS) {
   const tw = useTranslations('inboxWa');
   const someone = tw('mentionSomeone');
-  const base = useMemo<Record<string, string>>(() => Object.fromEntries(members.filter((m) => m.name && /^\d+$/.test(m.phone)).map((m) => [m.phone, m.name])), [members]);
+  const base = useMemo<Record<string, string>>(
+    () =>
+      Object.fromEntries([
+        ...lidMembers.filter((m) => m.name && /^\d+$/.test(m.lid)).map((m) => [m.lid, m.name]),
+        ...members.filter((m) => m.name && /^\d+$/.test(m.phone)).map((m) => [m.phone, m.name]),
+      ]),
+    [members, lidMembers],
+  );
   const labelsFor = useCallback(
     (m: { body: string; mentionNames?: MentionMap }): Record<string, string> | undefined => {
       if (!m.body || !m.body.includes('@')) return undefined;

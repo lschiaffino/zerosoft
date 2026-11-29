@@ -10,7 +10,7 @@ import EmojiPicker from './EmojiPicker';
 import MentionTextarea from './MentionTextarea';
 import Avatar from './Avatar';
 import { findMentionHits, mentionQueryAt, mentionText, type Mentionable } from '@/lib/crm-mentions';
-import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionables, waMentionPicks, waMentionSuggestions } from '@/lib/wa-compose-mentions';
+import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionId, waMentionLid, waMentionables, waMentionPicks, waMentionSuggestions } from '@/lib/wa-compose-mentions';
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { NO_EDITS, SD_MAX_BYTES, SD_MAX_SIDE, hasBlur, hasEdits, needsRender, outputName, renderEdits, sendScale, viewSize, type Ctx2D, type Edits } from '@/lib/wa-image-edit';
 import { blurredPhoto, filteredPhoto } from './photo-sources';
@@ -147,9 +147,10 @@ export default function AttachPreview({
   sending: boolean;
   /**
    * Grupos: los participantes que se pueden mencionar en el pie, como en el campo del chat ("@" abre la lista; la
-   * mención se ve en verde y sale como mención de WhatsApp). Sin esto (o vacío), el pie no menciona.
+   * mención se ve en verde y sale como mención de WhatsApp). Sin esto (o vacío), el pie no menciona. Quien solo se ve
+   * por su lid va con `phone: ''` y su `lid`.
    */
-  mentionables?: ReadonlyArray<{ phone: string; name: string; avatar?: string }>;
+  mentionables?: ReadonlyArray<{ phone: string; name: string; avatar?: string; lid?: string }>;
   /** "@all" en el pie: la palabra ("all" o "todos") si la línea puede mencionar a todo el grupo (lib/wa-mention-all.ts). */
   mentionAll?: { word: string; count: number; name: string; picture?: string; seed: string } | null;
   /**
@@ -173,7 +174,7 @@ export default function AttachPreview({
     () => (mentionables?.length ? waMentionables(mentionables, picked.current, mentionAll?.word) : null),
     [mentionables, pickedVersion, mentionAll?.word], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const pics = useMemo(() => new Map((mentionables ?? []).filter((p) => p.avatar).map((p) => [p.phone, p.avatar!])), [mentionables]);
+  const pics = useMemo(() => new Map((mentionables ?? []).filter((p) => p.avatar).map((p) => [waMentionId(p), p.avatar!])), [mentionables]);
   const caption = it?.caption ?? '';
   const [caret, setCaret] = useState(0);
   const [captionFocus, setCaptionFocus] = useState(false);
@@ -480,15 +481,17 @@ export default function AttachPreview({
                   ) : (
                     <button
                       type="button"
-                      title={phoneLabel(p.id)}
+                      title={waMentionLid(p.id) ? (p.name ?? '') : phoneLabel(p.id)}
+                      {...(waMentionLid(p.id) ? { 'data-testid': 'mention-lid' } : {})}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => i !== mentionIdx && setMentionIdx(i)}
                       onClick={() => pickMention(p)}
                     >
                       <Avatar name={p.name || p.id} kind="dm" size={32} src={pics.get(p.id) || undefined} seed={p.id} />
+                      {/* Quien solo se ve por su lid: su nombre y sin segundo renglón (no tiene teléfono a la vista). */}
                       <span className="wa-mention-who">
-                        <span className="wa-mention-name">{!p.name || p.name === p.id ? phoneLabel(p.id) : p.name}</span>
-                        {p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
+                        <span className="wa-mention-name">{!waMentionLid(p.id) && (!p.name || p.name === p.id) ? phoneLabel(p.id) : p.name}</span>
+                        {!waMentionLid(p.id) && p.name && p.name !== p.id && <span className="wa-mention-phone">{phoneLabel(p.id)}</span>}
                       </span>
                     </button>
                   )}

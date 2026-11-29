@@ -16,6 +16,7 @@ import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
 import { InboxError, type MessageReaction, type ParticipantDto, type WaDetailsDto, type WaMessageMeta } from './types';
+import { cleanLids, reportedLids, resolveLidMembers } from '../wa-lid-members';
 import { waProviderFor } from './whatsapp';
 import { inboxScope, learnFromChatInfo } from './wa-names';
 import type { WaPersonCard } from '../wa-person';
@@ -138,6 +139,8 @@ export async function storePresence(account: Pick<AccountRow, 'id'>, e: Extract<
 export interface ThreadInfo {
   about: string;
   participants: Array<{ phone: string; role: MemberRole }>;
+  /** Grupo: quienes solo se ven por su lid (dígitos, sin teléfono a la vista). Se mencionan por su nombre (lib/wa-lid-members.ts). */
+  lids?: string[];
   size: number;
   createdAt: number | null;
   isBusiness: boolean;
@@ -153,6 +156,7 @@ export function parseThreadInfo(raw: string | undefined | null): ThreadInfo {
     return {
       about: typeof v.about === 'string' ? v.about : '',
       participants: Array.isArray(v.participants) ? v.participants.filter((p) => p && typeof p.phone === 'string') : [],
+      ...(Array.isArray(v.lids) && v.lids.length ? { lids: cleanLids(v.lids) } : {}),
       size: Number(v.size) || 0,
       createdAt: Number(v.createdAt) || null,
       isBusiness: v.isBusiness === true,
@@ -175,9 +179,12 @@ export async function applyChatInfo(thread: Pick<ThreadRow, 'id' | 'kind' | 'tit
   const db = getDb();
   const name = info.name.trim().slice(0, 200);
   const keepTitle = thread.kind === 'group' ? !name : !name || (thread.title && thread.title !== thread.handle);
+  // Los participantes por lid: los que dio el servidor o, si esta vez no vinieron (un cambio de miembros armado acá), los de antes.
+  const lids = thread.kind === 'group' ? (reportedLids(info) ?? parseThreadInfo(thread.info).lids ?? []) : [];
   const stored: ThreadInfo = {
     about: info.about.slice(0, 2000),
     participants: (info.participants ?? []).slice(0, 2000),
+    ...(lids.length ? { lids } : {}),
     size: info.size ?? info.participants?.length ?? 0,
     createdAt: info.createdAt ?? null,
     isBusiness: !!info.isBusiness,
@@ -366,13 +373,20 @@ export async function avatarFor(owner: string, threadId: string): Promise<{ data
 export async function waDetails(owner: string, thread: ThreadRow, account: AccountRow): Promise<WaDetailsDto> {
   const info = parseThreadInfo(thread.info);
   const myPhone = phoneDigits(account.address);
+  const participants = thread.kind === 'group' ? (await groupParticipants(owner, thread, myPhone)).slice(0, 1000) : [];
+  // Quienes solo se ven por su lid: se mencionan por su nombre, nunca con un teléfono (lib/wa-lid-members.ts).
+  const lidMembers =
+    thread.kind === 'group' && info.lids?.length
+      ? await resolveLidMembers({ app: 'inbox', accountId: thread.account_id, ownerId: owner }, info.lids, { phones: new Set(participants.map((p) => p.phone)), selfPhone: myPhone }).catch(() => [])
+      : [];
   return {
     about: info.about,
     size: info.size,
     createdAt: info.createdAt ? new Date(info.createdAt * 1000).toISOString() : null,
     isBusiness: info.isBusiness,
     myPhone,
-    participants: thread.kind === 'group' ? (await groupParticipants(owner, thread, myPhone)).slice(0, 1000) : [],
+    participants,
+    ...(lidMembers.length ? { lidMembers } : {}),
     infoAt: thread.info_at ?? null,
     blocked: !!info.blocked,
     commonGroups: thread.kind === 'dm' && thread.handle ? await commonGroups(owner, thread) : [],

@@ -192,6 +192,8 @@ export interface WaDetailsDto {
   /** Mi número (para "Vos" en la lista de participantes). */
   myPhone: string;
   participants: ParticipantDto[];
+  /** Grupo: quienes solo se ven por su lid (sin teléfono), con nombre, para mencionarlos (lib/wa-lid-members.ts). */
+  lidMembers?: Array<{ lid: string; name: string; picture?: string }>;
   infoAt: string | null;
   /** Bloqueado desde Inbox. */
   blocked?: boolean;
