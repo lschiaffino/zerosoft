@@ -13,7 +13,7 @@
  */
 import { createTranslator } from 'next-intl';
 import { getDb, getUserById, type UserRow } from './db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail } from './email';
 import { siteUrl } from './board-urls';
 import { groupsViewer } from './groups-access';
 import { mfaEnabled } from './account-security';
@@ -188,11 +188,14 @@ export async function sendDailyBriefEmails(opts: { now?: Date; limit?: number; b
         const locale: Locale = c.locale === 'es' || c.locale === 'pt' ? c.locale : 'en';
         // Baja de un clic (RFC 8058) en los encabezados y un link en el pie, con un token firmado de la persona.
         const links = briefUnsubscribeLinks(c.user_id, locale, siteUrl());
+        const mail = buildBriefEmail(briefs, locale, links?.pageUrl);
         const res = await sendEmail({
           to: user.email,
           from: appSender(),
-          ...buildBriefEmail(briefs, locale, links?.pageUrl),
+          ...mail,
           headers: briefUnsubscribeHeaders(links),
+          // Si un envío lento salió igual y se reintenta con lo mismo, Resend no lo repite.
+          idempotencyKey: emailContentKey('daily-brief', [c.user_id, day], { to: user.email, ...mail }),
         });
         ok = res.ok;
         if (res.ok) sent++;

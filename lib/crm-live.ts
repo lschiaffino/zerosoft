@@ -14,12 +14,13 @@
  * - Ficha: además del registro, sus actividades visibles (activityScopeSql),
  *   sus tags y las asociaciones a registros que ve.
  * - Ajustes (settingsSignature): los nombres propios de las propiedades y sus
- *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos.
+ *   opciones, que cualquiera del workspace ya lee en Ajustes › Datos, y las
+ *   propiedades propias que la persona ve (una oculta para ella no cuenta).
  */
 import { createHash } from 'node:crypto';
 import { getDb, type Db } from './db';
 import { activityScopeSql, canSeeRecord, ownerScopeSql, type OwnerScope } from './crm-visibility';
-import { hiddenFieldsFor, isUnrestricted, redactRow, type FieldViewer } from './crm-field-perms';
+import { hiddenFieldsFor, isUnrestricted, redactRow, visibleFieldDefinitions, type FieldViewer } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS } from './crm-record-scope';
 import { listPropertyLabels } from './crm-property-labels';
 import { listOptionSets } from './crm-property-options';
@@ -200,13 +201,20 @@ async function visibleAssociations(ws: string, kind: LiveKind, id: string, scope
 }
 
 /**
- * Firma de los ajustes del workspace que cambian cómo se nombra el CRM: los
- * nombres propios de las propiedades de fábrica y las opciones de las
- * propiedades (nombres, orden, archivadas). Las da el layout del CRM a todas
- * sus páginas; cuando cambia, la vista recarga el layout (router.refresh) y
- * toma los nombres nuevos sin recargar la página.
+ * Firma de los ajustes de datos que cambian cómo se ve el CRM: los nombres
+ * propios de las propiedades de fábrica, las opciones de las propiedades
+ * (nombres, orden, archivadas) y las propiedades propias que la persona ve
+ * (con sus permisos: una oculta para ella no cuenta, ni cuando cambia). Las da
+ * el layout del CRM a todas sus páginas; cuando cambia, la vista recarga
+ * (router.refresh) y toma lo nuevo sin recargar la página, también Ajustes ›
+ * Datos abierto por otro admin.
  */
-export async function settingsSignature(workspaceId: string, db: Db = getDb()): Promise<string> {
-  const [labels, options] = await Promise.all([listPropertyLabels(workspaceId, db), listOptionSets(workspaceId, db)]);
-  return hash([labels, options]);
+export async function settingsSignature(viewer: FieldViewer, db: Db = getDb()): Promise<string> {
+  const ws = viewer.workspaceId;
+  const [labels, options, fields] = await Promise.all([listPropertyLabels(ws, db), listOptionSets(ws, db), visibleFieldDefinitions(viewer, db)]);
+  // Por id: con posiciones empatadas (altas por API o import) el orden de SQLite no mueve la firma.
+  const defs = fields
+    .map((f) => [f.id, f.entity, f.name, f.label, f.type, f.options, f.position, f.group_name ?? '', f.description ?? '', f.is_unique ?? 0])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  return hash([labels, options, defs]);
 }

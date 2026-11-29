@@ -666,8 +666,9 @@ export async function notifySender(env: EnvelopeRow, key: SignCopyKey, vars: Rec
   }).catch(() => null);
 }
 
-export async function emailTo(env: EnvelopeRow, to: string, subjectKey: SignCopyKey, lines: string[], vars: Record<string, string>, attachment?: { name: string; bytes: Buffer }): Promise<void> {
-  await deliver(env, to, subjectKey, lines, vars, { attachment });
+/** Manda un email del sobre; devuelve si salió. */
+export async function emailTo(env: EnvelopeRow, to: string, subjectKey: SignCopyKey, lines: string[], vars: Record<string, string>, attachment?: { name: string; bytes: Buffer }): Promise<boolean> {
+  return deliver(env, to, subjectKey, lines, vars, { attachment });
 }
 
 export { personName };
