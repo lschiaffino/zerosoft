@@ -437,6 +437,10 @@ export async function buildReport(project: ProjectRow, s: SubscriptionDto, local
 
 /** Manda una suscripción ahora a quienes confirmaron. Devuelve el error, si hubo. */
 export async function deliverSubscription(project: ProjectRow, s: SubscriptionDto, localeArg?: string): Promise<string | null> {
+  if (!secret()) {
+    warnNoSecret();
+    return 'not_configured';
+  }
   const locale = localeArg ?? s.locale;
   const c = copy(locale);
   const body = await buildReport(project, s, locale);

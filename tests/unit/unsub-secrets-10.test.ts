@@ -7,9 +7,23 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import * as analytics from '@/lib/analytics/subscriptions';
-import * as board from '@/lib/board-notify';
-import * as chat from '@/lib/chat-campaigns';
+import { getDb, upsertUser } from '@/lib/db';
+import { createProject } from '@/lib/analytics/projects';
+import { createInsight } from '@/lib/analytics/records';
+import { insightQuerySchema } from '@/lib/analytics/types';
+
+const sent = vi.hoisted(() => ({ to: [] as string[] }));
+vi.mock('@/lib/email', async (orig) => ({
+  ...((await orig()) as object),
+  sendEmail: async (o: { to: string }) => {
+    sent.to.push(o.to);
+    return { ok: true };
+  },
+}));
+
+const analytics = await import('@/lib/analytics/subscriptions');
+const board = await import('@/lib/board-notify');
+const chat = await import('@/lib/chat-campaigns');
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -41,9 +55,29 @@ describe('links de baja sin secreto en producción', () => {
     expect(chat.verifyUnsubscribeToken(c)).toBeNull();
   });
 
-  it('los envíos programados no salen (ni reclaman nada)', async () => {
+  it('un reporte que toca no sale ni se reclama; tampoco a mano', async () => {
+    const user = await upsertUser({ email: `us10-${crypto.randomUUID().slice(0, 8)}@test.dev` });
+    const project = await createProject(user.id, user.id, 'S');
+    const insight = await createInsight(project.id, user.id, { name: 'I', query: insightQuerySchema.parse({ kind: 'trends', series: [{ event: 'x' }], dateRange: { from: '-1d' } }) });
+    const created = await analytics.createSubscription(project, user.id, {
+      name: 'R',
+      insightId: insight.id,
+      recipients: [user.email],
+      schedule: { frequency: 'daily', interval: 1, hour: 9 },
+    });
+    if (!created || created === 'email_limit') throw new Error('no se creó');
+    for (const r of created.recipients) await analytics.confirmRecipient(analytics.confirmToken(created.id, r)!);
+    const due = Date.now() - 60_000;
+    await getDb().prepare('UPDATE analytics_subscriptions SET next_at = ?, claimed_at = NULL WHERE id = ?').run(due, created.id);
+    const dto = (await analytics.getSubscription(project.id, created.id))!;
     noSecretInProduction();
-    expect(await analytics.runSubscriptionsCron({ budgetMs: 100 })).toEqual({ sent: 0, failed: 0 });
+    sent.to = [];
+    expect(await analytics.runSubscriptionsCron({ budgetMs: 1000 })).toEqual({ sent: 0, failed: 0 });
+    expect(await analytics.deliverSubscription(project, dto)).toBe('not_configured');
+    expect(sent.to).toEqual([]);
+    const row = (await getDb().prepare('SELECT next_at, claimed_at FROM analytics_subscriptions WHERE id = ?').get(created.id)) as { next_at: number; claimed_at: number | null };
+    expect(Number(row.next_at)).toBe(due);
+    expect(row.claimed_at).toBeNull();
     expect(await chat.processChatCampaigns({ limit: 5 })).toEqual({ sent: 0, failed: 0, retried: 0 });
   });
 });

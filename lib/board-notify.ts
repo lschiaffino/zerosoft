@@ -119,10 +119,19 @@ export function verifyUnsubscribeToken(itemId: string, userId: string, token: st
   return expected.length === got.length && timingSafeEqual(expected, got);
 }
 
+let warnedNoSecret = false;
+
 /** El link de baja del email; null si no hay secreto (entonces el email no sale; el aviso in-app sí). */
 export function unsubscribeUrl(itemId: string, userId: string): string | null {
   const token = unsubscribeToken(itemId, userId);
-  if (!token) return null;
+  if (!token) {
+    if (!warnedNoSecret) {
+      warnedNoSecret = true;
+      // eslint-disable-next-line no-console
+      console.warn('[board] update emails off: unsubscribe links need the session configuration');
+    }
+    return null;
+  }
   const q = new URLSearchParams({ i: itemId, u: userId, t: token });
   return `${siteUrl()}/api/board/unsubscribe?${q.toString()}`;
 }

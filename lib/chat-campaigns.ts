@@ -422,7 +422,13 @@ export async function processChatCampaigns(opts: { limit?: number; origin?: stri
     }
     const subject = fillCampaignText(r.subject, { name: r.visitor_name, email: r.email });
     const body = fillCampaignText(r.body, { name: r.visitor_name, email: r.email });
-    const link = `${origin}/api/chat/unsubscribe?t=${encodeURIComponent(unsubscribeToken(r.visitor_id) ?? '')}`;
+    const token = unsubscribeToken(r.visitor_id);
+    if (!token) {
+      // Sin link de baja no sale: el envío vuelve a la cola.
+      await db.prepare("UPDATE chat_campaign_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND visitor_id = ?").run(r.campaign_id, r.visitor_id);
+      continue;
+    }
+    const link = `${origin}/api/chat/unsubscribe?t=${encodeURIComponent(token)}`;
     const res = await sendEmail({
       to: r.email,
       subject,
