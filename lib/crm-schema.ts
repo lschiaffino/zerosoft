@@ -562,8 +562,8 @@ export const importDealRowSchema = z.object({
   currency: currency.optional(),
   closeDate: z.string().trim().max(60).optional(),
   ownerEmail: shortText.optional(),
-  priority: priority.optional(),
-  // Origen: el texto del archivo; el import lo busca por clave o nombre entre las opciones del workspace.
+  // Prioridad y origen: el texto del archivo; el import los busca por clave o nombre entre las opciones del workspace.
+  priority: z.string().trim().max(80).optional(),
   source: z.string().trim().max(80).optional(),
   description: longText.optional(),
   /** Tipo de deal tal como viene ("New Business"); lib/crm-import.ts lo normaliza. */

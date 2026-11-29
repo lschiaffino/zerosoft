@@ -534,7 +534,6 @@ export default async function DealsPage(props: DealsPageProps) {
                 is_won: s.is_won,
                 is_lost: s.is_lost,
               }))}
-              priorities={priorities}
               locale={locale}
               allTags={tagOptions}
               bulkFields={bulkFields}

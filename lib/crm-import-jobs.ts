@@ -28,7 +28,7 @@ import { setParentCompany, syncContactPrimary, syncDealPrimary } from './crm-ass
 import { companyMergeFillPatch, normalizeCompanyDomain } from './crm-company-merge';
 import { getCrmSettings } from './crm-currency';
 import { LEAD_STATUSES, LIFECYCLE_STAGES, SOURCES } from './crm-constants';
-import { listOptionSets, matchOption, type OptionSets } from './crm-property-options';
+import { defaultOptionValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { coerceCustom, normalizeImportValue, parseImportDate, workspacePeople, type Person } from './crm-import';
 import { createPipeline, listCustomFields, listPipelinesWithStages, mergeFillPatch, parseCustom } from './crm';
 import { emailFreeSql, findContactByEmail, sameContactEmail } from './crm-contact-email';
@@ -1054,11 +1054,14 @@ async function writeDeal(
     const pos = (
       (await db.prepare('SELECT COALESCE(MAX(position), 0) AS m FROM crm_deals WHERE stage_id = ?').get(target.id)) as { m: number }
     ).m;
+    // Prioridad: la de por defecto del workspace (medium si sigue activa), como createDeal.
+    const defaultPriority = ctx.options && !cols.some(([c]) => c === 'priority') ? defaultOptionValue(ctx.options.priority, 'priority') : null;
     await insertRow(db, 'crm_deals', [
       ['id', id],
       ['user_id', userId],
       ['pipeline_id', target.pipelineId],
       ['stage_id', target.id],
+      ...(defaultPriority ? ([['priority', defaultPriority]] as Array<[string, string]>) : []),
       ...cols.map(([c, v]): [string, string | number | null] => [c, c === 'amount' ? (v ?? 0) : c === 'description' || c === 'lost_reason' ? (v ?? '') : v]),
       ['position', pos + 1024],
       ['closed_at', closedAt],

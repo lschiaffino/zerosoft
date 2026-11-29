@@ -1,5 +1,5 @@
 /**
- * CRM: las opciones de Lifecycle stage y Lead status del workspace para la IA
+ * CRM: las opciones del workspace (Lifecycle stage, Lead status, prioridad…) para la IA
  * (asistente y propuestas tras una llamada), con los nombres en el idioma del
  * pedido: las de fábrica traducidas, las renombradas y las propias con su
  * nombre. Solo las activas se ofrecen; una archivada no se propone. Puro salvo

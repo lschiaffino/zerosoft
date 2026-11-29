@@ -62,10 +62,6 @@ interface StageOption {
   is_lost: 0 | 1;
 }
 
-interface Option {
-  value: string;
-  label: string;
-}
 
 interface DealsTableProps {
   rows: DealRow[];
@@ -73,7 +69,6 @@ interface DealsTableProps {
   customColumns?: CustomColumn[];
   sort: string;
   stages: StageOption[];
-  priorities: Option[];
   locale: string;
   allTags?: Array<{ id: string; name: string }>;
   /** Propiedades editables en masa (owner, etapa, custom fields…). */
@@ -92,7 +87,6 @@ export default function DealsTable({
   rows,
   sort,
   stages,
-  priorities,
   locale,
   allTags = [],
   bulkFields = [],
@@ -103,7 +97,7 @@ export default function DealsTable({
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
-  // Origen: las opciones activas del workspace; una archivada que el deal ya tiene se conserva.
+  // Prioridad y origen: las opciones activas del workspace; una archivada que el deal ya tiene se conserva.
   const crmOpts = useCrmOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
@@ -213,7 +207,7 @@ export default function DealsTable({
               field="priority"
               value={row.priority}
               type="select"
-              options={priorities}
+              options={crmOpts.choices('priority', row.priority || null)}
               className={`dot-label prio-${row.priority}`}
             />
           </td>

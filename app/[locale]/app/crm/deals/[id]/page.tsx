@@ -12,7 +12,7 @@ import DealSplitsPanel from '@/components/crm/DealSplitsPanel';
 import { canSeeActivity, canSeeOwner, scopeDealDetail, sessionScope, scopeAnd } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { getDeal, nextTaskFor, parseCustom } from '@/lib/crm';
+import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import DangerDelete from '@/components/crm/DangerDelete';
 import CloneDeal from '@/components/crm/CloneDeal';
@@ -217,6 +217,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     // Un tipo archivado no viaja a la copia.
     crmOpts.choices('dealType').map((o) => o.value),
     crmOpts.choices('priority').map((o) => o.value),
+    [...crmOpts.choices('source').map((o) => o.value), ...SOURCES],
   );
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));

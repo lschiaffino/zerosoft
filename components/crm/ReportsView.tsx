@@ -662,6 +662,11 @@ export default function ReportsView({
     (ACTIVITY_TYPES as readonly string[]).includes(n) ? t(`enums.activityType.${n}`) : n;
   // Prioridad: el nombre que le puso el workspace (renombradas y propias).
   const priorityLabel = (n: string) => crmOpts.label('priority', n) || n;
+  const priorityOrder = crmOpts.values('priority');
+  const priorityRank = (n: string) => {
+    const i = priorityOrder.indexOf(n);
+    return i < 0 ? priorityOrder.length : i;
+  };
 
   return (
     <div className="reports">
@@ -920,7 +925,10 @@ export default function ReportsView({
             <section className="panel">
               <p className="section-label">{t('reports.dealsByPriority')}</p>
               <ProporBars
-                items={reports.dealsByPriority.map((p) => ({ name: p.priority, count: p.count }))}
+                items={[...reports.dealsByPriority]
+                  // En el orden de las opciones del workspace (Ajustes › Datos); un valor que ya no es opción, al final.
+                  .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
+                  .map((p) => ({ name: p.priority, count: p.count }))}
                 emptyLabel={t('reports.empty')}
                 labelFor={priorityLabel}
                 titleFor={(item) => {

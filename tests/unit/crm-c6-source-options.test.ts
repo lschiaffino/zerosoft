@@ -16,7 +16,8 @@ import { createForm, submitForm } from '@/lib/crm-forms';
 import type { FormField } from '@/lib/crm-forms-schema';
 import { importContacts } from '@/lib/crm-import';
 import { convertLead, createLead } from '@/lib/crm-leads';
-import { addOption, listOptionSets, optionUsage, updateOption } from '@/lib/crm-property-options';
+import { addOption, listOptionSets, optionUsage, resolveOptionInput, updateOption } from '@/lib/crm-property-options';
+import { buildDealCloneBody } from '@/lib/crm-deal-clone';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -116,6 +117,32 @@ describe('origen: opciones del workspace', () => {
     const rows = (await getDb().prepare("SELECT email, source FROM crm_contacts WHERE user_id = ? AND email LIKE 'p_-%@form.test'").all(ws)) as Array<{ email: string; source: string }>;
     expect(rows.find((r) => r.email.startsWith('p1-'))?.source).toBe(partner.value);
     expect(rows.find((r) => r.email.startsWith('p2-'))?.source).toBe('form');
+  });
+
+  it('automatizaciones, flujos y robots: por clave o nombre; un origen que no existe va como "other" y nunca falla', async () => {
+    const w = await workspaceWithMember('c6-src-auto');
+    const ws = w.owner.id;
+    const partner = await addOption(ws, 'source', 'Partner');
+    expect(await resolveOptionInput(ws, 'source', 'partner')).toBe(partner.value);
+    expect(await resolveOptionInput(ws, 'source', 'Referral')).toBe('referral');
+    expect(await resolveOptionInput(ws, 'source', 'flow')).toBe('other');
+    expect(await resolveOptionInput(ws, 'source', 'robot:Importer')).toBe('other');
+    expect(await resolveOptionInput(ws, 'lifecycleStage', 'Customer')).toBe('customer');
+    expect(await resolveOptionInput(ws, 'lifecycleStage', 'nope')).toBe('nope');
+    expect(await resolveOptionInput(ws, 'jobTitle', 'CTO')).toBe('CTO');
+    await updateOption(ws, 'source', partner.value, { archived: true });
+    expect(await resolveOptionInput(ws, 'source', 'Partner')).toBe('other');
+    // Un contacto creado con el resultado se guarda sin error.
+    const c = await createContact(ws, { firstName: 'Auto', email: `auto-${uid()}@example.test`, source: await resolveOptionInput(ws, 'source', 'webhook') });
+    expect(c.source).toBe('other');
+
+    // Clonar un deal con un origen propio archivado: no viaja; sin origen, tampoco (la API no acepta uno vacío).
+    const stages = [{ id: 's', is_won: 0, is_lost: 0 }];
+    const base = { pipeline_id: 'p', stage_id: 's', name: 'X', amount: 1, currency: 'USD', close_date: null, owner_id: null, description: '', custom: '{}', priority: 'medium', source: partner.value };
+    const links = { contactIds: [], companyId: null, companyIds: [] };
+    expect(buildDealCloneBody(base, stages, links, '(copy)', undefined, undefined, ['organic', 'other'])).not.toHaveProperty('source');
+    expect(buildDealCloneBody({ ...base, source: 'organic' }, stages, links, '(copy)', undefined, undefined, ['organic', 'other'])).toMatchObject({ source: 'organic' });
+    expect(buildDealCloneBody({ ...base, source: '' }, stages, links, '(copy)')).not.toHaveProperty('source');
   });
 
   it('import por nombre o por el mapeo de otros CRMs; la ficha que lee la IA nombra el origen', async () => {
