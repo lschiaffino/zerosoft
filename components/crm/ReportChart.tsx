@@ -44,9 +44,9 @@ export function useReportFormat(locale: string, baseCurrency = 'USD') {
         case 'lifecycle':
         case 'leadStatus':
         case 'priority':
+        case 'source':
           // Las opciones del workspace (renombradas y propias); un valor que ya no es opción, tal cual.
           return crmOpts.label(col.enum, v) || v;
-        case 'source':
         case 'activityType': {
           const key = `enums.${col.enum}.${v}`;
           return t.has(key) ? t(key) : v;

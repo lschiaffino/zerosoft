@@ -21,7 +21,7 @@ import {
   type ReportResult,
   type ReportSource,
 } from '@/lib/crm-report-builder';
-import { ACTIVITY_TYPES, SOURCES } from '@/lib/crm-constants';
+import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import ReportChart, { resultToCsvRows, useReportFormat } from './ReportChart';
 
@@ -230,7 +230,7 @@ export default function ReportBuilder({ report, customFields, dashboards, people
       case 'leadStatus':
         return crmOpts.all('leadStatus');
       case 'source':
-        return fromList(SOURCES, 'source');
+        return crmOpts.all('source');
       case 'priority':
         return crmOpts.all('priority');
       case 'activityType':

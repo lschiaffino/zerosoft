@@ -5,6 +5,7 @@ import { formatCustomFieldValue } from '@/lib/crm-custom-fields';
 import type { CrmCustomFieldType } from '@/lib/schema/types';
 import { cardLabelKey, customLayoutName } from '@/lib/crm-layouts-shared';
 import { ownerInitials, type CardCustomDef } from './DealCardFields';
+import { useCrmOptions } from './CrmViewer';
 
 /** Lo que una tarjeta de lead necesita para mostrar sus propiedades. */
 export interface CardLead {
@@ -60,6 +61,7 @@ export default function LeadCardFields({
   users?: ReadonlyMap<string, string>;
 }) {
   const t = useTranslations('crm');
+  const crmOpts = useCrmOptions();
   const custom = parseCustom(lead.custom);
   const defs = new Map(customDefs.map((d) => [d.name, d]));
   const top: React.ReactNode[] = [];
@@ -94,7 +96,7 @@ export default function LeadCardFields({
         break;
       }
       case 'source':
-        if (lead.source) rows.push({ key: k, label: label(k), value: t.has(`enums.source.${lead.source}`) ? t(`enums.source.${lead.source}`) : lead.source });
+        if (lead.source) rows.push({ key: k, label: label(k), value: crmOpts.label('source', lead.source) });
         break;
       case 'createdAt':
         if (lead.created_at) rows.push({ key: k, label: label(k), value: instant(lead.created_at, locale) });

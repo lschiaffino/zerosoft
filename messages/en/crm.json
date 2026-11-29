@@ -5588,13 +5588,15 @@
       "lifecycle": "Lifecycle stage",
       "leadStatus": "Lead status",
       "dealType": "Deal type",
-      "priority": "Deal priority"
+      "priority": "Deal priority",
+      "source": "Source (contacts, deals and leads)"
     },
     "placeholders": {
       "lifecycle": "New stage, e.g. Partner",
       "leadStatus": "New status, e.g. Nurturing",
       "dealType": "New type, e.g. Renewal",
-      "priority": "New priority, e.g. Urgent"
+      "priority": "New priority, e.g. Urgent",
+      "source": "New source, e.g. Partner"
     },
     "add": "Add option",
     "addLabel": "New option for {property}",

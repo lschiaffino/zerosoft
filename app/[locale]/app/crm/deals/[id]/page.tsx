@@ -13,7 +13,7 @@ import DealSplitsPanel from '@/components/crm/DealSplitsPanel';
 import { canSeeActivity, canSeeOwner, scopeDealDetail, sessionScope, scopeAnd } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
+import { getDeal, nextTaskFor, parseCustom } from '@/lib/crm';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import DangerDelete from '@/components/crm/DangerDelete';
 import CloneDeal from '@/components/crm/CloneDeal';
@@ -192,7 +192,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   };
   const historyValues: Record<string, Record<string, string>> = {
     priority: crmOpts.labelMap('priority'),
-    source: Object.fromEntries(SOURCES.map((v) => [v, t(`enums.source.${v}`)])),
+    source: crmOpts.labelMap('source'),
     deal_type: crmOpts.labelMap('dealType'),
     forecast_category: Object.fromEntries(
       ['pipeline', 'best_case', 'commit', 'omit'].map((v) => [v, t(`forecast.category.${v}`)]).concat([['', t('forecast.category.auto', { category: t('forecast.byStage') })]]),
@@ -424,7 +424,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       // La API no acepta source vacío: solo se muestra '—' si ya está vacío (no-op).
       options: [
         ...(deal.source === '' ? [{ value: '', label: '—' }] : []),
-        ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+        ...crmOpts.choices('source', deal.source || null),
       ],
     },
     { key: 'description', label: t('deals.form.description'), type: 'text', value: deal.description },

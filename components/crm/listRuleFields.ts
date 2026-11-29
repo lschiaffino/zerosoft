@@ -55,7 +55,7 @@ export function listRuleFields(opts: {
       key: 'source',
       label: t('filters.field.source'),
       type: 'select',
-      options: SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+      options: opts.options?.all('source') ?? SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
     },
     { group: 'props', key: 'owner', label: t('filters.field.owner'), type: 'select', options: opts.owners },
     { group: 'props', key: 'score', label: t('scoring.column'), type: 'number' },

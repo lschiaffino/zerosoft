@@ -18,7 +18,6 @@ import {
   type FormSettings,
   type FormStatus,
 } from '@/lib/crm-forms-schema';
-import { SOURCES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import { builderTabForError, fieldKeyFromLabel, slugFromName, uniqueFieldKey } from '@/lib/crm-forms-builder';
 
@@ -700,9 +699,9 @@ export default function FormBuilder(props: Props) {
               {t('filters.field.source')}
             </label>
             <select id={fid('source')} className="select" value={settings.source} onChange={(e) => setS('source', e.target.value)} disabled={!canEdit}>
-              {SOURCES.map((v) => (
-                <option key={v} value={v}>
-                  {t(`enums.source.${v}`)}
+              {crmOpts.choices('source', settings.source || null).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
                 </option>
               ))}
             </select>

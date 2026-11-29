@@ -209,16 +209,17 @@ export default async function CrmSettingsPage(props: {
     );
   } else if (tab === 'data') {
     const viewer = sessionFieldViewer(user);
-    const [optionSets, lifecycleUsage, leadStatusUsage, dealTypeUsage, priorityUsage, crmSettingsData] = await Promise.all([
+    const [optionSets, lifecycleUsage, leadStatusUsage, dealTypeUsage, priorityUsage, sourceUsage, crmSettingsData] = await Promise.all([
       listOptionSets(user.id),
       // Cuántos registros tiene cada opción cuenta todo el workspace: solo para quien lo ve todo (admins).
       admin ? optionUsage(user.id, 'lifecycle') : Promise.resolve({}),
       admin ? optionUsage(user.id, 'leadStatus') : Promise.resolve({}),
       admin ? optionUsage(user.id, 'dealType') : Promise.resolve({}),
       admin ? optionUsage(user.id, 'priority') : Promise.resolve({}),
+      admin ? optionUsage(user.id, 'source') : Promise.resolve({}),
       getCrmSettings(user.id),
     ]);
-    const optionUsageMap = { lifecycle: lifecycleUsage, leadStatus: leadStatusUsage, dealType: dealTypeUsage, priority: priorityUsage };
+    const optionUsageMap = { lifecycle: lifecycleUsage, leadStatus: leadStatusUsage, dealType: dealTypeUsage, priority: priorityUsage, source: sourceUsage };
     const [customFields, tags, objects, permissions, salesTeams, assocLabels, contactForm, companyForm, dealForm] = await Promise.all([
       visibleFieldDefinitions(viewer),
       listTags(user.id, undefined, await sessionScope(user)),

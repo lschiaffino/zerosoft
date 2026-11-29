@@ -15,7 +15,6 @@ import { contactScores, listScores } from '@/lib/crm-scoring';
 import { getDb } from '@/lib/db';
 import { optionHelpersFor } from '@/lib/crm-property-options';
 import {
-  SOURCES,
   getContact,
   listCompanies,
   listPipelinesWithStages,
@@ -141,7 +140,7 @@ export default async function ContactDetailPage(props: {
   const historyValues: Record<string, Record<string, string>> = {
     lifecycle_stage: crmOpts.labelMap('lifecycle'),
     lead_status: crmOpts.labelMap('leadStatus'),
-    source: Object.fromEntries(SOURCES.map((v) => [v, t(`enums.source.${v}`)])),
+    source: crmOpts.labelMap('source'),
   };
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
@@ -323,7 +322,7 @@ export default async function ContactDetailPage(props: {
       // La API no acepta source vacío: solo se muestra '—' si ya está vacío (no-op).
       options: [
         ...(contact.source === '' ? [{ value: '', label: '—' }] : []),
-        ...SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+        ...crmOpts.choices('source', contact.source || null),
       ],
     },
     // `company` ya pasó por el alcance de la persona. Si la empresa principal existe pero no se

@@ -10,7 +10,6 @@ import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import {
   ACTIVITY_DATE_SORTS,
-  SOURCES,
   listCompanies,
   listContacts,
   parseCustom,
@@ -145,7 +144,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
     companies,
     lifecycles: crmOpts.all('lifecycle'),
     leadStatuses: crmOpts.all('leadStatus'),
-    sources: SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+    sources: crmOpts.all('source'),
     scores: [
       { key: 'score', label: primaryScore?.name ?? t('scoring.column') },
       // Los otros scores por puntos y cada score con umbrales por tramo (Hot, Warm…).
@@ -254,7 +253,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
       key: 'source',
       label: t('contacts.form.source'),
       type: 'select',
-      options: SOURCES.map((v) => ({ value: v as string, label: t(`enums.source.${v}`) })),
+      options: crmOpts.choices('source'),
     },
     { key: 'companyId', label: t('contacts.form.company'), type: 'select', options: companies, nullable: true },
     { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text' },
@@ -362,7 +361,6 @@ export default async function ContactsPage(props: ContactsPageProps) {
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
-        sources={[...SOURCES]}
         owners={owners}
         customFields={customFields}
         keep={keep}
@@ -403,7 +401,6 @@ export default async function ContactsPage(props: ContactsPageProps) {
           <ContactsTable
             rows={tableRows}
             customColumns={customColumns(customFieldDefs)}
-            sources={[...SOURCES]}
             sort={sort}
             companies={companies}
             locale={locale}

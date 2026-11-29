@@ -20,6 +20,7 @@ import TagDots, { type TagDot } from './TagDots';
 import type { BulkEditField } from './BulkEditControls';
 import type { CustomCell, CustomColumn } from './customFieldViews';
 import { OwnerCell } from './TableExtraColumns';
+import { useCrmOptions } from './CrmViewer';
 
 export interface DealRow {
   id: string;
@@ -73,7 +74,6 @@ interface DealsTableProps {
   sort: string;
   stages: StageOption[];
   priorities: Option[];
-  sources: Option[];
   locale: string;
   allTags?: Array<{ id: string; name: string }>;
   /** Propiedades editables en masa (owner, etapa, custom fields…). */
@@ -93,7 +93,6 @@ export default function DealsTable({
   sort,
   stages,
   priorities,
-  sources,
   locale,
   allTags = [],
   bulkFields = [],
@@ -104,6 +103,8 @@ export default function DealsTable({
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
+  // Origen: las opciones activas del workspace; una archivada que el deal ya tiene se conserva.
+  const crmOpts = useCrmOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [matching, setMatching] = useState<MatchingSelection | null>(null);
@@ -225,7 +226,7 @@ export default function DealsTable({
               field="source"
               value={row.source}
               type="select"
-              options={sources}
+              options={crmOpts.choices('source', row.source || null)}
               className="muted"
             />
           </td>

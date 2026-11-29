@@ -2104,7 +2104,7 @@ export async function createDeal(userId: string, data: DealInput): Promise<Creat
   await assertUniqueCustom(userId, 'deals', null, data.custom, {}, db);
   // Deal type y prioridad: una opción activa del workspace ('' deja el tipo sin elegir).
   const dealOptionSets = await listOptionSets(userId, db);
-  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority }, null, db, dealOptionSets);
+  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority, source: data.source }, null, db, dealOptionSets);
   // Sin prioridad: la de siempre (medium) si sigue activa; si no, la primera activa.
   const priority = data.priority ?? defaultOptionValue(dealOptionSets.priority, 'priority');
   const contactIds = await ownedContactIds(userId, data.contactIds ?? [], db);
@@ -2196,7 +2196,7 @@ export async function updateDeal(
   await assertRefs(userId, { ownerId: data.ownerId, companyId: data.companyId }, db);
   for (const companyId of data.companyIds ?? []) await assertRefs(userId, { companyId }, db);
   await assertUniqueCustom(userId, 'deals', id, data.custom, parseCustom(existing.custom), db);
-  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority }, existing, db);
+  await assertOptionValues(userId, { dealType: data.dealType, priority: data.priority, source: data.source }, existing, db);
   const setIds = data.contactIds ? await ownedContactIds(userId, data.contactIds, db) : undefined;
   const addIds = await ownedContactIds(userId, data.addContactIds ?? [], db);
   const patch: Record<string, unknown> = { ...data };

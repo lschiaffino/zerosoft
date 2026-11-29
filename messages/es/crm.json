@@ -5588,13 +5588,15 @@
       "lifecycle": "Etapa del ciclo de vida",
       "leadStatus": "Estado del lead",
       "dealType": "Tipo de deal",
-      "priority": "Prioridad del deal"
+      "priority": "Prioridad del deal",
+      "source": "Origen (contactos, deals y leads)"
     },
     "placeholders": {
       "lifecycle": "Etapa nueva, por ejemplo Partner",
       "leadStatus": "Estado nuevo, por ejemplo En seguimiento",
       "dealType": "Tipo nuevo, por ejemplo Renovación",
-      "priority": "Prioridad nueva, por ejemplo Urgente"
+      "priority": "Prioridad nueva, por ejemplo Urgente",
+      "source": "Origen nuevo, por ejemplo Partner"
     },
     "add": "Agregar opción",
     "addLabel": "Opción nueva de {property}",

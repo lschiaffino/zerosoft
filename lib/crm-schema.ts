@@ -11,7 +11,6 @@ import { CALL_CHANNELS, MAX_CALL_OUTCOMES } from './crm-calls';
 import {
   ACTIVITY_TYPES,
   RECURRING_INTERVALS,
-  SOURCES,
   TAG_COLORS,
   TAG_ENTITIES,
   TASK_KINDS,
@@ -73,7 +72,8 @@ const isoDate = z
  */
 const lifecycleStage = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 const leadStatus = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
-const source = z.enum(SOURCES);
+/** Origen de contactos, deals y leads: una clave de opción (las de fábrica, SOURCES, o las propias del workspace). */
+const source = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 /** Prioridad del deal: una clave de opción (las de fábrica, PRIORITIES, o las propias del workspace). */
 const priority = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 /** Tipo de deal: una clave de opción (las de fábrica, DEAL_TYPES, o las propias del workspace); '' lo deja sin elegir. */
@@ -527,7 +527,8 @@ export const importContactRowSchema = z.object({
   /** Clave o nombre de una opción del workspace (lib/crm-import.ts la resuelve; una desconocida se ignora). */
   lifecycleStage: z.string().trim().max(80).optional(),
   leadStatus: z.string().trim().max(80).optional(),
-  source: source.optional(),
+  // Origen: el texto del archivo; el import lo busca por clave o nombre entre las opciones del workspace.
+  source: z.string().trim().max(80).optional(),
   /** Email (o nombre) de una persona del workspace. */
   ownerEmail: shortText.optional(),
   /** Empresa a asociar como primaria (se busca por dominio, luego nombre; se crea si falta). */
@@ -561,7 +562,8 @@ export const importDealRowSchema = z.object({
   closeDate: z.string().trim().max(60).optional(),
   ownerEmail: shortText.optional(),
   priority: priority.optional(),
-  source: source.optional(),
+  // Origen: el texto del archivo; el import lo busca por clave o nombre entre las opciones del workspace.
+  source: z.string().trim().max(80).optional(),
   description: longText.optional(),
   /** Tipo de deal tal como viene ("New Business"); lib/crm-import.ts lo normaliza. */
   dealType: shortText.optional(),

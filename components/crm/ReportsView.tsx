@@ -3,10 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  ACTIVITY_TYPES,
-  SOURCES,
-} from '@/lib/crm-constants';
+import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import { type CrmReports } from '@/lib/crm';
 import {
@@ -658,8 +655,8 @@ export default function ReportsView({
   const forecastTotal = forecastByStage.reduce((s, f) => s + f.forecast, 0);
   const forecastMax = Math.max(...forecastByStage.map((f) => f.forecast), 1);
 
-  const sourceLabel = (n: string) =>
-    (SOURCES as readonly string[]).includes(n) ? t(`enums.source.${n}`) : n;
+  // Origen: el nombre que le puso el workspace (renombrados y propios).
+  const sourceLabel = (n: string) => crmOpts.label('source', n) || n;
   const lifecycleLabel = (n: string) => crmOpts.label('lifecycle', n) || n;
   const activityLabel = (n: string) =>
     (ACTIVITY_TYPES as readonly string[]).includes(n) ? t(`enums.activityType.${n}`) : n;

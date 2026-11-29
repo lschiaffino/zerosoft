@@ -3,7 +3,7 @@ import { Link } from '@/i18n/navigation';
 import { ensureLeadStages, listLeads } from '@/lib/crm-leads';
 import type { OwnerScope } from '@/lib/crm-visibility';
 import { visibleRecordIds } from '@/lib/crm-record-scope';
-import { SOURCES } from '@/lib/crm-constants';
+import { optionHelpersFor } from '@/lib/crm-property-options';
 import LeadCreate from './LeadCreate';
 
 /**
@@ -32,9 +32,11 @@ export default async function RelatedLeads({
   defaultOwner: string;
 }) {
   const t = await getTranslations({ locale, namespace: 'crm' });
-  const [stages, { rows }] = await Promise.all([
+  const [stages, { rows }, crmOpts] = await Promise.all([
     ensureLeadStages(workspaceId, {}),
     listLeads(workspaceId, { contactId, companyId, ownerScope: scope, pageSize: 50 }),
+    // Origen: las opciones activas del workspace (Ajustes › Datos).
+    optionHelpersFor(workspaceId, t),
   ]);
   // El deal de un lead convertido puede ser de otra persona: su nombre solo va si quien mira lo puede ver.
   const visibleDeals = await visibleRecordIds(
@@ -56,7 +58,7 @@ export default async function RelatedLeads({
           companies={companyId ? [{ value: companyId, label: companyName ?? '' }] : []}
           owners={owners}
           stages={stages.filter((s) => s.kind === 'open').map((s) => ({ value: s.id, label: s.name }))}
-          sources={SOURCES.map((s) => ({ value: s, label: t(`enums.source.${s}`) }))}
+          sources={crmOpts.choices('source')}
           defaultOwner={defaultOwner}
           fixedContactId={contactId}
           fixedCompanyId={companyId}
