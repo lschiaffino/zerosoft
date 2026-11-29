@@ -81,17 +81,19 @@ export interface ProviderCaps {
   fetchHistory?: boolean;
   /** "@all" en grupos: mencionar a todos los participantes (lib/wa-mention-all.ts). Evolution y WAHA; la Cloud API no tiene grupos. */
   mentionAll: boolean;
+  /** Sacar la foto de un grupo (WAHA sí; Evolution solo la cambia). */
+  pictureRemove?: boolean;
 }
 
 export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   // Cloud API: los mensajes no se editan ni se borran; las llamadas llegan por el webhook "calls" (Calling API).
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
-  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true },
+  waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
   evolution: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
   managed: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true },
-  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
+  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -327,10 +329,23 @@ export type InboundEvent =
    */
   | { type: 'participants'; chatId: string; action: ParticipantAction; phones: string[]; author?: string }
   /**
-   * Un grupo nuevo para la cuenta (Evolution: GROUPS_UPSERT) o un cambio de asunto, descripción o foto
-   * (groups.update con el parche 0008 de infra/evolution, con quién lo hizo). `owner`/`author`: teléfono o "<dígitos>@lid". `creation`: segundos.
+   * Un grupo nuevo para la cuenta (Evolution: GROUPS_UPSERT) o un cambio de asunto, descripción, foto o
+   * ajustes (groups.update con el parche 0008 de infra/evolution, con quién lo hizo). `owner`/`author`: teléfono o
+   * "<dígitos>@lid". `creation`: segundos. Ajustes: `on` para solo admins escriben (announce) o editan la info
+   * (locked); `seconds` para los mensajes temporales (0 los apaga).
    */
-  | { type: 'group'; chatId: string; event: 'create' | 'subject' | 'description' | 'icon'; subject?: string; owner?: string; author?: string; creation?: number; phones?: string[] }
+  | {
+      type: 'group';
+      chatId: string;
+      event: 'create' | 'subject' | 'description' | 'icon' | 'announce' | 'locked' | 'ephemeral';
+      subject?: string;
+      owner?: string;
+      author?: string;
+      creation?: number;
+      phones?: string[];
+      on?: boolean;
+      seconds?: number;
+    }
   | { type: 'session'; status: ConnectStatus; qr?: string; phone?: string };
 
 export type CallDirection = 'in' | 'out';
@@ -419,6 +434,12 @@ export interface ChatInfo {
   /** Quién creó el grupo: teléfono (dígitos) o "<dígitos>@lid", si el servidor lo dice. */
   owner?: string;
   isBusiness?: boolean;
+  /** Grupo: solo los admins mandan mensajes. */
+  announce?: boolean;
+  /** Grupo: solo los admins editan nombre, descripción, foto y mensajes temporales. */
+  locked?: boolean;
+  /** Grupo: mensajes temporales en segundos (0 apagados), si el servidor lo dice. */
+  ephemeral?: number;
 }
 
 /**

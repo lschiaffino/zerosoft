@@ -20,6 +20,7 @@ import TagDots, { type TagDot } from './TagDots';
 import type { BulkEditField } from './BulkEditControls';
 import type { CustomCell, CustomColumn } from './customFieldViews';
 import { OwnerCell } from './TableExtraColumns';
+import { useCrmOptions } from './CrmViewer';
 
 export interface DealRow {
   id: string;
@@ -61,10 +62,6 @@ interface StageOption {
   is_lost: 0 | 1;
 }
 
-interface Option {
-  value: string;
-  label: string;
-}
 
 interface DealsTableProps {
   rows: DealRow[];
@@ -72,8 +69,6 @@ interface DealsTableProps {
   customColumns?: CustomColumn[];
   sort: string;
   stages: StageOption[];
-  priorities: Option[];
-  sources: Option[];
   locale: string;
   allTags?: Array<{ id: string; name: string }>;
   /** Propiedades editables en masa (owner, etapa, custom fields…). */
@@ -92,8 +87,6 @@ export default function DealsTable({
   rows,
   sort,
   stages,
-  priorities,
-  sources,
   locale,
   allTags = [],
   bulkFields = [],
@@ -104,6 +97,8 @@ export default function DealsTable({
   total = 0,
 }: DealsTableProps) {
   const t = useTranslations('crm');
+  // Prioridad y origen: las opciones activas del workspace; una archivada que el deal ya tiene se conserva.
+  const crmOpts = useCrmOptions();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
   const [matching, setMatching] = useState<MatchingSelection | null>(null);
@@ -167,7 +162,7 @@ export default function DealsTable({
     contacts: H('contacts', t('deals.table.contacts'), { className: 'num' }),
     company: H('company', t('deals.detail.company')),
     tags: H('tags', t('tags.column')),
-    owner: H('owner', t('filters.field.owner'), { asc: 'owner', desc: 'owner_desc' }),
+    owner: H('owner', t('deals.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     created: H('created', t('deals.table.created'), { asc: 'oldest', desc: 'newest', className: 'num cell-date' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
@@ -212,7 +207,7 @@ export default function DealsTable({
               field="priority"
               value={row.priority}
               type="select"
-              options={priorities}
+              options={crmOpts.choices('priority', row.priority || null)}
               className={`dot-label prio-${row.priority}`}
             />
           </td>
@@ -225,7 +220,7 @@ export default function DealsTable({
               field="source"
               value={row.source}
               type="select"
-              options={sources}
+              options={crmOpts.choices('source', row.source || null)}
               className="muted"
             />
           </td>

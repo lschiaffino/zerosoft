@@ -1689,6 +1689,8 @@
       "projectChange": "{user} pasó el issue de {from} a {to}",
       "projectRemoved": "{user} sacó el issue de {from}",
       "teamMoved": "{user} movió el issue de {from} a {to} ({fromId} → {toId})",
+      "teamMovedHidden": "{user} movió el issue de {from} a {to}",
+      "anotherTeam": "otro team",
       "fieldSet": "{user} puso {field} en {to}",
       "fieldCleared": "{user} quitó {field}",
       "assignedTo": "{user} asignó a {to}",

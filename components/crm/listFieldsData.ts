@@ -1,4 +1,3 @@
-import { getTranslations } from 'next-intl/server';
 import type { SessionUser } from '@/lib/session';
 import { listsForViewer } from '@/lib/crm-list-access';
 import { listTags } from '@/lib/crm-tags';
@@ -6,6 +5,7 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
 import { optionHelpersFor } from '@/lib/crm-property-options';
+import { crmTranslations } from '@/lib/crm-property-labels';
 import { listRuleFields, type RuleField } from './listRuleFields';
 
 /**
@@ -15,7 +15,8 @@ import { listRuleFields, type RuleField } from './listRuleFields';
 export async function listFieldsFor(user: SessionUser, locale: string, exceptListId?: string): Promise<RuleField[]> {
   const scope = await sessionScope(user);
   const [t, owners, tags, lists, access] = await Promise.all([
-    getTranslations({ locale, namespace: 'crm' }),
+    // Con los nombres propios de las propiedades de fábrica (Ajustes › Datos).
+    crmTranslations(locale, user.id),
     ownerOptions(user),
     listTags(user.id, undefined, scope),
     listsForViewer(sessionFieldViewer(user), scope),

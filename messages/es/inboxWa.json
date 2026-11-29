@@ -110,7 +110,8 @@
     "not_group_admin": "Solo los admins del grupo pueden cambiar esto, y tu número no es admin del grupo.",
     "group_left": "Ya saliste de este grupo.",
     "invalid_contact": "Ese contacto no está en tu CRM.",
-    "invalid_company": "Esa empresa no está en tu CRM."
+    "invalid_company": "Esa empresa no está en tu CRM.",
+    "invalid_image": "Usá una imagen PNG, JPG o WebP."
   },
   "groupEdit": {
     "editName": "Editar el nombre del grupo",
@@ -419,5 +420,27 @@
   "exitGroupBody": "Vas a dejar de recibir los mensajes de este grupo. El chat queda acá como historial, de solo lectura.",
   "exitGroupDone": "Saliste del grupo",
   "leftNote": "Ya no sos miembro de este grupo.",
+  "groupSettings": {
+    "title": "Ajustes del grupo",
+    "photoMenu": "Foto del grupo",
+    "changePhoto": "Cambiar la foto del grupo",
+    "uploadPhoto": "Subir una foto",
+    "removePhoto": "Sacar la foto",
+    "photoSaved": "Cambió la foto del grupo",
+    "photoRemoved": "Se sacó la foto del grupo",
+    "membersSend": "Los miembros pueden mandar mensajes",
+    "membersSendHint": "Apagado: solo los admins mandan mensajes al grupo",
+    "membersEdit": "Los miembros pueden editar la info del grupo",
+    "membersEditHint": "Nombre, descripción, foto y mensajes temporales",
+    "ephemeral": "Mensajes temporales",
+    "ephemeralOptions": {
+      "0": "Desactivados",
+      "86400": "24 horas",
+      "604800": "7 días",
+      "7776000": "90 días"
+    },
+    "adminsOnly": "Solo los admins del grupo pueden cambiar estos ajustes.",
+    "saved": "Cambiaron los ajustes del grupo"
+  },
   "readMore": "Leer más"
 }

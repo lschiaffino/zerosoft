@@ -3,11 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import {
-  ACTIVITY_TYPES,
-  PRIORITIES,
-  SOURCES,
-} from '@/lib/crm-constants';
+import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
 import { type CrmReports } from '@/lib/crm';
 import {
@@ -659,13 +655,18 @@ export default function ReportsView({
   const forecastTotal = forecastByStage.reduce((s, f) => s + f.forecast, 0);
   const forecastMax = Math.max(...forecastByStage.map((f) => f.forecast), 1);
 
-  const sourceLabel = (n: string) =>
-    (SOURCES as readonly string[]).includes(n) ? t(`enums.source.${n}`) : n;
+  // Origen: el nombre que le puso el workspace (renombrados y propios).
+  const sourceLabel = (n: string) => crmOpts.label('source', n) || n;
   const lifecycleLabel = (n: string) => crmOpts.label('lifecycle', n) || n;
   const activityLabel = (n: string) =>
     (ACTIVITY_TYPES as readonly string[]).includes(n) ? t(`enums.activityType.${n}`) : n;
-  const priorityLabel = (n: string) =>
-    (PRIORITIES as readonly string[]).includes(n) ? t(`enums.priority.${n}`) : n;
+  // Prioridad: el nombre que le puso el workspace (renombradas y propias).
+  const priorityLabel = (n: string) => crmOpts.label('priority', n) || n;
+  const priorityOrder = crmOpts.values('priority');
+  const priorityRank = (n: string) => {
+    const i = priorityOrder.indexOf(n);
+    return i < 0 ? priorityOrder.length : i;
+  };
 
   return (
     <div className="reports">
@@ -701,7 +702,7 @@ export default function ReportsView({
           param="priority"
         />
         <FilterSelect
-          label={t('contacts.form.owner')}
+          label={t('filters.field.owner')}
           value={filters.ownerId ?? ''}
           options={owners.map((o) => ({ value: o.id, label: o.name ?? o.email }))}
           param="owner"
@@ -753,7 +754,7 @@ export default function ReportsView({
               <table className="table owner-table">
                 <thead>
                   <tr>
-                    <th>{t('contacts.form.owner')}</th>
+                    <th>{t('filters.field.owner')}</th>
                     <th className="th-num">{t('contacts.title')}</th>
                     <th className="th-num">{t('deals.title')}</th>
                     <th className="th-num">{t('reports.kpi.wonAmount')}</th>
@@ -924,7 +925,10 @@ export default function ReportsView({
             <section className="panel">
               <p className="section-label">{t('reports.dealsByPriority')}</p>
               <ProporBars
-                items={reports.dealsByPriority.map((p) => ({ name: p.priority, count: p.count }))}
+                items={[...reports.dealsByPriority]
+                  // En el orden de las opciones del workspace (Ajustes › Datos); un valor que ya no es opción, al final.
+                  .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
+                  .map((p) => ({ name: p.priority, count: p.count }))}
                 emptyLabel={t('reports.empty')}
                 labelFor={priorityLabel}
                 titleFor={(item) => {
@@ -1120,7 +1124,7 @@ export default function ReportsView({
             <table className="table performance-table">
               <thead>
                 <tr>
-                  <th>{t('contacts.form.owner')}</th>
+                  <th>{t('filters.field.owner')}</th>
                   <th className="th-num">{t('reports.contacts')}</th>
                   <th className="th-num">{t('reports.deals')}</th>
                   <th className="th-num">{t('reports.wonDeals')}</th>
@@ -1159,7 +1163,7 @@ export default function ReportsView({
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>{t('contacts.form.owner')}</th>
+                  <th>{t('filters.field.owner')}</th>
                   <th className="th-num">{t('reports.completedActivities')}</th>
                 </tr>
               </thead>

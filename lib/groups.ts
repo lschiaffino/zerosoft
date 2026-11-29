@@ -46,6 +46,7 @@ import {
   type ProviderKind,
 } from './groups-provider';
 import { MENTION_ALL, keepMentionAll, mentionSendOpts } from './wa-mention-all';
+import { writtenMentions } from './wa-mention-jids';
 import { cloudProvider } from './groups-provider-cloud';
 import { privateQuoteAllowed } from './wa-person';
 import { bridgeProvider, MAX_INBOUND_MEDIA } from './groups-provider-bridge';
@@ -660,6 +661,8 @@ export interface ChatDto {
   locked: boolean;
   ephemeral: number;
   leftAt: string | null;
+  /** Grupo: el rol de la línea según los miembros guardados (null si no se sabe). Solo en getChat. */
+  selfRole?: MemberRole | null;
   /** Silenciado (sin avisos push), como en WhatsApp. */
   muted: boolean;
   /** Marcado como no leído a mano (WhatsApp muestra un punto, sin número). */
@@ -882,6 +885,8 @@ export async function getChat(ws: string, id: string, locale?: string): Promise<
       if (about) dto.about = about;
     }
   }
+  // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
+  if (row.kind === 'group') dto.selfRole = await selfGroupRole(ws, row.id);
   return dto;
 }
 
@@ -2302,22 +2307,15 @@ export interface SendInput {
 }
 
 /**
- * Menciones a mandar: teléfonos que de verdad aparecen como "@<teléfono>" en
- * el texto, sin repetir y hasta 50. Solo en grupos: en un 1 a 1 no hay a
- * quién mencionar.
+ * Menciones a mandar: teléfonos (o "<lid>@lid", quien en el grupo solo se ve
+ * por su lid) que de verdad aparecen como "@<dígitos>" en el texto, sin
+ * repetir y hasta 50. Solo en grupos: en un 1 a 1 no hay a quién mencionar.
  */
 export function cleanMentions(raw: unknown, body: string, kind: 'dm' | 'group' | string): string[] {
   if (kind !== 'group' || !Array.isArray(raw) || !body.includes('@')) return [];
-  const out: string[] = [];
   // "@all" (o "@todos") en el texto: menciona a todo el grupo (lib/wa-mention-all.ts). Va primero.
-  if (keepMentionAll(raw, body, true)) out.push(MENTION_ALL);
-  for (const m of raw) {
-    if (typeof m !== 'string' || !/^\d{6,16}$/.test(m) || out.includes(m)) continue;
-    if (!new RegExp(`(^|[^\\w@])@${m}(?!\\d)`).test(body)) continue;
-    out.push(m);
-    if (out.length >= 50) break;
-  }
-  return out;
+  const out: string[] = keepMentionAll(raw, body, true) ? [MENTION_ALL] : [];
+  return [...out, ...writtenMentions(raw, body, 50 - out.length)];
 }
 
 /** Tope de envíos por número: WhatsApp bloquea líneas que mandan en ráfaga. Los envíos masivos llevan su propio ritmo. */
@@ -3679,12 +3677,60 @@ export async function syncMembers(ws: string, chatId: string): Promise<MemberDto
     throw new GroupsError(providerErrorCode(err), 502);
   }
   await storeMembers(chatId, list);
+  // Quienes solo se ven por su lid (sin teléfono) no vienen en la lista: los dan los datos del grupo. No son miembros
+  // por teléfono, pero se pueden mencionar (lib/wa-lid-members.ts).
+  const info = provider.chatInfo ? await provider.chatInfo(chat.provider_chat_id).catch(() => null) : null;
+  const { reportedLids } = await import('./wa-lid-members');
+  const lids = reportedLids(info);
+  if (lids) await storeLidMembers(chatId, lids);
   // El lid de cada participante (y su nombre, si vino) va a la libreta: con eso las menciones "@<lid>" llevan nombre.
-  if (list.some((p) => p.lid)) {
+  if (list.some((p) => p.lid) || info?.lidParticipants?.some((p) => p.name)) {
     const { learnLinesChatInfo } = await import('./groups-wa-names');
-    await learnLinesChatInfo({ id: chat.number_id, user_id: chat.user_id }, chat.provider_chat_id, { name: '', about: '', pictureUrl: '', participants: list }).catch(() => null);
+    await learnLinesChatInfo({ id: chat.number_id, user_id: chat.user_id }, chat.provider_chat_id, {
+      name: '',
+      about: '',
+      pictureUrl: '',
+      participants: list,
+      ...(info?.lidParticipants ? { lidParticipants: info.lidParticipants } : {}),
+    }).catch(() => null);
   }
   return listMembers(ws, chatId);
+}
+
+/**
+ * Reemplaza los participantes por lid de un grupo (los que WhatsApp da sin teléfono; lib/wa-lid-members.ts), en una
+ * sola escritura: quien lee nunca ve la lista a medias.
+ */
+export async function storeLidMembers(chatId: string, lids: ReadonlyArray<string>): Promise<void> {
+  const { cleanLids } = await import('./wa-lid-members');
+  const list = cleanLids([...lids]);
+  const now = nowIso();
+  const stmts: BatchStatement[] = [{ sql: 'DELETE FROM groups_member_lids WHERE chat_id = ?', args: [chatId] }];
+  for (let i = 0; i < list.length; i += 200) {
+    const chunk = list.slice(i, i + 200);
+    stmts.push({
+      sql: `INSERT OR IGNORE INTO groups_member_lids (chat_id, lid, created_at) VALUES ${chunk.map(() => '(?, ?, ?)').join(', ')}`,
+      args: chunk.flatMap((lid) => [chatId, lid, now]),
+    });
+  }
+  await dbBatch(stmts);
+}
+
+/**
+ * Los participantes de un grupo que solo se ven por su lid, con el nombre de la libreta de la línea, para
+ * mencionarlos (nunca su teléfono). Vacío si no es un grupo, si la línea no tiene grupos o si nadie tiene nombre.
+ */
+export async function listLidMembers(ws: string, chatId: string): Promise<import('./wa-lid-members').LidMemberDto[]> {
+  const db = getDb();
+  const chat = (await db
+    .prepare("SELECT c.number_id, COALESCE(n.phone, '') AS self, n.provider FROM groups_chats c LEFT JOIN groups_numbers n ON n.id = c.number_id WHERE c.id = ? AND c.user_id = ? AND c.kind = 'group'")
+    .get(chatId, ws)) as { number_id: string; self: string; provider: ProviderKind | null } | undefined;
+  if (!chat || !chat.provider || !PROVIDER_CAPS[chat.provider]?.groups) return [];
+  const lids = ((await db.prepare('SELECT lid FROM groups_member_lids WHERE chat_id = ? LIMIT 2000').all(chatId)) as Array<{ lid: string }>).map((r) => r.lid);
+  if (!lids.length) return [];
+  const phones = new Set(((await db.prepare('SELECT phone FROM groups_members WHERE chat_id = ?').all(chatId)) as Array<{ phone: string }>).map((r) => r.phone));
+  const { resolveLidMembers } = await import('./wa-lid-members');
+  return resolveLidMembers({ app: 'lines', accountId: chat.number_id }, lids, { phones, selfPhone: chat.self });
 }
 
 /**

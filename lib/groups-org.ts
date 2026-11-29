@@ -19,6 +19,7 @@ import {
   providerErrorCode,
   providerFor,
   refreshMemberCount,
+  selfGroupRole,
   sendMessage,
   syncMembers,
   upsertChat,
@@ -73,6 +74,14 @@ export async function updateGroupSettings(ws: string, chatId: string, input: Gro
     if (!provider.caps.ephemeral) throw new GroupsError('unsupported', 400);
     patch.ephemeral = e;
   }
+  if (input.picture === null && !provider.caps.pictureRemove) throw new GroupsError('unsupported', 400);
+  // Como WhatsApp: quién escribe y quién edita lo cambia un admin; la foto y los mensajes temporales, cualquiera si
+  // el grupo deja editar a todos. Rol desconocido (null): decide WhatsApp.
+  const role = await selfGroupRole(ws, chatId);
+  if (role === 'member') {
+    if (patch.announce !== undefined || patch.locked !== undefined) throw new GroupsError('not_group_admin', 403);
+    if (chat.locked && (patch.ephemeral !== undefined || input.picture !== undefined)) throw new GroupsError('not_group_admin', 403);
+  }
   let picture: string | undefined;
   if (input.picture !== undefined) {
     if (input.picture && !/^image\/(png|jpe?g|webp)$/.test(input.picture.mimetype)) throw new GroupsError('invalid_image');
@@ -96,7 +105,8 @@ export async function updateGroupSettings(ws: string, chatId: string, input: Gro
       );
     }
   } catch (err) {
-    throw new GroupsError(providerErrorCode(err), 502);
+    const code = providerErrorCode(err);
+    throw new GroupsError(code, code === 'not_group_admin' ? 403 : 502);
   }
   const sets: string[] = [];
   const args: Array<string | number> = [];
@@ -111,6 +121,14 @@ export async function updateGroupSettings(ws: string, chatId: string, input: Gro
   if (sets.length) {
     await getDb().prepare(`UPDATE groups_chats SET ${sets.join(', ')}, updated_at = ? WHERE id = ? AND user_id = ?`).run(...args, nowIso(), chatId, ws);
   }
+  // El aviso en el chat, como en WhatsApp ("Cambiaste los ajustes…"): solo lo que cambió de verdad.
+  const { linesOwnGroupEvent } = await import('./wa-group-system');
+  const me = { p: 'me' };
+  const at = nowIso();
+  if (patch.announce !== undefined && patch.announce !== !!chat.announce) await linesOwnGroupEvent(chat, { t: 'announce', by: me, v: patch.announce ? 1 : 0 }, at).catch(() => false);
+  if (patch.locked !== undefined && patch.locked !== !!chat.locked) await linesOwnGroupEvent(chat, { t: 'locked', by: me, v: patch.locked ? 1 : 0 }, at).catch(() => false);
+  if (patch.ephemeral !== undefined && patch.ephemeral !== Number(chat.ephemeral ?? 0)) await linesOwnGroupEvent(chat, { t: 'ephemeral', by: me, v: patch.ephemeral }, at).catch(() => false);
+  if (picture !== undefined) await linesOwnGroupEvent(chat, { t: 'icon', by: me }, at).catch(() => false);
   return (await getChat(ws, chatId)) as ChatDto;
 }
 
@@ -176,6 +194,7 @@ export async function leaveGroup(ws: string, chatId: string): Promise<ChatDto> {
     .prepare("UPDATE groups_chats SET left_at = ?, status = 'closed', awaiting_since = NULL, flagged_at = NULL, invite_link = '', updated_at = ? WHERE id = ?")
     .run(now, now, chatId);
   await db.prepare('DELETE FROM groups_members WHERE chat_id = ?').run(chatId);
+  await db.prepare('DELETE FROM groups_member_lids WHERE chat_id = ?').run(chatId);
   await refreshMemberCount(chatId);
   // El aviso "Saliste" en el chat, como en WhatsApp (el teléfono no se lo avisa a la línea).
   const { linesOwnGroupEvent } = await import('./wa-group-system');

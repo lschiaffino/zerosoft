@@ -59,7 +59,7 @@ const ISSUE_FIELDS: Record<string, JsonSchema> = {
   priority: { ...PRIORITY, description: 'Priority.' },
   assigneeEmail: str('Email of a project member to assign. Use list_users to find them.'),
   assigneeId: str('User id to assign (null to unassign).', { type: ['string', 'null'] }),
-  labels: { type: 'array', items: { type: 'string' }, description: 'Label names; missing labels are created.' },
+  labels: { type: 'array', items: { type: 'string' }, description: 'Label names; missing labels are created (Track guests can only use existing labels).' },
   dueDate: str('Due date, YYYY-MM-DD.', { type: ['string', 'null'] }),
   startDate: str('Start date, YYYY-MM-DD.', { type: ['string', 'null'] }),
   estimate: { type: ['integer', 'null'], description: 'Estimate in points.' },

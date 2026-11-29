@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { PRIORITIES, SOURCES } from '@/lib/crm-constants';
+import { useCrmOptions } from './CrmViewer';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
 
 export { todayIso, wonRequirements } from '@/lib/crm-won-dialog';
@@ -106,6 +106,7 @@ export default function StageRequirementsDialog({
   initialValues,
 }: StageRequirementsDialogProps) {
   const t = useTranslations('crm');
+  const crmOpts = useCrmOptions();
   const [req, setReq] = useState(requirements);
   const [values, setValues] = useState<Record<string, unknown>>(initialValues ?? {});
   const [busy, setBusy] = useState(false);
@@ -196,13 +197,14 @@ export default function StageRequirementsDialog({
         );
       case 'priority':
       case 'source': {
-        const list = f.type === 'priority' ? PRIORITIES : SOURCES;
+        // Prioridad y origen: las opciones activas del workspace (Ajustes › Datos).
+        const list = crmOpts.choices(f.type);
         return (
           <select id={id} className="select" value={str} onChange={(e) => set(f.key, e.target.value)}>
             <option value="">—</option>
             {list.map((o) => (
-              <option key={o} value={o}>
-                {t(`enums.${f.type}.${o}` as 'enums.priority.low')}
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </select>

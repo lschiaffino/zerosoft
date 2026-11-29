@@ -291,10 +291,55 @@ export default function Timeline({
     if (c.field.startsWith('custom.')) return c.label || null;
     return changeLabels?.fields[c.field] ?? (c.field === 'lifecycle_stage' && c.reason ? c.field : null);
   };
+  // changeValue y changeText corren dentro del memo de abajo: van antes y solo leen lo que ya está definido.
+  /** Valor de un cambio, con el nombre de la opción, del enum, la fecha o el monto; '' si quedó vacío. */
+  function changeValue(c: NonNullable<TimelineItem['change']>, v: string): string {
+    const field = c.field;
+    // Primero el nombre de la ficha: también nombra el vacío ("Automática" en forecast).
+    const mapped = changeLabels?.values?.[field]?.[v];
+    if (mapped) return mapped;
+    if (!v) return '';
+    if (field === 'lifecycle_stage') return crmOpts.label('lifecycle', v);
+    if (field === 'lead_status') return crmOpts.label('leadStatus', v);
+    const kind = c.valueType ?? (field === 'close_date' ? 'date' : field === 'amount' || field === 'employees' ? 'number' : '');
+    if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDay(v.slice(0, 10), locale);
+    if (kind === 'boolean') return v === 'true' ? t('common.yes') : v === 'false' ? t('common.no') : v;
+    if ((kind === 'number' || kind === 'currency') && v.trim() !== '' && Number.isFinite(Number(v))) {
+      return kind === 'currency' ? formatMoney(Number(v), c.currency || 'USD', locale, true) : new Intl.NumberFormat(locale).format(Number(v));
+    }
+    return v.length > 80 ? `${v.slice(0, 79)}…` : v;
+  }
+
+  /** La frase de un cambio y quién lo hizo (o por qué, si fue automático): la línea y la búsqueda usan lo mismo. */
+  function changeText(c: NonNullable<TimelineItem['change']>): { text: string; by: string } {
+    const reason = c.reason && t.has(`propertyOptions.reasons.${c.reason}`) ? t(`propertyOptions.reasons.${c.reason}`) : '';
+    const from = c.fromPrivate ? '—' : changeValue(c, c.from);
+    const to = c.toPrivate ? '—' : changeValue(c, c.to);
+    const field = changeFieldName(c) ?? c.field;
+    const text =
+      c.field === 'lifecycle_stage' && c.reason
+        ? t('propertyOptions.changedTo', { from: from || '—', to: to || '—' })
+        : !from
+          ? tl('change.set', { field, to })
+          : !to
+            ? tl('change.cleared', { field, from })
+            : tl('change.changed', { field, from, to });
+    return { text, by: reason || c.actor || '' };
+  }
+
   const all = useMemo(() => {
     const ids = new Set(items.map((i) => i.id));
-    return [...items, ...more.filter((i) => !ids.has(i.id))].filter((i) => i.type !== 'change' || (i.change && changeFieldName(i.change) !== null));
-  }, [items, more, changeLabels]); // eslint-disable-line react-hooks/exhaustive-deps
+    return (
+      [...items, ...more.filter((i) => !ids.has(i.id))]
+        .filter((i) => i.type !== 'change' || (i.change && changeFieldName(i.change) !== null))
+        // La búsqueda encuentra un cambio por su frase y por quién lo hizo (lo mismo que se lee en la línea).
+        .map((i) => {
+          if (i.type !== 'change' || !i.change) return i;
+          const { text, by } = changeText(i.change);
+          return { ...i, subject: by ? `${text} · ${by}` : text };
+        })
+    );
+  }, [items, more, changeLabels, crmOpts, locale, t, tl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tab, setTab] = useState<TimelineTab>('all');
   const [types, setTypes] = useState<TimelineType[]>([...TIMELINE_TYPES]);
@@ -1195,44 +1240,14 @@ export default function Timeline({
     );
   }
 
-  /** Valor de un cambio, con el nombre de la opción, del enum, la fecha o el monto; '' si quedó vacío. */
-  function changeValue(c: NonNullable<TimelineItem['change']>, v: string): string {
-    const field = c.field;
-    // Primero el nombre de la ficha: también nombra el vacío ("Automática" en forecast).
-    const mapped = changeLabels?.values?.[field]?.[v];
-    if (mapped) return mapped;
-    if (!v) return '';
-    if (field === 'lifecycle_stage') return crmOpts.label('lifecycle', v);
-    if (field === 'lead_status') return crmOpts.label('leadStatus', v);
-    const kind = c.valueType ?? (field === 'close_date' ? 'date' : field === 'amount' || field === 'employees' ? 'number' : '');
-    if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDay(v.slice(0, 10), locale);
-    if (kind === 'boolean') return v === 'true' ? t('common.yes') : v === 'false' ? t('common.no') : v;
-    if ((kind === 'number' || kind === 'currency') && v.trim() !== '' && Number.isFinite(Number(v))) {
-      return kind === 'currency' ? formatMoney(Number(v), c.currency || 'USD', locale, true) : new Intl.NumberFormat(locale).format(Number(v));
-    }
-    return v.length > 80 ? `${v.slice(0, 79)}…` : v;
-  }
-
   /**
    * Cambio de una propiedad: una línea ("Lead status changed from New to Connected · Ana"), como en
    * HubSpot. El automático de lifecycle dice por qué (deal creado o ganado). Un valor que la persona no
    * puede ver nombrado (una empresa que no ve) sale como "—", sin decir que quedó vacío.
    */
   function renderChange(item: TimelineItem & { change: NonNullable<TimelineItem['change']> }) {
+    const { text, by } = changeText(item.change);
     const c = item.change;
-    const reason = c.reason && t.has(`propertyOptions.reasons.${c.reason}`) ? t(`propertyOptions.reasons.${c.reason}`) : '';
-    const from = c.fromPrivate ? '—' : changeValue(c, c.from);
-    const to = c.toPrivate ? '—' : changeValue(c, c.to);
-    const field = changeFieldName(c) ?? c.field;
-    const text =
-      c.field === 'lifecycle_stage' && c.reason
-        ? t('propertyOptions.changedTo', { from: from || '—', to: to || '—' })
-        : !from
-          ? tl('change.set', { field, to })
-          : !to
-            ? tl('change.cleared', { field, from })
-            : tl('change.changed', { field, from, to });
-    const by = reason || c.actor || '';
     return (
       <article key={item.id} className="tl-item atl-change" data-testid="crm-timeline-change" data-type="change" data-field={c.field}>
         {/* Un punto, no una flecha: la línea no se despliega ni se toca. */}

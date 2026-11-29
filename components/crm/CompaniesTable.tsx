@@ -142,7 +142,7 @@ export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkF
     deals: H('deals', t('deals.title'), { className: 'num' }),
     lifecycle: H('lifecycle', t('companies.table.lifecycle')),
     tags: H('tags', t('tags.column')),
-    owner: H('owner', t('filters.field.owner'), { asc: 'owner', desc: 'owner_desc' }),
+    owner: H('owner', t('companies.form.owner'), { asc: 'owner', desc: 'owner_desc' }),
     parent: H('parent', t('companies.detail.parent')),
     created: H('created', t('companies.table.created'), { asc: 'oldest', desc: 'newest' }),
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),

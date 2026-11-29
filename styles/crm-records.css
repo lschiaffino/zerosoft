@@ -706,6 +706,13 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .prop-options-tools { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
+/* Ajustes: nombres propios de las propiedades de fábrica (el de siempre a la izquierda, el propio en el campo). */
+.prop-options-row.prop-labels-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.prop-labels-default { font-size: 0.875rem; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .prop-options-row.prop-labels-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 8px 0; }
+}
+
 /* Ajustes: formulario de alta (qué propiedades, orden, obligatorias). */
 .create-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .create-form-object { max-width: 280px; }
