@@ -44,7 +44,12 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘J ayudame a escribir · ; snippets · / comandos"
+    "hintEmail": "⌘Enter envía · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "attach": "Adjuntar archivos",
+    "attachments": "Archivos para mandar",
+    "attachmentUploading": "Subiendo…",
+    "attachmentFailed": "No se subió",
+    "attachmentRemove": "Sacar {name}"
   },
   "message": {
     "media": { "image": "Foto", "video": "Video", "audio": "Nota de voz", "document": "Documento", "sticker": "Sticker" },
@@ -160,6 +165,9 @@
     "date_in_past": "Elegí una hora en el futuro.",
     "too_long": "El mensaje es demasiado largo.",
     "too_many": "Llegaste al límite. Borrá uno primero.",
+    "attachments_too_large": "Los archivos suman más de 17 MB, lo máximo que lleva un correo. Mandá menos o más livianos.",
+    "attachments_too_many": "Un correo lleva hasta 10 archivos. Los demás quedaron afuera.",
+    "attachment_gone": "Un archivo ya no está disponible. Adjuntalo de nuevo.",
     "too_large": "El archivo es demasiado grande para un paso.",
     "ai_disabled": "La IA está apagada en este workspace.",
     "quota_exceeded": "Usaste el cupo de IA de este mes.",

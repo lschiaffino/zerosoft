@@ -401,15 +401,46 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
   }).catch(() => null);
 }
 
-const fakeSent: Array<{ to: string; subject: string; text: string }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+const fakeSent: Array<{ to: string; subject: string; text: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
-export function fakeGmailSent(): ReadonlyArray<{ to: string; subject: string; text: string }> {
+export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
   return fakeSent;
 }
 
 /** Responde en el hilo (a quien escribió último; si el último fui yo, a los mismos destinatarios). */
-export async function sendGmailReply(account: AccountRow, thread: ThreadRow, text: string): Promise<string> {
+/** Un archivo subido para mandar con un correo (por /api/inbox/upload o directo al storage, como los programados). */
+export interface EmailUpload {
+  url: string;
+  name: string;
+  type: string;
+}
+
+
+/**
+ * Los archivos a adjuntar, leídos del storage de la dueña. Solo archivos de /api/files (lo que devuelven las subidas
+ * de ahora, con dueño): una URL vieja (/uploads, Blob público) no se acepta, porque esas no dicen de quién son. Uno
+ * ajeno o que ya no está: attachment_gone (410). Más de 17 MB en total: attachments_too_large (413).
+ */
+async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
+  const { readInboxMedia } = await import('./schedule');
+  const { isFileUrlPath } = await import('../files/url');
+  if (uploads.some((u) => !isFileUrlPath(u.url))) throw new InboxError('invalid_input', 400);
+  const out: Array<{ filename: string; mimetype: string; data: Buffer }> = [];
+  let total = 0;
+  for (const u of uploads.slice(0, 10)) {
+    const data = await readInboxMedia(u.url, owner).catch((err: unknown) => {
+      if (err instanceof InboxError && err.status === 413) throw new InboxError('attachments_too_large', 413);
+      throw new InboxError('attachment_gone', 410);
+    });
+    total += data.length;
+    if (total > EMAIL_SEND_MAX_BYTES) throw new InboxError('attachments_too_large', 413);
+    out.push({ filename: u.name.slice(0, 200) || 'file', mimetype: u.type || 'application/octet-stream', data });
+  }
+  return out;
+}
+
+export async function sendGmailReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = []): Promise<string> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const last = (await getDb()
     .prepare('SELECT from_me, sender_handle, subject, email_to, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
@@ -417,34 +448,36 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
   const to = last ? (last.from_me ? last.email_to : last.sender_handle) : thread.handle;
   if (!to) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to, subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '' }, thread);
+  return sendGmail(account, { to, subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */
-export async function composeGmail(account: AccountRow, input: { to: string; subject: string; text: string }): Promise<ThreadRow> {
+export async function composeGmail(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] }): Promise<ThreadRow> {
   const to = parseAddressList(input.to);
   if (!to.length) throw new InboxError('invalid_email', 400);
   const id = `pending-${Date.now()}`;
-  const threadExternal = await sendGmail(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '' }, null, id);
+  const threadExternal = await sendGmail(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [] }, null, id);
   return (await findThread(account.id, threadExternal))!;
 }
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; subject: string; text: string; threadId: string; inReplyTo: string },
+  input: { to: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[] },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
+  const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
   const mime = buildMime({
     from: account.address,
     to: input.to,
     subject: input.subject,
     text: input.text,
     ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
+    ...(files.length ? { attachments: files } : {}),
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ to: input.to, subject: input.subject, text: input.text });
+    fakeSent.push({ to: input.to, subject: input.subject, text: input.text, ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -457,7 +490,15 @@ async function sendGmail(
   const t =
     thread ??
     (await upsertThread(account, { externalId: sent.threadId, kind: 'email', title: splitAddress(input.to).name, handle: splitAddress(input.to).email }));
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: input.text, emailTo: input.to, status: 'sent' });
+  // Los adjuntos van en el mensaje como en uno recibido: las partes "1", "2"... del multipart/mixed (lib/gmail.ts
+  // buildMime), así se bajan igual desde Gmail.
+  const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: input.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  // Ya salió: la copia subida no se guarda (el archivo queda en Gmail).
+  if (input.uploads?.length) {
+    const { deleteOwnedUploads } = await import('../uploads');
+    await deleteOwnedUploads({ userId: account.owner_id }, input.uploads.map((u) => u.url), { folder: 'inbox' }).catch(() => null);
+  }
   return sent.threadId;
 }
 
@@ -465,7 +506,8 @@ export async function gmailAccounts(owner: string): Promise<AccountRow[]> {
   return (await listAccounts(owner)).filter((a) => a.kind === 'gmail');
 }
 
-export { EMAIL_ATTACHMENT_MAX_BYTES } from './attachments-shared';
+export { EMAIL_ATTACHMENT_MAX_BYTES, EMAIL_SEND_MAX_BYTES } from './attachments-shared';
+import { EMAIL_SEND_MAX_BYTES } from './attachments-shared';
 
 /** El adjunto `index` de un correo guardado, como lo guardó la sincronización (lib/gmail.ts collectBodies). */
 export function emailAttachmentOf(meta: string | null | undefined, index: number): GmailAttachmentRef | null {
