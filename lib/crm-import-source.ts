@@ -95,6 +95,14 @@ export interface SrcContact {
   website: string;
   city: string;
   country: string;
+  /** Propiedades de fábrica de contacto (lib/crm-contact-props.ts), si la fuente las trae. */
+  mobilePhone?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  /** Zona horaria (IANA o el formato de la fuente; el import la normaliza). */
+  timeZone?: string;
+  linkedinUrl?: string;
   lifecycleStage: string;
   leadStatus: string;
   source: string;

@@ -32,7 +32,10 @@ export function customLayoutName(key: string): string | null {
 
 /** Propiedades propias que puede mostrar "Acerca de" (las que edita la vista previa). */
 export const PREVIEW_PROPERTIES: Record<LayoutEntity, readonly string[]> = {
-  contacts: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'lifecycleStage', 'leadStatus', 'ownerId', 'source', 'website', 'city', 'country'],
+  contacts: [
+    'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'lifecycleStage', 'leadStatus', 'ownerId', 'source', 'website', 'city', 'country',
+    'mobilePhone', 'linkedinUrl', 'timeZone', 'streetAddress', 'state', 'postalCode',
+  ],
   companies: ['name', 'domain', 'industry', 'phone', 'lifecycleStage', 'ownerId', 'city', 'country', 'employees', 'website', 'description'],
   deals: ['name', 'amount', 'closeDate', 'ownerId', 'priority', 'dealType', 'nextStep', 'source', 'currency', 'description'],
   leads: ['name', 'stageId', 'ownerId', 'source', 'disqualifyReason'],

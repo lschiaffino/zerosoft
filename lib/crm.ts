@@ -98,6 +98,7 @@ import {
 // ---------- Constantes ----------
 
 import { assertOptionValues, defaultOptionValue, listOptionSets } from './crm-property-options';
+import { CONTACT_EXTRA_COL_OF, cleanTimeZone } from './crm-contact-props';
 
 import {
   ACTIVITY_TYPES,
@@ -543,6 +544,12 @@ const CONTACT_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   website: { expr: 'c.website', type: 'text' },
   city: { expr: 'c.city', type: 'text' },
   country: { expr: 'c.country', type: 'text' },
+  mobilePhone: { expr: 'c.mobile_phone', type: 'text' },
+  streetAddress: { expr: 'c.street_address', type: 'text' },
+  state: { expr: 'c.state', type: 'text' },
+  postalCode: { expr: 'c.postal_code', type: 'text' },
+  timeZone: { expr: 'c.time_zone', type: 'text' },
+  linkedinUrl: { expr: 'c.linkedin_url', type: 'text' },
   company: { expr: 'c.company_id', type: 'select' },
   // El nombre de la empresa principal (con alcance: scopedCompanyNameFields).
   companyName: { expr: '(SELECT xco.name FROM crm_companies xco WHERE xco.id = c.company_id)', type: 'text' },
@@ -754,6 +761,14 @@ export interface ContactInput {
   website?: string;
   city?: string;
   country?: string;
+  /** Propiedades de fábrica de HubSpot (lib/crm-contact-props.ts). */
+  mobilePhone?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  /** Zona horaria IANA o '' (otra: invalid_option). */
+  timeZone?: string;
+  linkedinUrl?: string;
   lifecycleStage?: string;
   leadStatus?: string;
   source?: string;
@@ -771,6 +786,7 @@ const CONTACT_COLS: Record<string, string> = {
   website: 'website',
   city: 'city',
   country: 'country',
+  ...CONTACT_EXTRA_COL_OF,
   lifecycleStage: 'lifecycle_stage',
   leadStatus: 'lead_status',
   source: 'source',
@@ -778,6 +794,17 @@ const CONTACT_COLS: Record<string, string> = {
   ownerId: 'owner_id',
   custom: 'custom',
 };
+
+/**
+ * La zona horaria de un contacto con su nombre canónico; undefined si no vino.
+ * Una que el runtime no conoce no se guarda (invalid_option, como una opción).
+ */
+function contactTimeZone(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const tz = cleanTimeZone(String(raw));
+  if (tz === null) throw new CrmRefError('invalid_option');
+  return tz;
+}
 
 /** Dominios de email gratuito: nunca se auto-vinculan a una empresa. */
 const FREE_EMAIL_DOMAINS = new Set([
@@ -843,6 +870,7 @@ export async function createContact(
   // Lifecycle y lead status: opciones activas del workspace (lib/crm-property-options.ts).
   const optionSets = await listOptionSets(userId, db);
   await assertOptionValues(userId, data, null, db, optionSets);
+  const timeZone = contactTimeZone(data.timeZone) ?? '';
   const id = crypto.randomUUID();
   const email = cleanContactEmail(data.email);
   // Auto-link: si no vino empresa explícita, intentamos por dominio del email.
@@ -854,8 +882,9 @@ export async function createContact(
     .prepare(
       `INSERT INTO crm_contacts
        (id, user_id, owner_id, first_name, last_name, email, phone, job_title, website, city, country,
+        mobile_phone, street_address, state, postal_code, time_zone, linkedin_url,
         lifecycle_stage, lead_status, source, company_id, custom)
-     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      WHERE ? = '' OR NOT EXISTS (
        SELECT 1 FROM crm_contacts WHERE user_id = ? AND ${emailKeySql()} = lower(trim(?)))`,
     )
@@ -871,6 +900,12 @@ export async function createContact(
       data.website ?? '',
       data.city ?? '',
       data.country ?? '',
+      data.mobilePhone ?? '',
+      data.streetAddress ?? '',
+      data.state ?? '',
+      data.postalCode ?? '',
+      timeZone,
+      data.linkedinUrl ?? '',
       data.lifecycleStage ?? defaultOptionValue(optionSets.lifecycle, 'lifecycle'),
       data.leadStatus ?? defaultOptionValue(optionSets.leadStatus, 'leadStatus'),
       data.source ?? '',
@@ -906,7 +941,8 @@ export async function updateContact(
   await assertRefs(userId, { companyId: data.companyId, ownerId: data.ownerId }, db);
   await assertUniqueCustom(userId, 'contacts', id, data.custom, parseCustom(existing.custom), db);
   await assertOptionValues(userId, data, existing, db);
-  const sets = toColumnValues(CONTACT_COLS, data as Record<string, unknown>);
+  const timeZone = contactTimeZone(data.timeZone);
+  const sets = toColumnValues(CONTACT_COLS, (timeZone === undefined ? data : { ...data, timeZone }) as Record<string, unknown>);
   // El email es la identidad del contacto (lib/crm-contact-email.ts). Solo se
   // chequea cuando cambia: un duplicado de antes se puede seguir editando.
   const emailSet = sets.find(([c]) => c === 'email');
@@ -964,6 +1000,12 @@ const MERGE_FILL_COLUMNS = [
   'website',
   'city',
   'country',
+  'mobile_phone',
+  'street_address',
+  'state',
+  'postal_code',
+  'time_zone',
+  'linkedin_url',
   'source',
 ] as const;
 

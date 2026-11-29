@@ -44,6 +44,7 @@ import {
   type Db,
 } from './db';
 import { ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { cleanTimeZone } from './crm-contact-props';
 
 /**
  * Tipo de deal de un CSV: "New Business", "newbusiness", "Negocio nuevo"…
@@ -116,6 +117,16 @@ function rowSource(sets: OptionSets, raw: string | undefined, rowNo: number, err
   return undefined;
 }
 
+/** Zona horaria de una fila → su nombre IANA canónico; una que no existe queda afuera con un aviso (la fila entra igual). */
+function rowTimeZone(raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
+  const v = (raw ?? '').trim();
+  if (!v) return undefined;
+  const tz = cleanTimeZone(v);
+  if (tz) return tz;
+  errors.push(`Row ${rowNo}: time zone "${v.slice(0, 60)}" is not a known time zone, left out`);
+  return undefined;
+}
+
 /** Prioridad de una fila → una opción activa del workspace (por clave o nombre); una desconocida o archivada queda afuera con un aviso. */
 function rowPriority(sets: OptionSets, raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
   const v = (raw ?? '').trim();
@@ -142,6 +153,12 @@ export interface MappedContactRow {
   website?: string;
   city?: string;
   country?: string;
+  mobilePhone?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  timeZone?: string;
+  linkedinUrl?: string;
   lifecycleStage?: string;
   leadStatus?: string;
   source?: string;
@@ -595,6 +612,7 @@ export async function importContacts(
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
       row.leadStatus = rowOption(optionSets, 'leadStatus', row.leadStatus, rowNo, result.errors);
       row.source = rowSource(optionSets, row.source, rowNo, result.errors);
+      row.timeZone = rowTimeZone(row.timeZone, rowNo, result.errors);
       // Valor único repetido: la fila se saltea antes de crear su empresa.
       const taken = await catchUnique(assertUniqueCustom(userId, 'contacts', existing?.id ?? null, customVals, {}, tdb));
       if (taken instanceof CrmUniqueValueError) {
