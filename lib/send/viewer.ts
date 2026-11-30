@@ -16,7 +16,7 @@ import { contextFromHeaders } from '../track';
 import { isBotUserAgent } from '../analytics/bots';
 import { peekCount, rateLimit } from '../rate-limit';
 import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
-import { EMAIL_THREW, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
+import { EMAIL_THREW, emailBatchStops, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
 import { createNotification } from '../notifications';
 import { localized, renderForRecipient } from '../notification-copy';
 import { deleteSendFiles, readSendFile, storeSendFile } from './files';
@@ -379,12 +379,14 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
   if (!byEmail.ok || !byIp.ok) throw new SendError('too_many_attempts', 429);
   const code = newCode();
   const db = getDb();
-  // El código nuevo entra primero; los anteriores siguen sirviendo hasta que el email nuevo sale (si no sale, la persona
-  // no se queda sin un código que ande).
+  // El código nuevo entra primero y los anteriores se invalidan recién cuando su email salió. Si no sale, el nuevo se
+  // borra y vuelve a valer el anterior (el último que se mandó). Mientras el email está saliendo, el que se mira al
+  // verificar es el nuevo. Si un envío cortado por tiempo llegó igual, ese código no sirve: hay que pedir otro.
   const codeId = newId('sc');
+  const createdAt = nowIso();
   await db
     .prepare('INSERT INTO send_email_codes (id, session_id, email, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(codeId, session.id, session.email, hashCode(session.id, code), new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(), nowIso());
+    .run(codeId, session.id, session.email, hashCode(session.id, code), new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(), createdAt);
   const brand = await brandOf(link);
   const subject = sendCopy(locale, 'codeSubject', { code });
   const line = sendCopy(locale, 'codeLine', { minutes: String(CODE_MINUTES) });
@@ -400,8 +402,8 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
     await db.prepare('DELETE FROM send_email_codes WHERE id = ? AND used_at IS NULL').run(codeId);
     throw new SendError('email_failed', 502);
   }
-  // Salió: los anteriores dejan de servir.
-  await db.prepare('UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL AND id <> ?').run(nowIso(), session.id, codeId);
+  // Salió: los anteriores dejan de servir. Solo los de antes: uno pedido a la vez, que todavía está saliendo, sigue.
+  await db.prepare('UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL AND id <> ? AND created_at < ?').run(nowIso(), session.id, codeId, createdAt);
   await logEvent(link, 'code_sent', session.email);
 }
 
@@ -776,10 +778,11 @@ async function alertReading(link: LinkRow, session: SessionRow, visitId: string,
     if (!res || res.ok) continue;
     if (res.retryable) pending.push(userId);
     else logEmailGivenUp('send-reading', res);
-    if (await pauseAfterEmailFailure(res)) down = true;
+    // En el pedido de quien lee no se espera: con Resend sin contestar o con su límite, el resto queda para el cron.
+    if (emailBatchStops(res)) down = true;
   }
   if (pending.length) {
-    await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alerted_at = ?').run(emailRetryValue({ since: claimedAt, to: pending }), visitId, claimedAt);
+    await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alerted_at = ?').run(emailRetryValue(emailRetryAfterFailure({ since: claimedAt, to: pending })), visitId, claimedAt);
   }
 }
 
@@ -791,8 +794,11 @@ async function alertReading(link: LinkRow, session: SessionRow, visitId: string,
 export async function retryReadingAlerts(now = new Date(), limit = 50): Promise<number> {
   const db = getDb();
   const rows = (await db
-    .prepare('SELECT id, link_id, document_id, email, email_verified, country, city, alert_email_retry FROM send_visits WHERE alert_email_retry IS NOT NULL LIMIT ?')
-    .all(limit)) as Array<ReadingVisit & { id: string; link_id: string; document_id: string; alert_email_retry: string }>;
+    .prepare(
+      `SELECT id, link_id, document_id, email, email_verified, country, city, alert_email_retry FROM send_visits
+       WHERE alert_email_retry IS NOT NULL AND ${emailRetryDueSql('alert_email_retry')} LIMIT ?`,
+    )
+    .all(now.toISOString(), limit)) as Array<ReadingVisit & { id: string; link_id: string; document_id: string; alert_email_retry: string }>;
   let sent = 0;
   for (const v of rows) {
     const claim = await db.prepare('UPDATE send_visits SET alert_email_retry = NULL WHERE id = ? AND alert_email_retry = ?').run(v.id, v.alert_email_retry);
@@ -824,7 +830,7 @@ export async function retryReadingAlerts(now = new Date(), limit = 50): Promise<
       if (await pauseAfterEmailFailure(res)) down = true;
     }
     if (left.length) {
-      await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alert_email_retry IS NULL').run(emailRetryValue({ ...pending, to: left }), v.id);
+      await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alert_email_retry IS NULL').run(emailRetryValue(emailRetryAfterFailure({ ...pending, to: left }, now)), v.id);
     }
     if (down) break;
   }

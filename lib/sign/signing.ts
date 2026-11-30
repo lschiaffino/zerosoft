@@ -17,7 +17,7 @@ import { getDb } from '../db';
 import { rateLimit } from '../rate-limit';
 import { cleanSignatureImage, sha256Hex } from '../esign';
 import { emitEventSoon } from '../events';
-import { EMAIL_THREW, pauseAfterEmailFailure } from '../email-retry';
+import { EMAIL_THREW, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
 import { readSignFile, storeSignFile } from './files';
 import { appendCertificate, flattenFields, type PageBox } from './pdf';
 import { formatDate, signCopy, signLocale } from './i18n';
@@ -132,8 +132,12 @@ export async function publicView(r: Resolved, sessionOk: boolean) {
 export async function markViewed(r: Resolved, meta: Meta): Promise<void> {
   const ts = nowIso();
   const res = await getDb()
-    .prepare("UPDATE sign_recipients SET viewed_at = ?, status = CASE WHEN status IN ('created','sent') THEN 'viewed' ELSE status END WHERE id = ? AND viewed_at IS NULL")
-    .run(ts, r.recipient.id);
+    // Abrir el link es haberlo recibido: si el email de la invitación se dio por fallado (un corte por tiempo que llegó
+    // igual), queda como avisado y entra en los recordatorios y en el aviso de anulación.
+    .prepare(
+      "UPDATE sign_recipients SET viewed_at = ?, notified_at = COALESCE(notified_at, ?), invite_failed_at = NULL, status = CASE WHEN status IN ('created','sent') THEN 'viewed' ELSE status END WHERE id = ? AND viewed_at IS NULL",
+    )
+    .run(ts, ts, r.recipient.id);
   if (res.changes) await addEvent(r.env.id, 'viewed', { recipientId: r.recipient.id, ip: meta.ip, ua: meta.ua });
 }
 
@@ -458,28 +462,34 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
   }
   let reminded = 0;
   let emailDown = false;
-  // Invitaciones que no salieron (el destinatario sigue en 'created' aunque le toca): se reintentan. El claim es
-  // reminded_at; si vuelve a fallar y se puede reintentar, se suelta y lo intenta la próxima corrida. Si Resend lo
-  // rechazó, queda tomado: lo vuelve a intentar el recordatorio, a su ritmo.
+  // Invitaciones que no salieron (invite_failed_at, de la más vieja a la más nueva), si al destinatario le sigue tocando.
+  // El claim es reminded_at: si vuelve a fallar y se puede reintentar (hasta un día desde el primer intento), se suelta
+  // y lo intenta la próxima corrida. Si Resend lo rechazó, queda tomado: lo vuelve a intentar el recordatorio, a su ritmo.
   const unsent = (await db
     .prepare(
-      `SELECT DISTINCT e.* FROM sign_envelopes e JOIN sign_recipients r ON r.envelope_id = e.id
-       WHERE e.status = 'sent' AND r.status = 'created' AND r.notified_at IS NULL AND r.reminded_at IS NULL AND r.role <> 'cc' LIMIT 200`,
+      `SELECT r.id, r.envelope_id, r.invite_failed_at FROM sign_recipients r JOIN sign_envelopes e ON e.id = r.envelope_id
+       WHERE r.invite_failed_at IS NOT NULL AND r.status = 'created' AND r.notified_at IS NULL AND r.reminded_at IS NULL AND e.status = 'sent'
+       ORDER BY r.invite_failed_at LIMIT 100`,
     )
-    .all()) as EnvelopeRow[];
-  for (const env of unsent) {
-    if (emailDown) break;
-    for (const r of activeRecipients(await listRecipients(env.id), env.signing_order)) {
-      if (r.status !== 'created' || r.notified_at || r.reminded_at) continue;
-      const claim = await db.prepare("UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND status = 'created' AND notified_at IS NULL AND reminded_at IS NULL").run(iso, r.id);
-      if (!claim.changes) continue;
-      const res = await notifyRecipient(env, r, 'invite').catch(() => EMAIL_THREW);
-      if (res.ok) continue;
-      if (res.retryable) await db.prepare('UPDATE sign_recipients SET reminded_at = NULL WHERE id = ? AND reminded_at = ? AND notified_at IS NULL').run(r.id, iso);
-      if (await pauseAfterEmailFailure(res)) {
-        emailDown = true;
-        break;
-      }
+    .all()) as Array<{ id: string; envelope_id: string; invite_failed_at: string }>;
+  for (const u of unsent) {
+    const env = (await db.prepare("SELECT * FROM sign_envelopes WHERE id = ? AND status = 'sent'").get(u.envelope_id)) as EnvelopeRow | undefined;
+    if (!env) continue;
+    const r = activeRecipients(await listRecipients(env.id), env.signing_order).find((x) => x.id === u.id);
+    if (!r || r.status !== 'created' || r.notified_at || r.reminded_at) continue;
+    const claim = await db.prepare("UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND status = 'created' AND notified_at IS NULL AND reminded_at IS NULL").run(iso, r.id);
+    if (!claim.changes) continue;
+    const res = await notifyRecipient(env, r, 'invite').catch(() => EMAIL_THREW);
+    if (res.ok) continue;
+    if (res.retryable && withinEmailRetry(u.invite_failed_at, now)) {
+      await db.prepare('UPDATE sign_recipients SET reminded_at = NULL WHERE id = ? AND reminded_at = ? AND notified_at IS NULL').run(r.id, iso);
+    } else {
+      // No se reintenta más (rechazado, o un día fallando): quien envió se entera en la app.
+      await notifySender(env, 'notifyInviteFailed', { name: r.name });
+    }
+    if (await pauseAfterEmailFailure(res)) {
+      emailDown = true;
+      break;
     }
   }
   const due = (await db.prepare("SELECT * FROM sign_envelopes WHERE status = 'sent' AND reminder_days > 0 LIMIT 500").all()) as EnvelopeRow[];

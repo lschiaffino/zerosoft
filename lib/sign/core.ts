@@ -90,6 +90,8 @@ export interface RecipientRow {
   status: RecipientStatus;
   token_hash: string | null;
   token_nonce: string | null;
+  /** Cuándo falló por primera vez la invitación (null si salió o no se intentó); el cron reintenta esas. */
+  invite_failed_at?: string | null;
   session_hash: string | null;
   otp_hash: string | null;
   otp_expires_at: string | null;
@@ -237,7 +239,8 @@ export function recipientDto(r: RecipientRow, current: boolean) {
     status: r.status,
     current,
     notifiedAt: r.notified_at,
-    remindedAt: r.reminded_at && r.reminded_at !== r.notified_at ? r.reminded_at : null,
+    // Sin invitación que haya salido no hay recordatorio que mostrar (el claim del cron puede quedar en reminded_at).
+    remindedAt: r.reminded_at && r.notified_at && r.reminded_at !== r.notified_at ? r.reminded_at : null,
     viewedAt: r.viewed_at,
     signedAt: r.signed_at,
     declinedAt: r.declined_at,
@@ -637,18 +640,27 @@ async function deliver(env: EnvelopeRow, to: string, subjectKey: SignCopyKey, li
 /** Link de un destinatario: el token se arma del nonce guardado; si no hay, se crea uno. */
 export async function recipientToken(r: RecipientRow, rotate = false): Promise<string> {
   let nonce = r.token_nonce;
-  if (!nonce || rotate) {
+  if (rotate) {
     nonce = randomBytes(12).toString('base64url');
     // Un token nuevo invalida la sesión con código de la anterior.
     await getDb().prepare('UPDATE sign_recipients SET token_nonce = ?, token_hash = ?, session_hash = NULL WHERE id = ?').run(nonce, hashToken(signingToken(r.id, nonce)), r.id);
+  } else if (!nonce) {
+    // El primero: compare-and-set, así dos avisos a la vez (una firma que pasa el turno y el cron) mandan el mismo link.
+    const fresh = randomBytes(12).toString('base64url');
+    await getDb()
+      .prepare('UPDATE sign_recipients SET token_nonce = ?, token_hash = ?, session_hash = NULL WHERE id = ? AND token_nonce IS NULL')
+      .run(fresh, hashToken(signingToken(r.id, fresh)), r.id);
+    const row = (await getDb().prepare('SELECT token_nonce FROM sign_recipients WHERE id = ?').get(r.id)) as { token_nonce: string | null } | undefined;
+    nonce = row?.token_nonce ?? fresh;
   }
   return signingToken(r.id, nonce);
 }
 
 /**
  * Avisa a un destinatario que le toca (invitación o recordatorio). Solo si el email salió queda como avisado
- * (status 'sent', notified_at, reminded_at y el evento): una invitación que no salió deja al destinatario en 'created'
- * y la reintenta el cron (runSignCron) o la próxima vuelta de notifyActive. Devuelve el resultado del envío.
+ * (status 'sent', notified_at, reminded_at y el evento): una invitación que no salió deja al destinatario en 'created',
+ * con invite_failed_at, y la reintenta el cron (runSignCron) o la próxima vuelta de notifyActive. Devuelve el
+ * resultado del envío.
  *
  * La invitación lleva una idempotencyKey del destinatario y su link (un reintento del mismo no se repite; rotar el
  * link cambia la clave). Un recordatorio la lleva solo con `key` (el claim del cron): uno pedido a mano sale siempre.
@@ -674,11 +686,19 @@ export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: '
     // Sin datos del destinatario en el log: solo el sobre y el nombre del error.
     // eslint-disable-next-line no-console
     console.warn(`[sign] ${kind} email not sent envelope=${env.id} code=${res.code ?? 'error'}`);
+    // Una invitación que no salió queda marcada (desde su primer intento) para que el cron la reintente.
+    if (kind === 'invite') {
+      await getDb().prepare('UPDATE sign_recipients SET invite_failed_at = COALESCE(invite_failed_at, ?) WHERE id = ? AND notified_at IS NULL').run(nowIso(), r.id);
+    }
     return res;
   }
   const ts = nowIso();
   if (kind === 'invite') {
-    await getDb().prepare("UPDATE sign_recipients SET status = CASE WHEN status = 'created' THEN 'sent' ELSE status END, notified_at = COALESCE(notified_at, ?), reminded_at = ? WHERE id = ?").run(ts, ts, r.id);
+    await getDb()
+      .prepare(
+        "UPDATE sign_recipients SET status = CASE WHEN status = 'created' THEN 'sent' ELSE status END, notified_at = COALESCE(notified_at, ?), reminded_at = ?, invite_failed_at = NULL WHERE id = ?",
+      )
+      .run(ts, ts, r.id);
   } else {
     await getDb().prepare('UPDATE sign_recipients SET reminded_at = ? WHERE id = ?').run(ts, r.id);
   }

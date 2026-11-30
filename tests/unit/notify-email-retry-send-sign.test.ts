@@ -5,7 +5,8 @@
  * - Send, "alguien está leyendo": la campana sale una vez; el email que no salió y se puede reintentar lo manda el
  *   cron con la misma clave, solo a quien le falta; rechazado no se reintenta.
  * - Sign: una invitación que no salió no cuenta como enviada (el destinatario sigue en 'created') y la reintenta el
- *   cron; un recordatorio que no salió vuelve a quedar pendiente; el orden de firma no cambia.
+ *   cron; si no se reintenta más, quien envió se entera; un recordatorio que no salió vuelve a quedar pendiente; el
+ *   orden de firma no cambia; abrir el link cuenta como avisado; dos avisos a la vez mandan el mismo link.
  *
  * Los crons miran todas las filas de la base compartida de los tests: cada test mira solo sus destinatarios.
  * Datos inventados.
@@ -20,9 +21,9 @@ import { ensureWorkspace } from '@/lib/workspace';
 import { createLink, type LinkRow } from '@/lib/send/core';
 import type { SendActor } from '@/lib/send/types';
 import { createSession, markPageView, recordPing, retryReadingAlerts, sendEmailCode, submitEmail, verifyEmailCode } from '@/lib/send/viewer';
-import { createEnvelope, getEnvelopeRow, listRecipients, remindEnvelope, saveFields, saveRecipients, sendEnvelope, setDocument } from '@/lib/sign/core';
+import { createEnvelope, getEnvelopeRow, listRecipients, recipientToken, remindEnvelope, saveFields, saveRecipients, sendEnvelope, setDocument } from '@/lib/sign/core';
 import type { SignActor } from '@/lib/sign/types';
-import { runSignCron } from '@/lib/sign/signing';
+import { markViewed, resolveToken, runSignCron } from '@/lib/sign/signing';
 import { makeUser } from './helpers';
 
 process.env.UPLOADS_DIR = path.join(os.tmpdir(), `zs-notify-retry-ss-${process.pid}`);
@@ -32,11 +33,13 @@ const mail = vi.hoisted(() => ({
   sent: [] as Sent[],
   tried: [] as Sent[],
   fail: null as ((to: string) => SendEmailResult | null) | null,
+  before: null as ((opts: { to: string }) => Promise<void>) | null,
 }));
 vi.mock('@/lib/email', async (orig) => ({
   ...(await orig<typeof import('@/lib/email')>()),
   sendEmail: async (opts: Sent): Promise<SendEmailResult> => {
     mail.tried.push(opts);
+    if (mail.before) await mail.before(opts);
     const failed = mail.fail?.(opts.to);
     if (failed) return failed;
     mail.sent.push(opts);
@@ -60,6 +63,7 @@ beforeEach(() => {
   mail.sent = [];
   mail.tried = [];
   mail.fail = null;
+  mail.before = null;
 });
 
 // ---------- Send ----------
@@ -113,11 +117,11 @@ describe('Send: aviso de lectura', () => {
     const key = triedTo(owner.email)[0].idempotencyKey;
     expect(key).toMatch(/^send-reading\//);
     mail.fail = null;
-    await retryReadingAlerts();
+    await retryReadingAlerts(new Date(Date.now() + 61_000));
     expect(sentTo(owner.email)).toHaveLength(1);
     expect(sentTo(owner.email)[0].idempotencyKey).toBe(key);
     expect(await readingNotices(owner.id, visitId)).toBe(1);
-    await retryReadingAlerts();
+    await retryReadingAlerts(new Date(Date.now() + 61_000));
     expect(sentTo(owner.email)).toHaveLength(1);
   });
 
@@ -126,7 +130,7 @@ describe('Send: aviso de lectura', () => {
     failFor(owner.email, REJECTED);
     await visit(link, docId, versionId);
     mail.fail = null;
-    await retryReadingAlerts();
+    await retryReadingAlerts(new Date(Date.now() + 61_000));
     expect(triedTo(owner.email)).toHaveLength(1);
     expect(sentTo(owner.email)).toHaveLength(0);
 
@@ -135,7 +139,7 @@ describe('Send: aviso de lectura', () => {
     await visit(other.link, other.docId, other.versionId);
     await getDb().prepare('UPDATE send_links SET notify = 0 WHERE id = ?').run(other.link.id);
     mail.fail = null;
-    await retryReadingAlerts();
+    await retryReadingAlerts(new Date(Date.now() + 61_000));
     expect(triedTo(other.owner.email)).toHaveLength(1);
     expect(sentTo(other.owner.email)).toHaveLength(0);
   });
@@ -162,6 +166,33 @@ describe('Send: código de verificación por email', () => {
     await verifyEmailCode(link, s, first);
     const verified = (await getDb().prepare('SELECT email_verified FROM send_sessions WHERE id = ?').get(session.id)) as { email_verified: number };
     expect(verified.email_verified).toBe(1);
+  });
+
+  it('dos pedidos a la vez: el que termina último no invalida el código del que pidió después', async () => {
+    const { link } = await sendSetup('rty-code-race');
+    const { session } = await createSession(link);
+    const viewer = `rty-viewer-${uid()}@example.test`;
+    await submitEmail(link, session, viewer);
+    const s = { ...session, email: viewer, email_verified: 0 };
+    // El primer email se demora hasta que el segundo salió.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let held = false;
+    mail.before = async () => {
+      if (held) return;
+      held = true;
+      await gate;
+    };
+    const first = sendEmailCode(link, s, 'en', `ip-${uid()}`);
+    await vi.waitFor(() => expect(triedTo(viewer)).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 5));
+    await sendEmailCode(link, s, 'en', `ip-${uid()}`);
+    release();
+    await first;
+    const [a, b] = triedTo(viewer).map((m) => /\b(\d{6})\b/.exec(m.text)![1]);
+    // Vale el último que se pidió (como siempre); el primero ya no.
+    if (a !== b) await expect(verifyEmailCode(link, s, a)).rejects.toMatchObject({ code: 'bad_code' });
+    await verifyEmailCode(link, s, b);
   });
 
   it('cuando el nuevo sale, el anterior ya no sirve', async () => {
@@ -251,10 +282,38 @@ describe('Sign: invitaciones y recordatorios', () => {
     // Un intento al enviar y uno del cron: después queda tomado (lo vuelve a intentar el recordatorio, a su ritmo).
     expect(triedTo(a)).toHaveLength(2);
     expect((await recipient(env.id, r1.id)).status).toBe('created');
+    // Quien envió se entera en la app de que no salió.
+    const notice = (await getDb()
+      .prepare("SELECT body FROM notifications WHERE user_id = ? AND type = 'sign_activity' AND source_id = ?")
+      .all(owner.person, env.id)) as Array<{ body: string }>;
+    expect(notice.some((n) => n.body.includes('Signer One'))).toBe(true);
     await expect(remindEnvelope(owner, env.id)).rejects.toMatchObject({ code: 'email_failed', status: 502 });
     mail.fail = null;
     expect(await remindEnvelope(owner, env.id)).toBe(1);
     expect((await recipient(env.id, r1.id)).status).toBe('sent');
+  });
+
+  it('una invitación cortada por tiempo que llegó igual: al abrir el link queda como avisado y el cron no la repite', async () => {
+    const { env, a, r1 } = await draft();
+    failFor(a, TIMEOUT);
+    await sendEnvelope(owner, env.id);
+    mail.fail = null;
+    const token = /\/sign\/([A-Za-z0-9_-]{43})/.exec(triedTo(a)[0].text)![1];
+    const resolved = (await resolveToken(token))!;
+    await markViewed(resolved, { ip: '203.0.113.7', ua: 'vitest' });
+    const viewed = await recipient(env.id, r1.id);
+    expect(viewed.status).toBe('viewed');
+    expect(viewed.notified_at).toBeTruthy();
+    await runSignCron();
+    expect(triedTo(a)).toHaveLength(1);
+  });
+
+  it('el link de un destinatario se crea una sola vez aunque se pida dos veces a la vez', async () => {
+    const { env, r2 } = await draft();
+    const fresh = await recipient(env.id, r2.id);
+    expect(fresh.token_nonce).toBeNull();
+    const [t1, t2] = await Promise.all([recipientToken(fresh), recipientToken(fresh)]);
+    expect(t1).toBe(t2);
   });
 
   it('un recordatorio del cron que no salió vuelve a quedar pendiente y sale en la próxima corrida', async () => {
