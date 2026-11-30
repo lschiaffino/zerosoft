@@ -699,6 +699,7 @@
       "member": "Already part of the team",
       "invalid": "Invalid email",
       "limited": "Invitation limit reached",
+      "pending": "Couldn't invite this email. Ask an admin.",
       "link": "Link ready. Works once and expires in 14 days."
     }
   },
