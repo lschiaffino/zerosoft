@@ -193,6 +193,63 @@ section.rec-edit-block { padding-bottom: 20px; }
   cursor: pointer;
 }
 .rec-player-big:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+/* Cargando: un aro en el centro, encima del video. Siempre está en el DOM (sin moverse nada al aparecer) y se ve con .on. */
+.rec-player-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border: 4px solid rgb(255 255 255 / 0.25);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 3;
+  transition: opacity 150ms ease-out, visibility 0s linear 150ms;
+}
+.rec-player-loading.on { opacity: 1; visibility: visible; transition: opacity 150ms ease-out; animation: rec-spin 0.9s linear infinite; }
+@keyframes rec-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .rec-player-loading.on { animation-duration: 2.4s; }
+}
+/* Siguió donde había quedado: arriba a la izquierda, con "Desde el principio". */
+.rec-player-resume {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* Sin tapar la llamada a la acción de arriba a la derecha. */
+  max-width: min(calc(100% - 24px), 60%);
+  padding: 4px 4px 4px 12px;
+  font-size: 0.8125rem;
+  color: #ffffff;
+  background: rgb(0 0 0 / 0.72);
+  border-radius: var(--radius-1);
+}
+.rec-player-resume > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-player-resume-btn {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgb(255 255 255 / 0.14);
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.rec-player-resume-btn:hover { background: rgb(255 255 255 / 0.24); }
+.rec-player-resume-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
+@media (max-width: 600px), (pointer: coarse) {
+  .rec-player-resume-btn { min-height: 40px; }
+}
 .rec-player-cta { position: absolute; right: 12px; top: 12px; max-width: calc(100% - 24px); }
 /* Vista previa al pasar por la línea de tiempo: cuadro de la tira, capítulo y tiempo, sobre el borde de abajo del video. */
 .rec-scrub {
@@ -277,23 +334,46 @@ section.rec-edit-block { padding-bottom: 20px; }
 .rec-player-time { font-size: 0.75rem; white-space: nowrap; color: #e5e5e5; }
 .rec-player-chapter { font-size: 0.75rem; color: #d4d4d4; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-timeline { position: relative; flex: 1; min-width: 60px; height: 28px; display: flex; align-items: center; }
+/* La barra de debajo del control: el fondo, lo que ya bajó (más claro), lo visto (color) y hasta dónde
+   apunta el mouse. Al pasar el mouse engorda hacia los dos lados (transform: no mueve nada alrededor). */
+.rec-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  background: rgb(255 255 255 / 0.22);
+  pointer-events: none;
+  transition: transform 120ms ease-out;
+}
+.rec-timeline:hover .rec-rail, .rec-timeline:focus-within .rec-rail { transform: scaleY(1.5); }
+.rec-rail > span { position: absolute; top: 0; bottom: 0; left: 0; }
+.rec-rail-buffered { background: rgb(255 255 255 / 0.42); }
+.rec-rail-hover { background: rgb(255 255 255 / 0.28); }
+.rec-rail-played { background: var(--c-rec); z-index: 1; }
 .rec-timeline-range {
   -webkit-appearance: none;
   appearance: none;
+  position: relative;
+  z-index: 2;
   width: 100%;
-  height: 4px;
+  height: 28px;
   margin: 0;
-  background: linear-gradient(to right, var(--c-rec) var(--pct, 0%), rgb(255 255 255 / 0.3) var(--pct, 0%));
+  background: transparent;
   border-radius: 0;
   cursor: pointer;
 }
-.rec-timeline-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 0; }
+.rec-timeline-range::-webkit-slider-runnable-track { height: 28px; background: transparent; }
+.rec-timeline-range::-moz-range-track { height: 4px; background: transparent; }
+.rec-timeline-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: 8px; border-radius: 50%; background: #ffffff; border: 0; }
 .rec-timeline-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 0; }
-.rec-timeline-range:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
-.rec-tick { position: absolute; top: 12px; width: 2px; height: 4px; background: #111111; pointer-events: none; }
+.rec-timeline-range:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+.rec-tick { position: absolute; top: 12px; z-index: 1; width: 2px; height: 4px; background: #111111; pointer-events: none; }
 .rec-marker {
   position: absolute;
   bottom: 18px;
+  z-index: 3;
   transform: translateX(-50%);
   min-width: 8px;
   height: 8px;
@@ -775,7 +855,7 @@ h3.rec-h { margin-top: 8px; }
 .rec-brand-logo { max-height: 32px; max-width: 160px; object-fit: contain; }
 .rec-brand-name { font-weight: 600; overflow-wrap: anywhere; }
 .branded .btn-primary { background: var(--rec-brand); border-color: var(--rec-brand); color: var(--rec-brand-on); }
-.branded .rec-timeline-range { accent-color: var(--rec-brand); }
+.branded .rec-rail-played { background: var(--rec-brand); }
 .rec-color-pick { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); flex: none; }
 .rec-settings { min-width: 0; }
 .branded .rec-player-big { background: var(--rec-brand); color: var(--rec-brand-on); }
