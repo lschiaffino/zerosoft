@@ -136,6 +136,17 @@ async function highlightWraps(p: Page, target: string, label: string) {
   }).toPass({ timeout: 5_000 });
 }
 
+/**
+ * Abre la ruta y espera el tour. Solo para las capturas a mano: con `next dev`
+ * compilar una ruta nueva recarga la página al cargar (Fast Refresh) y el
+ * tour puede no llegar a abrirse; una recarga lo abre (todavía no se guardó nada).
+ */
+async function openForShots(p: Page, path: string) {
+  await p.goto(path, { waitUntil: 'networkidle' });
+  if (await p.getByTestId('tour').waitFor({ timeout: 20_000 }).then(() => true, () => false)) return;
+  await p.reload({ waitUntil: 'networkidle' });
+}
+
 /** Clic en la tarjeta del deal fuera del nombre (el nombre abre la ficha; la tarjeta, la vista previa). */
 async function clickDealCard(p: Page) {
   const card = anchor(p, 'crm-deal-card');
@@ -271,15 +282,18 @@ test('sin saber si es equipo, lo pregunta en el primer paso y lo guarda', async 
   }
 });
 
-test('escritorio en los cinco aspectos, claro y oscuro (capturas para la revisión a mano)', async ({ browser }) => {
-  test.skip(!SHOTS, 'solo con CRM_TOUR_SHOTS');
-  test.setTimeout(1_200_000);
-  for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
-    for (const scheme of ['light', 'dark'] as const) {
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+// Un test por aspecto y esquema: con `next dev` un reinicio del servidor tira uno solo.
+for (const look of LOOKS) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`escritorio, ${look} ${scheme} (capturas para la revisión a mano)`, async ({ browser }) => {
+      test.skip(!SHOTS, 'solo con CRM_TOUR_SHOTS');
+      test.setTimeout(300_000);
       const { ctx, p } = await person(browser, { scheme, look, records: true });
       const at = (id: string) => `${look} ${scheme} ${id}`;
       try {
-        await p.goto('/en/app/crm', { waitUntil: 'networkidle' });
+        await openForShots(p, '/en/app/crm');
         await stepIs(p, 'intro');
         await shot(p, `desk-${look}-${scheme}-intro`);
         await p.getByTestId('tour-next').click();
@@ -328,26 +342,25 @@ test('escritorio en los cinco aspectos, claro y oscuro (capturas para la revisi�
       } finally {
         await ctx.close();
       }
-    }
+    });
   }
-});
+}
 
-test('teléfono: sin lateral, el nombre abre la ficha; tarjeta pegada sin tapar ni scroll lateral en los cinco aspectos', async ({ browser }) => {
-  test.setTimeout(600_000);
-  for (const [look, scheme] of [
-    ['current', 'light'],
-    ['lines', 'dark'],
-    ['classic', 'light'],
-    ['liquid', 'dark'],
-    ['retro', 'light'],
-  ] as const) {
+// En CI un esquema por aspecto, alternados; con capturas, los dos en cada uno.
+const PHONE = SHOTS
+  ? LOOKS.flatMap((look) => (['light', 'dark'] as const).map((scheme) => [look, scheme] as const))
+  : LOOKS.map((look, i) => [look, i % 2 ? 'dark' : 'light'] as const);
+for (const [look, scheme] of PHONE) {
+  test(`teléfono, ${look} ${scheme}: sin lateral, el nombre abre la ficha; tarjeta pegada sin tapar ni scroll lateral`, async ({ browser }) => {
+    test.setTimeout(300_000);
     const { ctx, p } = await person(browser, { width: 390, scheme, look, records: true });
     try {
-      await p.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
+      if (SHOTS) await openForShots(p, '/en/app/crm/contacts');
+      else await p.goto('/en/app/crm/contacts', { waitUntil: 'networkidle' });
       await expect(anchor(p, 'crm-record-name')).toBeVisible();
       await stepIs(p, 'intro');
       await noHorizontalScroll(p, `${look} intro`);
-      await shot(p, `phone-${look}-intro`);
+      await shot(p, `phone-${look}-${scheme}-intro`);
       const check = async (id: string, target: string) => {
         await stepIs(p, id);
         const card = await p.getByTestId('tour').boundingBox();
@@ -358,7 +371,7 @@ test('teléfono: sin lateral, el nombre abre la ficha; tarjeta pegada sin tapar 
         expect(card!.y + card!.height >= 844 - 40 || card!.y <= 40, `${look} ${id}`).toBe(true);
         await cardBesideTarget(p, target, `${look} ${id}`);
         await noHorizontalScroll(p, `${look} ${id}`);
-        await shot(p, `phone-${look}-${id}`);
+        await shot(p, `phone-${look}-${scheme}-${id}`);
       };
       // El lateral es un cajón: registros, paneles, ajustes y deals se saltean.
       await p.getByTestId('tour-next').click();
@@ -374,9 +387,9 @@ test('teléfono: sin lateral, el nombre abre la ficha; tarjeta pegada sin tapar 
       await p.getByTestId('tour-next').click();
       await stepIs(p, 'done');
       await noHorizontalScroll(p, `${look} done`);
-      await shot(p, `phone-${look}-done`);
+      await shot(p, `phone-${look}-${scheme}-done`);
     } finally {
       await ctx.close();
     }
-  }
-});
+  });
+}
