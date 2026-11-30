@@ -100,5 +100,7 @@
   "timeApproved": "{who} aprobó tu semana del {week}",
   "timeReturned": "{who} te devolvió la semana del {week}",
   "sequenceSenderLeft": "Se pausó la secuencia \"{sequence}\": quien envía ya no está en el workspace",
-  "sequenceSenderLeftBody": "Las inscripciones de esa casilla dejaron de enviar. Quitalas e inscribí de nuevo los contactos con otra persona que envíe."
+  "sequenceSenderLeftBody": "Las inscripciones de esa casilla dejaron de enviar. Quitalas e inscribí de nuevo los contactos con otra persona que envíe.",
+  "slackDmPaused": "Tus mensajes de Track en Slack están en pausa",
+  "slackDmPausedBody": "Confirmá tu cuenta de Slack en {team} para volver a recibirlos. Abrí Ajustes de Track, Avisos."
 }
