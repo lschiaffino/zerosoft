@@ -9,7 +9,8 @@ import { z } from 'zod';
  * falls back to the .catch() value).
  */
 export function keepMissing<T extends z.ZodType>(schema: T): z.ZodOptional<T> {
-  return z.union([z.undefined(), schema]) as unknown as z.ZodOptional<T>;
+  // The union answers undefined before the default runs; .optional() leaves the key out of the result.
+  return z.union([z.undefined(), schema]).optional() as unknown as z.ZodOptional<T>;
 }
 
 /** patchOf(s): like s.partial(), but keys the request didn't send stay out of the result. */
