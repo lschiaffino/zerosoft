@@ -587,7 +587,9 @@ export async function acceptInvite(invite: TeamInviteRow, userId: string): Promi
     await db.prepare('UPDATE team_members SET role = ?, apps = ? WHERE team_id = ? AND user_id = ?').run(role, apps, team.id, userId);
     await promotedToMember(team.id, userId, role);
   } else if (existing.role === 'member' && role === 'admin') {
-    await db.prepare("UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    // Como setMemberRole: un admin tiene todo por su rol, y lo guardado de member no vuelve si después baja.
+    await db.prepare("UPDATE team_members SET role = 'admin', capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    await (await import('./permission-sets')).removePersonFromSets(team.id, userId);
   }
   const groupIds = role === 'guest' ? [] : inviteGroupIds(invite);
   if (groupIds.length) {
