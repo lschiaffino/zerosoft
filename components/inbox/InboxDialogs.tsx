@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { FOLDER_COLORS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
+import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { splitSubject } from '@/lib/ai-compose';
@@ -292,7 +293,11 @@ export function ComposeDialog({
                 <label className="label" htmlFor="ib-body">
                   {t('message')}
                 </label>
-                <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} />
+                <span className="ib-row ib-compose-label-tools">
+                  {/* Correo: el mismo formato que el campo de respuesta (⌘B, ⌘I; ⌘Z lo deshace). */}
+                  {channel === 'gmail' && <EmailFormatBar target={bodyRef} setText={setBody} disabled={busy} />}
+                  <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} />
+                </span>
               </div>
               <AiComposeBar ai={ai} tone="app" />
               <textarea
@@ -305,6 +310,7 @@ export function ComposeDialog({
                 required={channel === 'gmail' && att.payload.length === 0}
                 onChange={(e) => setBody(e.target.value)}
                 onKeyDown={(e) => {
+                  if (channel === 'gmail' && formatShortcut(e, setBody)) return;
                   // ⌘J (Ctrl+J): "Ayudame a escribir", igual que en el campo de respuesta.
                   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
                     e.preventDefault();

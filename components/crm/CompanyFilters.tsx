@@ -298,7 +298,7 @@ export default function CompanyFilters({
         </div>
       </div>
 
-      <div className="filter-quick" role="group" aria-label={t('dateFilter.quickFilters')} data-testid="quick-filters">
+      <div className="filter-quick" role="group" aria-label={t('dateFilter.quickFilters')} data-testid="quick-filters" data-tour="crm-filters">
         {shown.map((id) => (
           <Fragment key={id}>{quick[id]}</Fragment>
         ))}
