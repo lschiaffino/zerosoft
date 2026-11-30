@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
@@ -108,8 +108,22 @@ export default function SettingsTabs({
     };
   }, [activeKey]);
 
+  // Con el teclado, la pestaña enfocada entra entera en la fila (el navegador no corre una
+  // que ya asoma un poco). Solo con foco de teclado: con un clic o un toque, correr la fila
+  // entre que se aprieta y se suelta movería la pestaña de abajo del dedo.
+  const revealFocused = (e: FocusEvent<HTMLElement>) => {
+    const el = e.target;
+    if (el instanceof HTMLElement && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
   const nav = (
-    <nav ref={navRef} className={layout === 'side' ? 'ui-settings-nav' : 'ui-tabs'} aria-label={label ?? t('sections')} data-testid="settings-tabs">
+    <nav
+      ref={navRef}
+      className={layout === 'side' ? 'ui-settings-nav' : 'ui-tabs'}
+      aria-label={label ?? t('sections')}
+      data-testid="settings-tabs"
+      onFocus={revealFocused}
+    >
       {items.map((tab) => {
         const props = {
           className: layout === 'side' ? 'ui-settings-link' : 'ui-tab',

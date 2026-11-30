@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { PHONE, setTheme, settle } from './responsive-audit';
 
 /**
@@ -7,8 +7,9 @@ import { PHONE, setTheme, settle } from './responsive-audit';
  * en una sola fila que scrollea en su propia caja: cada etiqueta entera dentro de
  * su pestaña y a la derecha de la anterior (antes se encogían a 40 px y los textos
  * se pisaban), la activa a la vista, 40 px de alto como mínimo, foco visible con
- * el teclado y la página sin scroll lateral. A 1280 lo mismo. En los cinco
- * aspectos, claro y oscuro a 390 (alternados a 1280), con capturas.
+ * el teclado (la pestaña enfocada entra entera en la fila) y la página sin scroll
+ * lateral. A 1280 lo mismo. En los cinco aspectos, claro y oscuro a 390
+ * (alternados a 1280), con capturas.
  */
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
@@ -74,6 +75,14 @@ function problems(m: Measured): string[] {
   return out;
 }
 
+/** El aspecto se guarda en la cuenta del demo. Con next dev el servidor a veces se reinicia por memoria: se reintenta. */
+async function setLook(request: APIRequestContext, look: (typeof LOOKS)[number]) {
+  await expect(async () => {
+    const res = await request.put('/api/profile/look', { data: { look } });
+    expect(res.ok(), await res.text()).toBe(true);
+  }).toPass({ timeout: 180_000 });
+}
+
 async function openCombo(browser: Browser, baseURL: string, { theme, width }: Combo) {
   const phone = width === 390;
   const ctx = await browser.newContext({
@@ -86,7 +95,7 @@ async function openCombo(browser: Browser, baseURL: string, { theme, width }: Co
 }
 
 test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en los cinco aspectos', async ({ browser, request, baseURL }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const combos: Combo[] = [
     ...LOOKS.flatMap((look) => (['light', 'dark'] as const).map((theme) => ({ look, theme, width: 390 as const }))),
     ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), width: 1280 as const })),
@@ -94,8 +103,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
   const found: string[] = [];
   try {
     for (const combo of combos) {
-      const look = await request.put('/api/profile/look', { data: { look: combo.look } });
-      expect(look.ok(), await look.text()).toBe(true);
+      await setLook(request, combo.look);
       const ctx = await openCombo(browser, baseURL!, combo);
       const page = await ctx.newPage();
       try {
@@ -105,7 +113,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
           await expect(async () => {
             await page.goto(p.url, { waitUntil: 'domcontentloaded' });
             await expect(page.getByTestId('settings-tabs')).toBeVisible({ timeout: 30_000 });
-          }).toPass({ timeout: 120_000 });
+          }).toPass({ timeout: 240_000 });
           await expect(page.locator('html')).toHaveAttribute('data-look', combo.look);
           await settle(page);
           // La activa se corre a la vista después de hidratar.
@@ -144,7 +152,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
     }
   } finally {
     // El usuario demo es compartido: vuelve al aspecto por defecto.
-    await request.put('/api/profile/look', { data: { look: 'current' } });
+    await setLook(request, 'current');
   }
   expect(found).toEqual([]);
 });
