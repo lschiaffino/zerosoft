@@ -402,15 +402,21 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
     await db.prepare('DELETE FROM send_email_codes WHERE id = ? AND used_at IS NULL').run(codeId);
     throw new SendError('email_failed', 502);
   }
-  // Salió: los anteriores dejan de servir. Solo los de antes: uno pedido a la vez, que todavía está saliendo, sigue.
-  await db.prepare('UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL AND id <> ? AND created_at < ?').run(nowIso(), session.id, codeId, createdAt);
+  // Salió: los anteriores dejan de servir. Solo los de antes (por hora y, en el mismo milisegundo, por orden de alta):
+  // uno pedido a la vez, que todavía está saliendo, sigue.
+  await db
+    .prepare(
+      `UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL AND id <> ?
+       AND (created_at < ? OR (created_at = ? AND rowid < (SELECT rowid FROM send_email_codes WHERE id = ?)))`,
+    )
+    .run(nowIso(), session.id, codeId, createdAt, createdAt, codeId);
   await logEvent(link, 'code_sent', session.email);
 }
 
 export async function verifyEmailCode(link: LinkRow, session: SessionRow, code: string): Promise<void> {
   const db = getDb();
   const row = (await db
-    .prepare('SELECT * FROM send_email_codes WHERE session_id = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
+    .prepare('SELECT * FROM send_email_codes WHERE session_id = ? AND used_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1')
     .get(session.id)) as { id: string; email: string; code_hash: string; attempts: number; expires_at: string } | undefined;
   if (!row || row.email !== session.email || new Date(row.expires_at).getTime() <= Date.now()) throw new SendError('code_expired', 410);
   // Se cuenta el intento antes de comparar: dos pedidos a la vez no ganan intentos extra.

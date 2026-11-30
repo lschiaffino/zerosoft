@@ -18,6 +18,7 @@ import { rateLimit } from '../rate-limit';
 import { cleanSignatureImage, sha256Hex } from '../esign';
 import { emitEventSoon } from '../events';
 import { EMAIL_THREW, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
+import { emailAccepted } from '../email';
 import { readSignFile, storeSignFile } from './files';
 import { appendCertificate, flattenFields, type PageBox } from './pdf';
 import { formatDate, signCopy, signLocale } from './i18n';
@@ -468,10 +469,11 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
   const unsent = (await db
     .prepare(
       `SELECT r.id, r.envelope_id, r.invite_failed_at FROM sign_recipients r JOIN sign_envelopes e ON e.id = r.envelope_id
-       WHERE r.invite_failed_at IS NOT NULL AND r.status = 'created' AND r.notified_at IS NULL AND r.reminded_at IS NULL AND e.status = 'sent'
+       WHERE r.invite_failed_at IS NOT NULL AND r.invite_failed_at < ? AND r.status = 'created' AND r.notified_at IS NULL AND r.reminded_at IS NULL AND e.status = 'sent'
        ORDER BY r.invite_failed_at LIMIT 100`,
     )
-    .all()) as Array<{ id: string; envelope_id: string; invite_failed_at: string }>;
+    // Con un par de minutos de margen: una invitación que se está mandando ahora (marcada antes de salir) no se toca.
+    .all(new Date(now.getTime() - 2 * 60_000).toISOString())) as Array<{ id: string; envelope_id: string; invite_failed_at: string }>;
   for (const u of unsent) {
     const env = (await db.prepare("SELECT * FROM sign_envelopes WHERE id = ? AND status = 'sent'").get(u.envelope_id)) as EnvelopeRow | undefined;
     if (!env) continue;
@@ -480,7 +482,7 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
     const claim = await db.prepare("UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND status = 'created' AND notified_at IS NULL AND reminded_at IS NULL").run(iso, r.id);
     if (!claim.changes) continue;
     const res = await notifyRecipient(env, r, 'invite').catch(() => EMAIL_THREW);
-    if (res.ok) continue;
+    if (emailAccepted(res)) continue;
     if (res.retryable && withinEmailRetry(u.invite_failed_at, now)) {
       await db.prepare('UPDATE sign_recipients SET reminded_at = NULL WHERE id = ? AND reminded_at = ? AND notified_at IS NULL').run(r.id, iso);
     } else {
@@ -506,7 +508,7 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
       const kind = r.notified_at ? 'reminder' : 'invite';
       // La clave sale del aviso anterior: el reintento de este mismo recordatorio lleva la misma (Resend no lo repite).
       const res = await notifyRecipient(env, { ...r, reminded_at: iso }, kind, { key: last }).catch(() => EMAIL_THREW);
-      if (res.ok) {
+      if (emailAccepted(res)) {
         reminded++;
         continue;
       }

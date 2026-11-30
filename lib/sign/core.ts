@@ -13,7 +13,7 @@
  */
 import { randomBytes } from 'crypto';
 import { getDb } from '../db';
-import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
+import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
 import { EMAIL_THREW } from '../email-retry';
 import { createNotification } from '../notifications';
 import { sha256Hex } from '../esign';
@@ -677,19 +677,22 @@ export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: '
     ...(env.expires_at ? [signCopy(locale, 'expires', vars)] : []),
   ];
   const key = kind === 'invite' ? [r.id, 'invite', token] : opts.key ? [r.id, 'reminder', opts.key] : undefined;
+  // Una invitación queda marcada antes de salir (desde su primer intento): si el pedido se corta antes de mandarla o
+  // de anotar el resultado, el cron la retoma (con la misma clave, así no llega dos veces).
+  if (kind === 'invite') {
+    await getDb().prepare('UPDATE sign_recipients SET invite_failed_at = COALESCE(invite_failed_at, ?) WHERE id = ? AND notified_at IS NULL').run(nowIso(), r.id);
+  }
   const res = await deliverResult(env, r.email, kind === 'reminder' ? 'reminderSubject' : r.role === 'approver' ? 'approveSubject' : 'inviteSubject', lines, vars, {
     link,
     linkLabel: signCopy(locale, 'open'),
     key,
   });
-  if (!res.ok) {
-    // Sin datos del destinatario en el log: solo el sobre y el nombre del error.
+  // Un 409 de Resend con la misma clave: ya la tenía (salió, aunque la respuesta se haya perdido).
+  if (!emailAccepted(res)) {
+    // Sin datos del destinatario en el log: solo el sobre y el nombre del error. La invitación sigue marcada (desde
+    // antes de salir) y el cron la reintenta.
     // eslint-disable-next-line no-console
     console.warn(`[sign] ${kind} email not sent envelope=${env.id} code=${res.code ?? 'error'}`);
-    // Una invitación que no salió queda marcada (desde su primer intento) para que el cron la reintente.
-    if (kind === 'invite') {
-      await getDb().prepare('UPDATE sign_recipients SET invite_failed_at = COALESCE(invite_failed_at, ?) WHERE id = ? AND notified_at IS NULL').run(nowIso(), r.id);
-    }
     return res;
   }
   const ts = nowIso();
@@ -736,7 +739,7 @@ export async function notifyActive(env: EnvelopeRow): Promise<number> {
   const recipients = await listRecipients(env.id);
   let failed = 0;
   for (const r of activeRecipients(recipients, env.signing_order)) {
-    if (r.status === 'created' && !(await notifyRecipient(env, r, 'invite')).ok) failed++;
+    if (r.status === 'created' && !emailAccepted(await notifyRecipient(env, r, 'invite'))) failed++;
   }
   return failed;
 }
@@ -847,7 +850,7 @@ export async function remindEnvelope(actor: SignActor, id: string, opts: { recip
   const targets = activeRecipients(recipients, env.signing_order).filter((r) => !opts.recipientId || r.id === opts.recipientId);
   if (!targets.length) throw new SignError('not_found', 404);
   let sent = 0;
-  for (const r of targets) if ((await notifyRecipient(env, r, r.notified_at ? 'reminder' : 'invite', { rotate: opts.rotate })).ok) sent++;
+  for (const r of targets) if (emailAccepted(await notifyRecipient(env, r, r.notified_at ? 'reminder' : 'invite', { rotate: opts.rotate }))) sent++;
   if (opts.rotate) await addEvent(env.id, 'link_revoked', { actorId: actor.person, detail: { recipients: targets.map((r) => r.id) } });
   // No salió ninguno: se dice (no "recordatorio enviado"). Con rotate, el link anterior igual quedó revocado.
   if (!sent) throw new SignError('email_failed', 502);

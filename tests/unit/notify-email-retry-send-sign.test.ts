@@ -47,6 +47,9 @@ vi.mock('@/lib/email', async (orig) => ({
   },
 }));
 
+/** El cron, un rato después (no toca una invitación que se está mandando ahora). */
+const later = () => new Date(Date.now() + 3 * 60_000);
+
 const TIMEOUT: SendEmailResult = { ok: false, provider: 'resend', error: 'resend_timeout', code: 'timeout', retryable: true };
 const PROVIDER: SendEmailResult = { ok: false, provider: 'resend', error: 'resend_500', status: 500, code: 'provider', retryable: true };
 const REJECTED: SendEmailResult = { ok: false, provider: 'resend', error: 'invalid', status: 422, code: 'rejected', retryable: false };
@@ -260,7 +263,7 @@ describe('Sign: invitaciones y recordatorios', () => {
     const key = triedTo(a)[0].idempotencyKey;
     expect(key).toMatch(/^sign\//);
     mail.fail = null;
-    await runSignCron();
+    await runSignCron(later());
     expect(sentTo(a)).toHaveLength(1);
     expect(sentTo(a)[0].idempotencyKey).toBe(key);
     const after = await recipient(env.id, r1.id);
@@ -269,16 +272,35 @@ describe('Sign: invitaciones y recordatorios', () => {
     // El segundo firmante todavía no recibe nada (orden de firma).
     expect(triedTo(b)).toHaveLength(0);
     expect((await recipient(env.id, r2.id)).status).toBe('created');
-    await runSignCron();
+    await runSignCron(later());
     expect(sentTo(a)).toHaveLength(1);
+  });
+
+  it('una invitación que se cortó antes de anotar el resultado queda marcada y la retoma el cron; la que se está mandando ahora no', async () => {
+    const { env, a, r1 } = await draft();
+    // El envío se corta (tira) en el medio del pedido: no se llega a anotar nada después.
+    mail.before = async () => {
+      throw new Error('cut');
+    };
+    await sendEnvelope(owner, env.id).catch(() => undefined);
+    mail.before = null;
+    const cut = await recipient(env.id, r1.id);
+    expect(cut.notified_at).toBeNull();
+    expect(cut.invite_failed_at).toBeTruthy();
+    // Recién marcada: el cron todavía no la toca (podría estar saliendo).
+    await runSignCron();
+    expect(sentTo(a)).toHaveLength(0);
+    await runSignCron(later());
+    expect(sentTo(a)).toHaveLength(1);
+    expect((await recipient(env.id, r1.id)).notified_at).toBeTruthy();
   });
 
   it('rechazada: no se reintenta en cada corrida; recordar a mano sin ningún email que salga contesta 502', async () => {
     const { env, a, r1 } = await draft();
     failFor(a, REJECTED);
     await sendEnvelope(owner, env.id);
-    await runSignCron();
-    await runSignCron();
+    await runSignCron(later());
+    await runSignCron(later());
     // Un intento al enviar y uno del cron: después queda tomado (lo vuelve a intentar el recordatorio, a su ritmo).
     expect(triedTo(a)).toHaveLength(2);
     expect((await recipient(env.id, r1.id)).status).toBe('created');
