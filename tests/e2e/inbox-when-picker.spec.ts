@@ -244,7 +244,7 @@ for (const width of [1280, 390]) {
         timeout: SERVER_MS,
       });
 
-      // El 10 del mes que viene a las 9:30 de la noche.
+      // El 10 del mes que sigue al que abre el calendario, a las 9:30 de la noche.
       await field.fill("después a mano");
       await thread
         .getByRole("button", { name: "Send", exact: true })
