@@ -5489,6 +5489,12 @@
       "close": "Cerrar",
       "stop": "Frenar",
       "stopFor": "Frenar {when}",
+      "edit": "Editar",
+      "editFor": "Editar {when}",
+      "editing": "Editar envío programado",
+      "save": "Guardar cambios",
+      "cancelEdit": "Cancelar",
+      "saved": "Envío actualizado",
       "when": {
         "daily": "Todos los días a las {time}",
         "weekly": "Cada {day} a las {time}",

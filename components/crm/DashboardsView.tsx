@@ -1788,6 +1788,8 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // El envío que se está cambiando (el formulario pasa de "nuevo" a "cambiar"), o null.
+  const [editing, setEditing] = useState<ScheduleRow | null>(null);
   const onlySelf = !board.canEdit;
 
   const load = useCallback(async () => {
@@ -1828,15 +1830,42 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
 
   const options = onlySelf ? eligible.filter((p) => p.id === selfId) : eligible;
   const canCreate = state === 'ready' && recipients.size > 0 && !busy;
+  // Al cambiar uno se mantiene su zona: la hora elegida sigue siendo la de quien lo programó.
+  const formTz = editing?.timezone ?? tz;
+
+  function resetForm() {
+    setEditing(null);
+    setFrequency('weekly');
+    setWeekday(1);
+    setMonthday(1);
+    setHour(8);
+    setNote('');
+    if (!onlySelf) setRecipients(new Set());
+    else setRecipients(new Set(eligible.filter((p) => p.id === selfId).map((p) => p.id)));
+  }
+
+  function startEdit(r: ScheduleRow) {
+    setError(null);
+    setEditing(r);
+    setFrequency(r.frequency);
+    setWeekday(r.weekday);
+    setMonthday(r.monthday);
+    setHour(r.hour);
+    setNote(r.note);
+    // Solo quien hoy puede recibirlo: el resto no se ve en la lista y el servidor lo rechazaría.
+    const allowed = new Set(options.map((p) => p.id));
+    setRecipients(new Set(r.recipients.map((p) => p.id).filter((id) => allowed.has(id))));
+  }
 
   async function create() {
     if (!canCreate) return;
     setBusy(true);
     setError(null);
-    const res = await fetch('/api/crm/dashboards/schedules', {
-      method: 'POST',
+    const payload = { frequency, hour, weekday, monthday, timezone: formTz, recipients: [...recipients], note };
+    const res = await fetch(editing ? `/api/crm/dashboards/schedules?id=${encodeURIComponent(editing.id)}` : '/api/crm/dashboards/schedules', {
+      method: editing ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ dashboardId: board.id, frequency, hour, weekday, monthday, timezone: tz, recipients: [...recipients], note }),
+      body: JSON.stringify(editing ? payload : { dashboardId: board.id, ...payload }),
     }).catch(() => null);
     setBusy(false);
     if (!res || !res.ok) {
@@ -1845,10 +1874,9 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
       return;
     }
     const row = (await res.json()) as ScheduleRow;
-    setRows((prev) => [...prev, row]);
-    setNote('');
-    if (!onlySelf) setRecipients(new Set());
-    onDone(t('dash.email.created'));
+    setRows((prev) => (editing ? prev.map((r) => (r.id === row.id ? row : r)) : [...prev, row]));
+    resetForm();
+    onDone(t(editing ? 'dash.email.saved' : 'dash.email.created'));
   }
 
   async function stop(id: string) {
@@ -1859,6 +1887,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
       return;
     }
     setRows((prev) => prev.filter((r) => r.id !== id));
+    if (editing?.id === id) resetForm();
     onDone(t('dash.email.stopped'));
   }
 
@@ -1873,7 +1902,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
             {t('dash.email.close')}
           </button>
           <button type="submit" form="cdb-email-form" className="btn btn-sm btn-primary" data-testid="cdb-email-create" disabled={!canCreate}>
-            {t('dash.email.create')}
+            {editing ? t('dash.email.save') : t('dash.email.create')}
           </button>
         </>
       }
@@ -1899,7 +1928,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                 {rows.map((r) => {
                   const when = whenOf(r);
                   return (
-                    <li key={r.id} className="cdb-email-row" data-testid="cdb-email-row">
+                    <li key={r.id} className="cdb-email-row" data-testid="cdb-email-row" aria-current={editing?.id === r.id ? 'true' : undefined}>
                       <span className="cdb-email-text">
                         <span className="cdb-email-when">{when}</span>
                         <span className="cdb-muted">{t('dash.email.to', { names: r.recipients.map((p) => p.name).join(', ') })}</span>
@@ -1907,9 +1936,21 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                         {r.lastError && <span className="cdb-email-warn">{t('dash.email.paused')}</span>}
                       </span>
                       {r.canDelete && (
-                        <button type="button" className="btn btn-sm" data-testid="cdb-email-stop" aria-label={t('dash.email.stopFor', { when })} onClick={() => void stop(r.id)}>
-                          {t('dash.email.stop')}
-                        </button>
+                        <span className="cdb-email-acts">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            data-testid="cdb-email-edit"
+                            aria-label={t('dash.email.editFor', { when })}
+                            aria-pressed={editing?.id === r.id}
+                            onClick={() => startEdit(r)}
+                          >
+                            {t('dash.email.edit')}
+                          </button>
+                          <button type="button" className="btn btn-sm" data-testid="cdb-email-stop" aria-label={t('dash.email.stopFor', { when })} onClick={() => void stop(r.id)}>
+                            {t('dash.email.stop')}
+                          </button>
+                        </span>
                       )}
                     </li>
                   );
@@ -1930,9 +1971,16 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
               void create();
             }}
           >
-            <h3 className="label" id="cdb-email-new">
-              {t('dash.email.new')}
-            </h3>
+            <div className="cdb-email-head">
+              <h3 className="label" id="cdb-email-new">
+                {editing ? t('dash.email.editing') : t('dash.email.new')}
+              </h3>
+              {editing && (
+                <button type="button" className="btn btn-sm btn-ghost" data-testid="cdb-email-cancel" onClick={resetForm}>
+                  {t('dash.email.cancelEdit')}
+                </button>
+              )}
+            </div>
             <div className="cdb-email-grid">
               <label className="ui-field">
                 <span className="label">{t('dash.email.frequency')}</span>
@@ -1979,7 +2027,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                 </select>
               </label>
             </div>
-            <p className="ui-help">{t('dash.email.tz', { tz })}</p>
+            <p className="ui-help">{t('dash.email.tz', { tz: formTz })}</p>
             <fieldset className="cdb-choice">
               <legend className="label">{t('dash.email.recipients')}</legend>
               {options.length ? (

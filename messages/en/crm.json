@@ -5489,6 +5489,12 @@
       "close": "Close",
       "stop": "Stop",
       "stopFor": "Stop {when}",
+      "edit": "Edit",
+      "editFor": "Edit {when}",
+      "editing": "Edit scheduled email",
+      "save": "Save changes",
+      "cancelEdit": "Cancel",
+      "saved": "Scheduled email updated",
       "when": {
         "daily": "Daily at {time}",
         "weekly": "Every {day} at {time}",
