@@ -12,14 +12,15 @@
  *
  * Email: con la preferencia "menciones y DMs" (por defecto), lo que siga sin
  * leer después de TALK_EMAIL_DELAY_MS sale por email desde el cron de cada
- * minuto (claim por fila en talk_email_queue.sent_at). Con "no molestar"
- * activo no se encola email.
+ * minuto (claim por fila en talk_email_queue.sent_at; si no salió y se puede
+ * reintentar, vuelve a la cola). Con "no molestar" activo no se encola email.
  *
  * Cron: recordatorios vencidos (claim por sent_at), mensajes programados
  * (claim por status pending → sending) y la poda del feed de eventos.
  */
 import { getDb } from './db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { createNotification, type NotificationType } from './notifications';
 import { desktopNoteFor } from './desktop-email';
 import { siteUrl } from './board-urls';
@@ -239,12 +240,19 @@ function mailLocale(raw: string | null | undefined): Locale {
   return raw === 'es' || raw === 'pt' ? raw : 'en';
 }
 
+/**
+ * Los emails de la cola que ya tocan. Cada fila se reclama con sent_at. Si el email no sale y se puede reintentar
+ * (Resend no contestó, sin red, 429, 5xx), sent_at vuelve atrás con compare-and-set y el próximo minuto lo intenta de
+ * nuevo, con la misma idempotencyKey si el contenido no cambió; hasta un día después de que tocaba. Lo que Resend
+ * rechaza no se reintenta. Con Resend sin contestar, el resto de la cola espera al próximo minuto.
+ */
 export async function sendTalkEmails(opts: { limit?: number; now?: Date } = {}): Promise<{ sent: number; skipped: number }> {
   const db = getDb();
-  const now = (opts.now ?? new Date()).toISOString();
+  const at = opts.now ?? new Date();
+  const now = at.toISOString();
   const rows = (await db
     .prepare(
-      `SELECT q.notification_id, q.user_id, n.title, n.body, n.href, n.read_at, n.meta, n.type, u.email, p.locale
+      `SELECT q.notification_id, q.user_id, q.due_at, n.title, n.body, n.href, n.read_at, n.meta, n.type, u.email, p.locale
        FROM talk_email_queue q JOIN notifications n ON n.id = q.notification_id JOIN users u ON u.id = q.user_id
        LEFT JOIN talk_prefs p ON p.user_id = q.user_id AND p.workspace_id = (SELECT workspace_id FROM talk_channels WHERE id = json_extract(n.meta, '$.channelId'))
        WHERE q.sent_at IS NULL AND q.due_at <= ? ORDER BY q.due_at LIMIT ?`,
@@ -252,6 +260,7 @@ export async function sendTalkEmails(opts: { limit?: number; now?: Date } = {}):
     .all(now, opts.limit ?? 100)) as Array<{
     notification_id: string;
     user_id: string;
+    due_at: string;
     title: string;
     body: string | null;
     href: string | null;
@@ -302,14 +311,24 @@ export async function sendTalkEmails(opts: { limit?: number; now?: Date } = {}):
       ],
       note: desktop?.html ?? null,
     });
+    const mail = { subject, html, text: `${r.body ?? ''}\n\n${L.open}: ${url}${desktop ? `\n\n${desktop.text}` : ''}` };
     const res = await sendEmail({
       from: appSender(),
       to: r.email,
-      subject,
-      html,
-      text: `${r.body ?? ''}\n\n${L.open}: ${url}${desktop ? `\n\n${desktop.text}` : ''}`,
-    }).catch(() => ({ ok: false }));
-    if (res.ok) sent++;
+      ...mail,
+      // El mismo aviso reintentado (tras un corte por tiempo) con el mismo contenido no sale dos veces.
+      idempotencyKey: emailContentKey('talk-email', [r.notification_id], { to: r.email, ...mail }),
+    }).catch(() => EMAIL_THREW);
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    if (res.retryable && withinEmailRetry(r.due_at, at)) {
+      await db.prepare('UPDATE talk_email_queue SET sent_at = NULL WHERE notification_id = ? AND sent_at = ?').run(r.notification_id, now);
+    } else if (!res.retryable) {
+      logEmailGivenUp('talk-email', res);
+    }
+    if (await pauseAfterEmailFailure(res)) break;
   }
   return { sent, skipped };
 }
