@@ -234,6 +234,11 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       // Los adjuntos: solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide a Gmail al bajarlo.
       ...(m.attachments?.length ? { meta: JSON.stringify({ attachments: m.attachments }) } : {}),
     });
+    // El HTML del correo recibido, para verlo con formato (lib/inbox/email-html.ts). Lo mandado desde acá ya está como texto.
+    if (!mine && m.html.trim()) {
+      const { storeEmailHtml } = await import('./email-html');
+      await storeEmailHtml(account.owner_id, thread.id, m.id, m.html).catch(() => null);
+    }
     // Un correo guardado antes de leer adjuntos: al volver a pasar por el hilo, se completan (solo si no tiene meta).
     if (m.attachments?.length) {
       await getDb()
@@ -252,7 +257,7 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   return thread;
 }
 
-const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: string; attachments?: GmailAttachmentRef[] }> = [
+const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: string; html?: string; attachments?: GmailAttachmentRef[] }> = [
   {
     id: 'fake-t1',
     from: 'Ana Pérez <ana@example.test>',
@@ -263,7 +268,14 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
       { part: '2', name: 'planos-del-departamento.zip', type: 'application/zip', size: 12_400_000 },
     ],
   },
-  { id: 'fake-t2', from: 'Banco <avisos@banco.example.test>', subject: 'Tu resumen de cuenta', text: 'Ya está disponible tu resumen del mes.' },
+  {
+    id: 'fake-t2',
+    from: 'Banco <avisos@banco.example.test>',
+    subject: 'Tu resumen de cuenta',
+    text: 'Ya está disponible tu resumen del mes.',
+    // Un correo con formato, como los de verdad: un link, una imagen de afuera y un script (que no tiene que correr).
+    html: '<h1 style="color:#0a5">Tu resumen</h1><p>Ya está disponible tu <b>resumen del mes</b>.</p><p><a href="https://banco.example.test/resumen" target="_self">Ver resumen</a></p><img src="https://img.example.test/logo.png" alt="Logo del banco" width="120"><script>document.body.dataset.ran="1"</script>',
+  },
   { id: 'fake-t3', from: 'Martín <martin@example.test>', subject: 'Asado el sábado', text: '¿Venís el sábado? Confirmame así compro.' },
   // Una invitación de calendario (entra en la división Calendario).
   {
@@ -289,7 +301,7 @@ async function syncFake(account: AccountRow): Promise<number> {
   for (const [i, t] of FAKE_THREADS.entries()) {
     const at = new Date(Date.now() - (i + 1) * 3600_000).toISOString();
     await applyGmailThread(account, t.id, [
-      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: '', internalDate: at, ...(t.attachments ? { attachments: t.attachments } : {}) },
+      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: t.html ?? '', internalDate: at, ...(t.attachments ? { attachments: t.attachments } : {}) },
     ]);
     n++;
   }
