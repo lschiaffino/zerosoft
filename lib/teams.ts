@@ -324,6 +324,8 @@ export async function removeMember(teamId: string, userId: string): Promise<void
   const team = await getTeamById(teamId);
   if (!team || team.owner_id === userId) return;
   await getDb().prepare("DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND role != 'owner'").run(teamId, userId);
+  // Sus conjuntos de permisos no lo esperan: si vuelve, un admin se los da de nuevo.
+  await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   await boardAccessChanged(teamId);
   const { personRemoved } = await import('./workspace-lifecycle');
   await personRemoved({ ownerId: team.owner_id, teamId, userId });

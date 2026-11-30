@@ -499,6 +499,15 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 .ws-caps-yes { color: var(--ink); }
 .ws-caps-no { color: var(--ink-3); }
 .ws-caps-note { margin: 0; }
+/* Conjuntos de permisos (Miembros, admins). */
+.ws-sets { display: flex; flex-direction: column; gap: 12px; }
+.ws-sets-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ws-sets-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ws-sets-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.ws-sets-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.ws-sets-form { display: flex; flex-direction: column; gap: 12px; }
+.ws-sets-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ws-sets-pick { display: flex; flex-wrap: wrap; gap: 0 16px; }
 /* Gestión delegada de una app (Miembros, para un member con "Gestiona quién usa <app>"). */
 .ws-delegated { display: flex; flex-direction: column; gap: 10px; }
 .ws-delegated-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
