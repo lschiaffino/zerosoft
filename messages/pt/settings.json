@@ -806,7 +806,7 @@
         },
         "lines_admin": {
           "label": "Administra o Lines",
-          "help": "Adiciona e administra as linhas que vê, e muda campos, tickets, SLA, Slack, Freshdesk e Zoho. Não muda quem vê o quê, equipes, HubSpot, webhooks nem contatos internos, e não vê mais chats que antes.",
+          "help": "Adiciona e administra as linhas que vê, e muda campos de chats e tickets, regras de tickets e SLA. Não muda quem vê o quê, equipes, integrações, webhooks nem contatos internos, e não vê mais chats que antes.",
           "confirm": "Poderá mudar os ajustes do Lines e gerenciar, desconectar ou apagar as linhas que vê. O que fizer fica no registro."
         }
       },

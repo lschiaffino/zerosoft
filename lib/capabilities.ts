@@ -50,8 +50,9 @@ const CUSTOM = [
   {
     /**
      * Admin de Lines sin ser admin del workspace (lib/groups-http.ts `linesAdmin`): las líneas que ve, campos,
-     * tickets y SLA, Slack/Freshdesk/Zoho. No toca accesos ni visibilidad, equipos, HubSpot, webhooks, contactos
-     * internos, exportar ni importar, y no ve más chats que antes.
+     * tickets y SLA. No toca accesos ni visibilidad, equipos, integraciones (Slack, Freshdesk, Zoho, HubSpot
+     * mandan chats de todas las líneas afuera), webhooks, contactos internos, exportar ni importar, y no ve más
+     * chats que antes.
      */
     key: 'lines.admin',
     app: 'groups',

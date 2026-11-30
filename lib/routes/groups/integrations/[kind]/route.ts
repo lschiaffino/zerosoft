@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { INTEGRATION_KINDS, IntegrationError, deleteIntegration, testIntegration, type IntegrationKind } from '@/lib/groups-integrations';
-import { auditLinesAdmin, groupsError, groupsSession } from '@/lib/groups-http';
+import { groupsError, groupsSession } from '@/lib/groups-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ async function kindOf(ctx: Ctx): Promise<IntegrationKind | null> {
 
 /** Prueba: Slack manda un mensaje al canal; Freshdesk y Zoho validan las credenciales. */
 export async function POST(_req: Request, ctx: Ctx) {
-  const s = await groupsSession({ write: true, linesAdmin: true });
+  const s = await groupsSession({ write: true, admin: true });
   if (s instanceof NextResponse) return s;
   const kind = await kindOf(ctx);
   if (!kind) return groupsError(404, 'not_found');
@@ -28,11 +28,9 @@ export async function POST(_req: Request, ctx: Ctx) {
 }
 
 export async function DELETE(_req: Request, ctx: Ctx) {
-  const s = await groupsSession({ write: true, linesAdmin: true });
+  const s = await groupsSession({ write: true, admin: true });
   if (s instanceof NextResponse) return s;
   const kind = await kindOf(ctx);
   if (!kind) return groupsError(404, 'not_found');
-  if (!(await deleteIntegration(s.ws, kind))) return groupsError(404, 'not_found');
-  await auditLinesAdmin(s, 'integration.delete', { kind });
-  return NextResponse.json({ ok: true });
+  return (await deleteIntegration(s.ws, kind)) ? NextResponse.json({ ok: true }) : groupsError(404, 'not_found');
 }

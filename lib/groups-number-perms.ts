@@ -10,7 +10,8 @@
  * - Una línea que agrega un member nace a su nombre y privada ('restricted'):
  *   la ven él y los admins, y nadie más hasta que la comparta.
  * - Un member con `lines.admin` (admin de Lines): agrega líneas y administra
- *   todas las que ve (no las que no le compartieron). Cambiar el dueño o el
+ *   todas las que ve (no las que no le compartieron). En las ajenas, sin el QR,
+ *   el webhook ni las credenciales (`fullNumberControl`). Cambiar el dueño o el
  *   grupo de una línea sigue siendo de admins del workspace.
  * - Que te compartan una línea te deja ver sus chats; no te deja administrarla.
  * - La capacidad no da acceso de lectura: un member con ella sigue viendo
@@ -47,6 +48,17 @@ export function canManageNumber(m: NumberManager, row: { owner_id?: string | nul
   if (!m.canAdd) return false;
   const owner = 'owner_id' in row ? row.owner_id : 'ownerId' in row ? row.ownerId : null;
   return Boolean(owner) && owner === m.me;
+}
+
+/**
+ * ¿Control completo de la línea? Admins, o su dueño con permiso para conectar
+ * números. Un admin de Lines en una línea ajena (que ve) la renombra, la
+ * desconecta, trae sus grupos o la borra; no ve su QR, su webhook ni sus
+ * credenciales, no la vuelve a vincular ni le cambia el servidor.
+ */
+export function fullNumberControl(m: NumberManager, row: { owner_id?: string | null }): boolean {
+  if (m.isAdmin) return true;
+  return m.canAdd && Boolean(row.owner_id) && row.owner_id === m.me;
 }
 
 /** La lista con `canManage` por línea, para la pantalla. */

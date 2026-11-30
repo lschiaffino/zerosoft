@@ -4,8 +4,8 @@ import { auditView, setTheme } from './responsive-audit';
 
 /**
  * "Administra Lines" (`lines.admin`): el owner se lo da a una member desde la
- * grilla de Miembros; ella edita tickets y SLA y ve Slack, Freshdesk y Zoho en
- * Integraciones, sin HubSpot ni webhooks; Accesos sigue siendo de admins.
+ * grilla de Miembros; ella edita tickets y SLA; Accesos e Integraciones siguen
+ * siendo de admins.
  * 1280 y 390 en los cinco aspectos, sin scroll lateral.
  */
 
@@ -74,10 +74,9 @@ test('una member con "Administra Lines" cambia los ajustes de Lines y nada más'
     await lp.getByRole('button', { name: 'Save' }).first().click();
     expect((await res).status()).toBe(200);
 
-    // Integraciones: Slack, Freshdesk y Zoho sí; HubSpot y webhooks no.
+    // Integraciones y Accesos: siguen siendo de admins.
     await lp.goto('/en/app/lines/settings?tab=integrations', { waitUntil: 'networkidle' });
-    await expect(lp.getByTestId('lines-admin-integrations-note')).toBeVisible();
-    // Accesos: sigue siendo de admins.
+    await expect(lp.getByText('Only workspace admins can change this.')).toBeVisible();
     await lp.goto('/en/app/lines/settings?tab=access', { waitUntil: 'networkidle' });
     await expect(lp.getByText('Only workspace admins can change this.')).toBeVisible();
     expect((await lea.ctx.request.get('/api/groups/access')).status()).toBe(403);
@@ -86,7 +85,7 @@ test('una member con "Administra Lines" cambia los ajustes de Lines y nada más'
     // Queda en el registro de Miembros.
     await expect.poll(async () => (await sql("SELECT 1 AS x FROM workspace_audit WHERE team_id = ? AND actor_id = ? AND action = 'lines.admin'", [lea.team, lea.id])).length, { timeout: 20_000 }).toBeGreaterThan(0);
 
-    // 1280 y 390 en los cinco aspectos: Integraciones y Tickets.
+    // 1280 y 390 en los cinco aspectos: Tickets y Campos.
     const combos = [
       { look: 'current', theme: 'light' as const, width: 1280 },
       { look: 'current', theme: 'dark' as const, width: 1280 },
@@ -96,7 +95,7 @@ test('una member con "Administra Lines" cambia los ajustes de Lines y nada más'
       expect((await lea.ctx.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
       const ctx = await as(browser, lea.email, { width, theme });
       const p = await ctx.newPage();
-      for (const tab of ['integrations', 'tickets']) {
+      for (const tab of ['tickets', 'properties']) {
         await p.goto(`/en/app/lines/settings?tab=${tab}`, { waitUntil: 'networkidle' });
         expect(await overflow(p), `${tab} ${look} ${theme} ${width}`).toBeLessThanOrEqual(0);
       }

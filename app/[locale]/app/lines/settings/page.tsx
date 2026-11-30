@@ -87,7 +87,7 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   const tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as (typeof TABS)[number]) : 'numbers';
   const admin = isWorkspaceAdmin(user);
   // Admin de Lines (`lines.admin`, lib/capabilities.ts): ajustes de Lines que no salen de Lines. Accesos, equipos,
-  // contactos internos, registro, HubSpot, webhooks e importar siguen siendo de admins del workspace.
+  // contactos internos, registro, integraciones (mandan chats afuera), webhooks e importar siguen siendo de admins.
   const linesAdmin = admin || can(user, 'lines.admin');
 
   let body;
@@ -160,14 +160,13 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
       <p className="ui-help">{t('access.adminsOnly')}</p>
     );
   else if (tab === 'integrations')
-    body = linesAdmin ? (
+    body = admin ? (
       <IntegrationsPanel
         integrations={await listIntegrations(user.id)}
-        hubspot={admin ? await hubspotWithStatus(user.id) : null}
+        hubspot={await hubspotWithStatus(user.id)}
         hubspotScopes={HUBSPOT_SCOPES}
         events={WEBHOOK_EVENTS.filter((e) => e.startsWith('groups.'))}
-        canEdit={linesAdmin}
-        workspaceAdmin={admin}
+        canEdit={admin}
         mcpUrl={`${groupsBaseUrl()}/api/v1/groups/mcp`}
       />
     ) : (

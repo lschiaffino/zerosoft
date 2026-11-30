@@ -10,9 +10,10 @@ import { makeUser } from './helpers';
 
 /**
  * Admin de Lines sin ser admin del workspace (`lines.admin`): campos, tickets y
- * SLA, Slack/Freshdesk/Zoho y las líneas que ve. Nada de accesos, equipos,
- * reglas, HubSpot, webhooks, contactos internos, exportar ni importar; no
- * comparte líneas ajenas ni cambia los emails extra del SLA o el agente.
+ * SLA y las líneas que ve. Nada de accesos, equipos, reglas, integraciones,
+ * webhooks, contactos internos, exportar ni importar; en líneas ajenas no
+ * comparte, no ve QR, webhook ni credenciales y no las vuelve a vincular; no
+ * cambia los emails extra del SLA ni el agente.
  * Todo lo que hace queda en el registro de Miembros.
  */
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -28,7 +29,7 @@ vi.mock('@/lib/session', async () => {
 const settings = await import('@/app/api/groups/settings/route');
 const properties = await import('@/app/api/groups/properties/route');
 const integrations = await import('@/app/api/groups/integrations/route');
-const integrationKind = await import('@/lib/routes/groups/integrations/[kind]/route');
+const connect = await import('@/lib/routes/groups/numbers/[id]/connect/route');
 const numbers = await import('@/app/api/groups/numbers/route');
 const number = await import('@/lib/routes/groups/numbers/[id]/route');
 const access = await import('@/app/api/groups/access/route');
@@ -84,7 +85,7 @@ async function linesAdminLog(teamId: string) {
 }
 
 describe('lo que abre lines.admin', () => {
-  it('tickets y SLA, campos e integraciones de Lines; queda en el registro', async () => {
+  it('tickets y SLA y campos de Lines; queda en el registro', async () => {
     const c = await cast();
     await actAs(c.owner, c.lea);
     expect((await settings.PATCH(new Request(`${G}/settings`, { method: 'PATCH', body: JSON.stringify({ firstResponseMin: 30, slaEmail: true }) }))).status).toBe(200);
@@ -93,8 +94,6 @@ describe('lo que abre lines.admin', () => {
     const id = String(((await created.json()) as { id: string }).id);
     expect((await properties.PATCH(new Request(`${G}/properties`, { method: 'PATCH', body: JSON.stringify({ id, label: 'Plan 2' }) }))).status).toBe(200);
     expect((await properties.DELETE(new Request(`${G}/properties?id=${id}`, { method: 'DELETE' }))).status).toBe(200);
-    expect((await integrations.GET()).status).toBe(200);
-    expect((await integrationKind.DELETE(new Request(`${G}/integrations/slack`, { method: 'DELETE' }), params({ kind: 'slack' }))).status).toBe(404);
     const log = await linesAdminLog(c.team.id);
     expect(log.map((a) => a.after.what).sort()).toEqual(['property.create', 'property.delete', 'property.update', 'settings.update']);
     expect(log.every((a) => a.actorId === c.lea.id && a.after.via === 'capability')).toBe(true);
@@ -113,6 +112,9 @@ describe('lo que abre lines.admin', () => {
     const c = await cast();
     await actAs(c.owner, c.lea);
     expect((await access.GET()).status).toBe(403);
+    // Integraciones: mandan los chats de todas las líneas afuera, también las que no ve.
+    expect((await integrations.GET()).status).toBe(403);
+    expect((await integrations.POST(new Request(`${G}/integrations`, { method: 'POST', body: JSON.stringify({ kind: 'slack', config: { webhookUrl: 'https://hooks.slack.com/services/x' } }) }))).status).toBe(403);
     expect((await internal.GET()).status).toBe(403);
     expect((await webhooks.GET()).status).toBe(403);
     expect((await teams.POST(new Request(`${G}/teams`, { method: 'POST', body: JSON.stringify({ name: 'X' }) }))).status).toBe(403);
@@ -162,11 +164,22 @@ describe('líneas con lines.admin', () => {
     expect((await number.PATCH(req(`${G}/numbers/${open}`, 'PATCH', { visibility: 'restricted' }), params({ id: open }))).status).toBe(403);
     expect((await number.PATCH(req(`${G}/numbers/${open}`, 'PATCH', { personIds: [c.lea.id] }), params({ id: open }))).status).toBe(403);
     expect((await number.PATCH(req(`${G}/numbers/${open}`, 'PATCH', { ownerId: c.lea.id }), params({ id: open }))).status).toBe(403);
+    // Ni servidor ni credenciales, ni el webhook con su secreto, ni el QR, ni volver a vincularla o importar.
+    expect((await number.PATCH(req(`${G}/numbers/${open}`, 'PATCH', { config: { baseUrl: 'https://otro.example.com' } }), params({ id: open }))).status).toBe(403);
+    expect(((await (await number.GET(req(`${G}/numbers/${open}`, 'GET'), params({ id: open }))).json()) as { webhookUrl: string | null }).webhookUrl).toBeNull();
+    const state = (await (await connect.GET(req(`${G}/numbers/${open}/connect`, 'GET'), params({ id: open }))).json()) as Record<string, unknown>;
+    expect(state.qr).toBeUndefined();
+    for (const action of ['connect', 'import']) {
+      expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action }), params({ id: open }))).status, action).toBe(403);
+    }
+    // Traer grupos y desconectar sí (sin conectar, traer grupos falla en el proveedor falso, pero no es un 403).
+    expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action: 'sync' }), params({ id: open }))).status).not.toBe(403);
+    expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action: 'disconnect' }), params({ id: open }))).status).toBe(200);
     // La privada de Max no la ve: 404 y sigue ahí.
     expect((await number.PATCH(req(`${G}/numbers/${privada}`, 'PATCH', { name: 'x' }), params({ id: privada }))).status).toBe(404);
     expect((await number.DELETE(req(`${G}/numbers/${privada}`, 'DELETE'), params({ id: privada }))).status).toBe(404);
     // Borra la abierta y queda en el registro.
     expect((await number.DELETE(req(`${G}/numbers/${open}`, 'DELETE'), params({ id: open }))).status).toBe(200);
-    expect((await linesAdminLog(c.team.id)).map((a) => a.after.what)).toEqual(expect.arrayContaining(['number.update', 'number.delete']));
+    expect((await linesAdminLog(c.team.id)).map((a) => a.after.what)).toEqual(expect.arrayContaining(['number.update', 'number.sync', 'number.disconnect', 'number.delete']));
   });
 });

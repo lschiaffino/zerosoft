@@ -699,16 +699,13 @@ export function IntegrationsPanel({
   events,
   canEdit,
   mcpUrl,
-  workspaceAdmin = true,
 }: {
   integrations: IntegrationDto[];
-  hubspot: HubspotDto | null;
+  hubspot: HubspotDto;
   hubspotScopes: HubspotScopes;
   events: string[];
   canEdit: boolean;
   mcpUrl: string;
-  /** Un admin de Lines (`lines.admin`) no toca HubSpot (es del CRM) ni los webhooks del workspace: los ve un admin. */
-  workspaceAdmin?: boolean;
 }) {
   const t = useTranslations('groups');
   const [toast, showToast] = useToast();
@@ -719,7 +716,7 @@ export function IntegrationsPanel({
           {t('integrations.appsTitle')}
         </h2>
         <ul className="gr-mini-list">
-          {workspaceAdmin && hubspot && <HubspotCard initial={hubspot} scopes={hubspotScopes} canEdit={canEdit} />}
+          <HubspotCard initial={hubspot} scopes={hubspotScopes} canEdit={canEdit} />
           {(['slack', 'freshdesk', 'zoho'] as const).map((k) => (
             <IntegrationCard key={k} kind={k} initial={integrations.find((i) => i.kind === k) ?? null} canEdit={canEdit} />
           ))}
@@ -730,7 +727,7 @@ export function IntegrationsPanel({
           </li>
         </ul>
       </section>
-      {workspaceAdmin ? <WebhooksSection events={events} canEdit={canEdit} /> : <p className="ui-help" data-testid="lines-admin-integrations-note">{t('integrations.adminOnlyRest')}</p>}
+      <WebhooksSection events={events} canEdit={canEdit} />
       <section className="gr-detail-section" aria-labelledby="gr-int-mcp">
         <h2 className="gr-detail-title" id="gr-int-mcp">
           {t('integrations.mcpTitle')}

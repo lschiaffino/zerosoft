@@ -3,7 +3,7 @@ import { deleteNumber, getNumberRow, listNumbers, toNumberDto, updateNumber, web
 import { auditLinesAdmin, groupsError, groupsSession, handleGroupsError, numberGuard, readJson, sessionViewer, str, strArr } from '@/lib/groups-http';
 import { canSeeNumber } from '@/lib/groups-access';
 import { setLineAccess } from '@/lib/groups-lines';
-import { canManageNumber } from '@/lib/groups-number-perms';
+import { canManageNumber, fullNumberControl } from '@/lib/groups-number-perms';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,8 @@ export async function GET(req: Request, ctx: Ctx) {
   const row = await getNumberRow(s.ws, id);
   if (!row || !(await canSeeNumber(await sessionViewer(s), id))) return groupsError(404, 'not_found');
   const manage = canManageNumber(s.manager, row);
-  return NextResponse.json({ ...toNumberDto(row), canManage: manage, webhookUrl: manage ? webhookUrlFor(row, new URL(req.url).origin) : null });
+  // El webhook lleva el secreto de la línea: solo con control completo (no un admin de Lines en una ajena).
+  return NextResponse.json({ ...toNumberDto(row), canManage: manage, webhookUrl: fullNumberControl(s.manager, row) ? webhookUrlFor(row, new URL(req.url).origin) : null });
 }
 
 /**
@@ -43,6 +44,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
   // dueño o un admin del workspace: si no, podría abrirle a otros (o a sí mismo) chats que hoy no ven.
   const others = !s.isAdmin && s.manager.linesAdmin && row.owner_id !== s.me;
   if (others && ('visibility' in body || 'personIds' in body || 'teamIds' in body)) return groupsError(403, 'forbidden');
+  // Ni el servidor ni las credenciales de una línea ajena: con un servidor propio se llevaría la clave guardada.
+  if (others && 'config' in body) return groupsError(403, 'forbidden');
   try {
     const config = body.config && typeof body.config === 'object' ? (body.config as Record<string, unknown>) : undefined;
     if ('groupId' in body) {

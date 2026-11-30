@@ -1525,7 +1525,6 @@
     }
   },
   "integrations": {
-    "adminOnlyRest": "HubSpot e os webhooks são configurados por um admin do workspace.",
     "appsTitle": "Apps",
     "webhooksTitle": "Webhooks de saída",
     "webhooksIntro": "Enviamos cada evento por POST em JSON, assinado com HMAC SHA-256 no header Zerosoft-Signature. Entregas com falha são repetidas 5 vezes (de 1 min a 12 h) e ficam no log.",
