@@ -44,6 +44,15 @@ function pngWithScene(scene: unknown): Buffer {
   return Buffer.concat([png.subarray(0, iend), text, png.subarray(iend)]);
 }
 
+/** SVG con la escena en el comentario que lee Excalidraw (payload versión 2: base64 del JSON). */
+function svgWithScene(scene: unknown): Buffer {
+  const payload = Buffer.from(JSON.stringify(scene), 'latin1').toString('base64');
+  return Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><!-- svg-source:excalidraw --><!-- payload-type:application/vnd.excalidraw+json --><!-- payload-version:2 --><!-- payload-start -->${payload}<!-- payload-end --><rect width="10" height="10"/></svg>`,
+    'utf8',
+  );
+}
+
 // ---------- En la página ----------
 
 const elements = (page: Page) =>
@@ -101,17 +110,16 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('una escena soltada (PNG, PNG con otro nombre o sin tipo, texto) entra sin iframes ni embebidos', async ({ page }) => {
+test('una escena soltada (PNG, PNG con otro nombre, SVG) entra sin iframes ni embebidos', async ({ page }) => {
   const outside = guardOutside(page);
   await openBoard(page, 'Drop png');
   const scene = (prefix: string) => ({ type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: unsafe(prefix), appState: { viewBackgroundColor: '#ffffff' }, files: {} });
-  // Excalidraw decide por el contenido: un PNG llamado .jpg, uno sin tipo ni extensión y un .txt con la escena también
-  // cargan la escena; todos pasan por el filtro.
+  // Excalidraw decide por el contenido: un PNG llamado .jpg también carga la escena, igual que un SVG que la trae
+  // adentro. (Los archivos que no son imágenes los toma antes la pizarra como tarjetas de archivo.)
   const variants = [
     { prefix: 'png', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board.png', type: 'image/png' }) },
     { prefix: 'jpg', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board.jpg', type: 'image/jpeg' }) },
-    { prefix: 'bare', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board', type: '' }) },
-    { prefix: 'txt', file: (s: unknown) => ({ b64: Buffer.from(JSON.stringify(s)).toString('base64'), name: 'board.txt', type: 'text/plain' }) },
+    { prefix: 'svg', file: (s: unknown) => ({ b64: svgWithScene(s).toString('base64'), name: 'board.svg', type: 'image/svg+xml' }) },
   ];
   for (const v of variants) {
     await drop(page, { file: v.file(scene(v.prefix)) });

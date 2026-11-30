@@ -17,19 +17,19 @@
 import { useEffect, type RefObject } from 'react';
 import { MIME_TYPES, loadSceneOrLibraryFromBlob, serializeAsJSON } from '@excalidraw/excalidraw';
 import { cleanLibraryJson, sanitizePastedElements } from '@/lib/board-paste';
-
-/** Los drops que se vuelven a soltar ya filtrados: no se filtran de nuevo. */
-const redispatched = new WeakSet<Event>();
+import { isFilteredDrop, markFilteredDrop } from './filteredDrops';
 
 /** Las imágenes que Excalidraw inserta como imagen (isSupportedImageFile); entre ellas, solo PNG y SVG traen escena. */
 const IMAGE_TYPES = new Set<string>(['image/svg+xml', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/x-icon', 'image/avif', 'image/jfif']);
 
-/** PNG, JPEG o GIF por los primeros bytes (lo mismo que mira Excalidraw), o null. */
+/** PNG, JPEG o GIF por los primeros bytes, exactamente como los mira Excalidraw (getActualMimeTypeFromImage), o null. */
 async function sniffImage(file: Blob): Promise<string | null> {
-  const b = new Uint8Array(await file.slice(0, 8).arrayBuffer());
-  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return MIME_TYPES.png;
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) return 'image/gif';
+  const head = [...new Uint8Array(await file.slice(0, 8).arrayBuffer())];
+  const starts = (sig: number[]) => sig.every((b, i) => head[i] === b);
+  if (head.length === 8 && starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return MIME_TYPES.png;
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  // Solo GIF89a: un "GIF87a" no cambia el tipo para Excalidraw (un SVG que empieza así se sigue leyendo como SVG).
+  if (starts([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])) return 'image/gif';
   return null;
 }
 
@@ -57,9 +57,10 @@ function baseName(name: string): string {
  * y de cualquier archivo que no sea imagen y se lea como escena (un .excalidraw, un .json, un .txt…): acá se lee
  * igual, con el mismo tipo que le daría Excalidraw. Una escena vuelve como .excalidraw y una biblioteca como
  * .excalidrawlib, sin lo que no entra pegado. Si no hay nada para sacar, o no es una escena (una imagen común, un
- * archivo roto), vuelve el mismo archivo y Excalidraw hace lo de siempre.
+ * archivo roto), vuelve el mismo archivo y Excalidraw hace lo de siempre. Si se leyó pero no se pudo filtrar, null:
+ * no se suelta.
  */
-export async function cleanDroppedFile(file: File): Promise<File> {
+export async function cleanDroppedFile(file: File): Promise<File | null> {
   const type = await excalidrawFileType(file);
   // Las demás imágenes se insertan como imagen: no traen escena.
   if (IMAGE_TYPES.has(type) && type !== MIME_TYPES.png && type !== MIME_TYPES.svg) return file;
@@ -70,21 +71,26 @@ export async function cleanDroppedFile(file: File): Promise<File> {
   } catch {
     return file;
   }
-  if (ret.type === MIME_TYPES.excalidraw) {
-    const elements = ret.data.elements as readonly unknown[];
-    const clean = sanitizePastedElements(elements);
-    if (clean === elements) return file;
-    const json = serializeAsJSON(clean as never, ret.data.appState, ret.data.files, 'local');
-    return new File([json], `${baseName(file.name)}.excalidraw`, { type: MIME_TYPES.excalidraw });
+  // Ya se leyó como escena o biblioteca: si algo falla de acá en adelante, no se suelta nada (nunca el original).
+  try {
+    if (ret.type === MIME_TYPES.excalidraw) {
+      const elements = ret.data.elements as readonly unknown[];
+      const clean = sanitizePastedElements(elements);
+      if (clean === elements) return file;
+      const json = serializeAsJSON(clean as never, ret.data.appState, ret.data.files, 'local');
+      return new File([json], `${baseName(file.name)}.excalidraw`, { type: MIME_TYPES.excalidraw });
+    }
+    if (ret.type === MIME_TYPES.excalidrawlib) {
+      // Excalidraw la devuelve como vino (formato nuevo con libraryItems o viejo con library).
+      const json = JSON.stringify(ret.data);
+      const clean = cleanLibraryJson(json);
+      if (clean === json) return file;
+      return clean ? new File([clean], `${baseName(file.name)}.excalidrawlib`, { type: MIME_TYPES.excalidrawlib }) : null;
+    }
+  } catch {
+    return null;
   }
-  if (ret.type === MIME_TYPES.excalidrawlib) {
-    // Excalidraw la devuelve como vino (formato nuevo con libraryItems o viejo con library).
-    const json = JSON.stringify(ret.data);
-    const clean = cleanLibraryJson(json);
-    if (!clean || clean === json) return file;
-    return new File([clean], `${baseName(file.name)}.excalidrawlib`, { type: MIME_TYPES.excalidrawlib });
-  }
-  return file;
+  return null;
 }
 
 /** Filtra lo que se suelta sobre el lienzo (dentro de `hostRef`) antes de que lo cargue Excalidraw. */
@@ -93,7 +99,8 @@ export function useSanitizedDrops(hostRef: RefObject<HTMLElement | null>) {
     const host = hostRef.current;
     if (!host) return;
     const onDrop = (event: DragEvent) => {
-      if (redispatched.has(event)) return;
+      // Los que ya se filtraron (los que suelta este mismo hook) siguen de largo.
+      if (isFilteredDrop(event)) return;
       const dt = event.dataTransfer;
       if (!dt) return;
       // Todo se lee ahora: después del evento el navegador ya no deja leer lo soltado.
@@ -113,14 +120,18 @@ export function useSanitizedDrops(hostRef: RefObject<HTMLElement | null>) {
           const clean = cleanLibraryJson(libraryJson);
           if (clean) next.setData(MIME_TYPES.excalidrawlib, clean);
         }
-        // Si no se puede leer (una carpeta), Excalidraw tampoco lo va a poder leer: va tal cual.
-        if (first) next.items.add(await cleanDroppedFile(first).catch(() => first));
-        for (const f of files.slice(1)) next.items.add(f);
+        // Si algo falla al leerlo o filtrarlo, no se suelta (Excalidraw solo mira el primero; los demás no cuentan).
+        const cleanFile = first ? await cleanDroppedFile(first).catch(() => null) : null;
+        if (cleanFile) {
+          next.items.add(cleanFile);
+          for (const f of files.slice(1)) next.items.add(f);
+        }
         if (text) next.setData('text/plain', text);
+        if (!next.types.length) return;
         const again = new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, clientX, clientY, dataTransfer: next });
         // Un navegador que no pasa los datos en un drop armado: no se suelta nada (nunca lo que vino sin filtrar).
         if (again.dataTransfer !== next) return;
-        redispatched.add(again);
+        markFilteredDrop(again);
         // Si el elemento de abajo ya no está (Excalidraw redibujó), al contenedor de Excalidraw, que es quien lo maneja.
         const into = target?.isConnected ? target : host.querySelector('.excalidraw-container');
         into?.dispatchEvent(again);
