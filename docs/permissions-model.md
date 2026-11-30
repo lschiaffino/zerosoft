@@ -104,7 +104,8 @@ Sin conjuntos ni capacidades nuevas, todo funciona como antes. `lines.invite` y
    (Apps del workspace) al evaluar, revalidar la invitación delegada al
    aceptarla, gestión delegada de una app y la grilla por app en Miembros.
 3. Conjuntos de permisos (tabla, rutas, asignación a personas y equipos,
-   pantalla, registro).
+   pantalla, registro). Se asignan solo a equipos hechos en Miembros: los que
+   sincroniza una app (CRM, Lines) los puede cambiar esa app.
 
 ## Decisiones abiertas (del owner)
 
