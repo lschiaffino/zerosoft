@@ -16,7 +16,7 @@ describe('Board: elementos pegados', () => {
       { id: 'f', type: 'frame', link: ' HTTP://Example.com ' },
       null,
     ];
-    const out = sanitizePastedElements(pasted as never[]) as Array<{ id: string; link?: string | null }>;
+    const out = sanitizePastedElements(pasted as unknown[]) as unknown as Array<{ id: string; link?: string | null }>;
     expect(out.map((e) => e.id)).toEqual(['r', 't', 'd', 'a', 'f']);
     expect(out.find((e) => e.id === 'r')?.link).toBe('https://example.com/doc');
     expect(out.find((e) => e.id === 't')?.link).toBeNull();
