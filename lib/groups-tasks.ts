@@ -495,7 +495,7 @@ function sendTaskEmail(to: string, r: DueTaskRow, mail: { subject: string; text:
     to,
     from: appSender(),
     ...mail,
-    idempotencyKey: emailContentKey('lines-task-reminder', [r.id, r.due_at], { to, ...mail }),
+    idempotencyKey: emailContentKey('lines-task-reminder', [r.id, r.due_at], { from: appSender(), to, ...mail }),
   }).catch(() => EMAIL_THREW);
 }
 
