@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
+import SlackDmSettings from './SlackDmSettings';
 
 type EmailMode = 'immediate' | 'digest' | 'off';
 
@@ -23,8 +24,9 @@ function timeZones(current: string): string[] {
 }
 
 /**
- * Avisos por email de Track (pestaña de los ajustes de Track): al momento,
- * resumen diario a las 8 de la zona elegida o nada. Es por persona.
+ * Avisos de Track (pestaña de los ajustes de Track), por persona: por email
+ * (al momento, resumen diario a las 8 de la zona elegida o nada) y por DM de
+ * Slack (SlackDmSettings).
  */
 export default function NotifySettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
@@ -65,52 +67,55 @@ export default function NotifySettings({ locale }: { locale: string }) {
   }
 
   return (
-    <div data-testid="track-notify-settings">
-      <FormSection setting="track-notifications"
-        title={t('notifySettings.title')}
-        description={t('notifySettings.help')}
-        onSubmit={() => save()}
-        disabled={!mode}
-        note={loadFailed ? t('notifySettings.error') : undefined}
-      >
-        <div className="ui-field">
-          <label className="label" htmlFor="track-notify-mode">
-            {t('notifySettings.mode')}
-          </label>
-          <select
-            id="track-notify-mode"
-            className="select"
-            value={mode ?? ''}
-            disabled={!mode}
-            onChange={(e) => setMode(e.target.value as EmailMode)}
-            aria-describedby="track-notify-mode-help"
-            data-testid="track-notify-mode"
-          >
-            {MODES.map((m) => (
-              <option key={m} value={m}>
-                {t(`notifySettings.${m}`)}
-              </option>
-            ))}
-          </select>
-          <p className="ui-help" id="track-notify-mode-help">
-            {mode ? t(`notifySettings.${mode}Help`) : ''}
-          </p>
-        </div>
-        {mode === 'digest' && (
+    <>
+      <div data-testid="track-notify-settings">
+        <FormSection setting="track-notifications"
+          title={t('notifySettings.title')}
+          description={t('notifySettings.help')}
+          onSubmit={() => save()}
+          disabled={!mode}
+          note={loadFailed ? t('notifySettings.error') : undefined}
+        >
           <div className="ui-field">
-            <label className="label" htmlFor="track-notify-tz">
-              {t('notifySettings.timezone')}
+            <label className="label" htmlFor="track-notify-mode">
+              {t('notifySettings.mode')}
             </label>
-            <select id="track-notify-tz" className="select" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-              {zones.map((z) => (
-                <option key={z} value={z}>
-                  {z}
+            <select
+              id="track-notify-mode"
+              className="select"
+              value={mode ?? ''}
+              disabled={!mode}
+              onChange={(e) => setMode(e.target.value as EmailMode)}
+              aria-describedby="track-notify-mode-help"
+              data-testid="track-notify-mode"
+            >
+              {MODES.map((m) => (
+                <option key={m} value={m}>
+                  {t(`notifySettings.${m}`)}
                 </option>
               ))}
             </select>
+            <p className="ui-help" id="track-notify-mode-help">
+              {mode ? t(`notifySettings.${mode}Help`) : ''}
+            </p>
           </div>
-        )}
-      </FormSection>
-    </div>
+          {mode === 'digest' && (
+            <div className="ui-field">
+              <label className="label" htmlFor="track-notify-tz">
+                {t('notifySettings.timezone')}
+              </label>
+              <select id="track-notify-tz" className="select" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+                {zones.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </FormSection>
+      </div>
+      <SlackDmSettings locale={locale} />
+    </>
   );
 }

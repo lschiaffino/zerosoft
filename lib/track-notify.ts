@@ -181,7 +181,8 @@ export function describeItem(item: TrackMailItem, locale: TrackMailLocale): stri
   }
 }
 
-function itemUrl(item: TrackMailItem, locale: TrackMailLocale): string {
+/** Link absoluto de un aviso (a la bandeja si no tiene uno propio). */
+export function itemUrl(item: TrackMailItem, locale: TrackMailLocale): string {
   const href = item.href && item.href.startsWith('/') ? item.href : '/app/track/inbox';
   return `${siteUrl()}/${locale}${href}`;
 }
