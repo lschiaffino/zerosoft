@@ -282,7 +282,7 @@ export default function IssuesBoard({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    draggable={draggable}
+                    draggable={draggable && renaming !== issue.id}
                     data-issue-key={pending ? undefined : issue.id}
                     data-issue-id={pending || !selection ? undefined : issue.id}
                     data-issue-identifier={issue.identifier}

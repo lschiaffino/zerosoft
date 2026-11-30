@@ -650,7 +650,10 @@ export default function TrackIssueList({
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
       // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
-      rename: (issue) => requestRename(issue.id),
+      // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
+      rename: (issue) => {
+        if (!document.querySelector('[data-track-peek]')) requestRename(issue.id);
+      },
       remove: canDelete ? (targets) => deleteIssues(targets.map((i) => i.id)) : undefined,
       open: (issue) => router.push(`/app/track/issues/${issue.id}`),
       // Mover de team y archivar sacan los issues de esta lista (como en Linear).

@@ -81,8 +81,8 @@ export function InlineTitleEdit({
         e.stopPropagation();
       }}
       onBlur={(e) => {
-        // Abierto desde ⌘K: la paleta devuelve el foco al cerrarse; el campo lo recupera.
-        if (!e.relatedTarget && Date.now() - openedAt.current < 400) {
+        // Abierto desde ⌘K: la paleta, al cerrarse, devuelve el foco a lo que lo tenía antes; el campo lo recupera.
+        if (document.querySelector('.cmdk') || Date.now() - openedAt.current < 400) {
           const el = e.currentTarget;
           window.setTimeout(() => el.focus(), 0);
           return;

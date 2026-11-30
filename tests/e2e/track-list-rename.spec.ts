@@ -57,7 +57,7 @@ for (const vp of [
     await expect.poll(() => titleOf(request, issue.id), { timeout: 20_000 }).toBe('Después');
 
     // ⌘Z vuelve al título anterior (fila y servidor).
-    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press('ControlOrMeta+z');
     await expect(row).toContainText(title);
     await expect.poll(() => titleOf(request, issue.id), { timeout: 20_000 }).toBe(title);
@@ -70,6 +70,7 @@ for (const vp of [
     await page.keyboard.press('Escape');
     await expect(input).toBeHidden();
     await expect(row).toContainText(title);
+    expect(await titleOf(request, issue.id)).toBe(title);
 
     // ⌘K › Rename hace lo mismo.
     await row.hover();
@@ -77,8 +78,12 @@ for (const vp of [
     const palette = page.locator('.cmdk');
     await expect(palette).toBeVisible();
     await page.keyboard.type('Rename');
+    await expect(palette.getByRole('option', { name: /^Rename/ })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(palette).toBeHidden();
+    await expect(input).toBeFocused();
+    // Sigue abierto después de que la paleta devuelve el foco.
+    await page.waitForTimeout(700);
     await expect(input).toBeFocused();
     await page.keyboard.press('Escape');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
