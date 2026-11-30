@@ -9,6 +9,7 @@ import { isCompletedCategory, PRIORITIES } from '@/lib/track-tasks';
 import { Popover, PriorityIcon, StatusDot } from './InlineEditors';
 import TrackIcon from './TrackIcon';
 import { isPendingIssue, type IssueStore, type ProjectContext } from './useIssueStore';
+import { InlineTitleEdit, useRenameTarget } from './InlineTitleEdit';
 import type { TrackUiLabels } from './ui-labels';
 
 import { ProgressRing } from './ProgressRing';
@@ -76,6 +77,8 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
   const inputRef = useRef<HTMLInputElement>(null);
   const addRowRef = useRef<HTMLLIElement>(null);
   const done = children.filter((c) => isCompletedCategory(c.status_category)).length;
+  const childIds = useMemo(() => children.map((c) => c.id), [children]);
+  const [renaming, stopRename] = useRenameTarget(childIds);
 
   useEffect(() => {
     setDisplayState(readDisplay());
@@ -326,7 +329,16 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
                   <StatusDot color={child.status_color} category={child.status_category} />
                 </button>
                 <span className="track-identifier track-subtask-id">{child.identifier}</span>
-                {pending ? (
+                {renaming === child.id && !pending ? (
+                  // R sobre la fila (o ⌘K › Rename): el título se edita acá, como en las listas.
+                  <InlineTitleEdit
+                    value={child.title}
+                    label={ui.inline.rename}
+                    className="track-subtask-title"
+                    onSave={(title) => void store.update(child.id, { title })}
+                    onDone={stopRename}
+                  />
+                ) : pending ? (
                   <span className="track-subtask-title">{child.title}</span>
                 ) : (
                   <Link
