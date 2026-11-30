@@ -285,6 +285,13 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
     text: 'Te invito a revisar el contrato juntos. Aceptá o rechazá desde tu calendario.',
     attachments: [{ part: '1', name: 'invite.ics', type: 'text/calendar', size: 1_240 }],
   },
+  // Otro hilo de la misma persona, con firma (perfiles y teléfono): el panel de la persona (lib/inbox/email-person.ts).
+  {
+    id: 'fake-t5',
+    from: 'Lucía Gómez <lucia@example.test>',
+    subject: 'Presupuesto de la mudanza',
+    text: 'Te paso el presupuesto que hablamos. Cualquier duda me escribís.\n\n--\nLucía Gómez · Estudio Gómez\n+1 202 555 0199\nlinkedin.com/in/lucia-gomez-demo\nhttps://calendly.com/lucia-gomez-demo/30min',
+  },
 ];
 
 /** Hilos falsos de la cuenta de prueba (una vez). */

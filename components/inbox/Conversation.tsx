@@ -12,6 +12,7 @@ import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
+import { Person } from '@/components/groups/wa/icons';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -224,8 +225,11 @@ const Conversation = forwardRef<
     onRename: (title: string) => void;
     onError: (code: string) => void;
     loadOlder: () => Promise<unknown>;
+    /** Correo: el panel de la persona (components/inbox/EmailPersonPanel.tsx) está abierto. */
+    infoOpen?: boolean;
+    onToggleInfo?: () => void;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -378,6 +382,19 @@ const Conversation = forwardRef<
           <button type="button" className="btn btn-ghost btn-sm ib-hide-sm" onClick={() => void openNotes()} aria-expanded={notesOpen}>
             {t('actions.notes')}
           </button>
+          {email && !group && onToggleInfo && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-icon ib-person-toggle${infoOpen ? ' is-on' : ''}`}
+              onClick={onToggleInfo}
+              aria-expanded={!!infoOpen}
+              aria-label={t('person.open')}
+              title={t('person.open')}
+              data-testid="email-person-toggle"
+            >
+              <Person size={18} />
+            </button>
+          )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')}>
             ⋯
           </button>

@@ -17,7 +17,7 @@ import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
-import { applyEmailFormat, type EmailFormat } from './email-format-ui';
+import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -135,18 +135,6 @@ const Composer = forwardRef<
     [ai.openBar, ai.clearUndo, thread.id], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  /** Formato del correo sobre lo seleccionado (o en el cursor), con las marcas de lib/inbox/email-format.ts. */
-  const format = (kind: EmailFormat) => {
-    const el = area.current;
-    if (!el) return;
-    const next = applyEmailFormat(text, el.selectionStart ?? text.length, el.selectionEnd ?? text.length, kind);
-    setText(next.text);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(next.start, next.end);
-    });
-  };
-
   const insertSnippet = (s: SnippetDto) => {
     const el = area.current;
     const caret = el?.selectionStart ?? text.length;
@@ -248,11 +236,7 @@ const Composer = forwardRef<
             }
           }
           // Correo: ⌘B negrita, ⌘I cursiva (lib/inbox/email-format.ts).
-          if (email && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key.toLowerCase() === 'b' || e.key.toLowerCase() === 'i')) {
-            e.preventDefault();
-            format(e.key.toLowerCase() === 'b' ? 'bold' : 'italic');
-            return;
-          }
+          if (email && formatShortcut(e, setText)) return;
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
             e.preventDefault();
             e.stopPropagation();
@@ -282,25 +266,7 @@ const Composer = forwardRef<
       <div className="ib-composer-bar">
         <div className="ib-composer-tools">
           {email && <AttachButton state={att} disabled={disabled || busy !== ''} />}
-          {email && (
-            <span className="ib-format" role="group" aria-label={t('formatting')}>
-              {(['bold', 'italic', 'link', 'list'] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="btn btn-ghost btn-sm btn-icon ib-format-btn"
-                  aria-label={t(`format.${k}`)}
-                  title={t(`format.${k}Hint`)}
-                  disabled={disabled || busy !== ''}
-                  // Sin robar el foco: la selección del campo sigue siendo la que se formatea.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => format(k)}
-                >
-                  <FormatIcon kind={k} />
-                </button>
-              ))}
-            </span>
-          )}
+          {email && <EmailFormatBar target={area} setText={setText} disabled={disabled || busy !== ''} />}
           <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} disabled={disabled} />
           <button
             type="button"
@@ -360,33 +326,3 @@ const Composer = forwardRef<
 
 export default Composer;
 
-/** Íconos de formato del correo (trazos, como los demás del campo). */
-function FormatIcon({ kind }: { kind: EmailFormat }) {
-  const common = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': true } as const;
-  if (kind === 'bold') {
-    return (
-      <svg {...common}>
-        <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
-      </svg>
-    );
-  }
-  if (kind === 'italic') {
-    return (
-      <svg {...common}>
-        <path d="M11 5h6M7 19h6M14 5l-4 14" />
-      </svg>
-    );
-  }
-  if (kind === 'link') {
-    return (
-      <svg {...common}>
-        <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common}>
-      <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
-    </svg>
-  );
-}

@@ -384,9 +384,12 @@ export async function runStatusCron(opts: { now?: number; runChecks: () => Promi
   // Una vez por hora: los minutos de más de 7 días pasan a horas; se borra lo de más de 90 días.
   if (minute % 60 === 7) await rollup(now).catch(() => null);
 
-  const { deliver } = await import('./notify');
-  let sent = 0;
-  for (const n of notifications) if (await deliver(n, now).catch(() => false)) sent++;
+  const { deliver, retryStatusAlerts } = await import('./notify');
+  // Primero lo que quedó pendiente de minutos anteriores (Resend falló): sale en orden, antes que lo nuevo. Si Resend
+  // sigue sin contestar, lo nuevo queda pendiente sin esperar el corte de cada uno.
+  const state = {};
+  let sent = await retryStatusAlerts(now, state).catch(() => 0);
+  for (const n of notifications) if (await deliver(n, now, state).catch(() => false)) sent++;
   return { checks: summarize(checks), notifications: sent };
 }
 
@@ -447,7 +450,8 @@ export async function applyReport(input: {
   const res = await observe(c, { status, error: detail ?? (status === 'up' ? null : `reported ${status}`), detail, metrics: input.metrics ?? null, reported: true }, now);
   if (!res.applied || !res.row) return { ok: false, error: 'conflict' };
   const { deliver } = await import('./notify');
-  for (const n of res.notifications) await deliver(n, now).catch(() => false);
+  const state = {};
+  for (const n of res.notifications) await deliver(n, now, state).catch(() => false);
   return { ok: true, status, incidentId: res.row.severity ? res.row.incident_id : null };
 }
 
