@@ -1,17 +1,17 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import NewChatPanel, { type NewChatAction } from '@/components/groups/wa/NewChatPanel';
 import { GroupIcon } from '@/components/groups/wa/icons';
 import Icon from '@/components/app/icons';
-import type { InboxAccountDto, ThreadDto } from '@/lib/inbox/types';
+import { waAccountLabel, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import type { NewChatDirectory, NewChatEntry } from '@/lib/wa-new-chat';
 import { api } from './api';
 
 /**
  * "Chat nuevo" de Inbox: el mismo panel que Lines sobre la cuenta de WhatsApp
- * de la persona. Elegir un contacto abre su chat (el que ya existe o uno
+ * de la persona (con varios números, arriba se elige desde cuál, como en Lines). Elegir un contacto abre su chat (el que ya existe o uno
  * nuevo), "Mandate un mensaje" abre el chat con el propio número, "Grupo
  * nuevo" crea un grupo de WhatsApp acá mismo y "Correo nuevo" (con Gmail
  * conectado) abre el correo de siempre.
@@ -36,35 +36,46 @@ export default function InboxNewChat({
   errText: (code?: string) => string;
 }) {
   const t = useTranslations('inboxWa.newChat');
-  const wa = accounts.find((a) => a.kind === 'whatsapp');
+  const was = useMemo(() => accounts.filter((a) => a.kind === 'whatsapp'), [accounts]);
+  // El número desde el que se escribe: el primero conectado al abrir (o el primero), cambiable arriba.
+  const [accountId, setAccountId] = useState('');
+  useEffect(() => {
+    if (open) setAccountId((cur) => (was.some((a) => a.id === cur) ? cur : ((was.find((a) => a.status === 'connected') ?? was[0])?.id ?? '')));
+  }, [open, was]);
+  const wa = was.find((a) => a.id === accountId) ?? was[0];
   const connected = wa?.status === 'connected';
   const gmail = accounts.some((a) => a.kind === 'gmail' && a.status === 'connected');
+  const waId = wa?.id ?? '';
 
-  const load = useCallback(async ({ q, cursor, signal }: { q: string; cursor: string | null; signal: AbortSignal }): Promise<NewChatDirectory | null> => {
-    const params = new URLSearchParams({ q });
-    if (cursor) params.set('cursor', cursor);
-    const r = await api<NewChatDirectory>(`/api/inbox/contacts?${params}`, { signal });
-    return r.ok ? r.data : null;
-  }, []);
+  const load = useCallback(
+    async ({ q, cursor, signal }: { q: string; cursor: string | null; signal: AbortSignal }): Promise<NewChatDirectory | null> => {
+      const params = new URLSearchParams({ q });
+      if (cursor) params.set('cursor', cursor);
+      if (waId) params.set('account', waId);
+      const r = await api<NewChatDirectory>(`/api/inbox/contacts?${params}`, { signal });
+      return r.ok ? r.data : null;
+    },
+    [waId],
+  );
 
   const start = useCallback(
     async (phone: string): Promise<string | null> => {
-      const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone } });
+      const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', { method: 'POST', json: { channel: 'whatsapp', to: phone, ...(waId ? { accountId: waId } : {}) } });
       if (!r.ok) return errText(r.data.error);
       onCreated(r.data.thread);
       return null;
     },
-    [errText, onCreated],
+    [errText, onCreated, waId],
   );
 
   const createGroup = useCallback(
     async (name: string, phones: string[]): Promise<string | null> => {
-      const r = await api<{ thread: ThreadDto }>('/api/inbox/groups', { method: 'POST', json: { name, phones } });
+      const r = await api<{ thread: ThreadDto }>('/api/inbox/groups', { method: 'POST', json: { name, phones, ...(waId ? { accountId: waId } : {}) } });
       if (!r.ok) return errText(r.data.error);
       onCreated(r.data.thread);
       return null;
     },
-    [errText, onCreated],
+    [errText, onCreated, waId],
   );
 
   const actions = useMemo<NewChatAction[]>(
@@ -92,6 +103,20 @@ export default function InboxNewChat({
         return start(e.phone);
       }}
       onPhone={start}
+      header={
+        was.length > 1 ? (
+          <label className="wa-nc-line">
+            <span className="wa-nc-line-label">{t('from')}</span>
+            <select className="select" value={waId} onChange={(e) => setAccountId(e.target.value)} data-testid="inbox-nc-account">
+              {was.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {waAccountLabel(a)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null
+      }
       notice={
         wa && !connected ? (
           <p className="wa-nc-msg ui-error" role="alert">

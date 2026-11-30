@@ -283,6 +283,7 @@
   },
   "uploading": "Enviando {name}",
   "newChat": {
+    "from": "Do número",
     "title": "Nova conversa",
     "close": "Fechar",
     "back": "Voltar",

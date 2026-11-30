@@ -283,6 +283,7 @@
   },
   "uploading": "Uploading {name}",
   "newChat": {
+    "from": "From number",
     "title": "New chat",
     "close": "Close",
     "back": "Back",

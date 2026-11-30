@@ -283,6 +283,7 @@
   },
   "uploading": "Subiendo {name}",
   "newChat": {
+    "from": "Desde el número",
     "title": "Chat nuevo",
     "close": "Cerrar",
     "back": "Volver",

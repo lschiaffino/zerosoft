@@ -151,7 +151,7 @@ export const scheduledReplaceSchema = z.object({ sendAt: iso, parts });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [
-  z.object({ channel: z.literal('whatsapp'), to: z.string().min(4).max(40), body: z.string().max(LIMITS.message).optional() }),
+  z.object({ channel: z.literal('whatsapp'), accountId: id.optional(), to: z.string().min(4).max(40), body: z.string().max(LIMITS.message).optional() }),
   z.object({
     channel: z.literal('gmail'),
     accountId: id.optional(),

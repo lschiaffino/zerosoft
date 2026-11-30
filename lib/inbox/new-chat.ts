@@ -22,13 +22,13 @@ import {
   type NewChatDirectory,
   type NewChatEntry,
 } from '../wa-new-chat';
-import { avatarVersion, findThread, getAccount, getThreadRow, listAccounts, nowIso, upsertThread, type AccountRow, type ThreadRow } from './core';
+import { avatarVersion, findThread, getAccount, getThreadRow, nowIso, upsertThread, type AccountRow, type ThreadRow } from './core';
 import { InboxError } from './types';
-import { waProviderFor } from './whatsapp';
+import { waProviderFor, whatsappAccountFor } from './whatsapp';
 
-/** La cuenta de WhatsApp de la persona (conectada o no), o null si no vinculó ninguna. */
-async function whatsappAccount(owner: string): Promise<AccountRow | null> {
-  return (await listAccounts(owner)).find((a) => a.kind === 'whatsapp') ?? null;
+/** Una cuenta de WhatsApp de la persona (conectada o no): `accountId` o la primera; null si no vinculó ninguna. */
+async function whatsappAccount(owner: string, accountId?: string | null): Promise<AccountRow | null> {
+  return whatsappAccountFor(owner, accountId);
 }
 
 /** El teléfono del chat 1:1: su handle, salvo que el chat esté guardado por lid (el handle sería el lid). */
@@ -49,8 +49,11 @@ function threadName(r: { title: string; handle: string }): string {
  * frecuencia (últimos 30 días) y todos los contactos en orden alfabético, de a
  * una página, o lo que coincide con lo escrito.
  */
-export async function inboxNewChatDirectory(owner: string, opts: { q?: string; cursor?: string | null; limit?: number; now?: Date } = {}): Promise<NewChatDirectory & { connected: boolean }> {
-  const account = await whatsappAccount(owner);
+export async function inboxNewChatDirectory(
+  owner: string,
+  opts: { q?: string; cursor?: string | null; limit?: number; now?: Date; accountId?: string | null } = {},
+): Promise<NewChatDirectory & { connected: boolean }> {
+  const account = await whatsappAccount(owner, opts.accountId);
   if (!account) return { self: null, frequent: [], contacts: [], next: null, total: 0, connected: false };
   const db = getDb();
   const q = parseNewChatQuery(opts.q ?? '');
@@ -140,10 +143,10 @@ export async function inboxNewChatDirectory(owner: string, opts: { q?: string; c
  * devuelve su chat. Errores: invalid_input (sin nombre o sin participantes),
  * not_connected (409) y group_failed (502: WhatsApp no lo creó).
  */
-export async function createWhatsappGroup(owner: string, input: { name: string; phones: string[] }): Promise<ThreadRow> {
+export async function createWhatsappGroup(owner: string, input: { name: string; phones: string[]; accountId?: string | null }): Promise<ThreadRow> {
   const name = String(input.name ?? '').trim().slice(0, 100);
   const me = new Set<string>();
-  const account = await whatsappAccount(owner);
+  const account = await whatsappAccount(owner, input.accountId);
   if (!account || account.status !== 'connected') throw new InboxError('not_connected', 409);
   me.add(phoneDigits(account.address));
   const phones = [...new Set((input.phones ?? []).map((p) => phoneDigits(String(p))).filter((p) => p.length >= 8 && p.length <= 15 && !me.has(p)))].slice(0, 256);
