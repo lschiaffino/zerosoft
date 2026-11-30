@@ -794,10 +794,40 @@ tr[data-issue-key].is-new > td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  tr[data-issue-key].is-new > td,
+  /* Sin animación: la fila queda marcada (sin un recuadro por celda) mientras dura la marca. */
+  tr[data-issue-key].is-new > td {
+    animation: none;
+    background-color: var(--ui-selected);
+  }
+
   [data-issue-key].is-new:not(tr) {
     animation: none;
     outline: 2px solid var(--ink);
     outline-offset: -2px;
+  }
+}
+
+/* Renombrar en el lugar (R): el campo ocupa el lugar del título en la fila o la tarjeta. */
+.track-inline-title-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  margin: -2px 0;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-1);
+  outline: none;
+}
+
+.track-inline-title-input:focus-visible {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+@media (pointer: coarse) {
+  .track-inline-title-input {
+    min-height: 40px;
   }
 }
