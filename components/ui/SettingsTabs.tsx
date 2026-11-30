@@ -113,7 +113,13 @@ export default function SettingsTabs({
   // entre que se aprieta y se suelta movería la pestaña de abajo del dedo.
   const revealFocused = (e: FocusEvent<HTMLElement>) => {
     const el = e.target;
-    if (el instanceof HTMLElement && el.matches(':focus-visible')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const row = navRef.current;
+    if (!row || !(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
+    // Solo la fila, de costado (scrollIntoView correría también la página, p. ej. al volver a la ventana).
+    const box = row.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.left < box.left) row.scrollLeft -= box.left - r.left;
+    else if (r.right > box.right) row.scrollLeft += r.right - box.right;
   };
 
   const nav = (
