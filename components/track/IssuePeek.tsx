@@ -497,7 +497,7 @@ export default function IssuePeek() {
             </dl>
           )}
           <PeekDescription
-            key={view.id}
+            key={`desc-${view.id}`}
             issue={view}
             label={t('issues.description')}
             placeholder={t('issues.descriptionPlaceholder')}
@@ -510,7 +510,7 @@ export default function IssuePeek() {
             }}
           />
           {team ? (
-            <PeekSubIssues key={view.id} parent={view} initial={children} statuses={team.statuses} members={members} meId={live?.data.meId} />
+            <PeekSubIssues key={`sub-${view.id}`} parent={view} initial={children} statuses={team.statuses} members={members} meId={live?.data.meId} />
           ) : (
             <span className="ui-skeleton ui-skeleton-row" aria-hidden />
           )}
