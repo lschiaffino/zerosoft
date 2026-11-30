@@ -721,6 +721,8 @@ export default function MembersPanel({
         return a.after.link ? tp('log.link', { actor: actorName }) : tp('log.invite', { actor: actorName, target });
       case 'invite.revoke':
         return tp('log.revoke', { actor: actorName, target: target || tp('linkInvite') });
+      case 'lines.admin':
+        return tp('log.linesAdmin', { actor: actorName, what: String(a.after.what ?? '') });
       case 'request.deny':
         return tp('log.requestDenied', { actor: actorName, target, apps: ((a.after.apps as string[] | undefined) ?? []).map((k) => (k in PRODUCT_CONFIG ? PRODUCT_CONFIG[k as ProductKey].name : k)).join(', ') });
       case 'permset.create':

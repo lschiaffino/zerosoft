@@ -47,6 +47,17 @@ const CUSTOM = [
     /** Dar esta capacidad pide confirmación en la pantalla. */
     confirmGrant: true,
   },
+  {
+    /**
+     * Admin de Lines sin ser admin del workspace (lib/groups-http.ts `linesAdmin`): las líneas que ve, campos,
+     * tickets y SLA, Slack/Freshdesk/Zoho. No toca accesos ni visibilidad, equipos, HubSpot, webhooks, contactos
+     * internos, exportar ni importar, y no ve más chats que antes.
+     */
+    key: 'lines.admin',
+    app: 'groups',
+    kind: 'custom',
+    confirmGrant: true,
+  },
 ] as const satisfies ReadonlyArray<{ key: string; app: DelegableApp; kind: 'custom'; confirmGrant: boolean }>;
 
 export type Capability = `${AppSlug}.${(typeof CAPABILITY_KINDS)[number]}` | (typeof CUSTOM)[number]['key'];

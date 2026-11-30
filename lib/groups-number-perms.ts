@@ -9,6 +9,9 @@
  *   Cambiar el dueño de una línea sigue siendo de admins.
  * - Una línea que agrega un member nace a su nombre y privada ('restricted'):
  *   la ven él y los admins, y nadie más hasta que la comparta.
+ * - Un member con `lines.admin` (admin de Lines): agrega líneas y administra
+ *   todas las que ve (no las que no le compartieron). Cambiar el dueño o el
+ *   grupo de una línea sigue siendo de admins del workspace.
  * - Que te compartan una línea te deja ver sus chats; no te deja administrarla.
  * - La capacidad no da acceso de lectura: un member con ella sigue viendo
  *   solo las líneas que le dejan ver (groups-access.ts).
@@ -26,16 +29,21 @@ export interface NumberManager {
   isAdmin: boolean;
   /** Puede agregar líneas (admins, o members con la capacidad). */
   canAdd: boolean;
+  /** Admin de Lines por capacidad: administra las líneas que ve. */
+  linesAdmin: boolean;
 }
 
 export function numberManager(user: Pick<SessionUser, 'id' | 'role' | 'apps' | 'caps' | 'actingUser'>): NumberManager {
   const isAdmin = can(user, 'workspace.edit');
-  return { me: user.actingUser?.id ?? user.id, isAdmin, canAdd: isAdmin || can(user, 'lines.numbers.manage') };
+  const linesAdmin = !isAdmin && can(user, 'lines.admin');
+  return { me: user.actingUser?.id ?? user.id, isAdmin, canAdd: isAdmin || linesAdmin || can(user, 'lines.numbers.manage'), linesAdmin };
 }
 
 /** ¿Administra esta línea? Admins, todas; un member con la capacidad, las que son suyas. */
 export function canManageNumber(m: NumberManager, row: { owner_id?: string | null } | { ownerId?: string | null }): boolean {
   if (m.isAdmin) return true;
+  // Solo se llega acá con una línea que la persona ve (numberGuard y la lista miran la visibilidad antes).
+  if (m.linesAdmin) return true;
   if (!m.canAdd) return false;
   const owner = 'owner_id' in row ? row.owner_id : 'ownerId' in row ? row.ownerId : null;
   return Boolean(owner) && owner === m.me;

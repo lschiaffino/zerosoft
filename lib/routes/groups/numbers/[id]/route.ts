@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { deleteNumber, getNumberRow, listNumbers, toNumberDto, updateNumber, webhookUrlFor } from '@/lib/groups';
-import { groupsError, groupsSession, handleGroupsError, numberGuard, readJson, sessionViewer, str, strArr } from '@/lib/groups-http';
+import { auditLinesAdmin, groupsError, groupsSession, handleGroupsError, numberGuard, readJson, sessionViewer, str, strArr } from '@/lib/groups-http';
 import { canSeeNumber } from '@/lib/groups-access';
 import { setLineAccess } from '@/lib/groups-lines';
 import { canManageNumber } from '@/lib/groups-number-perms';
@@ -39,6 +39,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
   }
   // El grupo decide quién ve la línea (lib/groups-line-groups.ts): lo cambia un admin.
   if ('groupId' in body && !s.isAdmin) return groupsError(403, 'forbidden');
+  // Un admin de Lines administra las líneas que ve, pero con quién se comparte una línea ajena lo decide su
+  // dueño o un admin del workspace: si no, podría abrirle a otros (o a sí mismo) chats que hoy no ven.
+  const others = !s.isAdmin && s.manager.linesAdmin && row.owner_id !== s.me;
+  if (others && ('visibility' in body || 'personIds' in body || 'teamIds' in body)) return groupsError(403, 'forbidden');
   try {
     const config = body.config && typeof body.config === 'object' ? (body.config as Record<string, unknown>) : undefined;
     if ('groupId' in body) {
@@ -46,6 +50,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       await setNumberLineGroup(s.ws, id, typeof body.groupId === 'string' && body.groupId ? body.groupId.slice(0, 100) : null);
     }
     const res = await updateNumber(s.ws, id, { name: str(body.name, 80), config, ...('color' in body ? { color: body.color ?? '' } : {}) });
+    if (others) await auditLinesAdmin(s, 'number.update', { id, fields: Object.keys(body).slice(0, 10) });
     // Dueño y visibilidad: se guardan aparte, con las mismas validaciones del workspace.
     const hasAccess = 'ownerId' in body || 'visibility' in body || 'personIds' in body || 'teamIds' in body;
     if (hasAccess) {
@@ -72,6 +77,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (row instanceof NextResponse) return row;
   try {
     const ok = await deleteNumber(s.ws, id);
+    if (ok && !s.isAdmin && s.manager.linesAdmin && row.owner_id !== s.me) await auditLinesAdmin(s, 'number.delete', { id, name: row.name });
     return ok ? NextResponse.json({ ok: true }) : groupsError(404, 'not_found');
   } catch (err) {
     return handleGroupsError(err);
