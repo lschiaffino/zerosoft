@@ -672,7 +672,12 @@ export async function noticeUnconfirmedSlackLinks(opts: { now?: Date; limit?: nu
         sourceId: r.workspace_id,
         meta: { kind: 'slack_reconfirm' },
       });
-      created += 1;
+      // Si el vínculo se borró mientras tanto (se desconectó Slack, se desvinculó), el aviso no pide nada.
+      const still = await db
+        .prepare('SELECT 1 FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL')
+        .get(r.user_id, r.workspace_id);
+      if (!still) await clearPauseNotice(r.user_id, r.workspace_id).catch(() => undefined);
+      else created += 1;
     } catch {
       await db
         .prepare('UPDATE track_slack_links SET reconfirm_notice_at = NULL WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL AND reconfirm_notice_at = ?')
@@ -852,4 +857,33 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
   const current = issueId ? seen.issues.get(issueId) : undefined;
   if (issueId && !current) throw new IntegrationSkip('not_visible');
   await postDm(workspaceId, link, slackDmMessage(item, prefs.locale ?? 'en', current ?? null));
+}
+
+/**
+ * Track › Ajustes › Avisos abierto desde el aviso de Slack (?ws=): el workspace de ese link, si no es el activo
+ * (`current`) y la persona (`realId`) es parte de él, con a cuál cambiar (/api/teams/switch) y su nombre. El id es el
+ * de Track: el del equipo, o el de quien es dueño (workspaces de después de 128 y el espacio personal). Si es el
+ * activo, o la persona no es parte, null: no se dice nada de un workspace ajeno.
+ */
+export async function slackNoticeWorkspace(opts: { realId: string; current: string; ws: string; personalLabel: string }): Promise<{ teamId: string | null; name: string } | null> {
+  const { realId, current, ws } = opts;
+  if (!ws || ws.length > 128 || ws === current) return null;
+  const { listMyWorkspaces, teamKeyed } = await import('./workspace');
+  const entries = await listMyWorkspaces({ id: realId });
+  const ids = entries.map((e) => e.teamId).filter((id): id is string => Boolean(id));
+  const teams = ids.length
+    ? ((await getDb()
+        .prepare(`SELECT id, owner_id, keyed_by, name FROM teams WHERE id IN (${ids.map(() => '?').join(',')})`)
+        .all(...ids)) as Array<{ id: string; owner_id: string; keyed_by: 'team' | 'owner' | null; name: string }>)
+    : [];
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  for (const e of entries) {
+    // El propio (teamId null): en Track es el id de la persona. Los demás: el del equipo, o el de su dueño.
+    const team = e.teamId ? byId.get(e.teamId) : undefined;
+    if (e.teamId && !team) continue;
+    const trackId = team ? (teamKeyed(team as never) ? team.id : team.owner_id) : realId;
+    if (trackId !== ws) continue;
+    return { teamId: e.teamId, name: team?.name || e.name || opts.personalLabel };
+  }
+  return null;
 }

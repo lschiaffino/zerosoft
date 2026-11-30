@@ -21,6 +21,7 @@ import type { SessionUser } from '@/lib/session';
 import type { UserRow } from '@/lib/db';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
+import { ensureWorkspace } from '@/lib/workspace';
 import { createIssue, createProject } from '@/lib/track-data';
 import { setGuest } from '@/lib/track-access';
 import { createNotification } from '@/lib/notifications';
@@ -35,6 +36,7 @@ import {
   getSlackLink,
   lookupSlackUser,
   noticeUnconfirmedSlackLinks,
+  slackNoticeWorkspace,
   purgeStaleSlackDmPending,
   runSlackDm,
   sendSlackNotifications,
@@ -1257,4 +1259,30 @@ describe('Slack DMs: el aviso de confirmar, con su workspace y sin quedar colgad
     expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
     expect(await unreadPause(w.member.id, w.team.id)).toBe(0);
   });
+
+  it('el link de otro workspace: ofrece cambiar solo si la persona es parte, con el id de Track de cada tipo de workspace', async () => {
+    const label = 'Personal';
+    // Un workspace de después de 128 (el de su dueño): en Track su id es el del dueño.
+    const owner = await makeUser('dnk-owner');
+    const ficha = await ensureWorkspace(owner.id);
+    const person = await makeUser('dnk-person');
+    await addMember(ficha.id, person.id, 'member');
+    const own = await ensureWorkspace(person.id);
+    expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws: owner.id, personalLabel: label })).toEqual({ teamId: ficha.id, name: ficha.name });
+    // Un equipo de antes (keyed por equipo): su id.
+    const w = await workspace('dnt');
+    await addMember(w.team.id, person.id, 'member');
+    expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws: w.team.id, personalLabel: label })).toEqual({ teamId: w.team.id, name: 'Acme' });
+    // Desde otro workspace, el propio de la persona.
+    const mine = await slackNoticeWorkspace({ realId: person.id, current: w.team.id, ws: person.id, personalLabel: label });
+    expect(mine?.teamId).toBeNull();
+    expect(mine?.name).toBe(own.name || label);
+    // El activo, uno del que no es parte, el id de otra persona o uno que no existe: nada.
+    expect(await slackNoticeWorkspace({ realId: person.id, current: owner.id, ws: owner.id, personalLabel: label })).toBeNull();
+    const other = await workspace('dnx');
+    for (const ws of [other.team.id, other.owner.id, other.member.id, 'ws_no_existe']) {
+      expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws, personalLabel: label })).toBeNull();
+    }
+  });
 });
+

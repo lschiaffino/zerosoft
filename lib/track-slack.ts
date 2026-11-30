@@ -141,9 +141,9 @@ export async function getSlackConnection(workspaceId: string): Promise<SlackConn
 export const SLACK_PAUSE_SOURCE = 'track_slack_dm';
 
 /**
- * Da por leídos los avisos de "confirmá tu cuenta de Slack" de ese workspace: de una persona, o de todas las que
- * tienen un vínculo (con otro Slack que `otherThanTeam`, si se pasa). Se llama antes de borrar los vínculos: un aviso
- * de un vínculo que ya no existe no pide nada.
+ * Da por leídos los avisos de "confirmá tu cuenta de Slack" de ese workspace: de una persona, de las que tienen un
+ * vínculo con otro Slack que `otherThanTeam`, o (sin ninguno de los dos) todos los del workspace. Se llama antes de
+ * borrar los vínculos: un aviso de un vínculo que ya no existe no pide nada.
  */
 export async function clearSlackPauseNotices(workspaceId: string, opts: { userId?: string; otherThanTeam?: string } = {}): Promise<void> {
   const db = getDb();
@@ -154,12 +154,17 @@ export async function clearSlackPauseNotices(workspaceId: string, opts: { userId
       .run(now, opts.userId, SLACK_PAUSE_SOURCE, workspaceId);
     return;
   }
+  if (!opts.otherThanTeam) {
+    // Sin Slack en el workspace: ningún aviso de confirmar de ese workspace pide algo.
+    await db.prepare('UPDATE notifications SET read_at = ? WHERE source_type = ? AND source_id = ? AND read_at IS NULL').run(now, SLACK_PAUSE_SOURCE, workspaceId);
+    return;
+  }
   await db
     .prepare(
       `UPDATE notifications SET read_at = ? WHERE source_type = ? AND source_id = ? AND read_at IS NULL
-       AND user_id IN (SELECT user_id FROM track_slack_links WHERE workspace_id = ?${opts.otherThanTeam ? ' AND slack_team_id != ?' : ''})`,
+       AND user_id IN (SELECT user_id FROM track_slack_links WHERE workspace_id = ? AND slack_team_id != ?)`,
     )
-    .run(now, SLACK_PAUSE_SOURCE, workspaceId, workspaceId, ...(opts.otherThanTeam ? [opts.otherThanTeam] : []));
+    .run(now, SLACK_PAUSE_SOURCE, workspaceId, workspaceId, opts.otherThanTeam);
 }
 
 export async function saveSlackConnection(

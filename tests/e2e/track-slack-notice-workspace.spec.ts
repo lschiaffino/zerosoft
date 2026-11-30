@@ -28,9 +28,10 @@ async function as(browser: Browser, email: string, width: number): Promise<Brows
 }
 
 /** Entra al workspace de demo por una invitación sembrada y vuelve a su workspace propio. */
-async function memberBackHome(browser: Browser, width: number): Promise<{ ctx: BrowserContext; p: Page; team: { id: string; name: string } }> {
-  const row = (await sql("SELECT id, name FROM teams WHERE owner_id = 'demo' ORDER BY created_at, id LIMIT 1"))[0];
-  const team = { id: String(row.id), name: String(row.name) };
+async function memberBackHome(browser: Browser, width: number): Promise<{ ctx: BrowserContext; p: Page; team: { id: string; name: string; trackId: string } }> {
+  const row = (await sql("SELECT id, name, owner_id, keyed_by FROM teams WHERE owner_id = 'demo' ORDER BY created_at, id LIMIT 1"))[0];
+  // El id con el que el aviso arma el link (?ws=) es el de Track: el del equipo, o el de su dueño.
+  const team = { id: String(row.id), name: String(row.name), trackId: String(row.keyed_by === 'team' ? row.id : row.owner_id) };
   const email = `slack-ws-${uid()}@notice-e2e.io`;
   const token = `sw${uid()}${uid()}${uid()}`;
   await sql(
@@ -59,7 +60,7 @@ test('el aviso de otro workspace ofrece cambiar; el activo o uno ajeno no dicen 
     await expect(p.getByRole('heading', { name: 'Email notifications' })).toBeVisible();
     await expect(p.getByTestId('track-slack-other-workspace')).toHaveCount(0);
     // El del aviso, que no es el activo: lo dice y ofrece cambiar.
-    await p.goto(settings(team.id), { waitUntil: 'networkidle' });
+    await p.goto(settings(team.trackId), { waitUntil: 'networkidle' });
     const notice = p.getByTestId('track-slack-other-workspace');
     await expect(notice).toContainText(team.name);
     await notice.getByRole('button', { name: `Switch to ${team.name}` }).click();
@@ -80,7 +81,7 @@ test('en el teléfono, en los cinco aspectos, claro y oscuro', async ({ browser 
       for (const theme of ['light', 'dark'] as const) {
         expect((await p.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
         await setTheme(ctx, baseURL, theme);
-        await p.goto(settings(team.id), { waitUntil: 'networkidle' });
+        await p.goto(settings(team.trackId), { waitUntil: 'networkidle' });
         await expect(p.locator('html')).toHaveAttribute('data-look', look);
         const notice = p.getByTestId('track-slack-other-workspace');
         await expect(notice).toContainText(team.name);
