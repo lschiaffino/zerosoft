@@ -140,6 +140,11 @@ export interface UnsentMedia {
   duration?: number;
   /** Ya subido: lo que se manda. Sin esto, el archivo está solo en esta pestaña (no sobrevive a una recarga). */
   url?: string;
+  /**
+   * Mandado sin red: el archivo está guardado en este navegador (lib/offline-files.ts, por clientId) hasta que salga.
+   * Sobrevive a recargar y lo puede mandar otra pestaña.
+   */
+  stored?: boolean;
 }
 
 /**
@@ -230,7 +235,8 @@ export function unsentStore<S>(storageKey: string, opts: UnsentStoreOptions = {}
           )
           .slice(-200)
           // Un archivo que no terminó de subirse vivía solo en la pestaña: después de recargar no hay nada que mandar.
-          .filter((x) => !x.media || !!x.media.url || (fresh && x.status === 'pending') || inFlightIds.has(x.clientId))
+          // Salvo uno mandado sin red: ese quedó guardado en el navegador (`stored`) y sigue en la cola.
+          .filter((x) => !x.media || !!x.media.url || !!x.media.stored || (fresh && x.status === 'pending') || inFlightIds.has(x.clientId))
           .map((x): Unsent => {
             const base = { ...x, replyToId: x.replyToId ?? null, createdAt: x.createdAt || new Date().toISOString() };
             // Lo que esta pestaña está mandando sigue "saliendo", diga lo que diga lo guardado.

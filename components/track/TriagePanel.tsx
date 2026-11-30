@@ -394,7 +394,7 @@ function TriageDetail({
   const desc = descriptionText(issue.description).trim();
   const priorityLabel = issue.priority === 'none' ? t('priorities.none') : t(`priorities.${issue.priority}`);
   return (
-    <section className="track-triage-detail" aria-label={issue.identifier} data-testid="track-triage-detail">
+    <section className="track-triage-detail" aria-label={issue.identifier} data-testid="track-triage-detail" data-source={source}>
       <TriageActions issue={issue} statuses={statuses} onResolved={onResolved} locale={locale} handleRef={registerHandle} />
       <div className="track-triage-detail-body">
         <p className="track-triage-detail-id">
@@ -596,6 +596,7 @@ export default function TriagePanel(props: TriagePanelProps) {
                     className={`track-triage-item${active ? ' is-active' : ''}`}
                     data-testid="track-triage-item"
                     data-issue-id={issue.id}
+                    data-source={issue.source || 'api'}
                     tabIndex={active ? 0 : -1}
                     onFocus={(e) => {
                       if (e.target === e.currentTarget) setActiveId(issue.id);

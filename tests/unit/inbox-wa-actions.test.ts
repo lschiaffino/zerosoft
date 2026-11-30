@@ -196,12 +196,15 @@ describe('archivos y notas de voz', () => {
     expect(sent().slice(-2).map((s) => s.kind)).toEqual(['media', 'media']);
   });
 
-  it('solo URLs de Blob de Inbox; nada de otros hosts', async () => {
-    expect(isInboxBlobUrl('https://abc.public.blob.vercel-storage.com/inbox/123e4567-e89b-12d3-a456-426614174000-foto.jpg')).toBe(true);
+  it('solo archivos con dueño (/api/files); uno de antes pide volver a adjuntarlo; nada de otros hosts', async () => {
+    expect(isInboxBlobUrl('https://abc.public.blob.vercel-storage.com/inbox/123e4567-e89b-12d3-a456-426614174000-foto.jpg')).toBe(false);
     expect(isInboxBlobUrl('https://abc.public.blob.vercel-storage.com/chat/123e4567-e89b-12d3-a456-426614174000-foto.jpg')).toBe(false);
     expect(isInboxBlobUrl('https://evil.example.test/inbox/123e4567-e89b-12d3-a456-426614174000-foto.jpg')).toBe(false);
     const t = await upsertThread(account, { externalId: '15550002009@s.whatsapp.net', kind: 'dm', handle: '15550002009' });
     await expect(sendWhatsappMedia(owner, t.id, { url: 'https://evil.example.test/x.jpg', mimetype: 'image/jpeg', filename: 'x.jpg', size: 10 })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(
+      sendWhatsappMedia(owner, t.id, { url: 'https://abc.public.blob.vercel-storage.com/inbox/123e4567-e89b-12d3-a456-426614174000-foto.jpg', mimetype: 'image/jpeg', filename: 'x.jpg', size: 10 }),
+    ).rejects.toMatchObject({ code: 'media_reattach' });
     await expect(sendWhatsappMedia(owner, t.id, { data: Buffer.alloc(5 * 1024 * 1024), mimetype: 'image/jpeg', filename: 'big.jpg', size: 5 * 1024 * 1024 })).rejects.toMatchObject({ code: 'file_too_large' });
   });
 });

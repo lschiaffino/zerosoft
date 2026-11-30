@@ -45,6 +45,8 @@ export const unsentInbox = unsentStore<MessageDto[]>(UNSENT_INBOX_KEY, { persist
 
 /** La burbuja de un texto de la cola: con el reloj mientras espera o sale, como no enviado si el servidor lo rechazó. */
 export function tempFromUnsent(u: Unsent): MessageDto {
+  // Un archivo mandado sin red (guardado en el navegador hasta que vuelva la conexión).
+  if (u.media) return tempInboxMedia(u.clientId, u.media, u.body, u.status, u.createdAt);
   return { ...tempInboxMessage(u.clientId, u.body, !!u.noPreview), status: u.status, sentAt: u.createdAt };
 }
 
@@ -120,7 +122,7 @@ export function tempInboxMessage(clientId: string, body: string, noPreview = fal
  * La burbuja de un archivo que se acaba de mandar (foto, video, audio, nota de voz, documento, sticker): con la copia
  * local para verlo o escucharlo ya, el reloj, y su clientId. `failed`: no salió (reintentar o quitar).
  */
-export function tempInboxMedia(clientId: string, media: UnsentMedia, caption: string, status: 'pending' | 'failed' = 'pending', sentAt = new Date().toISOString()): MessageDto {
+export function tempInboxMedia(clientId: string, media: UnsentMedia, caption: string, status: 'pending' | 'queued' | 'failed' = 'pending', sentAt = new Date().toISOString()): MessageDto {
   const voice = media.kind === 'voice';
   return {
     ...tempInboxMessage(clientId, caption),

@@ -97,7 +97,7 @@ const inboxVoice = async (owner: string) => ({ url: await saveUpload('inbox', 'v
 
 describe('Inbox: nota de voz programada', () => {
   it('una nota de voz es un audio de al menos un segundo, sin texto', () => {
-    const media = { url: '/uploads/inbox/abc-voice-note.weba', name: 'voice-note.weba', type: 'audio/webm', voice: true, duration: 5 };
+    const media = { url: '/api/files/AbCdEfGhIjKlMnOpQrStUv/voice-note.weba', name: 'voice-note.weba', type: 'audio/webm', voice: true, duration: 5 };
     const [p] = cleanParts([{ body: 'no va', media, replyTo: 'ibm_1' }], 'whatsapp');
     expect(p).toMatchObject({ body: '', media: { voice: true, duration: 5 }, replyTo: 'ibm_1' });
     expect(() => cleanParts([{ body: '', media: { ...media, duration: 0 } }], 'whatsapp')).toThrow(/voice_too_short/);

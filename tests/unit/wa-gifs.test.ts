@@ -304,6 +304,13 @@ describe('mandar un GIF: video con gifPlayback', () => {
       mkdirSync(path.join(dir, 'chat'), { recursive: true });
       const name = '33333333-3333-3333-3333-333333333333-gif.mp4';
       writeFileSync(path.join(dir, 'chat', name), FAKE_GIF_MP4);
+      // Una subida local de antes, registrada como de este workspace (sin registro no se lee del disco).
+      await getDb()
+        .prepare(
+          `INSERT OR IGNORE INTO stored_files (id, workspace_id, user_id, app, folder, access, scope, ref, name, mime, size, header, legacy_key, created_at)
+           VALUES (?, ?, NULL, 'groups', 'chat', 'internal', NULL, ?, ?, 'video/mp4', ?, NULL, ?, ?)`,
+        )
+        .run(`legacy-${name}`, user.id, `legacy:/uploads/chat/${name}`, name, FAKE_GIF_MP4.length, `uploads/chat/${name}`, new Date().toISOString());
       const url = `http://localhost:3000/uploads/chat/${name}`;
       const msg = await sendMessage(user.id, user.id, chat.id, { body: '', media: { url, mimetype: 'video/mp4', filename: 'gif.mp4', kind: 'video', gif: true, width: 200, height: 150, size: FAKE_GIF_MP4.length } });
       expect(calls[0].body).toMatchObject({ mediatype: 'video', gifPlayback: true, media: FAKE_GIF_MP4.toString('base64') });

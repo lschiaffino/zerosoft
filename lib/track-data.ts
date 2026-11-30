@@ -1538,7 +1538,8 @@ export type TrackIssueSource =
   | 'slack'
   | 'sentry'
   | 'support'
-  | 'form';
+  | 'form'
+  | 'email';
 
 export async function createIssue(
   projectId: string,

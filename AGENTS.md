@@ -202,4 +202,8 @@ it should be here too.
   (`tests/unit/e2e-select.test.ts` fails otherwise). Parts are split by
   duration (`scripts/e2e-shard.mjs`, `tests/e2e/timings.json`).
 - Disclose AI assistance in the template.
+- **Merging is not deploying.** Production builds in batches every 2 hours
+  (`docs/deploys.md`). Check with `node scripts/deploy-status.mjs <sha>`
+  before saying a change is live. For an urgent fix, add the `deploy-now`
+  label before it merges, or run `gh workflow run deploy-production.yml`.
 - The author signs the [CLA](CLA.md) once, through the bot comment.
