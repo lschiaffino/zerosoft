@@ -752,7 +752,11 @@
         "workspaceApp": "{actor} changed who uses {target}: {to}",
         "capsGiven": "{actor} gave {target}: {caps}",
         "capsTaken": "{actor} removed from {target}: {caps}",
-        "caps": "{actor} changed the permissions of {target}"
+        "caps": "{actor} changed the permissions of {target}",
+        "setCreate": "{actor} created the permission set {set}",
+        "setUpdate": "{actor} changed the permission set {set}",
+        "setDelete": "{actor} deleted the permission set {set}",
+        "setAssign": "{actor} changed who gets the set {set}"
       },
       "someone": "someone",
       "undo": "Undo",
@@ -865,6 +869,36 @@
         "off": "{name} no longer uses {app}",
         "error": "Couldn't change it. Try again.",
         "forbidden": "You no longer have permission to manage {app}."
+      },
+      "capsBySet": "Comes from a permission set: change it in the set.",
+      "capsFromSets": "Also has what these sets give: {sets}.",
+      "sets": {
+        "title": "Permission sets",
+        "desc": "A name with permissions per app, to give them at once to several people. They apply to members, and only while they use the app.",
+        "empty": "No sets yet.",
+        "new": "New set",
+        "name": "Name",
+        "namePlaceholder": "Lines support",
+        "caps": "Permissions",
+        "people": "Members",
+        "noPeople": "No members to assign.",
+        "help": "You only see the apps you can give. Admins and the owner already have everything through their role.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "edit": "Edit",
+        "delete": "Delete",
+        "editOf": "Edit {name}",
+        "deleteOf": "Delete {name}",
+        "deleteTitle": "Delete the set {name}?",
+        "deleteBody": "Whoever had it loses these permissions on their next action, unless they have them some other way.",
+        "noCaps": "No permissions",
+        "assignedTo": "For: {who}",
+        "unassigned": "Not assigned",
+        "errors": {
+          "appsNotYours": "It has permissions for apps you can't give.",
+          "tooMany": "You reached the maximum number of sets.",
+          "generic": "Couldn't save. Try again."
+        }
       }
     }
   },

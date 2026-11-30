@@ -4,6 +4,7 @@
  * o importa de un .excalidrawlib) queda para todo el team en todas las pizarras.
  */
 import { getDb } from './db';
+import { sanitizeLibraryItems } from './board-paste';
 
 /** Tope de la biblioteca serializada (por debajo del body de una función de Vercel). */
 export const BOARD_MAX_LIBRARY_BYTES = 3 * 1024 * 1024;
@@ -23,7 +24,8 @@ export async function getBoardLibrary(workspaceId: string): Promise<unknown[]> {
   if (!row) return [];
   try {
     const items = JSON.parse(row.items) as unknown;
-    return Array.isArray(items) ? items.filter(isLibraryItem) : [];
+    // Una biblioteca guardada antes del filtro sale ya filtrada (sin iframes, embebidos ni links que no sean http(s)).
+    return Array.isArray(items) ? [...sanitizeLibraryItems(items.filter(isLibraryItem))] : [];
   } catch {
     return [];
   }
@@ -34,7 +36,10 @@ export type SaveLibraryResult = { ok: true; count: number } | { ok: false; code:
 /** Reemplaza la biblioteca entera (Excalidraw manda siempre la lista completa, ya combinada). */
 export async function saveBoardLibrary(workspaceId: string, personId: string, items: unknown[]): Promise<SaveLibraryResult> {
   if (items.length > BOARD_MAX_LIBRARY_ITEMS || !items.every(isLibraryItem)) return { ok: false, code: 'invalid_input' };
-  const json = JSON.stringify(items);
+  // La biblioteca es de todo el workspace: lo que entra (un .excalidrawlib soltado, el catálogo) se filtra como lo
+  // pegado antes de guardarse para todos.
+  const clean = sanitizeLibraryItems(items);
+  const json = JSON.stringify(clean);
   const bytes = Buffer.byteLength(json, 'utf8');
   if (bytes > BOARD_MAX_LIBRARY_BYTES) return { ok: false, code: 'too_large' };
   await getDb()
@@ -44,5 +49,5 @@ export async function saveBoardLibrary(workspaceId: string, personId: string, it
          updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     )
     .run(workspaceId, json, bytes, personId, new Date().toISOString());
-  return { ok: true, count: items.length };
+  return { ok: true, count: clean.length };
 }
