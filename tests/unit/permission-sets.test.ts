@@ -206,3 +206,29 @@ describe('lo que da un conjunto', () => {
     expect((await getMembership(c.team, c.max.id))?.apps).toEqual(['crm']);
   });
 });
+
+describe('revisión adversarial de conjuntos', () => {
+  it('asignar o borrar con capacidades viejas no escribe: si el conjunto cambió en el medio, no se suma nadie', async () => {
+    const c = await cast();
+    const id = await makeSet(c, ['crm.invite']);
+    const { setPermissionSetMembers, deletePermissionSet, updatePermissionSet } = await import('@/lib/permission-sets');
+    // Otro lo cambió a Lines: lo que se miró (CRM) ya no vale.
+    await getDb().prepare("UPDATE workspace_permission_sets SET caps = '[\"lines.people\"]' WHERE id = ?").run(id);
+    expect(await setPermissionSetMembers(c.team.id, id, [c.lea.id], ['crm.invite'])).toBe(false);
+    expect((await listPermissionSets(c.team.id))[0].people).toEqual([]);
+    expect(await updatePermissionSet(c.team.id, id, { name: 'x' }, ['crm.invite'])).toBe(false);
+    expect(await deletePermissionSet(c.team.id, id, ['crm.invite'])).toBe(false);
+    // Tampoco suma a quien ya no es member.
+    expect(await setPermissionSetMembers(c.team.id, id, [c.admin.id], ['lines.people'])).toBe(false);
+  });
+
+  it('pasar a admin o a guest le saca sus conjuntos; al volver a member no vuelven', async () => {
+    const c = await cast();
+    await makeSet(c, ['crm.invite'], { people: [c.max.id], teams: [] });
+    const { setMemberRole } = await import('@/lib/teams');
+    await setMemberRole(c.team.id, c.max.id, 'admin');
+    await setMemberRole(c.team.id, c.max.id, 'member');
+    expect((await getMembership(c.team, c.max.id))?.caps).toEqual([]);
+    expect((await listPermissionSets(c.team.id))[0].people).toEqual([]);
+  });
+});

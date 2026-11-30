@@ -70,31 +70,61 @@ export async function createPermissionSet(teamId: string, name: string, caps: re
   return (await getPermissionSet(teamId, id, db))!;
 }
 
-export async function updatePermissionSet(teamId: string, id: string, patch: { name?: string; caps?: readonly string[] }, db: Db = getDb()): Promise<boolean> {
+/**
+ * Cambia nombre y capacidades solo si el conjunto sigue con las capacidades
+ * que vio quien lo cambia (`expectCaps`): dos cambios a la vez no se pisan, y
+ * el tope que miró la ruta vale para lo que se escribe. false = cambió.
+ */
+export async function updatePermissionSet(
+  teamId: string,
+  id: string,
+  patch: { name?: string; caps?: readonly string[] },
+  expectCaps: readonly Capability[],
+  db: Db = getDb(),
+): Promise<boolean> {
   const cur = await getPermissionSet(teamId, id, db);
   if (!cur) return false;
   const res = await db
-    .prepare("UPDATE workspace_permission_sets SET name = ?, caps = ?, updated_at = datetime('now') WHERE id = ? AND team_id = ?")
-    .run(patch.name ?? cur.name, patch.caps ? serializeCapabilities(patch.caps) : serializeCapabilities(cur.caps), id, teamId);
+    .prepare("UPDATE workspace_permission_sets SET name = ?, caps = ?, updated_at = datetime('now') WHERE id = ? AND team_id = ? AND caps = ?")
+    .run(patch.name ?? cur.name, patch.caps ? serializeCapabilities(patch.caps) : serializeCapabilities(cur.caps), id, teamId, serializeCapabilities(expectCaps));
   return res.changes > 0;
 }
 
-export async function deletePermissionSet(teamId: string, id: string, db: Db = getDb()): Promise<boolean> {
-  await db.prepare('DELETE FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ?').run(id, teamId);
-  const res = await db.prepare('DELETE FROM workspace_permission_sets WHERE id = ? AND team_id = ?').run(id, teamId);
+/** Borra el conjunto si sigue con las capacidades que vio quien lo borra. */
+export async function deletePermissionSet(teamId: string, id: string, expectCaps: readonly Capability[], db: Db = getDb()): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM workspace_permission_sets WHERE id = ? AND team_id = ? AND caps = ?').run(id, teamId, serializeCapabilities(expectCaps));
+  if (res.changes > 0) await db.prepare('DELETE FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ?').run(id, teamId);
   return res.changes > 0;
 }
 
-/** Deja la lista de personas y equipos asignados tal cual (ya validada por la ruta). */
-export async function setPermissionSetMembers(teamId: string, id: string, people: readonly string[], teams: readonly string[], db: Db = getDb()): Promise<void> {
-  await db.prepare('DELETE FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ?').run(id, teamId);
-  for (const p of new Set(people)) {
-    await db.prepare("INSERT OR IGNORE INTO workspace_permission_set_members (set_id, team_id, subject_type, subject_id) VALUES (?, ?, 'person', ?)").run(id, teamId, p);
+/**
+ * Deja la lista de personas asignadas (ya validada por la ruta). Cada alta se
+ * escribe solo si el conjunto sigue con `expectCaps` y la persona sigue siendo
+ * member en ese momento: si algo cambió en el medio, no se suma y devuelve false.
+ */
+export async function setPermissionSetMembers(teamId: string, id: string, people: readonly string[], expectCaps: readonly Capability[], db: Db = getDb()): Promise<boolean> {
+  const caps = serializeCapabilities(expectCaps);
+  let ok = true;
+  const keep = [...new Set(people)];
+  const current = (await db.prepare("SELECT subject_id FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ? AND subject_type = 'person'").all(id, teamId)) as Array<{ subject_id: string }>;
+  for (const r of current) {
+    if (!keep.includes(r.subject_id)) await db.prepare("DELETE FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ? AND subject_type = 'person' AND subject_id = ?").run(id, teamId, r.subject_id);
   }
-  for (const t of new Set(teams)) {
-    await db.prepare("INSERT OR IGNORE INTO workspace_permission_set_members (set_id, team_id, subject_type, subject_id) VALUES (?, ?, 'team', ?)").run(id, teamId, t);
+  // Filas de equipo (de antes o a mano) no se usan: se limpian.
+  await db.prepare("DELETE FROM workspace_permission_set_members WHERE set_id = ? AND team_id = ? AND subject_type <> 'person'").run(id, teamId);
+  for (const p of keep) {
+    const res = await db
+      .prepare(
+        `INSERT OR IGNORE INTO workspace_permission_set_members (set_id, team_id, subject_type, subject_id)
+         SELECT ?, ?, 'person', ?
+         WHERE EXISTS (SELECT 1 FROM workspace_permission_sets WHERE id = ? AND team_id = ? AND caps = ?)
+           AND EXISTS (SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ? AND role = 'member')`,
+      )
+      .run(id, teamId, p, id, teamId, caps, teamId, p);
+    if (res.changes === 0 && !current.some((r) => r.subject_id === p)) ok = false;
   }
   await db.prepare("UPDATE workspace_permission_sets SET updated_at = datetime('now') WHERE id = ? AND team_id = ?").run(id, teamId);
+  return ok;
 }
 
 /** Saca a la persona de todos los conjuntos del workspace (al sacarla). */

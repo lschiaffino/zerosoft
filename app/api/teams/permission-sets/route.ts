@@ -108,11 +108,12 @@ export async function PATCH(req: NextRequest) {
     if (teams.length) return teamsError('teams_not_supported', 400);
   }
   if (parsed.data.name !== undefined || parsed.data.caps !== undefined) {
-    await updatePermissionSet(ctx.team.id, cur.id, { name: parsed.data.name, caps: parsed.data.caps ? nextCaps : undefined });
+    if (!(await updatePermissionSet(ctx.team.id, cur.id, { name: parsed.data.name, caps: parsed.data.caps ? nextCaps : undefined }, cur.caps))) return teamsError('conflict', 409);
     await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: parsed.data.name ?? cur.name, action: 'permset.update', before: { name: cur.name, caps: cur.caps }, after: { id: cur.id, name: parsed.data.name ?? cur.name, caps: nextCaps } });
   }
   if (people && teams) {
-    await setPermissionSetMembers(ctx.team.id, cur.id, people, teams);
+    // Con las capacidades que se miraron arriba (las nuevas si este pedido las cambió).
+    if (!(await setPermissionSetMembers(ctx.team.id, cur.id, people, nextCaps))) return teamsError('conflict', 409);
     await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: parsed.data.name ?? cur.name, action: 'permset.assign', before: { people: cur.people, teams: cur.teams }, after: { id: cur.id, people, teams } });
   }
   return NextResponse.json({ set: await getPermissionSet(ctx.team.id, cur.id) });
@@ -128,7 +129,7 @@ export async function DELETE(req: NextRequest) {
   const cur = await getPermissionSet(ctx.team.id, parsed.data.id);
   if (!cur) return teamsError('not_found', 404);
   if (!canGiveSet(ctx, cur.caps)) return teamsError('apps_not_yours', 403);
-  await deletePermissionSet(ctx.team.id, cur.id);
+  if (!(await deletePermissionSet(ctx.team.id, cur.id, cur.caps))) return teamsError('conflict', 409);
   await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: cur.name, action: 'permset.delete', before: { id: cur.id, name: cur.name, caps: cur.caps, people: cur.people, teams: cur.teams } });
   return NextResponse.json({ ok: true });
 }

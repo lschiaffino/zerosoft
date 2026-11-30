@@ -46,6 +46,8 @@ export async function setMemberRole(teamId: string, userId: string, role: 'admin
   const res = await getDb()
     .prepare("UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'")
     .run(role, teamId, userId);
+  // Sus conjuntos de permisos son de cuando era member: no vuelven solos.
+  if (res.changes > 0 && role !== 'member') await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   if (res.changes > 0 && role === 'admin') {
     // Un admin tiene todo por su rol: lo guardado de antes no vuelve si después pasa a member.
     await getDb().prepare("UPDATE team_members SET capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(teamId, userId);
