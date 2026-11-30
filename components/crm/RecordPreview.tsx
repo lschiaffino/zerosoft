@@ -848,6 +848,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         aria-labelledby={payload ? titleId : undefined}
         aria-label={payload ? undefined : t(`preview.kind.${type}`)}
         data-testid="record-preview"
+        data-tour="crm-preview"
       >
         <div className="preview-head">
           <span className="preview-kind">{t(`preview.kind.${type}`)}</span>
