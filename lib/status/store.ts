@@ -384,8 +384,9 @@ export async function runStatusCron(opts: { now?: number; runChecks: () => Promi
   // Una vez por hora: los minutos de más de 7 días pasan a horas; se borra lo de más de 90 días.
   if (minute % 60 === 7) await rollup(now).catch(() => null);
 
-  const { deliver } = await import('./notify');
-  let sent = 0;
+  const { deliver, retryStatusAlerts } = await import('./notify');
+  // Primero lo que quedó pendiente de minutos anteriores (Resend falló): sale en orden, antes que lo nuevo.
+  let sent = await retryStatusAlerts(now).catch(() => 0);
   for (const n of notifications) if (await deliver(n, now).catch(() => false)) sent++;
   return { checks: summarize(checks), notifications: sent };
 }
