@@ -1646,7 +1646,9 @@
       "deleteNotAllowed": "No tenés permiso para borrar issues. Pedíselo a un admin del workspace.",
       "release": "Sumar a un release…",
       "noRelease": "Sin release",
-      "addToRelease": "Sumar al release {name}"
+      "addToRelease": "Sumar al release {name}",
+      "rename": "Renombrar",
+      "renameField": "Título del issue"
     },
     "editor": {
       "todo": "Lista de tareas",
