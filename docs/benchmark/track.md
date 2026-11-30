@@ -2,6 +2,25 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-11-29: crear y editar sin abrir el issue
+
+Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.
+
+Qué hace Linear (docs y changelog públicos):
+
+- Sub-issues: "+ Add sub-issues" debajo de la descripción y ⌘⇧O; el editor vuelve a abrirse después de cada uno hasta Esc; heredan team, prioridad y project ([Parent and sub-issues](https://linear.app/docs/parent-and-sub-issues), [Faster sub-issue creation](https://linear.app/changelog/2022-10-13-faster-sub-issue-creation)).
+- Dónde queda un issue nuevo: las docs no lo dicen. El orden Manual es el de los tableros por defecto y es compartido; los demás órdenes son por propiedad ([Display options](https://linear.app/docs/display-options)).
+- Vista rápida (Espacio): muestra descripción, estado, prioridad, asignado, labels y fechas; las docs no hablan de editar título ni descripción ahí ([Peek](https://linear.app/docs/peek)). Título y descripción se editan en línea en la página del issue ([Inline editing](https://linear.app/changelog/2022-06-09-inline-editing)).
+- Renombrar desde la lista: R (listas de atajos de terceros; la oficial está en la app con `?`).
+
+Qué cambió en Track:
+
+- **Fila "+ Agregar sub-issue"** al final de los sub-issues (PR #897): composer en el lugar, Enter para el siguiente, Esc vuelve a la fila.
+- **Issue nuevo** (PR #898): en orden Manual los issues sin orden manual van por fecha de alta, así que el nuevo queda abajo de su grupo; las listas de un team abren en Manual como el resto; el issue creado se trae a la vista y se marca (si se está escribiendo en la fila de alta y el orden lo saca de la pantalla, avisa sin mover la lista).
+- **Vista rápida que edita todo** (PR #901): título (clic o R), descripción con el mismo editor y guardado, sub-issues (agregar seguidos y marcar hechos), comentarios con el mismo hilo. Más que Linear.
+- **Renombrar en la fila con R o ⌘K** (PR #907), también en tarjetas del tablero, y en esta tanda en la página del issue (R va al título) y en las filas de sub-issues: R hace lo mismo en todos lados.
+- Fila nueva de paridad `peek-edit` (tiene).
+
 ## Revisión 2026-11-23
 
 Se volvió a mirar Linear en línea (docs y changelog de 2025 y 2026) contra `main`. La tabla de paridad (`content/feature-parity/track.ts`) estaba generosa y le faltaban funciones nuevas de Linear. Cambios:
