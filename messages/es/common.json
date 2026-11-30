@@ -1687,7 +1687,7 @@
       "preview": {
         "title": "Editá desde la vista previa",
         "body": "Hacé clic en una propiedad para cambiarla acá mismo. Abrir registro muestra la línea de tiempo completa y las asociaciones.",
-        "bodyTouch": "Tocá una propiedad para cambiarla acá mismo."
+        "bodyTouch": "En Datos están los campos del registro. Tocá uno para cambiarlo acá mismo."
       },
       "done": {
         "title": "Listo el tour",

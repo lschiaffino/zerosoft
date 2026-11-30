@@ -20,10 +20,12 @@ import type { TourDef } from './index';
  *   crm-record-name  components/crm/RecordNameCell.tsx (el nombre en la primera fila de una lista)
  *   crm-preview      components/crm/RecordPreview.tsx (la vista previa al costado)
  *   crm-record-about app/[locale]/app/crm/{contacts,deals}/[id]/page.tsx (propiedades de la ficha)
+ *   crm-record-props-tab components/crm/RecordShell.tsx (pestaña Propiedades de la ficha angosta)
  * Vistas: la de equipo suma compartirlas. Ajustes, solo quien administra. En
  * el teléfono el lateral es un cajón: sus pasos se saltean, el nombre de un
  * contacto abre la ficha (no la vista previa) y el paso de la vista previa
- * señala sus propiedades.
+ * señala la pestaña Propiedades (en la ficha angosta las tarjetas de
+ * propiedades van en esa pestaña, no en el Resumen).
  */
 export const CRM_TOUR = {
   key: 'crm',
@@ -41,7 +43,7 @@ export const CRM_TOUR = {
     { id: 'deals', targets: ['crm-deals'], advanceOn: 'click' },
     { id: 'board', targets: ['crm-board-stage'] },
     { id: 'openRecord', targets: ['crm-deal-card', 'crm-record-name'], advanceOn: 'click' },
-    { id: 'preview', targets: ['crm-preview', 'crm-record-about'] },
+    { id: 'preview', targets: ['crm-preview', 'crm-record-about', 'crm-record-props-tab'] },
     { id: 'done' },
   ],
 } as const satisfies TourDef;

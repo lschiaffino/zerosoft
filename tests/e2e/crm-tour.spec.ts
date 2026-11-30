@@ -369,7 +369,8 @@ test('teléfono: sin lateral, el nombre abre la ficha; tarjeta pegada sin tapar 
       await check('openRecord', 'crm-record-name');
       await anchor(p, 'crm-record-name').click();
       await p.waitForURL(/\/en\/app\/crm\/contacts\/[^/?]+(\?.*)?$/);
-      await check('preview', 'crm-record-about');
+      // En la ficha angosta las propiedades van en su pestaña: el paso la señala.
+      await check('preview', 'crm-record-props-tab');
       await p.getByTestId('tour-next').click();
       await stepIs(p, 'done');
       await noHorizontalScroll(p, `${look} done`);

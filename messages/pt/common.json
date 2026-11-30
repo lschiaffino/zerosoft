@@ -1687,7 +1687,7 @@
       "preview": {
         "title": "Edite pela prévia",
         "body": "Clique em uma propriedade para mudá-la aqui mesmo. Abrir registro mostra a linha do tempo completa e as associações.",
-        "bodyTouch": "Toque em uma propriedade para mudá-la aqui mesmo."
+        "bodyTouch": "Em Sobre ficam os campos do registro. Toque em um para mudá-lo aqui mesmo."
       },
       "done": {
         "title": "Fim do tour",

@@ -1687,7 +1687,7 @@
       "preview": {
         "title": "Edit from the preview",
         "body": "Click a property to change it right here. Open record shows the full timeline and associations.",
-        "bodyTouch": "Tap a property to change it right here."
+        "bodyTouch": "Properties has the record's fields. Tap one to change it right here."
       },
       "done": {
         "title": "That's the tour",

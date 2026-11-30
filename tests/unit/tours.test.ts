@@ -218,7 +218,7 @@ describe('tours: registro y rutas', () => {
     expect(steps.indexOf('openRecord')).toBeGreaterThan(steps.indexOf('settings'));
     // En el teléfono el nombre de un contacto abre la ficha: los pasos señalan lo que hay ahí.
     expect(TOURS.crm.steps.find((s) => s.id === 'openRecord')?.targets).toEqual(['crm-deal-card', 'crm-record-name']);
-    expect(TOURS.crm.steps.find((s) => s.id === 'preview')?.targets).toEqual(['crm-preview', 'crm-record-about']);
+    expect(TOURS.crm.steps.find((s) => s.id === 'preview')?.targets).toEqual(['crm-preview', 'crm-record-about', 'crm-record-props-tab']);
     const team = ids(stepsFor(TOURS.crm, { audience: 'team', admin: true }));
     const solo = ids(stepsFor(TOURS.crm, { audience: 'solo', admin: true }));
     expect(team).toContain('viewsTeam');
