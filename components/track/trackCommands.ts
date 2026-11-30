@@ -828,12 +828,15 @@ export function buildIssueActions(
 interface PeekHost {
   lookup: (id: string) => TrackIssueWithStatus | undefined;
   data: () => CommandData;
+  apply: (issue: TrackIssueWithStatus, patch: IssuePatch) => void;
 }
 
-/** Lo que la vista rápida necesita para editar: la fila al día y los datos de los menús. */
+/** Lo que la vista rápida necesita para editar: la fila al día, los datos de los menús y cómo cambiarla. */
 export interface PeekState {
   issue: TrackIssueWithStatus;
   data: CommandData;
+  /** Cambio a través de la vista dueña: optimista en la fila, con ⌘Z y vuelta atrás si falla. */
+  apply: (patch: IssuePatch) => void;
 }
 
 const peekHosts: PeekHost[] = [];
@@ -853,7 +856,7 @@ function emitPeek(force = false) {
   const data = host ? host.data() : null;
   if (!force && host === lastPeek.host && issue === lastPeek.issue && data === lastPeek.data) return;
   lastPeek = { host, issue, data };
-  const state = issue && data ? { issue, data } : null;
+  const state = issue && data && host ? { issue, data, apply: (patch: IssuePatch) => host.apply(issue, patch) } : null;
   for (const fn of peekListeners) fn(state);
 }
 
@@ -986,7 +989,11 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
   // Dueña posible de la vista rápida: se anota mientras está activa.
   useEffect(() => {
     if (!enabled) return;
-    const host: PeekHost = { lookup: (id) => ref.current.lookup?.(id), data: () => ref.current.data };
+    const host: PeekHost = {
+      lookup: (id) => ref.current.lookup?.(id),
+      data: () => ref.current.data,
+      apply: (issue, patch) => ref.current.handlers.apply([ref.current.lookup?.(issue.id) ?? issue], patch),
+    };
     peekHosts.push(host);
     hostRef.current = host;
     emitPeek();
