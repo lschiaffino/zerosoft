@@ -12,6 +12,9 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 test.use({ browserName: 'webkit' });
+// El WebKit de Playwright en Linux (el del CI) no trae MediaRecorder ni getUserMedia: el grabador
+// muestra "este navegador no puede grabar". Corre en una Mac, que tiene el WebKit de la app.
+test.skip(process.platform !== 'darwin', 'WebKit de Linux sin MediaRecorder ni getUserMedia');
 
 type Sys = 'ok' | 'denied';
 
