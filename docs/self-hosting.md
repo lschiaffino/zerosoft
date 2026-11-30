@@ -110,7 +110,9 @@ the workspace's Slack (`users:read.email`) and sends that account one direct
 message with a link back to Track settings. Notifications start once the person
 opens that link while signed in to zerosoft and confirms the account, within
 24 hours. Each notification goes only through the Slack app of the workspace it
-belongs to.
+belongs to. Accounts linked before confirmation existed get no messages until
+the person confirms them once from the same settings; Track leaves them a
+notice in their inbox.
 
 ## Managed services: bring your own
 
