@@ -301,7 +301,8 @@
       "github": "GitHub",
       "agent": "Agents",
       "import": "Importación",
-      "form": "Formulario de pedidos"
+      "form": "Formulario de pedidos",
+      "email": "Email"
     },
     "addCondition": "Agregar condición",
     "removeCondition": "Quitar",

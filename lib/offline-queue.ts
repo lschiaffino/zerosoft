@@ -13,6 +13,7 @@
 import { NOTES_DB_PREFIX, notesDbName } from '@/components/notes/notesOffline';
 import { LINES_DRAFT_PREFIX, UNSENT_INBOX_KEY, UNSENT_LINES_KEY } from './optimistic-send';
 import { clearSessionHint } from '@/lib/session-hint';
+import { OUTBOX_FILES_DB } from './offline-files';
 
 export const QUEUED_HEADER = 'x-zs-queued';
 /** Evento de window: un cambio quedó en la cola (detail: { url }). */
@@ -245,6 +246,8 @@ export async function clearOfflineData(owner?: { userId: string; ws: string }): 
     }
     if ('indexedDB' in window) {
       indexedDB.deleteDatabase('zs-offline');
+      // Lines e Inbox: los archivos mandados sin red que esperaban la conexión (lib/offline-files.ts).
+      indexedDB.deleteDatabase(OUTBOX_FILES_DB);
       // Trozos de reuniones de Voice que esperaban reintento (components/voice/failedStore.ts).
       indexedDB.deleteDatabase('zs-voice');
       // Base vieja de Rec, de antes de separarla por persona.

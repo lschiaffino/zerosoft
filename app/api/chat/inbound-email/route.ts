@@ -13,6 +13,7 @@ import {
 } from '@/lib/chat-email';
 import { parseHiringAddress, processHiringInbound } from '@/lib/hiring/comms';
 import { parseNotesAddress, processNotesInbound } from '@/lib/notes-email';
+import { parseTrackAddress, processTrackInbound } from '@/lib/track-email-intake';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 /**
  * Webhook de Resend (evento email.received): un email a reply+… o inbox+…
- * entra a la conversación. Firma Svix con RESEND_WEBHOOK_SECRET; sin secreto
+ * entra a la conversación; hire+, notes+ y track+ van a su app. Firma Svix con RESEND_WEBHOOK_SECRET; sin secreto
  * (y fuera del modo de prueba CHAT_INBOUND_FAKE) responde 503. Siempre 200
  * a un email que no es para nosotros, así Resend no reintenta.
  *
@@ -98,6 +99,13 @@ export async function POST(req: Request) {
   if (notesToken) {
     const notes = await processNotesInbound(notesToken, { emailId, from, subject: typeof d.subject === 'string' ? d.subject : '', text, headers, attachments, authentication, skippedCount: skippedAttachments.length });
     return NextResponse.json({ ok: true, notes: notes.status, ...(notes.status === 'skipped' ? { reason: notes.reason } : {}) });
+  }
+
+  // Track: track+<token>@… crea un issue en el team de esa dirección (sin contestarle nunca al remitente).
+  const trackToken = parseTrackAddress(recipients);
+  if (trackToken) {
+    const track = await processTrackInbound(trackToken, { emailId, from, subject: typeof d.subject === 'string' ? d.subject : '', text, messageId, headers, attachments, authentication, skippedCount: skippedAttachments.length });
+    return NextResponse.json({ ok: true, track: track.status, ...(track.status === 'skipped' ? { reason: track.reason } : {}) });
   }
 
   const result = await processInboundEmail(

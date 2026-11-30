@@ -301,6 +301,51 @@
   color: var(--brand-gray-3);
 }
 
+/* Fila "+ Agregar sub-issue" al final de la lista (como la de "+ New issue" de las listas). */
+.track-subtask-row.is-add {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.track-subtask-row.is-add:hover {
+  background: none;
+}
+
+.track-subtask-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 4px 0 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--brand-gray-2);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.track-subtask-add-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+}
+
+.track-subtask-add:hover {
+  color: var(--ink);
+  background: var(--ui-hover);
+}
+
+.track-subtask-add:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
 .track-subissues-empty-row {
   display: flex;
   flex-wrap: wrap;
