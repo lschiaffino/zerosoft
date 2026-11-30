@@ -46,6 +46,8 @@ export async function setMemberRole(teamId: string, userId: string, role: 'admin
   const res = await getDb()
     .prepare("UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'")
     .run(role, teamId, userId);
+  // Sus conjuntos de permisos son de cuando era member: no vuelven solos.
+  if (res.changes > 0 && role !== 'member') await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   if (res.changes > 0 && role === 'admin') {
     // Un admin tiene todo por su rol: lo guardado de antes no vuelve si después pasa a member.
     await getDb().prepare("UPDATE team_members SET capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(teamId, userId);
@@ -324,6 +326,8 @@ export async function removeMember(teamId: string, userId: string): Promise<void
   const team = await getTeamById(teamId);
   if (!team || team.owner_id === userId) return;
   await getDb().prepare("DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND role != 'owner'").run(teamId, userId);
+  // Sus conjuntos de permisos no lo esperan: si vuelve, un admin se los da de nuevo.
+  await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   await boardAccessChanged(teamId);
   const { personRemoved } = await import('./workspace-lifecycle');
   await personRemoved({ ownerId: team.owner_id, teamId, userId });
@@ -583,7 +587,9 @@ export async function acceptInvite(invite: TeamInviteRow, userId: string): Promi
     await db.prepare('UPDATE team_members SET role = ?, apps = ? WHERE team_id = ? AND user_id = ?').run(role, apps, team.id, userId);
     await promotedToMember(team.id, userId, role);
   } else if (existing.role === 'member' && role === 'admin') {
-    await db.prepare("UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    // Como setMemberRole: un admin tiene todo por su rol, y lo guardado de member no vuelve si después baja.
+    await db.prepare("UPDATE team_members SET role = 'admin', capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    await (await import('./permission-sets')).removePersonFromSets(team.id, userId);
   }
   const groupIds = role === 'guest' ? [] : inviteGroupIds(invite);
   if (groupIds.length) {
