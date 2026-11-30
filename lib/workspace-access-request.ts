@@ -70,7 +70,7 @@ async function peopleManagers(team: Pick<TeamRow, 'id' | 'owner_id'>, app: Produ
            EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.capabilities) THEN m.capabilities ELSE '[]' END) j WHERE j.value = ?)
            OR EXISTS (SELECT 1 FROM workspace_permission_set_members a JOIN workspace_permission_sets s ON s.id = a.set_id
                       WHERE a.team_id = m.team_id AND a.subject_type = 'person' AND a.subject_id = m.user_id
-                        AND EXISTS (SELECT 1 FROM json_each(s.caps) k WHERE k.value = ?)))
+                        AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(s.caps) THEN s.caps ELSE '[]' END) k WHERE k.value = ?)))
          LIMIT 50`,
       )
       .all(team.id, exclude, key, key)) as Array<{ user_id: string }>;
