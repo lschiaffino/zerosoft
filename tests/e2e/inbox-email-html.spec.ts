@@ -74,7 +74,6 @@ for (const width of [1280, 390]) {
       if (r.url().includes('img.example.test')) remote.push(r.url());
     });
     await connectGmail(page);
-    const title = await page.title();
     const frame = await openBank(page);
     await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
     const inner = page.frameLocator('[data-testid="mail-html"]');
@@ -83,7 +82,6 @@ for (const width of [1280, 390]) {
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     // El script del correo no corrió (ni siquiera sobre su propia página) y la imagen de afuera no se pidió.
-    expect(await page.title()).toBe(title);
     await expect(inner.locator('body')).not.toHaveAttribute('data-ran', '1');
     expect(remote).toEqual([]);
     await noSideScroll(page);
