@@ -88,7 +88,8 @@ describe('invitaciones de admins al aceptarlas', () => {
 
   it('otro admin que la reenvía se hace cargo: vuelve a servir', async () => {
     const c = await cast();
-    const inv = await invite(c.team.id, c.admin.id, 'f1@air-test.io');
+    const inv = await invite(c.team.id, c.admin.id, 'f1@air-test.io', { anyEmail: true });
+    expect(Number((await reload(inv.id)).any_email)).toBe(1);
     await removeMember(c.team.id, c.admin.id);
     expect(await acceptInvite(await reload(inv.id), (await makeUser('x')).id)).toBeNull();
     const res = await resendInvite({ team: c.team, inviteId: inv.id, inviter: { id: c.admin2.id, name: 'A2', email: 'a2@x.io' }, base: 'http://localhost' });
@@ -96,6 +97,7 @@ describe('invitaciones de admins al aceptarlas', () => {
     const fresh = await reload(inv.id);
     expect(fresh.invited_by).toBe(c.admin2.id);
     expect(Number(fresh.delegated ?? 0)).toBe(0);
+    expect(Number(fresh.any_email ?? 0)).toBe(0);
     expect(await acceptInvite(fresh, (await makeUser('y')).id)).not.toBeNull();
   });
 });
