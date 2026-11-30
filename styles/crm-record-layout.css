@@ -209,8 +209,10 @@
 /* Plegada, de la cabecera queda solo el título: sus botones ("Link to issue", "Create lead") se van con el resto. */
 .rec-card-bare[data-collapsed] > .rec-card-body > * > :first-child > :not(:first-child) { display: none; }
 
-/* Los paneles de antes traían su borde y su relleno de bloque: dentro de una tarjeta no hacen falta. */
-.rec3 .rec-card-body > :is(.record-block, .panel, .record-summary-block) {
+/* Los paneles de antes traían su borde y su relleno de bloque: dentro de una tarjeta no hacen falta.
+   Con :root delante gana también a la caja de .panel de los aspectos Clásico y Líquido (styles/looks.css),
+   que dejaba la tarjeta de Secuencias como un recuadro de vidrio entre las demás. */
+:root .rec3 .rec-card-body > :is(.record-block, .panel, .record-summary-block) {
   padding: 0;
   border: 0;
   border-radius: 0;
