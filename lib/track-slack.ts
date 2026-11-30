@@ -15,8 +15,8 @@
  * - Unfurl de links de issues (nunca de proyectos privados).
  *
  * - DMs personales: cada persona recibe sus avisos de Track por DM del bot de
- *   su workspace (lib/track-slack-dm.ts), después de confirmar su cuenta con
- *   el botón de un DM (block_actions `track_dm_confirm`, abajo).
+ *   su workspace (lib/track-slack-dm.ts), después de confirmar desde Track
+ *   (con su sesión) la cuenta a la que le llegó el link.
  *
  * Con SLACK_FAKE=1 nada sale a Slack: las llamadas quedan en el log de la
  * integración y devuelven respuestas de ejemplo (tests y demo local). En el
@@ -149,8 +149,9 @@ export async function saveSlackConnection(
          bot_token = excluded.bot_token, bot_user_id = excluded.bot_user_id, installed_by = excluded.installed_by`,
     )
     .run(workspaceId, input.teamId, input.teamName, seal(input.botToken), input.botUserId, input.installedBy);
-  // Si ahora es otro Slack, las cuentas de las personas (DMs) del anterior no sirven.
+  // Si ahora es otro Slack, las cuentas de las personas (DMs) del anterior no sirven, ni sus pedidos sin confirmar.
   await getDb().prepare('DELETE FROM track_slack_links WHERE workspace_id = ? AND slack_team_id != ?').run(workspaceId, input.teamId);
+  await getDb().prepare('DELETE FROM track_slack_link_requests WHERE workspace_id = ? AND slack_team_id != ?').run(workspaceId, input.teamId);
 }
 
 export async function updateSlackSettings(workspaceId: string, input: { defaultProjectId?: string | null; unfurl?: boolean }): Promise<void> {
@@ -168,6 +169,7 @@ export async function disconnectSlack(workspaceId: string): Promise<boolean> {
   await db.prepare('DELETE FROM track_slack_channels WHERE workspace_id = ?').run(workspaceId);
   // Las cuentas de Slack de las personas (DMs) eran de ese Slack: se van con él.
   await db.prepare('DELETE FROM track_slack_links WHERE workspace_id = ?').run(workspaceId);
+  await db.prepare('DELETE FROM track_slack_link_requests WHERE workspace_id = ?').run(workspaceId);
   return res.changes > 0;
 }
 
@@ -672,8 +674,6 @@ interface SlackInteraction {
   user?: { id: string };
   channel?: { id: string };
   message?: { ts: string; thread_ts?: string; text?: string };
-  container?: { channel_id?: string; message_ts?: string };
-  actions?: Array<{ action_id?: string; block_id?: string; value?: string }>;
   view?: {
     callback_id?: string;
     private_metadata?: string;
@@ -687,12 +687,9 @@ interface SlackInteraction {
  * respuesta HTTP para Slack (o null = 200 vacío).
  */
 export async function handleSlackInteraction(payload: SlackInteraction): Promise<Record<string, unknown> | null> {
-  if (payload.type === 'block_actions') {
-    // "Yes, it's me" del DM que confirma la cuenta de los avisos personales: el token, la cuenta y el Slack se chequean allá.
-    if (payload.actions?.some((a) => a.action_id === 'track_dm_confirm')) await (await import('./track-slack-dm')).confirmSlackDm(payload);
-    // Botones con link (el "Open in Track" de los DMs): Slack abre el link y solo espera el 200.
-    return null;
-  }
+  // Botones con link (el "Open in Track" de los DMs y el de confirmar la cuenta, que se confirma en Track con la sesión
+  // de la persona): Slack abre el link y solo espera el 200. Un clic acá nunca vincula nada.
+  if (payload.type === 'block_actions') return null;
   const teamId = payload.team?.id ?? '';
   const userId = payload.user?.id ?? '';
   const who = await resolveSlackUser(teamId, userId);

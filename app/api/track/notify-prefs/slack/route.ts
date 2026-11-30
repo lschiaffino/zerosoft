@@ -4,7 +4,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState } from '@/lib/track-slack-dm';
+import { cancelSlackDmRequest, connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState } from '@/lib/track-slack-dm';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,8 +36,9 @@ const connectSchema = z.object({ locale: z.enum(['en', 'es', 'pt']).optional() }
 
 /**
  * Prender (o volver a mandar la confirmación): busca a la persona en el Slack
- * del workspace por su email y le manda a esa cuenta el DM para confirmar; los
- * avisos arrancan cuando lo toca. 404 no_match si no está (y no se prende).
+ * del workspace por su email y le manda a esa cuenta un DM con el link para
+ * confirmar en Track (./confirm); los avisos arrancan ahí. 404 no_match si no
+ * está (y no se prende).
  */
 export async function POST(req: Request) {
   const who = await person();
@@ -80,12 +81,16 @@ export async function PUT(req: Request) {
   return stateResponse(await slackDmState(who.ws, who.me));
 }
 
-/** Desvincular la cuenta de Slack en este workspace, o cancelar la confirmación pendiente (si no queda otra activa, se apagan los DMs). */
-export async function DELETE() {
+/**
+ * Desvincular la cuenta de Slack en este workspace (si no queda otra, se
+ * apagan los DMs). Con ?pending=1, solo cancela el pedido sin confirmar.
+ */
+export async function DELETE(req: Request) {
   const who = await person();
   if (who instanceof NextResponse) return who;
   const limited = await limitWrites('settings', who.me);
   if (limited) return limited;
-  await disconnectSlackDm(who.ws, who.me);
+  if (new URL(req.url).searchParams.get('pending') === '1') await cancelSlackDmRequest(who.ws, who.me);
+  else await disconnectSlackDm(who.ws, who.me);
   return stateResponse(await slackDmState(who.ws, who.me));
 }

@@ -881,7 +881,13 @@
     "connectHelp": "We look for a Slack account in {team} with your email, {email}, and send it a message to confirm it's you.",
     "noMatch": "No one in {team} uses {email} in Slack. Use the same email in Slack and here, then try again.",
     "pending": "Check Slack: we sent @{handle} in {team} a message to confirm.",
-    "pendingHelp": "Nothing is sent to Slack until you press \"Yes, it's me\" in that message. It expires in 24 hours.",
+    "pendingHelp": "Open the link in that message while signed in here, and confirm. Nothing is sent to Slack until then. It expires in 24 hours.",
+    "confirmCheck": "Is @{handle} in {team} your Slack account?",
+    "confirmHelp": "If you confirm, your Track notifications from this workspace go to that account as direct messages.",
+    "confirm": "Yes, it's me",
+    "notMe": "Not me",
+    "confirmInvalid": "This confirmation link expired or is not for this account. Turn on Slack messages again to get a new one.",
+    "confirmedNote": "Confirmed. Your notifications will arrive in Slack.",
     "resend": "Send again",
     "resent": "Sent again. Check Slack.",
     "cancel": "Cancel",
@@ -905,11 +911,10 @@
       "manage": "Slack notification settings",
       "slaRisk": "SLA at risk: {identifier}",
       "slaBreach": "SLA breached: {identifier}",
-      "confirmAsk": "Someone asked to get their Track notifications from {workspace} as direct messages to this Slack account. If it was you, confirm below. If not, ignore this message and nothing will be sent.",
-      "confirmAskPersonal": "Someone asked to get their Track notifications as direct messages to this Slack account. If it was you, confirm below. If not, ignore this message and nothing will be sent.",
-      "confirmButton": "Yes, it's me",
-      "confirmed": "Confirmed. Your Track notifications will arrive here.",
-      "confirmExpired": "This link expired. Turn on Slack messages again in Track settings to get a new one."
+      "confirmAsk": "Someone asked to get their Track notifications from {workspace} as direct messages to this Slack account. If it was you, open Track below and confirm while signed in. If not, ignore this message and nothing will be sent.",
+      "confirmAskPersonal": "Someone asked to get their Track notifications as direct messages to this Slack account. If it was you, open Track below and confirm while signed in. If not, ignore this message and nothing will be sent.",
+      "confirmButton": "Confirm in Track",
+      "confirmed": "Confirmed. Your Track notifications will arrive here."
     }
   },
   "autoCycles": {

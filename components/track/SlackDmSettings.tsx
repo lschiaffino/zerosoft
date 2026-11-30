@@ -19,17 +19,20 @@ interface DmState {
 }
 
 const API = '/api/track/notify-prefs/slack';
+/** El link del DM de confirmación trae el token en el fragmento: #slack-confirm=<token> (lib/track-slack-dm). */
+const CONFIRM_RE = /(?:^#|&)slack-confirm=([A-Za-z0-9_-]{43})(?:&|$)/;
 /** Mientras espera la confirmación, se vuelve a mirar cada tanto (y al volver a la pestaña). */
 const POLL_MS = 4_000;
 const POLL_FOR_MS = 10 * 60_000;
 
 /**
  * Avisos de Track por DM de Slack (como Linear): la persona prende los
- * mensajes, se la busca en el Slack del workspace por su email, esa cuenta
- * confirma con el botón del DM que le llega y después elige qué tipos de aviso
- * le llegan. Mientras no confirma: a qué cuenta se le escribió, mandar de
- * nuevo o cancelar. Sin Slack conectado al workspace, queda explicado y
- * apagado. Es por persona.
+ * mensajes, se la busca en el Slack del workspace por su email y esa cuenta
+ * recibe un DM con un link a esta página. Al abrirlo con su sesión, la
+ * persona confirma que es su cuenta (el token sale de la barra apenas se lee)
+ * y después elige qué tipos de aviso le llegan. Mientras no confirma: a qué
+ * cuenta se le escribió, mandar de nuevo o cancelar. Sin Slack conectado al
+ * workspace, queda explicado y apagado. Es por persona.
  */
 export default function SlackDmSettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
@@ -40,6 +43,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [confirmToken, setConfirmToken] = useState<string | null>(null);
 
   const apply = (s: DmState) => {
     setState(s);
@@ -62,7 +66,31 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     };
   }, []);
 
-  // Esperando la confirmación desde Slack: cuando la toca, la sección pasa sola a la cuenta vinculada.
+  // El link del DM: se lee el token del fragmento y se saca de la barra y del historial enseguida.
+  useEffect(() => {
+    const read = () => {
+      const hash = window.location.hash;
+      if (!hash.includes('slack-confirm=')) return;
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      const m = CONFIRM_RE.exec(hash);
+      if (m) setConfirmToken(m[1]);
+      else setProblem(t('slackDm.confirmInvalid'));
+      document.querySelector('[data-testid="track-slack-dm"]')?.scrollIntoView({ block: 'center' });
+    };
+    read();
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
+  }, [t]);
+
+  // Un link que ya no corresponde (vencido, de otra cuenta u otro workspace): se avisa y no se ofrece confirmar.
+  useEffect(() => {
+    if (!confirmToken || !state) return;
+    if (state.available && state.pending) return;
+    setConfirmToken(null);
+    if (!state.link) setProblem(t('slackDm.confirmInvalid'));
+  }, [confirmToken, state, t]);
+
+  // Esperando la confirmación (puede llegar desde otra pestaña): cuando confirma, la sección pasa sola a la cuenta vinculada.
   const waiting = state?.available && !state.link ? (state.pending?.handle ?? null) : null;
   useEffect(() => {
     if (!waiting) return;
@@ -115,11 +143,35 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     );
   }
 
-  async function disconnect() {
+  async function confirm() {
+    if (!confirmToken) return;
     setBusy(true);
     setProblem(null);
     setNote(null);
-    const res = await fetch(API, { method: 'DELETE' }).catch(() => null);
+    const res = await fetch(`${API}/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: confirmToken, locale: ['en', 'es', 'pt'].includes(locale) ? locale : 'en' }),
+    }).catch(() => null);
+    const data = res ? ((await res.json().catch(() => null)) as (DmState & { error?: string; state?: DmState }) | null) : null;
+    setBusy(false);
+    setConfirmToken(null);
+    if (res?.ok && data) {
+      apply(data);
+      setNote(t('slackDm.confirmedNote'));
+      return;
+    }
+    if (data?.state) apply(data.state);
+    setProblem(res?.status === 404 ? t('slackDm.confirmInvalid') : res?.status === 429 ? t('slackDm.rateLimited') : t('slackDm.error'));
+  }
+
+  /** Sin `pendingOnly` desvincula; con él, solo cancela el pedido sin confirmar. */
+  async function disconnect(pendingOnly = false) {
+    setBusy(true);
+    setProblem(null);
+    setNote(null);
+    setConfirmToken(null);
+    const res = await fetch(pendingOnly ? `${API}?pending=1` : API, { method: 'DELETE' }).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as DmState | null) : null;
     setBusy(false);
     if (data) apply(data);
@@ -172,6 +224,45 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     );
   }
 
+  if (confirmToken && state.pending) {
+    return (
+      <div data-testid="track-slack-dm" data-state="confirm">
+        <FormSection
+          setting="track-slack-notifications"
+          title={title}
+          description={help}
+          footer={
+            <>
+              <span className="ui-section-note" role={problem ? 'alert' : undefined} data-tone={problem ? 'error' : undefined} data-testid="track-slack-dm-problem">
+                {problem ?? ''}
+              </span>
+              <span className="track-slackdm-actions">
+                <button type="button" className="btn" onClick={() => void disconnect(true)} disabled={busy} data-testid="track-slack-dm-not-me">
+                  {t('slackDm.notMe')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void confirm()}
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  data-testid="track-slack-dm-confirm"
+                >
+                  {t('slackDm.confirm')}
+                </button>
+              </span>
+            </>
+          }
+        >
+          <div className="track-slackdm-pending">
+            <p data-testid="track-slack-dm-confirm-who">{t('slackDm.confirmCheck', { handle: state.pending.handle, team: state.teamName ?? '' })}</p>
+            <p className="ui-help">{t('slackDm.confirmHelp')}</p>
+          </div>
+        </FormSection>
+      </div>
+    );
+  }
+
   if (!state.link && state.pending) {
     return (
       <div data-testid="track-slack-dm" data-state="pending">
@@ -190,7 +281,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
                 {problem ?? note ?? ''}
               </span>
               <span className="track-slackdm-actions">
-                <button type="button" className="btn" onClick={() => void disconnect()} disabled={busy} data-testid="track-slack-dm-cancel">
+                <button type="button" className="btn" onClick={() => void disconnect(true)} disabled={busy} data-testid="track-slack-dm-cancel">
                   {t('slackDm.cancel')}
                 </button>
                 <button
@@ -249,7 +340,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
         description={help}
         onSubmit={() => save()}
         disabled={busy || noTypes}
-        note={problem ?? (noTypes ? t('slackDm.noTypes') : undefined)}
+        note={problem ?? (noTypes ? t('slackDm.noTypes') : (note ?? undefined))}
       >
         <div className="track-slackdm-linked">
           <p data-testid="track-slack-dm-status">{t('slackDm.linked', { handle: state.link.handle, team: state.teamName ?? '' })}</p>

@@ -881,7 +881,13 @@
     "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}, y le mandamos un mensaje para confirmar que sos vos.",
     "noMatch": "Nadie en {team} usa {email} en Slack. Usá el mismo email en Slack y acá, y probá de nuevo.",
     "pending": "Revisá Slack: le mandamos a @{handle} en {team} un mensaje para confirmar.",
-    "pendingHelp": "No se manda nada a Slack hasta que toques \"Sí, soy yo\" en ese mensaje. Vence en 24 horas.",
+    "pendingHelp": "Abrí el link de ese mensaje con tu sesión de acá y confirmá. Hasta entonces no se manda nada a Slack. Vence en 24 horas.",
+    "confirmCheck": "¿@{handle} en {team} es tu cuenta de Slack?",
+    "confirmHelp": "Si confirmás, tus avisos de Track de este workspace van a esa cuenta como mensajes directos.",
+    "confirm": "Sí, soy yo",
+    "notMe": "No soy yo",
+    "confirmInvalid": "Este link de confirmación venció o no es para esta cuenta. Volvé a prender los mensajes de Slack para recibir uno nuevo.",
+    "confirmedNote": "Confirmado. Tus avisos van a llegar a Slack.",
     "resend": "Mandar de nuevo",
     "resent": "Lo mandamos de nuevo. Revisá Slack.",
     "cancel": "Cancelar",
@@ -905,11 +911,10 @@
       "manage": "Ajustes de avisos por Slack",
       "slaRisk": "SLA en riesgo: {identifier}",
       "slaBreach": "SLA vencido: {identifier}",
-      "confirmAsk": "Alguien pidió recibir sus avisos de Track de {workspace} como mensajes directos en esta cuenta de Slack. Si fuiste vos, confirmalo abajo. Si no, ignorá este mensaje y no se va a mandar nada.",
-      "confirmAskPersonal": "Alguien pidió recibir sus avisos de Track como mensajes directos en esta cuenta de Slack. Si fuiste vos, confirmalo abajo. Si no, ignorá este mensaje y no se va a mandar nada.",
-      "confirmButton": "Sí, soy yo",
-      "confirmed": "Confirmado. Tus avisos de Track van a llegar acá.",
-      "confirmExpired": "Este link venció. Volvé a prender los mensajes de Slack en Ajustes de Track para recibir uno nuevo."
+      "confirmAsk": "Alguien pidió recibir sus avisos de Track de {workspace} como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmAskPersonal": "Alguien pidió recibir sus avisos de Track como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmButton": "Confirmar en Track",
+      "confirmed": "Confirmado. Tus avisos de Track van a llegar acá."
     }
   },
   "autoCycles": {

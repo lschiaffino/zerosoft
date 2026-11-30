@@ -8,13 +8,14 @@ import { PHONE, settle } from './responsive-audit';
  * El admin (demo) conecta Slack al workspace; una persona del equipo prende
  * los mensajes en Ajustes de Track › Avisos (se la encuentra por su email) y
  * queda esperando la confirmación (puede mandarla de nuevo o cancelar). El
- * clic en el botón del DM llega firmado a Interactivity como lo manda Slack:
- * de otra cuenta no hace nada; de la suya, vincula y la sección pasa sola a
+ * clic en el botón del DM, firmado a Interactivity como lo manda Slack, no
+ * vincula nada; el link abierto con otra sesión tampoco. Con su sesión, el
+ * link (token en el fragmento) muestra la cuenta y al confirmar queda
  * prendida. Después deja solo algunos tipos, y cuando le asignan un issue el
  * DM queda mandado (la cola de Slack, por el Slack de este workspace); un
  * comentario, que no eligió, no sale. A 1280 y a 390 sin scroll lateral, con
  * áreas de 40 px y capturas en los cinco aspectos, claro y oscuro (esperando
- * la confirmación y prendida).
+ * la confirmación, confirmando y prendida).
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -76,7 +77,7 @@ async function slackClick(request: APIRequestContext, input: { team: string; use
     channel: { id: 'D0E2E' },
     container: { channel_id: 'D0E2E', message_ts: '1700000000.000100' },
     message: { ts: '1700000000.000100' },
-    actions: [{ action_id: 'track_dm_confirm', block_id: 'track_dm_confirm:en', value: input.token }],
+    actions: [{ action_id: 'track_dm_confirm', value: input.token }],
   };
   const body = new URLSearchParams({ payload: JSON.stringify(payload) }).toString();
   const ts = Math.floor(Date.now() / 1000);
@@ -88,7 +89,11 @@ async function slackClick(request: APIRequestContext, input: { team: string; use
 }
 
 async function linkRow(userId: string) {
-  return (await sql('SELECT workspace_id, slack_team_id, slack_user_id, status, confirm_token_hash FROM track_slack_links WHERE user_id = ?', [userId]))[0];
+  return (await sql('SELECT workspace_id, slack_team_id, slack_user_id FROM track_slack_links WHERE user_id = ?', [userId]))[0];
+}
+
+async function requestRow(userId: string) {
+  return (await sql('SELECT workspace_id, slack_team_id, slack_user_id, token_hash FROM track_slack_link_requests WHERE user_id = ?', [userId]))[0];
 }
 
 async function dmRows(userId: string) {
@@ -125,24 +130,25 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     await postConnect('track-slack-dm-connect');
     await expect(section).toHaveAttribute('data-state', 'pending');
     await expect(p.getByTestId('track-slack-dm-pending')).toBeVisible();
-    const pending = await linkRow(person.id);
-    expect(pending).toMatchObject({ workspace_id: slackRow.workspace_id, status: 'pending' });
+    const pending = await requestRow(person.id);
+    expect(pending?.workspace_id).toBe(slackRow.workspace_id);
     expect(String(pending?.slack_user_id)).toMatch(/^U[0-9A-F]{10}$/);
-    expect(String(pending?.confirm_token_hash)).toMatch(/^[0-9a-f]{64}$/);
+    expect(String(pending?.token_hash)).toMatch(/^[0-9a-f]{64}$/);
+    expect(await linkRow(person.id)).toBeUndefined();
     // Cancelar vuelve a apagado; pedirlo de nuevo y mandarlo otra vez cambian el token.
     const cancelled = p.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'DELETE');
     await p.getByTestId('track-slack-dm-cancel').click();
     expect((await cancelled).status()).toBe(200);
     await expect(section).toHaveAttribute('data-state', 'unlinked');
-    expect(await linkRow(person.id)).toBeUndefined();
+    expect(await requestRow(person.id)).toBeUndefined();
     await postConnect('track-slack-dm-connect');
     await expect(section).toHaveAttribute('data-state', 'pending');
-    const firstHash = (await linkRow(person.id))?.confirm_token_hash;
+    const firstHash = (await requestRow(person.id))?.token_hash;
     await postConnect('track-slack-dm-resend');
     await expect(p.getByTestId('track-slack-dm-problem')).not.toBeEmpty();
     await expect(section).toHaveAttribute('data-state', 'pending');
-    const slackUser = String((await linkRow(person.id))?.slack_user_id);
-    expect((await linkRow(person.id))?.confirm_token_hash).not.toBe(firstHash);
+    const slackUser = String((await requestRow(person.id))?.slack_user_id);
+    expect((await requestRow(person.id))?.token_hash).not.toBe(firstHash);
     await noHorizontalScroll(p);
     await p.close();
 
@@ -157,27 +163,40 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     }).toPass({ timeout: 120_000 });
     await phonePending(p2);
 
-    // El token del DM solo viaja a Slack: la prueba pone uno propio (su hash, como el servidor) para hacer el clic.
+    // El token del DM solo viaja a Slack: la prueba pone uno propio (su hash, como el servidor) en el pedido.
     const token = randomBytes(32).toString('base64url');
-    await sql('UPDATE track_slack_links SET confirm_token_hash = ? WHERE user_id = ?', [createHash('sha256').update(token).digest('hex'), person.id]);
-    // Firma mala, otra cuenta de Slack u otro team: nada.
+    await sql('UPDATE track_slack_link_requests SET token_hash = ? WHERE user_id = ?', [createHash('sha256').update(token).digest('hex'), person.id]);
+    // El clic en el botón llega firmado a Interactivity: contesta el 200 y no vincula nada (con firma mala, 401).
     const forged = await request.post(INTERACTIONS, {
       headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-slack-request-timestamp': String(Math.floor(Date.now() / 1000)), 'x-slack-signature': 'v0=00' },
       data: new URLSearchParams({ payload: '{}' }).toString(),
     });
     expect(forged.status()).toBe(401);
-    expect((await slackClick(request, { team: 'T_FAKE', user: 'U0SOMEONEELSE', token })).status()).toBe(200);
-    expect((await slackClick(request, { team: 'T_OTHER', user: slackUser, token })).status()).toBe(200);
-    expect((await linkRow(person.id))?.status).toBe('pending');
-    // Su cuenta, en el Slack del workspace: vinculada; los ajustes abiertos pasan solos a prendido.
     expect((await slackClick(request, { team: 'T_FAKE', user: slackUser, token })).status()).toBe(200);
-    expect(await linkRow(person.id)).toMatchObject({ status: 'active', confirm_token_hash: null });
+    expect(await linkRow(person.id)).toBeUndefined();
+    // Otra persona (el demo) con el link en su sesión: nada.
+    expect((await request.post(`${API}/confirm`, { data: { token } })).status()).toBe(404);
+    expect(await linkRow(person.id)).toBeUndefined();
+    expect(await requestRow(person.id)).toBeDefined();
+
+    // Su sesión abre el link del DM: el token sale de la barra, ve la cuenta y confirma.
     await expect(async () => {
-      await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'on', { timeout: 15_000 });
+      // Como llega desde Slack: una carga nueva de la página (no un cambio de fragmento en la misma).
+      await p2.goto('about:blank');
+      await p2.goto(`/en/app/track/settings?tab=notifications#slack-confirm=${token}`, { waitUntil: 'networkidle' });
+      await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'confirm', { timeout: 15_000 });
     }).toPass({ timeout: 120_000 });
-    // El mismo botón otra vez no hace nada más.
-    expect((await slackClick(request, { team: 'T_FAKE', user: slackUser, token })).status()).toBe(200);
-    expect((await linkRow(person.id))?.status).toBe('active');
+    expect(p2.url()).not.toContain(token);
+    await expect(p2.getByTestId('track-slack-dm-confirm-who')).toBeVisible();
+    await phoneShots(p2, 'confirm', ['track-slack-dm-confirm', 'track-slack-dm-not-me']);
+    const confirmed = p2.waitForResponse((r) => r.url().endsWith(`${API}/confirm`) && r.request().method() === 'POST');
+    await p2.getByTestId('track-slack-dm-confirm').click();
+    expect((await confirmed).status()).toBe(200);
+    await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'on');
+    expect(await linkRow(person.id)).toMatchObject({ workspace_id: slackRow.workspace_id, slack_user_id: slackUser });
+    expect(await requestRow(person.id)).toBeUndefined();
+    // El mismo link otra vez no hace nada más.
+    expect((await person.ctx.request.post(`${API}/confirm`, { data: { token } })).status()).toBe(404);
 
     // A 1280: solo asignados y menciones.
     const p1 = await person.ctx.newPage();
@@ -251,8 +270,13 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
   }
 
   async function phonePending(p: Page) {
+    await expect(p.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'pending', { timeout: 60_000 });
+    await phoneShots(p, 'pending', ['track-slack-dm-resend', 'track-slack-dm-cancel']);
+  }
+
+  /** Sin scroll lateral, áreas de 40 px y una captura por aspecto, claro y oscuro. */
+  async function phoneShots(p: Page, name: string, buttons: string[]) {
     const section = p.getByTestId('track-slack-dm');
-    await expect(section).toHaveAttribute('data-state', 'pending', { timeout: 60_000 });
     await section.scrollIntoViewIfNeeded();
     for (const scheme of ['light', 'dark'] as const) {
       await p.emulateMedia({ colorScheme: scheme });
@@ -260,10 +284,9 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
         await p.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
         await settle(p);
         await noHorizontalScroll(p);
-        await tallEnough(p.getByTestId('track-slack-dm-resend'));
-        await tallEnough(p.getByTestId('track-slack-dm-cancel'));
+        for (const b of buttons) await tallEnough(p.getByTestId(b));
         await section.scrollIntoViewIfNeeded();
-        await shot(p, `track-slack-dms-390-pending-${look}-${scheme}`);
+        await shot(p, `track-slack-dms-390-${name}-${look}-${scheme}`);
       }
     }
     await p.evaluate(() => document.documentElement.removeAttribute('data-look'));

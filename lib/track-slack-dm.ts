@@ -6,14 +6,15 @@
  * Vínculo: sin OAuth propio. Al prenderlo, el bot del workspace (el que conectó
  * un admin, lib/track-slack.ts) busca a la persona en su Slack con
  * users.lookupByEmail y su email de zerosoft (el del login). Si la encuentra,
- * guarda la cuenta en track_slack_links (persona + workspace) como `pending`,
- * con el hash de un token de un solo uso que vence en 24 h, y le manda a esa
- * cuenta un solo DM con el botón "Yes, it's me" (sin nada del workspace salvo
- * su nombre). Recién cuando esa misma cuenta, en ese mismo Slack, toca el
- * botón (Interactivity, confirmSlackDm) el vínculo pasa a `active` y se
- * prenden los avisos. Volver a pedirlo reemplaza el pendiente. Si no la
+ * guarda un pedido en track_slack_link_requests (persona + workspace, con el
+ * hash de un token de un solo uso que vence en 24 h) y le manda a esa cuenta
+ * un solo DM con un link a Ajustes de Track, con el token en el fragmento (#).
+ * El vínculo (track_slack_links) se crea recién cuando la persona, con su
+ * sesión y en ese workspace, abre el link y confirma (confirmSlackDmLink): el
+ * clic en Slack solo no vincula nada. Mientras tanto, un vínculo que ya
+ * existía sigue andando. Volver a pedirlo reemplaza el pedido. Si no la
  * encuentra, no se prende. Los invitados (del workspace o de Track) no se
- * vinculan. Solo los vínculos activos reciben avisos.
+ * vinculan.
  *
  * Envío: el cron de cada minuto (sendSlackNotifications) reclama la ventana de
  * cada persona moviendo track_notify_prefs.slack_cursor_at con compare-and-set,
@@ -30,7 +31,7 @@
  * otra cuenta sin que confirme. El log de la integración (que ven los admins)
  * solo guarda el nombre del error.
  */
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
 import { DEFAULT_EMAIL_MODE, describeItem, itemUrl, mailLocale, type TrackMailItem, type TrackMailLocale } from './track-notify';
 import { chunks, initiativeIdOf, issueIdOf, notificationAccess, planIdOf, type LinesAccessCache } from './notification-access';
@@ -50,12 +51,12 @@ export const SLACK_DM_DELAY_MS = 5_000;
 const SLACK_DM_MAX_PER_RUN = 30;
 /** Cuántos avisos de un minuto se miran por persona (de ahí salen los SLACK_DM_MAX_PER_RUN más importantes). */
 const SLACK_DM_SCAN = 500;
-/** Cuánto vale el botón del DM de confirmación. */
+/** Cuánto vale el link del DM de confirmación. */
 export const SLACK_DM_CONFIRM_TTL_MS = 24 * 60 * 60_000;
-/** action_id del botón "Yes, it's me" (lo recibe lib/track-slack handleSlackInteraction). */
+/** action_id del botón del DM de confirmación: es un link, Interactivity solo contesta el 200. */
 export const SLACK_DM_CONFIRM_ACTION = 'track_dm_confirm';
-/** Los pendientes vencidos se borran pasada esta espera (antes, el botón todavía contesta que venció). */
-const PENDING_PURGE_MS = 7 * 24 * 60 * 60_000;
+/** El token va en el fragmento (#) del link: el navegador no lo manda a ningún servidor. */
+export const SLACK_DM_CONFIRM_FRAGMENT = 'slack-confirm';
 /** Qué va primero cuando hay más que el tope. */
 const DM_PRIORITY: Record<SlackDmType, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4 };
 
@@ -123,41 +124,45 @@ export interface SlackLink {
   slack_team_id: string;
   slack_user_id: string;
   slack_handle: string;
+  /** Cuándo quedó vinculada esa cuenta: lo encolado antes de un cambio de cuenta no sale. */
+  linked_at: string;
 }
 
-/** El vínculo activo (confirmado desde Slack) de la persona en ese workspace. Los pendientes no cuentan. */
+const LINK_COLS = 'user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, COALESCE(confirmed_at, created_at) AS linked_at';
+
+/** El vínculo (confirmado) de la persona en ese workspace. */
 export async function getSlackLink(userId: string, workspaceId: string): Promise<SlackLink | undefined> {
   return (await getDb()
-    .prepare(
-      "SELECT user_id, workspace_id, slack_team_id, slack_user_id, slack_handle FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND status = 'active'",
-    )
+    .prepare(`SELECT ${LINK_COLS} FROM track_slack_links WHERE user_id = ? AND workspace_id = ?`)
     .get(userId, workspaceId)) as SlackLink | undefined;
 }
 
-type SlackLinkRow = SlackLink & { status: string; confirm_expires_at: string | null };
+/** Un pedido de vínculo que espera la confirmación de la persona. */
+interface SlackLinkRequest {
+  slack_team_id: string;
+  slack_user_id: string;
+  slack_handle: string;
+  token_hash: string;
+  expires_at: string;
+  dm_channel: string | null;
+  dm_ts: string | null;
+}
 
-/** La fila de la persona en ese workspace, activa o pendiente. */
-async function getLinkRow(userId: string, workspaceId: string): Promise<SlackLinkRow | undefined> {
+async function getLinkRequest(userId: string, workspaceId: string): Promise<SlackLinkRequest | undefined> {
   return (await getDb()
     .prepare(
-      'SELECT user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, status, confirm_expires_at FROM track_slack_links WHERE user_id = ? AND workspace_id = ?',
+      'SELECT slack_team_id, slack_user_id, slack_handle, token_hash, expires_at, dm_channel, dm_ts FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ?',
     )
-    .get(userId, workspaceId)) as SlackLinkRow | undefined;
+    .get(userId, workspaceId)) as SlackLinkRequest | undefined;
 }
 
-/** Si a la persona no le queda ningún vínculo activo, apaga los DMs. */
-async function offIfNoActiveLink(userId: string): Promise<void> {
-  await getDb()
-    .prepare(
-      "UPDATE track_notify_prefs SET slack_enabled = 0 WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = ? AND l.status = 'active')",
-    )
-    .run(userId, userId);
-}
-
-/** Borra el vínculo (activo o pendiente) de la persona en ese workspace; si no le queda ninguno activo, apaga los DMs. */
+/** Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. */
 async function unlink(userId: string, workspaceId: string): Promise<void> {
-  await getDb().prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(userId, workspaceId);
-  await offIfNoActiveLink(userId);
+  const db = getDb();
+  await db.prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(userId, workspaceId);
+  await db
+    .prepare('UPDATE track_notify_prefs SET slack_enabled = 0 WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = ?)')
+    .run(userId, userId);
 }
 
 /**
@@ -229,9 +234,9 @@ export interface SlackDmState {
   teamName: string | null;
   /** El email de la persona (el que se busca en Slack). */
   email: string | null;
-  /** La cuenta confirmada (activa). */
+  /** La cuenta vinculada (confirmada). */
   link: { handle: string } | null;
-  /** La cuenta a la que se le mandó el DM de confirmación, mientras no lo toque y no venza. */
+  /** La cuenta a la que se le mandó el DM para confirmar, mientras no venza. */
   pending: { handle: string } | null;
   enabled: boolean;
   types: SlackDmType[];
@@ -246,11 +251,10 @@ export async function slackDmState(workspaceId: string, personId: string, now = 
   if (access !== 'ok') return { ...base, available: false, reason: access };
   const conn = await getSlackConnection(workspaceId);
   if (!conn) return { ...base, available: false, reason: 'not_connected' };
-  const row = await getLinkRow(personId, workspaceId);
-  const sameTeam = row && row.slack_team_id === conn.teamId ? row : null;
-  const linked = sameTeam?.status === 'active' ? sameTeam : null;
-  const pending =
-    sameTeam?.status === 'pending' && sameTeam.confirm_expires_at && sameTeam.confirm_expires_at > now.toISOString() ? sameTeam : null;
+  const link = await getSlackLink(personId, workspaceId);
+  const linked = link && link.slack_team_id === conn.teamId ? link : null;
+  const request = await getLinkRequest(personId, workspaceId);
+  const pending = request && request.slack_team_id === conn.teamId && request.expires_at > now.toISOString() ? request : null;
   const user = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string | null } | undefined;
   return {
     available: true,
@@ -286,6 +290,7 @@ export type SlackDmConnect =
   | { ok: false; reason: 'not_configured' | 'not_connected' | 'guest' | 'no_access' | 'no_match' | 'slack_error' };
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
 /** Nombre del workspace que la persona ve en Track (el del equipo); null en un espacio personal. */
 async function workspaceName(workspaceId: string): Promise<string | null> {
@@ -294,22 +299,27 @@ async function workspaceName(workspaceId: string): Promise<string | null> {
   return name ? name.slice(0, 80) : null;
 }
 
+/** El link del DM: Ajustes de Track › Avisos, con el token en el fragmento. */
+export function slackDmConfirmUrl(token: string, locale: TrackMailLocale): string {
+  return `${siteUrl()}/${locale}/app/track/settings?tab=notifications#${SLACK_DM_CONFIRM_FRAGMENT}=${token}`;
+}
+
 /**
  * El DM que pide confirmar la cuenta: texto plano (el nombre del workspace no
- * se vuelve formato ni mención), el botón con el token y nada más. El idioma
- * va en el block_id para contestar en el mismo al tocarlo.
+ * se vuelve formato ni mención) y un botón con el link a Track. Nada más.
  */
 export function slackDmConfirmMessage(token: string, locale: TrackMailLocale, workspace: string | null): { text: string; blocks: Array<Record<string, unknown>> } {
   const m = DM[locale];
-  const line = workspace ? m.confirmAsk.replace('{workspace}', workspace) : m.confirmAskPersonal;
+  const line = workspace ? m.confirmAsk.replace('{workspace}', () => workspace) : m.confirmAskPersonal;
   return {
     text: slackEscape(line),
     blocks: [
       { type: 'section', text: { type: 'plain_text', emoji: false, text: line.slice(0, 3000) } },
       {
         type: 'actions',
-        block_id: `${SLACK_DM_CONFIRM_ACTION}:${locale}`,
-        elements: [{ type: 'button', action_id: SLACK_DM_CONFIRM_ACTION, style: 'primary', text: { type: 'plain_text', text: m.confirmButton }, value: token }],
+        elements: [
+          { type: 'button', action_id: SLACK_DM_CONFIRM_ACTION, style: 'primary', text: { type: 'plain_text', text: m.confirmButton }, url: slackDmConfirmUrl(token, locale) },
+        ],
       },
     ],
   };
@@ -317,9 +327,10 @@ export function slackDmConfirmMessage(token: string, locale: TrackMailLocale, wo
 
 /**
  * Prende los DMs: busca a la persona en el Slack del workspace por su email,
- * guarda la cuenta como pendiente y le manda el DM de confirmación (uno por
- * pedido; volver a pedirlo reemplaza el token anterior). Si ya está vinculada
- * y confirmada a esa misma cuenta, no manda nada.
+ * guarda el pedido y le manda a esa cuenta el DM para confirmar (uno por
+ * pedido; volver a pedirlo reemplaza el token anterior). Un vínculo que ya
+ * existía no se toca hasta la confirmación. Si ya está vinculada a esa misma
+ * cuenta, no manda nada.
  */
 export async function connectSlackDm(workspaceId: string, personId: string, opts: { locale?: string | null; now?: Date } = {}): Promise<SlackDmConnect> {
   if (!slackConfigured()) return { ok: false, reason: 'not_configured' };
@@ -336,105 +347,111 @@ export async function connectSlackDm(workspaceId: string, personId: string, opts
   } catch {
     return { ok: false, reason: 'slack_error' };
   }
-  const current = await getLinkRow(personId, workspaceId);
+  const dropRequest = () => db.prepare('DELETE FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ?').run(personId, workspaceId);
   if (!found) {
-    // Un pendiente de una cuenta que ya no tiene ese email no sirve más.
-    if (current?.status === 'pending') await db.prepare("DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND status = 'pending'").run(personId, workspaceId);
+    // Un pedido a una cuenta que ya no tiene ese email no sirve más.
+    await dropRequest();
     return { ok: false, reason: 'no_match' };
   }
-  if (current?.status === 'active' && current.slack_team_id === conn.teamId && current.slack_user_id === found.id) return { ok: true, status: 'active' };
+  const current = await getSlackLink(personId, workspaceId);
+  if (current && current.slack_team_id === conn.teamId && current.slack_user_id === found.id) {
+    await dropRequest();
+    return { ok: true, status: 'active' };
+  }
   const now = opts.now ?? new Date();
   const token = randomBytes(32).toString('base64url');
   const hash = hashToken(token);
   await db
     .prepare(
-      `INSERT INTO track_slack_links (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, status, confirm_token_hash, confirm_expires_at)
-       VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
+      `INSERT INTO track_slack_link_requests (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, token_hash, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, workspace_id) DO UPDATE SET slack_team_id = excluded.slack_team_id, slack_user_id = excluded.slack_user_id,
-         slack_handle = excluded.slack_handle, status = 'pending', confirm_token_hash = excluded.confirm_token_hash,
-         confirm_expires_at = excluded.confirm_expires_at`,
+         slack_handle = excluded.slack_handle, token_hash = excluded.token_hash, expires_at = excluded.expires_at,
+         created_at = excluded.created_at, dm_channel = NULL, dm_ts = NULL`,
     )
-    .run(personId, workspaceId, conn.teamId, found.id, found.handle, hash, new Date(now.getTime() + SLACK_DM_CONFIRM_TTL_MS).toISOString());
-  // Si reemplazó un vínculo activo (otra cuenta), ese workspace deja de mandar hasta la confirmación.
-  await offIfNoActiveLink(personId);
+    .run(personId, workspaceId, conn.teamId, found.id, found.handle, hash, new Date(now.getTime() + SLACK_DM_CONFIRM_TTL_MS).toISOString(), now.toISOString());
   const locale = mailLocale(opts.locale ?? (await getSlackDmPrefs(personId)).locale);
   const message = slackDmConfirmMessage(token, locale, await workspaceName(workspaceId));
+  let sent: Record<string, unknown>;
   try {
     // Sin log: el log de la integración lo ven los admins.
-    await slackCall(workspaceId, 'chat.postMessage', { channel: found.id, text: message.text, blocks: message.blocks, unfurl_links: false, unfurl_media: false }, { log: false });
+    sent = await slackCall(workspaceId, 'chat.postMessage', { channel: found.id, text: message.text, blocks: message.blocks, unfurl_links: false, unfurl_media: false }, { log: false });
   } catch {
-    await db.prepare("DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND status = 'pending' AND confirm_token_hash = ?").run(personId, workspaceId, hash);
+    // Solo se va el pedido: un vínculo que ya existía sigue como estaba.
+    await db.prepare('DELETE FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ? AND token_hash = ?').run(personId, workspaceId, hash);
     return { ok: false, reason: 'slack_error' };
   }
+  // Dónde quedó el DM, para cambiarlo por "Confirmed" cuando confirme.
+  await db
+    .prepare('UPDATE track_slack_link_requests SET dm_channel = ?, dm_ts = ? WHERE user_id = ? AND workspace_id = ? AND token_hash = ?')
+    .run(typeof sent.channel === 'string' ? sent.channel : null, typeof sent.ts === 'string' ? sent.ts : null, personId, workspaceId, hash);
   return { ok: true, status: 'pending' };
 }
 
-/** Lo que trae de Slack un clic en el botón de confirmación (block_actions, con la firma ya verificada). */
-export interface SlackDmConfirmClick {
-  team?: { id?: string } | null;
-  user?: { id?: string };
-  channel?: { id?: string };
-  container?: { channel_id?: string; message_ts?: string };
-  message?: { ts?: string };
-  actions?: Array<{ action_id?: string; block_id?: string; value?: string }>;
-}
+export type SlackDmConfirm = { ok: true } | { ok: false; reason: 'invalid' | 'guest' | 'no_access' };
 
 /**
- * El botón "Yes, it's me" del DM de confirmación. Activa el vínculo solo si el
- * token es el de un pendiente sin vencer, lo tocó esa misma cuenta de Slack y
- * el Slack es el del vínculo y el que el workspace tiene conectado hoy. Ahí
- * prende los avisos y cambia el DM por "Confirmed" (sin el botón). Un token
- * vencido de esa cuenta contesta que venció; cualquier otra cosa se ignora.
+ * Confirma el vínculo desde Track, con la sesión de la persona (Ajustes ›
+ * Avisos, el link del DM). Vincula solo si el pedido es de esta persona y de
+ * este workspace, el token es el suyo, no venció, y el Slack conectado al
+ * workspace sigue siendo el del pedido. Un solo uso (compare-and-set). Después
+ * cambia el DM por "Confirmed" (sin el link).
  */
-export async function confirmSlackDm(click: SlackDmConfirmClick, now = new Date()): Promise<'confirmed' | 'expired' | 'ignored'> {
-  const action = click.actions?.find((a) => a.action_id === SLACK_DM_CONFIRM_ACTION);
-  const token = typeof action?.value === 'string' ? action.value : '';
-  const teamId = click.team?.id ?? '';
-  const slackUserId = click.user?.id ?? '';
-  if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !teamId || !slackUserId) return 'ignored';
+export async function confirmSlackDmLink(
+  workspaceId: string,
+  personId: string,
+  token: string,
+  opts: { locale?: string | null; now?: Date } = {},
+): Promise<SlackDmConfirm> {
+  const now = opts.now ?? new Date();
+  if (!slackConfigured() || !TOKEN_RE.test(token)) return { ok: false, reason: 'invalid' };
+  const request = await getLinkRequest(personId, workspaceId);
   const hash = hashToken(token);
+  const nowTs = now.toISOString();
+  if (!request || request.token_hash.length !== hash.length || !timingSafeEqual(Buffer.from(request.token_hash), Buffer.from(hash))) {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (request.expires_at <= nowTs) return { ok: false, reason: 'invalid' };
+  const access = await slackDmAccess(workspaceId, personId);
+  if (access !== 'ok') return { ok: false, reason: access };
+  const conn = await getSlackConnection(workspaceId);
+  if (!conn || conn.teamId !== request.slack_team_id) return { ok: false, reason: 'invalid' };
   const db = getDb();
-  const row = (await db
-    .prepare("SELECT user_id, workspace_id, slack_team_id, slack_user_id, confirm_expires_at FROM track_slack_links WHERE confirm_token_hash = ? AND status = 'pending'")
-    .get(hash)) as { user_id: string; workspace_id: string; slack_team_id: string; slack_user_id: string; confirm_expires_at: string | null } | undefined;
-  if (!row || row.slack_user_id !== slackUserId || row.slack_team_id !== teamId) return 'ignored';
-  const conn = await getSlackConnection(row.workspace_id);
-  if (!conn || conn.teamId !== teamId) return 'ignored';
-  const locale = mailLocale(action?.block_id?.split(':')[1]);
-  const channel = click.channel?.id ?? click.container?.channel_id;
-  const ts = click.message?.ts ?? click.container?.message_ts;
-  const reply = async (text: string) => {
-    if (!channel || !ts) return;
+  const claimed = await db
+    .prepare('DELETE FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ? AND token_hash = ? AND slack_team_id = ? AND expires_at > ?')
+    .run(personId, workspaceId, hash, conn.teamId, nowTs);
+  if (!claimed.changes) return { ok: false, reason: 'invalid' };
+  await db
+    .prepare(
+      `INSERT INTO track_slack_links (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, confirmed_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, workspace_id) DO UPDATE SET slack_team_id = excluded.slack_team_id, slack_user_id = excluded.slack_user_id,
+         slack_handle = excluded.slack_handle, confirmed_at = excluded.confirmed_at`,
+    )
+    .run(personId, workspaceId, request.slack_team_id, request.slack_user_id, request.slack_handle, nowTs);
+  await setSlackDmPrefs(personId, { enabled: true, locale: opts.locale }, now);
+  const locale = mailLocale(opts.locale ?? (await getSlackDmPrefs(personId)).locale);
+  // Cada vínculo arranca de ahora: lo que quedó sin mandar mientras no estaba vinculada no llega de golpe.
+  await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, personId);
+  if (request.dm_channel && request.dm_ts) {
+    const text = DM[locale].confirmed;
     await slackCall(
-      row.workspace_id,
+      workspaceId,
       'chat.update',
-      { channel, ts, text: slackEscape(text), blocks: [{ type: 'section', text: { type: 'plain_text', emoji: false, text } }] },
+      { channel: request.dm_channel, ts: request.dm_ts, text: slackEscape(text), blocks: [{ type: 'section', text: { type: 'plain_text', emoji: false, text } }] },
       { log: false },
     ).catch(() => undefined);
-  };
-  const nowTs = now.toISOString();
-  if (!row.confirm_expires_at || row.confirm_expires_at <= nowTs) {
-    await reply(DM[locale].confirmExpired);
-    return 'expired';
   }
-  if ((await slackDmAccess(row.workspace_id, row.user_id)) !== 'ok') return 'ignored';
-  // Compare-and-set: dos clics a la vez activan una sola vez, y el token no sirve más.
-  const done = await db
-    .prepare(
-      `UPDATE track_slack_links SET status = 'active', confirm_token_hash = NULL, confirm_expires_at = NULL
-       WHERE user_id = ? AND workspace_id = ? AND status = 'pending' AND confirm_token_hash = ? AND slack_user_id = ? AND slack_team_id = ? AND confirm_expires_at > ?`,
-    )
-    .run(row.user_id, row.workspace_id, hash, slackUserId, teamId, nowTs);
-  if (!done.changes) return 'ignored';
-  await setSlackDmPrefs(row.user_id, { enabled: true, locale }, now);
-  // Cada vínculo arranca de ahora: lo que quedó sin mandar mientras no estaba vinculada no llega de golpe.
-  await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, row.user_id);
-  await reply(DM[locale].confirmed);
-  return 'confirmed';
+  return { ok: true };
 }
 
-/** Desvincula la cuenta de Slack de la persona en este workspace (o cancela la confirmación pendiente). */
+/** Cancela el pedido de vínculo pendiente (el vínculo que ya existía queda). */
+export async function cancelSlackDmRequest(workspaceId: string, personId: string): Promise<void> {
+  await getDb().prepare('DELETE FROM track_slack_link_requests WHERE user_id = ? AND workspace_id = ?').run(personId, workspaceId);
+}
+
+/** Desvincula la cuenta de Slack de la persona en este workspace y cancela el pedido pendiente. */
 export async function disconnectSlackDm(workspaceId: string, personId: string): Promise<void> {
+  await cancelSlackDmRequest(workspaceId, personId);
   await unlink(personId, workspaceId);
 }
 
@@ -501,11 +518,9 @@ export function slackDmMessage(item: TrackMailItem, locale: TrackMailLocale, cur
 
 // ---------- Envío ----------
 
-/** Borra los pendientes que nadie confirmó, una semana después de vencer (hasta ahí, el botón contesta que venció). */
+/** Borra los pedidos de vínculo vencidos (índice por expires_at). */
 export async function purgeStaleSlackDmPending(now = new Date()): Promise<number> {
-  const res = await getDb()
-    .prepare("DELETE FROM track_slack_links WHERE status = 'pending' AND confirm_expires_at <= ?")
-    .run(new Date(now.getTime() - PENDING_PURGE_MS).toISOString());
+  const res = await getDb().prepare('DELETE FROM track_slack_link_requests WHERE expires_at <= ?').run(now.toISOString());
   return res.changes;
 }
 
@@ -526,7 +541,7 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
     .prepare(
       `SELECT p.user_id, p.slack_cursor_at, p.slack_types FROM track_notify_prefs p
        WHERE p.slack_enabled = 1
-         AND EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = p.user_id AND l.status = 'active')
+         AND EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = p.user_id)
          AND EXISTS (
            SELECT 1 FROM notifications n
            WHERE n.user_id = p.user_id AND ${DM_ROWS} AND n.created_at > COALESCE(p.slack_cursor_at, '') AND n.created_at <= ?
@@ -565,16 +580,16 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
     const visible = wanted.filter((r) => !access.hidden.has(r.id));
     const wsOf = await notificationWorkspaces(visible.map((r) => ({ id: r.id, source_type: r.source_type ?? null, source_id: r.source_id ?? null, href: r.href })));
     const links = (await db
-      .prepare("SELECT workspace_id FROM track_slack_links WHERE user_id = ? AND status = 'active'")
-      .all(u.user_id)) as Array<{ workspace_id: string }>;
-    const linked = new Set(links.map((l) => l.workspace_id));
+      .prepare('SELECT workspace_id, COALESCE(confirmed_at, created_at) AS linked_at FROM track_slack_links WHERE user_id = ?')
+      .all(u.user_id)) as Array<{ workspace_id: string; linked_at: string }>;
+    const linked = new Map(links.map((l) => [l.workspace_id, l.linked_at]));
     const ids: string[] = [];
     for (const r of visible) {
       if (ids.length >= SLACK_DM_MAX_PER_RUN) break;
       const ws = wsOf.get(r.id);
-      // Solo por el Slack del workspace dueño del aviso, y solo si la persona se vinculó (y confirmó) ahí.
+      // Solo por el Slack del workspace dueño del aviso, y solo si la persona se vinculó ahí (y a esa cuenta: linkedAt).
       if (!ws || !linked.has(ws)) continue;
-      ids.push(await enqueueOutbox(ws, 'slack', 'dm', { notificationId: r.id, userId: u.user_id }));
+      ids.push(await enqueueOutbox(ws, 'slack', 'dm', { notificationId: r.id, userId: u.user_id, linkedAt: linked.get(ws) }));
     }
     // Se mandan ahora mientras haya tiempo; el resto sale con la cola.
     for (const id of ids) {
@@ -640,6 +655,8 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
   if (!notificationId || !userId) throw new IntegrationSkip('invalid_payload');
   const link = await getSlackLink(userId, workspaceId);
   if (!link) throw new IntegrationSkip('not_linked');
+  // Encolado para otra cuenta (antes de volver a vincularse): no va a la cuenta nueva.
+  if (typeof payload.linkedAt === 'string' && payload.linkedAt !== link.linked_at) throw new IntegrationSkip('link_changed');
   const conn = await getSlackConnection(workspaceId);
   if (!conn) throw new IntegrationSkip('slack_not_connected');
   if (conn.teamId !== link.slack_team_id) {
