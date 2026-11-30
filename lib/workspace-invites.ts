@@ -45,7 +45,7 @@ export function inviteUrl(base: string, token: string, locale: string): string {
 
 export type InviteOutcome = {
   email: string;
-  status: 'sent' | 'failed' | 'skipped' | 'member' | 'invalid' | 'limited';
+  status: 'sent' | 'failed' | 'skipped' | 'member' | 'invalid' | 'limited' | 'pending';
   inviteId?: string;
   url?: string;
   error?: string;
@@ -87,11 +87,21 @@ export async function inviteMany(opts: {
   groupIds?: unknown;
   locale?: string;
   base: string;
+  /**
+   * Invita un member por una capacidad (`<app>.invite`): no sube guests que ya
+   * están ni toca la invitación pendiente de otra persona ('pending', sin link).
+   */
+  delegated?: boolean;
 }): Promise<{ results: InviteOutcome[]; invalid: string[] }> {
   const { valid, invalid } = parseEmailList(opts.emails);
   const role: InviteRole = normalizeInviteRole(opts.role);
-  const apps: AppAccess = role === 'guest' ? [] : parseApps(Array.isArray(opts.apps) ? opts.apps : opts.apps ?? '*');
-  const groupIds = role === 'guest' ? [] : await validGroupIds(opts.team.owner_id, opts.groupIds);
+  const asked: AppAccess = role === 'guest' ? [] : parseApps(Array.isArray(opts.apps) ? opts.apps : opts.apps ?? '*');
+  // Nadie invita con apps que no tiene, venga de donde venga el pedido (Miembros, el asistente, importar del CRM):
+  // fuera del owner, las apps pedidas se recortan a las de quien invita.
+  const inviterAccess = await getMembership(opts.team, opts.inviter.id);
+  const mine: AppAccess = inviterAccess ? inviterAccess.apps : [];
+  const apps: AppAccess = mine === '*' ? asked : asked === '*' ? mine : asked.filter((a) => mine.includes(a));
+  const groupIds = role === 'guest' || opts.delegated ? [] : await validGroupIds(opts.team.owner_id, opts.groupIds);
   const results: InviteOutcome[] = [];
   // Invitar a alguien pasa el workspace a modo equipo.
   if (valid.length && workspaceModeOf(opts.team) === 'personal') await updateWorkspace(opts.team.id, { mode: 'team' });
@@ -103,6 +113,13 @@ export async function inviteMany(opts: {
     const existing = (await getDb().prepare('SELECT id FROM users WHERE lower(email) = ?').get(email)) as { id: string } | undefined;
     if (existing) {
       const m = await getMembership(opts.team, existing.id);
+      // Un guest que ya está, para quien invita por una capacidad: lo mismo que otra invitación pendiente
+      // ('pending', sin decir cuál de las dos), así no ve quién es guest.
+      const { isDeactivated } = await import('./teams');
+      if (opts.delegated && ((m && m.role === 'guest' && role !== 'guest') || (!m && (await isDeactivated(opts.team.id, existing.id))))) {
+        results.push({ email, status: 'pending' });
+        continue;
+      }
       if (m && (m.role !== 'guest' || role === 'guest')) {
         results.push({ email, status: 'member' });
         continue;
@@ -115,7 +132,16 @@ export async function inviteMany(opts: {
       results.push({ email, status: 'limited' });
       continue;
     }
-    const invite = await createInvite(opts.team.id, email, opts.inviter.id, { role, apps, groupIds, locale: opts.locale });
+    let invite: TeamInviteRow;
+    try {
+      invite = await createInvite(opts.team.id, email, opts.inviter.id, { role, apps, groupIds, locale: opts.locale, delegated: opts.delegated });
+    } catch (err) {
+      if (opts.delegated && /invite_pending/.test(String(err))) {
+        results.push({ email, status: 'pending' });
+        continue;
+      }
+      throw err;
+    }
     results.push(await deliver(opts.team, invite, opts.inviter, opts.base));
   }
   return { results, invalid: [...invalid, ...valid.slice(MAX_INVITES_PER_REQUEST)] };

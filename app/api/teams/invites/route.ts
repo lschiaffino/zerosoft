@@ -39,8 +39,8 @@ const schema = z.object({
  * y trae el link para copiarlo.
  */
 export async function POST(req: NextRequest) {
-  // Admins y owner por su rol. Un member, solo con "Puede invitar a <app>": como member, con acceso
-  // únicamente a esas apps, sin equipos y sin guests. El servidor decide, la pantalla solo lo refleja.
+  // Admins y owner por su rol. Un member, solo con "Puede invitar a <app>" (o "Gestiona quién usa <app>"): como member,
+  // con acceso únicamente a esas apps, sin equipos y sin guests. El servidor decide, la pantalla solo lo refleja.
   const ctx = await teamsCtx('member');
   if (isResponse(ctx)) return ctx;
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -56,26 +56,29 @@ export async function POST(req: NextRequest) {
     offered = role === 'guest' ? [] : parseApps(apps);
     if (!canGiveApps(ctx.user, offered)) return teamsError('apps_not_yours', 403);
   } else {
+    // Capacidades efectivas: las apps que usa hoy (Miembros y Apps del workspace), nunca lo guardado sin más.
     const allowed = inviteAppsOf(ctx.user);
     if (!allowed.length || role !== 'member') return teamsError('forbidden', 403);
     const asked = parseApps(parsed.data.apps === undefined ? allowed : parsed.data.apps);
     if (asked === '*' || !asked.length || asked.some((a) => !allowed.includes(a))) return teamsError('apps_not_yours', 403);
     offered = asked;
     apps = asked;
+    // Los equipos se ignoran: nadie entra a un equipo por una invitación delegada.
     parsed.data.groupIds = [];
   }
+  const delegated = !isAdmin;
   const limit = await rateLimit(`teams:invite:${ctx.realId}`, 30, 3600);
   if (!limit.ok) return teamsError('rate_limited', 429);
   if (parsed.data.link) {
     if (role === 'admin') return teamsError('admin_link');
     const { getDb } = await import('@/lib/db');
     const groupIds: string[] = [];
-    for (const id of (role === 'guest' ? [] : parsed.data.groupIds ?? []).slice(0, 50)) {
+    for (const id of (role === 'guest' || delegated ? [] : parsed.data.groupIds ?? []).slice(0, 50)) {
       if (await getDb().prepare('SELECT 1 AS x FROM workspace_groups WHERE id = ? AND workspace_id = ?').get(id, ctx.team.owner_id)) groupIds.push(id);
     }
     const locale = requestLocale(req, parsed.data.locale);
-    const inv = await createInvite(ctx.team.id, '', ctx.realId, { role, apps: offered, groupIds, locale });
-    await audit({ teamId: ctx.team.id, actorId: ctx.realId, action: 'invite.create', after: { link: true, role, apps: offered, inviteId: inv.id } });
+    const inv = await createInvite(ctx.team.id, '', ctx.realId, { role, apps: offered, groupIds, locale, delegated });
+    await audit({ teamId: ctx.team.id, actorId: ctx.realId, action: 'invite.create', after: { link: true, role, apps: offered, inviteId: inv.id, ...(delegated ? { via: 'capability' } : {}) } });
     return NextResponse.json({ results: [{ email: '', status: 'skipped', inviteId: inv.id, url: inviteUrl(publicBase(req), inv.token, locale) }], invalid: [] }, { status: 201 });
   }
   if (parsed.data.emails === undefined) return teamsError('invalid_input');
@@ -85,12 +88,13 @@ export async function POST(req: NextRequest) {
     emails: parsed.data.emails,
     role,
     apps,
-    groupIds: parsed.data.groupIds,
+    groupIds: delegated ? [] : parsed.data.groupIds,
     locale: requestLocale(req, parsed.data.locale),
     base: publicBase(req),
+    delegated,
   });
   const sent = results.filter((r) => r.inviteId).map((r) => r.email);
-  if (sent.length) await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: sent.join(', '), action: 'invite.create', after: { emails: sent, role, apps: offered } });
+  if (sent.length) await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: sent.join(', '), action: 'invite.create', after: { emails: sent, role, apps: offered, ...(delegated ? { via: 'capability' } : {}) } });
   if (!results.length && invalid.length) return NextResponse.json({ error: 'invalid_emails', invalid }, { status: 400 });
   return NextResponse.json({ results, invalid }, { status: 201 });
 }

@@ -95,6 +95,7 @@ const CRON_JOBS: Array<[string, () => Promise<unknown>]> = [
   ['fireDueTasks', async () => (await import('@/lib/crm')).fireDueTasks()],
   ['purgeDownloadCache', async () => (await import('@/lib/send/viewer')).purgeDownloadCache()],
   ['flushAlertDigests', async () => (await import('@/lib/send/viewer')).flushAlertDigests()],
+  ['retryReadingAlerts', async () => (await import('@/lib/send/viewer')).retryReadingAlerts()],
   ['purgeSendLeftovers', async () => (await import('@/lib/send/core')).purgeSendLeftovers()],
   ['retryDueWebhooks', async () => (await import('@/lib/webhooks')).retryDueWebhooks(100)],
   ['sendOfflineReplyEmails', async () => (await import('@/lib/chat-offline-email')).sendOfflineReplyEmails({ limit: 200 })],
