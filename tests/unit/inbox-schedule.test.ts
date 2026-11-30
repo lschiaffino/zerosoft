@@ -43,11 +43,14 @@ describe('Programados de varios mensajes: funciones puras', () => {
     expect(() => cleanParts([], 'whatsapp')).toThrow();
     expect(() => cleanParts([{ body: '  ' }], 'whatsapp')).toThrow();
     expect(cleanParts([{ body: 'a', delaySec: 99 }, { body: 'b', delaySec: -3 }], 'whatsapp').map((p) => p.delaySec)).toEqual([0, 0]);
-    const media = { url: '/uploads/inbox/abc-foto.jpg', name: 'foto.jpg', type: 'image/jpeg' };
+    const media = { url: '/api/files/AbCdEfGhIjKlMnOpQrStUv/foto.jpg', name: 'foto.jpg', type: 'image/jpeg' };
     expect(cleanParts([{ body: '', media }], 'whatsapp')[0].media?.name).toBe('foto.jpg');
     expect(() => cleanParts([{ body: '', media }], 'gmail')).toThrow(/media_unsupported/);
     expect(() => cleanParts([{ body: '', media: { ...media, url: 'https://evil.example/x.jpg' } }], 'whatsapp')).toThrow();
-    expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/inbox/foto-x1Y.jpg')).toBe(true);
+    // Solo archivos con dueño (/api/files): los de antes (/uploads, Blob público) no tienen registro de quién son.
+    expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/inbox/foto-x1Y.jpg')).toBe(false);
+    expect(isInboxMediaUrl('/uploads/inbox/abc-foto.jpg')).toBe(false);
+    expect(() => cleanParts([{ body: '', media: { ...media, url: '/uploads/inbox/abc-foto.jpg' } }], 'whatsapp')).toThrow();
     expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/docs/foto.jpg')).toBe(false);
     expect(isInboxMediaUrl('/uploads/chat/foto.jpg')).toBe(false);
   });
@@ -118,6 +121,25 @@ describe('Programados de varios mensajes: cron', () => {
     const again = await createBatch(owner, { threadId: thread.id, sendAt: at(now, 600).toISOString(), parts: [{ body: 'a' }, { body: 'b' }] }, now);
     await cancelBatch(owner, again[1].id);
     expect(await listScheduled(owner, thread.id)).toEqual([]);
+  });
+
+  it('una espera corta que vuelve unos ms antes de hora no corta la secuencia', async () => {
+    // setTimeout puede volver unos ms antes según Date.now() (reloj monótono de libuv vs. reloj de pared):
+    // la parte siguiente igual sale en la misma corrida. Acá vuelven a mitad de la espera, así sin el arreglo
+    // falla siempre.
+    const { owner, thread, sent } = await chat();
+    const now = new Date();
+    const created = await createBatch(owner, { threadId: thread.id, sendAt: at(now, 600).toISOString(), parts: [{ body: 'uno' }, { body: 'dos', delaySec: 1 }, { body: 'tres', delaySec: 1 }] }, now);
+    const realSetTimeout = globalThis.setTimeout;
+    const early = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) =>
+      realSetTimeout(fn, ms && ms > 50 ? Math.floor(ms / 2) : ms)) as typeof setTimeout);
+    try {
+      const out = await sendScheduledNow(created[0].id, new Date(), Date.now() + 25_000);
+      expect(out).toEqual({ sent: 3, failed: 0 });
+    } finally {
+      early.mockRestore();
+    }
+    expect(sent().map((m) => m.text)).toEqual(['uno', 'dos', 'tres']);
   });
 
   it('no se programa en el chat de otra persona', async () => {

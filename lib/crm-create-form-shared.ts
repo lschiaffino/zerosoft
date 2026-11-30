@@ -74,6 +74,11 @@ export const BUILTIN_FIELDS: Record<CreateFormEntity, readonly BuiltinField[]> =
     { key: 'website', input: 'url' },
     { key: 'city', input: 'text' },
     { key: 'country', input: 'text' },
+    { key: 'mobilePhone', input: 'tel' },
+    { key: 'linkedinUrl', input: 'url' },
+    { key: 'streetAddress', input: 'text' },
+    { key: 'state', input: 'text' },
+    { key: 'postalCode', input: 'text' },
   ],
   companies: [
     { key: 'industry', input: 'text' },

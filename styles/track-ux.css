@@ -301,6 +301,51 @@
   color: var(--brand-gray-3);
 }
 
+/* Fila "+ Agregar sub-issue" al final de la lista (como la de "+ New issue" de las listas). */
+.track-subtask-row.is-add {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.track-subtask-row.is-add:hover {
+  background: none;
+}
+
+.track-subtask-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 4px 0 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--brand-gray-2);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+
+.track-subtask-add-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+}
+
+.track-subtask-add:hover {
+  color: var(--ink);
+  background: var(--ui-hover);
+}
+
+.track-subtask-add:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
 .track-subissues-empty-row {
   display: flex;
   flex-wrap: wrap;
@@ -1019,8 +1064,9 @@ a.track-issue-link .track-status-glyph {
   z-index: 80;
   display: flex;
   flex-direction: column;
-  width: min(460px, 100vw);
+  width: min(560px, 100vw);
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--bg);
   border-left: var(--stroke-rule) solid var(--ink);
   outline: none;
@@ -1056,6 +1102,49 @@ a.track-issue-link .track-status-glyph {
   font-weight: var(--signage-weight);
   font-size: 1.375rem;
   line-height: 1.15;
+}
+
+.track-peek-title-btn,
+.track-peek-title-input {
+  display: block;
+  width: 100%;
+  margin: 0 0 0 -6px;
+  padding: 4px 6px;
+  font: inherit;
+  line-height: inherit;
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-1);
+}
+
+.track-peek-title-btn {
+  cursor: text;
+}
+
+.track-peek-title-btn:hover {
+  background: var(--ui-hover);
+}
+
+.track-peek-title-btn:focus-visible,
+.track-peek-title-input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+
+.track-peek-title-input {
+  resize: none;
+  overflow: hidden;
+}
+
+.track-peek-desc-edit .track-description-editor {
+  min-height: 72px;
+}
+
+.track-peek-sub .track-subtask-list {
+  border-top: 1px solid var(--line);
 }
 
 .track-peek-props {

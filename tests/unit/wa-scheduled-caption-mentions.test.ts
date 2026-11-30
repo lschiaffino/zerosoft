@@ -98,7 +98,7 @@ describe('Lines: programado con archivo', () => {
 describe('Inbox: programado con archivo', () => {
   it('las menciones del pie se guardan (no las de una nota de voz)', () => {
     const picks = waMentionPicks(typed, people);
-    const media = { url: '/uploads/inbox/abc-foto.png', name: 'foto.png', type: 'image/png' };
+    const media = { url: '/api/files/AbCdEfGhIjKlMnOpQrStUv/foto.png', name: 'foto.png', type: 'image/png' };
     expect(cleanParts([{ body: typed, media, mentions: picks }], 'whatsapp')[0].mentions).toEqual(picks);
     expect(cleanParts([{ body: '', media: { ...media, type: 'audio/webm', voice: true, duration: 3 }, mentions: picks }], 'whatsapp')[0].mentions).toEqual([]);
   });

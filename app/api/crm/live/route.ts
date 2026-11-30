@@ -43,12 +43,12 @@ export async function POST(req: NextRequest) {
   const viewer = sessionFieldViewer(user);
   const body = parsed.data;
   if ('settings' in body) {
-    const labels = await settingsSignature(viewer.workspaceId);
+    const labels = await settingsSignature(viewer);
     return NextResponse.json({ sig: labels, labels });
   }
   const scope = await sessionScope(user);
   // Sin la firma de nombres (falló su lectura), la de los datos sigue llegando.
-  const labelsSig = settingsSignature(viewer.workspaceId).catch(() => undefined);
+  const labelsSig = settingsSignature(viewer).catch(() => undefined);
   if ('record' in body) {
     const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), labelsSig]);
     if (sig === null) return notFound();

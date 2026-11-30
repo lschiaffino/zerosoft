@@ -4,6 +4,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { useTranslations } from 'next-intl';
 import { chapterAt, fmtClock, mergeRanges, spriteTile, trimmedDuration, type Range, type RecChapter, type RecOverlay, type RecSpriteMeta } from '@/lib/rec-schema';
 import { HEAT_BUCKETS } from '@/lib/rec-insights';
+import { REC_SPEEDS, bufferedFractions, rangesOf, readResume, readSpeed, resumeAt, resumeKey, stepSpeed, writeResume, writeSpeed } from '@/lib/rec-player';
 
 /** Solo el dominio de donde vino quien mira (nunca la ruta ni la query); '' si es esta misma página. */
 function referrerHost(): string | undefined {
@@ -38,16 +39,21 @@ export interface RecPlayerHandle {
   pop(emoji: string): void;
 }
 
-const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-
 /**
  * Reproductor de Rec: respeta el recorte (inicio y fin), velocidad,
  * subtítulos, capítulos y marcas de comentarios y reacciones en la línea de
  * tiempo, y la llamada a la acción (todo el video o al final). Con `trackUrl`
  * abre la vista al primer play y manda pings de lo visto cada 5 s.
  *
- * Teclado (con el foco en el reproductor): espacio o K reproduce y pausa,
- * flechas 5 s, J y L 10 s, M silencia, C subtítulos, F pantalla completa.
+ * Como Loom: precarga (metadatos y el principio del archivo), la línea de
+ * tiempo muestra lo que ya bajó y lo visto, vista previa al pasar, un aviso
+ * de carga que no mueve nada, velocidades de 0.5x a 2.5x (se recuerda) y
+ * sigue donde quedó (en este navegador, por video).
+ *
+ * Teclado (con el foco en el reproductor o en ningún lado de la página):
+ * espacio o K reproduce y pausa, flechas 5 s, J y L 10 s, Inicio y Fin (solo con el foco adentro),
+ * 0 a 9 para ir a ese décimo, < y > cambian la velocidad, M silencia,
+ * C subtítulos, F pantalla completa.
  */
 const RecPlayer = forwardRef<
   RecPlayerHandle,
@@ -91,6 +97,17 @@ const RecPlayer = forwardRef<
   const [captions, setCaptions] = useState(false);
   const [ended, setEnded] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
+  const speedBtn = useRef<HTMLButtonElement>(null);
+  const speedMenu = useRef<HTMLDivElement>(null);
+  /** Lo que ya bajó, en fracción de la parte visible. */
+  const [buffered, setBuffered] = useState<Array<[number, number]>>([]);
+  /** Esperando datos (al arrancar, adelantar o si la red no da): el aviso sale después de un momento. */
+  const [loading, setLoading] = useState(false);
+  const loadingTimer = useRef<number | null>(null);
+  /** Siguió donde había quedado: el segundo, para el aviso con "Desde el principio". */
+  const [resumed, setResumed] = useState<number | null>(null);
+  const resumeKeyRef = useRef<string | null>(null);
+  const lastSaved = useRef(0);
   /** Vista previa de la línea de tiempo: segundo (del video recortado) y posición en px dentro del video. */
   const [scrub, setScrub] = useState<{ t: number; x: number; w: number; tol: number } | null>(null);
   const [spriteOk, setSpriteOk] = useState(false);
@@ -133,7 +150,16 @@ const RecPlayer = forwardRef<
     window.setTimeout(() => setPops((prev) => prev.filter((p) => p.id !== id)), 2200);
   }, []);
 
-  useImperativeHandle(ref, () => ({ seek, current: () => time, video: () => video.current, pop }), [seek, time, pop]);
+  // Ir a un segundo desde afuera (un capítulo, un comentario, un link con ?t=) deja de lado "siguió donde quedó".
+  const seekFromOutside = useCallback(
+    (rel: number) => {
+      setResumed(null);
+      seek(rel);
+    },
+    [seek],
+  );
+
+  useImperativeHandle(ref, () => ({ seek: seekFromOutside, current: () => time, video: () => video.current, pop }), [seekFromOutside, time, pop]);
 
   // Arranque pedido por el embed: primero el segundo, después el play sin sonido.
   // Si el navegador no deja reproducir solo, queda el botón de play.
@@ -142,12 +168,30 @@ const RecPlayer = forwardRef<
     const v = video.current;
     if (!v || startedRef.current) return;
     startedRef.current = true;
+    setSpeed(readSpeed());
+    resumeKeyRef.current = resumeKey(src);
     if (startAt && startAt > 0) seek(startAt);
+    else if (!autoPlay) {
+      // Sin un segundo pedido (link con ?t=, embed que arranca solo): sigue donde quedó en este navegador.
+      const at = resumeAt(readResume(resumeKeyRef.current), visible);
+      if (at !== null) {
+        seek(at);
+        setResumed(at);
+      }
+    }
     if (autoPlay) {
       v.muted = true;
       v.play().catch(() => {});
     }
-  }, [startAt, autoPlay, seek]);
+  }, [startAt, autoPlay, seek, src, visible]);
+
+  /** Guarda por dónde va (o lo borra si terminó, o casi). */
+  const savePosition = useCallback(
+    (rel: number) => {
+      writeResume(resumeKeyRef.current, resumeAt(rel, visible));
+    },
+    [visible],
+  );
 
   // ---------- Seguimiento de la vista ----------
   const send = useCallback(
@@ -210,6 +254,31 @@ const RecPlayer = forwardRef<
     const onMeta = () => {
       if (Number.isFinite(v.duration) && v.duration > 0) setMediaDuration(v.duration);
       if (v.currentTime < trimStart) v.currentTime = trimStart;
+      if (v.playbackRate !== v.defaultPlaybackRate) v.playbackRate = v.defaultPlaybackRate;
+      onProgress();
+    };
+    const onProgress = () => {
+      const next = bufferedFractions(rangesOf(v.buffered), trimStart, visible);
+      setBuffered((prev) => (prev.length === next.length && prev.every((r, i) => r[0] === next[i][0] && r[1] === next[i][1]) ? prev : next));
+    };
+    // El aviso de carga sale si la espera pasa de 250 ms: un adelanto que ya bajó no hace parpadear nada.
+    const waitStart = () => {
+      if (loadingTimer.current !== null) return;
+      loadingTimer.current = window.setTimeout(() => {
+        loadingTimer.current = null;
+        setLoading(true);
+      }, 250);
+    };
+    const waitEnd = () => {
+      if (loadingTimer.current !== null) window.clearTimeout(loadingTimer.current);
+      loadingTimer.current = null;
+      setLoading(false);
+    };
+    const onSeeking = () => {
+      if (v.readyState < 3) waitStart();
+    };
+    const onWaiting = () => {
+      if (!v.paused) waitStart();
     };
     const onTimeUpdate = () => {
       const s = track.current;
@@ -251,6 +320,12 @@ const RecPlayer = forwardRef<
       s.position = Math.max(s.position, rel);
       setTime(rel);
       onTime?.(rel);
+      onProgress();
+      // Cada 2 s mientras corre: si se cierra la pestaña, sigue de acá.
+      if (!v.paused && Math.abs(rel - lastSaved.current) >= 2) {
+        lastSaved.current = rel;
+        savePosition(rel);
+      }
     };
     const onPlay = () => {
       setPlaying(true);
@@ -260,16 +335,24 @@ const RecPlayer = forwardRef<
     };
     const onPause = () => {
       setPlaying(false);
+      waitEnd();
+      if (!v.ended && !(end && v.currentTime >= end - 0.1)) savePosition(Math.max(0, v.currentTime - trimStart));
       send();
     };
     const onEnded = () => {
       setPlaying(false);
       setEnded(true);
+      waitEnd();
+      writeResume(resumeKeyRef.current, null);
       track.current.position = visible;
       send();
     };
     const onSeeked = () => {
       track.current.last = Math.max(0, v.currentTime - trimStart);
+      if (v.readyState >= 3 || v.paused) waitEnd();
+    };
+    const onHide = () => {
+      if (!v.paused) savePosition(Math.max(0, v.currentTime - trimStart));
     };
     v.addEventListener('loadedmetadata', onMeta);
     v.addEventListener('durationchange', onMeta);
@@ -278,7 +361,24 @@ const RecPlayer = forwardRef<
     v.addEventListener('pause', onPause);
     v.addEventListener('ended', onEnded);
     v.addEventListener('seeked', onSeeked);
+    v.addEventListener('progress', onProgress);
+    v.addEventListener('loadeddata', onProgress);
+    v.addEventListener('waiting', onWaiting);
+    v.addEventListener('seeking', onSeeking);
+    v.addEventListener('playing', waitEnd);
+    v.addEventListener('canplay', waitEnd);
+    v.addEventListener('error', waitEnd);
+    window.addEventListener('pagehide', onHide);
+    onProgress();
     return () => {
+      v.removeEventListener('progress', onProgress);
+      v.removeEventListener('loadeddata', onProgress);
+      v.removeEventListener('waiting', onWaiting);
+      v.removeEventListener('seeking', onSeeking);
+      v.removeEventListener('playing', waitEnd);
+      v.removeEventListener('canplay', waitEnd);
+      v.removeEventListener('error', waitEnd);
+      window.removeEventListener('pagehide', onHide);
       v.removeEventListener('loadedmetadata', onMeta);
       v.removeEventListener('durationchange', onMeta);
       v.removeEventListener('timeupdate', onTimeUpdate);
@@ -287,11 +387,46 @@ const RecPlayer = forwardRef<
       v.removeEventListener('ended', onEnded);
       v.removeEventListener('seeked', onSeeked);
     };
-  }, [trimStart, end, visible, onTime, openView, send, pop]);
+  }, [trimStart, end, visible, onTime, openView, send, pop, savePosition]);
+
+  useEffect(
+    () => () => {
+      if (loadingTimer.current !== null) window.clearTimeout(loadingTimer.current);
+    },
+    [],
+  );
+
+  // El aviso de "siguió donde quedó" se va solo después de unos segundos de reproducción.
+  useEffect(() => {
+    if (resumed === null || !playing) return;
+    const id = window.setTimeout(() => setResumed(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [resumed, playing]);
+
+  // El menú de velocidad se cierra con un clic o toque afuera.
+  useEffect(() => {
+    if (!speedOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Node | null;
+      if (el && (speedMenu.current?.contains(el) || speedBtn.current?.contains(el))) return;
+      setSpeedOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [speedOpen]);
 
   useEffect(() => {
-    if (video.current) video.current.playbackRate = speed;
+    const v = video.current;
+    if (!v) return;
+    // También la de base: al cambiar de archivo (el MP4 de reproducción) el navegador vuelve a ella.
+    v.defaultPlaybackRate = speed;
+    v.playbackRate = speed;
   }, [speed]);
+
+  function chooseSpeed(s: number) {
+    setSpeed(s);
+    writeSpeed(s);
+  }
 
   useEffect(() => {
     const v = video.current;
@@ -385,9 +520,11 @@ const RecPlayer = forwardRef<
     else void el.requestFullscreen?.().catch(() => undefined);
   }
 
-  function onKey(e: ReactKeyboardEvent<HTMLDivElement>) {
-    const target = e.target as HTMLElement;
-    if (target.closest('input, select, textarea, [role="menu"]')) return;
+  /** Atajo de teclado; true si lo usó. */
+  function handleKey(e: { key: string; target: EventTarget | null; metaKey: boolean; ctrlKey: boolean; altKey: boolean }): boolean {
+    const target = e.target as HTMLElement | null;
+    if (e.metaKey || e.ctrlKey || e.altKey) return false;
+    if (target?.closest?.('input, select, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]')) return false;
     const k = e.key.toLowerCase();
     const map: Record<string, () => void> = {
       ' ': toggle,
@@ -396,16 +533,43 @@ const RecPlayer = forwardRef<
       arrowright: () => seek(time + 5),
       j: () => seek(time - 10),
       l: () => seek(time + 10),
+      home: () => seek(0),
+      end: () => seek(visible),
+      '>': () => chooseSpeed(stepSpeed(speed, 1)),
+      '<': () => chooseSpeed(stepSpeed(speed, -1)),
       m: () => setMuted((m) => !m),
       c: () => captionsSrc && setCaptions((c) => !c),
       f: fullscreen,
     };
-    if (target.tagName === 'BUTTON' && (k === ' ' || k === 'enter')) return;
-    const fn = map[k];
-    if (!fn) return;
-    e.preventDefault();
+    if (target?.tagName === 'BUTTON' && (k === ' ' || k === 'enter')) return false;
+    const fn = /^[0-9]$/.test(k) ? () => seek((Number(k) / 10) * visible) : map[k];
+    if (!fn) return false;
     fn();
+    return true;
   }
+
+  function onKey(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (handleKey(e)) e.preventDefault();
+  }
+
+  // Sin foco en ningún lado (recién abierta la página, o después de un clic en el fondo), las
+  // teclas van al reproductor, como en Loom. Con el foco en otro control, no.
+  const keyRef = useRef(handleKey);
+  keyRef.current = handleKey;
+  useEffect(() => {
+    const onDocKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return;
+      // Con un diálogo abierto (compartir, mover), las teclas son de él.
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      // Inicio y Fin siguen moviendo la página: al video solo van con el foco en el reproductor.
+      if (e.key === 'Home' || e.key === 'End') return;
+      if (keyRef.current(e)) e.preventDefault();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, []);
 
   const chapterIdx = chapterAt(chapters, time);
   // En orden de tiempo: así las flechas van de una marca a la siguiente.
@@ -432,7 +596,7 @@ const RecPlayer = forwardRef<
           className="rec-player-video"
           src={src}
           poster={poster ?? undefined}
-          preload="metadata"
+          preload="auto"
           playsInline
           muted={muted}
           onClick={toggle}
@@ -511,7 +675,27 @@ const RecPlayer = forwardRef<
             ))}
           </div>
         )}
-        {!playing && (
+        <span className={`rec-player-loading${loading ? ' on' : ''}`} role="status" aria-live="polite" data-testid="rec-loading">
+          {loading && <span className="sr-only">{t('loading')}</span>}
+        </span>
+        {resumed !== null && (
+          <div className="rec-player-resume" data-testid="rec-resume">
+            <span>{t('resumed', { time: fmtClock(resumed) })}</span>
+            <button
+              type="button"
+              className="rec-player-resume-btn"
+              onClick={() => {
+                seek(0);
+                setResumed(null);
+                writeResume(resumeKeyRef.current, null);
+              }}
+              data-testid="rec-resume-restart"
+            >
+              {t('startOver')}
+            </button>
+          </div>
+        )}
+        {!playing && !loading && (
           <button type="button" className="rec-player-big" onClick={toggle} aria-label={t('play')}>
             <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 5v14l11-7z" fill="currentColor" />
@@ -557,24 +741,30 @@ const RecPlayer = forwardRef<
           onPointerCancel={() => setScrub(null)}
           data-testid="rec-timeline"
         >
+          <div className="rec-rail" aria-hidden="true">
+            {buffered.map(([a, b]) => (
+              <span key={`${a}-${b}`} className="rec-rail-buffered" style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%` }} data-testid="rec-buffered" />
+            ))}
+            <span className="rec-rail-played" style={{ width: `${(Math.min(time, visible) / visible) * 100}%` }} />
+            {scrub && <span className="rec-rail-hover" style={{ width: `${(Math.min(scrub.t, visible) / visible) * 100}%` }} />}
+          </div>
           <input
             type="range"
             className="rec-timeline-range"
             min={0}
             max={Math.max(0.1, visible)}
-            step={1}
+            step="any"
             value={Math.min(time, visible)}
             onChange={(e) => seek(Number(e.target.value))}
             onKeyDown={(e) => {
-              // Flechas: 1 s; con Shift, 5 s.
-              if (!e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+              // Flechas: 1 s; con Shift, 5 s (el paso es libre para que la barra avance suave, así que lo fija esto).
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
               e.stopPropagation();
-              seek(time + (e.key === 'ArrowRight' ? 5 : -5));
+              seek(time + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 5 : 1));
             }}
             aria-label={t('seek')}
             aria-valuetext={`${fmtClock(time)} / ${fmtClock(visible)}`}
-            style={{ ['--pct' as string]: `${(Math.min(time, visible) / visible) * 100}%` }}
           />
           {chapters.slice(1).map((c) => (
             <span key={`c${c.start}`} className="rec-tick" style={{ left: `${((c.start - trimStart) / visible) * 100}%` }} aria-hidden="true" />
@@ -609,6 +799,7 @@ const RecPlayer = forwardRef<
         {chapterIdx >= 0 && !compact && <span className="rec-player-chapter">{chapters[chapterIdx].title}</span>}
         <div className="rec-speed">
           <button
+            ref={speedBtn}
             type="button"
             className="btn btn-ghost btn-sm rec-player-btn data"
             aria-haspopup="menu"
@@ -621,16 +812,19 @@ const RecPlayer = forwardRef<
           </button>
           {speedOpen && (
             <div
+              ref={speedMenu}
               className="rec-menu"
               role="menu"
+              aria-label={t('speedMenu')}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
                   e.stopPropagation();
                   setSpeedOpen(false);
+                  speedBtn.current?.focus();
                 }
               }}
             >
-              {SPEEDS.map((s) => (
+              {REC_SPEEDS.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -639,8 +833,9 @@ const RecPlayer = forwardRef<
                   className="rec-menu-item"
                   autoFocus={speed === s}
                   onClick={() => {
-                    setSpeed(s);
+                    chooseSpeed(s);
                     setSpeedOpen(false);
+                    speedBtn.current?.focus();
                   }}
                 >
                   {s}x

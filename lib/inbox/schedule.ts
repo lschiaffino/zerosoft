@@ -53,13 +53,20 @@ export interface CleanPart {
 export const MIN_VOICE_SECONDS = 1;
 
 /**
- * ¿La URL es un archivo subido para Inbox? Solo las que guarda
- * /api/inbox/upload: la carpeta local privada o Vercel Blob bajo inbox/.
- * Nada de URLs arbitrarias (el servidor las baja para mandarlas).
+ * ¿La URL es un archivo subido para Inbox? Solo los de /api/files (lo que
+ * guardan las subidas de ahora, con dueño: al leerlo o borrarlo se chequea que
+ * sea de la persona). Nada de URLs arbitrarias.
  */
 export function isInboxMediaUrl(url: string): boolean {
-  // /api/files/…: lo de ahora (al leerlo se chequea que sea de la persona).
-  if (isFileUrlPath(url)) return true;
+  return isFileUrlPath(url);
+}
+
+/**
+ * Un archivo de Inbox de una versión anterior (carpeta local /uploads/inbox o
+ * Vercel Blob público bajo inbox/): se lee o se borra solo si la migración lo
+ * registró como de esa persona; si no, lo que lo usa falla con "volvé a adjuntarlo".
+ */
+export function isLegacyInboxMediaUrl(url: string): boolean {
   if (/^\/uploads\/inbox\/[A-Za-z0-9._-]{1,200}$/.test(url)) return true;
   try {
     const u = new URL(url);
@@ -273,26 +280,24 @@ export async function scheduleNextPart(row: ScheduledRow, now: Date): Promise<Sc
 export const BLOCKED_SQL =
   "(s.batch_id <> '' AND EXISTS (SELECT 1 FROM inbox_scheduled p WHERE p.batch_id = s.batch_id AND p.owner_id = s.owner_id AND p.seq < s.seq AND p.status NOT IN ('sent','cancelled')))";
 
-/** Bytes de un archivo subido para Inbox (storage privado, o local o Blob de antes). `owner`: la persona dueña del Inbox. */
+/**
+ * Bytes de un archivo subido para Inbox: solo uno de /api/files que sea de `owner` (la persona dueña del Inbox) y de
+ * la carpeta de Inbox. Uno de antes (/uploads, Blob público), sin registro de dueño, no se lee: media_reattach.
+ */
 export async function readInboxMedia(url: string, owner: string): Promise<Buffer> {
+  if (isLegacyInboxMediaUrl(url)) {
+    // Uno de antes que la migración registró como de esta persona (y de Inbox): se lee por su fila. Si no, volver a adjuntar.
+    const { ownedLegacyRow, readFileBytes } = await import('../files/store');
+    const row = await ownedLegacyRow(url, { userId: owner });
+    if (row && row.folder === 'inbox' && row.size > MAX_SCHEDULED_MEDIA) throw new InboxError('too_large', 413);
+    const data = row && row.folder === 'inbox' ? await readFileBytes(row, MAX_SCHEDULED_MEDIA) : null;
+    if (!data) throw new InboxError('media_reattach', 410);
+    return data;
+  }
   if (!isInboxMediaUrl(url)) throw new InboxError('media_unavailable', 410);
-  if (isFileUrlPath(url)) {
-    if (!(await ownedInboxFile(url, owner))) throw new InboxError('media_unavailable', 410);
-    const { readUploadBytes } = await import('../uploads');
-    const data = await readUploadBytes(url, { userId: owner }, MAX_SCHEDULED_MEDIA);
-    if (!data) throw new InboxError('media_unavailable', 410);
-    return data;
-  }
-  if (url.startsWith('/uploads/')) {
-    const file = localUploadPath(url, 'inbox');
-    const data = file ? await readFile(file).catch(() => null) : null;
-    if (!data) throw new InboxError('media_unavailable', 410);
-    return data;
-  }
-  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
-  if (!res?.ok) throw new InboxError('media_unavailable', 410);
-  if (Number(res.headers.get('content-length') ?? 0) > MAX_SCHEDULED_MEDIA) throw new InboxError('too_large', 413);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MAX_SCHEDULED_MEDIA) throw new InboxError('too_large', 413);
-  return buf;
+  if (!(await ownedInboxFile(url, owner))) throw new InboxError('media_unavailable', 410);
+  const { readUploadBytes } = await import('../uploads');
+  const data = await readUploadBytes(url, { userId: owner }, MAX_SCHEDULED_MEDIA);
+  if (!data) throw new InboxError('media_unavailable', 410);
+  return data;
 }

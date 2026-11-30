@@ -948,6 +948,10 @@ function Editor({
   };
 
   const [copied, setCopied] = useState(false);
+  // El origen se lee después de montar: en el render del servidor no hay window y la URL quedaría relativa.
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
+  const apiRunUrl = origin ? `${origin}/api/v1/flows/${flow.id}/runs` : '';
   async function copyHook(url: string) {
     try {
       await navigator.clipboard.writeText(url);
@@ -1376,6 +1380,33 @@ function Editor({
                       <span>{t('editor.autoReplay')}</span>
                     </label>
                     <p className="ui-help">{t('editor.autoReplayHint')}</p>
+                  </div>
+                  <div className="ui-field" data-testid="flow-api-run">
+                    <p className="label">{t('editor.apiRun')}</p>
+                    <div className="ui-input-group">
+                      <input
+                        className="input data"
+                        readOnly
+                        value={apiRunUrl}
+                        placeholder={`/api/v1/flows/${flow.id}/runs`}
+                        aria-label={t('editor.apiRun')}
+                        data-testid="flow-api-run-url"
+                        onFocus={(e) => e.target.select()}
+                      />
+                      <button type="button" className="btn btn-secondary" disabled={!apiRunUrl} onClick={() => void copyHook(apiRunUrl)}>
+                        {copied ? t('editor.copied') : t('editor.copy')}
+                      </button>
+                    </div>
+                    <p className="ui-help">
+                      {t.rich('editor.apiRunHint', {
+                        docs: (chunks) => (
+                          <Link className="flow-link" href="/docs#section-flows">
+                            {chunks}
+                          </Link>
+                        ),
+                      })}
+                    </p>
+                    {!flow.enabled && <p className="ui-help">{t('editor.apiRunOff')}</p>}
                   </div>
                   {folders.length > 0 && (
                     <div className="ui-field">

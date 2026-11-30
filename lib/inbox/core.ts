@@ -78,6 +78,8 @@ export interface AccountRow {
   archive_sync_error?: string;
   /** WhatsApp: cuándo se empezó a vincular por última vez (el QR). NULL en las cuentas vinculadas antes de guardarlo. */
   linked_at?: string | null;
+  /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
+  signature?: string;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -114,7 +116,17 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
+    ...(r.kind === 'gmail' ? { signature: r.signature ?? '' } : {}),
   };
+}
+
+/** Gmail: guarda la firma de la cuenta (de la persona; otra cuenta es 404). */
+export async function setAccountSignature(owner: string, id: string, raw: unknown): Promise<AccountRow> {
+  const account = await getAccount(owner, id);
+  if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
+  const { cleanSignature } = await import('./email-format');
+  await getDb().prepare('UPDATE inbox_accounts SET signature = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(cleanSignature(raw), nowIso(), id, owner);
+  return getAccount(owner, id);
 }
 
 export async function listAccounts(owner: string): Promise<AccountRow[]> {
@@ -601,6 +613,12 @@ const SORT_KEY = inboxSortKey('t');
 
 /** Tope de fijados que entran en la primera página (son pocos: se fijan a mano). */
 const MAX_PINNED = 200;
+/**
+ * Un hilo con una invitación de calendario: algún mensaje guarda un adjunto .ics o text/calendar (lib/gmail.ts lista
+ * también la invitación puesta en el cuerpo). Se mira el JSON de meta como texto: los adjuntos son lo único con
+ * "type" y nombre de archivo ahí.
+ */
+export const CALENDAR_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages cm WHERE cm.thread_id = t.id AND cm.meta IS NOT NULL AND (cm.meta LIKE '%"type":"text/calendar%' OR cm.meta LIKE '%"type":"application/ics%' OR lower(cm.meta) LIKE '%.ics"%'))`;
 
 interface ListCursor {
   k: string;
@@ -754,6 +772,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       // División VIP (como el split de Superhuman): los chats 1:1 y correos de las personas VIP, en cualquier cuenta.
       case 'vip':
         where.push(active, `t.kind <> 'group'`, `t.handle <> ''`, 'EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle))');
+        args.push(nowS);
+        break;
+      // División Calendario (como la de Superhuman): los correos con una invitación (un adjunto .ics o text/calendar).
+      case 'calendar':
+        where.push(active, "t.channel = 'gmail'", CALENDAR_THREAD_SQL);
         args.push(nowS);
         break;
       case 'snoozed':
@@ -1104,6 +1127,10 @@ interface MessageRow {
 
 /** Meta para el navegador: la imagen grande del link va por la ruta del mensaje, sin la clave ni los bytes. */
 function publicMeta(meta: WaMessageMeta | null, id: string): WaMessageMeta | null {
+  // Adjuntos de un correo: a la pantalla, sin la parte del mensaje de Gmail (eso queda en el servidor).
+  if (Array.isArray(meta?.attachments)) {
+    meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0 })) };
+  }
   if (!meta?.link) return meta;
   return { ...meta, link: publicLink(meta.link, `/api/inbox/media/${id}?link=1`) };
 }

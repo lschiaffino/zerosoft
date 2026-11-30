@@ -8,6 +8,7 @@
 import type { MessageDto } from '@/lib/groups';
 import { withTimeout } from '@/lib/conditional-fetch';
 import { LINES_DRAFT_PREFIX, UNSENT_LINES_KEY, isOffline, isTempId, localPreviews, offlineOutbox, sendQueueFor, tempIdFor, unsentStore, uploadProgress, type Unsent, type UnsentMedia } from '@/lib/optimistic-send';
+import { dropOutboxFile, loadOutboxFile, storeOutboxFile } from '@/lib/offline-files';
 import { uploadWithProgress, type UploadedFile } from './wa/attachments';
 
 /** Con qué clientId se mandó un mensaje (provisorio o ya guardado: viene en meta.cid). */
@@ -143,11 +144,46 @@ function upload(clientId: string): Promise<UploadedFile> | null {
   const running = uploads.get(clientId);
   if (running) return running;
   const file = files.get(clientId);
-  if (!file) return null;
-  const up = uploadWithProgress(file, (p) => uploadProgress.set(clientId, p)).done;
+  let up: Promise<UploadedFile>;
+  if (file) up = uploadWithProgress(file, (p) => uploadProgress.set(clientId, p)).done;
+  else {
+    // Mandado sin red y la página se recargó: el archivo está guardado en el navegador (lib/offline-files.ts).
+    const entry = unsentLines.get(clientId);
+    if (!entry?.media?.stored) return null;
+    up = loadOutboxFile(clientId, entry.owner).then((f) => {
+      if (!f) throw new Error('offline_file_lost');
+      files.set(clientId, f);
+      return uploadWithProgress(f, (p) => uploadProgress.set(clientId, p)).done;
+    });
+  }
   uploads.set(clientId, up);
   up.catch(() => uploads.get(clientId) === up && uploads.delete(clientId));
   return up;
+}
+
+/** Ya no hace falta el archivo de un envío: ni en memoria ni guardado para la cola sin red. */
+function forgetFile(clientId: string, stored: boolean | undefined): void {
+  files.delete(clientId);
+  uploads.delete(clientId);
+  uploadProgress.clear(clientId);
+  if (stored) void dropOutboxFile(clientId);
+}
+
+/**
+ * Después de recargar, un archivo mandado sin red no tiene su copia local: se arma desde lo guardado en el navegador,
+ * para que la burbuja muestre la foto (o el audio) mientras espera. true si armó alguna (volver a pintar el chat).
+ */
+export async function restoreLinesPreviews(chatId: string): Promise<boolean> {
+  let any = false;
+  for (const u of unsentLines.list(chatId)) {
+    if (!u.media?.stored || u.media.url || localPreviews.get(u.clientId)) continue;
+    const f = files.get(u.clientId) ?? (await loadOutboxFile(u.clientId, u.owner));
+    if (!f || localPreviews.get(u.clientId) || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') continue;
+    files.set(u.clientId, f);
+    localPreviews.set(u.clientId, URL.createObjectURL(f), `lines:${chatId}`, u.media.kind);
+    any = true;
+  }
+  return any;
 }
 
 /**
@@ -170,18 +206,28 @@ export function sendLinesMedia(input: {
   /** Grupos: teléfonos mencionados en el pie ("@<teléfono>" en `body`). */
   mentions?: string[];
 }): string {
-  const entry = unsentLines.add({
-    chatId: input.chatId,
-    body: input.body,
-    replyToId: input.replyToId,
-    media: input.media,
-    ...(input.via ? { via: input.via } : {}),
-    ...(input.mentions?.length ? { mentions: input.mentions } : {}),
-  });
+  // Sin red el archivo queda en cola, como un texto: guardado en el navegador, sale solo y en orden al volver la red.
+  const offline = isOffline() && !input.media.url;
+  const entry = unsentLines.add(
+    {
+      chatId: input.chatId,
+      body: input.body,
+      replyToId: input.replyToId,
+      media: offline ? { ...input.media, stored: true } : input.media,
+      ...(input.via ? { via: input.via } : {}),
+      ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+    },
+    offline ? 'queued' : 'pending',
+  );
   const cid = entry.clientId;
   const preview = input.preview || (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(input.file) : '');
   if (preview) localPreviews.set(cid, preview, `lines:${input.chatId}`, input.media.kind);
   files.set(cid, input.file);
+  if (offline) {
+    // Si el navegador no lo puede guardar (sin espacio), sigue en cola en esta pestaña; recargar lo pierde.
+    void storeOutboxFile(cid, entry.owner, input.file, input.media.name).then((ok) => !ok && unsentLines.setMedia(cid, { stored: false }));
+    return cid;
+  }
   if (input.upload) {
     uploads.set(cid, input.upload);
     input.upload.catch(() => uploads.get(cid) === input.upload && uploads.delete(cid));
@@ -192,9 +238,7 @@ export function sendLinesMedia(input: {
 
 /** Se descarta un envío que no salió: su burbuja, su archivo y su copia local. */
 export function discardLinesSend(clientId: string): void {
-  files.delete(clientId);
-  uploads.delete(clientId);
-  uploadProgress.clear(clientId);
+  forgetFile(clientId, unsentLines.get(clientId)?.media?.stored);
   localPreviews.release(clientId);
   unsentLines.remove(clientId);
 }
@@ -209,7 +253,8 @@ export function discardLinesSend(clientId: string): void {
  */
 export function sendLinesText(clientId: string, fromQueue = false): Promise<void> {
   const current = unsentLines.get(clientId);
-  if (current && !current.media) {
+  // Un texto, o un archivo que se puede mandar después (ya subido, o guardado en el navegador).
+  if (current && (!current.media || current.media.url || current.media.stored)) {
     // Sin red, o con algo de este chat esperando la red: a la cola (sale solo y en orden cuando vuelva).
     const behind = !fromQueue && unsentLines.queued(current.chatId).some((x) => x.clientId !== clientId);
     if (isOffline() || behind) {
@@ -234,6 +279,8 @@ export function sendLinesText(clientId: string, fromQueue = false): Promise<void
       }
       if (!uploaded?.url) {
         uploadProgress.clear(clientId);
+        // Se cortó la red mientras se subía un archivo guardado: vuelve a la cola, sale cuando vuelva.
+        if (isOffline() && entry.media?.stored) return unsentLines.queue(clientId);
         unsentLines.fail(clientId, error);
         return;
       }
@@ -269,11 +316,9 @@ export function sendLinesText(clientId: string, fromQueue = false): Promise<void
       /* sin red */
     }
     // Se cortó la red mientras salía un texto: a la cola, con el mismo clientId (si había llegado, no se duplica).
-    if (!saved && error === 'network' && isOffline() && !entry.media) return unsentLines.queue(entry.clientId);
+    if (!saved && error === 'network' && isOffline() && (!entry.media || entry.media.stored || entry.media.url)) return unsentLines.queue(entry.clientId);
     if (saved) {
-      files.delete(clientId);
-      uploads.delete(clientId);
-      uploadProgress.clear(clientId);
+      forgetFile(clientId, entry.media?.stored);
       localPreviews.settle(clientId, saved.media?.url);
       unsentLines.saved(entry.clientId, saved);
     } else unsentLines.fail(entry.clientId, error);

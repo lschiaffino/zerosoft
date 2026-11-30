@@ -44,9 +44,9 @@ const parity: ProductParity = {
     row('gmail', 'channels', ['Gmail', 'Gmail', 'Gmail'], 'partial', {
       weight: 2,
       detail: [
-        'Google sign-in, threads from the last 60 days and changes every two minutes. Plain text, no attachments yet. Tested against a mocked Gmail API',
-        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Texto plano, todavía sin adjuntos. Probado contra la API de Gmail simulada',
-        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Texto simples, ainda sem anexos. Testado contra a API do Gmail simulada',
+        'Google sign-in, threads from the last 60 days and changes every two minutes. Received emails read as text (without their own formatting); replies and new emails go out formatted, with the account signature. Received attachments show in the email with type, name and size: download them, or open larger ones (over 4 MB) in Gmail. Replies and new emails carry attachments too (up to 10 files and 17 MB). Tested against a mocked Gmail API',
+        'Entrar con Google, hilos de los últimos 60 días y cambios cada dos minutos. Los correos recibidos se leen como texto (sin su formato); las respuestas y los correos nuevos salen con formato y con la firma de la cuenta. Los adjuntos recibidos se ven en el correo con su tipo, nombre y tamaño: se bajan, o los más grandes (de más de 4 MB) se abren en Gmail. Las respuestas y los correos nuevos también llevan adjuntos (hasta 10 archivos y 17 MB). Probado contra la API de Gmail simulada',
+        'Entrar com o Google, conversas dos últimos 60 dias e mudanças a cada dois minutos. Os e-mails recebidos são lidos como texto (sem a formatação deles); as respostas e os e-mails novos saem formatados, com a assinatura da conta. Os anexos recebidos aparecem no e-mail com tipo, nome e tamanho: dá para baixar, ou abrir no Gmail os maiores (acima de 4 MB). As respostas e os e-mails novos também levam anexos (até 10 arquivos e 17 MB). Testado contra a API do Gmail simulada',
       ],
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
@@ -82,12 +82,12 @@ const parity: ProductParity = {
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
       detail: ['F. If they reply in the meantime the reminder clears by itself', 'F. Si contesta antes, el recordatorio se borra solo', 'F. Se responderem antes, o lembrete some sozinho'],
     }),
-    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'partial', {
+    row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'have', {
       weight: 2,
       detail: [
-        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. No calendar split',
-        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Sin split de calendario',
-        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Sem split de calendário',
+        'Fixed views (to reply, waiting, unread, WhatsApp, email, groups, favorites, internal for your team) and your folders with rules by channel, kind and name. A VIP split: mark a person as VIP from the chat menu and the VIP tab lists their WhatsApp chats on any account and their emails. A Calendar split with a Gmail account: only the emails with a calendar invitation, with the .ics to download (also when it comes inside the message). No newsletter split',
+        'Vistas fijas (por responder, esperando, no leídos, WhatsApp, correo, grupos, favoritos, internos de tu equipo) y tus carpetas con reglas por canal, tipo y nombre. Un split VIP: marcás a una persona como VIP desde el menú del chat y la pestaña VIP lista sus chats de WhatsApp de cualquier cuenta y sus correos. Un split Calendario con una cuenta de Gmail: solo los correos con una invitación de calendario, con el .ics para bajar (también cuando viene dentro del mensaje). Sin split de newsletters',
+        'Visões fixas (para responder, aguardando, não lidos, WhatsApp, e-mail, grupos, favoritos, internos da sua equipe) e suas pastas com regras por canal, tipo e nome. Um split VIP: você marca uma pessoa como VIP pelo menu da conversa e a aba VIP lista as conversas de WhatsApp dela em qualquer conta e os e-mails dela. Um split Calendário com uma conta do Gmail: só os e-mails com um convite de calendário, com o .ics para baixar (também quando vem dentro da mensagem). Sem split de newsletters',
       ],
     }),
     row('folders', 'triage', ['Folders and subfolders', 'Carpetas y subcarpetas', 'Pastas e subpastas'], 'have', {
@@ -157,7 +157,13 @@ const parity: ProductParity = {
       ],
     }),
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
-    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'missing'),
+    row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
+      detail: [
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
+      ],
+    }),
 
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
@@ -340,11 +346,11 @@ const parity: ProductParity = {
         'Vários arquivos de uma vez, com legenda em cada um e prévia antes de enviar (dá para colar mais imagens na prévia; a mesma duas vezes entra uma vez); notas de voz pelo microfone. Arquivos e notas de voz aparecem na conversa assim que são enviados, com o relógio, e sobem em segundo plano. Mais de 4 MB precisa de Blob no servidor. Testado com o provedor falso',
       ],
     }),
-    row('offline-queue', 'whatsapp', ['Write without a connection: messages queue and send on their own', 'Escribir sin conexión: los mensajes quedan en cola y salen solos', 'Escrever sem conexão: as mensagens ficam na fila e saem sozinhas'], 'partial', {
+    row('offline-queue', 'whatsapp', ['Write without a connection: messages queue and send on their own', 'Escribir sin conexión: los mensajes quedan en cola y salen solos', 'Escrever sem conexão: as mensagens ficam na fila e saem sozinhas'], 'have', {
       detail: [
-        'Chats you opened open without a connection. A text written offline shows with the clock, survives a reload, can be deleted before it goes, and sends in order and once when the connection is back (also with two tabs open); if the server rejects it, it stays as not sent with retry. Files need a connection: they stay in the tray. Tested with the fake provider',
-        'Los chats que abriste se abren sin conexión. Un texto escrito sin red aparece con el reloj, sobrevive a recargar, se puede borrar antes de que salga y sale en orden y una sola vez al volver la conexión (también con dos pestañas abiertas); si el servidor lo rechaza, queda como no enviado con reintentar. Los archivos necesitan conexión: quedan en la bandeja. Probado con el proveedor falso',
-        'As conversas que você abriu abrem sem conexão. Um texto escrito sem conexão aparece com o relógio, sobrevive a recarregar, pode ser apagado antes de sair e sai em ordem e uma única vez quando a conexão volta (também com duas abas abertas); se o servidor recusar, fica como não enviado com tentar de novo. Arquivos precisam de conexão: ficam na bandeja. Testado com o provedor falso',
+        'Chats you opened open without a connection. A text, photo, video, document or voice note sent offline shows in the chat with the clock, survives a reload (files stay saved in this browser until they go out), can be deleted before it goes, and sends in order and once when the connection is back (also with two tabs open); if the server rejects it, it stays as not sent with retry. Tested with the fake provider',
+        'Los chats que abriste se abren sin conexión. Un texto, una foto, un video, un documento o una nota de voz mandados sin red aparecen en el chat con el reloj, sobreviven a recargar (los archivos quedan guardados en este navegador hasta que salen), se pueden borrar antes de que salgan y salen en orden y una sola vez al volver la conexión (también con dos pestañas abiertas); si el servidor lo rechaza, queda como no enviado con reintentar. Probado con el proveedor falso',
+        'As conversas que você abriu abrem sem conexão. Um texto, uma foto, um vídeo, um documento ou uma nota de voz enviados sem conexão aparecem na conversa com o relógio, sobrevivem a recarregar (os arquivos ficam salvos neste navegador até saírem), podem ser apagados antes de sair e saem em ordem e uma única vez quando a conexão volta (também com duas abas abertas); se o servidor recusar, fica como não enviado com tentar de novo. Testado com o provedor falso',
       ],
     }),
     row('wa-mentions', 'whatsapp', ['Mentions in groups', 'Menciones en grupos', 'Menções em grupos'], 'partial', {
@@ -441,11 +447,11 @@ const parity: ProductParity = {
         'Deslizar uma mensagem para a direita para responder, uma conversa para a direita para lida e fixar ou para a esquerda para arquivar e mais (também com o mouse), segurar para soltar numa pasta. No navegador, não é um app nativo',
       ],
     }),
-    row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'partial', {
+    row('wa-reactions-live', 'whatsapp', ['Reactions and typing arrive live', 'Reacciones y "escribiendo" en vivo', 'Reações e "digitando" ao vivo'], 'have', {
       detail: [
-        'Stored as they arrive from WhatsApp and shown on the next refresh (a few seconds). Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp. Typing depends on WhatsApp sending presence',
-        'Se guardan al llegar de WhatsApp y se ven en la próxima actualización (unos segundos). Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp. "Escribiendo" depende de que WhatsApp mande la presencia',
-        'São salvas quando chegam do WhatsApp e aparecem na próxima atualização (alguns segundos). Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp. "Digitando" depende de o WhatsApp enviar a presença',
+        "With the chat open, a reaction from WhatsApp shows on its message as soon as it arrives, without reloading (the live channel the chat list uses), and one removed on the phone goes away the same way. Clicking the reactions shows who reacted with what (photo, name, number) and removes your own, as in WhatsApp. Typing shows when WhatsApp sends the contact's presence, as on WhatsApp Web. The same in Lines. Tested with the fake provider",
+        'Con el chat abierto, una reacción de WhatsApp aparece en su mensaje apenas llega, sin recargar (por el canal en vivo que usa la lista de chats), y una que se saca desde el teléfono se va igual. Un clic en las reacciones muestra quién reaccionó y con qué (foto, nombre, número) y saca la propia, como en WhatsApp. "Escribiendo" aparece cuando WhatsApp manda la presencia del contacto, como en WhatsApp Web. Lo mismo en Lines. Probado con el proveedor falso',
+        'Com a conversa aberta, uma reação do WhatsApp aparece na mensagem assim que chega, sem recarregar (pelo canal ao vivo que a lista de conversas usa), e uma removida pelo celular some do mesmo jeito. Um clique nas reações mostra quem reagiu e com o quê (foto, nome, número) e remove a sua, como no WhatsApp. "Digitando" aparece quando o WhatsApp envia a presença do contato, como no WhatsApp Web. O mesmo no Lines. Testado com o provedor falso',
       ],
     }),
   ],

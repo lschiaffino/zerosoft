@@ -102,6 +102,12 @@ export function contactFilterFields(
     { key: 'website', label: t('contacts.form.website'), type: 'text', group },
     { key: 'city', label: t('contacts.form.city'), type: 'text', group },
     { key: 'country', label: t('contacts.form.country'), type: 'text', group },
+    { key: 'mobilePhone', label: t('contacts.form.mobilePhone'), type: 'text', group },
+    { key: 'streetAddress', label: t('contacts.form.streetAddress'), type: 'text', group },
+    { key: 'state', label: t('contacts.form.state'), type: 'text', group },
+    { key: 'postalCode', label: t('contacts.form.postalCode'), type: 'text', group },
+    { key: 'timeZone', label: t('contacts.form.timeZone'), type: 'text', group },
+    { key: 'linkedinUrl', label: t('contacts.form.linkedinUrl'), type: 'text', group },
     ...opts.scores.map(
       (s): AdvFilterField =>
         s.tiers ? { key: s.key, label: s.label, type: 'select', group, options: s.tiers, ops: ['is', 'isnot'] } : { key: s.key, label: s.label, type: 'number', group, ops: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'] },

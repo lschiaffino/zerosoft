@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { LABEL_ENTITIES, LABEL_PROPERTIES, MAX_PROPERTY_LABEL, type LabelEntity, type PropertyLabel } from '@/lib/crm-property-labels-shared';
@@ -24,7 +25,8 @@ export function PropertyLabelsPanel({
 }) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [labels, setLabels] = useState(initial);
+  // Otro admin cambia un nombre: la página se recarga sola (en vivo) y el campo toma el nuevo.
+  const [labels, setLabels] = useSyncedState(initial);
   // La fila que se está guardando: las demás siguen editables (Tab a la siguiente no pierde el foco).
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

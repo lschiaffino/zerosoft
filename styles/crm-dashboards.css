@@ -522,8 +522,8 @@ dialog.ui-drawer.cdb-library { width: min(560px, 100vw); }
 .cdb-email-when { font-size: 0.875rem; font-weight: 600; }
 .cdb-email-warn { color: var(--bad-ink); }
 .cdb-email-acts { display: flex; gap: 6px; flex-shrink: 0; }
-/* El que se está cambiando: una marca a la izquierda, sin mover el texto. */
-.cdb-email-row[aria-current='true'] { box-shadow: inset 2px 0 0 var(--accent); padding-left: 10px; }
+/* El que se está cambiando: el gris neutro de lo elegido, con aire a los lados. */
+.cdb-email-row[aria-current='true'] { background: var(--ui-selected); padding-left: 10px; padding-right: 10px; }
 .cdb-email-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
 .cdb-email-head > h3 { margin: 0; }
 @media (max-width: 480px) {

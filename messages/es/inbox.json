@@ -12,6 +12,7 @@
     "groups": "Grupos",
     "favorites": "Favoritos",
     "vip": "VIP",
+    "calendar": "Calendario",
     "internal": "Internos",
     "pinned": "Fijados",
     "snoozed": "Pospuestos",
@@ -21,7 +22,7 @@
     "nofolder": "Sin carpeta",
     "removed": "Sacados de Inbox"
   },
-  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP" },
+  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendario" },
   "when": {
     "title": { "snooze": "Posponer hasta", "followUp": "Recordame si no contesta", "sendLater": "Enviar más tarde" },
     "followUpHelp": "Si para esa hora no te escribió, el chat vuelve arriba de la bandeja.",
@@ -31,6 +32,8 @@
     "cancel": "Cancelar"
   },
   "composer": {
+    "formatting": "Formato",
+    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" },
     "snippets": "Snippets",
     "label": "Mensaje",
     "labelEmail": "Respuesta",
@@ -44,7 +47,12 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘J ayudame a escribir · ; snippets · / comandos"
+    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "attach": "Adjuntar archivos",
+    "attachments": "Archivos para mandar",
+    "attachmentUploading": "Subiendo…",
+    "attachmentFailed": "No se subió",
+    "attachmentRemove": "Sacar {name}"
   },
   "message": {
     "media": { "image": "Foto", "video": "Video", "audio": "Nota de voz", "document": "Documento", "sticker": "Sticker" },
@@ -57,7 +65,11 @@
     "older": "Ver mensajes anteriores",
     "empty": "Todavía no hay mensajes. Saludá.",
     "today": "Hoy",
-    "yesterday": "Ayer"
+    "yesterday": "Ayer",
+    "attachments": "Adjuntos",
+    "attachmentDownload": "Bajar {name}, {size}",
+    "attachmentOpen": "Abrir {name} en Gmail, {size}",
+    "attachmentInGmail": "{size} · abrir en Gmail"
   },
   "actions": {
     "back": "Volver a la lista",
@@ -142,7 +154,7 @@
     "not_connected": "La cuenta no está conectada. Vinculala de nuevo en Ajustes de Inbox.",
     "send_failed": "El mensaje no salió. Probá de nuevo.",
     "interrupted": "El envío se cortó. Fijate si salió antes de reintentar.",
-    "offline_files": "Los archivos necesitan conexión. Quedan acá y los podés mandar cuando vuelva la red. Los textos quedan en cola y salen solos.",
+    "offline_file_lost": "Este archivo se mandó sin conexión y ya no está guardado en este navegador. Quitalo y mandalo de nuevo.",
     "whatsapp_unavailable": "La vinculación de WhatsApp no está configurada en este servidor.",
     "whatsapp_unreachable": "El servidor de WhatsApp no respondió. Probá en un minuto.",
     "whatsapp_error": "WhatsApp no aceptó la vinculación. Probá de nuevo.",
@@ -156,6 +168,9 @@
     "date_in_past": "Elegí una hora en el futuro.",
     "too_long": "El mensaje es demasiado largo.",
     "too_many": "Llegaste al límite. Borrá uno primero.",
+    "attachments_too_large": "Los archivos suman más de 17 MB, lo máximo que lleva un correo. Mandá menos o más livianos.",
+    "attachments_too_many": "Un correo lleva hasta 10 archivos. Los demás quedaron afuera.",
+    "attachment_gone": "Un archivo ya no está disponible. Adjuntalo de nuevo.",
     "too_large": "El archivo es demasiado grande para un paso.",
     "ai_disabled": "La IA está apagada en este workspace.",
     "quota_exceeded": "Usaste el cupo de IA de este mes.",
@@ -172,6 +187,7 @@
     "storage_unavailable": "No hay dónde guardar archivos en este servidor.",
     "upload_failed": "No se pudo subir el archivo. Probá de nuevo.",
     "invalid_file": "Ese archivo no es una exportación de inbox-zero.",
+    "media_reattach": "Este archivo se adjuntó con una versión anterior y no se puede mandar. Adjuntalo de nuevo.",
     "media_unavailable": "Este archivo ya no está disponible en WhatsApp.",
     "group_failed": "WhatsApp no pudo crear el grupo. Probá de nuevo en un rato.",
     "history_rate_limited": "Ya pediste los mensajes de este chat hace un momento. Probá de nuevo en un minuto.",
@@ -198,6 +214,7 @@
       "groups": "No hay grupos acá",
       "favorites": "Todavía no hay favoritos. Agregá un chat desde su menú o con clic derecho.",
       "vip": "Todavía no hay chats VIP. Marcá a una persona como VIP desde el menú del chat: sus chats de WhatsApp y sus correos aparecen acá.",
+      "calendar": "No hay invitaciones. Los correos con una invitación de calendario aparecen acá.",
       "internal": "No hay chats con contactos internos. Son las personas del equipo y los números o correos de la empresa que marcan los admins del workspace en Ajustes.",
       "pinned": "No hay nada fijado. Apretá P en un chat para fijarlo.",
       "snoozed": "No hay nada pospuesto. Apretá H en un chat para posponerlo.",
@@ -426,6 +443,12 @@
       "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo."
     },
     "gmail": {
+      "signature": "Firma",
+      "signaturePlaceholder": "Ana Pérez\nVentas, Empresa de Ejemplo",
+      "signatureHelp": "Se agrega al final de cada respuesta y correo nuevo de esta cuenta. Andan **negrita**, *cursiva* y [texto](https://link).",
+      "signatureSave": "Guardar firma",
+      "signatureSaving": "Guardando…",
+      "signatureSaved": "Firma guardada",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",

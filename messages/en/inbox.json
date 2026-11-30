@@ -12,6 +12,7 @@
     "groups": "Groups",
     "favorites": "Favorites",
     "vip": "VIP",
+    "calendar": "Calendar",
     "internal": "Internal",
     "pinned": "Pinned",
     "snoozed": "Snoozed",
@@ -21,7 +22,7 @@
     "nofolder": "No folder",
     "removed": "Removed from Inbox"
   },
-  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP" },
+  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar" },
   "when": {
     "title": { "snooze": "Snooze until", "followUp": "Remind me if there is no reply", "sendLater": "Send later" },
     "followUpHelp": "If they have not written back by then, the chat comes back to the top of your inbox.",
@@ -31,6 +32,8 @@
     "cancel": "Cancel"
   },
   "composer": {
+    "formatting": "Formatting",
+    "format": { "bold": "Bold", "italic": "Italic", "link": "Link", "list": "List", "boldHint": "Bold (⌘B)", "italicHint": "Italic (⌘I)", "linkHint": "Link: the selected text points to the address you type", "listHint": "List: each selected line becomes an item" },
     "snippets": "Snippets",
     "label": "Message",
     "labelEmail": "Reply",
@@ -44,7 +47,12 @@
     "sending": "Sending…",
     "send": "Send",
     "hint": "Enter sends · Shift+Enter new line · ⌘J help me write · ; snippets · / commands",
-    "hintEmail": "⌘Enter sends · ⌘J help me write · ; snippets · / commands"
+    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘J help me write · ; snippets · / commands",
+    "attach": "Attach files",
+    "attachments": "Files to send",
+    "attachmentUploading": "Uploading…",
+    "attachmentFailed": "Did not upload",
+    "attachmentRemove": "Remove {name}"
   },
   "message": {
     "media": { "image": "Photo", "video": "Video", "audio": "Voice note", "document": "Document", "sticker": "Sticker" },
@@ -57,7 +65,11 @@
     "older": "Load earlier messages",
     "empty": "No messages yet. Say hello.",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "attachments": "Attachments",
+    "attachmentDownload": "Download {name}, {size}",
+    "attachmentOpen": "Open {name} in Gmail, {size}",
+    "attachmentInGmail": "{size} · open in Gmail"
   },
   "actions": {
     "back": "Back to the list",
@@ -142,7 +154,7 @@
     "not_connected": "The account is not connected. Link it again in Inbox settings.",
     "send_failed": "The message did not go out. Try again.",
     "interrupted": "Sending was interrupted. Check whether it went out before trying again.",
-    "offline_files": "Files need a connection. They stay here and you can send them when you are back online. Text messages are queued and go out on their own.",
+    "offline_file_lost": "This file was sent without a connection and is no longer saved in this browser. Remove it and send it again.",
     "whatsapp_unavailable": "WhatsApp linking is not set up on this server.",
     "whatsapp_unreachable": "The WhatsApp server did not respond. Try again in a minute.",
     "whatsapp_error": "WhatsApp did not accept the link. Try again.",
@@ -156,6 +168,9 @@
     "date_in_past": "Pick a time in the future.",
     "too_long": "The message is too long.",
     "too_many": "You reached the limit. Delete one first.",
+    "attachments_too_large": "The files add up to more than 17 MB, the most an email can carry. Send fewer or smaller files.",
+    "attachments_too_many": "An email takes up to 10 files. The rest were left out.",
+    "attachment_gone": "A file is no longer available. Attach it again.",
     "too_large": "The file is too large for one step.",
     "ai_disabled": "AI is off in this workspace.",
     "quota_exceeded": "You used this month's AI allowance.",
@@ -172,6 +187,7 @@
     "storage_unavailable": "This server has nowhere to store files.",
     "upload_failed": "The file could not be uploaded. Try again.",
     "invalid_file": "That file is not an inbox-zero export.",
+    "media_reattach": "This file was attached with an older version and can't be sent. Attach it again.",
     "media_unavailable": "This file is no longer available on WhatsApp.",
     "group_failed": "WhatsApp could not create the group. Try again in a moment.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
@@ -198,6 +214,7 @@
       "groups": "No groups here",
       "favorites": "No favorites yet. Add a chat from its menu or with a right click.",
       "vip": "No VIP chats yet. Mark a person as VIP from the chat menu: their WhatsApp chats and emails show up here.",
+      "calendar": "No invitations. Emails with a calendar invite show up here.",
       "internal": "No chats with internal contacts. They are teammates and company numbers or addresses your workspace admins mark in Settings.",
       "pinned": "Nothing pinned. Press P on a chat to pin it.",
       "snoozed": "Nothing snoozed. Press H on a chat to snooze it.",
@@ -426,6 +443,12 @@
       "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it."
     },
     "gmail": {
+      "signature": "Signature",
+      "signaturePlaceholder": "Ana Pérez\nSales, Example Co.",
+      "signatureHelp": "Added at the end of every reply and new email from this account. **bold**, *italic* and [text](https://link) work.",
+      "signatureSave": "Save signature",
+      "signatureSaving": "Saving…",
+      "signatureSaved": "Signature saved",
       "intro": "Connect Gmail with Google. Archive also archives in Gmail, and read state stays in sync.",
       "synced": "Synced {when}",
       "syncPending": "First sync in progress",

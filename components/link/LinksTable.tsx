@@ -336,7 +336,7 @@ export default function LinksTable({
                 {t('table.created')}
               </th>
               <th scope="col">{t('table.status')}</th>
-              <th scope="col">
+              <th scope="col" className="lk-col-actions">
                 <span className="sr-only">{t('table.actions')}</span>
               </th>
             </tr>
@@ -455,6 +455,7 @@ export default function LinksTable({
                             <button
                               type="button"
                               className="btn btn-sm btn-ghost btn-icon btn-danger"
+                              data-testid="link-row-delete"
                               onClick={() => setConfirmingId(row.id)}
                               title={t('common.delete')}
                               aria-label={`${t('common.delete')}: ${shortText}`}

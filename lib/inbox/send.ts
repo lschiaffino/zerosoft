@@ -6,7 +6,7 @@ import { getDb } from '../db';
 import { ProviderError } from '../groups-provider';
 import { deleteOwnedUploads } from '../uploads';
 import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
-import { pushGmailLabels, sendGmailReply } from './gmail';
+import { pushGmailLabels, sendGmailReply, type EmailUpload } from './gmail';
 import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
 import { sendWhatsappText, waProviderFor } from './whatsapp';
 import { InboxError, LIMITS, type WaMessageMeta } from './types';
@@ -16,9 +16,9 @@ import { mentionSendOpts } from '../wa-mention-all';
 import { captionMentions } from './wa-media';
 import type { MediaKind } from '../groups-media';
 
-async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = []): Promise<void> {
+async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = []): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
-  else await sendGmailReply(account, thread, text);
+  else await sendGmailReply(account, thread, text, uploads);
 }
 
 /**
@@ -42,16 +42,19 @@ export async function threadWithAccount(owner: string, threadId: string, clientI
 }
 
 /** Manda ya. Si lo mandado es el borrador guardado, el borrador se limpia. Un reintento con el mismo clientId no sale dos veces. */
-export async function sendToThread(owner: string, threadId: string, body: string, clientId?: string): Promise<void> {
+export async function sendToThread(owner: string, threadId: string, body: string, clientId?: string, uploads: EmailUpload[] = []): Promise<void> {
   const text = body.trim();
-  if (!text) throw new InboxError('invalid_input', 400);
+  // Un correo puede salir solo con adjuntos; un mensaje de WhatsApp necesita texto (los archivos van por su ruta).
+  if (!text && !uploads.length) throw new InboxError('invalid_input', 400);
   if (text.length > LIMITS.message) throw new InboxError('too_long', 400);
   const { thread, account, sent } = await threadWithAccount(owner, threadId, clientId);
+  if (uploads.length && thread.channel !== 'gmail') throw new InboxError('invalid_input', 400);
+  if (!text && thread.channel !== 'gmail') throw new InboxError('invalid_input', 400);
   if (sent) return;
   // Dos pedidos iguales casi a la vez (en esta instancia): el segundo espera al primero en vez de mandar otro.
   await onceInFlight(
     clientId ? `inbox:${threadId}:${clientId}` : null,
-    () => deliver(account, thread, text, clientId),
+    () => deliver(account, thread, text, clientId, [], uploads),
     async () => undefined,
   );
   if (thread.draft.trim()) await saveDraft(owner, threadId, '');
@@ -189,9 +192,16 @@ async function sendChain(id: string, now: Date, deadline: number, out: { sent: n
     else if (r.result === 'failed') out.failed++;
     const next = r.next;
     if (!next) return;
-    const wait = Date.parse(next.send_at) - clock().getTime();
+    const due = Date.parse(next.send_at);
+    let wait = due - clock().getTime();
     if (wait > INLINE_WAIT_MS || Date.now() + Math.max(wait, 0) + 5_000 > deadline) return;
-    if (wait > 0) await new Promise((res) => setTimeout(res, wait));
+    // setTimeout puede volver unos ms antes según Date.now() (los timers usan el reloj monótono de libuv, en
+    // ms enteros, y Date.now() el de pared): se espera hasta la hora, si no la parte siguiente no se toma
+    // (send_at > ahora) y la secuencia se corta hasta la próxima corrida.
+    while (wait > 0 && Date.now() < deadline) {
+      await new Promise((res) => setTimeout(res, wait));
+      wait = due - clock().getTime();
+    }
     cur = next.id;
   }
 }

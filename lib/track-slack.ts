@@ -14,10 +14,16 @@
  *   de estado, completado, comentario).
  * - Unfurl de links de issues (nunca de proyectos privados).
  *
+ * - DMs personales: cada persona recibe sus avisos de Track por DM del bot de
+ *   su workspace (lib/track-slack-dm.ts).
+ *
  * Con SLACK_FAKE=1 nada sale a Slack: las llamadas quedan en el log de la
- * integración y devuelven respuestas de ejemplo (tests y demo local).
+ * integración y devuelven respuestas de ejemplo (tests y demo local). En el
+ * falso, users.lookupByEmail encuentra a cualquiera salvo un email con
+ * "noslack" (sin cuenta) o "slackgone" (cuenta desactivada), y un DM a un id
+ * que empieza con UGONE falla con channel_not_found.
  */
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
 import { open, seal } from './secret-box';
 import { currentVisibleSql, runAsTrackViewer, type TrackVia } from './track-access';
@@ -140,6 +146,8 @@ export async function saveSlackConnection(
          bot_token = excluded.bot_token, bot_user_id = excluded.bot_user_id, installed_by = excluded.installed_by`,
     )
     .run(workspaceId, input.teamId, input.teamName, seal(input.botToken), input.botUserId, input.installedBy);
+  // Si ahora es otro Slack, las cuentas de las personas (DMs) del anterior no sirven.
+  await getDb().prepare('DELETE FROM track_slack_links WHERE workspace_id = ? AND slack_team_id != ?').run(workspaceId, input.teamId);
 }
 
 export async function updateSlackSettings(workspaceId: string, input: { defaultProjectId?: string | null; unfurl?: boolean }): Promise<void> {
@@ -155,6 +163,8 @@ export async function disconnectSlack(workspaceId: string): Promise<boolean> {
   const db = getDb();
   const res = await db.prepare('DELETE FROM track_slack WHERE workspace_id = ?').run(workspaceId);
   await db.prepare('DELETE FROM track_slack_channels WHERE workspace_id = ?').run(workspaceId);
+  // Las cuentas de Slack de las personas (DMs) eran de ese Slack: se van con él.
+  await db.prepare('DELETE FROM track_slack_links WHERE workspace_id = ?').run(workspaceId);
   return res.changes > 0;
 }
 
@@ -212,6 +222,14 @@ function fakeResponse(method: string, body: Record<string, unknown>): Record<str
     return { ok: true, user: { id: user, real_name: 'Slack User', profile: { email, real_name: 'Slack User' } } };
   }
   if (method === 'chat.getPermalink') return { ok: true, permalink: `https://fake.slack.com/archives/${body.channel}/p${String(body.message_ts).replace('.', '')}` };
+  if (method === 'users.lookupByEmail') {
+    const email = String(body.email ?? '').trim().toLowerCase();
+    if (!email || email.includes('noslack')) return { ok: false, error: 'users_not_found' };
+    const id = `U${createHash('sha256').update(email).digest('hex').slice(0, 10).toUpperCase()}`;
+    const handle = email.split('@')[0].replace(/[^a-z0-9._-]/g, '').slice(0, 21) || 'user';
+    return { ok: true, user: { id, name: handle, deleted: email.includes('slackgone'), is_bot: false, profile: { display_name: handle } } };
+  }
+  if (method === 'chat.postMessage' && String(body.channel ?? '').startsWith('UGONE')) return { ok: false, error: 'channel_not_found' };
   if (method === 'chat.postMessage') {
     fakeTs += 1;
     return { ok: true, channel: body.channel, ts: `${Math.floor(Date.now() / 1000)}.${String(fakeTs).padStart(6, '0')}` };
@@ -230,7 +248,8 @@ function describeCall(method: string, body: Record<string, unknown>): string {
 
 /**
  * Llama a un método de la Web API de Slack con el token del bot del workspace.
- * Los métodos de escritura quedan en el log (sin el token).
+ * Los métodos de escritura quedan en el log (sin el token); con `log: false`
+ * no queda nada, ni el error (los DMs personales: lib/track-slack-dm.ts).
  */
 export async function slackCall(
   workspaceId: string,
@@ -241,12 +260,24 @@ export async function slackCall(
   const row = await getRow(workspaceId);
   if (!row) throw new IntegrationSkip('slack_not_connected');
   const write = /^(chat\.|views\.)/.test(method);
+  const logged = write && opts.log !== false;
+  const fail = async (error: string): Promise<never> => {
+    // Sin canal / sin permisos / desinstalado: reintentar no sirve.
+    if (/not_in_channel|channel_not_found|is_archived|invalid_auth|account_inactive|token_revoked|missing_scope/.test(error)) {
+      if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, `${describeCall(method, body)} · ${error}`, false);
+      throw new IntegrationSkip(error);
+    }
+    throw new Error(error);
+  };
   if (slackFake()) {
     const out = fakeResponse(method, body);
-    if (write && opts.log !== false) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
+    if (out.ok === false) return fail(String(out.error ?? 'fake_error'));
+    if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
     return out;
   }
   const isRead = /^(users\.info|conversations\.list|chat\.getPermalink)$/.test(method);
+  // users.lookupByEmail va como formulario: el email no queda en la URL.
+  const isForm = method === 'users.lookupByEmail';
   const url = isRead
     ? `${slackApiBase()}/${method}?${new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)]))}`
     : `${slackApiBase()}/${method}`;
@@ -254,23 +285,15 @@ export async function slackCall(
     method: isRead ? 'GET' : 'POST',
     headers: {
       authorization: `Bearer ${open(row.bot_token)}`,
-      ...(isRead ? {} : { 'content-type': 'application/json; charset=utf-8' }),
+      ...(isRead ? {} : { 'content-type': isForm ? 'application/x-www-form-urlencoded' : 'application/json; charset=utf-8' }),
     },
-    body: isRead ? undefined : JSON.stringify(body),
+    body: isRead ? undefined : isForm ? new URLSearchParams(Object.entries(body).map(([k, v]) => [k, String(v)])) : JSON.stringify(body),
     signal: AbortSignal.timeout(10_000),
   });
   if (res.status === 429) throw new Error('slack_rate_limited');
   const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!json?.ok) {
-    const error = String(json?.error ?? `http_${res.status}`);
-    // Sin canal / sin permisos / desinstalado: reintentar no sirve.
-    if (/not_in_channel|channel_not_found|is_archived|invalid_auth|account_inactive|token_revoked|missing_scope/.test(error)) {
-      if (write) await logIntegrationEvent(workspaceId, 'slack', 'out', method, `${describeCall(method, body)} · ${error}`, false);
-      throw new IntegrationSkip(error);
-    }
-    throw new Error(error);
-  }
-  if (write && opts.log !== false) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
+  if (!json?.ok) return fail(String(json?.error ?? `http_${res.status}`));
+  if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
   return json;
 }
 
@@ -508,6 +531,11 @@ export async function runSlackOutbox(workspaceId: string, kind: string, payload:
     await slackCall(workspaceId, 'chat.unfurl', payload);
     return;
   }
+  if (kind === 'dm') {
+    // El DM se arma y se vuelve a chequear al mandarlo (también en cada reintento).
+    await (await import('./track-slack-dm')).runSlackDm(workspaceId, payload);
+    return;
+  }
   throw new IntegrationSkip('unknown_kind');
 }
 
@@ -649,6 +677,8 @@ interface SlackInteraction {
  * respuesta HTTP para Slack (o null = 200 vacío).
  */
 export async function handleSlackInteraction(payload: SlackInteraction): Promise<Record<string, unknown> | null> {
+  // Botones con link (el "Open in Track" de los DMs): Slack abre el link y solo espera el 200.
+  if (payload.type === 'block_actions') return null;
   const teamId = payload.team?.id ?? '';
   const userId = payload.user?.id ?? '';
   const who = await resolveSlackUser(teamId, userId);

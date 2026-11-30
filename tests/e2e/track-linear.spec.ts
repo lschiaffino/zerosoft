@@ -160,17 +160,20 @@ test.describe('Track como Linear', () => {
     await page.keyboard.press('Enter');
     await expect(page.locator('tr[data-issue-row]')).toHaveCount(1);
     await page.getByTestId('track-save-view').click();
-    await page.getByLabel('Name').fill('Solo altas');
+    // Exacto: el sidebar lista equipos de otras pruebas con nombres al azar ("Cmdk wnamef" contiene "name").
+    // Único por corrida: en un reintento no cuenta lo que dejó el primer intento.
+    const viewName = `Solo altas ${uid()}`;
+    await page.getByLabel('Name', { exact: true }).fill(viewName);
     await page.getByTestId('track-save-view-shared').check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByTestId('track-saved-views')).toContainText('Solo altas');
+    await expect(page.getByTestId('track-saved-views')).toContainText(viewName);
     await expect(page).toHaveURL(/savedView=/);
     const viewId = new URL(page.url()).searchParams.get('savedView')!;
 
     await page.getByTestId('track-saved-views').click();
     await expect(page.getByTestId('track-saved-view')).toContainText('Team');
     await page.getByTestId('track-view-favorite').click();
-    await expect(page.getByTestId('track-branch-favorites')).toContainText('Solo altas');
+    await expect(page.getByTestId('track-branch-favorites')).toContainText(viewName);
     await shot(page, 't1-saved-views');
 
     // El link abre la vista con sus filtros en una pestaña nueva.
@@ -329,7 +332,7 @@ test.describe('Track como Linear', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto(`/en/app/track/issues/${parent.id}`);
-    await expect(page.locator('.track-subtask-row')).toHaveCount(1);
+    await expect(page.locator('.track-subtask-row[data-issue-key]')).toHaveCount(1);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     await shot(page, 't1-issue-390-dark');
