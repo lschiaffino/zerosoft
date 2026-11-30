@@ -55,6 +55,8 @@ const blobStore = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_W
  * `npm run typecheck` y `npm run lint`). Repetirlos dentro de `next build` en Vercel costaba ~3 de los ~10 min de
  * cada build en una máquina de 14 núcleos (Build CPU Minutes es casi todo el gasto del proyecto). Fuera de Vercel
  * (CI, local, Docker, self-host) `next build` los sigue corriendo.
+ *
+ * @param {Record<string, string | undefined>} [env]
  */
 export function buildChecksConfig(env = process.env) {
   if (env.VERCEL !== '1') return {};
