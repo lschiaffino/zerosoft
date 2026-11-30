@@ -25,5 +25,6 @@ export async function POST(req: NextRequest) {
   const alert = await createAlert(project.id, actor.personId, parsed.data);
   if (alert === 'too_many') return aError(409, 'too_many_alerts');
   if (alert === 'insight_not_found') return aError(400, 'insight_not_trends');
+  if (alert === 'invalid_webhook_url' || alert === 'private_webhook_url') return aError(400, alert);
   return NextResponse.json({ alert }, { status: 201 });
 }

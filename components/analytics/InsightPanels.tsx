@@ -256,8 +256,10 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
   const [frequency, setFrequency] = useState<'hourly' | 'daily'>('daily');
   const [seriesIndex, setSeriesIndex] = useState(0);
   const [email, setEmail] = useState(true);
+  const [webhookUrl, setWebhookUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<AlertDto | null>(null);
+  const [hooking, setHooking] = useState<AlertDto | null>(null);
 
   const load = () =>
     api<{ alerts: AlertDto[] }>(`/api/analytics/alerts?project=${encodeURIComponent(projectId)}&insight=${encodeURIComponent(insightId)}`)
@@ -278,12 +280,24 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
     setError(null);
     try {
       await api('/api/analytics/alerts', {
-        body: { projectId, insightId, name: t('defaultName', { insight: insightName.slice(0, 120), condition: t(`conditions.${condition}`), value }), seriesIndex, condition, threshold: value, frequency, email },
+        body: {
+          projectId,
+          insightId,
+          name: t('defaultName', { insight: insightName.slice(0, 120), condition: t(`conditions.${condition}`), value }),
+          seriesIndex,
+          condition,
+          threshold: value,
+          frequency,
+          email,
+          ...(webhookUrl.trim() ? { webhookUrl: webhookUrl.trim() } : {}),
+        },
       });
+      setWebhookUrl('');
       await load();
       notifyChanged();
     } catch (err) {
-      setError(err instanceof ApiError && err.code === 'too_many_alerts' ? t('tooMany') : tc('error'));
+      const code = err instanceof ApiError ? err.code : '';
+      setError(code === 'too_many_alerts' ? t('tooMany') : code === 'invalid_webhook_url' ? t('webhookInvalid') : code === 'private_webhook_url' ? t('webhookPrivate') : tc('error'));
     } finally {
       setBusy(false);
     }
@@ -322,10 +336,19 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
               <span className="an-alert-text">
                 {t('line', { condition: t(`conditions.${a.condition}`), value: fmtNumber(a.threshold, locale), frequency: t(`frequencies.${a.frequency}`) })}
                 {a.lastValue !== null && <span className="an-muted"> · {t('lastValue', { value: fmtNumber(a.lastValue, locale) })}</span>}
+                {a.webhook && (
+                  <span className={`an-alert-hook${a.webhookError ? ' is-error' : ''}`} data-testid="an-alert-hook">
+                    {' · '}
+                    {a.webhookError ? t('webhookFailedShort', { kind: t(`webhookKinds.${a.webhook.kind}`) }) : t(`webhookKinds.${a.webhook.kind}`)}
+                  </span>
+                )}
               </span>
               <label className="ui-check an-small">
                 <input type="checkbox" data-testid="an-alert-email" checked={a.email} onChange={(e) => void patch(a, { email: e.target.checked })} aria-label={`${t('email')}: ${a.name}`} /> {t('email')}
               </label>
+              <button type="button" className="btn btn-ghost btn-sm" data-testid="an-alert-webhook" onClick={() => setHooking(a)} aria-label={`${t('webhook')}: ${a.name}`}>
+                {t('webhook')}
+              </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => void patch(a, { enabled: !a.enabled })}>
                 {a.enabled ? t('pause') : t('resume')}
               </button>
@@ -367,10 +390,29 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
         <label className="ui-check an-small">
           <input type="checkbox" data-testid="an-alert-email-new" checked={email} onChange={(e) => setEmail(e.target.checked)} /> {t('emailNew')}
         </label>
-        <button type="submit" className="btn btn-sm" disabled={busy}>
+        <input
+          className="input an-alert-hook-input"
+          type="url"
+          inputMode="url"
+          data-testid="an-alert-webhook-new"
+          aria-label={t('webhookNew')}
+          placeholder={t('webhookNew')}
+          value={webhookUrl}
+          maxLength={1000}
+          onChange={(e) => setWebhookUrl(e.target.value)}
+        />
+        <button type="submit" className="btn btn-sm" data-testid="an-alert-add" disabled={busy}>
           {t('add')}
         </button>
       </form>
+      <AlertWebhookDialog
+        alert={hooking}
+        onClose={() => setHooking(null)}
+        onChanged={(next) => {
+          setAlerts((cur) => cur?.map((x) => (x.id === next.id ? next : x)) ?? cur);
+          setHooking(next);
+        }}
+      />
       <ConfirmDialog
         open={deleting !== null}
         title={t('deleteTitle', { name: deleting?.name ?? '' })}
@@ -396,6 +438,144 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
         }}
       />
     </section>
+  );
+}
+
+/**
+ * Webhook de una alerta: pegar una URL de Slack, Discord o cualquiera que
+ * reciba JSON, mandar una prueba y quitarla. La URL guardada nunca vuelve al
+ * navegador: se muestra el tipo y una pista.
+ */
+function AlertWebhookDialog({ alert, onClose, onChanged }: { alert: AlertDto | null; onClose: () => void; onChanged: (a: AlertDto) => void }) {
+  const t = useTranslations('analytics.alerts');
+  const tc = useTranslations('analytics.common');
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const openId = alert?.id ?? null;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (openId && !d.open) d.showModal();
+    if (!openId && d.open) d.close();
+    setUrl('');
+    setStatus(null);
+  }, [openId]);
+
+  const errorText = (code: string) => (code === 'invalid_webhook_url' ? t('webhookInvalid') : code === 'private_webhook_url' ? t('webhookPrivate') : tc('error'));
+
+  const save = async (value: string | null) => {
+    if (!alert) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const r = await api<{ alert: AlertDto }>(`/api/analytics/alerts/${alert.id}`, { method: 'PATCH', body: { webhookUrl: value } });
+      setUrl('');
+      onChanged(r.alert);
+      setStatus({ tone: 'ok', text: value ? t('webhookSaved') : t('webhookRemoved') });
+    } catch (err) {
+      setStatus({ tone: 'error', text: errorText(err instanceof ApiError ? err.code : '') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const test = async () => {
+    if (!alert) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const r = await api<{ ok: boolean; error?: string; alert: AlertDto }>(`/api/analytics/alerts/${alert.id}`, { method: 'POST', body: {} });
+      onChanged(r.alert);
+      setStatus(r.ok ? { tone: 'ok', text: t('webhookTestOk') } : { tone: 'error', text: t('webhookFailed', { error: r.error ?? '' }) });
+    } catch {
+      setStatus({ tone: 'error', text: tc('error') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={ref}
+      className="ui-modal"
+      aria-labelledby={`${id}-t`}
+      data-testid="an-alert-webhook-dialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      {alert && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (url.trim() && !busy) void save(url.trim());
+          }}
+        >
+          <div className="ui-modal-head">
+            <h2 className="ui-modal-title" id={`${id}-t`}>
+              {t('webhookTitle', { name: alert.name })}
+            </h2>
+          </div>
+          <div className="ui-modal-body ui-fields">
+            <p className="an-note">{t('webhookHelp')}</p>
+            {alert.webhook ? (
+              <p className="an-small" data-testid="an-alert-webhook-current">
+                {t('webhookCurrent', { kind: t(`webhookKinds.${alert.webhook.kind}`), hint: alert.webhook.hint })}
+                {alert.webhookError ? <span className="an-alert-hook is-error"> {t('webhookFailed', { error: alert.webhookError })}</span> : null}
+              </p>
+            ) : (
+              <p className="an-small an-muted">{t('webhookNone')}</p>
+            )}
+            <label className="ui-field">
+              <span className="label">{alert.webhook ? t('webhookReplace') : t('webhookUrl')}</span>
+              {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+              <input
+                className="input"
+                type="url"
+                inputMode="url"
+                data-testid="an-alert-webhook-url"
+                placeholder="https://hooks.slack.com/services/…"
+                value={url}
+                maxLength={1000}
+                onChange={(e) => setUrl(e.target.value)}
+                autoFocus
+              />
+            </label>
+            {status && (
+              <p className={status.tone === 'ok' ? 'an-small an-ok' : 'ui-error'} role={status.tone === 'ok' ? 'status' : 'alert'} data-testid="an-alert-webhook-status" data-tone={status.tone}>
+                {status.text}
+              </p>
+            )}
+          </div>
+          <div className="ui-modal-foot an-hook-foot">
+            {alert.webhook && (
+              <button type="button" className="btn btn-sm btn-ghost an-hook-remove" data-testid="an-alert-webhook-remove" disabled={busy} onClick={() => void save(null)}>
+                {t('webhookRemove')}
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={onClose} disabled={busy}>
+              {tc('close')}
+            </button>
+            {alert.webhook && (
+              <button type="button" className="btn btn-sm" data-testid="an-alert-webhook-test" disabled={busy || Boolean(url.trim())} onClick={() => void test()}>
+                {t('webhookTest')}
+              </button>
+            )}
+            <button type="submit" className="btn btn-sm btn-primary" data-testid="an-alert-webhook-save" disabled={busy || !url.trim()} aria-busy={busy}>
+              {tc('save')}
+            </button>
+          </div>
+        </form>
+      )}
+    </dialog>
   );
 }
 

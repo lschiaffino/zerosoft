@@ -88,6 +88,7 @@ export default defineConfig({
       GROUPS_AI_FAKE: '1',
       // Integraciones de Groups (Slack, Freshdesk, Zoho Desk, HubSpot) contra el servidor falso y push web en memoria.
       GROUPS_INTEGRATIONS_FAKE: '1',
+      PULSE_ALERT_WEBHOOK_FAKE: '1',
       GROUPS_PUSH_FAKE: '1',
       // Lines › Ajustes › Migrar por API: una cuenta de Periskope simulada sobre los chats del workspace (lib/groups-periskope-fake.ts).
       GROUPS_PERISKOPE_FAKE: '1',
