@@ -51,7 +51,7 @@ export interface RecPlayerHandle {
  * sigue donde quedó (en este navegador, por video).
  *
  * Teclado (con el foco en el reproductor o en ningún lado de la página):
- * espacio o K reproduce y pausa, flechas 5 s, J y L 10 s, Inicio y Fin,
+ * espacio o K reproduce y pausa, flechas 5 s, J y L 10 s, Inicio y Fin (solo con el foco adentro),
  * 0 a 9 para ir a ese décimo, < y > cambian la velocidad, M silencia,
  * C subtítulos, F pantalla completa.
  */
@@ -254,6 +254,7 @@ const RecPlayer = forwardRef<
     const onMeta = () => {
       if (Number.isFinite(v.duration) && v.duration > 0) setMediaDuration(v.duration);
       if (v.currentTime < trimStart) v.currentTime = trimStart;
+      if (v.playbackRate !== v.defaultPlaybackRate) v.playbackRate = v.defaultPlaybackRate;
       onProgress();
     };
     const onProgress = () => {
@@ -415,7 +416,11 @@ const RecPlayer = forwardRef<
   }, [speedOpen]);
 
   useEffect(() => {
-    if (video.current) video.current.playbackRate = speed;
+    const v = video.current;
+    if (!v) return;
+    // También la de base: al cambiar de archivo (el MP4 de reproducción) el navegador vuelve a ella.
+    v.defaultPlaybackRate = speed;
+    v.playbackRate = speed;
   }, [speed]);
 
   function chooseSpeed(s: number) {
@@ -557,7 +562,9 @@ const RecPlayer = forwardRef<
       const active = document.activeElement;
       if (active && active !== document.body && active !== document.documentElement) return;
       // Con un diálogo abierto (compartir, mover), las teclas son de él.
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
+      // Inicio y Fin siguen moviendo la página: al video solo van con el foco en el reproductor.
+      if (e.key === 'Home' || e.key === 'End') return;
       if (keyRef.current(e)) e.preventDefault();
     };
     document.addEventListener('keydown', onDocKey);
@@ -758,7 +765,6 @@ const RecPlayer = forwardRef<
             }}
             aria-label={t('seek')}
             aria-valuetext={`${fmtClock(time)} / ${fmtClock(visible)}`}
-            style={{ ['--pct' as string]: `${(Math.min(time, visible) / visible) * 100}%` }}
           />
           {chapters.slice(1).map((c) => (
             <span key={`c${c.start}`} className="rec-tick" style={{ left: `${((c.start - trimStart) / visible) * 100}%` }} aria-hidden="true" />

@@ -98,7 +98,7 @@ test('reproductor: precarga, lo bajado, velocidades, teclado, menú y seguir don
   await expect(menu).toHaveCount(0);
   await page.getByTestId('rec-speed').click();
   await menu.getByRole('menuitemradio', { name: '1.7x' }).click();
-  expect(await rate(page)).toBe(1.7);
+  await expect.poll(() => rate(page)).toBe(1.7);
 
   // Teclado sin foco en ningún control (como al abrir la página): flechas 5 s, L 10 s, J vuelve, > sube la velocidad.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -109,7 +109,7 @@ test('reproductor: precarga, lo bajado, velocidades, teclado, menú y seguir don
   await page.keyboard.press('j');
   await expect.poll(() => currentTime(page)).toBeLessThan(6);
   await page.keyboard.press('Shift+Period');
-  expect(await rate(page)).toBe(2);
+  await expect.poll(() => rate(page)).toBe(2);
   // Espacio reproduce y K pausa.
   await page.keyboard.press('Space');
   await expect.poll(() => video.evaluate((el: HTMLVideoElement) => !el.paused)).toBe(true);
@@ -122,7 +122,7 @@ test('reproductor: precarga, lo bajado, velocidades, teclado, menú y seguir don
   await expect(page.getByTestId('rec-resume')).toContainText('0:06');
   await expect.poll(() => currentTime(page)).toBeGreaterThan(5.5);
   // La velocidad elegida sigue.
-  expect(await rate(page)).toBe(2);
+  await expect.poll(() => rate(page)).toBe(2);
   await page.getByTestId('rec-resume-restart').click();
   await expect(page.getByTestId('rec-resume')).toHaveCount(0);
   await expect.poll(() => currentTime(page)).toBeLessThan(0.5);

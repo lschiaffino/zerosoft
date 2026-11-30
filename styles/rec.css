@@ -224,7 +224,8 @@ section.rec-edit-block { padding-bottom: 20px; }
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: calc(100% - 24px);
+  /* Sin tapar la llamada a la acción de arriba a la derecha. */
+  max-width: min(calc(100% - 24px), 60%);
   padding: 4px 4px 4px 12px;
   font-size: 0.8125rem;
   color: #ffffff;
@@ -367,11 +368,12 @@ section.rec-edit-block { padding-bottom: 20px; }
 .rec-timeline-range::-moz-range-track { height: 4px; background: transparent; }
 .rec-timeline-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: 8px; border-radius: 50%; background: #ffffff; border: 0; }
 .rec-timeline-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 0; }
-.rec-timeline-range:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
+.rec-timeline-range:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
 .rec-tick { position: absolute; top: 12px; z-index: 1; width: 2px; height: 4px; background: #111111; pointer-events: none; }
 .rec-marker {
   position: absolute;
   bottom: 18px;
+  z-index: 3;
   transform: translateX(-50%);
   min-width: 8px;
   height: 8px;
@@ -853,7 +855,6 @@ h3.rec-h { margin-top: 8px; }
 .rec-brand-logo { max-height: 32px; max-width: 160px; object-fit: contain; }
 .rec-brand-name { font-weight: 600; overflow-wrap: anywhere; }
 .branded .btn-primary { background: var(--rec-brand); border-color: var(--rec-brand); color: var(--rec-brand-on); }
-.branded .rec-timeline-range { accent-color: var(--rec-brand); }
 .branded .rec-rail-played { background: var(--rec-brand); }
 .rec-color-pick { width: 40px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); flex: none; }
 .rec-settings { min-width: 0; }
