@@ -61,7 +61,8 @@ test('una member con "Administra Lines" cambia los ajustes de Lines y nada más'
     await page.getByRole('dialog').getByTestId('caps-grid').getByLabel('Administers Lines').click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Give permission' }).click();
     await expect
-      .poll(async () => String((await sql('SELECT capabilities FROM team_members WHERE team_id = ? AND user_id = ?', [lea.team, lea.id]))[0]?.capabilities), { timeout: 20_000 })
+      // Con next dev la primera vez compila la ruta: se espera más.
+      .poll(async () => String((await sql('SELECT capabilities FROM team_members WHERE team_id = ? AND user_id = ?', [lea.team, lea.id]))[0]?.capabilities), { timeout: 45_000 })
       .toBe('["lines.admin"]');
     await page.keyboard.press('Escape');
 
