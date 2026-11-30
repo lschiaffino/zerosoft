@@ -981,8 +981,8 @@ mod tests {
 }
 
 /// Empieza a capturar el audio del sistema para las notas de reunión. Devuelve
-/// "ok" | "denied" | "unsupported" | "failed". Sin permiso, pide el aviso de macOS y abre el panel
-/// de Grabación de pantalla (la persona lo activa y vuelve a empezar; macOS pide reabrir la app).
+/// "ok" | "denied" | "unsupported" | "failed". Sin permiso, pide el aviso de macOS la primera vez y
+/// devuelve "denied": la página explica dónde activarlo (macOS pide reabrir la app).
 #[tauri::command]
 pub async fn desktop_system_audio_start(app: AppHandle, window: tauri::Webview) -> CmdResult<String> {
     from_app(&app, &window)?;

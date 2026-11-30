@@ -114,9 +114,10 @@ así no sale dos veces. Grabando una ventana o una pestaña, o si la burbuja no 
 en `getDisplayMedia`, así que Rec usa la misma captura nativa que las reuniones de Voice
 (`src/system_audio.rs`, ScreenCaptureKit, macOS 13 o más, sin drivers): la página la pide al tocar
 Empezar (con la pestaña adelante, como exige `desktop_system_audio_start`), la mezcla con el
-micrófono en una sola pista y la suelta al terminar o descartar. Sin el permiso de Grabación de pantalla la captura
-devuelve `denied` y la app no abre los Ajustes del Sistema sola (desde la 0.3.14: le sacaba el foco al
-selector de pantalla del mismo clic); la página avisa con los pasos y su botón abre Ajustes › Permisos. Mientras graba Rec no aparece el
+micrófono en una sola pista y la suelta al terminar o descartar. Sin el permiso de Grabación de
+pantalla la captura devuelve `denied` y la app no abre los Ajustes del Sistema sola (desde la 0.3.14:
+le sacaba el foco al selector de pantalla del mismo clic); la página avisa con los pasos y su botón
+abre los ajustes de la app. Mientras graba Rec no aparece el
 indicador aparte del audio de la computadora: la barra de Rec ya está encima de todo (el punto de
 la barra de menú sigue). Si la captura no arranca (apagada en Privacidad y datos, macOS viejo) o
 arranca muda, la página lo avisa mientras graba (`systemAudioSilent`, igual que Voice). En
