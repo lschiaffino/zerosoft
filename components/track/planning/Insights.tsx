@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
@@ -14,7 +14,8 @@ import {
   type InsightQuery,
 } from '@/lib/track-planning-schema';
 import { api, copyText, downloadFile, LoadingRows, Modal } from './shared';
-import { BarChart, LineChart, SERIES } from './charts';
+import { BarChart, LineChart, ScatterChart, SERIES } from './charts';
+import { formatDate } from '@/lib/utils';
 
 const TIME = new Set(['cycle_time', 'lead_time', 'issue_age', 'time_in_status', 'triage_time']);
 
@@ -207,6 +208,7 @@ export default function Insights() {
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const bucketLabel = useBucketLabel();
+  const locale = useLocale();
 
   useEffect(() => {
     void Promise.all([
@@ -396,6 +398,30 @@ export default function Insights() {
           <section className="tp-card">
             <InsightView result={result} kind="chart" selected={selected} onSelect={(k) => setSelected(k === selected ? null : k)} />
           </section>
+          {isTime && result.points && result.points.length > 0 && (
+            <section className="tp-card" aria-labelledby="tp-scatter-h">
+              <div className="tp-card-head">
+                <h3 id="tp-scatter-h" className="tp-card-title">
+                  {t('insights.scatterTitle', { count: result.points.length })}
+                </h3>
+              </div>
+              <ScatterChart
+                points={result.points.map((p) => ({
+                  id: p.id,
+                  at: p.at,
+                  value: p.days,
+                  label: t('insights.scatterPoint', { identifier: p.identifier, title: p.title, days: p.days, date: formatDate(p.at, locale) }),
+                }))}
+                median={result.total}
+                label={t('insights.scatterLabel', { measure: t(`insights.measures.${result.measure}`) })}
+                medianLabel={t('insights.scatterMedian', { days: result.total })}
+                formatDate={(iso) => formatDate(iso, locale)}
+                hrefOf={(id) => `/${locale}/app/track/issues/${id}`}
+                onOpen={(id) => router.push(`/app/track/issues/${id}`)}
+              />
+              {result.issueCount > result.points.length && <p className="ui-help">{t('insights.scatterCapped', { count: result.points.length })}</p>}
+            </section>
+          )}
           {bucket && (
             <section className="tp-card" aria-labelledby="tp-drill-h" data-testid="tp-drill">
               <div className="tp-card-head">

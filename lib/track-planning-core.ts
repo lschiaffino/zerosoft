@@ -401,7 +401,24 @@ export interface InsightResult {
   total: number;
   issueCount: number;
   burnup?: Array<{ key: string; label: string; scope: number; completed: number; started: number }>;
+  /**
+   * Medidas de tiempo: un punto por issue (como el scatter de Linear), los más
+   * recientes primero y hasta MAX_POINTS. `at` es la fecha del eje x: el cierre
+   * (cycle y lead time), la salida de triage, el alta (antigüedad) o el último
+   * cambio de status (time in status).
+   */
+  points?: InsightPoint[];
 }
+
+export interface InsightPoint {
+  id: string;
+  identifier: string;
+  title: string;
+  at: string;
+  days: number;
+}
+
+export const MAX_INSIGHT_POINTS = 1000;
 
 type Dim =
   | 'status'
@@ -501,6 +518,14 @@ function timeValue(issue: InsightIssue, measure: string, now: Date): number | nu
   return null;
 }
 
+/** Fecha del eje x del scatter para una medida de tiempo. */
+function pointDate(issue: InsightIssue, measure: string): string {
+  if (measure === 'cycle_time' || measure === 'lead_time') return issue.completedAt ?? issue.createdAt;
+  if (measure === 'triage_time') return issue.triageResolvedAt ?? issue.createdAt;
+  if (measure === 'time_in_status') return issue.statusChangedAt ?? issue.createdAt;
+  return issue.createdAt;
+}
+
 function percentile(sorted: number[], p: number): number {
   if (!sorted.length) return 0;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
@@ -569,13 +594,17 @@ export function aggregateInsight(
   let total = 0;
   let issueCount = 0;
   const allTimes: number[] = [];
+  const points: InsightPoint[] = [];
   for (const issue of issues) {
     const tv = isTime ? timeValue(issue, measure, now) : null;
     if (isTime && tv === null) continue;
     issueCount++;
     const v = isTime ? (tv as number) : weight(issue);
     if (!isTime) total += v;
-    else allTimes.push(v);
+    else {
+      allTimes.push(v);
+      points.push({ id: issue.id, identifier: issue.identifier, title: issue.title, at: pointDate(issue, measure), days: round1(v) });
+    }
     for (const s of keysOf(issue, slice)) {
       let b = map.get(s.key);
       if (!b) {
@@ -621,6 +650,8 @@ export function aggregateInsight(
   if (isTime) {
     const sorted = allTimes.sort((x, y) => x - y);
     total = round1(percentile(sorted, 50));
+    points.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    return { measure, slice, segment, unit, buckets, segmentKeys, total, issueCount, points: points.slice(0, MAX_INSIGHT_POINTS) };
   }
   return { measure, slice, segment, unit, buckets, segmentKeys, total, issueCount };
 }
