@@ -33,6 +33,9 @@ describe('Board: elementos pegados', () => {
   it('links válidos: solo http y https', () => {
     expect(isSafeElementLink('https://a.example/x')).toBe(true);
     expect(isSafeElementLink('http://a.example')).toBe(true);
+    // La tarjeta de un archivo de la pizarra (link relativo propio) se pega con su link.
+    expect(isSafeElementLink('/api/boards/b1/files/f_abc')).toBe(true);
+    expect(isSafeElementLink('/api/boards/b1/files/f_abc/../../x')).toBe(false);
     for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'vbscript:x', 'file:///etc/passwd', '//evil.example', '/relative', 'https://a b', '', 42, null]) {
       expect(isSafeElementLink(bad), String(bad)).toBe(false);
     }

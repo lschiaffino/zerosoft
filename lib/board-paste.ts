@@ -5,12 +5,15 @@
  * la persona desde la herramienta de Excalidraw siguen andando: esto mira solo lo pegado.
  */
 
+import { isBoardFileLink } from './board-canvas-tools';
+
 /** Tipos que no entran pegados. */
 const BLOCKED_TYPES = new Set(['iframe', 'embeddable']);
 
-/** Un link de un elemento que se puede abrir: http o https. */
+/** Un link de un elemento que se puede abrir: http o https, o el de un archivo de la pizarra (relativo). */
 export function isSafeElementLink(link: unknown): link is string {
-  return typeof link === 'string' && /^https?:\/\/[^\s]+$/i.test(link.trim());
+  if (typeof link !== 'string') return false;
+  return /^https?:\/\/[^\s]+$/i.test(link.trim()) || isBoardFileLink(link);
 }
 
 /**
