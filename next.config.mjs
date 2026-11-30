@@ -67,8 +67,22 @@ const FRAME_FREE = [
 // El host de nuestro Blob no es secreto (está en cada URL pública) y el Markdown lo necesita en el navegador.
 const blobStore = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN ?? '');
 
+/**
+ * Vercel solo construye main, y a main solo entra lo que pasó el CI (el check requerido "CI result" corre
+ * `npm run typecheck` y `npm run lint`). Repetirlos dentro de `next build` en Vercel costaba ~3 de los ~10 min de
+ * cada build en una máquina de 14 núcleos (Build CPU Minutes es casi todo el gasto del proyecto). Fuera de Vercel
+ * (CI, local, Docker, self-host) `next build` los sigue corriendo.
+ *
+ * @param {Record<string, string | undefined>} [env]
+ */
+export function buildChecksConfig(env = process.env) {
+  if (env.VERCEL !== '1') return {};
+  return { eslint: { ignoreDuringBuilds: true }, typescript: { ignoreBuildErrors: true } };
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...buildChecksConfig(),
   env: {
     // Commit del build: la pestaña lo compara con /api/version para avisar que hay versión nueva.
     NEXT_PUBLIC_BUILD_ID: (process.env.APP_BUILD_ID || process.env.VERCEL_GIT_COMMIT_SHA || '').trim(),
