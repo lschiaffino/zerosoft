@@ -97,6 +97,8 @@ test('una member con "Administra Lines" cambia los ajustes de Lines y nada más'
       const p = await ctx.newPage();
       for (const tab of ['tickets', 'properties']) {
         await p.goto(`/en/app/lines/settings?tab=${tab}`, { waitUntil: 'networkidle' });
+        await p.waitForLoadState('load');
+        await expect(p.locator('main')).toBeVisible();
         expect(await overflow(p), `${tab} ${look} ${theme} ${width}`).toBeLessThanOrEqual(0);
       }
       const issues = (await auditView(p, { tap: true })).filter((i) => /lines-admin/.test(`${i.what} ${i.detail ?? ''}`));
