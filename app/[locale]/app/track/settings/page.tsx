@@ -11,15 +11,20 @@ import { PlanTemplatesSettings } from '@/components/track/planning/PlanTemplates
 import AgentAppsSettings from '@/components/track/triage/AgentAppsSettings';
 import { AccessSettings, ApiSettings, AuditLogSettings, GithubExtras, IntegrationsSettings } from '@/components/track/TrackIntegrationsSettings';
 import { listProjects } from '@/lib/track-data';
+import { trackWorkspaceId } from '@/lib/track-labels';
+import { ensureWorkspace, listMyWorkspaces } from '@/lib/workspace';
+import { getTeamById } from '@/lib/teams';
+import SlackOtherWorkspaceNotice from '@/components/track/SlackOtherWorkspaceNotice';
 
 export const dynamic = 'force-dynamic';
 
 export default async function TrackSettingsPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams?: Promise<{ tab?: string }>;
+  searchParams?: Promise<{ tab?: string; ws?: string }>;
 }) {
   const { locale } = await props.params;
-  const rawTab = (await props.searchParams)?.tab;
+  const sp = await props.searchParams;
+  const rawTab = sp?.tab;
   const TABS = ['templates', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'import', 'automations', 'agents'] as const;
   const tab = (TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as (typeof TABS)[number]) : 'labels';
   const user = await requireUser(locale);
@@ -27,6 +32,8 @@ export default async function TrackSettingsPage(props: {
   const tp = await getTranslations({ locale, namespace: 'trackPlanning' });
   const tTriage = await getTranslations({ locale, namespace: 'trackTriage' });
   const admin = isWorkspaceAdmin(user);
+  // El aviso de Slack de otro workspace (?ws=): se ofrece cambiar a ese, si la persona es parte (nunca dice más).
+  const otherWorkspace = tab === 'notifications' ? await slackNoticeWorkspace(user, sp?.ws) : null;
   // Ejemplo de identificador con el prefijo de un proyecto real (WEB-123).
   const example =
     tab === 'github'
@@ -59,7 +66,10 @@ export default async function TrackSettingsPage(props: {
         ) : tab === 'templates' ? (
           <PlanTemplatesSettings isAdmin={admin} me={realUserId(user)} />
         ) : tab === 'notifications' ? (
-          <NotifySettings locale={locale} />
+          <>
+            {otherWorkspace && <SlackOtherWorkspaceNotice teamId={otherWorkspace.teamId} workspace={otherWorkspace.name} />}
+            <NotifySettings locale={locale} />
+          </>
         ) : tab === 'import' ? (
           <TrackImportPanel isAdmin={admin} />
         ) : tab === 'automations' ? (
@@ -83,4 +93,19 @@ export default async function TrackSettingsPage(props: {
       </SettingsTabs>
     </div>
   );
+}
+
+/**
+ * El workspace del link de un aviso (?ws=) si no es el activo y la persona es parte de él: a cuál cambiar y su nombre.
+ * Si es el activo, o no es parte, null (no se dice nada de un workspace ajeno).
+ */
+async function slackNoticeWorkspace(user: Awaited<ReturnType<typeof requireUser>>, ws: string | undefined): Promise<{ teamId: string | null; name: string } | null> {
+  if (!ws || ws.length > 128 || ws === trackWorkspaceId(user.team?.id ?? null, user.id)) return null;
+  const real = user.actingUser ?? user;
+  const own = await ensureWorkspace(real.id);
+  if (ws === own.id || ws === real.id) return own.id === trackWorkspaceId(user.team?.id ?? null, user.id) ? null : { teamId: null, name: own.name };
+  const entry = (await listMyWorkspaces(real)).find((e) => e.teamId === ws);
+  if (!entry) return null;
+  const team = await getTeamById(ws);
+  return team ? { teamId: entry.teamId, name: team.name } : null;
 }

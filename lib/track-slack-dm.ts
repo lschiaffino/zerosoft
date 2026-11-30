@@ -49,7 +49,7 @@ import { getDb } from './db';
 import { DEFAULT_EMAIL_MODE, describeItem, itemUrl, mailLocale, type TrackMailItem, type TrackMailLocale } from './track-notify';
 import { chunks, initiativeIdOf, issueIdOf, notificationAccess, planIdOf, type LinesAccessCache } from './notification-access';
 import { enqueueOutbox, IntegrationSkip, logIntegrationEvent, runOutboxItem, workspaceOwnerId } from './track-integrations';
-import { getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
+import { SLACK_PAUSE_SOURCE, clearSlackPauseNotices, getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
 import { siteUrl } from './board-urls';
 import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
@@ -184,13 +184,11 @@ function slackTeamLabel(conn: { teamId: string; teamName: string }): string {
 }
 
 /** El aviso en Track de que los mensajes de Slack están en pausa: origen y tipo (uno por persona y workspace). */
-const PAUSE_SOURCE = 'track_slack_dm';
+const PAUSE_SOURCE = SLACK_PAUSE_SOURCE;
 
 /** Marca leído el aviso de pausa de la persona en ese workspace (ya confirmó o desvinculó). */
-async function clearPauseNotice(userId: string, workspaceId: string, now = new Date()): Promise<void> {
-  await getDb()
-    .prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND source_type = ? AND source_id = ? AND read_at IS NULL')
-    .run(now.toISOString(), userId, PAUSE_SOURCE, workspaceId);
+async function clearPauseNotice(userId: string, workspaceId: string): Promise<void> {
+  await clearSlackPauseNotices(workspaceId, { userId });
 }
 
 /** Un pedido de vínculo que espera la confirmación de la persona. */
@@ -212,9 +210,13 @@ async function getLinkRequest(userId: string, workspaceId: string): Promise<Slac
     .get(userId, workspaceId)) as SlackLinkRequest | undefined;
 }
 
-/** Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. */
+/**
+ * Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. El aviso de confirmar (si
+ * quedó sin leer) se da por leído: ya no hay nada que confirmar (pasa a invitada, la cuenta cambió, se desvinculó).
+ */
 async function unlink(userId: string, workspaceId: string): Promise<void> {
   const db = getDb();
+  await clearPauseNotice(userId, workspaceId).catch(() => undefined);
   await db.prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(userId, workspaceId);
   await db
     .prepare('UPDATE track_notify_prefs SET slack_enabled = 0 WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = ?)')
@@ -526,7 +528,7 @@ export async function confirmSlackDmLink(
   await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, personId);
   // El aviso de "en pausa hasta que confirmes" (si lo tenía) ya no corresponde.
   // El vínculo ya cambió: si marcar el aviso falla, no se informa como error.
-  await clearPauseNotice(personId, workspaceId, now).catch(() => undefined);
+  await clearPauseNotice(personId, workspaceId).catch(() => undefined);
   if (request.dm_channel && request.dm_ts) {
     const text = DM[locale].confirmed;
     await slackCall(
@@ -664,7 +666,8 @@ export async function noticeUnconfirmedSlackLinks(opts: { now?: Date; limit?: nu
         type: 'track_slack_dm',
         title: localized('slackDmPaused'),
         body: localized('slackDmPausedBody', { team: slackTeamLabel(conn) }),
-        href: '/app/track/settings?tab=notifications',
+        // Con el workspace: quien está en varios abre los ajustes de ese (o se le ofrece cambiar).
+        href: `/app/track/settings?tab=notifications&ws=${encodeURIComponent(r.workspace_id)}`,
         sourceType: PAUSE_SOURCE,
         sourceId: r.workspace_id,
         meta: { kind: 'slack_reconfirm' },

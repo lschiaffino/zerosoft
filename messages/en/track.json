@@ -871,6 +871,9 @@
     "tab": "Notifications"
   },
   "slackDm": {
+    "otherWorkspace": "This notice is about your Slack messages in {workspace}, which isn’t your active workspace.",
+    "switchWorkspace": "Switch to {workspace}",
+    "switchError": "Couldn’t switch. Try again.",
     "title": "Slack notifications",
     "help": "Get your Track notifications as direct messages in Slack, from the app your workspace connected. This only affects you.",
     "notConfigured": "Slack is not set up on this server.",
