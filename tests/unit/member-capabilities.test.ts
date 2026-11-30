@@ -124,7 +124,7 @@ describe('registro de capacidades (lib/capabilities)', () => {
     const memberWith = numberManager({ ...base, role: 'member', apps: '*', caps: [CAP] });
     const memberWithout = numberManager({ ...base, role: 'member', apps: '*', caps: [] });
     const admin = numberManager({ ...base, role: 'admin', apps: '*', caps: [] });
-    expect(memberWith).toEqual({ me: 'me', isAdmin: false, canAdd: true });
+    expect(memberWith).toEqual({ me: 'me', isAdmin: false, canAdd: true, linesAdmin: false });
     expect(canManageNumber(memberWith, { owner_id: 'me' })).toBe(true);
     expect(canManageNumber(memberWith, { owner_id: 'other' })).toBe(false);
     expect(canManageNumber(memberWith, { owner_id: null })).toBe(false);
