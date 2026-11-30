@@ -756,7 +756,8 @@
         "setCreate": "{actor} criou o conjunto de permissões {set}",
         "setUpdate": "{actor} mudou o conjunto de permissões {set}",
         "setDelete": "{actor} apagou o conjunto de permissões {set}",
-        "setAssign": "{actor} mudou a quem se aplica o conjunto {set}"
+        "setAssign": "{actor} mudou a quem se aplica o conjunto {set}",
+        "requestDenied": "{actor} recusou o pedido de {target}: {apps}"
       },
       "someone": "alguém",
       "undo": "Desfazer",
@@ -856,7 +857,18 @@
           "limited": "Limite de convites atingido",
           "pending": "Não foi possível convidar este email. Peça a um admin.",
           "link": "Link pronto. Vale uma vez e vence em 14 dias."
-        }
+        },
+        "pendingTitle": "Seus convites pendentes",
+        "pendingApps": "Com {apps}",
+        "expired": "Venceu · {apps}",
+        "resend": "Reenviar",
+        "revoke": "Revogar",
+        "revokeOf": "Revogar o convite para {email}",
+        "revokeTitle": "Revogar o convite para {email}?",
+        "revokeBody": "O link deixa de valer. Você pode convidar de novo quando quiser.",
+        "cancel": "Cancelar",
+        "revoked": "Você revogou o convite para {email}",
+        "resent": "Você reenviou o convite para {email}"
       },
       "manage": {
         "title": "Quem usa {app}",
@@ -868,7 +880,12 @@
         "on": "{name} agora usa {app}",
         "off": "{name} não usa mais {app}",
         "error": "Não foi possível mudar. Tente de novo.",
-        "forbidden": "Você não tem mais permissão para gerenciar {app}."
+        "forbidden": "Você não tem mais permissão para gerenciar {app}.",
+        "requestsTitle": "Pediram acesso a {app}",
+        "requested": "Pediu para usar {app}",
+        "grant": "Dar acesso",
+        "deny": "Recusar",
+        "denied": "Você recusou o pedido de {name} para {app}"
       },
       "capsBySet": "Vem de um conjunto de permissões: mude no conjunto.",
       "capsFromSets": "Também tem o que estes conjuntos dão: {sets}.",

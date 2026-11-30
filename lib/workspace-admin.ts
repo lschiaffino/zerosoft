@@ -32,7 +32,8 @@ export type AuditAction =
   | 'permset.create'
   | 'permset.update'
   | 'permset.delete'
-  | 'permset.assign';
+  | 'permset.assign'
+  | 'request.deny';
 
 export interface AuditEntry {
   id: string;

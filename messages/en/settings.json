@@ -756,7 +756,8 @@
         "setCreate": "{actor} created the permission set {set}",
         "setUpdate": "{actor} changed the permission set {set}",
         "setDelete": "{actor} deleted the permission set {set}",
-        "setAssign": "{actor} changed who gets the set {set}"
+        "setAssign": "{actor} changed who gets the set {set}",
+        "requestDenied": "{actor} declined {target}'s request: {apps}"
       },
       "someone": "someone",
       "undo": "Undo",
@@ -856,7 +857,18 @@
           "limited": "Invite limit reached",
           "pending": "Couldn't invite this email. Ask an admin.",
           "link": "Link ready. Works once and expires in 14 days."
-        }
+        },
+        "pendingTitle": "Your pending invites",
+        "pendingApps": "With {apps}",
+        "expired": "Expired · {apps}",
+        "resend": "Resend",
+        "revoke": "Revoke",
+        "revokeOf": "Revoke the invite to {email}",
+        "revokeTitle": "Revoke the invite to {email}?",
+        "revokeBody": "The link stops working. You can invite again any time.",
+        "cancel": "Cancel",
+        "revoked": "You revoked the invite to {email}",
+        "resent": "You resent the invite to {email}"
       },
       "manage": {
         "title": "Who uses {app}",
@@ -868,7 +880,12 @@
         "on": "{name} now uses {app}",
         "off": "{name} no longer uses {app}",
         "error": "Couldn't change it. Try again.",
-        "forbidden": "You no longer have permission to manage {app}."
+        "forbidden": "You no longer have permission to manage {app}.",
+        "requestsTitle": "Asked for {app}",
+        "requested": "Asked to use {app}",
+        "grant": "Give access",
+        "deny": "Decline",
+        "denied": "You declined {name}'s request for {app}"
       },
       "capsBySet": "Comes from a permission set: change it in the set.",
       "capsFromSets": "Also has what these sets give: {sets}.",

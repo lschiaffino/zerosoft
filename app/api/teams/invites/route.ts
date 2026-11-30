@@ -14,11 +14,14 @@ import { inviteMany } from '@/lib/workspace-invites';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** GET: invitaciones pendientes del workspace activo (solo owner y admins). */
+/**
+ * GET: invitaciones pendientes del workspace activo. Owner y admins, las de
+ * siempre; un member, solo las delegadas que hizo él.
+ */
 export async function GET(req: NextRequest) {
-  const ctx = await teamsCtx('admin');
+  const ctx = await teamsCtx('member');
   if (isResponse(ctx)) return ctx;
-  const dir = await loadDirectory(ctx.team, ctx.role, publicBase(req), ctx.user.apps ?? '*', ctx.realId);
+  const dir = await loadDirectory(ctx.team, ctx.role, publicBase(req), ctx.user.apps ?? '*', ctx.realId, { peopleApps: [], inviteApps: inviteAppsOf(ctx.user) });
   return NextResponse.json({ rows: dir.invites });
 }
 

@@ -721,6 +721,8 @@ export default function MembersPanel({
         return a.after.link ? tp('log.link', { actor: actorName }) : tp('log.invite', { actor: actorName, target });
       case 'invite.revoke':
         return tp('log.revoke', { actor: actorName, target: target || tp('linkInvite') });
+      case 'request.deny':
+        return tp('log.requestDenied', { actor: actorName, target, apps: ((a.after.apps as string[] | undefined) ?? []).map((k) => (k in PRODUCT_CONFIG ? PRODUCT_CONFIG[k as ProductKey].name : k)).join(', ') });
       case 'permset.create':
         return tp('log.setCreate', { actor: actorName, set: target });
       case 'permset.update':
@@ -782,7 +784,7 @@ export default function MembersPanel({
 
   return (
     <>
-      {!admin && role !== 'guest' && delegatedInvite.length > 0 && <DelegatedInvite apps={delegatedInvite} locale={locale} />}
+      {!admin && role !== 'guest' && delegatedInvite.length > 0 && <DelegatedInvite apps={delegatedInvite} locale={locale} invites={dir.invites} onChanged={async () => { await refresh(); router.refresh(); }} />}
       {!admin &&
         role !== 'guest' &&
         delegatedPeople.map((app) => <DelegatedAppAccess key={app} app={app} members={dir.members} me={me} workspaceId={dir.team.id} onChanged={() => router.refresh()} />)}

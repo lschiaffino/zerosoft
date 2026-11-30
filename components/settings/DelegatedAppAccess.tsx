@@ -37,6 +37,28 @@ export default function DelegatedAppAccess({
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [query, setQuery] = useState('');
   const people = useMemo(() => members.filter((m) => m.role === 'member' && m.userId !== me), [members, me]);
+  // Pedidos de acceso a esta app (el servidor solo manda los de members y solo por apps que gestiona).
+  const [answered, setAnswered] = useState<string[]>([]);
+  const asking = people.filter((m) => (m.requestedApps ?? []).includes(app) && !answered.includes(m.userId) && !usesApp(apps[m.userId] ?? m.apps, app));
+
+  async function deny(m: MemberDto) {
+    const who = m.name || m.email;
+    setBusyId(m.userId);
+    setStatus(null);
+    const res = await fetch('/api/teams/access-request', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ personId: m.userId, workspaceId }),
+    }).catch(() => null);
+    setBusyId(null);
+    if (!res?.ok) {
+      setStatus({ ok: false, text: res?.status === 403 ? t('forbidden', { app: name }) : t('error') });
+      return;
+    }
+    setAnswered((cur) => [...cur, m.userId]);
+    setStatus({ ok: true, text: t('denied', { name: who, app: name }) });
+    onChanged?.();
+  }
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q ? people.filter((m) => `${m.name ?? ''} ${m.email}`.toLowerCase().includes(q)) : people;
@@ -65,7 +87,35 @@ export default function DelegatedAppAccess({
 
   return (
     <FormSection setting={`members-manage-${app}`} title={t('title', { app: name })} description={t('desc', { app: name })}>
-      <div className="ws-delegated" data-testid={`delegated-access-${app}`}>
+      <div className="ws-delegated" id={`delegated-access-${app}`} data-testid={`delegated-access-${app}`}>
+        {asking.length > 0 && (
+          <section className="ws-delegated-requests" aria-labelledby={`delegated-requests-${app}`} data-testid={`delegated-requests-${app}`}>
+            <h3 id={`delegated-requests-${app}`} className="ws-access-title">
+              {t('requestsTitle', { app: name })}
+            </h3>
+            <ul className="ws-delegated-list">
+              {asking.map((m) => {
+                const who = m.name || m.email;
+                return (
+                  <li key={m.userId} className="ws-delegated-row" data-testid={`delegated-request-${m.userId}`}>
+                    <span className="ws-delegated-who">
+                      <span className="st-strong">{who}</span>
+                      <span className="ui-help">{t('requested', { app: name })}</span>
+                    </span>
+                    <span className="ws-delegated-actions">
+                      <button type="button" className="btn btn-primary btn-sm" style={{ minHeight: 40 }} disabled={busyId === m.userId} onClick={() => void toggle(m, true)} data-testid={`delegated-grant-${m.userId}`}>
+                        {t('grant')}
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} disabled={busyId === m.userId} onClick={() => void deny(m)} data-testid={`delegated-deny-${m.userId}`}>
+                        {t('deny')}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {people.length > 8 && (
           <div className="ui-field">
             <label className="label" htmlFor={`delegated-search-${app}`}>

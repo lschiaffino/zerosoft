@@ -756,7 +756,8 @@
         "setCreate": "{actor} creó el conjunto de permisos {set}",
         "setUpdate": "{actor} cambió el conjunto de permisos {set}",
         "setDelete": "{actor} borró el conjunto de permisos {set}",
-        "setAssign": "{actor} cambió a quién se aplica el conjunto {set}"
+        "setAssign": "{actor} cambió a quién se aplica el conjunto {set}",
+        "requestDenied": "{actor} rechazó el pedido de {target}: {apps}"
       },
       "someone": "alguien",
       "undo": "Deshacer",
@@ -856,7 +857,18 @@
           "limited": "Límite de invitaciones alcanzado",
           "pending": "No se pudo invitar a este email. Pedile a un admin.",
           "link": "Link listo. Sirve una vez y vence en 14 días."
-        }
+        },
+        "pendingTitle": "Tus invitaciones pendientes",
+        "pendingApps": "Con {apps}",
+        "expired": "Venció · {apps}",
+        "resend": "Reenviar",
+        "revoke": "Revocar",
+        "revokeOf": "Revocar la invitación a {email}",
+        "revokeTitle": "¿Revocar la invitación a {email}?",
+        "revokeBody": "El link deja de servir. Podés volver a invitar cuando quieras.",
+        "cancel": "Cancelar",
+        "revoked": "Revocaste la invitación a {email}",
+        "resent": "Reenviaste la invitación a {email}"
       },
       "manage": {
         "title": "Quién usa {app}",
@@ -868,7 +880,12 @@
         "on": "{name} ahora usa {app}",
         "off": "{name} ya no usa {app}",
         "error": "No se pudo cambiar. Probá de nuevo.",
-        "forbidden": "Ya no tenés permiso para gestionar {app}."
+        "forbidden": "Ya no tenés permiso para gestionar {app}.",
+        "requestsTitle": "Pidieron acceso a {app}",
+        "requested": "Pidió usar {app}",
+        "grant": "Dar acceso",
+        "deny": "Rechazar",
+        "denied": "Rechazaste el pedido de {name} para {app}"
       },
       "capsBySet": "Viene de un conjunto de permisos: se cambia desde el conjunto.",
       "capsFromSets": "También tiene lo de estos conjuntos: {sets}.",
