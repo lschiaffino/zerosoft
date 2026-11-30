@@ -199,7 +199,7 @@ describe('lo que da un conjunto', () => {
     await setMemberCapabilities(c.team.id, c.lea.id, ['crm.invite']);
     await makeSet(c, ['lines.invite'], { people: [c.lea.id], teams: [] });
     expect((await getMembership(c.team, c.lea.id))?.caps).toEqual(['crm.invite', 'lines.invite']);
-    expect((await getMembership(c.team, c.admin.id))?.setCaps).toEqual([]);
+    expect((await getMembership(c.team, c.admin.id))?.setCaps).toBeUndefined();
   });
 
   it('dar la app por gestión delegada no prende permisos de un conjunto: eso lo hace un admin', async () => {

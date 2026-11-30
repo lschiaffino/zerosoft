@@ -399,7 +399,7 @@ export async function getMembership(
   const direct = parseCapabilities(row.capabilities);
   // Un member suma las capacidades de sus conjuntos de permisos (lib/permission-sets.ts); admins y owner ya las tienen todas.
   const setCaps = role === 'member' ? await setCapabilitiesOf(team, personId, db) : [];
-  return { role: role === 'owner' ? 'admin' : role, apps: parseApps(row.apps), caps: parseCapabilities([...direct, ...setCaps]), setCaps };
+  return { role: role === 'owner' ? 'admin' : role, apps: parseApps(row.apps), caps: parseCapabilities([...direct, ...setCaps]), ...(setCaps.length ? { setCaps } : {}) };
 }
 
 /**
