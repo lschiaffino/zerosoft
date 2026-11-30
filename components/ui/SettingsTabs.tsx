@@ -109,7 +109,7 @@ export default function SettingsTabs({
   }, [activeKey]);
 
   const nav = (
-    <nav ref={navRef} className={layout === 'side' ? 'ui-settings-nav' : 'ui-tabs'} aria-label={label ?? t('sections')}>
+    <nav ref={navRef} className={layout === 'side' ? 'ui-settings-nav' : 'ui-tabs'} aria-label={label ?? t('sections')} data-testid="settings-tabs">
       {items.map((tab) => {
         const props = {
           className: layout === 'side' ? 'ui-settings-link' : 'ui-tab',
