@@ -666,9 +666,9 @@ describe('Slack DMs: envío', () => {
       { 'content-type': 'application/json', origin: 'https://elsewhere.example' },
       { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
     ];
-    for (const headers of refused) {
-      expect((await call(member, () => confirmRoute.POST(send(headers)))).status).toBe(415);
-    }
+    const statuses = [];
+    for (const headers of refused) statuses.push((await call(member, () => confirmRoute.POST(send(headers)))).status);
+    expect(statuses).toEqual([415, 403, 403]);
     expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
     // Desde la propia app (mismo host), sí.
     const ok = await call(member, () => confirmRoute.POST(send({ 'content-type': 'application/json', origin: 'http://x', 'sec-fetch-site': 'same-origin' })));

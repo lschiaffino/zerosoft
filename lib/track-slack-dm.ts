@@ -299,26 +299,37 @@ async function workspaceName(workspaceId: string): Promise<string | null> {
   return name ? name.slice(0, 80) : null;
 }
 
-/** El link del DM: Ajustes de Track › Avisos, con el token en el fragmento. */
 /**
  * Pedir o confirmar el vínculo: solo JSON (el tipo empieza con application/json, así un fetch sin CORS de otra web no
- * lo puede mandar) y, si el navegador dice de dónde viene, desde esta misma app.
+ * lo puede mandar) y, si el navegador dice de dónde viene, desde esta misma app. Vale el host del pedido (o el
+ * primero que dejó el proxy) y el de la URL configurada del sitio (un proxy que no pasa el host original).
+ * Devuelve por qué no, o null.
  */
-export function slackRequestFromApp(req: Request): boolean {
-  if (!(req.headers.get('content-type') ?? '').trim().toLowerCase().startsWith('application/json')) return false;
+export function slackRequestRefusal(req: Request): 'json' | 'origin' | null {
+  if (!(req.headers.get('content-type') ?? '').trim().toLowerCase().startsWith('application/json')) return 'json';
   const site = req.headers.get('sec-fetch-site');
-  if (site && site !== 'same-origin') return false;
+  if (site && site !== 'same-origin') return 'origin';
   const origin = req.headers.get('origin');
-  if (!origin) return true;
-  let host = '';
-  try {
-    host = new URL(origin).host;
-  } catch {
-    return false;
-  }
-  return host === (req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? new URL(req.url).host);
+  if (!origin) return null;
+  const hostOf = (url: string): string => {
+    try {
+      return new URL(url).host.toLowerCase();
+    } catch {
+      return '';
+    }
+  };
+  const host = hostOf(origin);
+  if (!host) return 'origin';
+  const allowed = [
+    req.headers.get('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase(),
+    req.headers.get('host')?.trim().toLowerCase(),
+    hostOf(req.url),
+    hostOf(siteUrl()),
+  ];
+  return allowed.includes(host) ? null : 'origin';
 }
 
+/** El link del DM: Ajustes de Track › Avisos, con el token en el fragmento. */
 export function slackDmConfirmUrl(token: string, locale: TrackMailLocale): string {
   return `${siteUrl()}/${locale}/app/track/settings?tab=notifications#${SLACK_DM_CONFIRM_FRAGMENT}=${token}`;
 }

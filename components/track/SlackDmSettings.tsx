@@ -71,8 +71,12 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     const read = () => {
       const hash = window.location.hash;
       if (!hash.includes('slack-confirm=')) return;
-      // Estado null: así Next actualiza también su propia URL y un refresh no vuelve a poner el token en la barra.
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      // Se saca en el próximo tick: al cargar la página, Next engancha history.replaceState en un efecto que corre
+      // después de este. Con estado null, el suyo conserva su estado del historial (Atrás sigue andando) y actualiza su
+      // propia URL, así un refresh no vuelve a poner el token en la barra.
+      window.setTimeout(() => {
+        if (window.location.hash.includes('slack-confirm=')) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }, 0);
       const m = CONFIRM_RE.exec(hash);
       if (m) setConfirmToken(m[1]);
       else setProblem(t('slackDm.confirmInvalid'));

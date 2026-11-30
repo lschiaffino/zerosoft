@@ -187,7 +187,14 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
       await p2.goto(`/en/app/track/settings?tab=notifications#slack-confirm=${token}`, { waitUntil: 'networkidle' });
       await expect(p2.getByTestId('track-slack-dm')).toHaveAttribute('data-state', 'confirm', { timeout: 15_000 });
     }).toPass({ timeout: 120_000 });
+    await expect.poll(() => p2.url()).not.toContain(token);
+    // Next conserva su estado del historial (Atrás sigue andando) y su propia URL tampoco lo tiene: un refresh del
+    // router no lo vuelve a poner en la barra.
+    expect(await p2.evaluate(() => Boolean((window.history.state as { __NA?: boolean } | null)?.__NA))).toBe(true);
+    await p2.evaluate(() => (window as unknown as { next?: { router?: { refresh: () => void } } }).next?.router?.refresh());
+    await p2.waitForLoadState('networkidle');
     expect(p2.url()).not.toContain(token);
+    expect(await p2.evaluate(() => window.location.hash)).toBe('');
     await expect(p2.getByTestId('track-slack-dm-confirm-who')).toBeVisible();
     await phoneShots(p2, 'confirm', ['track-slack-dm-confirm', 'track-slack-dm-not-me']);
     const confirmed = p2.waitForResponse((r) => r.url().endsWith(`${API}/confirm`) && r.request().method() === 'POST');
