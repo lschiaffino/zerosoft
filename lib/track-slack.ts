@@ -15,13 +15,16 @@
  * - Unfurl de links de issues (nunca de proyectos privados).
  *
  * - DMs personales: cada persona recibe sus avisos de Track por DM del bot de
- *   su workspace (lib/track-slack-dm.ts).
+ *   su workspace (lib/track-slack-dm.ts), después de confirmar su cuenta con
+ *   el botón de un DM (block_actions `track_dm_confirm`, abajo).
  *
  * Con SLACK_FAKE=1 nada sale a Slack: las llamadas quedan en el log de la
  * integración y devuelven respuestas de ejemplo (tests y demo local). En el
  * falso, users.lookupByEmail encuentra a cualquiera salvo un email con
  * "noslack" (sin cuenta) o "slackgone" (cuenta desactivada), y un DM a un id
- * que empieza con UGONE falla con channel_not_found.
+ * que empieza con UGONE falla con channel_not_found. Las últimas llamadas al
+ * falso quedan en memoria del proceso (fakeSlackCalls), también las que no van
+ * al log: las pruebas leen de ahí, por ejemplo, el botón del DM de confirmación.
  */
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
@@ -205,6 +208,9 @@ export async function exchangeSlackCode(
 
 let fakeTs = 0;
 
+/** Con SLACK_FAKE=1: las últimas llamadas al Slack falso, en memoria del proceso (para las pruebas). */
+export const fakeSlackCalls: Array<{ workspaceId: string; method: string; body: Record<string, unknown> }> = [];
+
 function fakeResponse(method: string, body: Record<string, unknown>): Record<string, unknown> {
   if (method === 'conversations.list') {
     return {
@@ -270,6 +276,8 @@ export async function slackCall(
     throw new Error(error);
   };
   if (slackFake()) {
+    fakeSlackCalls.push({ workspaceId, method, body });
+    if (fakeSlackCalls.length > 500) fakeSlackCalls.shift();
     const out = fakeResponse(method, body);
     if (out.ok === false) return fail(String(out.error ?? 'fake_error'));
     if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
@@ -664,6 +672,8 @@ interface SlackInteraction {
   user?: { id: string };
   channel?: { id: string };
   message?: { ts: string; thread_ts?: string; text?: string };
+  container?: { channel_id?: string; message_ts?: string };
+  actions?: Array<{ action_id?: string; block_id?: string; value?: string }>;
   view?: {
     callback_id?: string;
     private_metadata?: string;
@@ -677,8 +687,12 @@ interface SlackInteraction {
  * respuesta HTTP para Slack (o null = 200 vacío).
  */
 export async function handleSlackInteraction(payload: SlackInteraction): Promise<Record<string, unknown> | null> {
-  // Botones con link (el "Open in Track" de los DMs): Slack abre el link y solo espera el 200.
-  if (payload.type === 'block_actions') return null;
+  if (payload.type === 'block_actions') {
+    // "Yes, it's me" del DM que confirma la cuenta de los avisos personales: el token, la cuenta y el Slack se chequean allá.
+    if (payload.actions?.some((a) => a.action_id === 'track_dm_confirm')) await (await import('./track-slack-dm')).confirmSlackDm(payload);
+    // Botones con link (el "Open in Track" de los DMs): Slack abre el link y solo espera el 200.
+    return null;
+  }
   const teamId = payload.team?.id ?? '';
   const userId = payload.user?.id ?? '';
   const who = await resolveSlackUser(teamId, userId);

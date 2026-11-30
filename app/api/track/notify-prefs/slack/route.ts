@@ -34,12 +34,16 @@ export async function GET() {
 
 const connectSchema = z.object({ locale: z.enum(['en', 'es', 'pt']).optional() }).strict();
 
-/** Prender: busca a la persona en el Slack del workspace por su email. 404 no_match si no está (y no se prende). */
+/**
+ * Prender (o volver a mandar la confirmación): busca a la persona en el Slack
+ * del workspace por su email y le manda a esa cuenta el DM para confirmar; los
+ * avisos arrancan cuando lo toca. 404 no_match si no está (y no se prende).
+ */
 export async function POST(req: Request) {
   const who = await person();
   if (who instanceof NextResponse) return who;
-  // Cada intento es una consulta a Slack: pocas por minuto.
-  const limited = await limitWrites('track-slack-link', who.me, 10, 60);
+  // Cada intento es una consulta a Slack y puede mandar un DM: pocas por minuto y por hora.
+  const limited = (await limitWrites('track-slack-link', who.me, 10, 60)) ?? (await limitWrites('track-slack-confirm', who.me, 8, 3600));
   if (limited) return limited;
   // Solo JSON: un formulario de otra página no puede vincular la cuenta de nadie.
   if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
@@ -76,7 +80,7 @@ export async function PUT(req: Request) {
   return stateResponse(await slackDmState(who.ws, who.me));
 }
 
-/** Desvincular la cuenta de Slack en este workspace (si no queda otra, se apagan los DMs). */
+/** Desvincular la cuenta de Slack en este workspace, o cancelar la confirmación pendiente (si no queda otra activa, se apagan los DMs). */
 export async function DELETE() {
   const who = await person();
   if (who instanceof NextResponse) return who;

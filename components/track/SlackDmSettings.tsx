@@ -13,17 +13,23 @@ interface DmState {
   teamName: string | null;
   email: string | null;
   link: { handle: string } | null;
+  pending: { handle: string } | null;
   enabled: boolean;
   types: DmType[];
 }
 
 const API = '/api/track/notify-prefs/slack';
+/** Mientras espera la confirmación, se vuelve a mirar cada tanto (y al volver a la pestaña). */
+const POLL_MS = 4_000;
+const POLL_FOR_MS = 10 * 60_000;
 
 /**
  * Avisos de Track por DM de Slack (como Linear): la persona prende los
- * mensajes, se la busca en el Slack del workspace por su email y elige qué
- * tipos de aviso le llegan. Sin Slack conectado al workspace, queda explicado
- * y apagado. Es por persona.
+ * mensajes, se la busca en el Slack del workspace por su email, esa cuenta
+ * confirma con el botón del DM que le llega y después elige qué tipos de aviso
+ * le llegan. Mientras no confirma: a qué cuenta se le escribió, mandar de
+ * nuevo o cancelar. Sin Slack conectado al workspace, queda explicado y
+ * apagado. Es por persona.
  */
 export default function SlackDmSettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
@@ -33,6 +39,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
   const [types, setTypes] = useState<DmType[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const apply = (s: DmState) => {
     setState(s);
@@ -55,9 +62,37 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     };
   }, []);
 
-  async function connect() {
+  // Esperando la confirmación desde Slack: cuando la toca, la sección pasa sola a la cuenta vinculada.
+  const waiting = state?.available && !state.link ? (state.pending?.handle ?? null) : null;
+  useEffect(() => {
+    if (!waiting) return;
+    let alive = true;
+    const until = Date.now() + POLL_FOR_MS;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      void fetch(API)
+        .then((res) => (res.ok ? (res.json() as Promise<DmState>) : null))
+        .then((data) => {
+          if (alive && data) apply(data);
+        })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(() => {
+      if (Date.now() > until) window.clearInterval(timer);
+      else check();
+    }, POLL_MS);
+    window.addEventListener('focus', check);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, [waiting]);
+
+  async function connect(again = false) {
     setBusy(true);
     setProblem(null);
+    setNote(null);
     const res = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -67,19 +102,23 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     setBusy(false);
     if (res?.ok && data) {
       apply(data);
+      if (again && data.pending) setNote(t('slackDm.resent'));
       return;
     }
     if (data?.state) apply(data.state);
     setProblem(
       data?.error === 'no_match' && data.state
         ? t('slackDm.noMatch', { team: data.state.teamName ?? '', email: data.state.email ?? '' })
-        : t('slackDm.error'),
+        : res?.status === 429
+          ? t('slackDm.rateLimited')
+          : t('slackDm.error'),
     );
   }
 
   async function disconnect() {
     setBusy(true);
     setProblem(null);
+    setNote(null);
     const res = await fetch(API, { method: 'DELETE' }).catch(() => null);
     const data = res?.ok ? ((await res.json().catch(() => null)) as DmState | null) : null;
     setBusy(false);
@@ -133,6 +172,50 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     );
   }
 
+  if (!state.link && state.pending) {
+    return (
+      <div data-testid="track-slack-dm" data-state="pending">
+        <FormSection
+          setting="track-slack-notifications"
+          title={title}
+          description={help}
+          footer={
+            <>
+              <span
+                className="ui-section-note"
+                role={problem ? 'alert' : 'status'}
+                data-tone={problem ? 'error' : note ? 'ok' : undefined}
+                data-testid="track-slack-dm-problem"
+              >
+                {problem ?? note ?? ''}
+              </span>
+              <span className="track-slackdm-actions">
+                <button type="button" className="btn" onClick={() => void disconnect()} disabled={busy} data-testid="track-slack-dm-cancel">
+                  {t('slackDm.cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void connect(true)}
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  data-testid="track-slack-dm-resend"
+                >
+                  {t('slackDm.resend')}
+                </button>
+              </span>
+            </>
+          }
+        >
+          <div className="track-slackdm-pending">
+            <p data-testid="track-slack-dm-pending">{t('slackDm.pending', { handle: state.pending.handle, team: state.teamName ?? '' })}</p>
+            <p className="ui-help">{t('slackDm.pendingHelp')}</p>
+          </div>
+        </FormSection>
+      </div>
+    );
+  }
+
   if (!state.link) {
     return (
       <div data-testid="track-slack-dm" data-state="unlinked">
@@ -145,7 +228,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
               <span className="ui-section-note" role={problem ? 'alert' : undefined} data-tone={problem ? 'error' : undefined} data-testid="track-slack-dm-problem">
                 {problem ?? ''}
               </span>
-              <button type="button" className="btn btn-primary" onClick={() => void connect()} disabled={busy} aria-busy={busy || undefined} data-testid="track-slack-dm-connect">
+              <button type="button" className="btn btn-primary" onClick={() => void connect(false)} disabled={busy} aria-busy={busy || undefined} data-testid="track-slack-dm-connect">
                 {t('slackDm.connect')}
               </button>
             </>

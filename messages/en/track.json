@@ -878,8 +878,13 @@
     "guest": "Guests of this workspace do not get Slack messages from it.",
     "noAccess": "You need access to Track in this workspace to get its Slack messages.",
     "connect": "Turn on Slack messages",
-    "connectHelp": "We look for a Slack account in {team} with your email, {email}.",
+    "connectHelp": "We look for a Slack account in {team} with your email, {email}, and send it a message to confirm it's you.",
     "noMatch": "No one in {team} uses {email} in Slack. Use the same email in Slack and here, then try again.",
+    "pending": "Check Slack: we sent @{handle} in {team} a message to confirm.",
+    "pendingHelp": "Nothing is sent to Slack until you press \"Yes, it's me\" in that message. It expires in 24 hours.",
+    "resend": "Send again",
+    "resent": "Sent again. Check Slack.",
+    "cancel": "Cancel",
     "linked": "We'll message @{handle} in {team}.",
     "enabled": "Send me Slack messages",
     "typesLabel": "Message me about",
@@ -893,12 +898,18 @@
     "noTypes": "Pick at least one, or turn Slack messages off.",
     "disconnect": "Turn off and unlink",
     "error": "Could not save. Try again.",
+    "rateLimited": "Too many tries. Wait a few minutes and try again.",
     "loadError": "Could not load your Slack settings.",
     "message": {
       "open": "Open in Track",
       "manage": "Slack notification settings",
       "slaRisk": "SLA at risk: {identifier}",
-      "slaBreach": "SLA breached: {identifier}"
+      "slaBreach": "SLA breached: {identifier}",
+      "confirmAsk": "Someone asked to get their Track notifications from {workspace} as direct messages to this Slack account. If it was you, confirm below. If not, ignore this message and nothing will be sent.",
+      "confirmAskPersonal": "Someone asked to get their Track notifications as direct messages to this Slack account. If it was you, confirm below. If not, ignore this message and nothing will be sent.",
+      "confirmButton": "Yes, it's me",
+      "confirmed": "Confirmed. Your Track notifications will arrive here.",
+      "confirmExpired": "This link expired. Turn on Slack messages again in Track settings to get a new one."
     }
   },
   "autoCycles": {

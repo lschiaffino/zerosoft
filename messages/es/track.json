@@ -878,8 +878,13 @@
     "guest": "Los invitados de este workspace no reciben sus mensajes de Slack.",
     "noAccess": "Necesitás acceso a Track en este workspace para recibir sus mensajes de Slack.",
     "connect": "Prender los mensajes de Slack",
-    "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}.",
+    "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}, y le mandamos un mensaje para confirmar que sos vos.",
     "noMatch": "Nadie en {team} usa {email} en Slack. Usá el mismo email en Slack y acá, y probá de nuevo.",
+    "pending": "Revisá Slack: le mandamos a @{handle} en {team} un mensaje para confirmar.",
+    "pendingHelp": "No se manda nada a Slack hasta que toques \"Sí, soy yo\" en ese mensaje. Vence en 24 horas.",
+    "resend": "Mandar de nuevo",
+    "resent": "Lo mandamos de nuevo. Revisá Slack.",
+    "cancel": "Cancelar",
     "linked": "Te vamos a escribir a @{handle} en {team}.",
     "enabled": "Mandarme mensajes de Slack",
     "typesLabel": "Escribirme por",
@@ -893,12 +898,18 @@
     "noTypes": "Elegí al menos uno, o apagá los mensajes de Slack.",
     "disconnect": "Apagar y desvincular",
     "error": "No se pudo guardar. Probá de nuevo.",
+    "rateLimited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
     "loadError": "No se pudieron cargar tus ajustes de Slack.",
     "message": {
       "open": "Abrir en Track",
       "manage": "Ajustes de avisos por Slack",
       "slaRisk": "SLA en riesgo: {identifier}",
-      "slaBreach": "SLA vencido: {identifier}"
+      "slaBreach": "SLA vencido: {identifier}",
+      "confirmAsk": "Alguien pidió recibir sus avisos de Track de {workspace} como mensajes directos en esta cuenta de Slack. Si fuiste vos, confirmalo abajo. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmAskPersonal": "Alguien pidió recibir sus avisos de Track como mensajes directos en esta cuenta de Slack. Si fuiste vos, confirmalo abajo. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmButton": "Sí, soy yo",
+      "confirmed": "Confirmado. Tus avisos de Track van a llegar acá.",
+      "confirmExpired": "Este link venció. Volvé a prender los mensajes de Slack en Ajustes de Track para recibir uno nuevo."
     }
   },
   "autoCycles": {

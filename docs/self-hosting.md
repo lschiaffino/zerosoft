@@ -97,7 +97,8 @@ message) uses your own Slack app:
    `channels:history`, `groups:history`, `users:read` and `users:read.email`.
 3. **Slash command** `/track` pointing at `<NEXTAUTH_URL>/api/track/slack/commands`,
    **Interactivity** at `<NEXTAUTH_URL>/api/track/slack/interactions` (with a
-   message shortcut for "Create Track issue") and **Event Subscriptions** at
+   message shortcut for "Create Track issue"; personal notifications also need
+   it for their confirmation button) and **Event Subscriptions** at
    `<NEXTAUTH_URL>/api/track/slack/events` (`link_shared` with your domain as
    an unfurl domain, `message.channels` and `message.groups`). Track settings,
    Integrations, Slack shows these URLs to admins.
@@ -106,8 +107,10 @@ message) uses your own Slack app:
 
 Personal notifications need no extra scope or sign-in: when someone turns them
 on in Track settings, Notifications, the app looks up their zerosoft email in
-the workspace's Slack (`users:read.email`) and messages that account. Each
-notification goes only through the Slack app of the workspace it belongs to.
+the workspace's Slack (`users:read.email`) and sends that account one direct
+message with a "Yes, it's me" button. Notifications start after that account
+presses it within 24 hours. Each notification goes only through the Slack app
+of the workspace it belongs to.
 
 ## Managed services: bring your own
 
