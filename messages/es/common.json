@@ -1642,6 +1642,58 @@
         "body": "Podés hacerlo de nuevo desde el menú de tu cuenta."
       }
     },
+    "crm": {
+      "intro": {
+        "title": "Te damos la bienvenida al CRM",
+        "body": "Contactos, empresas y deals, ordenados como en HubSpot. Este tour te muestra dónde está cada parte para que arranques."
+      },
+      "records": {
+        "title": "Contactos, Empresas y Deals",
+        "body": "Tus registros están en el lateral, junto a los leads, las listas y tus objetos propios. Abrí uno para seguir."
+      },
+      "views": {
+        "title": "Vistas guardadas",
+        "body": "Cada pestaña es una vista con sus filtros, columnas y orden. Agregar vista guarda la lista como la ves, y pasás de una vista a otra como en HubSpot."
+      },
+      "viewsTeam": {
+        "title": "Vistas para el equipo",
+        "body": "Cada pestaña es una vista con sus filtros, columnas y orden. Desde el menú de una pestaña, Renombrar y compartir se la da al workspace o a un equipo, así todos trabajan la misma lista."
+      },
+      "filters": {
+        "title": "Filtros",
+        "body": "Los filtros rápidos están arriba de la tabla. Más filtros y los filtros avanzados llegan a cualquier propiedad, también a las tuyas."
+      },
+      "dashboards": {
+        "title": "Paneles",
+        "body": "Reportes de tus contactos y deals, agrupados en paneles."
+      },
+      "settings": {
+        "title": "Propiedades y HubSpot",
+        "body": "En Ajustes del CRM, Datos tiene tus propiedades y cómo se ve la vista previa. Importar y exportar trae tus datos de HubSpot, e Integraciones mantiene HubSpot sincronizado mientras tu equipo se pasa."
+      },
+      "deals": {
+        "title": "Deals",
+        "body": "Abrí Deals para ver tu pipeline como tablero."
+      },
+      "board": {
+        "title": "El tablero de deals",
+        "body": "Cada columna es una etapa con su total. Arrastrá una tarjeta para pasar el deal a otra etapa."
+      },
+      "openRecord": {
+        "title": "Abrí un registro",
+        "body": "Hacé clic en un deal para abrir su vista previa al costado, sin salir de la lista.",
+        "bodyTouch": "Tocá un nombre para abrir el registro."
+      },
+      "preview": {
+        "title": "Editá desde la vista previa",
+        "body": "Hacé clic en una propiedad para cambiarla acá mismo. Abrir registro muestra la línea de tiempo completa y las asociaciones.",
+        "bodyTouch": "En Datos están los campos del registro. Tocá uno para cambiarlo acá mismo."
+      },
+      "done": {
+        "title": "Listo el tour",
+        "body": "Podés hacerlo de nuevo desde el menú de tu cuenta."
+      }
+    },
     "social": {
       "intro": {
         "title": "Te damos la bienvenida a Social",

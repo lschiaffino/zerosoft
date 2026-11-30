@@ -15,10 +15,10 @@ import { verifyPassword } from '../links';
 import { contextFromHeaders } from '../track';
 import { isBotUserAgent } from '../analytics/bots';
 import { peekCount, rateLimit } from '../rate-limit';
-import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
-import { EMAIL_THREW, emailBatchStops, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
+import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
+import { EMAIL_THREW, emailBatchStops, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry, type EmailRetry } from '../email-retry';
 import { createNotification } from '../notifications';
-import { localized, renderForRecipient } from '../notification-copy';
+import { localized, renderForRecipient, type LocalizedText } from '../notification-copy';
 import { deleteSendFiles, readSendFile, storeSendFile } from './files';
 import { getBranding, pagesOf, readRange, storeRefsOf, type DocumentRow, type LinkRow, type VersionRow } from './core';
 import { activeRecipients, creatorAccess, creatorSees, linkProblem } from './access';
@@ -669,39 +669,125 @@ async function claimAlert(link: LinkRow): Promise<boolean> {
   return false;
 }
 
-/** Cron: el resumen de lo que no se avisó, una vez cerrada la hora. */
-export async function flushAlertDigests(): Promise<number> {
-  const db = getDb();
-  const rows = (await db
-    .prepare('SELECT * FROM send_links WHERE alert_digest > 0 AND alert_window_at < ? AND deleted_at IS NULL LIMIT 50')
-    .all(Date.now() - ALERT_WINDOW_MS)) as LinkRow[];
+/** Plazo de un reintento tomado: el cron de cada minuto puede durar hasta 5 minutos. */
+const DIGEST_LEASE_MS = 5 * 60_000;
+
+/** Un resumen cuyo email no le salió a alguien: a quiénes falta, cuántos avisos resume y de qué hora (la clave). */
+interface DigestRetry extends EmailRetry {
+  count: number;
+  key: string;
+}
+
+/** El email del resumen a una persona (null si no tiene email). La clave es del link, de la hora que resume y de la persona. */
+async function sendDigestEmail(link: LinkRow, userId: string, text: LocalizedText, key: string): Promise<SendEmailResult | null> {
+  const user = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
+  if (!user?.email) return null;
+  const [subject] = await renderForRecipient(userId, [text]);
+  const url = `${appOrigin()}${linkHref(link)}`;
+  const mail = {
+    subject: subject ?? '',
+    text: url,
+    html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [`<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }),
+  };
+  return sendEmail({ to: user.email, from: appSender(), ...mail, idempotencyKey: emailContentKey('send-digest', [link.id, key, userId], { from: appSender(), to: user.email, ...mail }) }).catch(
+    () => EMAIL_THREW,
+  );
+}
+
+/** Manda el email del resumen a cada uno; devuelve cuántos salieron, a quiénes hay que reintentar y si la tanda frena. */
+async function sendDigestEmails(link: LinkRow, userIds: string[], text: LocalizedText, key: string): Promise<{ sent: number; left: string[]; down: boolean }> {
   let sent = 0;
+  let down = false;
+  const left: string[] = [];
+  for (const userId of userIds) {
+    // Resend sin contestar, sin red o con su límite: los que faltan esperan al próximo minuto.
+    if (down) {
+      left.push(userId);
+      continue;
+    }
+    const res = await sendDigestEmail(link, userId, text, key);
+    if (!res) continue;
+    // Un 409 de la misma clave: ya lo tenía.
+    if (emailAccepted(res)) {
+      sent++;
+      continue;
+    }
+    if (res.retryable) left.push(userId);
+    else logEmailGivenUp('send-digest', res);
+    if (emailBatchStops(res)) down = true;
+  }
+  return { sent, left, down };
+}
+
+/**
+ * Cron: el resumen de lo que no se avisó, una vez cerrada la hora. El aviso en la campana sale una vez; el email, a
+ * quienes no les salió (y se puede reintentar), se reintenta solo a ellos con la misma clave (send_links.
+ * alert_digest_retry, lib/email-retry.ts), hasta un día. Devuelve cuántos emails salieron.
+ */
+export async function flushAlertDigests(now = new Date()): Promise<number> {
+  const db = getDb();
+  let sent = 0;
+  let down = false;
+  // Reintentos: solo a quienes falta y si siguen pudiendo ver el link.
+  const retries = (await db
+    .prepare(`SELECT * FROM send_links WHERE alert_digest_retry IS NOT NULL AND ${emailRetryDueSql('alert_digest_retry')} AND deleted_at IS NULL LIMIT 50`)
+    .all(now.toISOString())) as Array<LinkRow & { alert_digest_retry: string }>;
+  for (const link of retries) {
+    if (down) break;
+    const pending = parseEmailRetry(link.alert_digest_retry) as DigestRetry | null;
+    if (!pending?.to?.length || typeof pending.count !== 'number' || !pending.key || !withinEmailRetry(pending.since, now)) {
+      // Vencido o ilegible: se suelta (y el resumen que esperaba ya puede salir).
+      await db.prepare('UPDATE send_links SET alert_digest_retry = NULL WHERE id = ? AND alert_digest_retry = ?').run(link.id, link.alert_digest_retry);
+      continue;
+    }
+    // Se toma con plazo, sin soltarlo: mientras se manda, otra corrida no lo toma ni manda el resumen que espera
+    // detrás. Si esta corrida se corta, vuelve a tocar cuando vence el plazo (con la misma clave).
+    const lease = emailRetryValue({ ...pending, next: new Date(now.getTime() + DIGEST_LEASE_MS).toISOString() } as DigestRetry);
+    const claim = await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(lease, link.id, link.alert_digest_retry);
+    if (!claim.changes) continue;
+    const wanted = new Set(pending.to);
+    const recipients = (await activeRecipients(link.workspace_id, await digestPeople(link))).filter((id) => wanted.has(id));
+    const text = localized('sendDigest', { count: pending.count, title: await targetTitle(link), link: link.name || null });
+    const out = await sendDigestEmails(link, recipients, text, pending.key);
+    sent += out.sent;
+    down = out.down;
+    const after = out.left.length ? emailRetryValue(emailRetryAfterFailure({ ...pending, to: out.left } as DigestRetry, now)) : null;
+    await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(after, link.id, lease);
+  }
+  if (down) return sent;
+  const rows = (await db
+    // Con un resumen anterior todavía pendiente de email, el nuevo espera (se sigue sumando) a que ese salga o venza.
+    .prepare('SELECT * FROM send_links WHERE alert_digest > 0 AND alert_window_at < ? AND deleted_at IS NULL AND alert_digest_retry IS NULL LIMIT 50')
+    .all(now.getTime() - ALERT_WINDOW_MS)) as LinkRow[];
   for (const link of rows) {
+    if (down) break;
     const claim = await db.prepare('UPDATE send_links SET alert_digest = 0 WHERE id = ? AND alert_digest = ?').run(link.id, link.alert_digest);
     if (!claim.changes) continue;
-    const title = await targetTitle(link);
-    const text = localized('sendDigest', { count: link.alert_digest, title, link: link.name || null });
-    const owner = link.document_id ? ((await db.prepare('SELECT owner_id FROM send_documents WHERE id = ?').get(link.document_id)) as { owner_id: string } | undefined)?.owner_id : ((await db.prepare('SELECT owner_id FROM send_spaces WHERE id = ?').get(link.space_id)) as { owner_id: string } | undefined)?.owner_id;
-    const recipients = await activeRecipients(link.workspace_id, [owner ?? link.created_by, link.created_by]);
-    let failed = false;
+    const text = localized('sendDigest', { count: link.alert_digest, title: await targetTitle(link), link: link.name || null });
+    const recipients = await activeRecipients(link.workspace_id, await digestPeople(link));
+    // La campana, una vez a cada uno (salga o no el email).
     for (const userId of recipients) {
-      const user = (await db.prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
-      if (user?.email) {
-        const [subject] = await renderForRecipient(userId, [text]);
-        const url = `${appOrigin()}${linkHref(link)}`;
-        const res = await sendEmail({ to: user.email, from: appSender(), subject: subject ?? '', text: url, html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [`<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }) }).catch(() => ({ ok: false }));
-        if (!res.ok) {
-          failed = true;
-          continue;
-        }
-      }
       await createNotification({ userId, type: 'send_activity', title: text, href: linkHref(link), sourceType: 'send_link', sourceId: link.id }).catch(() => undefined);
     }
-    // Sin email: el resumen queda para la próxima pasada del cron, con lo que se sumó mientras tanto.
-    if (failed) await db.prepare('UPDATE send_links SET alert_digest = alert_digest + ? WHERE id = ?').run(link.alert_digest, link.id);
-    else sent++;
+    const key = `${link.alert_window_at ?? ''}:${link.alert_digest}`;
+    const out = await sendDigestEmails(link, recipients, text, key);
+    sent += out.sent;
+    down = out.down;
+    if (out.left.length) {
+      const pending: DigestRetry = emailRetryAfterFailure({ since: now.toISOString(), to: out.left, count: link.alert_digest, key }, now);
+      await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry IS NULL').run(emailRetryValue(pending), link.id);
+    }
   }
   return sent;
+}
+
+/** Quienes reciben los avisos de un link: quien es dueño de lo compartido y quien creó el link. */
+async function digestPeople(link: LinkRow): Promise<string[]> {
+  const db = getDb();
+  const owner = link.document_id
+    ? ((await db.prepare('SELECT owner_id FROM send_documents WHERE id = ?').get(link.document_id)) as { owner_id: string } | undefined)?.owner_id
+    : ((await db.prepare('SELECT owner_id FROM send_spaces WHERE id = ?').get(link.space_id)) as { owner_id: string } | undefined)?.owner_id;
+  return [owner ?? link.created_by, link.created_by];
 }
 
 function appOrigin(): string {
@@ -734,7 +820,7 @@ async function sendReadingEmail(userId: string, visitId: string, copy: ReturnTyp
     text: `${body ?? ''}\n\n${url}`,
     html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [escapeHtml(body ?? ''), `<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }),
   };
-  return sendEmail({ to: user.email, from: appSender(), ...mail, idempotencyKey: emailContentKey('send-reading', [visitId, userId], { to: user.email, ...mail }) }).catch(
+  return sendEmail({ to: user.email, from: appSender(), ...mail, idempotencyKey: emailContentKey('send-reading', [visitId, userId], { from: appSender(), to: user.email, ...mail }) }).catch(
     () => EMAIL_THREW,
   );
 }

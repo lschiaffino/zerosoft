@@ -164,6 +164,7 @@ export default function CompaniesTable({ rows, sort, locale, allTags = [], bulkF
             name={row.name} expand={<ExpandToggle id={row.id} name={row.name} expanded={expansion.open.has(row.id)} onToggle={() => expansion.toggle(row.id)} />}
             avatar={<CompanyLogo domain={row.domain} name={row.name} size={24} />}
             onPreview={() => setPreviewId(row.id)}
+            tour={row.id === rows[0]?.id ? 'crm-record-name' : undefined}
           />
         );
       case 'domain':
