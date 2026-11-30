@@ -1002,9 +1002,9 @@ pub async fn desktop_system_audio_start(app: AppHandle, window: tauri::Webview) 
     if res == crate::system_audio::SysAudio::Ok {
         *SYSTEM_AUDIO_OWNER.lock().unwrap() = Some(label);
     }
-    if res == crate::system_audio::SysAudio::Denied {
-        let _ = app.opener().open_url(platform::PANE_SCREEN, None::<&str>);
-    }
+    // Sin permiso no se abren los Ajustes del Sistema solos: la captura empieza en el mismo clic que
+    // el selector de pantalla de macOS (Rec) y abrirlos le sacaba el foco. La página avisa con los
+    // pasos y su botón abre los ajustes de la app (Permisos), que abren el panel desde ahí.
     Ok(res.code().to_string())
 }
 
