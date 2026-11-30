@@ -139,12 +139,44 @@ export async function clearRecData(userId: string, ws: string): Promise<void> {
   });
 }
 
-export function saveBlob(key: string, blob: Blob): Promise<unknown> {
-  return run('blobs', 'readwrite', (s) => s.put(blob, key));
+/** Un Blob guardado como bytes (ver saveBlob). */
+interface StoredBytes {
+  zsBytes: ArrayBuffer;
+  type: string;
 }
 
-export function loadBlob(key: string): Promise<Blob | undefined> {
-  return run('blobs', 'readonly', (s) => s.get(key) as IDBRequest<Blob | undefined>);
+function isStoredBytes(v: unknown): v is StoredBytes {
+  return !!v && typeof v === 'object' && (v as StoredBytes).zsBytes instanceof ArrayBuffer;
+}
+
+/**
+ * Guarda una parte. Safari en una ventana privada (y WebKit con datos que no se guardan en disco)
+ * no deja guardar un Blob en IndexedDB ("Error preparing Blob/File data to be stored"): ahí cada
+ * parte va como bytes. Antes esa falla se tragaba en silencio y la grabación terminaba en "No se
+ * grabó nada".
+ */
+let blobsAsBytes = false;
+
+export async function saveBlob(key: string, blob: Blob): Promise<unknown> {
+  const asBytes = async () => {
+    const bytes: StoredBytes = { zsBytes: await blob.arrayBuffer(), type: blob.type };
+    return run('blobs', 'readwrite', (s) => s.put(bytes, key));
+  };
+  // Ya se vio que este navegador no guarda Blobs: directo como bytes.
+  if (blobsAsBytes) return asBytes();
+  try {
+    return await run('blobs', 'readwrite', (s) => s.put(blob, key));
+  } catch (err) {
+    if (typeof indexedDB === 'undefined' || !scope) throw err;
+    const res = await asBytes();
+    blobsAsBytes = true;
+    return res;
+  }
+}
+
+export async function loadBlob(key: string): Promise<Blob | undefined> {
+  const v = await run('blobs', 'readonly', (s) => s.get(key) as IDBRequest<Blob | StoredBytes | undefined>);
+  return isStoredBytes(v) ? new Blob([v.zsBytes], { type: v.type }) : v;
 }
 
 /** Borra la grabación del navegador (después de cerrarla o al descartarla). */
