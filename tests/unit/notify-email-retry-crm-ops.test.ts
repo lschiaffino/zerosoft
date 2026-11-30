@@ -9,7 +9,7 @@
  */
 import os from 'os';
 import path from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb, type RobotRow } from '@/lib/db';
 import type { SendEmailResult } from '@/lib/email';
 import { createActivity } from '@/lib/crm';
@@ -117,9 +117,16 @@ describe('CRM: recordatorio de una tarea', () => {
 });
 
 describe('CRM: email diario de tareas', () => {
+  const enabled: string[] = [];
+  // La base es compartida: el email diario queda apagado para que otros tests del cron no lo encuentren.
+  afterEach(async () => {
+    for (const id of enabled.splice(0)) await setTaskDigest(id, id, false);
+  });
+
   async function digestFor(label: string) {
     const u = await makeUser(label);
     await setTaskDigest(u.id, u.id, true);
+    enabled.push(u.id);
     await createActivity(u.id, { type: 'task', subject: 'Vencida', dueAt: '2020-01-01 10:00' });
     return u;
   }
@@ -163,6 +170,11 @@ async function scheduledRobot(ws: string, pauseAfter = 3): Promise<string> {
 const failedRun = (id: string) => ({ id, trigger: 'schedule' as const, status: 'failed' as const, error: '1: action_timeout' });
 
 describe('Robots: emails de falla y de pausa', () => {
+  // La base es compartida: los robots de estos tests quedan apagados para que el cron de otros tests no los corra.
+  afterEach(async () => {
+    await getDb().prepare("UPDATE robots SET enabled = 0, next_run_at = NULL WHERE name = 'Price check' AND user_id IN (SELECT id FROM users WHERE id LIKE 'rty-robot%')").run();
+  });
+
   it('falla: si el email no salió, la próxima falla vuelve a avisar; si salió, espera el tope de horas', async () => {
     const user = await makeUser('rty-robot');
     const id = await scheduledRobot(user.id, 0);
@@ -196,10 +208,13 @@ describe('Robots: emails de falla y de pausa', () => {
     const key = triedTo(user.email)[0].idempotencyKey;
     expect(key).toMatch(/^robot-alert\//);
     mail.fail = null;
-    await retryPauseAlerts();
+    // Cada reintento más espaciado: el primero, al minuto.
+    await retryPauseAlerts(new Date(Date.now() + 30_000));
+    expect(sentTo(user.email)).toHaveLength(0);
+    await retryPauseAlerts(new Date(Date.now() + 61_000));
     expect(sentTo(user.email)).toHaveLength(1);
     expect(sentTo(user.email)[0].idempotencyKey).toBe(key);
-    await retryPauseAlerts();
+    await retryPauseAlerts(new Date(Date.now() + 120_000));
     expect(sentTo(user.email)).toHaveLength(1);
 
     // Otra pausa que falla, pero el robot se reanuda antes del reintento.
@@ -208,16 +223,23 @@ describe('Robots: emails de falla y de pausa', () => {
     await recordRobotOutcome(user.id, other, failedRun('run-p2'));
     await updateRobot(user.id, other, { enabled: true });
     mail.fail = null;
-    await retryPauseAlerts();
+    await retryPauseAlerts(new Date(Date.now() + 61_000));
     expect(sentTo(user.email)).toHaveLength(1);
   });
 
-  it('email de cambios: solo cuenta lo que salió', async () => {
+  it('email de cambios: solo cuenta lo que salió, y un corte por tiempo no deja sin email a los demás', async () => {
     const user = await makeUser('rty-robot-change');
+    const mate = await makeUser('rty-robot-change-mate');
+    const team = await ensureWorkspace(user.id);
+    await addMember(team.id, mate.id, 'member');
     const id = await scheduledRobot(user.id, 0);
     const row = (await getDb().prepare('SELECT * FROM robots WHERE id = ?').get(id)) as RobotRow;
     const changes = [{ key: 'price', kind: 'added' as const, after: 10 }];
     failFor(user.email, TIMEOUT);
+    expect(await sendChangeEmail(row, changes, [user.email, mate.email], { runId: 'run-c0' })).toBe(1);
+    expect(sentTo(mate.email)).toHaveLength(1);
+    mail.sent = [];
+    mail.tried = [];
     expect(await sendChangeEmail(row, changes, [], { runId: 'run-c1' })).toBe(0);
     mail.fail = null;
     expect(await sendChangeEmail(row, changes, [], { runId: 'run-c1' })).toBe(1);
@@ -340,6 +362,16 @@ describe('Status: email de alerta de un incidente', () => {
     expect(triedTo(A)).toHaveLength(1);
     const left = (await getDb().prepare('SELECT notify_retry FROM status_incidents WHERE id = ?').get(id)) as { notify_retry: string | null };
     expect(left.notify_retry).toBeNull();
+  });
+
+  it('si Resend ya no contestó en esta corrida, lo nuevo queda pendiente sin esperar el corte', async () => {
+    const { id, component } = await statusIncident();
+    const now = Date.now();
+    const state = { down: true };
+    expect(await deliver({ kind: 'open', incidentId: id, component, severity: 'down', error: 'x', detail: null, startedAt: now }, now, state)).toBe(false);
+    expect(mail.tried).toHaveLength(0);
+    expect(await retryStatusAlerts(now + 60_000)).toBe(1);
+    expect(sentTo(A)).toHaveLength(1);
   });
 
   it('con algo pendiente, lo nuevo del incidente espera detrás y sale en orden', async () => {

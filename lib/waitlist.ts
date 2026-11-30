@@ -12,7 +12,7 @@
  */
 import { getDb, type Db } from './db';
 import { appSender, emailAccepted, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure } from './email-retry';
+import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { isComingSoon, PRODUCT_CONFIG, PRODUCT_KEYS, type ProductKey } from './products';
 import { siteOrigin } from './seo';
 
@@ -225,16 +225,16 @@ async function sendWaitlistLive(id: string, to: string, app: ProductKey, lang: W
  * Aviso de salida (corre en /api/cron/tick): a cada persona en la lista de una
  * app que ya no está en Próximamente, un email. Cada fila se reclama con
  * compare-and-set en notified_at. Si el email no sale y se puede reintentar,
- * notified_at vuelve atrás y lo intenta el próximo tick; lo rechazado no se
- * reintenta.
+ * notified_at vuelve atrás y lo intenta el próximo tick, hasta un día después
+ * del primer intento (notify_failed_at); lo rechazado no se reintenta.
  */
 export async function notifyLiveApps(opts: { limit?: number } = {}, db: Db = getDb()): Promise<{ sent: number; failed: number }> {
   const live = PRODUCT_KEYS.filter((k) => !isComingSoon(k));
-  let rows: Array<{ id: string; app: string; email: string; locale: string }>;
+  let rows: Array<{ id: string; app: string; email: string; locale: string; notify_failed_at: string | null }>;
   try {
     rows = (await db
       .prepare(
-        `SELECT id, app, email, locale FROM app_waitlist WHERE notified_at IS NULL AND app IN (${live.map(() => '?').join(',')}) ORDER BY created_at LIMIT ?`,
+        `SELECT id, app, email, locale, notify_failed_at FROM app_waitlist WHERE notified_at IS NULL AND app IN (${live.map(() => '?').join(',')}) ORDER BY created_at LIMIT ?`,
       )
       .all(...live, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as typeof rows;
   } catch {
@@ -256,8 +256,14 @@ export async function notifyLiveApps(opts: { limit?: number } = {}, db: Db = get
     failed += 1;
     // Se puede reintentar (Resend no contestó, sin red, 429, 5xx): la fila vuelve a quedar pendiente para el próximo
     // tick. Lo que Resend rechaza no se reintenta: un email que rebota no se manda cada hora.
-    if (res.retryable) await db.prepare('UPDATE app_waitlist SET notified_at = NULL WHERE id = ? AND notified_at = ?').run(r.id, claimedAt);
-    else logEmailGivenUp('waitlist-live', res);
+    // Hasta un día desde el primer intento: la clave fija dura eso en Resend.
+    if (res.retryable && withinEmailRetry(r.notify_failed_at ?? new Date().toISOString())) {
+      await db
+        .prepare('UPDATE app_waitlist SET notified_at = NULL, notify_failed_at = COALESCE(notify_failed_at, ?) WHERE id = ? AND notified_at = ?')
+        .run(new Date().toISOString(), r.id, claimedAt);
+    } else {
+      logEmailGivenUp('waitlist-live', res);
+    }
     if (await pauseAfterEmailFailure(res)) break;
   }
   return { sent, failed };

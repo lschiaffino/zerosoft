@@ -18,7 +18,7 @@ import { getDb, type CrmActivityRow } from './db';
 import { canSeeActivity, ownerScopeFor } from './crm-visibility';
 import { createNotification } from './notifications';
 import { emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 
 type MailLocale = 'en' | 'es' | 'pt';
 
@@ -165,7 +165,7 @@ export async function fireTaskReminders(opts: { limit?: number; now?: Date } = {
       // Pendiente solo si el recordatorio sigue siendo este (si se movió, el de la hora nueva sale solo).
       await db
         .prepare('UPDATE crm_activities SET reminder_email_retry = ? WHERE id = ? AND reminder_sent_at = ? AND reminder_at = ?')
-        .run(emailRetryValue({ since: at.toISOString(), for: task.reminder_at ?? '' }), task.id, now, task.reminder_at ?? '');
+        .run(emailRetryValue(emailRetryAfterFailure({ since: at.toISOString(), for: task.reminder_at ?? '' }, at)), task.id, now, task.reminder_at ?? '');
     } else {
       logEmailGivenUp('crm-task-reminder', res);
     }
@@ -180,7 +180,9 @@ export async function fireTaskReminders(opts: { limit?: number; now?: Date } = {
  */
 async function retryReminderEmails(at: Date, limit: number): Promise<boolean> {
   const db = getDb();
-  const rows = (await db.prepare('SELECT * FROM crm_activities WHERE reminder_email_retry IS NOT NULL LIMIT ?').all(limit)) as Array<
+  const rows = (await db
+    .prepare(`SELECT * FROM crm_activities WHERE reminder_email_retry IS NOT NULL AND ${emailRetryDueSql('reminder_email_retry')} LIMIT ?`)
+    .all(at.toISOString(), limit)) as Array<
     CrmActivityRow & { reminder_email_retry: string }
   >;
   for (const task of rows) {
@@ -190,7 +192,7 @@ async function retryReminderEmails(at: Date, limit: number): Promise<boolean> {
     if (!claim.changes) continue;
     const pending = parseEmailRetry(task.reminder_email_retry);
     // Ya no se manda: pasó un día, el recordatorio se movió o se sacó, o la tarea se completó.
-    if (!pending || !withinEmailRetry(pending.since, at) || !task.reminder_at || pending.for !== task.reminder_at || !task.reminder_sent_at || task.done) continue;
+    if (!pending || !withinEmailRetry(pending.since, at) || !task.reminder_at || pending.for !== task.reminder_at || task.reminder_sent_at !== nowSql(new Date(pending.since)) || task.done) continue;
     const n = await reminderFor(task);
     if (!n?.email) continue;
     const res = await sendReminderEmail(n.email, task, n.mail);
@@ -198,7 +200,7 @@ async function retryReminderEmails(at: Date, limit: number): Promise<boolean> {
     if (res.retryable) {
       await db
         .prepare('UPDATE crm_activities SET reminder_email_retry = ? WHERE id = ? AND reminder_email_retry IS NULL AND reminder_at = ? AND reminder_sent_at IS NOT NULL')
-        .run(task.reminder_email_retry, task.id, task.reminder_at);
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), task.id, task.reminder_at);
     } else {
       logEmailGivenUp('crm-task-reminder', res);
     }

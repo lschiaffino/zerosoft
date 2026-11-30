@@ -17,7 +17,7 @@
  */
 import { getDb, type RobotRow, type RobotRunTrigger } from './db';
 import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { siteUrl } from './board-urls';
 import type { RobotOutputChange } from './robots-diff';
 import en from '@/messages/en/robots.json';
@@ -213,7 +213,7 @@ export async function recordRobotOutcome(
       const sent = await sendRobotAlert(row, run, 'paused');
       // Pausado ya no corre solo: si el email no salió y se puede reintentar, lo reintenta el cron de robots.
       if (sent && !sent.ok) {
-        if (sent.retryable) await queuePauseAlert(robotId, { since: ts, pausedAt: ts, run: { id: run.id, trigger: run.trigger, error: run.error } });
+        if (sent.retryable) await queuePauseAlert(robotId, emailRetryAfterFailure({ since: ts, pausedAt: ts, run: { id: run.id, trigger: run.trigger, error: run.error } }));
         else logEmailGivenUp('robots-alert', sent);
       }
       return 'pause';
@@ -290,6 +290,9 @@ interface PendingPauseAlert {
   since: string;
   pausedAt: string;
   run: { id: string; trigger: RobotRunTrigger; error: string | null };
+  /** Fallas y cuándo toca el próximo intento (lib/email-retry.ts). */
+  n?: number;
+  next?: string;
 }
 
 const PAUSE_ALERT_PREFIX = 'pause_alert:';
@@ -312,14 +315,16 @@ export async function retryPauseAlerts(now = new Date(), limit = 50): Promise<nu
     .all(PAUSE_ALERT_PREFIX, `${PAUSE_ALERT_PREFIX}\uffff`, limit)) as Array<{ key: string; value: string }>;
   let sent = 0;
   for (const r of rows) {
-    const claim = await db.prepare('DELETE FROM robot_runtime WHERE key = ? AND value = ?').run(r.key, r.value);
-    if (claim.changes !== 1) continue;
     let pending: PendingPauseAlert | null = null;
     try {
       pending = JSON.parse(r.value) as PendingPauseAlert;
     } catch {
       pending = null;
     }
+    // Todavía no toca (cada reintento más espaciado): queda como está.
+    if (pending?.next && Date.parse(pending.next) > now.getTime()) continue;
+    const claim = await db.prepare('DELETE FROM robot_runtime WHERE key = ? AND value = ?').run(r.key, r.value);
+    if (claim.changes !== 1) continue;
     if (!pending?.run || !withinEmailRetry(pending.since, now)) continue;
     const robotId = r.key.slice(PAUSE_ALERT_PREFIX.length);
     const row = (await db.prepare('SELECT * FROM robots WHERE id = ?').get(robotId)) as RobotRow | undefined;
@@ -332,7 +337,9 @@ export async function retryPauseAlerts(now = new Date(), limit = 50): Promise<nu
       continue;
     }
     if (res.retryable) {
-      await db.prepare('INSERT OR IGNORE INTO robot_runtime (key, value, updated_at) VALUES (?, ?, ?)').run(r.key, r.value, now.toISOString());
+      await db
+        .prepare('INSERT OR IGNORE INTO robot_runtime (key, value, updated_at) VALUES (?, ?, ?)')
+        .run(r.key, JSON.stringify(emailRetryAfterFailure(pending, now)), now.toISOString());
     } else {
       logEmailGivenUp('robots-alert', res);
     }
@@ -494,8 +501,6 @@ export async function sendChangeEmail(
         continue;
       }
       if (!res.retryable) logEmailGivenUp('robots-change-email', res);
-      // Resend sin contestar: los demás no esperan el corte cada uno.
-      if (await pauseAfterEmailFailure(res)) break;
     }
     return sent;
   } catch {

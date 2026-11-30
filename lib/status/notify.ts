@@ -1,5 +1,5 @@
 import { appSender, emailAccepted, sendEmail } from '@/lib/email';
-import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from '@/lib/email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from '@/lib/email-retry';
 import { getDb } from '@/lib/db';
 import type { CheckResult } from './checks';
 import { STATUS_COMPONENTS } from './components';
@@ -81,8 +81,8 @@ async function releaseGlobal(now: number): Promise<void> {
 }
 
 /**
- * Una notificación que no salió y se puede reintentar (status_incidents.notify_retry, una lista JSON en orden): lo
- * necesario para armar el mismo email (y la misma clave de Resend, la del minuto del primer intento).
+ * Una notificación que no salió y se puede reintentar: lo necesario para armar el mismo email (y la misma clave de
+ * Resend, la del minuto del primer intento).
  */
 interface PendingAlert {
   kind: Notification['kind'];
@@ -94,32 +94,57 @@ interface PendingAlert {
   startedAt: number;
 }
 
-function parsePending(raw: unknown): PendingAlert[] {
-  if (typeof raw !== 'string' || !raw) return [];
+/**
+ * Lo pendiente de un incidente (status_incidents.notify_retry, JSON): las notificaciones en orden, cuántas veces falló
+ * y cuándo toca el próximo intento (lib/email-retry.ts). Se guardan las más viejas: un "resuelto" nunca queda sin su
+ * apertura.
+ */
+interface PendingAlerts {
+  since: string;
+  items: PendingAlert[];
+  n?: number;
+  next?: string;
+}
+
+const MAX_PENDING = 20;
+
+function parsePending(raw: unknown): PendingAlerts | null {
+  if (typeof raw !== 'string' || !raw) return null;
   try {
-    const v = JSON.parse(raw) as PendingAlert[];
-    return Array.isArray(v) ? v.filter((p) => p && typeof p.at === 'number' && typeof p.kind === 'string') : [];
+    const v = JSON.parse(raw) as PendingAlerts;
+    if (!v || typeof v.since !== 'string' || !Array.isArray(v.items)) return null;
+    return { ...v, items: v.items.filter((p) => p && typeof p.at === 'number' && typeof p.kind === 'string') };
   } catch {
-    return [];
+    return null;
   }
 }
 
-/** Suma notificaciones pendientes al incidente, en orden (compare-and-set sobre lo que había). */
-async function queuePending(incidentId: string, add: PendingAlert[]): Promise<void> {
+/**
+ * Suma notificaciones pendientes al incidente, detrás de las que había (compare-and-set sobre lo que había). Con
+ * `failed`, cuenta una falla más (el próximo intento, más espaciado).
+ */
+async function queuePending(incidentId: string, add: PendingAlert[], now: number, failed: boolean): Promise<void> {
   const db = getDb();
   for (let i = 0; i < 3; i++) {
     const row = (await db.prepare('SELECT notify_retry FROM status_incidents WHERE id = ?').get(incidentId)) as { notify_retry: string | null } | undefined;
     if (!row) return;
-    const next = JSON.stringify([...parsePending(row.notify_retry), ...add].slice(-10));
-    const res = await db.prepare('UPDATE status_incidents SET notify_retry = ? WHERE id = ? AND notify_retry IS ?').run(next, incidentId, row.notify_retry);
+    const prev = parsePending(row.notify_retry) ?? { since: new Date(now).toISOString(), items: [] };
+    let next: PendingAlerts = { ...prev, items: [...prev.items, ...add].slice(0, MAX_PENDING) };
+    if (failed) next = emailRetryAfterFailure(next, new Date(now));
+    const res = await db.prepare('UPDATE status_incidents SET notify_retry = ? WHERE id = ? AND notify_retry IS ?').run(JSON.stringify(next), incidentId, row.notify_retry);
     if (res.changes === 1) return;
   }
+}
+
+/** "Resend no contesta" entre las notificaciones de una misma corrida: las que siguen quedan pendientes sin esperar. */
+export interface DeliverState {
+  down?: boolean;
 }
 
 /**
  * El email de una notificación a cada dirección, con la clave de Resend de su minuto: el mismo email reintentado no
  * sale dos veces a quien ya lo recibió. `accepted` si le llegó a alguien; `retry` si a alguien le falló y se puede
- * reintentar; `down` si Resend no contesta.
+ * reintentar; `down` si Resend no contesta (o con su límite) y conviene esperar al próximo minuto.
  */
 async function sendAlert(n: Notification, at: number, to: string[]): Promise<{ accepted: boolean; retry: boolean; down: boolean }> {
   const { subject, text } = alertEmail(n, at);
@@ -148,10 +173,11 @@ async function sendAlert(n: Notification, at: number, to: string[]): Promise<{ a
  *
  * Si no salió a nadie, el lugar del tope global vuelve; si además lo frenó el tope, notified_at también vuelve atrás
  * (compare-and-set): nadie supo de la apertura y el "resuelto" no sale solo. Si falló y se puede reintentar, queda en
- * notify_retry y el cron lo manda en un próximo minuto con la misma clave (retryStatusAlerts); lo rechazado no se
- * reintenta. Mientras el incidente tenga algo pendiente, lo nuevo se suma detrás para que lleguen en orden.
+ * notify_retry y el cron lo manda más tarde con la misma clave (retryStatusAlerts); lo rechazado no se reintenta.
+ * Mientras el incidente tenga algo pendiente, lo nuevo se suma detrás para que lleguen en orden. Con `state.down`
+ * (Resend no contestó antes en esta corrida), queda pendiente sin intentar.
  */
-export async function deliver(n: Notification, now: number): Promise<boolean> {
+export async function deliver(n: Notification, now: number, state: DeliverState = {}): Promise<boolean> {
   const to = recipients();
   if (!to.length) return false;
   const db = getDb();
@@ -172,8 +198,8 @@ export async function deliver(n: Notification, now: number): Promise<boolean> {
     if (claim.changes !== 1) return false;
   }
   const pending: PendingAlert = { kind: n.kind, at: now, component: n.component.id, severity: n.severity, error: n.error, detail: n.detail, startedAt: n.startedAt };
-  if (parsePending(row?.notify_retry).length) {
-    await queuePending(n.incidentId, [pending]);
+  if (parsePending(row?.notify_retry)?.items.length || state.down) {
+    await queuePending(n.incidentId, [pending], now, false);
     return false;
   }
   if (!(await claimGlobal(now))) {
@@ -182,27 +208,35 @@ export async function deliver(n: Notification, now: number): Promise<boolean> {
   }
   const res = await sendAlert(n, now, to);
   if (!res.accepted) await releaseGlobal(now);
-  if (res.retry) await queuePending(n.incidentId, [pending]);
+  if (res.retry) await queuePending(n.incidentId, [pending], now, true);
+  if (res.down) state.down = true;
   return res.accepted;
 }
 
 /**
- * Cron de status: las notificaciones que no salieron y se pueden reintentar, en orden y hasta un día después del
- * primer intento (la clave de Resend dura 24 h). Cada incidente se reclama vaciando notify_retry con compare-and-set;
- * lo que vuelve a fallar se devuelve. Respeta el tope global por hora. Devuelve cuántas salieron.
+ * Cron de status: las notificaciones que no salieron y se pueden reintentar, en orden, cada vez más espaciado y hasta
+ * un día después del primer intento (la clave de Resend dura 24 h). Cada incidente se reclama vaciando notify_retry con
+ * compare-and-set; lo que vuelve a fallar se devuelve. Respeta el tope global por hora. Con Resend sin contestar, marca
+ * `state.down` para que lo nuevo de la corrida no espere el corte. Devuelve cuántas salieron.
  */
-export async function retryStatusAlerts(now: number): Promise<number> {
+export async function retryStatusAlerts(now: number, state: DeliverState = {}): Promise<number> {
   const to = recipients();
   if (!to.length) return 0;
   const db = getDb();
-  const rows = (await db.prepare('SELECT id, notify_retry FROM status_incidents WHERE notify_retry IS NOT NULL LIMIT 20').all()) as Array<{ id: string; notify_retry: string }>;
+  const rows = (await db
+    .prepare(`SELECT id, notify_retry FROM status_incidents WHERE notify_retry IS NOT NULL AND ${emailRetryDueSql('notify_retry')} LIMIT 20`)
+    .all(new Date(now).toISOString())) as Array<{ id: string; notify_retry: string }>;
   let sent = 0;
-  let stop = false;
+  let stop = !!state.down;
   for (const r of rows) {
+    if (stop) break;
     const claim = await db.prepare('UPDATE status_incidents SET notify_retry = NULL WHERE id = ? AND notify_retry = ?').run(r.id, r.notify_retry);
     if (claim.changes !== 1) continue;
-    const items = parsePending(r.notify_retry).filter((p) => withinEmailRetry(p.at, new Date(now)));
+    const pending = parsePending(r.notify_retry);
+    if (!pending) continue;
+    const items = pending.items.filter((p) => withinEmailRetry(p.at, new Date(now)));
     const left: PendingAlert[] = [];
+    let failed = false;
     for (const p of items) {
       const component = STATUS_COMPONENTS.find((c) => c.id === p.component);
       if (!component) continue;
@@ -214,10 +248,23 @@ export async function retryStatusAlerts(now: number): Promise<number> {
       const res = await sendAlert({ kind: p.kind, incidentId: r.id, component, severity: p.severity, error: p.error, detail: p.detail, startedAt: p.startedAt }, p.at, to);
       if (res.accepted) sent++;
       else await releaseGlobal(now);
-      if (res.retry) left.push(p);
-      if (res.down) stop = true;
+      if (res.retry) {
+        left.push(p);
+        failed = true;
+      }
+      if (res.down) {
+        stop = true;
+        state.down = true;
+      }
     }
-    if (left.length) await queuePending(r.id, left);
+    if (left.length) {
+      // Lo que vuelve: con su cuenta de fallas, detrás de lo que se haya sumado mientras tanto.
+      const back: PendingAlerts = { since: pending.since, n: pending.n, next: pending.next, items: left };
+      const res = await db
+        .prepare('UPDATE status_incidents SET notify_retry = ? WHERE id = ? AND notify_retry IS NULL')
+        .run(JSON.stringify(failed ? emailRetryAfterFailure(back, new Date(now)) : back), r.id);
+      if (res.changes !== 1) await queuePending(r.id, left, now, failed);
+    }
   }
   return sent;
 }

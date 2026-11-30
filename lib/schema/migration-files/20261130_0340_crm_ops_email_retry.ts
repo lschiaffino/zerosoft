@@ -6,7 +6,8 @@ import type { Migration } from '../migrations';
  * 5xx) queda pendiente en la fila del aviso y el cron lo intenta de nuevo sin repetir el aviso en la app.
  * Recordatorios de tareas del CRM (crm_activities.reminder_email_retry) y de scorecards de Hiring
  * (hiring_evaluators.email_retry), JSON de lib/email-retry.ts; alertas de incidentes de Status
- * (status_incidents.notify_retry, lista JSON de lib/status/notify.ts). Índices parciales: el cron solo mira las
+ * (status_incidents.notify_retry, JSON de lib/status/notify.ts); el aviso de la lista de espera guarda cuándo falló por
+ * primera vez (app_waitlist.notify_failed_at), para reintentar hasta un día. Índices parciales: el cron solo mira las
  * pendientes.
  *
  * Idempotente y tolera correr en paralelo: columnas con addColumn, índices IF NOT EXISTS.
@@ -25,6 +26,7 @@ export default {
     await addColumn(c, 'ALTER TABLE crm_activities ADD COLUMN reminder_email_retry TEXT');
     await addColumn(c, 'ALTER TABLE hiring_evaluators ADD COLUMN email_retry TEXT');
     await addColumn(c, 'ALTER TABLE status_incidents ADD COLUMN notify_retry TEXT');
+    await addColumn(c, 'ALTER TABLE app_waitlist ADD COLUMN notify_failed_at TEXT');
     await c.execute(
       'CREATE INDEX IF NOT EXISTS idx_crm_activities_reminder_email_retry ON crm_activities(reminder_email_retry) WHERE reminder_email_retry IS NOT NULL',
     );
