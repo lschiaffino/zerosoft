@@ -1265,7 +1265,6 @@ export default function MembersPanel({
           sets={dir.permissionSets ?? []}
           members={dir.members}
           groups={dir.groups}
-          setTeamIds={dir.setTeamIds ?? []}
           appOrder={appOrder}
           actorApps={actorApps}
           owner={role === 'owner'}
@@ -1548,8 +1547,7 @@ export default function MembersPanel({
                     </div>
                     <p className="ui-help">{tp('capsColsHelp')}</p>
                     {(() => {
-                      const groupsOfViewing = dir.groups.filter((g) => g.memberIds.includes(viewingNow.userId)).map((g) => g.id);
-                      const sets = (dir.permissionSets ?? []).filter((s) => s.people.includes(viewingNow.userId) || s.teams.some((tid) => (dir.setTeamIds ?? []).includes(tid) && groupsOfViewing.includes(tid)));
+                      const sets = (dir.permissionSets ?? []).filter((s) => s.people.includes(viewingNow.userId));
                       return sets.length ? (
                         <p className="ui-help" data-testid="caps-from-sets">
                           {tp('capsFromSets', { sets: joinNames(sets.map((s) => s.name), locale) })}

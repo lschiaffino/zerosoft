@@ -10,8 +10,10 @@
  * - un admin solo arma, edita, asigna o desasigna conjuntos con capacidades de
  *   apps que puede dar (nadie da más de lo que tiene).
  * - se asignan a members (a un admin no le suman nada; un guest no tiene
- *   capacidades) y a equipos del workspace hechos en Miembros (no a los que
- *   sincroniza una app).
+ *   capacidades). Todavía no a equipos: a un equipo lo cambia cualquier admin
+ *   (y algunas apps lo sincronizan), así que un admin con menos apps podría
+ *   dar por ahí permisos de apps que no tiene. La tabla ya guarda el tipo
+ *   'team' para cuando eso esté cubierto; hoy esas filas no cuentan.
  * - sacar a alguien del workspace le saca sus asignaciones.
  */
 import { getDb, type Db } from './db';
@@ -105,22 +107,19 @@ export async function removePersonFromSets(teamId: string, userId: string, db: D
 }
 
 /**
- * Capacidades que le dan sus conjuntos a una persona: los asignados a ella y
- * a sus equipos de Miembros. Sin las tablas (base vieja en un test), ninguna.
+ * Capacidades que le dan sus conjuntos a una persona (los asignados a ella).
+ * Sin las tablas (base vieja en un test), ninguna.
  */
-export async function setCapabilitiesOf(team: { id: string; owner_id: string }, userId: string, db: Db = getDb()): Promise<Capability[]> {
+export async function setCapabilitiesOf(team: { id: string }, userId: string, db: Db = getDb()): Promise<Capability[]> {
   try {
     const rows = (await db
       .prepare(
         `SELECT s.caps FROM workspace_permission_sets s
          WHERE s.team_id = ? AND EXISTS (
-           SELECT 1 FROM workspace_permission_set_members a WHERE a.set_id = s.id AND a.team_id = s.team_id AND (
-             (a.subject_type = 'person' AND a.subject_id = ?)
-             OR (a.subject_type = 'team' AND EXISTS (
-               SELECT 1 FROM workspace_group_members m JOIN workspace_groups g ON g.id = m.group_id
-               WHERE m.group_id = a.subject_id AND m.user_id = ? AND g.workspace_id = ? AND g.source = 'platform'))))`,
+           SELECT 1 FROM workspace_permission_set_members a
+           WHERE a.set_id = s.id AND a.team_id = s.team_id AND a.subject_type = 'person' AND a.subject_id = ?)`,
       )
-      .all(team.id, userId, userId, team.owner_id)) as Array<{ caps: string }>;
+      .all(team.id, userId)) as Array<{ caps: string }>;
     return parseCapabilities(rows.flatMap((r) => parseCapabilities(r.caps)));
   } catch (err) {
     if (missingTable(err)) return [];

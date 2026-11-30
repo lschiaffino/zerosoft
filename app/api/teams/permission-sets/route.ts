@@ -80,8 +80,8 @@ export async function POST(req: NextRequest) {
 
 /**
  * Cambia nombre, capacidades o a quién está asignado. Asignar: members del
- * workspace (no admins, owner ni guests) y equipos de Miembros; quien no
- * cumple, 400. Se valida todo antes de cambiar nada.
+ * workspace (no admins, owner ni guests); quien no cumple, 400. Equipos,
+ * todavía no (400). Se valida todo antes de cambiar nada.
  */
 export async function PATCH(req: NextRequest) {
   const ctx = await teamsCtx('admin');
@@ -104,11 +104,8 @@ export async function PATCH(req: NextRequest) {
       const m = await getMembership(ctx.team, p);
       if (!m || m.role !== 'member') return teamsError('not_a_member', 400);
     }
-    const { getDb } = await import('@/lib/db');
-    for (const t of teams) {
-      const g = await getDb().prepare("SELECT 1 AS x FROM workspace_groups WHERE id = ? AND workspace_id = ? AND source = 'platform'").get(t, ctx.team.owner_id);
-      if (!g) return teamsError('not_a_team', 400);
-    }
+    // Equipos todavía no (lib/permission-sets.ts): a un equipo lo cambia cualquier admin.
+    if (teams.length) return teamsError('teams_not_supported', 400);
   }
   if (parsed.data.name !== undefined || parsed.data.caps !== undefined) {
     await updatePermissionSet(ctx.team.id, cur.id, { name: parsed.data.name, caps: parsed.data.caps ? nextCaps : undefined });

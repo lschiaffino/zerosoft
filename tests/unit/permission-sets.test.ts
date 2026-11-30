@@ -136,7 +136,7 @@ describe('quién toca los conjuntos', () => {
     expect((await call('PATCH', { id: mine, caps: ['crm.people'] })).status).toBe(200);
   });
 
-  it('se asigna a members y equipos de Miembros; nunca a admins, owner, guests, otros o equipos de una app', async () => {
+  it('se asigna a members; nunca a admins, owner, guests, otros, ni (todavía) a equipos', async () => {
     const c = await cast();
     const id = await makeSet(c, ['lines.invite']);
     for (const p of [c.admin.id, c.owner.id, c.guest.id, 'nobody']) {
@@ -149,7 +149,8 @@ describe('quién toca los conjuntos', () => {
     await getDb().prepare('INSERT INTO workspace_groups (id, workspace_id, name) VALUES (?, ?, ?)').run(foreign, otherOwner.id, 'Ajeno');
     expect((await call('PATCH', { id, assign: { people: [], teams: [synced] } })).status).toBe(400);
     expect((await call('PATCH', { id, assign: { people: [], teams: [foreign] } })).status).toBe(400);
-    expect((await call('PATCH', { id, assign: { people: [c.lea.id], teams: [c.grp] } })).status).toBe(200);
+    expect((await call('PATCH', { id, assign: { people: [], teams: [c.grp] } })).status).toBe(400);
+    expect((await call('PATCH', { id, assign: { people: [c.lea.id], teams: [] } })).status).toBe(200);
     expect((await call('POST', { name: 'x', caps: ['nope'] })).status).toBe(400);
   });
 });
@@ -168,16 +169,10 @@ describe('lo que da un conjunto', () => {
     expect((await invite({ emails: 's2@ps-test.io', apps: ['groups'] })).status).toBe(403);
   });
 
-  it('por el equipo: vale mientras está en el equipo; un equipo de una app no cuenta', async () => {
+  it('una fila de equipo guardada (dato a mano) no da nada: un admin con menos apps no da permisos por un equipo', async () => {
     const c = await cast();
-    await makeSet(c, ['lines.invite'], { people: [], teams: [c.grp] });
-    expect((await getMembership(c.team, c.lea.id))?.caps).toEqual(['lines.invite']);
-    expect((await getMembership(c.team, c.max.id))?.caps).toEqual([]);
-    await getDb().prepare('DELETE FROM workspace_group_members WHERE group_id = ? AND user_id = ?').run(c.grp, c.lea.id);
-    expect((await getMembership(c.team, c.lea.id))?.caps).toEqual([]);
-    // Si el equipo pasara a ser de una app, deja de contar.
-    await getDb().prepare('INSERT INTO workspace_group_members (group_id, user_id) VALUES (?, ?)').run(c.grp, c.lea.id);
-    await getDb().prepare("UPDATE workspace_groups SET source = 'crm' WHERE id = ?").run(c.grp);
+    const id = await makeSet(c, ['lines.invite']);
+    await getDb().prepare("INSERT INTO workspace_permission_set_members (set_id, team_id, subject_type, subject_id) VALUES (?, ?, 'team', ?)").run(id, c.team.id, c.grp);
     expect((await getMembership(c.team, c.lea.id))?.caps).toEqual([]);
   });
 

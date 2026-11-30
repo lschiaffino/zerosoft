@@ -24,7 +24,8 @@ const EMPTY: Draft = { id: null, name: '', caps: [], people: [], teams: [] };
 
 /**
  * Ajustes › Miembros › Conjuntos de permisos (solo owner y admins): un nombre
- * y capacidades por app, asignado a members y a equipos de Miembros. Un admin
+ * y capacidades por app, asignado a members (a equipos, todavía no: ver
+ * lib/permission-sets.ts). Un admin
  * solo ve para marcar las capacidades de apps que tiene; el servidor lo
  * vuelve a mirar (/api/teams/permission-sets).
  */
@@ -32,7 +33,6 @@ export default function PermissionSetsPanel({
   sets,
   members,
   groups,
-  setTeamIds,
   appOrder,
   actorApps,
   owner,
@@ -42,7 +42,6 @@ export default function PermissionSetsPanel({
   sets: PermissionSet[];
   members: MemberDto[];
   groups: GroupDto[];
-  setTeamIds: string[];
   appOrder: readonly ProductKey[];
   actorApps: Apps;
   owner: boolean;
@@ -63,7 +62,6 @@ export default function PermissionSetsPanel({
   const mayGive = (app: ProductKey) => owner || actorApps === '*' || actorApps.includes(app);
   const apps = appOrder.filter((a) => CAPABILITIES.some((c) => c.app === a));
   const people = members.filter((m) => m.role === 'member');
-  const teams = groups.filter((g) => setTeamIds.includes(g.id));
   const editable = (s: PermissionSet) => s.caps.every((c) => mayGive(CAPABILITIES.find((d) => d.key === c)!.app as ProductKey));
 
   async function send(method: 'POST' | 'PATCH' | 'DELETE', body: Record<string, unknown>): Promise<{ set?: PermissionSet } | null> {
@@ -113,7 +111,7 @@ export default function PermissionSetsPanel({
                   </span>
                   {editable(s) && (
                     <span className="ws-sets-actions">
-                      <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} onClick={() => setDraft({ id: s.id, name: s.name, caps: s.caps, people: s.people, teams: s.teams })} aria-label={t('editOf', { name: s.name })}>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} onClick={() => setDraft({ id: s.id, name: s.name, caps: s.caps, people: s.people, teams: [] })} aria-label={t('editOf', { name: s.name })}>
                         {t('edit')}
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} onClick={() => setDeleting(s)} aria-label={t('deleteOf', { name: s.name })}>
@@ -208,19 +206,6 @@ export default function PermissionSetsPanel({
                 </div>
               )}
             </fieldset>
-            {teams.length > 0 && (
-              <fieldset className="ws-sets-fieldset">
-                <legend className="label">{t('teams')}</legend>
-                <div className="ws-sets-pick">
-                  {teams.map((g) => (
-                    <label key={g.id} className="ws-delegated-app">
-                      <input type="checkbox" checked={draft.teams.includes(g.id)} onChange={(e) => toggle('teams', g.id, e.target.checked)} data-testid={`set-team-${g.id}`} />
-                      <span>{g.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
             <p className="ui-help">{t('help')}</p>
             <div className="st-form-foot">
               <button type="button" className="btn btn-secondary" style={{ minHeight: 40 }} onClick={() => setDraft(null)} disabled={busy}>
