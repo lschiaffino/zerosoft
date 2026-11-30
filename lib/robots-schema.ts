@@ -414,6 +414,13 @@ function withoutUnusedSite(step: RobotStep): RobotStep {
   return { ...step, steps: step.steps.map(clean) };
 }
 
+/** zod 4 anida los errores de cada opción de una unión (invalid_union.errors): se buscan también ahí. */
+function issuesMention(issues: readonly z.core.$ZodIssue[], key: string): boolean {
+  return issues.some(
+    (x) => x.path.includes(key) || (x.code === 'invalid_union' && x.errors.some((branch) => issuesMention(branch, key))),
+  );
+}
+
 export function validateSteps(input: unknown): StepsValidation {
   if (!Array.isArray(input)) return { ok: false, error: 'invalid_steps' };
   if (input.length > MAX_ROBOT_STEPS) return { ok: false, error: 'too_many_steps' };
@@ -427,7 +434,7 @@ export function validateSteps(input: unknown): StepsValidation {
     }
     const parsed = robotStepSchema.safeParse(raw);
     if (!parsed.success) {
-      const site = parsed.error.issues.some((x) => x.path.includes('origin'));
+      const site = issuesMention(parsed.error.issues, 'origin');
       return { ok: false, error: site ? 'invalid_login_site' : 'invalid_steps', index: i };
     }
     out.push(withoutUnusedSite(parsed.data));
@@ -583,7 +590,7 @@ export const robotDestinationSchema = z.discriminatedUnion('kind', [
     ...destBase,
     kind: z.literal('crm'),
     object: z.enum(['contacts', 'companies']),
-    mapping: z.record(columnName).default({}),
+    mapping: z.record(z.string(), columnName).default({}),
     /**
      * Qué hacer con un registro que ya existe (mismo email o dominio):
      * 'fill' (default) solo completa los campos vacíos, 'skip' no lo toca,
@@ -751,18 +758,18 @@ export const robotUpdateSchema = z.object({
 });
 
 export const robotRunSchema = z.object({
-  inputs: z.record(z.unknown()).optional(),
+  inputs: z.record(z.string(), z.unknown()).optional(),
 });
 
 /** API v1: correr un robot (wait = esperar el resultado en la misma respuesta). */
 export const robotApiRunSchema = z.object({
-  inputs: z.record(z.unknown()).optional(),
+  inputs: z.record(z.string(), z.unknown()).optional(),
   wait: z.boolean().optional(),
 });
 
 /** API v1: un robot sobre muchas entradas (una corrida en cola por entrada). */
 export const robotBulkSchema = z.object({
-  inputs: z.array(z.record(z.unknown())).min(1).max(MAX_BULK_INPUTS),
+  inputs: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_BULK_INPUTS),
   /** Lote en partes: mismo batchId (uuid del cliente) y la posición de la primera fila. Reenviar una parte no la duplica. */
   batchId: z.string().uuid().optional(),
   offset: z.number().int().min(0).max(MAX_BATCH_INPUTS).optional(),

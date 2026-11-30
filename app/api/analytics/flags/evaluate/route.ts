@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 const schema = z.object({
   flagId: z.string().max(64),
   distinctId: z.string().trim().min(1).max(200),
-  properties: z.record(z.unknown()).optional(),
+  properties: z.record(z.string(), z.unknown()).optional(),
 });
 
 /** Prueba un flag para un distinct_id (con sus propiedades guardadas más las que se pasen). */

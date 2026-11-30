@@ -11,8 +11,8 @@ export const dynamic = 'force-dynamic';
 const bodySchema = z.object({
   slug: z.string().max(62),
   token: z.string().max(64).optional(),
-  answers: z.record(z.unknown()),
-  hidden: z.record(z.string().max(300)).optional(),
+  answers: z.record(z.string(), z.unknown()),
+  hidden: z.record(z.string(), z.string().max(300)).optional(),
   lang: z.string().max(5).optional(),
   consent: z.literal(true),
 });

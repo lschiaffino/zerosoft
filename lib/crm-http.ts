@@ -32,7 +32,7 @@ export function zodErrorCode(error: ZodError): string {
   const field = String(issue.path[0] ?? '');
   if (
     field === 'name' &&
-    ((issue.code === 'invalid_type' && issue.received === 'undefined') ||
+    ((issue.code === 'invalid_type' && /received undefined$/.test(issue.message)) ||
       issue.code === 'too_small')
   ) {
     return 'missing_name';

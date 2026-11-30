@@ -531,7 +531,7 @@ export async function buildAgentTools(ctx: AgentRunContext): Promise<BuiltAgentT
           blockId: z.string().trim().max(100).describe('Database block id from docs_read_pages'),
           rowId: z.string().trim().max(100).optional(),
           title: z.string().trim().max(2000).optional(),
-          properties: z.record(z.string().max(5000)).optional(),
+          properties: z.record(z.string(), z.string().max(5000)).optional(),
           markdown: z.string().max(20_000).optional(),
         }),
         execute: logged(ctx, 'docs_write_row', async (input: DocsRowWriteInput) => {

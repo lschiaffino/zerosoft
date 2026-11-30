@@ -160,7 +160,7 @@ export const definitionSchema = z.object({
     .default({ enabled: false, title: '', description: '', button: '' }),
   questions: z.array(questionSchema).max(150),
   /** Reglas por pregunta (se evalúan al dejarla, en orden). */
-  logic: z.record(z.array(ruleSchema).max(20)).default({}),
+  logic: z.record(z.string(), z.array(ruleSchema).max(20)).default({}),
   variables: z.array(z.object({ name: id, initial: z.number().min(-1e9).max(1e9).default(0) })).max(10).default([]),
   endings: z.array(endingSchema).min(1).max(20),
   /** Campos ocultos: se leen de la URL (?name=…). */
@@ -169,7 +169,7 @@ export const definitionSchema = z.object({
   lang: z.enum(FORM_LANGS).default('en'),
   languages: z.array(z.enum(FORM_LANGS)).max(3).default([]),
   /** Traducciones: idioma → clave (q.<id>.title, …) → texto. */
-  translations: z.record(z.record(text(2000))).default({}),
+  translations: z.record(z.string(), z.record(z.string(), text(2000))).default({}),
 });
 export type FormDefinition = z.infer<typeof definitionSchema>;
 

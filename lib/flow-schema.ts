@@ -1349,7 +1349,7 @@ export const flowNodeSchema = z.object({
   id: nodeId,
   type: z.string().refine(isNodeType, { message: 'unknown_node_type' }),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }).default({ x: 0, y: 0 }),
-  config: z.record(z.unknown()).default({}),
+  config: z.record(z.string(), z.unknown()).default({}),
 });
 
 export const flowEdgeSchema = z.object({
@@ -1559,7 +1559,7 @@ export const flowUpdateSchema = z.object({
 });
 
 export const flowRunSchema = z.object({
-  input: z.record(z.unknown()).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
   /** Corre el borrador propio sin publicar (con el acceso de quien lo prueba). */
   draft: z.boolean().optional(),
   /** Revisión del borrador que se ve en el editor (409 si no coincide). */
@@ -1572,14 +1572,14 @@ export const flowStepTestSchema = z.object({
   node: z
     .object({
       type: z.string().refine(isNodeType, { message: 'unknown_node_type' }),
-      config: z.record(z.unknown()).default({}),
+      config: z.record(z.string(), z.unknown()).default({}),
     })
     .optional(),
   /** { trigger, nodes: { <id>: salida } }; sin esto se arma con lo fijado y la última corrida. */
   context: z
     .object({
       trigger: z.unknown().optional(),
-      nodes: z.record(z.unknown()).optional(),
+      nodes: z.record(z.string(), z.unknown()).optional(),
     })
     .optional(),
 });

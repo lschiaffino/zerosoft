@@ -269,7 +269,7 @@ function zodToJson(node, ctx, depth = 0) {
     case 'optional': return { ...base(), optional: true };
     case 'nullish': { const b = base(); return { schema: nullable(b.schema), optional: true }; }
     case 'nullable': { const b = base(); return { ...b, schema: nullable(b.schema) }; }
-    case 'default': case 'catch': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { schema: v === undefined ? b.schema : { ...b.schema, default: v }, optional: true }; }
+    case 'default': case 'prefault': case 'catch': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { schema: v === undefined ? b.schema : { ...b.schema, default: v }, optional: true }; }
     case 'describe': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { ...b, schema: typeof v === 'string' ? { ...b.schema, description: v } : b.schema }; }
     case 'min': case 'gte': case 'nonempty': case 'max': case 'lte': case 'length': case 'gt': case 'lt': case 'positive': case 'nonnegative': case 'negative': case 'int': case 'finite': case 'safe': {
       const b = base(); const s = { ...b.schema };

@@ -260,7 +260,7 @@ export const relationCreateSchema = z.object({
 export const viewTypeSchema = z.enum(['list', 'board', 'calendar', 'gantt']);
 
 /** Filtros y display de una vista guardada: con tope de tamaño (el orden de grupos viaja acá y se comparte). */
-const viewFilters = z.record(z.unknown()).refine((f) => JSON.stringify(f).length <= 50_000, { message: 'too_large' });
+const viewFilters = z.record(z.string(), z.unknown()).refine((f) => JSON.stringify(f).length <= 50_000, { message: 'too_large' });
 
 export const issueViewCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
