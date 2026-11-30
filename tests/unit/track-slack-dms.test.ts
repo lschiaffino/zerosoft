@@ -653,6 +653,29 @@ describe('Slack DMs: envío', () => {
     expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
   });
 
+  it('confirmar pide JSON de verdad y desde esta app: el truco del tipo text/plain y otro sitio no confirman', async () => {
+    const w = await workspace('dmo');
+    const member = w.as(w.member);
+    expect((await call(member, () => route.POST(req('POST', { locale: 'en' })))).status).toBe(200);
+    const pending = (await requestRow(w.member.id, w.team.id))!;
+    const token = lastConfirmDm(w.team.id, pending.slack_user_id).token;
+    const send = (headers: Record<string, string>) =>
+      new Request('http://x/api/track/notify-prefs/slack/confirm', { method: 'POST', headers, body: JSON.stringify({ token }) });
+    const refused: Array<Record<string, string>> = [
+      { 'content-type': 'text/plain; application/json' },
+      { 'content-type': 'application/json', origin: 'https://elsewhere.example' },
+      { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' },
+    ];
+    for (const headers of refused) {
+      expect((await call(member, () => confirmRoute.POST(send(headers)))).status).toBe(415);
+    }
+    expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
+    // Desde la propia app (mismo host), sí.
+    const ok = await call(member, () => confirmRoute.POST(send({ 'content-type': 'application/json', origin: 'http://x', 'sec-fetch-site': 'same-origin' })));
+    expect(ok.status).toBe(200);
+    expect((await getSlackLink(w.member.id, w.team.id))?.slack_user_id).toBe(pending.slack_user_id);
+  });
+
   it('dos corridas a la vez mandan cada aviso una sola vez', async () => {
     const w = await workspace('dmc');
     const issue = await issueIn(w.project.id, w.owner.id);

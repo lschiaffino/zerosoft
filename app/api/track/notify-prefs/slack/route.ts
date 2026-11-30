@@ -4,7 +4,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { cancelSlackDmRequest, connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState } from '@/lib/track-slack-dm';
+import { cancelSlackDmRequest, connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState, slackRequestFromApp } from '@/lib/track-slack-dm';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -46,10 +46,8 @@ export async function POST(req: Request) {
   // Cada intento es una consulta a Slack y puede mandar un DM: pocas por minuto y por hora.
   const limited = (await limitWrites('track-slack-link', who.me, 10, 60)) ?? (await limitWrites('track-slack-confirm', who.me, 8, 3600));
   if (limited) return limited;
-  // Solo JSON: un formulario de otra página no puede vincular la cuenta de nadie.
-  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
-    return NextResponse.json({ error: 'json_required' }, { status: 415 });
-  }
+  // Solo JSON y desde esta app: un formulario u otra página no puede vincular la cuenta de nadie.
+  if (!slackRequestFromApp(req)) return NextResponse.json({ error: 'json_required' }, { status: 415 });
   const parsed = connectSchema.safeParse((await req.json().catch(() => null)) ?? {});
   if (!parsed.success) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   const res = await connectSlackDm(who.ws, who.me, { locale: parsed.data.locale });

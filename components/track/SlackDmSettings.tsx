@@ -71,7 +71,8 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
     const read = () => {
       const hash = window.location.hash;
       if (!hash.includes('slack-confirm=')) return;
-      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      // Estado null: así Next actualiza también su propia URL y un refresh no vuelve a poner el token en la barra.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
       const m = CONFIRM_RE.exec(hash);
       if (m) setConfirmToken(m[1]);
       else setProblem(t('slackDm.confirmInvalid'));

@@ -4,7 +4,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { confirmSlackDmLink, slackDmState } from '@/lib/track-slack-dm';
+import { confirmSlackDmLink, slackDmState, slackRequestFromApp } from '@/lib/track-slack-dm';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,10 +27,8 @@ export async function POST(req: Request) {
   const ws = trackWorkspaceId(user.team?.id ?? null, user.id);
   const limited = await limitWrites('track-slack-confirm-link', me, 20, 60);
   if (limited) return limited;
-  // Solo JSON: un formulario de otra página no puede confirmar nada.
-  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
-    return NextResponse.json({ error: 'json_required' }, { status: 415 });
-  }
+  // Solo JSON y desde esta app: un formulario u otra página no puede confirmar nada.
+  if (!slackRequestFromApp(req)) return NextResponse.json({ error: 'json_required' }, { status: 415 });
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   const res = await confirmSlackDmLink(ws, me, parsed.data.token, { locale: parsed.data.locale });
