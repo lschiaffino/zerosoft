@@ -372,6 +372,26 @@ describe('board: biblioteca de formas', () => {
     expect(await saveBoardLibrary(u.id, u.id, [{ nope: true }])).toEqual({ ok: false, code: 'invalid_input' });
   });
 
+  it('lo que se guarda (y lo que ya estaba guardado) sale sin iframes, embebidos ni links que no sean http(s)', async () => {
+    const u = await makeUser('blibs');
+    session.user = { id: u.id, email: u.email };
+    const items = [
+      { id: 'keep', status: 'published', elements: [rect('r1')], created: 1 },
+      { id: 'mixed', status: 'unpublished', elements: [rect('r2'), { ...rect('e1'), type: 'embeddable', link: 'https://www.youtube.com/watch?v=x' }, { ...rect('d1'), link: 'javascript:alert(1)' }], created: 2 },
+      { id: 'gone', status: 'unpublished', elements: [{ ...rect('i1'), type: 'iframe' }], created: 3 },
+    ];
+    const put = await libraryRoute.PUT(req('http://x', 'PUT', { libraryItems: items }));
+    expect(put.status).toBe(200);
+    expect((await put.json()).count).toBe(2);
+    const stored = (await (await libraryRoute.GET()).json()).libraryItems as Array<{ id: string; elements: Array<{ id: string; type: string; link?: string | null }> }>;
+    expect(stored.map((i) => i.id)).toEqual(['keep', 'mixed']);
+    expect(stored[1].elements.map((e) => e.id)).toEqual(['r2', 'd1']);
+    expect(stored[1].elements[1].link).toBeNull();
+    // Una biblioteca guardada antes del filtro sale filtrada al leerla.
+    await getDb().prepare('UPDATE board_libraries SET items = ? WHERE workspace_id = ?').run(JSON.stringify(items), u.id);
+    expect((await getBoardLibrary(u.id)).map((i) => (i as { id: string }).id)).toEqual(['keep', 'mixed']);
+  });
+
   it('solo instala links del catálogo oficial', () => {
     expect(isAllowedLibraryUrl('https://libraries.excalidraw.com/libraries/x/y.excalidrawlib')).toBe(true);
     expect(isAllowedLibraryUrl('https://raw.githubusercontent.com/excalidraw/excalidraw-libraries/main/libraries/a.excalidrawlib')).toBe(true);

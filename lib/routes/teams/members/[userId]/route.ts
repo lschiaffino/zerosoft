@@ -66,6 +66,8 @@ async function delegatedToggle(userId: string, ctx: Ctx, raw: unknown) {
   const before = await getMembership(ctx.team, userId);
   // Solo members: un admin, el owner o un guest quedan fuera (404, como alguien de afuera).
   if (!before || before.role !== 'member') return teamsError('not_found', 404);
+  // Dar la app prendería permisos que un admin le asignó con un conjunto: eso lo hace un admin.
+  if (on && (before.setCaps ?? []).some((c) => capabilityDef(c).app === app)) return teamsError('needs_admin', 403);
   const limit = await rateLimit(`teams:delegated:${ctx.realId}`, 120, 3600);
   if (!limit.ok) return teamsError('rate_limited', 429);
   const next = toggledApps(before.apps, app, on);

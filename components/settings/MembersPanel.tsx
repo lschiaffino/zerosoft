@@ -12,6 +12,7 @@ import FormSection from '@/components/ui/FormSection';
 import QuickModal from '@/components/app/QuickModal';
 import DelegatedInvite from '@/components/settings/DelegatedInvite';
 import DelegatedAppAccess from '@/components/settings/DelegatedAppAccess';
+import PermissionSetsPanel from '@/components/settings/PermissionSetsPanel';
 import { PRODUCT_CONFIG, APP_SWITCHER_ORDER, type ProductKey } from '@/lib/products';
 import type { DirectoryDto, InviteDto, MemberDto } from '@/lib/workspace-directory';
 import type { InviteOutcome } from '@/lib/workspace-invites';
@@ -720,6 +721,14 @@ export default function MembersPanel({
         return a.after.link ? tp('log.link', { actor: actorName }) : tp('log.invite', { actor: actorName, target });
       case 'invite.revoke':
         return tp('log.revoke', { actor: actorName, target: target || tp('linkInvite') });
+      case 'permset.create':
+        return tp('log.setCreate', { actor: actorName, set: target });
+      case 'permset.update':
+        return tp('log.setUpdate', { actor: actorName, set: target });
+      case 'permset.delete':
+        return tp('log.setDelete', { actor: actorName, set: target });
+      case 'permset.assign':
+        return tp('log.setAssign', { actor: actorName, set: target });
     }
     return '';
   }
@@ -1251,6 +1260,21 @@ export default function MembersPanel({
         </FormSection>
       )}
 
+      {admin && (
+        <PermissionSetsPanel
+          sets={dir.permissionSets ?? []}
+          members={dir.members}
+          groups={dir.groups}
+          appOrder={appOrder}
+          actorApps={actorApps}
+          owner={role === 'owner'}
+          workspaceId={dir.team.id}
+          onChanged={async () => {
+            await refresh();
+            router.refresh();
+          }}
+        />
+      )}
       {admin && dir.deactivated.length > 0 && (
         <FormSection title={tp('removedTitle', { count: dir.deactivated.length })} description={tp('removedDesc')}>
           <DataTable
@@ -1458,21 +1482,24 @@ export default function MembersPanel({
                             .map((app) => {
                               const uses = viewingNow.apps === '*' || viewingNow.apps.includes(app);
                               const held = viewingNow.caps ?? [];
+                              // Lo que le dan sus conjuntos se ve marcado, pero se cambia desde el conjunto.
+                              const fromSet = viewingNow.setCaps ?? [];
                               const inviteKey = capabilityFor(app, 'invite');
                               const peopleKey = capabilityFor(app, 'people');
-                              const peopleOn = Boolean(peopleKey && held.includes(peopleKey));
+                              const peopleOn = Boolean(peopleKey && (held.includes(peopleKey) || fromSet.includes(peopleKey)));
                               const custom = CAPABILITIES.filter((c) => c.app === app && c.kind === 'custom');
-                              const anyOn = CAPABILITIES.some((c) => c.app === app && held.includes(c.key));
+                              const anyOn = CAPABILITIES.some((c) => c.app === app && (held.includes(c.key) || fromSet.includes(c.key)));
                               const box = (key: Capability | null, opts: { implied?: boolean } = {}) => {
                                 if (!key) return null;
-                                const on = held.includes(key) || Boolean(opts.implied);
+                                const bySet = fromSet.includes(key) && !held.includes(key);
+                                const on = held.includes(key) || Boolean(opts.implied) || bySet;
                                 return (
-                                  <label className="ws-caps-cell" title={capText(key, 'help')}>
+                                  <label className="ws-caps-cell" title={bySet ? tp('capsBySet') : capText(key, 'help')}>
                                     <input
                                       type="checkbox"
                                       className="ws-access-cap-input"
                                       checked={on}
-                                      disabled={!canEditViewing || opts.implied}
+                                      disabled={!canEditViewing || opts.implied || bySet}
                                       aria-label={capText(key, 'label')}
                                       onChange={(e) => requestCap(viewingNow, key, e.target.checked)}
                                       data-testid={`cap-${key}`}
@@ -1495,7 +1522,7 @@ export default function MembersPanel({
                                       {uses ? tp('capsYes') : tp('capsNo')}
                                     </span>
                                   </td>
-                                  <td>{box(inviteKey, { implied: peopleOn && !(inviteKey && held.includes(inviteKey)) })}</td>
+                                  <td>{box(inviteKey, { implied: peopleOn && !(inviteKey && (held.includes(inviteKey) || fromSet.includes(inviteKey))) })}</td>
                                   <td>{box(peopleKey)}</td>
                                   <td>
                                     {custom.map((c) => (
@@ -1503,8 +1530,8 @@ export default function MembersPanel({
                                         <input
                                           type="checkbox"
                                           className="ws-access-cap-input"
-                                          checked={held.includes(c.key)}
-                                          disabled={!canEditViewing}
+                                          checked={held.includes(c.key) || fromSet.includes(c.key)}
+                                          disabled={!canEditViewing || (fromSet.includes(c.key) && !held.includes(c.key))}
                                           onChange={(e) => requestCap(viewingNow, c.key, e.target.checked)}
                                           data-testid={`cap-${c.key}`}
                                         />
@@ -1519,6 +1546,14 @@ export default function MembersPanel({
                       </table>
                     </div>
                     <p className="ui-help">{tp('capsColsHelp')}</p>
+                    {(() => {
+                      const sets = (dir.permissionSets ?? []).filter((s) => s.people.includes(viewingNow.userId));
+                      return sets.length ? (
+                        <p className="ui-help" data-testid="caps-from-sets">
+                          {tp('capsFromSets', { sets: joinNames(sets.map((s) => s.name), locale) })}
+                        </p>
+                      ) : null;
+                    })()}
                     {CAPABILITIES.filter((c) => c.kind === 'custom' && (viewingNow.apps === '*' || viewingNow.apps.includes(c.app) || (viewingNow.caps ?? []).includes(c.key))).map((c) => (
                       <p key={c.key} className="ui-help ws-caps-note">
                         <span className="st-strong">{capText(c.key, 'label')}:</span> {capText(c.key, 'help')}

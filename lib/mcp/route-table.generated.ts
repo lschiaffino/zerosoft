@@ -1083,6 +1083,7 @@ const PATHS: string[] = [
   "/api/teams/invites",
   "/api/teams/members",
   "/api/teams/members/[userId]",
+  "/api/teams/permission-sets",
   "/api/teams/workspace",
   "/api/teams/workspace/logo",
   "/api/time/approvals",

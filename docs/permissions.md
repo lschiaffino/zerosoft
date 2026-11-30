@@ -24,6 +24,13 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
   workspace); quitarle la app borra sus capacidades de esa app. Un admin solo
   da capacidades de apps que tiene. Una invitación delegada se revalida al
   aceptarla.
+- **Conjuntos de permisos** (`lib/permission-sets.ts`, `/api/teams/permission-sets`):
+  un nombre y capacidades que owner y admins asignan a members (a equipos
+  todavía no: a un equipo lo cambia cualquier admin, y un admin con menos apps
+  daría por ahí permisos de apps que no tiene). Suman a las capacidades de la
+  persona en `getMembership`. Un admin solo toca conjuntos con apps que tiene.
+  Sacar a alguien le saca sus asignaciones. Dar una app por gestión delegada
+  no prende capacidades de un conjunto (eso lo hace un admin).
 - **Corte central** (`lib/session.ts` `loadCurrentUser`): la API de una app que
   la persona no tiene responde como sin sesión (401); la página cae a su
   workspace propio con `blockedApp` y el layout la manda a `/app?blocked=<app>`,
