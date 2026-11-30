@@ -17,6 +17,7 @@ import { getDb } from '../db';
 import { rateLimit } from '../rate-limit';
 import { cleanSignatureImage, sha256Hex } from '../esign';
 import { emitEventSoon } from '../events';
+import { EMAIL_THREW, pauseAfterEmailFailure } from '../email-retry';
 import { readSignFile, storeSignFile } from './files';
 import { appendCertificate, flattenFields, type PageBox } from './pdf';
 import { formatDate, signCopy, signLocale } from './i18n';
@@ -444,7 +445,10 @@ export async function emitSign(env: EnvelopeRow, type: 'sign.envelope.completed'
 
 // ---------- Cron ----------
 
-/** Vence lo vencido, manda recordatorios y reintenta cierres trabados. Claim por fila en cada paso. */
+/**
+ * Vence lo vencido, reintenta invitaciones que no salieron, manda recordatorios y reintenta cierres trabados. Claim
+ * por fila en cada paso. `reminded` cuenta los recordatorios que salieron.
+ */
 export async function runSignCron(now = new Date()): Promise<{ expired: number; reminded: number; finalized: number }> {
   const db = getDb();
   const iso = now.toISOString();
@@ -453,8 +457,34 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
     if (await expireEnvelope(env).catch(() => false)) expired++;
   }
   let reminded = 0;
+  let emailDown = false;
+  // Invitaciones que no salieron (el destinatario sigue en 'created' aunque le toca): se reintentan. El claim es
+  // reminded_at; si vuelve a fallar y se puede reintentar, se suelta y lo intenta la próxima corrida. Si Resend lo
+  // rechazó, queda tomado: lo vuelve a intentar el recordatorio, a su ritmo.
+  const unsent = (await db
+    .prepare(
+      `SELECT DISTINCT e.* FROM sign_envelopes e JOIN sign_recipients r ON r.envelope_id = e.id
+       WHERE e.status = 'sent' AND r.status = 'created' AND r.notified_at IS NULL AND r.reminded_at IS NULL AND r.role <> 'cc' LIMIT 200`,
+    )
+    .all()) as EnvelopeRow[];
+  for (const env of unsent) {
+    if (emailDown) break;
+    for (const r of activeRecipients(await listRecipients(env.id), env.signing_order)) {
+      if (r.status !== 'created' || r.notified_at || r.reminded_at) continue;
+      const claim = await db.prepare("UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND status = 'created' AND notified_at IS NULL AND reminded_at IS NULL").run(iso, r.id);
+      if (!claim.changes) continue;
+      const res = await notifyRecipient(env, r, 'invite').catch(() => EMAIL_THREW);
+      if (res.ok) continue;
+      if (res.retryable) await db.prepare('UPDATE sign_recipients SET reminded_at = NULL WHERE id = ? AND reminded_at = ? AND notified_at IS NULL').run(r.id, iso);
+      if (await pauseAfterEmailFailure(res)) {
+        emailDown = true;
+        break;
+      }
+    }
+  }
   const due = (await db.prepare("SELECT * FROM sign_envelopes WHERE status = 'sent' AND reminder_days > 0 LIMIT 500").all()) as EnvelopeRow[];
   for (const env of due) {
+    if (emailDown) break;
     const recipients = await listRecipients(env.id);
     for (const r of activeRecipients(recipients, env.signing_order)) {
       const last = r.reminded_at ?? r.notified_at;
@@ -462,8 +492,20 @@ export async function runSignCron(now = new Date()): Promise<{ expired: number; 
       // Claim: el recordatorio sale una vez aunque corran dos crons.
       const claim = await db.prepare('UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND COALESCE(reminded_at, notified_at) = ?').run(iso, r.id, last);
       if (!claim.changes) continue;
-      await notifyRecipient(env, { ...r, reminded_at: iso }, 'reminder').catch(() => undefined);
-      reminded++;
+      // Sin invitación que haya salido, el recordatorio es la invitación.
+      const kind = r.notified_at ? 'reminder' : 'invite';
+      // La clave sale del aviso anterior: el reintento de este mismo recordatorio lleva la misma (Resend no lo repite).
+      const res = await notifyRecipient(env, { ...r, reminded_at: iso }, kind, { key: last }).catch(() => EMAIL_THREW);
+      if (res.ok) {
+        reminded++;
+        continue;
+      }
+      // No salió y se puede reintentar: el claim vuelve atrás (si nadie lo cambió) y lo intenta la próxima corrida.
+      if (res.retryable) await db.prepare('UPDATE sign_recipients SET reminded_at = ? WHERE id = ? AND reminded_at = ?').run(r.reminded_at, r.id, iso);
+      if (await pauseAfterEmailFailure(res)) {
+        emailDown = true;
+        break;
+      }
     }
   }
   let finalized = 0;

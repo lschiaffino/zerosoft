@@ -13,7 +13,8 @@
  */
 import { randomBytes } from 'crypto';
 import { getDb } from '../db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from '../email';
+import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
+import { EMAIL_THREW } from '../email-retry';
 import { createNotification } from '../notifications';
 import { sha256Hex } from '../esign';
 import { deleteSignFiles, readSignFile, storeSignFile } from './files';
@@ -602,22 +603,35 @@ export function sendProblems(env: Pick<EnvelopeRow, 'document_ref'>, recipients:
 
 // ---------- Emails ----------
 
-async function deliver(env: EnvelopeRow, to: string, subjectKey: SignCopyKey, lines: string[], vars: Record<string, string>, extra: { link?: string; linkLabel?: string; attachment?: { name: string; bytes: Buffer } } = {}): Promise<boolean> {
+async function deliverResult(
+  env: EnvelopeRow,
+  to: string,
+  subjectKey: SignCopyKey,
+  lines: string[],
+  vars: Record<string, string>,
+  extra: { link?: string; linkLabel?: string; attachment?: { name: string; bytes: Buffer }; key?: string[] } = {},
+): Promise<SendEmailResult> {
   const locale = signLocale(env.locale);
   const subject = signCopy(locale, subjectKey, vars);
   const paragraphs = lines.map((l) => escapeHtml(l));
   if (extra.link) paragraphs.push(`<a href="${escapeHtml(extra.link)}" style="color:#000000;font-weight:500;">${escapeHtml(extra.linkLabel ?? extra.link)}</a>`);
   paragraphs.push(`<span style="color:#888888;font-size:12px;">${escapeHtml(signCopy(locale, 'legal'))}</span>`);
   const text = [...lines, ...(extra.link ? [extra.link] : []), '', signCopy(locale, 'legal')].join('\n');
-  const res = await sendEmail({
+  const html = renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow') });
+  return sendEmail({
     to,
     from: appSender(),
     subject,
     text,
-    html: renderBrandedHtml({ heading: subject, paragraphs, eyebrow: signCopy(locale, 'eyebrow') }),
+    html,
     attachments: extra.attachment ? [{ filename: extra.attachment.name, content: extra.attachment.bytes.toString('base64'), contentType: 'application/pdf', encoding: 'base64' }] : undefined,
-  }).catch(() => ({ ok: false }));
-  return res.ok;
+    // Con clave: el mismo email reintentado (tras un corte por tiempo) no sale dos veces.
+    ...(extra.key ? { idempotencyKey: emailContentKey('sign', extra.key, { to, subject, text, html }) } : {}),
+  }).catch(() => EMAIL_THREW);
+}
+
+async function deliver(env: EnvelopeRow, to: string, subjectKey: SignCopyKey, lines: string[], vars: Record<string, string>, extra: { link?: string; linkLabel?: string; attachment?: { name: string; bytes: Buffer } } = {}): Promise<boolean> {
+  return (await deliverResult(env, to, subjectKey, lines, vars, extra)).ok;
 }
 
 /** Link de un destinatario: el token se arma del nonce guardado; si no hay, se crea uno. */
@@ -631,8 +645,15 @@ export async function recipientToken(r: RecipientRow, rotate = false): Promise<s
   return signingToken(r.id, nonce);
 }
 
-/** Avisa a un destinatario que le toca (invitación o recordatorio). */
-export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: 'invite' | 'reminder', opts: { rotate?: boolean } = {}): Promise<void> {
+/**
+ * Avisa a un destinatario que le toca (invitación o recordatorio). Solo si el email salió queda como avisado
+ * (status 'sent', notified_at, reminded_at y el evento): una invitación que no salió deja al destinatario en 'created'
+ * y la reintenta el cron (runSignCron) o la próxima vuelta de notifyActive. Devuelve el resultado del envío.
+ *
+ * La invitación lleva una idempotencyKey del destinatario y su link (un reintento del mismo no se repite; rotar el
+ * link cambia la clave). Un recordatorio la lleva solo con `key` (el claim del cron): uno pedido a mano sale siempre.
+ */
+export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: 'invite' | 'reminder', opts: { rotate?: boolean; key?: string } = {}): Promise<SendEmailResult> {
   const locale = signLocale(env.locale);
   const sender = await personName(env.created_by);
   const token = await recipientToken(r, opts.rotate);
@@ -643,7 +664,18 @@ export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: '
     ...(env.message.trim() ? [env.message.trim()] : []),
     ...(env.expires_at ? [signCopy(locale, 'expires', vars)] : []),
   ];
-  await deliver(env, r.email, kind === 'reminder' ? 'reminderSubject' : r.role === 'approver' ? 'approveSubject' : 'inviteSubject', lines, vars, { link, linkLabel: signCopy(locale, 'open') });
+  const key = kind === 'invite' ? [r.id, 'invite', token] : opts.key ? [r.id, 'reminder', opts.key] : undefined;
+  const res = await deliverResult(env, r.email, kind === 'reminder' ? 'reminderSubject' : r.role === 'approver' ? 'approveSubject' : 'inviteSubject', lines, vars, {
+    link,
+    linkLabel: signCopy(locale, 'open'),
+    key,
+  });
+  if (!res.ok) {
+    // Sin datos del destinatario en el log: solo el sobre y el nombre del error.
+    // eslint-disable-next-line no-console
+    console.warn(`[sign] ${kind} email not sent envelope=${env.id} code=${res.code ?? 'error'}`);
+    return res;
+  }
   const ts = nowIso();
   if (kind === 'invite') {
     await getDb().prepare("UPDATE sign_recipients SET status = CASE WHEN status = 'created' THEN 'sent' ELSE status END, notified_at = COALESCE(notified_at, ?), reminded_at = ? WHERE id = ?").run(ts, ts, r.id);
@@ -651,6 +683,7 @@ export async function notifyRecipient(env: EnvelopeRow, r: RecipientRow, kind: '
     await getDb().prepare('UPDATE sign_recipients SET reminded_at = ? WHERE id = ?').run(ts, r.id);
   }
   await addEvent(env.id, kind === 'invite' ? 'notified' : 'reminded', { recipientId: r.id, detail: { rotated: Boolean(opts.rotate) } });
+  return res;
 }
 
 /** Aviso dentro de la app para quien envió. */
@@ -675,12 +708,17 @@ export { personName };
 
 // ---------- Enviar, anular, copiar, borrar, recordar ----------
 
-/** Avisa a los que les toca ahora y todavía no recibieron el link. */
-export async function notifyActive(env: EnvelopeRow): Promise<void> {
+/**
+ * Avisa a los que les toca ahora y todavía no recibieron el link. Devuelve a cuántos no les salió (quedan en 'created':
+ * los reintenta el cron).
+ */
+export async function notifyActive(env: EnvelopeRow): Promise<number> {
   const recipients = await listRecipients(env.id);
+  let failed = 0;
   for (const r of activeRecipients(recipients, env.signing_order)) {
-    if (r.status === 'created') await notifyRecipient(env, r, 'invite');
+    if (r.status === 'created' && !(await notifyRecipient(env, r, 'invite')).ok) failed++;
   }
+  return failed;
 }
 
 export async function sendEnvelope(actor: SignActor, id: string): Promise<EnvelopeRow> {
@@ -782,15 +820,18 @@ export async function deleteEnvelope(actor: SignActor, id: string): Promise<void
   await deleteSignFiles([env.document_ref, env.final_ref]);
 }
 
-/** Reenvía el link a quienes les toca ahora (o a uno). Con rotate, el link anterior deja de servir. */
+/** Reenvía el link a quienes les toca ahora (o a uno). Con rotate, el link anterior deja de servir. Devuelve a cuántos les salió. */
 export async function remindEnvelope(actor: SignActor, id: string, opts: { recipientId?: string | null; rotate?: boolean } = {}): Promise<number> {
   const { env, recipients } = await requireManage(actor, id);
   if (env.status !== 'sent') throw new SignError('invalid_state', 409);
   const targets = activeRecipients(recipients, env.signing_order).filter((r) => !opts.recipientId || r.id === opts.recipientId);
   if (!targets.length) throw new SignError('not_found', 404);
-  for (const r of targets) await notifyRecipient(env, r, r.notified_at ? 'reminder' : 'invite', { rotate: opts.rotate });
+  let sent = 0;
+  for (const r of targets) if ((await notifyRecipient(env, r, r.notified_at ? 'reminder' : 'invite', { rotate: opts.rotate })).ok) sent++;
   if (opts.rotate) await addEvent(env.id, 'link_revoked', { actorId: actor.person, detail: { recipients: targets.map((r) => r.id) } });
-  return targets.length;
+  // No salió ninguno: se dice (no "recordatorio enviado"). Con rotate, el link anterior igual quedó revocado.
+  if (!sent) throw new SignError('email_failed', 502);
+  return sent;
 }
 
 /** Link para firmar desde la app cuando el sobre espera a esta persona (mismo email). */
