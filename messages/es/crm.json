@@ -3607,6 +3607,8 @@
     "save": "Guardar",
     "saved": "Reporte guardado",
     "unsaved": "Cambios sin guardar",
+    "dataTable": "Tabla de datos",
+    "drillHint": "Hacé clic en una barra, porción, fila o número para ver sus registros.",
     "exportCsv": "Exportar CSV",
     "addToDashboard": "Agregar a un dashboard",
     "addedToDashboard": "Agregado al dashboard",

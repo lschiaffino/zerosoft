@@ -47,6 +47,7 @@ import * as r_crm_custom_fields_c39501 from "@/app/api/crm/custom-fields/route";
 import * as r_crm_custom_fields_id_0360dc from "@/lib/routes/crm/custom-fields/[id]/route";
 import * as r_crm_custom_reports_f7588d from "@/app/api/crm/custom-reports/route";
 import * as r_crm_custom_reports_id_18a84d from "@/lib/routes/crm/custom-reports/[id]/route";
+import * as r_crm_custom_reports_drill_402cd2 from "@/app/api/crm/custom-reports/drill/route";
 import * as r_crm_custom_reports_run_efcba7 from "@/app/api/crm/custom-reports/run/route";
 import * as r_crm_dashboards_093f7c from "@/app/api/crm/dashboards/route";
 import * as r_crm_dashboards_id_7e8b43 from "@/lib/routes/crm/dashboards/[id]/route";
@@ -237,6 +238,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/custom-fields/[id]": r_crm_custom_fields_id_0360dc,
   "/api/crm/custom-reports": r_crm_custom_reports_f7588d,
   "/api/crm/custom-reports/[id]": r_crm_custom_reports_id_18a84d,
+  "/api/crm/custom-reports/drill": r_crm_custom_reports_drill_402cd2,
   "/api/crm/custom-reports/run": r_crm_custom_reports_run_efcba7,
   "/api/crm/dashboards": r_crm_dashboards_093f7c,
   "/api/crm/dashboards/[id]": r_crm_dashboards_id_7e8b43,
