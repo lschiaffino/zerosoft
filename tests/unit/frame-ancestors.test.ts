@@ -6,8 +6,11 @@
  * Se leen las reglas de next.config.mjs y se aplican como Next: todas las que coinciden, y para un mismo header gana
  * la última.
  */
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { pathToRegexp } from 'next/dist/compiled/path-to-regexp';
+
+// El mismo path-to-regexp con el que Next compara las reglas (viene sin tipos).
+const { pathToRegexp } = createRequire(import.meta.url)('next/dist/compiled/path-to-regexp') as { pathToRegexp: (path: string) => RegExp };
 
 type Rule = { source: string; headers: Array<{ key: string; value: string }> };
 
