@@ -38,6 +38,17 @@ const JPEG = Buffer.from([
   0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0xe0, 0x02, 0x80, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9,
 ]);
 
+/** Un archivo de antes registrado por la migración como de `ws` (sin registro, Lines no lo manda: media_reattach). */
+async function registerLegacy(url: string, ws: string, folder = 'chat') {
+  const key = url.startsWith('/') ? url.slice(1) : url.startsWith('http://localhost') ? new URL(url).pathname.slice(1) : new URL(url).pathname.slice(1);
+  await getDb()
+    .prepare(
+      `INSERT OR IGNORE INTO stored_files (id, workspace_id, user_id, app, folder, access, scope, ref, name, mime, size, header, legacy_key, created_at)
+       VALUES (?, ?, NULL, 'groups', ?, 'internal', NULL, ?, 'x', 'application/octet-stream', 1, NULL, ?, ?)`,
+    )
+    .run(`legacy-${Math.random().toString(36).slice(2)}`, ws, folder, `legacy:${url}`, key, new Date().toISOString());
+}
+
 describe('qué tipo de mensaje sale de cada archivo', () => {
   it('imagen, video, audio y documento según el mimetype', () => {
     expect(planOutboundKind('image/png', 1000)).toBe('image');
@@ -351,15 +362,27 @@ describe('mandar y recibir de punta a punta (Evolution)', () => {
     return { user, number, chat, calls };
   }
 
-  function localUpload(name: string, data: Buffer): string {
+  /** Una subida local de antes, registrada por la migración como de `ws` (sin registro no se lee: media_reattach). */
+  async function localUpload(name: string, data: Buffer, ws?: string): Promise<string> {
     mkdirSync(path.join(dir, 'chat'), { recursive: true });
     writeFileSync(path.join(dir, 'chat', name), data);
+    if (ws) {
+      await getDb()
+        .prepare(
+          `INSERT OR IGNORE INTO stored_files (id, workspace_id, user_id, app, folder, access, scope, ref, name, mime, size, header, legacy_key, created_at)
+           VALUES (?, ?, NULL, 'groups', 'chat', 'internal', NULL, ?, ?, 'application/octet-stream', ?, NULL, ?, ?)`,
+        )
+        .run(`legacy-${name}`, ws, `legacy:/uploads/chat/${name}`, name, data.length, `uploads/chat/${name}`, new Date().toISOString());
+    }
     return `http://localhost:3000/uploads/chat/${name}`;
   }
 
   it('imagen subida local: va en base64, queda guardada con tipo, nombre, tamaño y medidas, y toma el id', async () => {
     const { user, chat, calls } = await setup('media-img');
-    const url = localUpload('11111111-1111-1111-1111-111111111111-foto.png', PNG);
+    // Sin registro de dueño (o de otro workspace), no se lee del disco.
+    const loose = await localUpload('11111111-1111-1111-1111-111111111110-suelta.png', PNG);
+    await expect(sendMessage(user.id, user.id, chat.id, { body: 'x', media: { url: loose, mimetype: 'image/png', filename: 'x.png' } })).rejects.toMatchObject({ code: 'media_reattach' });
+    const url = await localUpload('11111111-1111-1111-1111-111111111111-foto.png', PNG, user.id);
     const msg = await sendMessage(user.id, user.id, chat.id, { body: 'la foto', media: { url, mimetype: 'image/png', filename: 'foto.png', width: 1, height: 1 } });
     const call = calls.find((c) => c.url.endsWith('/message/sendMedia/s'))!;
     expect(call.body).toMatchObject({ mediatype: 'image', media: PNG.toString('base64'), fileName: 'foto.jpg', caption: 'la foto' });
@@ -373,9 +396,18 @@ describe('mandar y recibir de punta a punta (Evolution)', () => {
     expect((await listMessages(user.id, chat.id))[0].status).toBe('read');
   });
 
-  it('URL de Blob: va la URL (Evolution la baja), no base64', async () => {
+  it('URL de Blob: va la URL (Evolution la baja), no base64; sin registro de dueño, volvé a adjuntarlo', async () => {
     const { user, chat, calls } = await setup('media-blob');
+    const loose = 'https://store.public.blob.vercel-storage.com/chat/abc-Suelto.pdf';
+    await expect(sendMessage(user.id, user.id, chat.id, { body: 'x', media: { url: loose, mimetype: 'application/pdf', filename: 'Suelto.pdf' } })).rejects.toMatchObject({ code: 'media_reattach' });
+    expect(calls).toHaveLength(0);
     const url = 'https://store.public.blob.vercel-storage.com/chat/abc-Contrato.pdf';
+    await getDb()
+      .prepare(
+        `INSERT OR IGNORE INTO stored_files (id, workspace_id, user_id, app, folder, access, scope, ref, name, mime, size, header, legacy_key, created_at)
+         VALUES ('legacy-blob-contrato', ?, NULL, 'groups', 'chat', 'internal', NULL, ?, 'Contrato.pdf', 'application/pdf', 1, NULL, 'chat/abc-Contrato.pdf', ?)`,
+      )
+      .run(user.id, `legacy:${url}`, new Date().toISOString());
     const msg = await sendMessage(user.id, user.id, chat.id, { body: 'firmalo', media: { url, mimetype: 'application/pdf', filename: 'Contrato.pdf', size: 2 * MB } });
     expect(calls[0].body).toMatchObject({ mediatype: 'document', media: url, fileName: 'Contrato.pdf', caption: 'firmalo' });
     expect(msg.media).toMatchObject({ kind: 'document', size: 2 * MB, name: 'Contrato.pdf' });
@@ -400,7 +432,7 @@ describe('mandar y recibir de punta a punta (Evolution)', () => {
 
   it('nota de voz con texto: el audio por sendWhatsAppAudio y el texto aparte', async () => {
     const { user, chat, calls } = await setup('media-voice');
-    const url = localUpload('22222222-2222-2222-2222-222222222222-voz.weba', Buffer.from('webm-opus'));
+    const url = await localUpload('22222222-2222-2222-2222-222222222222-voz.weba', Buffer.from('webm-opus'), user.id);
     const msg = await sendMessage(user.id, user.id, chat.id, { body: 'te mandé un audio', media: { url, mimetype: 'audio/webm', filename: 'voz.weba', kind: 'voice', duration: 5 } });
     expect(calls[0].url).toBe('https://evo.example.com/message/sendWhatsAppAudio/s');
     expect(calls[0].body).toEqual({ number: '5491155550000@s.whatsapp.net', audio: Buffer.from('webm-opus').toString('base64'), encoding: true });
@@ -426,6 +458,7 @@ describe('mandar y recibir de punta a punta (Evolution)', () => {
     const user = await makeUser('media-sample');
     await loadSampleData(user.id, user.id, 'en');
     const chat = (await listChats(user.id, user.id)).rows[0];
+    await registerLegacy('/uploads/chat/x-voz.weba', user.id);
     const voice = await sendMessage(user.id, user.id, chat.id, {
       body: '',
       media: { url: 'http://localhost:3000/uploads/chat/x-voz.weba', mimetype: 'audio/webm', filename: 'voz.weba', kind: 'voice', duration: 3 },

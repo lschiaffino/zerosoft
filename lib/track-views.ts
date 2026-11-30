@@ -73,9 +73,10 @@ export function issueOrderBy(sort: IssueSort | undefined): string {
     case 'estimate':
       // Los más grandes primero; sin estimación al final.
       return 'i.estimate IS NULL, i.estimate DESC, i.created_at DESC, i.id DESC';
-    // Orden manual (arrastrar filas, como Linear): sub_order; sin ordenar, los más nuevos arriba.
+    // Orden manual (arrastrar filas, como Linear): sub_order; sin ordenar, por orden de alta (el nuevo
+    // queda abajo, donde está la fila "+ Nuevo issue"), igual que los sub-issues de un issue.
     case 'manual':
-      return 'i.sub_order IS NULL, i.sub_order ASC, i.created_at DESC, i.id DESC';
+      return 'i.sub_order IS NULL, i.sub_order ASC, i.created_at ASC, i.id ASC';
     case 'customers':
       return `${ISSUE_CUSTOMERS_SQL} DESC, ${PRIORITY_ORDER}, i.created_at DESC, i.id DESC`;
     case 'revenue':
@@ -130,7 +131,7 @@ export function compareIssues(sort: IssueSort | undefined, a: SortableIssue, b: 
       const x = a.sub_order ?? null;
       const y = b.sub_order ?? null;
       if ((x === null) !== (y === null)) return x === null ? 1 : -1;
-      return (x ?? 0) - (y ?? 0) || newest();
+      return (x ?? 0) - (y ?? 0) || cmp(a.created_at, b.created_at) || cmp(a.id, b.id);
     }
     case 'customers':
       return (b.customer_count ?? 0) - (a.customer_count ?? 0) || prio() || newest();

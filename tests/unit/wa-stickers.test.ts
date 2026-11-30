@@ -51,6 +51,17 @@ const common = {
   mediaKeyTimestamp: '1762899990',
 };
 
+/** Un archivo de antes registrado por la migración como de `ws` (sin registro, Lines no lo manda: media_reattach). */
+async function registerLegacy(url: string, ws: string, folder = 'chat') {
+  const key = url.startsWith('/') ? url.slice(1) : url.startsWith('http://localhost') ? new URL(url).pathname.slice(1) : new URL(url).pathname.slice(1);
+  await getDb()
+    .prepare(
+      `INSERT OR IGNORE INTO stored_files (id, workspace_id, user_id, app, folder, access, scope, ref, name, mime, size, header, legacy_key, created_at)
+       VALUES (?, ?, NULL, 'groups', ?, 'internal', NULL, ?, 'x', 'application/octet-stream', 1, NULL, ?, ?)`,
+    )
+    .run(`legacy-${Math.random().toString(36).slice(2)}`, ws, folder, `legacy:${url}`, key, new Date().toISOString());
+}
+
 describe('qué es sticker y qué es GIF (payloads de Evolution)', () => {
   it('sticker quieto: kind sticker, image/webp, se baja, con su SHA-256', () => {
     const ev = upsert({ stickerMessage: { ...common, mimetype: 'image/webp', height: 64, width: 64, fileLength: '18234', isAnimated: false, isAvatar: false, isAiSticker: false, isLottie: false } });
@@ -263,6 +274,7 @@ describe('Lines: de los chats que la persona ve', () => {
 
     // Mandar: sale como sticker (sendSticker en Evolution).
     expect(planOutboundKind('image/webp', 1514, 'sticker')).toBe('sticker');
+    await registerLegacy('https://store.public.blob.vercel-storage.com/chat/s.webp', u.id);
     const sent = await sendMessage(u.id, u.id, chat.id, { body: '', media: { url: 'https://store.public.blob.vercel-storage.com/chat/s.webp', mimetype: 'image/webp', filename: 'sticker.webp', kind: 'sticker' } });
     expect(sent.media?.kind).toBe('sticker');
     expect(sent.status).toBe('sent');

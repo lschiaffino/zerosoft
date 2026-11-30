@@ -52,12 +52,16 @@ export function captionMentions(raw: unknown, caption: string, group: boolean, k
 }
 
 /**
- * Solo un archivo nuestro: /api/files/… (subida directa, privada; al mandar
- * se chequea que sea de la persona) o, de antes, nuestro Blob en la carpeta
- * de Inbox. Nada que el servidor de WhatsApp vaya a bajar de otro lado.
+ * Solo un archivo nuestro de /api/files/… (subida directa, privada; al mandar
+ * se chequea que sea de la persona). Nada que el servidor de WhatsApp vaya a
+ * bajar de otro lado.
  */
 export function isInboxBlobUrl(raw: string): boolean {
-  if (isFileUrlPath(raw)) return true;
+  return isFileUrlPath(raw);
+}
+
+/** Un archivo de Inbox de antes (Blob público bajo inbox/): sin dueño registrado, no se manda (volvé a adjuntarlo). */
+function isLegacyInboxBlobUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
     return u.protocol === 'https:' && /\.public\.blob\.vercel-storage\.com$/i.test(u.hostname) && /^\/inbox\/[0-9a-f-]{36}-[A-Za-z0-9._-]{1,120}$/.test(u.pathname);
@@ -122,6 +126,7 @@ async function sendMediaNow(owner: string, thread: Awaited<ReturnType<typeof get
   const account = await getAccount(owner, thread.account_id);
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   if (thread.kind === 'group' && thread.left_at) throw new InboxError('group_left', 409);
+  if (!f.data && f.url && isLegacyInboxBlobUrl(f.url)) throw new InboxError('media_reattach', 400);
   if (!f.data && !(f.url && isInboxBlobUrl(f.url))) throw new InboxError('invalid_input', 400);
   if (f.data && f.data.length > INLINE_MEDIA_MAX) throw new InboxError('file_too_large', 413);
   const mimetype = (f.mimetype || 'application/octet-stream').split(';')[0].trim().toLowerCase().slice(0, 100);

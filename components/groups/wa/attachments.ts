@@ -166,6 +166,20 @@ export function useAttachTray() {
 
   const start = useCallback(
     (it: TrayItem) => {
+      // Sin red no se sube: queda lista para mandar (sale a la cola sin conexión) y se sube cuando vuelva la red, si
+      // todavía está en la bandeja.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        patch(it.key, { status: 'ready', progress: 0 });
+        const later = () => {
+          const now = itemsRef.current.find((x) => x.key === it.key);
+          if (now && !now.uploaded && !uploads.current.has(it.key)) {
+            patch(it.key, { status: 'uploading', progress: 0 });
+            startRef.current?.({ ...now, status: 'uploading', progress: 0 });
+          }
+        };
+        window.addEventListener('online', later, { once: true });
+        return;
+      }
       const entry = { done: Promise.resolve({} as UploadedFile), abort: () => {}, progress: (p: number) => patch(it.key, { progress: p }) };
       const up = uploadWithProgress(it.file, (p) => entry.progress(p));
       entry.done = up.done;
@@ -180,6 +194,8 @@ export function useAttachTray() {
     },
     [patch],
   );
+  const startRef = useRef(start);
+  startRef.current = start;
 
   const add = useCallback(
     async (files: File[], firstCaption?: string) => {

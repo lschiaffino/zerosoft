@@ -32,7 +32,7 @@ apps sin credenciales. En Zapier eso son Zaps con dos apps de terceros y tareas 
 |---|---|---|---|---|
 | Canvas visual con nodos y conexiones | editor lineal + vista visual | sí | **tiene** | React Flow, paleta con búsqueda y arrastre |
 | Triggers de apps externas (polling / instantáneos) | 9.000+ apps | 2.400+ | **parcial** | webhook genérico y Stripe; no hay polling de apps (Sheets, Gmail, RSS) |
-| Triggers internos de la suite | n/a | n/a | **mejor** | 49 eventos de CRM, Cal, Chat, Track, Robots, Notes, Board, Agents, tareas |
+| Triggers internos de la suite | n/a | n/a | **mejor** | 85 eventos de CRM, Cal, Chat, Groups, Talk, Voice, Track, Robots, Notes, Board, Agents, tareas, Shop, Hiring, People, Books, Sign, Forms |
 | If / Switch / Filter | Paths, Filter | IF, Switch, Filter | **tiene** | 13 operadores, all/any |
 | Loop sobre items | Looping | Loop Over Items | **parcial** | máximo 50 items por loop; sin Delay ni Approval adentro |
 | Merge / agregados | Digest, Formatter | Merge, Aggregate | **tiene** | merge y aggregate (count, sum, avg, unique, join…) |
@@ -78,8 +78,8 @@ apps sin credenciales. En Zapier eso son Zaps con dos apps de terceros y tareas 
 | Conexión OAuth en un clic | sí | sí (Cloud) | **falta** | credenciales pegadas (token, service account); idea en backlog |
 | Request HTTP genérico | Webhooks / API Request | HTTP Request + cURL | **parcial** | métodos, headers, credencial; sin importar cURL ni paginar |
 | Escribir en las otras apps de la suite | n/a | n/a | **mejor** | CRM (contacto, update, tarea, secuencia), Track, Link, Chat, Docs, Robots, Agents |
-| Servidor MCP / flows como herramientas | Zapier MCP | MCP Server Trigger | **falta** | |
-| API pública de flows y corridas | Workflow API | REST API | **falta** | `/api/v1` no expone flows |
+| Servidor MCP / flows como herramientas | Zapier MCP | MCP Server Trigger | **parcial** | el MCP de zerosoft lista, edita y corre flows (correr pide confirmación); cada flow no es una herramienta propia |
+| API pública de flows y corridas | Workflow API | REST API | **tiene** | `/api/v1/flows` con scope `flows:run`: listar, correr (en cola o con `wait`) y leer corridas con pasos |
 
 ### 5. Admin y permisos (3/10)
 
@@ -134,7 +134,7 @@ apps sin credenciales. En Zapier eso son Zaps con dos apps de terceros y tareas 
 | Capacidad | Zapier | n8n | Flow | Nota |
 |---|---|---|---|---|
 | Latencia del scheduler | 1-15 min de polling | inmediato | **tiene** | cron por minuto, webhooks al instante |
-| Tamaño de flow | sin límite publicado | sin límite | **parcial** | 100 nodos, 300 aristas, 200 KB |
+| Tamaño de flow | 100 pasos por Zap (https://help.zapier.com/hc/en-us/articles/8496181445261) | sin límite | **tiene** | 100 nodos, 300 aristas, 200 KB |
 | Colas y concurrencia | por plan | queue mode | **parcial** | worker con reclamo por fila; sin cola visible |
 | Timeout de código | 1 s - 2 min | 5-40 min | **parcial** | 10 s |
 
