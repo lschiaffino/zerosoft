@@ -164,6 +164,8 @@
     "unavailableSub": "This event type can't take bookings at the moment. Please try again later or contact the host.",
     "rescheduledTitle": "Rescheduled",
     "emailSent": "We emailed you the details and a calendar invite.",
+    "addToCalendar": "Add to calendar",
+    "addToCalendarIcs": "Download .ics",
     "manageLink": "Reschedule or cancel",
     "confirmNewTime": "Confirm new time",
     "price": "Price",

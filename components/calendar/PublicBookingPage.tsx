@@ -1,5 +1,6 @@
 'use client';
 
+import { googleCalendarUrl, icsDataUrl, outlookCalendarUrl } from '@/lib/calendar-add-links';
 import LocalText from '@/components/ui/LocalText';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
@@ -184,6 +185,12 @@ export default function PublicBookingPage({
   const [locPhone, setLocPhone] = useState('');
   const [bookedLocation, setBookedLocation] = useState('');
   const chosenLocation = locations.find((o, i) => locationKey(o, i) === locKey) ?? null;
+  const calEvent = (slot: Slot) => ({
+    title: eventType.title,
+    start: slot.start,
+    end: slot.end,
+    location: bookedLocation || (chosenLocation ? locationLabel(chosenLocation) : eventType.location) || undefined,
+  });
   const [guests, setGuests] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -506,6 +513,20 @@ export default function PublicBookingPage({
                 )}
               </dl>
               <p className="bk-muted">{awaiting ? t('booking.requestedSub') : t('booking.emailSent')}</p>
+              {!awaiting && selectedSlot && (
+                <div className="bk-addcal" role="group" aria-label={t('booking.addToCalendar')} data-testid="bk-addcal">
+                  <span className="bk-muted">{t('booking.addToCalendar')}</span>
+                  <a className="bk-link" data-testid="bk-addcal-google" href={googleCalendarUrl(calEvent(selectedSlot))} target="_blank" rel="noopener noreferrer">
+                    Google
+                  </a>
+                  <a className="bk-link" data-testid="bk-addcal-outlook" href={outlookCalendarUrl(calEvent(selectedSlot))} target="_blank" rel="noopener noreferrer">
+                    Outlook
+                  </a>
+                  <a className="bk-link" data-testid="bk-addcal-ics" href={icsDataUrl(calEvent(selectedSlot))} download="booking.ics">
+                    {t('booking.addToCalendarIcs')}
+                  </a>
+                </div>
+              )}
               {redirectUrl ? (
                 <a className="bk-link" href={redirectUrl} target="_top" rel="noopener">
                   {t('booking.continue')}
