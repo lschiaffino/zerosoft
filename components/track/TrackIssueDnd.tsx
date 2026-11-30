@@ -299,6 +299,8 @@ export default function TrackIssueDnd() {
     };
 
     const onStart = (e: DragEvent) => {
+      // Arrastrar dentro de un campo (renombrar en la fila) selecciona texto, no mueve el issue.
+      if ((e.target as Element | null)?.closest?.('input, textarea')) return;
       const row = (e.target as Element | null)?.closest?.<HTMLElement>(ROW);
       if (!row || !e.dataTransfer) return;
       const id = row.dataset.issueKey!;

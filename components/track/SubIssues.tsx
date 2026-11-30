@@ -9,6 +9,7 @@ import { isCompletedCategory, PRIORITIES } from '@/lib/track-tasks';
 import { Popover, PriorityIcon, StatusDot } from './InlineEditors';
 import TrackIcon from './TrackIcon';
 import { isPendingIssue, type IssueStore, type ProjectContext } from './useIssueStore';
+import { InlineTitleEdit, useRenameTarget } from './InlineTitleEdit';
 import type { TrackUiLabels } from './ui-labels';
 
 import { ProgressRing } from './ProgressRing';
@@ -74,7 +75,10 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
   const [overId, setOverId] = useState<string | null>(null);
   const [display, setDisplayState] = useState<SubDisplay>(DEFAULT_DISPLAY);
   const inputRef = useRef<HTMLInputElement>(null);
+  const addRowRef = useRef<HTMLLIElement>(null);
   const done = children.filter((c) => isCompletedCategory(c.status_category)).length;
+  const childIds = useMemo(() => children.map((c) => c.id), [children]);
+  const [renaming, stopRename] = useRenameTarget(childIds);
 
   useEffect(() => {
     setDisplayState(readDisplay());
@@ -325,7 +329,16 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
                   <StatusDot color={child.status_color} category={child.status_category} />
                 </button>
                 <span className="track-identifier track-subtask-id">{child.identifier}</span>
-                {pending ? (
+                {renaming === child.id && !pending ? (
+                  // R sobre la fila (o ⌘K › Rename): el título se edita acá, como en las listas.
+                  <InlineTitleEdit
+                    value={child.title}
+                    label={ui.inline.rename}
+                    className="track-subtask-title"
+                    onSave={(title) => void store.update(child.id, { title })}
+                    onDone={stopRename}
+                  />
+                ) : pending ? (
                   <span className="track-subtask-title">{child.title}</span>
                 ) : (
                   <Link
@@ -443,6 +456,8 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
                     e.stopPropagation();
                     setComposing(false);
                     setTitle('');
+                    // El foco vuelve a la fila "+ Agregar sub-issue"; desde ahí, otro Esc sale del issue como en cualquier otro lugar.
+                    window.setTimeout(() => addRowRef.current?.querySelector('button')?.focus(), 0);
                   }
                 }}
                 onBlur={() => {
@@ -451,6 +466,25 @@ export default function SubIssues({ parent, store, project, ui, composerSignal, 
                 data-testid="track-subissue-input"
               />
               <span className="track-subtask-hint">{t('hint')}</span>
+            </li>
+          )}
+          {!composing && (
+            // Fila fija al final, como la de "+ New issue" de las listas: abre el composer en el lugar.
+            <li className="track-subtask-row is-add" ref={addRowRef}>
+              <button
+                type="button"
+                className="track-subtask-add"
+                onClick={openComposer}
+                aria-keyshortcuts="Meta+Shift+O Control+Shift+O"
+                data-testid="track-subissue-add-row"
+              >
+                <span className="track-subtask-grip" aria-hidden />
+                {/* Mismo ancho que el botón de estado: el + queda en la columna de los íconos. */}
+                <span className="track-subtask-add-icon" aria-hidden>
+                  <TrackIcon name="plus" size={12} />
+                </span>
+                <span>{t('add')}</span>
+              </button>
             </li>
           )}
         </ul>

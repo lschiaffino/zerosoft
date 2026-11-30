@@ -231,6 +231,9 @@
     "failureAlertsHint": "Le llega al dueño del flow. Como mucho un email por flow y por hora, con un link para hacer replay.",
     "autoReplay": "Hacer replay automático de las corridas fallidas",
     "autoReplayHint": "Una vez, 15 minutos después de la falla, desde el paso que falló. Las pruebas no se repiten.",
+    "apiRun": "Correr desde la API",
+    "apiRunHint": "POST con una clave de API con el scope flows:run. El input del cuerpo JSON llega a los pasos como '{{trigger.*}}'. <docs>Referencia de la API</docs>",
+    "apiRunOff": "El flow está apagado: las corridas por API arrancan cuando lo publicás y lo prendés.",
     "testStepTitle": "Probar este paso",
     "testStepHint": "Corre solo este paso con los datos de prueba de abajo. Las acciones son reales: los emails salen y los registros se crean.",
     "testStepSample": "Datos de prueba (JSON)",
@@ -926,7 +929,8 @@
       "subflow": "Sub-flow",
       "error": "Flow de error",
       "trigger_poll": "Ítems nuevos",
-      "trigger_form": "Formulario"
+      "trigger_form": "Formulario",
+      "api": "API"
     },
     "rerun": "Re-ejecución",
     "rerunOf": "Re-ejecución de {id}. Los pasos anteriores reusan su salida.",
