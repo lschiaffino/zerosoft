@@ -550,7 +550,13 @@
     "findOnCanvas": "Buscar na tela",
     "noMatch": "Nenhum resultado.",
     "following": "Seguindo",
-    "help": "Ajuda e atalhos"
+    "help": "Ajuda e atalhos",
+    "openFile": "Abrir",
+    "openReplaceTitle": "Substituir este quadro?",
+    "openReplaceBody": "Abrir um arquivo substitui tudo o que há neste quadro. Páginas incorporadas e links que não são links web ficam de fora.",
+    "openReplaceConfirm": "Substituir",
+    "openCancel": "Cancelar",
+    "openInvalid": "Este arquivo não pode ser aberto como quadro nem como biblioteca de formas."
   },
   "tools": {
     "label": "Ferramentas da tela",

@@ -550,7 +550,13 @@
     "findOnCanvas": "Find on canvas",
     "noMatch": "No matches found...",
     "following": "Following",
-    "help": "Help and shortcuts"
+    "help": "Help and shortcuts",
+    "openFile": "Open",
+    "openReplaceTitle": "Replace this board?",
+    "openReplaceBody": "Opening a file replaces everything on this board. Embedded pages and links that aren’t web links are left out.",
+    "openReplaceConfirm": "Replace",
+    "openCancel": "Cancel",
+    "openInvalid": "This file can’t be opened as a board or a shape library."
   },
   "tools": {
     "label": "Canvas tools",

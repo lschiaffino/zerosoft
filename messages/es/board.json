@@ -550,7 +550,13 @@
     "findOnCanvas": "Buscar en el lienzo",
     "noMatch": "No hay resultados.",
     "following": "Siguiendo a",
-    "help": "Ayuda y atajos"
+    "help": "Ayuda y atajos",
+    "openFile": "Abrir",
+    "openReplaceTitle": "¿Reemplazar esta pizarra?",
+    "openReplaceBody": "Abrir un archivo reemplaza todo lo que hay en esta pizarra. Las páginas embebidas y los links que no son links web quedan afuera.",
+    "openReplaceConfirm": "Reemplazar",
+    "openCancel": "Cancelar",
+    "openInvalid": "Este archivo no se puede abrir como pizarra ni como biblioteca de formas."
   },
   "tools": {
     "label": "Herramientas del lienzo",
