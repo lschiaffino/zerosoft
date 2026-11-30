@@ -137,6 +137,10 @@ export const dashboardScheduleCreateSchema = z.object({
 });
 export type DashboardScheduleInput = z.infer<typeof dashboardScheduleCreateSchema>;
 
+/** PATCH /api/crm/dashboards/schedules?id=: cambia cuándo sale, a quién y la nota (todo junto, como el alta). */
+export const dashboardScheduleUpdateSchema = dashboardScheduleCreateSchema.omit({ dashboardId: true });
+export type DashboardScheduleUpdate = z.infer<typeof dashboardScheduleUpdateSchema>;
+
 /** PATCH /api/crm/dashboards: reordenar dashboards (tabs). */
 export const dashboardReorderSchema = z.object({
   ids: z.array(id).min(1).max(100),
