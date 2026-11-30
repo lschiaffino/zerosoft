@@ -542,6 +542,7 @@ const parity: ProductParity = {
       id: 'list-keyboard',
       area: 'ux',
       label: { en: 'List navigation with J/K, X, Enter, Esc and /', es: 'Navegación de lista con J/K, X, Enter, Esc y /', pt: 'Navegação na lista com J/K, X, Enter, Esc e /' },
+      detail: { en: 'Also R (or ⌘K › Rename) to rename the issue in its row or board card without opening it: Enter saves, Esc discards, ⌘Z undoes', es: 'También R (o ⌘K › Renombrar) para renombrar el issue en su fila o tarjeta sin abrirlo: Enter guarda, Esc descarta, ⌘Z deshace', pt: 'Também R (ou ⌘K › Renomear) para renomear o issue na linha ou no cartão sem abri-lo: Enter salva, Esc descarta, ⌘Z desfaz' },
       status: 'have',
       competitorHas: true,
     },

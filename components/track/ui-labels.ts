@@ -53,6 +53,8 @@ export interface TrackUiLabels {
     dragHint: string;
     dismiss: string;
     loadError: string;
+    /** Campo del título al renombrar en la fila (R). */
+    rename: string;
   };
   markdown: MarkdownLabels;
   display: DisplayLabels & { noCycle: string; noLabel: string; noRelease: string };
@@ -113,6 +115,7 @@ export function buildTrackUiLabels(t: T): TrackUiLabels {
       dragHint: t('inline.dragHint'),
       dismiss: t('inline.dismiss'),
       loadError: t('inline.loadError'),
+      rename: t('ux.cmd.renameField'),
     },
     markdown: {
       write: t('markdown.write'),
