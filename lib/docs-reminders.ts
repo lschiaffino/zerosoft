@@ -13,7 +13,7 @@
  */
 import { getDb } from './db';
 import { appSender, emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { createNotification } from './notifications';
 import { siteUrl } from './board-urls';
 import { remindersInHtml, type ParsedReminder } from './docs-dates';
@@ -222,7 +222,7 @@ export async function fireDocReminders(opts: { limit?: number; now?: Date } = {}
       // Pendiente solo si el recordatorio sigue siendo este (si se movió, el de la hora nueva sale solo).
       await db
         .prepare('UPDATE docs_reminders SET email_retry = ? WHERE id = ? AND sent_at = ? AND remind_at = ?')
-        .run(emailRetryValue({ since: now, for: r.remind_at }), r.id, now, r.remind_at);
+        .run(emailRetryValue(emailRetryAfterFailure({ since: now, for: r.remind_at }, at)), r.id, now, r.remind_at);
     } else {
       logEmailGivenUp('docs-reminder', res);
     }
@@ -238,20 +238,20 @@ export async function fireDocReminders(opts: { limit?: number; now?: Date } = {}
 async function retryDocReminderEmails(at: Date, limit: number): Promise<boolean> {
   const db = getDb();
   const rows = (await db
-    .prepare(`SELECT ${DUE_COLUMNS}, r.sent_at, r.email_retry, p.archived FROM ${DUE_FROM} WHERE r.email_retry IS NOT NULL LIMIT ?`)
-    .all(limit)) as Array<DueReminder & { sent_at: string | null; email_retry: string; archived: number }>;
+    .prepare(`SELECT ${DUE_COLUMNS}, r.sent_at, r.email_retry, p.archived FROM ${DUE_FROM} WHERE r.email_retry IS NOT NULL AND ${emailRetryDueSql('r.email_retry')} LIMIT ?`)
+    .all(at.toISOString(), limit)) as Array<DueReminder & { sent_at: string | null; email_retry: string; archived: number }>;
   for (const r of rows) {
     const claim = await db.prepare('UPDATE docs_reminders SET email_retry = NULL WHERE id = ? AND email_retry = ?').run(r.id, r.email_retry);
     if (!claim.changes) continue;
     const pending = parseEmailRetry(r.email_retry);
     // Ya no se manda: pasó un día, el recordatorio se movió o la página está en la papelera.
-    if (!pending || !withinEmailRetry(pending.since, at) || pending.for !== r.remind_at || !r.sent_at || Number(r.archived) || !r.email) continue;
+    if (!pending || !withinEmailRetry(pending.since, at) || pending.for !== r.remind_at || r.sent_at !== pending.since || Number(r.archived) || !r.email) continue;
     const res = await sendDocReminderEmail(r.email, r);
     if (res.ok) continue;
     if (res.retryable) {
       await db
         .prepare('UPDATE docs_reminders SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND remind_at = ? AND sent_at IS NOT NULL')
-        .run(r.email_retry, r.id, r.remind_at);
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), r.id, r.remind_at);
     } else {
       logEmailGivenUp('docs-reminder', res);
     }

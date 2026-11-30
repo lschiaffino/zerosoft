@@ -357,7 +357,9 @@ describe('Lines: trabajos del minuto', () => {
   it('recordatorios de tareas de Lines: parte de las tareas de los chats, no de todas las actividades del CRM', async () => {
     const { fireTaskReminders } = await import('@/lib/groups-tasks');
     const seen = await recording(() => fireTaskReminders());
-    const plan = (await planOf(seen[0].sql, seen[0].args)).join(' | ');
+    // La consulta de las que tocan (antes corre la de los emails pendientes, por su índice parcial).
+    const due = seen.find((q) => /reminded_for IS NULL/.test(q.sql))!;
+    const plan = (await planOf(due.sql, due.args)).join(' | ');
     expect(plan).toMatch(/SCAN t\b/);
     expect(plan).toMatch(/SEARCH a USING INDEX sqlite_autoindex_crm_activities_1 \(id=\?\)/);
   });

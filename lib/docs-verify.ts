@@ -6,7 +6,7 @@
 import { getDb, type DocsPageRow } from './db';
 import { createNotification } from './notifications';
 import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { siteUrl } from './board-urls';
 import en from '@/messages/en/docs.json';
 import es from '@/messages/es/docs.json';
@@ -152,7 +152,7 @@ export async function fireVerificationExpiry(opts: { now?: Date; limit?: number 
       // Pendiente solo si la verificación sigue siendo esta (verificarla de nuevo vuelve a contar).
       await db
         .prepare('UPDATE docs_pages SET verify_email_retry = ? WHERE id = ? AND verify_notified_at = ? AND verified_until = ?')
-        .run(emailRetryValue({ since: now, for: r.verified_until }), r.id, now, r.verified_until);
+        .run(emailRetryValue(emailRetryAfterFailure({ since: now, for: r.verified_until }, at)), r.id, now, r.verified_until);
     } else {
       logEmailGivenUp('docs-verify-expired', res);
     }
@@ -171,9 +171,9 @@ async function retryExpiryEmails(at: Date, limit: number): Promise<boolean> {
     .prepare(
       `SELECT p.id, p.title, p.verified_until, p.verify_notified_at, p.verify_email_retry, p.archived, u.email, p.verify_locale AS locale
        FROM docs_pages p LEFT JOIN users u ON u.id = COALESCE(p.page_owner_id, p.verified_by)
-       WHERE p.verify_email_retry IS NOT NULL LIMIT ?`,
+       WHERE p.verify_email_retry IS NOT NULL AND ${emailRetryDueSql('p.verify_email_retry')} LIMIT ?`,
     )
-    .all(limit)) as Array<{
+    .all(at.toISOString(), limit)) as Array<{
     id: string;
     title: string;
     verified_until: string | null;
@@ -188,13 +188,13 @@ async function retryExpiryEmails(at: Date, limit: number): Promise<boolean> {
     if (!claim.changes) continue;
     const pending = parseEmailRetry(r.verify_email_retry);
     // Ya no se manda: pasó un día, se verificó de nuevo o la página está en la papelera.
-    if (!pending || !withinEmailRetry(pending.since, at) || !r.verified_until || pending.for !== r.verified_until || !r.verify_notified_at || Number(r.archived) || !r.email) continue;
+    if (!pending || !withinEmailRetry(pending.since, at) || !r.verified_until || pending.for !== r.verified_until || r.verify_notified_at !== pending.since || Number(r.archived) || !r.email) continue;
     const res = await sendExpiryEmail(r.email, { ...r, verified_until: r.verified_until });
     if (res.ok) continue;
     if (res.retryable) {
       await db
         .prepare('UPDATE docs_pages SET verify_email_retry = ? WHERE id = ? AND verify_email_retry IS NULL AND verified_until = ? AND verify_notified_at IS NOT NULL')
-        .run(r.verify_email_retry, r.id, r.verified_until);
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), r.id, r.verified_until);
     } else {
       logEmailGivenUp('docs-verify-expired', res);
     }

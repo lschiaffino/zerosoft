@@ -23,7 +23,7 @@ import { dateMentionHtml } from '@/lib/docs-dates';
 import type { DocsBlock } from '@/lib/docs-types';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireVerificationExpiry, verifyDocPage } from '@/lib/docs-verify';
-import { EMAIL_RETRY_MS, parseEmailRetry, withinEmailRetry } from '@/lib/email-retry';
+import { EMAIL_RETRY_MS, emailBatchStops, emailRetryAfterFailure, emailRetryDelayMs, parseEmailRetry, withinEmailRetry } from '@/lib/email-retry';
 import { makeUser } from './helpers';
 
 type Sent = { to: string; subject: string; text: string; idempotencyKey?: string };
@@ -72,6 +72,24 @@ describe('lib/email-retry', () => {
     expect(parseEmailRetry('{"since":"2026-01-01T00:00:00.000Z","for":"x"}')).toEqual({ since: '2026-01-01T00:00:00.000Z', for: 'x' });
     expect(parseEmailRetry('roto')).toBeNull();
     expect(parseEmailRetry(null)).toBeNull();
+  });
+
+  it('cada reintento más espaciado: 1, 5, 15 y 60 minutos, después cada 2 horas', () => {
+    expect([1, 2, 3, 4, 5, 9].map((n) => emailRetryDelayMs(n) / 60_000)).toEqual([1, 5, 15, 60, 120, 120]);
+    const now = new Date('2026-01-01T00:00:00.000Z');
+    const first = emailRetryAfterFailure({ since: now.toISOString() }, now);
+    expect(first).toMatchObject({ n: 1, next: '2026-01-01T00:01:00.000Z' });
+    expect(emailRetryAfterFailure(first, new Date('2026-01-01T00:01:00.000Z'))).toMatchObject({ n: 2, next: '2026-01-01T00:06:00.000Z', since: now.toISOString() });
+  });
+
+  it('la tanda corta con Resend sin contestar, sin red o con su límite; con un 5xx o un rechazo sigue', () => {
+    expect(emailBatchStops(TIMEOUT)).toBe(true);
+    expect(emailBatchStops({ ok: false, code: 'network', retryable: true })).toBe(true);
+    expect(emailBatchStops({ ok: false, code: 'rate_limited', retryable: true })).toBe(true);
+    expect(emailBatchStops({ ok: false, code: 'rate_limited', retryable: true, retryAfter: 3600 })).toBe(true);
+    expect(emailBatchStops({ ok: false, code: 'rate_limited', retryable: true, retryAfter: 1 })).toBe(true);
+    expect(emailBatchStops(PROVIDER)).toBe(false);
+    expect(emailBatchStops(REJECTED)).toBe(false);
   });
 });
 
@@ -225,7 +243,7 @@ describe('Talk: email de una mención', () => {
     expect(sentTo(bob.email)).toHaveLength(1);
   });
 
-  it('lo rechazado no vuelve a la cola, y pasado un día tampoco lo que falló', async () => {
+  it('lo rechazado no vuelve a la cola; lo que falla se reintenta cada vez más espaciado y hasta un día', async () => {
     const { a, bob, channel } = await talkSetup('rty-talk-rej');
     const r = await postMessage(a, { channelId: channel.id, body: `hola <@${bob.id}>` });
     await notifyForMessage(a, r.row, r.channel);
@@ -240,11 +258,17 @@ describe('Talk: email de una mención', () => {
     const r2 = await postMessage(a, { channelId: channel.id, body: `otra <@${bob.id}>` });
     await notifyForMessage(a, r2.row, r2.channel);
     failFor(bob.email, PROVIDER);
-    const late = new Date(Date.now() + EMAIL_RETRY_MS + 10 * 60_000);
-    await sendTalkEmails({ now: late });
+    const t2 = minutes(at, 5);
+    await sendTalkEmails({ now: t2 });
+    // Cada vez más espaciado: al minuto toca, a los 30 segundos de la segunda falla todavía no.
+    await sendTalkEmails({ now: minutes(t2, 1) });
+    expect(triedTo(bob.email)).toHaveLength(3);
+    await sendTalkEmails({ now: new Date(minutes(t2, 1).getTime() + 30_000) });
+    expect(triedTo(bob.email)).toHaveLength(3);
+    // Pasado un día desde el primer intento, ya no sale.
     mail.fail = null;
-    await sendTalkEmails({ now: minutes(late, 1) });
-    expect(triedTo(bob.email)).toHaveLength(2);
+    await sendTalkEmails({ now: new Date(t2.getTime() + EMAIL_RETRY_MS + 60_000) });
+    expect(triedTo(bob.email)).toHaveLength(3);
     expect(sentTo(bob.email)).toHaveLength(0);
   });
 });
@@ -351,28 +375,29 @@ describe('Docs: verificación vencida', () => {
     const page = await createDocPage(owner.id, { title: 'Onboarding' });
     const row = (await getDocPageRow(page.id))!;
     await verifyDocPage(row, owner.id, 7, null, 'en', new Date(Date.now() - 10 * 86_400_000));
+    const t0 = new Date();
     failFor(owner.email, TIMEOUT);
-    await fireVerificationExpiry();
+    await fireVerificationExpiry({ now: t0 });
     expect(triedTo(owner.email)).toHaveLength(1);
     const key = triedTo(owner.email)[0].idempotencyKey;
     mail.fail = null;
-    await fireVerificationExpiry();
+    await fireVerificationExpiry({ now: minutes(t0, 1) });
     expect(sentTo(owner.email)).toHaveLength(1);
     expect(sentTo(owner.email)[0].idempotencyKey).toBe(key);
     const notices = (await getDb().prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND source_id = ?').get(owner.id, page.id)) as { n: number };
     expect(Number(notices.n)).toBe(1);
-    await fireVerificationExpiry();
+    await fireVerificationExpiry({ now: minutes(t0, 2) });
     expect(sentTo(owner.email)).toHaveLength(1);
 
     // Otra vez vencida, falla, y se verifica antes del reintento: no sale.
     const second = await createDocPage(owner.id, { title: 'Runbook' });
     await verifyDocPage((await getDocPageRow(second.id))!, owner.id, 7, null, 'en', new Date(Date.now() - 10 * 86_400_000));
     failFor(owner.email, PROVIDER);
-    await fireVerificationExpiry();
+    await fireVerificationExpiry({ now: minutes(t0, 10) });
     expect(triedTo(owner.email)).toHaveLength(3);
     await verifyDocPage((await getDocPageRow(second.id))!, owner.id, 30, null, 'en');
     mail.fail = null;
-    await fireVerificationExpiry();
+    await fireVerificationExpiry({ now: minutes(t0, 12) });
     expect(sentTo(owner.email)).toHaveLength(1);
   });
 });

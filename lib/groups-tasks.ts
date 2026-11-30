@@ -20,7 +20,7 @@ import { createActivity, deleteActivity, updateActivity } from './crm';
 import { activityScopeSql, sessionScope, type OwnerScope } from './crm-visibility';
 import { cleanPriority, type TaskPriority } from './tasks-shared';
 import { appSender, emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
-import { EMAIL_THREW, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { createNotification } from './notifications';
 import { siteUrl } from './board-urls';
 import { safeTimezone } from './notes-reminders';
@@ -548,7 +548,7 @@ export async function fireTaskReminders(opts: { now?: Date; limit?: number } = {
       // Pendiente solo si la tarea sigue en esta hora (si se movió, el aviso de la hora nueva sale solo).
       await db
         .prepare('UPDATE groups_tasks SET email_retry = ? WHERE id = ? AND reminded_for = ?')
-        .run(emailRetryValue({ since: at.toISOString(), for: r.due_at }), r.id, r.due_at);
+        .run(emailRetryValue(emailRetryAfterFailure({ since: at.toISOString(), for: r.due_at }, at)), r.id, r.due_at);
     } else {
       logEmailGivenUp('lines-task-reminder', res);
     }
@@ -561,8 +561,8 @@ export async function fireTaskReminders(opts: { now?: Date; limit?: number } = {
 async function retryTaskReminderEmails(at: Date, limit: number): Promise<{ sent: number; down: boolean }> {
   const db = getDb();
   const rows = (await db
-    .prepare(`SELECT ${DUE_TASK_COLUMNS}, t.email_retry, t.reminded_for, a.done FROM ${DUE_TASK_FROM} WHERE t.email_retry IS NOT NULL LIMIT ?`)
-    .all(limit)) as Array<DueTaskRow & { email_retry: string; reminded_for: string | null; done: number }>;
+    .prepare(`SELECT ${DUE_TASK_COLUMNS}, t.email_retry, t.reminded_for, a.done FROM ${DUE_TASK_FROM} WHERE t.email_retry IS NOT NULL AND ${emailRetryDueSql('t.email_retry')} LIMIT ?`)
+    .all(at.toISOString(), limit)) as Array<DueTaskRow & { email_retry: string; reminded_for: string | null; done: number }>;
   let sent = 0;
   for (const r of rows) {
     const claim = await db.prepare('UPDATE groups_tasks SET email_retry = NULL WHERE id = ? AND email_retry = ?').run(r.id, r.email_retry);
@@ -578,7 +578,9 @@ async function retryTaskReminderEmails(at: Date, limit: number): Promise<{ sent:
       continue;
     }
     if (res.retryable) {
-      await db.prepare('UPDATE groups_tasks SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND reminded_for = ?').run(r.email_retry, r.id, r.due_at);
+      await db
+        .prepare('UPDATE groups_tasks SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND reminded_for = ?')
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), r.id, r.due_at);
     } else {
       logEmailGivenUp('lines-task-reminder', res);
     }

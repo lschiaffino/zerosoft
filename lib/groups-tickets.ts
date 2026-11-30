@@ -7,7 +7,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from './db';
 import { emitEventSoon } from './events';
-import { emailRetryValue, parseEmailRetry, withinEmailRetry } from './email-retry';
+import { emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, parseEmailRetry, withinEmailRetry } from './email-retry';
 import {
   GroupsError,
   chatDisplayName,
@@ -399,7 +399,7 @@ export async function markBreachedTickets(now = new Date(), limit = 500): Promis
     if (res.pending.length) {
       await db
         .prepare('UPDATE groups_tickets SET email_retry = ? WHERE id = ? AND breached_at = ?')
-        .run(emailRetryValue({ since: iso, for: iso, kind, to: res.pending }), r.id, iso);
+        .run(emailRetryValue(emailRetryAfterFailure({ since: iso, for: iso, kind, to: res.pending }, now)), r.id, iso);
     }
     emailDown = emailDown || res.down;
   }
@@ -413,8 +413,8 @@ export async function markBreachedTickets(now = new Date(), limit = 500): Promis
 async function retrySlaEmails(now: Date, limit: number): Promise<boolean> {
   const db = getDb();
   const rows = (await db
-    .prepare('SELECT id, user_id, breached_at, email_retry FROM groups_tickets WHERE email_retry IS NOT NULL LIMIT ?')
-    .all(limit)) as Array<{ id: string; user_id: string; breached_at: string | null; email_retry: string }>;
+    .prepare(`SELECT id, user_id, breached_at, email_retry FROM groups_tickets WHERE email_retry IS NOT NULL AND ${emailRetryDueSql('email_retry')} LIMIT ?`)
+    .all(now.toISOString(), limit)) as Array<{ id: string; user_id: string; breached_at: string | null; email_retry: string }>;
   for (const r of rows) {
     const claim = await db.prepare('UPDATE groups_tickets SET email_retry = NULL WHERE id = ? AND email_retry = ?').run(r.id, r.email_retry);
     if (!claim.changes) continue;
@@ -429,7 +429,7 @@ async function retrySlaEmails(now: Date, limit: number): Promise<boolean> {
     if (res?.pending.length) {
       await db
         .prepare('UPDATE groups_tickets SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND breached_at = ?')
-        .run(emailRetryValue({ ...pending, to: res.pending }), r.id, pending.for);
+        .run(emailRetryValue(emailRetryAfterFailure({ ...pending, to: res.pending }, now)), r.id, pending.for);
     }
     if (res?.down) return true;
   }
