@@ -9,9 +9,10 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
 /**
  * 'removed': los sacados de Inbox (se recuperan o se borran del todo; lib/inbox/removed.ts).
  * Vistas fijas de la barra (como los splits de Superhuman). Las carpetas propias van aparte.
+ * `calendar` son los correos con una invitación de calendario (un adjunto .ics), como el split Calendario de Superhuman.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'internal', 'pinned', 'snoozed', 'scheduled', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'internal', 'pinned', 'snoozed', 'scheduled', 'done', 'archived', 'nofolder', 'removed'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {

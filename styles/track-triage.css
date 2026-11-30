@@ -465,3 +465,21 @@ a.track-request-customer:hover { text-decoration: underline; text-underline-offs
 }
 dialog.ui-drawer.track-drawer.track-team-settings { width: min(760px, 100vw); }
 dialog.ui-drawer.track-team-settings[open] { display: flex; flex-direction: column; }
+
+/* Entrada por email (ajustes del team › Triage): direcciones track+… del team. */
+.track-intake { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.track-intake-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.track-intake-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.track-intake-name { font-size: 0.8125rem; font-weight: 500; color: var(--ink); }
+.track-intake-addr { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-intake-addr .input { flex: 1 1 auto; min-width: 0; }
+.track-intake-controls,
+.track-intake-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.track-intake-template { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.track-intake-template .select { min-width: 0; max-width: 240px; }
+.track-intake-notes { margin: 0; padding-left: 18px; }
+@media (max-width: 640px) {
+  .track-intake-template { flex: 1 1 100%; }
+  .track-intake-template .select { flex: 1 1 auto; max-width: none; }
+}
+.track-intake-label { font-size: 0.8125rem; color: var(--brand-gray-2); white-space: nowrap; }

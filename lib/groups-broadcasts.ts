@@ -265,8 +265,12 @@ export function voiceOf(media: CreateBroadcastInput['media'], poll = false): { d
 async function dropVoiceUpload(row: Pick<BroadcastRow, 'media_kind' | 'media_url' | 'user_id'> | null): Promise<void> {
   if (!row || row.media_kind !== 'voice' || !row.media_url) return;
   // Un archivo de /api/files: solo si es de este workspace (se chequeó al programar; se vuelve a mirar al borrar).
-  const { fileIdFromUrl, ownedFileRow } = await import('./files/store');
-  if (fileIdFromUrl(row.media_url) && !(await ownedFileRow(row.media_url, { workspaceId: row.user_id }))) return;
+  const { fileIdFromUrl, ownedFileRow, ownedLegacyRow } = await import('./files/store');
+  if (fileIdFromUrl(row.media_url)) {
+    if (!(await ownedFileRow(row.media_url, { workspaceId: row.user_id }))) return;
+    await deleteUploads([row.media_url]).catch(() => undefined);
+    return;
+  }
   let ref = row.media_url;
   try {
     const u = new URL(row.media_url);
@@ -274,6 +278,8 @@ async function dropVoiceUpload(row: Pick<BroadcastRow, 'media_kind' | 'media_url
   } catch {
     // Ya es una ruta (/uploads/…).
   }
+  // Uno de antes (/uploads, Blob público): solo si la migración lo registró como de este workspace.
+  if (!(await ownedLegacyRow(ref, { workspaceId: row.user_id }))) return;
   await deleteUploads([ref]).catch(() => undefined);
 }
 

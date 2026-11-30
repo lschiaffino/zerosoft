@@ -129,7 +129,7 @@ const QUOTE_STARTS = [
 ];
 
 /** Saca el texto citado y la firma "-- " de una respuesta por email. */
-export function stripQuotedReply(text: string): string {
+export function stripQuotedReply(text: string, max = INBOUND_TEXT_MAX): string {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -142,7 +142,7 @@ export function stripQuotedReply(text: string): string {
     if (trimmed.startsWith('>')) continue;
     out.push(line);
   }
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, INBOUND_TEXT_MAX);
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 }
 
 /** HTML → texto plano (para emails sin parte text). */

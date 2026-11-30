@@ -621,6 +621,7 @@ export default function AttachPreview({
         <button
           type="button"
           className="wa-send wa-attach-send"
+          data-testid="attach-send"
           onClick={() => void send()}
           onContextMenu={(e) => {
             // Clic derecho en Enviar: programar (como en el campo del chat).
