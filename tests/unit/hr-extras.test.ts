@@ -360,7 +360,9 @@ describe('People: importar, cumpleaños, reportes y encuestas', () => {
     let list = await celebrations(peer, 30, asOf);
     expect(list.find((c) => c.kind === 'birthday' && c.employeeId === w.ids.emp)?.date).toBe('2026-11-20');
     expect(list.find((c) => c.kind === 'anniversary' && c.employeeId === w.ids.emp)).toMatchObject({ date: '2026-11-10', years: 6 });
-    expect(JSON.stringify(list)).not.toContain('1990');
+    // Sin el año: se miran los campos que podrían llevarlo (los ids y la foto pueden tener cualquier dígito).
+    expect(JSON.stringify(list.map(({ kind, date, years }) => ({ kind, date, years })))).not.toContain('1990');
+    expect(list.find((c) => c.kind === 'birthday' && c.employeeId === w.ids.emp)?.years).toBeNull();
     await updateSettings(w.hr, { visibility: { birthday: 'hr', startDate: 'managers' } });
     list = await celebrations(await pctx(w, 'peer'), 30, asOf);
     expect(list.filter((c) => c.employeeId === w.ids.emp)).toEqual([]);
