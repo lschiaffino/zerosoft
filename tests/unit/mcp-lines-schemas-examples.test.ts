@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 type Props = Record<string, { enum?: unknown[]; properties?: Props; items?: { properties?: Props } }>;
-const schemas = LINES_SCHEMAS as Record<string, { body: { properties: Props; required?: string[] } }>;
+const schemas = LINES_SCHEMAS as unknown as Record<string, { body: { properties: Props; required?: string[] } }>;
 
 /** Cada campo del cuerpo existe en el esquema (también los anidados de primer nivel) y los obligatorios están. */
 function followsSchema(key: string, body: Record<string, unknown>) {

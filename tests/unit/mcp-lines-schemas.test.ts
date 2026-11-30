@@ -25,7 +25,7 @@ function routeFile(url: string): string {
 }
 
 describe('Lines en el MCP: esquemas de las escrituras más usadas', () => {
-  const entries = Object.entries(LINES_SCHEMAS as Record<string, Hand>);
+  const entries = Object.entries(LINES_SCHEMAS as unknown as Record<string, Hand>);
 
   it('cubre las operaciones de Lines y quedan como esquema real en el catálogo', () => {
     expect(entries.length).toBeGreaterThanOrEqual(70);
@@ -69,7 +69,7 @@ describe('Lines en el MCP: esquemas de las escrituras más usadas', () => {
     const { createLabel, updateLabel } = await import('@/lib/groups');
     const { makeUser } = await import('./helpers');
     const ws = (await makeUser('mcp-lines-labels')).id;
-    const schemas = LINES_SCHEMAS as Record<string, { body: { properties: Record<string, { enum?: string[] }>; required?: string[] } }>;
+    const schemas = LINES_SCHEMAS as unknown as Record<string, { body: { properties: Record<string, { enum?: string[] }>; required?: string[] } }>;
     const colors = schemas['POST /api/groups/labels'].body.properties.color.enum!;
     for (const color of colors) expect((await createLabel(ws, { name: `L ${color}`, color })).color).toBe(color);
     expect(schemas['PATCH /api/groups/labels/[id]'].body.required).toEqual(['name']);
