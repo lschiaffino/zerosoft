@@ -207,6 +207,15 @@ function zodToJson(node, ctx, depth = 0) {
 
   const callee = node.expression;
   // Fábrica propia: fooSchema(): seguimos su return.
+  // lib/zod-patch.ts: patchOf(s) es s.partial() y keepMissing(s) es s.optional() para el esquema.
+  if (ts.isIdentifier(callee) && callee.text === 'patchOf' && node.arguments[0]) {
+    const s = { ...zodToJson(node.arguments[0], ctx, depth + 1).schema };
+    delete s.required;
+    return { schema: s };
+  }
+  if (ts.isIdentifier(callee) && callee.text === 'keepMissing' && node.arguments[0]) {
+    return { ...zodToJson(node.arguments[0], ctx, depth + 1), optional: true };
+  }
   if (ts.isIdentifier(callee)) {
     const fn = fnBodyOf(declOf(callee));
     if (fn && fn.body) {
