@@ -12,7 +12,7 @@ import { LabelsSettings } from './TrackSettingsClient';
 import { TeamAutomation } from './planning/AutomationSettings';
 import { ESTIMATE_SCALES, estimateOptions, isEstimateScale, type EstimateScale } from '@/lib/track-estimates';
 import { TEAM_AREAS, adminOnlyCapabilities, type TeamCapabilities, type TeamPermissions } from '@/lib/track-team-areas';
-import { GithubExtras, TeamSlackChannels } from './TrackIntegrationsSettings';
+import { GithubExtras, TeamSlackAsks, TeamSlackChannels } from './TrackIntegrationsSettings';
 
 /** Pestañas que arma la página del team (ProjectPageClient). */
 export type ProjectSettingsTab = 'cycles' | 'statuses' | 'milestones' | 'templates' | 'recurring' | 'triage';
@@ -478,6 +478,7 @@ function IntegrationsPanel({ projectId, isAdmin, workspaceAdmin }: { projectId: 
       {/* El repo de GitHub Issues es de los admins del workspace (el dueño lo ve, no lo cambia). */}
       {projectId ? <GithubExtras isAdmin={isAdmin} repoAdmin={workspaceAdmin} projectId={projectId} /> : null}
       {projectId ? <TeamSlackChannels projectId={projectId} canEdit={isAdmin} /> : null}
+      {projectId ? <TeamSlackAsks projectId={projectId} canEdit={isAdmin} /> : null}
       <p className="ui-help">{t('teamSettings.integrationsHelp')}</p>
       <ul className="track-team-links" role="list">
         <li>

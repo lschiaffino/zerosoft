@@ -303,6 +303,8 @@ export async function resolveTriage(
     }
     if (!(await claimTriage(issue.id))) return { ok: false, reason: 'not_in_triage' };
     if (statusId && statusId !== issue.status_id) await updateIssue(issue.id, { statusId }, actorId);
+    // Un pedido de Slack aceptado sin cambio de estado: su hilo se entera igual (si cambió, lo avisa el cambio).
+    else await (await import('./track-slack-asks')).askAccepted(issue.id);
     return { ok: true, issue: (await getIssue(issue.id)) as TrackIssueWithStatus };
   }
 
