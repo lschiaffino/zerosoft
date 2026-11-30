@@ -49,13 +49,17 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
 /**
  * Caminos (sin la barra inicial) a los que no se les pone el frame-ancestors de las páginas públicas: la API, los
- * archivos de Next y de los iframes con sandbox, y lo que se embebe en cualquier sitio por diseño (con o sin idioma).
+ * archivos de Next y de los iframes con sandbox, los que ya mandan su propia política desde la ruta (los archivos
+ * subidos y la página de un link corto: un header de acá pisaría el suyo), y lo que se embebe en cualquier sitio por
+ * diseño (con o sin idioma).
  */
 const FRAME_FREE = [
   'api/',
   '_next/',
   'sandbox/',
   'vendor/',
+  'uploads/',
+  'r/',
   '(?:(?:en|es|pt)/)?(?:f|book|stats)(?:/|$)',
   '(?:(?:en|es|pt)/)?v/[^/]+/embed(?:/|$)',
 ];

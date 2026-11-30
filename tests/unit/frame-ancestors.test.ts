@@ -51,8 +51,12 @@ describe('frame-ancestors por página', () => {
     expect((await headersFor('/sandbox/mermaid.html'))['content-security-policy']).toContain("connect-src 'none'");
   });
 
-  it('la API y los archivos de Next no llevan esta regla', async () => {
+  it('la API, los archivos de Next y las rutas con su propia política no llevan esta regla', async () => {
     expect(await frameAncestors('/api/forms/embed.js')).toBeNull();
     expect(await frameAncestors('/_next/static/chunks/main.js')).toBeNull();
+    // Archivos subidos (self-host) y la página de un link corto mandan su propia política desde la ruta: un header
+    // de next.config la pisaría.
+    expect(await frameAncestors('/uploads/files/abc.png')).toBeNull();
+    expect(await frameAncestors('/r/promo')).toBeNull();
   });
 });
