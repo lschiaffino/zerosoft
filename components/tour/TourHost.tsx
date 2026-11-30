@@ -71,16 +71,48 @@ function revealInRow(el: HTMLElement): void {
   if (delta) p.scrollTo({ left: p.scrollLeft + delta, behavior: 'instant' });
 }
 
+/** La columna que se desplaza hacia abajo (el lateral, una lista) donde está el elemento, si hay. */
+function columnScroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (p.scrollHeight <= p.clientHeight) continue;
+    const oy = getComputedStyle(p).overflowY;
+    if (oy === 'auto' || oy === 'scroll') return p;
+  }
+  return null;
+}
+
+/** Aire al traer un elemento en una columna: la flecha de "sigue abajo" del lateral va pegada al borde. */
+const COLUMN_AIR = 32;
+
+/**
+ * Desplaza esa columna hasta que el elemento se vea entero: un ítem del
+ * lateral debajo de lo que entra (o arriba, si el lateral quedó desplazado)
+ * estaba cortado y el resaltado caía sobre otra cosa. Uno más alto que la
+ * columna no se mueve.
+ */
+function revealInColumn(el: HTMLElement): void {
+  const p = columnScroller(el);
+  if (!p) return;
+  const pr = p.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.height > pr.height - 2 * COLUMN_AIR) return;
+  const delta = r.top < pr.top ? r.top - pr.top - COLUMN_AIR : r.bottom > pr.bottom - COLUMN_AIR ? r.bottom - pr.bottom + COLUMN_AIR : 0;
+  if (delta) p.scrollTo({ top: p.scrollTop + delta, behavior: 'instant' });
+}
+
 /**
  * El elemento del paso. `reveal`: es el paso que se muestra, y uno cortado o
- * afuera en una fila desplazable se trae a la vista. Sin `reveal` (contar los
+ * afuera en una fila o una columna desplazable se trae a la vista. Sin `reveal` (contar los
  * pasos que faltan) no mueve nada: uno así cuenta porque se va a poder traer.
  */
 function findTarget(step: TourStep | undefined, reveal = false): HTMLElement | null {
   for (const name of step?.targets ?? []) {
     for (const el of Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`))) {
       if (onScreen(el)) {
-        if (reveal) revealInRow(el);
+        if (reveal) {
+          revealInRow(el);
+          revealInColumn(el);
+        }
         return el;
       }
       if (painted(el) && sideScroller(el)) {

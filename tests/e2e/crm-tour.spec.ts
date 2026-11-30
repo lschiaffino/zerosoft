@@ -133,6 +133,18 @@ async function highlightWraps(p: Page, target: string, label: string) {
     expect(hole!.x + hole!.width, label).toBeGreaterThanOrEqual(Math.min(el!.x + el!.width, vp.width) - 1);
     expect(hole!.y + hole!.height, label).toBeGreaterThanOrEqual(bottom - 1);
     expect(hole!.width - Math.min(el!.width, vp.width), label).toBeLessThanOrEqual(16);
+    // Y se ve de verdad: arriba y abajo del elemento está él, no lo que lo tapa
+    // (un ítem cortado por el scroll del lateral queda debajo de la cuenta o del botón Nuevo).
+    const seen = await anchor(p, target).evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      const x = r.left + Math.min(r.width / 2, 40);
+      const ys = [Math.max(r.top, 0) + 3, Math.min(r.bottom, window.innerHeight) - 3];
+      return ys.every((y) => {
+        const hit = document.elementFromPoint(x, y);
+        return !!hit && node.contains(hit);
+      });
+    });
+    expect(seen, `${label}: a la vista`).toBe(true);
   }).toPass({ timeout: 5_000 });
 }
 
@@ -140,11 +152,32 @@ async function highlightWraps(p: Page, target: string, label: string) {
  * Abre la ruta y espera el tour. Solo para las capturas a mano: con `next dev`
  * compilar una ruta nueva recarga la página al cargar (Fast Refresh) y el
  * tour puede no llegar a abrirse; una recarga lo abre (todavía no se guardó nada).
+ * Antes compila las páginas del recorrido: si una tarda más que la espera del
+ * motor después de un clic (8 s), el tour saltea sus pasos.
  */
 async function openForShots(p: Page, path: string) {
+  const warm = await p.context().newPage();
+  for (const url of ['/en/app/crm/contacts', '/en/app/crm/deals']) await warm.goto(url, { waitUntil: 'networkidle' });
+  await warm.close();
   await p.goto(path, { waitUntil: 'networkidle' });
   if (await p.getByTestId('tour').waitFor({ timeout: 20_000 }).then(() => true, () => false)) return;
   await p.reload({ waitUntil: 'networkidle' });
+}
+
+/**
+ * Solo para las capturas a mano: después del clic de un paso "usá esto", con
+ * `next dev` la página nueva puede tardar más que la espera del motor y el
+ * tour saltea el paso siguiente. Cuando el elemento ya está, Atrás y
+ * Siguiente lo encuentran.
+ */
+async function landOn(p: Page, from: string, id: string, target: string) {
+  await expect(anchor(p, target)).toBeVisible({ timeout: 60_000 });
+  await expect(tour(p)).toBeVisible();
+  await expect(p.getByTestId('tour')).not.toHaveAttribute('data-tour-step', from, { timeout: 30_000 });
+  if ((await p.getByTestId('tour').getAttribute('data-tour-step')) === id) return;
+  await p.getByTestId('tour-back').click();
+  await stepIs(p, from);
+  await p.getByTestId('tour-skip').or(p.getByTestId('tour-next')).first().click();
 }
 
 /** Clic en la tarjeta del deal fuera del nombre (el nombre abre la ficha; la tarjeta, la vista previa). */
@@ -304,6 +337,7 @@ for (const look of LOOKS) {
         await sideContacts(p).click();
         await p.waitForURL(/\/en\/app\/crm\/contacts$/);
         await expect(anchor(p, 'crm-record-name')).toBeVisible();
+        await landOn(p, 'records', 'views', 'crm-views');
         for (const [id, target] of [
           ['views', 'crm-views'],
           ['filters', 'crm-filters'],
@@ -320,6 +354,7 @@ for (const look of LOOKS) {
         }
         await anchor(p, 'crm-deals').click();
         await p.waitForURL(/\/en\/app\/crm\/deals(\?.*)?$/);
+        await landOn(p, 'deals', 'board', 'crm-board-stage');
         for (const [id, target] of [
           ['board', 'crm-board-stage'],
           ['openRecord', 'crm-deal-card'],
@@ -332,6 +367,7 @@ for (const look of LOOKS) {
           await shot(p, `desk-${look}-${scheme}-${id}`);
         }
         await clickDealCard(p);
+        await landOn(p, 'openRecord', 'preview', 'crm-preview');
         await stepIs(p, 'preview');
         await cardBesideTarget(p, 'crm-preview', at('preview'));
         await noHorizontalScroll(p, at('preview'));
@@ -382,6 +418,7 @@ for (const [look, scheme] of PHONE) {
       await check('openRecord', 'crm-record-name');
       await anchor(p, 'crm-record-name').click();
       await p.waitForURL(/\/en\/app\/crm\/contacts\/[^/?]+(\?.*)?$/);
+      if (SHOTS) await landOn(p, 'openRecord', 'preview', 'crm-record-props-tab');
       // En la ficha angosta las propiedades van en su pestaña: el paso la señala.
       await check('preview', 'crm-record-props-tab');
       await p.getByTestId('tour-next').click();
