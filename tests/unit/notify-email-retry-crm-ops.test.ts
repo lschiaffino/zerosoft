@@ -238,6 +238,9 @@ describe('Robots: emails de falla y de pausa', () => {
     failFor(user.email, TIMEOUT);
     expect(await sendChangeEmail(row, changes, [user.email, mate.email], { runId: 'run-c0' })).toBe(1);
     expect(sentTo(mate.email)).toHaveLength(1);
+    // Después del corte por tiempo, el siguiente se intenta con un límite corto (no espera el entero por cada uno).
+    expect((triedTo(user.email)[0] as { timeoutMs?: number }).timeoutMs).toBeUndefined();
+    expect((triedTo(mate.email)[0] as { timeoutMs?: number }).timeoutMs).toBe(2_000);
     mail.sent = [];
     mail.tried = [];
     expect(await sendChangeEmail(row, changes, [], { runId: 'run-c1' })).toBe(0);

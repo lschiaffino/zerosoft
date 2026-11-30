@@ -310,9 +310,14 @@ async function queuePauseAlert(robotId: string, pending: PendingPauseAlert): Pro
  */
 export async function retryPauseAlerts(now = new Date(), limit = 50): Promise<number> {
   const db = getDb();
+  // Solo los que ya tocan, del más viejo al más nuevo: los que esperan su próximo intento no ocupan el lote.
   const rows = (await db
-    .prepare('SELECT key, value FROM robot_runtime WHERE key >= ? AND key < ? LIMIT ?')
-    .all(PAUSE_ALERT_PREFIX, `${PAUSE_ALERT_PREFIX}\uffff`, limit)) as Array<{ key: string; value: string }>;
+    .prepare(
+      `SELECT key, value FROM robot_runtime WHERE key >= ? AND key < ?
+       AND CASE WHEN json_valid(value) THEN COALESCE(json_extract(value, '$.next') <= ?, 1) ELSE 1 END
+       ORDER BY updated_at LIMIT ?`,
+    )
+    .all(PAUSE_ALERT_PREFIX, `${PAUSE_ALERT_PREFIX}\uffff`, now.toISOString(), limit)) as Array<{ key: string; value: string }>;
   let sent = 0;
   for (const r of rows) {
     let pending: PendingPauseAlert | null = null;
@@ -485,6 +490,9 @@ export async function sendChangeEmail(
     const locale: MailLocale = row.alert_locale === 'es' || row.alert_locale === 'pt' ? row.alert_locale : 'en';
     const mail = renderChangeEmail(locale, row.name, changes, `${siteUrl()}/${locale}/app/robots/${row.id}?tab=data`);
     let sent = 0;
+    // Después de un corte por tiempo, los demás se intentan con un límite corto: con Resend sin contestar, la corrida
+    // del robot no espera el límite entero por cada destinatario.
+    let slow = false;
     for (const addr of recipients.slice(0, 10)) {
       // Solo cuenta lo que salió. La clave es de la corrida y lo que dice: la misma corrida procesada dos veces no
       // manda dos veces.
@@ -494,12 +502,14 @@ export async function sendChangeEmail(
         subject: mail.subject,
         text: mail.text,
         html: mail.html,
+        ...(slow ? { timeoutMs: 2_000 } : {}),
         ...(opts.runId ? { idempotencyKey: emailContentKey('robot-change', [row.id, opts.runId], { to: addr, ...mail }) } : {}),
       }).catch(() => EMAIL_THREW);
       if (res.ok) {
         sent += 1;
         continue;
       }
+      if (res.code === 'timeout' || res.code === 'network') slow = true;
       if (!res.retryable) logEmailGivenUp('robots-change-email', res);
     }
     return sent;
