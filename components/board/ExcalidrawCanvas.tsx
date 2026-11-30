@@ -489,15 +489,21 @@ function ExcalidrawCanvas({
     },
     [deliverOpened],
   );
-  // ⌘O / Ctrl+O con la pizarra abierta: el propio "Abrir" (sin esto, el navegador abriría su diálogo de archivo).
+  // ⌘O (Mac) / Ctrl+O con la pizarra abierta: el propio "Abrir" (sin esto, el navegador abriría su diálogo de
+  // archivo). No mientras se escribe (un texto, un sticky, el buscador, un campo de la página) ni con la confirmación
+  // abierta.
+  const pendingOpenRef = useRef<File | null>(null);
+  pendingOpenRef.current = pendingOpen;
   useEffect(() => {
     if (!canOpen) return;
+    const mac = isMacLike();
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'o') return;
+      if (!(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'o') return;
+      if (pendingOpenRef.current) return;
       const active = document.activeElement;
       const host = hostRef.current;
       if (!host || (active && active !== document.body && !host.contains(active))) return;
-      if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) && !active.closest('.excalidraw')) return;
+      if (active instanceof HTMLElement && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
       e.preventDefault();
       e.stopPropagation();
       openFile();

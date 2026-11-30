@@ -56,10 +56,11 @@ const sceneFile = (prefix: string) => ({
 
 /** Abre el archivo desde el menú del lienzo. */
 async function openFromMenu(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
-  await page.locator('.main-menu-trigger, [data-testid="main-menu-trigger"]').first().click();
+  // El que se ve (en el teléfono Excalidraw tiene otro botón de menú).
+  await page.locator('.main-menu-trigger:visible, [data-testid="main-menu-trigger"]:visible').first().click();
   // El "Abrir" de Excalidraw no está: solo el de la pizarra.
   await expect(page.locator('[data-testid="load-button"]')).toHaveCount(0);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('board-menu-open').click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15_000 }), page.getByTestId('board-menu-open').click()]);
   await chooser.setFiles(file);
 }
 
@@ -67,8 +68,8 @@ async function openFromMenu(page: Page, file: { name: string; mimeType: string; 
 async function openWithShortcut(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
   const canvas = page.locator('.excalidraw canvas.interactive');
   const box = (await canvas.boundingBox())!;
-  await page.mouse.click(box.x + 20, box.y + box.height - 20);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('ControlOrMeta+o')]);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15_000 }), page.keyboard.press('ControlOrMeta+o')]);
   await chooser.setFiles(file);
 }
 
@@ -122,14 +123,14 @@ test.describe('Abrir un archivo en la pizarra', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
-  test('la confirmación en el teléfono, en los cinco aspectos, claro y oscuro', async ({ page, request, baseURL }) => {
-    test.setTimeout(600_000);
-    await page.setViewportSize(PHONE);
-    const id = await newBoard(page, 'Open phone');
-    await openBoard(page, id);
-    await addShape(page);
-    try {
-      for (const look of LOOKS) {
+  for (const look of LOOKS) {
+    test(`la confirmación en el teléfono: aspecto ${look}, claro y oscuro`, async ({ page, request, baseURL }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize(PHONE);
+      const id = await newBoard(page, `Open ${look}`);
+      await openBoard(page, id);
+      await addShape(page);
+      try {
         for (const theme of ['light', 'dark'] as const) {
           expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
           await setTheme(page.context(), baseURL!, theme);
@@ -150,9 +151,9 @@ test.describe('Abrir un archivo en la pizarra', () => {
           await dialog.getByRole('button', { name: 'Cancel' }).click();
           await expect(dialog).toBeHidden();
         }
+      } finally {
+        await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => undefined);
       }
-    } finally {
-      await request.put('/api/profile/look', { data: { look: 'current' } });
-    }
-  });
+    });
+  }
 });
