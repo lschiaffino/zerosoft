@@ -101,14 +101,29 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
-test('un PNG con la escena adentro: la carga sin iframes ni embebidos, y links solo http(s)', async ({ page }) => {
+test('una escena soltada (PNG, PNG con otro nombre o sin tipo, texto) entra sin iframes ni embebidos', async ({ page }) => {
   const outside = guardOutside(page);
   await openBoard(page, 'Drop png');
-  const scene = { type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: unsafe('png'), appState: { viewBackgroundColor: '#ffffff' }, files: {} };
-  await drop(page, { file: { b64: pngWithScene(scene).toString('base64'), name: 'board.png', type: 'image/png' } });
-  await expect.poll(async () => (await live(page)).map((e) => e.id).sort().join(','), { timeout: 15_000 }).toBe('png-diamond,png-rect');
-  expectClean(await live(page), 'png');
+  const scene = (prefix: string) => ({ type: 'excalidraw', version: 2, source: 'https://excalidraw.com', elements: unsafe(prefix), appState: { viewBackgroundColor: '#ffffff' }, files: {} });
+  // Excalidraw decide por el contenido: un PNG llamado .jpg, uno sin tipo ni extensión y un .txt con la escena también
+  // cargan la escena; todos pasan por el filtro.
+  const variants = [
+    { prefix: 'png', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board.png', type: 'image/png' }) },
+    { prefix: 'jpg', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board.jpg', type: 'image/jpeg' }) },
+    { prefix: 'bare', file: (s: unknown) => ({ b64: pngWithScene(s).toString('base64'), name: 'board', type: '' }) },
+    { prefix: 'txt', file: (s: unknown) => ({ b64: Buffer.from(JSON.stringify(s)).toString('base64'), name: 'board.txt', type: 'text/plain' }) },
+  ];
+  for (const v of variants) {
+    await drop(page, { file: v.file(scene(v.prefix)) });
+    await expect.poll(async () => (await live(page)).map((e) => e.id).sort().join(','), { timeout: 15_000 }).toBe(`${v.prefix}-diamond,${v.prefix}-rect`);
+    expectClean(await live(page), v.prefix);
+  }
   await expect(page.locator('.excalidraw iframe')).toHaveCount(0);
+
+  // Una imagen común se sigue insertando como imagen, donde se suelta.
+  const plain = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  await drop(page, { file: { b64: plain.toString('base64'), name: 'dot.png', type: 'image/png' } });
+  await expect.poll(async () => (await live(page)).filter((e) => e.type === 'image').length, { timeout: 15_000 }).toBe(1);
   await page.waitForTimeout(1000);
   expect(outside).toEqual([]);
 });
@@ -119,7 +134,8 @@ test('un .excalidrawlib soltado y las formas arrastradas de una biblioteca entra
   const before = (await live(page)).length;
 
   // Formas arrastradas desde una biblioteca: se insertan en el lienzo.
-  const dragged = JSON.stringify({ type: 'excalidrawlib', version: 2, source: 'https://excalidraw.com', libraryItems: [{ id: 'drag-item', status: 'unpublished', created: 1, elements: unsafe('drag') }] });
+  // Un ítem con elements y otro que es la lista de elementos (formato viejo, que Excalidraw también acepta).
+  const dragged = JSON.stringify({ type: 'excalidrawlib', version: 2, source: 'https://excalidraw.com', libraryItems: [{ id: 'drag-item', status: 'unpublished', created: 1, elements: unsafe('drag') }, [unsafe('bare')[1], unsafe('bare')[2]]] });
   await drop(page, { data: { 'application/vnd.excalidrawlib+json': dragged } });
   await expect.poll(async () => (await live(page)).length, { timeout: 15_000 }).toBe(before + 2);
   const inserted = await live(page);

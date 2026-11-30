@@ -67,6 +67,14 @@ describe('Board: biblioteca de formas (lo que entra soltado, del catálogo o de 
     expect(sanitizeLibraryItems(items)).toBe(items);
   });
 
+  it('un ítem que es la lista de elementos (formato viejo) también se filtra; uno que no es ninguna forma se saca', () => {
+    const items = [[rect, embed], [frame], { id: 'obj', elements: [bad] }, { id: 'nope' }, null, 'x'] as unknown[];
+    const out = sanitizeLibraryItems(items) as unknown[];
+    expect(out).toHaveLength(2);
+    expect((out[0] as Array<{ id: string }>).map((e) => e.id)).toEqual(['r']);
+    expect((out[1] as { elements: Array<{ link: string | null }> }).elements[0].link).toBeNull();
+  });
+
   it('las formas arrastradas (JSON nuevo y viejo) salen filtradas; lo ilegible no inserta nada', () => {
     const v2 = JSON.stringify({ type: 'excalidrawlib', version: 2, libraryItems: [{ id: 'x', elements: [rect, frame] }, { id: 'y', elements: [embed] }] });
     expect(JSON.parse(cleanLibraryJson(v2))).toEqual({ type: 'excalidrawlib', version: 2, libraryItems: [{ id: 'x', elements: [rect] }] });
@@ -74,7 +82,13 @@ describe('Board: biblioteca de formas (lo que entra soltado, del catálogo o de 
     expect(JSON.parse(cleanLibraryJson(v1))).toEqual({ type: 'excalidrawlib', version: 1, library: [[rect, { ...bad, link: null }]] });
     const same = JSON.stringify({ type: 'excalidrawlib', version: 2, libraryItems: [{ id: 'x', elements: [rect] }] });
     expect(cleanLibraryJson(same)).toBe(same);
+    // Las dos formas de ítem en los dos campos (Excalidraw las acepta todas).
+    const mixedV2 = JSON.stringify({ type: 'excalidrawlib', version: 2, libraryItems: [[rect, embed], [frame]] });
+    expect(JSON.parse(cleanLibraryJson(mixedV2))).toEqual({ type: 'excalidrawlib', version: 2, libraryItems: [[rect]] });
+    const mixedV1 = JSON.stringify({ type: 'excalidrawlib', version: 1, library: [{ id: 'o', elements: [embed, rect] }, { id: 'p', elements: [frame] }] });
+    expect(JSON.parse(cleanLibraryJson(mixedV1))).toEqual({ type: 'excalidrawlib', version: 1, library: [{ id: 'o', elements: [rect] }] });
     expect(cleanLibraryJson('{nope')).toBe('');
+    expect(cleanLibraryJson('[]')).toBe('');
     expect(cleanLibraryJson('null')).toBe('');
   });
 });
