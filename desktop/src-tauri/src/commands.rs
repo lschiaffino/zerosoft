@@ -981,8 +981,8 @@ mod tests {
 }
 
 /// Empieza a capturar el audio del sistema para las notas de reunión. Devuelve
-/// "ok" | "denied" | "unsupported" | "failed". Sin permiso, pide el aviso de macOS y abre el panel
-/// de Grabación de pantalla (la persona lo activa y vuelve a empezar; macOS pide reabrir la app).
+/// "ok" | "denied" | "unsupported" | "failed". Sin permiso, pide el aviso de macOS la primera vez y
+/// devuelve "denied": la página explica dónde activarlo (macOS pide reabrir la app).
 #[tauri::command]
 pub async fn desktop_system_audio_start(app: AppHandle, window: tauri::Webview) -> CmdResult<String> {
     from_app(&app, &window)?;
@@ -1002,9 +1002,9 @@ pub async fn desktop_system_audio_start(app: AppHandle, window: tauri::Webview) 
     if res == crate::system_audio::SysAudio::Ok {
         *SYSTEM_AUDIO_OWNER.lock().unwrap() = Some(label);
     }
-    if res == crate::system_audio::SysAudio::Denied {
-        let _ = app.opener().open_url(platform::PANE_SCREEN, None::<&str>);
-    }
+    // Sin permiso no se abren los Ajustes del Sistema solos: la captura empieza en el mismo clic que
+    // el selector de pantalla de macOS (Rec) y abrirlos le sacaba el foco. La página avisa con los
+    // pasos y su botón abre los ajustes de la app (Permisos), que abren el panel desde ahí.
     Ok(res.code().to_string())
 }
 

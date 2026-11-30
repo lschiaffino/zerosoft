@@ -23,7 +23,10 @@ import {
 } from '@/lib/crm-report-builder';
 import { ACTIVITY_TYPES } from '@/lib/crm-constants';
 import { useCrmOptions } from './CrmViewer';
-import ReportChart, { resultToCsvRows, useReportFormat } from './ReportChart';
+import ReportChart, { dateLabel, resultToCsvRows, useReportFormat } from './ReportChart';
+import RecordPreview from './RecordPreview';
+import DrillPanel, { type DrillState, type PreviewTarget } from './dash/DrillPanel';
+import type { DrillResult, DrillRow, DrillSegment, ValueFormat } from '@/lib/crm-dashboard-library';
 
 export interface BuilderField {
   key: string;
@@ -67,6 +70,12 @@ export default function ReportBuilder({ report, customFields, dashboards, people
   const [menu, setMenu] = useState<null | 'dashboard'>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Como en HubSpot: la tabla de datos debajo del gráfico y, al hacer clic en una barra, porción, fila o
+  // número, los registros que la forman (con el objeto asociado que el reporte usa, si se elige).
+  const [showTable, setShowTable] = useState(false);
+  const [drill, setDrill] = useState<DrillState | null>(null);
+  const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const drillReq = useRef(0);
 
   const dirty = JSON.stringify({ name, config }) !== saved;
 
@@ -95,6 +104,33 @@ export default function ReportBuilder({ report, customFields, dashboards, people
   function patch(p: Partial<ReportConfig>) {
     setConfig((c) => ({ ...c, ...p }));
   }
+
+  // ---------- Drill-down ----------
+  async function openDrill(segment: DrillSegment, subtitle: string | null, keepFocus?: HTMLElement | null) {
+    const req = ++drillReq.current;
+    const returnFocus = keepFocus !== undefined ? keepFocus : document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const title = name.trim() || tb('untitled');
+    setDrill({ widgetId: '', segment, title, subtitle, status: 'loading', returnFocus });
+    const res = await fetch('/api/crm/custom-reports/drill', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ config, segment }),
+    }).catch(() => null);
+    if (req !== drillReq.current) return;
+    const result = res?.ok ? ((await res.json().catch(() => null)) as DrillResult | null) : null;
+    if (req !== drillReq.current) return;
+    setDrill((d) => (d ? (result ? { ...d, status: 'ready', result } : { ...d, status: 'error' }) : d));
+  }
+  const fmtDrillValue = (n: number, f?: ValueFormat) => (f === 'money' ? fmt.money(n) : fmt.num(n));
+  const fmtDrillDate = (iso: string | null) => (iso ? dateLabel(iso, locale) : '');
+  function drillStatus(r: DrillRow): string {
+    if (!r.status) return '';
+    if (r.statusKind === 'lifecycle') return crmOpts.label('lifecycle', r.status) || r.status;
+    if (r.statusKind === 'activityType') return (ACTIVITY_TYPES as readonly string[]).includes(r.status) ? t(`enums.activityType.${r.status}`) : r.status;
+    return r.status;
+  }
+  const drillable = run.status === 'ready' && run.result.kind !== 'records';
+  const onDrill = drillable ? (keys: Array<string | null>, label: string) => void openDrill({ keys }, label) : undefined;
 
   // ---------- Correr el reporte (debounce) ----------
   useEffect(() => {
@@ -604,15 +640,54 @@ export default function ReportBuilder({ report, customFields, dashboards, people
             <div className="rb-result-head">
               <p className="section-label">{tb('preview')}</p>
               <span className="muted rb-note">{tb(`sources.${config.source}`)}</span>
+              {drillable && config.viz !== 'table' && config.viz !== 'kpi' && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm rb-table-toggle"
+                  aria-pressed={showTable}
+                  onClick={() => setShowTable((v) => !v)}
+                  data-testid="rb-view-table"
+                >
+                  {tb('dataTable')}
+                </button>
+              )}
             </div>
+            {drillable && <p className="muted rb-note rb-drill-hint">{tb('drillHint')}</p>}
             {run.status === 'loading' && <p className="muted">{t('dashboards.loading')}</p>}
             {run.status === 'error' && (
               <p className="rb-error" role="alert">
                 {errorText(run.code)}
               </p>
             )}
-            {run.status === 'ready' && <ReportChart result={run.result} viz={config.viz} locale={locale} baseCurrency={baseCurrency} />}
+            {run.status === 'ready' && (
+              <>
+                <ReportChart result={run.result} viz={config.viz} locale={locale} baseCurrency={baseCurrency} onDrill={onDrill} />
+                {showTable && run.result.kind !== 'records' && config.viz !== 'table' && (
+                  <div className="rb-data-table" data-testid="rb-data-table">
+                    <ReportChart result={run.result} viz="table" locale={locale} baseCurrency={baseCurrency} onDrill={onDrill} />
+                  </div>
+                )}
+              </>
+            )}
           </section>
+          {drill && (
+            <DrillPanel
+              t={t}
+              drill={drill}
+              previewOpen={!!preview}
+              fmtValue={fmtDrillValue}
+              fmtDate={fmtDrillDate}
+              statusLabel={drillStatus}
+              onPreview={setPreview}
+              onObject={(object) => void openDrill({ ...drill.segment, object }, drill.subtitle, drill.returnFocus)}
+              onClose={() => {
+                const back = drill.returnFocus;
+                setDrill(null);
+                back?.focus?.();
+              }}
+            />
+          )}
+          {preview && <RecordPreview type={preview.type} id={preview.id} locale={locale} onClose={() => setPreview(null)} />}
         </div>
       </div>
     </div>
