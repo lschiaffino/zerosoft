@@ -699,6 +699,7 @@
       "member": "Já faz parte da equipe",
       "invalid": "Email inválido",
       "limited": "Limite de convites atingido",
+      "pending": "Não foi possível convidar este email. Peça a um admin.",
       "link": "Link pronto. Vale uma vez e vence em 14 dias."
     }
   },
