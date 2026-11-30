@@ -8,7 +8,8 @@
  * A la hora de la tarea, /api/cron/minute avisa a quien la tiene (en la app y
  * por email). El claim es reminded_for: el UPDATE compara contra el
  * vencimiento leído, así dos corridas no avisan dos veces y si la tarea se
- * mueve a otra hora vuelve a avisar en la nueva.
+ * mueve a otra hora vuelve a avisar en la nueva. Un email que no salió y se
+ * puede reintentar queda en email_retry y sale en el próximo minuto.
  *
  * Las tareas del CRM sobre el contacto o la empresa del chat también se ven
  * en el chat (source 'crm'), para quien usa el CRM y las ve allá: una tarea
@@ -18,7 +19,8 @@ import { getDb } from './db';
 import { createActivity, deleteActivity, updateActivity } from './crm';
 import { activityScopeSql, sessionScope, type OwnerScope } from './crm-visibility';
 import { cleanPriority, type TaskPriority } from './tasks-shared';
-import { appSender, escapeHtml, formatWhen, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { createNotification } from './notifications';
 import { siteUrl } from './board-urls';
 import { safeTimezone } from './notes-reminders';
@@ -443,37 +445,82 @@ export function buildTaskEmail(
   };
 }
 
-/** Cron: avisa las tareas que llegaron a su hora. Devuelve cuántas avisó. */
+interface DueTaskRow {
+  id: string;
+  user_id: string;
+  chat_id: string;
+  created_by: string | null;
+  locale: string;
+  timezone: string;
+  subject: string;
+  due_at: string;
+  owner_id: string | null;
+  chat_name: string;
+  chat_phone: string;
+  chat_pid: string;
+  owner_email: string | null;
+  message_body: string | null;
+}
+
+const DUE_TASK_COLUMNS = `t.id, t.user_id, t.chat_id, t.created_by, t.locale, t.timezone, a.subject, a.due_at, a.owner_id, c.name AS chat_name,
+         c.phone AS chat_phone, c.provider_chat_id AS chat_pid, u.email AS owner_email, m.body AS message_body`;
+const DUE_TASK_FROM = `groups_tasks t CROSS JOIN crm_activities a ON a.id = t.activity_id JOIN groups_chats c ON c.id = t.chat_id
+       LEFT JOIN users u ON u.id = COALESCE(a.owner_id, t.created_by)
+       LEFT JOIN groups_messages m ON m.id = t.message_id`;
+
+/**
+ * El aviso de una tarea para quien la tiene, si hoy ve el chat (null si no): sin ver la línea del chat no hay aviso,
+ * ni la notificación ni el email nombran el chat. Quien dejó el workspace o no tiene Lines (Miembros o Apps del
+ * workspace), tampoco. Lleva el título que se ve en Lines, con los teléfonos ocultos si a esa persona se le ocultan
+ * (también en el email).
+ */
+async function taskReminderFor(r: DueTaskRow) {
+  const person = r.owner_id ?? r.created_by;
+  const locale: Locale = r.locale === 'es' || r.locale === 'pt' ? r.locale : 'en';
+  const href = `/app/lines/inbox/${encodeURIComponent(r.chat_id)}`;
+  const { personCanUseApp } = await import('./workspace-apps');
+  const pa = person ? await personCanUseApp(r.user_id, person, 'groups') : null;
+  const pv = person && pa ? await groupsViewer(r.user_id, person, pa.role).catch(() => null) : null;
+  if (person && !(pv && (await canSeeChat(pv, r.chat_id).catch(() => false)))) return null;
+  const hide = (t: string) => (pv?.mask ? maskPhoneText(t) : t);
+  const chatName = hide(chatDisplayName({ name: r.chat_name, phone: r.chat_phone, provider_chat_id: r.chat_pid }));
+  const title = hide(titleFor(r));
+  const mail = buildTaskEmail({ title, chatName, dueAt: r.due_at, timezone: r.timezone }, locale, `${siteUrl()}/${locale}${href}`);
+  return { person, locale, href, chatName, title, mail };
+}
+
+/** El email del recordatorio: la clave es de la tarea, su hora y lo que dice (un reintento del mismo no se repite). */
+function sendTaskEmail(to: string, r: DueTaskRow, mail: { subject: string; text: string; html: string }): Promise<SendEmailResult> {
+  return sendEmail({
+    to,
+    from: appSender(),
+    ...mail,
+    idempotencyKey: emailContentKey('lines-task-reminder', [r.id, r.due_at], { from: appSender(), to, ...mail }),
+  }).catch(() => EMAIL_THREW);
+}
+
+/**
+ * Cron: avisa las tareas que llegaron a su hora. Devuelve cuántas avisó.
+ *
+ * Si el email no sale y se puede reintentar, queda pendiente en email_retry (lib/email-retry.ts): el próximo minuto
+ * manda solo el email (el aviso en la app ya salió). Con Resend sin contestar, los avisos en la app siguen y los
+ * emails de esta vuelta quedan para el próximo minuto.
+ */
 export async function fireTaskReminders(opts: { now?: Date; limit?: number } = {}): Promise<number> {
   const db = getDb();
+  const at = opts.now ?? new Date();
   // Mismo formato que due_at (el del CRM): la comparación es de texto.
-  const now = toCrmDate(opts.now ?? new Date());
+  const now = toCrmDate(at);
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 1000);
+  const retried = await retryTaskReminderEmails(at, limit);
+  let emailDown = retried.down;
   const rows = (await db
     .prepare(
-      `SELECT t.id, t.user_id, t.chat_id, t.created_by, t.locale, t.timezone, a.subject, a.due_at, a.owner_id, c.name AS chat_name, c.phone AS chat_phone,
-         c.provider_chat_id AS chat_pid, u.email AS owner_email, m.body AS message_body
-       FROM groups_tasks t CROSS JOIN crm_activities a ON a.id = t.activity_id JOIN groups_chats c ON c.id = t.chat_id
-       LEFT JOIN users u ON u.id = COALESCE(a.owner_id, t.created_by)
-       LEFT JOIN groups_messages m ON m.id = t.message_id
+      `SELECT ${DUE_TASK_COLUMNS} FROM ${DUE_TASK_FROM}
        WHERE a.done = 0 AND a.due_at IS NOT NULL AND datetime(a.due_at) <= datetime(?) AND (t.reminded_for IS NULL OR t.reminded_for != a.due_at)
        ORDER BY a.due_at ASC LIMIT ?`,
     )
-    .all(now, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as Array<{
-    id: string;
-    user_id: string;
-    chat_id: string;
-    created_by: string | null;
-    locale: string;
-    timezone: string;
-    subject: string;
-    due_at: string;
-    owner_id: string | null;
-    chat_name: string;
-    chat_phone: string;
-    chat_pid: string;
-    owner_email: string | null;
-    message_body: string | null;
-  }>;
+    .all(now, limit)) as DueTaskRow[];
   let fired = 0;
   for (const r of rows) {
     const claim = await db
@@ -481,33 +528,63 @@ export async function fireTaskReminders(opts: { now?: Date; limit?: number } = {
       .run(r.due_at, r.id, r.due_at);
     if (!claim.changes) continue;
     fired++;
-    const person = r.owner_id ?? r.created_by;
-    const locale: Locale = r.locale === 'es' || r.locale === 'pt' ? r.locale : 'en';
-    const href = `/app/lines/inbox/${encodeURIComponent(r.chat_id)}`;
-    // Sin ver la línea del chat no hay aviso: ni la notificación ni el email nombran el chat.
-    // Quien dejó el workspace o no tiene Lines (Miembros o Apps del workspace), tampoco.
-    const { personCanUseApp } = await import('./workspace-apps');
-    const pa = person ? await personCanUseApp(r.user_id, person, 'groups') : null;
-    const pv = person && pa ? await groupsViewer(r.user_id, person, pa.role).catch(() => null) : null;
-    if (person && !(pv && (await canSeeChat(pv, r.chat_id).catch(() => false)))) continue;
-    // El aviso va solo a quien ve el chat: lleva el título que se ve en Lines, con los teléfonos ocultos si a esa
-    // persona se le ocultan (también en el email).
-    const hide = (t: string) => (pv?.mask ? maskPhoneText(t) : t);
-    const chatName = hide(chatDisplayName({ name: r.chat_name, phone: r.chat_phone, provider_chat_id: r.chat_pid }));
-    const title = hide(titleFor(r));
-    const mail = buildTaskEmail({ title, chatName, dueAt: r.due_at, timezone: r.timezone }, locale, `${siteUrl()}/${locale}${href}`);
-    if (person) {
+    const n = await taskReminderFor(r);
+    if (!n) continue;
+    if (n.person) {
       await createNotification({
-        userId: person,
+        userId: n.person,
         type: 'groups_reminder',
-        title: fill(STRINGS[locale].notification, { title }),
-        body: chatName,
-        href,
+        title: fill(STRINGS[n.locale].notification, { title: n.title }),
+        body: n.chatName,
+        href: n.href,
         sourceType: 'groups_task',
         sourceId: r.id,
       }).catch(() => undefined);
     }
-    if (r.owner_email) await sendEmail({ to: r.owner_email, from: appSender(), ...mail }).catch(() => undefined);
+    if (!r.owner_email) continue;
+    const res = emailDown ? null : await sendTaskEmail(r.owner_email, r, n.mail);
+    if (res?.ok) continue;
+    if (!res || res.retryable) {
+      // Pendiente solo si la tarea sigue en esta hora (si se movió, el aviso de la hora nueva sale solo).
+      await db
+        .prepare('UPDATE groups_tasks SET email_retry = ? WHERE id = ? AND reminded_for = ?')
+        .run(emailRetryValue(emailRetryAfterFailure({ since: at.toISOString(), for: r.due_at }, at)), r.id, r.due_at);
+    } else {
+      logEmailGivenUp('lines-task-reminder', res);
+    }
+    if (res && (await pauseAfterEmailFailure(res))) emailDown = true;
   }
   return fired;
+}
+
+/** Los emails de recordatorios que quedaron pendientes: solo el email, con los mismos chequeos de acceso. */
+async function retryTaskReminderEmails(at: Date, limit: number): Promise<{ sent: number; down: boolean }> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(`SELECT ${DUE_TASK_COLUMNS}, t.email_retry, t.reminded_for, a.done FROM ${DUE_TASK_FROM} WHERE t.email_retry IS NOT NULL AND ${emailRetryDueSql('t.email_retry')} LIMIT ?`)
+    .all(at.toISOString(), limit)) as Array<DueTaskRow & { email_retry: string; reminded_for: string | null; done: number }>;
+  let sent = 0;
+  for (const r of rows) {
+    const claim = await db.prepare('UPDATE groups_tasks SET email_retry = NULL WHERE id = ? AND email_retry = ?').run(r.id, r.email_retry);
+    if (!claim.changes) continue;
+    const pending = parseEmailRetry(r.email_retry);
+    // Ya no se manda: pasó un día, la tarea se movió de hora o se completó.
+    if (!pending || !withinEmailRetry(pending.since, at) || pending.for !== r.due_at || r.reminded_for !== r.due_at || Number(r.done) || !r.owner_email) continue;
+    const n = await taskReminderFor(r);
+    if (!n) continue;
+    const res = await sendTaskEmail(r.owner_email, r, n.mail);
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    if (res.retryable) {
+      await db
+        .prepare('UPDATE groups_tasks SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND reminded_for = ?')
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), r.id, r.due_at);
+    } else {
+      logEmailGivenUp('lines-task-reminder', res);
+    }
+    if (await pauseAfterEmailFailure(res)) return { sent, down: true };
+  }
+  return { sent, down: false };
 }

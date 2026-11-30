@@ -1642,6 +1642,58 @@
         "body": "Você pode fazer de novo pelo menu da sua conta."
       }
     },
+    "crm": {
+      "intro": {
+        "title": "Boas-vindas ao CRM",
+        "body": "Contatos, empresas e negócios, organizados como no HubSpot. Este tour mostra onde fica cada parte para você começar."
+      },
+      "records": {
+        "title": "Contatos, Empresas e Negócios",
+        "body": "Seus registros ficam na barra lateral, junto com os leads, as listas e seus objetos próprios. Abra um para continuar."
+      },
+      "views": {
+        "title": "Visualizações salvas",
+        "body": "Cada aba é uma visualização com seus filtros, colunas e ordem. Adicionar visualização salva a lista como você vê, e você troca entre elas como no HubSpot."
+      },
+      "viewsTeam": {
+        "title": "Visualizações para a equipe",
+        "body": "Cada aba é uma visualização com seus filtros, colunas e ordem. No menu de uma aba, Renomear e compartilhar a entrega ao workspace ou a uma equipe, para todos trabalharem a mesma lista."
+      },
+      "filters": {
+        "title": "Filtros",
+        "body": "Os filtros rápidos ficam acima da tabela. Mais filtros e os filtros avançados alcançam qualquer propriedade, inclusive as suas."
+      },
+      "dashboards": {
+        "title": "Painéis",
+        "body": "Relatórios dos seus contatos e negócios, agrupados em painéis."
+      },
+      "settings": {
+        "title": "Propriedades e HubSpot",
+        "body": "Nas configurações do CRM, Dados tem suas propriedades e a aparência da prévia. Importar e exportar traz seus dados do HubSpot, e Integrações mantém o HubSpot sincronizado enquanto sua equipe faz a mudança."
+      },
+      "deals": {
+        "title": "Negócios",
+        "body": "Abra Negócios para ver seu pipeline como quadro."
+      },
+      "board": {
+        "title": "O quadro de negócios",
+        "body": "Cada coluna é uma etapa com seu total. Arraste um cartão para levar o negócio a outra etapa."
+      },
+      "openRecord": {
+        "title": "Abra um registro",
+        "body": "Clique em um negócio para abrir a prévia ao lado, sem sair da lista.",
+        "bodyTouch": "Toque em um nome para abrir o registro."
+      },
+      "preview": {
+        "title": "Edite pela prévia",
+        "body": "Clique em uma propriedade para mudá-la aqui mesmo. Abrir registro mostra a linha do tempo completa e as associações.",
+        "bodyTouch": "Em Sobre ficam os campos do registro. Toque em um para mudá-lo aqui mesmo."
+      },
+      "done": {
+        "title": "Fim do tour",
+        "body": "Você pode fazer de novo pelo menu da sua conta."
+      }
+    },
     "social": {
       "intro": {
         "title": "Boas-vindas ao Social",

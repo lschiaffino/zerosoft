@@ -269,8 +269,9 @@ describe('notes: notas bloqueadas con contraseña', () => {
 
   it('el servidor nunca guarda el texto: ni contenido, ni búsqueda, ni versiones, ni link público', async () => {
     const { user, o } = await owner();
-    const n = await createNote(o, { title: 'Banco', content: [para('pin 4455'), { id: 'img1', type: 'image', content: '', url: '/uploads/docs/a.png', name: 'a.png', mime: 'image/png' }] });
-    await updateNote(o, n.id, { content: [para('pin 4455 y clave 9988')] });
+    const n = await createNote(o, { title: 'Banco', content: [para('pin zqcuatro'), { id: 'img1', type: 'image', content: '', url: '/uploads/docs/a.png', name: 'a.png', mime: 'image/png' }] });
+    // Marcas largas (y una con espacio): no pueden aparecer por azar en ids, fechas ni en el texto cifrado (base64).
+    await updateNote(o, n.id, { content: [para('pin zqcuatro y clave zq secreta')] });
     await setNoteShared(o, n.id, true);
     const key = await newNoteKey('pw-segura', 100_000);
     const latest = (await getNote(o, n.id))!;
@@ -283,13 +284,13 @@ describe('notes: notas bloqueadas con contraseña', () => {
     expect(res.status).toBe(200);
     const row = (await getDb().prepare('SELECT * FROM notes WHERE id = ?').get(n.id)) as Record<string, string>;
     expect(row.body_text).toBe('');
-    expect(row.content).not.toContain('4455');
+    expect(row.content).not.toContain('zqcuatro');
     expect(row.share_token).toBeNull();
-    expect(JSON.stringify(row)).not.toContain('9988');
+    expect(JSON.stringify(row)).not.toContain('zq secreta');
     const versions = (await getDb().prepare('SELECT COUNT(*) AS n FROM note_versions WHERE note_id = ?').get(n.id)) as { n: number };
     expect(Number(versions.n)).toBe(0);
     // No aparece buscando su texto, sí por el título; no se publica por link.
-    expect(await listNotes(o, { q: '4455' })).toEqual([]);
+    expect(await listNotes(o, { q: 'zqcuatro' })).toEqual([]);
     const found = await listNotes(o, { q: 'Banco' });
     expect(found[0]).toMatchObject({ locked: true, snippet: '' });
     expect(await setNoteShared(o, n.id, true)).toBe(false);
