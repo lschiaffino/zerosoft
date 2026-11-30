@@ -48,7 +48,7 @@ export default async function TrackSettingsPage(props: {
           { key: 'api', label: t('apiSettings.tab') },
           { key: 'access', label: t('access.tab') },
           { key: 'audit', label: t('audit.tab') },
-          { key: 'notifications', label: t('notifySettings.title') },
+          { key: 'notifications', label: t('notifySettings.tab') },
           { key: 'import', label: t('importer.tab') },
           { key: 'automations', label: tp('automation.tab') },
           { key: 'agents', label: tTriage('agents.tab') },
