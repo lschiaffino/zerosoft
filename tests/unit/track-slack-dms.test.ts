@@ -1176,8 +1176,8 @@ describe('Slack DMs: vínculos de antes de la confirmación', () => {
     expect(view.body).toMatchObject({ teamName: 'Acme Slack HQ', pending: { handle: request.slack_handle } });
     expect(JSON.stringify(view.body)).not.toContain('Zerosoft Side');
     // Un handle con caracteres de dirección (los elige esa cuenta) se muestra limpio.
-    await getDb().prepare('UPDATE track_slack_link_requests SET slack_handle = ? WHERE user_id = ? AND workspace_id = ?').run('sam‮evil‏', w.member.id, w.team.id);
-    expect((await slackDmState(w.team.id, w.member.id)).pending).toEqual({ handle: 'samevil' });
+    await getDb().prepare('UPDATE track_slack_link_requests SET slack_handle = ? WHERE user_id = ? AND workspace_id = ?').run('sam\u202Ebo\u200F', w.member.id, w.team.id);
+    expect((await slackDmState(w.team.id, w.member.id)).pending).toEqual({ handle: 'sambo' });
     // Sin nombre de Slack, su id (que también viene de Slack), nunca el del workspace.
     await getDb().prepare("UPDATE track_slack SET slack_team_name = '' WHERE workspace_id = ?").run(w.team.id);
     expect((await slackDmState(w.team.id, w.member.id)).teamName).toBe(w.slackTeam);

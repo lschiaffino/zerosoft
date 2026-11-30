@@ -884,7 +884,7 @@
     "pendingHelp": "Abrí el link de ese mensaje con tu sesión de acá y confirmá. Hasta entonces no se manda nada a Slack. Vence en 24 horas.",
     "reconfirm": "Confirmar tu cuenta de Slack",
     "reconfirmPaused": "Los mensajes de Slack a @{handle} en {team} están en pausa hasta que confirmes que es tu cuenta.",
-    "reconfirmHelp": "Le mandamos un mensaje a la cuenta de Slack de {team} que usa tu email, {email}. Abrí su link con tu sesión de acá y confirmá.",
+    "reconfirmHelp": "Al tocar el botón, le mandamos un mensaje a la cuenta de Slack de {team} que usa tu email, {email}. Abrí su link con tu sesión de acá y confirmá.",
     "confirmQuestion": "¿Es tu cuenta de Slack?",
     "slackWorkspace": "Workspace de Slack",
     "slackAccount": "Cuenta de Slack",

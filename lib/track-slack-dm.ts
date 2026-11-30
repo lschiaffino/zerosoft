@@ -169,12 +169,13 @@ async function getSlackLinkRow(
  * cómo se lee), espacios juntos y con tope. React y next-intl lo escapan.
  */
 export function slackShownText(text: string | null | undefined, max = 80): string {
-  return (text ?? '')
+  const clean = (text ?? '')
     .replace(/\s+/g, ' ')
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .replace(/ {2,}/g, ' ')
-    .trim()
-    .slice(0, max);
+    .trim();
+  // El tope por caracteres (no por unidades UTF-16): un emoji en el borde no queda partido.
+  return Array.from(clean).slice(0, max).join('');
 }
 
 /** El nombre del Slack conectado tal como lo dio Slack (o su id si vino vacío). */
@@ -524,7 +525,8 @@ export async function confirmSlackDmLink(
   // Cada vínculo arranca de ahora: lo que quedó sin mandar mientras no estaba vinculada no llega de golpe.
   await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, personId);
   // El aviso de "en pausa hasta que confirmes" (si lo tenía) ya no corresponde.
-  await clearPauseNotice(personId, workspaceId, now);
+  // El vínculo ya cambió: si marcar el aviso falla, no se informa como error.
+  await clearPauseNotice(personId, workspaceId, now).catch(() => undefined);
   if (request.dm_channel && request.dm_ts) {
     const text = DM[locale].confirmed;
     await slackCall(
@@ -546,7 +548,7 @@ export async function cancelSlackDmRequest(workspaceId: string, personId: string
 export async function disconnectSlackDm(workspaceId: string, personId: string): Promise<void> {
   await cancelSlackDmRequest(workspaceId, personId);
   await unlink(personId, workspaceId);
-  await clearPauseNotice(personId, workspaceId);
+  await clearPauseNotice(personId, workspaceId).catch(() => undefined);
 }
 
 // ---------- Workspace de cada aviso ----------
@@ -654,9 +656,10 @@ export async function noticeUnconfirmedSlackLinks(opts: { now?: Date; limit?: nu
       const access = await slackDmAccess(r.workspace_id, r.user_id);
       if (access === 'guest') await unlink(r.user_id, r.workspace_id);
       if (access !== 'ok') continue;
-      const { createNotification } = await import('./notifications');
+      const { createNotificationUnlessUnread } = await import('./notifications');
       const { localized } = await import('./notification-copy');
-      await createNotification({
+      // Si ya hay uno sin leer (un reintento después de un error a medias), no se repite.
+      await createNotificationUnlessUnread({
         userId: r.user_id,
         type: 'track_slack_dm',
         title: localized('slackDmPaused'),

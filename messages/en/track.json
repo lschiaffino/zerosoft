@@ -884,7 +884,7 @@
     "pendingHelp": "Open the link in that message while signed in here, and confirm. Nothing is sent to Slack until then. It expires in 24 hours.",
     "reconfirm": "Confirm your Slack account",
     "reconfirmPaused": "Slack messages to @{handle} in {team} are paused until you confirm it's your account.",
-    "reconfirmHelp": "We send a message to the Slack account in {team} that uses your email, {email}. Open its link while signed in here and confirm.",
+    "reconfirmHelp": "When you press the button, we send a message to the Slack account in {team} that uses your email, {email}. Open its link while signed in here and confirm.",
     "confirmQuestion": "Is this your Slack account?",
     "slackWorkspace": "Slack workspace",
     "slackAccount": "Slack account",
