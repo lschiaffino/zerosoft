@@ -758,7 +758,8 @@
       "support": "suporte",
       "import": "importação",
       "recurring": "issue recorrente",
-      "form": "um formulário de pedidos"
+      "form": "um formulário de pedidos",
+      "email": "e-mail"
     },
     "emptyBody": "Os issues que chegam pela API, Chat, Flow ou GitHub esperam aqui até alguém aceitá-los.",
     "createdInApp": "Criado no app"
@@ -866,7 +867,39 @@
     "timezone": "Fuso horário do resumo",
     "saved": "Salvo",
     "error": "Não foi possível salvar. Tente de novo.",
-    "mode": "Enviar por email"
+    "mode": "Enviar por email",
+    "tab": "Avisos"
+  },
+  "slackDm": {
+    "title": "Avisos pelo Slack",
+    "help": "Receba seus avisos do Track como mensagens diretas no Slack, pelo app que seu workspace conectou. Isso afeta só você.",
+    "notConfigured": "O Slack não está configurado neste servidor.",
+    "unavailable": "Este workspace não tem o Slack conectado. Um admin pode conectar em Configurações do Track, Integrações.",
+    "guest": "Convidados deste workspace não recebem as mensagens do Slack dele.",
+    "noAccess": "Você precisa de acesso ao Track neste workspace para receber as mensagens do Slack dele.",
+    "connect": "Ativar mensagens do Slack",
+    "connectHelp": "Procuramos em {team} uma conta do Slack com seu email, {email}.",
+    "noMatch": "Ninguém em {team} usa {email} no Slack. Use o mesmo email no Slack e aqui, e tente de novo.",
+    "linked": "Vamos escrever para @{handle} em {team}.",
+    "enabled": "Receber mensagens do Slack",
+    "typesLabel": "Me avisar sobre",
+    "types": {
+      "assigned": "Issues atribuídos a mim",
+      "mentions": "Menções",
+      "comments": "Comentários",
+      "status": "Mudanças de status",
+      "reminders": "Lembretes e alertas de SLA"
+    },
+    "noTypes": "Escolha pelo menos um, ou desative as mensagens do Slack.",
+    "disconnect": "Desativar e desvincular",
+    "error": "Não foi possível salvar. Tente de novo.",
+    "loadError": "Não foi possível carregar seus ajustes do Slack.",
+    "message": {
+      "open": "Abrir no Track",
+      "manage": "Ajustes de avisos pelo Slack",
+      "slaRisk": "SLA em risco: {identifier}",
+      "slaBreach": "SLA vencido: {identifier}"
+    }
   },
   "autoCycles": {
     "title": "Ciclos automáticos",
@@ -1542,7 +1575,8 @@
       "system": "sistema",
       "triage": "Triage",
       "agent": "Agente",
-      "linear": "Linear"
+      "linear": "Linear",
+      "email": "e-mail"
     }
   },
   "issueLinks": {
@@ -1644,7 +1678,9 @@
       "deleteNotAllowed": "Você não tem permissão para excluir issues. Peça a um admin do workspace.",
       "release": "Adicionar a um release…",
       "noRelease": "Sem release",
-      "addToRelease": "Adicionar ao release {name}"
+      "addToRelease": "Adicionar ao release {name}",
+      "rename": "Renomear",
+      "renameField": "Título do issue"
     },
     "editor": {
       "todo": "Lista de tarefas",
@@ -1740,7 +1776,8 @@
       "subissueRemovedHidden": "{user} removeu um sub-issue de outro team",
       "releaseAdded": "{user} adicionou este issue ao release {to}",
       "releaseRemoved": "{user} tirou este issue do release {from}",
-      "releaseChange": "{user} passou este issue do release {from} para {to}"
+      "releaseChange": "{user} passou este issue do release {from} para {to}",
+      "createdViaEmail": "{user} criou este issue por e-mail"
     },
     "sub": {
       "title": "Sub-issues",
@@ -2034,6 +2071,9 @@
       "unmark": "Remover duplicado",
       "unmarked": "{id} não é mais um duplicado",
       "error": "Não foi possível mudar o duplicado. Tente de novo."
+    },
+    "created": {
+      "offscreen": "{id} criado. A ordem desta lista o coloca em outro lugar; ele pode ficar fora da tela."
     }
   },
   "teamSettings": {
@@ -2200,6 +2240,43 @@
       "labels": "Quem cria e edita etiquetas da equipe",
       "templates": "Quem cria e edita templates e formulários de pedidos",
       "members": "Quem adiciona membros a uma equipe privada"
+    }
+  },
+  "emailIntake": {
+    "title": "Entrada por e-mail",
+    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada e-mail vira um issue deste team: o assunto é o título, a mensagem é a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. Quem escreve não recebe resposta nem avisos.",
+    "unavailable": "A entrada por e-mail não está configurada neste servidor: falta um domínio de entrada de e-mail.",
+    "emptyTitle": "Ainda não há endereços",
+    "emptyBody": "Crie um endereço e encaminhe os pedidos para ele, ou compartilhe com seus clientes.",
+    "emptyMember": "Um dono do team pode criar um endereço para este team.",
+    "create": "Criar endereço",
+    "add": "Adicionar endereço",
+    "teamAddress": "Endereço do team",
+    "templateAddress": "Modelo: {name}",
+    "address": "Endereço",
+    "copy": "Copiar",
+    "copied": "Endereço copiado.",
+    "copyError": "Não foi possível copiar o endereço.",
+    "enabled": "Aceitar e-mails",
+    "off": "Desligado: e-mails para este endereço são ignorados.",
+    "rotate": "Novo endereço",
+    "rotateTitle": "Gerar um endereço novo?",
+    "rotateBody": "O endereço atual para de funcionar na hora. Quem usa vai precisar do novo.",
+    "rotateConfirm": "Gerar endereço novo",
+    "rotated": "O endereço novo está pronto.",
+    "template": "Modelo",
+    "noTemplate": "Sem modelo",
+    "templateHelp": "O status, a prioridade, o responsável, as etiquetas e a estimativa do modelo se aplicam a cada issue. O e-mail define o título e a descrição.",
+    "ownersOnly": "Só os donos do team e os admins do workspace podem mudar estes endereços.",
+    "error": "Não foi possível salvar a mudança.",
+    "loadError": "Não foi possível carregar os endereços.",
+    "limit": "Este team já tem {count} endereços, o máximo.",
+    "replies": "Respostas a um e-mail que já criou um issue não criam outro.",
+    "limits": "Cada endereço recebe até {count} e-mails por dia, com anexos de até 10 MB cada.",
+    "issue": {
+      "from": "**De:** {sender}",
+      "noSubject": "E-mail sem assunto",
+      "attachmentsNotSaved": "Anexos que não foram salvos: {names}"
     }
   }
 }
