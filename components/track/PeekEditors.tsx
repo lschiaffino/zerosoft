@@ -53,12 +53,24 @@ export function PeekTitle({
   const [draft, setDraft] = useState(issue.title);
   const ref = useRef<HTMLTextAreaElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const issueTitle = useRef(issue.title);
+  issueTitle.current = issue.title;
   // Un cambio de afuera (la fila, ⌘Z, otra persona) se ve si no se está escribiendo.
+  // Lo recién guardado se ve hasta que la fila lo trae (o vuelve atrás si falló).
+  const pending = useRef<string | null>(null);
   useEffect(() => {
-    if (!editing) setDraft(issue.title);
+    if (editing) return;
+    if (pending.current !== null) {
+      if (issue.title !== pending.current) return;
+      pending.current = null;
+    }
+    setDraft(issue.title);
   }, [issue.title, editing]);
+  const seenSignal = useRef(editSignal);
   useEffect(() => {
-    if (editSignal > 0) setEditing(true);
+    if (editSignal === seenSignal.current) return;
+    seenSignal.current = editSignal;
+    setEditing(true);
   }, [editSignal]);
   useEffect(() => {
     const el = ref.current;
@@ -82,7 +94,17 @@ export function PeekTitle({
     if (!active.current) return;
     active.current = false;
     const next = draft.replace(/\s+/g, ' ').trim();
-    if (save && next && next !== issue.title) onSave(next);
+    if (save && next && next !== issue.title) {
+      pending.current = next;
+      // Si no llega en unos segundos (falló y volvió atrás), se muestra el título real.
+      window.setTimeout(() => {
+        if (pending.current === next) {
+          pending.current = null;
+          setDraft(issueTitle.current);
+        }
+      }, 5000);
+      onSave(next);
+    }
     setDraft(save && next ? next : issue.title);
     setEditing(false);
     window.setTimeout(() => button.current?.focus(), 0);
@@ -169,7 +191,14 @@ export function PeekDescription({
     setDraft(text);
   }, [issue.description]);
 
-  const save = useCallback(async () => {
+  const inflight = useRef<Promise<void>>(Promise.resolve());
+  const save = useCallback(() => {
+    // En serie: un blur con el guardado del timer en camino no manda lo mismo dos veces.
+    inflight.current = inflight.current.then(() => saveNow());
+    return inflight.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saveNow = async () => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = null;
     const next = latest.current.trim();
@@ -192,8 +221,13 @@ export function PeekDescription({
     }
     setError(null);
     saved.current = next;
-    if (!queued) onSavedRef.current();
-  }, [saveError, tooLarge]);
+    if (!queued && res?.ok) {
+      // La base del próximo guardado es esta versión (sin falsos "editado en otro lado").
+      const row = (await res.json().catch(() => null)) as { updated_at?: string } | null;
+      if (row?.updated_at) issueRef.current = { ...issueRef.current, updated_at: row.updated_at };
+      onSavedRef.current();
+    }
+  };
 
   // Cerrar la vista rápida con cambios sin guardar: se mandan igual.
   useEffect(
@@ -249,6 +283,8 @@ export function PeekDescription({
           editing.current = false;
           void save();
         }}
+        // Esc sale del editor y deja el foco en la vista rápida: otro Esc la cierra.
+        onEscape={() => document.querySelector<HTMLElement>('[data-track-peek]')?.focus()}
         className="track-description-editor"
       />
       {error && (

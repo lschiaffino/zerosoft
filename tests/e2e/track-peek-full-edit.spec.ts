@@ -117,10 +117,19 @@ for (const vp of [
       expect(peekBox!.x + peekBox!.width).toBeLessThanOrEqual(vp.width + 0.5);
       await shot(page, `peek-full-edit-${vp.name}`);
 
-      // Esc (sin foco en un campo) cierra.
-      await peek.locator('.track-peek-head .track-identifier').click();
+      // Desde la descripción: el primer Esc sale del editor, el segundo cierra.
+      await peek.getByTestId('track-peek-description').click();
+      await page.keyboard.press('Escape');
+      await expect(peek).toBeVisible();
+      await expect(peek).toBeFocused();
       await page.keyboard.press('Escape');
       await expect(peek).toBeHidden();
+
+      // Abrir otra vez no entra solo a editar el título (el R de antes no queda pegado).
+      await row.hover();
+      await page.keyboard.press(' ');
+      await expect(peek.getByTestId('track-peek-title')).toBeVisible({ timeout: 30_000 });
+      await expect(peek.getByTestId('track-peek-title-input')).toHaveCount(0);
     });
   });
 }

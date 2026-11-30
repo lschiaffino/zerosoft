@@ -99,6 +99,8 @@ export default function IssuePeek() {
   const [activity, setActivity] = useState<TrackIssueActivityWithAuthor[]>([]);
   const [reactions, setReactions] = useState<CommentReaction[]>([]);
   // Estados y personas del team del issue (sub-issues, menciones del editor y comentarios).
+  const peekIdRef = useRef<string | null>(null);
+  peekIdRef.current = issueId;
   const [titleSignal, setTitleSignal] = useState(0);
   const [team, setTeam] = useState<{ statuses: TrackStatusRow[]; members: ProjectMember[] } | null>(null);
   const locale = useLocale();
@@ -129,6 +131,8 @@ export default function IssuePeek() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
+      // Espacio sobre un botón de la vista rápida lo aprieta (no la cierra).
+      if (issueId && (e.target as HTMLElement | null)?.closest?.('[data-track-peek] button, [data-track-peek] a, [data-track-peek] summary')) return;
       if (issueId) {
         e.preventDefault();
         close();
@@ -278,6 +282,7 @@ export default function IssuePeek() {
     const res = await fetch(`/api/track/issues/${issueId}/activities`).catch(() => null);
     if (!res?.ok) return;
     const data = (await res.json()) as { rows: TrackIssueActivityWithAuthor[]; reactions?: CommentReaction[] };
+    if (peekIdRef.current !== issueId) return;
     setActivity(data.rows);
     if (data.reactions) setReactions(data.reactions);
   }, [issueId]);
@@ -285,7 +290,9 @@ export default function IssuePeek() {
   const refreshIssue = useCallback(async () => {
     if (!issueId) return;
     const res = await fetch(`/api/track/issues/${issueId}`).catch(() => null);
-    if (res?.ok) setIssue((await res.json()) as TrackIssueWithStatus);
+    if (!res?.ok) return;
+    const next = (await res.json()) as TrackIssueWithStatus;
+    if (peekIdRef.current === issueId) setIssue(next);
   }, [issueId]);
 
   // Sin vista dueña: el cambio va directo a la API, con su ⌘Z.
@@ -323,7 +330,10 @@ export default function IssuePeek() {
       if (live) {
         // La vista dueña lo cambia en la fila al instante, con ⌘Z y vuelta atrás si falla.
         live.apply({ title });
-        window.setTimeout(() => void refreshActivity(), 600);
+        const id = view.id;
+        window.setTimeout(() => {
+          if (peekIdRef.current === id) void refreshActivity();
+        }, 600);
       } else void patchDirect(view, { title });
     },
     [view, live, patchDirect, refreshActivity],
