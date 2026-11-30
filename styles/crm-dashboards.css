@@ -642,17 +642,17 @@ button.cdb-kpi-value { min-height: 40px; min-width: 40px; }
 /* Pocas filas (etapas, categorías del forecast) se reparten el alto del tile en vez de dejar un hueco abajo. */
 .cdb-hbars > .cdb-hbar-row { flex: 1 0 auto; max-height: 46px; }
 
-/* Reportes propios en un tile: el drill-down se ve como un enlace tranquilo, sin subrayado fuerte. */
-.cdb-custom .rb-drill-num { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 40px; text-align: left; }
-.cdb-custom .rb-drill-num:hover { text-decoration: underline; text-underline-offset: 4px; }
-.cdb-custom .rb-drill-link { padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: 28px; }
-.cdb-custom .rb-drill-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.cdb-custom button.rb-drill-row { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-1); }
-.cdb-custom button.rb-drill-row:hover { background: var(--ui-hover); }
-.cdb-custom .rb-drill-item { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px 4px; border-radius: var(--radius-1); }
-.cdb-custom .rb-drill-item:hover { background: var(--ui-hover); }
-.cdb-custom .rb-drill-dot { cursor: pointer; }
-.cdb-custom .rb-drill-dot:focus-visible { outline: 2px solid var(--ink); }
+/* Reportes propios (tile y constructor): el drill-down se ve como un enlace tranquilo, sin subrayado fuerte. */
+:is(.cdb-custom, .rb-result) .rb-drill-num { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 40px; text-align: left; }
+:is(.cdb-custom, .rb-result) .rb-drill-num:hover { text-decoration: underline; text-underline-offset: 4px; }
+:is(.cdb-custom, .rb-result) .rb-drill-link { padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: 28px; }
+:is(.cdb-custom, .rb-result) .rb-drill-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+:is(.cdb-custom, .rb-result) button.rb-drill-row { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-1); }
+:is(.cdb-custom, .rb-result) button.rb-drill-row:hover { background: var(--ui-hover); }
+:is(.cdb-custom, .rb-result) .rb-drill-item { border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; padding: 2px 4px; border-radius: var(--radius-1); }
+:is(.cdb-custom, .rb-result) .rb-drill-item:hover { background: var(--ui-hover); }
+:is(.cdb-custom, .rb-result) .rb-drill-dot { cursor: pointer; }
+:is(.cdb-custom, .rb-result) .rb-drill-dot:focus-visible { outline: 2px solid var(--ink); }
 @media (pointer: coarse) {
-  .cdb-custom .rb-drill-link, .cdb-custom .rb-drill-item { min-height: 40px; }
+  :is(.cdb-custom, .rb-result) .rb-drill-link, :is(.cdb-custom, .rb-result) .rb-drill-item { min-height: 40px; }
 }
