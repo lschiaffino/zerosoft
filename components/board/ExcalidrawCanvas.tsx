@@ -25,6 +25,7 @@ import '@excalidraw/excalidraw/index.css';
 import { isAllowedLibraryUrl, type BoardScene } from '@/lib/boards-types';
 import { excalidrawLang } from '@/lib/board-view';
 import { isBoardFileLink } from '@/lib/board-canvas-tools';
+import { sanitizePastedElements } from '@/lib/board-paste';
 
 /** Link de una tarjeta de archivo: se baja con su nombre, sin salir de la pizarra. */
 function openLink(element: unknown, event: CustomEvent) {
@@ -420,6 +421,13 @@ function ExcalidrawCanvas({
     async ({ frame, children }: { frame: unknown; children: readonly unknown[] }) => ({ html: await codeRef.current!(frame, children) }),
     [],
   );
+  // Lo pegado como elementos (de otra pizarra o un JSON armado a mano) entra sin iframes, embebidos ni links que no
+  // sean http(s) (lib/board-paste.ts). Excalidraw sigue con el pegado usando estos mismos datos.
+  const handlePaste = useCallback((data: { elements?: readonly unknown[] | null }) => {
+    if (data.elements?.length) data.elements = sanitizePastedElements(data.elements);
+    return true;
+  }, []);
+
   const handleApi = useCallback((instance: unknown) => {
     setApi(instance);
     onApiRef.current?.(instance as CanvasApi);
@@ -489,6 +497,7 @@ function ExcalidrawCanvas({
         autoFocus={!viewMode}
         name={name}
         onLinkOpen={openLink as never}
+        onPaste={handlePaste as never}
         aiEnabled={hasAi}
         UIOptions={uiOptions}
       >

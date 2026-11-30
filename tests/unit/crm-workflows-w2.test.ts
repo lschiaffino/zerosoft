@@ -465,7 +465,8 @@ describe('W2: privacidad', () => {
     const w = await workspaceWithMember('w2-ai');
     const prev = process.env.RATE_LIMIT_DISABLED;
     process.env.RATE_LIMIT_DISABLED = 'true';
-    setAiModelOverride(mockModel('Confidential AI verdict 4242'));
+    // Una marca que no puede aparecer en un id al azar ni en una fecha.
+    setAiModelOverride(mockModel('Confidential AI verdict zq-verdict-marker'));
     try {
       const wf = await createWorkflow(w.owner.id, {
         name: 'AI',
@@ -483,18 +484,18 @@ describe('W2: privacidad', () => {
       const note = (await getDb().prepare("SELECT body FROM crm_activities WHERE user_id = ? AND contact_id = ? AND type = 'note'").get(w.owner.id, c.id)) as
         | { body: string }
         | undefined;
-      expect(note?.body).toContain('4242');
-      expect(`${run.output}${run.state}`).not.toContain('4242');
+      expect(note?.body).toContain('zq-verdict-marker');
+      expect(`${run.output}${run.state}`).not.toContain('zq-verdict-marker');
       const member = asMember(w.owner, w.member);
       const views = [
         await listWorkflowRunViews(w.owner.id, wf.id, await sessionScope(member), 20, { log: true }),
         await listWorkflowRunViews(w.owner.id, wf.id, undefined, 20, { log: true }),
         await listRecordEnrollments(w.owner.id, 'contact', c.id, 20, sessionFieldViewer(member)),
       ];
-      expect(JSON.stringify(views)).not.toContain('4242');
+      expect(JSON.stringify(views)).not.toContain('zq-verdict-marker');
       await expireAll(w.owner.id);
       await resumeWaitingWorkflowRuns();
-      expect((await runs(w.owner.id, wf.id))[0].output).not.toContain('4242');
+      expect((await runs(w.owner.id, wf.id))[0].output).not.toContain('zq-verdict-marker');
     } finally {
       setAiModelOverride(null);
       if (prev === undefined) delete process.env.RATE_LIMIT_DISABLED;
