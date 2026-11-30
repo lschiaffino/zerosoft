@@ -156,14 +156,20 @@ export async function resendInvite(opts: {
   inviteId: string;
   inviter: Inviter;
   base: string;
+  /** La reenvía un member por su capacidad (sigue siendo delegada). */
+  delegated?: boolean;
 }): Promise<InviteOutcome | { error: 'not_found' | 'rate_limited' }> {
   const invite = await getInvite(opts.inviteId, opts.team.id);
   if (!invite || invite.status !== 'pending') return { error: 'not_found' };
   const minute = await rateLimit(`invite:resend:${invite.id}`, 1, 60);
   const day = minute.ok ? await rateLimit(`invite:resend-day:${invite.id}`, 5, 86_400) : minute;
   if (!minute.ok || !day.ok) return { error: 'rate_limited' };
-  // Reenviar renueva el plazo (también si ya había vencido).
+  // Reenviar renueva el plazo (también si ya había vencido). Quien la reenvía se hace cargo: la invitación
+  // pasa a ser suya (y al aceptarla se mira lo que puede él), así no muere si quien la hizo ya no está.
   await renewInvite(invite.id, opts.team.id);
+  await getDb()
+    .prepare("UPDATE team_invites SET invited_by = ?, delegated = ? WHERE id = ? AND team_id = ? AND status = 'pending'")
+    .run(opts.inviter.id, opts.delegated ? 1 : 0, invite.id, opts.team.id);
   const fresh = (await getInvite(invite.id, opts.team.id))!;
   return deliver(opts.team, fresh, opts.inviter, opts.base);
 }
