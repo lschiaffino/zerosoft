@@ -2244,6 +2244,7 @@
       "noName": "No name",
       "crmOffInbox": "The CRM app is off for you.",
       "crmSamePhone": "Contacts in your CRM with this phone number",
+      "crmSameEmail": "Contacts in your CRM with this email address",
       "crmLink": "Link",
       "crmInboxHelp": "Only you see this link: your Inbox is yours. Deals of the linked contact and company show below.",
       "crmTitle": "CRM",
