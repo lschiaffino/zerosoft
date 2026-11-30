@@ -290,3 +290,157 @@ export async function listReleaseOptions(teamId: string | null, ownerId: string)
     )
     .all(...scope.args)) as ReleaseOptionRow[];
 }
+
+// ---------- Desde el CI (como el CLI linear-release) ----------
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Identificadores del team (WEB-12) que aparecen en textos del CI: mensajes de
+ * commit, nombres de rama (lauta/web-12-fix) o títulos de PR. Sin distinguir
+ * mayúsculas; la clave no puede venir pegada a otra letra o número (XWEB-12 no
+ * cuenta) ni el número seguir con otro dígito. Devuelve WEB-12, sin repetir.
+ */
+export function extractIssueIdentifiers(texts: readonly string[], teamKey: string): string[] {
+  const key = teamKey.trim();
+  if (!key) return [];
+  const re = new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(key)}-(\\d{1,9})(?![0-9])`, 'gi');
+  const out = new Set<string>();
+  for (const text of texts) {
+    for (const m of String(text).matchAll(re)) out.add(`${key.toUpperCase()}-${Number(m[1])}`);
+  }
+  return [...out];
+}
+
+export interface CiSyncInput {
+  /** Versión del release (v2.4.0, el SHA corto...). Sin versión, el release abierto del team. */
+  version?: string;
+  name?: string;
+  /** Identificadores (WEB-12) o ids de issues. */
+  issues?: string[];
+  /** Mensajes de commit, ramas o títulos de PR donde buscar identificadores del team. */
+  commits?: string[];
+  status?: ReleaseStatus;
+  /** Al pasar a released, los issues sin terminar van al próximo release (por defecto sí, como Linear). */
+  moveOpenIssues?: boolean;
+}
+
+export interface CiSyncResult {
+  release: TrackRelease;
+  created: boolean;
+  added: string[];
+  alreadyIn: string[];
+  notFound: string[];
+  /** Issues sin terminar que pasaron a otro release al publicarlo. */
+  moved: string[];
+  movedTo: string | null;
+}
+
+const OPEN_RELEASE_ORDER = `CASE status WHEN 'in_progress' THEN 0 ELSE 1 END, target_date IS NULL, target_date ASC, created_at ASC`;
+
+/** El release del team con esa versión, o el abierto (in progress primero, después el planeado más cercano). */
+async function findCiRelease(projectId: string, version: string | undefined): Promise<TrackRelease | undefined> {
+  if (version) {
+    return (await getDb()
+      .prepare('SELECT * FROM track_releases WHERE project_id = ? AND version = ? ORDER BY created_at DESC LIMIT 1')
+      .get(projectId, version)) as TrackRelease | undefined;
+  }
+  return (await getDb()
+    .prepare(`SELECT * FROM track_releases WHERE project_id = ? AND status IN ('in_progress', 'planned') ORDER BY ${OPEN_RELEASE_ORDER} LIMIT 1`)
+    .get(projectId)) as TrackRelease | undefined;
+}
+
+/** Issue del team por id, identificador actual o alias (uno de antes de cambiar la clave del team). */
+async function findTeamIssueId(projectId: string, ref: string): Promise<string | undefined> {
+  const r = ref.trim();
+  if (!r) return undefined;
+  const db = getDb();
+  const row = (await db
+    .prepare('SELECT id FROM track_issues WHERE project_id = ? AND (id = ? OR identifier = ?) LIMIT 1')
+    .get(projectId, r, r.toUpperCase())) as { id: string } | undefined;
+  if (row) return row.id;
+  const alias = (await db
+    .prepare(
+      'SELECT a.issue_id AS id FROM track_issue_aliases a JOIN track_issues i ON i.id = a.issue_id WHERE a.project_id = ? AND a.identifier = ? AND i.project_id = ? LIMIT 1',
+    )
+    .get(projectId, r.toUpperCase(), projectId)) as { id: string } | undefined;
+  return alias?.id;
+}
+
+/**
+ * Un deploy avisado desde el CI: busca o crea el release (por versión, o el
+ * abierto del team), le suma los issues nombrados o mencionados en los commits
+ * y, si se pide, lo marca publicado y pasa lo que quedó sin terminar al
+ * próximo release abierto del team. Un issue que ya está en un release
+ * publicado no se mueve (salió en esa versión). Quien llama ya comprobó el
+ * acceso al team.
+ */
+export async function syncReleaseFromCi(project: TrackProjectRow, actorId: string, input: CiSyncInput): Promise<CiSyncResult> {
+  const version = input.version?.trim() || undefined;
+  const name = input.name?.trim() || undefined;
+  let release = await findCiRelease(project.id, version);
+  let created = false;
+  if (!release) {
+    if (!version && !name) throw new ReleaseError('not_found', 404);
+    release = await createRelease(project.id, actorId, {
+      name: name ?? (version as string),
+      version: version ?? '',
+      status: input.status === 'planned' ? 'planned' : 'in_progress',
+    });
+    created = true;
+  } else if (name && name !== release.name) {
+    release = (await updateRelease(release.id, { name })) ?? release;
+  }
+
+  const refs = [...(input.issues ?? []), ...extractIssueIdentifiers(input.commits ?? [], project.slug)];
+  const out: CiSyncResult = { release, created, added: [], alreadyIn: [], notFound: [], moved: [], movedTo: null };
+  const seen = new Set<string>();
+  for (const ref of refs.slice(0, 500)) {
+    if (out.added.length >= 200) break;
+    const id = await findTeamIssueId(project.id, ref);
+    if (!id) {
+      if (!out.notFound.includes(ref)) out.notFound.push(ref);
+      continue;
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const issue = await getIssue(id);
+    if (!issue) continue;
+    if (issue.release_id === release.id) {
+      out.alreadyIn.push(issue.identifier);
+      continue;
+    }
+    if (issue.release_id && (await getRelease(issue.release_id))?.status === 'released') {
+      out.alreadyIn.push(issue.identifier);
+      continue;
+    }
+    await updateIssue(id, { releaseId: release.id }, actorId);
+    out.added.push(issue.identifier);
+  }
+
+  if (input.status && input.status !== release.status) {
+    release = (await updateRelease(release.id, { status: input.status })) ?? release;
+    if (input.status === 'released' && input.moveOpenIssues !== false) {
+      const next = (await getDb()
+        .prepare(`SELECT id FROM track_releases WHERE project_id = ? AND id != ? AND status IN ('in_progress', 'planned') ORDER BY ${OPEN_RELEASE_ORDER} LIMIT 1`)
+        .get(project.id, release.id)) as { id: string } | undefined;
+      if (next) {
+        const open = (await getDb()
+          .prepare(
+            `SELECT i.id, i.identifier FROM track_issues i JOIN track_statuses s ON s.id = i.status_id
+             WHERE i.release_id = ? AND s.category NOT IN ('done', 'cancelled') LIMIT 500`,
+          )
+          .all(release.id)) as Array<{ id: string; identifier: string }>;
+        for (const o of open) {
+          await updateIssue(o.id, { releaseId: next.id }, actorId);
+          out.moved.push(o.identifier);
+        }
+        out.movedTo = next.id;
+      }
+    }
+  }
+  out.release = release;
+  return out;
+}
