@@ -669,6 +669,9 @@ async function claimAlert(link: LinkRow): Promise<boolean> {
   return false;
 }
 
+/** Plazo de un reintento tomado: el cron de cada minuto puede durar hasta 5 minutos. */
+const DIGEST_LEASE_MS = 5 * 60_000;
+
 /** Un resumen cuyo email no le salió a alguien: a quiénes falta, cuántos avisos resume y de qué hora (la clave). */
 interface DigestRetry extends EmailRetry {
   count: number;
@@ -731,20 +734,25 @@ export async function flushAlertDigests(now = new Date()): Promise<number> {
     .all(now.toISOString())) as Array<LinkRow & { alert_digest_retry: string }>;
   for (const link of retries) {
     if (down) break;
-    const claim = await db.prepare('UPDATE send_links SET alert_digest_retry = NULL WHERE id = ? AND alert_digest_retry = ?').run(link.id, link.alert_digest_retry);
-    if (!claim.changes) continue;
     const pending = parseEmailRetry(link.alert_digest_retry) as DigestRetry | null;
-    if (!pending?.to?.length || typeof pending.count !== 'number' || !pending.key || !withinEmailRetry(pending.since, now)) continue;
+    if (!pending?.to?.length || typeof pending.count !== 'number' || !pending.key || !withinEmailRetry(pending.since, now)) {
+      // Vencido o ilegible: se suelta (y el resumen que esperaba ya puede salir).
+      await db.prepare('UPDATE send_links SET alert_digest_retry = NULL WHERE id = ? AND alert_digest_retry = ?').run(link.id, link.alert_digest_retry);
+      continue;
+    }
+    // Se toma con plazo, sin soltarlo: mientras se manda, otra corrida no lo toma ni manda el resumen que espera
+    // detrás. Si esta corrida se corta, vuelve a tocar cuando vence el plazo (con la misma clave).
+    const lease = emailRetryValue({ ...pending, next: new Date(now.getTime() + DIGEST_LEASE_MS).toISOString() } as DigestRetry);
+    const claim = await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(lease, link.id, link.alert_digest_retry);
+    if (!claim.changes) continue;
     const wanted = new Set(pending.to);
     const recipients = (await activeRecipients(link.workspace_id, await digestPeople(link))).filter((id) => wanted.has(id));
     const text = localized('sendDigest', { count: pending.count, title: await targetTitle(link), link: link.name || null });
     const out = await sendDigestEmails(link, recipients, text, pending.key);
     sent += out.sent;
     down = out.down;
-    if (out.left.length) {
-      const next: DigestRetry = emailRetryAfterFailure({ ...pending, to: out.left }, now);
-      await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry IS NULL').run(emailRetryValue(next), link.id);
-    }
+    const after = out.left.length ? emailRetryValue(emailRetryAfterFailure({ ...pending, to: out.left } as DigestRetry, now)) : null;
+    await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(after, link.id, lease);
   }
   if (down) return sent;
   const rows = (await db

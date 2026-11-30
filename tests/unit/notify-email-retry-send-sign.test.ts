@@ -195,6 +195,26 @@ describe('Send: resumen de avisos (los que pasaron el tope por hora)', () => {
     expect(sentTo(owner.email)[0].idempotencyKey).toBe(triedTo(owner.email)[0].idempotencyKey);
   });
 
+  it('otra corrida a la vez, mientras se manda el reintento, no lo toma ni manda el resumen que espera detrás', async () => {
+    const { owner, mate, link } = await digestSetup('dg-lease');
+    failFor(owner.email, PROVIDER);
+    await flushAlertDigests();
+    mail.fail = null;
+    await getDb().prepare('UPDATE send_links SET alert_digest = 2, alert_window_at = ? WHERE id = ?').run(Date.now() - 2 * 3_600_000, link.id);
+    const at = new Date(Date.now() + 61_000);
+    let inner: number | null = null;
+    mail.before = async (opts) => {
+      if (opts.to === owner.email && inner === null) inner = await flushAlertDigests(at);
+    };
+    await flushAlertDigests(at);
+    mail.before = null;
+    // La corrida de adentro no mandó nada; la de afuera mandó el reintento y, después, el resumen nuevo.
+    expect(inner).toBe(0);
+    expect(sentTo(owner.email)).toHaveLength(2);
+    expect(sentTo(mate.email)).toHaveLength(2);
+    expect(await digestNotices(owner.id, link.id)).toBe(2);
+  });
+
   it('rechazado no se reintenta; con un reintento pendiente, el resumen nuevo espera y sale después', async () => {
     const rej = await digestSetup('dg-rej');
     failFor(rej.owner.email, REJECTED);
