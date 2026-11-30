@@ -136,7 +136,8 @@ test('Slack DMs: prender por email, elegir tipos y el DM de un issue asignado (1
     expect(String(pending?.token_hash)).toMatch(/^[0-9a-f]{64}$/);
     expect(await linkRow(person.id)).toBeUndefined();
     // Cancelar vuelve a apagado; pedirlo de nuevo y mandarlo otra vez cambian el token.
-    const cancelled = p.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'DELETE');
+    // Cancelar solo borra el pedido: DELETE ?pending=1.
+    const cancelled = p.waitForResponse((r) => new URL(r.url()).pathname === API && r.request().method() === 'DELETE');
     await p.getByTestId('track-slack-dm-cancel').click();
     expect((await cancelled).status()).toBe(200);
     await expect(section).toHaveAttribute('data-state', 'unlinked');
