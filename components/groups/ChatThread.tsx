@@ -18,7 +18,7 @@ import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
-import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
+import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import ChatDetails from './ChatDetails';
 import PhoneCopy from './wa/PhoneCopy';
 import { visiblePhone } from '@/lib/wa-contact-phone';
@@ -957,12 +957,12 @@ export default function ChatThread(props: ThreadProps) {
    */
   async function send() {
     const pending = mode === 'note' ? [] : tray.items;
-    // Lo que falló al subirse queda en la bandeja (reintentar o sacar); lo demás sale, subido o subiéndose.
-    const files = pending.filter((f) => f.status !== 'error');
+    // Lo que falló al subirse queda en la bandeja (reintentar o sacar); lo demás sale, subido o subiéndose. Sin red
+    // todo sale a la cola (la subida falló por la red): se guarda en el navegador y se sube cuando vuelva la conexión.
+    const offline = isOffline();
+    const files = pending.filter((f) => f.status !== 'error' || offline);
     if (sending) return;
     if (!text.trim() && files.length === 0) return;
-    // Sin red los textos quedan en cola, los archivos no: necesitan conexión para subirse. Quedan en la bandeja.
-    if (files.length && isOffline()) return setSendError(errText('offline_files'));
     // Ya se está abriendo otro chat: no se manda (el texto queda como borrador de este chat).
     if (isLeavingChat(chat.id) || !window.location.pathname.includes(`/${chat.id}`)) return;
     setSendError('');
@@ -987,7 +987,7 @@ export default function ChatThread(props: ThreadProps) {
           ...(withCaption && out ? { mentions: out.mentions } : {}),
           file: f.file,
           preview: f.preview,
-          upload: taken.done,
+          upload: offline && !f.uploaded ? null : taken.done,
           media: { kind, name: f.uploaded?.filename ?? f.name, type: f.type, size: f.uploaded?.size ?? f.size, width: f.uploaded?.width ?? f.width, height: f.uploaded?.height ?? f.height, duration: f.uploaded?.duration, url: f.uploaded?.url },
         });
         taken.onProgress((p) => uploadProgress.set(cid, p));
@@ -1061,6 +1061,9 @@ export default function ChatThread(props: ThreadProps) {
         return next.messages;
       });
     show();
+    // Archivos mandados sin red antes de recargar: su copia local sale de lo guardado en el navegador.
+    let alive = true;
+    void restoreLinesPreviews(props.chat.id).then((any) => any && alive && show());
     const stop = unsentLines.subscribe((e) => {
       if (e.chatId !== props.chat.id) return;
       if (e.type === 'saved') {
@@ -1074,6 +1077,7 @@ export default function ChatThread(props: ThreadProps) {
     });
     const chatId = props.chat.id;
     return () => {
+      alive = false;
       stop();
       // Al cerrar el chat, lo ya guardado suelta su copia local (lo que sigue saliendo la conserva).
       localPreviews.releaseScope(`lines:${chatId}`);
@@ -2118,7 +2122,9 @@ export default function ChatThread(props: ThreadProps) {
         data-unsent={isTempId(m.id) ? 'true' : undefined}
         data-line={lineNames.size > 1 ? m.chatId : undefined}
         onContextMenu={(e) => {
-          if (selecting || (e.target as HTMLElement).closest('a, input, textarea, video, audio')) return;
+          // Un enlace guarda su menú del navegador; el de una burbuja que todavía no salió (la copia local de un
+          // documento en cola) no sirve de nada: ahí el menú es el de la burbuja (borrarla antes de que salga).
+          if (selecting || (e.target as HTMLElement).closest(isTempId(m.id) ? 'input, textarea, video, audio' : 'a, input, textarea, video, audio')) return;
           e.preventDefault();
           openMenuIn(e.currentTarget, pointerOf(e));
         }}

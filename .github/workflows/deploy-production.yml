@@ -1,0 +1,52 @@
+# Deploys de producción por tanda (docs/deploys.md). Cada build de Vercel cuesta ~$0,70 en Build CPU Minutes y
+# con varios agentes mergeando entraban ~50 por día, uno por merge. Esto construye la cabeza de main cada 2 horas,
+# solo si zerosoft.ai no la sirve todavía, de a uno por vez (dos builds a la vez terminan en desorden).
+#
+# Desplegar ya: Actions › Deploy production › Run workflow, o `gh workflow run deploy-production.yml`; o poner el
+# label `deploy-now` a un PR antes de que se mergee.
+name: Deploy production
+
+on:
+  schedule:
+    - cron: '7 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Construir aunque zerosoft.ai ya sirva main
+        type: boolean
+        default: false
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Un PR mergeado solo despliega en el momento si lleva el label deploy-now; los demás esperan la tanda.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'deploy-now'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          sparse-checkout: scripts
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: node scripts/deploy-main.mjs
+        env:
+          VERCEL_DEPLOY_TOKEN: ${{ secrets.VERCEL_DEPLOY_TOKEN }}
+          VERCEL_TEAM_ID: team_WA6gutxEvMgtaHUxCjIXO511
+          VERCEL_PROJECT_ID: prj_76FRLeBU2nrwb9ESKSisoUCWJwxj
+          GITHUB_REPO_ID: '1305171323'
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && '1' || '' }}

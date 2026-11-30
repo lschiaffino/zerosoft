@@ -2,6 +2,25 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-11-29: crear y editar sin abrir el issue
+
+Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.
+
+Qué hace Linear (docs y changelog públicos):
+
+- Sub-issues: "+ Add sub-issues" debajo de la descripción y ⌘⇧O; el editor vuelve a abrirse después de cada uno hasta Esc; heredan team, prioridad y project ([Parent and sub-issues](https://linear.app/docs/parent-and-sub-issues), [Faster sub-issue creation](https://linear.app/changelog/2022-10-13-faster-sub-issue-creation)).
+- Dónde queda un issue nuevo: las docs no lo dicen. El orden Manual es el de los tableros por defecto y es compartido; los demás órdenes son por propiedad ([Display options](https://linear.app/docs/display-options)).
+- Vista rápida (Espacio): muestra descripción, estado, prioridad, asignado, labels y fechas; las docs no hablan de editar título ni descripción ahí ([Peek](https://linear.app/docs/peek)). Título y descripción se editan en línea en la página del issue ([Inline editing](https://linear.app/changelog/2022-06-09-inline-editing)).
+- Renombrar desde la lista: R (listas de atajos de terceros; la oficial está en la app con `?`).
+
+Qué cambió en Track:
+
+- **Fila "+ Agregar sub-issue"** al final de los sub-issues (PR #897): composer en el lugar, Enter para el siguiente, Esc vuelve a la fila.
+- **Issue nuevo** (PR #898): en orden Manual los issues sin orden manual van por fecha de alta, así que el nuevo queda abajo de su grupo; las listas de un team abren en Manual como el resto; el issue creado se trae a la vista y se marca (si se está escribiendo en la fila de alta y el orden lo saca de la pantalla, avisa sin mover la lista).
+- **Vista rápida que edita todo** (PR #901): título (clic o R), descripción con el mismo editor y guardado, sub-issues (agregar seguidos y marcar hechos), comentarios con el mismo hilo. Más que Linear.
+- **Renombrar en la fila con R o ⌘K** (PR #907), también en tarjetas del tablero, y en esta tanda en la página del issue (R va al título) y en las filas de sub-issues: R hace lo mismo en todos lados.
+- Fila nueva de paridad `peek-edit` (tiene).
+
 ## Revisión 2026-11-23
 
 Se volvió a mirar Linear en línea (docs y changelog de 2025 y 2026) contra `main`. La tabla de paridad (`content/feature-parity/track.ts`) estaba generosa y le faltaban funciones nuevas de Linear. Cambios:
@@ -122,7 +141,7 @@ Leyenda: **tiene** / **parcial** / **falta** / **mejor** (mejor que el incumbent
 | Reglas de triage, responsable de triage rotativo | tiene | (T3) Reglas en orden con condiciones (texto, origen, prioridad, label, cliente) y acciones (prioridad, asignado, labels, cycle, aceptar); rotación diaria o semanal que avisa o asigna. Sin mover de equipo ni PagerDuty |
 | SLAs por prioridad | tiene | (T3) Por proyecto, urgente 24 h y alta 1 semana por defecto, contador en issue, listas y triage, avisos de en riesgo y vencido (cron con claim). Horas corridas |
 | Estado Duplicado que pasa el contexto al original | tiene | (T4, 2026-11-23) Desde ⌘K, el menú del issue, M M o triage: estado Duplicate del team (tipo cancelado, se crea la primera vez), relación, suscriptos que ven el original y pedidos de clientes pasan a él, y el original recibe un resumen (título, extracto, comentarios, archivos y vínculos). (T6, 2026-11-28) Como Linear desde mayo de 2026, también pasan los vínculos de afuera: hilos de Slack sincronizados, tickets de Zendesk e Intercom, issues de Sentry, Figma y otros links (las respuestas de Slack entran como comentarios del original; al completarlo, los hilos y tickets reciben la nota y Sentry se resuelve). Si el original también es un duplicado, van al final de la cadena. Los que sincronizan (Slack, Zendesk, Intercom, Sentry) solo pasan entre teams que ve la misma gente. Aviso en el duplicado con link y Quitar; ⌘Z deshace todo, también los vínculos. Comentarios, archivos subidos, pull requests (se vinculan por el identificador) y el issue de GitHub sincronizado quedan en el duplicado; el texto de un team privado (o que un invitado no ve) no se copia. M B, M X y M R suman relaciones |
-| Formularios de pedidos a triage | parcial | (2026-11-23) Una plantilla de issue con campos (texto corto, largo, opciones, casilla; obligatorio, ayuda) es un formulario: página propia con link, índice en Track › Formularios de pedidos y desde el alta rápida. Crea el issue en triage con origen "form" (las reglas lo filtran), las respuestas en la descripción y las propiedades de la plantilla. Falta: Asks de Slack y entrada por email para gente de afuera |
+| Formularios de pedidos a triage | parcial | (2026-11-23) Una plantilla de issue con campos (texto corto, largo, opciones, casilla; obligatorio, ayuda) es un formulario: página propia con link, índice en Track › Formularios de pedidos y desde el alta rápida. Crea el issue en triage con origen "form" (las reglas lo filtran), las respuestas en la descripción y las propiedades de la plantilla. (2026-11-29) Entrada por email (lib/track-email-intake.ts): direcciones `track+<token>@` por team en los ajustes › Triage, para cualquiera sin cuenta; asunto como título, mensaje sin citas como descripción con el remitente, adjuntos al issue; a triage o al estado por defecto; plantilla opcional por dirección (las propiedades viejas quedan sin poner); respuestas (In-Reply-To/References), reintentos, respuestas automáticas, rebotes y DMARC fallido no crean issues; topes por día; nunca se le contesta al remitente; prender, apagar y rotar. Falta: Asks de Slack, direcciones propias y contestarle al remitente desde Track |
 | Releases (pipelines, versiones, notas) | parcial | (T5, 2026-11-23) Releases por team: nombre, versión, fecha objetivo y estado (planeado, en curso, publicado); issues desde la página del release, la propiedad Release del issue, ⌘K, la barra de selección (botón Release) y arrastrando a un grupo o columna agrupada por Release (T6, 2026-11-28; solo los del team del release, ⌘Z deshace; T7, 2026-11-29: los releases sin publicar son columnas aunque estén vacíos), y solos al mergear un PR vinculado (al release en curso del team); la lista de releases y el selector se actualizan en vivo (T6); avance, issues por estado y notas generadas con los títulos (novedades, mejoras, arreglos por label), editables. Release como propiedad, filtro y agrupado en listas y tableros; ⌘K los encuentra. Falta: pipelines de release y avisos de deploy desde el CI (Linear los usa para releases continuos) |
 
 ### Automatización
