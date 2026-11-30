@@ -57,7 +57,7 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Invitar members y guests (también en lote, hasta 50) | Sí | Sí | Con `<app>.invite`: solo members, solo a esas apps, sin equipos | No |
 | Dar o quitar una app a un member | Sí | Sí, apps que tiene | Con `<app>.people`: solo esa app, solo a members | No |
 | Invitar admins / nombrar admins | Sí | No | No | No |
-| Revocar o reenviar invitaciones | Sí | Sí | No | No |
+| Revocar o reenviar invitaciones | Sí | Sí | Las delegadas que hizo (reenviar, solo si todavía puede invitar a esas apps) | No |
 | Cambiar rol, apps y subequipos de alguien | Sí (a cualquiera menos a sí) | Solo a members y guests | No | No |
 | Sacar a alguien (con traspaso de sus issues de Track y registros del CRM) | Sí | Solo members y guests | No | No |
 | Sumar de nuevo a alguien que se sacó (mismo rol, apps y equipos) | Sí | Solo members y guests, con apps que tiene | No | No |
@@ -66,7 +66,7 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Salir del workspace | No (el owner no sale) | Sí, en Miembros | Sí, en Miembros | Sí, en Ajustes › Miembros de su cuenta (`/api/teams/guest-of`) |
 | Subequipos (crear, editar, borrar) | Sí | Sí | Solo ver | No |
 | Aprobar pedidos de ingreso por dominio | Sí | Sí | No | No |
-| Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | No | No |
+| Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | Con `<app>.people`: de otros members, solo por esa app | No |
 | Recibir "pide sumarse" | Sí | Sí | No | No |
 | Dar apps (invitar, editar acceso, aprobar, apps por dominio) | Todas | Solo las que tiene; puede quitar | No | No |
 | Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene); al reenviarla pasa a ser suya | No | No |

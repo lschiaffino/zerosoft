@@ -26,8 +26,8 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const current = await getInvite(params.id, ctx.team.id);
   if (!current) return teamsError('not_found', 404);
   if (ctx.role === 'member') {
-    // Las ajenas responden como inexistentes: un member no ve invitaciones de otros.
-    if (!ownDelegated(current, ctx.realId)) return teamsError('not_found', 404);
+    // Las ajenas, 403 como siempre (sin el link ni nada de la invitación).
+    if (!ownDelegated(current, ctx.realId)) return teamsError('forbidden', 403);
     if (!(await revokeInvite(params.id, ctx.team.id))) return teamsError('not_found', 404);
     await audit({ teamId: ctx.team.id, actorId: ctx.realId, targetLabel: current.email, action: 'invite.revoke', before: { role: current.role, inviteId: current.id, via: 'capability' } });
     return NextResponse.json({ ok: true });
@@ -88,7 +88,8 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 async function delegatedResend(req: NextRequest, id: string, ctx: Exclude<Awaited<ReturnType<typeof teamsCtx>>, NextResponse>, body: { action?: string; allowAnyEmail?: boolean }) {
   if (body.action !== undefined || body.allowAnyEmail !== undefined) return teamsError('forbidden', 403);
   const current = await getInvite(id, ctx.team.id);
-  if (!current || !ownDelegated(current, ctx.realId)) return teamsError('not_found', 404);
+  if (!current) return teamsError('not_found', 404);
+  if (!ownDelegated(current, ctx.realId)) return teamsError('forbidden', 403);
   if (!current.email) return teamsError('link_invite');
   const apps = parseApps(current.apps);
   const allowed = inviteAppsOf(ctx.user);
