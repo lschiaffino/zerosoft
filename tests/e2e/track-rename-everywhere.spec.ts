@@ -33,12 +33,13 @@ for (const vp of [
 
     // R en el issue abierto: el foco va al título con el texto elegido.
     await expect(async () => {
-      await page.locator('body').click({ position: { x: 5, y: 5 } });
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await page.keyboard.press('r');
       await expect(title).toBeFocused({ timeout: 1500 });
     }).toPass({ timeout: 15_000 });
     expect(await title.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart)).toBe(parent.title.length);
     await page.keyboard.press('Escape');
+    await expect(title).not.toBeFocused();
 
     // R sobre la fila del sub-issue: campo en el lugar.
     const row = page.locator(`.track-subtask-row[data-issue-key="${child.id}"]`);
@@ -51,13 +52,16 @@ for (const vp of [
     await page.keyboard.type('Hijo nuevo');
     await page.keyboard.press('Enter');
     await expect(row).toContainText('Hijo nuevo');
-    await expect(page).toHaveURL(/\/app\/track\/issue/);
+    await expect(page).toHaveURL(/\/app\/track\/issues?\//);
+    expect(page.url()).not.toContain('/team/');
     await expect.poll(() => titleOf(request, child.id), { timeout: 20_000 }).toBe('Hijo nuevo');
 
     // Esc descarta.
-    await row.hover();
-    await page.keyboard.press('r');
-    await expect(input).toBeFocused();
+    await expect(async () => {
+      await row.hover();
+      await page.keyboard.press('r');
+      await expect(input).toBeFocused({ timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.type('No');
     await page.keyboard.press('Escape');
     await expect(row).toContainText('Hijo nuevo');
