@@ -129,7 +129,15 @@ jobs:
         with:
           name: next-build
       - run: tar -xf next-build.tar && rm next-build.tar
-      - run: npx playwright install --with-deps chromium
+      # WebKit solo en la parte que corre un spec *-webkit.spec.ts (Rec en Safari y la app de Mac).
+      - run: |
+          browsers=chromium
+          if node scripts/e2e-shard.mjs "$E2E_SHARD" "$E2E_SHARD_TOTAL" | grep -q -- '-webkit\.spec\.ts'; then browsers="chromium webkit"; fi
+          npx playwright install --with-deps $browsers
+        env:
+          E2E_SHARD: ${{ matrix.shard }}
+          E2E_SHARD_TOTAL: ${{ needs.changes.outputs.shard_total }}
+          E2E_SPECS: ${{ needs.changes.outputs.specs }}
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       # Un worker por shard: los tests comparten el workspace demo de la base de cada corrida.

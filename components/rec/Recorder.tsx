@@ -147,8 +147,10 @@ export default function Recorder({
   const [nativeCam, setNativeCam] = useState<string | null>(null);
 
   /** El audio de la compu se pidió y no llega: no arrancó, la pantalla compartida no lo trae o llega mudo. */
-  const [sysNotice, setSysNotice] = useState<'failed' | 'missing' | 'silent' | null>(null);
-  const sysProblem = useRef<'failed' | 'missing' | null>(null);
+  const [sysNotice, setSysNotice] = useState<'failed' | 'denied' | 'missing' | 'silent' | null>(null);
+  const sysProblem = useRef<'failed' | 'denied' | 'missing' | null>(null);
+  /** El error de la configuración es de un permiso de macOS: en la app de escritorio sale el botón de sus Ajustes. */
+  const [permError, setPermError] = useState(false);
 
   const camStream = useRef<MediaStream | null>(null);
   const micStream = useRef<MediaStream | null>(null);
@@ -270,7 +272,9 @@ export default function Recorder({
         if (!alive) return;
         const name = err instanceof DOMException ? err.name : '';
         const tr = tRef.current;
-        setError(name === 'NotAllowedError' ? tr('errors.camera_denied') : name === 'NotFoundError' ? tr('errors.no_camera') : tr('errors.device'));
+        const inApp = typeof desktopBridge()?.recOverlay === 'function';
+        setPermError(name === 'NotAllowedError');
+        setError(name === 'NotAllowedError' ? tr(inApp ? 'errors.camera_denied_desktop' : 'errors.camera_denied') : name === 'NotFoundError' ? tr('errors.no_camera') : tr('errors.device'));
       }
     };
     void acquire();
@@ -379,6 +383,7 @@ export default function Recorder({
 
   async function start() {
     setError(null);
+    setPermError(false);
     if (!supported) return;
     cancelled.current = false;
     sysProblem.current = null;
@@ -401,8 +406,9 @@ export default function Recorder({
       let sysStarting: Promise<MediaStream | null> | null = null;
       if (sysSource === 'native' && bridge) {
         releaseSys();
-        sysStarting = getDesktopSystemAudio(bridge).catch(() => {
-          sysProblem.current = 'failed';
+        sysStarting = getDesktopSystemAudio(bridge).catch((err: unknown) => {
+          // Sin el permiso de Grabación de pantalla y audio del sistema, macOS no da el audio de la compu.
+          sysProblem.current = err instanceof Error && err.message === 'screen_denied' ? 'denied' : 'failed';
           return null;
         });
       }
@@ -421,6 +427,7 @@ export default function Recorder({
         if (firstTrack && (await screenLooksBlack(firstTrack))) {
           stopTracks(screen);
           releaseSys();
+          setPermError(desktop);
           setError(t(desktop ? 'errors.screen_black_desktop' : 'errors.screen_black'));
           return;
         }
@@ -452,6 +459,7 @@ export default function Recorder({
         releaseSys();
         const name = (err as { name?: string } | null)?.name ?? '';
         console.warn('[rec] screen share failed:', name || 'unknown');
+        setPermError(desktop);
         setError(t(screenShareErrorKey(name, desktop)));
         return;
       }
@@ -532,6 +540,7 @@ export default function Recorder({
     const firstFrameMs = source ? await waitForFrame(source) : null;
     if (usesScreen && firstFrameMs === null) {
       // La pantalla no mandó ni un cuadro: grabar daría un video negro.
+      setPermError(desktop);
       setError(t(desktop ? 'errors.screen_black_desktop' : 'errors.screen_black'));
       releaseScreen();
       resetLive();
@@ -1002,9 +1011,14 @@ export default function Recorder({
             {usesScreen && <p className="rec-setup-screen">{t(desktop ? 'screenHintDesktop' : 'screenHint')}</p>}
           </div>
           {error && (
-            <p className="ui-error" role="alert">
-              {error}
-            </p>
+            <div className="rec-error" role="alert" data-testid="rec-error">
+              <p className="ui-error">{error}</p>
+              {desktop && permError && desktopHasSettings(desktopBridge()) && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => desktopBridge()?.openSettings()} data-testid="rec-permission-settings">
+                  {t('errors.openPermissions')}
+                </button>
+              )}
+            </div>
           )}
           <div className="rec-actions">
             {onCancel && (
