@@ -806,8 +806,8 @@
         },
         "lines_admin": {
           "label": "Administers Lines",
-          "help": "Adds and administers the lines they can see, and changes chat and ticket fields, ticket rules and SLA. Doesn't change who sees what, teams, integrations, webhooks or internal contacts, and sees no more chats than before.",
-          "confirm": "They will be able to change Lines settings and manage, disconnect or delete the lines they can see. What they do goes in the audit log."
+          "help": "Adds lines and administers their own; on other people's lines they can see, only renames them and syncs their groups. Changes chat and ticket fields, ticket rules and SLA. Doesn't change who sees what, teams, integrations, webhooks or internal contacts, and sees no more chats than before.",
+          "confirm": "They will be able to change Lines settings, add lines and rename the lines they can see. What they do goes in the audit log."
         }
       },
       "promoteTitle": "Make {name} an admin?",

@@ -43,11 +43,12 @@ export async function POST(req: Request, ctx: Ctx) {
   const guard = await numberGuard(s, id);
   if (guard instanceof NextResponse) return guard;
   const body = (await req.json().catch(() => ({}))) as { action?: string };
-  // Un admin de Lines en una línea ajena: desconectar y traer grupos sí (queda en el registro); vincularla de nuevo o
-  // importar historial, no (lo decide el dueño o un admin).
+  // Un admin de Lines en una línea ajena: solo traer grupos (queda en el registro). Desconectarla le cierra la
+  // sesión al dueño, que es el único que la vuelve a vincular; eso, vincular de nuevo o importar historial lo hace
+  // el dueño o un admin del workspace.
   if (!fullNumberControl(s.manager, guard)) {
-    if (body.action !== 'disconnect' && body.action !== 'sync') return groupsError(403, 'forbidden');
-    await auditLinesAdmin(s, `number.${body.action}`, { id });
+    if (body.action !== 'sync') return groupsError(403, 'forbidden');
+    await auditLinesAdmin(s, 'number.sync', { id });
   }
   try {
     if (body.action === 'disconnect') {

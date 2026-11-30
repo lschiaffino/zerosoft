@@ -806,8 +806,8 @@
         },
         "lines_admin": {
           "label": "Administra Lines",
-          "help": "Agrega y administra las líneas que ve, y cambia campos de chats y tickets, reglas de tickets y SLA. No cambia quién ve qué, equipos, integraciones, webhooks ni contactos internos, y no ve más chats que antes.",
-          "confirm": "Va a poder cambiar los ajustes de Lines y administrar, desconectar o borrar las líneas que ve. Lo que hace queda en el registro."
+          "help": "Agrega líneas y administra las suyas; en las de otras personas que ve, solo las renombra y trae sus grupos. Cambia campos de chats y tickets, reglas de tickets y SLA. No cambia quién ve qué, equipos, integraciones, webhooks ni contactos internos, y no ve más chats que antes.",
+          "confirm": "Va a poder cambiar los ajustes de Lines, agregar líneas y renombrar las que ve. Lo que hace queda en el registro."
         }
       },
       "promoteTitle": "¿Hacer admin a {name}?",

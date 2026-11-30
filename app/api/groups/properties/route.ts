@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   if (s instanceof NextResponse) return s;
   const b = await readJson(req);
   try {
+    await auditLinesAdmin(s, 'property.create', { scope: scopeOf(b.scope), label: str(b.label, 60) });
     const created = await createPropertyDef(s.ws, {
       label: str(b.label, 60),
       type: str(b.type, 12),
@@ -32,7 +33,6 @@ export async function POST(req: Request) {
       scope: scopeOf(b.scope),
       required: b.required === true,
     });
-    await auditLinesAdmin(s, 'property.create', { scope: scopeOf(b.scope), label: str(b.label, 60) });
     return NextResponse.json(created, { status: 201 });
   } catch (err) {
     return handleGroupsError(err);
@@ -45,13 +45,13 @@ export async function PATCH(req: Request) {
   if (s instanceof NextResponse) return s;
   const b = await readJson(req);
   try {
+    await auditLinesAdmin(s, 'property.update', { id: str(b.id, 100) });
     const updated = await updatePropertyDef(s.ws, str(b.id, 100) ?? '', {
       label: str(b.label, 60),
       options: Array.isArray(b.options) ? strArr(b.options, 100) : undefined,
       tree: typeof b.tree === 'string' ? b.tree.slice(0, 20_000) : b.tree,
       required: typeof b.required === 'boolean' ? b.required : undefined,
     });
-    await auditLinesAdmin(s, 'property.update', { id: str(b.id, 100) });
     return NextResponse.json(updated);
   } catch (err) {
     return handleGroupsError(err);
@@ -63,7 +63,7 @@ export async function DELETE(req: Request) {
   const s = await groupsSession({ write: true, linesAdmin: true });
   if (s instanceof NextResponse) return s;
   const id = new URL(req.url).searchParams.get('id') ?? '';
-  if (!(await deletePropertyDef(s.ws, id))) return groupsError(404, 'not_found');
   await auditLinesAdmin(s, 'property.delete', { id });
+  if (!(await deletePropertyDef(s.ws, id))) return groupsError(404, 'not_found');
   return NextResponse.json({ ok: true });
 }

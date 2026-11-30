@@ -52,8 +52,8 @@ export async function PATCH(req: Request, ctx: Ctx) {
       const { setNumberLineGroup } = await import('@/lib/groups-line-groups');
       await setNumberLineGroup(s.ws, id, typeof body.groupId === 'string' && body.groupId ? body.groupId.slice(0, 100) : null);
     }
-    const res = await updateNumber(s.ws, id, { name: str(body.name, 80), config, ...('color' in body ? { color: body.color ?? '' } : {}) });
     if (others) await auditLinesAdmin(s, 'number.update', { id, fields: Object.keys(body).slice(0, 10) });
+    const res = await updateNumber(s.ws, id, { name: str(body.name, 80), config, ...('color' in body ? { color: body.color ?? '' } : {}) });
     // Dueño y visibilidad: se guardan aparte, con las mismas validaciones del workspace.
     const hasAccess = 'ownerId' in body || 'visibility' in body || 'personIds' in body || 'teamIds' in body;
     if (hasAccess) {
@@ -78,9 +78,10 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   const id = (await ctx.params).id;
   const row = await numberGuard(s, id);
   if (row instanceof NextResponse) return row;
+  // Borrar una línea borra todos sus chats, también los que quien borra no ve: solo su dueño o un admin.
+  if (!fullNumberControl(s.manager, row)) return groupsError(403, 'forbidden');
   try {
     const ok = await deleteNumber(s.ws, id);
-    if (ok && !s.isAdmin && s.manager.linesAdmin && row.owner_id !== s.me) await auditLinesAdmin(s, 'number.delete', { id, name: row.name });
     return ok ? NextResponse.json({ ok: true }) : groupsError(404, 'not_found');
   } catch (err) {
     return handleGroupsError(err);

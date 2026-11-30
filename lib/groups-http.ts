@@ -76,9 +76,10 @@ export async function groupsSession(opts: { write?: boolean; admin?: boolean; li
 export async function auditLinesAdmin(s: GroupsSession, what: string, detail: Record<string, unknown> = {}): Promise<void> {
   if (s.isAdmin) return;
   const team = s.user.workspace;
-  if (!team) return;
-  const { audit } = await import('./workspace-admin');
-  await audit({ teamId: team.id, actorId: s.me, targetLabel: 'Lines', action: 'lines.admin', after: { what, ...detail, via: 'capability' } }).catch(() => undefined);
+  // Falla cerrado: sin poder registrarlo, lo que hace un admin de Lines no corre (la ruta responde 500).
+  if (!team) throw new Error('lines_admin_audit');
+  const { recordAudit } = await import('./workspace-admin');
+  await recordAudit({ teamId: team.id, actorId: s.me, targetLabel: 'Lines', action: 'lines.admin', after: { what, ...detail, via: 'capability' } });
 }
 
 /**

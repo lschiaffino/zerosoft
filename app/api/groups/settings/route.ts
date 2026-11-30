@@ -35,7 +35,7 @@ export async function PATCH(req: Request) {
   // Los emails del workspace (SLA) salen en el idioma de quien guarda los ajustes.
   const cookie = /(?:^|;\s*)NEXT_LOCALE=([^;]+)/.exec(req.headers.get('cookie') ?? '')?.[1];
   const locale = (typeof b.locale === 'string' ? b.locale : requestLocale(cookie, req.headers.get('accept-language'))) as GroupsSettings['locale'];
-  const saved = await updateSettings(s.ws, { ...b, locale });
   await auditLinesAdmin(s, 'settings.update', { fields: Object.keys(b).filter((k) => k !== 'locale').slice(0, 20) });
+  const saved = await updateSettings(s.ws, { ...b, locale });
   return NextResponse.json(saved);
 }

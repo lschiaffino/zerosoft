@@ -172,14 +172,13 @@ describe('líneas con lines.admin', () => {
     for (const action of ['connect', 'import']) {
       expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action }), params({ id: open }))).status, action).toBe(403);
     }
-    // Traer grupos y desconectar sí (sin conectar, traer grupos falla en el proveedor falso, pero no es un 403).
+    // Traer grupos sí (sin conectar falla en el proveedor falso, pero no es un 403); desconectarla o borrarla, no.
     expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action: 'sync' }), params({ id: open }))).status).not.toBe(403);
-    expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action: 'disconnect' }), params({ id: open }))).status).toBe(200);
+    expect((await connect.POST(req(`${G}/numbers/${open}/connect`, 'POST', { action: 'disconnect' }), params({ id: open }))).status).toBe(403);
     // La privada de Max no la ve: 404 y sigue ahí.
     expect((await number.PATCH(req(`${G}/numbers/${privada}`, 'PATCH', { name: 'x' }), params({ id: privada }))).status).toBe(404);
     expect((await number.DELETE(req(`${G}/numbers/${privada}`, 'DELETE'), params({ id: privada }))).status).toBe(404);
-    // Borra la abierta y queda en el registro.
-    expect((await number.DELETE(req(`${G}/numbers/${open}`, 'DELETE'), params({ id: open }))).status).toBe(200);
-    expect((await linesAdminLog(c.team.id)).map((a) => a.after.what)).toEqual(expect.arrayContaining(['number.update', 'number.sync', 'number.disconnect', 'number.delete']));
+    expect((await number.DELETE(req(`${G}/numbers/${open}`, 'DELETE'), params({ id: open }))).status).toBe(403);
+    expect((await linesAdminLog(c.team.id)).map((a) => a.after.what)).toEqual(expect.arrayContaining(['number.update', 'number.sync']));
   });
 });
