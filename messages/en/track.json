@@ -1646,7 +1646,9 @@
       "deleteNotAllowed": "You don’t have permission to delete issues. Ask a workspace admin.",
       "release": "Add to release…",
       "noRelease": "No release",
-      "addToRelease": "Add to release {name}"
+      "addToRelease": "Add to release {name}",
+      "rename": "Rename",
+      "renameField": "Issue title"
     },
     "editor": {
       "todo": "Checklist",

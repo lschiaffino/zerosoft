@@ -56,6 +56,7 @@ import { isPendingIssue, useCreateShortcut, useIssueStore, type IssueDraft, type
 import { labelsForTeam, useWorkspaceLabels } from './LabelPicker';
 import { rowTargetId, useTrackCommands } from './trackCommands';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { requestRename } from './InlineTitleEdit';
 import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
@@ -648,6 +649,11 @@ export default function TrackIssueList({
       // ⌘⇧O sobre una fila: el composer con el padre, encima de la lista (sin navegar), como Linear.
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
+      // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
+      // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
+      rename: (issue) => {
+        if (!document.querySelector('[data-track-peek]')) requestRename(issue.id);
+      },
       remove: canDelete ? (targets) => deleteIssues(targets.map((i) => i.id)) : undefined,
       open: (issue) => router.push(`/app/track/issues/${issue.id}`),
       // Mover de team y archivar sacan los issues de esta lista (como en Linear).

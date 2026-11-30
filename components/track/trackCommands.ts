@@ -44,6 +44,8 @@ export interface CommandHandlers {
   /** Archivar (⌘K › Archive), como en Linear. */
   archive?: (targets: TrackIssueWithStatus[]) => void;
   createSubIssue?: (parent: TrackIssueWithStatus) => void;
+  /** Renombrar en el lugar (R), como Linear. */
+  rename?: (issue: TrackIssueWithStatus) => void;
   remove?: (targets: TrackIssueWithStatus[]) => void;
   open?: (issue: TrackIssueWithStatus) => void;
   /** "Mark as duplicate": relación duplicates con el canónico y estado cancelado. */
@@ -699,6 +701,16 @@ export function buildIssueActions(
       run: () => apply({ parentId: null }),
     });
   }
+  if (one && handlers.rename) {
+    const rename = handlers.rename;
+    actions.push({
+      id: 'rename',
+      label: t('rename'),
+      meta: 'R',
+      keywords: 'rename title renombrar título renomear edit editar',
+      run: () => rename(one),
+    });
+  }
   if (one && handlers.createSubIssue) {
     const create = handlers.createSubIssue;
     actions.push({
@@ -938,6 +950,8 @@ export function shortcutFor(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 
       return { page: 'labels' };
     case 'i':
       return { run: 'assign-me' };
+    case 'r':
+      return { run: 'rename' };
     default:
       return null;
   }
