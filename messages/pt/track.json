@@ -1646,7 +1646,9 @@
       "deleteNotAllowed": "Você não tem permissão para excluir issues. Peça a um admin do workspace.",
       "release": "Adicionar a um release…",
       "noRelease": "Sem release",
-      "addToRelease": "Adicionar ao release {name}"
+      "addToRelease": "Adicionar ao release {name}",
+      "rename": "Renomear",
+      "renameField": "Título do issue"
     },
     "editor": {
       "todo": "Lista de tarefas",

@@ -93,7 +93,11 @@
     "skipSilences": "Saltar silencios",
     "reaction": "{name} reaccionó con {emoji}",
     "reactionAt": "En {time}",
-    "removeReaction": "Quitar reacción"
+    "removeReaction": "Quitar reacción",
+    "speedMenu": "Velocidad de reproducción",
+    "loading": "Cargando el video",
+    "resumed": "Seguís en {time}",
+    "startOver": "Desde el principio"
   },
   "comments": {
     "title": "Comentarios",

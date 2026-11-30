@@ -1,37 +1,31 @@
 'use client';
 
-import LocalText from '@/components/ui/LocalText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
-import type { TrackIssueActivityWithAuthor, TrackIssueWithStatus } from '@/lib/track-data';
-import { formatDay, isCompletedCategory, toIsoDay, type IssuePriority } from '@/lib/track-tasks';
-import { parseDbUtc, relDate } from '@/lib/utils';
+import type { TrackStatusRow } from '@/lib/db';
+import type { ProjectMember, TrackIssueActivityWithAuthor, TrackIssueWithStatus } from '@/lib/track-data';
+import type { CommentReaction } from '@/lib/track-ux';
+import { formatDay, inversePatch, isCompletedCategory, toIsoDay, type IssuePatch, type IssuePriority } from '@/lib/track-tasks';
 import dynamic from 'next/dynamic';
 import { PriorityIcon, StatusDot } from './InlineEditors';
-import { ProgressRing } from './ProgressRing';
 import TrackIcon from './TrackIcon';
+import { pushUndo } from './trackUndo';
+import { buildTrackUiLabels } from './ui-labels';
 import { projectCommand, rowTargetId, setPeekIssue, subscribePeek, type PeekState } from './trackCommands';
 import IssueSidebar from './IssueSidebar';
-import { describeActivity, EventGlyph, parseMeta, type ActivityEventLabels } from './activityText';
 import { openCommandMenu, setCommandContext } from '@/lib/cmdk-context';
 
-// El render de markdown (marked) se carga recién al abrir el peek.
-const MarkdownView = dynamic(() => import('./MarkdownView').then((m) => m.MarkdownView));
+// El editor, los sub-issues y la actividad se cargan recién al abrir la vista rápida.
+const PeekTitle = dynamic(() => import('./PeekEditors').then((m) => m.PeekTitle));
+const PeekDescription = dynamic(() => import('./PeekEditors').then((m) => m.PeekDescription));
+const PeekSubIssues = dynamic(() => import('./PeekEditors').then((m) => m.PeekSubIssues));
+const IssueActivityTimeline = dynamic(() => import('./IssueActivityTimeline'));
 
 function isTypingTarget(el: EventTarget | null): boolean {
   const node = el as HTMLElement | null;
   if (!node || typeof node.closest !== 'function') return false;
   return node.isContentEditable || Boolean(node.closest('input, textarea, select, [contenteditable="true"]'));
-}
-
-function descriptionText(raw: string): string {
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map((b: { text?: string }) => b.text ?? '').join('\n') : raw;
-  } catch {
-    return raw;
-  }
 }
 
 // Campos que la vista de abajo cambia (optimista y al guardar): la vista rápida los toma de ahí.
@@ -67,28 +61,6 @@ function withLive(base: TrackIssueWithStatus, live: TrackIssueWithStatus): Track
 }
 
 const PRIORITY_KEYS: IssuePriority[] = ['urgent', 'high', 'medium', 'low', 'none'];
-const EVENT_KEYS = [
-  'created',
-  'statusChange',
-  'assigneeChange',
-  'priorityChange',
-  'cycleChange',
-  'dueDateChange',
-  'estimateChange',
-  'titleChange',
-  'descriptionChange',
-  'relationAdded',
-  'relationRemoved',
-  'attachmentAdded',
-  'subtaskAdded',
-  'closed',
-  'reopened',
-  'unassigned',
-] as const satisfies ReadonlyArray<keyof ActivityEventLabels>;
-
-/** Entradas de actividad que entran en la vista rápida (las últimas). */
-const RECENT_ACTIVITY = 6;
-
 function parseLabels(raw: string): Array<{ id: string; name: string; color: string }> {
   try {
     const parsed = JSON.parse(raw);
@@ -107,13 +79,17 @@ function parseLabels(raw: string): Array<{ id: string; name: string; color: stri
  * issue (IssueSidebar + ⌘K anclado), y el cambio lo aplica la vista de abajo
  * (useTrackCommands): la fila cambia al instante, vuelve atrás si falla y
  * entra en ⌘Z. Sin una vista dueña, las propiedades quedan como texto.
+ *
+ * También se edita todo lo demás sin abrir el issue: el título (clic o R),
+ * la descripción con el mismo editor y guardado que la página, los sub-issues
+ * (marcar y agregar varios seguidos) y los comentarios (el mismo hilo).
  */
 export default function IssuePeek() {
   const t = useTranslations('track');
   const tx = useTranslations('track.ux.peek');
   const tc = useTranslations('track.ux.cmd');
   const ts = useTranslations('track.ux.side');
-  const tt = useTranslations('track.ux.thread');
+  const tu = useTranslations('track.ux');
   const tprio = useTranslations('track.priorities');
   const router = useRouter();
   const pathname = usePathname();
@@ -121,6 +97,12 @@ export default function IssuePeek() {
   const [issue, setIssue] = useState<TrackIssueWithStatus | null>(null);
   const [children, setChildren] = useState<TrackIssueWithStatus[]>([]);
   const [activity, setActivity] = useState<TrackIssueActivityWithAuthor[]>([]);
+  const [reactions, setReactions] = useState<CommentReaction[]>([]);
+  // Estados y personas del team del issue (sub-issues, menciones del editor y comentarios).
+  const peekIdRef = useRef<string | null>(null);
+  peekIdRef.current = issueId;
+  const [titleSignal, setTitleSignal] = useState(0);
+  const [team, setTeam] = useState<{ statuses: TrackStatusRow[]; members: ProjectMember[] } | null>(null);
   const locale = useLocale();
   const [error, setError] = useState(false);
   const [hosted, setHosted] = useState<PeekState | null>(null);
@@ -141,12 +123,16 @@ export default function IssuePeek() {
     setIssue(null);
     setChildren([]);
     setActivity([]);
+    setReactions([]);
+    setTeam(null);
     opener.current?.focus?.();
   }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
+      // Espacio sobre un botón de la vista rápida lo aprieta (no la cierra).
+      if (issueId && (e.target as HTMLElement | null)?.closest?.('[data-track-peek] button, [data-track-peek] a, [data-track-peek] summary')) return;
       if (issueId) {
         e.preventDefault();
         close();
@@ -180,7 +166,7 @@ export default function IssuePeek() {
       ),
       // Actividad reciente (los comentarios): no frena la vista si falla.
       fetch(`/api/track/issues/${issueId}/activities`)
-        .then((r) => (r.ok ? (r.json() as Promise<{ rows: TrackIssueActivityWithAuthor[] }>) : { rows: [] }))
+        .then((r) => (r.ok ? (r.json() as Promise<{ rows: TrackIssueActivityWithAuthor[]; reactions?: CommentReaction[] }>) : { rows: [] }))
         .catch(() => ({ rows: [] as TrackIssueActivityWithAuthor[] })),
     ])
       .then(([i, c, a]) => {
@@ -189,6 +175,16 @@ export default function IssuePeek() {
         setIssue(i);
         setChildren(c.rows);
         setActivity(a.rows);
+        setReactions((a as { reactions?: CommentReaction[] }).reactions ?? []);
+        if (i) {
+          // Estados y miembros del team: no frenan la vista si fallan.
+          void Promise.all([
+            fetch(`/api/track/projects/${i.project_id}/statuses`).then((r) => (r.ok ? (r.json() as Promise<{ rows: TrackStatusRow[] }>) : { rows: [] })),
+            fetch(`/api/track/projects/${i.project_id}/members`).then((r) => (r.ok ? (r.json() as Promise<{ rows: ProjectMember[] }>) : { rows: [] })),
+          ])
+            .then(([st, mb]) => alive && setTeam({ statuses: st.rows, members: mb.rows.map((m) => ({ ...m, role: m.role ?? 'member' })) }))
+            .catch(() => alive && setTeam({ statuses: [], members: [] }));
+        }
         window.setTimeout(() => panel.current?.focus(), 0);
       })
       .catch(() => alive && setError(true));
@@ -244,34 +240,109 @@ export default function IssuePeek() {
     }));
   }, [issue, live, tc]);
 
-  const eventLabels = useMemo(
-    () => Object.fromEntries(EVENT_KEYS.map((k) => [k, t.raw(`activity.${k}`) as string])) as unknown as ActivityEventLabels,
+  const priorities = useMemo(() => PRIORITY_KEYS.map((value) => ({ value, label: tprio(value) })), [tprio]);
+  const ui = useMemo(() => buildTrackUiLabels((k) => t(k)), [t]);
+  const activityLabels = useMemo(
+    () => ({
+      title: t('activity.title'),
+      created: t.raw('activity.created') as string,
+      statusChange: t.raw('activity.statusChange') as string,
+      assigneeChange: t.raw('activity.assigneeChange') as string,
+      priorityChange: t.raw('activity.priorityChange') as string,
+      cycleChange: t.raw('activity.cycleChange') as string,
+      dueDateChange: t.raw('activity.dueDateChange') as string,
+      estimateChange: t.raw('activity.estimateChange') as string,
+      titleChange: t.raw('activity.titleChange') as string,
+      descriptionChange: t.raw('activity.descriptionChange') as string,
+      relationAdded: t.raw('activity.relationAdded') as string,
+      relationRemoved: t.raw('activity.relationRemoved') as string,
+      attachmentAdded: t.raw('activity.attachmentAdded') as string,
+      subtaskAdded: t.raw('activity.subtaskAdded') as string,
+      closed: t.raw('activity.closed') as string,
+      reopened: t.raw('activity.reopened') as string,
+      commented: t.raw('activity.commented') as string,
+      from: t.raw('activity.from') as string,
+      to: t.raw('activity.to') as string,
+      unassigned: t.raw('activity.unassigned') as string,
+      addComment: t('issues.detail.addComment'),
+      submitComment: t('activity.submitComment'),
+      empty: t('issues.detail.noComments'),
+      editComment: t('activity.editComment'),
+      deleteComment: t('activity.deleteComment'),
+      deleteCommentConfirm: t('activity.deleteCommentConfirm'),
+      saveComment: t('common.save'),
+      cancelEdit: t('common.cancel'),
+      edited: t('activity.edited'),
+    }),
     [t],
   );
-  const priorities = useMemo(() => PRIORITY_KEYS.map((value) => ({ value, label: tprio(value) })), [tprio]);
+
+  const refreshActivity = useCallback(async () => {
+    if (!issueId) return;
+    const res = await fetch(`/api/track/issues/${issueId}/activities`).catch(() => null);
+    if (!res?.ok) return;
+    const data = (await res.json()) as { rows: TrackIssueActivityWithAuthor[]; reactions?: CommentReaction[] };
+    if (peekIdRef.current !== issueId) return;
+    setActivity(data.rows);
+    if (data.reactions) setReactions(data.reactions);
+  }, [issueId]);
+
+  const refreshIssue = useCallback(async () => {
+    if (!issueId) return;
+    const res = await fetch(`/api/track/issues/${issueId}`).catch(() => null);
+    if (!res?.ok) return;
+    const next = (await res.json()) as TrackIssueWithStatus;
+    if (peekIdRef.current === issueId) setIssue(next);
+  }, [issueId]);
+
+  // Sin vista dueña: el cambio va directo a la API, con su ⌘Z.
+  const patchDirect = useCallback(
+    async (target: TrackIssueWithStatus, patch: IssuePatch, undo = true): Promise<boolean> => {
+      const res = await fetch(`/api/track/issues/${target.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      }).catch(() => null);
+      if (!res?.ok) return false;
+      const next = (await res.json()) as TrackIssueWithStatus;
+      setIssue((cur) => (cur && cur.id === next.id ? next : cur));
+      if (undo) {
+        const inverse = inversePatch(target, patch);
+        pushUndo(
+          tu('undo.updatedOne', { id: target.identifier }),
+          async () => {
+            await patchDirect(next, inverse, false);
+          },
+          async () => {
+            await patchDirect(target, patch, false);
+          },
+        );
+      }
+      void refreshActivity();
+      return true;
+    },
+    [tu, refreshActivity],
+  );
+
+  const saveTitle = useCallback(
+    (title: string) => {
+      if (!view) return;
+      if (live) {
+        // La vista dueña lo cambia en la fila al instante, con ⌘Z y vuelta atrás si falla.
+        live.apply({ title });
+        const id = view.id;
+        window.setTimeout(() => {
+          if (peekIdRef.current === id) void refreshActivity();
+        }, 600);
+      } else void patchDirect(view, { title });
+    },
+    [view, live, patchDirect, refreshActivity],
+  );
 
   if (!issueId) return null;
-  const done = children.filter((c) => isCompletedCategory(c.status_category)).length;
   const labels = view ? parseLabels(view.labels) : [];
   const today = toIsoDay(new Date());
-  // Comentarios y cambios (estado, prioridad, asignado…) en orden, como el feed del issue.
-  const entries = [...activity]
-    .sort((a, b) => parseDbUtc(a.created_at).getTime() - parseDbUtc(b.created_at).getTime())
-    .map((a) => {
-      if (a.type !== 'comment') return { kind: 'event' as const, activity: a };
-      let body = '';
-      try {
-        body = String((JSON.parse(a.meta) as { body?: string }).body ?? '');
-      } catch {
-        body = '';
-      }
-      return { kind: 'comment' as const, activity: a, who: a.user_name ?? a.user_email, body };
-    })
-    .filter((e) => e.kind === 'event' || e.body.trim());
-  const recent = entries.slice(-RECENT_ACTIVITY);
-  const members = live?.data.members ?? [];
-  const eventText = (a: TrackIssueActivityWithAuthor) =>
-    describeActivity(a, { labels: eventLabels, tt: (k, v) => tt(k, v), tp: (k) => tprio(k), locale, members });
+  const members = team?.members.length ? team.members : ((live?.data.members ?? []).map((m) => ({ ...m, role: 'member' })) as ProjectMember[]);
 
   return (
     <div
@@ -285,7 +356,18 @@ export default function IssuePeek() {
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
+          // Escribiendo (descripción, comentario): el primer Esc sale del campo, el segundo cierra.
+          if (isTypingTarget(e.target)) {
+            (e.target as HTMLElement).blur?.();
+            panel.current?.focus();
+            return;
+          }
           close();
+        } else if (e.key.toLowerCase() === 'r' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && issue && !isTypingTarget(e.target)) {
+          // R renombra, como en Linear.
+          e.preventDefault();
+          e.stopPropagation();
+          setTitleSignal((n) => n + 1);
         } else if (e.key.toLowerCase() === 'p' && e.shiftKey && !e.metaKey && !e.ctrlKey && issue && !live && !isTypingTarget(e.target)) {
           e.preventDefault();
           openCommandMenu('project');
@@ -328,7 +410,7 @@ export default function IssuePeek() {
               <span className="track-parent-title">{view.parent_title}</span>
             </p>
           )}
-          <h2 className="track-peek-title">{view.title || t('issues.untitled')}</h2>
+          <PeekTitle issue={view} placeholder={t('issues.untitled')} label={t('issues.editTitle')} editSignal={titleSignal} onSave={saveTitle} />
           {live ? (
             <div className="track-peek-edit" data-testid="track-peek-props">
               <IssueSidebar
@@ -424,74 +506,38 @@ export default function IssuePeek() {
               )}
             </dl>
           )}
-          {descriptionText(view.description).trim() ? (
-            <MarkdownView source={descriptionText(view.description)} className="track-peek-desc" />
+          <PeekDescription
+            key={`desc-${view.id}`}
+            issue={view}
+            label={t('issues.description')}
+            placeholder={t('issues.descriptionPlaceholder')}
+            members={members}
+            saveError={ui.inline.saveError}
+            tooLarge={t('attachments.tooLarge')}
+            onSaved={() => {
+              void refreshIssue();
+              void refreshActivity();
+            }}
+          />
+          {team ? (
+            <PeekSubIssues key={`sub-${view.id}`} parent={view} initial={children} statuses={team.statuses} members={members} meId={live?.data.meId} />
           ) : (
-            <p className="ui-help">{tx('noDescription')}</p>
-          )}
-          {children.length > 0 && (
-            <section className="track-peek-sub">
-              <p className="track-subissues-progress">
-                <ProgressRing done={done} total={children.length} /> {tx('subIssues', { done, total: children.length })}
-              </p>
-              <ul className="track-subtask-list" role="list">
-                {children.slice(0, 12).map((c) => (
-                  <li key={c.id} className="track-subtask-row track-peek-subrow">
-                    <StatusDot color={c.status_color} category={c.status_category} />
-                    <span className="track-identifier track-subtask-id">{c.identifier}</span>
-                    <Link href={`/app/track/issues/${c.id}`} className="track-subtask-title">
-                      {c.title || '–'}
-                    </Link>
-                    {c.assignee_id && (
-                      <span className="track-avatar is-small" title={c.assignee_name ?? c.assignee_email ?? ''} aria-hidden>
-                        {(c.assignee_name ?? c.assignee_email ?? '?')[0]?.toUpperCase()}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {children.length > 12 && <p className="ui-help">{tx('moreSubIssues', { count: children.length - 12 })}</p>}
-            </section>
+            <span className="ui-skeleton ui-skeleton-row" aria-hidden />
           )}
           <section className="track-peek-activity" aria-label={tx('activity')} data-testid="track-peek-activity">
             <h3 className="track-peek-section-title">{tx('activity')}</h3>
-            {recent.length === 0 ? (
-              <p className="ui-help">{tx('noComments')}</p>
-            ) : (
-              <>
-                {entries.length > recent.length && (
-                  <p className="ui-help">{tx('olderActivity', { count: entries.length - recent.length })}</p>
-                )}
-                <ul className="track-peek-comments" role="list">
-                  {recent.map((entry) =>
-                    entry.kind === 'comment' ? (
-                      <li key={entry.activity.id} className="track-peek-comment">
-                        <p className="track-peek-comment-head">
-                          <span className="track-avatar is-small" aria-hidden>
-                            {entry.who?.[0]?.toUpperCase() ?? '?'}
-                          </span>
-                          <strong>{entry.who}</strong>
-                          <span className="track-peek-comment-at">
-                            <LocalText>{relDate(entry.activity.created_at, locale)}</LocalText>
-                          </span>
-                        </p>
-                        <MarkdownView source={entry.body} className="track-peek-comment-body" />
-                      </li>
-                    ) : (
-                      <li key={entry.activity.id} className="track-peek-event" data-testid="track-peek-event">
-                        <span className="track-event-icon" aria-hidden>
-                          <EventGlyph activity={entry.activity} meta={parseMeta(entry.activity.meta)} members={members} />
-                        </span>
-                        <span className="track-peek-event-text">{eventText(entry.activity)}</span>
-                        <span className="track-peek-comment-at">
-                          <LocalText>{relDate(entry.activity.created_at, locale)}</LocalText>
-                        </span>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </>
-            )}
+            <IssueActivityTimeline
+              issueId={view.id}
+              locale={locale}
+              userId={live?.data.meId}
+              activities={activity}
+              reactions={reactions}
+              onReactions={setReactions}
+              members={members}
+              labels={activityLabels}
+              markdownLabels={ui.markdown}
+              onChange={() => void refreshActivity()}
+            />
           </section>
           <Link href={`/app/track/issues/${view.id}`} className="btn btn-sm track-peek-open">
             {tx('open')} <kbd className="kbd track-kbd">↵</kbd>
