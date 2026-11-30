@@ -28,7 +28,8 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
     expect(p.mode).toBe('selected');
     for (const s of [...CORE, 'inbox.spec.ts', 'inbox-wa.spec.ts', 'inbox-nav.spec.ts', 'wa-albums.spec.ts']) expect(p.specs).toContain(s);
     expect(p.specs.some((s) => s.startsWith('lines-') || s.startsWith('track-') || s.startsWith('docs'))).toBe(false);
-    expect(p.shards).toBeLessThanOrEqual(2);
+    // Inbox ya ronda los 50 minutos de e2e (dos partes de 25): cada spec nuevo puede sumar una tercera, nunca la suite entera.
+    expect(p.shards).toBeLessThanOrEqual(3);
     expect(p).toMatchObject({ build: true, real: false, quarantine: false, docker: false });
   });
 

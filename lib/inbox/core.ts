@@ -1201,6 +1201,12 @@ export async function listMessages(
   const siblings = opts.merge === false ? [] : all;
   const ids = siblings.length > 1 ? [threadId, ...siblings.map((x) => x.id).filter((x) => x !== threadId)] : [threadId];
   const page = await messagePage(owner, ids, opts);
+  // Correos recibidos con HTML: la pantalla los muestra en un marco aislado (lib/inbox/email-html.ts).
+  if (thread.channel === 'gmail' && page.messages.length) {
+    const { messagesWithHtml } = await import('./email-html');
+    const withHtml = await messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>());
+    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+  }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));
     for (const accountId of new Set([thread.account_id, ...accountOf.values()])) {
