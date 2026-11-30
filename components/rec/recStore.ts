@@ -155,13 +155,22 @@ function isStoredBytes(v: unknown): v is StoredBytes {
  * parte va como bytes. Antes esa falla se tragaba en silencio y la grabación terminaba en "No se
  * grabó nada".
  */
+let blobsAsBytes = false;
+
 export async function saveBlob(key: string, blob: Blob): Promise<unknown> {
+  const asBytes = async () => {
+    const bytes: StoredBytes = { zsBytes: await blob.arrayBuffer(), type: blob.type };
+    return run('blobs', 'readwrite', (s) => s.put(bytes, key));
+  };
+  // Ya se vio que este navegador no guarda Blobs: directo como bytes.
+  if (blobsAsBytes) return asBytes();
   try {
     return await run('blobs', 'readwrite', (s) => s.put(blob, key));
   } catch (err) {
     if (typeof indexedDB === 'undefined' || !scope) throw err;
-    const bytes: StoredBytes = { zsBytes: await blob.arrayBuffer(), type: blob.type };
-    return run('blobs', 'readwrite', (s) => s.put(bytes, key));
+    const res = await asBytes();
+    blobsAsBytes = true;
+    return res;
   }
 }
 

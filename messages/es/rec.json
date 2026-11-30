@@ -66,8 +66,10 @@
       "screen_failed": "No se pudo empezar a compartir la pantalla en esta computadora. Cerrá otras apps que estén grabando la pantalla y probá de nuevo.",
       "upload": "La grabación no pudo empezar. Probá de nuevo.",
       "unsupported": "Este navegador no puede grabar video. Probá con Chrome, Edge o Firefox.",
-      "camera_denied_desktop": "macOS no deja que zerosoft use la cámara o el micrófono. Abrí Ajustes del Sistema › Privacidad y seguridad › Cámara y Micrófono, prendé zerosoft, cerralo con ⌘Q y abrilo de nuevo.",
-      "openPermissions": "Permisos en los ajustes de la app"
+      "camera_denied_desktop": "macOS no deja que zerosoft use la cámara o el micrófono. Abrí Ajustes del Sistema › Privacidad y seguridad › Cámara, y también Micrófono, prendé zerosoft en los dos, cerralo con ⌘Q y abrilo de nuevo.",
+      "openPermissions": "Permisos en los ajustes de la app",
+      "mic_denied": "El navegador no dejó usar el micrófono, así que el video saldría sin sonido. Permitilo en los permisos del sitio y probá de nuevo, o elegí Sin micrófono.",
+      "mic_denied_desktop": "macOS no deja que zerosoft use el micrófono, así que el video saldría sin sonido. Abrí Ajustes del Sistema › Privacidad y seguridad › Micrófono, prendé zerosoft, cerralo con ⌘Q y abrilo de nuevo."
     },
     "discardConfirm": "¿Descartar esta grabación?",
     "keepRecording": "Seguir grabando",

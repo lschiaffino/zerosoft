@@ -37,6 +37,23 @@ async function fakeDesktop(page: Page, sys: Sys) {
       systemAudioRead: async () => '',
       systemAudioStop: async () => {},
     };
+    // Pantalla con imagen (un canvas que cambia) y sin audio, como getDisplayMedia en WKWebView. El
+    // selector de pantalla de WebKit no se prueba acá (en Linux no hay de dónde capturar): se prueba
+    // lo que la página hace con lo que recibe.
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getDisplayMedia = async () => {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 360;
+        const g = c.getContext('2d')!;
+        let k = 0;
+        setInterval(() => {
+          g.fillStyle = k++ % 2 ? '#3a7' : '#47b';
+          g.fillRect(0, 0, c.width, c.height);
+        }, 50);
+        return c.captureStream(30);
+      };
+    }
   }, sys);
 }
 
@@ -59,7 +76,7 @@ test.describe('Rec en WebKit con la app de escritorio', () => {
     await startRecording(page, 'screen_camera');
     // La barra flotante de la app se prende al grabar.
     await expect.poll(() => page.evaluate(() => (window as unknown as { __zsCalls: string[] }).__zsCalls.includes('overlay:on'))).toBe(true);
-    await page.waitForTimeout(3500);
+    await expect(page.getByTestId('rec-time')).toHaveText(/0:0[3-9]/, { timeout: 15_000 });
     await page.getByTestId('rec-stop').click();
     await expect(page).toHaveURL(/\/en\/app\/rec\/[0-9a-f-]{36}/, { timeout: 60_000 });
     const id = /rec\/([0-9a-f-]{36})/.exec(page.url())![1];
@@ -88,13 +105,16 @@ test('sin cámara ni micrófono en la app de Mac: el error dice qué prender y a
   test.setTimeout(90_000);
   // Sin permisos de cámara y micrófono en el contexto: WebKit los niega.
   const ctx = await browser.newContext({ baseURL });
-  const page = await ctx.newPage();
-  await fakeDesktop(page, 'ok');
-  await page.goto('/en/app/rec/new', { waitUntil: 'networkidle' });
-  const err = page.getByTestId('rec-error');
-  await expect(err).toBeVisible({ timeout: 20_000 });
-  await expect(err).toContainText('System Settings');
-  await err.getByTestId('rec-permission-settings').click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __zsCalls: string[] }).__zsCalls.includes('openSettings'))).toBe(true);
-  await ctx.close();
+  try {
+    const page = await ctx.newPage();
+    await fakeDesktop(page, 'ok');
+    await page.goto('/en/app/rec/new', { waitUntil: 'networkidle' });
+    const err = page.getByTestId('rec-error');
+    await expect(err).toBeVisible({ timeout: 20_000 });
+    await expect(err).toContainText('System Settings');
+    await err.getByTestId('rec-permission-settings').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __zsCalls: string[] }).__zsCalls.includes('openSettings'))).toBe(true);
+  } finally {
+    await ctx.close();
+  }
 });

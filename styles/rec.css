@@ -34,13 +34,13 @@ section.rec-edit-block { padding-bottom: 20px; }
 .rec-devices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .rec-devices .select { width: 100%; }
 .rec-toggles { display: flex; flex-wrap: wrap; gap: 16px; }
-/* Aviso mientras se graba (el audio de la compu no llega): no frena la grabación. */
 /* Error de la configuración del grabador; en la app de escritorio, con el botón de sus permisos. */
 .rec-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
 .rec-error .ui-error { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px), (pointer: coarse) {
   .rec-error .btn { min-height: 40px; }
 }
+/* Aviso mientras se graba (el audio de la compu no llega): no frena la grabación. */
 .rec-notice {
   display: flex;
   flex-wrap: wrap;

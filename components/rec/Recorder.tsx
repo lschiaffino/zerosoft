@@ -236,6 +236,7 @@ export default function Recorder({
     let alive = true;
     const acquire = async () => {
       setError(null);
+      setPermError(false);
       stopTracks(camStream.current);
       stopTracks(micStream.current);
       camStream.current = null;
@@ -254,10 +255,20 @@ export default function Recorder({
           }
         }
         if (micId !== 'none') {
+          let micDenied = false;
           const mic = await navigator.mediaDevices
             .getUserMedia({ audio: micConstraints(micId, noise) })
-            .catch(() => null);
+            .catch((err: unknown) => {
+              micDenied = err instanceof DOMException && err.name === 'NotAllowedError';
+              return null;
+            });
           if (!alive) return stopTracks(mic);
+          // Sin micrófono se puede grabar igual, pero se avisa: si no, el video sale mudo sin que nadie lo note.
+          if (micDenied) {
+            const inApp = typeof desktopBridge()?.recOverlay === 'function';
+            setPermError(true);
+            setError(tRef.current(inApp ? 'errors.mic_denied_desktop' : 'errors.mic_denied'));
+          }
           micStream.current = mic;
           const mixed = mixAudio([mic]);
           void audioCtx.current?.close().catch(() => undefined);

@@ -17,9 +17,9 @@ export default {
     },
     {
       product: 'rec',
-      en: 'In the Mac app, when macOS has not allowed the camera, microphone, screen or computer audio, the recorder says which one, where to turn it on and that the app has to be reopened, with a button to the app permissions.',
-      es: 'En la app de Mac, cuando macOS no dejó usar la cámara, el micrófono, la pantalla o el audio de la compu, el grabador dice cuál, dónde prenderlo y que hay que volver a abrir la app, con un botón a los permisos de la app.',
-      pt: 'No app do Mac, quando o macOS não liberou a câmera, o microfone, a tela ou o áudio do computador, o gravador diz qual, onde ativar e que é preciso abrir o app de novo, com um botão para as permissões do app.',
+      en: 'In the Mac app, when macOS has not allowed the camera, microphone, screen or computer audio, the recorder says what to turn on, where and that the app has to be reopened, with a button to the app permissions.',
+      es: 'En la app de Mac, cuando macOS no dejó usar la cámara, el micrófono, la pantalla o el audio de la compu, el grabador dice qué prender, dónde y que hay que volver a abrir la app, con un botón a los permisos de la app.',
+      pt: 'No app do Mac, quando o macOS não liberou a câmera, o microfone, a tela ou o áudio do computador, o gravador diz o que ativar, onde e que é preciso abrir o app de novo, com um botão para as permissões do app.',
     },
   ],
 } satisfies ChangelogEntry;
