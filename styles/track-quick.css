@@ -794,7 +794,12 @@ tr[data-issue-key].is-new > td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  tr[data-issue-key].is-new > td,
+  /* Sin animación: la fila queda marcada (sin un recuadro por celda) mientras dura la marca. */
+  tr[data-issue-key].is-new > td {
+    animation: none;
+    background-color: var(--ui-selected);
+  }
+
   [data-issue-key].is-new:not(tr) {
     animation: none;
     outline: 2px solid var(--ink);
