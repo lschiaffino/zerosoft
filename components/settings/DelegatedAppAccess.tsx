@@ -71,7 +71,7 @@ export default function DelegatedAppAccess({
             <label className="label" htmlFor={`delegated-search-${app}`}>
               {t('search')}
             </label>
-            <input id={`delegated-search-${app}`} className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+            <input id={`delegated-search-${app}`} className="input ws-delegated-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
           </div>
         )}
         {people.length === 0 ? (
