@@ -2245,6 +2245,7 @@
       "noName": "Sem nome",
       "crmOffInbox": "O app CRM está desligado para você.",
       "crmSamePhone": "Contatos do seu CRM com este telefone",
+      "crmSameEmail": "Contatos do seu CRM com este endereço de e-mail",
       "crmLink": "Vincular",
       "crmInboxHelp": "Só você vê este vínculo: seu Inbox é seu. Os negócios do contato e da empresa vinculados aparecem abaixo.",
       "crmTitle": "CRM",

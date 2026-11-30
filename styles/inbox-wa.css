@@ -228,6 +228,24 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 .ib-wa-action.is-danger, .ib-wa-action.is-danger > svg { color: var(--wa-danger); }
 .ib-wa-actions .ib-confirm { margin-top: 6px; border-color: var(--wa-danger); color: var(--wa-text); }
 
+/* La persona de un hilo de correo (components/inbox/EmailPersonPanel.tsx), con el mismo panel que la info de WhatsApp. */
+.ib-person .wa-phone-copy { overflow-wrap: anywhere; text-align: center; }
+.ib-person-list { list-style: none; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; }
+.ib-person-phone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.ib-person-link { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 32px; padding: 2px 8px; margin: 0 -8px; font: inherit; font-size: var(--wa-fs-ui); color: var(--wa-text); text-decoration: none; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.ib-person-link:hover { background: var(--wa-row-hover); }
+.ib-person-link:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.ib-person-link > svg { flex: none; color: var(--wa-icon); }
+.ib-person-link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-person-net { flex: none; min-width: 5.5em; color: var(--wa-text-2); }
+.ib-person-handle { color: var(--wa-text); }
+.ib-person-stats { margin: 0 0 4px; font-size: var(--wa-fs-ui); color: var(--wa-text); }
+.ib-person-all { align-self: flex-start; }
+.ib-person-company { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ib-person-company-name { margin: 0; font-size: var(--wa-fs-ui); font-weight: 500; color: var(--wa-text); overflow-wrap: anywhere; }
+.ib-person-company-desc { margin: 0; font-size: var(--wa-fs-preview); line-height: 1.45; color: var(--wa-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ib-person-toggle.is-on { background: var(--ui-selected); }
+
 /* Sin lugar para tres columnas: el panel se apoya sobre la conversación, a la derecha. */
 @media (max-width: 1365px) {
   .ib-app.gr-inbox { position: relative; }

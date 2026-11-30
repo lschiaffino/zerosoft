@@ -7,6 +7,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from './db';
 import { emitEventSoon } from './events';
+import { emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, parseEmailRetry, withinEmailRetry } from './email-retry';
 import {
   GroupsError,
   chatDisplayName,
@@ -367,11 +368,14 @@ export async function deleteTicket(ws: string, id: string): Promise<boolean> {
 
 /**
  * Cron: marca los tickets vencidos. El UPDATE con `breached_at IS NULL` es el
- * claim: si dos corridas lo ven, solo una cambia la fila y avisa.
+ * claim: si dos corridas lo ven, solo una cambia la fila y avisa. Los emails
+ * que no salieron y se pueden reintentar quedan en email_retry (a quiénes
+ * falta, lib/email-retry.ts) y salen al principio de la próxima corrida.
  */
 export async function markBreachedTickets(now = new Date(), limit = 500): Promise<number> {
   const db = getDb();
   const iso = now.toISOString();
+  let emailDown = await retrySlaEmails(now, limit);
   const rows = (await db
     .prepare(
       `SELECT * FROM groups_tickets WHERE breached_at IS NULL AND status IN ('open', 'in_progress')
@@ -387,9 +391,47 @@ export async function markBreachedTickets(now = new Date(), limit = 500): Promis
     const t = await getTicket(r.user_id, r.id);
     if (!t) continue;
     await emitEventSoon(r.user_id, 'groups.ticket.updated', { ticket: ticketEventData(t), breached: true });
-    // El aviso por email sale una vez: lo protege el mismo claim de breached_at.
+    // El aviso sale una vez: lo protege el mismo claim de breached_at (los reintentos son solo del email).
     const { notifyBreach } = await import('./groups-sla');
-    await notifyBreach(r.user_id, t, r.first_response_at === null && !!r.first_response_due_at && Date.parse(r.first_response_due_at) <= now.getTime() ? 'first_response' : 'resolution').catch(() => null);
+    const kind = r.first_response_at === null && !!r.first_response_due_at && Date.parse(r.first_response_due_at) <= now.getTime() ? 'first_response' : 'resolution';
+    const res = await notifyBreach(r.user_id, t, kind, { breachAt: iso, emailDown }).catch(() => null);
+    if (!res) continue;
+    if (res.pending.length) {
+      await db
+        .prepare('UPDATE groups_tickets SET email_retry = ? WHERE id = ? AND breached_at = ?')
+        .run(emailRetryValue(emailRetryAfterFailure({ since: iso, for: iso, kind, to: res.pending }, now)), r.id, iso);
+    }
+    emailDown = emailDown || res.down;
   }
   return n;
+}
+
+/**
+ * Los emails de vencimientos que quedaron pendientes: solo el email, a quienes falta, con los mismos chequeos de
+ * acceso. Devuelve true si Resend sigue sin contestar (los nuevos de esta corrida esperan al próximo minuto).
+ */
+async function retrySlaEmails(now: Date, limit: number): Promise<boolean> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(`SELECT id, user_id, breached_at, email_retry FROM groups_tickets WHERE email_retry IS NOT NULL AND ${emailRetryDueSql('email_retry')} LIMIT ?`)
+    .all(now.toISOString(), limit)) as Array<{ id: string; user_id: string; breached_at: string | null; email_retry: string }>;
+  for (const r of rows) {
+    const claim = await db.prepare('UPDATE groups_tickets SET email_retry = NULL WHERE id = ? AND email_retry = ?').run(r.id, r.email_retry);
+    if (!claim.changes) continue;
+    const pending = parseEmailRetry(r.email_retry);
+    // Ya no se manda: pasó un día o el ticket volvió a contar (otra prioridad) y su vencimiento avisa de nuevo.
+    if (!pending || !withinEmailRetry(pending.since, now) || !pending.to?.length || pending.for !== r.breached_at) continue;
+    const t = await getTicket(r.user_id, r.id);
+    if (!t) continue;
+    const { notifyBreach } = await import('./groups-sla');
+    const kind = pending.kind === 'first_response' ? 'first_response' : 'resolution';
+    const res = await notifyBreach(r.user_id, t, kind, { breachAt: pending.for, retry: pending.to }).catch(() => null);
+    if (res?.pending.length) {
+      await db
+        .prepare('UPDATE groups_tickets SET email_retry = ? WHERE id = ? AND email_retry IS NULL AND breached_at = ?')
+        .run(emailRetryValue(emailRetryAfterFailure({ ...pending, to: res.pending }, now)), r.id, pending.for);
+    }
+    if (res?.down) return true;
+  }
+  return false;
 }
