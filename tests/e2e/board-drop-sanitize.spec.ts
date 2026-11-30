@@ -136,7 +136,7 @@ test('una escena soltada (PNG, PNG con otro nombre, SVG) entra sin iframes ni em
   expect(outside).toEqual([]);
 });
 
-test('un .excalidrawlib soltado y las formas arrastradas de una biblioteca entran filtrados', async ({ page }) => {
+test('las formas arrastradas de una biblioteca y lo que entra a la biblioteca quedan filtrados', async ({ page }) => {
   const outside = guardOutside(page);
   await openBoard(page, 'Drop lib');
   const before = (await live(page)).length;
@@ -154,17 +154,15 @@ test('un .excalidrawlib soltado y las formas arrastradas de una biblioteca entra
   expect(inserted.find((e) => e.type === 'rectangle')?.link).toBe('https://example.com/spec');
   expect(inserted.find((e) => e.type === 'diamond')?.link ?? null).toBeNull();
 
-  // Un .excalidrawlib soltado entra a la biblioteca (que es del workspace) ya filtrado.
-  const lib = JSON.stringify({
-    type: 'excalidrawlib',
-    version: 2,
-    source: 'https://excalidraw.com',
-    libraryItems: [
+  // Lo que entra a la biblioteca (que es del workspace: del catálogo o importado de un archivo) queda filtrado.
+  // (Un .excalidrawlib soltado sobre el editor lo toma antes la pizarra como tarjeta de archivo.)
+  await page.evaluate(
+    (items) => (window as unknown as { __boardApi: { updateLibrary: (o: unknown) => Promise<unknown> } }).__boardApi.updateLibrary({ libraryItems: items, merge: true }),
+    [
       { id: 'lib-mixed', status: 'unpublished', created: 1, elements: unsafe('lib') },
       { id: 'lib-only-embed', status: 'unpublished', created: 2, elements: [unsafe('emb')[1]] },
     ],
-  });
-  await drop(page, { file: { b64: Buffer.from(lib).toString('base64'), name: 'shapes.excalidrawlib', type: 'application/vnd.excalidrawlib+json' } });
+  );
   await expect
     .poll(async () => ((await (await page.request.get('/api/boards/library')).json()) as { libraryItems: Array<{ id: string }> }).libraryItems.map((i) => i.id), { timeout: 15_000 })
     .toContain('lib-mixed');
