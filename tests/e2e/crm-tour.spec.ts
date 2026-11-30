@@ -59,8 +59,14 @@ async function person(
   if (opts.records) {
     const contact = await ctx.request.post('/api/crm/contacts', { data: { firstName: 'Tour', lastName: uid(), email: `lead-${uid()}@${domain}` } });
     expect(contact.ok(), await contact.text()).toBe(true);
+    // Un workspace nuevo no trae pipeline: uno propio con una etapa.
+    const created = await ctx.request.post('/api/crm/pipelines', { data: { name: `Tour ${uid()}` } });
+    expect(created.ok(), await created.text()).toBe(true);
+    const pipeId = ((await created.json()) as { id: string }).id;
+    const addStage = await ctx.request.post(`/api/crm/pipelines/${pipeId}/stages`, { data: { name: 'Intro' } });
+    expect(addStage.ok(), await addStage.text()).toBe(true);
     const pipes = (await (await ctx.request.get('/api/crm/pipelines')).json()) as { rows: Array<{ id: string; stages: Array<{ id: string; is_won: number; is_lost: number }> }> };
-    const pipe = pipes.rows[0];
+    const pipe = pipes.rows.find((r) => r.id === pipeId)!;
     const stage = pipe.stages.find((s) => !s.is_won && !s.is_lost)!;
     const deal = await ctx.request.post('/api/crm/deals', { data: { name: `Tour deal ${uid()}`, pipelineId: pipe.id, stageId: stage.id, amount: 1200 } });
     expect(deal.ok(), await deal.text()).toBe(true);
