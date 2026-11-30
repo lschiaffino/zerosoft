@@ -69,9 +69,12 @@ for (const width of [1280, 390]) {
     test.slow(process.env.E2E_DEV === '1');
     const { ctx, page } = await person(browser, width);
     const errors = watchErrors(page);
+    // Lo que de verdad sale a la red (un pedido que la política de contenido bloquea no llega acá; el evento
+    // "request" de Playwright sí lo cuenta, porque Chromium lo reporta como "blocked:csp").
     const remote: string[] = [];
-    ctx.on('request', (r) => {
-      if (r.url().includes('img.example.test')) remote.push(r.url());
+    await ctx.route('https://img.example.test/**', (route) => {
+      remote.push(route.request().url());
+      return route.fulfill({ status: 200, contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAAAACw=', 'base64') });
     });
     await connectGmail(page);
     const frame = await openBank(page);
