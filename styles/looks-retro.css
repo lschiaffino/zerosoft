@@ -275,6 +275,8 @@
   background: var(--rt-title);
   border-bottom: 0;
 }
+/* Sin el min-height de 56px, un cuerpo largo (los ajustes del team de Track) achicaba la barra y tapaba el título. */
+:root[data-look='retro'] dialog.ui-drawer > .ui-drawer-head { flex-shrink: 0; }
 :root[data-look='retro'] :is(.ui-modal-title, .ui-drawer-title) { font-family: var(--font-ui); font-size: 0.875rem; font-weight: 700; letter-spacing: 0; color: inherit; }
 /* Botones chicos de barra de título solo con mouse; con el dedo quedan de 40px. */
 @media (pointer: fine) and (min-width: 721px) {

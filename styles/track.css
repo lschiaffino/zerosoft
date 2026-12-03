@@ -2876,6 +2876,9 @@ a.track-board-card-title:hover {
 
 .track-color-swatches {
   display: inline-flex;
+  /* Con el dedo cada color mide 40px: en un panel angosto (390, Retro) bajan de línea en vez de salirse. */
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
 }
