@@ -22,7 +22,8 @@ describe('pulse: operadores de filtro (puros)', () => {
   it('el esquema acepta los operadores nuevos y un rango de dos valores', () => {
     expect(propertyFilterSchema.parse({ key: 'amount', op: 'between', value: [1, 5] })).toMatchObject({ op: 'between', value: [1, 5] });
     expect(propertyFilterSchema.parse({ key: 'url', op: 'starts_with', value: 'https://' })).toMatchObject({ op: 'starts_with' });
-    expect(propertyFilterSchema.safeParse({ key: 'amount', op: 'between', value: [1, 2, 3] }).success).toBe(false);
+    // Entre con otra cantidad de valores que dos no deja pasar nada.
+    expect(filterSql({ key: 'amount', op: 'between', value: [1, 2, 3], type: 'event' }).sql).toBe('0');
     expect(propertyFilterSchema.safeParse({ key: 'amount', op: 'regex', value: '.*' }).success).toBe(false);
   });
 
@@ -64,11 +65,11 @@ describe('pulse: operadores de filtro (puros)', () => {
   });
 
   it('valueForOp: al pasar a entre arranca un rango vacío y al volver deja texto', () => {
-    expect(valueForOp('between', 'pro')).toEqual(['', '']);
-    expect(valueForOp('not_between', [1, 2])).toEqual([1, 2]);
-    expect(valueForOp('eq', ['1', '2'])).toBe('');
-    expect(valueForOp('contains', 'pro')).toBe('pro');
-    expect(valueForOp('is_set', 'pro')).toBe('');
+    expect(valueForOp('between', 'pro', 'eq')).toEqual(['', '']);
+    expect(valueForOp('not_between', [1, 2], 'between')).toEqual([1, 2]);
+    expect(valueForOp('eq', ['1', '2'], 'between')).toBe('');
+    expect(valueForOp('contains', 'pro', 'eq')).toBe('pro');
+    expect(valueForOp('is_set', 'pro', 'eq')).toBe('');
   });
 });
 
