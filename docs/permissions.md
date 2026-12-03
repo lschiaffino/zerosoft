@@ -31,6 +31,9 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
   persona en `getMembership`. Un admin solo toca conjuntos con apps que tiene.
   Sacar a alguien le saca sus asignaciones. Dar una app por gestión delegada
   no prende capacidades de un conjunto (eso lo hace un admin).
+- **Invitaciones al aceptarlas:** valen mientras quien las hizo pueda hacerlas hoy
+  (`acceptInvite`, lib/teams.ts): sigue en el workspace, con dos pasos si se piden,
+  con el rol y las apps. Las del owner valen siempre.
 - **Corte central** (`lib/session.ts` `loadCurrentUser`): la API de una app que
   la persona no tiene responde como sin sesión (401); la página cae a su
   workspace propio con `blockedApp` y el layout la manda a `/app?blocked=<app>`,
@@ -66,7 +69,7 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | No | No |
 | Recibir "pide sumarse" | Sí | Sí | No | No |
 | Dar apps (invitar, editar acceso, aprobar, apps por dominio) | Todas | Solo las que tiene; puede quitar | No | No |
-| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene) | No | No |
+| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene); al reenviarla pasa a ser suya | No | No |
 | Abrir una invitación a otro email | Todas | Solo las que hizo | No | No |
 | API keys | Ve y revoca todas | Ve y revoca todas | Crea las suyas (scopes de sus apps), ve y revoca solo las suyas | No |
 | Webhooks | Sí | Si tiene todas las apps | No | No |
