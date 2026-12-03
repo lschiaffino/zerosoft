@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import { getDb } from '@/lib/db';
 import { isWorkspaceAdmin, realUserId, requireUser, userCanUseApp } from '@/lib/session';
 import { featuredApps, moreAppsByCategory } from '@/lib/workspace-mode';
-import { isAlwaysOnApp, isComingSoon } from '@/lib/products';
+import { isAlwaysOnApp, isComingSoon, type ProductKey } from '@/lib/products';
 import { settingsSectionMetadata } from '@/lib/settings-meta';
 import { ensureWorkspace, listMyWorkspaces, workspaceModeOf } from '@/lib/workspace';
 import { loadDirectory } from '@/lib/workspace-directory';
@@ -11,7 +11,7 @@ import { getTeamById, listGuestWorkspaces } from '@/lib/teams';
 import RequestWorkspaceNotice from '@/components/settings/RequestWorkspaceNotice';
 import GuestOfPanel from '@/components/settings/GuestOfPanel';
 import MembersPanel from '@/components/settings/MembersPanel';
-import { inviteAppsOf } from '@/lib/capabilities';
+import { inviteAppsOf, peopleAppsOf } from '@/lib/capabilities';
 import { emailLoginEnabled } from '@/lib/email-login';
 
 export const dynamic = 'force-dynamic';
@@ -70,7 +70,9 @@ export default async function MembersSettingsPage(props: { params: Promise<{ loc
     <>
       {other && <RequestWorkspaceNotice {...other} />}
       <GuestOfPanel workspaces={guestOf} />
-      <MembersPanel openPerson={openPerson} actorApps={user.apps ?? '*'} canInviteLines={inviteAppsOf(user).includes('groups')} appOrder={appOrder} initial={dir} me={realUserId(user)} role={user.role} legacyNotice={legacyNotice} peopleLinks={userCanUseApp(user, 'people')} emailLogin={emailLoginEnabled()} />
+      <MembersPanel openPerson={openPerson} actorApps={user.apps ?? '*'} delegatedInvite={inviteAppsOf(user).filter((k): k is ProductKey => appOrder.includes(k as ProductKey))}
+        delegatedPeople={peopleAppsOf(user).filter((k): k is ProductKey => appOrder.includes(k as ProductKey))}
+        appOrder={appOrder} initial={dir} me={realUserId(user)} role={user.role} legacyNotice={legacyNotice} peopleLinks={userCanUseApp(user, 'people')} emailLogin={emailLoginEnabled()} />
     </>
   );
 }

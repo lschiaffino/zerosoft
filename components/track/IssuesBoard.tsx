@@ -1,7 +1,7 @@
 'use client';
 
 import LocalText from '@/components/ui/LocalText';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DragEvent } from 'react';
 import IssueLink from './IssueLink';
@@ -22,6 +22,7 @@ import { safeHexColor } from '@/lib/track-color';
 import { DEFAULT_DISPLAY_PROPS, type DisplayProp } from './IssueDisplayOptions';
 import IssueRowProps from './IssueRowProps';
 import type { TrackUiLabels } from './ui-labels';
+import { InlineTitleEdit, useRenameTarget } from './InlineTitleEdit';
 
 interface IssuesBoardProps {
   issues: TrackIssueWithStatus[];
@@ -117,6 +118,8 @@ export default function IssuesBoard({
   const t = useTranslations('track');
   const show = new Set<DisplayProp>(showProps);
   const [dragId, setDragId] = useState<string | null>(null);
+  const renameIds = useMemo(() => issues.map((i) => i.id), [issues]);
+  const [renaming, stopRename] = useRenameTarget(renameIds);
   const [overStatusId, setOverStatusId] = useState<string | null>(null);
   const counts = countsProp ?? (groupBy === 'status' ? statusTotals : undefined);
 
@@ -279,7 +282,7 @@ export default function IssuesBoard({
                     ]
                       .filter(Boolean)
                       .join(' ')}
-                    draggable={draggable}
+                    draggable={draggable && renaming !== issue.id}
                     data-issue-key={pending ? undefined : issue.id}
                     data-issue-id={pending || !selection ? undefined : issue.id}
                     data-issue-identifier={issue.identifier}
@@ -366,7 +369,15 @@ export default function IssuesBoard({
                             <span className="track-board-card-parent-title">{issue.parent_title}</span>
                           </p>
                         )}
-                        {pending ? (
+                        {editing && renaming === issue.id && !pending ? (
+                          <InlineTitleEdit
+                            value={issue.title}
+                            label={editing.ui.inline.rename}
+                            className="track-board-card-title"
+                            onSave={(title) => editing.onUpdate(issue.id, { title })}
+                            onDone={stopRename}
+                          />
+                        ) : pending ? (
                           <p className="track-board-card-title">{issue.title || t('issues.untitled')}</p>
                         ) : (
                           <IssueLink href={`/app/track/issues/${issue.id}`} className="track-board-card-title" draggable={false}>

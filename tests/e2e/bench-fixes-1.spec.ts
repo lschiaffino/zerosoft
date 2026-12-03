@@ -37,6 +37,13 @@ test.describe('Track', () => {
     }
     await page.goto(`/en/app/track/team/${p.id}`);
     await expect(page.locator('tr[data-issue-row]', { hasText: 'Viejo 1' })).toBeVisible();
+    // Las listas de un team abren en Manual (el nuevo va abajo): acá se elige Newest.
+    await page.getByTestId('track-display').click();
+    await page.getByTestId('track-sort-by').click();
+    await page.getByTestId('track-sort-by-newest').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('track-display-panel')).toHaveCount(0);
+    await expect(page.locator('[data-track-sort]').first()).toHaveAttribute('data-track-sort', 'newest');
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('c');
     const title = `Nuevo ${uid()}`;

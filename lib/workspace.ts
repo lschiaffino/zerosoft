@@ -18,6 +18,7 @@ import { getDb, type Db, type TeamRow, type UserRow } from './db';
 import { appFromPath, isProductKey, type ProductKey } from './products';
 import { memberDenied } from './app-access';
 import { parseCapabilities, type Capability } from './capabilities';
+import { setCapabilitiesOf } from './permission-sets';
 import { normalizeWorkspaceMode, WORKSPACE_SIZES_LIST, type WorkspaceMode } from './workspace-mode';
 import { slugifyName } from './schema/workspace-migrations';
 
@@ -388,14 +389,17 @@ export async function getMembership(
   team: Pick<TeamRow, 'id' | 'owner_id'>,
   personId: string,
   db: Db = getDb(),
-): Promise<{ role: WorkspaceRole; apps: AppAccess; caps: Capability[] } | null> {
+): Promise<{ role: WorkspaceRole; apps: AppAccess; caps: Capability[]; setCaps?: Capability[] } | null> {
   if (team.owner_id === personId) return { role: 'owner', apps: '*', caps: [] };
   const row = (await db.prepare('SELECT * FROM team_members WHERE team_id = ? AND user_id = ?').get(team.id, personId)) as
     | { role: string; apps: string; capabilities?: string | null }
     | undefined;
   if (!row) return null;
   const role = normalizeWorkspaceRole(row.role);
-  return { role: role === 'owner' ? 'admin' : role, apps: parseApps(row.apps), caps: parseCapabilities(row.capabilities) };
+  const direct = parseCapabilities(row.capabilities);
+  // Un member suma las capacidades de sus conjuntos de permisos (lib/permission-sets.ts); admins y owner ya las tienen todas.
+  const setCaps = role === 'member' ? await setCapabilitiesOf(team, personId, db) : [];
+  return { role: role === 'owner' ? 'admin' : role, apps: parseApps(row.apps), caps: parseCapabilities([...direct, ...setCaps]), ...(setCaps.length ? { setCaps } : {}) };
 }
 
 /**

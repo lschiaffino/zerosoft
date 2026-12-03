@@ -2,7 +2,6 @@
 
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { MessageDto } from '@/lib/inbox/types';
 import { measureImage, newFiles, type TrayItem } from '@/components/groups/wa/attachments';
 import type { MenuItem } from '@/components/groups/wa/Menu';
 import AttachMenu, { type AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
@@ -11,78 +10,15 @@ import { inboxVoicePayload, longEnough, recordedSoFar, recordedType } from '@/co
 import { api } from '../api';
 import { uploadInboxFile } from '../ScheduleDialog';
 import WhenDialog from '../WhenDialog';
-import { MEDIA_SEND_TIMEOUT_MS, inboxQueue, pendingSends, tempInboxMedia } from './pending';
-import { withTimeout } from '@/lib/conditional-fetch';
+import { pendingSends, tempInboxMedia, unsentInbox } from './pending';
+import { sendOne } from './send-file';
+import { discardInboxText, queueInboxMedia, retryInboxText } from './outbox';
 import { TEMP_PREFIX, isOffline, localPreviews, mediaKindOf, newClientId, uploadProgress, type UnsentMedia, type UnsentMediaKind } from '@/lib/optimistic-send';
 import { duration } from '@/components/groups/wa/format';
 import LiveWaveform from '@/components/groups/wa/LiveWaveform';
 
-/** Lo que entra en un pedido (como lib/inbox/wa-media.ts); más grande va directo a Blob. */
-const INLINE_MAX = 4 * 1024 * 1024;
 const MAX_FILES = 30;
 let seq = 0;
-
-type Sent = { messages: MessageDto[] };
-
-/**
- * Manda un archivo: chico por el pedido (con avance), grande por Blob y después la URL. Siempre por la cola del chat
- * y con su clientId (el mismo si se vuelve a mandar desde la bandeja: un reintento no lo duplica).
- */
-async function sendOne(
-  threadId: string,
-  f: { file: Blob; name: string; caption?: string; mentions?: string[]; kind?: string; duration?: number; replyTo?: string; clientId?: string },
-  onProgress: (p: number) => void,
-): Promise<Sent> {
-  if (f.file.size <= INLINE_MAX) {
-    return inboxQueue(threadId)(() => new Promise<Sent>((resolve, reject) => {
-      const form = new FormData();
-      form.append('file', f.file, f.name);
-      if (f.caption) form.append('caption', f.caption);
-      if (f.caption && f.mentions?.length) form.append('mentions', JSON.stringify(f.mentions));
-      if (f.kind) form.append('kind', f.kind);
-      if (f.duration) form.append('duration', String(f.duration));
-      if (f.replyTo) form.append('replyTo', f.replyTo);
-      if (f.clientId) form.append('clientId', f.clientId);
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', `/api/inbox/threads/${threadId}/media`);
-      xhr.timeout = MEDIA_SEND_TIMEOUT_MS;
-      xhr.ontimeout = () => reject(new Error('network'));
-      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-      xhr.onload = () => {
-        let data: Partial<Sent> & { error?: string } = {};
-        try {
-          data = JSON.parse(xhr.responseText);
-        } catch {
-          // Sin JSON: error genérico.
-        }
-        if (xhr.status >= 200 && xhr.status < 300 && data.messages) resolve(data as Sent);
-        else reject(new Error(data.error || 'send_failed'));
-      };
-      xhr.onerror = () => reject(new Error('network'));
-      xhr.send(form);
-    }));
-  }
-  // Grande: directo al storage, privado (lib/files/direct-upload-client.ts); el servidor de WhatsApp lo baja con una URL firmada que vence.
-  const { directUpload } = await import('@/lib/files/direct-upload-client');
-  let url: string;
-  try {
-    url = (await directUpload(f.file, { purpose: 'inbox-media', name: f.name, onProgress })).url;
-  } catch {
-    throw new Error('file_too_large');
-  }
-  // Por la cola del chat (./pending.ts): un archivo o una nota de voz no se adelanta a un texto que todavía está saliendo.
-  const res = await inboxQueue(threadId)(() =>
-    fetch(`/api/inbox/threads/${threadId}/media`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url, mimetype: f.file.type, filename: f.name, size: f.file.size, caption: f.caption, ...(f.caption && f.mentions?.length ? { mentions: f.mentions } : {}), kind: f.kind, duration: f.duration, replyTo: f.replyTo, clientId: f.clientId }),
-      signal: withTimeout(undefined, MEDIA_SEND_TIMEOUT_MS),
-    }).catch(() => null),
-  );
-  const data = ((await res?.json().catch(() => ({}))) ?? {}) as Partial<Sent> & { error?: string };
-  if (!res?.ok || !data.messages) throw new Error(data.error || 'send_failed');
-  return data as Sent;
-}
 
 /** Un archivo que se mandó desde esta pestaña y todavía no está guardado: saliendo, o no salió (con el archivo, para reintentar). */
 interface OutgoingMedia {
@@ -123,9 +59,13 @@ export function sendInboxMedia(input: {
   preview?: string;
   onError?: (code: string) => void;
 }): string {
-  const clientId = newClientId();
   const type = input.file.type || 'application/octet-stream';
   const media: UnsentMedia = { kind: input.kind ?? mediaKindOf(type), name: input.name, type, size: input.file.size, width: input.width, height: input.height, duration: input.duration };
+  // Sin red: a la cola sin conexión, como un texto (guardado en el navegador; sale solo al volver la red).
+  if (isOffline()) {
+    return queueInboxMedia({ threadId: input.threadId, ...(input.via ? { via: input.via } : {}), file: input.file, caption: input.caption ?? '', ...(input.mentions?.length ? { mentions: input.mentions } : {}), media, replyTo: input.replyTo, preview: input.preview });
+  }
+  const clientId = newClientId();
   const preview = input.preview || (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(input.file) : '');
   if (preview) localPreviews.set(clientId, preview, `inbox:${input.threadId}`, media.kind);
   outbox.set(clientId, {
@@ -172,13 +112,17 @@ function run(clientId: string): void {
 
 /** Vuelve a mandar el archivo de una burbuja que no salió (la misma burbuja, otra vez con el reloj). */
 export function retryInboxMedia(tempId: string): void {
-  run(tempId.slice(TEMP_PREFIX.length));
+  const clientId = tempId.slice(TEMP_PREFIX.length);
+  // Uno de la cola sin conexión (mandado sin red) se reintenta por la cola.
+  if (!outbox.has(clientId) && unsentInbox.get(clientId)) return retryInboxText(tempId);
+  run(clientId);
 }
 
 /** Se descarta un archivo que no salió: su burbuja y su copia local. */
 export function discardInboxMedia(tempId: string): void {
   const clientId = tempId.slice(TEMP_PREFIX.length);
   const job = outbox.get(clientId);
+  if (!job && unsentInbox.get(clientId)) return discardInboxText(tempId);
   if (!job || job.running) return;
   outbox.delete(clientId);
   localPreviews.release(clientId);
@@ -239,11 +183,7 @@ export function useSendTray(threadId: string, onError?: (code: string) => void, 
   const sendAll = useCallback(
     (replyTo?: string) => {
       const list = itemsRef.current;
-      // Sin red los archivos no se encolan (necesitan subirse): quedan en la bandeja y se avisa. Los textos sí.
-      if (list.length && isOffline()) {
-        onError?.('offline_files');
-        return false;
-      }
+      // Sin red cada archivo queda en la cola sin conexión (sendInboxMedia), como los textos.
       list.forEach((it, i) => {
         // En un grupo, "@Ana" del pie sale como "@<teléfono>" con la lista de mencionados (como un texto).
         const out = it.captionOut?.mentions.length ? it.captionOut : null;
