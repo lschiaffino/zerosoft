@@ -380,9 +380,13 @@ test('leads: la vista previa respeta la personalización y los permisos de campo
     await expect(actions.getByTestId('lead-reopen')).toBeVisible();
     await expect(actions.getByTestId('lead-convert')).toHaveCount(0);
     expect(String((await sql('SELECT disqualify_reason FROM crm_leads WHERE name = ?', [name]))[0]?.disqualify_reason)).toBe('No budget');
+    // La tabla de atrás se actualiza sin recargar: la etapa del lead pasa a descalificada y vuelve.
+    const row = page.getByTestId('leads-table').getByRole('row').filter({ has: page.getByTestId('record-name') });
+    await expect(row.locator('.lead-kind-disqualified')).toHaveCount(1);
     await actions.getByTestId('lead-reopen').click();
     await expect(actions.getByTestId('lead-disqualify')).toBeVisible();
     await expect(actions.getByTestId('lead-convert')).toBeVisible();
+    await expect(row.locator('.lead-kind-disqualified')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(preview).toHaveCount(0);
 
