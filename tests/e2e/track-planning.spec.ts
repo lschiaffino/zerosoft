@@ -156,7 +156,7 @@ test('cycle: métricas con burn-up, scope creep y capacidad', async ({ page, req
 test('insights → dashboard: medida, CSV y agregar como widget', async ({ page, request }) => {
   const t = await team(request);
   await ok(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: `Insight ${uid()}`, priority: 'high' } }));
-  const closed = await ok<{ id: string }>(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: `Insight done ${uid()}` } }));
+  const closed = await ok<{ id: string; identifier: string }>(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: `Insight done ${uid()}` } }));
   await ok(request.patch(`/api/track/issues/${closed.id}`, { data: { statusId: t.status('done') } }));
   await page.goto(`/en/app/track/insights?team=${t.id}`, { waitUntil: 'networkidle' });
   await expect(page.getByTestId('tp-insight-table')).toBeVisible();
@@ -170,7 +170,7 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   // Scatter: un punto por issue terminado; el punto abre el issue.
   await expect(page.getByTestId('tp-scatter-dot')).toHaveCount(1);
   await page.getByTestId('tp-scatter-dot').click();
-  await expect(page).toHaveURL(new RegExp(`/app/track/issues/${closed.id}`));
+  await expect(page).toHaveURL(new RegExp(`/app/track/issue/${closed.identifier}(/|$)`));
   await page.goBack({ waitUntil: 'networkidle' });
   await expect(page).toHaveURL(/measure=lead_time/);
   await page.getByTestId('tp-measure').selectOption('count');

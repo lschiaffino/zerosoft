@@ -16,6 +16,7 @@ import {
 import { api, copyText, downloadFile, LoadingRows, Modal } from './shared';
 import { BarChart, LineChart, ScatterChart, SERIES } from './charts';
 import { formatDate } from '@/lib/utils';
+import { issueHref } from '../trackCommands';
 
 const TIME = new Set(['cycle_time', 'lead_time', 'issue_age', 'time_in_status', 'triage_time']);
 
@@ -238,6 +239,11 @@ export default function Insights() {
 
   const isTime = TIME.has(query.measure);
   const bucket = result?.buckets.find((b) => b.key === selected) ?? null;
+  // URL del issue como Linear (/app/track/issue/WEB-12/titulo), sin pasar por la redirección del UUID.
+  const scatterHref = (id: string) => {
+    const p = result?.points?.find((x) => x.id === id);
+    return p ? issueHref(p) : `/app/track/issues/${id}`;
+  };
 
   return (
     <div className="tp-insights" data-testid="tp-insights">
@@ -416,8 +422,8 @@ export default function Insights() {
                 label={t('insights.scatterLabel', { measure: t(`insights.measures.${result.measure}`) })}
                 medianLabel={t('insights.scatterMedian', { days: result.total })}
                 formatDate={(iso) => formatDate(iso, locale)}
-                hrefOf={(id) => `/${locale}/app/track/issues/${id}`}
-                onOpen={(id) => router.push(`/app/track/issues/${id}`)}
+                hrefOf={(id) => `/${locale}${scatterHref(id)}`}
+                onOpen={(id) => router.push(scatterHref(id))}
               />
               {result.issueCount > result.points.length && <p className="ui-help">{t('insights.scatterCapped', { count: result.points.length })}</p>}
             </section>
