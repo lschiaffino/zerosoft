@@ -113,17 +113,19 @@ import * as r110 from "@/app/api/v1/track/projects/route";
 import * as r111 from "@/lib/routes/v1/track/projects/[id]/route";
 import * as r112 from "@/lib/routes/v1/track/projects/[id]/cycles/route";
 import * as r113 from "@/lib/routes/v1/track/projects/[id]/statuses/route";
-import * as r114 from "@/app/api/v1/track/requests/route";
-import * as r115 from "@/app/api/v1/track/teams/route";
-import * as r116 from "@/lib/routes/v1/track/teams/[id]/route";
-import * as r117 from "@/lib/routes/v1/track/teams/[id]/cycles/route";
-import * as r118 from "@/lib/routes/v1/track/teams/[id]/statuses/route";
-import * as r119 from "@/app/api/v1/track/users/route";
-import * as r120 from "@/app/api/v1/voice/dictate/route";
-import * as r121 from "@/app/api/v1/voice/dictionary/route";
-import * as r122 from "@/app/api/v1/voice/sessions/route";
-import * as r123 from "@/lib/routes/v1/voice/sessions/[id]/route";
-import * as r124 from "@/app/api/v1/voice/sessions/[id]/chunks/route";
+import * as r114 from "@/app/api/v1/track/releases/route";
+import * as r115 from "@/app/api/v1/track/releases/sync/route";
+import * as r116 from "@/app/api/v1/track/requests/route";
+import * as r117 from "@/app/api/v1/track/teams/route";
+import * as r118 from "@/lib/routes/v1/track/teams/[id]/route";
+import * as r119 from "@/lib/routes/v1/track/teams/[id]/cycles/route";
+import * as r120 from "@/lib/routes/v1/track/teams/[id]/statuses/route";
+import * as r121 from "@/app/api/v1/track/users/route";
+import * as r122 from "@/app/api/v1/voice/dictate/route";
+import * as r123 from "@/app/api/v1/voice/dictionary/route";
+import * as r124 from "@/app/api/v1/voice/sessions/route";
+import * as r125 from "@/lib/routes/v1/voice/sessions/[id]/route";
+import * as r126 from "@/app/api/v1/voice/sessions/[id]/chunks/route";
 
 export const routes: Record<string, unknown> = {
   "/api/v1/agents/[id]/messages": r0,
@@ -240,15 +242,17 @@ export const routes: Record<string, unknown> = {
   "/api/v1/track/projects/[id]": r111,
   "/api/v1/track/projects/[id]/cycles": r112,
   "/api/v1/track/projects/[id]/statuses": r113,
-  "/api/v1/track/requests": r114,
-  "/api/v1/track/teams": r115,
-  "/api/v1/track/teams/[id]": r116,
-  "/api/v1/track/teams/[id]/cycles": r117,
-  "/api/v1/track/teams/[id]/statuses": r118,
-  "/api/v1/track/users": r119,
-  "/api/v1/voice/dictate": r120,
-  "/api/v1/voice/dictionary": r121,
-  "/api/v1/voice/sessions": r122,
-  "/api/v1/voice/sessions/[id]": r123,
-  "/api/v1/voice/sessions/[id]/chunks": r124,
+  "/api/v1/track/releases": r114,
+  "/api/v1/track/releases/sync": r115,
+  "/api/v1/track/requests": r116,
+  "/api/v1/track/teams": r117,
+  "/api/v1/track/teams/[id]": r118,
+  "/api/v1/track/teams/[id]/cycles": r119,
+  "/api/v1/track/teams/[id]/statuses": r120,
+  "/api/v1/track/users": r121,
+  "/api/v1/voice/dictate": r122,
+  "/api/v1/voice/dictionary": r123,
+  "/api/v1/voice/sessions": r124,
+  "/api/v1/voice/sessions/[id]": r125,
+  "/api/v1/voice/sessions/[id]/chunks": r126,
 };
