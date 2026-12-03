@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto';
 import http from 'http';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { settle } from './responsive-audit';
 
 /**
  * Track T4: API v1 + webhooks con log, MCP, Slack (fake), Sentry (fake),
@@ -9,6 +10,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
 async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -109,8 +112,22 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
     await expect(page.getByTestId('track-mcp-url')).toContainText('/api/mcp/track');
     // El paso de CI para avisar deploys a los releases apunta a la ruta de la API.
     await expect(page.getByTestId('track-api-releases-ci')).toContainText('/api/v1/track/releases/sync');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await noHorizontalScroll(page);
+    // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral, con capturas del paso.
+    for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const look of LOOKS) {
+          await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+          await settle(page);
+          await noHorizontalScroll(page);
+          await page.getByTestId('track-api-releases-ci').scrollIntoViewIfNeeded();
+          if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-api-releases-ci-${size.width}-${look}-${scheme}.png` });
+        }
+      }
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.request.delete(`/api/webhooks/${hook.id}`);
   } finally {
     rx.close();
