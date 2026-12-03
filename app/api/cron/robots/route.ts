@@ -12,7 +12,8 @@ export const maxDuration = 300;
  * tick horario para que los schedules no esperen una hora ni compitan con la
  * cola de Flow por el tiempo del tick. Misma autorización que /api/cron/tick
  * (CRON_SECRET como Bearer). Al final borra las corridas viejas según la
- * retención de cada robot (pruneRobotRuns).
+ * retención de cada robot (pruneRobotRuns) y reintenta los emails de pausa
+ * que no salieron (retryPauseAlerts).
  */
 export async function GET(req: NextRequest) {
   const start = Date.now();
@@ -21,5 +22,7 @@ export async function GET(req: NextRequest) {
   if (denied) return denied;
   const robots = await runDueRobots(new Date(), 100, Math.max(0, 270_000 - (Date.now() - start)));
   const pruned = await pruneRobotRuns().catch(() => 0);
-  return NextResponse.json({ robots, pruned });
+  // Los emails de pausa que no salieron y se pueden reintentar (lib/robots-alerts.ts).
+  const alerts = await import('@/lib/robots-alerts').then((m) => m.retryPauseAlerts()).catch(() => 0);
+  return NextResponse.json({ robots, pruned, alerts });
 }

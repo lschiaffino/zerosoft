@@ -403,6 +403,8 @@ export interface CrmCustomFieldRow {
 
 export const CRM_CUSTOM_FIELD_TYPES = [
   'text', 'number', 'date', 'select', 'boolean', 'multiselect', 'url', 'phone', 'currency', 'user',
+  // C8: texto de varias líneas y fecha con hora (un instante, ISO en UTC).
+  'textarea', 'datetime',
 ] as const;
 export type CrmCustomFieldType = (typeof CRM_CUSTOM_FIELD_TYPES)[number];
 
@@ -949,6 +951,8 @@ export interface TeamInviteRow {
   kind?: 'invite' | 'request' | string;
   requested_by?: string | null;
   any_email?: number;
+  /** 1 = la hizo un member por una capacidad (`<app>.invite`): se revalida al aceptarla. */
+  delegated?: number | null;
 }
 
 // ---------- Docs ----------

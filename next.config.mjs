@@ -47,6 +47,23 @@ if (existsSync(new URL('./scripts/sandbox/build-mermaid-to-excalidraw.mjs', impo
 
 const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
+/**
+ * Caminos (sin la barra inicial) a los que no se les pone el frame-ancestors de las páginas públicas: la API, los
+ * archivos de Next y de los iframes con sandbox, los que ya mandan su propia política desde la ruta (los archivos
+ * subidos y la página de un link corto: un header de acá pisaría el suyo), y lo que se embebe en cualquier sitio por
+ * diseño (con o sin idioma).
+ */
+const FRAME_FREE = [
+  'api/',
+  '_next/',
+  'sandbox/',
+  'vendor/',
+  'uploads/',
+  'r/',
+  '(?:(?:en|es|pt)/)?(?:f|book|stats)(?:/|$)',
+  '(?:(?:en|es|pt)/)?v/[^/]+/embed(?:/|$)',
+];
+
 // El host de nuestro Blob no es secreto (está en cada URL pública) y el Markdown lo necesita en el navegador.
 const blobStore = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(process.env.BLOB_READ_WRITE_TOKEN ?? '');
 
@@ -178,6 +195,15 @@ const nextConfig = {
             value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), browsing-topics=()',
           },
         ],
+      },
+      // Páginas públicas (centro de ayuda, Docs y pizarras compartidas, firmas, facturas, el sitio…): solo dentro de
+      // nuestras propias páginas (un documento que muestra una pizarra, la ayuda con sus embeds), nunca enmarcadas
+      // por otro sitio (clickjacking). Afuera de esta regla: la API, los archivos de Next, los iframes con sandbox y
+      // lo que se embebe en cualquier sitio por diseño, que sigue sin restricción: formularios (Forms y CRM, /f),
+      // reservas (/book), tableros compartidos de Analytics y BI (/stats) y videos de Rec (/v/<share>/embed).
+      {
+        source: `/:path((?!${FRAME_FREE.join('|')}).*)`,
+        headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }],
       },
       // La app y el login no se enmarcan desde otros sitios (clickjacking). Lo que sí se embebe
       // (formularios, Pulse, Rec, widgets) vive fuera de /app.

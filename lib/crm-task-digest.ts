@@ -3,7 +3,9 @@
  * digest" de HubSpot: quien lo activa recibe a la mañana (desde las 8 de su
  * zona horaria) la lista de sus tareas abiertas vencidas y de hoy. Lo corre
  * el cron de cada hora; last_sent_on (la fecha local) reclama el envío del
- * día, así dos corridas no mandan dos emails. Server-only.
+ * día, así dos corridas no mandan dos emails. Si el email no sale y se puede
+ * reintentar, last_sent_on vuelve atrás y lo intenta la próxima corrida del
+ * mismo día (con la misma idempotencyKey si no cambió). Server-only.
  *
  * Solo entran tareas que la persona ve hoy (sus registros, con la
  * visibilidad del workspace) y las de un chat de Lines que no ve van con el
@@ -14,7 +16,8 @@ import { getDb, type Db } from './db';
 import { ownerScopeFor } from './crm-visibility';
 import { taskFilterWhere } from './crm-tasks-index';
 import { dayRangeUtc, isValidTimeZone, tzOffsetMinutes } from './user-tz';
-import { escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { emailContentKey, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure } from './email-retry';
 
 type MailLocale = 'en' | 'es' | 'pt';
 
@@ -168,9 +171,7 @@ export async function runTaskDigests(opts: { now?: Date; limit?: number; budgetM
     const listed = tasks.slice(0, MAX_LISTED).map(line);
     const rest = tasks.length - listed.length;
     const url = `${baseUrl()}/${mailLocale(p.locale)}/app/crm/tasks?sv=today`;
-    sent++;
-    await sendEmail({
-      to: p.email,
+    const mail = {
       subject: fill(L.subject, { count: String(tasks.length) }),
       text: [L.intro, '', ...listed.map((l) => `- ${l.text}`), ...(rest > 0 ? ['', fill(L.more, { count: String(rest) })] : []), '', `${L.open}: ${url}`, '', L.off].join('\n'),
       html: renderBrandedHtml({
@@ -183,7 +184,26 @@ export async function runTaskDigests(opts: { now?: Date; limit?: number; budgetM
           `<span style="color:#666">${escapeHtml(L.off)}</span>`,
         ],
       }),
-    }).catch(() => null);
+    };
+    const res = await sendEmail({
+      to: p.email,
+      ...mail,
+      // El mismo resumen reintentado (tras un corte por tiempo) no sale dos veces.
+      idempotencyKey: emailContentKey('crm-task-digest', [p.user_id, p.person_id, day], { to: p.email, ...mail }),
+    }).catch(() => EMAIL_THREW);
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    // Si se puede reintentar, el día vuelve atrás (si nadie lo cambió) y la próxima corrida de hoy lo intenta de nuevo.
+    if (res.retryable) {
+      await db
+        .prepare('UPDATE crm_task_digests SET last_sent_on = ? WHERE user_id = ? AND person_id = ? AND last_sent_on = ?')
+        .run(p.last_sent_on, p.user_id, p.person_id, day);
+    } else {
+      logEmailGivenUp('crm-task-digest', res);
+    }
+    if (await pauseAfterEmailFailure(res)) break;
   }
   return sent;
 }

@@ -202,6 +202,33 @@ describe('tours: registro y rutas', () => {
     expect(ids(stepsFor(TOURS.agents, { audience: null, admin: true, touch: true }))).toEqual(steps);
   });
 
+  it('el tour del CRM arranca en el resumen o en una lista, sigue en Deals y termina en la vista previa', () => {
+    expect(tourForPath('/app/crm')?.key).toBe('crm');
+    expect(tourForPath('/es/app/crm/deals/deal_abc123')?.key).toBe('crm');
+    expect(tourForPath('/app/crmx')).toBeNull();
+    expect(atTourStart(TOURS.crm, '/pt/app/crm')).toBe(true);
+    for (const list of ['contacts', 'companies', 'deals']) expect(atTourStart(TOURS.crm, `/app/crm/${list}`)).toBe(true);
+    expect(atTourStart(TOURS.crm, '/app/crm/contacts/c_abc123')).toBe(false);
+    expect(atTourStart(TOURS.crm, '/app/crm/settings')).toBe(false);
+    expect(atTourStart(TOURS.crm, '/app/crm/leads')).toBe(false);
+    const steps = ids([...TOURS.crm.steps]);
+    expect(steps).toEqual(['intro', 'records', 'views', 'viewsTeam', 'filters', 'dashboards', 'settings', 'deals', 'board', 'openRecord', 'preview', 'done']);
+    // Abrir un registro y Deals (clics en el lateral) llevan a la lista y al tablero; la vista previa va al final, que tapa el lateral.
+    for (const id of ['records', 'deals', 'openRecord']) expect(TOURS.crm.steps.find((s) => s.id === id)).toMatchObject({ advanceOn: 'click' });
+    expect(steps.indexOf('openRecord')).toBeGreaterThan(steps.indexOf('settings'));
+    // En el teléfono el nombre de un contacto abre la ficha: los pasos señalan lo que hay ahí.
+    expect(TOURS.crm.steps.find((s) => s.id === 'openRecord')?.targets).toEqual(['crm-deal-card', 'crm-record-name']);
+    expect(TOURS.crm.steps.find((s) => s.id === 'preview')?.targets).toEqual(['crm-preview', 'crm-record-about', 'crm-record-props-tab']);
+    const team = ids(stepsFor(TOURS.crm, { audience: 'team', admin: true }));
+    const solo = ids(stepsFor(TOURS.crm, { audience: 'solo', admin: true }));
+    expect(team).toContain('viewsTeam');
+    expect(team).not.toContain('views');
+    expect(solo).toContain('views');
+    expect(solo).not.toContain('viewsTeam');
+    expect(ids(stepsFor(TOURS.crm, { audience: 'team', admin: false }))).not.toContain('settings');
+    expect(ids(stepsFor(TOURS.crm, { audience: null, admin: true, touch: true }))).toEqual(solo);
+  });
+
   it('el tour de Talk arranca en /app/talk o en el canal al que pasa solo, no en ajustes ni analíticas', () => {
     expect(tourForPath('/app/talk')?.key).toBe('talk');
     expect(tourForPath('/es/app/talk/abc123')?.key).toBe('talk');
@@ -423,8 +450,8 @@ describe('tours: textos y anclajes', () => {
     for (const key of TOUR_KEYS) {
       for (const step of TOURS[key].steps) {
         for (const target of step.targets ?? []) {
-          // data-tour="x", data-tour={cond ? 'x' : …}, tour="x" (MenuSelect) o tour: 'x' (ítems del lateral).
-          const re = new RegExp(`(?:data-tour=\\{?[^}\\n]*|tour=|tour: )["']${target}["']`);
+          // data-tour="x", data-tour={cond ? 'x' : …}, tour="x" (MenuSelect), tour={cond ? 'x' : …} o tour: 'x' (ítems del lateral).
+          const re = new RegExp(`(?:data-tour=\\{?[^}\\n]*|tour=\\{?[^}\\n]*|tour: )["']${target}["']`);
           expect(re.test(source), target).toBe(true);
         }
       }

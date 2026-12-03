@@ -182,6 +182,7 @@ export default function ContactsTable({
     switch (id) {
       case 'name':
         return <RecordNameCell href={`/app/crm/contacts/${row.id}`} name={row.name} onPreview={() => setPreviewId(row.id)}
+            tour={row.id === rows[0]?.id ? 'crm-record-name' : undefined}
             expand={<ExpandToggle id={row.id} name={row.name} expanded={expansion.open.has(row.id)} onToggle={() => expansion.toggle(row.id)} />}
           />;
       case 'email':

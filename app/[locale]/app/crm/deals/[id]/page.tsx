@@ -1,4 +1,5 @@
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
 import { notFound } from 'next/navigation';
@@ -16,6 +17,7 @@ import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import DangerDelete from '@/components/crm/DangerDelete';
 import CloneDeal from '@/components/crm/CloneDeal';
+import MergeDeal from '@/components/crm/MergeDeal';
 import { buildDealCloneBody } from '@/lib/crm-deal-clone';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import {
@@ -276,6 +278,16 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
                 },
               ]
             : []),
+          ...(user.role !== 'guest'
+            ? [
+                {
+                  key: 'merge',
+                  label: t('record.more.mergeDeal'),
+                  title: t('deals.detail.mergeTitle'),
+                  content: <MergeDeal dealId={deal.id} name={deal.name} />,
+                },
+              ]
+            : []),
           {
             key: 'delete',
             label: t('record.more.deleteDeal'),
@@ -392,6 +404,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     no: t('common.no'),
     locale,
     owners: ownerOptions,
+    timeZone: await getUserTimeZone(),
   });
   const fields: PropField[] = [
     { key: 'name', label: t('deals.form.name'), type: 'text', value: deal.name },
@@ -463,7 +476,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const about = (
     <>
       {sections.map((s) => (
-        <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title}>
+        <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/deals/${deal.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}

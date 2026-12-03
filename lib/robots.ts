@@ -1496,7 +1496,7 @@ async function executeClaimedRun(
   }
   if (change?.diff.changed && settings.changeEmail?.enabled) {
     const { sendChangeEmail } = await import('./robots-alerts');
-    exports.email = { sent: await sendChangeEmail(row, change.diff.changes, settings.changeEmail.to ?? []) };
+    exports.email = { sent: await sendChangeEmail(row, change.diff.changes, settings.changeEmail.to ?? [], { runId: id }) };
   }
   if (status === 'success' && settings.destinations?.some((d) => d.enabled !== false)) {
     const { runDestinations } = await import('./robots-destinations');

@@ -40,7 +40,7 @@
     "resizeDetails": "Redimensionar o painel de detalhes",
     "resizeHint": "Arraste para mudar a largura. Clique duas vezes para voltar ao original.",
     "search": "Buscar conversas e mensagens",
-    "searchPlaceholder": "Buscar conversas e mensagens  /",
+    "searchPlaceholder": "Buscar (/)",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Conversas e grupos",
@@ -699,6 +699,7 @@
       "member": "Já faz parte da equipe",
       "invalid": "Email inválido",
       "limited": "Limite de convites atingido",
+      "pending": "Não foi possível convidar este email. Peça a um admin.",
       "link": "Link pronto. Vale uma vez e vence em 14 dias."
     }
   },
@@ -2244,6 +2245,7 @@
       "noName": "Sem nome",
       "crmOffInbox": "O app CRM está desligado para você.",
       "crmSamePhone": "Contatos do seu CRM com este telefone",
+      "crmSameEmail": "Contatos do seu CRM com este endereço de e-mail",
       "crmLink": "Vincular",
       "crmInboxHelp": "Só você vê este vínculo: seu Inbox é seu. Os negócios do contato e da empresa vinculados aparecem abaixo.",
       "crmTitle": "CRM",

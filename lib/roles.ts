@@ -16,6 +16,8 @@ export interface Actor {
   apps?: unknown;
   /** Capacidades que le dieron (lib/capabilities.ts); solo cuentan para members. */
   caps?: unknown;
+  /** Apps que le cortan la plataforma o Apps del workspace (la sesión lo trae): sus capacidades ahí no valen. */
+  blockedApps?: readonly string[] | null;
 }
 
 export type Action =
@@ -85,7 +87,7 @@ export function assignableRoles(actor: Role | string | null | undefined): Array<
 export function can(actor: Actor, action: Action | Capability, ctx: ActionContext = {}): boolean {
   // Sin rol no hay permisos: nunca se asume owner.
   const role = normalizeRole(actor.role ?? 'guest');
-  if (isCapability(action)) return hasCapability({ role, apps: actor.apps, caps: actor.caps }, action);
+  if (isCapability(action)) return hasCapability({ role, apps: actor.apps, caps: actor.caps, blockedApps: actor.blockedApps }, action);
   const admin = roleAtLeast(role, 'admin');
   switch (action) {
     case 'members.view':

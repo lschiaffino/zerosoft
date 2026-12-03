@@ -23,7 +23,10 @@ const KINDS: SharedKind[] = ['media', 'docs', 'links', 'starred'];
  * ?part=info&message=<id> (la Info de un mensaje propio: quién lo recibió y lo leyó) o
  * ?part=notes (las notas propias del chat, para su pestaña: sin armar la conversación) o
  * ?part=crm (el contacto, la empresa y los negocios del CRM de zerosoft vinculados, con la visibilidad del CRM) o
- * ?part=ai (si hay IA para la pestaña AI del panel; no llama a ningún modelo).
+ * ?part=ai (si hay IA para la pestaña AI del panel; no llama a ningún modelo) o
+ * ?part=sender (un hilo de correo: la persona, perfiles y teléfonos de su firma y los otros hilos con ella) o
+ * ?part=senderCompany (su empresa, del sitio de su dominio; lib/inbox/email-person.ts). Las notas y el CRM valen
+ * también para un hilo de correo.
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
@@ -40,6 +43,18 @@ export async function GET(req: Request, ctx: Ctx) {
     if (sp.get('part') === 'notes') {
       const { getThreadRow } = await import('@/lib/inbox/core');
       return iJson({ notes: (await getThreadRow(owner, id)).notes ?? '' });
+    }
+    // La persona de un hilo de correo (el panel de la persona, como el de Superhuman).
+    if (sp.get('part') === 'sender') {
+      const { emailPerson } = await import('@/lib/inbox/email-person');
+      return iJson({ person: await emailPerson(owner, id) });
+    }
+    // Su empresa: lo que publica el sitio de su dominio (aparte, porque baja una página).
+    if (sp.get('part') === 'senderCompany') {
+      const limited = await limitByIp(req, 'inbox-sender-company', 60, 60).catch(() => null);
+      if (limited) return limited;
+      const { emailCompany } = await import('@/lib/inbox/email-person');
+      return iJson({ company: await emailCompany(owner, id) });
     }
     // La pestaña AI: si hay IA (el chat tiene que ser de la persona igual).
     if (sp.get('part') === 'ai') {

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { getUserTimeZone } from '@/lib/user-tz';
 import CrmTrackRequests from '@/components/track/triage/CrmTrackRequests';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedLeads from '@/components/crm/RelatedLeads';
@@ -298,6 +299,7 @@ export default async function ContactDetailPage(props: {
     no: t('common.no'),
     locale,
     owners: ownerOptions,
+    timeZone: await getUserTimeZone(),
   });
   const fields: PropField[] = [
     { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: contact.first_name },
@@ -407,7 +409,7 @@ export default async function ContactDetailPage(props: {
   const about = (
     <>
       {sections.map((s) => (
-        <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title}>
+        <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/contacts/${contact.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}

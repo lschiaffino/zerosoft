@@ -149,3 +149,46 @@ test('el campo con formato en los cinco aspectos: claro a 1280 y oscuro a 390', 
     await owner.ctx.close();
   }
 });
+
+for (const width of [1280, 390]) {
+  test(`formato en "Mensaje nuevo" y ⌘Z lo deshace (${width})`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    test.slow(process.env.E2E_DEV === '1');
+    const { ctx, page } = await person(browser, width);
+    const errors = watchErrors(page);
+    await connectGmail(page);
+
+    // En el campo de respuesta: negrita con el botón y ⌘Z vuelve a lo de antes.
+    const field = await openMartin(page);
+    await field.fill('Voy seguro');
+    await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(4, 10));
+    await page.getByRole('group', { name: 'Formatting' }).getByRole('button', { name: 'Bold' }).click();
+    await expect(field).toHaveValue('Voy **seguro**');
+    await field.press('ControlOrMeta+z');
+    await expect(field).toHaveValue('Voy seguro');
+
+    // "Mensaje nuevo": los mismos botones (con lugar para el dedo), ⌘I y ⌘Z.
+    await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+    await page.keyboard.press('c');
+    const dialog = page.getByRole('dialog', { name: 'New message' });
+    await expect(dialog).toBeVisible();
+    const group = dialog.getByRole('group', { name: 'Formatting' });
+    for (const name of ['Bold', 'Italic', 'Link', 'List']) expect((await group.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+    const body = dialog.getByLabel('Message', { exact: true });
+    await body.fill('uno\ndos');
+    await body.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 7));
+    await group.getByRole('button', { name: 'List' }).click();
+    await expect(body).toHaveValue('- uno\n- dos');
+    await body.press('ControlOrMeta+z');
+    await expect(body).toHaveValue('uno\ndos');
+    await body.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 3));
+    await body.press('ControlOrMeta+i');
+    await expect(body).toHaveValue('*uno*\ndos');
+    await noSideScroll(page);
+    await shot(dialog, `new-message-format-${width}`);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expect(errors, errors.join('\n')).toEqual([]);
+    await ctx.close();
+  });
+}

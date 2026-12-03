@@ -40,7 +40,7 @@
     "resizeDetails": "Cambiar el ancho del panel de detalles",
     "resizeHint": "Arrastrá para cambiar el ancho. Doble clic para volver al original.",
     "search": "Buscar chats y mensajes",
-    "searchPlaceholder": "Buscar chats y mensajes  /",
+    "searchPlaceholder": "Buscar (/)",
     "filters": "Filtros",
     "kind": "Tipo",
     "kindAll": "Chats y grupos",
@@ -699,6 +699,7 @@
       "member": "Ya es parte del equipo",
       "invalid": "Email no válido",
       "limited": "Límite de invitaciones alcanzado",
+      "pending": "No se pudo invitar a este email. Pedile a un admin.",
       "link": "Link listo. Sirve una vez y vence en 14 días."
     }
   },
@@ -2244,6 +2245,7 @@
       "noName": "Sin nombre",
       "crmOffInbox": "La app CRM está apagada para vos.",
       "crmSamePhone": "Contactos de tu CRM con este teléfono",
+      "crmSameEmail": "Contactos de tu CRM con esta dirección de correo",
       "crmLink": "Vincular",
       "crmInboxHelp": "Este vínculo lo ves solo vos: tu Inbox es tuyo. Abajo aparecen los negocios del contacto y la empresa vinculados.",
       "crmTitle": "CRM",

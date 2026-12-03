@@ -40,7 +40,7 @@
     "resizeDetails": "Resize details panel",
     "resizeHint": "Drag to resize. Double-click to reset.",
     "search": "Search chats and messages",
-    "searchPlaceholder": "Search chats and messages  /",
+    "searchPlaceholder": "Search (/)",
     "filters": "Filters",
     "kind": "Type",
     "kindAll": "Chats and groups",
@@ -699,6 +699,7 @@
       "member": "Already part of the team",
       "invalid": "Invalid email",
       "limited": "Invitation limit reached",
+      "pending": "Couldn't invite this email. Ask an admin.",
       "link": "Link ready. Works once and expires in 14 days."
     }
   },
@@ -2244,6 +2245,7 @@
       "noName": "No name",
       "crmOffInbox": "The CRM app is off for you.",
       "crmSamePhone": "Contacts in your CRM with this phone number",
+      "crmSameEmail": "Contacts in your CRM with this email address",
       "crmLink": "Link",
       "crmInboxHelp": "Only you see this link: your Inbox is yours. Deals of the linked contact and company show below.",
       "crmTitle": "CRM",

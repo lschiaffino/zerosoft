@@ -6,11 +6,13 @@
  * Cada fila se reclama con un compare-and-set de sent_at (y el remind_at
  * leído): dos crons a la vez no avisan dos veces, y si la persona movió el
  * recordatorio mientras tanto, el claim viejo no lo pisa. Las notas en la
- * papelera no avisan.
+ * papelera no avisan. Un email que no salió y se puede reintentar queda en
+ * email_retry y sale en el próximo minuto (solo el email).
  */
 import { personCanUseApp } from './workspace-apps';
 import { getDb } from './db';
-import { escapeHtml, formatWhen, renderBrandedHtml, sendEmail } from './email';
+import { emailContentKey, escapeHtml, formatWhen, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { createNotification } from './notifications';
 import { siteUrl } from './board-urls';
 import { makeSnippet } from './notes-types';
@@ -151,30 +153,49 @@ export function reminderLink(r: Pick<DueReminder, 'note_id' | 'locale'>): string
   return `${siteUrl()}/${reminderLocale(r.locale)}/app/notes?note=${encodeURIComponent(r.note_id)}`;
 }
 
-/** Dispara los recordatorios vencidos. Devuelve cuántos se avisaron. */
+const DUE_COLUMNS = 'r.note_id, r.person_id, r.remind_at, r.timezone, r.locale, n.title, n.body_text, u.email, n.person_id AS note_owner, n.workspace_id';
+const DUE_FROM = 'note_reminders r JOIN notes n ON n.id = r.note_id LEFT JOIN users u ON u.id = r.person_id';
+type DueRow = DueReminder & { note_owner: string; workspace_id: string };
+
+/** El texto de la nota solo le llega a quien hoy es su dueño, sigue en el workspace y tiene Notes (Miembros y Apps). */
+async function mayRemind(r: DueRow): Promise<boolean> {
+  if (r.person_id !== r.note_owner) return false;
+  return !!(await personCanUseApp(r.workspace_id, r.person_id, 'notes'));
+}
+
+/** El email del recordatorio: la clave es de la nota, su hora y lo que dice (un reintento del mismo no se repite). */
+function sendReminderEmail(to: string, r: DueRow): Promise<SendEmailResult> {
+  const mail = buildReminderEmail(r, reminderLink(r));
+  return sendEmail({ to, ...mail, idempotencyKey: emailContentKey('note-reminder', [r.note_id, r.remind_at], { to, ...mail }) }).catch(() => EMAIL_THREW);
+}
+
+/**
+ * Dispara los recordatorios vencidos. Devuelve cuántos se avisaron.
+ *
+ * Si el email no sale y se puede reintentar, queda pendiente en email_retry (lib/email-retry.ts): el próximo minuto
+ * manda solo el email (el aviso en la app ya salió). Con Resend sin contestar, los avisos en la app siguen y los
+ * emails de esta vuelta quedan para el próximo minuto.
+ */
 export async function fireNoteReminders(opts: { limit?: number; now?: Date } = {}): Promise<number> {
   const db = getDb();
-  const now = (opts.now ?? new Date()).toISOString();
+  const at = opts.now ?? new Date();
+  const now = at.toISOString();
+  const limit = Math.min(Math.max(opts.limit ?? 200, 1), 1000);
+  let emailDown = await retryNoteReminderEmails(at, limit);
   const rows = (await db
     .prepare(
-      `SELECT r.note_id, r.person_id, r.remind_at, r.timezone, r.locale, n.title, n.body_text, u.email, n.person_id AS note_owner, n.workspace_id
-       FROM note_reminders r
-       JOIN notes n ON n.id = r.note_id
-       LEFT JOIN users u ON u.id = r.person_id
+      `SELECT ${DUE_COLUMNS} FROM ${DUE_FROM}
        WHERE r.sent_at IS NULL AND r.remind_at <= ? AND n.trashed_at IS NULL
        ORDER BY r.remind_at ASC LIMIT ?`,
     )
-    .all(now, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as Array<DueReminder & { note_owner: string; workspace_id: string }>;
+    .all(now, limit)) as DueRow[];
   let fired = 0;
   for (const r of rows) {
     const claimed = await db
       .prepare('UPDATE note_reminders SET sent_at = ? WHERE note_id = ? AND sent_at IS NULL AND remind_at = ?')
       .run(now, r.note_id, r.remind_at);
     if (!claimed.changes) continue;
-    // El texto de la nota solo le llega a quien hoy es su dueño y sigue en el workspace.
-    if (r.person_id !== r.note_owner) continue;
-    // Notes abierta para la persona (Miembros y Apps del workspace).
-    if (!(await personCanUseApp(r.workspace_id, r.person_id, 'notes'))) continue;
+    if (!(await mayRemind(r))) continue;
     fired++;
     const s = STRINGS[reminderLocale(r.locale)];
     const title = r.title.trim() || s.untitled;
@@ -187,10 +208,48 @@ export async function fireNoteReminders(opts: { limit?: number; now?: Date } = {
       sourceType: 'note',
       sourceId: r.note_id,
     }).catch(() => undefined);
-    if (r.email) {
-      const mail = buildReminderEmail(r, reminderLink(r));
-      await sendEmail({ to: r.email, ...mail }).catch(() => undefined);
+    if (!r.email) continue;
+    const res = emailDown ? null : await sendReminderEmail(r.email, r);
+    if (res?.ok) continue;
+    if (!res || res.retryable) {
+      // Pendiente solo si el recordatorio sigue siendo este (si se movió, el de la hora nueva sale solo).
+      await db
+        .prepare('UPDATE note_reminders SET email_retry = ? WHERE note_id = ? AND sent_at = ? AND remind_at = ?')
+        .run(emailRetryValue(emailRetryAfterFailure({ since: now, for: r.remind_at }, at)), r.note_id, now, r.remind_at);
+    } else {
+      logEmailGivenUp('note-reminder', res);
     }
+    if (res && (await pauseAfterEmailFailure(res))) emailDown = true;
   }
   return fired;
+}
+
+/**
+ * Los emails de recordatorios que quedaron pendientes: solo el email, con los mismos chequeos. Devuelve true si
+ * Resend sigue sin contestar (los nuevos de esta corrida esperan al próximo minuto).
+ */
+async function retryNoteReminderEmails(at: Date, limit: number): Promise<boolean> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(`SELECT ${DUE_COLUMNS}, r.sent_at, r.email_retry, n.trashed_at FROM ${DUE_FROM} WHERE r.email_retry IS NOT NULL AND ${emailRetryDueSql('r.email_retry')} LIMIT ?`)
+    .all(at.toISOString(), limit)) as Array<DueRow & { sent_at: string | null; email_retry: string; trashed_at: string | null }>;
+  for (const r of rows) {
+    const claim = await db.prepare('UPDATE note_reminders SET email_retry = NULL WHERE note_id = ? AND email_retry = ?').run(r.note_id, r.email_retry);
+    if (!claim.changes) continue;
+    const pending = parseEmailRetry(r.email_retry);
+    // Ya no se manda: pasó un día, el recordatorio se movió o la nota está en la papelera.
+    if (!pending || !withinEmailRetry(pending.since, at) || pending.for !== r.remind_at || r.sent_at !== pending.since || r.trashed_at || !r.email) continue;
+    if (!(await mayRemind(r))) continue;
+    const res = await sendReminderEmail(r.email, r);
+    if (res.ok) continue;
+    if (res.retryable) {
+      await db
+        .prepare('UPDATE note_reminders SET email_retry = ? WHERE note_id = ? AND email_retry IS NULL AND remind_at = ? AND sent_at IS NOT NULL')
+        .run(emailRetryValue(emailRetryAfterFailure(pending, at)), r.note_id, r.remind_at);
+    } else {
+      logEmailGivenUp('note-reminder', res);
+    }
+    if (await pauseAfterEmailFailure(res)) return true;
+  }
+  return false;
 }

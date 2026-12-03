@@ -25,8 +25,10 @@ export interface InboxCrmRef {
 export interface InboxCrmDto {
   contact: InboxCrmRef | null;
   company: InboxCrmRef | null;
-  /** 1:1 sin contacto vinculado: contactos del CRM con el mismo teléfono (los que quien mira ve). */
+  /** 1:1 sin contacto vinculado: contactos del CRM con el mismo teléfono, o en un correo con la misma dirección (los que quien mira ve). */
   suggestions: InboxCrmRef[];
+  /** Por qué se sugieren: el teléfono (WhatsApp) o la dirección (correo). */
+  suggestBy?: 'phone' | 'email';
   deals: ChatCrmDeal[];
 }
 
@@ -90,6 +92,20 @@ async function contactsByPhone(user: SessionUser, ws: string, phone: string): Pr
   return rows.map((r) => ({ id: r.id, name: r.name || r.email || '' }));
 }
 
+/** Contactos del CRM con esa dirección de correo, solo los que quien mira ve. */
+async function contactsByEmail(user: SessionUser, ws: string, email: string): Promise<InboxCrmRef[]> {
+  const e = email.trim().toLowerCase();
+  if (!e.includes('@')) return [];
+  const cond = scopeAnd('c', await sessionScope(user));
+  const rows = (await getDb()
+    .prepare(
+      `SELECT c.id, TRIM(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) AS name, c.email FROM crm_contacts c
+       WHERE c.user_id = ? AND LOWER(c.email) = ?${cond.sql} ORDER BY c.created_at ASC LIMIT 3`,
+    )
+    .all(ws, e, ...cond.args)) as Array<{ id: string; name: string; email: string | null }>;
+  return rows.map((r) => ({ id: r.id, name: r.name || r.email || '' }));
+}
+
 /** El CRM del chat para quien mira. null: sin CRM para esta persona (la pestaña lo explica). */
 export async function inboxCrm(user: SessionUser, owner: string, threadId: string): Promise<InboxCrmDto | null> {
   const thread = await getThreadRow(owner, threadId);
@@ -99,9 +115,10 @@ export async function inboxCrm(user: SessionUser, owner: string, threadId: strin
   const link = await linkRow(ws, owner, await sameChat(owner, thread.id));
   const contact = link?.crm_contact_id && (await canSeeRecord(ws, 'crm_contacts', link.crm_contact_id, scope)) ? await contactRef(ws, link.crm_contact_id) : null;
   const company = link?.crm_company_id && (await canSeeRecord(ws, 'crm_companies', link.crm_company_id, scope)) ? await companyRef(ws, link.crm_company_id) : null;
-  const suggestions = contact ? [] : await contactsByPhone(user, ws, threadPhone(thread));
+  const email = thread.channel === 'gmail';
+  const suggestions = contact ? [] : email ? await contactsByEmail(user, ws, thread.handle ?? '') : await contactsByPhone(user, ws, threadPhone(thread));
   const deals = contact || company ? await crmDealsFor(user, ws, { contactId: contact?.id ?? null, companyId: company?.id ?? null }) : [];
-  return { contact, company, suggestions, deals };
+  return { contact, company, suggestions, ...(suggestions.length ? { suggestBy: email ? ('email' as const) : ('phone' as const) } : {}), deals };
 }
 
 /**

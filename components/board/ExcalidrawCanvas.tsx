@@ -25,7 +25,8 @@ import '@excalidraw/excalidraw/index.css';
 import { isAllowedLibraryUrl, type BoardScene } from '@/lib/boards-types';
 import { excalidrawLang } from '@/lib/board-view';
 import { isBoardFileLink } from '@/lib/board-canvas-tools';
-import { sanitizePastedElements } from '@/lib/board-paste';
+import { sanitizeLibraryItems, sanitizePastedElements } from '@/lib/board-paste';
+import { useSanitizedDrops } from './boardDropFilter';
 
 /** Link de una tarjeta de archivo: se baja con su nombre, sin salir de la pizarra. */
 function openLink(element: unknown, event: CustomEvent) {
@@ -360,6 +361,9 @@ function ExcalidrawCanvas({
   useTourAnchors(hostRef);
   useTranslateTtd(ttdTexts);
   useLockGeneratedIframes(hostRef);
+  // Lo que se suelta (un PNG o SVG con escena, un .excalidraw, un .excalidrawlib, formas de una biblioteca) pasa por
+  // el mismo filtro que lo pegado antes de que lo cargue Excalidraw (boardDropFilter.ts).
+  useSanitizedDrops(hostRef);
   // La biblioteca solo en el editor con sesión (la vista pública y el invitado no la tienen).
   const withLibrary = library && !viewMode;
   useHandleLibrary({
@@ -426,6 +430,17 @@ function ExcalidrawCanvas({
   const handlePaste = useCallback((data: { elements?: readonly unknown[] | null }) => {
     if (data.elements?.length) data.elements = sanitizePastedElements(data.elements);
     return true;
+  }, []);
+
+  // La biblioteca de formas (de todo el workspace) solo guarda formas filtradas como lo pegado: si entra algo que no
+  // (del catálogo, de un .excalidrawlib, de una biblioteca vieja), se reemplaza por lo filtrado. El servidor filtra igual.
+  const apiRef = useRef<unknown>(null);
+  apiRef.current = api;
+  const handleLibraryChange = useCallback((items: readonly unknown[]) => {
+    const clean = sanitizeLibraryItems(items);
+    if (clean === items) return;
+    const a = apiRef.current as { updateLibrary?: (opts: { libraryItems: readonly unknown[]; merge: boolean }) => Promise<unknown> } | null;
+    void a?.updateLibrary?.({ libraryItems: clean, merge: false }).catch(() => undefined);
   }, []);
 
   const handleApi = useCallback((instance: unknown) => {
@@ -498,6 +513,7 @@ function ExcalidrawCanvas({
         name={name}
         onLinkOpen={openLink as never}
         onPaste={handlePaste as never}
+        onLibraryChange={handleLibraryChange as never}
         aiEnabled={hasAi}
         UIOptions={uiOptions}
       >

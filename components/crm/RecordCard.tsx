@@ -53,6 +53,8 @@ interface RecordCardProps {
   testId?: string;
   /** Ancla de la tarjeta (`#score`, `#quotes`). */
   anchor?: string;
+  /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
+  tour?: string;
   className?: string;
   children: ReactNode;
 }
@@ -71,6 +73,7 @@ export default function RecordCard({
   aside,
   testId,
   anchor,
+  tour,
   className = '',
   children,
 }: RecordCardProps) {
@@ -121,6 +124,7 @@ export default function RecordCard({
       data-card={id}
       data-testid={testId}
       id={anchor}
+      data-tour={tour}
     >
       <button
         type="button"

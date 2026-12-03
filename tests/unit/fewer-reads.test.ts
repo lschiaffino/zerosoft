@@ -95,6 +95,7 @@ const CRON_JOBS: Array<[string, () => Promise<unknown>]> = [
   ['fireDueTasks', async () => (await import('@/lib/crm')).fireDueTasks()],
   ['purgeDownloadCache', async () => (await import('@/lib/send/viewer')).purgeDownloadCache()],
   ['flushAlertDigests', async () => (await import('@/lib/send/viewer')).flushAlertDigests()],
+  ['retryReadingAlerts', async () => (await import('@/lib/send/viewer')).retryReadingAlerts()],
   ['purgeSendLeftovers', async () => (await import('@/lib/send/core')).purgeSendLeftovers()],
   ['retryDueWebhooks', async () => (await import('@/lib/webhooks')).retryDueWebhooks(100)],
   ['sendOfflineReplyEmails', async () => (await import('@/lib/chat-offline-email')).sendOfflineReplyEmails({ limit: 200 })],
@@ -357,7 +358,9 @@ describe('Lines: trabajos del minuto', () => {
   it('recordatorios de tareas de Lines: parte de las tareas de los chats, no de todas las actividades del CRM', async () => {
     const { fireTaskReminders } = await import('@/lib/groups-tasks');
     const seen = await recording(() => fireTaskReminders());
-    const plan = (await planOf(seen[0].sql, seen[0].args)).join(' | ');
+    // La consulta de las que tocan (antes corre la de los emails pendientes, por su índice parcial).
+    const due = seen.find((q) => /reminded_for IS NULL/.test(q.sql))!;
+    const plan = (await planOf(due.sql, due.args)).join(' | ');
     expect(plan).toMatch(/SCAN t\b/);
     expect(plan).toMatch(/SEARCH a USING INDEX sqlite_autoindex_crm_activities_1 \(id=\?\)/);
   });

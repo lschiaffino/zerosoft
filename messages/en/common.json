@@ -1642,6 +1642,58 @@
         "body": "You can take it again from your account menu."
       }
     },
+    "crm": {
+      "intro": {
+        "title": "Welcome to the CRM",
+        "body": "Contacts, companies and deals, laid out like HubSpot. This tour shows where each part is so you can get started."
+      },
+      "records": {
+        "title": "Contacts, Companies and Deals",
+        "body": "Your records are in the sidebar, next to leads, lists and your custom objects. Open one to continue."
+      },
+      "views": {
+        "title": "Saved views",
+        "body": "Each tab is a view with its filters, columns and sort. Add view saves the list as you see it, and you switch between views like in HubSpot."
+      },
+      "viewsTeam": {
+        "title": "Saved views for the team",
+        "body": "Each tab is a view with its filters, columns and sort. From a tab's menu, Rename and share gives it to the workspace or a team, so everyone works the same list."
+      },
+      "filters": {
+        "title": "Filters",
+        "body": "Quick filters sit above the table. More filters and the advanced filters cover any property, your own ones too."
+      },
+      "dashboards": {
+        "title": "Dashboards",
+        "body": "Reports on your contacts and deals, grouped in dashboards."
+      },
+      "settings": {
+        "title": "Properties and HubSpot",
+        "body": "In CRM settings, Data has your properties and how the preview looks. Import and export brings your HubSpot data in, and Integrations keeps HubSpot in sync while your team moves over."
+      },
+      "deals": {
+        "title": "Deals",
+        "body": "Open Deals to see your pipeline as a board."
+      },
+      "board": {
+        "title": "The deals board",
+        "body": "Each column is a stage with its total. Drag a card to move the deal to another stage."
+      },
+      "openRecord": {
+        "title": "Open a record",
+        "body": "Click a deal to open its preview on the side, without leaving the list.",
+        "bodyTouch": "Tap a name to open the record."
+      },
+      "preview": {
+        "title": "Edit from the preview",
+        "body": "Click a property to change it right here. Open record shows the full timeline and associations.",
+        "bodyTouch": "Properties has the record's fields. Tap one to change it right here."
+      },
+      "done": {
+        "title": "That's the tour",
+        "body": "You can take it again from your account menu."
+      }
+    },
     "social": {
       "intro": {
         "title": "Welcome to Social",

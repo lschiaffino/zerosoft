@@ -5,7 +5,8 @@
  */
 import { z } from 'zod';
 import { getDb } from '../db';
-import { sendEmail, appSender } from '../email';
+import { appSender, emailContentKey, sendEmail, type SendEmailResult } from '../email';
+import { EMAIL_THREW, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry } from '../email-retry';
 import { HiringError, OVERALL, RATING_MAX, RATING_MIN, type HiringActor } from './types';
 import { appBase, listStages, newId, nowIso, stageDto } from './core';
 import { addEvent, notifyTeam, personHasHiring } from './events';
@@ -117,14 +118,16 @@ const REMINDER_AFTER_MS = 24 * 3_600_000;
  * Recordatorio de feedback: a quien tiene un scorecard pendiente hace más de
  * 24 h (o desde que terminó la entrevista agendada), una vez. Se reclama cada
  * fila con compare-and-set en reminded_at. El aviso no lleva datos del
- * candidato fuera de la app: el email dice cuántos faltan y linkea.
+ * candidato fuera de la app: el email dice cuántos faltan y linkea. Si el
+ * email no sale y se puede reintentar, queda en email_retry y el próximo tick
+ * manda solo el email.
  */
 export async function sendFeedbackReminders(now = new Date(), limit = 100): Promise<{ reminded: number }> {
   const db = getDb();
   const cutoff = new Date(now.getTime() - REMINDER_AFTER_MS).toISOString();
   const rows = (await db
     .prepare(
-      `SELECT e.application_id, e.user_id, e.stage_id, a.workspace_id, a.candidate_id, c.name AS candidate_name, j.title AS job_title, u.email
+      `SELECT e.application_id, e.user_id, e.stage_id, e.requested_at, a.workspace_id, a.candidate_id, c.name AS candidate_name, j.title AS job_title, u.email
        FROM hiring_evaluators e JOIN hiring_applications a ON a.id = e.application_id JOIN hiring_candidates c ON c.id = a.candidate_id
        JOIN hiring_jobs j ON j.id = a.job_id JOIN users u ON u.id = e.user_id
        WHERE e.reminded_at IS NULL AND a.status = 'active' AND e.requested_at < ?
@@ -133,21 +136,77 @@ export async function sendFeedbackReminders(now = new Date(), limit = 100): Prom
        LIMIT ?`,
     )
     .all(cutoff, now.toISOString(), limit)) as Array<Record<string, string>>;
+  const nowIsoStr = now.toISOString();
+  let emailDown = await retryFeedbackReminderEmails(now, limit);
   let reminded = 0;
   for (const r of rows) {
-    const claim = await db.prepare('UPDATE hiring_evaluators SET reminded_at = ? WHERE application_id = ? AND user_id = ? AND reminded_at IS NULL').run(now.toISOString(), r.application_id, r.user_id);
+    const claim = await db.prepare('UPDATE hiring_evaluators SET reminded_at = ? WHERE application_id = ? AND user_id = ? AND reminded_at IS NULL').run(nowIsoStr, r.application_id, r.user_id);
     if (!claim.changes) continue;
     // Quien se fue del workspace o ya no tiene Hiring no recibe ni el aviso ni el email (queda reclamado: no se reintenta).
     if (!(await personHasHiring(r.workspace_id, r.user_id))) continue;
     const href = `/app/hiring/candidates/${r.candidate_id}?app=${r.application_id}`;
     await notifyTeam(r.workspace_id, [r.user_id], { title: `${r.candidate_name} · ${r.job_title}`, body: 'scorecard', href, sourceId: r.application_id });
-    await sendEmail({
-      to: r.email,
-      from: appSender(),
-      subject: 'A scorecard is waiting for your feedback',
-      text: `You have a scorecard to submit in Hiring.\n\nOpen it: ${appBase()}/en${href}`,
-    }).catch(() => null);
     reminded++;
+    const res = emailDown ? null : await sendFeedbackReminderEmail(r.email, r);
+    if (res?.ok) continue;
+    if (!res || res.retryable) {
+      // Pendiente: el próximo tick manda solo el email (el aviso en la app ya salió).
+      await db
+        .prepare('UPDATE hiring_evaluators SET email_retry = ? WHERE application_id = ? AND user_id = ? AND reminded_at = ?')
+        .run(emailRetryValue(emailRetryAfterFailure({ since: nowIsoStr, for: `${r.stage_id}|${r.requested_at}` }, now)), r.application_id, r.user_id, nowIsoStr);
+    } else {
+      logEmailGivenUp('hiring-feedback-reminder', res);
+    }
+    if (res && (await pauseAfterEmailFailure(res))) emailDown = true;
   }
   return { reminded };
+}
+
+/** El email del recordatorio, sin datos del candidato: la clave es de la evaluación (un reintento no se repite). */
+function sendFeedbackReminderEmail(to: string, r: Record<string, string>): Promise<SendEmailResult> {
+  const href = `/app/hiring/candidates/${r.candidate_id}?app=${r.application_id}`;
+  const mail = { subject: 'A scorecard is waiting for your feedback', text: `You have a scorecard to submit in Hiring.\n\nOpen it: ${appBase()}/en${href}` };
+  return sendEmail({
+    to,
+    from: appSender(),
+    ...mail,
+    idempotencyKey: emailContentKey('hiring-feedback-reminder', [r.application_id, r.user_id, r.stage_id, r.requested_at], { from: appSender(), to, ...mail }),
+  }).catch(() => EMAIL_THREW);
+}
+
+/**
+ * Los emails de recordatorios que quedaron pendientes: solo el email, si la persona sigue con Hiring y el scorecard
+ * sigue pendiente. Devuelve true si Resend sigue sin contestar (los nuevos de esta corrida esperan al próximo tick).
+ */
+async function retryFeedbackReminderEmails(now: Date, limit: number): Promise<boolean> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(
+      `SELECT e.application_id, e.user_id, e.stage_id, e.requested_at, e.reminded_at, e.email_retry, a.workspace_id, a.candidate_id, a.status, u.email,
+         EXISTS (SELECT 1 FROM hiring_scorecards sc WHERE sc.application_id = e.application_id AND sc.user_id = e.user_id AND sc.stage_id = e.stage_id) AS done
+       FROM hiring_evaluators e JOIN hiring_applications a ON a.id = e.application_id JOIN users u ON u.id = e.user_id
+       WHERE e.email_retry IS NOT NULL AND ${emailRetryDueSql('e.email_retry')} LIMIT ?`,
+    )
+    .all(now.toISOString(), limit)) as Array<Record<string, string>>;
+  for (const r of rows) {
+    const claim = await db
+      .prepare('UPDATE hiring_evaluators SET email_retry = NULL WHERE application_id = ? AND user_id = ? AND email_retry = ?')
+      .run(r.application_id, r.user_id, r.email_retry);
+    if (!claim.changes) continue;
+    const pending = parseEmailRetry(r.email_retry);
+    // Ya no se manda: pasó un día, cambió la etapa, la postulación se cerró o el scorecard ya está.
+    if (!pending || !withinEmailRetry(pending.since, now) || pending.for !== `${r.stage_id}|${r.requested_at}` || r.reminded_at !== pending.since || r.status !== 'active' || Number(r.done) || !r.email) continue;
+    if (!(await personHasHiring(r.workspace_id, r.user_id))) continue;
+    const res = await sendFeedbackReminderEmail(r.email, r);
+    if (res.ok) continue;
+    if (res.retryable) {
+      await db
+        .prepare('UPDATE hiring_evaluators SET email_retry = ? WHERE application_id = ? AND user_id = ? AND email_retry IS NULL AND stage_id = ?')
+        .run(emailRetryValue(emailRetryAfterFailure(pending, now)), r.application_id, r.user_id, r.stage_id);
+    } else {
+      logEmailGivenUp('hiring-feedback-reminder', res);
+    }
+    if (await pauseAfterEmailFailure(res)) return true;
+  }
+  return false;
 }

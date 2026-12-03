@@ -201,7 +201,7 @@ export default function ViewTabs({ entity, pathname, baseQuery = {}, tabs, activ
   const canMoveRight = active && index < (active.pinned ? pinnedCount - 1 : all.length - 1);
 
   return (
-    <div className="views-bar" data-testid="view-tabs">
+    <div className="views-bar" data-testid="view-tabs" data-tour="crm-views">
       <div className="views-tabs" role="tablist" aria-label={t('views.tabsLabel')}>
         {shown.map((tab) => {
           const isActive = tab.key === active?.key;

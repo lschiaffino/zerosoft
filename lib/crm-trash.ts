@@ -70,7 +70,7 @@ export interface TrashRow {
   owner_id: string | null;
   deleted_by: string;
   deleted_at: string;
-  /** Empresa en la que se fusionó (merge de duplicados); null = borrado común. */
+  /** Empresa o deal en el que se fusionó (merge); null = borrado común. */
   merged_into: string | null;
 }
 
@@ -408,7 +408,9 @@ export async function listTrash(userId: string, f: TrashFilter = {}, db: Db = ge
     .prepare(
       `SELECT t.id, t.user_id, t.entity, t.record_id, ${label} AS label, t.owner_id, t.deleted_by, t.deleted_at, t.merged_into,
          u.name AS owner_name,
-         (SELECT mc.name FROM crm_companies mc WHERE mc.id = t.merged_into AND mc.user_id = t.user_id) AS merged_into_name,
+         (CASE WHEN t.entity = 'deal'
+           THEN (SELECT md.name FROM crm_deals md WHERE md.id = t.merged_into AND md.user_id = t.user_id)
+           ELSE (SELECT mc.name FROM crm_companies mc WHERE mc.id = t.merged_into AND mc.user_id = t.user_id) END) AS merged_into_name,
          datetime(t.deleted_at, '+${TRASH_RETENTION_DAYS} days') AS expires_at
        FROM crm_trash t LEFT JOIN users u ON u.id = t.owner_id
        WHERE ${where.join(' AND ')}
@@ -419,7 +421,12 @@ export async function listTrash(userId: string, f: TrashFilter = {}, db: Db = ge
   // La empresa en la que se fusionó un registro: si quien mira no la ve, sale como "Registro privado".
   if (!f.ownerScope) return rows;
   const { maskPrivateRefs, PRIVATE_REFS } = await import('./crm-record-scope');
-  return maskPrivateRefs(userId, rows, [PRIVATE_REFS.mergedInto()], f.ownerScope, db);
+  const masked = new Map<string, TrashListRow>();
+  for (const [isDeal, table] of [[false, 'crm_companies'], [true, 'crm_deals']] as const) {
+    const part = rows.filter((r) => (r.entity === 'deal') === isDeal);
+    for (const r of await maskPrivateRefs(userId, part, [PRIVATE_REFS.mergedInto(table)], f.ownerScope, db)) masked.set(r.id, r);
+  }
+  return rows.map((r) => masked.get(r.id) ?? r);
 }
 
 /** Tablas de adjuntos: sus archivos viven en el almacenamiento mientras la entrada siga en la papelera. */

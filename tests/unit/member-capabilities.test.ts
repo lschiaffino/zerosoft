@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 import { getDb, type UserRow } from '@/lib/db';
 import { addMember, getMemberCapabilities, resolveWorkspace, setMemberCapabilities, setMemberRole } from '@/lib/teams';
 import { ensureWorkspace, getMembership } from '@/lib/workspace';
-import { CAPABILITIES, capabilityMessageKey, hasCapability, isCapability, parseCapabilities, serializeCapabilities } from '@/lib/capabilities';
+import { CAPABILITIES, capabilityMessage, hasCapability, isCapability, parseCapabilities, serializeCapabilities } from '@/lib/capabilities';
 import { can, type Role } from '@/lib/roles';
 import { canManageNumber, numberManager } from '@/lib/groups-number-perms';
 import { resetFakeProvider } from '@/lib/groups-provider-fake';
@@ -81,9 +81,11 @@ describe('registro de capacidades (lib/capabilities)', () => {
     const keys = CAPABILITIES.map((c) => c.key);
     expect(new Set(keys).size).toBe(keys.length);
     for (const locale of ['en', 'es', 'pt']) {
-      const msgs = (await import(`@/messages/${locale}/settings.json`)).default as { members: { perm: { caps: Record<string, { label: string; help: string; confirm: string }> } } };
+      const msgs = (await import(`@/messages/${locale}/settings.json`)).default as { members: { perm: Record<string, unknown> } };
       for (const c of CAPABILITIES) {
-        const m = msgs.members.perm.caps[capabilityMessageKey(c.key)];
+        // Las familias por app comparten capsFamily.<tipo>; las propias, caps.<clave con _>.
+        const path = capabilityMessage(c.key).base.split('.');
+        const m = path.reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], msgs.members.perm) as { label?: string; help?: string; confirm?: string } | undefined;
         expect(m?.label, `${locale} ${c.key}`).toBeTruthy();
         expect(m?.help, `${locale} ${c.key}`).toBeTruthy();
         if (c.confirmGrant) expect(m?.confirm, `${locale} ${c.key}`).toBeTruthy();

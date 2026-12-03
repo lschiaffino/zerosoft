@@ -244,19 +244,20 @@ for (const width of [1280, 390]) {
         timeout: SERVER_MS,
       });
 
-      // El 10 del mes que viene a las 9:30 de la noche.
+      // El 10 del mes que sigue al que abre el calendario, a las 9:30 de la noche.
       await field.fill("después a mano");
       await thread
         .getByRole("button", { name: "Send", exact: true })
         .click({ button: "right" });
       await dialog.getByTestId("when-custom").click();
       await expect(dialog.locator('.ui-cal-day[tabindex="0"]')).toBeFocused();
+      // El calendario abre en el mes de mañana (el último día del mes ya es el siguiente): se cuenta desde ese.
+      const opened = (await dialog
+        .locator('.ui-cal-day[tabindex="0"]')
+        .getAttribute("data-day"))!;
       await dialog.getByRole("button", { name: "Next month" }).click();
-      const target = await page.evaluate(() => {
-        const n = new Date();
-        return [n.getFullYear(), n.getMonth() + 1] as const;
-      });
-      const ten = new Date(target[0], target[1], 10);
+      const [openedYear, openedMonth] = opened.split("-").map(Number);
+      const ten = new Date(openedYear, openedMonth, 10);
       const key = `${ten.getFullYear()}-${String(ten.getMonth() + 1).padStart(2, "0")}-10`;
       await dialog.locator(`.ui-cal-day[data-day="${key}"]`).click();
       await expect(
@@ -365,8 +366,12 @@ for (const width of [1280, 390]) {
       await expect(dialog).toBeVisible();
       await expectOptions(dialog);
       await dialog.getByTestId("when-custom").click();
-      // Los días que ya pasaron no se eligen.
+      // Los días que ya pasaron no se eligen. El calendario abre en el mes de mañana: el último día del mes, hoy está
+      // en el anterior.
+      await expect(dialog.locator(".ui-cal-day").first()).toBeVisible();
       const today = dialog.locator('.ui-cal-day[aria-current="date"]');
+      if (!(await today.count()))
+        await dialog.getByRole("button", { name: "Previous month" }).click();
       const todayKey = (await today.getAttribute("data-day"))!;
       if (!todayKey.endsWith("-01"))
         await expect(

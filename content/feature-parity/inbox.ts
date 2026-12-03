@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-11-29',
+  lastReviewed: '2026-12-03',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -51,7 +51,11 @@ const parity: ProductParity = {
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
     row('multi-account', 'channels', ['Several accounts', 'Varias cuentas', 'Várias contas'], 'partial', {
-      detail: ['Several Gmail accounts and one WhatsApp, in the same list', 'Varios Gmail y un WhatsApp, en la misma lista', 'Vários Gmail e um WhatsApp, na mesma lista'],
+      detail: [
+        'Several Gmail accounts and up to three WhatsApp numbers in the same list, each number with its own QR, sync again, unlink and remove. New chat and New message ask which number to write from, like Lines, and the list shows all numbers (each chat with the last digits of its number) or one; each new number brings its own history when it is linked. Importing a JSON from another inbox goes to the first number. Tested with the fake provider; not yet tried with two real numbers',
+        'Varios Gmail y hasta tres números de WhatsApp en la misma lista, cada número con su QR, volver a sincronizar, desvincular y quitar. Chat nuevo y Mensaje nuevo preguntan desde qué número escribir, como en Lines, y la lista muestra todos los números (cada chat con los últimos dígitos del suyo) o uno; cada número nuevo trae su historial al vincularlo. Importar un JSON de otra bandeja va al primer número. Probado con el proveedor falso; falta probarlo con dos números reales',
+        'Vários Gmail e até três números do WhatsApp na mesma lista, cada número com seu QR, sincronizar de novo, desvincular e remover. Nova conversa e Nova mensagem perguntam de qual número escrever, como no Lines, e a lista mostra todos os números (cada conversa com os últimos dígitos do seu) ou um; cada número novo traz seu histórico ao ser vinculado. Importar um JSON de outra caixa vai para o primeiro número. Testado com o provedor falso; falta testar com dois números reais',
+      ],
     }),
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
@@ -159,9 +163,9 @@ const parity: ProductParity = {
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
     row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
       detail: [
-        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
-        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
-        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show with their own formatting in an isolated frame (no scripts, outside images only after Load images), or as text',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven con su formato en un marco aislado (sin scripts, las imágenes de afuera solo con Cargar imágenes), o como texto',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem com a formatação deles em um quadro isolado (sem scripts, imagens externas só com Carregar imagens), ou como texto',
       ],
     }),
 
@@ -184,8 +188,12 @@ const parity: ProductParity = {
         'Texto completo em todas as mensagens (texto, áudios transcritos, nomes de arquivo e quem escreveu), com resultados destacados que levam à mensagem e filtros from:, in:, has:, before: e after:. Também pelo Cmd+K',
       ],
     }),
-    row('contact-context', 'navigation', ['Context about the person', 'Contexto de la persona', 'Contexto da pessoa'], 'partial', {
-      detail: ['Private notes per chat, used by the AI drafts. No social profiles', 'Notas privadas por chat, que usan los borradores con IA. Sin perfiles sociales', 'Notas privadas por conversa, usadas pelos rascunhos com IA. Sem perfis sociais'],
+    row('contact-context', 'navigation', ['Context about the person', 'Contexto de la persona', 'Contexto da pessoa'], 'have', {
+      detail: [
+        'An email thread opens a panel about the other person: address, their company (name, what it does, size, city and its social links, read from its website), the LinkedIn, X, GitHub or Calendly links and phone from the signature of their emails (the phone opens a WhatsApp chat), emails each way and since when, and the other threads with them. Notes and CRM tabs (suggested by email address), like the info panel of a WhatsApp chat. Without a people-data provider, so the panel has no photo or job title for the person',
+        'Un hilo de correo abre un panel sobre la otra persona: dirección, su empresa (nombre, a qué se dedica, tamaño, ciudad y sus redes, leídos de su sitio), los links de LinkedIn, X, GitHub o Calendly y el teléfono de la firma de sus correos (el teléfono abre un chat de WhatsApp), los correos de cada lado y desde cuándo, y los otros hilos con ella. Pestañas Notas y CRM (sugerido por la dirección), como el panel de info de un chat de WhatsApp. Sin un proveedor de datos de personas: el panel no tiene la foto ni el cargo de la persona',
+        'Uma conversa de e-mail abre um painel sobre a outra pessoa: endereço, a empresa (nome, o que faz, tamanho, cidade e as redes, lidos do site), os links de LinkedIn, X, GitHub ou Calendly e o telefone da assinatura dos e-mails (o telefone abre uma conversa no WhatsApp), os e-mails de cada lado e desde quando, e as outras conversas com ela. Abas Notas e CRM (sugerido pelo endereço), como o painel de dados de uma conversa do WhatsApp. Sem um provedor de dados de pessoas: o painel não tem a foto nem o cargo da pessoa',
+      ],
     }),
     row('wa-contacts', 'navigation', ['Contacts list', 'Lista de contactos', 'Lista de contatos'], 'partial', {
       detail: [

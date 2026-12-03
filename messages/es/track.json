@@ -871,6 +871,9 @@
     "tab": "Avisos"
   },
   "slackDm": {
+    "otherWorkspace": "Este aviso es sobre tus mensajes de Slack en {workspace}, que no es tu workspace activo.",
+    "switchWorkspace": "Cambiar a {workspace}",
+    "switchError": "No se pudo cambiar. Probá de nuevo.",
     "title": "Avisos por Slack",
     "help": "Recibí tus avisos de Track como mensajes directos en Slack, desde la app que conectó tu workspace. Solo te afecta a vos.",
     "notConfigured": "Slack no está configurado en este servidor.",
@@ -878,8 +881,24 @@
     "guest": "Los invitados de este workspace no reciben sus mensajes de Slack.",
     "noAccess": "Necesitás acceso a Track en este workspace para recibir sus mensajes de Slack.",
     "connect": "Prender los mensajes de Slack",
-    "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}.",
+    "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}, y le mandamos un mensaje para confirmar que sos vos.",
     "noMatch": "Nadie en {team} usa {email} en Slack. Usá el mismo email en Slack y acá, y probá de nuevo.",
+    "pending": "Revisá Slack: le mandamos a @{handle} en {team} un mensaje para confirmar.",
+    "pendingHelp": "Abrí el link de ese mensaje con tu sesión de acá y confirmá. Hasta entonces no se manda nada a Slack. Vence en 24 horas.",
+    "reconfirm": "Confirmar tu cuenta de Slack",
+    "reconfirmPaused": "Los mensajes de Slack a @{handle} en {team} están en pausa hasta que confirmes que es tu cuenta.",
+    "reconfirmHelp": "Al tocar el botón, le mandamos un mensaje a la cuenta de Slack de {team} que usa tu email, {email}. Abrí su link con tu sesión de acá y confirmá.",
+    "confirmQuestion": "¿Es tu cuenta de Slack?",
+    "slackWorkspace": "Workspace de Slack",
+    "slackAccount": "Cuenta de Slack",
+    "confirmHelp": "Si confirmás, tus avisos de Track de este workspace van a esa cuenta como mensajes directos.",
+    "confirm": "Sí, soy yo",
+    "notMe": "No soy yo",
+    "confirmInvalid": "Este link de confirmación venció o no es para esta cuenta. Volvé a prender los mensajes de Slack para recibir uno nuevo.",
+    "confirmedNote": "Confirmado. Tus avisos van a llegar a Slack.",
+    "resend": "Mandar de nuevo",
+    "resent": "Lo mandamos de nuevo. Revisá Slack.",
+    "cancel": "Cancelar",
     "linked": "Te vamos a escribir a @{handle} en {team}.",
     "enabled": "Mandarme mensajes de Slack",
     "typesLabel": "Escribirme por",
@@ -893,12 +912,17 @@
     "noTypes": "Elegí al menos uno, o apagá los mensajes de Slack.",
     "disconnect": "Apagar y desvincular",
     "error": "No se pudo guardar. Probá de nuevo.",
+    "rateLimited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
     "loadError": "No se pudieron cargar tus ajustes de Slack.",
     "message": {
       "open": "Abrir en Track",
       "manage": "Ajustes de avisos por Slack",
       "slaRisk": "SLA en riesgo: {identifier}",
-      "slaBreach": "SLA vencido: {identifier}"
+      "slaBreach": "SLA vencido: {identifier}",
+      "confirmAsk": "Alguien pidió recibir sus avisos de Track de {workspace} como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmAskPersonal": "Alguien pidió recibir sus avisos de Track como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmButton": "Confirmar en Track",
+      "confirmed": "Confirmado. Tus avisos de Track van a llegar acá."
     }
   },
   "autoCycles": {
@@ -1325,7 +1349,8 @@
       "setupHint": "Para tu propia app de Slack",
       "commandsUrl": "Request URL del slash command (/track)",
       "interactionsUrl": "Request URL de Interactivity",
-      "eventsUrl": "Request URL de Event subscriptions"
+      "eventsUrl": "Request URL de Event subscriptions",
+      "asksSetup": "Para los pedidos: un atajo de mensaje con el callback ID track_ask, el evento reaction_added y el permiso reactions:read."
     },
     "sentry": {
       "help": "Los issues nuevos de Sentry crean un issue en Track con el link al error, y al completarlo se resuelve en Sentry.",
@@ -1466,10 +1491,14 @@
   "apiSettings": {
     "tab": "API y MCP",
     "apiTitle": "API REST",
-    "apiHelp": "Issues, comentarios, equipos, cycles, status, labels y personas. Usá una API key con el scope track:read o track:write; actúa como la persona que la creó, así que ve lo mismo que ella.",
+    "apiHelp": "Issues, comentarios, equipos, cycles, status, labels, releases y personas. Usá una API key con el scope track:read o track:write; actúa como la persona que la creó, así que ve lo mismo que ella.",
     "baseUrl": "URL base",
     "keys": "Crear una API key",
     "docs": "Docs de la API",
+    "releasesTitle": "Releases desde el CI",
+    "releasesHelp": "Avisá cada deploy desde tu CI y Track lleva los releases: busca o crea el release de la versión, suma los issues mencionados en los commits (WEB-12 en un mensaje o web-12 en el nombre de una rama) y, con status released, lo publica y pasa los issues sin terminar al próximo release abierto. Usá una API key con el scope track:write.",
+    "releasesSnippet": "Paso del CI",
+    "releasesSnippetHelp": "Cambiá WEB por la clave de tu team y definí PREVIOUS_SHA, VERSION y ZEROSOFT_API_KEY en tu CI. Sin status el release queda en curso.",
     "webhooksTitle": "Webhooks",
     "webhooksHelp": "issue.created, issue.updated, issue.status_changed, issue.deleted, comment.created y project.*, firmados con Zerosoft-Signature, con reintentos y un log de cada entrega.",
     "webhooksLink": "Configurar webhooks en Ajustes del workspace",
@@ -2277,6 +2306,58 @@
       "from": "**De:** {sender}",
       "noSubject": "Email sin asunto",
       "attachmentsNotSaved": "Adjuntos que no se guardaron: {names}"
+    }
+  },
+  "slackAsks": {
+    "title": "Pedidos desde Slack",
+    "help": "Las personas de estos canales le mandan pedidos a este equipo: en un mensaje, Más acciones › Send a request, o con una reacción con el emoji que elijas. Los pedidos entran a triage, y Track publica los cambios de estado y los comentarios en el hilo del mensaje.",
+    "empty": "Todavía no hay canales que reciban pedidos.",
+    "channel": "Canal",
+    "emoji": "Emoji de reacción",
+    "emojiPlaceholder": "ticket",
+    "emojiHelp": "Opcional. El nombre del emoji sin los dos puntos. Sin emoji, solo funciona el atajo del mensaje.",
+    "template": "Plantilla",
+    "noTemplate": "Ninguna (título y detalles)",
+    "templateHelp": "Sus campos se piden en Slack y sus propiedades se aplican al issue.",
+    "add": "Recibir pedidos",
+    "remove": "Quitar",
+    "removeLabel": "Dejar de recibir pedidos de #{channel}",
+    "shortcutOnly": "Atajo del mensaje",
+    "withEmoji": "Atajo del mensaje o :{emoji}:",
+    "withTemplate": "Plantilla: {name}",
+    "noChannels": "No hay canales para elegir. Sumá la app de Track a un canal en Slack.",
+    "errors": {
+      "channel_taken": "Ese canal ya le manda pedidos a otro equipo.",
+      "limit_reached": "Un equipo puede recibir pedidos de hasta {count} canales.",
+      "invalid_emoji": "Escribí el nombre del emoji con letras, números, - _ o +.",
+      "invalid_channel": "Elegí uno de los canales de la lista.",
+      "invalid_template": "Elegí una de las plantillas de este equipo.",
+      "generic": "No se guardó el cambio. Probá de nuevo."
+    },
+    "slack": {
+      "modalTitle": "Enviar un pedido",
+      "submit": "Enviar",
+      "close": "Cancelar",
+      "help": "Tu pedido va al triage del equipo. Los cambios de estado se publican en el hilo del mensaje.",
+      "titleLabel": "Título",
+      "detailsLabel": "Detalles",
+      "required": "Completá este campo.",
+      "invalidOption": "Elegí una de las opciones.",
+      "tooLong": "Esta respuesta es demasiado larga.",
+      "notSetUp": "Este canal no recibe pedidos. Quien es dueño de un equipo puede activarlos en Track, ajustes del equipo, Integraciones.",
+      "botMissing": "Sumá la app de Track a este canal privado para enviar pedidos desde acá.",
+      "notAvailable": "Este canal ya no recibe pedidos.",
+      "alreadySent": "Este mensaje ya se envió como pedido.",
+      "received": "Recibimos el pedido de {user}: {id} {title}. Los cambios de estado se publican en este hilo.",
+      "receivedPlain": "Recibimos el pedido de {user}. Los cambios de estado se publican en este hilo.",
+      "statusUpdate": "{id} ahora está en {status}",
+      "accepted": "{id} fue aceptado ({status})"
+    },
+    "issue": {
+      "requestedBy": "Pedido en Slack por {name}",
+      "fromSlack": "Desde Slack: {link}",
+      "refTitle": "Pedido de {name}",
+      "untitled": "Pedido desde Slack"
     }
   }
 }

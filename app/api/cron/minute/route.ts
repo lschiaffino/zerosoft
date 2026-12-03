@@ -90,7 +90,8 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   await voiceWarm;
   // Send: descargas vencidas, resúmenes de avisos y sobras. El render va en /api/cron/send-render.
-  await import('@/lib/send/viewer').then((m) => Promise.all([m.purgeDownloadCache(), m.flushAlertDigests()])).catch(() => null);
+  // Y los emails de "alguien está leyendo" que no salieron y se pueden reintentar.
+  await import('@/lib/send/viewer').then((m) => Promise.all([m.purgeDownloadCache(), m.flushAlertDigests(), m.retryReadingAlerts()])).catch(() => null);
   await import('@/lib/send/core').then((m) => m.purgeSendLeftovers()).catch(() => null);
   // Reintentos de webhooks con backoff (1m, 5m, 30m…): claim por entrega en claimed_until.
   const webhookRetries = await retryDueWebhooks(100).catch(() => null);

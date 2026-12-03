@@ -752,7 +752,11 @@
         "workspaceApp": "{actor} mudou quem usa {target}: {to}",
         "capsGiven": "{actor} deu a {target}: {caps}",
         "capsTaken": "{actor} tirou de {target}: {caps}",
-        "caps": "{actor} mudou as permissões de {target}"
+        "caps": "{actor} mudou as permissões de {target}",
+        "setCreate": "{actor} criou o conjunto de permissões {set}",
+        "setUpdate": "{actor} mudou o conjunto de permissões {set}",
+        "setDelete": "{actor} apagou o conjunto de permissões {set}",
+        "setAssign": "{actor} mudou a quem se aplica o conjunto {set}"
       },
       "someone": "alguém",
       "undo": "Desfazer",
@@ -789,9 +793,7 @@
       "capsIntro": "Coisas que só os admins fazem, dadas a esta pessoa sem torná-la admin. As mudanças valem a partir da próxima ação dela.",
       "inviteLockedTitle": "Convites",
       "inviteLockedDesc": "Por enquanto só os admins convidam pessoas para este workspace.",
-      "inviteLockedReason": "Peça a um admin para convidar a pessoa por você, ou para te dar a permissão \"Pode convidar para o Lines\".",
-      "inviteLinesOnly": "Você pode convidar pessoas com acesso só ao Lines.",
-      "inviteLinesGo": "Convidar pelo Lines",
+      "inviteLockedReason": "Peça a um admin para convidar a pessoa por você, ou para te dar permissão para convidar para um app.",
       "capsByRole": "O owner e os admins já podem fazer tudo isso pelo papel deles.",
       "capsNeedsApp": "Só vale enquanto puder usar {app}.",
       "caps": {
@@ -799,11 +801,6 @@
           "label": "Pode conectar números no Lines",
           "help": "Adiciona números de WhatsApp com QR ou credenciais, e reconecta, renomeia, desconecta e exclui os números que adiciona. Os números dela são privados: só ela e os admins veem os chats até que ela os compartilhe. Não deixa ver números nem chats de outras pessoas.",
           "confirm": "Vai poder vincular números de WhatsApp a este workspace e excluir os que adicionar, com os chats. Os números que outras pessoas adicionaram ficam fora do alcance dela."
-        },
-        "lines_invite": {
-          "label": "Pode convidar para o Lines",
-          "help": "Convida pessoas por email ou link como members com acesso só ao Lines. Não pode convidar admins, dar outros apps, nem ver ou mudar as outras pessoas.",
-          "confirm": "Poderá convidar pessoas para este workspace com acesso só ao Lines. Não pode dar outros papéis nem outros apps."
         }
       },
       "promoteTitle": "Tornar {name} admin?",
@@ -811,7 +808,98 @@
       "promoteBody": "Os admins convidam e removem pessoas, mudam papéis, apps e permissões de members e convidados, editam os ajustes do workspace e veem todos os números do Lines com os chats. Se a pessoa só precisa de uma dessas coisas, mantenha como member e dê essa permissão.",
       "promoteConfirm": "Tornar admin",
       "capGrantTitle": "Dar a {name} esta permissão: {cap}?",
-      "capGrantConfirm": "Dar permissão"
+      "capGrantConfirm": "Dar permissão",
+      "capsFamily": {
+        "invite": {
+          "label": "Pode convidar para {app}",
+          "help": "Convida pessoas por email ou link como members com acesso só a {app}. Não pode convidar admins, dar outros apps, nem ver ou mudar as outras pessoas.",
+          "confirm": "Poderá convidar pessoas para este workspace com acesso só a {app}. Não pode dar outros papéis nem outros apps."
+        },
+        "people": {
+          "label": "Gerencia quem usa {app}",
+          "help": "Convida para {app} e dá ou tira {app} dos members que já estão, em Membros. Não mexe em admins nem guests, nem nos outros apps, papéis ou equipes deles.",
+          "confirm": "Poderá dar e tirar {app} dos members deste workspace e convidar pessoas com acesso só a {app}. Não pode dar outros apps nem permissões."
+        }
+      },
+      "capsCols": {
+        "app": "App",
+        "use": "Tem o app",
+        "invite": "Convidar",
+        "people": "Gerenciar pessoas",
+        "more": "Mais"
+      },
+      "capsColsHelp": "Convidar: adiciona gente nova como member, só com esse app. Gerenciar pessoas: também dá ou tira esse app dos members que já estão. Nada disso permite dar permissões ou outros apps. Tirar um app de alguém tira as permissões dela nesse app.",
+      "capsYes": "Sim",
+      "capsNo": "Não",
+      "delegated": {
+        "title": "Convidar para {apps}",
+        "desc": "Entra como member e só com os apps que você marcar. Não pode ser admin nem guest.",
+        "apps": "Apps",
+        "send": "Convidar",
+        "link": "Criar link de convite",
+        "emails": "Emails",
+        "placeholder": "ana@empresa.com, leo@empresa.com",
+        "forbidden": "Você não tem mais permissão para convidar para esse app. Peça a um admin.",
+        "limited": "Você mandou muitos convites. Tente de novo daqui a pouco.",
+        "invalidEmails": "Confira os emails.",
+        "invalidList": "Estes emails não são válidos: {list}",
+        "failed": "Não foi possível convidar. Tente de novo.",
+        "pickApp": "Escolha pelo menos um app.",
+        "linkLabel": "Link de convite",
+        "copy": "Copiar link",
+        "result": {
+          "sent": "Convite enviado",
+          "failed": "O email não saiu: copie o link",
+          "skipped": "Convite criado",
+          "member": "Já faz parte do workspace",
+          "invalid": "Email inválido",
+          "limited": "Limite de convites atingido",
+          "pending": "Não foi possível convidar este email. Peça a um admin.",
+          "link": "Link pronto. Vale uma vez e vence em 14 dias."
+        }
+      },
+      "manage": {
+        "title": "Quem usa {app}",
+        "desc": "Você dá ou tira {app} dos members do workspace. Admins, o owner e guests são gerenciados por um admin.",
+        "search": "Buscar pessoa",
+        "empty": "Não há members para mostrar.",
+        "noMatches": "Ninguém corresponde à busca.",
+        "toggle": "{name} usa {app}",
+        "on": "{name} agora usa {app}",
+        "off": "{name} não usa mais {app}",
+        "error": "Não foi possível mudar. Tente de novo.",
+        "forbidden": "Você não tem mais permissão para gerenciar {app}."
+      },
+      "capsBySet": "Vem de um conjunto de permissões: mude no conjunto.",
+      "capsFromSets": "Também tem o que estes conjuntos dão: {sets}.",
+      "sets": {
+        "title": "Conjuntos de permissões",
+        "desc": "Um nome com permissões por app, para dar de uma vez a várias pessoas. Valem para members e só enquanto usam o app.",
+        "empty": "Ainda não há conjuntos.",
+        "new": "Novo conjunto",
+        "name": "Nome",
+        "namePlaceholder": "Suporte do Lines",
+        "caps": "Permissões",
+        "people": "Members",
+        "noPeople": "Não há members para atribuir.",
+        "help": "Você só vê os apps que pode dar. Admins e o owner já têm tudo pelo papel.",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "edit": "Editar",
+        "delete": "Apagar",
+        "editOf": "Editar {name}",
+        "deleteOf": "Apagar {name}",
+        "deleteTitle": "Apagar o conjunto {name}?",
+        "deleteBody": "Quem tinha perde estas permissões na próxima ação, a menos que as tenha por outro lado.",
+        "noCaps": "Sem permissões",
+        "assignedTo": "Para: {who}",
+        "unassigned": "Sem atribuição",
+        "errors": {
+          "appsNotYours": "Tem permissões de apps que você não pode dar.",
+          "tooMany": "Você chegou ao máximo de conjuntos.",
+          "generic": "Não foi possível salvar. Tente de novo."
+        }
+      }
     }
   },
   "teamsForm": {

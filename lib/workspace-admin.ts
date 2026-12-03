@@ -28,7 +28,11 @@ export type AuditAction =
   | 'member.transfer'
   | 'invite.create'
   | 'invite.revoke'
-  | 'workspace.app';
+  | 'workspace.app'
+  | 'permset.create'
+  | 'permset.update'
+  | 'permset.delete'
+  | 'permset.assign';
 
 export interface AuditEntry {
   id: string;

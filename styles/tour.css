@@ -15,6 +15,13 @@
   pointer-events: none;
 }
 
+/* La vista previa del CRM (.preview-overlay, styles/crm.css) va en 500, fuera
+   de la escala: con ella abierta el tour queda encima, si no la tarjeta queda
+   borrosa detrás y no toma clics. */
+body:has(.preview-overlay) .zs-tour-layer {
+  z-index: 501;
+}
+
 .zs-tour-dim {
   position: absolute;
   inset: 0;

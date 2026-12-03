@@ -101,6 +101,7 @@
     "otp_locked": "Demasiados códigos incorrectos. Pedí uno nuevo.",
     "otp_expired": "El código venció. Pedí uno nuevo.",
     "otp_email_failed": "No pudimos mandarte el código por email. Probá de nuevo en unos minutos.",
+    "email_failed": "No pudimos mandar el email. Probá de nuevo en unos minutos.",
     "otp_none": "Primero pedí un código.",
     "otp_not_required": "Este sobre no pide código.",
     "consent_required": "Primero aceptá firmar electrónicamente.",

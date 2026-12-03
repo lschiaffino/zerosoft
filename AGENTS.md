@@ -150,9 +150,18 @@ it should be here too.
   Older files without a time (`YYYY-MM-DD-short-id.ts`) still work and sort
   after the timed ones of their day.
   Don't add to the list in `content/changelog.ts` any more: every pull request
-  clashed there. The generated lists (`*.generated.ts`) are not committed;
+  clashed there. The generated fragment lists (`content/*.generated.ts`,
+  `lib/schema/*.generated.ts`) are not committed;
   `next.config.mjs`, vitest and `npm run typecheck`/`lint` build them (run
   `npm run gen:fragments` if you call `tsc` directly).
+- **MCP catalog.** `lib/mcp/*.generated.ts` and `lib/mcp/routes/` are committed. When
+  you add, remove or change an API route (or what its schema comes from: a shared type
+  or zod schema, `lib/mcp/excludes.mjs`, `lib/mcp/hand-schemas.mjs`), run
+  `NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs` and commit what
+  it writes; CI regenerates it and fails if it is out of date. Every file lists one entry
+  per line in a stable order (imports named after their route), so changes to different
+  routes merge without conflicts. If two changes still conflict, take either side and
+  regenerate.
 - **Crons.** Work done from a cron claims each row first (compare-and-set) so
   two overlapping runs never do the same thing twice.
 - **ee/ boundary.** Core code imports from `ee/` only through

@@ -15,9 +15,10 @@ import { verifyPassword } from '../links';
 import { contextFromHeaders } from '../track';
 import { isBotUserAgent } from '../analytics/bots';
 import { peekCount, rateLimit } from '../rate-limit';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from '../email';
+import { appSender, emailAccepted, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from '../email';
+import { EMAIL_THREW, emailBatchStops, emailRetryAfterFailure, emailRetryDueSql, emailRetryValue, logEmailGivenUp, parseEmailRetry, pauseAfterEmailFailure, withinEmailRetry, type EmailRetry } from '../email-retry';
 import { createNotification } from '../notifications';
-import { localized, renderForRecipient } from '../notification-copy';
+import { localized, renderForRecipient, type LocalizedText } from '../notification-copy';
 import { deleteSendFiles, readSendFile, storeSendFile } from './files';
 import { getBranding, pagesOf, readRange, storeRefsOf, type DocumentRow, type LinkRow, type VersionRow } from './core';
 import { activeRecipients, creatorAccess, creatorSees, linkProblem } from './access';
@@ -378,10 +379,14 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
   if (!byEmail.ok || !byIp.ok) throw new SendError('too_many_attempts', 429);
   const code = newCode();
   const db = getDb();
-  await db.prepare('UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL').run(nowIso(), session.id);
+  // El código nuevo entra primero y los anteriores se invalidan recién cuando su email salió. Si no sale, el nuevo se
+  // borra y vuelve a valer el anterior (el último que se mandó). Mientras el email está saliendo, el que se mira al
+  // verificar es el nuevo. Si un envío cortado por tiempo llegó igual, ese código no sirve: hay que pedir otro.
+  const codeId = newId('sc');
+  const createdAt = nowIso();
   await db
     .prepare('INSERT INTO send_email_codes (id, session_id, email, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(newId('sc'), session.id, session.email, hashCode(session.id, code), new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(), nowIso());
+    .run(codeId, session.id, session.email, hashCode(session.id, code), new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(), createdAt);
   const brand = await brandOf(link);
   const subject = sendCopy(locale, 'codeSubject', { code });
   const line = sendCopy(locale, 'codeLine', { minutes: String(CODE_MINUTES) });
@@ -391,15 +396,27 @@ export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: 
     subject,
     text: `${code}\n\n${line}`,
     html: renderBrandedHtml({ eyebrow: brand.name || 'zerosoft', heading: code, paragraphs: [escapeHtml(line)] }),
-  }).catch(() => ({ ok: false }));
-  if (!res.ok) throw new SendError('email_failed', 502);
+  }).catch(() => EMAIL_THREW);
+  if (!res.ok) {
+    // No salió: el código nuevo se va y los anteriores siguen valiendo.
+    await db.prepare('DELETE FROM send_email_codes WHERE id = ? AND used_at IS NULL').run(codeId);
+    throw new SendError('email_failed', 502);
+  }
+  // Salió: los anteriores dejan de servir. Solo los de antes (por hora y, en el mismo milisegundo, por orden de alta):
+  // uno pedido a la vez, que todavía está saliendo, sigue.
+  await db
+    .prepare(
+      `UPDATE send_email_codes SET used_at = ? WHERE session_id = ? AND used_at IS NULL AND id <> ?
+       AND (created_at < ? OR (created_at = ? AND rowid < (SELECT rowid FROM send_email_codes WHERE id = ?)))`,
+    )
+    .run(nowIso(), session.id, codeId, createdAt, createdAt, codeId);
   await logEvent(link, 'code_sent', session.email);
 }
 
 export async function verifyEmailCode(link: LinkRow, session: SessionRow, code: string): Promise<void> {
   const db = getDb();
   const row = (await db
-    .prepare('SELECT * FROM send_email_codes WHERE session_id = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1')
+    .prepare('SELECT * FROM send_email_codes WHERE session_id = ? AND used_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1')
     .get(session.id)) as { id: string; email: string; code_hash: string; attempts: number; expires_at: string } | undefined;
   if (!row || row.email !== session.email || new Date(row.expires_at).getTime() <= Date.now()) throw new SendError('code_expired', 410);
   // Se cuenta el intento antes de comparar: dos pedidos a la vez no ganan intentos extra.
@@ -652,48 +669,168 @@ async function claimAlert(link: LinkRow): Promise<boolean> {
   return false;
 }
 
-/** Cron: el resumen de lo que no se avisó, una vez cerrada la hora. */
-export async function flushAlertDigests(): Promise<number> {
-  const db = getDb();
-  const rows = (await db
-    .prepare('SELECT * FROM send_links WHERE alert_digest > 0 AND alert_window_at < ? AND deleted_at IS NULL LIMIT 50')
-    .all(Date.now() - ALERT_WINDOW_MS)) as LinkRow[];
+/** Plazo de un reintento tomado: el cron de cada minuto puede durar hasta 5 minutos. */
+const DIGEST_LEASE_MS = 5 * 60_000;
+
+/** Un resumen cuyo email no le salió a alguien: a quiénes falta, cuántos avisos resume y de qué hora (la clave). */
+interface DigestRetry extends EmailRetry {
+  count: number;
+  key: string;
+}
+
+/** El email del resumen a una persona (null si no tiene email). La clave es del link, de la hora que resume y de la persona. */
+async function sendDigestEmail(link: LinkRow, userId: string, text: LocalizedText, key: string): Promise<SendEmailResult | null> {
+  const user = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
+  if (!user?.email) return null;
+  const [subject] = await renderForRecipient(userId, [text]);
+  const url = `${appOrigin()}${linkHref(link)}`;
+  const mail = {
+    subject: subject ?? '',
+    text: url,
+    html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [`<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }),
+  };
+  return sendEmail({ to: user.email, from: appSender(), ...mail, idempotencyKey: emailContentKey('send-digest', [link.id, key, userId], { from: appSender(), to: user.email, ...mail }) }).catch(
+    () => EMAIL_THREW,
+  );
+}
+
+/** Manda el email del resumen a cada uno; devuelve cuántos salieron, a quiénes hay que reintentar y si la tanda frena. */
+async function sendDigestEmails(link: LinkRow, userIds: string[], text: LocalizedText, key: string): Promise<{ sent: number; left: string[]; down: boolean }> {
   let sent = 0;
+  let down = false;
+  const left: string[] = [];
+  for (const userId of userIds) {
+    // Resend sin contestar, sin red o con su límite: los que faltan esperan al próximo minuto.
+    if (down) {
+      left.push(userId);
+      continue;
+    }
+    const res = await sendDigestEmail(link, userId, text, key);
+    if (!res) continue;
+    // Un 409 de la misma clave: ya lo tenía.
+    if (emailAccepted(res)) {
+      sent++;
+      continue;
+    }
+    if (res.retryable) left.push(userId);
+    else logEmailGivenUp('send-digest', res);
+    if (emailBatchStops(res)) down = true;
+  }
+  return { sent, left, down };
+}
+
+/**
+ * Cron: el resumen de lo que no se avisó, una vez cerrada la hora. El aviso en la campana sale una vez; el email, a
+ * quienes no les salió (y se puede reintentar), se reintenta solo a ellos con la misma clave (send_links.
+ * alert_digest_retry, lib/email-retry.ts), hasta un día. Devuelve cuántos emails salieron.
+ */
+export async function flushAlertDigests(now = new Date()): Promise<number> {
+  const db = getDb();
+  let sent = 0;
+  let down = false;
+  // Reintentos: solo a quienes falta y si siguen pudiendo ver el link.
+  const retries = (await db
+    .prepare(`SELECT * FROM send_links WHERE alert_digest_retry IS NOT NULL AND ${emailRetryDueSql('alert_digest_retry')} AND deleted_at IS NULL LIMIT 50`)
+    .all(now.toISOString())) as Array<LinkRow & { alert_digest_retry: string }>;
+  for (const link of retries) {
+    if (down) break;
+    const pending = parseEmailRetry(link.alert_digest_retry) as DigestRetry | null;
+    if (!pending?.to?.length || typeof pending.count !== 'number' || !pending.key || !withinEmailRetry(pending.since, now)) {
+      // Vencido o ilegible: se suelta (y el resumen que esperaba ya puede salir).
+      await db.prepare('UPDATE send_links SET alert_digest_retry = NULL WHERE id = ? AND alert_digest_retry = ?').run(link.id, link.alert_digest_retry);
+      continue;
+    }
+    // Se toma con plazo, sin soltarlo: mientras se manda, otra corrida no lo toma ni manda el resumen que espera
+    // detrás. Si esta corrida se corta, vuelve a tocar cuando vence el plazo (con la misma clave).
+    const lease = emailRetryValue({ ...pending, next: new Date(now.getTime() + DIGEST_LEASE_MS).toISOString() } as DigestRetry);
+    const claim = await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(lease, link.id, link.alert_digest_retry);
+    if (!claim.changes) continue;
+    const wanted = new Set(pending.to);
+    const recipients = (await activeRecipients(link.workspace_id, await digestPeople(link))).filter((id) => wanted.has(id));
+    const text = localized('sendDigest', { count: pending.count, title: await targetTitle(link), link: link.name || null });
+    const out = await sendDigestEmails(link, recipients, text, pending.key);
+    sent += out.sent;
+    down = out.down;
+    const after = out.left.length ? emailRetryValue(emailRetryAfterFailure({ ...pending, to: out.left } as DigestRetry, now)) : null;
+    await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry = ?').run(after, link.id, lease);
+  }
+  if (down) return sent;
+  const rows = (await db
+    // Con un resumen anterior todavía pendiente de email, el nuevo espera (se sigue sumando) a que ese salga o venza.
+    .prepare('SELECT * FROM send_links WHERE alert_digest > 0 AND alert_window_at < ? AND deleted_at IS NULL AND alert_digest_retry IS NULL LIMIT 50')
+    .all(now.getTime() - ALERT_WINDOW_MS)) as LinkRow[];
   for (const link of rows) {
+    if (down) break;
     const claim = await db.prepare('UPDATE send_links SET alert_digest = 0 WHERE id = ? AND alert_digest = ?').run(link.id, link.alert_digest);
     if (!claim.changes) continue;
-    const title = await targetTitle(link);
-    const text = localized('sendDigest', { count: link.alert_digest, title, link: link.name || null });
-    const owner = link.document_id ? ((await db.prepare('SELECT owner_id FROM send_documents WHERE id = ?').get(link.document_id)) as { owner_id: string } | undefined)?.owner_id : ((await db.prepare('SELECT owner_id FROM send_spaces WHERE id = ?').get(link.space_id)) as { owner_id: string } | undefined)?.owner_id;
-    const recipients = await activeRecipients(link.workspace_id, [owner ?? link.created_by, link.created_by]);
-    let failed = false;
+    const text = localized('sendDigest', { count: link.alert_digest, title: await targetTitle(link), link: link.name || null });
+    const recipients = await activeRecipients(link.workspace_id, await digestPeople(link));
+    // La campana, una vez a cada uno (salga o no el email).
     for (const userId of recipients) {
-      const user = (await db.prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
-      if (user?.email) {
-        const [subject] = await renderForRecipient(userId, [text]);
-        const url = `${appOrigin()}${linkHref(link)}`;
-        const res = await sendEmail({ to: user.email, from: appSender(), subject: subject ?? '', text: url, html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [`<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }) }).catch(() => ({ ok: false }));
-        if (!res.ok) {
-          failed = true;
-          continue;
-        }
-      }
       await createNotification({ userId, type: 'send_activity', title: text, href: linkHref(link), sourceType: 'send_link', sourceId: link.id }).catch(() => undefined);
     }
-    // Sin email: el resumen queda para la próxima pasada del cron, con lo que se sumó mientras tanto.
-    if (failed) await db.prepare('UPDATE send_links SET alert_digest = alert_digest + ? WHERE id = ?').run(link.alert_digest, link.id);
-    else sent++;
+    const key = `${link.alert_window_at ?? ''}:${link.alert_digest}`;
+    const out = await sendDigestEmails(link, recipients, text, key);
+    sent += out.sent;
+    down = out.down;
+    if (out.left.length) {
+      const pending: DigestRetry = emailRetryAfterFailure({ since: now.toISOString(), to: out.left, count: link.alert_digest, key }, now);
+      await db.prepare('UPDATE send_links SET alert_digest_retry = ? WHERE id = ? AND alert_digest_retry IS NULL').run(emailRetryValue(pending), link.id);
+    }
   }
   return sent;
+}
+
+/** Quienes reciben los avisos de un link: quien es dueño de lo compartido y quien creó el link. */
+async function digestPeople(link: LinkRow): Promise<string[]> {
+  const db = getDb();
+  const owner = link.document_id
+    ? ((await db.prepare('SELECT owner_id FROM send_documents WHERE id = ?').get(link.document_id)) as { owner_id: string } | undefined)?.owner_id
+    : ((await db.prepare('SELECT owner_id FROM send_spaces WHERE id = ?').get(link.space_id)) as { owner_id: string } | undefined)?.owner_id;
+  return [owner ?? link.created_by, link.created_by];
 }
 
 function appOrigin(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || '').replace(/\/$/, '');
 }
 
+interface ReadingVisit {
+  email: string | null;
+  email_verified: number | null;
+  country: string | null;
+  city: string | null;
+}
+
+/** Lo que dice el aviso de lectura (campana y email): quién (el email que dio, o desde dónde) y qué documento. */
+function readingCopy(visit: ReadingVisit, doc: Pick<DocumentRow, 'title'>, link: Pick<LinkRow, 'name'>) {
+  const place = [visit.city, visit.country].filter(Boolean).join(', ');
+  const whoVars = visit.email ? { who: visit.email } : { who: place || null };
+  const titleKey = visit.email && !visit.email_verified ? 'sendReadingUnverified' : 'sendReading';
+  return { title: localized(titleKey, { ...whoVars, title: doc.title }), body: localized('sendReadingBody', { link: link.name || null }) };
+}
+
+/** El email del aviso a una persona (null si no tiene email). La clave es de la visita y la persona. */
+async function sendReadingEmail(userId: string, visitId: string, copy: ReturnType<typeof readingCopy>, href: string): Promise<SendEmailResult | null> {
+  const user = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
+  if (!user?.email) return null;
+  const [subject, body] = await renderForRecipient(userId, [copy.title, copy.body]);
+  const url = `${appOrigin()}${href}`;
+  const mail = {
+    subject: subject ?? '',
+    text: `${body ?? ''}\n\n${url}`,
+    html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [escapeHtml(body ?? ''), `<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }),
+  };
+  return sendEmail({ to: user.email, from: appSender(), ...mail, idempotencyKey: emailContentKey('send-reading', [visitId, userId], { from: appSender(), to: user.email, ...mail }) }).catch(
+    () => EMAIL_THREW,
+  );
+}
+
 /**
  * "Alguien está leyendo": un aviso en la campana y un email, una vez por visita y
  * nunca dos veces en media hora para la misma sesión (compare-and-set por fila).
+ * Si el email a alguien no sale y se puede reintentar, queda en
+ * send_visits.alert_email_retry y el cron de cada minuto manda solo el email
+ * (retryReadingAlerts): la campana no se repite.
  */
 async function alertReading(link: LinkRow, session: SessionRow, visitId: string, doc: DocumentRow, seen: number, total: number): Promise<void> {
   if (!link.notify) return;
@@ -703,38 +840,93 @@ async function alertReading(link: LinkRow, session: SessionRow, visitId: string,
     .prepare('SELECT 1 AS x FROM send_visits WHERE session_id = ? AND id <> ? AND alerted_at >= ? LIMIT 1')
     .get(session.id, visitId, since)) as { x: number } | undefined;
   if (recent) return;
-  const claim = await db.prepare('UPDATE send_visits SET alerted_at = ? WHERE id = ? AND alerted_at IS NULL').run(nowIso(), visitId);
+  const claimedAt = nowIso();
+  const claim = await db.prepare('UPDATE send_visits SET alerted_at = ? WHERE id = ? AND alerted_at IS NULL').run(claimedAt, visitId);
   if (!claim.changes) return;
   if (!(await claimAlert(link))) return;
   const visit = (await db.prepare('SELECT country, city FROM send_visits WHERE id = ?').get(visitId)) as { country: string | null; city: string | null };
-  const place = [visit.city, visit.country].filter(Boolean).join(', ');
-  const whoVars = session.email ? { who: session.email } : { who: place || null };
-  const titleKey = session.email && !session.email_verified ? 'sendReadingUnverified' : 'sendReading';
+  const copy = readingCopy({ email: session.email, email_verified: session.email_verified ? 1 : 0, country: visit.country, city: visit.city }, doc, link);
   const href = `/app/send/documents/${doc.id}`;
   const recipients = await activeRecipients(link.workspace_id, [doc.owner_id, link.created_by]);
+  const pending: string[] = [];
+  let down = false;
   for (const userId of recipients) {
     await createNotification({
       userId,
       type: 'send_activity',
-      title: localized(titleKey, { ...whoVars, title: doc.title }),
-      body: localized('sendReadingBody', { link: link.name || null }),
+      title: copy.title,
+      body: copy.body,
       href,
       sourceType: 'send_visit',
       sourceId: visitId,
       meta: { seen, total },
     }).catch(() => undefined);
-    const user = (await db.prepare('SELECT email FROM users WHERE id = ?').get(userId)) as { email: string | null } | undefined;
-    if (!user?.email) continue;
-    const [subject, body] = await renderForRecipient(userId, [localized(titleKey, { ...whoVars, title: doc.title }), localized('sendReadingBody', { link: link.name || null })]);
-    const url = `${appOrigin()}${href}`;
-    await sendEmail({
-      to: user.email,
-      from: appSender(),
-      subject: subject ?? '',
-      text: `${body ?? ''}\n\n${url}`,
-      html: renderBrandedHtml({ eyebrow: 'Send', heading: subject ?? '', paragraphs: [escapeHtml(body ?? ''), `<a href="${escapeHtml(url)}" style="color:#000000;font-weight:500;">${escapeHtml(url)}</a>`] }),
-    }).catch(() => undefined);
+    // Resend sin contestar: la campana sigue, los emails quedan para el cron.
+    if (down) {
+      pending.push(userId);
+      continue;
+    }
+    const res = await sendReadingEmail(userId, visitId, copy, href);
+    if (!res || res.ok) continue;
+    if (res.retryable) pending.push(userId);
+    else logEmailGivenUp('send-reading', res);
+    // En el pedido de quien lee no se espera: con Resend sin contestar o con su límite, el resto queda para el cron.
+    if (emailBatchStops(res)) down = true;
   }
+  if (pending.length) {
+    await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alerted_at = ?').run(emailRetryValue(emailRetryAfterFailure({ since: claimedAt, to: pending })), visitId, claimedAt);
+  }
+}
+
+/**
+ * Cron de cada minuto: los emails de "alguien está leyendo" que no salieron. Solo el email, a quienes falta y hoy
+ * siguen recibiendo avisos del link, si el link sigue con avisos y no pasó un día (lib/email-retry.ts). Cada visita se
+ * reclama con compare-and-set; lo que vuelve a fallar y se puede reintentar se devuelve. Devuelve cuántos salieron.
+ */
+export async function retryReadingAlerts(now = new Date(), limit = 50): Promise<number> {
+  const db = getDb();
+  const rows = (await db
+    .prepare(
+      `SELECT id, link_id, document_id, email, email_verified, country, city, alert_email_retry FROM send_visits
+       WHERE alert_email_retry IS NOT NULL AND ${emailRetryDueSql('alert_email_retry')} LIMIT ?`,
+    )
+    .all(now.toISOString(), limit)) as Array<ReadingVisit & { id: string; link_id: string; document_id: string; alert_email_retry: string }>;
+  let sent = 0;
+  for (const v of rows) {
+    const claim = await db.prepare('UPDATE send_visits SET alert_email_retry = NULL WHERE id = ? AND alert_email_retry = ?').run(v.id, v.alert_email_retry);
+    if (!claim.changes) continue;
+    const pending = parseEmailRetry(v.alert_email_retry);
+    if (!pending?.to?.length || !withinEmailRetry(pending.since, now)) continue;
+    const link = (await db.prepare('SELECT * FROM send_links WHERE id = ? AND deleted_at IS NULL').get(v.link_id)) as LinkRow | undefined;
+    const doc = (await db.prepare('SELECT * FROM send_documents WHERE id = ?').get(v.document_id)) as DocumentRow | undefined;
+    if (!link?.notify || !doc) continue;
+    const copy = readingCopy(v, doc, link);
+    const href = `/app/send/documents/${doc.id}`;
+    const wanted = new Set(pending.to);
+    const left: string[] = [];
+    let down = false;
+    for (const userId of await activeRecipients(link.workspace_id, [doc.owner_id, link.created_by])) {
+      if (!wanted.has(userId)) continue;
+      if (down) {
+        left.push(userId);
+        continue;
+      }
+      const res = await sendReadingEmail(userId, v.id, copy, href);
+      if (!res) continue;
+      if (res.ok) {
+        sent++;
+        continue;
+      }
+      if (res.retryable) left.push(userId);
+      else logEmailGivenUp('send-reading', res);
+      if (await pauseAfterEmailFailure(res)) down = true;
+    }
+    if (left.length) {
+      await db.prepare('UPDATE send_visits SET alert_email_retry = ? WHERE id = ? AND alert_email_retry IS NULL').run(emailRetryValue(emailRetryAfterFailure({ ...pending, to: left }, now)), v.id);
+    }
+    if (down) break;
+  }
+  return sent;
 }
 
 // ---------- Links dentro del documento ----------

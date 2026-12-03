@@ -16,6 +16,24 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 - **Apps por persona:** `team_members.apps` ('*' o una lista). `canUseApp`
   (`lib/workspace.ts`): el owner entra a todas, admin y member a las de su
   lista, el guest a ninguna.
+- **Capacidades por app** (`lib/capabilities.ts`, diseño en
+  `docs/permissions-model.md`): un admin le da a un member `<app>.invite`
+  (invitar gente como member solo a esa app) o `<app>.people` (además, dar o
+  quitar esa app a members desde Miembros, `PATCH /api/teams/members/<id>` con
+  `toggleApp`). Valen solo mientras la persona usa la app (Miembros y Apps del
+  workspace); quitarle la app borra sus capacidades de esa app. Un admin solo
+  da capacidades de apps que tiene. Una invitación delegada se revalida al
+  aceptarla.
+- **Conjuntos de permisos** (`lib/permission-sets.ts`, `/api/teams/permission-sets`):
+  un nombre y capacidades que owner y admins asignan a members (a equipos
+  todavía no: a un equipo lo cambia cualquier admin, y un admin con menos apps
+  daría por ahí permisos de apps que no tiene). Suman a las capacidades de la
+  persona en `getMembership`. Un admin solo toca conjuntos con apps que tiene.
+  Sacar a alguien le saca sus asignaciones. Dar una app por gestión delegada
+  no prende capacidades de un conjunto (eso lo hace un admin).
+- **Invitaciones al aceptarlas:** valen mientras quien las hizo pueda hacerlas hoy
+  (`acceptInvite`, lib/teams.ts): sigue en el workspace, con dos pasos si se piden,
+  con el rol y las apps. Las del owner valen siempre.
 - **Corte central** (`lib/session.ts` `loadCurrentUser`): la API de una app que
   la persona no tiene responde como sin sesión (401); la página cae a su
   workspace propio con `blockedApp` y el layout la manda a `/app?blocked=<app>`,
@@ -36,7 +54,8 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 |---|---|---|---|---|
 | Ver la ficha y el directorio de miembros | Sí | Sí | Sí | No |
 | Editar nombre, logo, identificador, modo, dominios | Sí | Sí | No (solo lectura) | No |
-| Invitar members y guests (también en lote, hasta 50) | Sí | Sí | No | No |
+| Invitar members y guests (también en lote, hasta 50) | Sí | Sí | Con `<app>.invite`: solo members, solo a esas apps, sin equipos | No |
+| Dar o quitar una app a un member | Sí | Sí, apps que tiene | Con `<app>.people`: solo esa app, solo a members | No |
 | Invitar admins / nombrar admins | Sí | No | No | No |
 | Revocar o reenviar invitaciones | Sí | Sí | No | No |
 | Cambiar rol, apps y subequipos de alguien | Sí (a cualquiera menos a sí) | Solo a members y guests | No | No |
@@ -50,7 +69,7 @@ una regla, actualizá esta tabla. Revisado: 2026-11-08.
 | Recibir y responder "pide acceso" | Sí | Solo de members y guests, por apps que tiene | No | No |
 | Recibir "pide sumarse" | Sí | Sí | No | No |
 | Dar apps (invitar, editar acceso, aprobar, apps por dominio) | Todas | Solo las que tiene; puede quitar | No | No |
-| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene) | No | No |
+| Reenviar una invitación o ver su link | Todas | Solo las que podría haber hecho (nunca de admins ni con apps que no tiene); al reenviarla pasa a ser suya | No | No |
 | Abrir una invitación a otro email | Todas | Solo las que hizo | No | No |
 | API keys | Ve y revoca todas | Ve y revoca todas | Crea las suyas (scopes de sus apps), ve y revoca solo las suyas | No |
 | Webhooks | Sí | Si tiene todas las apps | No | No |

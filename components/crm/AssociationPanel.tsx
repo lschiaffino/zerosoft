@@ -62,6 +62,11 @@ interface AssociationPanelProps {
   searchType?: 'contact' | 'company' | 'deal';
   /** Ids que el selector nunca ofrece (el propio registro, por ejemplo). */
   exclude?: string[];
+  /**
+   * No se puede asociar otro (un lead lleva un contacto y una empresa, o el que tiene es
+   * privado): sin "+ Agregar" ni el aviso de que no queda nada para vincular.
+   */
+  full?: boolean;
 }
 
 /**
@@ -90,6 +95,7 @@ export default function AssociationPanel({
   testId,
   searchType,
   exclude = [],
+  full = false,
 }: AssociationPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -229,7 +235,7 @@ export default function AssociationPanel({
         </ul>
       )}
 
-      {searchMode ? (
+      {full ? null : searchMode ? (
         adding ? (
           <div
             className="assoc-add-row assoc-search"

@@ -86,28 +86,45 @@ Every job claims its rows before working on them, so overlapping runs are safe.
 ## Slack for Track
 
 Track's Slack integration (issues from messages, `/track`, synced threads,
-channel notifications, link previews and personal notifications by direct
-message) uses your own Slack app:
+channel notifications, link previews, requests from Slack channels and
+personal notifications by direct message) uses your own Slack app:
 
 1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) and set
    `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET`.
 2. **OAuth & Permissions:** redirect URL `<NEXTAUTH_URL>/api/track/slack/callback`
    and the bot scopes `commands`, `chat:write`, `chat:write.public`,
    `links:read`, `links:write`, `channels:read`, `groups:read`,
-   `channels:history`, `groups:history`, `users:read` and `users:read.email`.
+   `channels:history`, `groups:history`, `users:read`, `users:read.email` and
+   `reactions:read`.
 3. **Slash command** `/track` pointing at `<NEXTAUTH_URL>/api/track/slack/commands`,
    **Interactivity** at `<NEXTAUTH_URL>/api/track/slack/interactions` (with a
-   message shortcut for "Create Track issue") and **Event Subscriptions** at
+   message shortcut for "Create Track issue" and another one, "Send a
+   request", with the callback ID `track_ask`) and **Event Subscriptions** at
    `<NEXTAUTH_URL>/api/track/slack/events` (`link_shared` with your domain as
-   an unfurl domain, `message.channels` and `message.groups`). Track settings,
-   Integrations, Slack shows these URLs to admins.
+   an unfurl domain, `message.channels`, `message.groups` and
+   `reaction_added`). Track settings, Integrations, Slack shows these URLs to
+   admins.
 4. **App Home:** turn on the Messages tab. Personal notifications arrive there
    as direct messages from the app.
 
 Personal notifications need no extra scope or sign-in: when someone turns them
 on in Track settings, Notifications, the app looks up their zerosoft email in
-the workspace's Slack (`users:read.email`) and messages that account. Each
-notification goes only through the Slack app of the workspace it belongs to.
+the workspace's Slack (`users:read.email`) and sends that account one direct
+message with a link back to Track settings. Notifications start once the person
+opens that link while signed in to zerosoft and confirms the account, within
+24 hours. Each notification goes only through the Slack app of the workspace it
+belongs to. Accounts linked before confirmation existed get no messages until
+the person confirms them once from the same settings; Track leaves them a
+notice in their inbox.
+
+Requests from Slack (like Linear Asks) are set up per team: a team owner picks
+public channels (workspace admins also private channels the app is in) in the
+team settings, Integrations, with an optional reaction emoji and template.
+People in those channels send a request with the "Send a request" shortcut or
+the emoji, with or without a zerosoft account. The request lands in the team's
+triage, and status changes and comments are posted in the message thread.
+Workspaces that connected Slack before this need to reconnect it once so the
+app gets `reactions:read`.
 
 ## Managed services: bring your own
 

@@ -11,10 +11,13 @@
  *    uno por robot cada ROBOTS_ALERT_THROTTLE_HOURS (6 por defecto).
  *
  * El email va a quien creó el robot (o al dueño del workspace), en el idioma
- * con el que se guardó el robot por última vez (alert_locale).
+ * con el que se guardó el robot por última vez (alert_locale). Si no sale y se
+ * puede reintentar: el de falla deja libre el aviso (la próxima falla avisa) y
+ * el de pausa lo reintenta el cron de robots (retryPauseAlerts).
  */
 import { getDb, type RobotRow, type RobotRunTrigger } from './db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
+import { EMAIL_THREW, emailRetryAfterFailure, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { siteUrl } from './board-urls';
 import type { RobotOutputChange } from './robots-diff';
 import en from '@/messages/en/robots.json';
@@ -207,7 +210,12 @@ export async function recordRobotOutcome(
         .prepare('UPDATE robots SET enabled = 0, next_run_at = NULL, paused_at = ?, last_alert_at = ? WHERE id = ? AND enabled = 1')
         .run(ts, ts, robotId);
       if (res.changes !== 1) return 'none';
-      await sendRobotAlert(row, run, 'paused');
+      const sent = await sendRobotAlert(row, run, 'paused');
+      // Pausado ya no corre solo: si el email no salió y se puede reintentar, lo reintenta el cron de robots.
+      if (sent && !sent.ok) {
+        if (sent.retryable) await queuePauseAlert(robotId, emailRetryAfterFailure({ since: ts, pausedAt: ts, run: { id: run.id, trigger: run.trigger, error: run.error } }));
+        else logEmailGivenUp('robots-alert', sent);
+      }
       return 'pause';
     }
     if (action === 'alert') {
@@ -216,7 +224,12 @@ export async function recordRobotOutcome(
         .prepare('UPDATE robots SET last_alert_at = ? WHERE id = ? AND (last_alert_at IS NULL OR last_alert_at < ?)')
         .run(ts, robotId, cutoff);
       if (res.changes !== 1) return 'none';
-      await sendRobotAlert(row, run, 'failed');
+      const sent = await sendRobotAlert(row, run, 'failed');
+      if (sent && !sent.ok) {
+        // No salió y se puede reintentar: el aviso vuelve a quedar libre (si nadie lo tomó) y la próxima falla avisa.
+        if (sent.retryable) await db.prepare('UPDATE robots SET last_alert_at = ? WHERE id = ? AND last_alert_at = ?').run(row.last_alert_at, robotId, ts);
+        else logEmailGivenUp('robots-alert', sent);
+      }
       return 'alert';
     }
     return action;
@@ -244,9 +257,9 @@ async function sendRobotAlert(
   row: RobotRow,
   run: { id: string; trigger: RobotRunTrigger; error: string | null },
   kind: 'failed' | 'paused',
-): Promise<void> {
+): Promise<SendEmailResult | null> {
   const to = await recipient(row, run.error);
-  if (!to) return;
+  if (!to) return null;
   const locale: MailLocale = row.alert_locale === 'es' || row.alert_locale === 'pt' ? row.alert_locale : 'en';
   const s = STRINGS[locale];
   const vars = {
@@ -259,8 +272,7 @@ async function sendRobotAlert(
   const url = robotRunUrl(locale, row.id);
   const subject = fill(kind === 'paused' ? s.pausedSubject : s.failedSubject, vars);
   const lines = kind === 'paused' ? [fill(s.pausedBody, vars), fill(s.lastError, vars), s.pausedHow] : [fill(s.failedBody, vars), fill(s.streak, vars), fill(s.throttle, vars)];
-  await sendEmail({
-    to,
+  const mail = {
     subject,
     text: [...lines, '', `${s.cta}: ${url}`].join('\n'),
     html: renderBrandedHtml({
@@ -268,7 +280,77 @@ async function sendRobotAlert(
       eyebrow: 'zerosoft · robots',
       paragraphs: [...lines.map(escapeHtml), `<a href="${escapeHtml(url)}">${escapeHtml(s.cta)}</a>`],
     }),
-  }).catch(() => undefined);
+  };
+  // La clave es del robot, la corrida y lo que dice: un reintento del mismo aviso no se repite.
+  return sendEmail({ to, ...mail, idempotencyKey: emailContentKey('robot-alert', [row.id, run.id, kind], { to, ...mail }) }).catch(() => EMAIL_THREW);
+}
+
+/** El aviso de pausa que no salió (robot_runtime, `pause_alert:<robot>`): desde cuándo, de qué pausa y qué corrida. */
+interface PendingPauseAlert {
+  since: string;
+  pausedAt: string;
+  run: { id: string; trigger: RobotRunTrigger; error: string | null };
+  /** Fallas y cuándo toca el próximo intento (lib/email-retry.ts). */
+  n?: number;
+  next?: string;
+}
+
+const PAUSE_ALERT_PREFIX = 'pause_alert:';
+
+async function queuePauseAlert(robotId: string, pending: PendingPauseAlert): Promise<void> {
+  await getDb()
+    .prepare('INSERT OR REPLACE INTO robot_runtime (key, value, updated_at) VALUES (?, ?, ?)')
+    .run(`${PAUSE_ALERT_PREFIX}${robotId}`, JSON.stringify(pending), new Date().toISOString());
+}
+
+/**
+ * Cron de robots: los emails de pausa que no salieron. Cada uno se reclama borrando su fila con compare-and-set; sale
+ * si el robot sigue en esa misma pausa y no pasó un día (lib/email-retry.ts). Si vuelve a fallar y se puede
+ * reintentar, queda para la próxima corrida; con Resend sin contestar, los demás esperan. Devuelve cuántos salieron.
+ */
+export async function retryPauseAlerts(now = new Date(), limit = 50): Promise<number> {
+  const db = getDb();
+  // Solo los que ya tocan, del más viejo al más nuevo: los que esperan su próximo intento no ocupan el lote.
+  const rows = (await db
+    .prepare(
+      `SELECT key, value FROM robot_runtime WHERE key >= ? AND key < ?
+       AND CASE WHEN json_valid(value) THEN COALESCE(json_extract(value, '$.next') <= ?, 1) ELSE 1 END
+       ORDER BY updated_at LIMIT ?`,
+    )
+    .all(PAUSE_ALERT_PREFIX, `${PAUSE_ALERT_PREFIX}\uffff`, now.toISOString(), limit)) as Array<{ key: string; value: string }>;
+  let sent = 0;
+  for (const r of rows) {
+    let pending: PendingPauseAlert | null = null;
+    try {
+      pending = JSON.parse(r.value) as PendingPauseAlert;
+    } catch {
+      pending = null;
+    }
+    // Todavía no toca (cada reintento más espaciado): queda como está.
+    if (pending?.next && Date.parse(pending.next) > now.getTime()) continue;
+    const claim = await db.prepare('DELETE FROM robot_runtime WHERE key = ? AND value = ?').run(r.key, r.value);
+    if (claim.changes !== 1) continue;
+    if (!pending?.run || !withinEmailRetry(pending.since, now)) continue;
+    const robotId = r.key.slice(PAUSE_ALERT_PREFIX.length);
+    const row = (await db.prepare('SELECT * FROM robots WHERE id = ?').get(robotId)) as RobotRow | undefined;
+    // Ya no se manda: se reanudó (o se pausó de nuevo, con su propio aviso) o se borró.
+    if (!row || row.enabled === 1 || row.paused_at !== pending.pausedAt) continue;
+    const res = await sendRobotAlert(row, pending.run, 'paused');
+    if (!res) continue;
+    if (res.ok) {
+      sent++;
+      continue;
+    }
+    if (res.retryable) {
+      await db
+        .prepare('INSERT OR IGNORE INTO robot_runtime (key, value, updated_at) VALUES (?, ?, ?)')
+        .run(r.key, JSON.stringify(emailRetryAfterFailure(pending, now)), now.toISOString());
+    } else {
+      logEmailGivenUp('robots-alert', res);
+    }
+    if (await pauseAfterEmailFailure(res)) break;
+  }
+  return sent;
 }
 
 // ---------- Email de cambios ----------
@@ -378,9 +460,14 @@ export async function workspaceMemberEmails(workspaceId: string): Promise<Set<st
  * Manda el email de cambios, SOLO a personas del workspace (los destinatarios
  * elegidos que no son del workspace se descartan; sin ninguno, a quien creó el
  * robot). Tope diario por robot y por workspace. Remitente de la app
- * (appSender). Devuelve a cuántos salió. Nunca tira.
+ * (appSender). Devuelve a cuántos salió (los que fallaron no cuentan). Nunca tira.
  */
-export async function sendChangeEmail(row: RobotRow, changes: readonly RobotOutputChange[], to: readonly string[]): Promise<number> {
+export async function sendChangeEmail(
+  row: RobotRow,
+  changes: readonly RobotOutputChange[],
+  to: readonly string[],
+  opts: { runId?: string } = {},
+): Promise<number> {
   try {
     if (!changes.length) return 0;
     let recipients: string[];
@@ -403,11 +490,27 @@ export async function sendChangeEmail(row: RobotRow, changes: readonly RobotOutp
     const locale: MailLocale = row.alert_locale === 'es' || row.alert_locale === 'pt' ? row.alert_locale : 'en';
     const mail = renderChangeEmail(locale, row.name, changes, `${siteUrl()}/${locale}/app/robots/${row.id}?tab=data`);
     let sent = 0;
+    // Después de un corte por tiempo, los demás se intentan con un límite corto: con Resend sin contestar, la corrida
+    // del robot no espera el límite entero por cada destinatario.
+    let slow = false;
     for (const addr of recipients.slice(0, 10)) {
-      const ok = await sendEmail({ to: addr, from: appSender(), subject: mail.subject, text: mail.text, html: mail.html })
-        .then(() => true)
-        .catch(() => false);
-      if (ok) sent += 1;
+      // Solo cuenta lo que salió. La clave es de la corrida y lo que dice: la misma corrida procesada dos veces no
+      // manda dos veces.
+      const res = await sendEmail({
+        to: addr,
+        from: appSender(),
+        subject: mail.subject,
+        text: mail.text,
+        html: mail.html,
+        ...(slow ? { timeoutMs: 2_000 } : {}),
+        ...(opts.runId ? { idempotencyKey: emailContentKey('robot-change', [row.id, opts.runId], { from: appSender(), to: addr, ...mail }) } : {}),
+      }).catch(() => EMAIL_THREW);
+      if (res.ok) {
+        sent += 1;
+        continue;
+      }
+      if (res.code === 'timeout' || res.code === 'network') slow = true;
+      if (!res.retryable) logEmailGivenUp('robots-change-email', res);
     }
     return sent;
   } catch {

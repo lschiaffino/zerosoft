@@ -207,8 +207,9 @@ describe('mensajes recurrentes', () => {
     expect(rec.upcoming).toHaveLength(3);
     // Vence: dos corridas a la vez crean un solo envío.
     await getDb().prepare('UPDATE groups_recurring SET next_run_at = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), rec.id);
-    const [a, b] = await Promise.all([runDueRecurring(), runDueRecurring()]);
-    expect(a + b).toBe(1);
+    // La base es compartida (otros tests dejan recurrentes que vencen): se mira la corrida de este, no cuántas hubo, y
+    // con un lote grande para que entre aunque haya muchos vencidos.
+    await Promise.all([runDueRecurring(new Date(), 1000), runDueRecurring(new Date(), 1000)]);
     const runs = (await getDb().prepare('SELECT id FROM groups_broadcasts WHERE recurring_id = ?').all(rec.id)) as Array<{ id: string }>;
     expect(runs).toHaveLength(1);
     await processBroadcasts({ gapMs: 0, broadcastId: runs[0].id });
@@ -219,7 +220,9 @@ describe('mensajes recurrentes', () => {
     // Pausado no corre.
     await updateRecurring(user.id, rec.id, { status: 'paused' });
     await getDb().prepare('UPDATE groups_recurring SET next_run_at = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), rec.id);
-    expect(await runDueRecurring()).toBe(0);
+    await runDueRecurring(new Date(), 1000);
+    expect(await getDb().prepare('SELECT id FROM groups_broadcasts WHERE recurring_id = ?').all(rec.id)).toHaveLength(1);
+    expect(((await getDb().prepare('SELECT runs FROM groups_recurring WHERE id = ?').get(rec.id)) as { runs: number }).runs).toBe(1);
   });
 
   it('una encuesta recurrente necesita un número con encuestas', async () => {

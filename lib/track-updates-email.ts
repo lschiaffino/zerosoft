@@ -392,7 +392,7 @@ async function deliverWindow(o: {
       headers: updatesUnsubscribeHeaders(links),
       // Misma persona, workspace, ventana y contenido: la misma clave (Resend no lo repite tras una respuesta
       // perdida). Si el contenido cambió entre intentos (un update editado, un acceso que se perdió), sale el nuevo.
-      idempotencyKey: emailContentKey('track-updates', [user.id, key, since, until], { to: user.email, ...mail }),
+      idempotencyKey: emailContentKey('track-updates', [user.id, key, since, until], { from: appSender(), to: user.email, ...mail }),
     });
     // Si Resend todavía procesa uno con la misma clave, se mira de nuevo en el próximo tick (con la misma clave
     // contesta lo que pasó).

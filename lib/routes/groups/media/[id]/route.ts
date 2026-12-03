@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isFileUrl } from '@/lib/files/store';
+import { isFileUrl, ownedLegacyRow } from '@/lib/files/store';
 import { ownedFileResponse } from '@/lib/files/serve';
 import { proxyPublicBlob } from '@/lib/files/legacy-proxy';
 import { localResponse } from '@/lib/crm-media-file';
@@ -72,7 +72,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   // De antes: Blob público o disco local. Se pasa por acá (la URL del storage no llega al navegador).
   // Como /api/files: en línea solo lo previsualizable (con su tipo de la lista), lo demás se descarga; siempre aislado.
   const safeHeaders = { ...servingFor(msg.media_name || '', msg.media_type, { download }).headers, 'Cache-Control': 'private, max-age=3600' };
-  if (/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(stored)) return proxyPublicBlob(req, stored, safeHeaders);
+  const legacyBlob = /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(stored);
+  // Lo de antes se sirve solo si la migración lo registró como de este workspace: sin registro no se sabe de quién es.
+  if ((legacyBlob || stored.startsWith('/uploads/')) && !(await ownedLegacyRow(stored, { workspaceId: s.ws }))) return groupsError(410, 'media_gone');
+  if (legacyBlob) return proxyPublicBlob(req, stored, safeHeaders);
   if (stored.startsWith('/uploads/')) {
     const file = localUploadPath(stored, 'chat');
     if (!file) return groupsError(404, 'not_found');

@@ -88,6 +88,9 @@ test('programar con el reloj, deshacer, y editar, cambiar la hora y cancelar des
   await page.getByRole('button', { name: 'Send', exact: true }).click({ button: 'right' });
   await expect(when).toBeVisible();
   await when.getByTestId('when-custom').click();
+  // El calendario abre en el mes de mañana: el último día del mes, hoy está en el anterior.
+  await expect(when.locator('.ui-cal-day').first()).toBeVisible();
+  if (!(await when.locator('.ui-cal-day[aria-current="date"]').count())) await when.getByRole('button', { name: 'Previous month' }).click();
   await when.locator('.ui-cal-day[aria-current="date"]').click();
   await when.getByLabel('Time', { exact: true }).fill('0:00');
   await expect(when.getByRole('alert')).toHaveText('Pick a time in the future.');

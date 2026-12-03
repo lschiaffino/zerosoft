@@ -4,10 +4,13 @@
  * que cada vencimiento avisa una sola vez aunque corran dos crons. Los
  * destinatarios salen de los ajustes: la persona asignada, los admins del
  * workspace y emails extra. El email va por lib/email.ts (Resend si está
- * RESEND_API_KEY; si no, a la consola). Server-only.
+ * RESEND_API_KEY; si no, a la consola). Si a alguien no le salió y se puede
+ * reintentar, queda pendiente en groups_tickets.email_retry y el cron lo manda
+ * en el próximo minuto (solo el email). Server-only.
  */
 import { getDb } from './db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailContentKey, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure } from './email-retry';
 import { createNotification } from './notifications';
 import { siteUrl } from './board-urls';
 import { getSettings } from './groups';
@@ -89,16 +92,38 @@ export function buildSlaEmail(
   return { subject, text, html };
 }
 
-/** Avisa el vencimiento. Devuelve a cuántos les mandó el email. */
-export async function notifyBreach(ws: string, ticket: TicketDto, kind: 'first_response' | 'resolution'): Promise<number> {
+export interface BreachNotice {
+  /** A cuántos les salió el email. */
+  sent: number;
+  /** Emails que no salieron y se pueden reintentar (en el próximo minuto, lib/groups-tickets.ts). */
+  pending: string[];
+  /** Resend no contestó (o sin red): la tanda espera al próximo minuto. */
+  down: boolean;
+}
+
+/**
+ * Avisa el vencimiento: el email a cada destinatario y el aviso en la app a las personas del workspace.
+ *
+ * `breachAt` (el claim de breached_at) entra en la idempotencyKey: un reintento del mismo email no se repite. Con
+ * `retry`, solo el email a esos destinatarios (el aviso en la app ya salió); con `emailDown`, ningún email sale en
+ * esta vuelta y todos quedan pendientes.
+ */
+export async function notifyBreach(
+  ws: string,
+  ticket: TicketDto,
+  kind: 'first_response' | 'resolution',
+  opts: { breachAt?: string; retry?: string[]; emailDown?: boolean } = {},
+): Promise<BreachNotice> {
+  const out: BreachNotice = { sent: 0, pending: [], down: false };
   const settings = await getSettings(ws);
-  if (!settings.slaEmail) return 0;
-  const recipients = await slaRecipients(ws, settings, ticket);
-  if (recipients.length === 0) return 0;
+  if (!settings.slaEmail) return out;
+  const only = opts.retry ? new Set(opts.retry) : null;
+  const recipients = (await slaRecipients(ws, settings, ticket)).filter((r) => !only || only.has(r.email));
+  if (recipients.length === 0) return out;
   const locale = settings.locale;
   const href = `/app/lines/tickets?open=${encodeURIComponent(ticket.id)}`;
   const link = `${siteUrl()}/${locale}${href}`;
-  let sent = 0;
+  let down = !!opts.emailDown;
   const { canSeeChat, groupsViewer, maskTicket } = await import('./groups-access');
   const { personCanUseApp } = await import('./workspace-apps');
   for (const r of recipients) {
@@ -113,9 +138,21 @@ export async function notifyBreach(ws: string, ticket: TicketDto, kind: 'first_r
     if (!sees) continue;
     const shown = maskTicket(viewer, ticket);
     const mail = buildSlaEmail(shown, kind, locale, link);
-    const res = await sendEmail({ to: r.email, from: appSender(), ...mail }).catch(() => ({ ok: false }));
-    if (res.ok) sent++;
-    if (r.userId) {
+    if (down) {
+      out.pending.push(r.email);
+    } else {
+      const res = await sendEmail({
+        to: r.email,
+        from: appSender(),
+        ...mail,
+        idempotencyKey: emailContentKey('lines-sla', [ticket.id, kind, opts.breachAt ?? ''], { from: appSender(), to: r.email, ...mail }),
+      }).catch(() => EMAIL_THREW);
+      if (res.ok) out.sent++;
+      else if (res.retryable) out.pending.push(r.email);
+      else logEmailGivenUp('lines-sla', res);
+      if (!res.ok && (await pauseAfterEmailFailure(res))) down = true;
+    }
+    if (r.userId && !only) {
       await createNotification({
         userId: r.userId,
         type: 'groups_sla',
@@ -128,5 +165,6 @@ export async function notifyBreach(ws: string, ticket: TicketDto, kind: 'first_r
       }).catch(() => undefined);
     }
   }
-  return sent;
+  out.down = down;
+  return out;
 }

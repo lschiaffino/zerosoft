@@ -338,6 +338,8 @@ export interface NavGroup {
   items: NavItem[];
   /** El encabezado pliega el grupo (como el "More" de Linear): cerrado salvo que haya un ítem activo. */
   collapsible?: boolean;
+  /** Anclaje de un tour guiado sobre el grupo entero (data-tour, ver lib/tours). */
+  tour?: string;
 }
 
 export type AppProduct =
@@ -610,11 +612,12 @@ export function buildNav(
         { items: [{ href: '/app/crm', label: labels.crm.overview, active: pathname === '/app/crm', icon: 'overview' }] },
         {
           section: labels.records,
+          tour: 'crm-records',
           items: [
             { href: '/app/crm/contacts', label: labels.crm.contacts, active: at('/app/crm/contacts'), icon: 'contacts' },
             { href: '/app/crm/companies', label: labels.crm.companies, active: at('/app/crm/companies'), icon: 'companies' },
             { href: '/app/crm/leads', label: labels.crm.leads, active: at('/app/crm/leads'), icon: 'leads' },
-            { href: '/app/crm/deals', label: labels.crm.deals, active: at('/app/crm/deals'), icon: 'deals' },
+            { href: '/app/crm/deals', label: labels.crm.deals, active: at('/app/crm/deals'), icon: 'deals', tour: 'crm-deals' },
             { href: '/app/crm/lists', label: labels.crm.lists, active: at('/app/crm/lists'), icon: 'lists' },
             { href: '/app/crm/products', label: labels.crm.products, active: at('/app/crm/products'), icon: 'products' },
             { href: '/app/crm/quotes', label: labels.crm.quotes, active: at('/app/crm/quotes'), icon: 'quotes' },
@@ -644,7 +647,7 @@ export function buildNav(
           section: labels.insights,
           items: [
             { href: '/app/crm/analytics', label: labels.crm.analytics, active: at('/app/crm/analytics'), icon: 'insights' },
-            { href: '/app/crm/dashboards', label: labels.crm.dashboards, active: at('/app/crm/dashboards'), icon: 'dashboards' },
+            { href: '/app/crm/dashboards', label: labels.crm.dashboards, active: at('/app/crm/dashboards'), icon: 'dashboards', tour: 'crm-dashboards' },
             { href: '/app/crm/reports', label: labels.crm.reports, active: at('/app/crm/reports'), icon: 'reports' },
             { href: '/app/crm/forecast', label: labels.crm.forecast, active: at('/app/crm/forecast'), icon: 'forecast' },
           ],
@@ -654,7 +657,7 @@ export function buildNav(
           items: [
             { href: '/app/crm/workflows', label: labels.crm.workflows, active: at('/app/crm/workflows'), icon: 'workflows' },
             { href: '/app/crm/agents', label: labels.crm.agents, active: at('/app/crm/agents'), icon: 'agents' },
-            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings'), icon: 'settings' },
+            { href: '/app/crm/settings', label: labels.crm.settings, active: at('/app/crm/settings'), icon: 'settings', tour: 'crm-settings' },
             { href: '/app/crm/trash', label: labels.crm.trash, active: at('/app/crm/trash'), icon: 'trash' },
           ],
         },

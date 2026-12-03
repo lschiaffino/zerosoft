@@ -46,6 +46,12 @@ export async function setMemberRole(teamId: string, userId: string, role: 'admin
   const res = await getDb()
     .prepare("UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'")
     .run(role, teamId, userId);
+  // Sus conjuntos de permisos son de cuando era member: no vuelven solos.
+  if (res.changes > 0 && role !== 'member') await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
+  if (res.changes > 0 && role === 'admin') {
+    // Un admin tiene todo por su rol: lo guardado de antes no vuelve si después pasa a member.
+    await getDb().prepare("UPDATE team_members SET capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(teamId, userId);
+  }
   if (res.changes > 0 && role === 'guest') {
     // Un guest no tiene capacidades: no quedan guardadas para cuando vuelva a ser member.
     await getDb().prepare("UPDATE team_members SET capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(teamId, userId);
@@ -88,6 +94,22 @@ async function boardAccessChanged(teamId: string): Promise<void> {
   }
 }
 
+/**
+ * Saca las capacidades de apps que la persona ya no tiene, y las que quedaron
+ * guardadas de apps que recién recibe (son de antes: darle la app no las prende).
+ */
+async function pruneCapabilities(teamId: string, userId: string, apps: AppAccess, before: AppAccess): Promise<void> {
+  const caps = await getMemberCapabilities(teamId, userId);
+  if (!caps.length) return;
+  const { capabilityDef } = await import('./capabilities');
+  const has = (list: AppAccess, a: string) => list === '*' || (list as string[]).includes(a);
+  const keep = caps.filter((c) => {
+    const app = capabilityDef(c).app;
+    return has(apps, app) && has(before, app);
+  });
+  if (keep.length !== caps.length) await setMemberCapabilities(teamId, userId, keep);
+}
+
 /** Capacidades guardadas de una persona (lib/capabilities.ts). Vacío si no es parte o es el owner. */
 export async function getMemberCapabilities(teamId: string, userId: string): Promise<Capability[]> {
   const row = (await getDb().prepare('SELECT * FROM team_members WHERE team_id = ? AND user_id = ?').get(teamId, userId)) as
@@ -109,10 +131,34 @@ export async function setMemberCapabilities(teamId: string, userId: string, caps
 }
 
 /** Acceso por app de una persona ('*' o lista). */
-export async function setMemberApps(teamId: string, userId: string, apps: AppAccess | readonly string[]): Promise<boolean> {
-  const res = await getDb()
-    .prepare("UPDATE team_members SET apps = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'")
-    .run(serializeApps(apps), teamId, userId);
+export async function setMemberApps(
+  teamId: string,
+  userId: string,
+  apps: AppAccess | readonly string[],
+  opts: {
+    /** Solo si sigue con este rol (un cambio delegado no toca a quien un admin subió en el medio). */
+    onlyRole?: 'member';
+    /** Compare-and-set: solo si sus apps siguen siendo estas (dos cambios a la vez no se pisan). */
+    expect?: AppAccess;
+  } = {},
+): Promise<boolean> {
+  const db = getDb();
+  const prior = (await db.prepare('SELECT apps FROM team_members WHERE team_id = ? AND user_id = ?').get(teamId, userId)) as { apps: string | null } | undefined;
+  let res: { changes: number };
+  if (opts.expect !== undefined) {
+    const row = (await db.prepare('SELECT apps, role FROM team_members WHERE team_id = ? AND user_id = ?').get(teamId, userId)) as { apps: string | null; role: string } | undefined;
+    if (!row || row.role === 'owner' || (opts.onlyRole && row.role !== opts.onlyRole)) return false;
+    if (serializeApps(parseApps(row.apps)) !== serializeApps(opts.expect)) return false;
+    res = await db
+      .prepare('UPDATE team_members SET apps = ? WHERE team_id = ? AND user_id = ? AND role = ? AND apps IS ?')
+      .run(serializeApps(apps), teamId, userId, row.role, row.apps);
+  } else if (opts.onlyRole) {
+    res = await db.prepare('UPDATE team_members SET apps = ? WHERE team_id = ? AND user_id = ? AND role = ?').run(serializeApps(apps), teamId, userId, opts.onlyRole);
+  } else {
+    res = await db.prepare("UPDATE team_members SET apps = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'").run(serializeApps(apps), teamId, userId);
+  }
+  // Las capacidades de una app que ya no tiene se borran: volver a darle la app no se las devuelve.
+  if (res.changes > 0) await pruneCapabilities(teamId, userId, parseApps(serializeApps(apps)), prior ? parseApps(prior.apps) : []);
   if (res.changes > 0) {
     await boardAccessChanged(teamId);
     // Las conexiones abiertas de Talk revalidan ya (si perdió Talk, se cortan).
@@ -280,6 +326,8 @@ export async function removeMember(teamId: string, userId: string): Promise<void
   const team = await getTeamById(teamId);
   if (!team || team.owner_id === userId) return;
   await getDb().prepare("DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND role != 'owner'").run(teamId, userId);
+  // Sus conjuntos de permisos no lo esperan: si vuelve, un admin se los da de nuevo.
+  await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   await boardAccessChanged(teamId);
   const { personRemoved } = await import('./workspace-lifecycle');
   await personRemoved({ ownerId: team.owner_id, teamId, userId });
@@ -308,7 +356,7 @@ export async function createInvite(
   teamId: string,
   email: string,
   invitedBy: string,
-  opts: { role?: InviteRole; apps?: AppAccess | readonly string[]; groupIds?: string[]; locale?: string; anyEmail?: boolean } = {},
+  opts: { role?: InviteRole; apps?: AppAccess | readonly string[]; groupIds?: string[]; locale?: string; anyEmail?: boolean; delegated?: boolean } = {},
 ): Promise<TeamInviteRow> {
   const db = getDb();
   const clean = email.trim().toLowerCase().slice(0, 254);
@@ -327,20 +375,27 @@ export async function createInvite(
   if (!clean && role === 'admin') throw new Error('admin_link');
   // Una invitación de admin solo se acepta con el email invitado.
   const anyEmail = opts.anyEmail && role !== 'admin' ? 1 : 0;
+  // Una invitación delegada nunca es de admin ni trae equipos (lo cuida también la ruta).
+  const delegated = opts.delegated ? 1 : 0;
+  if (delegated && (role !== 'member' || groups !== '[]')) throw new Error('delegated_invite');
   if (pending && inviteUsable(pending)) {
+    // Quien invita por una capacidad no pisa la invitación de otra persona (la de un admin podría ser más amplia).
+    if (delegated && (pending.invited_by !== invitedBy || !pending.delegated)) throw new Error('invite_pending');
     await db
-      .prepare('UPDATE team_invites SET role = ?, apps = ?, group_ids = ?, locale = ?, invited_by = ?, expires_at = ?, any_email = ? WHERE id = ?')
-      .run(role, apps, groups, locale, invitedBy, expires, anyEmail, pending.id);
+      .prepare('UPDATE team_invites SET role = ?, apps = ?, group_ids = ?, locale = ?, invited_by = ?, expires_at = ?, any_email = ?, delegated = ? WHERE id = ?')
+      .run(role, apps, groups, locale, invitedBy, expires, anyEmail, delegated, pending.id);
     return (await db.prepare('SELECT * FROM team_invites WHERE id = ?').get(pending.id)) as TeamInviteRow;
   }
+  // Tampoco revoca la vencida de otra persona (se puede renovar al reenviarla).
+  if (pending && delegated && (pending.invited_by !== invitedBy || !pending.delegated)) throw new Error('invite_pending');
   if (pending) await db.prepare("UPDATE team_invites SET status = 'revoked' WHERE id = ?").run(pending.id);
   const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO team_invites (id, team_id, email, token, role, invited_by, expires_at, apps, group_ids, locale, any_email)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO team_invites (id, team_id, email, token, role, invited_by, expires_at, apps, group_ids, locale, any_email, delegated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, teamId, clean, newToken(), role, invitedBy, expires, apps, groups, locale, anyEmail);
+    .run(id, teamId, clean, newToken(), role, invitedBy, expires, apps, groups, locale, anyEmail, delegated);
   return (await db.prepare('SELECT * FROM team_invites WHERE id = ?').get(id)) as TeamInviteRow;
 }
 
@@ -508,6 +563,7 @@ export async function approveJoinRequest(inviteId: string, teamId: string, appro
  */
 export async function acceptInvite(invite: TeamInviteRow, userId: string): Promise<TeamRow | null> {
   if (!inviteUsable(invite) || invite.kind === 'request') return null;
+  if (!(await (invite.delegated ? delegatedInviteStillValid(invite, userId) : inviterStillCan(invite)))) return null;
   const db = getDb();
   const now = new Date().toISOString();
   const claim = await db
@@ -526,12 +582,14 @@ export async function acceptInvite(invite: TeamInviteRow, userId: string): Promi
   const existing = await getMembership(team, userId);
   if (!existing) {
     await addMember(team.id, userId, role, { apps: parseApps(invite.apps), invitedBy: invite.invited_by });
-  } else if (existing.role === 'guest' && role !== 'guest') {
+  } else if (existing.role === 'guest' && role !== 'guest' && !invite.delegated) {
     // Un guest invitado como miembro pasa a miembro (una invitación nunca baja el rol).
     await db.prepare('UPDATE team_members SET role = ?, apps = ? WHERE team_id = ? AND user_id = ?').run(role, apps, team.id, userId);
     await promotedToMember(team.id, userId, role);
   } else if (existing.role === 'member' && role === 'admin') {
-    await db.prepare("UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    // Como setMemberRole: un admin tiene todo por su rol, y lo guardado de member no vuelve si después baja.
+    await db.prepare("UPDATE team_members SET role = 'admin', capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    await (await import('./permission-sets')).removePersonFromSets(team.id, userId);
   }
   const groupIds = role === 'guest' ? [] : inviteGroupIds(invite);
   if (groupIds.length) {
@@ -539,6 +597,70 @@ export async function acceptInvite(invite: TeamInviteRow, userId: string): Promi
     await addPersonToGroups(team.owner_id, userId, groupIds);
   }
   return team;
+}
+
+/** ¿Un admin la desactivó (está en workspace_removed_members)? Sin la tabla, no. */
+export async function isDeactivated(teamId: string, userId: string): Promise<boolean> {
+  try {
+    return Boolean(await getDb().prepare('SELECT 1 AS x FROM workspace_removed_members WHERE team_id = ? AND user_id = ?').get(teamId, userId));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Una invitación de un admin vale mientras quien la hizo pueda hacerla hoy, como
+ * las delegadas: sigue en el workspace (con dos pasos si el workspace los pide),
+ * sigue siendo admin (o pasó a owner) y todavía puede dar ese rol y esas apps.
+ * Si lo sacaron o lo bajaron a member, sus invitaciones pendientes dejan de
+ * servir; otro admin las puede reenviar (y pasan a ser suyas). Las del owner
+ * valen siempre. Las muy viejas sin `invited_by` siguen como antes.
+ */
+async function inviterStillCan(invite: TeamInviteRow): Promise<boolean> {
+  if (!invite.invited_by) return true;
+  const team = await getTeamById(invite.team_id);
+  if (!team) return false;
+  if (team.owner_id === invite.invited_by) return true;
+  const { memberActor } = await import('./member-permissions');
+  const inviter = await memberActor(team, invite.invited_by);
+  if (!inviter) return false;
+  if (inviter.role === 'owner') return true;
+  if (inviter.role !== 'admin') return false;
+  const role = normalizeInviteRole(invite.role);
+  if (role === 'admin') return false;
+  if (role === 'guest') return true;
+  const { canGrantApps } = await import('./workspace');
+  const apps = parseApps(invite.apps);
+  return canGrantApps(parseApps(inviter.apps), apps);
+}
+
+/**
+ * Una invitación hecha por una capacidad (`<app>.invite`) vale mientras quien
+ * la hizo pueda hacerla hoy: sigue en el workspace, tiene la capacidad y usa
+ * esas apps (o ahora es admin y puede dar esas apps, u owner). Nunca sube a un
+ * guest que ya estaba: eso lo decide un admin.
+ */
+async function delegatedInviteStillValid(invite: TeamInviteRow, userId: string): Promise<boolean> {
+  const team = await getTeamById(invite.team_id);
+  if (!team) return false;
+  if (normalizeInviteRole(invite.role) !== 'member' || inviteGroupIds(invite).length) return false;
+  const existing = await getMembership(team, userId);
+  if (existing && existing.role === 'guest') return false;
+  // A quien un admin desactivó lo vuelve a sumar un admin (reactivar), no una invitación delegada.
+  if (await isDeactivated(team.id, userId)) return false;
+  const { memberActor } = await import('./member-permissions');
+  const inviter = await memberActor(team, invite.invited_by);
+  if (!inviter) return false;
+  if (inviter.role === 'owner') return true;
+  const apps = parseApps(invite.apps);
+  if (apps === '*' || !apps.length) return false;
+  if (inviter.role === 'admin') {
+    const { canGrantApps } = await import('./workspace');
+    return canGrantApps(parseApps(inviter.apps), apps) && !apps.some((a) => inviter.blockedApps?.includes(a));
+  }
+  const { inviteAppsOf } = await import('./capabilities');
+  const allowed = inviteAppsOf(inviter);
+  return apps.every((a) => allowed.includes(a));
 }
 
 /**

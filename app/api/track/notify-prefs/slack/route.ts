@@ -4,7 +4,7 @@ import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
-import { connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState } from '@/lib/track-slack-dm';
+import { cancelSlackDmRequest, connectSlackDm, disconnectSlackDm, getSlackLink, setSlackDmPrefs, SLACK_DM_TYPES, slackDmAccess, slackDmState, slackRequestRefusal } from '@/lib/track-slack-dm';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,17 +34,21 @@ export async function GET() {
 
 const connectSchema = z.object({ locale: z.enum(['en', 'es', 'pt']).optional() }).strict();
 
-/** Prender: busca a la persona en el Slack del workspace por su email. 404 no_match si no está (y no se prende). */
+/**
+ * Prender (o volver a mandar la confirmación): busca a la persona en el Slack
+ * del workspace por su email y le manda a esa cuenta un DM con el link para
+ * confirmar en Track (./confirm); los avisos arrancan ahí. 404 no_match si no
+ * está (y no se prende).
+ */
 export async function POST(req: Request) {
   const who = await person();
   if (who instanceof NextResponse) return who;
-  // Cada intento es una consulta a Slack: pocas por minuto.
-  const limited = await limitWrites('track-slack-link', who.me, 10, 60);
+  // Cada intento es una consulta a Slack y puede mandar un DM: pocas por minuto y por hora.
+  const limited = (await limitWrites('track-slack-link', who.me, 10, 60)) ?? (await limitWrites('track-slack-confirm', who.me, 8, 3600));
   if (limited) return limited;
-  // Solo JSON: un formulario de otra página no puede vincular la cuenta de nadie.
-  if (!(req.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
-    return NextResponse.json({ error: 'json_required' }, { status: 415 });
-  }
+  // Solo JSON y desde esta app: un formulario u otra página no puede vincular la cuenta de nadie.
+  const refusal = slackRequestRefusal(req);
+  if (refusal) return NextResponse.json({ error: refusal === 'json' ? 'json_required' : 'forbidden' }, { status: refusal === 'json' ? 415 : 403 });
   const parsed = connectSchema.safeParse((await req.json().catch(() => null)) ?? {});
   if (!parsed.success) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   const res = await connectSlackDm(who.ws, who.me, { locale: parsed.data.locale });
@@ -76,12 +80,16 @@ export async function PUT(req: Request) {
   return stateResponse(await slackDmState(who.ws, who.me));
 }
 
-/** Desvincular la cuenta de Slack en este workspace (si no queda otra, se apagan los DMs). */
-export async function DELETE() {
+/**
+ * Desvincular la cuenta de Slack en este workspace (si no queda otra, se
+ * apagan los DMs). Con ?pending=1, solo cancela el pedido sin confirmar.
+ */
+export async function DELETE(req: Request) {
   const who = await person();
   if (who instanceof NextResponse) return who;
   const limited = await limitWrites('settings', who.me);
   if (limited) return limited;
-  await disconnectSlackDm(who.ws, who.me);
+  if (new URL(req.url).searchParams.get('pending') === '1') await cancelSlackDmRequest(who.ws, who.me);
+  else await disconnectSlackDm(who.ws, who.me);
   return stateResponse(await slackDmState(who.ws, who.me));
 }

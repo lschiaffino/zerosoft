@@ -38,6 +38,7 @@ const COPY = {
     notifySigned: '{name} signed',
     notifyCompleted: 'Everyone signed',
     notifyDeclined: '{name} declined',
+    notifyInviteFailed: '{name} did not get the email with the link. Check the address and send a reminder.',
     notifyExpired: 'Expired before everyone signed',
   },
   es: {
@@ -69,6 +70,7 @@ const COPY = {
     notifySigned: '{name} firmó',
     notifyCompleted: 'Firmaron todos',
     notifyDeclined: '{name} rechazó',
+    notifyInviteFailed: 'A {name} no le llegó el email con el link. Revisá la dirección y mandá un recordatorio.',
     notifyExpired: 'Venció antes de que firmaran todos',
   },
   pt: {
@@ -100,6 +102,7 @@ const COPY = {
     notifySigned: '{name} assinou',
     notifyCompleted: 'Todos assinaram',
     notifyDeclined: '{name} recusou',
+    notifyInviteFailed: '{name} não recebeu o e-mail com o link. Confira o endereço e envie um lembrete.',
     notifyExpired: 'Venceu antes de todos assinarem',
   },
 } as const;

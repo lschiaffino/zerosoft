@@ -305,6 +305,10 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 
 .ws-notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--ink); font-size: 0.875rem; line-height: 1.5; }
 .ws-status-note { color: var(--ink-3); }
+/* En el teléfono el botón del aviso se toca con 40px, como el resto. */
+@media (max-width: 640px) {
+  .ws-notice .btn { min-height: 40px; }
+}
 
 /* Tabla de miembros a 1280: la persona no se corta y las acciones no se salen. */
 .ws-members .ws-person { min-width: 210px; }
@@ -318,6 +322,11 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 .ws-link-btn { padding: 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ws-link-btn:hover { color: var(--ink); }
 .ws-link-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* En el teléfono el link chico ("Permitir otro email") se toca con 40px de alto, como el resto. */
+@media (max-width: 640px) {
+  .ws-link-btn { display: inline-flex; align-items: center; min-height: 40px; }
+  .ws-link-btn.ws-requested-marker { display: flex; }
+}
 .ws-role-select { min-width: 0; width: auto; }
 .home-blocked-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .home-blocked-actions .ui-error { margin: 0; }
@@ -484,6 +493,39 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 .ws-access-cap-text label { cursor: pointer; }
 .ws-access-cap-input:disabled + .ws-access-cap-text label { cursor: default; }
 .ws-access-cap-warn { color: var(--ink); }
+/* Permisos por app (persona × app): una fila por app, columnas Tiene la app / Invitar / Gestionar personas / Más. */
+.ws-caps-grid-wrap { max-width: 100%; overflow-x: auto; }
+.ws-caps-grid { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.ws-caps-grid th, .ws-caps-grid td { padding: 0 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.ws-caps-grid thead th { padding-block: 6px; font-weight: 600; color: var(--ink-2); border-top: 1px solid var(--line); }
+.ws-caps-grid th:first-child, .ws-caps-grid td:first-child { padding-left: 0; }
+.ws-caps-app { font-weight: 500; overflow-wrap: anywhere; }
+.ws-caps-app .ui-help { display: block; font-weight: 400; }
+.ws-caps-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
+.ws-caps-cell .ws-access-cap-input, .ws-caps-more .ws-access-cap-input { margin: 0; }
+.ws-caps-cell:has(input:disabled), .ws-caps-more:has(input:disabled) { cursor: default; }
+.ws-caps-more { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.ws-caps-yes { color: var(--ink); }
+.ws-caps-no { color: var(--ink-3); }
+.ws-caps-note { margin: 0; }
+/* Conjuntos de permisos (Miembros, admins). */
+.ws-sets { display: flex; flex-direction: column; gap: 12px; }
+.ws-sets-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ws-sets-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ws-sets-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.ws-sets-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.ws-sets-form { display: flex; flex-direction: column; gap: 12px; }
+.ws-sets-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ws-sets-pick { display: flex; flex-wrap: wrap; gap: 0 16px; }
+/* Gestión delegada de una app (Miembros, para un member con "Gestiona quién usa <app>"). */
+.ws-delegated { display: flex; flex-direction: column; gap: 10px; }
+.ws-delegated input.ws-delegated-search { min-height: 40px; }
+.ws-delegated-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ws-delegated-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.ws-delegated-who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.ws-delegated-switch { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; flex-shrink: 0; }
+.ws-delegated-apps { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; margin: 0; padding: 0; }
+.ws-delegated-app { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .ws-access-list { margin: 0; padding-left: 18px; font-size: 0.875rem; line-height: 1.6; }
 .ws-access .ws-request-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); }
 .ws-access .ws-request-line p { margin: 0; flex: 1 1 200px; }

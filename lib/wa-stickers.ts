@@ -463,9 +463,14 @@ export async function syncStickers(
 /**
  * Bytes de un adjunto ya guardado (/api/files/…, o /uploads/chat/... o Blob
  * público de antes), con tope. `owner`: el workspace del mensaje (un archivo
- * de /api/files solo se lee si es suyo).
+ * de /api/files solo se lee si es suyo). Uno de antes, solo si la migración lo
+ * registró como de ese dueño; sin registro, null.
  */
 export async function readStoredUpload(url: string, owner: { workspaceId?: string | null; userId?: string | null } | null, max = STICKER_MAX_BYTES): Promise<Buffer | null> {
+  const { isFileUrl, ownedLegacyRow } = await import('./files/store');
+  // Por la forma de la URL (no por si tiene clave): un /uploads o un Blob público sin registro propio no se lee.
+  const legacy = url.startsWith('/uploads/') || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(url);
+  if (!isFileUrl(url) && legacy && !(await ownedLegacyRow(url, owner))) return null;
   const { readUploadBytes } = await import('./uploads');
   return readUploadBytes(url, owner, max);
 }

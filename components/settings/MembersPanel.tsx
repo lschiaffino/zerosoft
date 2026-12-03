@@ -10,6 +10,9 @@ import DataTable from '@/components/ui/DataTable';
 import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import QuickModal from '@/components/app/QuickModal';
+import DelegatedInvite from '@/components/settings/DelegatedInvite';
+import DelegatedAppAccess from '@/components/settings/DelegatedAppAccess';
+import PermissionSetsPanel from '@/components/settings/PermissionSetsPanel';
 import { PRODUCT_CONFIG, APP_SWITCHER_ORDER, type ProductKey } from '@/lib/products';
 import type { DirectoryDto, InviteDto, MemberDto } from '@/lib/workspace-directory';
 import type { InviteOutcome } from '@/lib/workspace-invites';
@@ -18,7 +21,7 @@ import type { PersonAccessView } from '@/lib/workspace-access-view';
 import { parseDbUtc } from '@/lib/utils';
 import { describeApps, joinNames } from '@/lib/app-access-label';
 import { assignableRoles, can, canManageRole, ROLE_MATRIX, ROLES, type Role } from '@/lib/roles';
-import { CAPABILITIES, capabilityDef, capabilityMessageKey, type Capability } from '@/lib/capabilities';
+import { CAPABILITIES, capabilityDef, capabilityFor, capabilityMessage, type Capability } from '@/lib/capabilities';
 
 type Apps = '*' | ProductKey[];
 type Patch = { role?: Exclude<Role, 'owner'>; apps?: Apps; groupIds?: string[]; capabilities?: Capability[] };
@@ -159,7 +162,8 @@ interface Toast {
 export default function MembersPanel({
   openPerson = null,
   actorApps = '*',
-  canInviteLines = false,
+  delegatedInvite = [],
+  delegatedPeople = [],
   appOrder: sidebarOrder = APP_SWITCHER_ORDER,
   initial: initialDir,
   me,
@@ -172,8 +176,10 @@ export default function MembersPanel({
   openPerson?: string | null;
   /** Apps de quien edita: no puede dar otras. */
   actorApps?: Apps;
-  /** Un member con "Puede invitar a Lines": invita desde Lines, no desde acá. */
-  canInviteLines?: boolean;
+  /** Un member con "Puede invitar a <app>": las apps a las que puede invitar (lib/capabilities.ts, ya resuelto en el servidor). */
+  delegatedInvite?: ProductKey[];
+  /** Un member con "Gestiona quién usa <app>": las apps cuya gente gestiona. */
+  delegatedPeople?: ProductKey[];
   /** Orden del sidebar. */
   appOrder?: readonly ProductKey[];
   initial: DirectoryDto;
@@ -188,6 +194,11 @@ export default function MembersPanel({
 }) {
   const t = useTranslations('settings.members');
   const tp = useTranslations('settings.members.perm');
+  /** Texto de una capacidad: las familias por app comparten el suyo con el nombre de la app. */
+  const capText = (cap: Capability, part: 'label' | 'help' | 'confirm') => {
+    const m = capabilityMessage(cap);
+    return tp(`${m.base}.${part}` as 'capsFamily.invite.label', m.values);
+  };
   // Inbox es personal (la tiene todo el mundo): no se da ni se quita.
   const appOrder = useMemo(() => sidebarOrder.filter((k) => k !== 'inbox'), [sidebarOrder]);
   const locale = useLocale();
@@ -455,7 +466,7 @@ export default function MembersPanel({
   async function toggleCap(m: MemberDto, cap: Capability, on: boolean) {
     const prev = m.caps;
     const next = on ? CAPABILITIES.map((c) => c.key).filter((k) => k === cap || prev.includes(k)) : prev.filter((k) => k !== cap);
-    const label = tp(`caps.${capabilityMessageKey(cap)}.label` as 'caps.lines_numbers_manage.label');
+    const label = capText(cap, 'label');
     showNow(m.userId, { capabilities: next });
     await synced(async () => {
       if (!(await patchPerson(m.userId, { capabilities: next }))) return;
@@ -691,7 +702,7 @@ export default function MembersPanel({
         const after = new Set((a.after.caps as string[] | undefined) ?? []);
         const names = (keys: string[]) =>
           joinNames(
-            keys.filter((k) => CAPABILITIES.some((c) => c.key === k)).map((k) => tp(`caps.${capabilityMessageKey(k as Capability)}.label` as 'caps.lines_numbers_manage.label')),
+            keys.filter((k) => CAPABILITIES.some((c) => c.key === k)).map((k) => capText(k as Capability, 'label')),
             locale,
           );
         const given = [...after].filter((k) => !before.has(k));
@@ -710,6 +721,14 @@ export default function MembersPanel({
         return a.after.link ? tp('log.link', { actor: actorName }) : tp('log.invite', { actor: actorName, target });
       case 'invite.revoke':
         return tp('log.revoke', { actor: actorName, target: target || tp('linkInvite') });
+      case 'permset.create':
+        return tp('log.setCreate', { actor: actorName, set: target });
+      case 'permset.update':
+        return tp('log.setUpdate', { actor: actorName, set: target });
+      case 'permset.delete':
+        return tp('log.setDelete', { actor: actorName, set: target });
+      case 'permset.assign':
+        return tp('log.setAssign', { actor: actorName, set: target });
     }
     return '';
   }
@@ -763,24 +782,20 @@ export default function MembersPanel({
 
   return (
     <>
-      {!admin && role !== 'guest' && (
+      {!admin && role !== 'guest' && delegatedInvite.length > 0 && <DelegatedInvite apps={delegatedInvite} locale={locale} />}
+      {!admin &&
+        role !== 'guest' &&
+        delegatedPeople.map((app) => <DelegatedAppAccess key={app} app={app} members={dir.members} me={me} workspaceId={dir.team.id} onChanged={() => router.refresh()} />)}
+      {!admin && role !== 'guest' && delegatedInvite.length === 0 && (
         <FormSection setting="members-invite" title={tp('inviteLockedTitle')} description={tp('inviteLockedDesc')}>
-          {canInviteLines ? (
-            <p className="ui-help" data-testid="invite-lines-only">
-              {tp('inviteLinesOnly')} <Link href="/app/lines/settings?tab=invite">{tp('inviteLinesGo')}</Link>
-            </p>
-          ) : (
-            <>
-              <div className="st-form-foot ws-invite-foot">
-                <button type="button" className="btn btn-primary" disabled aria-describedby="ws-invite-locked" data-testid="invite-locked">
-                  {t('send')}
-                </button>
-              </div>
-              <p id="ws-invite-locked" className="ui-help" data-testid="invite-locked-reason">
-                {tp('inviteLockedReason')}
-              </p>
-            </>
-          )}
+          <div className="st-form-foot ws-invite-foot">
+            <button type="button" className="btn btn-primary" disabled aria-describedby="ws-invite-locked" data-testid="invite-locked">
+              {t('send')}
+            </button>
+          </div>
+          <p id="ws-invite-locked" className="ui-help" data-testid="invite-locked-reason">
+            {tp('inviteLockedReason')}
+          </p>
         </FormSection>
       )}
       {admin && (
@@ -1245,6 +1260,21 @@ export default function MembersPanel({
         </FormSection>
       )}
 
+      {admin && (
+        <PermissionSetsPanel
+          sets={dir.permissionSets ?? []}
+          members={dir.members}
+          groups={dir.groups}
+          appOrder={appOrder}
+          actorApps={actorApps}
+          owner={role === 'owner'}
+          workspaceId={dir.team.id}
+          onChanged={async () => {
+            await refresh();
+            router.refresh();
+          }}
+        />
+      )}
       {admin && dir.deactivated.length > 0 && (
         <FormSection title={tp('removedTitle', { count: dir.deactivated.length })} description={tp('removedDesc')}>
           <DataTable
@@ -1435,40 +1465,100 @@ export default function MembersPanel({
                 {viewingNow.role === 'member' ? (
                   <>
                     <p className="ui-help">{tp('capsIntro')}</p>
-                    <ul className="ws-access-caps">
-                      {CAPABILITIES.map((c) => {
-                        const k = capabilityMessageKey(c.key) as 'lines_numbers_manage';
-                        const on = (viewingNow.caps ?? []).includes(c.key);
-                        const appOn = viewingNow.apps === '*' || viewingNow.apps.includes(c.app as ProductKey);
-                        return (
-                          <li key={c.key} className={`ws-access-cap${on ? ' is-on' : ''}`}>
-                            <input
-                              id={`ws-cap-${k}`}
-                              type="checkbox"
-                              className="ws-access-cap-input"
-                              checked={on}
-                              disabled={!canEditViewing}
-                              aria-describedby={`ws-cap-${k}-help`}
-                              onChange={(e) => requestCap(viewingNow, c.key, e.target.checked)}
-                              data-testid={`cap-${c.key}`}
-                            />
-                            <span className="ws-access-cap-text">
-                              <label htmlFor={`ws-cap-${k}`} className="st-strong">
-                                {tp(`caps.${k}.label`)}
-                              </label>
-                              <span id={`ws-cap-${k}-help`} className="ui-help">
-                                {tp(`caps.${k}.help`)}
-                              </span>
-                              {on && !appOn && (
-                                <span className="ui-help ws-access-cap-warn" role="note">
-                                  {tp('capsNeedsApp', { app: PRODUCT_CONFIG[c.app as ProductKey].name })}
-                                </span>
-                              )}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <div className="ws-caps-grid-wrap">
+                      <table className="ws-caps-grid" data-testid="caps-grid">
+                        <thead>
+                          <tr>
+                            <th scope="col">{tp('capsCols.app')}</th>
+                            <th scope="col">{tp('capsCols.use')}</th>
+                            <th scope="col">{tp('capsCols.invite')}</th>
+                            <th scope="col">{tp('capsCols.people')}</th>
+                            <th scope="col">{tp('capsCols.more')}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {appOrder
+                            .filter((app) => viewingNow.apps === '*' || viewingNow.apps.includes(app) || CAPABILITIES.some((c) => c.app === app && (viewingNow.caps ?? []).includes(c.key)))
+                            .map((app) => {
+                              const uses = viewingNow.apps === '*' || viewingNow.apps.includes(app);
+                              const held = viewingNow.caps ?? [];
+                              // Lo que le dan sus conjuntos se ve marcado, pero se cambia desde el conjunto.
+                              const fromSet = viewingNow.setCaps ?? [];
+                              const inviteKey = capabilityFor(app, 'invite');
+                              const peopleKey = capabilityFor(app, 'people');
+                              const peopleOn = Boolean(peopleKey && (held.includes(peopleKey) || fromSet.includes(peopleKey)));
+                              const custom = CAPABILITIES.filter((c) => c.app === app && c.kind === 'custom');
+                              const anyOn = CAPABILITIES.some((c) => c.app === app && (held.includes(c.key) || fromSet.includes(c.key)));
+                              const box = (key: Capability | null, opts: { implied?: boolean } = {}) => {
+                                if (!key) return null;
+                                const bySet = fromSet.includes(key) && !held.includes(key);
+                                const on = held.includes(key) || Boolean(opts.implied) || bySet;
+                                return (
+                                  <label className="ws-caps-cell" title={bySet ? tp('capsBySet') : capText(key, 'help')}>
+                                    <input
+                                      type="checkbox"
+                                      className="ws-access-cap-input"
+                                      checked={on}
+                                      disabled={!canEditViewing || opts.implied || bySet}
+                                      aria-label={capText(key, 'label')}
+                                      onChange={(e) => requestCap(viewingNow, key, e.target.checked)}
+                                      data-testid={`cap-${key}`}
+                                    />
+                                  </label>
+                                );
+                              };
+                              return (
+                                <tr key={app} className={anyOn ? 'is-on' : undefined} data-testid={`caps-row-${app}`}>
+                                  <th scope="row" className="ws-caps-app">
+                                    {PRODUCT_CONFIG[app].name}
+                                    {anyOn && !uses && (
+                                      <span className="ui-help ws-access-cap-warn" role="note">
+                                        {tp('capsNeedsApp', { app: PRODUCT_CONFIG[app].name })}
+                                      </span>
+                                    )}
+                                  </th>
+                                  <td>
+                                    <span className={uses ? 'ws-caps-yes' : 'ws-caps-no'} data-testid={`caps-use-${app}`}>
+                                      {uses ? tp('capsYes') : tp('capsNo')}
+                                    </span>
+                                  </td>
+                                  <td>{box(inviteKey, { implied: peopleOn && !(inviteKey && (held.includes(inviteKey) || fromSet.includes(inviteKey))) })}</td>
+                                  <td>{box(peopleKey)}</td>
+                                  <td>
+                                    {custom.map((c) => (
+                                      <label key={c.key} className="ws-caps-more" title={capText(c.key, 'help')}>
+                                        <input
+                                          type="checkbox"
+                                          className="ws-access-cap-input"
+                                          checked={held.includes(c.key) || fromSet.includes(c.key)}
+                                          disabled={!canEditViewing || (fromSet.includes(c.key) && !held.includes(c.key))}
+                                          onChange={(e) => requestCap(viewingNow, c.key, e.target.checked)}
+                                          data-testid={`cap-${c.key}`}
+                                        />
+                                        <span>{capText(c.key, 'label')}</span>
+                                      </label>
+                                    ))}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="ui-help">{tp('capsColsHelp')}</p>
+                    {(() => {
+                      const sets = (dir.permissionSets ?? []).filter((s) => s.people.includes(viewingNow.userId));
+                      return sets.length ? (
+                        <p className="ui-help" data-testid="caps-from-sets">
+                          {tp('capsFromSets', { sets: joinNames(sets.map((s) => s.name), locale) })}
+                        </p>
+                      ) : null;
+                    })()}
+                    {CAPABILITIES.filter((c) => c.kind === 'custom' && (viewingNow.apps === '*' || viewingNow.apps.includes(c.app) || (viewingNow.caps ?? []).includes(c.key))).map((c) => (
+                      <p key={c.key} className="ui-help ws-caps-note">
+                        <span className="st-strong">{capText(c.key, 'label')}:</span> {capText(c.key, 'help')}
+                      </p>
+                    ))}
                   </>
                 ) : (
                   <p className="ui-help">{tp('capsByRole')}</p>
@@ -1643,9 +1733,9 @@ export default function MembersPanel({
         busy={busy}
         title={tp('capGrantTitle', {
           name: granting ? nameOf(granting.m) : '',
-          cap: granting ? tp(`caps.${capabilityMessageKey(granting.cap)}.label` as 'caps.lines_numbers_manage.label') : '',
+          cap: granting ? capText(granting.cap, 'label') : '',
         })}
-        body={granting ? tp(`caps.${capabilityMessageKey(granting.cap)}.confirm` as 'caps.lines_numbers_manage.confirm') : ''}
+        body={granting ? capText(granting.cap, 'confirm') : ''}
         confirmLabel={tp('capGrantConfirm')}
         cancelLabel={t('cancel')}
         onConfirm={() => {
