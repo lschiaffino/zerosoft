@@ -896,7 +896,7 @@
   },
   "alerts": {
     "title": "Alerts",
-    "description": "Get a notice in the app, and an email if you want, when a trends insight crosses a threshold. Create them from the insight.",
+    "description": "Get a notice in the app, an email if you want, or a message on Slack, Discord or a webhook, when a trends insight crosses a threshold. Create them from the insight.",
     "new": "New alert",
     "emptyTitle": "No alerts yet",
     "emptyBody": "Open a saved trends insight and add an alert below the chart.",
@@ -904,7 +904,7 @@
     "meta": "State and insight",
     "deleteTitle": "Delete \"{name}\"?",
     "deleteBody": "It stops checking and notifying. The insight stays.",
-    "help": "Checked every hour or day on the last closed period. It notifies you in the app when it starts firing, and by email if you turn it on, once until it clears.",
+    "help": "Checked every hour or day on the last closed period. It notifies you in the app when it starts firing, by email if you turn it on, and on a webhook if you add one, once until it clears.",
     "none": "No alerts on this insight.",
     "line": "{condition} {value}, {frequency}",
     "lastValue": "last value {value}",
@@ -935,7 +935,29 @@
       "off": "Paused"
     },
     "emailNew": "Also send me an email",
-    "email": "Email"
+    "email": "Email",
+    "webhook": "Webhook",
+    "webhookNew": "Webhook URL (optional)",
+    "webhookTitle": "Webhook for \"{name}\"",
+    "webhookHelp": "Paste a Slack or Discord webhook URL, or any https URL that accepts JSON. It gets one message each time the alert starts firing.",
+    "webhookNone": "This alert has no webhook yet.",
+    "webhookCurrent": "Posting to {kind}: {hint}.",
+    "webhookUrl": "Webhook URL",
+    "webhookReplace": "New URL (replaces the current one)",
+    "webhookKinds": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Webhook"
+    },
+    "webhookTest": "Send test",
+    "webhookTestOk": "Test sent. Check the channel.",
+    "webhookFailed": "Last delivery failed ({error}).",
+    "webhookFailedShort": "{kind} failed",
+    "webhookRemove": "Remove webhook",
+    "webhookSaved": "Webhook saved. Send a test to check it.",
+    "webhookRemoved": "Webhook removed.",
+    "webhookInvalid": "Enter a full https URL.",
+    "webhookPrivate": "That URL points to a private network. Use a public URL."
   },
   "correlation": {
     "title": "What drives conversion",

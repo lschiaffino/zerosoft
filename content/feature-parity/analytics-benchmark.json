@@ -3908,9 +3908,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "In-app notices, plus an email to each subscriber when the alert is set to email; no Slack, Discord, Teams or webhooks",
-        "es": "Avisos en la app y, si la alerta tiene el email activado, un email a cada persona suscripta; sin Slack, Discord, Teams ni webhooks",
-        "pt": "Avisos no app e, se o alerta tiver o email ativado, um email para cada pessoa inscrita; sem Slack, Discord, Teams nem webhooks"
+        "en": "In-app notices, an email to each subscriber when the alert is set to email, and one webhook per alert: Slack incoming webhooks, Discord webhooks or any URL that takes JSON. No Slack channel picker or Microsoft Teams format",
+        "es": "Avisos en la app, un email a cada persona suscripta si la alerta lo pide, y un webhook por alerta: webhooks entrantes de Slack, webhooks de Discord o cualquier URL que reciba JSON. Sin selector de canales de Slack ni formato de Microsoft Teams",
+        "pt": "Avisos no app, um email para cada pessoa inscrita se o alerta pedir, e um webhook por alerta: webhooks de entrada do Slack, webhooks do Discord ou qualquer URL que receba JSON. Sem seletor de canais do Slack nem formato do Microsoft Teams"
       }
     },
     {
