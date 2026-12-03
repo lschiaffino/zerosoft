@@ -613,6 +613,12 @@ const SORT_KEY = inboxSortKey('t');
 
 /** Tope de fijados que entran en la primera página (son pocos: se fijan a mano). */
 const MAX_PINNED = 200;
+/**
+ * Un hilo con una invitación de calendario: algún mensaje guarda un adjunto .ics o text/calendar (lib/gmail.ts lista
+ * también la invitación puesta en el cuerpo). Se mira el JSON de meta como texto: los adjuntos son lo único con
+ * "type" y nombre de archivo ahí.
+ */
+export const CALENDAR_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages cm WHERE cm.thread_id = t.id AND cm.meta IS NOT NULL AND (cm.meta LIKE '%"type":"text/calendar%' OR cm.meta LIKE '%"type":"application/ics%' OR lower(cm.meta) LIKE '%.ics"%'))`;
 
 interface ListCursor {
   k: string;
@@ -766,6 +772,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       // División VIP (como el split de Superhuman): los chats 1:1 y correos de las personas VIP, en cualquier cuenta.
       case 'vip':
         where.push(active, `t.kind <> 'group'`, `t.handle <> ''`, 'EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle))');
+        args.push(nowS);
+        break;
+      // División Calendario (como la de Superhuman): los correos con una invitación (un adjunto .ics o text/calendar).
+      case 'calendar':
+        where.push(active, "t.channel = 'gmail'", CALENDAR_THREAD_SQL);
         args.push(nowS);
         break;
       case 'snoozed':
@@ -1190,6 +1201,12 @@ export async function listMessages(
   const siblings = opts.merge === false ? [] : all;
   const ids = siblings.length > 1 ? [threadId, ...siblings.map((x) => x.id).filter((x) => x !== threadId)] : [threadId];
   const page = await messagePage(owner, ids, opts);
+  // Correos recibidos con HTML: la pantalla los muestra en un marco aislado (lib/inbox/email-html.ts).
+  if (thread.channel === 'gmail' && page.messages.length) {
+    const { messagesWithHtml } = await import('./email-html');
+    const withHtml = await messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>());
+    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+  }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));
     for (const accountId of new Set([thread.account_id, ...accountOf.values()])) {

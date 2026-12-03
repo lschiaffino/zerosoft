@@ -11,6 +11,7 @@ import { processNoteFileQueue } from '@/lib/notes-file-text';
 import { warmNoteEmbeddings } from '@/lib/notes-semantic';
 import { fireDocReminders } from '@/lib/docs-reminders';
 import { fireIssueReminders, sendImmediateTrackEmails } from '@/lib/track-notify';
+import { sendSlackNotifications } from '@/lib/track-slack-dm';
 import { processImportJobs as processCrmImportJobs } from '@/lib/crm-import-jobs';
 import { processHubspotPreviews } from '@/lib/crm-hubspot-sync/preview';
 import { processHubspotInbound } from '@/lib/crm-hubspot-sync/inbound';
@@ -89,7 +90,8 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   await voiceWarm;
   // Send: descargas vencidas, resúmenes de avisos y sobras. El render va en /api/cron/send-render.
-  await import('@/lib/send/viewer').then((m) => Promise.all([m.purgeDownloadCache(), m.flushAlertDigests()])).catch(() => null);
+  // Y los emails de "alguien está leyendo" que no salieron y se pueden reintentar.
+  await import('@/lib/send/viewer').then((m) => Promise.all([m.purgeDownloadCache(), m.flushAlertDigests(), m.retryReadingAlerts()])).catch(() => null);
   await import('@/lib/send/core').then((m) => m.purgeSendLeftovers()).catch(() => null);
   // Reintentos de webhooks con backoff (1m, 5m, 30m…): claim por entrega en claimed_until.
   const webhookRetries = await retryDueWebhooks(100).catch(() => null);
@@ -109,6 +111,8 @@ export async function GET(req: NextRequest) {
   const docReminders = await fireDocReminders({ limit: 200 }).catch(() => null);
   const trackReminders = await fireIssueReminders({ limit: 200 }).catch(() => null);
   const trackEmails = await sendImmediateTrackEmails({ limit: 200 }).catch(() => null);
+  // Track: avisos por DM de Slack, cada uno por el Slack del workspace dueño del aviso (claim por persona en slack_cursor_at).
+  const trackSlackDms = await sendSlackNotifications({ limit: 200 }).catch(() => null);
   // Track: avisos de SLA en riesgo / vencido (claim por fila) y trabajo pendiente de agentes (claim por sesión).
   const trackSla = await runSlaChecks({ limit: 200 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 10, budgetMs: 20_000 }).catch(() => null);
@@ -177,5 +181,5 @@ export async function GET(req: NextRequest) {
     .then((r) => r?.map(({ job, mode, status }) => ({ job, mode, status })) ?? null)
     .catch(() => null);
   const deployNotify = await deployNotifyRun;
-  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
+  return NextResponse.json({ status, deployNotify, maintenance, reminders: await reminders.json(), dueTasks, crmWorkflowWaits, taskReminders, webhookRetries, chatEmails, chatCampaigns, waArchive, waHistory, waMedia, noteReminders, noteTasks, noteFiles, noteEmbeddings, docReminders, trackReminders, trackEmails, trackSlackDms, trackSla, trackAgents, trackIntegrations, linearSync, groups, inbox, fleet, voice, crmAiRuns, docsEvents, docsSync, notionSync, rec, shopExpired, talk, talkRecaps, social, agentSitemaps, agentPages, agentSources, agentEmbeddings, flow, imports, crmImports, crmHubspotPreviews, crmHubspotInbound, crmHubspotOutbound });
 }

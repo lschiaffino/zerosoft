@@ -35,7 +35,8 @@
       "failed": "The computer audio could not be captured, so only your microphone is being recorded. Check in the app settings, under Privacy and data, that capturing computer audio is allowed. It needs macOS 13 or later.",
       "missing": "What you shared has no audio, so only your microphone is being recorded. To include it, share a tab or the entire screen and turn on Share audio.",
       "silent": "The computer audio is not coming through: only your microphone is being recorded. In System Settings › Privacy & Security › Screen & System Audio Recording, remove zerosoft, add it again, reopen the app and record again. If nothing has played yet, this notice goes away as soon as something does.",
-      "settings": "App settings"
+      "settings": "App settings",
+      "denied": "macOS has not allowed zerosoft to record the computer audio, so only your microphone is being recorded. Open System Settings › Privacy & Security › Screen & System Audio Recording, turn on zerosoft, quit it with ⌘Q and open it again."
     },
     "screenHint": "When you press Start, your browser asks which screen, window or tab to share.",
     "screenHintDesktop": "When you press Start, macOS asks which screen or window to share.",
@@ -64,7 +65,11 @@
       "screen_denied_desktop": "Screen sharing did not start. If you closed the picker, press Start again. If nothing appeared to choose from, macOS is blocking it: open System Settings › Privacy & Security › Screen & System Audio Recording, turn on zerosoft, quit it with ⌘Q and open it again.",
       "screen_failed": "Screen sharing could not start on this computer. Close other apps that are recording the screen and try again.",
       "upload": "The recording could not start. Try again.",
-      "unsupported": "This browser cannot record video. Try Chrome, Edge or Firefox."
+      "unsupported": "This browser cannot record video. Try Chrome, Edge or Firefox.",
+      "camera_denied_desktop": "macOS is not letting zerosoft use the camera or the microphone. Open System Settings › Privacy & Security › Camera, and also Microphone, turn on zerosoft in both, quit it with ⌘Q and open it again.",
+      "openPermissions": "Permissions in the app settings",
+      "mic_denied": "The browser did not allow the microphone, so the video would have no sound. Allow it in the site permissions and try again, or choose No microphone.",
+      "mic_denied_desktop": "macOS is not letting zerosoft use the microphone, so the video would have no sound. Open System Settings › Privacy & Security › Microphone, turn on zerosoft, quit it with ⌘Q and open it again."
     },
     "discardConfirm": "Discard this recording?",
     "keepRecording": "Keep recording",
@@ -88,7 +93,11 @@
     "skipSilences": "Skip silences",
     "reaction": "{name} reacted with {emoji}",
     "reactionAt": "At {time}",
-    "removeReaction": "Remove reaction"
+    "removeReaction": "Remove reaction",
+    "speedMenu": "Playback speed",
+    "loading": "Loading video",
+    "resumed": "Picking up at {time}",
+    "startOver": "Start over"
   },
   "comments": {
     "title": "Comments",

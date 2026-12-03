@@ -11,3 +11,6 @@ export const TRACK_ISSUES_CHANGED = 'zs:track-issues-changed';
 
 /** Releases creados, renombrados o borrados: selectores y listas de releases se recargan. */
 export const TRACK_RELEASES_CHANGED = 'zs:track-releases-changed';
+
+/** Renombrar un issue en el lugar (R, ⌘K › Rename): la fila o la tarjeta que lo tiene muestra el campo. */
+export const TRACK_RENAME_ISSUE = 'zs:track-rename-issue';

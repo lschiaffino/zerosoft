@@ -867,7 +867,60 @@
     "timezone": "Time zone for the digest",
     "saved": "Saved",
     "error": "Could not save. Try again.",
-    "mode": "Email me"
+    "mode": "Email me",
+    "tab": "Notifications"
+  },
+  "slackDm": {
+    "title": "Slack notifications",
+    "help": "Get your Track notifications as direct messages in Slack, from the app your workspace connected. This only affects you.",
+    "notConfigured": "Slack is not set up on this server.",
+    "unavailable": "Slack is not connected to this workspace. An admin can connect it in Track settings, Integrations.",
+    "guest": "Guests of this workspace do not get Slack messages from it.",
+    "noAccess": "You need access to Track in this workspace to get its Slack messages.",
+    "connect": "Turn on Slack messages",
+    "connectHelp": "We look for a Slack account in {team} with your email, {email}, and send it a message to confirm it's you.",
+    "noMatch": "No one in {team} uses {email} in Slack. Use the same email in Slack and here, then try again.",
+    "pending": "Check Slack: we sent @{handle} in {team} a message to confirm.",
+    "pendingHelp": "Open the link in that message while signed in here, and confirm. Nothing is sent to Slack until then. It expires in 24 hours.",
+    "reconfirm": "Confirm your Slack account",
+    "reconfirmPaused": "Slack messages to @{handle} in {team} are paused until you confirm it's your account.",
+    "reconfirmHelp": "When you press the button, we send a message to the Slack account in {team} that uses your email, {email}. Open its link while signed in here and confirm.",
+    "confirmQuestion": "Is this your Slack account?",
+    "slackWorkspace": "Slack workspace",
+    "slackAccount": "Slack account",
+    "confirmHelp": "If you confirm, your Track notifications from this workspace go to that account as direct messages.",
+    "confirm": "Yes, it's me",
+    "notMe": "Not me",
+    "confirmInvalid": "This confirmation link expired or is not for this account. Turn on Slack messages again to get a new one.",
+    "confirmedNote": "Confirmed. Your notifications will arrive in Slack.",
+    "resend": "Send again",
+    "resent": "Sent again. Check Slack.",
+    "cancel": "Cancel",
+    "linked": "We'll message @{handle} in {team}.",
+    "enabled": "Send me Slack messages",
+    "typesLabel": "Message me about",
+    "types": {
+      "assigned": "Issues assigned to me",
+      "mentions": "Mentions",
+      "comments": "Comments",
+      "status": "Status changes",
+      "reminders": "Reminders and SLA alerts"
+    },
+    "noTypes": "Pick at least one, or turn Slack messages off.",
+    "disconnect": "Turn off and unlink",
+    "error": "Could not save. Try again.",
+    "rateLimited": "Too many tries. Wait a few minutes and try again.",
+    "loadError": "Could not load your Slack settings.",
+    "message": {
+      "open": "Open in Track",
+      "manage": "Slack notification settings",
+      "slaRisk": "SLA at risk: {identifier}",
+      "slaBreach": "SLA breached: {identifier}",
+      "confirmAsk": "Someone asked to get their Track notifications from {workspace} as direct messages to this Slack account. If it was you, open Track below and confirm while signed in. If not, ignore this message and nothing will be sent.",
+      "confirmAskPersonal": "Someone asked to get their Track notifications as direct messages to this Slack account. If it was you, open Track below and confirm while signed in. If not, ignore this message and nothing will be sent.",
+      "confirmButton": "Confirm in Track",
+      "confirmed": "Confirmed. Your Track notifications will arrive here."
+    }
   },
   "autoCycles": {
     "title": "Automatic cycles",
@@ -1646,7 +1699,9 @@
       "deleteNotAllowed": "You don’t have permission to delete issues. Ask a workspace admin.",
       "release": "Add to release…",
       "noRelease": "No release",
-      "addToRelease": "Add to release {name}"
+      "addToRelease": "Add to release {name}",
+      "rename": "Rename",
+      "renameField": "Issue title"
     },
     "editor": {
       "todo": "Checklist",
@@ -2037,6 +2092,9 @@
       "unmark": "Unmark duplicate",
       "unmarked": "{id} is no longer a duplicate",
       "error": "Couldn't change the duplicate. Try again."
+    },
+    "created": {
+      "offscreen": "{id} created. This list's order puts it elsewhere; it may be off screen."
     }
   },
   "teamSettings": {

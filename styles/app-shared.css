@@ -701,7 +701,7 @@ section.ui-section { padding-top: 0; padding-bottom: 0; }
   /* Chips, pestañas y botones de herramienta. */
   :is(
     .track-inline-trigger, .track-prop-chip, .track-qc-chip, .track-tool, .track-team-tab,
-    .track-display-choice-btn, .track-display-prop, .track-group-toggle, .track-quick-add-btn, .track-color-swatch,
+    .track-display-choice-btn, .track-display-prop, .track-group-toggle, .track-quick-add-btn, .track-subtask-add, .track-color-swatch,
     .stage-step-btn, .lead-path-step, .view-tab, .record-tags-plus, .dash-widget-x, .report-tab, .report-type-tab,
     .cell-inline, .filter-more, .column-toggle-btn, .tpl-var, .phone-touch-btn,
     .gr-filter, .wa-icon-btn, .docs-tree-btn, .chat-swatch, .board-swatch, .board-canvas-tool, .board-folder-tab,

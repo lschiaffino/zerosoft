@@ -17,6 +17,7 @@ import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import ContactPanel from './wa/ContactPanel';
+import EmailPersonPanel from './EmailPersonPanel';
 import HubspotDock from '@/components/groups/HubspotDock';
 import { ArchiveIcon, ArrowLeft, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
@@ -24,7 +25,7 @@ import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
 import { isTempId } from '@/lib/optimistic-send';
 import { applyPending, keepPending, pendingSends, showQueued, unsentInbox, withoutStale } from './wa/pending';
-import { inboxOutbox } from './wa/outbox';
+import { inboxOutbox, restoreInboxPreviews } from './wa/outbox';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
 import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
@@ -91,6 +92,7 @@ const LEAVES: Partial<Record<InboxView, ThreadAction['action'][]>> = {
   pinned: ['unpin', 'archive'],
   favorites: ['unfavorite', 'done', 'snooze', 'archive'],
   vip: ['unvip', 'done', 'snooze', 'archive'],
+  calendar: ['done', 'snooze', 'archive'],
   // Posponer archiva: en Archivados el chat pospuesto sigue ahí; sacarlo de Archivados cancela el pospuesto.
   archived: ['unarchive', 'undone'],
   snoozed: ['unsnooze', 'done', 'unarchive', 'undone'],
@@ -568,6 +570,8 @@ export default function InboxApp(props: {
     unsentInbox.setOwner(props.me);
     // La conversación pudo cargarse antes de saber quién es la persona: sus burbujas en cola aparecen ahora.
     showQueued();
+    // Archivos mandados sin red antes de recargar: la burbuja vuelve a mostrar la foto desde lo guardado.
+    void restoreInboxPreviews();
     inboxOutbox.start();
   }, [props.me]);
   /**
@@ -1148,7 +1152,10 @@ export default function InboxApp(props: {
   const accounts = state.accounts;
   const noAccounts = accounts.length === 0;
   const detailAccount = detail ? accounts.find((a) => a.id === detail.thread.accountId) : null;
-  const tabView = folder ? null : TABS.includes(view) ? view : null;
+  // Calendario (los correos con una invitación) solo con una cuenta de Gmail.
+  const hasGmail = accounts.some((a) => a.kind === 'gmail');
+  const tabs: InboxView[] = hasGmail || view === 'calendar' ? [...TABS, 'calendar'] : TABS;
+  const tabView = folder ? null : tabs.includes(view) ? view : null;
 
   // El botón de la barra de selección: desarchiva si todo lo elegido está en Archivados (archivado o "hecho"), también
   // buscando desde otra vista; antes miraba solo la vista y ofrecía "Archivar" para chats ya archivados.
@@ -1375,7 +1382,8 @@ export default function InboxApp(props: {
   };
 
   const anyConnected = accounts.some((a) => a.status === 'connected');
-  const showInfo = infoOpen && !!openId && detail?.thread.channel === 'whatsapp' && detail.thread.id === openId;
+  // El panel de al lado: la info del chat de WhatsApp, o la persona de un hilo de correo (components/inbox/EmailPersonPanel.tsx).
+  const showInfo = infoOpen && !!openId && !!detail && detail.thread.id === openId && (detail.thread.channel === 'whatsapp' || (detail.thread.channel === 'gmail' && detail.thread.kind !== 'group'));
 
   // En la bandeja, sin búsqueda ni carpeta; se cierra por hoy. En la lista, primer renglón; vacía, arriba.
   const briefCard = (as: 'li' | 'div') =>
@@ -1448,7 +1456,7 @@ export default function InboxApp(props: {
           )}
           {tabView && !q && (
             <nav ref={tabsEdges} className="ui-tabs ib-tabs" aria-label={t('list.filters')} data-tour={noAccounts ? undefined : 'inbox-filters'}>
-              {TABS.map((v) => (
+              {tabs.map((v) => (
                 <Link key={v} href={viewHref(v)} prefetch={false} className={`ui-tab${v === view ? ' is-active' : ''}`} aria-current={v === view ? 'page' : undefined} data-testid={`inbox-tab-${v}`}>
                   {t(`tabs.${v}`)}
                 </Link>
@@ -1469,7 +1477,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...(hasGmail || view === 'calendar' ? ['calendar'] : []), 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
@@ -1769,6 +1777,8 @@ export default function InboxApp(props: {
             }}
             onError={(code) => toast(errText(code), { bad: true })}
             loadOlder={loadOlder}
+            infoOpen={infoOpen}
+            onToggleInfo={() => setInfoOpen((v) => !v)}
           />
         ) : (
           <div className="ib-convo-blank">
@@ -1781,7 +1791,24 @@ export default function InboxApp(props: {
       </div>
       {/* El panel de HubSpot fijado al costado sigue al chat 1:1 de WhatsApp abierto. */}
       {detail && detail.thread.channel === 'whatsapp' && detail.thread.kind !== 'group' && <HubspotDock source={{ app: 'inbox', threadId: detail.thread.id }} isAdmin={false} />}
-      {showInfo && detail && (
+      {showInfo && detail && detail.thread.channel === 'gmail' && (
+        <EmailPersonPanel
+          thread={detail.thread}
+          me={props.me ?? ''}
+          whatsapp={accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
+          onClose={() => setInfoOpen(false)}
+          onOpenThread={(id) => {
+            // Otro hilo con la misma persona: el panel sigue a la vista, como en Superhuman.
+            infoFor.current = id;
+            open(id);
+          }}
+          onStartChat={startChatWith}
+          onSearch={(text) => setQ(text)}
+          onError={(code) => toast(errText(code), { bad: true })}
+          onToast={(text) => toast(text)}
+        />
+      )}
+      {showInfo && detail && detail.thread.channel === 'whatsapp' && (
         <ContactPanel
           thread={detail.thread}
           wa={detail.wa ?? null}

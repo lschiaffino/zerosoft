@@ -5,6 +5,7 @@ import CrmObjectsBranch from '@/components/crm/CrmObjectsBranch';
 import OfflineSync from '@/components/crm/OfflineSync';
 import CallDock from '@/components/crm/CallDock';
 import CrmSettingsLive from '@/components/crm/CrmSettingsLive';
+import AppTour from '@/components/tour/AppTour';
 import '@/styles/crm.css';
 import '@/styles/import-shared.css';
 import '@/styles/crm-records.css';
@@ -33,7 +34,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'zerosoft', statusBarStyle: 'default' },
 };
 
-/** CRM: sus hojas de estilos, los textos de sus componentes cliente, el modo offline y las llamadas desde el navegador. */
+/** CRM: sus hojas de estilos, los textos de sus componentes cliente, el modo offline, las llamadas desde el navegador y el tour guiado. */
 export default async function CrmLayout(props: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
   const user = await getCurrentUser();
@@ -58,6 +59,10 @@ export default async function CrmLayout(props: { children: ReactNode; params: Pr
       </CrmViewerProvider>
       <CallDock />
       {user && <CrmSettingsLive initial={labelsSig} />}
+      {/* Tour guiado del CRM (lib/tours/crm.ts): la primera vez, y desde el menú de la cuenta. */}
+      <Suspense fallback={null}>
+        <AppTour tour="crm" />
+      </Suspense>
     </ClientMessages>
   );
 }

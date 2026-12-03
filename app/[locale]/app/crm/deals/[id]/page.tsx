@@ -463,7 +463,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const about = (
     <>
       {sections.map((s) => (
-        <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title}>
+        <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/deals/${deal.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}

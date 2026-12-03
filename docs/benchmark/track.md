@@ -2,12 +2,31 @@
 
 Fecha: 2026-10-22. Revisado el 2026-10-25 (tanda de pulido) y el 2026-11-23 (paridad contra Linear de fines de 2026, ver abajo).
 
+## Revisión 2026-11-29: crear y editar sin abrir el issue
+
+Pedido del dueño después de usar Track: los sub-issues se creaban con un + arriba a la derecha (las listas tienen la fila al pie), el issue nuevo aparecía arriba aunque se escribiera abajo, y la vista rápida no dejaba cambiar título, descripción ni sub-issues.
+
+Qué hace Linear (docs y changelog públicos):
+
+- Sub-issues: "+ Add sub-issues" debajo de la descripción y ⌘⇧O; el editor vuelve a abrirse después de cada uno hasta Esc; heredan team, prioridad y project ([Parent and sub-issues](https://linear.app/docs/parent-and-sub-issues), [Faster sub-issue creation](https://linear.app/changelog/2022-10-13-faster-sub-issue-creation)).
+- Dónde queda un issue nuevo: las docs no lo dicen. El orden Manual es el de los tableros por defecto y es compartido; los demás órdenes son por propiedad ([Display options](https://linear.app/docs/display-options)).
+- Vista rápida (Espacio): muestra descripción, estado, prioridad, asignado, labels y fechas; las docs no hablan de editar título ni descripción ahí ([Peek](https://linear.app/docs/peek)). Título y descripción se editan en línea en la página del issue ([Inline editing](https://linear.app/changelog/2022-06-09-inline-editing)).
+- Renombrar desde la lista: R (listas de atajos de terceros; la oficial está en la app con `?`).
+
+Qué cambió en Track:
+
+- **Fila "+ Agregar sub-issue"** al final de los sub-issues (PR #897): composer en el lugar, Enter para el siguiente, Esc vuelve a la fila.
+- **Issue nuevo** (PR #898): en orden Manual los issues sin orden manual van por fecha de alta, así que el nuevo queda abajo de su grupo; las listas de un team abren en Manual como el resto; el issue creado se trae a la vista y se marca (si se está escribiendo en la fila de alta y el orden lo saca de la pantalla, avisa sin mover la lista).
+- **Vista rápida que edita todo** (PR #901): título (clic o R), descripción con el mismo editor y guardado, sub-issues (agregar seguidos y marcar hechos), comentarios con el mismo hilo. Más que Linear.
+- **Renombrar en la fila con R o ⌘K** (PR #907), también en tarjetas del tablero, y en esta tanda en la página del issue (R va al título) y en las filas de sub-issues: R hace lo mismo en todos lados.
+- Fila nueva de paridad `peek-edit` (tiene).
+
 ## Revisión 2026-11-23
 
 Se volvió a mirar Linear en línea (docs y changelog de 2025 y 2026) contra `main`. La tabla de paridad (`content/feature-parity/track.ts`) estaba generosa y le faltaban funciones nuevas de Linear. Cambios:
 
 - **Hecho en esta tanda:** Priority inbox (pestañas Priority y Other con sin leer, avatar con la acción, línea gris con el por qué, J/K, U, H, Backspace y Enter), time in status (registro de cada cambio de estado, en el issue con el total por estado, como propiedad, orden, filtro "más de N días" y medida de Insights) y las propiedades de Display que faltaban (Updated, Estimate, Links, Milestone).
-- **Bajaron a parcial:** Inbox (sin vista previa al costado ni desuscribirse desde la fila), Slack (sin DMs personales ni Asks) e Insights (tiempos en barras de mediana, sin scatter ni triage time).
+- **Bajaron a parcial:** Inbox (sin vista previa al costado ni desuscribirse desde la fila), Slack (sin Asks; los DMs personales llegaron el 2026-11-29) e Insights (tiempos en barras de mediana, sin scatter ni triage time).
 - **Filas nuevas que faltan:** comentarios sobre el texto de la descripción, hilos de comentarios en projects e iniciativas, estado Duplicado que pasa el contexto al original, reordenar grupos arrastrando, Releases, formularios de pedidos a triage, Pulse, y revisión de código (Diffs, fuera de alcance). Mermaid y callouts queda parcial: hay callouts, no Mermaid. (T7, 2026-11-29: Mermaid hecho, ver abajo.)
 - **Regla de Priority** (también en `lib/notification-inbox-filter.ts`): te asignaron algo o te mencionaron; algo espera tu acción (triage del que sos responsable, SLA en riesgo o vencido, aprobación, recordatorio tuyo); o cambió el estado o la prioridad de un issue que seguís. El resto va a Other.
 - **T4 y T5 (2026-11-23, más tarde):** estado Duplicado que pasa suscriptos, pedidos y un resumen al original (tiene), reordenar grupos y columnas arrastrando o con el teclado (tiene) y Releases por team con avance, notas generadas, propiedad, filtro y agrupado (parcial: sin pipelines de release ni avisos de deploy desde el CI).
@@ -106,7 +125,7 @@ Leyenda: **tiene** / **parcial** / **falta** / **mejor** (mejor que el incumbent
 | Actualización en tiempo real | falta | Probado: con la lista abierta, otro usuario renombra un issue y a los 15 s (y tras un evento de foco) la lista sigue mostrando el título viejo |
 | Reacciones, hilos en comentarios | falta | |
 | Project updates con health y recordatorios | tiene | Salud, texto, comentarios, historial, recordatorio al lead por cron y aviso a seguidores en el Inbox. Sin Slack (2026-10-25) |
-| Notificaciones a Slack / Teams | parcial | Slack: avisos por proyecto a canales (creado, cambio de estado, completado, comentario). Teams solo con Flow |
+| Notificaciones a Slack / Teams | parcial | Slack: avisos por proyecto a canales (creado, cambio de estado, completado, comentario) y, desde 2026-11-29, los avisos personales por DM de la app (cuenta encontrada por email en el Slack del workspace, casillas por tipo: asignados, menciones, comentarios, cambios de estado, recordatorios y SLA; cada aviso sale solo por el Slack del workspace al que pertenece). Teams solo con Flow |
 | Comentarios sobre el texto de la descripción | falta | (2026-11-23) |
 | Hilos de comentarios en projects e iniciativas | falta | (2026-11-23) Solo en sus updates |
 | Pulse (feed y resumen diario de updates) | parcial | (2026-11-23) Track › Updates: feed de updates de proyectos e iniciativas, Para mí (lead, miembro o seguidor; iniciativas que lidera o con sus proyectos) y Todos, paginado. Los updates avisan a seguidores en el Inbox, pero el resumen diario por email solo lleva avisos de issues (source_type track_issue). (T7, 2026-11-29) Resumen de updates por email (lib/track-updates-email.ts): diario o los lunes, entre las 8 y las 11 de la zona de la persona, con los updates nuevos de lo que sigue (lo de Para mí, sin los propios); se prende en Ajustes › Avisos, baja de un clic firmada (List-Unsubscribe) y acceso mirado al mandarlo (workspace activo, dos pasos, app, invitados). Falta el audio |
@@ -140,7 +159,7 @@ Leyenda: **tiene** / **parcial** / **falta** / **mejor** (mejor que el incumbent
 |---|---|---|
 | API pública y webhooks de issues | tiene | REST `/api/v1/track` (issues, comentarios, proyectos, cycles, status, labels, personas) con scopes `track:read`/`track:write`; webhooks `issue.*`, `comment.created`, `project.*` firmados, con reintentos (claim en el cron de cada minuto) y log de entregas. Linear usa GraphQL |
 | GitHub | tiene | GitHub App (o webhook manual), palabras clave que cierran, que solo vinculan (ref, part of) y skip, checks y reviews en el issue, sync de GitHub Issues de GitHub a Track. Sin GitLab ni sync de Track a GitHub |
-| Slack (crear issue desde un mensaje, hilos sincronizados, notificaciones por canal) | parcial | OAuth, `/track`, atajo de mensaje con modal, hilo sincronizado en los dos sentidos, avisos por canal, unfurl (nunca de privados). Sin DMs personales ni Asks |
+| Slack (crear issue desde un mensaje, hilos sincronizados, notificaciones por canal y DMs personales) | parcial | OAuth, `/track`, atajo de mensaje con modal, hilo sincronizado en los dos sentidos, avisos por canal, unfurl (nunca de privados) y DMs personales (2026-11-29, Ajustes de Track › Avisos). Sin Asks |
 | Intercom, Zendesk, Sentry, Figma, MCP | parcial | Sentry (issue desde el webhook y se resuelve al completar), Figma (vista previa embebida), Zendesk e Intercom (vínculo, nota interna al cerrar, alta por API), MCP. Sin app dentro del sidebar de Zendesk o Intercom |
 
 ### Admin y permisos

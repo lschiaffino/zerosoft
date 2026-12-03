@@ -64,63 +64,66 @@ import * as r61 from "@/lib/routes/v1/docs/pages/[id]/route";
 import * as r62 from "@/lib/routes/v1/docs/pages/[id]/blocks/route";
 import * as r63 from "@/lib/routes/v1/docs/pages/[id]/comments/route";
 import * as r64 from "@/app/api/v1/docs/search/route";
-import * as r65 from "@/app/api/v1/forms/forms/route";
-import * as r66 from "@/app/api/v1/forms/responses/route";
-import * as r67 from "@/app/api/v1/groups/broadcasts/route";
-import * as r68 from "@/app/api/v1/groups/chats/route";
-import * as r69 from "@/lib/routes/v1/groups/chats/[id]/route";
-import * as r70 from "@/lib/routes/v1/groups/chats/[id]/members/route";
-import * as r71 from "@/lib/routes/v1/groups/chats/[id]/messages/route";
-import * as r72 from "@/app/api/v1/groups/groups/route";
-import * as r73 from "@/app/api/v1/groups/hubspot/send/route";
-import * as r74 from "@/app/api/v1/groups/labels/route";
-import * as r75 from "@/app/api/v1/groups/numbers/route";
-import * as r76 from "@/app/api/v1/groups/recurring/route";
-import * as r77 from "@/app/api/v1/groups/tickets/route";
-import * as r78 from "@/lib/routes/v1/groups/tickets/[id]/route";
-import * as r79 from "@/app/api/v1/hiring/candidates/route";
-import * as r80 from "@/app/api/v1/hiring/jobs/route";
-import * as r81 from "@/app/api/v1/links/route";
-import * as r82 from "@/lib/routes/v1/links/[id]/route";
-import * as r83 from "@/lib/routes/v1/links/[id]/stats/route";
-import * as r84 from "@/app/api/v1/links/analytics/route";
-import * as r85 from "@/app/api/v1/links/track/lead/route";
-import * as r86 from "@/app/api/v1/links/track/sale/route";
-import * as r87 from "@/app/api/v1/notes/route";
-import * as r88 from "@/lib/routes/v1/notes/[id]/route";
-import * as r89 from "@/app/api/v1/notes/notebooks/route";
-import * as r90 from "@/app/api/v1/people/employees/route";
-import * as r91 from "@/app/api/v1/robots/route";
-import * as r92 from "@/lib/routes/v1/robots/[id]/bulk/route";
-import * as r93 from "@/app/api/v1/robots/[id]/runs/route";
-import * as r94 from "@/lib/routes/v1/robots/batches/[id]/route";
-import * as r95 from "@/lib/routes/v1/robots/runs/[id]/route";
-import * as r96 from "@/app/api/v1/send/documents/route";
-import * as r97 from "@/app/api/v1/shop/orders/route";
-import * as r98 from "@/app/api/v1/shop/products/route";
-import * as r99 from "@/app/api/v1/sign/envelopes/route";
-import * as r100 from "@/app/api/v1/social/posts/route";
-import * as r101 from "@/app/api/v1/talk/channels/route";
-import * as r102 from "@/app/api/v1/talk/messages/route";
-import * as r103 from "@/app/api/v1/track/issues/route";
-import * as r104 from "@/lib/routes/v1/track/issues/[id]/route";
-import * as r105 from "@/lib/routes/v1/track/issues/[id]/comments/route";
-import * as r106 from "@/app/api/v1/track/labels/route";
-import * as r107 from "@/app/api/v1/track/projects/route";
-import * as r108 from "@/lib/routes/v1/track/projects/[id]/route";
-import * as r109 from "@/lib/routes/v1/track/projects/[id]/cycles/route";
-import * as r110 from "@/lib/routes/v1/track/projects/[id]/statuses/route";
-import * as r111 from "@/app/api/v1/track/requests/route";
-import * as r112 from "@/app/api/v1/track/teams/route";
-import * as r113 from "@/lib/routes/v1/track/teams/[id]/route";
-import * as r114 from "@/lib/routes/v1/track/teams/[id]/cycles/route";
-import * as r115 from "@/lib/routes/v1/track/teams/[id]/statuses/route";
-import * as r116 from "@/app/api/v1/track/users/route";
-import * as r117 from "@/app/api/v1/voice/dictate/route";
-import * as r118 from "@/app/api/v1/voice/dictionary/route";
-import * as r119 from "@/app/api/v1/voice/sessions/route";
-import * as r120 from "@/lib/routes/v1/voice/sessions/[id]/route";
-import * as r121 from "@/app/api/v1/voice/sessions/[id]/chunks/route";
+import * as r65 from "@/app/api/v1/flows/route";
+import * as r66 from "@/app/api/v1/flows/[id]/runs/route";
+import * as r67 from "@/lib/routes/v1/flows/runs/[id]/route";
+import * as r68 from "@/app/api/v1/forms/forms/route";
+import * as r69 from "@/app/api/v1/forms/responses/route";
+import * as r70 from "@/app/api/v1/groups/broadcasts/route";
+import * as r71 from "@/app/api/v1/groups/chats/route";
+import * as r72 from "@/lib/routes/v1/groups/chats/[id]/route";
+import * as r73 from "@/lib/routes/v1/groups/chats/[id]/members/route";
+import * as r74 from "@/lib/routes/v1/groups/chats/[id]/messages/route";
+import * as r75 from "@/app/api/v1/groups/groups/route";
+import * as r76 from "@/app/api/v1/groups/hubspot/send/route";
+import * as r77 from "@/app/api/v1/groups/labels/route";
+import * as r78 from "@/app/api/v1/groups/numbers/route";
+import * as r79 from "@/app/api/v1/groups/recurring/route";
+import * as r80 from "@/app/api/v1/groups/tickets/route";
+import * as r81 from "@/lib/routes/v1/groups/tickets/[id]/route";
+import * as r82 from "@/app/api/v1/hiring/candidates/route";
+import * as r83 from "@/app/api/v1/hiring/jobs/route";
+import * as r84 from "@/app/api/v1/links/route";
+import * as r85 from "@/lib/routes/v1/links/[id]/route";
+import * as r86 from "@/lib/routes/v1/links/[id]/stats/route";
+import * as r87 from "@/app/api/v1/links/analytics/route";
+import * as r88 from "@/app/api/v1/links/track/lead/route";
+import * as r89 from "@/app/api/v1/links/track/sale/route";
+import * as r90 from "@/app/api/v1/notes/route";
+import * as r91 from "@/lib/routes/v1/notes/[id]/route";
+import * as r92 from "@/app/api/v1/notes/notebooks/route";
+import * as r93 from "@/app/api/v1/people/employees/route";
+import * as r94 from "@/app/api/v1/robots/route";
+import * as r95 from "@/lib/routes/v1/robots/[id]/bulk/route";
+import * as r96 from "@/app/api/v1/robots/[id]/runs/route";
+import * as r97 from "@/lib/routes/v1/robots/batches/[id]/route";
+import * as r98 from "@/lib/routes/v1/robots/runs/[id]/route";
+import * as r99 from "@/app/api/v1/send/documents/route";
+import * as r100 from "@/app/api/v1/shop/orders/route";
+import * as r101 from "@/app/api/v1/shop/products/route";
+import * as r102 from "@/app/api/v1/sign/envelopes/route";
+import * as r103 from "@/app/api/v1/social/posts/route";
+import * as r104 from "@/app/api/v1/talk/channels/route";
+import * as r105 from "@/app/api/v1/talk/messages/route";
+import * as r106 from "@/app/api/v1/track/issues/route";
+import * as r107 from "@/lib/routes/v1/track/issues/[id]/route";
+import * as r108 from "@/lib/routes/v1/track/issues/[id]/comments/route";
+import * as r109 from "@/app/api/v1/track/labels/route";
+import * as r110 from "@/app/api/v1/track/projects/route";
+import * as r111 from "@/lib/routes/v1/track/projects/[id]/route";
+import * as r112 from "@/lib/routes/v1/track/projects/[id]/cycles/route";
+import * as r113 from "@/lib/routes/v1/track/projects/[id]/statuses/route";
+import * as r114 from "@/app/api/v1/track/requests/route";
+import * as r115 from "@/app/api/v1/track/teams/route";
+import * as r116 from "@/lib/routes/v1/track/teams/[id]/route";
+import * as r117 from "@/lib/routes/v1/track/teams/[id]/cycles/route";
+import * as r118 from "@/lib/routes/v1/track/teams/[id]/statuses/route";
+import * as r119 from "@/app/api/v1/track/users/route";
+import * as r120 from "@/app/api/v1/voice/dictate/route";
+import * as r121 from "@/app/api/v1/voice/dictionary/route";
+import * as r122 from "@/app/api/v1/voice/sessions/route";
+import * as r123 from "@/lib/routes/v1/voice/sessions/[id]/route";
+import * as r124 from "@/app/api/v1/voice/sessions/[id]/chunks/route";
 
 export const routes: Record<string, unknown> = {
   "/api/v1/agents/[id]/messages": r0,
@@ -188,61 +191,64 @@ export const routes: Record<string, unknown> = {
   "/api/v1/docs/pages/[id]/blocks": r62,
   "/api/v1/docs/pages/[id]/comments": r63,
   "/api/v1/docs/search": r64,
-  "/api/v1/forms/forms": r65,
-  "/api/v1/forms/responses": r66,
-  "/api/v1/groups/broadcasts": r67,
-  "/api/v1/groups/chats": r68,
-  "/api/v1/groups/chats/[id]": r69,
-  "/api/v1/groups/chats/[id]/members": r70,
-  "/api/v1/groups/chats/[id]/messages": r71,
-  "/api/v1/groups/groups": r72,
-  "/api/v1/groups/hubspot/send": r73,
-  "/api/v1/groups/labels": r74,
-  "/api/v1/groups/numbers": r75,
-  "/api/v1/groups/recurring": r76,
-  "/api/v1/groups/tickets": r77,
-  "/api/v1/groups/tickets/[id]": r78,
-  "/api/v1/hiring/candidates": r79,
-  "/api/v1/hiring/jobs": r80,
-  "/api/v1/links": r81,
-  "/api/v1/links/[id]": r82,
-  "/api/v1/links/[id]/stats": r83,
-  "/api/v1/links/analytics": r84,
-  "/api/v1/links/track/lead": r85,
-  "/api/v1/links/track/sale": r86,
-  "/api/v1/notes": r87,
-  "/api/v1/notes/[id]": r88,
-  "/api/v1/notes/notebooks": r89,
-  "/api/v1/people/employees": r90,
-  "/api/v1/robots": r91,
-  "/api/v1/robots/[id]/bulk": r92,
-  "/api/v1/robots/[id]/runs": r93,
-  "/api/v1/robots/batches/[id]": r94,
-  "/api/v1/robots/runs/[id]": r95,
-  "/api/v1/send/documents": r96,
-  "/api/v1/shop/orders": r97,
-  "/api/v1/shop/products": r98,
-  "/api/v1/sign/envelopes": r99,
-  "/api/v1/social/posts": r100,
-  "/api/v1/talk/channels": r101,
-  "/api/v1/talk/messages": r102,
-  "/api/v1/track/issues": r103,
-  "/api/v1/track/issues/[id]": r104,
-  "/api/v1/track/issues/[id]/comments": r105,
-  "/api/v1/track/labels": r106,
-  "/api/v1/track/projects": r107,
-  "/api/v1/track/projects/[id]": r108,
-  "/api/v1/track/projects/[id]/cycles": r109,
-  "/api/v1/track/projects/[id]/statuses": r110,
-  "/api/v1/track/requests": r111,
-  "/api/v1/track/teams": r112,
-  "/api/v1/track/teams/[id]": r113,
-  "/api/v1/track/teams/[id]/cycles": r114,
-  "/api/v1/track/teams/[id]/statuses": r115,
-  "/api/v1/track/users": r116,
-  "/api/v1/voice/dictate": r117,
-  "/api/v1/voice/dictionary": r118,
-  "/api/v1/voice/sessions": r119,
-  "/api/v1/voice/sessions/[id]": r120,
-  "/api/v1/voice/sessions/[id]/chunks": r121,
+  "/api/v1/flows": r65,
+  "/api/v1/flows/[id]/runs": r66,
+  "/api/v1/flows/runs/[id]": r67,
+  "/api/v1/forms/forms": r68,
+  "/api/v1/forms/responses": r69,
+  "/api/v1/groups/broadcasts": r70,
+  "/api/v1/groups/chats": r71,
+  "/api/v1/groups/chats/[id]": r72,
+  "/api/v1/groups/chats/[id]/members": r73,
+  "/api/v1/groups/chats/[id]/messages": r74,
+  "/api/v1/groups/groups": r75,
+  "/api/v1/groups/hubspot/send": r76,
+  "/api/v1/groups/labels": r77,
+  "/api/v1/groups/numbers": r78,
+  "/api/v1/groups/recurring": r79,
+  "/api/v1/groups/tickets": r80,
+  "/api/v1/groups/tickets/[id]": r81,
+  "/api/v1/hiring/candidates": r82,
+  "/api/v1/hiring/jobs": r83,
+  "/api/v1/links": r84,
+  "/api/v1/links/[id]": r85,
+  "/api/v1/links/[id]/stats": r86,
+  "/api/v1/links/analytics": r87,
+  "/api/v1/links/track/lead": r88,
+  "/api/v1/links/track/sale": r89,
+  "/api/v1/notes": r90,
+  "/api/v1/notes/[id]": r91,
+  "/api/v1/notes/notebooks": r92,
+  "/api/v1/people/employees": r93,
+  "/api/v1/robots": r94,
+  "/api/v1/robots/[id]/bulk": r95,
+  "/api/v1/robots/[id]/runs": r96,
+  "/api/v1/robots/batches/[id]": r97,
+  "/api/v1/robots/runs/[id]": r98,
+  "/api/v1/send/documents": r99,
+  "/api/v1/shop/orders": r100,
+  "/api/v1/shop/products": r101,
+  "/api/v1/sign/envelopes": r102,
+  "/api/v1/social/posts": r103,
+  "/api/v1/talk/channels": r104,
+  "/api/v1/talk/messages": r105,
+  "/api/v1/track/issues": r106,
+  "/api/v1/track/issues/[id]": r107,
+  "/api/v1/track/issues/[id]/comments": r108,
+  "/api/v1/track/labels": r109,
+  "/api/v1/track/projects": r110,
+  "/api/v1/track/projects/[id]": r111,
+  "/api/v1/track/projects/[id]/cycles": r112,
+  "/api/v1/track/projects/[id]/statuses": r113,
+  "/api/v1/track/requests": r114,
+  "/api/v1/track/teams": r115,
+  "/api/v1/track/teams/[id]": r116,
+  "/api/v1/track/teams/[id]/cycles": r117,
+  "/api/v1/track/teams/[id]/statuses": r118,
+  "/api/v1/track/users": r119,
+  "/api/v1/voice/dictate": r120,
+  "/api/v1/voice/dictionary": r121,
+  "/api/v1/voice/sessions": r122,
+  "/api/v1/voice/sessions/[id]": r123,
+  "/api/v1/voice/sessions/[id]/chunks": r124,
 };

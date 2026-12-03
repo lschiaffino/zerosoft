@@ -133,7 +133,7 @@ export default function InboxCrm({ threadId, onError }: { threadId: string; onEr
         )}
         {crm.suggestions.length > 0 && (
           <div className="ib-wa-crm-suggest" data-testid="inbox-crm-suggestions">
-            <p className="ui-help">{td('crmSamePhone')}</p>
+            <p className="ui-help">{crm.suggestBy === 'email' ? td('crmSameEmail') : td('crmSamePhone')}</p>
             <ul className="gr-crm-links">
               {crm.suggestions.map((s) => (
                 <li key={s.id}>

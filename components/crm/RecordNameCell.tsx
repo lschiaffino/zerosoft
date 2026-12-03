@@ -20,6 +20,7 @@ export default function RecordNameCell({
   avatar,
   onPreview,
   expand,
+  tour,
 }: {
   href: string;
   name: string;
@@ -28,6 +29,8 @@ export default function RecordNameCell({
   onPreview: () => void;
   /** Botón que despliega la fila (asociados y última actividad; RowExpansion.tsx). */
   expand?: ReactNode;
+  /** Anclaje del tour del CRM (lib/tours/crm.ts): va en la primera fila. */
+  tour?: string;
 }) {
   const t = useTranslations('crm');
 
@@ -49,7 +52,7 @@ export default function RecordNameCell({
             {recordInitials(name)}
           </span>
         )}
-        <Link href={href} className="cell-name" onClick={onClick} aria-haspopup="dialog" data-testid="record-name" title={name}>
+        <Link href={href} className="cell-name" onClick={onClick} aria-haspopup="dialog" data-testid="record-name" title={name} data-tour={tour}>
           {name}
         </Link>
         <Link href={href} className="hs-open" title={t('listBar.openRecord')} aria-label={t('listBar.openRecord')} data-testid="record-open">
