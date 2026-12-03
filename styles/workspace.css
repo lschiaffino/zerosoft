@@ -530,4 +530,6 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
   .ws-access-app { align-items: flex-start; flex-direction: column; gap: 0; }
   .ws-access-app .ws-access-detail { text-align: left; padding-left: 26px; }
   .ws-matrix td { white-space: normal; }
+  /* Links chicos de la tabla de miembros ("Allow another email", pedido de acceso): 40 px de alto para el dedo. */
+  .ws-link-btn { min-height: 40px; }
 }
