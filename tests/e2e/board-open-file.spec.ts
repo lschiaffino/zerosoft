@@ -123,37 +123,42 @@ test.describe('Abrir un archivo en la pizarra', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 
-  for (const look of LOOKS) {
-    test(`la confirmación en el teléfono: aspecto ${look}, claro y oscuro`, async ({ page, request, baseURL }) => {
-      test.setTimeout(240_000);
-      await page.setViewportSize(PHONE);
-      const id = await newBoard(page, `Open ${look}`);
-      await openBoard(page, id);
-      await addShape(page);
-      try {
-        for (const theme of ['light', 'dark'] as const) {
-          expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
-          await setTheme(page.context(), baseURL!, theme);
-          await openBoard(page, id);
-          await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          await openFromMenu(page, sceneFile(`p-${look}-${theme}`));
-          const dialog = page.getByRole('alertdialog');
-          await expect(dialog).toBeVisible();
-          // Entra en la pantalla, sin scroll de costado, con botones de al menos 40px.
-          expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-          const box = (await dialog.boundingBox())!;
-          expect(box.x).toBeGreaterThanOrEqual(0);
-          expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
-          for (const name of ['Cancel', 'Replace']) {
-            expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // Un teléfono de verdad: pantalla táctil (pointer: coarse), donde los botones del pie miden al menos 40px.
+  test.describe('en el teléfono', () => {
+    test.use({ hasTouch: true });
+
+    for (const look of LOOKS) {
+      test(`la confirmación en el teléfono: aspecto ${look}, claro y oscuro`, async ({ page, request, baseURL }) => {
+        test.setTimeout(240_000);
+        await page.setViewportSize(PHONE);
+        const id = await newBoard(page, `Open ${look}`);
+        await openBoard(page, id);
+        await addShape(page);
+        try {
+          for (const theme of ['light', 'dark'] as const) {
+            expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+            await setTheme(page.context(), baseURL!, theme);
+            await openBoard(page, id);
+            await expect(page.locator('html')).toHaveAttribute('data-look', look);
+            await openFromMenu(page, sceneFile(`p-${look}-${theme}`));
+            const dialog = page.getByRole('alertdialog');
+            await expect(dialog).toBeVisible();
+            // Entra en la pantalla, sin scroll de costado, con botones de al menos 40px.
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+            const box = (await dialog.boundingBox())!;
+            expect(box.x).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
+            for (const name of ['Cancel', 'Replace']) {
+              expect((await dialog.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+            }
+            if (SHOTS) await page.screenshot({ path: `${SHOTS}/board-open-390-${look}-${theme}.png` });
+            await dialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(dialog).toBeHidden();
           }
-          if (SHOTS) await page.screenshot({ path: `${SHOTS}/board-open-390-${look}-${theme}.png` });
-          await dialog.getByRole('button', { name: 'Cancel' }).click();
-          await expect(dialog).toBeHidden();
+        } finally {
+          await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => undefined);
         }
-      } finally {
-        await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => undefined);
-      }
-    });
-  }
+      });
+    }
+  });
 });
