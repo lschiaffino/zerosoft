@@ -201,8 +201,14 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   const modal = page.getByTestId('tp-add-dashboard-modal');
   await modal.getByLabel('Dashboards').selectOption('new');
   await page.getByTestId('tp-add-dashboard-name').fill(dash);
+  // Crea el dashboard y después el widget: se espera esa respuesta (la señal que espera la persona), no un tiempo fijo.
+  const added = page.waitForResponse(
+    (r) => /^\/api\/track\/dashboards\/[^/]+\/widgets$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
+    { timeout: 30_000 },
+  );
   await page.getByTestId('tp-add-dashboard-confirm').click();
-  await expect(page.getByText(`Added to ${dash}`)).toBeVisible();
+  expect((await added).ok()).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: dash })).toBeVisible();
 
   await page.goto('/en/app/track/dashboards', { waitUntil: 'networkidle' });
   await page.getByRole('link', { name: dash }).click();
