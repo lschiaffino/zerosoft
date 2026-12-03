@@ -43,11 +43,14 @@ describe('Programados de varios mensajes: funciones puras', () => {
     expect(() => cleanParts([], 'whatsapp')).toThrow();
     expect(() => cleanParts([{ body: '  ' }], 'whatsapp')).toThrow();
     expect(cleanParts([{ body: 'a', delaySec: 99 }, { body: 'b', delaySec: -3 }], 'whatsapp').map((p) => p.delaySec)).toEqual([0, 0]);
-    const media = { url: '/uploads/inbox/abc-foto.jpg', name: 'foto.jpg', type: 'image/jpeg' };
+    const media = { url: '/api/files/AbCdEfGhIjKlMnOpQrStUv/foto.jpg', name: 'foto.jpg', type: 'image/jpeg' };
     expect(cleanParts([{ body: '', media }], 'whatsapp')[0].media?.name).toBe('foto.jpg');
     expect(() => cleanParts([{ body: '', media }], 'gmail')).toThrow(/media_unsupported/);
     expect(() => cleanParts([{ body: '', media: { ...media, url: 'https://evil.example/x.jpg' } }], 'whatsapp')).toThrow();
-    expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/inbox/foto-x1Y.jpg')).toBe(true);
+    // Solo archivos con dueño (/api/files): los de antes (/uploads, Blob público) no tienen registro de quién son.
+    expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/inbox/foto-x1Y.jpg')).toBe(false);
+    expect(isInboxMediaUrl('/uploads/inbox/abc-foto.jpg')).toBe(false);
+    expect(() => cleanParts([{ body: '', media: { ...media, url: '/uploads/inbox/abc-foto.jpg' } }], 'whatsapp')).toThrow();
     expect(isInboxMediaUrl('https://abc.public.blob.vercel-storage.com/docs/foto.jpg')).toBe(false);
     expect(isInboxMediaUrl('/uploads/chat/foto.jpg')).toBe(false);
   });

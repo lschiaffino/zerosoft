@@ -409,7 +409,7 @@ export default async function ContactDetailPage(props: {
   const about = (
     <>
       {sections.map((s) => (
-        <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title}>
+        <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/contacts/${contact.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}

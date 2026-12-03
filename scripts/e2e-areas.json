@@ -5,6 +5,7 @@
     "content/**", "research/**", "docs/**", "**/*.md", "desktop/**", "desktop-mac/**", ".github/workflows/desktop-mac.yml", "tests/unit/**",
     "infra/**", "ops/**", "services/**", "cli/**", "extensions/**", "mobile/**", ".env*.example",
     "scripts/api-public-routes.json", "scripts/api-route-guards.mjs",
+    "scripts/deploy-*.mjs", ".github/workflows/deploy-production.yml",
     "Dockerfile", ".dockerignore", "docker-compose.yml", "docker/**",
     "tests/e2e-real/**", "playwright.real.config.ts", "tests/e2e/quarantine.json"
   ],
@@ -45,7 +46,7 @@
     },
     "tours": {
       "names": ["tour", "tours"],
-      "specs": ["lines-tour", "inbox-tour", "notes-tour", "track-tour", "docs-tour", "board-tour", "forms-tour", "cal-tour", "talk-tour", "send-tour", "voice-tour", "rec-tour", "people-tour", "hiring-tour", "social-tour", "flow-tour", "pulse-tour", "agents-tour"]
+      "specs": ["lines-tour", "inbox-tour", "notes-tour", "track-tour", "docs-tour", "board-tour", "forms-tour", "cal-tour", "talk-tour", "send-tour", "voice-tour", "rec-tour", "people-tour", "hiring-tour", "social-tour", "flow-tour", "pulse-tour", "agents-tour", "crm-tour"]
     },
     "chat-ui": {
       "names": ["wa", "chat-style", "chat-gestures", "ai-compose"],

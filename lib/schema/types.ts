@@ -951,6 +951,8 @@ export interface TeamInviteRow {
   kind?: 'invite' | 'request' | string;
   requested_by?: string | null;
   any_email?: number;
+  /** 1 = la hizo un member por una capacidad (`<app>.invite`): se revalida al aceptarla. */
+  delegated?: number | null;
 }
 
 // ---------- Docs ----------

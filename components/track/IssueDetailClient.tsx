@@ -34,6 +34,7 @@ import { readListNav } from './trackNav';
 import { restoreCursorOnReturn } from './kbCursor';
 import { TRACK_VIEWS_CHANGED } from './trackEvents';
 import { dropUndo, pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { requestRename } from './InlineTitleEdit';
 import { fetchDuplicateMark, requestMarkDuplicate, requestUnmarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import type { DuplicateMarkView } from '@/lib/track-duplicates';
 import { inboxListHref } from '@/lib/track-inbox-panel';
@@ -1067,6 +1068,16 @@ export default function IssueDetailClient({
           if (target.id === issueRef.current.id) void patchIssue(p);
           else void childStore.update(target.id, p);
         }
+      },
+      // R como en las listas: el título del issue abierto, o el de un sub-issue en su fila.
+      rename: (target) => {
+        if (target.id !== issueRef.current.id) {
+          requestRename(target.id);
+          return;
+        }
+        const el = titleRef.current;
+        el?.focus();
+        el?.select();
       },
       createSubIssue: (p) => {
         // ⌘⇧O como Linear: el composer con el padre puesto.

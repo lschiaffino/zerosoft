@@ -52,10 +52,12 @@ import SavedViewsMenu from './SavedViewsMenu';
 import TrackIcon from './TrackIcon';
 import { BulkBar, useIssueSelection } from './BulkEdit';
 import { TrackToast, useToday } from './InlineEditors';
-import { useCreateShortcut, useIssueStore, type IssueDraft, type ProjectMap } from './useIssueStore';
+import { isPendingIssue, useCreateShortcut, useIssueStore, type IssueDraft, type ProjectMap } from './useIssueStore';
 import { labelsForTeam, useWorkspaceLabels } from './LabelPicker';
 import { rowTargetId, useTrackCommands } from './trackCommands';
 import { pushNotice, pushUndo, scheduleDelete } from './trackUndo';
+import { requestRename } from './InlineTitleEdit';
+import { revealIssue } from './revealIssue';
 import { requestMarkDuplicate, undoMarkDuplicate } from './duplicateApi';
 import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
@@ -570,7 +572,11 @@ export default function TrackIssueList({
   }, [createTeamIds, scope.projectId, projects]);
   const create = (projectId: string, draft: IssueDraft) =>
     store.create(projectId, { planId: createDefaults?.planId, assigneeId: createDefaults?.assigneeId, ...draft }, prefs.sort).then((created) => {
-      if (created) pages.adjustTotal(1);
+      if (created) {
+        pages.adjustTotal(1);
+        // Queda donde lo pone el orden de la vista (Manual: abajo de su grupo); se lo trae a la vista y se marca.
+        if (!isPendingIssue(created)) revealIssue(created.id, () => pushNotice(tx('created.offscreen', { id: created.identifier })));
+      }
       return created;
     });
   const fromPreset = (preset: GroupPreset, projectId: string): Partial<IssueDraft> => {
@@ -643,6 +649,11 @@ export default function TrackIssueList({
       // ⌘⇧O sobre una fila: el composer con el padre, encima de la lista (sin navegar), como Linear.
       createSubIssue: (parent) =>
         openComposer({}, { projectId: parent.project_id, parentId: parent.id, parentLabel: parent.identifier, priority: parent.priority }),
+      // R: el título se edita en la fila (o la tarjeta), sin abrir el issue.
+      // Con la vista rápida abierta, su R renombra ahí (la fila de atrás queda tapada).
+      rename: (issue) => {
+        if (!document.querySelector('[data-track-peek]')) requestRename(issue.id);
+      },
       remove: canDelete ? (targets) => deleteIssues(targets.map((i) => i.id)) : undefined,
       open: (issue) => router.push(`/app/track/issues/${issue.id}`),
       // Mover de team y archivar sacan los issues de esta lista (como en Linear).

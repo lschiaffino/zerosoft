@@ -44,3 +44,15 @@ export async function POST(req: Request) {
   // Pestaña vieja que pide firmar una subida pública: ya no existe.
   return iJson({ error: 'client_upload_unavailable' }, 501);
 }
+
+/**
+ * { urls }: archivos subidos para mandar que la persona ya no va a mandar (los sacó de la lista o cerró el correo sin
+ * mandarlo). Solo los suyos y de Inbox; el de un programado que todavía puede salir se queda.
+ */
+export async function DELETE(req: Request) {
+  const body = (await req.json().catch(() => null)) as { urls?: unknown } | null;
+  return withOwner(async (owner) => {
+    const { discardComposeUploads } = await import('@/lib/inbox/compose-uploads');
+    return iJson({ deleted: await discardComposeUploads(owner, body?.urls) });
+  });
+}

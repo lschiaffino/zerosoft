@@ -35,6 +35,7 @@ import { DashboardError, getDashboardFor, parseConfig, tilesOf, widgetReportKey,
 import {
   MAX_SCHEDULES_PER_DASHBOARD,
   type DashboardScheduleInput,
+  type DashboardScheduleUpdate,
   type ScheduleFrequency,
   type TileData,
 } from './crm-dashboards-schema';
@@ -229,20 +230,29 @@ export async function listSchedules(viewer: Viewer, dashboardId: string, db: Db 
  * Nuevo envío. Quien edita el dashboard elige entre las personas que lo ven;
  * quien solo lo mira puede programarlo solo para sí.
  */
-export async function createSchedule(viewer: Viewer, input: DashboardScheduleInput, db: Db = getDb(), now = new Date()): Promise<DashboardScheduleDto> {
-  const d = await visibleDashboard(viewer, input.dashboardId, db);
+/**
+ * Destinatarios válidos para un alta o un cambio: quien solo mira el
+ * dashboard, solo a sí; si no, personas del workspace que hoy lo ven (se mira
+ * cada una, no la lista entera).
+ */
+async function checkedRecipients(viewer: Viewer, d: DashboardView, input: { timezone: string; recipients: string[] }, db: Db): Promise<string[]> {
   if (!isValidTimeZone(input.timezone)) throw new ScheduleError('invalid_input');
   const recipients = [...new Set(input.recipients)];
   if (!d.canEdit && (recipients.length !== 1 || recipients[0] !== viewer.personId)) throw new ScheduleError('forbidden');
-  const n = (await db.prepare('SELECT COUNT(*) AS n FROM crm_dashboard_schedules WHERE user_id = ? AND dashboard_id = ?').get(viewer.workspaceId, d.id)) as {
-    n: number;
-  };
-  if (Number(n.n) >= MAX_SCHEDULES_PER_DASHBOARD) throw new ScheduleError('too_many');
-  // Solo personas del workspace que hoy lo ven (se mira cada una, no la lista entera).
   const members = new Set((await workspacePeople(viewer.workspaceId, db)).map((p) => p.id));
   for (const r of recipients) {
     if (!members.has(r) || !(await canReceive(viewer.workspaceId, r, d.id, db))) throw new ScheduleError('recipient_not_allowed');
   }
+  return recipients;
+}
+
+export async function createSchedule(viewer: Viewer, input: DashboardScheduleInput, db: Db = getDb(), now = new Date()): Promise<DashboardScheduleDto> {
+  const d = await visibleDashboard(viewer, input.dashboardId, db);
+  const n =(await db.prepare('SELECT COUNT(*) AS n FROM crm_dashboard_schedules WHERE user_id = ? AND dashboard_id = ?').get(viewer.workspaceId, d.id)) as {
+    n: number;
+  };
+  if (Number(n.n) >= MAX_SCHEDULES_PER_DASHBOARD) throw new ScheduleError('too_many');
+  const recipients = await checkedRecipients(viewer, d, input, db);
   const id = crypto.randomUUID();
   const timing: ScheduleTiming = { frequency: input.frequency, hour: input.hour, weekday: input.weekday, monthday: input.monthday, timezone: input.timezone };
   await db
@@ -269,14 +279,50 @@ export async function createSchedule(viewer: Viewer, input: DashboardScheduleInp
   return (await toDto([row], viewer, d, db))[0];
 }
 
-/** Borra un envío: quien lo creó o quien administra el dashboard. */
-export async function deleteSchedule(viewer: Viewer, id: string, db: Db = getDb()): Promise<void> {
+/** El envío y su dashboard si la persona puede cambiarlo o frenarlo: quien lo creó o quien administra el dashboard. */
+async function ownSchedule(viewer: Viewer, id: string, db: Db): Promise<{ row: ScheduleRow; d: DashboardView }> {
   const row = (await db.prepare('SELECT * FROM crm_dashboard_schedules WHERE id = ? AND user_id = ?').get(id, viewer.workspaceId)) as ScheduleRow | undefined;
   if (!row) throw new ScheduleError('not_found');
   const d = await getDashboardFor(viewer, row.dashboard_id, db);
   // Uno de un dashboard que la persona no ve no existe para ella.
   if (!d) throw new ScheduleError('not_found');
   if (row.created_by !== viewer.personId && !d.canManage) throw new ScheduleError('forbidden');
+  return { row, d };
+}
+
+/**
+ * Cambia cuándo sale un envío, a quién y su nota (lo mismo que se elige al
+ * crearlo). El próximo envío se recalcula con la hora nueva y el aviso de
+ * pausa se borra: la próxima vez se vuelve a mirar si puede salir.
+ */
+export async function updateSchedule(viewer: Viewer, id: string, input: DashboardScheduleUpdate, db: Db = getDb(), now = new Date()): Promise<DashboardScheduleDto> {
+  const { d } = await ownSchedule(viewer, id, db);
+  const recipients = await checkedRecipients(viewer, d, input, db);
+  const timing: ScheduleTiming = { frequency: input.frequency, hour: input.hour, weekday: input.weekday, monthday: input.monthday, timezone: input.timezone };
+  await db
+    .prepare(
+      `UPDATE crm_dashboard_schedules SET frequency = ?, hour = ?, weekday = ?, monthday = ?, timezone = ?, recipients = ?, note = ?, next_run_at = ?, last_error = NULL
+       WHERE id = ? AND user_id = ?`,
+    )
+    .run(
+      input.frequency,
+      input.hour,
+      input.weekday,
+      input.monthday,
+      input.timezone,
+      JSON.stringify(recipients),
+      input.note,
+      nextScheduleRun(timing, now).toISOString(),
+      id,
+      viewer.workspaceId,
+    );
+  const row = (await db.prepare('SELECT * FROM crm_dashboard_schedules WHERE id = ?').get(id)) as ScheduleRow;
+  return (await toDto([row], viewer, d, db))[0];
+}
+
+/** Borra un envío: quien lo creó o quien administra el dashboard. */
+export async function deleteSchedule(viewer: Viewer, id: string, db: Db = getDb()): Promise<void> {
+  await ownSchedule(viewer, id, db);
   await db.prepare('DELETE FROM crm_dashboard_schedules WHERE id = ? AND user_id = ?').run(id, viewer.workspaceId);
 }
 

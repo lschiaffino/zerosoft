@@ -699,6 +699,7 @@
       "member": "Ya es parte del equipo",
       "invalid": "Email no válido",
       "limited": "Límite de invitaciones alcanzado",
+      "pending": "No se pudo invitar a este email. Pedile a un admin.",
       "link": "Link listo. Sirve una vez y vence en 14 días."
     }
   },
@@ -938,7 +939,7 @@
     "invalid_domain": "Escribí el dominio de tu empresa (como empresa.com). Los dominios de correo gratis como gmail.com no pueden ser internos.",
     "too_many": "Hay demasiados contactos marcados. Sacá algunos primero.",
     "generic": "Algo salió mal. Probá de nuevo.",
-    "offline_files": "Los archivos necesitan conexión. Quedan acá y los podés mandar cuando vuelva la red. Los textos quedan en cola y salen solos.",
+    "offline_file_lost": "Este archivo se mandó sin conexión y ya no está guardado en este navegador. Quitalo y mandalo de nuevo.",
     "unauthorized": "Tu sesión terminó. Iniciá sesión de nuevo.",
     "forbidden": "No tenés permiso para hacer eso.",
     "not_found": "Ya no existe.",
@@ -1072,6 +1073,7 @@
     "missing_tree": "Escribí las opciones, una por línea.",
     "bridge_unavailable": "El servidor de conexión por QR no está configurado. Volvé a intentar cuando esté disponible.",
     "media_too_large": "Pasa el tope de WhatsApp: 16 MB para notas de voz y 100 MB para cualquier otro archivo.",
+    "media_reattach": "Este archivo se adjuntó con una versión anterior y no se puede mandar. Adjuntalo de nuevo.",
     "invalid_media": "Ese archivo no se puede mandar como nota de voz.",
     "too_many_files": "Hasta 10 archivos a la vez.",
     "client_upload_unavailable": "La subida directa no está disponible acá. Los archivos de hasta 4,5 MB se suben igual.",
@@ -2243,6 +2245,7 @@
       "noName": "Sin nombre",
       "crmOffInbox": "La app CRM está apagada para vos.",
       "crmSamePhone": "Contactos de tu CRM con este teléfono",
+      "crmSameEmail": "Contactos de tu CRM con esta dirección de correo",
       "crmLink": "Vincular",
       "crmInboxHelp": "Este vínculo lo ves solo vos: tu Inbox es tuyo. Abajo aparecen los negocios del contacto y la empresa vinculados.",
       "crmTitle": "CRM",

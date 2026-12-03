@@ -44,6 +44,8 @@ export interface CommandHandlers {
   /** Archivar (⌘K › Archive), como en Linear. */
   archive?: (targets: TrackIssueWithStatus[]) => void;
   createSubIssue?: (parent: TrackIssueWithStatus) => void;
+  /** Renombrar en el lugar (R), como Linear. */
+  rename?: (issue: TrackIssueWithStatus) => void;
   remove?: (targets: TrackIssueWithStatus[]) => void;
   open?: (issue: TrackIssueWithStatus) => void;
   /** "Mark as duplicate": relación duplicates con el canónico y estado cancelado. */
@@ -699,6 +701,16 @@ export function buildIssueActions(
       run: () => apply({ parentId: null }),
     });
   }
+  if (one && handlers.rename) {
+    const rename = handlers.rename;
+    actions.push({
+      id: 'rename',
+      label: t('rename'),
+      meta: 'R',
+      keywords: 'rename title renombrar título renomear edit editar',
+      run: () => rename(one),
+    });
+  }
   if (one && handlers.createSubIssue) {
     const create = handlers.createSubIssue;
     actions.push({
@@ -816,12 +828,15 @@ export function buildIssueActions(
 interface PeekHost {
   lookup: (id: string) => TrackIssueWithStatus | undefined;
   data: () => CommandData;
+  apply: (issue: TrackIssueWithStatus, patch: IssuePatch) => void;
 }
 
-/** Lo que la vista rápida necesita para editar: la fila al día y los datos de los menús. */
+/** Lo que la vista rápida necesita para editar: la fila al día, los datos de los menús y cómo cambiarla. */
 export interface PeekState {
   issue: TrackIssueWithStatus;
   data: CommandData;
+  /** Cambio a través de la vista dueña: optimista en la fila, con ⌘Z y vuelta atrás si falla. */
+  apply: (patch: IssuePatch) => void;
 }
 
 const peekHosts: PeekHost[] = [];
@@ -841,7 +856,7 @@ function emitPeek(force = false) {
   const data = host ? host.data() : null;
   if (!force && host === lastPeek.host && issue === lastPeek.issue && data === lastPeek.data) return;
   lastPeek = { host, issue, data };
-  const state = issue && data ? { issue, data } : null;
+  const state = issue && data && host ? { issue, data, apply: (patch: IssuePatch) => host.apply(issue, patch) } : null;
   for (const fn of peekListeners) fn(state);
 }
 
@@ -938,6 +953,8 @@ export function shortcutFor(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 
       return { page: 'labels' };
     case 'i':
       return { run: 'assign-me' };
+    case 'r':
+      return { run: 'rename' };
     default:
       return null;
   }
@@ -972,7 +989,11 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
   // Dueña posible de la vista rápida: se anota mientras está activa.
   useEffect(() => {
     if (!enabled) return;
-    const host: PeekHost = { lookup: (id) => ref.current.lookup?.(id), data: () => ref.current.data };
+    const host: PeekHost = {
+      lookup: (id) => ref.current.lookup?.(id),
+      data: () => ref.current.data,
+      apply: (issue, patch) => ref.current.handlers.apply([ref.current.lookup?.(issue.id) ?? issue], patch),
+    };
     peekHosts.push(host);
     hostRef.current = host;
     emitPeek();

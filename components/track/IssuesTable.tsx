@@ -25,6 +25,7 @@ import { ProgressRing } from "./ProgressRing";
 import type { TrackUiLabels } from "./ui-labels";
 import type { IssueSelection } from "./BulkEdit";
 import IssueRowProps, { ROW_PROPS, type RowProp } from "./IssueRowProps";
+import { InlineTitleEdit, useRenameTarget } from "./InlineTitleEdit";
 
 export type SortField = "identifier" | "title" | "priority" | "created" | null;
 
@@ -177,6 +178,9 @@ export default function IssuesTable({
       else next.add(id);
       return next;
     });
+
+  const renameIds = useMemo(() => sorted.map((i) => i.id), [sorted]);
+  const [renaming, stopRename] = useRenameTarget(renameIds);
 
   if (sorted.length === 0 && !quickAdd) {
     return <EmptyState quiet title={labels.empty} />;
@@ -461,7 +465,15 @@ export default function IssuesTable({
                       <TrackIcon name="chevronDown" size={10} />
                     </button>
                   )}
-                  {pending ? (
+                  {editing && renaming === issue.id && !pending ? (
+                    // R o ⌘K › Rename: el título se edita en la fila, sin abrir el issue.
+                    <InlineTitleEdit
+                      value={issue.title}
+                      label={editing.ui.inline.rename}
+                      onSave={(title) => editing.onUpdate(issue.id, { title })}
+                      onDone={stopRename}
+                    />
+                  ) : pending ? (
                     titleContent
                   ) : (
                     <IssueLink href={`/app/track/issues/${issue.id}`}>

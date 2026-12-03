@@ -59,7 +59,7 @@ for (const vp of [
     await expect(row.locator('.track-col-priority [aria-label]').first()).toHaveAttribute('aria-label', /Urgent/);
 
     // Estado con el atajo S (la vista rápida tiene el foco): mismo menú, anclado al chip en desktop.
-    await peek.locator('.track-peek-title').click();
+    await peek.locator('.track-peek-head .track-identifier').click();
     await page.keyboard.press('s');
     await expect(palette).toBeVisible();
     await page.keyboard.type('progress');

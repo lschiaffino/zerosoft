@@ -195,7 +195,7 @@ export async function sendDailyBriefEmails(opts: { now?: Date; limit?: number; b
           ...mail,
           headers: briefUnsubscribeHeaders(links),
           // Si un envío lento salió igual y se reintenta con lo mismo, Resend no lo repite.
-          idempotencyKey: emailContentKey('daily-brief', [c.user_id, day], { to: user.email, ...mail }),
+          idempotencyKey: emailContentKey('daily-brief', [c.user_id, day], { from: appSender(), to: user.email, ...mail }),
         });
         ok = res.ok;
         if (res.ok) sent++;

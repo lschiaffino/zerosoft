@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/session';
-import { dashboardScheduleCreateSchema } from '@/lib/crm-dashboards-schema';
+import { dashboardScheduleCreateSchema, dashboardScheduleUpdateSchema } from '@/lib/crm-dashboards-schema';
 import { sessionViewer } from '@/lib/crm-dashboards-session';
-import { createSchedule, deleteSchedule, eligibleRecipients, listSchedules, ScheduleError } from '@/lib/crm-dashboard-schedules';
+import { createSchedule, deleteSchedule, eligibleRecipients, listSchedules, ScheduleError, updateSchedule } from '@/lib/crm-dashboard-schedules';
 import { crmError, forbidden, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -42,6 +42,22 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return invalidBody(parsed.error);
   try {
     return NextResponse.json(await createSchedule(sessionViewer(user), parsed.data), { status: 201 });
+  } catch (e) {
+    return scheduleError(e);
+  }
+}
+
+/** Cambia un envío (?id=): cuándo sale, a quién y la nota. Quien lo creó o quien administra el dashboard. */
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return unauthorized();
+  const id = req.nextUrl.searchParams.get('id') ?? '';
+  if (!id) return crmError(400, 'invalid_input');
+  const body: unknown = await req.json().catch(() => null);
+  const parsed = dashboardScheduleUpdateSchema.safeParse(body);
+  if (!parsed.success) return invalidBody(parsed.error);
+  try {
+    return NextResponse.json(await updateSchedule(sessionViewer(user), id, parsed.data));
   } catch (e) {
     return scheduleError(e);
   }

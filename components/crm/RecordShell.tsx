@@ -141,6 +141,8 @@ export default function RecordShell({
               aria-current={key === active ? 'page' : undefined}
               data-tab={key}
               data-testid={`record-tab-${key}`}
+              // Tour del CRM en el teléfono: las propiedades van en su pestaña (lib/tours/crm.ts).
+              data-tour={key === 'properties' ? 'crm-record-props-tab' : undefined}
               onClick={(e) => onTab(e, key)}
             >
               {t(`layoutTabs.${key}`)}

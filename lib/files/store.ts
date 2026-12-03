@@ -289,6 +289,21 @@ export async function fileRowForLegacyKey(key: string, db: Db = getDb()): Promis
   return ((await db.prepare('SELECT * FROM stored_files WHERE legacy_key = ?').get(key)) as StoredFileRow | undefined) ?? null;
 }
 
+/**
+ * La fila de un archivo de antes (Blob público o /uploads/…) solo si la migración lo registró y es de ese workspace
+ * (o de esa persona). Sin registro no se sabe de quién es: null, y quien llama no lo lee ni lo borra.
+ */
+export async function ownedLegacyRow(url: string | null | undefined, owner: FileOwner | null | undefined, db: Db = getDb()): Promise<StoredFileRow | null> {
+  if (!url || !owner || (!owner.workspaceId && !owner.userId)) return null;
+  const key = legacyKeyFor(url);
+  if (!key) return null;
+  const row = await fileRowForLegacyKey(key, db);
+  if (!row) return null;
+  if (owner.workspaceId && row.workspace_id === owner.workspaceId) return row;
+  if (owner.userId && row.user_id === owner.userId) return row;
+  return null;
+}
+
 async function insertRow(row: StoredFileRow, db: Db): Promise<void> {
   await db
     .prepare(

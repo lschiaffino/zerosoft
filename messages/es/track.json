@@ -758,7 +758,8 @@
       "support": "soporte",
       "import": "import",
       "recurring": "issue recurrente",
-      "form": "un formulario de pedidos"
+      "form": "un formulario de pedidos",
+      "email": "email"
     },
     "emptyBody": "Los issues que llegan por API, Chat, Flow o GitHub esperan acá hasta que alguien los acepte.",
     "createdInApp": "Creado en la app"
@@ -866,7 +867,60 @@
     "timezone": "Zona horaria del resumen",
     "saved": "Guardado",
     "error": "No se pudo guardar. Probá de nuevo.",
-    "mode": "Enviarme por email"
+    "mode": "Enviarme por email",
+    "tab": "Avisos"
+  },
+  "slackDm": {
+    "title": "Avisos por Slack",
+    "help": "Recibí tus avisos de Track como mensajes directos en Slack, desde la app que conectó tu workspace. Solo te afecta a vos.",
+    "notConfigured": "Slack no está configurado en este servidor.",
+    "unavailable": "Este workspace no tiene Slack conectado. Un admin lo puede conectar en Ajustes de Track, Integraciones.",
+    "guest": "Los invitados de este workspace no reciben sus mensajes de Slack.",
+    "noAccess": "Necesitás acceso a Track en este workspace para recibir sus mensajes de Slack.",
+    "connect": "Prender los mensajes de Slack",
+    "connectHelp": "Buscamos en {team} una cuenta de Slack con tu email, {email}, y le mandamos un mensaje para confirmar que sos vos.",
+    "noMatch": "Nadie en {team} usa {email} en Slack. Usá el mismo email en Slack y acá, y probá de nuevo.",
+    "pending": "Revisá Slack: le mandamos a @{handle} en {team} un mensaje para confirmar.",
+    "pendingHelp": "Abrí el link de ese mensaje con tu sesión de acá y confirmá. Hasta entonces no se manda nada a Slack. Vence en 24 horas.",
+    "reconfirm": "Confirmar tu cuenta de Slack",
+    "reconfirmPaused": "Los mensajes de Slack a @{handle} en {team} están en pausa hasta que confirmes que es tu cuenta.",
+    "reconfirmHelp": "Al tocar el botón, le mandamos un mensaje a la cuenta de Slack de {team} que usa tu email, {email}. Abrí su link con tu sesión de acá y confirmá.",
+    "confirmQuestion": "¿Es tu cuenta de Slack?",
+    "slackWorkspace": "Workspace de Slack",
+    "slackAccount": "Cuenta de Slack",
+    "confirmHelp": "Si confirmás, tus avisos de Track de este workspace van a esa cuenta como mensajes directos.",
+    "confirm": "Sí, soy yo",
+    "notMe": "No soy yo",
+    "confirmInvalid": "Este link de confirmación venció o no es para esta cuenta. Volvé a prender los mensajes de Slack para recibir uno nuevo.",
+    "confirmedNote": "Confirmado. Tus avisos van a llegar a Slack.",
+    "resend": "Mandar de nuevo",
+    "resent": "Lo mandamos de nuevo. Revisá Slack.",
+    "cancel": "Cancelar",
+    "linked": "Te vamos a escribir a @{handle} en {team}.",
+    "enabled": "Mandarme mensajes de Slack",
+    "typesLabel": "Escribirme por",
+    "types": {
+      "assigned": "Issues que me asignan",
+      "mentions": "Menciones",
+      "comments": "Comentarios",
+      "status": "Cambios de estado",
+      "reminders": "Recordatorios y alertas de SLA"
+    },
+    "noTypes": "Elegí al menos uno, o apagá los mensajes de Slack.",
+    "disconnect": "Apagar y desvincular",
+    "error": "No se pudo guardar. Probá de nuevo.",
+    "rateLimited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
+    "loadError": "No se pudieron cargar tus ajustes de Slack.",
+    "message": {
+      "open": "Abrir en Track",
+      "manage": "Ajustes de avisos por Slack",
+      "slaRisk": "SLA en riesgo: {identifier}",
+      "slaBreach": "SLA vencido: {identifier}",
+      "confirmAsk": "Alguien pidió recibir sus avisos de Track de {workspace} como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmAskPersonal": "Alguien pidió recibir sus avisos de Track como mensajes directos en esta cuenta de Slack. Si fuiste vos, abrí Track acá abajo y confirmá con tu sesión. Si no, ignorá este mensaje y no se va a mandar nada.",
+      "confirmButton": "Confirmar en Track",
+      "confirmed": "Confirmado. Tus avisos de Track van a llegar acá."
+    }
   },
   "autoCycles": {
     "title": "Ciclos automáticos",
@@ -1542,7 +1596,8 @@
       "system": "sistema",
       "triage": "Triage",
       "agent": "Agente",
-      "linear": "Linear"
+      "linear": "Linear",
+      "email": "email"
     }
   },
   "issueLinks": {
@@ -1644,7 +1699,9 @@
       "deleteNotAllowed": "No tenés permiso para borrar issues. Pedíselo a un admin del workspace.",
       "release": "Sumar a un release…",
       "noRelease": "Sin release",
-      "addToRelease": "Sumar al release {name}"
+      "addToRelease": "Sumar al release {name}",
+      "rename": "Renombrar",
+      "renameField": "Título del issue"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -1740,7 +1797,8 @@
       "subissueRemovedHidden": "{user} sacó un sub-issue de otro team",
       "releaseAdded": "{user} sumó este issue al release {to}",
       "releaseRemoved": "{user} sacó este issue del release {from}",
-      "releaseChange": "{user} pasó este issue del release {from} al {to}"
+      "releaseChange": "{user} pasó este issue del release {from} al {to}",
+      "createdViaEmail": "{user} creó este issue por email"
     },
     "sub": {
       "title": "Sub-issues",
@@ -2034,6 +2092,9 @@
       "unmark": "Quitar duplicado",
       "unmarked": "{id} ya no es un duplicado",
       "error": "No se pudo cambiar el duplicado. Probá de nuevo."
+    },
+    "created": {
+      "offscreen": "{id} creado. El orden de esta lista lo ubica en otro lugar; puede quedar fuera de la pantalla."
     }
   },
   "teamSettings": {
@@ -2200,6 +2261,43 @@
       "labels": "Quién crea y edita labels del equipo",
       "templates": "Quién crea y edita plantillas y formularios de pedidos",
       "members": "Quién suma miembros a un equipo privado"
+    }
+  },
+  "emailIntake": {
+    "title": "Entrada por email",
+    "help": "Cualquiera puede escribir a estas direcciones, sin cuenta. Cada email se vuelve un issue de este team: el asunto es el título, el mensaje es la descripción y los adjuntos se suman al issue. Con triage prendido, espera en Triage. Quien escribe no recibe respuesta ni avisos.",
+    "unavailable": "La entrada por email no está configurada en este servidor: falta un dominio de entrada de email.",
+    "emptyTitle": "Todavía no hay direcciones",
+    "emptyBody": "Creá una dirección y reenviá los pedidos ahí, o compartila con tus clientes.",
+    "emptyMember": "Un dueño del team puede crear una dirección para este team.",
+    "create": "Crear dirección",
+    "add": "Agregar dirección",
+    "teamAddress": "Dirección del team",
+    "templateAddress": "Plantilla: {name}",
+    "address": "Dirección",
+    "copy": "Copiar",
+    "copied": "Dirección copiada.",
+    "copyError": "No se pudo copiar la dirección.",
+    "enabled": "Aceptar emails",
+    "off": "Apagada: los emails a esta dirección se ignoran.",
+    "rotate": "Nueva dirección",
+    "rotateTitle": "¿Generar una dirección nueva?",
+    "rotateBody": "La dirección actual deja de andar en el momento. Quien la use va a necesitar la nueva.",
+    "rotateConfirm": "Generar dirección nueva",
+    "rotated": "La dirección nueva está lista.",
+    "template": "Plantilla",
+    "noTemplate": "Sin plantilla",
+    "templateHelp": "El estado, la prioridad, el asignado, las etiquetas y la estimación de la plantilla se aplican a cada issue. El email pone el título y la descripción.",
+    "ownersOnly": "Solo los dueños del team y los admins del workspace pueden cambiar estas direcciones.",
+    "error": "No se pudo guardar el cambio.",
+    "loadError": "No se pudieron cargar las direcciones.",
+    "limit": "Este team ya tiene {count} direcciones, el máximo.",
+    "replies": "Las respuestas a un email que ya creó un issue no crean otro.",
+    "limits": "Cada dirección recibe hasta {count} emails por día, con adjuntos de hasta 10 MB cada uno.",
+    "issue": {
+      "from": "**De:** {sender}",
+      "noSubject": "Email sin asunto",
+      "attachmentsNotSaved": "Adjuntos que no se guardaron: {names}"
     }
   }
 }

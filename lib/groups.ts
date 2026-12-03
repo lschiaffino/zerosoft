@@ -2506,7 +2506,7 @@ export async function sendMessage(
  * proveedor no la puede bajar por URL (localhost, o detrás de la sesión), así
  * que se lee del disco y se manda en base64. null si no es una subida local.
  */
-async function localChatUpload(url: string): Promise<{ path: string; size: number } | null> {
+async function localChatUpload(ws: string, url: string): Promise<{ path: string; size: number } | null> {
   let pathname = url;
   if (!url.startsWith('/')) {
     let u: URL;
@@ -2527,9 +2527,40 @@ async function localChatUpload(url: string): Promise<{ path: string; size: numbe
   const { localUploadPath } = await import('./uploads');
   const file = localUploadPath(pathname, 'chat');
   if (!file) return null;
+  // Solo si la migración lo registró como de este workspace: sin registro no se sabe de quién es (volvé a adjuntarlo).
+  const { ownedLegacyRow } = await import('./files/store');
+  if (!(await ownedLegacyRow(pathname, { workspaceId: ws }))) throw new GroupsError('media_reattach', 400);
   const { stat } = await import('fs/promises');
   const st = await stat(file).catch(() => null);
   return st?.isFile() ? { path: file, size: st.size } : null;
+}
+
+/**
+ * La forma de un archivo de antes para buscar su registro: la ruta "/uploads/…" (también la absoluta de este servidor)
+ * o la URL pública de Blob tal cual. null si no es un archivo de antes (una URL https cualquiera o /api/files).
+ */
+function legacyPathOf(url: string): string | null {
+  if (url.startsWith('/uploads/')) return url;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (/\.public\.blob\.vercel-storage\.com$/i.test(u.hostname)) return url;
+  let own = '';
+  try {
+    own = process.env.NEXTAUTH_URL ? new URL(process.env.NEXTAUTH_URL).host : '';
+  } catch {
+    own = '';
+  }
+  if (u.pathname.startsWith('/uploads/') && (u.host === own || /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(u.host))) return u.pathname;
+  return null;
+}
+
+async function ownedLegacyRowFor(ws: string, legacy: string) {
+  const { ownedLegacyRow } = await import('./files/store');
+  return ownedLegacyRow(legacy, { workspaceId: ws });
 }
 
 /** Hasta acá un archivo propio sale en base64; más grande, el proveedor lo baja de una URL firmada nuestra. */
@@ -2557,7 +2588,11 @@ async function outgoingMedia(ws: string, url: string, bridged: boolean): Promise
     const origin = (process.env.NEXTAUTH_URL || 'https://zerosoft.ai').replace(/\/$/, '');
     return { url: signedFileUrl(row, origin, 30 * 60), size: row.size };
   }
-  const local = bridged ? await localChatUpload(url) : null;
+  // Un archivo de antes (Blob público o /uploads de este servidor): solo si la migración lo registró como de este
+  // workspace, con cualquier proveedor. Sin registro no se sabe de quién es: volvé a adjuntarlo.
+  const legacy = legacyPathOf(url);
+  if (legacy && !(await ownedLegacyRowFor(ws, legacy))) throw new GroupsError('media_reattach', 400);
+  const local = bridged ? await localChatUpload(ws, url) : null;
   if (local) return { url, base64: (await (await import('fs/promises')).readFile(local.path)).toString('base64'), size: local.size };
   return { url };
 }

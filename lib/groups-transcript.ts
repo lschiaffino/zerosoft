@@ -53,7 +53,12 @@ async function loadAudio(ws: string, msg: MessageRow): Promise<{ data: Buffer; m
     if (!data) throw new Error('media_unavailable');
     return { data, mimetype };
   }
-  const local = localUploadPath(url);
+  // Lo de antes (disco local o Blob público): solo si la migración lo registró como de este workspace.
+  if (url.startsWith('/uploads/') || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(url)) {
+    const { ownedLegacyRow } = await import('./files/store');
+    if (!(await ownedLegacyRow(url, { workspaceId: ws }))) throw Object.assign(new Error('media_unavailable'), { code: 'media_gone' });
+  }
+  const local = localUploadPath(url, 'chat');
   if (local) return { data: await readFile(local), mimetype };
   if (url.startsWith('meta:') && number.provider === 'cloud') return { data: await readCapped(await fetchCloudMedia(readConfig(number) as CloudConfig, url.slice(5))), mimetype };
   if (url.startsWith('bridge:') && number.provider === 'waha') {

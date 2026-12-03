@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { PHONE, check, setTheme, settle } from './responsive-audit';
 
 /**
- * CRM Dashboards, el diálogo de "Enviar por email": en los cinco aspectos,
+ * CRM Dashboards, el diálogo de "Enviar por email" (y editando un envío): en los cinco aspectos,
  * claro y oscuro, a 1280 y 390, con un envío ya programado en la lista. Sin
  * scroll lateral, nada fuera de pantalla, el menú de Acciones cierra con Esc
  * y afuera, y sin errores del servidor.
@@ -66,6 +66,12 @@ test('Enviar dashboard por email: cinco aspectos, claro y oscuro, 1280 y 390', a
           await check(page, label, { tap: phone });
           expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), label).toBe(true);
           if (process.env.LOOKS_SHOTS) await page.screenshot({ path: `${process.env.LOOKS_SHOTS}/${label.replace(/ /g, '-')}.png` });
+          // Editando: la fila marcada y el formulario con Cancelar, también sin scroll lateral.
+          await dialog.getByTestId('cdb-email-edit').click();
+          await expect(dialog.getByTestId('cdb-email-cancel')).toBeVisible();
+          await check(page, `${label} edit`, { tap: phone });
+          expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), label).toBe(true);
+          if (process.env.LOOKS_SHOTS) await page.screenshot({ path: `${process.env.LOOKS_SHOTS}/${label.replace(/ /g, '-')}-edit.png` });
           await page.keyboard.press('Escape');
           await expect(dialog).toBeHidden();
           await ctx.close();

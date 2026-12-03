@@ -26,6 +26,12 @@ async function ok<T = Record<string, unknown>>(res: Promise<APIResponse>): Promi
   return (await r.json().catch(() => ({}))) as T;
 }
 
+// La persona demo (y su workspace) existe recién cuando entra a la app: si este archivo corre primero en su parte del
+// e2e, la crea antes de que demoTeam la busque (si no, el team de abajo no tiene dueño).
+test.beforeEach(async ({ request }) => {
+  await request.get('/en/app');
+});
+
 async function demoTeam(): Promise<string> {
   let team = (await sql("SELECT id FROM teams WHERE owner_id = 'demo' ORDER BY created_at, id LIMIT 1"))[0]?.id as string | undefined;
   if (!team) {

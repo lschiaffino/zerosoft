@@ -86,8 +86,12 @@ describe('Lines: programado con archivo', () => {
     const { user, numberId, chat, gid, media } = await linesGroup('caption-later-recurring');
     const rec = await createRecurring(user.id, user.id, { chatIds: [chat.id], body: typed, media, rule: { freq: 'daily', time: '09:00' }, timezone: 'UTC', mentions: waMentionPicks(typed, people) });
     await getDb().prepare('UPDATE groups_recurring SET next_run_at = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), rec.id);
-    expect(await runDueRecurring()).toBe(1);
-    const run = (await getDb().prepare('SELECT id FROM groups_broadcasts WHERE recurring_id = ?').get(rec.id)) as { id: string };
+    // La base es compartida (otros tests dejan recurrentes que vencen): se mira la corrida de este, no cuántas hubo, y
+    // con un lote grande para que entre aunque haya muchos vencidos.
+    await runDueRecurring(new Date(), 1000);
+    const runs = (await getDb().prepare('SELECT id FROM groups_broadcasts WHERE recurring_id = ?').all(rec.id)) as Array<{ id: string }>;
+    expect(runs).toHaveLength(1);
+    const run = runs[0];
     await processBroadcasts({ gapMs: 0, broadcastId: run.id });
     const out = fakeSent(numberId).filter((m) => m.kind === 'media' && m.chatId === gid);
     expect(out).toHaveLength(1);
@@ -98,7 +102,7 @@ describe('Lines: programado con archivo', () => {
 describe('Inbox: programado con archivo', () => {
   it('las menciones del pie se guardan (no las de una nota de voz)', () => {
     const picks = waMentionPicks(typed, people);
-    const media = { url: '/uploads/inbox/abc-foto.png', name: 'foto.png', type: 'image/png' };
+    const media = { url: '/api/files/AbCdEfGhIjKlMnOpQrStUv/foto.png', name: 'foto.png', type: 'image/png' };
     expect(cleanParts([{ body: typed, media, mentions: picks }], 'whatsapp')[0].mentions).toEqual(picks);
     expect(cleanParts([{ body: '', media: { ...media, type: 'audio/webm', voice: true, duration: 3 }, mentions: picks }], 'whatsapp')[0].mentions).toEqual([]);
   });

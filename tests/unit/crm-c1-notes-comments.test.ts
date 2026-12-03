@@ -191,7 +191,8 @@ describe('comments on activities: access', () => {
     const field = await createCustomField(w.owner.id, { entity: 'contacts', name: 'margin', label: 'Margin', type: 'number' });
     await setFieldPermissions(w.owner.id, field.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
     const c = await createContact(w.owner.id, { firstName: 'Field', lastName: uid() });
-    await getDb().prepare("UPDATE crm_contacts SET custom = json_set(custom, '$.margin', 4242) WHERE id = ?").run(c.id);
+    // Un valor que no puede aparecer en un id al azar ni en una fecha (con punto y decimales).
+    await getDb().prepare("UPDATE crm_contacts SET custom = json_set(custom, '$.margin', 4242.4242) WHERE id = ?").run(c.id);
     const note = await createActivity(w.owner.id, { type: 'note', body: 'zq field note', contactId: c.id });
     session.user = asMember(w.owner, w.member);
     expect((await postComment(note.id, 'member comment')).status).toBe(201);
@@ -199,7 +200,7 @@ describe('comments on activities: access', () => {
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).toContain('member comment');
-    expect(text).not.toContain('4242');
+    expect(text).not.toContain('4242.4242');
     expect(text).not.toContain('margin');
   });
 

@@ -29,6 +29,7 @@ import { runRecurringIssues } from '@/lib/track-recurring';
 import { runHousekeeping } from '@/lib/track-housekeeping';
 import { runPlanUpdateReminders } from '@/lib/track-plan-updates';
 import { fireIssueReminders, sendImmediateTrackEmails, sendTrackDigests } from '@/lib/track-notify';
+import { sendSlackNotifications } from '@/lib/track-slack-dm';
 import { sendDailyBriefEmails } from '@/lib/daily-brief-email';
 import { sendTrackUpdatesEmails } from '@/lib/track-updates-email';
 import { runSlaChecks } from '@/lib/track-sla';
@@ -120,6 +121,8 @@ export async function GET(req: NextRequest) {
   await pruneDocsLiveEvents().catch(() => null);
   // Inbox: copias de archivos de WhatsApp cuyo mensaje ya no existe o se borró para todos.
   await import('@/lib/inbox/media-store').then((m) => m.sweepOrphanMedia(500)).catch(() => null);
+  // Inbox: lo subido para mandar que nunca salió (un correo que se cerró sin mandar, una pestaña cerrada).
+  await import('@/lib/inbox/compose-uploads').then((m) => m.sweepComposeUploads()).catch(() => null);
   // Track: lo que corre solo. Los recordatorios van antes que los emails.
   const trackCycles = await runAutoCycles().catch(() => null);
   const trackRecurring = await runRecurringIssues({ limit: 200 }).catch(() => null);
@@ -129,6 +132,8 @@ export async function GET(req: NextRequest) {
   const trackSla = await runSlaChecks({ limit: 500 }).catch(() => null);
   const trackAgents = await processPendingAgentSessions({ limit: 20, budgetMs: 20_000 }).catch(() => null);
   const trackEmails = await sendImmediateTrackEmails({ limit: 200 }).catch(() => null);
+  // Track: avisos por DM de Slack, cada uno por el Slack del workspace dueño del aviso (claim por persona en slack_cursor_at).
+  const trackSlackDms = await sendSlackNotifications({ limit: 200 }).catch(() => null);
   const trackDigests = await sendTrackDigests({ limit: 500 }).catch(() => null);
   // Resumen del día de Lines e Inbox por email, a la mañana de cada persona (lib/daily-brief-email.ts).
   const dailyBriefs = await sendDailyBriefEmails({ limit: 500 }).catch(() => null);
@@ -242,6 +247,6 @@ export async function GET(req: NextRequest) {
     .catch(() => null);
   // Pedidos del asistente que no llegaron a su issue de GitHub (solo con BACKLOG_GITHUB_*).
   const backlogIssues = await syncPendingBacklogIssues({ limit: 20 }).catch(() => null);
-  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackPlanReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
+  return NextResponse.json({ shopAbandoned, lifecycle, groupsBridge, peopleScheduled, reminders: await reminders.json(), webhookRetries, dueTasks, crmWorkflowWaits, taskDigests, crmDashboardEmails, chatEmails, noteReminders, talkRetention, docReminders, docVerify, docAuditPruned, trackCycles, trackRecurring, trackReminders, trackPlanReminders, trackHousekeeping, trackSla, trackAgents, trackEmails, trackSlackDms, trackDigests, dailyBriefs, trackUpdatesEmails, linkSafety, linkDeferred, offlineRequests, sendClaims, linkHistory, analytics, biSubscriptions, biCache, peopleOoo, waitlist, hiring, sign, books, forms, trashPurged, softDeletedPurged, pushNotificationsPruned, securityPurged, erasures, boardTrashPurged, boardEventsPruned, assistantFilesSwept, boardSearchBackfill,
     docsDomainsPurged, linkPreviewsPruned, flowPruned, flow, emailSync, outlookSync, sequences, voice, scoring, agentKnowledge, agentAlerts, agentQuality, agentRedacted, robots, ideas, backlogIssues });
 }

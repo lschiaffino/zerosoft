@@ -627,6 +627,9 @@ export default function DealsBoard({
 
   // ---------- Render ----------
 
+  // Anclajes del tour del CRM (lib/tours/crm.ts): la primera etapa y la primera tarjeta.
+  const firstDealId = cols.find((c) => c.deals.length > 0)?.deals[0]?.id;
+
   return (
     <div className="kb-wrap">
       {boardError && <p className="form-error">{boardError}</p>}
@@ -656,7 +659,7 @@ export default function DealsBoard({
         {cols.map((col, colIdx) => {
           const closed = !!(col.stage.is_won || col.stage.is_lost);
           return (
-            <div className="kb-col" key={col.stage.id} data-stage-col={col.stage.id}>
+            <div className="kb-col" key={col.stage.id} data-stage-col={col.stage.id} data-tour={colIdx === 0 ? 'crm-board-stage' : undefined}>
               <div className="kb-col-head">
                 <span className="kb-col-title">
                   <span className="kb-col-name">{col.stage.name}</span>
@@ -679,6 +682,7 @@ export default function DealsBoard({
                     className={`kb-card${closed ? ' closed' : ''}`}
                     title={!closed && typeof deal.age_days === 'number' ? t('deals.ageDays', { days: deal.age_days }) : undefined}
                     data-deal-id={deal.id}
+                    data-tour={deal.id === firstDealId ? 'crm-deal-card' : undefined}
                     tabIndex={0}
                     aria-label={t('deals.keyboard.cardLabel', { deal: deal.name, stage: col.stage.name })}
                     aria-describedby={`kb-hint-${pipelineId}`}

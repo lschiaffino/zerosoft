@@ -91,14 +91,17 @@ describe('Track: emails de avisos cuando Resend falla', () => {
     expect(mail.tried).toHaveLength(0);
   });
 
-  it('inmediato: con el límite de Resend (429) espera y sigue con los demás', async () => {
+  it('inmediato: con el límite de Resend (429) la tanda se corta sin esperar y todos salen el próximo minuto', async () => {
     const { people } = await setup('ntf-429', 3);
     for (const p of people) await setNotifyPrefs(p.id, { emailMode: 'immediate', locale: 'en' }, new Date(Date.now() - 10 * 60_000));
     const t1 = new Date(Date.now() + 2 * 60_000);
-    mail.result = { ok: false, provider: 'resend', status: 429, code: 'rate_limited', retryable: true, retryAfter: 0.5 };
+    mail.result = { ok: false, provider: 'resend', status: 429, code: 'rate_limited', retryable: true, retryAfter: 3 };
+    const started = Date.now();
     await sendImmediateTrackEmails({ now: t1 });
-    // Se intentó con todos (no se cortó la tanda) y todos quedan para el próximo minuto.
-    expect(mail.tried).toHaveLength(3);
+    // No duerme lo que pide Resend: el cron no se queda esperando.
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // Uno lo intentó y frenó la tanda; ninguno quedó tomado.
+    expect(mail.tried).toHaveLength(1);
     mail.result = null;
     expect(await sendImmediateTrackEmails({ now: new Date(t1.getTime() + 60_000) })).toBe(3);
   });

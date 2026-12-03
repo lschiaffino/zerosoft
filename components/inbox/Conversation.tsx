@@ -12,6 +12,7 @@ import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
+import { Person } from '@/components/groups/wa/icons';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -90,6 +91,9 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
+  // Correo con HTML: se ve con su formato en un marco aislado; las imágenes de afuera, solo si se piden.
+  const [asText, setAsText] = useState(false);
+  const [images, setImages] = useState(false);
   const time = new Date(m.sentAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (email) {
     const [own, quoted] = splitQuoted(m.body);
@@ -101,8 +105,39 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
         </header>
         {m.subject && <p className="ib-mail-subject">{m.subject}</p>}
-        <div className="ib-mail-body">{linkify(own || m.body)}</div>
-        {quoted && (
+        {m.hasHtml && !asText ? (
+          <div className="ib-mail-html">
+            <iframe
+              // Sin scripts, sin formularios y sin nuestro origen: el correo no puede hacer nada en zerosoft.
+              // allow-popups: los links abren en otra pestaña (target _blank, sin opener).
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="no-referrer"
+              src={`/api/inbox/media/${encodeURIComponent(m.id)}?html=1${images ? '&images=1' : ''}`}
+              title={t('htmlTitle', { from: m.senderName || m.senderHandle || '' })}
+              data-testid="mail-html"
+            />
+            <div className="ib-row ib-mail-html-bar">
+              {!images && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImages(true)}>
+                  {t('loadImages')}
+                </button>
+              )}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsText(true)}>
+                {t('showText')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="ib-mail-body">{linkify(own || m.body)}</div>
+            {m.hasHtml && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsText(false)}>
+                {t('showFormatted')}
+              </button>
+            )}
+          </>
+        )}
+        {quoted && (!m.hasHtml || asText) && (
           <button type="button" className="btn btn-ghost btn-sm ib-quote-toggle" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>
             {showQuote ? t('hideQuote') : t('showQuote')}
           </button>
@@ -190,8 +225,11 @@ const Conversation = forwardRef<
     onRename: (title: string) => void;
     onError: (code: string) => void;
     loadOlder: () => Promise<unknown>;
+    /** Correo: el panel de la persona (components/inbox/EmailPersonPanel.tsx) está abierto. */
+    infoOpen?: boolean;
+    onToggleInfo?: () => void;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -344,6 +382,19 @@ const Conversation = forwardRef<
           <button type="button" className="btn btn-ghost btn-sm ib-hide-sm" onClick={() => void openNotes()} aria-expanded={notesOpen}>
             {t('actions.notes')}
           </button>
+          {email && !group && onToggleInfo && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-icon ib-person-toggle${infoOpen ? ' is-on' : ''}`}
+              onClick={onToggleInfo}
+              aria-expanded={!!infoOpen}
+              aria-label={t('person.open')}
+              title={t('person.open')}
+              data-testid="email-person-toggle"
+            >
+              <Person size={18} />
+            </button>
+          )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('more')} aria-label={t('actions.more')} title={t('actions.more')}>
             ⋯
           </button>
