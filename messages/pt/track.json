@@ -871,6 +871,9 @@
     "tab": "Avisos"
   },
   "slackDm": {
+    "otherWorkspace": "Este aviso é sobre suas mensagens do Slack em {workspace}, que não é seu workspace ativo.",
+    "switchWorkspace": "Mudar para {workspace}",
+    "switchError": "Não foi possível mudar. Tente de novo.",
     "title": "Avisos pelo Slack",
     "help": "Receba seus avisos do Track como mensagens diretas no Slack, pelo app que seu workspace conectou. Isso afeta só você.",
     "notConfigured": "O Slack não está configurado neste servidor.",

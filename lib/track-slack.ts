@@ -147,6 +147,36 @@ export async function getSlackConnection(workspaceId: string): Promise<SlackConn
     : null;
 }
 
+/** El aviso de "confirmá tu cuenta de Slack" (lib/track-slack-dm.ts): tipo y origen. */
+export const SLACK_PAUSE_SOURCE = 'track_slack_dm';
+
+/**
+ * Da por leídos los avisos de "confirmá tu cuenta de Slack" de ese workspace: de una persona, de las que tienen un
+ * vínculo con otro Slack que `otherThanTeam`, o (sin ninguno de los dos) todos los del workspace. Se llama antes de
+ * borrar los vínculos: un aviso de un vínculo que ya no existe no pide nada.
+ */
+export async function clearSlackPauseNotices(workspaceId: string, opts: { userId?: string; otherThanTeam?: string } = {}): Promise<void> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  if (opts.userId) {
+    await db
+      .prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND source_type = ? AND source_id = ? AND read_at IS NULL')
+      .run(now, opts.userId, SLACK_PAUSE_SOURCE, workspaceId);
+    return;
+  }
+  if (!opts.otherThanTeam) {
+    // Sin Slack en el workspace: ningún aviso de confirmar de ese workspace pide algo.
+    await db.prepare('UPDATE notifications SET read_at = ? WHERE source_type = ? AND source_id = ? AND read_at IS NULL').run(now, SLACK_PAUSE_SOURCE, workspaceId);
+    return;
+  }
+  await db
+    .prepare(
+      `UPDATE notifications SET read_at = ? WHERE source_type = ? AND source_id = ? AND read_at IS NULL
+       AND user_id IN (SELECT user_id FROM track_slack_links WHERE workspace_id = ? AND slack_team_id != ?)`,
+    )
+    .run(now, SLACK_PAUSE_SOURCE, workspaceId, workspaceId, opts.otherThanTeam);
+}
+
 export async function saveSlackConnection(
   workspaceId: string,
   input: { teamId: string; teamName: string; botToken: string; botUserId: string | null; installedBy: string },
@@ -162,7 +192,9 @@ export async function saveSlackConnection(
     .run(workspaceId, input.teamId, input.teamName, seal(input.botToken), input.botUserId, input.installedBy);
   // Si ahora es otro Slack, los canales con pedidos (y sus hilos) eran del anterior.
   if (before && before.slack_team_id !== input.teamId) await (await import('./track-slack-asks')).forgetAskChannels(workspaceId, { asks: true });
-  // Si ahora es otro Slack, las cuentas de las personas (DMs) del anterior no sirven, ni sus pedidos sin confirmar.
+  // Si ahora es otro Slack, las cuentas de las personas (DMs) del anterior no sirven, ni sus pedidos sin confirmar (ni
+  // sus avisos de confirmar).
+  await clearSlackPauseNotices(workspaceId, { otherThanTeam: input.teamId }).catch(() => undefined);
   await getDb().prepare('DELETE FROM track_slack_links WHERE workspace_id = ? AND slack_team_id != ?').run(workspaceId, input.teamId);
   await getDb().prepare('DELETE FROM track_slack_link_requests WHERE workspace_id = ? AND slack_team_id != ?').run(workspaceId, input.teamId);
 }
@@ -180,7 +212,8 @@ export async function disconnectSlack(workspaceId: string): Promise<boolean> {
   const db = getDb();
   const res = await db.prepare('DELETE FROM track_slack WHERE workspace_id = ?').run(workspaceId);
   await db.prepare('DELETE FROM track_slack_channels WHERE workspace_id = ?').run(workspaceId);
-  // Las cuentas de Slack de las personas (DMs) eran de ese Slack: se van con él.
+  // Las cuentas de Slack de las personas (DMs) eran de ese Slack: se van con él (y sus avisos de confirmar).
+  await clearSlackPauseNotices(workspaceId).catch(() => undefined);
   await db.prepare('DELETE FROM track_slack_links WHERE workspace_id = ?').run(workspaceId);
   await db.prepare('DELETE FROM track_slack_link_requests WHERE workspace_id = ?').run(workspaceId);
   // Los canales con pedidos también (los pedidos ya creados quedan como issues).
