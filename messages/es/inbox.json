@@ -55,6 +55,10 @@
     "attachmentRemove": "Sacar {name}"
   },
   "message": {
+    "htmlTitle": "Correo de {from}",
+    "loadImages": "Cargar imágenes",
+    "showText": "Ver como texto",
+    "showFormatted": "Ver con formato",
     "media": { "image": "Foto", "video": "Video", "audio": "Nota de voz", "document": "Documento", "sticker": "Sticker" },
     "me": "Yo",
     "hideQuote": "Ocultar texto citado",
@@ -127,6 +131,9 @@
     "moreMessages": "Más mensajes",
     "search": "Buscar chats y mensajes",
     "searchPlaceholder": "Buscar (/)",
+    "numberFilter": "Qué número de WhatsApp",
+    "allNumbers": "Todos los números",
+    "fromNumber": "Número de WhatsApp de este chat",
     "filters": "Filtros",
     "goTo": "Ir a",
     "bulk": "{n, plural, one {# seleccionado} other {# seleccionados}}"
@@ -183,6 +190,7 @@
     "interrupted": "El envío se cortó. Fijate si salió antes de reintentar.",
     "offline_file_lost": "Este archivo se mandó sin conexión y ya no está guardado en este navegador. Quitalo y mandalo de nuevo.",
     "whatsapp_unavailable": "La vinculación de WhatsApp no está configurada en este servidor.",
+    "whatsapp_limit": "Podés vincular hasta 3 números de WhatsApp en Inbox.",
     "whatsapp_unreachable": "El servidor de WhatsApp no respondió. Probá en un minuto.",
     "whatsapp_error": "WhatsApp no aceptó la vinculación. Probá de nuevo.",
     "gmail_reconnect": "Google pidió conectar Gmail de nuevo.",
@@ -357,6 +365,7 @@
     "title": "Mensaje nuevo",
     "noAccounts": "Primero conectá WhatsApp o Gmail en Ajustes de Inbox.",
     "channel": "Enviar por",
+    "from": "Desde el número",
     "phone": "Número de teléfono",
     "to": "Para",
     "phoneHelp": "Con código de país. El chat se abre aunque nunca le hayas escrito.",
@@ -458,7 +467,7 @@
       "close": "Cerrar",
       "removeTitle": "Quitar WhatsApp de Inbox",
       "unlinkTitle": "Desvincular WhatsApp",
-      "removeBody": "Se desvincula el dispositivo y se borran todos los chats, mensajes y envíos programados de WhatsApp guardados en Inbox. En el teléfono no se borra nada.",
+      "removeBody": "Se desvincula este número y se borran sus chats, mensajes y envíos programados guardados en Inbox. En el teléfono no se borra nada.",
       "unlinkBody": "Inbox deja de recibir y mandar mensajes. Tus chats guardados quedan y se reactivan al vincular de nuevo.",
       "cancel": "Cancelar",
       "removeYes": "Quitar y borrar",
@@ -467,6 +476,7 @@
       "resyncTitle": "Volver a sincronizar WhatsApp",
       "resyncBody": "WhatsApp manda el historial de chats solo cuando se vincula un dispositivo. Para traerlo, Inbox cierra la sesión actual y te muestra un QR nuevo: escanealo desde WhatsApp › Dispositivos vinculados. Los chats que ya están acá quedan. El historial puede tardar unos minutos en aparecer.",
       "resyncYes": "Mostrar QR nuevo",
+      "addAnother": "Vincular otro número",
       "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo."
     },
     "gmail": {

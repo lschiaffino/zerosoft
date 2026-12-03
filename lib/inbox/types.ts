@@ -259,6 +259,8 @@ export interface MessageDto {
   mediaType: string;
   mediaName: string;
   hasMedia: boolean;
+  /** Correo recibido con HTML: se ve en un marco aislado (/api/inbox/media/<id>?html=1). */
+  hasHtml?: boolean;
   status: string;
   edited: boolean;
   revoked: boolean;
@@ -436,6 +438,9 @@ export function fillSnippet(body: string, chatTitle: string): string {
 export { presetDate, SNOOZE_PRESETS, type SnoozePreset } from '../when-presets';
 
 /** Atajos de teclado (como Superhuman). Se muestran en la ayuda (?) y en Ajustes. */
+/** Cuántos números de WhatsApp puede vincular una persona en Inbox (cada uno es una instancia en el servidor). */
+export const MAX_WHATSAPP_ACCOUNTS = 3;
+
 export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: 'j / k', id: 'navigate' },
   { keys: 'Enter', id: 'open' },

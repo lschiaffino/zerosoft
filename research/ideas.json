@@ -3518,5 +3518,42 @@
     "kind": "idea",
     "status": "done",
     "changelog": "2026-11-30-1220-cal-add-to-calendar"
+  },
+  {
+    "title": "CRM: Merge two deals from the record menu",
+    "description": "HubSpot merges deals from the record Actions menu, moving associations and activity to the primary deal (see https://knowledge.hubspot.com/records/merge-records). The CRM only merged contacts and companies (lib/crm-company-merge.ts, app/api/crm/contacts/merge), so a duplicate deal created by a form and by a rep had to be deleted by hand, losing its notes and quotes. First scope: More > Merge deal on the deal page, moving contacts, companies, activities, line items, quotes, files and tags, filling empty properties and sending the other deal to the recycle bin.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "merge-deals",
+    "status": "done",
+    "changelog": "2026-12-03-1219-crm-merge-deals"
+  },
+  {
+    "title": "CRM: Follow a record to get its notifications",
+    "description": "HubSpot lets any user follow a contact, company or deal they do not own and get notified about its activity (see https://knowledge.hubspot.com/records/follow-a-record). We have no follower table for CRM records (lib/crm-schema.ts), so a manager or a teammate covering for someone learns about changes only if they are mentioned. A small team shares accounts constantly, so this matters from the first hire. First scope: a Follow button on the record page, a crm_record_followers table scoped to the workspace, in-app and email notifications for new notes, tasks done and stage changes, and a follower list in the sidebar.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "record-follow"
+  },
+  {
+    "title": "CRM: Add pipeline rules that block skipped stages and backward moves",
+    "description": "HubSpot pipeline rules can stop reps from skipping stages, moving a deal backwards, creating deals outside the first stage and editing closed deals (see https://knowledge.hubspot.com/object-settings/set-up-pipeline-rules). moveDeal in lib/crm.ts checks required fields and approvals only, so any member can drag a deal from New to Won. A founder who wants the funnel numbers to mean something needs this. First scope: per-pipeline toggles for no skipping and no moving back, enforced in moveDeal, the board drag and the API with a clear error, and an admin override.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "pipeline-rules"
+  },
+  {
+    "title": "CRM: Limit a pipeline to chosen people or teams",
+    "description": "HubSpot lets an admin restrict each pipeline to selected users and teams (see https://knowledge.hubspot.com/object-settings/set-up-and-customize-pipelines). Our crm_pipelines table has only id, name and position (lib/schema/baseline.ts), so a hiring or partner pipeline is visible to every member. First scope: an allowed teams and people list on the pipeline settings, filtering the pipeline picker, board, list and search for everyone else, and a check in the API so ids from other pipelines return not found.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "pipeline-access"
+  },
+  {
+    "title": "CRM: Organize lists in folders",
+    "description": "HubSpot organizes static and active lists in folders you can nest and move lists between (see https://knowledge.hubspot.com/segments/create-active-or-static-lists). Our crm_lists has no folder column (lib/schema/baseline.ts), so the Lists page is one flat table that gets long once a team keeps a list per campaign or event. First scope: a folder column, create, rename and delete folder on the Lists page, move a list from its menu, and a folder filter that survives reload.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "list-folders"
   }
 ]

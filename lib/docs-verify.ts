@@ -92,7 +92,7 @@ function sendExpiryEmail(to: string, r: { id: string; title: string; verified_un
     from: appSender(),
     to,
     ...mail,
-    idempotencyKey: emailContentKey('docs-verify-expired', [r.id, r.verified_until], { to, ...mail }),
+    idempotencyKey: emailContentKey('docs-verify-expired', [r.id, r.verified_until], { from: appSender(), to, ...mail }),
   }).catch(() => EMAIL_THREW);
 }
 

@@ -97,9 +97,11 @@ export function emailAccepted(res: SendEmailResult): boolean {
  * Una idempotencyKey corta (hasta 256 caracteres en Resend) para `parts` y el contenido del email: el mismo email
  * reintentado lleva la misma clave (Resend no lo repite); uno que cambió entre intentos lleva otra.
  */
-export function emailContentKey(prefix: string, parts: string[], mail: { to: string; subject: string; text: string; html?: string }): string {
+export function emailContentKey(prefix: string, parts: string[], mail: { from?: string; to: string; subject: string; text: string; html?: string }): string {
   const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('base64url').slice(0, 22);
-  return `${prefix}/${hash(parts)}/${hash([mail.to, mail.subject, mail.text, mail.html ?? ''])}`;
+  // El remitente entra en la clave (el mismo que usa sendEmail si no se pasa): si cambia, es otro email y Resend no lo
+  // confunde con el anterior (un 409 por la misma clave con otro contenido no cuenta como entregado).
+  return `${prefix}/${hash(parts)}/${hash([mail.from ?? fromEmail(), mail.to, mail.subject, mail.text, mail.html ?? ''])}`;
 }
 
 function fromEmail(): string {

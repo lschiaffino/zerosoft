@@ -170,7 +170,7 @@ function sendFeedbackReminderEmail(to: string, r: Record<string, string>): Promi
     to,
     from: appSender(),
     ...mail,
-    idempotencyKey: emailContentKey('hiring-feedback-reminder', [r.application_id, r.user_id, r.stage_id, r.requested_at], { to, ...mail }),
+    idempotencyKey: emailContentKey('hiring-feedback-reminder', [r.application_id, r.user_id, r.stage_id, r.requested_at], { from: appSender(), to, ...mail }),
   }).catch(() => EMAIL_THREW);
 }
 

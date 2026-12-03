@@ -20,7 +20,8 @@ import type { SendEmailResult } from '@/lib/email';
 import { ensureWorkspace } from '@/lib/workspace';
 import { createLink, type LinkRow } from '@/lib/send/core';
 import type { SendActor } from '@/lib/send/types';
-import { createSession, markPageView, recordPing, retryReadingAlerts, sendEmailCode, submitEmail, verifyEmailCode } from '@/lib/send/viewer';
+import { createSession, flushAlertDigests, markPageView, recordPing, retryReadingAlerts, sendEmailCode, submitEmail, verifyEmailCode } from '@/lib/send/viewer';
+import { addMember } from '@/lib/teams';
 import { createEnvelope, getEnvelopeRow, listRecipients, recipientToken, remindEnvelope, saveFields, saveRecipients, sendEnvelope, setDocument } from '@/lib/sign/core';
 import type { SignActor } from '@/lib/sign/types';
 import { markViewed, resolveToken, runSignCron } from '@/lib/sign/signing';
@@ -145,6 +146,99 @@ describe('Send: aviso de lectura', () => {
     await retryReadingAlerts(new Date(Date.now() + 61_000));
     expect(triedTo(other.owner.email)).toHaveLength(1);
     expect(sentTo(other.owner.email)).toHaveLength(0);
+  });
+});
+
+describe('Send: resumen de avisos (los que pasaron el tope por hora)', () => {
+  /** Un link de un compañero, con 4 avisos sin mandar de una hora ya cerrada: el resumen va al dueño y al compañero. */
+  async function digestSetup(label: string) {
+    const s = await sendSetup(label);
+    const mate = await makeUser(`${label}-mate`);
+    const team = await ensureWorkspace(s.owner.id);
+    await addMember(team.id, mate.id, 'member');
+    await getDb().prepare('UPDATE send_links SET created_by = ?, alert_digest = 4, alert_window_at = ? WHERE id = ?').run(mate.id, Date.now() - 2 * 3_600_000, s.link.id);
+    return { ...s, mate };
+  }
+  const digestNotices = async (userId: string, linkId: string) =>
+    Number(((await getDb().prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND type = 'send_activity' AND source_id = ?").get(userId, linkId)) as { n: number }).n);
+
+  it('si a uno no le sale, el reintento es solo para esa persona y con la misma clave; la campana sale una vez', async () => {
+    const { owner, mate, link } = await digestSetup('dg-retry');
+    failFor(owner.email, PROVIDER);
+    await flushAlertDigests();
+    expect(sentTo(mate.email)).toHaveLength(1);
+    expect(triedTo(owner.email)).toHaveLength(1);
+    const key = triedTo(owner.email)[0].idempotencyKey;
+    expect(key).toMatch(/^send-digest\//);
+    mail.fail = null;
+    await flushAlertDigests(new Date(Date.now() + 61_000));
+    expect(sentTo(owner.email)).toHaveLength(1);
+    expect(sentTo(owner.email)[0].idempotencyKey).toBe(key);
+    // A quien ya le salió no le llega de nuevo, y la campana no se repite.
+    expect(sentTo(mate.email)).toHaveLength(1);
+    expect(await digestNotices(owner.id, link.id)).toBe(1);
+    expect(await digestNotices(mate.id, link.id)).toBe(1);
+    await flushAlertDigests(new Date(Date.now() + 10 * 60_000));
+    expect(sentTo(owner.email)).toHaveLength(1);
+  });
+
+  it('un corte por tiempo frena la tanda: los que faltan salen el próximo minuto, una vez cada uno', async () => {
+    const { owner, mate } = await digestSetup('dg-timeout');
+    failFor(owner.email, TIMEOUT);
+    await flushAlertDigests();
+    expect(triedTo(owner.email)).toHaveLength(1);
+    expect(triedTo(mate.email)).toHaveLength(0);
+    mail.fail = null;
+    await flushAlertDigests(new Date(Date.now() + 61_000));
+    expect(sentTo(owner.email)).toHaveLength(1);
+    expect(sentTo(mate.email)).toHaveLength(1);
+    expect(sentTo(owner.email)[0].idempotencyKey).toBe(triedTo(owner.email)[0].idempotencyKey);
+  });
+
+  it('otra corrida a la vez, mientras se manda el reintento, no lo toma ni manda el resumen que espera detrás', async () => {
+    const { owner, mate, link } = await digestSetup('dg-lease');
+    failFor(owner.email, PROVIDER);
+    await flushAlertDigests();
+    mail.fail = null;
+    await getDb().prepare('UPDATE send_links SET alert_digest = 2, alert_window_at = ? WHERE id = ?').run(Date.now() - 2 * 3_600_000, link.id);
+    const at = new Date(Date.now() + 61_000);
+    let inner: number | null = null;
+    mail.before = async (opts) => {
+      if (opts.to === owner.email && inner === null) inner = await flushAlertDigests(at);
+    };
+    await flushAlertDigests(at);
+    mail.before = null;
+    // La corrida de adentro no mandó nada; la de afuera mandó el reintento y, después, el resumen nuevo.
+    expect(inner).toBe(0);
+    expect(sentTo(owner.email)).toHaveLength(2);
+    expect(sentTo(mate.email)).toHaveLength(2);
+    expect(await digestNotices(owner.id, link.id)).toBe(2);
+  });
+
+  it('rechazado no se reintenta; con un reintento pendiente, el resumen nuevo espera y sale después', async () => {
+    const rej = await digestSetup('dg-rej');
+    failFor(rej.owner.email, REJECTED);
+    await flushAlertDigests();
+    mail.fail = null;
+    await flushAlertDigests(new Date(Date.now() + 61_000));
+    expect(triedTo(rej.owner.email)).toHaveLength(1);
+
+    const { owner, mate, link } = await digestSetup('dg-wait');
+    failFor(owner.email, PROVIDER);
+    await flushAlertDigests();
+    // Mientras el email de esa hora sigue pendiente, llegan más avisos de otra hora ya cerrada: esperan.
+    await getDb().prepare('UPDATE send_links SET alert_digest = 2, alert_window_at = ? WHERE id = ?').run(Date.now() - 2 * 3_600_000, link.id);
+    await flushAlertDigests(new Date(Date.now() + 30_000));
+    expect(await digestNotices(mate.id, link.id)).toBe(1);
+    mail.fail = null;
+    // Sale el pendiente y, resuelto ese, el nuevo (a los dos, con su campana), cada uno con su clave.
+    await flushAlertDigests(new Date(Date.now() + 61_000));
+    expect(sentTo(owner.email)).toHaveLength(2);
+    expect(sentTo(mate.email)).toHaveLength(2);
+    expect(new Set(sentTo(owner.email).map((m) => m.idempotencyKey)).size).toBe(2);
+    expect(await digestNotices(mate.id, link.id)).toBe(2);
+    await flushAlertDigests(new Date(Date.now() + 10 * 61_000));
+    expect(sentTo(owner.email)).toHaveLength(2);
   });
 });
 

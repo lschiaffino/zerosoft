@@ -11,6 +11,7 @@ import { canGrantApps, listTeamPeople, parseApps, type AppAccess, type Workspace
 import { listGroups } from './workspace-groups';
 import { inviteUrl } from './workspace-invites';
 import { parseCapabilities, type Capability } from './capabilities';
+import { listPermissionSets, type PermissionSet } from './permission-sets';
 import { getDb } from './db';
 import { lastActiveByPerson, listAudit, listDeactivated, type AuditEntry, type DeactivatedDto } from './workspace-admin';
 
@@ -25,6 +26,8 @@ export interface MemberDto {
   apps: AppAccess;
   /** Capacidades que le dieron (lib/capabilities.ts). Solo se cargan para admins; vacío para los demás. */
   caps: Capability[];
+  /** Las que le dan sus conjuntos de permisos (a él o a sus equipos). Solo para admins. */
+  setCaps: Capability[];
   groupIds: string[];
   joinedAt: string;
   /** Última vez que usó el workspace (null = nunca o antes de que se registrara). */
@@ -78,6 +81,8 @@ export interface DirectoryDto {
   deactivated: DeactivatedDto[];
   /** Últimos cambios de permisos (solo para admins). */
   audit: AuditEntry[];
+  /** Conjuntos de permisos (solo para admins). */
+  permissionSets: PermissionSet[];
 }
 
 /**
@@ -100,7 +105,7 @@ async function memberCaps(teamId: string): Promise<Map<string, Capability[]>> {
 
 export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: string, viewerApps: AppAccess = '*', viewerId?: string): Promise<DirectoryDto> {
   const admin = viewerRole === 'owner' || viewerRole === 'admin';
-  const [people, invites, groups, requests, lastActive, deactivated, audit, caps] = await Promise.all([
+  const [people, invites, groups, requests, lastActive, deactivated, audit, caps, permissionSets] = await Promise.all([
     listTeamPeople(team, { includeGuests: true }),
     admin ? listPendingInvites(team.id) : Promise.resolve([]),
     listGroups(team.owner_id),
@@ -109,9 +114,12 @@ export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: s
     admin ? listDeactivated(team.id) : Promise.resolve([]),
     admin ? listAudit(team.id, { limit: 50 }).catch(() => []) : Promise.resolve([]),
     admin ? memberCaps(team.id) : Promise.resolve(new Map<string, Capability[]>()),
+    admin ? listPermissionSets(team.id) : Promise.resolve([] as PermissionSet[]),
   ]);
   const groupsOf = new Map<string, string[]>();
   for (const g of groups) for (const m of g.members) groupsOf.set(m.user_id, [...(groupsOf.get(m.user_id) ?? []), g.id]);
+  // Lo mismo que getMembership: los conjuntos asignados a la persona.
+  const setCapsOf = (userId: string): Capability[] => parseCapabilities(permissionSets.filter((s) => s.people.includes(userId)).flatMap((s) => s.caps));
   return {
     team: { id: team.id, name: team.name, ownerId: team.owner_id, logoUrl: team.logo_url ?? null },
     members: people.map((p) => ({
@@ -122,6 +130,7 @@ export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: s
       role: p.role,
       apps: p.apps,
       caps: p.role === 'member' ? (caps.get(p.user_id) ?? []) : [],
+      setCaps: admin && p.role === 'member' ? setCapsOf(p.user_id) : [],
       groupIds: groupsOf.get(p.user_id) ?? [],
       joinedAt: p.created_at,
       lastActiveAt: lastActive.get(p.user_id) ?? null,
@@ -168,5 +177,6 @@ export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: s
     })),
     deactivated,
     audit,
+    permissionSets,
   };
 }

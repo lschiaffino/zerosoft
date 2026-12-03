@@ -503,7 +503,7 @@ export async function sendChangeEmail(
         text: mail.text,
         html: mail.html,
         ...(slow ? { timeoutMs: 2_000 } : {}),
-        ...(opts.runId ? { idempotencyKey: emailContentKey('robot-change', [row.id, opts.runId], { to: addr, ...mail }) } : {}),
+        ...(opts.runId ? { idempotencyKey: emailContentKey('robot-change', [row.id, opts.runId], { from: appSender(), to: addr, ...mail }) } : {}),
       }).catch(() => EMAIL_THREW);
       if (res.ok) {
         sent += 1;

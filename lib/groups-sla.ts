@@ -145,7 +145,7 @@ export async function notifyBreach(
         to: r.email,
         from: appSender(),
         ...mail,
-        idempotencyKey: emailContentKey('lines-sla', [ticket.id, kind, opts.breachAt ?? ''], { to: r.email, ...mail }),
+        idempotencyKey: emailContentKey('lines-sla', [ticket.id, kind, opts.breachAt ?? ''], { from: appSender(), to: r.email, ...mail }),
       }).catch(() => EMAIL_THREW);
       if (res.ok) out.sent++;
       else if (res.retryable) out.pending.push(r.email);

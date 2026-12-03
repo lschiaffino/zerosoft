@@ -532,6 +532,13 @@
       "cloneButton": "Clonar deal",
       "cloning": "Clonando…",
       "cloneError": "No se pudo clonar el deal. Probá de nuevo.",
+      "mergeTitle": "Fusionar deals",
+      "mergeDesc": "Elegí otro deal para fusionarlo en “{name}”. Este deal conserva sus valores; los vacíos se completan con los del otro. Contactos, empresas, notas, tareas, líneas y cotizaciones pasan acá. El otro deal va a la papelera y lo podés restaurar durante 90 días.",
+      "mergePick": "Buscar un deal",
+      "mergeButton": "Fusionar deal",
+      "merging": "Fusionando…",
+      "merged": "Deals fusionados.",
+      "mergeError": "No se pudieron fusionar los deals. Probá de nuevo.",
       "cloneSuffix": "(copia)"
     },
     "addPipeline": "+ Agregar pipeline",
@@ -1321,8 +1328,10 @@
     },
     "types": {
       "text": "Texto",
+      "textarea": "Texto de varias líneas",
       "number": "Número",
       "date": "Fecha",
+      "datetime": "Fecha y hora",
       "select": "Selección",
       "boolean": "Sí o no",
       "multiselect": "Selección múltiple",
@@ -2495,7 +2504,8 @@
       "deleteContact": "Eliminar contacto",
       "deleteCompany": "Eliminar empresa",
       "deleteDeal": "Eliminar deal",
-      "cloneDeal": "Clonar deal"
+      "cloneDeal": "Clonar deal",
+      "mergeDeal": "Fusionar deal"
     },
     "back": {
       "contacts": "Contactos",

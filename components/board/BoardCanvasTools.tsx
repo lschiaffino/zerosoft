@@ -27,6 +27,7 @@ import type { CanvasApi } from './ExcalidrawCanvas';
 import { authoredSkeleton, stickyColor, viewportCenter } from './BoardStickyTool';
 import BoardMinimap from './BoardMinimap';
 import BoardShortcuts from './BoardShortcuts';
+import { isFilteredDrop } from './filteredDrops';
 import NotesIcon from '@/components/notes/NotesIcon';
 
 const MINIMAP_KEY = 'board.minimap';
@@ -538,6 +539,8 @@ export default function BoardCanvasTools({
     const host = hostRef.current;
     if (!host || !api || !canEdit || !attachUrl) return;
     const onDrop = (e: DragEvent) => {
+      // Lo que el filtro de lo soltado vuelve a soltar (una escena ya filtrada) es para Excalidraw.
+      if (isFilteredDrop(e)) return;
       const files = [...(e.dataTransfer?.files ?? [])];
       if (!files.length || files.every((f) => f.type.startsWith('image/'))) return;
       e.preventDefault();

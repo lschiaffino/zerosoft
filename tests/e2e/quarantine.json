@@ -4,23 +4,5 @@
     "since": "2026-11-25",
     "reason": "En la selección de este PR (que solo toca el mail de updates) falla en los dos intentos de cinco corridas seguidas: el sidebar marca 2 en Triage pero la lista muestra 1 issue. Pasa en la suite completa de main y en otros PRs; los otros tests del archivo pasan. Falta dar con el estado que deja un test anterior de la parte.",
     "owner": "lschiaffino"
-  },
-  {
-    "test": "lines-send-later.spec.ts › programar con el reloj, deshacer, y editar, cambiar la hora y cancelar desde la tira",
-    "since": "2026-11-30",
-    "reason": "Depende de la fecha: el calendario del selector abre sin el día de hoy marcado (aria-current) y el clic espera hasta el timeout. Falla en todos los PRs del 30/11 de madrugada (UTC), también en los que no tocan Lines ni Inbox. Hay que fijar la fecha en el test (o el mes que abre el calendario) y sacarlo de acá.",
-    "owner": "lschiaffino"
-  },
-  {
-    "test": "inbox-when-picker.spec.ts › Inbox, enviar más tarde: una opción con su número y otra fecha con el calendario y la hora escrita",
-    "since": "2026-11-30",
-    "reason": "Depende de la fecha: el calendario del selector abre sin el día de hoy marcado (aria-current) y el clic espera hasta el timeout. Falla en todos los PRs del 30/11 de madrugada (UTC), también en los que no tocan Lines ni Inbox. Hay que fijar la fecha en el test (o el mes que abre el calendario) y sacarlo de acá.",
-    "owner": "lschiaffino"
-  },
-  {
-    "test": "inbox-when-picker.spec.ts › Lines, posponer: día del calendario y una hora de los atajos",
-    "since": "2026-11-30",
-    "reason": "Depende de la fecha: el calendario del selector abre sin el día de hoy marcado (aria-current) y el clic espera hasta el timeout. Falla en todos los PRs del 30/11 de madrugada (UTC), también en los que no tocan Lines ni Inbox. Hay que fijar la fecha en el test (o el mes que abre el calendario) y sacarlo de acá.",
-    "owner": "lschiaffino"
   }
 ]

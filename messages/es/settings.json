@@ -752,7 +752,11 @@
         "workspaceApp": "{actor} cambió quién usa {target}: {to}",
         "capsGiven": "{actor} le dio a {target}: {caps}",
         "capsTaken": "{actor} le quitó a {target}: {caps}",
-        "caps": "{actor} cambió los permisos de {target}"
+        "caps": "{actor} cambió los permisos de {target}",
+        "setCreate": "{actor} creó el conjunto de permisos {set}",
+        "setUpdate": "{actor} cambió el conjunto de permisos {set}",
+        "setDelete": "{actor} borró el conjunto de permisos {set}",
+        "setAssign": "{actor} cambió a quién se aplica el conjunto {set}"
       },
       "someone": "alguien",
       "undo": "Deshacer",
@@ -865,6 +869,36 @@
         "off": "{name} ya no usa {app}",
         "error": "No se pudo cambiar. Probá de nuevo.",
         "forbidden": "Ya no tenés permiso para gestionar {app}."
+      },
+      "capsBySet": "Viene de un conjunto de permisos: se cambia desde el conjunto.",
+      "capsFromSets": "También tiene lo de estos conjuntos: {sets}.",
+      "sets": {
+        "title": "Conjuntos de permisos",
+        "desc": "Un nombre con permisos por app, para darlos de una vez a varias personas. Valen para members y solo mientras usan la app.",
+        "empty": "Todavía no hay conjuntos.",
+        "new": "Nuevo conjunto",
+        "name": "Nombre",
+        "namePlaceholder": "Soporte de Lines",
+        "caps": "Permisos",
+        "people": "Members",
+        "noPeople": "No hay members para asignar.",
+        "help": "Solo ves las apps que vos podés dar. Los admins y el owner ya tienen todo por su rol.",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "edit": "Editar",
+        "delete": "Borrar",
+        "editOf": "Editar {name}",
+        "deleteOf": "Borrar {name}",
+        "deleteTitle": "¿Borrar el conjunto {name}?",
+        "deleteBody": "Quienes lo tenían pierden estos permisos en su próxima acción, salvo que los tengan por otro lado.",
+        "noCaps": "Sin permisos",
+        "assignedTo": "Para: {who}",
+        "unassigned": "Sin asignar",
+        "errors": {
+          "appsNotYours": "Tiene permisos de apps que no podés dar.",
+          "tooMany": "Llegaste al máximo de conjuntos.",
+          "generic": "No se pudo guardar. Probá de nuevo."
+        }
       }
     }
   },

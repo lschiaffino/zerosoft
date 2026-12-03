@@ -331,7 +331,7 @@ export async function sendTalkEmails(opts: { limit?: number; now?: Date } = {}):
       to: r.email,
       ...mail,
       // El mismo aviso reintentado (tras un corte por tiempo) con el mismo contenido no sale dos veces.
-      idempotencyKey: emailContentKey('talk-email', [r.notification_id], { to: r.email, ...mail }),
+      idempotencyKey: emailContentKey('talk-email', [r.notification_id], { from: appSender(), to: r.email, ...mail }),
     }).catch(() => EMAIL_THREW);
     if (res.ok) {
       sent++;

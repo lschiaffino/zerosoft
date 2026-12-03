@@ -46,6 +46,8 @@ export async function setMemberRole(teamId: string, userId: string, role: 'admin
   const res = await getDb()
     .prepare("UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ? AND role != 'owner'")
     .run(role, teamId, userId);
+  // Sus conjuntos de permisos son de cuando era member: no vuelven solos.
+  if (res.changes > 0 && role !== 'member') await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   if (res.changes > 0 && role === 'admin') {
     // Un admin tiene todo por su rol: lo guardado de antes no vuelve si después pasa a member.
     await getDb().prepare("UPDATE team_members SET capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(teamId, userId);
@@ -324,6 +326,8 @@ export async function removeMember(teamId: string, userId: string): Promise<void
   const team = await getTeamById(teamId);
   if (!team || team.owner_id === userId) return;
   await getDb().prepare("DELETE FROM team_members WHERE team_id = ? AND user_id = ? AND role != 'owner'").run(teamId, userId);
+  // Sus conjuntos de permisos no lo esperan: si vuelve, un admin se los da de nuevo.
+  await (await import('./permission-sets')).removePersonFromSets(teamId, userId);
   await boardAccessChanged(teamId);
   const { personRemoved } = await import('./workspace-lifecycle');
   await personRemoved({ ownerId: team.owner_id, teamId, userId });
@@ -559,7 +563,7 @@ export async function approveJoinRequest(inviteId: string, teamId: string, appro
  */
 export async function acceptInvite(invite: TeamInviteRow, userId: string): Promise<TeamRow | null> {
   if (!inviteUsable(invite) || invite.kind === 'request') return null;
-  if (invite.delegated && !(await delegatedInviteStillValid(invite, userId))) return null;
+  if (!(await (invite.delegated ? delegatedInviteStillValid(invite, userId) : inviterStillCan(invite)))) return null;
   const db = getDb();
   const now = new Date().toISOString();
   const claim = await db
@@ -583,7 +587,9 @@ export async function acceptInvite(invite: TeamInviteRow, userId: string): Promi
     await db.prepare('UPDATE team_members SET role = ?, apps = ? WHERE team_id = ? AND user_id = ?').run(role, apps, team.id, userId);
     await promotedToMember(team.id, userId, role);
   } else if (existing.role === 'member' && role === 'admin') {
-    await db.prepare("UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    // Como setMemberRole: un admin tiene todo por su rol, y lo guardado de member no vuelve si después baja.
+    await db.prepare("UPDATE team_members SET role = 'admin', capabilities = '[]' WHERE team_id = ? AND user_id = ?").run(team.id, userId);
+    await (await import('./permission-sets')).removePersonFromSets(team.id, userId);
   }
   const groupIds = role === 'guest' ? [] : inviteGroupIds(invite);
   if (groupIds.length) {
@@ -600,6 +606,32 @@ export async function isDeactivated(teamId: string, userId: string): Promise<boo
   } catch {
     return false;
   }
+}
+
+/**
+ * Una invitación de un admin vale mientras quien la hizo pueda hacerla hoy, como
+ * las delegadas: sigue en el workspace (con dos pasos si el workspace los pide),
+ * sigue siendo admin (o pasó a owner) y todavía puede dar ese rol y esas apps.
+ * Si lo sacaron o lo bajaron a member, sus invitaciones pendientes dejan de
+ * servir; otro admin las puede reenviar (y pasan a ser suyas). Las del owner
+ * valen siempre. Las muy viejas sin `invited_by` siguen como antes.
+ */
+async function inviterStillCan(invite: TeamInviteRow): Promise<boolean> {
+  if (!invite.invited_by) return true;
+  const team = await getTeamById(invite.team_id);
+  if (!team) return false;
+  if (team.owner_id === invite.invited_by) return true;
+  const { memberActor } = await import('./member-permissions');
+  const inviter = await memberActor(team, invite.invited_by);
+  if (!inviter) return false;
+  if (inviter.role === 'owner') return true;
+  if (inviter.role !== 'admin') return false;
+  const role = normalizeInviteRole(invite.role);
+  if (role === 'admin') return false;
+  if (role === 'guest') return true;
+  const { canGrantApps } = await import('./workspace');
+  const apps = parseApps(invite.apps);
+  return canGrantApps(parseApps(inviter.apps), apps);
 }
 
 /**

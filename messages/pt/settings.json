@@ -752,7 +752,11 @@
         "workspaceApp": "{actor} mudou quem usa {target}: {to}",
         "capsGiven": "{actor} deu a {target}: {caps}",
         "capsTaken": "{actor} tirou de {target}: {caps}",
-        "caps": "{actor} mudou as permissões de {target}"
+        "caps": "{actor} mudou as permissões de {target}",
+        "setCreate": "{actor} criou o conjunto de permissões {set}",
+        "setUpdate": "{actor} mudou o conjunto de permissões {set}",
+        "setDelete": "{actor} apagou o conjunto de permissões {set}",
+        "setAssign": "{actor} mudou a quem se aplica o conjunto {set}"
       },
       "someone": "alguém",
       "undo": "Desfazer",
@@ -865,6 +869,36 @@
         "off": "{name} não usa mais {app}",
         "error": "Não foi possível mudar. Tente de novo.",
         "forbidden": "Você não tem mais permissão para gerenciar {app}."
+      },
+      "capsBySet": "Vem de um conjunto de permissões: mude no conjunto.",
+      "capsFromSets": "Também tem o que estes conjuntos dão: {sets}.",
+      "sets": {
+        "title": "Conjuntos de permissões",
+        "desc": "Um nome com permissões por app, para dar de uma vez a várias pessoas. Valem para members e só enquanto usam o app.",
+        "empty": "Ainda não há conjuntos.",
+        "new": "Novo conjunto",
+        "name": "Nome",
+        "namePlaceholder": "Suporte do Lines",
+        "caps": "Permissões",
+        "people": "Members",
+        "noPeople": "Não há members para atribuir.",
+        "help": "Você só vê os apps que pode dar. Admins e o owner já têm tudo pelo papel.",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "edit": "Editar",
+        "delete": "Apagar",
+        "editOf": "Editar {name}",
+        "deleteOf": "Apagar {name}",
+        "deleteTitle": "Apagar o conjunto {name}?",
+        "deleteBody": "Quem tinha perde estas permissões na próxima ação, a menos que as tenha por outro lado.",
+        "noCaps": "Sem permissões",
+        "assignedTo": "Para: {who}",
+        "unassigned": "Sem atribuição",
+        "errors": {
+          "appsNotYours": "Tem permissões de apps que você não pode dar.",
+          "tooMany": "Você chegou ao máximo de conjuntos.",
+          "generic": "Não foi possível salvar. Tente de novo."
+        }
       }
     }
   },

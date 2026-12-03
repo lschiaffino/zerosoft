@@ -103,6 +103,16 @@ describe('sendEmail', () => {
     expect(emailContentKey('digest', ['u1', '2027-01-01'], { ...m })).toBe(k);
     expect(emailContentKey('digest', ['u1', '2027-01-01'], { ...m, text: 't2' })).not.toBe(k);
     expect(emailContentKey('digest', ['u2', '2027-01-01'], m)).not.toBe(k);
+    // El remitente es parte del email: otro remitente, otra clave (Resend no lo confunde con el anterior). Sin remitente
+    // cuenta el mismo que usa sendEmail por defecto.
+    expect(emailContentKey('digest', ['u1', '2027-01-01'], { ...m, from: 'zerosoft <notifications@zerosoft.ai>' })).not.toBe(k);
+    expect(emailContentKey('digest', ['u1', '2027-01-01'], { ...m, from: 'zerosoft <notifications@mail.example>' })).not.toBe(
+      emailContentKey('digest', ['u1', '2027-01-01'], { ...m, from: 'zerosoft <notifications@zerosoft.ai>' }),
+    );
+    vi.stubEnv('EMAIL_FROM', 'Other <other@mail.example>');
+    expect(emailContentKey('digest', ['u1', '2027-01-01'], m)).not.toBe(k);
+    vi.unstubAllEnvs();
+    expect(emailContentKey('digest', ['u1', '2027-01-01'], m)).toBe(k);
     // Lo que se pasa no queda a la vista en la clave (ni ids ni direcciones).
     expect(k).not.toContain('u1');
     expect(k).not.toContain('a@b.com');

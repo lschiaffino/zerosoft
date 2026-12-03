@@ -171,7 +171,7 @@ function sendDocReminderEmail(to: string, r: DueReminder): Promise<SendEmailResu
     to,
     from: appSender(),
     ...mail,
-    idempotencyKey: emailContentKey('docs-reminder', [r.id, r.remind_at], { to, ...mail }),
+    idempotencyKey: emailContentKey('docs-reminder', [r.id, r.remind_at], { from: appSender(), to, ...mail }),
   }).catch(() => EMAIL_THREW);
 }
 

@@ -629,7 +629,7 @@ async function deliverResult(
     html,
     attachments: extra.attachment ? [{ filename: extra.attachment.name, content: extra.attachment.bytes.toString('base64'), contentType: 'application/pdf', encoding: 'base64' }] : undefined,
     // Con clave: el mismo email reintentado (tras un corte por tiempo) no sale dos veces.
-    ...(extra.key ? { idempotencyKey: emailContentKey('sign', extra.key, { to, subject, text, html }) } : {}),
+    ...(extra.key ? { idempotencyKey: emailContentKey('sign', extra.key, { from: appSender(), to, subject, text, html }) } : {}),
   }).catch(() => EMAIL_THREW);
 }
 
