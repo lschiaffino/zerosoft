@@ -305,6 +305,10 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 
 .ws-notice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--ink); font-size: 0.875rem; line-height: 1.5; }
 .ws-status-note { color: var(--ink-3); }
+/* En el teléfono el botón del aviso se toca con 40px, como el resto. */
+@media (max-width: 640px) {
+  .ws-notice .btn { min-height: 40px; }
+}
 
 /* Tabla de miembros a 1280: la persona no se corta y las acciones no se salen. */
 .ws-members .ws-person { min-width: 210px; }
