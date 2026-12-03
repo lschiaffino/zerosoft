@@ -55,6 +55,10 @@
     "attachmentRemove": "Remove {name}"
   },
   "message": {
+    "htmlTitle": "Email from {from}",
+    "loadImages": "Load images",
+    "showText": "Show as text",
+    "showFormatted": "Show with formatting",
     "media": { "image": "Photo", "video": "Video", "audio": "Voice note", "document": "Document", "sticker": "Sticker" },
     "me": "Me",
     "hideQuote": "Hide quoted text",

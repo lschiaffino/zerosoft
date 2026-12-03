@@ -10,10 +10,13 @@ type DmType = (typeof TYPES)[number];
 interface DmState {
   available: boolean;
   reason: 'not_configured' | 'not_connected' | 'guest' | 'no_access' | null;
+  /** El nombre del Slack conectado, tal como lo dio Slack. */
   teamName: string | null;
   email: string | null;
   link: { handle: string } | null;
   pending: { handle: string } | null;
+  /** Un vínculo de antes de la confirmación: en pausa hasta que lo confirme. */
+  reconfirm: { handle: string } | null;
   enabled: boolean;
   types: DmType[];
 }
@@ -31,8 +34,11 @@ const POLL_FOR_MS = 10 * 60_000;
  * recibe un DM con un link a esta página. Al abrirlo con su sesión, la
  * persona confirma que es su cuenta (el token sale de la barra apenas se lee)
  * y después elige qué tipos de aviso le llegan. Mientras no confirma: a qué
- * cuenta se le escribió, mandar de nuevo o cancelar. Sin Slack conectado al
- * workspace, queda explicado y apagado. Es por persona.
+ * cuenta se le escribió, mandar de nuevo o cancelar. Al confirmar se ven por
+ * separado el workspace de Slack (el nombre que dio Slack, que la cuenta no
+ * elige) y la cuenta. Un vínculo de antes de que existiera la confirmación
+ * queda en pausa: "Confirmá tu cuenta de Slack" arranca el mismo pedido. Sin
+ * Slack conectado al workspace, queda explicado y apagado. Es por persona.
  */
 export default function SlackDmSettings({ locale }: { locale: string }) {
   const t = useTranslations('track');
@@ -260,7 +266,17 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
           }
         >
           <div className="track-slackdm-pending">
-            <p data-testid="track-slack-dm-confirm-who">{t('slackDm.confirmCheck', { handle: state.pending.handle, team: state.teamName ?? '' })}</p>
+            <p data-testid="track-slack-dm-confirm-who">{t('slackDm.confirmQuestion')}</p>
+            <dl className="track-slackdm-facts">
+              <div>
+                <dt>{t('slackDm.slackWorkspace')}</dt>
+                <dd data-testid="track-slack-dm-confirm-team">{state.teamName ?? ''}</dd>
+              </div>
+              <div>
+                <dt>{t('slackDm.slackAccount')}</dt>
+                <dd data-testid="track-slack-dm-confirm-handle">@{state.pending.handle}</dd>
+              </div>
+            </dl>
             <p className="ui-help">{t('slackDm.confirmHelp')}</p>
           </div>
         </FormSection>
@@ -306,6 +322,46 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
           <div className="track-slackdm-pending">
             <p data-testid="track-slack-dm-pending">{t('slackDm.pending', { handle: state.pending.handle, team: state.teamName ?? '' })}</p>
             <p className="ui-help">{t('slackDm.pendingHelp')}</p>
+          </div>
+        </FormSection>
+      </div>
+    );
+  }
+
+  // Vinculada antes de que existiera la confirmación: en pausa hasta que confirme (el mismo pedido de siempre).
+  if (!state.link && state.reconfirm) {
+    return (
+      <div data-testid="track-slack-dm" data-state="reconfirm">
+        <FormSection
+          setting="track-slack-notifications"
+          title={title}
+          description={help}
+          footer={
+            <>
+              <span className="ui-section-note" role={problem ? 'alert' : undefined} data-tone={problem ? 'error' : undefined} data-testid="track-slack-dm-problem">
+                {problem ?? ''}
+              </span>
+              <span className="track-slackdm-actions">
+                <button type="button" className="btn" onClick={() => void disconnect()} disabled={busy} data-testid="track-slack-dm-disconnect">
+                  {t('slackDm.disconnect')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void connect(false)}
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  data-testid="track-slack-dm-reconfirm"
+                >
+                  {t('slackDm.reconfirm')}
+                </button>
+              </span>
+            </>
+          }
+        >
+          <div className="track-slackdm-pending">
+            <p data-testid="track-slack-dm-paused">{t('slackDm.reconfirmPaused', { handle: state.reconfirm.handle, team: state.teamName ?? '' })}</p>
+            <p className="ui-help">{t('slackDm.reconfirmHelp', { team: state.teamName ?? '', email: state.email ?? '' })}</p>
           </div>
         </FormSection>
       </div>
