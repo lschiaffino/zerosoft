@@ -390,7 +390,7 @@ export default function SurveyEditor({
                     value={targeting.personFilter.op}
                     onChange={(e) => {
                       const op = e.target.value as PropertyOp;
-                      setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, op, value: valueForOp(op, targeting.personFilter!.value) } });
+                      setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, op, value: valueForOp(op, targeting.personFilter!.value, targeting.personFilter!.op) } });
                     }}
                   >
                     {PROPERTY_OPS.map((op) => (

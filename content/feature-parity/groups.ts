@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-11-29',
+  lastReviewed: '2026-11-30',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -592,11 +592,11 @@ const parity: ProductParity = {
         'Avisos em um canal do Slack; tickets do Freshdesk e do Zoho Desk criados a partir dos nossos com status sincronizado nos dois sentidos (cada workspace cola suas chaves, guardadas criptografadas); Zapier por webhooks e a API, sem app no diretório do Zapier',
       ],
     }),
-    row('mcp', 'integrations', ['MCP server', 'Servidor MCP', 'Servidor MCP'], 'partial', {
+    row('mcp', 'integrations', ['MCP server', 'Servidor MCP', 'Servidor MCP'], 'have', {
       detail: [
-        'The suite MCP (OAuth or an API key with MCP access) reaches about 160 Lines operations by search and run, and has 4 named Lines tools: list chats, read messages, send a message or note, and assign or update a chat. Periskope lists 56 named tools. Sending messages and notes, changing chats, message actions, bulk actions, tickets, tasks, labels, quick replies, folders, broadcasts and recurring messages have exact input schemas; 54 of our 109 Lines write operations still have incomplete ones, so a client has to guess some fields',
-        'El MCP de la suite (OAuth o una API key con acceso al MCP) llega a unas 160 operaciones de Lines buscando y ejecutando, y tiene 4 herramientas con nombre de Lines: listar chats, leer mensajes, mandar un mensaje o una nota y asignar o actualizar un chat. Periskope lista 56 herramientas con nombre. Mandar mensajes y notas, cambiar chats, las acciones sobre un mensaje, las acciones en masa, tickets, tareas, etiquetas, respuestas rápidas, carpetas, envíos a varios chats y mensajes recurrentes tienen el esquema de entrada exacto; 54 de nuestras 109 operaciones de escritura de Lines todavía lo tienen incompleto, así que el cliente tiene que adivinar algunos campos',
-        'O MCP da suíte (OAuth ou uma API key com acesso ao MCP) chega a umas 160 operações do Lines buscando e executando, e tem 4 ferramentas com nome do Lines: listar conversas, ler mensagens, enviar uma mensagem ou nota e atribuir ou atualizar uma conversa. O Periskope lista 56 ferramentas com nome. Enviar mensagens e notas, mudar conversas, as ações sobre uma mensagem, as ações em massa, tickets, tarefas, etiquetas, respostas rápidas, pastas, envios para várias conversas e mensagens recorrentes têm o esquema de entrada exato; 54 das nossas 109 operações de escrita do Lines ainda o têm incompleto, então o cliente precisa adivinhar alguns campos',
+        'The suite MCP (OAuth or an API key with MCP access) reaches every Lines operation by search and run, and every one that creates or changes something has its exact input schema (types, allowed values and limits), checked against the code by a test. Named tools for the most used: list chats, read messages, send a message or note, and assign or update a chat. Lines also has its own MCP endpoint for API keys, with 9 tools (chats, messages, send, polls, update a chat, labels and tickets). Periskope lists 56 named tools',
+        'El MCP de la suite (OAuth o una API key con acceso al MCP) llega a todas las operaciones de Lines buscando y ejecutando, y cada una que crea o cambia algo tiene su esquema de entrada exacto (tipos, valores posibles y límites), chequeado contra el código por un test. Herramientas con nombre para lo más usado: listar chats, leer mensajes, mandar un mensaje o una nota y asignar o actualizar un chat. Lines tiene además su propio endpoint MCP para API keys, con 9 herramientas (chats, mensajes, mandar, encuestas, actualizar un chat, etiquetas y tickets). Periskope lista 56 herramientas con nombre',
+        'O MCP da suíte (OAuth ou uma API key com acesso ao MCP) chega a todas as operações do Lines buscando e executando, e cada uma que cria ou muda algo tem o esquema de entrada exato (tipos, valores possíveis e limites), verificado contra o código por um teste. Ferramentas com nome para o mais usado: listar conversas, ler mensagens, enviar uma mensagem ou nota e atribuir ou atualizar uma conversa. O Lines tem também o próprio endpoint MCP para API keys, com 9 ferramentas (conversas, mensagens, enviar, enquetes, atualizar uma conversa, etiquetas e tickets). O Periskope lista 56 ferramentas com nome',
       ],
     }),
 

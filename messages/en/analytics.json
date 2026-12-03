@@ -233,7 +233,11 @@
     "add": "Filter",
     "min": "Minimum",
     "max": "Maximum",
-    "and": "and"
+    "and": "and",
+    "values": "Values",
+    "removeValue": "Remove value {value}",
+    "anotherValue": "Another value",
+    "valuesHint": "Press Enter to add another value. Equals matches any of them; doesn't equal leaves out all of them."
   },
   "editor": {
     "cohort": "Cohort",
