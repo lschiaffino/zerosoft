@@ -438,11 +438,6 @@ export function fillSnippet(body: string, chatTitle: string): string {
 export { presetDate, SNOOZE_PRESETS, type SnoozePreset } from '../when-presets';
 
 /** Atajos de teclado (como Superhuman). Se muestran en la ayuda (?) y en Ajustes. */
-/** Cómo se nombra un número de WhatsApp de la persona en un selector: su teléfono, o "WhatsApp" si todavía no se vinculó. */
-export function waAccountLabel(a: Pick<InboxAccountDto, 'address' | 'label'>): string {
-  return a.address ? `+${a.address}` : a.label || 'WhatsApp';
-}
-
 /** Cuántos números de WhatsApp puede vincular una persona en Inbox (cada uno es una instancia en el servidor). */
 export const MAX_WHATSAPP_ACCOUNTS = 3;
 
