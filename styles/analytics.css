@@ -327,6 +327,11 @@
 .an-alert-state { font-size: 0.75rem; font-family: var(--mono); color: var(--dim); min-width: 72px; }
 .an-alert-state.is-firing, .an-alert-state.is-error { color: var(--bad-ink); }
 .an-alert-state.is-ok { color: var(--ok-ink); }
+.an-alert-hook.is-error, .an-alert-hook .is-error { color: var(--bad-ink); }
+.an-alert-hook-input { flex: 1 1 260px; min-width: 0; }
+.an-ok { margin: 0; color: var(--ok-ink); }
+.an-hook-foot { flex-wrap: wrap; }
+.an-hook-foot .an-hook-remove { margin-right: auto; }
 .an-share-dialog { width: min(640px, calc(100vw - 32px)); }
 .an-share-row { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 

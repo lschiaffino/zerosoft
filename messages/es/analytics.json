@@ -896,7 +896,7 @@
   },
   "alerts": {
     "title": "Alertas",
-    "description": "Recibí un aviso en la app, y un email si querés, cuando un insight de tendencias cruza un umbral. Se crean desde el insight.",
+    "description": "Recibí un aviso en la app, un email si querés, o un mensaje en Slack, Discord o un webhook, cuando un insight de tendencias cruza un umbral. Se crean desde el insight.",
     "new": "Nueva alerta",
     "emptyTitle": "Todavía no hay alertas",
     "emptyBody": "Abrí un insight de tendencias guardado y sumá una alerta debajo del gráfico.",
@@ -904,7 +904,7 @@
     "meta": "Estado e insight",
     "deleteTitle": "¿Borrar \"{name}\"?",
     "deleteBody": "Deja de controlar y de avisar. El insight queda.",
-    "help": "Se controla cada hora o cada día sobre el último período cerrado. Avisa en la app cuando se dispara, y por email si lo activás, una vez hasta que se normaliza.",
+    "help": "Se revisa cada hora o cada día sobre el último período cerrado. Te avisa en la app cuando empieza a dispararse, por email si lo activás y a un webhook si agregás uno, una vez hasta que vuelve a la normalidad.",
     "none": "Este insight no tiene alertas.",
     "line": "{condition} {value}, {frequency}",
     "lastValue": "último valor {value}",
@@ -935,7 +935,29 @@
       "off": "Pausada"
     },
     "emailNew": "Mandarme también un email",
-    "email": "Email"
+    "email": "Email",
+    "webhook": "Webhook",
+    "webhookNew": "URL de webhook (opcional)",
+    "webhookTitle": "Webhook de \"{name}\"",
+    "webhookHelp": "Pegá la URL de un webhook de Slack o Discord, o cualquier URL https que reciba JSON. Recibe un mensaje cada vez que la alerta empieza a dispararse.",
+    "webhookNone": "Esta alerta todavía no tiene webhook.",
+    "webhookCurrent": "Avisa a {kind}: {hint}.",
+    "webhookUrl": "URL del webhook",
+    "webhookReplace": "URL nueva (reemplaza la actual)",
+    "webhookKinds": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Webhook"
+    },
+    "webhookTest": "Enviar prueba",
+    "webhookTestOk": "Prueba enviada. Revisá el canal.",
+    "webhookFailed": "La última entrega falló ({error}).",
+    "webhookFailedShort": "{kind} falló",
+    "webhookRemove": "Quitar webhook",
+    "webhookSaved": "Webhook guardado. Enviá una prueba para revisarlo.",
+    "webhookRemoved": "Webhook quitado.",
+    "webhookInvalid": "Escribí una URL https completa.",
+    "webhookPrivate": "Esa URL apunta a una red privada. Usá una URL pública."
   },
   "correlation": {
     "title": "Qué empuja la conversión",

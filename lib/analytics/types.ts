@@ -724,10 +724,17 @@ export const alertInputSchema = z.object({
   subscribers: z.array(z.string().max(64)).max(25).default([]),
   /** Además del aviso en la app, un email a cada persona suscripta. */
   email: z.boolean().default(false),
+  /** URL de un webhook (Slack, Discord o JSON). null o '' la quita; sin el campo queda como estaba. */
+  webhookUrl: z.string().max(1000).nullable().optional(),
 });
 export type AlertInput = z.infer<typeof alertInputSchema>;
-export interface AlertDto extends AlertInput {
+export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   id: string;
+  /** Solo el tipo y una pista: la URL lleva un token y no vuelve al cliente. */
+  webhook: { kind: 'slack' | 'discord' | 'generic'; hint: string } | null;
+  /** Último error de entrega al webhook, o null si salió bien o no se probó. */
+  webhookError: string | null;
+  webhookSentAt: number | null;
   insightName: string;
   state: 'ok' | 'firing' | 'error';
   lastValue: number | null;

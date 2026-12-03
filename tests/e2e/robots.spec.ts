@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { e2eDb } from './helpers/db';
 
 /**
  * Editor de Robots: pestañas con teclado y en la URL, menú "⋯" de cada paso,
@@ -109,4 +110,20 @@ test('robots: el paso Marcar o desmarcar puede cambiar el estado con un clic, y 
     .toBe('toggle');
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByRole('combobox', { name: 'Estado final' })).toHaveValue('toggle');
+});
+
+test('robots: una corrida que se cortó antes del primer paso lo dice en vez de mostrar una tabla vacía', async ({ page }) => {
+  const id = await createRobot(page);
+  const db = e2eDb();
+  const now = new Date().toISOString();
+  await db.execute({
+    sql: `INSERT INTO robot_runs (id, robot_id, user_id, status, trigger, error, logs, created_at, started_at, finished_at, duration_ms)
+          VALUES (?, ?, 'demo', 'failed', 'manual', 'browser_error: launch failed', '[]', ?, ?, ?, 300)`,
+    args: [crypto.randomUUID(), id, now, now, now],
+  });
+  db.close();
+
+  await page.goto(`/es/app/robots/${id}?tab=runs`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('robots-run-no-steps')).toBeVisible();
+  await expect(page.locator('.robots-log')).toHaveCount(0);
 });
