@@ -1060,11 +1060,6 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
   return (
     <FormSection title={title} description={t('slackAsks.help')}>
       <div className="track-settings-block" data-testid="track-team-asks">
-        {error ? (
-          <p className="ui-error" role="alert" data-testid="track-team-asks-error">
-            {error}
-          </p>
-        ) : null}
         {data.asks.length === 0 ? (
           <p className="ui-help" data-testid="track-team-asks-empty">
             {t('slackAsks.empty')}
@@ -1157,6 +1152,12 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
               {t('slackAsks.templateHelp')}
             </p>
           </div>
+          {/* El error va junto al botón: el campo que lo causa está arriba, no al principio de la lista. */}
+          {error ? (
+            <p className="ui-error" role="alert" data-testid="track-team-asks-error">
+              {error}
+            </p>
+          ) : null}
           <button type="submit" className="btn" disabled={busy || !channel} data-testid="track-team-asks-add">
             {t('slackAsks.add')}
           </button>
