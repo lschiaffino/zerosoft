@@ -953,3 +953,4 @@ html.zs-embed .bk-card { border-color: transparent; border-top-color: var(--bk);
 
 /* Página del equipo en oscuro: el color del evento puede ser negro; el borde lo deja ver. */
 .bk-profile-swatch { box-shadow: inset 0 0 0 1px var(--line); }
+.bk-addcal { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 12px 0; }

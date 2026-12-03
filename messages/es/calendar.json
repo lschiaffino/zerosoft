@@ -164,6 +164,8 @@
     "unavailableSub": "Este tipo de evento no está tomando reservas en este momento. Probá más tarde o contactá al anfitrión.",
     "rescheduledTitle": "Reprogramada",
     "emailSent": "Te enviamos los detalles y una invitación de calendario por email.",
+    "addToCalendar": "Agregar al calendario",
+    "addToCalendarIcs": "Descargar .ics",
     "manageLink": "Reprogramar o cancelar",
     "confirmNewTime": "Confirmar nuevo horario",
     "price": "Precio",

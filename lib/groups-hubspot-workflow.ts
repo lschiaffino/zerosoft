@@ -52,6 +52,9 @@ const s = (v: unknown, max = 200) => (typeof v === 'string' || typeof v === 'num
  * o uno armado a mano con los campos de abajo) y los parámetros de la URL,
  * que es donde se pone el texto cuando HubSpot manda su cuerpo estándar.
  */
+/** El id del registro también puede venir con su nombre propio (companyId, dealId, contactId). */
+const ID_KEYS = { company: 'companyId', deal: 'dealId', contact: 'contactId' } as const;
+
 export function parseWorkflowBody(body: Record<string, unknown>, query: URLSearchParams): WorkflowSendInput {
   const obj = (body.object && typeof body.object === 'object' ? body.object : body) as Record<string, unknown>;
   const rawProps = (obj.properties && typeof obj.properties === 'object' ? obj.properties : {}) as Record<string, unknown>;
@@ -71,9 +74,9 @@ export function parseWorkflowBody(body: Record<string, unknown>, query: URLSearc
     return '';
   };
   const typeRaw = (pick('objectType', 'type') || s(obj.objectType) || s(obj.objectTypeId)).toLowerCase();
-  const explicit = (['company', 'deal', 'contact'] as const).find((t) => pick(`${t}Id`));
+  const explicit = (['company', 'deal', 'contact'] as const).find((t) => pick(ID_KEYS[t]));
   const objectType = explicit ?? TYPES[typeRaw] ?? null;
-  const objectId = (explicit ? pick(`${explicit}Id`) : '') || s(obj.objectId, 30) || s(obj.hs_object_id, 30) || properties.hs_object_id || pick('objectId');
+  const objectId = (explicit ? pick(ID_KEYS[explicit]) : '') || s(obj.objectId, 30) || s(obj.hs_object_id, 30) || properties.hs_object_id || pick('objectId');
   const phone = pick('phone') || (objectType === 'contact' || objectType === null ? (PHONE_PROPS.map((p) => properties[p]).find(Boolean) ?? '') : '');
   const to = pick('to');
   return {

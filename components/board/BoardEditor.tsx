@@ -1105,6 +1105,12 @@ export default function BoardEditor({
       noMatch: t('ttd.noMatch'),
       following: t('ttd.following'),
       help: t('ttd.help'),
+      openFile: t('ttd.openFile'),
+      openReplaceTitle: t('ttd.openReplaceTitle'),
+      openReplaceBody: t('ttd.openReplaceBody'),
+      openReplaceConfirm: t('ttd.openReplaceConfirm'),
+      openCancel: t('ttd.openCancel'),
+      openInvalid: t('ttd.openInvalid'),
     }),
     [t],
   );
