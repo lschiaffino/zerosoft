@@ -7,6 +7,11 @@
  * Un teléfono como lo muestra WhatsApp Web (formato internacional): "5491155550000" → "+54 9 11 5555-0000".
  * Los países más comunes de quienes usan zerosoft; el resto queda "+" y los dígitos.
  */
+/** Cómo se nombra uno de los números de WhatsApp de la persona en un selector: el teléfono como en WhatsApp, o su nombre si todavía no se vinculó. */
+export function waNumberLabel(a: { address: string; label: string }): string {
+  return formatPhone(a.address) || a.label || 'WhatsApp';
+}
+
 export function formatPhone(raw: string): string {
   const d = String(raw ?? '').replace(/\D/g, '');
   if (!d) return '';

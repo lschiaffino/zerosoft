@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
-import { listAccounts } from '@/lib/inbox/core';
+import { listAccounts, listThreads } from '@/lib/inbox/core';
 import { MAX_WHATSAPP_ACCOUNTS } from '@/lib/inbox/types';
 import { addWhatsappAccount, connectWhatsapp, disconnectWhatsapp, startWhatsappChat, whatsappAccountFor, whatsappState } from '@/lib/inbox/whatsapp';
 import { inboxNewChatDirectory } from '@/lib/inbox/new-chat';
@@ -73,6 +73,25 @@ describe('Inbox: varios números de WhatsApp', () => {
     expect(dir.connected).toBe(true);
     expect([...dir.frequent, ...dir.contacts].some((e) => e.chatId === t.id)).toBe(true);
     expect([...(await inboxNewChatDirectory(u.id, { accountId: a.id })).contacts].some((e) => e.chatId === t.id)).toBe(false);
+  });
+
+  it('la lista de un número trae solo sus chats; la de un número ajeno, nada', async () => {
+    const u = await makeUser('mwa-list');
+    const other = await makeUser('mwa-list-other');
+    const a = await linked(u.id);
+    const b = await linked(u.id, { add: true });
+    const theirs = await linked(other.id);
+    const ta = await startWhatsappChat(u.id, '+54 9 11 5555 0201', a.id);
+    const tb = await startWhatsappChat(u.id, '+54 9 11 5555 0202', b.id);
+    await startWhatsappChat(other.id, '+54 9 11 5555 0203', theirs.id);
+    const ids = async (accountId?: string) => (await listThreads(u.id, { accountId })).map((t) => t.id);
+    expect(await ids()).toEqual(expect.arrayContaining([ta.id, tb.id]));
+    expect(await ids(b.id)).toEqual([tb.id]);
+    expect(await ids(a.id)).toEqual([ta.id]);
+    expect(await ids(theirs.id)).toEqual([]);
+    // Con búsqueda también.
+    expect((await listThreads(u.id, { accountId: b.id, q: '0202' })).map((t) => t.id)).toEqual([tb.id]);
+    expect(await listThreads(u.id, { accountId: a.id, q: '0202' })).toEqual([]);
   });
 
   it('un número de otra persona es 404', async () => {

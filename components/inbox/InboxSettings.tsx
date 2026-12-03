@@ -9,6 +9,7 @@ import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto,
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
 import ImportPanel from './ImportPanel';
+import { formatPhone } from './wa/util';
 import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
@@ -168,7 +169,7 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
         <div>
           <h3 className="ib-h3">WhatsApp</h3>
           <p className="ib-help">
-            {connected ? t('connectedAs', { phone: account?.address ? `+${account.address}` : '' }) : account ? t('notConnected') : t('intro')}
+            {connected ? t('connectedAs', { phone: account?.address ? formatPhone(account.address) : '' }) : account ? t('notConnected') : t('intro')}
             {connected && account?.backfilling ? ` · ${t('backfilling')}` : ''}
           </p>
         </div>
