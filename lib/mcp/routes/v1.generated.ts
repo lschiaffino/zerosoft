@@ -113,6 +113,8 @@ import * as r_v1_track_projects_a22312 from "@/app/api/v1/track/projects/route";
 import * as r_v1_track_projects_id_2e2141 from "@/lib/routes/v1/track/projects/[id]/route";
 import * as r_v1_track_projects_id_cycles_b119a7 from "@/lib/routes/v1/track/projects/[id]/cycles/route";
 import * as r_v1_track_projects_id_statuses_3ba443 from "@/lib/routes/v1/track/projects/[id]/statuses/route";
+import * as r_v1_track_releases_020035 from "@/app/api/v1/track/releases/route";
+import * as r_v1_track_releases_sync_f3681e from "@/app/api/v1/track/releases/sync/route";
 import * as r_v1_track_requests_911bd5 from "@/app/api/v1/track/requests/route";
 import * as r_v1_track_teams_76c22a from "@/app/api/v1/track/teams/route";
 import * as r_v1_track_teams_id_9f7af1 from "@/lib/routes/v1/track/teams/[id]/route";
@@ -240,6 +242,8 @@ export const routes: Record<string, unknown> = {
   "/api/v1/track/projects/[id]": r_v1_track_projects_id_2e2141,
   "/api/v1/track/projects/[id]/cycles": r_v1_track_projects_id_cycles_b119a7,
   "/api/v1/track/projects/[id]/statuses": r_v1_track_projects_id_statuses_3ba443,
+  "/api/v1/track/releases": r_v1_track_releases_020035,
+  "/api/v1/track/releases/sync": r_v1_track_releases_sync_f3681e,
   "/api/v1/track/requests": r_v1_track_requests_911bd5,
   "/api/v1/track/teams": r_v1_track_teams_76c22a,
   "/api/v1/track/teams/[id]": r_v1_track_teams_id_9f7af1,

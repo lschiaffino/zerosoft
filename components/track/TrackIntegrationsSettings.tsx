@@ -1169,6 +1169,17 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
 
 // ---------- API y MCP ----------
 
+/** Paso de CI que avisa un deploy (como `linear-release sync` y `complete`): commits desde el deploy anterior. */
+function releasesCiSnippet(origin: string): string {
+  return [
+    'git log --format=%s%n%b "$PREVIOUS_SHA..HEAD" \\',
+    `  | jq -Rs --arg v "$VERSION" '{teamId: "WEB", version: $v, commits: split("\\n"), status: "released"}' \\`,
+    `  | curl -sf -X POST "${origin}/api/v1/track/releases/sync" \\`,
+    '      -H "Authorization: Bearer $ZEROSOFT_API_KEY" \\',
+    '      -H "Content-Type: application/json" -d @-',
+  ].join('\n');
+}
+
 export function ApiSettings() {
   const t = useTranslations('track');
   const [origin, setOrigin] = useState('');
@@ -1187,6 +1198,17 @@ export function ApiSettings() {
           <p className="ui-help">
             <Link href="/app/settings/workspace#api-keys">{t('apiSettings.keys')}</Link> · <Link href="/docs#track">{t('apiSettings.docs')}</Link>
           </p>
+        </div>
+      </FormSection>
+      <FormSection title={t('apiSettings.releasesTitle')} description={t('apiSettings.releasesHelp')}>
+        <div className="track-settings-block" data-testid="track-api-releases-ci">
+          <div className="ui-field">
+            <span className="label">{t('apiSettings.releasesSnippet')}</span>
+            <pre className="track-int-code data">{releasesCiSnippet(origin)}</pre>
+            <p className="ui-help">
+              {t('apiSettings.releasesSnippetHelp')} <Link href="/docs#track-releases-sync">{t('apiSettings.docs')}</Link>
+            </p>
+          </div>
         </div>
       </FormSection>
       <FormSection title={t('apiSettings.webhooksTitle')} description={t('apiSettings.webhooksHelp')}>

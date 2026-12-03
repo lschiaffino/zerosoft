@@ -291,6 +291,7 @@ export default async function LeadPage(props: {
               onRemove={clearLeadContact.bind(null, lead.id)}
               addLabel={t('assoc.pickContact')}
               emptyLabel={lead.contact_private ? t('common.privateRecord') : t('leads.none')}
+              full={!!lead.contact_id || !!lead.contact_private}
             />
           </section>
           <section className="record-block">
@@ -303,6 +304,7 @@ export default async function LeadPage(props: {
               onRemove={clearLeadCompany.bind(null, lead.id)}
               addLabel={t('objects.pickCompany')}
               emptyLabel={lead.company_private ? t('common.privateRecord') : t('leads.none')}
+              full={!!lead.company_id || !!lead.company_private}
             />
           </section>
           <section className="record-block">
