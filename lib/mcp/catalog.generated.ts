@@ -2485,6 +2485,7 @@ export const CATALOG_EXCLUDED: string[] = [
   "{\"path\":\"/api/crm/voice/token\",\"method\":\"GET\",\"reason\":\"creates or reveals a credential (API key, client token, signing secret): a token must not be able to mint another one\"}",
   "{\"path\":\"/api/crm/voice/twiml\",\"method\":\"POST\",\"reason\":\"inbound webhook from a third party, authenticated by a signature or secret in the URL\"}",
   "{\"path\":\"/api/cron/calls\",\"method\":\"GET\",\"reason\":\"cron: authenticated by CRON_SECRET, not by a person\"}",
+  "{\"path\":\"/api/cron/cost-report\",\"method\":\"GET\",\"reason\":\"cron: authenticated by CRON_SECRET, not by a person\"}",
   "{\"path\":\"/api/cron/minute\",\"method\":\"GET\",\"reason\":\"cron: authenticated by CRON_SECRET, not by a person\"}",
   "{\"path\":\"/api/cron/robots\",\"method\":\"GET\",\"reason\":\"cron: authenticated by CRON_SECRET, not by a person\"}",
   "{\"path\":\"/api/cron/send-render\",\"method\":\"GET\",\"reason\":\"cron: authenticated by CRON_SECRET, not by a person\"}",
