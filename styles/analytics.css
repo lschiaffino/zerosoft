@@ -185,7 +185,7 @@
 /* En una columna (campo con etiqueta) el flex-basis sería el alto: ahí no crece. */
 .an-inline-field .an-event-input { flex: none; width: 100%; }
 .an-filters { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.an-filter { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.an-filter { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; width: 100%; }
 .an-filter .input, .an-filter .select { min-width: 0; flex: 1 1 110px; }
 .an-filter-key { flex: 2 1 140px; }
 .an-filter-range { display: flex; align-items: center; gap: 6px; flex: 2 1 200px; min-width: 0; }
@@ -442,3 +442,6 @@
   .an-subs-table td { border: 0; padding: 2px 8px; white-space: normal; }
   .an-subs-table .an-td-action { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; text-align: left; }
 }
+.an-filter-values { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 2 1 200px; min-width: 0; }
+.an-filter-values > .input { flex: 1 1 110px; min-width: 0; }
+.an-filter-values .an-chips { flex: 0 1 auto; }

@@ -977,8 +977,13 @@
         "es": "Varios valores por filtro",
         "pt": "Vários valores por filtro"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Equals matches any of up to 50 values and doesn't equal leaves out all of them, in insights, dashboards, cohorts, flags and surveys. Enter or a multi-line paste adds values",
+        "es": "Es igual a coincide con cualquiera de hasta 50 valores y no es igual a deja afuera a todos, en insights, tableros, cohortes, flags y encuestas. Enter o pegar varias líneas suma valores",
+        "pt": "É igual a corresponde a qualquer um de até 50 valores e não é igual a deixa todos de fora, em insights, painéis, coortes, flags e pesquisas. Enter ou colar várias linhas adiciona valores"
+      }
     },
     {
       "id": "filter-sql-expression",

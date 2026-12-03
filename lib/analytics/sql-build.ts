@@ -3,7 +3,7 @@
  * propiedades, cohortes y joins. Todo valor va como parámetro; las claves de
  * propiedades van dentro del path JSON como parámetro también (`$."clave"`).
  */
-import { filterRange, type ActionStep, type CohortDefinition, type PropertyFilter } from './types';
+import { filterRange, filterValues, type ActionStep, type CohortDefinition, type PropertyFilter } from './types';
 
 export type Arg = string | number | null;
 export interface Frag {
@@ -78,13 +78,15 @@ export function filterSql(f: Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type
       const r = propRaw(f.key, type, eventAlias, personAlias);
       return { sql: `${r.sql} IS NULL`, args: r.args };
     }
-    case 'eq': {
-      const t = propText(f.key, type, eventAlias, personAlias);
-      return { sql: `lower(${t.sql}) = lower(?)`, args: [...t.args, value] };
-    }
+    case 'eq':
     case 'neq': {
       const t = propText(f.key, type, eventAlias, personAlias);
-      return { sql: `(${t.sql} IS NULL OR lower(${t.sql}) != lower(?))`, args: [...t.args, ...t.args, value] };
+      // Una lista: igual a cualquiera de los valores, o distinto de todos. Una lista vacía no filtra nada de más.
+      const values = Array.isArray(f.value) ? filterValues(f.value) : [value];
+      if (!values.length) return { sql: f.op === 'eq' ? '0' : '1', args: [] };
+      const list = values.map(() => 'lower(?)').join(', ');
+      if (f.op === 'eq') return { sql: `lower(${t.sql}) IN (${list})`, args: [...t.args, ...values] };
+      return { sql: `(${t.sql} IS NULL OR lower(${t.sql}) NOT IN (${list}))`, args: [...t.args, ...t.args, ...values] };
     }
     case 'contains': {
       const t = propText(f.key, type, eventAlias, personAlias);

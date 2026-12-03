@@ -7,6 +7,9 @@ import { z } from 'zod';
 
 // ---------- Filtros de propiedades ----------
 
+/** Tope de valores por filtro (igual a cualquiera de una lista). */
+export const MAX_FILTER_VALUES = 50;
+
 export const PROPERTY_OPS = ['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'ends_with', 'is_set', 'is_not_set', 'gt', 'gte', 'lt', 'lte', 'between', 'not_between'] as const;
 export type PropertyOp = (typeof PROPERTY_OPS)[number];
 /** Operadores con un rango (dos números) como valor. */
@@ -33,17 +36,32 @@ export const propertyKeySchema = z
 export const propertyFilterSchema = z.object({
   key: propertyKeySchema,
   op: z.enum(PROPERTY_OPS).default('eq'),
-  /** Texto, número o booleano; entre y no entre llevan [mínimo, máximo]. */
-  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(z.union([z.string().max(100), z.number()])).max(2)]).optional(),
+  /** Texto, número o booleano. Igual y distinto aceptan una lista (cualquiera / ninguno); entre y no entre llevan [mínimo, máximo]. */
+  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(z.union([z.string().max(500), z.number()])).max(MAX_FILTER_VALUES)]).optional(),
   type: z.enum(['event', 'person']).default('event'),
 });
 export type PropertyFilter = z.infer<typeof propertyFilterSchema>;
 
-/** Valor que corresponde al cambiar de operador: un rango vacío para entre, texto para el resto. */
-export function valueForOp(op: PropertyOp, prev: PropertyFilter['value']): PropertyFilter['value'] {
-  if (RANGE_OPS.includes(op)) return Array.isArray(prev) && prev.length === 2 ? prev : ['', ''];
-  if (!SCALAR_VALUE_OPS.includes(op)) return '';
-  return Array.isArray(prev) ? '' : prev;
+/** Operadores que aceptan varios valores: igual a cualquiera, distinto de todos. */
+export const MULTI_VALUE_OPS: readonly PropertyOp[] = ['eq', 'neq'];
+
+/** Valores de un filtro de igual o distinto: la lista sin vacíos, o el valor suelto. */
+export function filterValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v)).filter((v) => v !== '');
+  if (value === undefined || value === null || value === '') return [];
+  return [String(value)];
+}
+
+/**
+ * Valor que corresponde al cambiar de operador: un rango vacío al pasar a entre,
+ * la lista se mantiene entre igual y distinto, y texto para el resto.
+ */
+export function valueForOp(op: PropertyOp, prev: PropertyFilter['value'], prevOp?: PropertyOp): PropertyFilter['value'] {
+  const fromRange = prevOp ? RANGE_OPS.includes(prevOp) : Array.isArray(prev) && prev.length === 2 && !MULTI_VALUE_OPS.includes(op);
+  if (RANGE_OPS.includes(op)) return fromRange && Array.isArray(prev) && prev.length === 2 ? prev : ['', ''];
+  if (!SCALAR_VALUE_OPS.includes(op) || fromRange) return '';
+  if (Array.isArray(prev)) return MULTI_VALUE_OPS.includes(op) ? prev : (filterValues(prev)[0] ?? '');
+  return prev;
 }
 
 const filtersSchema = z.array(propertyFilterSchema).max(20).default([]);

@@ -233,7 +233,11 @@
     "add": "Filtro",
     "min": "Mínimo",
     "max": "Máximo",
-    "and": "e"
+    "and": "e",
+    "values": "Valores",
+    "removeValue": "Remover o valor {value}",
+    "anotherValue": "Outro valor",
+    "valuesHint": "Enter adiciona outro valor. É igual a corresponde a qualquer um; não é igual a deixa todos de fora."
   },
   "editor": {
     "cohort": "Coorte",
