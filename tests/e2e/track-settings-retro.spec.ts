@@ -16,18 +16,33 @@ async function ok<T>(res: Promise<APIResponse>): Promise<T> {
 
 test('Track en Retro: el título de los ajustes del team queda entero en claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
   test.setTimeout(400_000);
-  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Retro team ${uid()}` } }));
+  const team = await ok<{ id: string }>(
+    request.post('/api/track/projects', {
+      data: { name: `Retro team ${uid()}` },
+    }),
+  );
   // Muchos labels del team: la pestaña Labels queda más alta que la pantalla (con un cuerpo largo la barra se achicaba).
-  for (let i = 0; i < 30; i++) await ok(request.post('/api/track/labels', { data: { name: `Retro ${i} ${uid()}`, projectId: team.id } }));
+  for (let i = 0; i < 30; i++)
+    await ok(
+      request.post('/api/track/labels', {
+        data: { name: `Retro ${i} ${uid()}`, projectId: team.id },
+      }),
+    );
   await ok(request.put('/api/profile/look', { data: { look: 'retro' } }));
   try {
     for (const theme of ['light', 'dark'] as const) {
       for (const phone of [false, true]) {
         const label = `${theme} ${phone ? 390 : 1280}`;
-        const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+        const ctx = await browser.newContext({
+          baseURL,
+          viewport: phone ? PHONE : { width: 1280, height: 860 },
+          ...(phone ? { hasTouch: true, isMobile: true } : {}),
+        });
         await setTheme(ctx, baseURL!, theme);
         const page = await ctx.newPage();
-        await page.goto(`/en/app/track/team/${team.id}`, { waitUntil: 'networkidle' });
+        await page.goto(`/en/app/track/team/${team.id}`, {
+          waitUntil: 'networkidle',
+        });
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute('data-look', 'retro');
         const drawer = page.getByTestId('track-project-drawer');
@@ -41,12 +56,32 @@ test('Track en Retro: el título de los ajustes del team queda entero en claro y
           await drawer.getByTestId(`track-settings-tab-${tab}`).click();
           await expect(drawer.getByTestId(`track-settings-tab-${tab}`)).toHaveAttribute('aria-selected', 'true');
           // Los 30 del team (y los generales que haya en la base).
-          if (tab === 'labels') await expect.poll(() => drawer.getByTestId('track-label-row').count(), { timeout: 60_000 }).toBeGreaterThanOrEqual(30);
+          if (tab === 'labels') {
+            await expect
+              .poll(() => drawer.getByTestId('track-label-row').count(), {
+                timeout: 60_000,
+              })
+              .toBeGreaterThanOrEqual(30);
+            // En el teléfono los colores del label nuevo (40px cada uno con el dedo) bajan de línea y no pasan
+            // del borde derecho del campo del nombre, que ocupa todo el ancho del formulario.
+            if (phone) {
+              const colors = await drawer.getByRole('tabpanel').getByRole('radiogroup').boundingBox();
+              const input = await drawer.getByTestId('track-label-new').boundingBox();
+              const right = (b: { x: number; width: number } | null) => (b ? b.x + b.width : Infinity);
+              const last = await drawer.getByRole('tabpanel').getByRole('radiogroup').getByRole('radio').last().boundingBox();
+              expect(Math.max(right(colors), right(last)), `${label}: los colores se salen del panel`).toBeLessThanOrEqual(right(input) + 0.5);
+            }
+          }
           const geo = await heading.evaluate((h) => {
             const bar = h.closest('.ui-drawer-head')!;
             const t = h.getBoundingClientRect();
             const b = bar.getBoundingClientRect();
-            return { t: { top: t.top, bottom: t.bottom }, b: { top: b.top, bottom: b.bottom }, clipped: bar.scrollHeight - bar.clientHeight, vh: window.innerHeight };
+            return {
+              t: { top: t.top, bottom: t.bottom },
+              b: { top: b.top, bottom: b.bottom },
+              clipped: bar.scrollHeight - bar.clientHeight,
+              vh: window.innerHeight,
+            };
           });
           // La barra mide lo que su contenido: nada desborda ni queda tapado arriba.
           expect(geo.clipped, `${label} ${tab}: la barra de título se achicó`).toBeLessThanOrEqual(1);
