@@ -44,6 +44,8 @@ interface DealsBoardProps {
   pipelineId: string;
   stages: BoardStage[];
   locale: string;
+  /** Zona de quien mira, para las fechas con hora de las tarjetas. */
+  timeZone?: string;
   /** Moneda base del workspace: los totales de columna se muestran en ella. */
   baseCurrency?: string;
   /** Ya no se usa (la prioridad sale de las tarjetas configuradas); se acepta por compatibilidad. */
@@ -125,6 +127,7 @@ export default function DealsBoard({
   pipelineId,
   stages,
   locale,
+  timeZone,
   baseCurrency = 'USD',
   owners = [],
   cardKeys = DEFAULT_CARD_PROPERTIES,
@@ -710,6 +713,7 @@ export default function DealsBoard({
                       customDefs={cardCustomDefs}
                       owners={ownerName}
                       locale={locale}
+                      timeZone={timeZone}
                       footExtra={
                         <>
                           {deal.ai_score != null && (

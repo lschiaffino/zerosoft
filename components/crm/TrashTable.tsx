@@ -148,7 +148,7 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
                       {row.mergedInto.private ? (
                         <PrivateRecord label={t('common.privateRecord')} />
                       ) : row.mergedInto.name && row.mergedInto.id ? (
-                        <Link href={`/app/crm/companies/${row.mergedInto.id}`}>{row.mergedInto.name}</Link>
+                        <Link href={`${RECORD_PATH[row.entity]}/${row.mergedInto.id}`}>{row.mergedInto.name}</Link>
                       ) : (
                         '—'
                       )}

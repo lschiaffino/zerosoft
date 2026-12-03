@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser, isWorkspaceAdmin, realUserId, type SessionUser } from '@/lib/session';
 import { trackWorkspaceId } from '@/lib/track-labels';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
-import { deleteChannelSub, getSlackConnection, listChannelSubs, listSlackChannels, saveChannelSub, SLACK_CHANNEL_EVENTS } from '@/lib/track-slack';
+import { deleteChannelSub, getSlackConnection, listChannelSubs, saveChannelSub, SLACK_CHANNEL_EVENTS, slackChannelsFor } from '@/lib/track-slack';
 import { recordAudit } from '@/lib/track-audit';
 import { teamCanById } from '@/lib/track-team-guard';
 import { trackError, unauthorized } from '@/lib/track-http';
@@ -27,14 +27,6 @@ async function mayManage(user: SessionUser, admin: boolean, projectId: string | 
   return admin || (await teamCanById(user, projectId, 'owner'));
 }
 
-/**
- * Los canales que se ofrecen: a los admins, todos donde está el bot; al dueño de un team, solo los públicos (los
- * nombres de los canales privados del workspace no son suyos).
- */
-async function channelsFor(ws: string, admin: boolean): Promise<Array<{ id: string; name: string }>> {
-  const all = await listSlackChannels(ws);
-  return all.filter((c) => admin || !c.private).map(({ id, name }) => ({ id, name }));
-}
 
 /** Canales de Slack disponibles. Con ?projectId, también los avisos de ese team. */
 export async function GET(req: NextRequest) {
@@ -46,7 +38,7 @@ export async function GET(req: NextRequest) {
   if (!conn) return projectId ? NextResponse.json({ connected: false, channels: [], subs: [] }) : trackError(409, 'slack_not_connected');
   let channels: Array<{ id: string; name: string }>;
   try {
-    channels = await channelsFor(a.ws, a.admin);
+    channels = await slackChannelsFor(a.ws, a.admin);
   } catch {
     return trackError(502, 'slack_error');
   }
@@ -79,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (!channel) {
     let channels: Array<{ id: string; name: string }>;
     try {
-      channels = await channelsFor(a.ws, a.admin);
+      channels = await slackChannelsFor(a.ws, a.admin);
     } catch {
       return trackError(502, 'slack_error');
     }

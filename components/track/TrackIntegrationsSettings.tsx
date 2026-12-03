@@ -367,6 +367,7 @@ function SlackSection({ data, projects, reload, locale }: { data: IntegrationsDa
             <CopyField id="slack-commands" label={t('integrations.slack.commandsUrl')} value={slack.urls.commands} />
             <CopyField id="slack-interactions" label={t('integrations.slack.interactionsUrl')} value={slack.urls.interactions} />
             <CopyField id="slack-events" label={t('integrations.slack.eventsUrl')} value={slack.urls.events} />
+            <p className="ui-help">{t('integrations.slack.asksSetup')}</p>
           </AdvancedSection>
         ) : null}
 
@@ -939,7 +940,245 @@ export function TeamSlackChannels({ projectId, canEdit }: { projectId: string; c
   );
 }
 
+interface AskChannelView {
+  id: string;
+  channelId: string;
+  channelName: string;
+  emoji: string | null;
+  templateId: string | null;
+  templateName: string | null;
+}
+
+interface AsksData {
+  connected: boolean;
+  channels: Array<{ id: string; name: string }>;
+  asks: AskChannelView[];
+  templates: Array<{ id: string; name: string; fields: number }>;
+  max: number;
+}
+
+const ASK_ERRORS = ['channel_taken', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
+
+/**
+ * Pedidos desde Slack (como Linear Asks), en los ajustes del team: qué canales
+ * le mandan pedidos al team, con qué emoji y qué plantilla. Los maneja el dueño
+ * del team; conectar Slack es del workspace.
+ */
+export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
+  const t = useTranslations('track');
+  const [data, setData] = useState<AsksData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [channel, setChannel] = useState('');
+  const [emoji, setEmoji] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const url = '/api/track/integrations/slack/asks';
+
+  const load = useCallback(async () => {
+    if (!canEdit) return;
+    const r = await send<AsksData>(`${url}?projectId=${encodeURIComponent(projectId)}`, 'GET').catch(() => null);
+    if (!r?.ok) return setFailed(true);
+    setFailed(false);
+    setData(r.data);
+    setChannel((cur) => cur || r.data.channels[0]?.id || '');
+  }, [projectId, canEdit]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const title = t('slackAsks.title');
+  if (!canEdit) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-help" data-testid="track-team-asks-locked">
+          {t('teamRoles.ownersOnly')}
+        </p>
+      </FormSection>
+    );
+  }
+  if (failed) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-error" role="alert">
+          {t('integrations.loadError')}
+        </p>
+        <button type="button" className="btn" onClick={() => void load()}>
+          {t('common.retry')}
+        </button>
+      </FormSection>
+    );
+  }
+  if (!data) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <Skeleton />
+      </FormSection>
+    );
+  }
+  if (!data.connected) {
+    return (
+      <FormSection title={title} description={t('slackAsks.help')}>
+        <p className="ui-help" data-testid="track-team-asks-off">
+          {t('integrations.slack.teamNotConnected')}
+        </p>
+      </FormSection>
+    );
+  }
+
+  const apply = (r: { ok: boolean; data: Partial<AsksData> & { error?: string } } | null) => {
+    if (!r?.ok) {
+      const code = r?.data.error;
+      setError(
+        code && (ASK_ERRORS as readonly string[]).includes(code)
+          ? t(`slackAsks.errors.${code as (typeof ASK_ERRORS)[number]}`, { count: data.max })
+          : t('slackAsks.errors.generic'),
+      );
+      return false;
+    }
+    setError(null);
+    setData((d) => (d ? { ...d, asks: r.data.asks ?? d.asks } : d));
+    return true;
+  };
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!channel || busy) return;
+    setBusy(true);
+    const r = await send<Partial<AsksData> & { error?: string }>(url, 'POST', { projectId, channelId: channel, emoji: emoji.trim() || null, templateId: templateId || null }).catch(
+      () => null,
+    );
+    setBusy(false);
+    if (apply(r)) {
+      setEmoji('');
+      setTemplateId('');
+    }
+  };
+  const remove = async (id: string) => {
+    apply(await send<Partial<AsksData> & { error?: string }>(`${url}?id=${encodeURIComponent(id)}`, 'DELETE').catch(() => null));
+  };
+
+  return (
+    <FormSection title={title} description={t('slackAsks.help')}>
+      <div className="track-settings-block" data-testid="track-team-asks">
+        {data.asks.length === 0 ? (
+          <p className="ui-help" data-testid="track-team-asks-empty">
+            {t('slackAsks.empty')}
+          </p>
+        ) : (
+          <ul className="track-status-list" data-testid="track-team-asks-list">
+            {data.asks.map((a) => (
+              <li key={a.id} className="track-status-item track-int-row" data-testid="track-team-ask" data-channel-id={a.channelId}>
+                <span className="data">#{a.channelName || a.channelId}</span>
+                <span className="st-muted">
+                  {a.emoji ? t('slackAsks.withEmoji', { emoji: a.emoji }) : t('slackAsks.shortcutOnly')}
+                  {a.templateName ? ` · ${t('slackAsks.withTemplate', { name: a.templateName })}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void remove(a.id)}
+                  aria-label={t('slackAsks.removeLabel', { channel: a.channelName || a.channelId })}
+                  data-testid="track-team-ask-remove"
+                >
+                  {t('slackAsks.remove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {data.channels.length === 0 ? <p className="ui-help">{t('slackAsks.noChannels')}</p> : null}
+        <form className="track-int-form" onSubmit={(e) => void add(e)} aria-label={t('slackAsks.add')} data-testid="track-team-asks-form">
+          <div className="ui-fields-2">
+            <div className="ui-field">
+              <label className="label" htmlFor={`team-asks-channel-${projectId}`}>
+                {t('slackAsks.channel')}
+              </label>
+              <select
+                id={`team-asks-channel-${projectId}`}
+                className="select"
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+                disabled={!data.channels.length}
+                data-testid="track-team-asks-channel"
+              >
+                {data.channels.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="ui-field">
+              <label className="label" htmlFor={`team-asks-emoji-${projectId}`}>
+                {t('slackAsks.emoji')}
+              </label>
+              <input
+                id={`team-asks-emoji-${projectId}`}
+                className="input data"
+                value={emoji}
+                onChange={(e) => setEmoji(e.target.value)}
+                placeholder={t('slackAsks.emojiPlaceholder')}
+                maxLength={64}
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={`team-asks-emoji-help-${projectId}`}
+                data-testid="track-team-asks-emoji"
+              />
+              <p className="ui-help" id={`team-asks-emoji-help-${projectId}`}>
+                {t('slackAsks.emojiHelp')}
+              </p>
+            </div>
+          </div>
+          <div className="ui-field">
+            <label className="label" htmlFor={`team-asks-template-${projectId}`}>
+              {t('slackAsks.template')}
+            </label>
+            <select
+              id={`team-asks-template-${projectId}`}
+              className="select"
+              value={templateId}
+              onChange={(e) => setTemplateId(e.target.value)}
+              aria-describedby={`team-asks-template-help-${projectId}`}
+              data-testid="track-team-asks-template"
+            >
+              <option value="">{t('slackAsks.noTemplate')}</option>
+              {data.templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </select>
+            <p className="ui-help" id={`team-asks-template-help-${projectId}`}>
+              {t('slackAsks.templateHelp')}
+            </p>
+          </div>
+          {/* El error va junto al botón: el campo que lo causa está arriba, no al principio de la lista. */}
+          {error ? (
+            <p className="ui-error" role="alert" data-testid="track-team-asks-error">
+              {error}
+            </p>
+          ) : null}
+          <button type="submit" className="btn" disabled={busy || !channel} data-testid="track-team-asks-add">
+            {t('slackAsks.add')}
+          </button>
+        </form>
+      </div>
+    </FormSection>
+  );
+}
+
 // ---------- API y MCP ----------
+
+/** Paso de CI que avisa un deploy (como `linear-release sync` y `complete`): commits desde el deploy anterior. */
+function releasesCiSnippet(origin: string): string {
+  return [
+    'git log --format=%s%n%b "$PREVIOUS_SHA..HEAD" \\',
+    `  | jq -Rs --arg v "$VERSION" '{teamId: "WEB", version: $v, commits: split("\\n"), status: "released"}' \\`,
+    `  | curl -sf -X POST "${origin}/api/v1/track/releases/sync" \\`,
+    '      -H "Authorization: Bearer $ZEROSOFT_API_KEY" \\',
+    '      -H "Content-Type: application/json" -d @-',
+  ].join('\n');
+}
 
 export function ApiSettings() {
   const t = useTranslations('track');
@@ -959,6 +1198,17 @@ export function ApiSettings() {
           <p className="ui-help">
             <Link href="/app/settings/workspace#api-keys">{t('apiSettings.keys')}</Link> · <Link href="/docs#track">{t('apiSettings.docs')}</Link>
           </p>
+        </div>
+      </FormSection>
+      <FormSection title={t('apiSettings.releasesTitle')} description={t('apiSettings.releasesHelp')}>
+        <div className="track-settings-block" data-testid="track-api-releases-ci">
+          <div className="ui-field">
+            <span className="label">{t('apiSettings.releasesSnippet')}</span>
+            <pre className="track-int-code data">{releasesCiSnippet(origin)}</pre>
+            <p className="ui-help">
+              {t('apiSettings.releasesSnippetHelp')} <Link href="/docs#track-releases-sync">{t('apiSettings.docs')}</Link>
+            </p>
+          </div>
         </div>
       </FormSection>
       <FormSection title={t('apiSettings.webhooksTitle')} description={t('apiSettings.webhooksHelp')}>

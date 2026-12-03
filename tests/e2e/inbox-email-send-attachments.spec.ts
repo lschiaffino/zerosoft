@@ -117,3 +117,48 @@ test('correo nuevo con un adjunto, sin texto (1280)', async ({ browser }) => {
   expect(errors, errors.join('\n')).toEqual([]);
   await ctx.close();
 });
+
+test('lo subido y no mandado se borra: al sacarlo, al cambiar de chat; lo que está saliendo no (1280)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const { ctx, page } = await person(browser, 1280);
+  const errors = watchErrors(page);
+  await connectGmail(page);
+  const discards: string[][] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'DELETE' && r.url().endsWith('/api/inbox/upload')) discards.push((JSON.parse(r.postData() ?? '{}') as { urls?: string[] }).urls ?? []);
+  });
+  const open = async (who: string) => {
+    await page.locator('.ib-item', { hasText: who }).first().locator('.ib-row-btn').click();
+    await expect(page.getByRole('textbox', { name: 'Reply' })).toBeVisible({ timeout: 30_000 });
+  };
+  await page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
+  await open('Martín');
+  const input = page.getByTestId('compose-attach-input');
+  const list = page.getByTestId('compose-attachments');
+
+  // Sacar uno de la lista lo borra en el servidor.
+  await input.setInputFiles([pdf('borrador.pdf')]);
+  await expect(list.locator('.ib-compose-file.is-ready')).toHaveCount(1, { timeout: 30_000 });
+  await list.getByRole('button', { name: 'Remove borrador.pdf' }).click();
+  await expect.poll(() => discards.length).toBe(1);
+
+  // Cambiar de chat con un archivo subido y sin mandar también.
+  await input.setInputFiles([pdf('olvidado.pdf')]);
+  await expect(list.locator('.ib-compose-file.is-ready')).toHaveCount(1, { timeout: 30_000 });
+  await open('Banco');
+  await expect.poll(() => discards.length).toBe(2);
+
+  // Mandar y cambiar de chat enseguida: el correo sale con su archivo (no se borra mientras sale).
+  await open('Martín');
+  await input.setInputFiles([pdf('sale.pdf')]);
+  await expect(list.locator('.ib-compose-file.is-ready')).toHaveCount(1, { timeout: 30_000 });
+  await page.getByRole('textbox', { name: 'Reply' }).fill('Va el archivo');
+  const sent = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/inbox\/threads\/[^/]+\/messages$/.test(r.url()), { timeout: 60_000 });
+  await page.getByRole('textbox', { name: 'Reply' }).press('ControlOrMeta+Enter');
+  await open('Banco');
+  expect((await sent).status()).toBe(201);
+  expect(discards.flat().some((u) => u.includes('sale'))).toBe(false);
+  expect(errors, errors.join('\n')).toEqual([]);
+  await ctx.close();
+});
