@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { PHONE, settle } from './responsive-audit';
 
 /**
  * Track, planificación (como Linear): plans con updates, initiatives,
@@ -7,6 +8,8 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
+const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 
 async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
   const r = await res;
@@ -169,6 +172,23 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   await expect(page.getByTestId('tp-segment')).toBeDisabled();
   // Scatter: un punto por issue terminado; el punto abre el issue.
   await expect(page.getByTestId('tp-scatter-dot')).toHaveCount(1);
+  // En los cinco aspectos, claro y oscuro, a 1280 y 390: sin scroll lateral y con capturas para mirar.
+  for (const size of [{ width: 1280, height: 860 }, PHONE]) {
+    await page.setViewportSize(size);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const look of LOOKS) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+        await settle(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        await page.getByTestId('tp-scatter').scrollIntoViewIfNeeded();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/track-insights-scatter-${size.width}-${look}-${scheme}.png` });
+      }
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1280, height: 860 });
   await page.getByTestId('tp-scatter-dot').click();
   await expect(page).toHaveURL(new RegExp(`/app/track/issue/${closed.identifier}(/|$)`));
   await page.goBack({ waitUntil: 'networkidle' });
