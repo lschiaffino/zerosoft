@@ -9,6 +9,7 @@ import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto,
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
 import ImportPanel from './ImportPanel';
+import InboxPushSection from './InboxPushSection';
 import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
@@ -650,6 +651,7 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           <HubspotCard />
         </div>
       </section>
+      <InboxPushSection />
       <ChatStyleSection variant="inbox" />
       <DisplaySection variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />

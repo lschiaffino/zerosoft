@@ -415,6 +415,17 @@
     "moveFilter": "Filtrar carpetas"
   },
   "settings": {
+    "push": {
+      "title": "Avisos",
+      "label": "Avisarme de los mensajes nuevos de WhatsApp",
+      "help": "En este navegador y en los otros donde prendiste los avisos, con el nombre del chat y el mensaje. Los chats silenciados no avisan. Tocar el aviso abre el chat.",
+      "serverOff": "Este servidor no tiene los avisos push configurados.",
+      "denied": "El navegador bloqueó los avisos. Permitilos para este sitio y probá de nuevo.",
+      "unsupported": "Este navegador no puede recibir avisos. En el iPhone, primero agregá zerosoft a la pantalla de inicio.",
+      "failed": "No se pudo guardar. Probá de nuevo.",
+      "onNote": "Los avisos están prendidos.",
+      "offNote": "Los avisos están apagados."
+    },
     "hubspot": {
       "intro": "El HubSpot de tu workspace. Vinculá o creá contactos desde cada chat 1 a 1.",
       "notConnected": "Tu workspace no tiene HubSpot conectado. Lo conecta un admin en los ajustes de Lines.",

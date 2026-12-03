@@ -415,6 +415,17 @@
     "moveFilter": "Filtrar pastas"
   },
   "settings": {
+    "push": {
+      "title": "Notificações",
+      "label": "Avisar das mensagens novas do WhatsApp",
+      "help": "Neste navegador e nos outros onde você ligou as notificações, com o nome da conversa e a mensagem. Conversas silenciadas não avisam. Tocar na notificação abre a conversa.",
+      "serverOff": "Este servidor não tem notificações push configuradas.",
+      "denied": "O navegador bloqueou as notificações. Permita para este site e tente de novo.",
+      "unsupported": "Este navegador não recebe notificações. No iPhone, adicione o zerosoft à tela de início primeiro.",
+      "failed": "Não foi possível salvar. Tente de novo.",
+      "onNote": "As notificações estão ligadas.",
+      "offNote": "As notificações estão desligadas."
+    },
     "hubspot": {
       "intro": "O HubSpot do seu workspace. Vincule ou crie contatos em cada conversa 1 a 1.",
       "notConnected": "Seu workspace não tem HubSpot conectado. Um admin conecta nos ajustes do Lines.",
