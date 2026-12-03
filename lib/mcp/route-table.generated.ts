@@ -424,6 +424,7 @@ const PATHS: string[] = [
   "/api/crm/deals/[id]/move",
   "/api/crm/deals/[id]/splits",
   "/api/crm/deals/bulk",
+  "/api/crm/deals/merge",
   "/api/crm/documents",
   "/api/crm/documents/[id]",
   "/api/crm/documents/[id]/file",
