@@ -5,7 +5,8 @@ import { useTranslations } from 'next-intl';
 import NewChatPanel, { type NewChatAction } from '@/components/groups/wa/NewChatPanel';
 import { GroupIcon } from '@/components/groups/wa/icons';
 import Icon from '@/components/app/icons';
-import { waAccountLabel, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
+import type { InboxAccountDto, ThreadDto } from '@/lib/inbox/types';
+import { waNumberLabel } from './wa/util';
 import type { NewChatDirectory, NewChatEntry } from '@/lib/wa-new-chat';
 import { api } from './api';
 
@@ -24,9 +25,12 @@ export default function InboxNewChat({
   onCreated,
   onNewEmail,
   errText,
+  preferAccountId,
 }: {
   open: boolean;
   accounts: InboxAccountDto[];
+  /** El número elegido en la lista: el chat nuevo sale de ese (si sigue conectado). */
+  preferAccountId?: string;
   onClose: () => void;
   /** Un chat que ya existe. */
   onOpen: (threadId: string) => void;
@@ -40,8 +44,10 @@ export default function InboxNewChat({
   // El número desde el que se escribe: el primero conectado al abrir (o el primero), cambiable arriba.
   const [accountId, setAccountId] = useState('');
   useEffect(() => {
-    if (open) setAccountId((cur) => (was.some((a) => a.id === cur) ? cur : ((was.find((a) => a.status === 'connected') ?? was[0])?.id ?? '')));
-  }, [open, was]);
+    if (!open) return;
+    const preferred = was.find((a) => a.id === preferAccountId && a.status === 'connected');
+    setAccountId((cur) => preferred?.id ?? (was.some((a) => a.id === cur) ? cur : ((was.find((a) => a.status === 'connected') ?? was[0])?.id ?? '')));
+  }, [open, was, preferAccountId]);
   const wa = was.find((a) => a.id === accountId) ?? was[0];
   const connected = wa?.status === 'connected';
   const gmail = accounts.some((a) => a.kind === 'gmail' && a.status === 'connected');
@@ -110,7 +116,7 @@ export default function InboxNewChat({
             <select className="select" value={waId} onChange={(e) => setAccountId(e.target.value)} data-testid="inbox-nc-account">
               {was.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {waAccountLabel(a)}
+                  {waNumberLabel(a)}
                 </option>
               ))}
             </select>

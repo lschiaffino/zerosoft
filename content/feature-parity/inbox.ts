@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-11-30',
+  lastReviewed: '2026-12-03',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -52,9 +52,9 @@ const parity: ProductParity = {
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
     row('multi-account', 'channels', ['Several accounts', 'Varias cuentas', 'Várias contas'], 'partial', {
       detail: [
-        'Several Gmail accounts and up to three WhatsApp numbers in the same list, each number with its own QR, sync again, unlink and remove. New chat and New message ask which number to write from, like Lines; each new number brings its own history when it is linked. Importing a JSON from another inbox goes to the first number. Tested with the fake provider; not yet tried with two real numbers',
-        'Varios Gmail y hasta tres números de WhatsApp en la misma lista, cada número con su QR, volver a sincronizar, desvincular y quitar. Chat nuevo y Mensaje nuevo preguntan desde qué número escribir, como en Lines; cada número nuevo trae su historial al vincularlo. Importar un JSON de otra bandeja va al primer número. Probado con el proveedor falso; falta probarlo con dos números reales',
-        'Vários Gmail e até três números do WhatsApp na mesma lista, cada número com seu QR, sincronizar de novo, desvincular e remover. Nova conversa e Nova mensagem perguntam de qual número escrever, como no Lines; cada número novo traz seu histórico ao ser vinculado. Importar um JSON de outra caixa vai para o primeiro número. Testado com o provedor falso; falta testar com dois números reais',
+        'Several Gmail accounts and up to three WhatsApp numbers in the same list, each number with its own QR, sync again, unlink and remove. New chat and New message ask which number to write from, like Lines, and the list shows all numbers (each chat with the last digits of its number) or one; each new number brings its own history when it is linked. Importing a JSON from another inbox goes to the first number. Tested with the fake provider; not yet tried with two real numbers',
+        'Varios Gmail y hasta tres números de WhatsApp en la misma lista, cada número con su QR, volver a sincronizar, desvincular y quitar. Chat nuevo y Mensaje nuevo preguntan desde qué número escribir, como en Lines, y la lista muestra todos los números (cada chat con los últimos dígitos del suyo) o uno; cada número nuevo trae su historial al vincularlo. Importar un JSON de otra bandeja va al primer número. Probado con el proveedor falso; falta probarlo con dos números reales',
+        'Vários Gmail e até três números do WhatsApp na mesma lista, cada número com seu QR, sincronizar de novo, desvincular e remover. Nova conversa e Nova mensagem perguntam de qual número escrever, como no Lines, e a lista mostra todos os números (cada conversa com os últimos dígitos do seu) ou um; cada número novo traz seu histórico ao ser vinculado. Importar um JSON de outra caixa vai para o primeiro número. Testado com o provedor falso; falta testar com dois números reais',
       ],
     }),
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {

@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { FOLDER_COLORS, SHORTCUTS, waAccountLabel, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
+import { FOLDER_COLORS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
+import { waNumberLabel } from './wa/util';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
@@ -284,7 +285,7 @@ export function ComposeDialog({
                 <select id="ib-from" className="select" value={wa?.id ?? ''} onChange={(e) => setWaId(e.target.value)} data-testid="inbox-compose-account">
                   {was.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {waAccountLabel(a)}
+                      {waNumberLabel(a)}
                     </option>
                   ))}
                 </select>
