@@ -4,7 +4,7 @@
  * siempre del mismo lado) y las variantes otro hash con sal "variant".
  */
 import { createHash } from 'crypto';
-import { filterRange, type FlagGroup, type FlagVariant, type PropertyFilter } from './types';
+import { filterRange, filterValues, type FlagGroup, type FlagVariant, type PropertyFilter } from './types';
 
 const LONG_SCALE = 0xfffffffffffffff;
 
@@ -36,9 +36,11 @@ export function matchProperty(filter: Pick<PropertyFilter, 'key' | 'op' | 'value
     case 'is_not_set':
       return text === null;
     case 'eq':
-      return text !== null && text.toLowerCase() === want.toLowerCase();
-    case 'neq':
-      return text === null || text.toLowerCase() !== want.toLowerCase();
+    case 'neq': {
+      const values = (Array.isArray(filter.value) ? filterValues(filter.value) : [want]).map((v) => v.toLowerCase());
+      const hit = text !== null && values.includes(text.toLowerCase());
+      return filter.op === 'eq' ? hit : !hit;
+    }
     case 'contains':
       return text !== null && text.toLowerCase().includes(want.toLowerCase());
     case 'not_contains':
