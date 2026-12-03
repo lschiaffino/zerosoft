@@ -17,6 +17,7 @@ import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
 import { listOptionSets, optionHelpersWith } from '@/lib/crm-property-options';
 import DangerDelete from '@/components/crm/DangerDelete';
 import CloneDeal from '@/components/crm/CloneDeal';
+import MergeDeal from '@/components/crm/MergeDeal';
 import { buildDealCloneBody } from '@/lib/crm-deal-clone';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import {
@@ -274,6 +275,16 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
                   label: t('record.more.cloneDeal'),
                   title: t('deals.detail.cloneTitle'),
                   content: <CloneDeal body={cloneBody} name={deal.name} />,
+                },
+              ]
+            : []),
+          ...(user.role !== 'guest'
+            ? [
+                {
+                  key: 'merge',
+                  label: t('record.more.mergeDeal'),
+                  title: t('deals.detail.mergeTitle'),
+                  content: <MergeDeal dealId={deal.id} name={deal.name} />,
                 },
               ]
             : []),

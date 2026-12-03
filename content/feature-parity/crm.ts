@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-11-30',
+  lastReviewed: '2026-12-03',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -135,7 +135,8 @@ const parity: ProductParity = {
       id: 'merge-deals',
       area: 'objects',
       label: { en: 'Merge two deals', es: 'Fusionar dos deals', pt: 'Mesclar dois negócios' },
-      status: 'missing',
+      detail: { en: 'More › Merge deal on a deal: pick the other one; contacts, companies, activities, line items, quotes, files and tags move over, empty properties are filled, and the other goes to the recycle bin (restorable). Merging only works inside what you can see', es: 'Más › Fusionar deal en un deal: elegís el otro; contactos, empresas, actividades, líneas, cotizaciones, archivos y tags pasan al que queda, las propiedades vacías se completan y el otro va a la papelera (restaurable). Solo se puede fusionar lo que ves', pt: 'Mais › Mesclar negócio em um negócio: você escolhe o outro; contatos, empresas, atividades, itens, cotações, arquivos e tags passam para o que fica, as propriedades vazias são preenchidas e o outro vai para a lixeira (restaurável). Só dá para mesclar o que você vê' },
+      status: 'have',
       competitorHas: true,
     },
     {
