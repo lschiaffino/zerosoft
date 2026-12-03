@@ -80,7 +80,7 @@ for (const width of [1280, 390]) {
       // Uno: solo sus chats, sin la marca (ya se sabe de qué número son).
       const filter = page.getByTestId('inbox-number-filter');
       await filter.click();
-      await page.getByRole('option', { name: new RegExp(tails[1]) }).click();
+      await page.getByRole('listbox').getByRole('option', { name: new RegExp(tails[1]) }).click();
       await expect(rowOf(names[0])).toHaveCount(0);
       await expect(rowOf(names[1])).toBeVisible();
       await expect(page.getByTestId('inbox-row-number')).toHaveCount(0);
@@ -103,8 +103,8 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('listbox')).toBeHidden();
       await expect(rowOf(names[0])).toHaveCount(0);
       await filter.click();
-      // La primera opción es "Todos".
-      await page.getByRole('option').first().click();
+      // La primera opción del menú es "Todos" (a 390 también está el <select> de vistas: se busca dentro del menú).
+      await page.getByRole('listbox').getByRole('option').first().click();
       await expect(rowOf(names[0])).toBeVisible();
       await expect(rowOf(names[1])).toBeVisible();
       expect(errors, errors.join('\n')).toEqual([]);
