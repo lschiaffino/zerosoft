@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Close, Search } from './icons';
 import { listTime } from './format';
 import SearchClear from '@/components/app/SearchClear';
+import { waShortcutOf } from './wa-shortcuts';
 
 /**
  * Buscar mensajes en el chat abierto (Lines e Inbox), como la lupa de la
@@ -44,7 +45,9 @@ export function useChatSearchShortcut(onOpen: () => void) {
   cb.current = onOpen;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== 'f') return;
+      // ⌘⇧F (Ctrl+Shift+F) o el de WhatsApp Web, Ctrl+Alt+Shift+F.
+      const own = (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f';
+      if (!own && waShortcutOf(e) !== 'searchChat') return;
       e.preventDefault();
       cb.current();
     };

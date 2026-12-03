@@ -172,7 +172,11 @@ const parity: ProductParity = {
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
       weight: 2,
-      detail: ['J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list', 'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista', 'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista'],
+      detail: [
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N and Ctrl+Alt+Tab), also while typing',
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N y Ctrl+Alt+Tab), también mientras escribís',
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita',
+      ],
     }),
     row('command', 'navigation', ['Command palette', 'Paleta de comandos', 'Paleta de comandos'], 'have', {
       detail: [

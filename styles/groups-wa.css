@@ -2178,3 +2178,19 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-undo-send-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .wa-undo-send-actions { display: flex; flex: none; gap: 6px; }
 @media (max-width: 640px) { .wa-undo-send-actions > .btn { min-height: 40px; } }
+
+/* Atajos de WhatsApp Web (components/groups/wa/wa-shortcuts.tsx): Lines sin chat elegido y la ayuda de Inbox. */
+.wa-shortcuts { display: grid; gap: 8px; margin: 0; }
+.wa-shortcuts-title { margin: 8px 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); }
+.wa-shortcuts-list { display: grid; gap: 8px; margin: 0; }
+.wa-shortcuts-list > div { display: grid; grid-template-columns: 156px minmax(0, 1fr); align-items: center; gap: 12px; }
+.wa-shortcuts-list dt { display: flex; flex-wrap: wrap; gap: 4px; }
+.wa-shortcuts-list dd { margin: 0; font-size: 0.875rem; color: var(--ink-2); }
+.wa-shortcuts-mac { margin: 0; font-size: 0.75rem; color: var(--ink-2); }
+/* En la ayuda de Inbox, en columnas como el resto de los atajos. */
+.ib-dialog .wa-shortcuts { margin-bottom: 8px; }
+.ib-dialog .wa-shortcuts-list { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px 20px; }
+.ib-dialog .wa-shortcuts-list dd { color: inherit; }
+@media (max-width: 480px) {
+  .wa-shortcuts-list > div { grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
+}

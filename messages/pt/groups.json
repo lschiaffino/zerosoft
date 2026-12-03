@@ -1802,6 +1802,19 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "shortcuts": {
+      "title": "Os mesmos do WhatsApp Web",
+      "nextChat": "Próxima conversa",
+      "prevChat": "Conversa anterior",
+      "search": "Pesquisar conversas",
+      "searchChat": "Pesquisar na conversa",
+      "newChat": "Nova conversa",
+      "unread": "Marcar como lida ou não lida",
+      "pin": "Fixar ou desafixar",
+      "archive": "Arquivar ou desarquivar",
+      "mute": "Silenciar ou reativar o som",
+      "mac": "No Mac, Ctrl+Option ou Cmd+Ctrl."
+    },
     "readMore": "Ler mais",
     "clearSearch": "Limpar pesquisa",
     "leftGroupBar": "Você não pode enviar mensagens para este grupo porque não é mais membro.",
