@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
@@ -221,7 +222,7 @@ export default async function LeadPage(props: {
   if (tab === 'properties') {
     const access = await fieldAccessFor(sessionFieldViewer(user), 'leads');
     const custom = parseCustom(redactCustomJson(lead.custom, access.hidden));
-    const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners });
+    const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
     const fields: PropField[] = [
       { key: 'name', label: t('leads.form.name'), type: 'text', value: lead.name },
       {
