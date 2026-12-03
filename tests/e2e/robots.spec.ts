@@ -19,6 +19,27 @@ test('robots: la lista carga con su cabecera y las plantillas', async ({ page })
   await expect(page.getByRole('heading', { name: 'Plantillas' })).toBeVisible();
 });
 
+test('robots: el primario es una placa de tinta, no gris como uno deshabilitado (claro y oscuro)', async ({ page }) => {
+  const id = await createRobot(page);
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`/es/app/robots/${id}`, { waitUntil: 'networkidle' });
+    const primary = page.locator('.ui-page-header .btn-primary:not(:disabled)').first();
+    await expect(primary).toBeVisible();
+    const { bg, ink } = await primary.evaluate((el) => {
+      // --ink resuelto a rgb() con un elemento de prueba, para comparar con el fondo del botón.
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--ink)';
+      el.parentElement!.appendChild(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      return { bg: getComputedStyle(el).backgroundColor, ink };
+    });
+    // Antes tomaba el gris de Robots (#6b7280) y se confundía con "Guardar cambios" deshabilitado.
+    expect(bg, scheme).toBe(ink);
+  }
+});
+
 test('robots: pestañas con flechas y ?tab= en la URL', async ({ page }) => {
   const id = await createRobot(page);
   await page.goto(`/es/app/robots/${id}`, { waitUntil: 'networkidle' });
