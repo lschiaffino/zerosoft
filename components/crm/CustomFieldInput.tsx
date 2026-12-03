@@ -44,7 +44,9 @@ export default function CustomFieldInput({ field, idPrefix }: { field: CustomFie
         {field.label}
         {field.type === 'currency' && <span className="muted"> ({fieldCurrency(field)})</span>}
       </label>
-      {choices ? (
+      {field.type === 'textarea' ? (
+        <textarea id={id} name={name} className="input" rows={3} maxLength={5000} />
+      ) : choices ? (
         <select id={id} name={name} className="select" defaultValue="">
           <option value="">—</option>
           {choices.map((opt) => (
@@ -63,7 +65,9 @@ export default function CustomFieldInput({ field, idPrefix }: { field: CustomFie
               ? 'number'
               : field.type === 'date'
                 ? 'date'
-                : field.type === 'url'
+                : field.type === 'datetime'
+                  ? 'datetime-local'
+                  : field.type === 'url'
                   ? 'url'
                   : field.type === 'phone'
                     ? 'tel'

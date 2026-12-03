@@ -763,6 +763,7 @@ function customRaw(ctx: WriteCtx, entity: SrcField['entity'], raw: Record<string
         .filter(Boolean)
         .join(',');
     } else if (f.type === 'date' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString().slice(0, 10);
+    else if (f.type === 'datetime' && /^\d{11,}$/.test(v)) v = new Date(Number(v)).toISOString();
     else if (f.type === 'user') continue;
     out[f.name] = v;
   }
