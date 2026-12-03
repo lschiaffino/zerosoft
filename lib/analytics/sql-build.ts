@@ -3,7 +3,7 @@
  * propiedades, cohortes y joins. Todo valor va como parámetro; las claves de
  * propiedades van dentro del path JSON como parámetro también (`$."clave"`).
  */
-import type { ActionStep, CohortDefinition, PropertyFilter } from './types';
+import { filterRange, type ActionStep, type CohortDefinition, type PropertyFilter } from './types';
 
 export type Arg = string | number | null;
 export interface Frag {
@@ -61,6 +61,8 @@ function propRaw(key: string, type: 'event' | 'person', eventAlias = 'e', person
   return { sql: `json_extract(${col}, ?)`, args: [jsonPath(key)] };
 }
 
+const NUMERIC_SQL_OPS = { gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
+
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 /** Un filtro → condición SQL. Igualdades sin distinguir mayúsculas (como matchProperty). */
@@ -92,12 +94,27 @@ export function filterSql(f: Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type
       const t = propText(f.key, type, eventAlias, personAlias);
       return { sql: `(${t.sql} IS NULL OR ${t.sql} NOT LIKE ? ESCAPE '\\')`, args: [...t.args, ...t.args, `%${likeEscape(value)}%`] };
     }
+    case 'starts_with':
+    case 'ends_with': {
+      const t = propText(f.key, type, eventAlias, personAlias);
+      const pattern = f.op === 'starts_with' ? `${likeEscape(value)}%` : `%${likeEscape(value)}`;
+      return { sql: `${t.sql} LIKE ? ESCAPE '\\'`, args: [...t.args, pattern] };
+    }
     case 'gt':
-    case 'lt': {
+    case 'gte':
+    case 'lt':
+    case 'lte': {
       const r = propRaw(f.key, type, eventAlias, personAlias);
       const n = Number(f.value);
-      if (!Number.isFinite(n)) return { sql: '0', args: [] };
-      return { sql: `(${r.sql} IS NOT NULL AND CAST(${r.sql} AS REAL) ${f.op === 'gt' ? '>' : '<'} ?)`, args: [...r.args, ...r.args, n] };
+      if (f.value === null || f.value === undefined || f.value === '' || Array.isArray(f.value) || !Number.isFinite(n)) return { sql: '0', args: [] };
+      return { sql: `(${r.sql} IS NOT NULL AND CAST(${r.sql} AS REAL) ${NUMERIC_SQL_OPS[f.op]} ?)`, args: [...r.args, ...r.args, n] };
+    }
+    case 'between':
+    case 'not_between': {
+      const range = filterRange(f.value);
+      if (!range) return { sql: '0', args: [] };
+      const r = propRaw(f.key, type, eventAlias, personAlias);
+      return { sql: `(${r.sql} IS NOT NULL AND CAST(${r.sql} AS REAL) ${f.op === 'between' ? 'BETWEEN' : 'NOT BETWEEN'} ? AND ?)`, args: [...r.args, ...r.args, range[0], range[1]] };
     }
     default:
       return { sql: '1', args: [] };

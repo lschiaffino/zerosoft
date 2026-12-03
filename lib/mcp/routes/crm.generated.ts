@@ -65,6 +65,7 @@ import * as r_crm_deals_id_line_items_itemId_1b3484 from "@/lib/routes/crm/deals
 import * as r_crm_deals_id_move_344371 from "@/lib/routes/crm/deals/[id]/move/route";
 import * as r_crm_deals_id_splits_f31bf7 from "@/lib/routes/crm/deals/[id]/splits/route";
 import * as r_crm_deals_bulk_52eb28 from "@/app/api/crm/deals/bulk/route";
+import * as r_crm_deals_merge_bb72cb from "@/app/api/crm/deals/merge/route";
 import * as r_crm_documents_fdecd6 from "@/app/api/crm/documents/route";
 import * as r_crm_documents_id_444a97 from "@/lib/routes/crm/documents/[id]/route";
 import * as r_crm_documents_id_file_183bb4 from "@/lib/routes/crm/documents/[id]/file/route";
@@ -256,6 +257,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/deals/[id]/move": r_crm_deals_id_move_344371,
   "/api/crm/deals/[id]/splits": r_crm_deals_id_splits_f31bf7,
   "/api/crm/deals/bulk": r_crm_deals_bulk_52eb28,
+  "/api/crm/deals/merge": r_crm_deals_merge_bb72cb,
   "/api/crm/documents": r_crm_documents_fdecd6,
   "/api/crm/documents/[id]": r_crm_documents_id_444a97,
   "/api/crm/documents/[id]/file": r_crm_documents_id_file_183bb4,
