@@ -418,6 +418,17 @@
     "moveFilter": "Filter folders"
   },
   "settings": {
+    "push": {
+      "title": "Notifications",
+      "label": "Notify me of new WhatsApp messages",
+      "help": "On this browser and the others where you turned notifications on, with the chat name and the message. Muted chats do not notify. Tapping a notification opens the chat.",
+      "serverOff": "This server has no push notifications set up.",
+      "denied": "The browser blocked notifications. Allow them for this site and try again.",
+      "unsupported": "This browser cannot receive notifications. On iPhone, add zerosoft to the home screen first.",
+      "failed": "Could not save. Try again.",
+      "onNote": "Notifications are on.",
+      "offNote": "Notifications are off."
+    },
     "hubspot": {
       "intro": "Your workspace HubSpot. Link or create contacts from each 1:1 chat.",
       "notConnected": "Your workspace has no HubSpot connected. An admin connects it in the Lines settings.",

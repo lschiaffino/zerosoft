@@ -206,7 +206,11 @@ const parity: ProductParity = {
 
     // Plataforma
     row('mobile', 'platform', ['Mobile apps', 'Apps móviles', 'Apps móveis'], 'partial', {
-      detail: ['The web app works at phone width, one panel at a time. No native app', 'La web funciona en el teléfono, un panel por vez. Sin app nativa', 'A web funciona no celular, um painel por vez. Sem app nativo'],
+      detail: [
+        'The web app works at phone width, one panel at a time, and installs as the zerosoft app (PWA) with notifications for new WhatsApp messages (Settings › Notifications; muted chats do not notify). Tested with a simulated push service. No native app',
+        'La web funciona en el teléfono, un panel por vez, y se instala como la app de zerosoft (PWA) con avisos de los mensajes nuevos de WhatsApp (Ajustes › Avisos; los chats silenciados no avisan). Probado con un servicio de push simulado. Sin app nativa',
+        'A web funciona no celular, um painel por vez, e se instala como o app do zerosoft (PWA) com notificações das mensagens novas do WhatsApp (Ajustes › Notificações; conversas silenciadas não avisam). Testado com um serviço de push simulado. Sem app nativo',
+      ],
     }),
     row('insights', 'platform', ['Inbox analytics', 'Analítica del Inbox', 'Análise do Inbox'], 'have', {
       detail: [
