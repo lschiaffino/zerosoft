@@ -3488,6 +3488,38 @@
     "kind": "idea"
   },
   {
+    "title": "Cal: Require an email verification code before a booking is confirmed",
+    "description": "Calendly can require email verification on an event type: the invitee gets a code and the booking is only confirmed after entering it (https://calendly.com/help/how-to-require-email-verification-for-event-types.html). Today any public booking on components/calendar/PublicBookingPage.tsx is accepted with an unchecked email, so a typo or a fake address reaches the host and the confirmation email goes nowhere. This matters most for small teams that pay for the host's time on every no-show. First scope: an optional per event type toggle that emails a 6 digit code, holds the slot for a few minutes and confirms the booking only after the code is entered.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Block an invitee email or domain from booking",
+    "description": "Calendly lets hosts block a person from scheduling and manage the blocked list from account settings (https://calendly.com/help/how-to-block-someone-from-booking-with-you). We have no blocklist: lib/calendar.ts accepts any invitee email on a public page, so a repeat spammer or a cancelled client can keep booking. A small team has no admin to chase this. First scope: a workspace blocklist of emails and domains in Calendar settings, checked on booking, with a neutral error on the public page and a Block action on a booking row.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Add host priority to round-robin event types",
+    "description": "Calendly round robin lets you set a priority star per host, and the highest priority available host gets the meeting before the others (https://calendly.com/help/round-robin-distribution-overview). Our pool in lib/calendar.ts (roundRobinOrder) is ordered only by who has gone longest without a meeting, so a founder who should take most calls and an intern who covers overflow are treated the same. First scope: a priority of high, normal or low per host on the event type, used as the first sort key before the fairness order, and shown in the host list of the editor.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Add an internal note to event types",
+    "description": "Calendly event types have a note visible only to the team, used to say who the event is for and when to use it (https://calendly.com/help/how-to-organize-and-manage-your-event-types). In components/calendar/EventTypeEditor.tsx the only text field is the description shown to invitees, so teams put reminders there by mistake or keep them in another tool. First scope: an optional private note on the event type, edited in the editor, shown on the event type card, never returned by the public booking API.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Let invitees add the booking to Google, Outlook or Apple Calendar from the confirmation page",
+    "description": "Calendly's confirmation page offers add to calendar buttons for Google, Outlook and iCal after booking (https://calendly.com/help/calendly-scheduling-notifications). We attach an .ics in emails (lib/calendar-notify.ts), but the confirmation view in components/calendar/PublicBookingPage.tsx has no direct buttons, so an invitee who books from a phone has to open the email first. First scope: three links on the confirmation screen built from the booking data (Google and Outlook URL templates, plus the .ics download), with no new permissions.",
+    "product": "cal",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-30-1220-cal-add-to-calendar"
+  },
+  {
     "title": "CRM: Merge two deals from the record menu",
     "description": "HubSpot merges deals from the record Actions menu, moving associations and activity to the primary deal (see https://knowledge.hubspot.com/records/merge-records). The CRM only merged contacts and companies (lib/crm-company-merge.ts, app/api/crm/contacts/merge), so a duplicate deal created by a form and by a rep had to be deleted by hand, losing its notes and quotes. First scope: More > Merge deal on the deal page, moving contacts, companies, activities, line items, quotes, files and tags, filling empty properties and sending the other deal to the recycle bin.",
     "product": "crm",
