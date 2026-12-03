@@ -27,7 +27,7 @@
     "@vercel/sandbox": "^3.7.0",
     "@xyflow/react": "^12.12.0",
     "ai": "^7.0.138",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "geoip-lite": "^2.0.3",
     "gray-matter": "^4.0.3",
     "katex": "^0.18.11",
