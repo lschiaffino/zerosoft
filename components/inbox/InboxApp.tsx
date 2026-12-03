@@ -1419,7 +1419,7 @@ export default function InboxApp(props: {
                 </button>
               </span>
             )}
-            <button type="button" className="btn btn-ghost btn-sm ib-compose-btn" onClick={startNew} title="C">
+            <button type="button" className="btn btn-ghost btn-sm ib-compose-btn" onClick={startNew} title="C" data-testid="ib-compose">
               {t('actions.compose')}
             </button>
           </div>

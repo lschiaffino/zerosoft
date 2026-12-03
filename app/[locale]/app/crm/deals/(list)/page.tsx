@@ -428,7 +428,7 @@ export default async function DealsPage(props: DealsPageProps) {
 
     const rowTags = await tagsForRecords(user.id, 'deal', rows.map((r) => r.id));
     const dayMs = 86_400_000;
-    const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+    const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
     const tableRows: DealRow[] = rows.map((d) => {
       const start = parseDbUtc(d.created_at).getTime();
       const stop = d.closed_at
@@ -637,6 +637,7 @@ export default async function DealsPage(props: DealsPageProps) {
             pipelineId={pipeline.id}
             stages={boardStages}
             locale={locale}
+            timeZone={await getUserTimeZone()}
             baseCurrency={currencyCtx.base}
             priorities={priorities}
             sources={sources}

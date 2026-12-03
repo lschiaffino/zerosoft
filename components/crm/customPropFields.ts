@@ -9,6 +9,8 @@ interface CustomFieldLabels {
   locale?: string;
   /** Personas del workspace (tipo user). */
   owners?: Array<{ value: string; label: string }>;
+  /** Zona de quien mira para las fechas con hora (en el servidor; en el cliente, la del navegador). */
+  timeZone?: string;
 }
 
 /**
@@ -36,6 +38,7 @@ function customPropFieldsAll(
     yes: labels.yes,
     no: labels.no,
     users: new Map(owners.map((o) => [o.value, o.label])),
+    timeZone: labels.timeZone,
   };
   return defs.map((def) => {
     const raw = custom[def.name];
@@ -88,6 +91,13 @@ function customPropFieldsAll(
     }
     if (def.type === 'date') {
       return { ...base, type: 'date', value: raw == null ? '' : String(raw) };
+    }
+    if (def.type === 'datetime') {
+      // El instante en UTC; se edita en la hora local del navegador y se muestra en la zona de quien mira.
+      return { ...base, type: 'datetime', nullOption: true, value: raw == null ? '' : String(raw), display: formatCustomFieldValue(def, raw, ctx) || undefined };
+    }
+    if (def.type === 'textarea') {
+      return { ...base, type: 'textarea', value: raw == null ? '' : String(raw) };
     }
     return {
       ...base,

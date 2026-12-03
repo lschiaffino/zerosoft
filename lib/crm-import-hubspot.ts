@@ -177,7 +177,10 @@ interface HsAssocBatch {
 /** Tipo de propiedad de HubSpot → tipo de custom field nuestro. */
 export function hubspotFieldType(p: Pick<HsProperty, 'type' | 'fieldType' | 'showCurrencySymbol'>): CrmCustomFieldType {
   if (p.type === 'number') return p.showCurrencySymbol ? 'currency' : 'number';
-  if (p.type === 'date' || p.type === 'datetime') return 'date';
+  if (p.type === 'date') return 'date';
+  // Fecha con hora y texto de varias líneas: sus tipos propios (C8; antes iban como fecha y texto).
+  if (p.type === 'datetime') return 'datetime';
+  if (p.fieldType === 'textarea') return 'textarea';
   if (p.type === 'bool' || p.fieldType === 'booleancheckbox') return 'boolean';
   if (p.type === 'enumeration') return p.fieldType === 'checkbox' ? 'multiselect' : 'select';
   if (p.type === 'phone_number' || p.fieldType === 'phonenumber') return 'phone';
