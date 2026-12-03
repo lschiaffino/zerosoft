@@ -78,7 +78,7 @@ export interface CustomCell {
 export function customCells(
   defs: CrmCustomFieldRow[],
   custom: Record<string, unknown>,
-  ctx: { locale: string; yes: string; no: string; users: ReadonlyMap<string, string> },
+  ctx: { locale: string; yes: string; no: string; users: ReadonlyMap<string, string>; timeZone?: string },
 ): Record<string, CustomCell> {
   const out: Record<string, CustomCell> = {};
   for (const cf of defs) {

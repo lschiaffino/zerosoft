@@ -19,8 +19,13 @@ export async function GET(_req: NextRequest, props: Props) {
   if (!row) return notFound();
   const dashboard = (await listDashboards(ctx.scope, ctx.actorId)).find((d) => d.id === id)!;
   const widgets = await listWidgets(id);
+  // Los widgets no dibujan el scatter: sin los puntos por issue, la respuesta queda chica.
   const results = await Promise.all(
-    widgets.map((w) => runInsight(ctx.scope, { ...w.query, filters: mergeFilters(dashboard.filters, w.query.filters) }).catch(() => null)),
+    widgets.map((w) =>
+      runInsight(ctx.scope, { ...w.query, filters: mergeFilters(dashboard.filters, w.query.filters) })
+        .then((r) => ({ ...r, points: undefined }))
+        .catch(() => null),
+    ),
   );
   return NextResponse.json({
     dashboard,

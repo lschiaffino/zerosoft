@@ -322,3 +322,85 @@ test('leads: vista previa desde la tabla y el board, y tarjetas del board de lea
     await ctx.close();
   }
 });
+
+test('leads: la vista previa respeta la personalización y los permisos de campo, edita en línea y descalifica', async ({ browser }) => {
+  const ownerEmail = `p4-lp-owner-${uid()}@crm-p4-e2e.test`;
+  const memberEmail = `p4-lp-member-${uid()}@crm-p4-e2e.test`;
+  const owner = await personContext(browser, ownerEmail);
+  const ctxs: BrowserContext[] = [owner];
+  try {
+    await ok(owner.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'P4 lead preview', locale: 'en', apps: ['crm'] } }));
+    await owner.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    // Una propiedad de lead de solo lectura para members y otra oculta.
+    const ro = `ro_${uid()}`;
+    const hid = `hid_${uid()}`;
+    const roField = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity: 'leads', name: ro, label: 'Budget note', type: 'text' } }));
+    await ok(owner.request.put(`/api/crm/field-permissions/${roField.id}`, { data: { rules: [{ subject: 'role:member', access: 'read' }] } }));
+    const hidField = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity: 'leads', name: hid, label: 'Lead secret', type: 'text' } }));
+    await ok(owner.request.put(`/api/crm/field-permissions/${hidField.id}`, { data: { rules: [{ subject: 'role:member', access: 'hidden' }] } }));
+    // La vista previa del lead: Origen y las dos propiedades, sin Propietario ni actividad reciente.
+    await ok(
+      owner.request.put('/api/crm/layouts', {
+        data: { kind: 'preview', entity: 'leads', properties: ['name', 'stageId', 'source', `custom.${ro}`, `custom.${hid}`], sections: ['contacts', 'companies', 'deals'] },
+      }),
+    );
+    await ok(owner.request.post('/api/teams/invites', { data: { emails: [memberEmail], role: 'member' } }));
+    const token = String((await sql("SELECT token FROM team_invites WHERE email = ? AND status = 'pending'", [memberEmail]))[0]?.token);
+    const member = await personContext(browser, memberEmail);
+    ctxs.push(member);
+    await ok(member.request.post('/api/teams/accept', { data: { token } }));
+    await sql("UPDATE users SET onboarded_at = datetime('now') WHERE email = ?", [memberEmail]);
+    await member.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const memberId = String((await sql('SELECT id FROM users WHERE email = ?', [memberEmail]))[0]?.id);
+
+    const tag = uid();
+    const name = `LeadQ ${tag}`;
+    await ok(owner.request.post('/api/crm/leads', { data: { name, ownerId: memberId, source: 'referral', custom: { [ro]: 'Under 5k', [hid]: 'l-secret' } } }));
+
+    // Owner: lo configurado a la vista, edita el origen en línea y "Personalizar" lleva a Ajustes de leads.
+    const page = await owner.newPage();
+    await page.goto(`/en/app/crm/leads?q=LeadQ%20${tag}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('leads-table').getByTestId('record-name').first().click();
+    const preview = page.getByTestId('record-preview');
+    await expect(preview.getByRole('heading', { name })).toBeVisible();
+    await expect(preview.locator(`[data-prop="custom.${hid}"]`)).toContainText('l-secret');
+    await expect(preview.locator('[data-prop="ownerId"]')).toHaveCount(0);
+    await expect(preview.locator('[data-preview-section="activity"]')).toHaveCount(0);
+    await expect(preview.getByTestId('preview-customize')).toHaveAttribute('href', /tab=data&object=leads/);
+    await preview.locator('[data-prop="source"] .prop-btn').click();
+    await preview.locator('[data-prop="source"] select').selectOption('event');
+    await expect.poll(async () => String((await sql('SELECT source FROM crm_leads WHERE name = ?', [name]))[0]?.source)).toBe('event');
+
+    // Descalificar desde la vista previa, con motivo, y reabrir.
+    const actions = preview.getByTestId('preview-lead-actions');
+    await actions.getByTestId('lead-disqualify').click();
+    const reason = actions.getByRole('dialog').locator('input');
+    await reason.fill('No budget');
+    await reason.press('Enter');
+    await expect(actions.getByTestId('lead-reopen')).toBeVisible();
+    await expect(actions.getByTestId('lead-convert')).toHaveCount(0);
+    expect(String((await sql('SELECT disqualify_reason FROM crm_leads WHERE name = ?', [name]))[0]?.disqualify_reason)).toBe('No budget');
+    // La tabla de atrás se actualiza sin recargar: la etapa del lead pasa a descalificada y vuelve.
+    const row = page.getByTestId('leads-table').getByRole('row').filter({ has: page.getByTestId('record-name') });
+    await expect(row.locator('.lead-kind-disqualified')).toHaveCount(1);
+    await actions.getByTestId('lead-reopen').click();
+    await expect(actions.getByTestId('lead-disqualify')).toBeVisible();
+    await expect(actions.getByTestId('lead-convert')).toBeVisible();
+    await expect(row.locator('.lead-kind-disqualified')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+
+    // Member: la de solo lectura no se edita, la oculta no aparece, sin "Personalizar".
+    const mpage = await member.newPage();
+    await mpage.goto(`/en/app/crm/leads?q=LeadQ%20${tag}`, { waitUntil: 'networkidle' });
+    await mpage.getByTestId('leads-table').getByTestId('record-name').first().click();
+    const mpreview = mpage.getByTestId('record-preview');
+    await expect(mpreview.getByRole('heading', { name })).toBeVisible();
+    await expect(mpreview.locator(`[data-prop="custom.${ro}"]`).getByTestId('prop-readonly')).toContainText('Under 5k');
+    await expect(mpreview.locator(`[data-prop="custom.${hid}"]`)).toHaveCount(0);
+    await expect(mpreview).not.toContainText('l-secret');
+    await expect(mpreview.getByTestId('preview-customize')).toHaveCount(0);
+  } finally {
+    for (const c of ctxs) await c.close();
+  }
+});

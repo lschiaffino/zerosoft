@@ -82,6 +82,24 @@ export function fieldCurrency(def: Pick<CustomFieldDefLike, 'options'>): string 
   return /^[A-Z]{3}$/.test(cur) ? cur : 'USD';
 }
 
+/** Largo máximo de un texto de varias líneas. */
+export const MAX_TEXTAREA = 5000;
+
+/**
+ * Fecha con hora → el instante en ISO UTC ("2026-11-29T15:30:00.000Z"). Acepta
+ * ISO con zona, "YYYY-MM-DD HH:MM[:SS]" sin zona (se toma como UTC, como llega
+ * de un CSV) y "YYYY-MM-DD" (medianoche UTC). null si no es una fecha.
+ */
+export function customDateTime(raw: string): string | null {
+  let v = raw.trim();
+  if (!v) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) v = `${v}T00:00:00Z`;
+  else if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(v)) v = `${v.replace(' ', 'T')}Z`;
+  else if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 /** Tipo con el que el filtro avanzado compara el campo (lib/crm.ts buildRuleCondition). */
 export type CustomFilterType = 'text' | 'number' | 'select' | 'date' | 'boolean' | 'multiselect';
 
@@ -91,6 +109,8 @@ export function filterTypeFor(type: CrmCustomFieldType): CustomFilterType {
     case 'currency':
       return 'number';
     case 'date':
+    case 'datetime':
+      // Una fecha con hora se filtra por su día (UTC): lib/crm-filters.ts compara los 10 primeros caracteres.
       return 'date';
     case 'select':
     case 'user':
@@ -151,6 +171,11 @@ export function coerceCustomFieldValue(
       return undefined;
     case 'date':
       return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
+    case 'datetime':
+      return typeof value === 'string' ? (customDateTime(value) ?? undefined) : undefined;
+    case 'textarea':
+      // Varias líneas: los saltos quedan (\r\n → \n), hasta 5000 caracteres.
+      return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, MAX_TEXTAREA) : undefined;
     case 'select':
       return typeof value === 'string' && fieldOptions(def).includes(value) ? value : undefined;
     case 'multiselect': {
@@ -185,10 +210,20 @@ export function coerceCustomFieldValue(
 export function formatCustomFieldValue(
   def: Pick<CustomFieldDefLike, 'type' | 'options'>,
   raw: unknown,
-  ctx: { locale: string; yes: string; no: string; users?: ReadonlyMap<string, string> },
+  ctx: { locale: string; yes: string; no: string; users?: ReadonlyMap<string, string>; timeZone?: string },
 ): string {
   if (raw === null || raw === undefined || raw === '') return '';
   switch (def.type) {
+    case 'datetime': {
+      // En la zona de quien mira (o la del servidor si no se sabe).
+      const d = new Date(String(raw));
+      if (Number.isNaN(d.getTime())) return String(raw);
+      try {
+        return new Intl.DateTimeFormat(ctx.locale, { dateStyle: 'medium', timeStyle: 'short', ...(ctx.timeZone ? { timeZone: ctx.timeZone } : {}) }).format(d);
+      } catch {
+        return new Intl.DateTimeFormat(ctx.locale, { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+      }
+    }
     case 'boolean':
       return raw === true || raw === 'true' ? ctx.yes : raw === false || raw === 'false' ? ctx.no : '';
     case 'currency': {
