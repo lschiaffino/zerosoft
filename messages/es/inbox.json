@@ -55,6 +55,10 @@
     "attachmentRemove": "Sacar {name}"
   },
   "message": {
+    "htmlTitle": "Correo de {from}",
+    "loadImages": "Cargar imágenes",
+    "showText": "Ver como texto",
+    "showFormatted": "Ver con formato",
     "media": { "image": "Foto", "video": "Video", "audio": "Nota de voz", "document": "Documento", "sticker": "Sticker" },
     "me": "Yo",
     "hideQuote": "Ocultar texto citado",
