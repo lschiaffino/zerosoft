@@ -55,6 +55,7 @@ import AgentsRow, { type AgentsRowProps } from '@/components/fleet/AgentsRow';
 import { useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import { useConversationZoom } from '@/components/groups/wa/useConversationZoom';
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
+import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -912,6 +913,13 @@ export default function InboxApp(props: {
         case 'unread':
           void runAction(ids, { action: th && th.unread > 0 ? 'read' : 'unread' });
           break;
+        // Ctrl+Alt+Shift+E y Ctrl+Alt+Shift+M de WhatsApp Web: archivar o desarchivar, silenciar 8 horas o quitar.
+        case 'toggleArchive':
+          void runAction(ids, { action: th && (th.archived || th.done) ? 'unarchive' : 'archive' });
+          break;
+        case 'toggleMute':
+          void runAction(ids, { action: 'mute', until: th?.mutedUntil ? null : new Date(Date.now() + 8 * 3600_000).toISOString() });
+          break;
         case 'pin':
           void runAction(ids, { action: th?.pinned ? 'unpin' : 'pin' });
           break;
@@ -1183,6 +1191,33 @@ export default function InboxApp(props: {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [modalOpen, threads, current, openId, selected, q, act, closeConvo, go, toast, t, infoOpen, startNew, view]);
+
+  // Los atajos de WhatsApp Web (Ctrl+Alt+…), también con el foco en el campo del mensaje, como en WhatsApp.
+  const stepChat = (delta: number) => {
+    if (!threads.length) return;
+    const at = openId ? threads.findIndex((x) => x.id === openId) : -1;
+    const n = Math.min(Math.max((at < 0 ? cursor : at) + delta, 0), threads.length - 1);
+    setCursor(n);
+    setOpenId(threads[n].id);
+  };
+  const chatKeys = !modalOpen && view !== 'removed';
+  useWaShortcuts(
+    {
+      search: () => searchRef.current?.focus(),
+      newChat: () => startNew(),
+      ...(chatKeys
+        ? {
+            nextChat: () => stepChat(1),
+            prevChat: () => stepChat(-1),
+            unread: () => act('unread'),
+            pin: () => act('pin'),
+            archive: () => act('toggleArchive'),
+            mute: () => act('toggleMute'),
+          }
+        : {}),
+    },
+    !modalOpen,
+  );
 
   const accounts = state.accounts;
   const noAccounts = accounts.length === 0;

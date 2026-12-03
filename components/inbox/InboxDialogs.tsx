@@ -14,6 +14,7 @@ import { INBOX_TRANSLATE_LANGS, inboxCompose } from './ai-compose';
 import { canMoveFolder, depthOf, flattenTree, MAX_FOLDER_DEPTH } from '@/lib/inbox/folder-tree';
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import FolderPickerDialog from '@/components/ui/FolderPickerDialog';
+import WaShortcutList from '@/components/groups/wa/WaShortcutList';
 
 /** Modal (<dialog>): Esc y el telón cierran, el foco queda adentro. */
 export function Modal({ open, title, onClose, children, wide = false }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -380,6 +381,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             </div>
           ))}
         </dl>
+        <WaShortcutList />
         <p className="ib-help">{t('dictation')}</p>
       </div>
       <div className="ui-modal-foot">

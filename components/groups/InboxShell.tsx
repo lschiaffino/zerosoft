@@ -61,6 +61,7 @@ import { dragIds, rowSwipeLayout, swipeActionKey, type RowSwipeKey } from '@/lib
 import { flattenTree } from '@/lib/inbox/folder-tree';
 import { useCollapsedBranch, useShellBranch } from '@/components/app/useShellBranch';
 import PanelSplitters from './PanelSplitters';
+import { useWaShortcuts } from './wa/wa-shortcuts';
 import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
@@ -785,6 +786,13 @@ export default function InboxShell({
   useKeyShortcut('/', () => searchRef.current?.focus());
   useKeyShortcut('j', () => go(1));
   useKeyShortcut('k', () => go(-1));
+  // Los de WhatsApp Web sobre la lista (el chat abierto maneja leído, fijar, archivar y silenciar).
+  useWaShortcuts({
+    search: () => searchRef.current?.focus(),
+    newChat: () => setNewChat(true),
+    nextChat: () => go(1),
+    prevChat: () => go(-1),
+  });
   useKeyShortcut('x', () => {
     if (current) toggleSelect(current);
   });

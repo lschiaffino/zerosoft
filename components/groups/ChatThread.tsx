@@ -134,6 +134,7 @@ import {
 } from './wa/icons';
 import TouchMessageMenu from './wa/TouchMessageMenu';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
+import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import SelectionBar from './wa/SelectionBar';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
@@ -1690,6 +1691,13 @@ export default function ChatThread(props: ThreadProps) {
   useKeyShortcut('u', () => void toggleUnread());
   useKeyShortcut('p', () => void patchChat({ pinned: !chat.pinned }));
   useKeyShortcut('l', () => toggleTranslate());
+  // Los de WhatsApp Web sobre el chat abierto (la lista maneja buscar, chat nuevo y siguiente).
+  useWaShortcuts({
+    unread: () => void toggleUnread(),
+    pin: () => void patchChat({ pinned: !chat.pinned }),
+    mute: () => void toggleMute(),
+    archive: () => void patchChat({ archived: !chat.archived }).then((res) => res && showToast(res.archived ? t('wa.archived') : t('wa.unarchived'))),
+  });
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;

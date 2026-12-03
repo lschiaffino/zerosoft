@@ -1802,6 +1802,19 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "shortcuts": {
+      "title": "Los mismos de WhatsApp Web",
+      "nextChat": "Chat siguiente",
+      "prevChat": "Chat anterior",
+      "search": "Buscar chats",
+      "searchChat": "Buscar en el chat",
+      "newChat": "Chat nuevo",
+      "unread": "Marcar como leído o no leído",
+      "pin": "Fijar o desfijar",
+      "archive": "Archivar o desarchivar",
+      "mute": "Silenciar o quitar silencio",
+      "mac": "En Mac, Ctrl+Option o Cmd+Ctrl."
+    },
     "readMore": "Leer más",
     "clearSearch": "Borrar búsqueda",
     "leftGroupBar": "No podés enviar mensajes a este grupo porque ya no sos miembro.",
