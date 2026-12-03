@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ACTION_PREFIX, PROPERTY_OPS, type PropertyFilter, type PropertyOp } from '@/lib/analytics/types';
+import { ACTION_PREFIX, PROPERTY_OPS, RANGE_OPS, SCALAR_VALUE_OPS, valueForOp, type PropertyFilter, type PropertyOp } from '@/lib/analytics/types';
+
 import { api } from './client';
 
 export interface ProjectMeta {
@@ -83,7 +84,59 @@ export function EventInput({
   );
 }
 
-const NEEDS_VALUE: PropertyOp[] = ['eq', 'neq', 'contains', 'not_contains', 'gt', 'lt'];
+type FilterValue = PropertyFilter['value'];
+
+const notNumber = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== '' && !Number.isFinite(Number(v));
+
+/** Campo del valor de un filtro: uno de texto, dos números para entre y no entre, nada para los de presencia. */
+export function FilterValueInput({ op, value, onChange }: { op: PropertyOp; value: FilterValue; onChange: (v: FilterValue) => void }) {
+  const t = useTranslations('analytics.filters');
+  if (RANGE_OPS.includes(op)) {
+    const pair = Array.isArray(value) && value.length === 2 ? value : ['', ''];
+    const setAt = (i: 0 | 1, v: string) => onChange(i === 0 ? [v, pair[1]] : [pair[0], v]);
+    return (
+      <span className="an-filter-range" data-testid="an-filter-range">
+        <input
+          className="input an-filter-value"
+          aria-label={t('min')}
+          placeholder={t('min')}
+          inputMode="decimal"
+          value={String(pair[0])}
+          aria-invalid={notNumber(pair[0]) || undefined}
+          onChange={(e) => setAt(0, e.target.value)}
+          maxLength={40}
+        />
+        <span className="an-filter-range-sep" aria-hidden="true">
+          {t('and')}
+        </span>
+        <input
+          className="input an-filter-value"
+          aria-label={t('max')}
+          placeholder={t('max')}
+          inputMode="decimal"
+          value={String(pair[1])}
+          aria-invalid={notNumber(pair[1]) || undefined}
+          onChange={(e) => setAt(1, e.target.value)}
+          maxLength={40}
+        />
+      </span>
+    );
+  }
+  if (!SCALAR_VALUE_OPS.includes(op)) return null;
+  const numeric = op === 'gt' || op === 'gte' || op === 'lt' || op === 'lte';
+  return (
+    <input
+      className="input an-filter-value"
+      aria-label={t('value')}
+      placeholder={t('value')}
+      inputMode={numeric ? 'decimal' : undefined}
+      aria-invalid={(numeric && notNumber(value)) || undefined}
+      value={value === undefined || value === null || Array.isArray(value) ? '' : String(value)}
+      onChange={(e) => onChange(e.target.value)}
+      maxLength={500}
+    />
+  );
+}
 
 /** Lista de filtros de propiedades (evento o persona). */
 export function FilterList({
@@ -123,23 +176,22 @@ export function FilterList({
             maxLength={200}
             spellCheck={false}
           />
-          <select className="select an-filter-op" aria-label={t('operator')} value={f.op} onChange={(e) => set(i, { op: e.target.value as PropertyOp })}>
+          <select
+            className="select an-filter-op"
+            aria-label={t('operator')}
+            value={f.op}
+            onChange={(e) => {
+              const op = e.target.value as PropertyOp;
+              set(i, { op, value: valueForOp(op, f.value) });
+            }}
+          >
             {PROPERTY_OPS.map((op) => (
               <option key={op} value={op}>
                 {t(`ops.${op}`)}
               </option>
             ))}
           </select>
-          {NEEDS_VALUE.includes(f.op) && (
-            <input
-              className="input an-filter-value"
-              aria-label={t('value')}
-              placeholder={t('value')}
-              value={f.value === undefined || f.value === null ? '' : String(f.value)}
-              onChange={(e) => set(i, { value: e.target.value })}
-              maxLength={500}
-            />
-          )}
+          <FilterValueInput op={f.op} value={f.value} onChange={(value) => set(i, { value })} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(filters.filter((_, j) => j !== i))} aria-label={t('remove')}>
             ×
           </button>

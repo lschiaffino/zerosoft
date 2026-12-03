@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import PageHeader from '@/components/ui/PageHeader';
-import { PROPERTY_OPS, type PropertyOp } from '@/lib/analytics/types';
+import { PROPERTY_OPS, valueForOp, type PropertyOp } from '@/lib/analytics/types';
 import {
   SURVEY_MAX_CHOICES,
   SURVEY_MAX_QUESTIONS,
@@ -22,8 +22,7 @@ import { dayToMs, msToDay, surveyDisplayStatus } from '@/lib/analytics/surveys-c
 import SurveyPreview from './SurveyPreview';
 import { SurveyStatusBadge, SurveyTabs } from './SurveyStatusBadge';
 import { ApiError, api, notifyChanged } from './client';
-
-const NEEDS_VALUE: PropertyOp[] = ['eq', 'neq', 'contains', 'not_contains', 'gt', 'lt'];
+import { FilterValueInput } from './Filters';
 
 function newId(): string {
   return `q_${Math.random().toString(36).slice(2, 10)}`;
@@ -389,7 +388,10 @@ export default function SurveyEditor({
                     className="select an-filter-op"
                     aria-label={tf('operator')}
                     value={targeting.personFilter.op}
-                    onChange={(e) => setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, op: e.target.value as PropertyOp } })}
+                    onChange={(e) => {
+                      const op = e.target.value as PropertyOp;
+                      setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, op, value: valueForOp(op, targeting.personFilter!.value) } });
+                    }}
                   >
                     {PROPERTY_OPS.map((op) => (
                       <option key={op} value={op}>
@@ -397,16 +399,7 @@ export default function SurveyEditor({
                       </option>
                     ))}
                   </select>
-                  {NEEDS_VALUE.includes(targeting.personFilter.op) && (
-                    <input
-                      className="input an-filter-value"
-                      aria-label={tf('value')}
-                      placeholder={tf('value')}
-                      value={targeting.personFilter.value === undefined || targeting.personFilter.value === null ? '' : String(targeting.personFilter.value)}
-                      onChange={(e) => setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, value: e.target.value } })}
-                      maxLength={500}
-                    />
-                  )}
+                  <FilterValueInput op={targeting.personFilter.op} value={targeting.personFilter.value} onChange={(value) => setTargeting({ ...targeting, personFilter: { ...targeting.personFilter!, value } })} />
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTargeting({ ...targeting, personFilter: null })} aria-label={tf('remove')}>
                     ×
                   </button>
