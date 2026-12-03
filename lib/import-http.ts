@@ -24,7 +24,8 @@ export function needsAdmin(app: ImportApp, source = ''): boolean {
 }
 
 const token = z.string().trim().min(8).max(500);
-const mapping = z.record(z.enum(CSV_FIELDS), z.string().max(200)).refine((m) => Boolean(m.title), { message: 'csv_no_title' });
+// partialRecord: en zod 4 un record con claves de un enum exige todas; el mapeo trae solo las columnas elegidas.
+const mapping = z.partialRecord(z.enum(CSV_FIELDS), z.string().max(200)).refine((m) => Boolean(m.title), { message: 'csv_no_title' });
 
 function csvSchema<S extends 'linear_csv' | 'jira_csv' | 'csv'>(source: S) {
   return z.object({
