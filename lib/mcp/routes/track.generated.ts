@@ -27,6 +27,7 @@ import * as r_track_initiatives_id_updates_b987a4 from "@/lib/routes/track/initi
 import * as r_track_insights_2ad2f5 from "@/app/api/track/insights/route";
 import * as r_track_integrations_5e00b3 from "@/app/api/track/integrations/route";
 import * as r_track_integrations_linear_88c9f3 from "@/app/api/track/integrations/linear/route";
+import * as r_track_integrations_slack_asks_d2f41d from "@/app/api/track/integrations/slack/asks/route";
 import * as r_track_integrations_slack_channels_3a7533 from "@/app/api/track/integrations/slack/channels/route";
 import * as r_track_issues_58b997 from "@/app/api/track/issues/route";
 import * as r_track_issues_id_bea1d8 from "@/lib/routes/track/issues/[id]/route";
@@ -140,6 +141,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/insights": r_track_insights_2ad2f5,
   "/api/track/integrations": r_track_integrations_5e00b3,
   "/api/track/integrations/linear": r_track_integrations_linear_88c9f3,
+  "/api/track/integrations/slack/asks": r_track_integrations_slack_asks_d2f41d,
   "/api/track/integrations/slack/channels": r_track_integrations_slack_channels_3a7533,
   "/api/track/issues": r_track_issues_58b997,
   "/api/track/issues/[id]": r_track_issues_id_bea1d8,
