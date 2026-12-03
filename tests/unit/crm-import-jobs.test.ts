@@ -139,16 +139,21 @@ describe('Import por API: mapeo', () => {
   it('tipos de propiedades de HubSpot y de campos de Pipedrive', () => {
     expect(hubspotFieldType({ type: 'number', fieldType: 'number' })).toBe('number');
     expect(hubspotFieldType({ type: 'number', fieldType: 'number', showCurrencySymbol: true })).toBe('currency');
-    expect(hubspotFieldType({ type: 'datetime', fieldType: 'date' })).toBe('date');
+    // C8: fecha con hora y texto de varias líneas tienen sus tipos (antes iban como fecha y texto).
+    expect(hubspotFieldType({ type: 'datetime', fieldType: 'date' })).toBe('datetime');
+    expect(hubspotFieldType({ type: 'date', fieldType: 'date' })).toBe('date');
     expect(hubspotFieldType({ type: 'enumeration', fieldType: 'booleancheckbox' })).toBe('boolean');
     expect(hubspotFieldType({ type: 'enumeration', fieldType: 'checkbox' })).toBe('multiselect');
     expect(hubspotFieldType({ type: 'enumeration', fieldType: 'select' })).toBe('select');
     expect(hubspotFieldType({ type: 'phone_number', fieldType: 'phonenumber' })).toBe('phone');
-    expect(hubspotFieldType({ type: 'string', fieldType: 'textarea' })).toBe('text');
+    expect(hubspotFieldType({ type: 'string', fieldType: 'textarea' })).toBe('textarea');
+    expect(hubspotFieldType({ type: 'string', fieldType: 'text' })).toBe('text');
     expect(pipedriveFieldType('monetary')).toBe('currency');
     expect(pipedriveFieldType('set')).toBe('multiselect');
     expect(pipedriveFieldType('enum')).toBe('select');
     expect(pipedriveFieldType('address')).toBe('text');
+    expect(pipedriveFieldType('text')).toBe('textarea');
+    expect(pipedriveFieldType('varchar')).toBe('text');
   });
 
   it('utilidades: nombres de campo, HTML, fechas, ids de Pipedrive', () => {

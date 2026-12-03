@@ -871,6 +871,9 @@
     "tab": "Notifications"
   },
   "slackDm": {
+    "otherWorkspace": "This notice is about your Slack messages in {workspace}, which isn’t your active workspace.",
+    "switchWorkspace": "Switch to {workspace}",
+    "switchError": "Couldn’t switch. Try again.",
     "title": "Slack notifications",
     "help": "Get your Track notifications as direct messages in Slack, from the app your workspace connected. This only affects you.",
     "notConfigured": "Slack is not set up on this server.",
@@ -1346,7 +1349,8 @@
       "setupHint": "For your own Slack app",
       "commandsUrl": "Slash command request URL (/track)",
       "interactionsUrl": "Interactivity request URL",
-      "eventsUrl": "Event subscriptions request URL"
+      "eventsUrl": "Event subscriptions request URL",
+      "asksSetup": "For requests: a message shortcut with the callback ID track_ask, the reaction_added event and the reactions:read scope."
     },
     "sentry": {
       "help": "New Sentry issues create a Track issue with the error link, and completing it resolves the issue in Sentry.",
@@ -2298,6 +2302,58 @@
       "from": "**From:** {sender}",
       "noSubject": "Email without a subject",
       "attachmentsNotSaved": "Attachments not saved: {names}"
+    }
+  },
+  "slackAsks": {
+    "title": "Requests from Slack",
+    "help": "People in these channels send requests to this team: on a message, More actions › Send a request, or a reaction with the emoji you choose. Requests go to triage, and Track posts status changes and comments in the message thread.",
+    "empty": "No channels take requests yet.",
+    "channel": "Channel",
+    "emoji": "Reaction emoji",
+    "emojiPlaceholder": "ticket",
+    "emojiHelp": "Optional. The emoji name without colons. Without one, only the message shortcut works.",
+    "template": "Template",
+    "noTemplate": "None (title and details)",
+    "templateHelp": "Its fields are asked in Slack and its properties apply to the issue.",
+    "add": "Take requests",
+    "remove": "Remove",
+    "removeLabel": "Stop requests from #{channel}",
+    "shortcutOnly": "Message shortcut",
+    "withEmoji": "Message shortcut or :{emoji}:",
+    "withTemplate": "Template: {name}",
+    "noChannels": "There are no channels to pick. Add the Track app to a channel in Slack.",
+    "errors": {
+      "channel_taken": "That channel already sends requests to another team.",
+      "limit_reached": "A team can take requests from up to {count} channels.",
+      "invalid_emoji": "Write the emoji name with letters, numbers, - _ or +.",
+      "invalid_channel": "Pick one of the channels in the list.",
+      "invalid_template": "Pick one of this team’s templates.",
+      "generic": "The change wasn’t saved. Try again."
+    },
+    "slack": {
+      "modalTitle": "Send a request",
+      "submit": "Send",
+      "close": "Cancel",
+      "help": "Your request goes to the team’s triage. Status changes are posted in the message thread.",
+      "titleLabel": "Title",
+      "detailsLabel": "Details",
+      "required": "Fill in this field.",
+      "invalidOption": "Pick one of the options.",
+      "tooLong": "This answer is too long.",
+      "notSetUp": "This channel doesn’t take requests. A team owner can turn them on in Track, team settings, Integrations.",
+      "botMissing": "Add the Track app to this private channel to send requests from it.",
+      "notAvailable": "This channel no longer takes requests.",
+      "alreadySent": "This message was already sent as a request.",
+      "received": "Request from {user} received: {id} {title}. Status changes will be posted in this thread.",
+      "receivedPlain": "Request from {user} received. Status changes will be posted in this thread.",
+      "statusUpdate": "{id} is now {status}",
+      "accepted": "{id} was accepted ({status})"
+    },
+    "issue": {
+      "requestedBy": "Requested in Slack by {name}",
+      "fromSlack": "From Slack: {link}",
+      "refTitle": "Request from {name}",
+      "untitled": "Request from Slack"
     }
   }
 }

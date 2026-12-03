@@ -1,4 +1,5 @@
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
 import { notFound } from 'next/navigation';
@@ -392,6 +393,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     no: t('common.no'),
     locale,
     owners: ownerOptions,
+    timeZone: await getUserTimeZone(),
   });
   const fields: PropField[] = [
     { key: 'name', label: t('deals.form.name'), type: 'text', value: deal.name },

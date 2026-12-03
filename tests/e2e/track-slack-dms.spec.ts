@@ -371,11 +371,12 @@ test('Slack DMs: una cuenta vinculada antes de la confirmación queda en pausa h
       )
       .toBeGreaterThan(0);
     await request.get('/api/cron/minute', { headers: CRON, timeout: 150_000 }).catch(() => null);
-    expect((await notices()).map((n) => [n.href, n.read_at])).toEqual([['/app/track/settings?tab=notifications', null]]);
+    const settingsHref = `/app/track/settings?tab=notifications&ws=${encodeURIComponent(String(slackRow.workspace_id))}`;
+    expect((await notices()).map((n) => [n.href, n.read_at])).toEqual([[settingsHref, null]]);
     // Lo ve ella en su bandeja; el demo, del mismo workspace, no.
     type InboxRows = { rows: Array<{ source_type: string | null; href: string | null }> };
     const mine = await ok<InboxRows>(person.ctx.request.get('/api/notifications/inbox?limit=100'));
-    expect(mine.rows.filter((r) => r.source_type === 'track_slack_dm').map((r) => r.href)).toEqual(['/app/track/settings?tab=notifications']);
+    expect(mine.rows.filter((r) => r.source_type === 'track_slack_dm').map((r) => r.href)).toEqual([settingsHref]);
     const demo = await ok<InboxRows>(request.get('/api/notifications/inbox?limit=100'));
     expect(demo.rows.filter((r) => r.source_type === 'track_slack_dm')).toHaveLength(0);
     // Nada salió a esa cuenta: ni avisos ni el DM de confirmación (no lo pidió).

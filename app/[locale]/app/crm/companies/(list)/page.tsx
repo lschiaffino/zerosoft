@@ -207,7 +207,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     })
     .filter((cf) => cf.options.length > 0);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   const tableRows: CompanyRow[] = rows.map((c) => ({
     id: c.id,
     name: c.name,

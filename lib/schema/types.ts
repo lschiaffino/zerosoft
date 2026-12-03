@@ -403,6 +403,8 @@ export interface CrmCustomFieldRow {
 
 export const CRM_CUSTOM_FIELD_TYPES = [
   'text', 'number', 'date', 'select', 'boolean', 'multiselect', 'url', 'phone', 'currency', 'user',
+  // C8: texto de varias líneas y fecha con hora (un instante, ISO en UTC).
+  'textarea', 'datetime',
 ] as const;
 export type CrmCustomFieldType = (typeof CRM_CUSTOM_FIELD_TYPES)[number];
 

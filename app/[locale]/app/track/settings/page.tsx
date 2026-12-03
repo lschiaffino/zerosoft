@@ -11,15 +11,19 @@ import { PlanTemplatesSettings } from '@/components/track/planning/PlanTemplates
 import AgentAppsSettings from '@/components/track/triage/AgentAppsSettings';
 import { AccessSettings, ApiSettings, AuditLogSettings, GithubExtras, IntegrationsSettings } from '@/components/track/TrackIntegrationsSettings';
 import { listProjects } from '@/lib/track-data';
+import { trackWorkspaceId } from '@/lib/track-labels';
+import { slackNoticeWorkspace } from '@/lib/track-slack-dm';
+import SlackOtherWorkspaceNotice from '@/components/track/SlackOtherWorkspaceNotice';
 
 export const dynamic = 'force-dynamic';
 
 export default async function TrackSettingsPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams?: Promise<{ tab?: string }>;
+  searchParams?: Promise<{ tab?: string; ws?: string }>;
 }) {
   const { locale } = await props.params;
-  const rawTab = (await props.searchParams)?.tab;
+  const sp = await props.searchParams;
+  const rawTab = sp?.tab;
   const TABS = ['templates', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'import', 'automations', 'agents'] as const;
   const tab = (TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as (typeof TABS)[number]) : 'labels';
   const user = await requireUser(locale);
@@ -27,6 +31,16 @@ export default async function TrackSettingsPage(props: {
   const tp = await getTranslations({ locale, namespace: 'trackPlanning' });
   const tTriage = await getTranslations({ locale, namespace: 'trackTriage' });
   const admin = isWorkspaceAdmin(user);
+  // El aviso de Slack de otro workspace (?ws=): se ofrece cambiar a ese, si la persona es parte (nunca dice más).
+  const otherWorkspace =
+    tab === 'notifications' && sp?.ws
+      ? await slackNoticeWorkspace({
+          realId: (user.actingUser ?? user).id,
+          current: trackWorkspaceId(user.team?.id ?? null, user.id),
+          ws: sp.ws,
+          personalLabel: (await getTranslations({ locale, namespace: 'settings' }))('switcher.personal'),
+        })
+      : null;
   // Ejemplo de identificador con el prefijo de un proyecto real (WEB-123).
   const example =
     tab === 'github'
@@ -59,7 +73,10 @@ export default async function TrackSettingsPage(props: {
         ) : tab === 'templates' ? (
           <PlanTemplatesSettings isAdmin={admin} me={realUserId(user)} />
         ) : tab === 'notifications' ? (
-          <NotifySettings locale={locale} />
+          <>
+            {otherWorkspace && <SlackOtherWorkspaceNotice teamId={otherWorkspace.teamId} workspace={otherWorkspace.name} />}
+            <NotifySettings locale={locale} />
+          </>
         ) : tab === 'import' ? (
           <TrackImportPanel isAdmin={admin} />
         ) : tab === 'automations' ? (

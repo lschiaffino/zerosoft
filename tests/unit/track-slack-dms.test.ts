@@ -21,6 +21,7 @@ import type { SessionUser } from '@/lib/session';
 import type { UserRow } from '@/lib/db';
 import { getDb } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
+import { ensureWorkspace } from '@/lib/workspace';
 import { createIssue, createProject } from '@/lib/track-data';
 import { setGuest } from '@/lib/track-access';
 import { createNotification } from '@/lib/notifications';
@@ -35,6 +36,7 @@ import {
   getSlackLink,
   lookupSlackUser,
   noticeUnconfirmedSlackLinks,
+  slackNoticeWorkspace,
   purgeStaleSlackDmPending,
   runSlackDm,
   sendSlackNotifications,
@@ -1023,7 +1025,7 @@ describe('Slack DMs: vínculos de antes de la confirmación', () => {
     // Un aviso en Track, a ella, con el link a Ajustes › Avisos.
     const notices = await pauseNotices(w.member.id);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ type: 'track_slack_dm', href: '/app/track/settings?tab=notifications', source_id: w.team.id, read_at: null });
+    expect(notices[0]).toMatchObject({ type: 'track_slack_dm', href: `/app/track/settings?tab=notifications&ws=${encodeURIComponent(w.team.id)}`, source_id: w.team.id, read_at: null });
     expect(notices[0].body).toContain('Acme Slack');
   });
 
@@ -1206,3 +1208,81 @@ describe('Slack DMs: vínculos de antes de la confirmación', () => {
     client.close();
   });
 });
+
+describe('Slack DMs: el aviso de confirmar, con su workspace y sin quedar colgado', () => {
+  const unreadPause = async (userId: string, workspaceId: string) =>
+    Number(
+      ((await getDb()
+        .prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND source_type = 'track_slack_dm' AND source_id = ? AND read_at IS NULL")
+        .get(userId, workspaceId)) as { n: number }).n,
+    );
+  const pauseNotice = (userId: string, workspaceId: string) =>
+    createNotification({ userId, type: 'track_slack_dm', title: 'x', href: '/app/track/settings?tab=notifications', sourceType: 'track_slack_dm', sourceId: workspaceId });
+
+  it('el link del aviso lleva el workspace del vínculo', async () => {
+    const w = await workspace('dnw');
+    const found = (await lookupSlackUser(w.team.id, w.member.email))!;
+    await getDb()
+      .prepare("INSERT INTO track_slack_links (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, created_at) VALUES (?, ?, ?, ?, ?, datetime('now', '-2 days'))")
+      .run(w.member.id, w.team.id, w.slackTeam, found.id, found.handle);
+    await setSlackDmPrefs(w.member.id, { enabled: true }, past());
+    await noticeUnconfirmedSlackLinks({ now: new Date() });
+    const row = (await getDb().prepare("SELECT href FROM notifications WHERE user_id = ? AND source_type = 'track_slack_dm'").get(w.member.id)) as { href: string };
+    expect(row.href).toBe(`/app/track/settings?tab=notifications&ws=${encodeURIComponent(w.team.id)}`);
+  });
+
+  it('desconectar Slack o conectar otro da por leídos los avisos de ese workspace; los de otro workspace siguen', async () => {
+    const a = await workspace('dnd');
+    const b = await workspace('dne');
+    await addMember(b.team.id, a.member.id, 'member');
+    await linkAndConfirm(a.team.id, a.member.id, past());
+    await linkAndConfirm(b.team.id, a.member.id, past());
+    await pauseNotice(a.member.id, a.team.id);
+    await pauseNotice(a.member.id, b.team.id);
+    // Otro Slack en A: los vínculos (y avisos) del anterior se van; B no se toca.
+    await saveSlackConnection(a.team.id, { teamId: 'TOTHER', teamName: 'Other Slack', botToken: 'xoxb-other', botUserId: 'UB2', installedBy: a.owner.id });
+    expect(await unreadPause(a.member.id, a.team.id)).toBe(0);
+    expect(await unreadPause(a.member.id, b.team.id)).toBe(1);
+    // Desconectar B: su aviso también.
+    await disconnectSlack(b.team.id);
+    expect(await unreadPause(a.member.id, b.team.id)).toBe(0);
+  });
+
+  it('pasar a invitada (se desvincula) da por leído el aviso', async () => {
+    const w = await workspace('dng');
+    const issue = await issueIn(w.project.id, w.owner.id);
+    await linkAndConfirm(w.team.id, w.member.id, past());
+    await pauseNotice(w.member.id, w.team.id);
+    await setGuest(w.team.id, w.member.email, [w.project.id], w.owner.id);
+    await notify(w.member.id, issue, 'assigned');
+    await sendSlackNotifications({ now: later() });
+    expect(await getSlackLink(w.member.id, w.team.id)).toBeUndefined();
+    expect(await unreadPause(w.member.id, w.team.id)).toBe(0);
+  });
+
+  it('el link de otro workspace: ofrece cambiar solo si la persona es parte, con el id de Track de cada tipo de workspace', async () => {
+    const label = 'Personal';
+    // Un workspace de después de 128 (el de su dueño): en Track su id es el del dueño.
+    const owner = await makeUser('dnk-owner');
+    const ficha = await ensureWorkspace(owner.id);
+    const person = await makeUser('dnk-person');
+    await addMember(ficha.id, person.id, 'member');
+    const own = await ensureWorkspace(person.id);
+    expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws: owner.id, personalLabel: label })).toEqual({ teamId: ficha.id, name: ficha.name });
+    // Un equipo de antes (keyed por equipo): su id.
+    const w = await workspace('dnt');
+    await addMember(w.team.id, person.id, 'member');
+    expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws: w.team.id, personalLabel: label })).toEqual({ teamId: w.team.id, name: 'Acme' });
+    // Desde otro workspace, el propio de la persona.
+    const mine = await slackNoticeWorkspace({ realId: person.id, current: w.team.id, ws: person.id, personalLabel: label });
+    expect(mine?.teamId).toBeNull();
+    expect(mine?.name).toBe(own.name || label);
+    // El activo, uno del que no es parte, el id de otra persona o uno que no existe: nada.
+    expect(await slackNoticeWorkspace({ realId: person.id, current: owner.id, ws: owner.id, personalLabel: label })).toBeNull();
+    const other = await workspace('dnx');
+    for (const ws of [other.team.id, other.owner.id, other.member.id, 'ws_no_existe']) {
+      expect(await slackNoticeWorkspace({ realId: person.id, current: person.id, ws, personalLabel: label })).toBeNull();
+    }
+  });
+});
+
