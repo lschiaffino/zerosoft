@@ -10,6 +10,7 @@ import { useMounted } from '@/components/ui/useMounted';
 import type { ThreadAction } from '@/lib/inbox/core';
 import type { FolderDto, InboxAccountDto, InboxView, MessageDto, SnippetDto, ThreadDto } from '@/lib/inbox/types';
 import { FOLDER_COLORS } from '@/lib/inbox/types';
+import MenuSelect from '@/components/ui/MenuSelect';
 import type { MessageHit } from '@/lib/inbox/message-search';
 import { api, INBOX_CHANGED, longWhen, notifyInboxChanged, shortWhen, typingIn } from './api';
 import { aheadWhen } from '@/lib/when-presets';
@@ -31,7 +32,7 @@ import { useNearEnd } from '@/components/app/useNearEnd';
 import DebouncedInput from '@/components/app/DebouncedInput';
 import { inboxUrl, parseInboxPath, type InboxRoute } from './nav';
 import Avatar from '@/components/groups/wa/Avatar';
-import { chatName, nameOrPhone } from './wa/util';
+import { chatName, nameOrPhone, waNumberLabel } from './wa/util';
 import { useChatGestures, type SwipeActions } from '@/components/ui/chat-gestures';
 import { ContextMenu, openInNewWindow, useRowContextMenu, type ContextMenuItem } from '@/components/ui/ContextMenu';
 import { dragIds, rowSwipeLayout, swipeActionKey, type RowSwipeKey } from '@/lib/chat-gestures';
@@ -114,6 +115,14 @@ const HIT_MARK_START = '\u0002';
 const PAGE = 60;
 /** Tope de filas que se refrescan de una vez (lo que la API devuelve como máximo). */
 const MAX_HEAD = 1000;
+/** El número de WhatsApp elegido para la lista (localStorage); vacío = todos. */
+const WA_NUMBER_KEY = 'zs:inbox:wa-number';
+
+/** Últimos 4 dígitos del número, para distinguir los números en la lista (como Lines). */
+function phoneTail(address: string): string {
+  const d = address.replace(/\D/g, '');
+  return d.length > 4 ? `···${d.slice(-4)}` : d;
+}
 
 interface ListPage {
   threads: ThreadDto[];
@@ -278,15 +287,41 @@ export default function InboxApp(props: {
     window.setTimeout(() => setToasts((x) => x.filter((i) => i.id !== id)), opts.undo ? 6000 : 4000);
   }, []);
 
+  // Con más de un número de WhatsApp, la lista es de todos o de uno (como la línea elegida en Lines). Se recuerda en
+  // este navegador; un número que ya no está vuelve a "Todos".
+  const waNumbers = useMemo(() => state.accounts.filter((a) => a.kind === 'whatsapp' && (a.address || a.status === 'connected')), [state.accounts]);
+  const [waPick, setWaPick] = useState('');
+  useEffect(() => {
+    try {
+      setWaPick(window.localStorage.getItem(WA_NUMBER_KEY) ?? '');
+    } catch {
+      /* sin almacenamiento: todos */
+    }
+  }, []);
+  const waNumber = waNumbers.length > 1 && waNumbers.some((a) => a.id === waPick) ? waPick : '';
+  // En "Todos", cada chat de WhatsApp dice de qué número es (los últimos dígitos).
+  const waTail = useMemo(() => new Map(waNumbers.map((a) => [a.id, a.address ? phoneTail(a.address) : waNumberLabel(a)])), [waNumbers]);
+  const pickWaNumber = useCallback((v: string) => {
+    const id = v === 'all' ? '' : v;
+    setWaPick(id);
+    try {
+      if (id) window.localStorage.setItem(WA_NUMBER_KEY, id);
+      else window.localStorage.removeItem(WA_NUMBER_KEY);
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []);
+
   // ---- La lista: una entrada de caché por vista o carpeta (y búsqueda), páginas con cursor y pedidos que se cortan.
-  const listKey = `${folderId ? `f:${folderId}` : `v:${view}`}|${q.trim()}`;
+  const listKey = `${folderId ? `f:${folderId}` : `v:${view}`}|${q.trim()}${waNumber ? `|n:${waNumber}` : ''}`;
   const listBase = useMemo(() => {
     const p = new URLSearchParams();
     if (folderId) p.set('folder', folderId);
     else p.set('view', view);
     if (q.trim()) p.set('q', q.trim());
+    if (waNumber) p.set('account', waNumber);
     return `/api/inbox/threads?${p.toString()}`;
-  }, [folderId, view, q]);
+  }, [folderId, view, q, waNumber]);
   const [next, setNext] = useState<string | null>(props.initialNext ?? null);
   // De qué lista son las filas en pantalla: al cambiar de carpeta quedan las anteriores (atenuadas) hasta que llegan las nuevas.
   const [shownKey, setShownKey] = useState(listKey);
@@ -1366,6 +1401,11 @@ export default function InboxApp(props: {
             extra={
               <>
                 {th.channel === 'gmail' && <span className="ib-chan-dot" data-ch="gmail" role="img" aria-label="Gmail" />}
+                {th.channel === 'whatsapp' && waNumbers.length > 1 && !waNumber && (
+                  <span className="ib-tag ib-number-tag" data-testid="inbox-row-number" title={t('list.fromNumber')}>
+                    {[...new Set(th.lines?.length ? th.lines.map((l) => l.lineId) : [th.accountId])].map((id) => waTail.get(id) ?? '').filter(Boolean).join(' · ')}
+                  </span>
+                )}
                 {marker && <span className="ib-tag ib-tag-strong">{marker}</span>}
                 {view !== 'snoozed' && th.snoozedUntil && (
                   <span className="ib-tag" data-testid="inbox-row-snoozed" title={t('list.snoozedUntil', { when: longWhen(th.snoozedUntil, locale) })}>
@@ -1419,10 +1459,22 @@ export default function InboxApp(props: {
                 </button>
               </span>
             )}
-            <button type="button" className="btn btn-ghost btn-sm ib-compose-btn" onClick={startNew} title="C">
+            <button type="button" className="btn btn-ghost btn-sm ib-compose-btn" onClick={startNew} title="C" data-testid="ib-compose">
               {t('actions.compose')}
             </button>
           </div>
+          {waNumbers.length > 1 && view !== 'removed' && (
+            <div className="ib-number-row">
+              <MenuSelect
+                className="ib-number-select"
+                testId="inbox-number-filter"
+                label={t('list.numberFilter')}
+                value={waNumber || 'all'}
+                onChange={pickWaNumber}
+                options={[{ value: 'all', label: t('list.allNumbers') }, ...waNumbers.map((a) => ({ value: a.id, label: waNumberLabel(a) }))]}
+              />
+            </div>
+          )}
           {!(view === 'removed' && !folder) && (
             <div className="ib-search" data-tour={noAccounts ? undefined : 'inbox-search'}>
               <label className="sr-only" htmlFor="ib-search">
@@ -1918,6 +1970,7 @@ export default function InboxApp(props: {
       <InboxNewChat
         open={newChat}
         accounts={accounts}
+        preferAccountId={waNumber || undefined}
         errText={errText}
         onClose={() => setNewChat(false)}
         onOpen={(id) => {

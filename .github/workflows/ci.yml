@@ -44,6 +44,18 @@ jobs:
           # tsc pasa el heap por defecto de Node con el tamaño actual del proyecto (el runner tiene 16 GB).
           NODE_OPTIONS: --max-old-space-size=6144
       - run: npm run lint
+      # El catálogo del MCP (lib/mcp/*.generated.ts) va commiteado: si una ruta de la API cambió y no se regeneró,
+      # falla acá con qué correr (docs/mcp.md).
+      - name: MCP catalog is up to date
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node scripts/mcp-catalog.mjs > /dev/null
+          if [ -n "$(git status --porcelain -- lib/mcp)" ]; then
+            git status --short -- lib/mcp
+            echo "::error::The MCP catalog is out of date. Run 'NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs' and commit lib/mcp/*.generated.ts and lib/mcp/routes/."
+            exit 1
+          fi
       # ffmpeg: Rec arma el MP4 de descarga con él (lib/rec-mp4.ts); los tests lo verifican con ffprobe.
       - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
       - run: npm test
