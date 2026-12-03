@@ -79,6 +79,9 @@ export function pipedriveFieldType(t: string): CrmCustomFieldType {
       return 'multiselect';
     case 'phone':
       return 'phone';
+    // "Texto largo" de Pipedrive: texto de varias líneas (C8).
+    case 'text':
+      return 'textarea';
     default:
       return 'text';
   }

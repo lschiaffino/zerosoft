@@ -36,6 +36,7 @@ import { listTeamOwnerIds, makeCreatorOwner, teamCapabilities } from './track-te
 import { issueOrderBy, issueSearchClause, ISSUE_SORTS } from './track-views';
 import { linkSupportUrls } from './track-support';
 import { TRACK_MARKDOWN_MAX } from './track-markdown';
+import { ReleaseError, syncReleaseFromCi, type TrackRelease } from './track-releases';
 
 export class TrackApiError extends Error {
   constructor(
@@ -548,6 +549,88 @@ export async function apiListUsers(ctx: TrackApiCtx, projectId?: string) {
       for (const m of await listProjectMembers(p.id, p.owner_id ?? '')) if (!seen.has(m.id)) seen.set(m.id, { id: m.id, name: m.name, email: m.email, role: m.role });
     }
     return { data: [...seen.values()] };
+  });
+}
+
+// ---------- Releases (deploys avisados desde el CI) ----------
+
+const ref = z.string().trim().min(1).max(80);
+
+export const apiReleaseSyncSchema = z.object({
+  /** Team (id o clave, WEB); teamId también sirve. */
+  projectId: idStr,
+  version: z.string().trim().max(60).optional(),
+  name: z.string().trim().max(120).optional(),
+  issues: z.array(ref).max(500).optional(),
+  commits: z.array(z.string().max(4000)).max(1000).optional(),
+  status: z.enum(['planned', 'in_progress', 'released']).optional(),
+  moveOpenIssues: z.boolean().optional(),
+});
+
+export const apiReleaseListSchema = z.object({
+  projectId: idStr.optional(),
+  status: z.enum(['planned', 'in_progress', 'released']).optional(),
+});
+
+function toApiRelease(r: TrackRelease, teamKey?: string) {
+  return {
+    id: r.id,
+    projectId: r.project_id,
+    ...(teamKey ? { teamKey } : {}),
+    name: r.name,
+    version: r.version,
+    status: r.status,
+    targetDate: r.target_date,
+    releasedAt: r.released_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+export async function apiListReleases(ctx: TrackApiCtx, query: z.infer<typeof apiReleaseListSchema>) {
+  return run(ctx, async () => {
+    const scope = scopeSql(ctx);
+    const where = [scope.sql];
+    const args: string[] = [...scope.args];
+    if (query.projectId) {
+      const project = await accessibleProject(ctx, query.projectId);
+      where.push('r.project_id = ?');
+      args.push(project.id);
+    }
+    if (query.status) {
+      where.push('r.status = ?');
+      args.push(query.status);
+    }
+    const rows = (await getDb()
+      .prepare(
+        `SELECT r.*, p.slug AS team_slug FROM track_releases r JOIN track_projects p ON p.id = r.project_id
+         WHERE ${where.join(' AND ')}
+         ORDER BY CASE r.status WHEN 'in_progress' THEN 0 WHEN 'planned' THEN 1 ELSE 2 END, r.released_at DESC, r.created_at DESC
+         LIMIT 200`,
+      )
+      .all(...args)) as Array<TrackRelease & { team_slug: string }>;
+    return { data: rows.map((r) => toApiRelease(r, r.team_slug.toUpperCase())) };
+  });
+}
+
+/**
+ * POST /api/v1/track/releases/sync: lo que hace `linear-release sync` y
+ * `complete`. El CI manda la versión, los commits del deploy (o los
+ * identificadores) y, al publicar, status "released".
+ */
+export async function apiSyncRelease(ctx: TrackApiCtx, input: z.infer<typeof apiReleaseSyncSchema>) {
+  return run(ctx, async () => {
+    const project = await accessibleProject(ctx, input.projectId);
+    writable(project);
+    try {
+      const res = await syncReleaseFromCi(project, ctx.auth.personId, input);
+      return { ...res, release: toApiRelease(res.release, project.slug.toUpperCase()) };
+    } catch (err) {
+      if (err instanceof ReleaseError && err.code === 'not_found') {
+        throw new TrackApiError(404, 'no_open_release', 'The team has no open release: send a version or a name to create one.');
+      }
+      throw err;
+    }
   });
 }
 

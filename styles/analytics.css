@@ -188,6 +188,9 @@
 .an-filter { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .an-filter .input, .an-filter .select { min-width: 0; flex: 1 1 110px; }
 .an-filter-key { flex: 2 1 140px; }
+.an-filter-range { display: flex; align-items: center; gap: 6px; flex: 2 1 200px; min-width: 0; }
+.an-filter-range .input { flex: 1 1 70px; min-width: 0; }
+.an-filter-range-sep { color: var(--dim); font-size: 0.8125rem; }
 .an-more summary { cursor: pointer; font-size: 0.8125rem; color: var(--ink); }
 .an-more[open] summary { margin-bottom: 8px; }
 .an-result { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

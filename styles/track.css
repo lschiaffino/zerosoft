@@ -3745,6 +3745,30 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   font-size: 0.875rem;
 }
 
+/* Al confirmar: el workspace de Slack (el nombre que dio Slack) y la cuenta, cada uno con su etiqueta. */
+.track-slackdm-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 4px 0;
+  font-size: 0.875rem;
+}
+
+.track-slackdm-facts > div {
+  display: contents;
+}
+
+.track-slackdm-facts dt {
+  color: var(--brand-gray-2);
+}
+
+.track-slackdm-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .track-slackdm-actions {
   display: flex;
   flex-wrap: wrap;

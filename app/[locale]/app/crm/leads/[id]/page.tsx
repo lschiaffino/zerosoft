@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
@@ -221,7 +222,7 @@ export default async function LeadPage(props: {
   if (tab === 'properties') {
     const access = await fieldAccessFor(sessionFieldViewer(user), 'leads');
     const custom = parseCustom(redactCustomJson(lead.custom, access.hidden));
-    const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners });
+    const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone: await getUserTimeZone() });
     const fields: PropField[] = [
       { key: 'name', label: t('leads.form.name'), type: 'text', value: lead.name },
       {
@@ -290,6 +291,7 @@ export default async function LeadPage(props: {
               onRemove={clearLeadContact.bind(null, lead.id)}
               addLabel={t('assoc.pickContact')}
               emptyLabel={lead.contact_private ? t('common.privateRecord') : t('leads.none')}
+              full={!!lead.contact_id || !!lead.contact_private}
             />
           </section>
           <section className="record-block">
@@ -302,6 +304,7 @@ export default async function LeadPage(props: {
               onRemove={clearLeadCompany.bind(null, lead.id)}
               addLabel={t('objects.pickCompany')}
               emptyLabel={lead.company_private ? t('common.privateRecord') : t('leads.none')}
+              full={!!lead.company_id || !!lead.company_private}
             />
           </section>
           <section className="record-block">

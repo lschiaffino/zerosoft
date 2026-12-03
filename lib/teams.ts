@@ -563,7 +563,7 @@ export async function approveJoinRequest(inviteId: string, teamId: string, appro
  */
 export async function acceptInvite(invite: TeamInviteRow, userId: string): Promise<TeamRow | null> {
   if (!inviteUsable(invite) || invite.kind === 'request') return null;
-  if (invite.delegated && !(await delegatedInviteStillValid(invite, userId))) return null;
+  if (!(await (invite.delegated ? delegatedInviteStillValid(invite, userId) : inviterStillCan(invite)))) return null;
   const db = getDb();
   const now = new Date().toISOString();
   const claim = await db
@@ -606,6 +606,32 @@ export async function isDeactivated(teamId: string, userId: string): Promise<boo
   } catch {
     return false;
   }
+}
+
+/**
+ * Una invitación de un admin vale mientras quien la hizo pueda hacerla hoy, como
+ * las delegadas: sigue en el workspace (con dos pasos si el workspace los pide),
+ * sigue siendo admin (o pasó a owner) y todavía puede dar ese rol y esas apps.
+ * Si lo sacaron o lo bajaron a member, sus invitaciones pendientes dejan de
+ * servir; otro admin las puede reenviar (y pasan a ser suyas). Las del owner
+ * valen siempre. Las muy viejas sin `invited_by` siguen como antes.
+ */
+async function inviterStillCan(invite: TeamInviteRow): Promise<boolean> {
+  if (!invite.invited_by) return true;
+  const team = await getTeamById(invite.team_id);
+  if (!team) return false;
+  if (team.owner_id === invite.invited_by) return true;
+  const { memberActor } = await import('./member-permissions');
+  const inviter = await memberActor(team, invite.invited_by);
+  if (!inviter) return false;
+  if (inviter.role === 'owner') return true;
+  if (inviter.role !== 'admin') return false;
+  const role = normalizeInviteRole(invite.role);
+  if (role === 'admin') return false;
+  if (role === 'guest') return true;
+  const { canGrantApps } = await import('./workspace');
+  const apps = parseApps(invite.apps);
+  return canGrantApps(parseApps(inviter.apps), apps);
 }
 
 /**

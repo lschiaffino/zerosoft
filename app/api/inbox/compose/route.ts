@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   return withOwner(async (owner) => {
     const body = await parseBody(req, composeSchema);
     if (body.channel === 'whatsapp') {
-      const t = await startWhatsappChat(owner, body.to);
+      const t = await startWhatsappChat(owner, body.to, body.accountId);
       // Escribirle a alguien cuyo chat estaba en "Sacados de Inbox" lo vuelve a meter, con su historial.
       if (t.removed_at) await restoreThreads(owner, [t.id]);
       if (body.body?.trim()) await sendToThread(owner, t.id, body.body);

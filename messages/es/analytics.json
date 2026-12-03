@@ -217,14 +217,23 @@
       "neq": "no es igual a",
       "contains": "contiene",
       "not_contains": "no contiene",
+      "starts_with": "empieza con",
+      "ends_with": "termina con",
       "is_set": "tiene valor",
       "is_not_set": "no tiene valor",
       "gt": "mayor que",
-      "lt": "menor que"
+      "gte": "mayor o igual a",
+      "lt": "menor que",
+      "lte": "menor o igual a",
+      "between": "entre",
+      "not_between": "no está entre"
     },
     "value": "Valor",
     "remove": "Quitar filtro",
-    "add": "Filtro"
+    "add": "Filtro",
+    "min": "Mínimo",
+    "max": "Máximo",
+    "and": "y"
   },
   "editor": {
     "cohort": "Cohorte",

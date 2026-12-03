@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-11-30',
+  lastReviewed: '2026-12-03',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -51,7 +51,11 @@ const parity: ProductParity = {
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
     row('multi-account', 'channels', ['Several accounts', 'Varias cuentas', 'Várias contas'], 'partial', {
-      detail: ['Several Gmail accounts and one WhatsApp, in the same list', 'Varios Gmail y un WhatsApp, en la misma lista', 'Vários Gmail e um WhatsApp, na mesma lista'],
+      detail: [
+        'Several Gmail accounts and up to three WhatsApp numbers in the same list, each number with its own QR, sync again, unlink and remove. New chat and New message ask which number to write from, like Lines, and the list shows all numbers (each chat with the last digits of its number) or one; each new number brings its own history when it is linked. Importing a JSON from another inbox goes to the first number. Tested with the fake provider; not yet tried with two real numbers',
+        'Varios Gmail y hasta tres números de WhatsApp en la misma lista, cada número con su QR, volver a sincronizar, desvincular y quitar. Chat nuevo y Mensaje nuevo preguntan desde qué número escribir, como en Lines, y la lista muestra todos los números (cada chat con los últimos dígitos del suyo) o uno; cada número nuevo trae su historial al vincularlo. Importar un JSON de otra bandeja va al primer número. Probado con el proveedor falso; falta probarlo con dos números reales',
+        'Vários Gmail e até três números do WhatsApp na mesma lista, cada número com seu QR, sincronizar de novo, desvincular e remover. Nova conversa e Nova mensagem perguntam de qual número escrever, como no Lines, e a lista mostra todos os números (cada conversa com os últimos dígitos do seu) ou um; cada número novo traz seu histórico ao ser vinculado. Importar um JSON de outra caixa vai para o primeiro número. Testado com o provedor falso; falta testar com dois números reais',
+      ],
     }),
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
@@ -159,9 +163,9 @@ const parity: ProductParity = {
     row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
     row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
       detail: [
-        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show as text, without their own formatting',
-        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven como texto, sin su formato',
-        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem como texto, sem a formatação deles',
+        'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show with their own formatting in an isolated frame (no scripts, outside images only after Load images), or as text',
+        'Negrita, cursiva, links y listas con botones o ⌘B / ⌘I, que salen como correo con formato y una copia en texto. Una firma por cuenta de Gmail, al final de las respuestas y los correos nuevos. Adjuntos: ver y bajar los que llegan, y mandar archivos con una respuesta o un correo nuevo. Los correos recibidos se ven con su formato en un marco aislado (sin scripts, las imágenes de afuera solo con Cargar imágenes), o como texto',
+        'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem com a formatação deles em um quadro isolado (sem scripts, imagens externas só com Carregar imagens), ou como texto',
       ],
     }),
 
