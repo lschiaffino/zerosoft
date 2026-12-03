@@ -13,7 +13,7 @@
  *
  * Los avisos van en `errors` con el prefijo "Row N:" igual que los errores.
  */
-import { coerceCustomFieldValue } from './crm-custom-fields';
+import { coerceCustomFieldValue, customDateTime } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
 import { isAllowedOption, isBuiltinValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
@@ -491,6 +491,21 @@ export function coerceCustom(
         const coerced = coerceCustomFieldValue(def, value);
         if (coerced === undefined || coerced === null) bad();
         else out[name] = coerced;
+        break;
+      }
+      case 'datetime': {
+        // ISO o "YYYY-MM-DD HH:MM" (UTC); una fecha sola en cualquier formato del import, a medianoche UTC.
+        // Con una hora en otro formato ("11/29/2026 3:30 PM") no se adivina: queda afuera con aviso.
+        const exact = customDateTime(v);
+        const day = exact || /\d{1,2}:\d{2}/.test(v) ? null : parseImportDate(v);
+        const at = exact ?? (day ? `${day}T00:00:00.000Z` : null);
+        if (!at) bad();
+        else out[name] = at;
+        break;
+      }
+      case 'textarea': {
+        const text = coerceCustomFieldValue(def, value);
+        if (typeof text === 'string' && text) out[name] = text;
         break;
       }
       case 'user':

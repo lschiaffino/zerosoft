@@ -187,6 +187,7 @@
     "interrupted": "O envio foi interrompido. Confira se saiu antes de tentar de novo.",
     "offline_file_lost": "Este arquivo foi enviado sem conexão e não está mais salvo neste navegador. Remova e envie de novo.",
     "whatsapp_unavailable": "A vinculação do WhatsApp não está configurada neste servidor.",
+    "whatsapp_limit": "Você pode vincular até 3 números do WhatsApp no Inbox.",
     "whatsapp_unreachable": "O servidor do WhatsApp não respondeu. Tente em um minuto.",
     "whatsapp_error": "O WhatsApp não aceitou a vinculação. Tente de novo.",
     "gmail_reconnect": "O Google pediu para conectar o Gmail de novo.",
@@ -361,6 +362,7 @@
     "title": "Nova mensagem",
     "noAccounts": "Primeiro conecte o WhatsApp ou o Gmail nas configurações do Inbox.",
     "channel": "Enviar por",
+    "from": "Do número",
     "phone": "Número de telefone",
     "to": "Para",
     "phoneHelp": "Com o código do país. A conversa abre mesmo que você nunca tenha escrito.",
@@ -462,7 +464,7 @@
       "close": "Fechar",
       "removeTitle": "Remover o WhatsApp do Inbox",
       "unlinkTitle": "Desvincular o WhatsApp",
-      "removeBody": "O dispositivo é desvinculado e todas as conversas, mensagens e envios agendados do WhatsApp salvos no Inbox são apagados. Nada é apagado no celular.",
+      "removeBody": "Este número é desvinculado e as conversas, mensagens e envios agendados dele salvos no Inbox são apagados. Nada é apagado no celular.",
       "unlinkBody": "O Inbox para de receber e enviar mensagens. Suas conversas salvas continuam e voltam a funcionar quando vincular de novo.",
       "cancel": "Cancelar",
       "removeYes": "Remover e apagar",
@@ -471,6 +473,7 @@
       "resyncTitle": "Sincronizar o WhatsApp de novo",
       "resyncBody": "O WhatsApp só envia o histórico de conversas quando um aparelho é conectado. Para trazê-lo, o Inbox encerra a sessão atual e mostra um QR novo: escaneie em WhatsApp › Aparelhos conectados. As conversas que já estão aqui continuam. O histórico pode levar alguns minutos para aparecer.",
       "resyncYes": "Mostrar QR novo",
+      "addAnother": "Vincular outro número",
       "archiveBroken": "O arquivamento do WhatsApp não está sincronizando neste número: o que você arquiva aqui não chega ao celular e o que você arquiva no celular não aparece aqui. Use Sincronizar de novo para vincular outra vez e corrigir."
     },
     "gmail": {
