@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
 import { midSentence } from '@/lib/crm-object-text';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
@@ -86,7 +87,7 @@ export default async function ObjectRecordsPage(props: {
   );
   const hasFilters = !!(q || owner || rules.length);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   const columns = defs.slice(0, MAX_COLUMNS);
   const builderFields: FilterBuilderField[] = [
     { key: 'name', label: primaryLabel, type: 'text' },
