@@ -37,6 +37,7 @@ Base: `main` en `1bec5fb`. La fuente fila por fila es `content/feature-parity/gr
 ### Correcciones de esta revisión
 
 - `mcp` pasa a **parcial**: el MCP de la suite llega a unas 160 operaciones de Lines y tiene 4 herramientas con nombre (Periskope lista 56), y 70 de las 108 operaciones de escritura de Lines tienen el esquema de entrada incompleto.
+- 2026-11-30: `mcp` pasa a **completa**: todas las operaciones de escritura de Lines (también las de la API v1) tienen el esquema de entrada exacto (`LINES_SCHEMAS` en `lib/mcp/hand-schemas.mjs`) y `tests/unit/mcp-lines-schemas.test.ts` falla si alguna queda incompleta o pide un campo que el handler no lee.
 - `calls` pasa a **peso 2**: para un equipo que viene de Periskope las llamadas son centrales, y nosotros solo tenemos el registro de llamadas de la Cloud API.
 
 ### Lo que el benchmark de octubre listaba y todavía no es una fila
