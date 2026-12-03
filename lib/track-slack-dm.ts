@@ -49,7 +49,7 @@ import { getDb } from './db';
 import { DEFAULT_EMAIL_MODE, describeItem, itemUrl, mailLocale, type TrackMailItem, type TrackMailLocale } from './track-notify';
 import { chunks, initiativeIdOf, issueIdOf, notificationAccess, planIdOf, type LinesAccessCache } from './notification-access';
 import { enqueueOutbox, IntegrationSkip, logIntegrationEvent, runOutboxItem, workspaceOwnerId } from './track-integrations';
-import { getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
+import { SLACK_PAUSE_SOURCE, clearSlackPauseNotices, getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
 import { siteUrl } from './board-urls';
 import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
@@ -184,13 +184,11 @@ function slackTeamLabel(conn: { teamId: string; teamName: string }): string {
 }
 
 /** El aviso en Track de que los mensajes de Slack están en pausa: origen y tipo (uno por persona y workspace). */
-const PAUSE_SOURCE = 'track_slack_dm';
+const PAUSE_SOURCE = SLACK_PAUSE_SOURCE;
 
 /** Marca leído el aviso de pausa de la persona en ese workspace (ya confirmó o desvinculó). */
-async function clearPauseNotice(userId: string, workspaceId: string, now = new Date()): Promise<void> {
-  await getDb()
-    .prepare('UPDATE notifications SET read_at = ? WHERE user_id = ? AND source_type = ? AND source_id = ? AND read_at IS NULL')
-    .run(now.toISOString(), userId, PAUSE_SOURCE, workspaceId);
+async function clearPauseNotice(userId: string, workspaceId: string): Promise<void> {
+  await clearSlackPauseNotices(workspaceId, { userId });
 }
 
 /** Un pedido de vínculo que espera la confirmación de la persona. */
@@ -212,9 +210,13 @@ async function getLinkRequest(userId: string, workspaceId: string): Promise<Slac
     .get(userId, workspaceId)) as SlackLinkRequest | undefined;
 }
 
-/** Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. */
+/**
+ * Borra el vínculo de la persona en ese workspace; si no le queda ninguno, apaga los DMs. El aviso de confirmar (si
+ * quedó sin leer) se da por leído: ya no hay nada que confirmar (pasa a invitada, la cuenta cambió, se desvinculó).
+ */
 async function unlink(userId: string, workspaceId: string): Promise<void> {
   const db = getDb();
+  await clearPauseNotice(userId, workspaceId).catch(() => undefined);
   await db.prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(userId, workspaceId);
   await db
     .prepare('UPDATE track_notify_prefs SET slack_enabled = 0 WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM track_slack_links l WHERE l.user_id = ?)')
@@ -526,7 +528,7 @@ export async function confirmSlackDmLink(
   await db.prepare('UPDATE track_notify_prefs SET slack_cursor_at = ? WHERE user_id = ?').run(nowTs, personId);
   // El aviso de "en pausa hasta que confirmes" (si lo tenía) ya no corresponde.
   // El vínculo ya cambió: si marcar el aviso falla, no se informa como error.
-  await clearPauseNotice(personId, workspaceId, now).catch(() => undefined);
+  await clearPauseNotice(personId, workspaceId).catch(() => undefined);
   if (request.dm_channel && request.dm_ts) {
     const text = DM[locale].confirmed;
     await slackCall(
@@ -664,12 +666,18 @@ export async function noticeUnconfirmedSlackLinks(opts: { now?: Date; limit?: nu
         type: 'track_slack_dm',
         title: localized('slackDmPaused'),
         body: localized('slackDmPausedBody', { team: slackTeamLabel(conn) }),
-        href: '/app/track/settings?tab=notifications',
+        // Con el workspace: quien está en varios abre los ajustes de ese (o se le ofrece cambiar).
+        href: `/app/track/settings?tab=notifications&ws=${encodeURIComponent(r.workspace_id)}`,
         sourceType: PAUSE_SOURCE,
         sourceId: r.workspace_id,
         meta: { kind: 'slack_reconfirm' },
       });
-      created += 1;
+      // Si el vínculo se borró mientras tanto (se desconectó Slack, se desvinculó), el aviso no pide nada.
+      const still = await db
+        .prepare('SELECT 1 FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL')
+        .get(r.user_id, r.workspace_id);
+      if (!still) await clearPauseNotice(r.user_id, r.workspace_id).catch(() => undefined);
+      else created += 1;
     } catch {
       await db
         .prepare('UPDATE track_slack_links SET reconfirm_notice_at = NULL WHERE user_id = ? AND workspace_id = ? AND confirmed_at IS NULL AND reconfirm_notice_at = ?')
@@ -849,4 +857,33 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
   const current = issueId ? seen.issues.get(issueId) : undefined;
   if (issueId && !current) throw new IntegrationSkip('not_visible');
   await postDm(workspaceId, link, slackDmMessage(item, prefs.locale ?? 'en', current ?? null));
+}
+
+/**
+ * Track › Ajustes › Avisos abierto desde el aviso de Slack (?ws=): el workspace de ese link, si no es el activo
+ * (`current`) y la persona (`realId`) es parte de él, con a cuál cambiar (/api/teams/switch) y su nombre. El id es el
+ * de Track: el del equipo, o el de quien es dueño (workspaces de después de 128 y el espacio personal). Si es el
+ * activo, o la persona no es parte, null: no se dice nada de un workspace ajeno.
+ */
+export async function slackNoticeWorkspace(opts: { realId: string; current: string; ws: string; personalLabel: string }): Promise<{ teamId: string | null; name: string } | null> {
+  const { realId, current, ws } = opts;
+  if (!ws || ws.length > 128 || ws === current) return null;
+  const { listMyWorkspaces, teamKeyed } = await import('./workspace');
+  const entries = await listMyWorkspaces({ id: realId });
+  const ids = entries.map((e) => e.teamId).filter((id): id is string => Boolean(id));
+  const teams = ids.length
+    ? ((await getDb()
+        .prepare(`SELECT id, owner_id, keyed_by, name FROM teams WHERE id IN (${ids.map(() => '?').join(',')})`)
+        .all(...ids)) as Array<{ id: string; owner_id: string; keyed_by: 'team' | 'owner' | null; name: string }>)
+    : [];
+  const byId = new Map(teams.map((t) => [t.id, t]));
+  for (const e of entries) {
+    // El propio (teamId null): en Track es el id de la persona. Los demás: el del equipo, o el de su dueño.
+    const team = e.teamId ? byId.get(e.teamId) : undefined;
+    if (e.teamId && !team) continue;
+    const trackId = team ? (teamKeyed(team as never) ? team.id : team.owner_id) : realId;
+    if (trackId !== ws) continue;
+    return { teamId: e.teamId, name: team?.name || e.name || opts.personalLabel };
+  }
+  return null;
 }
