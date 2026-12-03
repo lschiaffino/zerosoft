@@ -194,12 +194,15 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
       }
       if (c.type === 'select') return wrap(select(c.options.map((o) => ({ value: o, label: o }))), { help });
       if (c.type === 'user') return wrap(select(ctx.people ?? []), { help });
+      if (c.type === 'textarea') return wrap(<textarea id={id} name={name} className={cls('textarea')} rows={3} maxLength={5000} {...reqProps} />, { help });
       const type =
         c.type === 'number' || c.type === 'currency'
           ? 'number'
           : c.type === 'date'
             ? 'date'
-            : c.type === 'url'
+            : c.type === 'datetime'
+              ? 'datetime-local'
+              : c.type === 'url'
               ? 'url'
               : c.type === 'phone'
                 ? 'tel'

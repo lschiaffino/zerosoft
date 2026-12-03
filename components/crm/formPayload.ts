@@ -44,6 +44,10 @@ export function readCustomFields(fd: FormData, defs: CustomFieldDef[]): Record<s
       if (Number.isFinite(n)) out[f.name] = n;
     } else if (f.type === 'url') {
       out[f.name] = normalizeFieldUrl(v);
+    } else if (f.type === 'datetime') {
+      // datetime-local: la hora local del navegador → el instante en ISO UTC.
+      const d = new Date(v);
+      if (!Number.isNaN(d.getTime())) out[f.name] = d.toISOString();
     } else {
       out[f.name] = v;
     }

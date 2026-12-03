@@ -1321,8 +1321,10 @@
     },
     "types": {
       "text": "Text",
+      "textarea": "Multi-line text",
       "number": "Number",
       "date": "Date",
+      "datetime": "Date and time",
       "select": "Select",
       "boolean": "Boolean",
       "multiselect": "Multi-select",
