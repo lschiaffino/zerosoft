@@ -12,7 +12,7 @@ const longText = z.string().trim().max(20000);
 const triggerType = z.enum(TRIGGER_TYPES);
 const actionType = z.enum(ACTION_TYPES);
 
-const configRecord = z.record(z.unknown());
+const configRecord = z.record(z.string(), z.unknown());
 
 const triggerSchema = z.object({
   id: id.optional(),

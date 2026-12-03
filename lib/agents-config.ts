@@ -355,7 +355,7 @@ export const settingsConfigSchema = z.object({
       public: z.string().max(AGENT_CHANNEL_RULE_MAX).default(''),
       api: z.string().max(AGENT_CHANNEL_RULE_MAX).default(''),
     })
-    .default({}),
+    .prefault({}),
   /** Cita la fuente (con link si es pública) cuando responde con el conocimiento. */
   citations: z.boolean().default(true),
   /** Lee el CRM, las reservas de Cal y los issues de Track del visitante identificado. */
@@ -394,7 +394,7 @@ export const settingsConfigSchema = z.object({
         .regex(/^(\+[1-9]\d{7,14})?$/)
         .default(''),
     })
-    .default({}),
+    .prefault({}),
 });
 
 export type AgentSettingsConfig = z.infer<typeof settingsConfigSchema>;

@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 const schema = z.object({
   viewId: z.string().uuid().optional(),
   seconds: z.number().min(0).max(86_400).optional(),
-  pages: z.record(z.number().min(0).max(86_400)).optional(),
+  pages: z.record(z.string(), z.number().min(0).max(86_400)).optional(),
   pageCount: z.number().int().min(0).max(2000).optional(),
 });
 

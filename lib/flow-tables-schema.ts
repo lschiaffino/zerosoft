@@ -55,7 +55,7 @@ export const tableUpdateSchema = z.object({
 });
 
 export const tableRowSchema = z.object({
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
 });
 
 export class TableValueError extends Error {

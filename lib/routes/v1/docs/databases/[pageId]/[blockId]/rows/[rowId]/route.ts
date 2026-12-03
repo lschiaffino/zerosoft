@@ -23,7 +23,7 @@ export async function GET(req: Request, props: Params) {
 
 const patchSchema = z.object({
   title: z.string().max(2000).optional(),
-  properties: z.record(z.union([z.string().max(20_000), z.number(), z.boolean(), z.array(z.string().max(500)).max(100), z.null()])).optional(),
+  properties: z.record(z.string(), z.union([z.string().max(20_000), z.number(), z.boolean(), z.array(z.string().max(500)).max(100), z.null()])).optional(),
   /** Reemplaza el cuerpo de la fila. */
   markdown: z.string().max(200_000).optional(),
   /** Agrega al final del cuerpo. */

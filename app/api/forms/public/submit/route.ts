@@ -16,8 +16,8 @@ export function OPTIONS() {
 
 const bodySchema = z.object({
   slug: z.string().max(62),
-  answers: z.record(z.unknown()),
-  hidden: z.record(z.string().max(300)).optional(),
+  answers: z.record(z.string(), z.unknown()),
+  hidden: z.record(z.string(), z.string().max(300)).optional(),
   lang: z.string().max(5).optional(),
   consent: z.boolean().optional(),
   website_url: z.string().max(500).optional(),

@@ -4,6 +4,7 @@
  * cliente.
  */
 import { z } from 'zod';
+import { keepMissing } from '@/lib/zod-patch';
 
 // ---------- Filtros de propiedades ----------
 
@@ -642,7 +643,7 @@ export const dashboardTileSchema = z.object({
   ignoreFilters: z.boolean().optional(),
   dateRange: dateRangeSchema.nullable().optional(),
   interval: z.enum(INTERVALS).nullable().optional(),
-  filters: filtersSchema.optional(),
+  filters: keepMissing(filtersSchema),
   options: trendOptionsSchema.nullable().optional(),
 });
 export type DashboardTile = z.infer<typeof dashboardTileSchema>;
