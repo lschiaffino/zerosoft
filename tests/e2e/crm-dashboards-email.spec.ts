@@ -125,6 +125,29 @@ for (const width of [1280, 390]) {
       dialog = await openEmailDialog(page);
       await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(0);
     } else {
+      // Editar: el formulario se carga con el envío, se cambia a diario y se guarda en el mismo envío.
+      await dialog.getByTestId('cdb-email-edit').click();
+      await expect(dialog.getByTestId('cdb-email-edit')).toHaveAttribute('aria-pressed', 'true');
+      await expect(dialog.getByTestId('cdb-email-frequency')).toHaveValue('monthly');
+      await expect(dialog.getByTestId('cdb-email-monthday')).toHaveValue('15');
+      await expect(dialog.locator(`input[type="checkbox"][value="${other.id}"]`)).toBeChecked();
+      await dialog.getByTestId('cdb-email-frequency').selectOption('daily');
+      await expect(dialog.getByTestId('cdb-email-monthday')).toHaveCount(0);
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const patched = page.waitForResponse((r) => r.url().includes('/api/crm/dashboards/schedules') && r.request().method() === 'PATCH');
+      await dialog.getByTestId('cdb-email-create').click();
+      const updated = (await (await patched).json()) as { id: string; frequency: string };
+      expect(updated).toMatchObject({ id: scheduleId.id, frequency: 'daily' });
+      await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(1);
+      await expect(dialog.getByTestId('cdb-email-edit')).toHaveAttribute('aria-pressed', 'false');
+      await expect(dialog.getByTestId('cdb-email-cancel')).toHaveCount(0);
+      // Cancelar deja el formulario como nuevo.
+      await dialog.getByTestId('cdb-email-edit').click();
+      await expect(dialog.getByTestId('cdb-email-frequency')).toHaveValue('daily');
+      await dialog.getByTestId('cdb-email-cancel').click();
+      await expect(dialog.getByTestId('cdb-email-frequency')).toHaveValue('weekly');
+      await expect(dialog.getByTestId('cdb-email-create')).toBeDisabled();
+
       await dialog.getByTestId('cdb-email-stop').click();
       await expect(dialog.getByTestId('cdb-email-row')).toHaveCount(0);
     }

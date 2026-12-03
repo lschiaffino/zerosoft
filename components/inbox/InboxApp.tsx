@@ -17,6 +17,7 @@ import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import ContactPanel from './wa/ContactPanel';
+import EmailPersonPanel from './EmailPersonPanel';
 import HubspotDock from '@/components/groups/HubspotDock';
 import { ArchiveIcon, ArrowLeft, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
@@ -1381,7 +1382,8 @@ export default function InboxApp(props: {
   };
 
   const anyConnected = accounts.some((a) => a.status === 'connected');
-  const showInfo = infoOpen && !!openId && detail?.thread.channel === 'whatsapp' && detail.thread.id === openId;
+  // El panel de al lado: la info del chat de WhatsApp, o la persona de un hilo de correo (components/inbox/EmailPersonPanel.tsx).
+  const showInfo = infoOpen && !!openId && !!detail && detail.thread.id === openId && (detail.thread.channel === 'whatsapp' || (detail.thread.channel === 'gmail' && detail.thread.kind !== 'group'));
 
   // En la bandeja, sin búsqueda ni carpeta; se cierra por hoy. En la lista, primer renglón; vacía, arriba.
   const briefCard = (as: 'li' | 'div') =>
@@ -1775,6 +1777,8 @@ export default function InboxApp(props: {
             }}
             onError={(code) => toast(errText(code), { bad: true })}
             loadOlder={loadOlder}
+            infoOpen={infoOpen}
+            onToggleInfo={() => setInfoOpen((v) => !v)}
           />
         ) : (
           <div className="ib-convo-blank">
@@ -1787,7 +1791,24 @@ export default function InboxApp(props: {
       </div>
       {/* El panel de HubSpot fijado al costado sigue al chat 1:1 de WhatsApp abierto. */}
       {detail && detail.thread.channel === 'whatsapp' && detail.thread.kind !== 'group' && <HubspotDock source={{ app: 'inbox', threadId: detail.thread.id }} isAdmin={false} />}
-      {showInfo && detail && (
+      {showInfo && detail && detail.thread.channel === 'gmail' && (
+        <EmailPersonPanel
+          thread={detail.thread}
+          me={props.me ?? ''}
+          whatsapp={accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
+          onClose={() => setInfoOpen(false)}
+          onOpenThread={(id) => {
+            // Otro hilo con la misma persona: el panel sigue a la vista, como en Superhuman.
+            infoFor.current = id;
+            open(id);
+          }}
+          onStartChat={startChatWith}
+          onSearch={(text) => setQ(text)}
+          onError={(code) => toast(errText(code), { bad: true })}
+          onToast={(text) => toast(text)}
+        />
+      )}
+      {showInfo && detail && detail.thread.channel === 'whatsapp' && (
         <ContactPanel
           thread={detail.thread}
           wa={detail.wa ?? null}

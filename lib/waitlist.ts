@@ -11,7 +11,8 @@
  * - El staff ve los números por app y baja el CSV en Ajustes › Admin.
  */
 import { getDb, type Db } from './db';
-import { appSender, escapeHtml, renderBrandedHtml, sendEmail } from './email';
+import { appSender, emailAccepted, escapeHtml, renderBrandedHtml, sendEmail, type SendEmailResult } from './email';
+import { EMAIL_THREW, logEmailGivenUp, pauseAfterEmailFailure, withinEmailRetry } from './email-retry';
 import { isComingSoon, PRODUCT_CONFIG, PRODUCT_KEYS, type ProductKey } from './products';
 import { siteOrigin } from './seo';
 
@@ -200,12 +201,12 @@ export async function sendWaitlistJoined(to: string, app: ProductKey, lang: Wait
   return res.ok;
 }
 
-async function sendWaitlistLive(to: string, app: ProductKey, lang: WaitlistLang): Promise<boolean> {
+async function sendWaitlistLive(id: string, to: string, app: ProductKey, lang: WaitlistLang): Promise<SendEmailResult> {
   const c = COPY[lang];
   const name = PRODUCT_CONFIG[app].name;
   const url = `${siteOrigin()}/${lang}${PRODUCT_CONFIG[app].launch}`;
   const lines = c.liveLines.map((l) => fill(l, name));
-  const res = await sendEmail({
+  return sendEmail({
     to,
     from: appSender(),
     subject: fill(c.liveSubject, name),
@@ -215,22 +216,25 @@ async function sendWaitlistLive(to: string, app: ProductKey, lang: WaitlistLang)
       paragraphs: [...lines.map(escapeHtml), `<a href="${escapeHtml(url)}">${escapeHtml(fill(c.open, name))}</a>`],
       eyebrow: `zerosoft · ${name.toLowerCase()}`,
     }),
-  });
-  return res.ok;
+    // Un solo email por fila: si un intento que se cortó salió igual, el reintento no lo repite.
+    idempotencyKey: `waitlist-live/${id}`,
+  }).catch(() => EMAIL_THREW);
 }
 
 /**
  * Aviso de salida (corre en /api/cron/tick): a cada persona en la lista de una
  * app que ya no está en Próximamente, un email. Cada fila se reclama con
- * compare-and-set en notified_at (un solo intento por persona).
+ * compare-and-set en notified_at. Si el email no sale y se puede reintentar,
+ * notified_at vuelve atrás y lo intenta el próximo tick, hasta un día después
+ * del primer intento (notify_failed_at); lo rechazado no se reintenta.
  */
 export async function notifyLiveApps(opts: { limit?: number } = {}, db: Db = getDb()): Promise<{ sent: number; failed: number }> {
   const live = PRODUCT_KEYS.filter((k) => !isComingSoon(k));
-  let rows: Array<{ id: string; app: string; email: string; locale: string }>;
+  let rows: Array<{ id: string; app: string; email: string; locale: string; notify_failed_at: string | null }>;
   try {
     rows = (await db
       .prepare(
-        `SELECT id, app, email, locale FROM app_waitlist WHERE notified_at IS NULL AND app IN (${live.map(() => '?').join(',')}) ORDER BY created_at LIMIT ?`,
+        `SELECT id, app, email, locale, notify_failed_at FROM app_waitlist WHERE notified_at IS NULL AND app IN (${live.map(() => '?').join(',')}) ORDER BY created_at LIMIT ?`,
       )
       .all(...live, Math.min(Math.max(opts.limit ?? 200, 1), 1000))) as typeof rows;
   } catch {
@@ -239,12 +243,28 @@ export async function notifyLiveApps(opts: { limit?: number } = {}, db: Db = get
   let sent = 0;
   let failed = 0;
   for (const r of rows) {
-    const claim = await db.prepare("UPDATE app_waitlist SET notified_at = datetime('now') WHERE id = ? AND notified_at IS NULL").run(r.id);
+    // Mismo formato que datetime('now'), con el valor a mano para poder soltarlo con compare-and-set.
+    const claimedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const claim = await db.prepare('UPDATE app_waitlist SET notified_at = ? WHERE id = ? AND notified_at IS NULL').run(claimedAt, r.id);
     if (claim.changes === 0) continue;
-    const ok = await sendWaitlistLive(r.email, r.app as ProductKey, normalizeLang(r.locale)).catch(() => false);
-    // Un solo intento por persona: un email que rebota no se reintenta cada hora.
-    if (ok) sent += 1;
-    else failed += 1;
+    const res = await sendWaitlistLive(r.id, r.email, r.app as ProductKey, normalizeLang(r.locale));
+    // Ya lo tiene Resend (salió, o un intento anterior de este mismo email llegó): listo.
+    if (emailAccepted(res)) {
+      sent += 1;
+      continue;
+    }
+    failed += 1;
+    // Se puede reintentar (Resend no contestó, sin red, 429, 5xx): la fila vuelve a quedar pendiente para el próximo
+    // tick. Lo que Resend rechaza no se reintenta: un email que rebota no se manda cada hora.
+    // Hasta un día desde el primer intento: la clave fija dura eso en Resend.
+    if (res.retryable && withinEmailRetry(r.notify_failed_at ?? new Date().toISOString())) {
+      await db
+        .prepare('UPDATE app_waitlist SET notified_at = NULL, notify_failed_at = COALESCE(notify_failed_at, ?) WHERE id = ? AND notified_at = ?')
+        .run(new Date().toISOString(), r.id, claimedAt);
+    } else {
+      logEmailGivenUp('waitlist-live', res);
+    }
+    if (await pauseAfterEmailFailure(res)) break;
   }
   return { sent, failed };
 }

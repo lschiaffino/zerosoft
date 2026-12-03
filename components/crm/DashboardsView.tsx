@@ -13,8 +13,8 @@ import ReportChart, { useReportFormat } from './ReportChart';
 import DashChart, { ChartTable, type ChartText } from './dash/DashChart';
 import { bucketLabel, bucketsSpanYears } from '@/lib/crm-buckets';
 import { ACTIVITY_TYPES } from '@/lib/crm-constants';
-import { useCrmOptions, useCrmPropertyLabel } from './CrmViewer';
-import { drillEntity, drillStatusProperty } from './dash/drillHeads';
+import { useCrmOptions } from './CrmViewer';
+import DrillPanel, { RecordLink, type DrillState, type PreviewTarget } from './dash/DrillPanel';
 import { toCsv, type ReportAggregateResult, type ReportViz } from '@/lib/crm-report-builder';
 import type { DashboardView } from '@/lib/crm-dashboards';
 import type { DashboardVisibility, DashboardAccess, DashboardShare, TileData } from '@/lib/crm-dashboards-schema';
@@ -54,17 +54,6 @@ interface Props {
 
 type Widget = DashboardView['widgets'][number];
 type TileState = TileData | { kind: 'loading' };
-type PreviewTarget = { type: 'contact' | 'company' | 'deal'; id: string };
-
-interface DrillState {
-  widgetId: string;
-  segment: DrillSegment;
-  title: string;
-  subtitle: string | null;
-  status: 'loading' | 'error' | 'ready';
-  result?: DrillResult;
-  returnFocus: HTMLElement | null;
-}
 
 type Dialog = null | 'create' | 'rename' | 'share' | 'email' | 'delete' | 'library' | { edit: string };
 
@@ -1379,25 +1368,6 @@ function VisibilityIcon({ visibility }: { visibility: string }) {
   );
 }
 
-function RecordLink({ row, onPreview }: { row: DrillRow; onPreview: (p: PreviewTarget) => void }) {
-  const name = row.name || '…';
-  if (row.previewType && row.previewId) {
-    const target: PreviewTarget = { type: row.previewType, id: row.previewId };
-    return (
-      <button type="button" className="cdb-rec-name" data-testid="cdb-record" onClick={() => onPreview(target)}>
-        {name}
-      </button>
-    );
-  }
-  if (row.href) {
-    return (
-      <Link href={row.href} className="cdb-rec-name" data-testid="cdb-record">
-        {name}
-      </Link>
-    );
-  }
-  return <span className="cdb-rec-name">{name}</span>;
-}
 
 function SwitcherPanel({
   panelRef,
@@ -1818,6 +1788,8 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // El envío que se está cambiando (el formulario pasa de "nuevo" a "cambiar"), o null.
+  const [editing, setEditing] = useState<ScheduleRow | null>(null);
   const onlySelf = !board.canEdit;
 
   const load = useCallback(async () => {
@@ -1858,15 +1830,42 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
 
   const options = onlySelf ? eligible.filter((p) => p.id === selfId) : eligible;
   const canCreate = state === 'ready' && recipients.size > 0 && !busy;
+  // Al cambiar uno se mantiene su zona: la hora elegida sigue siendo la de quien lo programó.
+  const formTz = editing?.timezone ?? tz;
+
+  function resetForm() {
+    setEditing(null);
+    setFrequency('weekly');
+    setWeekday(1);
+    setMonthday(1);
+    setHour(8);
+    setNote('');
+    if (!onlySelf) setRecipients(new Set());
+    else setRecipients(new Set(eligible.filter((p) => p.id === selfId).map((p) => p.id)));
+  }
+
+  function startEdit(r: ScheduleRow) {
+    setError(null);
+    setEditing(r);
+    setFrequency(r.frequency);
+    setWeekday(r.weekday);
+    setMonthday(r.monthday);
+    setHour(r.hour);
+    setNote(r.note);
+    // Solo quien hoy puede recibirlo: el resto no se ve en la lista y el servidor lo rechazaría.
+    const allowed = new Set(options.map((p) => p.id));
+    setRecipients(new Set(r.recipients.map((p) => p.id).filter((id) => allowed.has(id))));
+  }
 
   async function create() {
     if (!canCreate) return;
     setBusy(true);
     setError(null);
-    const res = await fetch('/api/crm/dashboards/schedules', {
-      method: 'POST',
+    const payload = { frequency, hour, weekday, monthday, timezone: formTz, recipients: [...recipients], note };
+    const res = await fetch(editing ? `/api/crm/dashboards/schedules?id=${encodeURIComponent(editing.id)}` : '/api/crm/dashboards/schedules', {
+      method: editing ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ dashboardId: board.id, frequency, hour, weekday, monthday, timezone: tz, recipients: [...recipients], note }),
+      body: JSON.stringify(editing ? payload : { dashboardId: board.id, ...payload }),
     }).catch(() => null);
     setBusy(false);
     if (!res || !res.ok) {
@@ -1875,10 +1874,9 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
       return;
     }
     const row = (await res.json()) as ScheduleRow;
-    setRows((prev) => [...prev, row]);
-    setNote('');
-    if (!onlySelf) setRecipients(new Set());
-    onDone(t('dash.email.created'));
+    setRows((prev) => (editing ? prev.map((r) => (r.id === row.id ? row : r)) : [...prev, row]));
+    resetForm();
+    onDone(t(editing ? 'dash.email.saved' : 'dash.email.created'));
   }
 
   async function stop(id: string) {
@@ -1889,6 +1887,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
       return;
     }
     setRows((prev) => prev.filter((r) => r.id !== id));
+    if (editing?.id === id) resetForm();
     onDone(t('dash.email.stopped'));
   }
 
@@ -1903,7 +1902,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
             {t('dash.email.close')}
           </button>
           <button type="submit" form="cdb-email-form" className="btn btn-sm btn-primary" data-testid="cdb-email-create" disabled={!canCreate}>
-            {t('dash.email.create')}
+            {editing ? t('dash.email.save') : t('dash.email.create')}
           </button>
         </>
       }
@@ -1929,7 +1928,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                 {rows.map((r) => {
                   const when = whenOf(r);
                   return (
-                    <li key={r.id} className="cdb-email-row" data-testid="cdb-email-row">
+                    <li key={r.id} className="cdb-email-row" data-testid="cdb-email-row" aria-current={editing?.id === r.id ? 'true' : undefined}>
                       <span className="cdb-email-text">
                         <span className="cdb-email-when">{when}</span>
                         <span className="cdb-muted">{t('dash.email.to', { names: r.recipients.map((p) => p.name).join(', ') })}</span>
@@ -1937,9 +1936,21 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                         {r.lastError && <span className="cdb-email-warn">{t('dash.email.paused')}</span>}
                       </span>
                       {r.canDelete && (
-                        <button type="button" className="btn btn-sm" data-testid="cdb-email-stop" aria-label={t('dash.email.stopFor', { when })} onClick={() => void stop(r.id)}>
-                          {t('dash.email.stop')}
-                        </button>
+                        <span className="cdb-email-acts">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            data-testid="cdb-email-edit"
+                            aria-label={t('dash.email.editFor', { when })}
+                            aria-pressed={editing?.id === r.id}
+                            onClick={() => startEdit(r)}
+                          >
+                            {t('dash.email.edit')}
+                          </button>
+                          <button type="button" className="btn btn-sm" data-testid="cdb-email-stop" aria-label={t('dash.email.stopFor', { when })} onClick={() => void stop(r.id)}>
+                            {t('dash.email.stop')}
+                          </button>
+                        </span>
                       )}
                     </li>
                   );
@@ -1960,9 +1971,16 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
               void create();
             }}
           >
-            <h3 className="label" id="cdb-email-new">
-              {t('dash.email.new')}
-            </h3>
+            <div className="cdb-email-head">
+              <h3 className="label" id="cdb-email-new">
+                {editing ? t('dash.email.editing') : t('dash.email.new')}
+              </h3>
+              {editing && (
+                <button type="button" className="btn btn-sm btn-ghost" data-testid="cdb-email-cancel" onClick={resetForm}>
+                  {t('dash.email.cancelEdit')}
+                </button>
+              )}
+            </div>
             <div className="cdb-email-grid">
               <label className="ui-field">
                 <span className="label">{t('dash.email.frequency')}</span>
@@ -2009,7 +2027,7 @@ function EmailDialog({ t, board, locale, onClose, onDone }: { t: T; board: Dashb
                 </select>
               </label>
             </div>
-            <p className="ui-help">{t('dash.email.tz', { tz })}</p>
+            <p className="ui-help">{t('dash.email.tz', { tz: formTz })}</p>
             <fieldset className="cdb-choice">
               <legend className="label">{t('dash.email.recipients')}</legend>
               {options.length ? (
@@ -2233,168 +2251,3 @@ function LibraryDrawer({
   );
 }
 
-function DrillPanel({
-  t,
-  drill,
-  previewOpen,
-  fmtValue,
-  fmtDate,
-  statusLabel,
-  onPreview,
-  onObject,
-  onClose,
-}: {
-  t: T;
-  drill: DrillState;
-  /** Reportes propios: ver los registros de un objeto asociado del mismo segmento. */
-  onObject: (object: 'deal' | 'contact' | 'company') => void;
-  previewOpen: boolean;
-  fmtValue: (n: number, f?: ValueFormat) => string;
-  fmtDate: (iso: string | null) => string;
-  statusLabel: (r: DrillRow) => string;
-  onPreview: (p: PreviewTarget) => void;
-  onClose: () => void;
-}) {
-  const closeBtn = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const previewRef = useRef(previewOpen);
-  previewRef.current = previewOpen;
-  useEffect(() => {
-    closeBtn.current?.focus();
-  }, []);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      // Con la vista previa de un registro abierta, Esc cierra solo esa.
-      if (previewRef.current) return;
-      if (e.key === 'Escape') onClose();
-      if (e.key !== 'Tab') return;
-      const items = Array.from(panel.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? []);
-      if (!items.length) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      const at = document.activeElement;
-      if (e.shiftKey && (at === first || !panel.current?.contains(at))) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (at === last || !panel.current?.contains(at))) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
-  const res = drill.result;
-  // El selector queda mientras carga el objeto nuevo (el último resultado dice cuáles hay).
-  const [objects, setObjects] = useState<Array<'deal' | 'contact' | 'company'>>([]);
-  useEffect(() => {
-    // Un reporte de actividades no cambia de objeto (sus asociados no son una lista de registros del segmento).
-    if (res?.objects && !res.objects.includes('activity')) setObjects(res.objects.filter((o): o is 'deal' | 'contact' | 'company' => o !== 'activity'));
-  }, [res]);
-  const shownObject = drill.segment.object ?? res?.object;
-  // Las columnas con el nombre propio de la propiedad del objeto que se ve (Ajustes › Datos), si tiene;
-  // la de estado, según lo que traen las filas (etapa, lifecycle u origen).
-  const customLabel = useCrmPropertyLabel();
-  const entity = drillEntity(res?.object);
-  const statusProp = drillStatusProperty(res?.object, res?.rows[0]?.statusKind);
-  const statusHead =
-    (statusProp && customLabel(...statusProp)) ??
-    (res?.object === 'deal'
-      ? t('dash.drill.cols.stage')
-      : res?.object === 'activity'
-        ? t('dash.drill.cols.type')
-        : res?.object === 'company'
-          ? t('dash.drill.cols.lifecycle')
-          : t('dash.drill.cols.status'));
-  const amountHead = customLabel('deals', 'amount') ?? t('dash.drill.cols.amount');
-  const ownerHead = (entity && customLabel(entity, 'ownerId')) ?? t('dash.drill.cols.owner');
-  return (
-    <div
-      className="cdb-drill-overlay"
-      onPointerDown={(e) => {
-        if (e.target === e.currentTarget && !previewRef.current) onClose();
-      }}
-    >
-      <div className="cdb-drill" ref={panel} role="dialog" aria-modal="true" aria-label={drill.title} data-testid="cdb-drill">
-        <div className="cdb-drill-head">
-          <div className="cdb-drill-titles">
-            <h2 className="cdb-drill-title">{drill.title}</h2>
-            {drill.subtitle && <p className="cdb-tile-sub">{drill.subtitle}</p>}
-            {res && (
-              <p className="cdb-drill-count" data-testid="cdb-drill-count">
-                {t('dash.tile.records', { count: res.total })}
-                {res.sum !== null ? ` · ${t('dash.drill.sum')}: ${fmtValue(res.sum, 'money')}` : ''}
-              </p>
-            )}
-          </div>
-          <button ref={closeBtn} type="button" className="btn btn-sm btn-ghost" onClick={onClose}>
-            {t('dash.drill.close')}
-          </button>
-        </div>
-        {objects.length > 1 && (
-          <div className="btn-group cdb-drill-objects" role="group" aria-label={t('dash.drill.objectsLabel')} data-testid="cdb-drill-objects">
-            {objects.map((o) => (
-              <button
-                key={o}
-                type="button"
-                className="btn btn-secondary btn-sm"
-                aria-pressed={shownObject === o}
-                disabled={drill.status === 'loading'}
-                onClick={() => {
-                  if (shownObject !== o) onObject(o);
-                }}
-                data-testid={`cdb-drill-object-${o}`}
-              >
-                {t(`dash.drill.objects.${o}`)}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="cdb-drill-body">
-          {drill.status === 'loading' && (
-            <div className="cdb-skeleton" aria-busy="true" aria-label={t('dash.tile.loading')}>
-              <span />
-              <span />
-              <span />
-            </div>
-          )}
-          {drill.status === 'error' && <p className="cdb-empty">{t('dash.tile.error')}</p>}
-          {res && !res.rows.length && <p className="cdb-empty">{t('dash.drill.empty')}</p>}
-          {res && res.rows.length > 0 && (
-            <table className="table cdb-drill-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t('dash.drill.cols.name')}</th>
-                  {res.object === 'deal' && (
-                    <th scope="col" className="num">
-                      {amountHead}
-                    </th>
-                  )}
-                  <th scope="col">{statusHead}</th>
-                  <th scope="col" className="cdb-col-owner">
-                    {ownerHead}
-                  </th>
-                  <th scope="col">{t('dash.drill.cols.date')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {res.rows.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <RecordLink row={r} onPreview={onPreview} />
-                    </td>
-                    {res.object === 'deal' && <td className="num">{r.amount !== null ? fmtValue(r.amount, 'money') : ''}</td>}
-                    <td>{statusLabel(r)}</td>
-                    <td className="cdb-col-owner">{r.owner ?? ''}</td>
-                    <td className="cdb-nowrap">{fmtDate(r.date)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {res?.truncated && <p className="cdb-muted">{t('dash.drill.truncated', { count: res.rows.length })}</p>}
-        </div>
-      </div>
-    </div>
-  );
-}

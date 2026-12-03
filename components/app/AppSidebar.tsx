@@ -767,7 +767,7 @@ export default function AppSidebar({
             // Grupo plegable ("More"): abierto si la persona lo abrió o si tiene el ítem activo.
             const folded = Boolean(group.collapsible) && !(openGroups[`${product}:${key}`] ?? group.items.some((it) => it.active));
             return (
-            <div key={key} className="side-group">
+            <div key={key} className="side-group" data-tour={group.tour}>
               {group.section &&
                 (group.collapsible ? (
                   <button

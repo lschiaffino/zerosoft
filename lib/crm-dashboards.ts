@@ -762,6 +762,11 @@ async function drillCustomTile(
     if (e instanceof ReportError) throw new DashboardError(e.code === 'invalid_field' ? 'forbidden' : 'invalid_input');
     throw e;
   }
+  return customDrillResult(tv, res, report.config.source);
+}
+
+/** Filas de un drill de reporte propio con nombres de owner y links (tile del dashboard o el constructor). */
+function customDrillResult(tv: TileViewer, res: Awaited<ReturnType<typeof drillReport>>, source: ReportConfig['source']): DrillResult {
   const people = new Map(tv.owners.map((o) => [o.id, o.name || o.email]));
   const object: DrillResult['object'] = res.object;
   return {
@@ -776,7 +781,7 @@ async function drillCustomTile(
         id: r.id,
         previewType: preview,
         previewId: preview ? r.id : null,
-        href: r.object === 'activity' ? (res.object === 'activity' && report.config.source === 'tasks' ? `/app/crm/tasks/${r.id}` : null) : `/app/crm/${r.object === 'company' ? 'companies' : `${r.object}s`}/${r.id}`,
+        href: r.object === 'activity' ? (res.object === 'activity' && source === 'tasks' ? `/app/crm/tasks/${r.id}` : null) : `/app/crm/${r.object === 'company' ? 'companies' : `${r.object}s`}/${r.id}`,
         name: r.name,
         amount: r.object === 'deal' ? r.amount : null,
         status: r.status,
@@ -786,4 +791,26 @@ async function drillCustomTile(
       };
     }),
   };
+}
+
+/**
+ * Drill-down desde el constructor de reportes: la config que se ve (guardada o
+ * no), con el alcance de quien mira y sin rango de dashboard. Un campo oculto
+ * para quien mira hace fallar el drill (forbidden), igual que en el tile.
+ */
+export async function drillCustomReport(tv: TileViewer, config: ReportConfig, segment: DrillSegment, db: Db = getDb()): Promise<DrillResult> {
+  let res: Awaited<ReturnType<typeof drillReport>>;
+  try {
+    res = await drillReport(
+      tv.viewer.workspaceId,
+      config,
+      segment.keys ?? [],
+      { scope: tv.scope, viewer: tv.fieldViewer, locale: tv.locale, object: segment.object ?? undefined },
+      db,
+    );
+  } catch (e) {
+    if (e instanceof ReportError) throw new DashboardError(e.code === 'invalid_field' ? 'forbidden' : 'invalid_input');
+    throw e;
+  }
+  return customDrillResult(tv, res, config.source);
 }

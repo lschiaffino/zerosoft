@@ -259,6 +259,8 @@ export interface MessageDto {
   mediaType: string;
   mediaName: string;
   hasMedia: boolean;
+  /** Correo recibido con HTML: se ve en un marco aislado (/api/inbox/media/<id>?html=1). */
+  hasHtml?: boolean;
   status: string;
   edited: boolean;
   revoked: boolean;

@@ -182,6 +182,8 @@ export type InboxReason =
 /** Tipos que siempre son Priority, de cualquier app. */
 const PRIORITY_TYPES = new Set([
   'mention',
+  // Pide algo a la persona: confirmar su cuenta de Slack para que vuelvan los DMs de Track.
+  'track_slack_dm',
   'assigned',
   'track_reminder',
   'talk_mention',
