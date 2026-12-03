@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { FOLDER_COLORS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
+import { FOLDER_COLORS, SHORTCUTS, waAccountLabel, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
@@ -181,7 +181,10 @@ export function ComposeDialog({
 }) {
   const t = useTranslations('inbox.compose');
   const te = useTranslations('inbox.errors');
-  const wa = accounts.find((a) => a.kind === 'whatsapp' && a.status === 'connected');
+  // Los números de WhatsApp conectados: con más de uno se elige desde cuál se escribe.
+  const was = accounts.filter((a) => a.kind === 'whatsapp' && a.status === 'connected');
+  const [waId, setWaId] = useState('');
+  const wa = was.find((a) => a.id === waId) ?? was[0];
   const gmail = accounts.filter((a) => a.kind === 'gmail' && a.status === 'connected');
   const [channel, setChannel] = useState<'whatsapp' | 'gmail'>(wa ? 'whatsapp' : 'gmail');
   const [to, setTo] = useState('');
@@ -235,7 +238,7 @@ export function ComposeDialog({
       method: 'POST',
       json:
         channel === 'whatsapp'
-          ? { channel, to, body: body || undefined }
+          ? { channel, to, body: body || undefined, ...(wa ? { accountId: wa.id } : {}) }
           : { channel, to, subject, body, accountId: gmail[0]?.id, ...(att.payload.length ? { attachments: att.payload } : {}) },
     });
     setBusy(false);
@@ -271,6 +274,20 @@ export function ComposeDialog({
                     {c === 'whatsapp' ? 'WhatsApp' : 'Gmail'}
                   </button>
                 ))}
+              </div>
+            )}
+            {channel === 'whatsapp' && was.length > 1 && (
+              <div className="ui-field">
+                <label className="label" htmlFor="ib-from">
+                  {t('from')}
+                </label>
+                <select id="ib-from" className="select" value={wa?.id ?? ''} onChange={(e) => setWaId(e.target.value)} data-testid="inbox-compose-account">
+                  {was.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {waAccountLabel(a)}
+                    </option>
+                  ))}
+                </select>
               </div>
             )}
             <div className="ui-field">
