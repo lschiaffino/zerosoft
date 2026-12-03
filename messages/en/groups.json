@@ -40,7 +40,7 @@
     "resizeDetails": "Resize details panel",
     "resizeHint": "Drag to resize. Double-click to reset.",
     "search": "Search chats and messages",
-    "searchPlaceholder": "Search chats and messages  /",
+    "searchPlaceholder": "Search (/)",
     "filters": "Filters",
     "kind": "Type",
     "kindAll": "Chats and groups",

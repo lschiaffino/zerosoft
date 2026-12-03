@@ -1321,8 +1321,10 @@
     },
     "types": {
       "text": "Texto",
+      "textarea": "Texto de varias líneas",
       "number": "Número",
       "date": "Fecha",
+      "datetime": "Fecha y hora",
       "select": "Selección",
       "boolean": "Sí o no",
       "multiselect": "Selección múltiple",
