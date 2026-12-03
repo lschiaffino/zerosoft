@@ -153,7 +153,8 @@ test('dos números en los cinco aspectos: claro a 1280 y oscuro a 390', async ({
         await shot(page.locator('#accounts'), `multi-wa-settings-${look}-${theme}-${width}`);
 
         await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
-        await page.getByTestId('side-new').click();
+        // A 390 el lateral está escondido: el chat nuevo se abre desde el botón de la lista.
+        await page.getByTestId(width < 500 ? 'ib-compose' : 'side-new').click();
         const panel = page.getByRole('dialog', { name: 'New chat' });
         await expect(panel.getByTestId('inbox-nc-account')).toBeVisible();
         await noSideScroll(page);
