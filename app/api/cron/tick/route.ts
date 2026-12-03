@@ -121,6 +121,8 @@ export async function GET(req: NextRequest) {
   await pruneDocsLiveEvents().catch(() => null);
   // Inbox: copias de archivos de WhatsApp cuyo mensaje ya no existe o se borró para todos.
   await import('@/lib/inbox/media-store').then((m) => m.sweepOrphanMedia(500)).catch(() => null);
+  // Inbox: lo subido para mandar que nunca salió (un correo que se cerró sin mandar, una pestaña cerrada).
+  await import('@/lib/inbox/compose-uploads').then((m) => m.sweepComposeUploads()).catch(() => null);
   // Track: lo que corre solo. Los recordatorios van antes que los emails.
   const trackCycles = await runAutoCycles().catch(() => null);
   const trackRecurring = await runRecurringIssues({ limit: 200 }).catch(() => null);
