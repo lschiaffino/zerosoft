@@ -131,6 +131,9 @@
     "moreMessages": "Más mensajes",
     "search": "Buscar chats y mensajes",
     "searchPlaceholder": "Buscar (/)",
+    "numberFilter": "Qué número de WhatsApp",
+    "allNumbers": "Todos los números",
+    "fromNumber": "Número de WhatsApp de este chat",
     "filters": "Filtros",
     "goTo": "Ir a",
     "bulk": "{n, plural, one {# seleccionado} other {# seleccionados}}"

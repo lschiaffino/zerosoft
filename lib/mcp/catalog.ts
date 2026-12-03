@@ -1,5 +1,5 @@
 /** Catálogo de operaciones del MCP. Sale de scripts/mcp-catalog.mjs; ver docs/mcp.md. */
-import { CATALOG_JSON } from './catalog.generated';
+import { CATALOG_EXCLUDED, CATALOG_OPERATIONS, CATALOG_WEB_ONLY } from './catalog.generated';
 import { PRODUCT_CONFIG, PRODUCT_KEYS, type ProductKey } from '../products';
 
 export type OperationAccess = 'read' | 'write' | 'destructive';
@@ -31,15 +31,11 @@ export interface WebOnlyOperation {
   where: string;
 }
 
-const raw = JSON.parse(CATALOG_JSON) as {
-  operations: Operation[];
-  webOnly: WebOnlyOperation[];
-  excluded: Array<{ path: string; method: string; reason: string }>;
-};
+const parse = <T>(list: string[]): T[] => list.map((x) => JSON.parse(x) as T);
 
-export const OPERATIONS = raw.operations;
-export const EXCLUDED = raw.excluded;
-export const WEB_ONLY = raw.webOnly;
+export const OPERATIONS = parse<Operation>(CATALOG_OPERATIONS);
+export const EXCLUDED = parse<{ path: string; method: string; reason: string }>(CATALOG_EXCLUDED);
+export const WEB_ONLY = parse<WebOnlyOperation>(CATALOG_WEB_ONLY);
 
 const byId = new Map(OPERATIONS.map((o) => [o.id, o]));
 
