@@ -532,6 +532,13 @@
       "cloneButton": "Clonar negócio",
       "cloning": "Clonando…",
       "cloneError": "Não foi possível clonar o negócio. Tente de novo.",
+      "mergeTitle": "Mesclar negócios",
+      "mergeDesc": "Escolha outro negócio para mesclar em “{name}”. Este negócio mantém os próprios valores; os vazios são preenchidos com os do outro. Contatos, empresas, notas, tarefas, itens e cotações passam para cá. O outro negócio vai para a lixeira e pode ser restaurado por 90 dias.",
+      "mergePick": "Buscar um negócio",
+      "mergeButton": "Mesclar negócio",
+      "merging": "Mesclando…",
+      "merged": "Negócios mesclados.",
+      "mergeError": "Não foi possível mesclar os negócios. Tente de novo.",
       "cloneSuffix": "(cópia)"
     },
     "addPipeline": "+ Adicionar pipeline",
@@ -1321,8 +1328,10 @@
     },
     "types": {
       "text": "Texto",
+      "textarea": "Texto de várias linhas",
       "number": "Número",
       "date": "Data",
+      "datetime": "Data e hora",
       "select": "Seleção",
       "boolean": "Sim ou não",
       "multiselect": "Seleção múltipla",
@@ -2495,7 +2504,8 @@
       "deleteContact": "Excluir contato",
       "deleteCompany": "Excluir empresa",
       "deleteDeal": "Excluir deal",
-      "cloneDeal": "Clonar negócio"
+      "cloneDeal": "Clonar negócio",
+      "mergeDeal": "Mesclar negócio"
     },
     "back": {
       "contacts": "Contatos",

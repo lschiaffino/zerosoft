@@ -8,8 +8,20 @@ import { keepMissing } from '@/lib/zod-patch';
 
 // ---------- Filtros de propiedades ----------
 
-export const PROPERTY_OPS = ['eq', 'neq', 'contains', 'not_contains', 'is_set', 'is_not_set', 'gt', 'lt'] as const;
+export const PROPERTY_OPS = ['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'ends_with', 'is_set', 'is_not_set', 'gt', 'gte', 'lt', 'lte', 'between', 'not_between'] as const;
 export type PropertyOp = (typeof PROPERTY_OPS)[number];
+/** Operadores con un rango (dos números) como valor. */
+export const RANGE_OPS: readonly PropertyOp[] = ['between', 'not_between'];
+/** Operadores con un solo valor (los de presencia no llevan). */
+export const SCALAR_VALUE_OPS: readonly PropertyOp[] = ['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'ends_with', 'gt', 'gte', 'lt', 'lte'];
+
+/** Rango [mínimo, máximo] de un filtro entre/no entre; null si no son dos números. Acepta los extremos al revés. */
+export function filterRange(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const nums = value.map((v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN));
+  if (!nums.every(Number.isFinite)) return null;
+  return nums[0] <= nums[1] ? [nums[0], nums[1]] : [nums[1], nums[0]];
+}
 
 /** Clave de propiedad: sin comillas dobles ni barras (va dentro de un path JSON como `$."clave"`). */
 export const propertyKeySchema = z
@@ -22,10 +34,18 @@ export const propertyKeySchema = z
 export const propertyFilterSchema = z.object({
   key: propertyKeySchema,
   op: z.enum(PROPERTY_OPS).default('eq'),
-  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null()]).optional(),
+  /** Texto, número o booleano; entre y no entre llevan [mínimo, máximo]. */
+  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(z.union([z.string().max(100), z.number()])).max(2)]).optional(),
   type: z.enum(['event', 'person']).default('event'),
 });
 export type PropertyFilter = z.infer<typeof propertyFilterSchema>;
+
+/** Valor que corresponde al cambiar de operador: un rango vacío para entre, texto para el resto. */
+export function valueForOp(op: PropertyOp, prev: PropertyFilter['value']): PropertyFilter['value'] {
+  if (RANGE_OPS.includes(op)) return Array.isArray(prev) && prev.length === 2 ? prev : ['', ''];
+  if (!SCALAR_VALUE_OPS.includes(op)) return '';
+  return Array.isArray(prev) ? '' : prev;
+}
 
 const filtersSchema = z.array(propertyFilterSchema).max(20).default([]);
 

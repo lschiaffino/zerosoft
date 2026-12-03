@@ -47,6 +47,8 @@
 .preview-fact-amount dd { font-size: 1.0625rem; font-weight: 500; }
 
 .preview-quick-wrap { display: flex; flex-direction: column; gap: 10px; }
+/* Lead: convertir en deal y descalificar, arriba de las acciones rápidas (como en HubSpot). */
+.preview-lead-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: -12px; }
 .preview-quick .book-meeting { display: flex; min-width: 0; }
 .preview-quick .book-meeting > .rec-quick-btn { width: 100%; }
 .preview-quick .book-meeting-menu { left: auto; right: 0; }
