@@ -35,6 +35,7 @@ import { scoreTier, tierFilterValue, tierRanges } from '@/lib/crm-scoring-schema
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
 import ViewTabs from '@/components/crm/ViewTabs';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
+import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import { loadListViews } from '@/components/crm/viewTabsData';
 import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
@@ -342,6 +343,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         viewCols={state.cols}
         viewFreeze={state.freeze === '1' ? true : state.freeze === '0' ? false : undefined}
         viewWidths={state.widths}
+        browser={await browserColumnsFor('contacts')}
         filters={{ fields: filterFields, model: filterModel, baseQuery: query, quick: [lifecycle && 'lifecycle', leadStatus && 'leadStatus', source && 'source', owner && 'owner', tag && 'tag', (createdFrom || createdTo) && 'created', (activityFrom || activityTo || noActivity) && 'lastActivity'].filter((k): k is string => !!k) }}
       >
       <ContactsFilters
