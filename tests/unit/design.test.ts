@@ -111,6 +111,8 @@ const image = (over: Partial<ImageEl> = {}): ImageEl => ({
 
 // ---------- Modelo ----------
 
+import { DEFAULT_SHADOW, scaleElement, shadowSigma } from '@/lib/design-model';
+
 describe('design model', () => {
   it('accepts a valid doc and rejects bad colors, duplicate ids and empty docs', () => {
     const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [text()] }] };
@@ -127,6 +129,24 @@ describe('design model', () => {
     const url = structuredClone(doc);
     url.pages[0].elements = [image({ src: 'https://evil.example/x.png' })];
     expect(parseDoc(url)).toBeNull();
+  });
+
+  it('validates drop shadows, ignores them on images and scales them with the design', () => {
+    const doc: DesignDoc = { v: 1, width: 1080, height: 1080, pages: [{ id: 'p1', background: { color: '#ffffff', image: null }, elements: [{ ...text(), shadow: DEFAULT_SHADOW }] }] };
+    const ok = parseDoc(doc);
+    expect((ok?.pages[0].elements[0] as TextEl).shadow).toEqual(DEFAULT_SHADOW);
+    const bad = structuredClone(doc);
+    (bad.pages[0].elements[0] as TextEl).shadow = { ...DEFAULT_SHADOW, color: 'url(x)' };
+    expect(parseDoc(bad)).toBeNull();
+    const huge = structuredClone(doc);
+    (huge.pages[0].elements[0] as TextEl).shadow = { ...DEFAULT_SHADOW, blur: 9999 };
+    expect(parseDoc(huge)).toBeNull();
+    const img = structuredClone(doc);
+    img.pages[0].elements = [{ ...image(), shadow: DEFAULT_SHADOW } as never];
+    expect('shadow' in (parseDoc(img)?.pages[0].elements[0] ?? {})).toBe(false);
+    const scaled = scaleElement({ ...text(), shadow: { x: 4, y: -6, blur: 8, color: '#000000' } }, 2) as TextEl;
+    expect(scaled.shadow).toEqual({ x: 8, y: -12, blur: 16, color: '#000000' });
+    expect(shadowSigma({ blur: 8 })).toBe(4);
   });
 
   it('wraps text by words, breaks long words and keeps line breaks', () => {

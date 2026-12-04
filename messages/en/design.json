@@ -393,6 +393,14 @@
     "flipV": "Flip vertically",
     "replace": "Replace",
     "opacity": "Transparency",
+    "shadow": {
+      "label": "Shadow",
+      "on": "Drop shadow",
+      "x": "Horizontal",
+      "y": "Vertical",
+      "blur": "Blur",
+      "color": "Shadow color"
+    },
     "position": "Position",
     "arrange": "Arrange",
     "z": {

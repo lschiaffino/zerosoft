@@ -3555,5 +3555,47 @@
     "product": "crm",
     "kind": "idea",
     "parity": "list-folders"
+  },
+  {
+    "title": "Design: Add rulers and draggable guides to the canvas",
+    "description": "Canva shows rulers at the top and left of the editor and lets you drag a guide out of either ruler, with preset column grids and a Clear guides action (https://www.canva.com/help/adding-and-removing-guides/). Today Design only has transient snapping guides while you drag, drawn from page and element edges in lib/design-model.ts and components/design/Stage.tsx, and nothing a person can place by hand. Teams that build layouts to a margin or a column grid need guides that stay put. A first scope is a Show rulers toggle, guides stored per page in the doc, drag from the rulers to create and drag back to delete, and snapping to them.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "rulers"
+  },
+  {
+    "title": "Design: Download a page as SVG",
+    "description": "Canva offers SVG as a download type for web graphics, sharp at any size and with transparency (https://www.canva.com/help/download-file-types/). Design exports PNG, JPG and a PDF made of page images in components/design/exporter.ts, so a logo or a diagram cannot be reused as a vector. PageSvg.tsx already renders every page as SVG, so the first scope is serializing that markup with fonts and uploaded images inlined as data URIs and adding SVG to the export dialog next to PNG.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "export-svg"
+  },
+  {
+    "title": "Design: Keep a version history and restore earlier saves",
+    "description": "Canva lets the owner or an editor open Version history from the File menu, preview saved versions and restore one or make a copy of it (https://www.canva.com/help/version-history/). Design keeps only the latest saved doc and a version counter used to detect conflicting saves (lib/design.ts), so a bad edit or an accidental delete of an element cannot be undone after the tab closes. A first scope is a design_versions table that snapshots the doc at most every few minutes and on restore, a panel listing recent snapshots with a thumbnail, and Restore and Make a copy actions.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "version-history"
+  },
+  {
+    "title": "Design: Add brightness, contrast and saturation to images",
+    "description": "Canva has an Adjust tool for photos with brightness, contrast, saturation, tint and blur sliders, plus one-click filters (https://www.canva.com/help/image-settings/). Design only offers crop, mask and flip for images (ImageTools in components/design/Toolbar.tsx), so a dull phone photo cannot be fixed without leaving the app. A first scope is three sliders stored on the image element, rendered with an SVG filter in PageSvg.tsx and the same filter string on the export canvas, with a Reset button.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "image-filters"
+  },
+  {
+    "title": "Design: Add text outline and curved text effects",
+    "description": "Canva groups text effects into Style (shadow, echo, outline, background, splice), Color (hollow, glitch, neon) and Shape (curve) (https://www.canva.com/help/text-effects/). Design now has a drop shadow for text but no outline, hollow text or curve, and text is laid out as straight lines in components/design/textLayout.ts. Outline plus hollow can be done with a stroke on the text in both the SVG and the canvas renderer, and a curve slider can place the text on an arc path. A first scope is outline width and color, hollow, and a curve amount for single-line text.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "text-effects"
+  },
+  {
+    "title": "Design: Export a print PDF with bleed and crop marks",
+    "description": "Canva's PDF Print option exports at 300 dpi with bleed, crop marks and an RGB or CMYK choice, and has page margins and bleed guides in the editor (https://www.canva.com/help/margins-bleed-crop-marks/). Design builds a PDF where each page is a JPEG of the canvas (lib/pdf-images.ts), with no bleed area or marks, so a flyer for a local printer needs rework elsewhere. A first scope is a bleed setting in millimetres on the export dialog that extends the page background and adds crop marks, kept at the page size in the PDF media box.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "export-pdf"
   }
 ]
