@@ -2113,6 +2113,12 @@ export default function ChatThread(props: ThreadProps) {
     const flush = (kind === 'image' || kind === 'video') && !media?.viewOnce && !(m.deletedAt && !revealed.has(m.id));
     const groupIn = m.direction === 'in' && chat.kind === 'group';
     const starred = (m.meta as Record<string, unknown>).starred === true;
+    const canRetry = m.direction === 'out' && m.status === 'failed' && (props.isAdmin || m.authorId === props.me);
+    // Lugar para la hora flotante: la estrella, el pin, la bandera, "editado", los ticks y el botón de reintentar
+    // van en la misma línea que la hora (sin contarlos, el texto se pisaba con la hora de un mensaje que no salió).
+    const spacer = Math.ceil(
+      time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0) + (canRetry ? 22 : 0),
+    );
     // Borrado: "Se eliminó este mensaje"; un admin puede ver el original.
     const hidden = Boolean(m.deletedAt) && !revealed.has(m.id);
     // En un álbum cada foto se elige sola (su casilla va en la foto).
@@ -2421,7 +2427,7 @@ export default function ChatThread(props: ThreadProps) {
                       )
                     : <LongText text={m.body} mentions={mentionsFor(m)} label={t('wa.readMore')} />}
                 {/* Lugar para la hora flotante (como en WhatsApp: el texto no se pisa con la hora). */}
-                <span className="wa-spacer" aria-hidden="true" style={{ width: `${Math.ceil(time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0))}px` }} />
+                <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
               </p>
             )
           )}
@@ -2461,7 +2467,7 @@ export default function ChatThread(props: ThreadProps) {
               )}
               {m.direction === 'in' && m.needsReply === true && <span className="gr-question-tag">{t('thread.question')}</span>}
               {/* Lugar para la hora (va abajo a la derecha, encima del último renglón): sin esto, "Enviado desde …" se pisaba con la hora. */}
-              <span className="wa-spacer" aria-hidden="true" style={{ width: `${Math.ceil(time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0))}px` }} />
+              <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
           )}
           <p className="gr-msg-foot">
@@ -2473,7 +2479,7 @@ export default function ChatThread(props: ThreadProps) {
               <LocalText>{time}</LocalText>
             </time>
             {m.direction === 'out' && !m.deletedAt && <Ticks status={m.status} label={t(m.status === 'read' && chat.readHidden ? 'status.readHidden' : `status.${m.status}`)} />}
-            {m.direction === 'out' && m.status === 'failed' && (props.isAdmin || m.authorId === props.me) && (
+            {canRetry && (
               <button type="button" className="wa-retry" onClick={() => void retrySend(m)} aria-label={t('wa.retry')} title={t('wa.retry')}>
                 <Retry size={14} />
               </button>
