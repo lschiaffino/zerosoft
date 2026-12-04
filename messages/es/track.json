@@ -1114,7 +1114,10 @@
     "views": "Vistas",
     "expand": "Expandir",
     "collapse": "Contraer",
-    "triage": "Triage"
+    "triage": "Triage",
+    "error": "No se pudieron cargar tus equipos.",
+    "retry": "Reintentar",
+    "loading": "Cargando equipos"
   },
   "importer": {
     "tab": "Importar y exportar",
