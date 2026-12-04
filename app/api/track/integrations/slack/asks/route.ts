@@ -70,10 +70,10 @@ const schema = z.object({
   templateId: z.string().trim().max(64).nullish(),
 });
 
-/** Prende los pedidos de un canal para el team (o cambia su emoji y su plantilla). */
 /** Sumar o cambiar canales con pedidos está en pausa por ahora. */
 const ASKS_SETUP_PAUSED: boolean = true;
 
+/** Prende los pedidos de un canal para el team (o cambia su emoji y su plantilla). */
 export async function POST(req: NextRequest) {
   if (delegatedIdentity()) return trackError(403, 'web_only');
   const a = await ctx();
