@@ -806,6 +806,9 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
     async updateGroup(groupId, patch) {
       requireConnected();
       const g = group(groupId);
+      // Como WhatsApp: con "Editar la info del grupo: solo admins", una línea que es miembro no cambia el nombre.
+      const member = g.participants.find((p) => p.phone === '15550000001')?.role === 'member';
+      if (member && g.locked) throw new ProviderError('not_group_admin', 403);
       if (patch.name !== undefined) g.name = patch.name;
       if (patch.description !== undefined) g.description = patch.description;
     },

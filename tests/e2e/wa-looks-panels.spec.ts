@@ -72,8 +72,44 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       await expect(panel).toBeHidden();
     }
 
-    // Clásico: los segmentos de Visualización van pegados, con esquina solo afuera.
+    // Retro: el panel es una ventana cuadrada y sus pestañas y su buscador también (antes quedaban redondeados).
+    // En cada aspecto no-default, el ítem marcado del menú de un mensaje lleva la esquina de ítem del aspecto
+    // (antes, 8px fijos: una pastilla redondeada dentro del menú cuadrado de Retro).
+    for (const [look, item] of [
+      ['lines', '2px'],
+      ['classic', '8px'],
+      ['retro', '0px'],
+    ] as const) {
+      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      const thread = page.locator('.wa-thread');
+      const msg = thread.locator('.gr-msg').first();
+      await expect(msg).toBeVisible({ timeout: 45_000 });
+      if (look === 'retro') {
+        await thread.getByRole('button', { name: 'Emoji', exact: true }).click();
+        const panel = page.locator('.wa-emoji');
+        await expect(panel).toBeVisible();
+        expect((await box(page, '.wa-emoji')).radius).toBe('0px');
+        expect((await box(page, '.wa-emoji .wa-xp-tabs [role="tab"]')).radius).toBe('0px');
+        expect((await box(page, '.wa-emoji .wa-emoji-search')).radius).toBe('0px');
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+      }
+      await msg.hover();
+      await msg.getByRole('button', { name: 'More actions' }).click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      expect((await box(page, '[role="menu"] [role="menuitem"]')).radius).toBe(item);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+
+    // Clásico: los segmentos de Visualización van pegados, con esquina solo afuera. (El recorrido de arriba
+    // termina en Retro: se vuelve a Clásico.)
+    expect((await page.request.put('/api/profile/look', { data: { look: 'classic' } })).ok()).toBe(true);
     await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'classic');
     const seg = page.locator('.wa-display-seg').first().locator('.btn');
     await expect(seg.first()).toBeVisible({ timeout: 45_000 });
     expect(await seg.count()).toBeGreaterThan(2);
@@ -81,6 +117,54 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
     expect(await radii(0)).toEqual(['8px', '0px']);
     expect(await radii(1)).toEqual(['0px', '0px']);
     expect((await radii((await seg.count()) - 1))[1]).toBe('8px');
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+  }
+});
+
+/** Contraste WCAG entre dos colores `rgb(...)` de getComputedStyle. */
+function contrast(a: string, b: string): number {
+  const lum = (c: string) => {
+    const [r, g, bl] = (c.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map((v) => {
+      const s = Number(v) / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre su color, en cada aspecto y en oscuro', async ({ page }) => {
+  // Antes heredaban el gris del número de teléfono (.wa-details-head span): gris sobre malva, casi ilegible.
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  const id = await chatId(page);
+  const baseURL = test.info().project.use.baseURL as string;
+  await page.context().addCookies([{ name: 'zs_theme', value: 'dark', url: baseURL }]);
+  await page.setViewportSize({ width: 1500, height: 900 });
+  try {
+    for (const look of ['current', 'classic', 'liquid'] as const) {
+      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      const toggle = page.getByRole('button', { name: 'Details', exact: true });
+      await expect(toggle).toBeVisible({ timeout: 45_000 });
+      // Desde 1440px el panel va al costado y abierto; si quedó escondido, el botón lo muestra.
+      await expect(async () => {
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      const avatar = page.getByRole('complementary', { name: 'Details' }).locator('.wa-avatar').first();
+      await expect(avatar).toBeVisible();
+      await expect(avatar).not.toHaveText('');
+      const { color, background } = await avatar.evaluate((el) => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }));
+      // Texto grande (30px): 3:1 como mínimo. Blanco, como las iniciales de la lista.
+      expect(color, look).toBe('rgb(255, 255, 255)');
+      expect(contrast(color, background), `${look}: ${color} sobre ${background}`).toBeGreaterThanOrEqual(3);
+    }
     expect(errors).toEqual([]);
   } finally {
     await page.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
