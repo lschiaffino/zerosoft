@@ -105,6 +105,14 @@ export interface GmailAttachmentRef {
   name: string;
   type: string;
   size: number;
+  /** Content-ID sin los <>: una imagen puesta dentro del HTML (src="cid:…"), como el logo de una firma. */
+  cid?: string;
+}
+
+/** El Content-ID de una parte, sin los <> y en minúsculas (así lo busca el HTML). */
+function contentIdOf(part: GmailPart): string {
+  const raw = part.headers?.find((h) => h.name.toLowerCase() === 'content-id')?.value ?? '';
+  return raw.trim().replace(/^<|>$/g, '').trim().toLowerCase().slice(0, 200);
 }
 
 interface GmailMessage {
@@ -143,19 +151,23 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
   if (!part) return;
   // Un adjunto: solo su referencia (el archivo se pide al bajarlo). También las imágenes puestas dentro del texto (inline
   // con Content-ID): Inbox muestra el correo como texto, así que si no se listan no hay forma de verlas.
-  if (part.filename) {
+  const mime = (part.mimeType ?? '').toLowerCase();
+  const cid = contentIdOf(part);
+  // Una imagen dentro del HTML sin nombre de archivo (solo con Content-ID): también se lista, con un nombre armado.
+  const inlineImage = !part.filename && !!cid && mime.startsWith('image/');
+  if (part.filename || inlineImage) {
     if (part.partId !== undefined && out.attachments.length < 20) {
       out.attachments.push({
         part: part.partId.slice(0, 40),
         // Cortado por caracteres (no por mitades de un emoji).
-        name: Array.from(part.filename.replace(/[\r\n]+/g, ' ')).slice(0, 200).join(''),
+        name: part.filename ? Array.from(part.filename.replace(/[\r\n]+/g, ' ')).slice(0, 200).join('') : `image.${mime.slice(6).replace(/[^a-z0-9]/g, '').slice(0, 8) || 'img'}`,
         type: (part.mimeType ?? 'application/octet-stream').slice(0, 100),
         size: Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0),
+        ...(cid ? { cid } : {}),
       });
     }
     return;
   }
-  const mime = (part.mimeType ?? '').toLowerCase();
   // Una invitación de calendario puesta en el cuerpo, sin nombre de archivo (Outlook y otros): se lista como invite.ics,
   // para bajarla y para que el correo entre en la división Calendario.
   if (mime === 'text/calendar') {
@@ -212,8 +224,8 @@ function findPart(part: GmailPart | undefined, partId: string): GmailPart | null
 export async function gmailAttachmentBytes(token: string, messageId: string, partId: string): Promise<Buffer | null> {
   const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
   const part = findPart(data.payload, partId);
-  // Un adjunto, o la invitación de calendario puesta en el cuerpo (listada como invite.ics).
-  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar')) return null;
+  // Un adjunto, la invitación de calendario puesta en el cuerpo (listada como invite.ics) o una imagen del HTML (Content-ID).
+  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar' && !contentIdOf(part))) return null;
   if (part.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
   const id = part.body?.attachmentId;
   if (!id) return null;

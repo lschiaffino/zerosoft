@@ -57,11 +57,24 @@ export async function GET(req: Request, ctx: Ctx) {
     // las imágenes remotas solo con ?images=1). Lo muestra un iframe con sandbox (lib/inbox/email-html.ts).
     if (new URL(req.url).searchParams.get('html') === '1') {
       if (thread.channel !== 'gmail') throw new InboxError('not_found', 404);
-      const { emailHtmlCsp, emailHtmlDocument, getEmailHtml } = await import('@/lib/inbox/email-html');
+      const { cidsIn, emailHtmlCsp, emailHtmlDocument, getEmailHtml, inlineCidImages } = await import('@/lib/inbox/email-html');
       const html = await getEmailHtml(owner, msg.id);
       if (html === null) throw new InboxError('not_found', 404);
       const images = new URL(req.url).searchParams.get('images') === '1';
-      return new NextResponse(emailHtmlDocument(html), {
+      // Las imágenes del propio correo (cid:, como una firma) van dentro del documento: se piden a Gmail con la cuenta
+      // de este correo, de la dueña (getThreadRow ya filtró por ella).
+      const cids = cidsIn(html);
+      let inline = new Map<string, string>();
+      if (cids.length && msg.external_id) {
+        const { emailAttachmentBytes, emailAttachmentsOf } = await import('@/lib/inbox/gmail');
+        const refs = emailAttachmentsOf(msg.meta).filter((r) => r.cid);
+        if (refs.length) {
+          const account = await getAccount(owner, thread.account_id);
+          const gmailId = msg.external_id;
+          inline = await inlineCidImages(cids, refs, (ref) => emailAttachmentBytes(account, gmailId, ref));
+        }
+      }
+      return new NextResponse(emailHtmlDocument(html, inline), {
         headers: {
           'content-type': 'text/html; charset=utf-8',
           'content-security-policy': emailHtmlCsp(images),

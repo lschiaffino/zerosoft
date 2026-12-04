@@ -273,8 +273,10 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
     from: 'Banco <avisos@banco.example.test>',
     subject: 'Tu resumen de cuenta',
     text: 'Ya está disponible tu resumen del mes.',
-    // Un correo con formato, como los de verdad: un link, una imagen de afuera y un script (que no tiene que correr).
-    html: '<h1 style="color:#0a5">Tu resumen</h1><p>Ya está disponible tu <b>resumen del mes</b>.</p><p><a href="https://banco.example.test/resumen" target="_self">Ver resumen</a></p><img src="https://img.example.test/logo.png" alt="Logo del banco" width="120"><script>document.body.dataset.ran="1"</script>',
+    // Un correo con formato, como los de verdad: un link, una imagen de afuera, la firma como imagen del propio correo
+    // (cid:) y un script (que no tiene que correr).
+    html: '<h1 style="color:#0a5">Tu resumen</h1><p>Ya está disponible tu <b>resumen del mes</b>.</p><p><a href="https://banco.example.test/resumen" target="_self">Ver resumen</a></p><img src="https://img.example.test/logo.png" alt="Logo del banco" width="120"><p><img src="cid:firma@banco.example.test" alt="Firma del banco" width="48" height="48"></p><script>document.body.dataset.ran="1"</script>',
+    attachments: [{ part: '2', name: 'firma.png', type: 'image/png', size: 70, cid: 'firma@banco.example.test' }],
   },
   { id: 'fake-t3', from: 'Martín <martin@example.test>', subject: 'Asado el sábado', text: '¿Venís el sábado? Confirmame así compro.' },
   // Una invitación de calendario (entra en la división Calendario).
@@ -548,11 +550,25 @@ export function emailAttachmentOf(meta: string | null | undefined, index: number
     const list = (JSON.parse(meta) as { attachments?: unknown }).attachments;
     const a = Array.isArray(list) ? (list[index] as Partial<GmailAttachmentRef> | undefined) : undefined;
     if (!a || typeof a.part !== 'string' || typeof a.name !== 'string') return null;
-    return { part: a.part, name: a.name, type: typeof a.type === 'string' ? a.type : 'application/octet-stream', size: Number(a.size) || 0 };
+    return { part: a.part, name: a.name, type: typeof a.type === 'string' ? a.type : 'application/octet-stream', size: Number(a.size) || 0, ...(typeof a.cid === 'string' && a.cid ? { cid: a.cid } : {}) };
   } catch {
     return null;
   }
 }
+
+/** Todos los adjuntos de un correo guardado (hasta 20, como los guarda la sincronización). */
+export function emailAttachmentsOf(meta: string | null | undefined): GmailAttachmentRef[] {
+  const out: GmailAttachmentRef[] = [];
+  for (let i = 0; i < 20; i++) {
+    const a = emailAttachmentOf(meta, i);
+    if (!a) break;
+    out.push(a);
+  }
+  return out;
+}
+
+/** Un PNG de 1×1 de verdad: la imagen de ejemplo de la cuenta de prueba (la de la firma del correo del banco). */
+const FAKE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 /** El hilo en Gmail, en la cuenta de ese correo (para abrir ahí un adjunto grande). */
 export function gmailThreadUrl(account: Pick<AccountRow, 'address'>, threadExternalId: string): string {
@@ -563,6 +579,7 @@ export function gmailThreadUrl(account: Pick<AccountRow, 'address'>, threadExter
 export async function emailAttachmentBytes(account: AccountRow, gmailMessageId: string, att: GmailAttachmentRef): Promise<Buffer> {
   if (account.provider === 'fake') {
     if (!inboxFakeAllowed()) throw new InboxError('gmail_unavailable', 503);
+    if (att.type === 'image/png') return FAKE_PNG;
     return Buffer.from(`Archivo de ejemplo: ${att.name}\n`, 'utf8');
   }
   const bytes = await gmailAttachmentBytes(await accessToken(account), gmailMessageId, att.part).catch((err: unknown) => {
