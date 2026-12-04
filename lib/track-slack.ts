@@ -29,10 +29,16 @@
  * falso quedan en memoria del proceso (fakeSlackCalls), también las que no van
  * al log: las pruebas leen de ahí, por ejemplo, el botón del DM de confirmación.
  * users.info marca el email como no confirmado si tiene "unverified", y un id
- * que empieza con UEXT es alguien de afuera (sin cuenta en zerosoft).
+ * que empieza con UEXT es alguien de afuera (sin cuenta en zerosoft). Todos
+ * son del Slack conectado (team_id), salvo un id que empieza con `ext:` (de
+ * otro Slack), `restricted:`, `ultra:` o `stranger:` (invitados y gente de
+ * afuera, con esos flags); después del prefijo va el email.
  * conversations.info dice que el bot no está en un canal privado con "NOBOT"
  * en el id; conversations.history/replies devuelven lo que haya en
  * fakeSlackMessages (`<canal>:<ts>`) o un mensaje de ejemplo de UEXT_AUTHOR.
+ * conversations.members devuelve, paginado, lo que haya en fakeSlackMembers
+ * para el canal (vacío si no hay nada), y los permisos del token son los de
+ * fakeSlackScopes para el workspace (todos los de SLACK_SCOPES si no hay).
  */
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { getDb } from './db';
@@ -264,7 +270,15 @@ export const fakeSlackCalls: Array<{ workspaceId: string; method: string; body: 
 /** Con SLACK_FAKE=1: mensajes que devuelven conversations.history/replies (`<canal>:<ts>`), para las pruebas. */
 export const fakeSlackMessages = new Map<string, { user?: string; text: string; thread_ts?: string; bot_id?: string; subtype?: string }>();
 
-function fakeResponse(method: string, body: Record<string, unknown>): Record<string, unknown> {
+/** Con SLACK_FAKE=1: miembros de cada canal que devuelve conversations.members (por id de canal), para las pruebas. */
+export const fakeSlackMembers = new Map<string, string[]>();
+
+/** Con SLACK_FAKE=1: los permisos del token de un workspace (por id de workspace); sin fila, todos los de SLACK_SCOPES. */
+export const fakeSlackScopes = new Map<string, string[]>();
+
+const FAKE_USER_KIND = /^(ext|restricted|ultra|stranger):(.*)$/;
+
+function fakeResponse(method: string, body: Record<string, unknown>, slackTeamId: string): Record<string, unknown> {
   if (method === 'conversations.list') {
     return {
       ok: true,
@@ -279,10 +293,26 @@ function fakeResponse(method: string, body: Record<string, unknown>): Record<str
     const user = String(body.user ?? '');
     if (user.startsWith('UEXT')) {
       const email = `${user.toLowerCase()}@outside.example`;
-      return { ok: true, user: { id: user, real_name: 'Outside Requester', is_email_confirmed: true, profile: { email, real_name: 'Outside Requester' } } };
+      return {
+        ok: true,
+        user: { id: user, team_id: slackTeamId, real_name: 'Outside Requester', is_email_confirmed: true, profile: { email, real_name: 'Outside Requester' } },
+      };
     }
-    const email = user.includes('@') ? user : process.env.SLACK_FAKE_EMAIL || 'demo@zerosoft.ai';
-    return { ok: true, user: { id: user, real_name: 'Slack User', is_email_confirmed: !email.includes('unverified'), profile: { email, real_name: 'Slack User' } } };
+    const kind = FAKE_USER_KIND.exec(user);
+    const handle = kind ? kind[2] : user;
+    const email = handle.includes('@') ? handle : process.env.SLACK_FAKE_EMAIL || 'demo@zerosoft.ai';
+    const flags = kind
+      ? { team_id: kind[1] === 'ext' ? 'T_ELSEWHERE' : slackTeamId, is_restricted: kind[1] === 'restricted', is_ultra_restricted: kind[1] === 'ultra', is_stranger: kind[1] === 'stranger' }
+      : { team_id: slackTeamId };
+    const name = kind ? 'Guest User' : 'Slack User';
+    return { ok: true, user: { id: user, ...flags, real_name: name, is_email_confirmed: !email.includes('unverified'), profile: { email, real_name: name } } };
+  }
+  if (method === 'conversations.members') {
+    const all = fakeSlackMembers.get(String(body.channel ?? '')) ?? [];
+    const start = Number(body.cursor || 0) || 0;
+    const limit = Math.max(1, Math.min(1000, Number(body.limit) || 100));
+    const end = start + limit;
+    return { ok: true, members: all.slice(start, end), response_metadata: { next_cursor: end < all.length ? String(end) : '' } };
   }
   if (method === 'conversations.info') {
     const id = String(body.channel ?? '');
@@ -312,16 +342,18 @@ function fakeResponse(method: string, body: Record<string, unknown>): Record<str
   return { ok: true };
 }
 
+/**
+ * Lo que queda en el log de la integración (se lee en Ajustes): el método y dónde (canal e hilo), nunca el texto del
+ * mensaje (lleva títulos de issues, comentarios y lo que escribió quien pidió).
+ */
 function describeCall(method: string, body: Record<string, unknown>): string {
-  // <url|ZER-1> del mrkdwn de Slack → ZER-1 (el log se lee en Ajustes).
-  const text = typeof body.text === 'string' ? body.text.replace(/<([^|>]+)\|([^>]+)>/g, '$2') : '';
   const where = body.channel ? ` ${body.channel}${body.thread_ts ? ` (thread ${body.thread_ts})` : ''}` : '';
   if (method === 'chat.unfurl') return `chat.unfurl${where}: ${Object.keys((body.unfurls as object) ?? {}).join(', ')}`;
   if (method === 'views.open') {
     const view = body.view as { callback_id?: string } | undefined;
     return view?.callback_id === 'track_ask_modal' ? 'views.open: request modal' : view?.callback_id ? 'views.open: create issue modal' : 'views.open: notice';
   }
-  return `${method}${where}${text ? `: ${text.slice(0, 200)}` : ''}`;
+  return `${method}${where}`;
 }
 
 /**
@@ -350,12 +382,12 @@ export async function slackCall(
   if (slackFake()) {
     fakeSlackCalls.push({ workspaceId, method, body });
     if (fakeSlackCalls.length > 500) fakeSlackCalls.shift();
-    const out = fakeResponse(method, body);
+    const out = fakeResponse(method, body, row.slack_team_id);
     if (out.ok === false) return fail(String(out.error ?? 'fake_error'));
     if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
     return out;
   }
-  const isRead = /^(users\.info|conversations\.(list|info|history|replies)|chat\.getPermalink)$/.test(method);
+  const isRead = /^(users\.info|conversations\.(list|info|history|replies|members)|chat\.getPermalink)$/.test(method);
   // users.lookupByEmail va como formulario: el email no queda en la URL.
   const isForm = method === 'users.lookupByEmail';
   const url = isRead
@@ -375,6 +407,32 @@ export async function slackCall(
   if (!json?.ok) return fail(String(json?.error ?? `http_${res.status}`));
   if (logged) await logIntegrationEvent(workspaceId, 'slack', 'out', method, describeCall(method, body));
   return json;
+}
+
+/**
+ * Los permisos que tiene hoy el token del bot (Slack los manda en el header `x-oauth-scopes` de cada respuesta). null si
+ * no se pudo saber. Sirve para avisar que falta uno (`reactions:read`, que piden los pedidos con emoji) y reconectar.
+ */
+export async function slackTokenScopes(workspaceId: string): Promise<string[] | null> {
+  const row = await getRow(workspaceId);
+  if (!row) return null;
+  if (slackFake()) return fakeSlackScopes.get(workspaceId) ?? [...SLACK_SCOPES];
+  try {
+    const res = await fetch(`${slackApiBase()}/auth.test`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${open(row.bot_token)}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const header = res.headers.get('x-oauth-scopes');
+    const json = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+    if (!json?.ok || header == null) return null;
+    return header
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } catch {
+    return null;
+  }
 }
 
 /** Canales donde está el bot: los públicos y los privados (`private`, que solo ven los admins del workspace). */
@@ -712,7 +770,8 @@ export async function handleSlackCommand(form: URLSearchParams): Promise<SlackCo
   if (!who) return { response_type: 'ephemeral', text: copy('noUser') };
   const row = await getRow(who.workspaceId);
   if (!text) return { response_type: 'ephemeral', text: copy('empty') };
-  await logIntegrationEvent(who.workspaceId, 'slack', 'in', 'command', `/track ${text.slice(0, 200)}`);
+  // En el log, el comando sin lo que se escribió.
+  await logIntegrationEvent(who.workspaceId, 'slack', 'in', 'command', '/track');
   const projects = await visibleProjects(who.workspaceId, who.person.id);
   const projectId = row?.default_project_id && projects.some((p) => p.id === row.default_project_id) ? row.default_project_id : projects[0]?.id;
   if (!projectId) return { response_type: 'ephemeral', text: copy('noProject') };
@@ -816,7 +875,8 @@ export async function handleSlackInteraction(payload: SlackInteraction): Promise
     const meta: Record<string, string> = payload.channel?.id && payload.message?.ts
       ? { channel: payload.channel.id, ts: payload.message.thread_ts ?? payload.message.ts, permalink }
       : {};
-    await logIntegrationEvent(who.workspaceId, 'slack', 'in', payload.type, firstLine.slice(0, 200) || 'shortcut');
+    // En el log, dónde y no el texto del mensaje.
+    await logIntegrationEvent(who.workspaceId, 'slack', 'in', payload.type, payload.channel?.id || 'shortcut');
     await slackCall(who.workspaceId, 'views.open', {
       trigger_id: payload.trigger_id,
       view: modalView(projects, { projectId: row?.default_project_id, title: firstLine, description: permalink ? `${text}\n\n${copy('fromSlack')}: ${permalink}` : text }, meta),
@@ -935,26 +995,24 @@ export async function handleSlackEvent(env: SlackEventEnvelope): Promise<Record<
 
   // Respuesta en un hilo sincronizado → comentario (sin bots ni ediciones).
   if (ev.type === 'message' && ev.channel && ev.thread_ts && ev.ts !== ev.thread_ts && !ev.bot_id && !ev.subtype && ev.text?.trim()) {
+    const asks = await import('./track-slack-asks');
     for (const ws of await workspacesForTeam(env.team_id)) {
       const ref = await findExternalRef(ws, 'slack_thread', `${ev.channel}:${ev.thread_ts}`);
       if (!ref) continue;
-      const info = ev.user ? await slackCall(ws, 'users.info', { user: ev.user }).catch(() => null) : null;
-      const profile =
-        (info?.user as { real_name?: string; is_email_confirmed?: boolean; deleted?: boolean; profile?: { email?: string; real_name?: string } } | undefined) ?? undefined;
-      // La persona de zerosoft solo con su cuenta verificada (vinculada desde Track o email confirmado en Slack) y si ve el team.
+      // El hilo de un pedido que se marcó como duplicado (o cuyo vínculo quedó en otro issue) ya no sincroniza.
+      if (!(await asks.askThreadLive(ws, ref))) continue;
+      const profile = ev.user ? await asks.slackProfile(ws, ev.user) : null;
+      // La persona de zerosoft solo con su cuenta verificada (vinculada desde Track, o un email confirmado de alguien de
+      // este Slack que no es invitado ni de afuera) y si ve el team.
       const issueRow = await getIssue(ref.issue_id);
-      const personId =
-        issueRow && ev.user
-          ? await (await import('./track-slack-asks')).verifiedSlackMember(ws, env.team_id, ev.user, { id: issueRow.project_id }, profile
-              ? { name: '', email: profile.profile?.email ?? null, emailConfirmed: profile.is_email_confirmed === true, active: !profile.deleted }
-              : null)
-          : null;
+      const personId = issueRow && ev.user ? await asks.verifiedSlackMember(ws, env.team_id, ev.user, { id: issueRow.project_id }, profile) : null;
       const person = personId ? { id: personId } : null;
       // Sin cuenta en zerosoft, firma quien instaló Slack y se aclara el nombre.
       const authorId = person?.id ?? (await getRow(ws))?.installed_by ?? (await workspaceOwnerId(ws));
-      const name = profile?.real_name || profile?.profile?.real_name || 'Slack';
+      const name = profile?.name || 'Slack';
       const body = person ? ev.text.trim() : `${name} (Slack): ${ev.text.trim()}`;
-      await logIntegrationEvent(ws, 'slack', 'in', 'thread_reply', body.slice(0, 200));
+      // En el log, dónde y no el texto ni quién.
+      await logIntegrationEvent(ws, 'slack', 'in', 'thread_reply', `${ev.channel} (thread ${ev.thread_ts})`);
       await runAsTrackViewer(authorId, () => createIssueComment(ref.issue_id, authorId, { body: body.slice(0, 5000) }), 'slack');
       break;
     }

@@ -2329,8 +2329,11 @@
     "withEmoji": "Message shortcut or :{emoji}:",
     "withTemplate": "Template: {name}",
     "noChannels": "There are no channels to pick. Add the Track app to a channel in Slack.",
+    "reactionsMissing": "This Slack connection can’t read reactions, so the emoji doesn’t create requests yet. A workspace admin reconnects Slack in Track settings, Integrations. The message shortcut works now.",
     "errors": {
       "channel_taken": "That channel already sends requests to another team.",
+      "channel_in_use": "Another workspace connected to this Slack already takes requests from that channel. A channel sends requests to one workspace only.",
+      "private_needs_member": "To take requests from a private channel, link your Slack account in Track settings, Notifications, and join the channel first.",
       "limit_reached": "A team can take requests from up to {count} channels.",
       "invalid_emoji": "Write the emoji name with letters, numbers, - _ or +.",
       "invalid_channel": "Pick one of the channels in the list.",
@@ -2354,7 +2357,8 @@
       "received": "Request from {user} received: {id} {title}. Status changes will be posted in this thread.",
       "receivedPlain": "Request from {user} received. Status changes will be posted in this thread.",
       "statusUpdate": "{id} is now {status}",
-      "accepted": "{id} was accepted ({status})"
+      "accepted": "{id} was accepted ({status})",
+      "duplicate": "{id} was marked as a duplicate. This thread won’t get more updates."
     },
     "issue": {
       "requestedBy": "Requested in Slack by {name}",

@@ -2329,8 +2329,11 @@
     "withEmoji": "Atalho da mensagem ou :{emoji}:",
     "withTemplate": "Modelo: {name}",
     "noChannels": "Não há canais para escolher. Adicione o app do Track a um canal no Slack.",
+    "reactionsMissing": "Esta conexão com o Slack não consegue ler reações, então o emoji ainda não cria pedidos. Um admin do workspace reconecta o Slack em Ajustes do Track, Integrações. O atalho de mensagem já funciona.",
     "errors": {
       "channel_taken": "Esse canal já envia pedidos para outra equipe.",
+      "channel_in_use": "Outro workspace conectado a este Slack já recebe pedidos desse canal. Um canal envia pedidos para um só workspace.",
+      "private_needs_member": "Para receber pedidos de um canal privado, vincule sua conta do Slack em Ajustes do Track, Avisos, e entre no canal primeiro.",
       "limit_reached": "Uma equipe pode receber pedidos de até {count} canais.",
       "invalid_emoji": "Escreva o nome do emoji com letras, números, - _ ou +.",
       "invalid_channel": "Escolha um dos canais da lista.",
@@ -2354,7 +2357,8 @@
       "received": "Pedido de {user} recebido: {id} {title}. As mudanças de status são publicadas nesta thread.",
       "receivedPlain": "Pedido de {user} recebido. As mudanças de status são publicadas nesta thread.",
       "statusUpdate": "{id} agora está em {status}",
-      "accepted": "{id} foi aceito ({status})"
+      "accepted": "{id} foi aceito ({status})",
+      "duplicate": "{id} foi marcado como duplicado. Esta thread não vai receber mais novidades."
     },
     "issue": {
       "requestedBy": "Pedido no Slack por {name}",

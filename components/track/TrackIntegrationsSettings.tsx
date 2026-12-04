@@ -955,9 +955,11 @@ interface AsksData {
   asks: AskChannelView[];
   templates: Array<{ id: string; name: string; fields: number }>;
   max: number;
+  /** ¿El token de Slack tiene reactions:read? false: el emoji no crea pedidos hasta reconectar; null: no se sabe. */
+  reactions?: boolean | null;
 }
 
-const ASK_ERRORS = ['channel_taken', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
+const ASK_ERRORS = ['channel_taken', 'channel_in_use', 'private_needs_member', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
 
 /**
  * Pedidos desde Slack (como Linear Asks), en los ajustes del team: qué canales
@@ -1087,6 +1089,11 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
           </ul>
         )}
         {data.channels.length === 0 ? <p className="ui-help">{t('slackAsks.noChannels')}</p> : null}
+        {data.reactions === false ? (
+          <p className="ui-help" data-testid="track-team-asks-reactions">
+            {t('slackAsks.reactionsMissing')}
+          </p>
+        ) : null}
         <form className="track-int-form" onSubmit={(e) => void add(e)} aria-label={t('slackAsks.add')} data-testid="track-team-asks-form">
           <div className="ui-fields-2">
             <div className="ui-field">

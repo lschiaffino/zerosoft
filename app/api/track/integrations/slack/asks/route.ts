@@ -5,7 +5,7 @@ import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
-import { getSlackConnection, slackChannelsFor } from '@/lib/track-slack';
+import { getSlackConnection, slackChannelsFor, slackTokenScopes } from '@/lib/track-slack';
 import { deleteAskChannel, getAskChannel, listAskChannels, MAX_ASK_CHANNELS, normalizeEmoji, saveAskChannel } from '@/lib/track-slack-asks';
 import { listTemplates } from '@/lib/track-templates';
 import { parseFormFields } from '@/lib/track-forms';
@@ -60,7 +60,10 @@ export async function GET(req: NextRequest) {
     return trackError(502, 'slack_error');
   }
   const templates = (await listTemplates(project.id)).map((t) => ({ id: t.id, name: t.name, fields: parseFormFields(t.fields).length }));
-  return NextResponse.json({ connected: true, channels, templates, ...(await listFor(a.ws, project.id)) }, { headers: NO_STORE });
+  // Sin reactions:read (una conexión de antes de los pedidos), el emoji no crea nada hasta reconectar. null: no se sabe.
+  const scopes = await slackTokenScopes(a.ws);
+  const reactions = scopes ? scopes.includes('reactions:read') : null;
+  return NextResponse.json({ connected: true, channels, templates, reactions, ...(await listFor(a.ws, project.id)) }, { headers: NO_STORE });
 }
 
 const schema = z.object({
@@ -105,7 +108,10 @@ export async function POST(req: NextRequest) {
     templateId: parsed.data.templateId || null,
     actorId: realUserId(a.user),
   });
-  if (!res.ok) return trackError(res.error === 'invalid_template' ? 400 : 409, res.error);
+  if (!res.ok) {
+    const status = res.error === 'invalid_template' || res.error === 'invalid_channel' ? 400 : res.error === 'slack_error' ? 502 : 409;
+    return trackError(status, res.error);
+  }
   await recordAudit({
     workspaceId: a.ws,
     actorId: realUserId(a.user),
