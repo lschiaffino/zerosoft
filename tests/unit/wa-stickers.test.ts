@@ -81,12 +81,24 @@ describe('qué es sticker y qué es GIF (payloads de Evolution)', () => {
     expect(JSON.parse(meta.meta)).toMatchObject({ animated: true, mime: 'image/webp', sha: SHA_HEX });
   });
 
-  it('sticker Lottie (envuelto en lottieStickerMessage): sticker, sin bajar el archivo', () => {
+  it('sticker Lottie (envuelto en lottieStickerMessage): sticker, se baja con la clave del archivo', () => {
     const ev = upsert({ lottieStickerMessage: { message: { stickerMessage: { ...common, mimetype: 'application/was', isAnimated: true, isLottie: true } } } });
+    expect(ev.media?.info).toMatchObject({ kind: 'sticker', lottie: true });
+    expect(ev.media?.type).toBe('application/was');
+    expect(ev.media?.url).toBe('evo:STK1');
+    expect(ev.media?.fetchRef?.wire).toMatchObject({ type: 'stickerMessage', mimetype: 'application/was' });
+    expect(inboxMediaType(ev.media!.type, ev.media!.info?.kind)).toBe('sticker');
+    expect(JSON.parse(messageMeta(ev).meta)).toMatchObject({ lottie: true, mime: 'application/was' });
+  });
+
+  it('sticker Lottie sin la clave del archivo: queda el lugar del sticker, sin bajarlo', () => {
+    const bare: Partial<typeof common> = { ...common };
+    delete bare.mediaKey;
+    delete bare.directPath;
+    const ev = upsert({ lottieStickerMessage: { message: { stickerMessage: { ...bare, mimetype: 'application/was', isLottie: true } } } });
     expect(ev.media?.info).toMatchObject({ kind: 'sticker', lottie: true });
     expect(ev.media?.url).toBe('');
     expect(ev.media?.fetchRef).toBeUndefined();
-    expect(inboxMediaType(ev.media!.type, ev.media!.info?.kind)).toBe('sticker');
   });
 
   it('sticker en un mensaje temporal (ephemeralMessage)', () => {

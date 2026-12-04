@@ -72,6 +72,8 @@ import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa
 import { colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
+import { LottieSticker } from './wa/LottieSticker';
+import { stickerView } from '@/lib/wa-lottie';
 
 /** Comandos del "/" que viven en el campo de texto y no van en ⌘K. */
 const LINES_CMDK_SKIP = ['emoji'];
@@ -2331,6 +2333,8 @@ export default function ChatThread(props: ThreadProps) {
                   gone={(m.meta as Record<string, unknown>).mediaGone === true}
                   onRetry={isTempId(m.id) ? undefined : () => retryLinesMedia(m.id)}
                 />
+              ) : sticker && stickerView({ lottie: media.lottie, url: media.url, mime: media.type }) === 'lottie' ? (
+                <LottieSticker key={media.url} url={media.url} label={t('media.sticker')} missingLabel={t('wa.stickers.missing')} />
               ) : kind === 'image' || kind === 'sticker' ? (
                 <ImageView
                   url={media.url}

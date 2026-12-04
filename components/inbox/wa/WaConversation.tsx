@@ -21,6 +21,8 @@ import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
+import { LottieSticker } from '@/components/groups/wa/LottieSticker';
+import { stickerView } from '@/lib/wa-lottie';
 import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
@@ -1041,6 +1043,8 @@ const WaConversation = forwardRef<
                 <MediaUnavailable kind={kind} width={meta.width} height={meta.height} thumbnail={meta.thumb} />
               ) : !url ? (
                 <DocCard url="" name={m.mediaName || w(`kind.${['image', 'video', 'audio', 'document', 'sticker'].includes(kind) ? kind : 'document'}`)} type={meta.mime ?? ''} size={meta.size} pages={meta.pages} thumbnail={meta.thumb} />
+              ) : sticker && stickerView({ lottie: meta.lottie, url, mime: meta.mime }) === 'lottie' ? (
+                <LottieSticker key={url} url={url} label={w('kind.sticker')} missingLabel={ws('missing')} />
               ) : kind === 'image' || sticker ? (
                 <ImageView url={url} alt={m.mediaName || w('kind.image')} sticker={sticker} caption={!sticker && Boolean(m.body?.trim())} thumbnail={meta.thumb} width={meta.width} height={meta.height} onLoad={keepAtEnd} onOpen={() => setViewerAt(m.id)} />
               ) : kind === 'video' && meta.animated ? (

@@ -139,7 +139,7 @@ export interface WaMessageMeta {
   viewOnce?: boolean;
   /** Sticker animado, o video que WhatsApp reproduce como GIF (gifPlayback). */
   animated?: boolean;
-  /** Sticker Lottie: no se puede dibujar, se muestra el lugar del sticker. */
+  /** Sticker Lottie (application/was): se dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 (hex) del sticker: la colección no lo baja de nuevo si ya lo tiene. */
   sha?: string;
