@@ -10,6 +10,8 @@ const EMPTY: HeldSend[] = [];
  * Deshacer envío (lib/undo-send.ts): arriba del campo de escribir de un chat
  * de Lines o de Inbox, lo último que espera para salir, con los segundos que
  * faltan, Deshacer y Enviar ya. Ctrl/⌘+Z con el campo vacío también deshace.
+ * Esc con el foco en la barra la cierra: el mensaje sale ya (como Enviar ya)
+ * y el foco vuelve al campo.
  */
 export default function UndoSendBar({ scope, onUndone }: { scope: string; onUndone?: () => void }) {
   const t = useTranslations('inboxWa.undoSend');
@@ -40,7 +42,18 @@ export default function UndoSendBar({ scope, onUndone }: { scope: string; onUndo
   if (!last) return null;
   const left = Math.max(1, Math.ceil((last.until - now) / 1000));
   return (
-    <div className="wa-undo-send" role="status" data-testid="undo-send-bar" data-count={mine.length}>
+    <div
+      className="wa-undo-send"
+      role="status"
+      data-testid="undo-send-bar"
+      data-count={mine.length}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (releaseHeldSend(last.id)) onUndone?.();
+      }}
+    >
       <span className="wa-undo-send-text">{t('in', { n: left })}</span>
       <span className="wa-undo-send-actions">
         <button type="button" className="btn btn-ghost btn-sm" data-testid="undo-send-now" onClick={() => releaseHeldSend(last.id)}>
