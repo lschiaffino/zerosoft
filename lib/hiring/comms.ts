@@ -22,6 +22,7 @@ import { HiringError, TEMPLATE_KINDS, firstName, renderTemplate, type HiringActo
 import { appBase, ensureSettings, newId, nowIso, requireManage, type SettingsRow } from './core';
 import { addEvent, notifyTeam, teamIds } from './events';
 import { reserveCandidateMail } from './mail-caps';
+import { patchOf } from '@/lib/zod-patch';
 
 // ---------- Plantillas ----------
 
@@ -50,6 +51,8 @@ export const templateSchema = z.object({
   /** Plantilla de un puesto (la usa solo ese puesto). Sin puesto, es del workspace: solo admins. */
   jobId: z.string().max(80).nullable().default(null),
 });
+/** PATCH de una plantilla: lo que no viene queda como está. El tipo no se cambia. */
+export const templatePatchSchema = patchOf(templateSchema.omit({ kind: true }));
 
 /** Plantillas que la persona puede usar: las del workspace y las de los puestos que gestiona (admins: todas). */
 export async function listTemplates(actor: HiringActor | string, kind?: TemplateKind): Promise<TemplateDto[]> {

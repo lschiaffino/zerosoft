@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { alertInputSchema } from '@/lib/analytics/types';
+import { alertPatchSchema } from '@/lib/analytics/types';
 import { AlertWebhookUrlError, deleteAlert, getAlert, sendAlertWebhookTest, updateAlert } from '@/lib/analytics/alerts';
 import { aError, analyticsActor, isResponse, readJson, recordProject } from '@/lib/analytics/http';
-import { patchOf } from '@/lib/zod-patch';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +23,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const project = await recordProject(actor, 'analytics_alerts', id);
   if (isResponse(project)) return project;
-  const parsed = patchOf(alertInputSchema.omit({ insightId: true })).safeParse(await readJson(req));
+  const parsed = alertPatchSchema.safeParse(await readJson(req));
   if (!parsed.success) return aError(400, 'invalid_input');
   try {
     return NextResponse.json({ alert: await updateAlert(project.id, id, parsed.data) });
