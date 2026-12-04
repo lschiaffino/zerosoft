@@ -14,3 +14,12 @@ export function isE2eTestEnv(): boolean {
   if (Boolean(process.env.CI) || process.env.NODE_ENV === 'test') return true;
   return process.env.E2E_DEV_SERVER === '1' && process.env.NODE_ENV === 'development';
 }
+
+/**
+ * ¿Es el servidor de los e2e, donde todo request es el mismo usuario demo (DEMO_MODE)? Ahí un límite por persona
+ * pasa a ser un límite de toda la parte de la suite: decenas de specs cambian el aspecto y se lo comparten, y cuál
+ * choca depende de qué specs caen juntos. Falla cerrado como isE2eTestEnv (nunca en Vercel, ni en un deploy de demo).
+ */
+export function isSharedDemoE2e(): boolean {
+  return process.env.DEMO_MODE === 'true' && isE2eTestEnv();
+}
