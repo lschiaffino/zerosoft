@@ -105,8 +105,11 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       await expect(menu).toBeHidden();
     }
 
-    // Clásico: los segmentos de Visualización van pegados, con esquina solo afuera.
+    // Clásico: los segmentos de Visualización van pegados, con esquina solo afuera. (El recorrido de arriba
+    // termina en Retro: se vuelve a Clásico.)
+    expect((await page.request.put('/api/profile/look', { data: { look: 'classic' } })).ok()).toBe(true);
     await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'classic');
     const seg = page.locator('.wa-display-seg').first().locator('.btn');
     await expect(seg.first()).toBeVisible({ timeout: 45_000 });
     expect(await seg.count()).toBeGreaterThan(2);
