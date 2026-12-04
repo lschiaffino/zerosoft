@@ -25,14 +25,16 @@ const e2eServer = () => {
 
 describe('PUT /api/profile/look: límite', () => {
   const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
+  // NODE_ENV es de solo lectura en los tipos de Node: se cambia por un env sin esos tipos.
+  const env = process.env as Record<string, string | undefined>;
   beforeEach(() => {
     limited.mockClear();
-    for (const k of KEYS) if (k !== 'NODE_ENV') delete process.env[k];
+    for (const k of KEYS) if (k !== 'NODE_ENV') delete env[k];
   });
   afterEach(() => {
     for (const k of KEYS) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
+      if (saved[k] === undefined) delete env[k];
+      else env[k] = saved[k];
     }
   });
 
@@ -62,7 +64,7 @@ describe('PUT /api/profile/look: límite', () => {
 
   it('un contenedor de producción con CI=true y DEMO_MODE (sin permitirlo en producción) sigue limitado', async () => {
     e2eServer();
-    (process.env as Record<string, string>).NODE_ENV = 'production';
+    env.NODE_ENV = 'production';
     process.env.CI = 'true';
     expect((await put()).status).toBe(429);
   });
