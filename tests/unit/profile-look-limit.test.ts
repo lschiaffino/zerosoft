@@ -17,16 +17,23 @@ const put = async () => {
   return PUT(new Request('http://localhost/api/profile/look', { method: 'PUT', body: JSON.stringify({ look: 'retro' }) }));
 };
 
+const KEYS = ['DEMO_MODE', 'DEMO_MODE_ALLOW_PRODUCTION', 'E2E_IDENTITY_COOKIE', 'VERCEL', 'VERCEL_ENV', 'CI', 'NODE_ENV'] as const;
+const e2eServer = () => {
+  process.env.DEMO_MODE = 'true';
+  process.env.E2E_IDENTITY_COOKIE = '1';
+};
+
 describe('PUT /api/profile/look: límite', () => {
-  const env = { ...process.env };
+  const saved = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
   beforeEach(() => {
     limited.mockClear();
-    delete process.env.DEMO_MODE;
-    delete process.env.VERCEL;
-    delete process.env.VERCEL_ENV;
+    for (const k of KEYS) if (k !== 'NODE_ENV') delete process.env[k];
   });
   afterEach(() => {
-    process.env = { ...env };
+    for (const k of KEYS) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
   });
 
   it('una persona que pasó el límite recibe 429', async () => {
@@ -36,16 +43,32 @@ describe('PUT /api/profile/look: límite', () => {
   });
 
   it('en el servidor de los e2e (DEMO_MODE, todos el mismo usuario) no se cuenta', async () => {
-    process.env.DEMO_MODE = 'true';
+    e2eServer();
     const res = await put();
     expect(res.status).toBe(200);
     expect(limited).not.toHaveBeenCalled();
   });
 
   it('un deploy de demo en Vercel sigue limitado', async () => {
-    process.env.DEMO_MODE = 'true';
+    e2eServer();
     process.env.VERCEL = '1';
-    const res = await put();
-    expect(res.status).toBe(429);
+    expect((await put()).status).toBe(429);
+  });
+
+  it('DEMO_MODE sin la identidad de prueba de Playwright sigue limitado', async () => {
+    process.env.DEMO_MODE = 'true';
+    expect((await put()).status).toBe(429);
+  });
+
+  it('un contenedor de producción con CI=true y DEMO_MODE (sin permitirlo en producción) sigue limitado', async () => {
+    e2eServer();
+    (process.env as Record<string, string>).NODE_ENV = 'production';
+    process.env.CI = 'true';
+    expect((await put()).status).toBe(429);
+  });
+
+  it('CI sin DEMO_MODE sigue limitado', async () => {
+    process.env.CI = 'true';
+    expect((await put()).status).toBe(429);
   });
 });

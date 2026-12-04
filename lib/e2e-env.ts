@@ -21,5 +21,8 @@ export function isE2eTestEnv(): boolean {
  * choca depende de qué specs caen juntos. Falla cerrado como isE2eTestEnv (nunca en Vercel, ni en un deploy de demo).
  */
 export function isSharedDemoE2e(): boolean {
-  return process.env.DEMO_MODE === 'true' && isE2eTestEnv();
+  // Lo mismo que pide la identidad de prueba (lib/session.ts): DEMO_MODE como lo toma la sesión (en producción solo con
+  // DEMO_MODE_ALLOW_PRODUCTION) y E2E_IDENTITY_COOKIE=1, que solo pone playwright.config.ts. Un contenedor con CI=true no alcanza.
+  const demo = process.env.DEMO_MODE === 'true' && (process.env.NODE_ENV !== 'production' || process.env.DEMO_MODE_ALLOW_PRODUCTION === 'true');
+  return demo && process.env.E2E_IDENTITY_COOKIE === '1' && isE2eTestEnv();
 }
