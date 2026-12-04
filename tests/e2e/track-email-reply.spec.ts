@@ -48,13 +48,28 @@ async function tallEnough(target: Locator) {
   expect(box!.height).toBeGreaterThanOrEqual(40);
 }
 
-/** El webhook de Resend en modo de prueba. */
-function inbound(request: APIRequestContext, to: string, opts: { from?: string; subject: string; text: string; messageId?: string; headers?: Record<string, string> }) {
+/**
+ * El webhook de Resend en modo de prueba. Si next dev se reinicia en el medio (conexión cortada), se manda de nuevo
+ * con el mismo id de email: el servidor lo reclama por ese id y no lo procesa dos veces.
+ */
+async function inbound(request: APIRequestContext, to: string, opts: { from?: string; subject: string; text: string; messageId?: string; headers?: Record<string, string> }) {
+  const emailId = `e2e-${uid()}-${Date.now()}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await postInbound(request, to, emailId, opts);
+    } catch (err) {
+      if (attempt >= 5 || !/ECONNRESET|ECONNREFUSED|socket hang up/.test(String(err))) throw err;
+      await new Promise((r) => setTimeout(r, 5_000));
+    }
+  }
+}
+
+function postInbound(request: APIRequestContext, to: string, emailId: string, opts: { from?: string; subject: string; text: string; messageId?: string; headers?: Record<string, string> }) {
   return request.post('/api/chat/inbound-email', {
     data: {
       type: 'email.received',
       data: {
-        email_id: `e2e-${uid()}-${Date.now()}`,
+        email_id: emailId,
         from: opts.from ?? 'Casey Sample <casey@customer.test>',
         to: [to],
         message_id: opts.messageId ?? `<${uid()}@customer.test>`,
