@@ -1,11 +1,10 @@
 /**
  * Filas de pestañas que se deslizan de costado (.ui-tabs, .app-tabs, la nav de ajustes en el teléfono): adónde
- * correr la fila para que una pestaña quede entera a la vista. Del lado donde hay más pestañas el borde lleva
- * una sombra (28px en .ui-tabs, styles/app-shared.css) o se esfuma (40px en .ui-settings-nav); una pestaña
- * pegada a ese borde quedaría con el texto tapado.
+ * correr la fila para que una pestaña quede a la vista. Del lado donde hay más pestañas el borde se esfuma
+ * (32px, styles/app-shared.css); una pestaña pegada a ese borde quedaría con el texto esfumado.
  */
 
-/** Lo que ocupa el borde sombreado o esfumado de una fila que sigue. */
+/** Lo que el foco del teclado deja libre junto a un borde que se esfuma (32px), con un poco de aire. */
 export const TAB_ROW_EDGE = 40;
 
 export interface TabRowBox {
@@ -18,23 +17,25 @@ export interface TabRowBox {
 }
 
 /**
- * El scrollLeft que deja la pestaña entera y fuera de la sombra de un borde que sigue, o null si ya se ve así
- * (la fila no se mueve: en reposo sigue arrancando en la primera pestaña, entera). `center` la centra (la
- * activa al entrar); `nearest` corre lo justo (el foco del teclado).
+ * El scrollLeft que deja la pestaña a la vista, o null si no hace falta moverla.
+ * - `center` (la activa, en reposo: al entrar, al llegar la letra, al cambiar el ancho): la fila se mueve solo si
+ *   la pestaña está cortada por el borde de la fila, y entonces la centra. Si ya se ve entera, aunque roce un
+ *   borde esfumado, la fila no se mueve: en reposo sigue arrancando con la primera pestaña entera, sea cual sea
+ *   la letra (Retro usa la del sistema).
+ * - `nearest` (el foco del teclado): corre lo justo para que quede entera y fuera del borde esfumado.
  */
 export function tabRowTarget(b: TabRowBox, how: 'center' | 'nearest'): number | null {
   const max = b.scrollWidth - b.clientWidth;
   if (max <= 1) return null;
   const end = b.start + b.width;
-  const clear = (s: number) =>
-    b.start >= s + (s > 1 ? TAB_ROW_EDGE : 0) - 0.5 && end <= s + b.clientWidth - (s < max - 1 ? TAB_ROW_EDGE : 0) + 0.5;
-  if (clear(b.scrollLeft)) return null;
-  const target =
-    how === 'center'
-      ? b.start - (b.clientWidth - b.width) / 2
-      : b.start < b.scrollLeft + TAB_ROW_EDGE
-        ? b.start - TAB_ROW_EDGE
-        : end - b.clientWidth + TAB_ROW_EDGE;
+  const s0 = b.scrollLeft;
+  if (how === 'center') {
+    if (b.start >= s0 - 0.5 && end <= s0 + b.clientWidth + 0.5) return null;
+    return Math.min(max, Math.max(0, b.start - (b.clientWidth - b.width) / 2));
+  }
+  const clear = b.start >= s0 + (s0 > 1 ? TAB_ROW_EDGE : 0) - 0.5 && end <= s0 + b.clientWidth - (s0 < max - 1 ? TAB_ROW_EDGE : 0) + 0.5;
+  if (clear) return null;
+  const target = b.start < s0 + TAB_ROW_EDGE ? b.start - TAB_ROW_EDGE : end - b.clientWidth + TAB_ROW_EDGE;
   return Math.min(max, Math.max(0, target));
 }
 

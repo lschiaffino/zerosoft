@@ -82,9 +82,10 @@ export default function SettingsTabs({
     activeKey = activeRouteTab(items, pathname);
   }
 
-  // Con tabs en una fila con scroll (mobile), la activa queda a la vista y fuera de la
-  // sombra de los bordes; si ya se ve así la fila no se mueve, y en reposo arranca con la
-  // primera pestaña entera. data-more-left/right marcan de qué lado hay más pestañas.
+  // Con tabs en una fila con scroll (mobile), la activa queda a la vista: la fila se mueve solo si está
+  // cortada, así en reposo arranca con la primera pestaña entera. data-more-left/right marcan de qué lado
+  // hay más pestañas. Se vuelve a mirar cuando llega la letra de la app o cambia el ancho de la fila o de
+  // una pestaña, mientras la persona no haya corrido la fila.
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = navRef.current;
@@ -94,18 +95,26 @@ export default function SettingsTabs({
       nav.toggleAttribute('data-more-left', scrollable && nav.scrollLeft > 1);
       nav.toggleAttribute('data-more-right', scrollable && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1);
     };
-    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (active) revealTab(nav, active, 'center');
-    mark();
+    let placed: number | null = null;
+    const settle = () => {
+      if (placed === null || Math.abs(nav.scrollLeft - placed) <= 1) {
+        const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active) revealTab(nav, active, 'center');
+        placed = nav.scrollLeft;
+      }
+      mark();
+    };
+    settle();
     let live = true;
-    // La letra de la app puede llegar después y cambiar el ancho de las pestañas.
-    void document.fonts?.ready.then(() => live && mark());
+    void document.fonts?.ready.then(() => live && settle());
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(settle) : null;
+    ro?.observe(nav);
+    for (const tab of nav.children) ro?.observe(tab);
     nav.addEventListener('scroll', mark, { passive: true });
-    window.addEventListener('resize', mark);
     return () => {
       live = false;
+      ro?.disconnect();
       nav.removeEventListener('scroll', mark);
-      window.removeEventListener('resize', mark);
     };
   }, [activeKey]);
 

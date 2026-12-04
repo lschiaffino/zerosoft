@@ -167,7 +167,7 @@ test('Retro: la cabecera de columna es un botón en relieve y la celda que encab
   expect(cells.row.backgroundColor).toBe(cells.cell.backgroundColor);
 });
 
-test('pestañas (.ui-tabs): la sombra del borde que sigue es la misma en los cinco aspectos, sin tapa lisa', async ({ page }) => {
+test('pestañas (.ui-tabs): el borde que sigue se esfuma igual en los cinco aspectos, sin tapa ni franja', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/en/app/track/inbox', { waitUntil: 'networkidle' });
   const tabs = page.locator('.ui-tabs').first();
@@ -176,15 +176,21 @@ test('pestañas (.ui-tabs): la sombra del borde que sigue es la misma en los cin
     tabs.evaluate((el, l) => {
       document.documentElement.setAttribute('data-look', l);
       const s = getComputedStyle(el);
-      return { gradients: s.backgroundImage.split('linear-gradient').length - 1, names: s.animationName, timeline: s.getPropertyValue('animation-timeline') };
+      return {
+        gradients: s.backgroundImage.split('linear-gradient').length - 1,
+        mask: s.getPropertyValue('mask-image') || s.getPropertyValue('-webkit-mask-image'),
+        names: s.animationName,
+        timeline: s.getPropertyValue('animation-timeline'),
+      };
     }, look);
-  // Dos sombras (izquierda y derecha) que prende el scroll de la propia fila (--tabs-more-left/right). Sin la tapa del
-  // color del fondo, que en el degradé de Líquido se veía como un bloque: así Líquido tiene la misma sombra que los demás.
+  // Una máscara que prende el scroll de la propia fila (--tabs-more-left/right): el contenido se funde con lo que haya
+  // detrás. Sin la tapa del color del fondo (en el degradé de Líquido se veía como un bloque) ni una franja pintada.
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
       const p = await paint(look);
-      expect(p.gradients, `${look} ${scheme}`).toBe(2);
+      expect(p.gradients, `${look} ${scheme}`).toBe(0);
+      expect(p.mask, `${look} ${scheme}`).toContain('linear-gradient');
       expect(p.names, `${look} ${scheme}`).toBe('tabs-more-left, tabs-more-right');
       expect(p.timeline, `${look} ${scheme}`).toMatch(/scroll\(/);
     }

@@ -9,14 +9,15 @@ describe('tabRowTarget', () => {
     expect(tabRowTarget({ scrollLeft: 0, clientWidth: 358, scrollWidth: 358, start: 300, width: 50 }, 'center')).toBeNull();
   });
 
-  it('si la activa ya se ve lejos de la sombra, la fila queda al principio (la primera pestaña entera)', () => {
+  it('si la activa ya se ve entera, la fila queda al principio (la primera pestaña entera)', () => {
     expect(tabRowTarget({ ...row, scrollLeft: 0, start: 182, width: 98 }, 'center')).toBeNull();
+    // Aunque roce el borde derecho, que se esfuma: entera es suficiente en reposo.
+    expect(tabRowTarget({ ...row, scrollLeft: 0, start: 270, width: 88 }, 'center')).toBeNull();
   });
 
-  it('la activa debajo de la sombra de la derecha corre la fila; la última va hasta el final', () => {
-    // Termina a 10px del borde derecho, que tiene sombra porque sigue: no alcanza.
-    expect(tabRowTarget({ ...row, scrollLeft: 0, start: 270, width: 78 }, 'center')).not.toBeNull();
-    // La última pestaña: la fila corre hasta el final (ahí no hay sombra).
+  it('la activa cortada por el borde corre la fila; la última va hasta el final', () => {
+    expect(tabRowTarget({ ...row, scrollLeft: 0, start: 290, width: 78 }, 'center')).not.toBeNull();
+    // La última pestaña: la fila corre hasta el final (ahí no se esfuma nada).
     expect(tabRowTarget({ ...row, scrollLeft: 0, start: 319, width: 77 }, 'center')).toBe(38);
   });
 

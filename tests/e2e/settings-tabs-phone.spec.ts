@@ -11,11 +11,12 @@ import { PHONE, setTheme, settle } from './responsive-audit';
  * lateral. A 1280 lo mismo. En los cinco aspectos, claro y oscuro a 390
  * (alternados a 1280), con capturas.
  *
- * El borde de la fila del lado donde hay más pestañas lleva una sombra
- * (styles/app-shared.css: --tabs-more-left/right, atadas al scroll de la fila) en
- * los cinco aspectos, Líquido incluido, y ninguna si la fila entra. La activa y la
- * enfocada quedan fuera de esa sombra (lib/tab-row.ts), y si la activa ya se ve, la
- * fila no se mueve: la primera pestaña queda entera en reposo.
+ * El borde de la fila del lado donde hay más pestañas se esfuma (styles/app-shared.css:
+ * una máscara que prenden --tabs-more-left/right, atadas al scroll de la fila) en los
+ * cinco aspectos, Líquido incluido, y nada si la fila entra. Lo mismo la nav de ajustes
+ * de costado (Lines) cuando en el teléfono pasa a fila. Si la activa ya se ve entera, la
+ * fila no se mueve: la primera pestaña queda entera en reposo, con cualquier letra. La
+ * enfocada con el teclado queda fuera del borde esfumado (lib/tab-row.ts).
  *
  * Las otras filas .ui-tabs que tenían su propio arreglo para lo mismo (Shop, Inbox,
  * la analítica de Lines) se ven igual: pestañas que no se encogen ni crecen.
@@ -25,8 +26,8 @@ const ALL_LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 // E2E_LOOKS=liquid,retro corre solo esos aspectos (en una máquina chica, de a uno con next dev). CI corre los cinco.
 const LOOKS = ALL_LOOKS.filter((l) => !process.env.E2E_LOOKS || process.env.E2E_LOOKS.split(',').includes(l));
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
-/** Ancho de la sombra del borde (styles/app-shared.css). */
-const SHADE = 28;
+/** Ancho del borde que se esfuma (styles/app-shared.css). */
+const SHADE = 32;
 const PAGES = [
   // Once pestañas: no entran a 390 y la activa queda en el medio.
   { name: 'track', url: '/en/app/track/settings?tab=notifications', rest: false },
@@ -34,6 +35,8 @@ const PAGES = [
   { name: 'docs', url: '/en/app/docs/settings?tab=audit', rest: false },
   // La cuarta de cinco: a 390 ya se ve, la fila queda al principio con "General" entera.
   { name: 'docs-rest', url: '/en/app/docs/settings?tab=integrations', rest: true },
+  // Nav de ajustes de costado (layout "side"): en el teléfono pasa a una fila que scrollea. A 1280 es una columna.
+  { name: 'lines-side', url: '/en/app/lines/settings?tab=audit', rest: false, phoneOnly: true },
 ];
 
 type Look = (typeof ALL_LOOKS)[number];
@@ -80,14 +83,21 @@ async function measure(row: Locator) {
         moreRight: nav.scrollWidth > nav.clientWidth + 1 && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1,
         scrollLeft: nav.scrollLeft,
         room: nav.scrollWidth - nav.clientWidth - nav.scrollLeft,
-        // Lo que prende cada sombra (0 apagada, 1 entera) y las capas que la pintan.
+        clientWidth: nav.clientWidth,
+        // Lo que esfuma cada borde (0 nada, 1 entero), la máscara que lo pinta y los degradés del fondo (ninguno).
         shadeLeft: parseFloat(s.getPropertyValue('--tabs-more-left')) || 0,
         shadeRight: parseFloat(s.getPropertyValue('--tabs-more-right')) || 0,
+        mask: s.getPropertyValue('mask-image') || s.getPropertyValue('-webkit-mask-image'),
         layers: s.backgroundImage.split('linear-gradient').length - 1,
         attrLeft: nav.hasAttribute('data-more-left'),
         attrRight: nav.hasAttribute('data-more-right'),
       },
       tabs,
+      // Dónde termina la activa con la fila al principio (para saber si ya se veía sin correrla).
+      activeEndAtStart: (() => {
+        const a = tabs.find((t) => t.active);
+        return a ? a.right - n.left - nav.clientLeft + nav.scrollLeft : 0;
+      })(),
       pageOverflow: Math.max(doc.scrollWidth, document.body.scrollWidth) - doc.clientWidth,
     };
   });
@@ -100,37 +110,47 @@ function activeInView(m: Measured) {
   return Boolean(a && a.left >= m.nav.left - 1 && a.right <= m.nav.right + 1);
 }
 
-/** Sombra del lado donde hay más pestañas y ninguna del otro (ni si la fila entra). */
+/** El borde del lado donde hay más pestañas se esfuma, y ninguno del otro (ni si la fila entra). */
 function shadeProblems(m: Measured, marked: boolean): string[] {
   const out: string[] = [];
   const { nav } = m;
-  if (nav.layers !== 2) out.push(`the strip paints ${nav.layers} gradients, expected the two edge shades and no flat cover`);
-  if (nav.moreLeft && nav.shadeLeft <= 0) out.push('more tabs on the left but no shade there');
-  if (nav.moreRight && nav.shadeRight <= 0) out.push('more tabs on the right but no shade there');
-  if (nav.scrollLeft >= 16 && nav.shadeLeft < 0.99) out.push(`left shade only at ${nav.shadeLeft}`);
-  if (nav.scrolls && nav.room >= 16 && nav.shadeRight < 0.99) out.push(`right shade only at ${nav.shadeRight}`);
-  if (!nav.moreLeft && nav.shadeLeft > 0.07) out.push(`a shade on the left with nothing more there (${nav.shadeLeft})`);
-  if (!nav.moreRight && nav.shadeRight > 0.07) out.push(`a shade on the right with nothing more there (${nav.shadeRight})`);
+  if (!nav.mask.includes('linear-gradient')) out.push(`the strip has no edge fade mask (${nav.mask || 'none'})`);
+  if (nav.layers !== 0) out.push(`the strip paints ${nav.layers} background gradients (a flat cover or a band), expected none`);
+  if (nav.moreLeft && nav.shadeLeft <= 0) out.push('more tabs on the left but no fade there');
+  if (nav.moreRight && nav.shadeRight <= 0) out.push('more tabs on the right but no fade there');
+  if (nav.scrollLeft >= 16 && nav.shadeLeft < 0.99) out.push(`left fade only at ${nav.shadeLeft}`);
+  if (nav.scrolls && nav.room >= 16 && nav.shadeRight < 0.99) out.push(`right fade only at ${nav.shadeRight}`);
+  if (!nav.moreLeft && nav.shadeLeft > 0.07) out.push(`a fade on the left with nothing more there (${nav.shadeLeft})`);
+  if (!nav.moreRight && nav.shadeRight > 0.07) out.push(`a fade on the right with nothing more there (${nav.shadeRight})`);
   // SettingsTabs marca lo mismo en data-more-left/right.
   if (marked && (nav.attrLeft !== nav.moreLeft || nav.attrRight !== nav.moreRight)) out.push('data-more-left/right disagree with the scroll position');
   return out;
 }
 
-/** La pestaña no queda debajo de la sombra de un borde que sigue. */
+/**
+ * La activa ya se veía entera con la fila al principio: la fila no tiene que moverse (lib/tab-row.ts, `center`).
+ * Depende de la letra (Retro usa la del sistema, más ancha en Linux), así que se mide en vez de suponerlo.
+ */
+function fitsAtStart(m: Measured) {
+  return !m.nav.scrolls || m.activeEndAtStart <= m.nav.clientWidth + 0.5;
+}
+
+/** La pestaña no queda debajo del borde esfumado de un lado que sigue. */
 function clearOfShade(m: Measured, t: Measured['tabs'][number]) {
   return !(m.nav.moreLeft && t.left < m.nav.left + SHADE - 1) && !(m.nav.moreRight && t.right > m.nav.right - SHADE + 1);
 }
 
-function problems(m: Measured, opts: { rest: boolean; marked: boolean }): string[] {
+function problems(m: Measured, opts: { rest: boolean; marked: boolean; tall?: boolean }): string[] {
   const out: string[] = [];
   if (m.pageOverflow > 1) out.push(`the page scrolls sideways by ${Math.round(m.pageOverflow)}px`);
   if (!['auto', 'scroll'].includes(m.nav.overflowX)) out.push(`the strip does not scroll on its own (overflow-x ${m.nav.overflowX})`);
   const active = m.tabs.find((t) => t.active);
   if (!active) out.push('no active tab');
   else if (!activeInView(m)) out.push('the active tab is outside the strip');
-  else if (!clearOfShade(m, active)) out.push('the active tab sits under the edge shade');
+  // Si la fila se movió para mostrarla, la activa queda lejos del borde esfumado (centrada, o al final, donde no se esfuma).
+  else if (!opts.rest && !clearOfShade(m, active)) out.push('the active tab sits under the edge fade');
   m.tabs.forEach((t, k) => {
-    if (t.height < 39.5) out.push(`tab ${t.i} is ${Math.round(t.height)}px tall`);
+    if (opts.tall !== false && t.height < 39.5) out.push(`tab ${t.i} is ${Math.round(t.height)}px tall`);
     if (t.textLeft < t.left - 1 || t.textRight > t.right + 1) out.push(`tab ${t.i}: its label spills out of the tab`);
     if (Math.abs(t.top - m.tabs[0].top) > 1) out.push(`tab ${t.i} wraps to another row`);
     const prev = m.tabs[k - 1];
@@ -188,7 +208,7 @@ async function shotStrip(page: Page, row: Locator, file: string) {
   if (box) await page.screenshot({ path: `${SHOTS}/${file}.png`, clip: { x: 0, y: Math.max(0, box.y - 12), width: vw, height: box.height + 24 } });
 }
 
-test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en los cinco aspectos, con la sombra del borde que sigue', async ({ browser, request, baseURL }) => {
+test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en los cinco aspectos, con el borde que sigue esfumado', async ({ browser, request, baseURL }) => {
   test.setTimeout(1_200_000);
   const found: string[] = [];
   try {
@@ -198,6 +218,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
       const page = await ctx.newPage();
       try {
         for (const p of PAGES) {
+          if ('phoneOnly' in p && combo.width !== 390) continue;
           const where = `${p.name} ${combo.width} ${combo.look} ${combo.theme}`;
           const row = page.getByTestId('settings-tabs');
           await open(page, p.url, row);
@@ -208,23 +229,26 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
           await expect.poll(async () => activeInView(await measure(row)), { timeout: 10_000 }).toBe(true).catch(() => {});
           await nextFrame(page);
           const m = await measure(row);
-          // En reposo: la activa ya se veía (o la fila entra), así que la fila no se movió.
-          found.push(...problems(m, { rest: p.rest || !m.nav.scrolls, marked: true }).map((x) => `${where}: ${x}`));
+          // En reposo: si la activa ya se veía (o la fila entra), la fila no se movió y la primera está entera.
+          const rest = fitsAtStart(m);
+          // Docs en Integraciones a 390: la activa ya se ve entera con la fila al principio, en los cinco aspectos.
+          if (p.rest && !rest) found.push(`${where}: the active tab should already be whole at the start`);
+          found.push(...problems(m, { rest, marked: true, tall: combo.width === 390 }).map((x) => `${where}: ${x}`));
           if (combo.width === 390) {
-            // Las de Track y Docs no entran a 390: la prueba mira una fila que scrollea en su caja, con sombra.
+            // Ninguna de estas filas entra a 390: la prueba mira una fila que scrollea en su caja, con el borde esfumado.
             expect(m.nav.scrolls, where).toBe(true);
             if (SHOTS) {
               await page.screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}.png` });
               await shotStrip(page, row, `strip-settings-${p.name}-390-${combo.look}-${combo.theme}`);
             }
           } else if (p.name !== 'track') {
-            // Las cinco de Docs entran a 1280: ninguna sombra.
+            // Las cinco de Docs entran a 1280: nada esfumado.
             expect(m.nav.scrolls, where).toBe(false);
           }
           if (p.rest) continue;
 
           // Teclado: de la activa a la vecina con Tab (o Shift+Tab si es la última); el foco se ve y la pestaña
-          // queda a la vista, fuera de la sombra del borde.
+          // queda a la vista, fuera del borde esfumado.
           const tabs = row.locator('a');
           const activeIndex = m.tabs.findIndex((t) => t.active);
           const last = activeIndex === m.tabs.length - 1;
@@ -242,7 +266,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
             const after = await measure(row);
             const focused = after.tabs.find((t) => t.focused);
             if (!focused || focused.left < after.nav.left - 1 || focused.right > after.nav.right + 1) found.push(`${where}: the focused tab is outside the strip`);
-            else if (!clearOfShade(after, focused)) found.push(`${where}: the focused tab sits under the edge shade`);
+            else if (!clearOfShade(after, focused)) found.push(`${where}: the focused tab sits under the edge fade`);
             found.push(...shadeProblems(after, true).map((x) => `${where} (after Tab): ${x}`));
             if (SHOTS && combo.width === 390) await row.screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}-focus.png` });
           }
@@ -261,7 +285,7 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
 /**
  * Filas .ui-tabs que tenían `flex: none` / `flex-shrink: 0` propio para lo mismo (styles/shop.css, inbox.css,
  * analytics-kit.css). Con la regla de .ui-tab alcanza: cada pestaña sigue en `0 0 auto`, nada se pisa, la
- * sombra va del lado donde hay más. Inbox: a 390 la fila se reemplaza por una lista desplegable.
+ * máscara esfuma el lado donde hay más. Inbox: a 390 la fila se reemplaza por una lista desplegable.
  */
 const ROWS = [
   { name: 'shop', url: '/en/app/shop/orders', row: '.shop-filter', phone: true },
@@ -296,10 +320,9 @@ test('Shop, Inbox y la analítica de Lines: las filas de pestañas quedan igual 
           const m = await measure(row);
           for (const t of m.tabs) if (t.flex !== '0 0 auto') found.push(`${where}: tab ${t.i} has flex ${t.flex}`);
           // La activa que ya se ve no mueve la fila: en reposo, la primera pestaña está entera.
-          const active = m.tabs.find((t) => t.active);
-          const rest = Boolean(active && m.nav.scrollLeft <= 1);
-          // Lines (SettingsTabs) e Inbox (useScrollEdges) marcan también data-more-left/right.
-          found.push(...problems(m, { rest, marked: r.name !== 'shop' }).map((x) => `${where}: ${x}`));
+          // Lines (SettingsTabs) e Inbox (useScrollEdges) marcan también data-more-left/right. Con mouse, las
+          // pestañas de filtro del Inbox son chips de 28px (el mínimo de 40px es para el dedo).
+          found.push(...problems(m, { rest: fitsAtStart(m), marked: r.name !== 'shop', tall: combo.width === 390 }).map((x) => `${where}: ${x}`));
           if (combo.width === 390) await shotStrip(page, row, `strip-${r.name}-390-${combo.look}-${combo.theme}`);
           else await shotStrip(page, row, `strip-${r.name}-1280-${combo.look}-${combo.theme}`);
         }
