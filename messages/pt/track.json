@@ -2330,6 +2330,7 @@
     "withTemplate": "Modelo: {name}",
     "noChannels": "Não há canais para escolher. Adicione o app do Track a um canal no Slack.",
     "errors": {
+      "asks_paused": "Por enquanto não é possível configurar canais de pedidos. Os que já existem podem ser removidos.",
       "channel_taken": "Esse canal já envia pedidos para outra equipe.",
       "limit_reached": "Uma equipe pode receber pedidos de até {count} canais.",
       "invalid_emoji": "Escreva o nome do emoji com letras, números, - _ ou +.",

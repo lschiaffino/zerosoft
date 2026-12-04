@@ -401,14 +401,20 @@ async function askProject(workspaceId: string, cfg: AskChannelRow): Promise<Trac
   return project;
 }
 
-/** El canal con pedidos en alguno de los workspaces conectados a ese Slack. */
-async function findAskChannel(slackTeamId: string, channelId: string): Promise<{ ws: string; cfg: AskChannelRow } | { ws: string; cfg: null } | null> {
+/**
+ * El workspace de zerosoft conectado a ese Slack, si es el único. Por ahora los pedidos solo andan así: con más de un
+ * workspace conectado al mismo Slack no se sabe a cuál va un canal.
+ */
+async function soleWorkspace(slackTeamId: string): Promise<string | null> {
   const workspaces = await workspacesForTeam(slackTeamId);
-  for (const ws of workspaces) {
-    const cfg = await channelRow(ws, channelId);
-    if (cfg) return { ws, cfg };
-  }
-  return workspaces[0] ? { ws: workspaces[0], cfg: null } : null;
+  return workspaces.length === 1 ? workspaces[0] : null;
+}
+
+/** El canal con pedidos del workspace conectado a ese Slack (si es el único). */
+async function findAskChannel(slackTeamId: string, channelId: string): Promise<{ ws: string; cfg: AskChannelRow } | { ws: string; cfg: null } | null> {
+  const ws = await soleWorkspace(slackTeamId);
+  if (!ws) return null;
+  return { ws, cfg: (await channelRow(ws, channelId)) ?? null };
 }
 
 // ---------- Crear el pedido ----------
@@ -676,7 +682,7 @@ export async function handleAskSubmission(payload: AskInteraction): Promise<Reco
   const unavailable = (strings: AskStrings = fallback) => ({ response_action: 'errors', errors: { title: strings.notAvailable } });
   // El workspace tiene que seguir conectado a ese Slack, y el canal seguir con pedidos para un team activo.
   if (!teamId || !userId || !meta.w || !meta.c || !meta.ch || !meta.m) return unavailable();
-  if (!(await workspacesForTeam(teamId)).includes(meta.w)) return unavailable();
+  if ((await soleWorkspace(teamId)) !== meta.w) return unavailable();
   const ws = meta.w;
   const strings = (await stringsFor(ws)).slack;
   const cfg = await channelRow(ws, meta.ch);
@@ -731,7 +737,8 @@ export async function handleAskReaction(slackTeamId: string, ev: SlackReactionEv
   const channel = ev.item?.channel ?? '';
   const ts = ev.item?.ts ?? '';
   if (ev.item?.type !== 'message' || !emoji || !channel || !ts) return null;
-  for (const ws of await workspacesForTeam(slackTeamId)) {
+  const sole = await soleWorkspace(slackTeamId);
+  for (const ws of sole ? [sole] : []) {
     const cfg = await channelRow(ws, channel);
     if (!cfg || cfg.emoji !== emoji) continue;
     const project = await askProject(ws, cfg);
