@@ -20,7 +20,8 @@
  */
 import { createHmac } from 'crypto';
 import { WA_MEDIA_LIMITS } from '../groups-media';
-import { isAllowedUpload } from '../uploads';
+import { chatAttachmentMime, isAllowedUpload } from '../uploads';
+import { MEDIA_TYPES } from './direct-types';
 import { fileBackend, fileUrl, FileStoreError, privateFilesToken, putFile, newFileId, type FileAccess, type StoredFileRow } from './store';
 import { getDb } from '../db';
 
@@ -29,19 +30,6 @@ export type DirectPurpose = (typeof DIRECT_PURPOSES)[number];
 
 const MB = 1024 * 1024;
 
-/** Nada que el navegador ejecute (HTML, SVG, JS, XML). */
-const MEDIA_TYPES = [
-  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/heic', 'image/heif', 'image/tiff',
-  'video/*', 'audio/*', 'application/pdf', 'application/zip', 'application/x-zip-compressed', 'application/gzip',
-  'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.oasis.opendocument.text', 'application/vnd.oasis.opendocument.spreadsheet',
-  'application/vnd.oasis.opendocument.presentation', 'application/rtf', 'application/epub+zip',
-  'application/json', 'application/octet-stream', 'application/x-7z-compressed', 'application/vnd.rar', 'application/x-tar',
-  'text/plain', 'text/csv', 'text/markdown', 'text/calendar', 'text/vcard',
-];
 
 interface PurposeRule {
   max: number;
@@ -51,13 +39,18 @@ interface PurposeRule {
   access: FileAccess;
   /** Solo estas extensiones (si no, las de la lista general de subidas). */
   exts?: string[];
+  /**
+   * Cualquier extensión, como WhatsApp (adjuntos de Lines e Inbox; ANY_TYPE_PURPOSES en ./direct-types.ts): lo que
+   * no es de la lista sube como application/octet-stream y queda registrado así (solo se baja).
+   */
+  anyType?: boolean;
 }
 
 export const PURPOSES: Record<DirectPurpose, PurposeRule> = {
   // Lo ve quien lo sube; ya mandado, el chat lo sirve por /api/groups/media/<mensaje>.
-  'lines-media': { max: WA_MEDIA_LIMITS.document, types: MEDIA_TYPES, folder: 'chat', app: 'groups', access: 'user' },
-  'inbox-media': { max: WA_MEDIA_LIMITS.document, types: MEDIA_TYPES, folder: 'inbox', app: 'inbox', access: 'user' },
-  'inbox-schedule': { max: 16 * MB, types: MEDIA_TYPES, folder: 'inbox', app: 'inbox', access: 'user' },
+  'lines-media': { max: WA_MEDIA_LIMITS.document, types: MEDIA_TYPES, folder: 'chat', app: 'groups', access: 'user', anyType: true },
+  'inbox-media': { max: WA_MEDIA_LIMITS.document, types: MEDIA_TYPES, folder: 'inbox', app: 'inbox', access: 'user', anyType: true },
+  'inbox-schedule': { max: 16 * MB, types: MEDIA_TYPES, folder: 'inbox', app: 'inbox', access: 'user', anyType: true },
   // CRM, Docs y Notes: solo por la ruta del registro (documento, video, página, nota).
   'crm-media': { max: 500 * MB, types: ['application/pdf', 'video/*'], folder: 'crm', app: 'crm', access: 'internal' },
   docs: { max: 100 * MB, types: MEDIA_TYPES, folder: 'docs', app: 'docs', access: 'internal' },
@@ -114,7 +107,7 @@ export function isIncomingPathname(pathname: unknown, personId: string): pathnam
 export function tokenConstraints(purpose: DirectPurpose, pathname: string) {
   const rule = PURPOSES[purpose];
   const ext = (pathname.split('.').pop() ?? '').toLowerCase();
-  if (rule.exts ? !rule.exts.includes(ext) : !isAllowedUpload(pathname, 'application/octet-stream')) throw new Error('file_type_not_allowed');
+  if (rule.exts ? !rule.exts.includes(ext) : !rule.anyType && !isAllowedUpload(pathname, 'application/octet-stream')) throw new Error('file_type_not_allowed');
   return {
     maximumSizeInBytes: rule.max,
     allowedContentTypes: rule.types,
@@ -155,7 +148,9 @@ export async function finalizeDirectUpload(input: {
     await del(meta.url, token ? { token } : undefined).catch(() => undefined);
     throw new DirectUploadError('file_too_large', 413);
   }
-  const mime = (meta.contentType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+  const declared = (meta.contentType || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+  // Adjunto de WhatsApp: cualquier tipo, registrado con el de la lista o como application/octet-stream (solo se baja).
+  const mime = rule.anyType ? chatAttachmentMime(input.name, declared) : declared;
   if (/(html|xhtml|svg|xml|javascript|ecmascript)/i.test(mime) && !/officedocument|opendocument/.test(mime)) {
     await del(meta.url, token ? { token } : undefined).catch(() => undefined);
     throw new DirectUploadError('file_type_not_allowed', 415);

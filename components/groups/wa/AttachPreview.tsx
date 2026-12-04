@@ -416,7 +416,7 @@ export default function AttachPreview({
         ) : it.preview && it.type.startsWith('video/') ? (
           <video src={it.preview} controls playsInline />
         ) : (
-          <div className="wa-attach-doc">
+          <div className="wa-attach-doc" data-testid="attach-doc">
             {it.type === 'application/pdf' && it.size <= PDF_THUMB_MAX_BYTES ? <TrayPdf key={it.key} file={it.file} /> : null}
             <DocIcon size={72} />
             <strong>{it.name}</strong>

@@ -14,7 +14,7 @@ import { onceInFlight } from '../send-once';
 import { applyWaMentionPicks } from '../wa-compose-mentions';
 import { mentionSendOpts } from '../wa-mention-all';
 import { captionMentions } from './wa-media';
-import type { MediaKind } from '../groups-media';
+import { wireMimetype, type MediaKind } from '../groups-media';
 
 async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = []): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
@@ -98,7 +98,7 @@ async function deliverMedia(account: AccountRow, thread: ThreadRow, row: Schedul
     id = (
       await provider.sendMedia(thread.external_id, {
         url: row.media_url.startsWith('https://') ? row.media_url : '',
-        mimetype: voice ? mimetype : row.media_type || 'application/octet-stream',
+        mimetype: voice ? mimetype : wireMimetype(row.media_type),
         filename: row.media_name || 'archivo',
         ...(voice ? { kind: 'voice' as const } : { caption: caption || undefined }),
         base64: data.toString('base64'),

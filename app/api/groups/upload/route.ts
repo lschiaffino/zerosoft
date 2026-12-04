@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { MAX_UPLOAD_SIZE, UploadError, isAllowedUpload, saveUpload } from '@/lib/uploads';
+import { MAX_UPLOAD_SIZE, UploadError, chatAttachmentMime, saveUpload } from '@/lib/uploads';
 import { groupsError, groupsSession } from '@/lib/groups-http';
 import { imageSize } from '@/lib/groups-media';
 
@@ -39,6 +39,11 @@ const STATUS: Record<Failed['error'], number> = {
  * medidas de las imágenes salen del archivo; `duration` (segundos, una nota
  * de voz grabada) la manda el navegador en el campo `duration`.
  *
+ * Cualquier tipo de archivo, como WhatsApp: lo que no es de la lista de
+ * lib/uploads.ts (".gs", ".exe", ".html"...) se guarda y se informa como
+ * application/octet-stream, sale a WhatsApp como documento y solo se baja
+ * (nunca se muestra en línea).
+ *
  * Respuesta: { files: [...], errors: [{ filename, error }] } y, con un solo
  * archivo, también sus campos arriba (como antes). Si ninguno se pudo subir,
  * el status es el del primer error y `error` su código.
@@ -60,7 +65,7 @@ export async function POST(req: Request) {
   const errors: Failed[] = [];
   for (const [i, file] of blobs.entries()) {
     const filename = (file.name || 'file').slice(0, 200);
-    const mimetype = (file.type || 'application/octet-stream').slice(0, 100);
+    const declared = (file.type || 'application/octet-stream').slice(0, 100);
     if (file.size === 0) {
       errors.push({ filename, error: 'invalid_input' });
       continue;
@@ -69,14 +74,12 @@ export async function POST(req: Request) {
       errors.push({ filename, error: 'file_too_large' });
       continue;
     }
-    if (!isAllowedUpload(filename, mimetype)) {
-      errors.push({ filename, error: 'file_type_not_allowed' });
-      continue;
-    }
+    // El de la lista, o el genérico (lo que el navegador podría ejecutar, o un tipo que no conocemos).
+    const mimetype = chatAttachmentMime(filename, declared);
     try {
       const data = Buffer.from(await file.arrayBuffer());
       // Solo quien lo sube lo ve por /api/files; ya mandado, el chat lo sirve por /api/groups/media/<mensaje>.
-      const url = await saveUpload('chat', filename, mimetype, data, { app: 'groups', access: 'user' });
+      const url = await saveUpload('chat', filename, declared, data, { app: 'groups', access: 'user', anyType: true });
       const out: Uploaded = { url, mimetype, filename, size: file.size };
       if (mimetype.startsWith('image/')) {
         const dims = imageSize(data);

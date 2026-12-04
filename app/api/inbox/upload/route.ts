@@ -2,7 +2,7 @@ import { iJson, withOwner } from '@/lib/inbox/http';
 import { MAX_SCHEDULED_MEDIA } from '@/lib/inbox/schedule';
 import { InboxError } from '@/lib/inbox/types';
 import { limitByIp } from '@/lib/rate-limit';
-import { isAllowedUpload, saveUpload, UploadError } from '@/lib/uploads';
+import { chatAttachmentMime, saveUpload, UploadError } from '@/lib/uploads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +19,8 @@ export async function GET() {
  * mensaje programado, privado en el storage de archivos. Lo grande (un
  * programado o la exportación de inbox-zero) sube directo y privado por
  * /api/files/upload (lib/files/direct-upload.ts); acá ya no se firma nada.
+ * Cualquier tipo, como WhatsApp: lo que no es de la lista de lib/uploads.ts se
+ * guarda e informa como application/octet-stream y solo se baja.
  */
 export async function POST(req: Request) {
   const limited = await limitByIp(req, 'inbox-upload', 60, 600).catch(() => null);
@@ -30,10 +32,10 @@ export async function POST(req: Request) {
       const file = form?.get('file');
       if (!(file instanceof File) || file.size === 0) throw new InboxError('invalid_input', 400);
       if (file.size > MAX_SCHEDULED_MEDIA) throw new InboxError('too_large', 413);
-      const type = file.type || 'application/octet-stream';
-      if (!isAllowedUpload(file.name, type)) throw new InboxError('file_type_not_allowed', 415);
+      const declared = file.type || 'application/octet-stream';
+      const type = chatAttachmentMime(file.name, declared);
       try {
-        const url = await saveUpload('inbox', file.name, type, Buffer.from(await file.arrayBuffer()));
+        const url = await saveUpload('inbox', file.name, declared, Buffer.from(await file.arrayBuffer()), { anyType: true });
         return iJson({ url, name: file.name.slice(0, 200), type }, 201);
       } catch (err) {
         if (err instanceof UploadError) throw new InboxError(err.code, err.status);
