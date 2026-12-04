@@ -108,9 +108,12 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
 
   // 1280: el issue muestra quién lo pidió; Esc cierra el formulario sin mandar nada.
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
   const panel = page.getByTestId('track-issue-requester');
-  await expect(panel).toBeVisible({ timeout: 90_000 });
+  // next dev se reinicia solo cuando se queda sin memoria: si la página no llegó, se vuelve a abrir.
+  await expect(async () => {
+    await page.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
+    await expect(panel).toBeVisible({ timeout: 60_000 });
+  }).toPass({ timeout: 240_000 });
   await expect(panel.getByTestId('track-issue-requester-who')).toContainText('casey@customer.test');
   // El webhook de prueba no trae veredicto DMARC: el remitente figura sin verificar.
   await expect(panel.getByTestId('track-issue-requester-unverified')).toBeVisible();
@@ -161,11 +164,11 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
   const phone = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
   try {
     const p = await phone.newPage();
+    const phonePanel = p.getByTestId('track-issue-requester');
     await expect(async () => {
       await p.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
-    }).toPass({ timeout: 120_000 });
-    const phonePanel = p.getByTestId('track-issue-requester');
-    await expect(phonePanel).toBeVisible({ timeout: 90_000 });
+      await expect(phonePanel).toBeVisible({ timeout: 60_000 });
+    }).toPass({ timeout: 240_000 });
     await phonePanel.getByTestId('track-issue-requester-reply').click();
     await phonePanel.getByTestId('track-issue-requester-body').fill('Short note');
     await looks(p, phonePanel, '390', [phonePanel.getByTestId('track-issue-requester-send'), phonePanel.getByTestId('track-issue-requester-body')]);
