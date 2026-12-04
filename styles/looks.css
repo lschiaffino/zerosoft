@@ -142,6 +142,8 @@
     --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
     --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
     --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+    /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+    --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
   }
 }
 :root[data-look='liquid'][data-theme='dark'] {
@@ -164,6 +166,8 @@
   --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
   --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
   --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+  /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+  --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 /* Sin desenfoque (navegador viejo) o con transparencia reducida: el vidrio es opaco. */

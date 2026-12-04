@@ -65,6 +65,69 @@ function expectVisible(rows: Array<{ what: string; contrast: number }>, label: s
   expect(faint, `${label}: bordes casi invisibles`).toEqual([]);
 }
 
+/**
+ * Contraste del fondo de la etiqueta de etapa contra la caja de la tabla, ya compuestos sobre el fondo de
+ * Líquido oscuro. Antes el esmalte de la etiqueta y el vidrio de la caja tenían el mismo tono (~1,0).
+ */
+async function stageBadgeContrast(page: Page) {
+  return page.evaluate(() => {
+    const parse = (c: string): number[] | null => {
+      const srgb = c.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/);
+      if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, srgb[4] === undefined ? 1 : Number(srgb[4])];
+      const rgb = c.match(/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/);
+      if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+      return null;
+    };
+    const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]));
+    const lum = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const badge = document.querySelector<HTMLElement>('[data-testid="leads-table"] [data-testid="lead-stage-badge"]');
+    const box = badge?.closest<HTMLElement>('.table-wrap');
+    const b = badge && parse(getComputedStyle(badge).backgroundColor);
+    const w = box && parse(getComputedStyle(box).backgroundColor);
+    if (!b || !w) return null;
+    const boxOnWall = over(w, [12, 11, 11]);
+    const L1 = lum(over(b, boxOnWall));
+    const L2 = lum(boxOnWall);
+    return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+  });
+}
+
+test('Líquido oscuro: la etapa del lead se ve como etiqueta en la tabla', async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const email = `liquid-badge-${uid()}@crm-liquid-e2e.test`;
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 } });
+  await ctx.addCookies([
+    { name: 'zs_e2e_as', value: email, url: baseURL! },
+    { name: 'zs_theme', value: 'dark', url: baseURL! },
+  ]);
+  try {
+    const req = ctx.request;
+    const onboard = await req.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Liquid', locale: 'en', apps: ['crm'] } });
+    expect(onboard.ok(), await onboard.text()).toBe(true);
+    await req.post('/api/tours', { data: { kind: 'off', off: true } });
+    expect((await req.put('/api/profile/look', { data: { look: 'liquid' } })).ok()).toBe(true);
+    const lead = await req.post('/api/crm/leads', { data: { name: `Liquid badge ${uid()}` } });
+    expect(lead.ok(), await lead.text()).toBe(true);
+
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/leads', { waitUntil: 'networkidle' });
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'liquid');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByTestId('leads-table').getByTestId('lead-stage-badge').first()).toBeVisible();
+    const contrast = await stageBadgeContrast(page);
+    expect(contrast, 'sin colores para medir').not.toBeNull();
+    expect(contrast!, 'la etiqueta de etapa no se distingue de la caja').toBeGreaterThan(1.25);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('Líquido oscuro: los botones secundarios del CRM se ven', async ({ browser, baseURL }) => {
   test.setTimeout(180_000);
   const email = `liquid-${uid()}@crm-liquid-e2e.test`;
