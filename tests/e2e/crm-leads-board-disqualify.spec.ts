@@ -60,7 +60,8 @@ async function openBoard(page: Page, look: Look, name: string) {
   await page.goto('/en/app/crm/leads?view=board', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-look', look);
   const board = page.getByTestId('leads-board');
-  const card = board.getByTestId('lead-card').filter({ has: page.getByRole('link', { name, exact: true }) });
+  // Desde la página (no desde el board): así sirve también como `has` de una columna.
+  const card = page.getByTestId('lead-card').filter({ has: page.getByRole('link', { name, exact: true }) });
   await expect(card).toBeVisible();
   const cols = board.getByTestId('leads-board-col');
   const disqCol = board.locator('[data-testid="leads-board-col"][data-kind="disqualified"]');
@@ -82,6 +83,7 @@ for (const [look, theme, width] of COMBOS) {
     const { ctx, page, lead, name, errors } = await setup(browser, baseURL!, look, theme, width);
     try {
       const { card, cols, col, disqCol, disqId } = await openBoard(page, look, name);
+      await expect(cols.filter({ has: card })).toHaveCount(1);
       const fromId = (await cols.filter({ has: card }).getAttribute('data-stage'))!;
       // Por id de etapa: la columna de origen sigue siendo la misma después de mover la card.
       const fromCol = col(fromId);
