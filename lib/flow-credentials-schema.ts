@@ -77,13 +77,13 @@ export const CREDENTIAL_NAME_RE = /^[A-Za-z0-9_-]{1,60}$/;
 export const credentialCreateSchema = z.object({
   name: z.string().trim().regex(CREDENTIAL_NAME_RE),
   type: z.string().refine(isCredentialType),
-  data: z.record(z.string().max(20_000)),
+  data: z.record(z.string(), z.string().max(20_000)),
 });
 
 export const credentialUpdateSchema = z.object({
   name: z.string().trim().regex(CREDENTIAL_NAME_RE).optional(),
   /** Campos secretos vacíos = se conserva el valor guardado. */
-  data: z.record(z.string().max(20_000)).optional(),
+  data: z.record(z.string(), z.string().max(20_000)).optional(),
 });
 
 export type CredentialErrorCode = 'invalid_name' | 'invalid_type' | 'missing_field' | 'duplicate_name' | 'invalid_json' | 'invalid_totp';

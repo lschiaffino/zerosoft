@@ -35,7 +35,7 @@ export async function GET(req: Request, props: Params) {
 const createSchema = z.object({
   title: z.string().max(2000).optional(),
   /** Propiedad (nombre o id) → valor. Select y multi-select crean la opción; persona por email. */
-  properties: z.record(z.union([z.string().max(20_000), z.number(), z.boolean(), z.array(z.string().max(500)).max(100), z.null()])).optional(),
+  properties: z.record(z.string(), z.union([z.string().max(20_000), z.number(), z.boolean(), z.array(z.string().max(500)).max(100), z.null()])).optional(),
   markdown: z.string().max(200_000).optional(),
   /** Plantilla de fila de la base (id o nombre). */
   template: z.string().max(200).optional(),

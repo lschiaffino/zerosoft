@@ -4,11 +4,27 @@
  * cliente.
  */
 import { z } from 'zod';
+import { keepMissing } from '@/lib/zod-patch';
 
 // ---------- Filtros de propiedades ----------
 
-export const PROPERTY_OPS = ['eq', 'neq', 'contains', 'not_contains', 'is_set', 'is_not_set', 'gt', 'lt'] as const;
+/** Tope de valores por filtro (igual a cualquiera de una lista). */
+export const MAX_FILTER_VALUES = 50;
+
+export const PROPERTY_OPS = ['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'ends_with', 'is_set', 'is_not_set', 'gt', 'gte', 'lt', 'lte', 'between', 'not_between'] as const;
 export type PropertyOp = (typeof PROPERTY_OPS)[number];
+/** Operadores con un rango (dos números) como valor. */
+export const RANGE_OPS: readonly PropertyOp[] = ['between', 'not_between'];
+/** Operadores con un solo valor (los de presencia no llevan). */
+export const SCALAR_VALUE_OPS: readonly PropertyOp[] = ['eq', 'neq', 'contains', 'not_contains', 'starts_with', 'ends_with', 'gt', 'gte', 'lt', 'lte'];
+
+/** Rango [mínimo, máximo] de un filtro entre/no entre; null si no son dos números. Acepta los extremos al revés. */
+export function filterRange(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const nums = value.map((v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN));
+  if (!nums.every(Number.isFinite)) return null;
+  return nums[0] <= nums[1] ? [nums[0], nums[1]] : [nums[1], nums[0]];
+}
 
 /** Clave de propiedad: sin comillas dobles ni barras (va dentro de un path JSON como `$."clave"`). */
 export const propertyKeySchema = z
@@ -21,10 +37,33 @@ export const propertyKeySchema = z
 export const propertyFilterSchema = z.object({
   key: propertyKeySchema,
   op: z.enum(PROPERTY_OPS).default('eq'),
-  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null()]).optional(),
+  /** Texto, número o booleano. Igual y distinto aceptan una lista (cualquiera / ninguno); entre y no entre llevan [mínimo, máximo]. */
+  value: z.union([z.string().max(500), z.number(), z.boolean(), z.null(), z.array(z.union([z.string().max(500), z.number()])).max(MAX_FILTER_VALUES)]).optional(),
   type: z.enum(['event', 'person']).default('event'),
 });
 export type PropertyFilter = z.infer<typeof propertyFilterSchema>;
+
+/** Operadores que aceptan varios valores: igual a cualquiera, distinto de todos. */
+export const MULTI_VALUE_OPS: readonly PropertyOp[] = ['eq', 'neq'];
+
+/** Valores de un filtro de igual o distinto: la lista sin vacíos, o el valor suelto. */
+export function filterValues(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v)).filter((v) => v !== '');
+  if (value === undefined || value === null || value === '') return [];
+  return [String(value)];
+}
+
+/**
+ * Valor que corresponde al cambiar de operador: un rango vacío al pasar a entre,
+ * la lista se mantiene entre igual y distinto, y texto para el resto.
+ */
+export function valueForOp(op: PropertyOp, prev: PropertyFilter['value'], prevOp?: PropertyOp): PropertyFilter['value'] {
+  const fromRange = prevOp ? RANGE_OPS.includes(prevOp) : Array.isArray(prev) && prev.length === 2 && !MULTI_VALUE_OPS.includes(op);
+  if (RANGE_OPS.includes(op)) return fromRange && Array.isArray(prev) && prev.length === 2 ? prev : ['', ''];
+  if (!SCALAR_VALUE_OPS.includes(op) || fromRange) return '';
+  if (Array.isArray(prev)) return MULTI_VALUE_OPS.includes(op) ? prev : (filterValues(prev)[0] ?? '');
+  return prev;
+}
 
 const filtersSchema = z.array(propertyFilterSchema).max(20).default([]);
 
@@ -127,8 +166,19 @@ export const trendsQuerySchema = z.object({
   formula: z.string().trim().max(200).nullable().optional(),
   excludeInternal: z.boolean().optional(),
   options: trendOptionsSchema.nullable().optional(),
+  /**
+   * Pedir quiénes están detrás de un punto: la serie (su posición en `series`),
+   * la cubeta (null = todo el rango) y el valor de la apertura. No se guarda.
+   */
+  drill: z
+    .object({ series: z.number().int().min(0).max(4), bucket: z.string().max(40).nullable(), value: z.string().max(500).nullable().optional() })
+    .nullable()
+    .optional(),
 });
 export type TrendsQuery = z.infer<typeof trendsQuerySchema>;
+
+/** Maths de tendencias cuyo punto no es un conjunto de personas del período: grupos, o activos en una ventana más larga. */
+export const TREND_DRILL_BLOCKED: ReadonlyArray<(typeof SERIES_MATHS)[number]> = ['unique_group', 'wau', 'mau'];
 
 export const FUNNEL_PATH_MODES = ['before', 'between', 'after', 'after_dropoff', 'before_dropoff'] as const;
 export type FunnelPathMode = (typeof FUNNEL_PATH_MODES)[number];
@@ -289,6 +339,8 @@ export type WebQuery = z.infer<typeof webQuerySchema>;
 
 export interface TrendSeriesResult {
   label: string;
+  /** Posición de su serie en la consulta (para pedir quiénes están detrás). Una fórmula no la tiene. */
+  index?: number;
   /** Valor de la apertura (breakdown) o null. */
   breakdownValue: string | null;
   /** El total es el valor del último punto (activos en una ventana). */
@@ -312,6 +364,8 @@ export interface TrendsResult {
   lastIncomplete?: boolean;
   /** Se sacaron sábados y domingos. */
   weekendsHidden?: boolean;
+  /** Quiénes están detrás del punto pedido con `drill` (hasta 200, los de más eventos primero). */
+  drillPersons?: string[];
 }
 
 export interface FunnelStepResult {
@@ -604,7 +658,7 @@ export const dashboardTileSchema = z.object({
   ignoreFilters: z.boolean().optional(),
   dateRange: dateRangeSchema.nullable().optional(),
   interval: z.enum(INTERVALS).nullable().optional(),
-  filters: filtersSchema.optional(),
+  filters: keepMissing(filtersSchema),
   options: trendOptionsSchema.nullable().optional(),
 });
 export type DashboardTile = z.infer<typeof dashboardTileSchema>;
@@ -685,10 +739,17 @@ export const alertInputSchema = z.object({
   subscribers: z.array(z.string().max(64)).max(25).default([]),
   /** Además del aviso en la app, un email a cada persona suscripta. */
   email: z.boolean().default(false),
+  /** URL de un webhook (Slack, Discord o JSON). null o '' la quita; sin el campo queda como estaba. */
+  webhookUrl: z.string().max(1000).nullable().optional(),
 });
 export type AlertInput = z.infer<typeof alertInputSchema>;
-export interface AlertDto extends AlertInput {
+export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   id: string;
+  /** Solo el tipo y una pista: la URL lleva un token y no vuelve al cliente. */
+  webhook: { kind: 'slack' | 'discord' | 'generic'; hint: string } | null;
+  /** Último error de entrega al webhook, o null si salió bien o no se probó. */
+  webhookError: string | null;
+  webhookSentAt: number | null;
   insightName: string;
   state: 'ok' | 'firing' | 'error';
   lastValue: number | null;

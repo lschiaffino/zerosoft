@@ -40,7 +40,7 @@
     "resizeDetails": "Resize details panel",
     "resizeHint": "Drag to resize. Double-click to reset.",
     "search": "Search chats and messages",
-    "searchPlaceholder": "Search chats and messages  /",
+    "searchPlaceholder": "Search (/)",
     "filters": "Filters",
     "kind": "Type",
     "kindAll": "Chats and groups",
@@ -1802,6 +1802,19 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "shortcuts": {
+      "title": "Same as WhatsApp Web",
+      "nextChat": "Next chat",
+      "prevChat": "Previous chat",
+      "search": "Search chats",
+      "searchChat": "Search in the chat",
+      "newChat": "New chat",
+      "unread": "Mark read or unread",
+      "pin": "Pin or unpin",
+      "archive": "Archive or unarchive",
+      "mute": "Mute or unmute",
+      "mac": "On a Mac, Ctrl+Option or Cmd+Ctrl."
+    },
     "readMore": "Read more",
     "clearSearch": "Clear search",
     "leftGroupBar": "You can't send messages to this group because you're no longer a member.",

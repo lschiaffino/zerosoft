@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Genera el catálogo de operaciones del MCP unificado (docs/mcp.md):
- *   lib/mcp/catalog.generated.ts     operaciones con esquema, clase y calidad (JSON en un string: tsc no lo infiere)
+ *   lib/mcp/catalog.generated.ts     operaciones con esquema, clase y calidad (una por renglón, JSON en un string:
+ *                                    tsc no lo infiere; en orden estable para que dos ramas no choquen al mergear)
  *   lib/mcp/route-table.generated.ts y lib/mcp/routes/ carga perezosa, por familia, del handler real de cada ruta
  *
  * Lee con el compilador de TypeScript cada route handler de app/api y
@@ -13,6 +14,7 @@
  * de la lista de exclusiones (lib/mcp/excludes.mjs).
  */
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,6 +26,8 @@ const { excludeReason, webOnlyWhere, destructiveByEffect, auditedRead, appOfPath
 const { HAND_SCHEMAS } = await import(pathToFileURL(path.join(ROOT, 'lib/mcp/hand-schemas.mjs')).href);
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+// Orden por código (no localeCompare: depende del ICU de cada Node y del idioma de la máquina).
+const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -207,6 +211,15 @@ function zodToJson(node, ctx, depth = 0) {
 
   const callee = node.expression;
   // Fábrica propia: fooSchema(): seguimos su return.
+  // lib/zod-patch.ts: patchOf(s) es s.partial() y keepMissing(s) es s.optional() para el esquema.
+  if (ts.isIdentifier(callee) && callee.text === 'patchOf' && node.arguments[0]) {
+    const s = { ...zodToJson(node.arguments[0], ctx, depth + 1).schema };
+    delete s.required;
+    return { schema: s };
+  }
+  if (ts.isIdentifier(callee) && callee.text === 'keepMissing' && node.arguments[0]) {
+    return { ...zodToJson(node.arguments[0], ctx, depth + 1), optional: true };
+  }
   if (ts.isIdentifier(callee)) {
     const fn = fnBodyOf(declOf(callee));
     if (fn && fn.body) {
@@ -269,7 +282,7 @@ function zodToJson(node, ctx, depth = 0) {
     case 'optional': return { ...base(), optional: true };
     case 'nullish': { const b = base(); return { schema: nullable(b.schema), optional: true }; }
     case 'nullable': { const b = base(); return { ...b, schema: nullable(b.schema) }; }
-    case 'default': case 'catch': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { schema: v === undefined ? b.schema : { ...b.schema, default: v }, optional: true }; }
+    case 'default': case 'prefault': case 'catch': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { schema: v === undefined ? b.schema : { ...b.schema, default: v }, optional: true }; }
     case 'describe': { const b = base(); const v = a[0] ? literalValue(a[0]) : undefined; return { ...b, schema: typeof v === 'string' ? { ...b.schema, description: v } : b.schema }; }
     case 'min': case 'gte': case 'nonempty': case 'max': case 'lte': case 'length': case 'gt': case 'lt': case 'positive': case 'nonnegative': case 'negative': case 'int': case 'finite': case 'safe': {
       const b = base(); const s = { ...b.schema };
@@ -751,7 +764,7 @@ for (const file of files) {
   }
 }
 
-ops.sort((a, b) => a.id.localeCompare(b.id));
+ops.sort((a, b) => byCode(a.id, b.id) || byCode(a.path, b.path) || byCode(a.method, b.method));
 
 // Un import perezoso por familia, no por ruta: unos 1.100 chunks asíncronos dejaban al build
 // de webpack al borde del límite de memoria. Abrir una operación carga su familia.
@@ -762,14 +775,17 @@ const routesDir = path.join(ROOT, 'lib/mcp/routes');
 fs.rmSync(routesDir, { recursive: true, force: true });
 fs.mkdirSync(routesDir, { recursive: true });
 const moduleName = (family) => family.replace(/[^a-z0-9]+/gi, '-');
+// El nombre de cada import sale de su ruta (no de su posición): sumar una ruta no renumera las demás, así dos ramas
+// que suman rutas distintas a la misma familia no chocan. El hash corto evita choques entre rutas parecidas.
+const aliasOf = (u) => `r_${u.replace(/^\/api\//, '').replace(/\W+/g, '_').replace(/^_|_$/g, '')}_${createHash('sha1').update(u).digest('hex').slice(0, 6)}`;
 for (const family of families) {
   const members = used.filter((u) => familyOf(u) === family);
   const file = [
     '// Generado por scripts/mcp-catalog.mjs: no editar a mano.',
-    ...members.map((u, i) => `import * as r${i} from ${JSON.stringify(`@/${routeFiles[u].replace(/\.tsx?$/, '')}`)};`),
+    ...members.map((u) => `import * as ${aliasOf(u)} from ${JSON.stringify(`@/${routeFiles[u].replace(/\.tsx?$/, '')}`)};`),
     '',
     'export const routes: Record<string, unknown> = {',
-    ...members.map((u, i) => `  ${JSON.stringify(u)}: r${i},`),
+    ...members.map((u) => `  ${JSON.stringify(u)}: ${aliasOf(u)},`),
     '};',
     '',
   ];
@@ -785,7 +801,9 @@ const lines = [
   ...families.map((f) => `  ${JSON.stringify(f)}: () => import(${JSON.stringify(`./routes/${moduleName(f)}.generated`)}),`),
   '};',
   '',
-  'const PATHS: string[] = ' + JSON.stringify(used) + ';',
+  'const PATHS: string[] = [',
+  ...used.map((u) => `  ${JSON.stringify(u)},`),
+  '];',
   '',
   'export const ROUTE_TABLE: Record<string, () => Promise<unknown>> = Object.fromEntries(',
   "  PATHS.map((path) => [path, async () => (await FAMILIES[path.split('/')[2]]()).routes[path]]),",
@@ -794,14 +812,19 @@ const lines = [
 ];
 fs.writeFileSync(path.join(ROOT, 'lib/mcp/route-table.generated.ts'), lines.join('\n'));
 
-const catalog = {
-  operations: ops,
-  webOnly: webOnly.sort((a, b) => a.id.localeCompare(b.id)),
-  excluded: excluded.sort((a, b) => (a.path + a.method).localeCompare(b.path + b.method)),
-};
+// Una entrada por renglón (cada una, JSON en un string: tsc no infiere su tipo) y en orden estable: dos ramas que
+// cambian rutas distintas tocan renglones distintos y git las junta sin conflicto. CI regenera y falla si quedó viejo.
+const entries = (name, list) => [`export const ${name}: string[] = [`, ...list.map((x) => `  ${JSON.stringify(JSON.stringify(x))},`), '];'];
 fs.writeFileSync(
   path.join(ROOT, 'lib/mcp/catalog.generated.ts'),
-  `// Generado por scripts/mcp-catalog.mjs: no editar a mano.\n// eslint-disable-next-line\nexport const CATALOG_JSON = ${JSON.stringify(JSON.stringify(catalog))};\n`,
+  [
+    '// Generado por scripts/mcp-catalog.mjs: no editar a mano. Con un conflicto, tomar cualquiera de los dos lados y regenerar.',
+    '/* eslint-disable */',
+    ...entries('CATALOG_OPERATIONS', ops),
+    ...entries('CATALOG_WEB_ONLY', webOnly.sort((a, b) => byCode(a.id, b.id) || byCode(a.path, b.path) || byCode(a.method, b.method))),
+    ...entries('CATALOG_EXCLUDED', excluded.sort((a, b) => byCode(a.path, b.path) || byCode(a.method, b.method))),
+    '',
+  ].join('\n'),
 );
 
 const per = {};

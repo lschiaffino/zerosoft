@@ -109,6 +109,11 @@
   --side-bg: rgb(255 255 255 / 0.5);
   --chrome-bg: rgb(255 255 255 / 0.6);
   --card-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 3px rgb(0 0 0 / 0.06);
+  /* Botón secundario: vidrio con el borde del vidrio. */
+  --glass-btn: var(--glass);
+  --glass-btn-line: var(--glass-line);
+  --glass-btn-hover: var(--glass-strong);
+  --glass-btn-line-hover: color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 /* Pestañas que no entran: la sombra del borde que sigue es la de todos los aspectos (styles/app-shared.css).
@@ -150,6 +155,14 @@
     --side-bg: rgb(22 21 20 / 0.55);
     --chrome-bg: rgb(18 17 16 / 0.6);
     --card-shadow: inset 0 1px 0 var(--glass-hi);
+    /* El vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco): la secundaria se
+       aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
+    --glass-btn: color-mix(in srgb, var(--ink) 9%, var(--glass));
+    --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
+    --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
+    --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+    /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+    --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
   }
 }
 :root[data-look='liquid'][data-theme='dark'] {
@@ -166,6 +179,14 @@
   --side-bg: rgb(22 21 20 / 0.55);
   --chrome-bg: rgb(18 17 16 / 0.6);
   --card-shadow: inset 0 1px 0 var(--glass-hi);
+  /* El vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco): la secundaria se
+     aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
+  --glass-btn: color-mix(in srgb, var(--ink) 9%, var(--glass));
+  --glass-btn-line: color-mix(in srgb, var(--ink) 24%, transparent);
+  --glass-btn-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
+  --glass-btn-line-hover: color-mix(in srgb, var(--ink) 36%, transparent);
+  /* La caja de vidrio oscura tiene el mismo tono que el esmalte: la etiqueta (etapa, estado) perdía su fondo. */
+  --badge-bg: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 /* Sin desenfoque (navegador viejo) o con transparencia reducida: el vidrio es opaco. */
@@ -357,29 +378,12 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 1px 2px rgb(0 0 0 / 0.14), 0 6px 16px color-mix(in srgb, var(--btn-bg) 28%, transparent);
 }
 :root[data-look='liquid'] :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-  --btn-bg: var(--glass);
-  --btn-bd: var(--glass-line);
-  --btn-bg-hover: var(--glass-strong);
-  --btn-bd-hover: color-mix(in srgb, var(--ink) 22%, transparent);
+  --btn-bg: var(--glass-btn);
+  --btn-bd: var(--glass-btn-line);
+  --btn-bg-hover: var(--glass-btn-hover);
+  --btn-bd-hover: var(--glass-btn-line-hover);
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 2px rgb(0 0 0 / 0.06);
 }
-/* Liquid oscuro: el vidrio oscuro sobre el fondo oscuro casi no se veía (borde al 10 % de blanco). La
-   secundaria se aclara un poco y su borde sale de la tinta, así se lee como botón en cualquier panel. */
-:root[data-look='liquid'][data-theme='dark'] :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-  --btn-bg: color-mix(in srgb, var(--ink) 9%, var(--glass));
-  --btn-bd: color-mix(in srgb, var(--ink) 24%, transparent);
-  --btn-bg-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
-  --btn-bd-hover: color-mix(in srgb, var(--ink) 36%, transparent);
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-look='liquid']:not([data-theme='light']) :where(.btn-secondary, .btn-outline, .btn:not(.btn-primary, .btn-solid, .btn-ghost, .btn-chrome, .btn-chrome-outline, .btn-invert, .btn-invert-solid, .btn-danger)):not([aria-pressed='true'], [aria-selected='true'], [aria-current='page'], [aria-current='true']) {
-    --btn-bg: color-mix(in srgb, var(--ink) 9%, var(--glass));
-    --btn-bd: color-mix(in srgb, var(--ink) 24%, transparent);
-    --btn-bg-hover: color-mix(in srgb, var(--ink) 15%, var(--glass));
-    --btn-bd-hover: color-mix(in srgb, var(--ink) 36%, transparent);
-  }
-}
-
 /* ---------- Campos ---------- */
 
 /* Lines: al enfocar, el borde pasa al color de la app (tinta fuera de una app). */

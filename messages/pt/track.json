@@ -871,6 +871,9 @@
     "tab": "Avisos"
   },
   "slackDm": {
+    "otherWorkspace": "Este aviso é sobre suas mensagens do Slack em {workspace}, que não é seu workspace ativo.",
+    "switchWorkspace": "Mudar para {workspace}",
+    "switchError": "Não foi possível mudar. Tente de novo.",
     "title": "Avisos pelo Slack",
     "help": "Receba seus avisos do Track como mensagens diretas no Slack, pelo app que seu workspace conectou. Isso afeta só você.",
     "notConfigured": "O Slack não está configurado neste servidor.",
@@ -1111,7 +1114,10 @@
     "views": "Visualizações",
     "expand": "Expandir",
     "collapse": "Recolher",
-    "triage": "Triage"
+    "triage": "Triage",
+    "error": "Não foi possível carregar suas equipes.",
+    "retry": "Tentar de novo",
+    "loading": "Carregando equipes"
   },
   "importer": {
     "tab": "Importar e exportar",
@@ -1346,7 +1352,8 @@
       "setupHint": "Para o seu próprio app do Slack",
       "commandsUrl": "Request URL do slash command (/track)",
       "interactionsUrl": "Request URL de Interactivity",
-      "eventsUrl": "Request URL de Event subscriptions"
+      "eventsUrl": "Request URL de Event subscriptions",
+      "asksSetup": "Para os pedidos: um atalho de mensagem com o callback ID track_ask, o evento reaction_added e o escopo reactions:read."
     },
     "sentry": {
       "help": "Os issues novos do Sentry criam um issue no Track com o link do erro, e ao concluí-lo ele é resolvido no Sentry.",
@@ -1487,10 +1494,14 @@
   "apiSettings": {
     "tab": "API e MCP",
     "apiTitle": "API REST",
-    "apiHelp": "Issues, comentários, equipes, cycles, status, labels e pessoas. Use uma API key com o scope track:read ou track:write; ela age como a pessoa que a criou, então vê o mesmo que ela.",
+    "apiHelp": "Issues, comentários, equipes, cycles, status, labels, releases e pessoas. Use uma API key com o scope track:read ou track:write; ela age como a pessoa que a criou, então vê o mesmo que ela.",
     "baseUrl": "URL base",
     "keys": "Criar uma API key",
     "docs": "Docs da API",
+    "releasesTitle": "Releases pelo CI",
+    "releasesHelp": "Avise cada deploy pelo seu CI e o Track cuida dos releases: busca ou cria o release da versão, adiciona os issues mencionados nos commits (WEB-12 em uma mensagem ou web-12 no nome de uma branch) e, com status released, publica e passa os issues não terminados para o próximo release aberto. Use uma API key com o scope track:write.",
+    "releasesSnippet": "Passo do CI",
+    "releasesSnippetHelp": "Troque WEB pela chave do seu team e defina PREVIOUS_SHA, VERSION e ZEROSOFT_API_KEY no seu CI. Sem status o release fica em andamento.",
     "webhooksTitle": "Webhooks",
     "webhooksHelp": "issue.created, issue.updated, issue.status_changed, issue.deleted, comment.created e project.*, assinados com Zerosoft-Signature, com novas tentativas e um log de cada entrega.",
     "webhooksLink": "Configurar webhooks nas configurações do workspace",
@@ -2298,6 +2309,58 @@
       "from": "**De:** {sender}",
       "noSubject": "E-mail sem assunto",
       "attachmentsNotSaved": "Anexos que não foram salvos: {names}"
+    }
+  },
+  "slackAsks": {
+    "title": "Pedidos do Slack",
+    "help": "As pessoas destes canais enviam pedidos para esta equipe: em uma mensagem, Mais ações › Send a request, ou com uma reação com o emoji que você escolher. Os pedidos entram na triagem, e o Track publica as mudanças de status e os comentários na thread da mensagem.",
+    "empty": "Ainda não há canais recebendo pedidos.",
+    "channel": "Canal",
+    "emoji": "Emoji de reação",
+    "emojiPlaceholder": "ticket",
+    "emojiHelp": "Opcional. O nome do emoji sem os dois-pontos. Sem emoji, só funciona o atalho da mensagem.",
+    "template": "Modelo",
+    "noTemplate": "Nenhum (título e detalhes)",
+    "templateHelp": "Os campos dele são pedidos no Slack e as propriedades se aplicam ao issue.",
+    "add": "Receber pedidos",
+    "remove": "Remover",
+    "removeLabel": "Parar de receber pedidos de #{channel}",
+    "shortcutOnly": "Atalho da mensagem",
+    "withEmoji": "Atalho da mensagem ou :{emoji}:",
+    "withTemplate": "Modelo: {name}",
+    "noChannels": "Não há canais para escolher. Adicione o app do Track a um canal no Slack.",
+    "errors": {
+      "channel_taken": "Esse canal já envia pedidos para outra equipe.",
+      "limit_reached": "Uma equipe pode receber pedidos de até {count} canais.",
+      "invalid_emoji": "Escreva o nome do emoji com letras, números, - _ ou +.",
+      "invalid_channel": "Escolha um dos canais da lista.",
+      "invalid_template": "Escolha um dos modelos desta equipe.",
+      "generic": "A mudança não foi salva. Tente de novo."
+    },
+    "slack": {
+      "modalTitle": "Enviar um pedido",
+      "submit": "Enviar",
+      "close": "Cancelar",
+      "help": "Seu pedido vai para a triagem da equipe. As mudanças de status são publicadas na thread da mensagem.",
+      "titleLabel": "Título",
+      "detailsLabel": "Detalhes",
+      "required": "Preencha este campo.",
+      "invalidOption": "Escolha uma das opções.",
+      "tooLong": "Esta resposta é longa demais.",
+      "notSetUp": "Este canal não recebe pedidos. Quem é dono de uma equipe pode ativá-los no Track, ajustes da equipe, Integrações.",
+      "botMissing": "Adicione o app do Track a este canal privado para enviar pedidos daqui.",
+      "notAvailable": "Este canal não recebe mais pedidos.",
+      "alreadySent": "Esta mensagem já foi enviada como pedido.",
+      "received": "Pedido de {user} recebido: {id} {title}. As mudanças de status são publicadas nesta thread.",
+      "receivedPlain": "Pedido de {user} recebido. As mudanças de status são publicadas nesta thread.",
+      "statusUpdate": "{id} agora está em {status}",
+      "accepted": "{id} foi aceito ({status})"
+    },
+    "issue": {
+      "requestedBy": "Pedido no Slack por {name}",
+      "fromSlack": "Do Slack: {link}",
+      "refTitle": "Pedido de {name}",
+      "untitled": "Pedido do Slack"
     }
   }
 }

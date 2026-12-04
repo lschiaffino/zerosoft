@@ -201,7 +201,13 @@
     "retentionValue": "Coortes de {value}. Escolha de novo para ver todos.",
     "smoothedNote": "O gráfico mostra uma média de {n} dias. Os totais são as contagens reais do período.",
     "peopleCap": "A lista abre as primeiras 100 pessoas.",
-    "loadMoreValues": "Carregar mais valores"
+    "loadMoreValues": "Carregar mais valores",
+    "drillHint": "Clique para ver as pessoas",
+    "drillTitle": "Pessoas em {date}",
+    "drillSeries": "Ver as pessoas por trás de {name} em {date}",
+    "drillTotal": "Ver as pessoas por trás de {name}",
+    "drillNothing": "Nenhuma série tem eventos nesta data.",
+    "drillClose": "Fechar"
   },
   "filters": {
     "filterN": "Filtro {n}",
@@ -217,14 +223,27 @@
       "neq": "não é igual a",
       "contains": "contém",
       "not_contains": "não contém",
+      "starts_with": "começa com",
+      "ends_with": "termina com",
       "is_set": "tem valor",
       "is_not_set": "não tem valor",
       "gt": "maior que",
-      "lt": "menor que"
+      "gte": "maior ou igual a",
+      "lt": "menor que",
+      "lte": "menor ou igual a",
+      "between": "entre",
+      "not_between": "não está entre"
     },
     "value": "Valor",
     "remove": "Remover filtro",
-    "add": "Filtro"
+    "add": "Filtro",
+    "min": "Mínimo",
+    "max": "Máximo",
+    "and": "e",
+    "values": "Valores",
+    "removeValue": "Remover o valor {value}",
+    "anotherValue": "Outro valor",
+    "valuesHint": "Enter adiciona outro valor. É igual a corresponde a qualquer um; não é igual a deixa todos de fora."
   },
   "editor": {
     "cohort": "Coorte",
@@ -330,7 +349,9 @@
       "math_property_required": "Escolha a propriedade numérica para calcular.",
       "group_type_required": "Escreva o tipo de grupo para contar.",
       "shared_admin_only": "Isto aparece em um link público ou em um email, então só um admin pode mudar.",
-      "admin_only": "Só um admin pode mudar feature flags."
+      "admin_only": "Só um admin pode mudar feature flags.",
+      "drill_unsupported": "Esta série não pode listar suas pessoas: ela conta grupos ou pessoas ativas em uma janela mais longa.",
+      "invalid_drill": "Essa série não está mais no insight. Rode de novo."
     },
     "noCohorts": "Ainda não há coortes",
     "excludeInternal": "Tirar pessoas internas e de teste",
@@ -515,7 +536,8 @@
     "pathGroupsHelp": "As páginas que batem com um padrão contam como uma só etapa (/blog/* para todos os posts do blog).",
     "pathAdd": "Adicionar",
     "pathRemove": "Remover {value}",
-    "pathListFull": "Até 20."
+    "pathListFull": "Até 20.",
+    "drillEmpty": "Não há pessoas por trás deste ponto. Os eventos podem ter sido apagados."
   },
   "sql": {
     "title": "SQL",
@@ -661,7 +683,9 @@
     "cohortName": "Nome da coorte",
     "saveCohortError": "Não foi possível salvar a coorte.",
     "fromRetention": "{count, plural, one {# pessoa nesta célula de retenção} other {# pessoas nesta célula de retenção}}.",
-    "fromReached": "{count, plural, one {# pessoa que chegou a esta etapa} other {# pessoas que chegaram a esta etapa}}."
+    "fromReached": "{count, plural, one {# pessoa que chegou a esta etapa} other {# pessoas que chegaram a esta etapa}}.",
+    "fromTrends": "{count, plural, one {# pessoa por trás deste ponto} other {# pessoas por trás deste ponto}}, primeiro as que têm mais eventos.",
+    "exportCsv": "Exportar CSV"
   },
   "cohorts": {
     "title": "Coortes",
@@ -883,7 +907,7 @@
   },
   "alerts": {
     "title": "Alertas",
-    "description": "Receba um aviso no app, e um email se quiser, quando um insight de tendências cruza um limite. Crie a partir do insight.",
+    "description": "Receba um aviso no app, um email se quiser, ou uma mensagem no Slack, no Discord ou em um webhook, quando um insight de tendências cruza um limite. Crie a partir do insight.",
     "new": "Novo alerta",
     "emptyTitle": "Ainda não há alertas",
     "emptyBody": "Abra um insight de tendências salvo e adicione um alerta abaixo do gráfico.",
@@ -891,7 +915,7 @@
     "meta": "Estado e insight",
     "deleteTitle": "Apagar \"{name}\"?",
     "deleteBody": "Para de verificar e avisar. O insight fica.",
-    "help": "Verificado a cada hora ou dia no último período fechado. Avisa no app quando dispara, e por email se você ativar, uma vez até normalizar.",
+    "help": "Verificado a cada hora ou dia no último período fechado. Avisa você no app quando começa a disparar, por email se você ativar e em um webhook se você adicionar um, uma vez até normalizar.",
     "none": "Este insight não tem alertas.",
     "line": "{condition} {value}, {frequency}",
     "lastValue": "último valor {value}",
@@ -922,7 +946,29 @@
       "off": "Pausado"
     },
     "emailNew": "Também me enviar um email",
-    "email": "Email"
+    "email": "Email",
+    "webhook": "Webhook",
+    "webhookNew": "URL de webhook (opcional)",
+    "webhookTitle": "Webhook de \"{name}\"",
+    "webhookHelp": "Cole a URL de um webhook do Slack ou do Discord, ou qualquer URL https que receba JSON. Ela recebe uma mensagem cada vez que o alerta começa a disparar.",
+    "webhookNone": "Este alerta ainda não tem webhook.",
+    "webhookCurrent": "Avisa no {kind}: {hint}.",
+    "webhookUrl": "URL do webhook",
+    "webhookReplace": "Nova URL (substitui a atual)",
+    "webhookKinds": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Webhook"
+    },
+    "webhookTest": "Enviar teste",
+    "webhookTestOk": "Teste enviado. Confira o canal.",
+    "webhookFailed": "A última entrega falhou ({error}).",
+    "webhookFailedShort": "{kind} falhou",
+    "webhookRemove": "Remover webhook",
+    "webhookSaved": "Webhook salvo. Envie um teste para conferir.",
+    "webhookRemoved": "Webhook removido.",
+    "webhookInvalid": "Digite uma URL https completa.",
+    "webhookPrivate": "Essa URL aponta para uma rede privada. Use uma URL pública."
   },
   "correlation": {
     "title": "O que impulsa a conversão",

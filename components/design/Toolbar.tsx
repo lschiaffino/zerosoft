@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { DESIGN_FONTS, FONT_WEIGHTS } from '@/lib/design-fonts';
-import { FONT_KEYS, SHAPES, zoomCrop, type DesignElement, type FontKey, type ImageEl, type Mask, type ShapeKind } from '@/lib/design-model';
+import { DEFAULT_SHADOW, FONT_KEYS, SHAPES, zoomCrop, type DesignElement, type DesignShadow, type FontKey, type ImageEl, type Mask, type ShapeKind } from '@/lib/design-model';
 import { ColorField, G, Glyph, Popover } from './ui';
 import type { Editor, Patch } from './useEditor';
 
@@ -210,6 +210,7 @@ export default function Toolbar({
 
       <span className="dz-tb-spacer" />
 
+      {sel.every((e) => e.type !== 'image') && <ShadowControl sel={sel} patch={patch} label={t('shadow.label')} t={t} />}
       <Popover label={t('opacity')} button={<Glyph d={G.opacity} />} align="right">
         {() => (
           <div className="dz-pop-form">
@@ -334,5 +335,41 @@ function ImageTools({ el, ed, cropId, setCropId, onReplace }: { el: ImageEl; ed:
         {el.src ? t('replace') : t('fill')}
       </button>
     </>
+  );
+}
+
+type ShadowTarget = Exclude<DesignElement, { type: 'image' }>;
+
+/** Sombra paralela de la selección (texto, formas, íconos y líneas). */
+function ShadowControl({ sel, patch, label, t }: { sel: DesignElement[]; patch: (p: (el: DesignElement) => Patch | null) => void; label: string; t: (k: string) => string }) {
+  const first = sel[0] as ShadowTarget;
+  const shadow = first.shadow;
+  const set = (next: DesignShadow | undefined) => patch((el) => (el.type === 'image' ? null : ({ shadow: next } as Patch)));
+  const field = (key: 'x' | 'y' | 'blur', min: number, max: number) => (
+    <label className="dz-range">
+      <span>{t(`shadow.${key}`)}</span>
+      <input type="range" min={min} max={max} value={shadow?.[key] ?? 0} onChange={(e) => shadow && set({ ...shadow, [key]: Number(e.target.value) })} data-testid={`design-shadow-${key}`} />
+      <span className="data">{shadow?.[key] ?? 0}</span>
+    </label>
+  );
+  return (
+    <Popover label={label} button={<span>{label}</span>} align="right" testId="design-shadow">
+      {() => (
+        <div className="dz-pop-form">
+          <label className="ui-check">
+            <input type="checkbox" checked={Boolean(shadow)} onChange={(e) => set(e.target.checked ? DEFAULT_SHADOW : undefined)} data-testid="design-shadow-toggle" />
+            <span>{t('shadow.on')}</span>
+          </label>
+          {shadow && (
+            <>
+              {field('x', -100, 100)}
+              {field('y', -100, 100)}
+              {field('blur', 0, 100)}
+              <ColorField label={t('shadow.color')} value={shadow.color} onChange={(color) => set({ ...shadow, color })} testId="design-shadow-color" />
+            </>
+          )}
+        </div>
+      )}
+    </Popover>
   );
 }

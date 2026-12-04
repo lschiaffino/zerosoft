@@ -5,10 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
 import { Link, useRouter } from '@/i18n/navigation';
-import { SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
+import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
 import ImportPanel from './ImportPanel';
+import InboxPushSection from './InboxPushSection';
+import { formatPhone } from './wa/util';
 import type { InboxStateDto } from './InboxApp';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
@@ -25,23 +27,47 @@ interface ConnectState {
  * renueva cada 2 s hasta que el teléfono lo escanea. Lo usan la tarjeta de
  * Ajustes y el estado vacío de la bandeja.
  */
-export function WhatsappQrDialog({ open, resync = false, onClose, onLinked }: { open: boolean; resync?: boolean; onClose: () => void; onLinked: () => void }) {
+export function WhatsappQrDialog({
+  open,
+  resync = false,
+  accountId,
+  add = false,
+  onClose,
+  onLinked,
+}: {
+  open: boolean;
+  resync?: boolean;
+  /** Uno de los números de la persona (tiene varios). Sin él, el primero. */
+  accountId?: string;
+  /** Vincular un número más. */
+  add?: boolean;
+  onClose: () => void;
+  onLinked: () => void;
+}) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
   const [state, setState] = useState<ConnectState | null>(null);
   const [err, setErr] = useState('');
+  // La cuenta que se está vinculando: la pedida o, al agregar un número, la que devolvió el servidor.
+  const [target, setTarget] = useState(accountId ?? '');
 
   const start = useCallback(async () => {
     setErr('');
     setState(null);
-    // resync: vuelve a vincular para traer de nuevo el historial.
-    const r = await api<{ state: ConnectState }>(`/api/inbox/whatsapp${resync ? '?resync=1' : ''}`, { method: 'POST' });
+    // resync: vuelve a vincular para traer de nuevo el historial. add: un número más.
+    const qs = new URLSearchParams();
+    if (resync) qs.set('resync', '1');
+    if (add) qs.set('add', '1');
+    else if (accountId) qs.set('account', accountId);
+    const q = qs.toString();
+    const r = await api<{ state: ConnectState; account: InboxAccountDto | null }>(`/api/inbox/whatsapp${q ? `?${q}` : ''}`, { method: 'POST' });
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
       return;
     }
+    setTarget(r.data.account?.id ?? accountId ?? '');
     setState(r.data.state);
-  }, [te, resync]);
+  }, [te, resync, add, accountId]);
 
   // Una sesión por apertura (el doble efecto de StrictMode no pide dos QR).
   const started = useRef(false);
@@ -59,11 +85,11 @@ export function WhatsappQrDialog({ open, resync = false, onClose, onLinked }: { 
   useEffect(() => {
     if (!open || !state || state.status === 'connected' || state.status === 'error') return;
     const id = window.setInterval(async () => {
-      const r = await api<{ state: ConnectState }>('/api/inbox/whatsapp');
+      const r = await api<{ state: ConnectState }>(`/api/inbox/whatsapp${target ? `?account=${encodeURIComponent(target)}` : ''}`);
       if (r.ok) setState(r.data.state);
     }, 2000);
     return () => window.clearInterval(id);
-  }, [open, state]);
+  }, [open, state, target]);
 
   useEffect(() => {
     if (state?.status === 'connected') onLinked();
@@ -111,16 +137,20 @@ export function WhatsappQrDialog({ open, resync = false, onClose, onLinked }: { 
   );
 }
 
-function WhatsappCard({ account, available, onChange }: { account: InboxAccountDto | undefined; available: boolean; onChange: () => void }) {
+/**
+ * Un número de WhatsApp de la persona (puede vincular varios, hasta MAX_WHATSAPP_ACCOUNTS). `canAdd`: el último
+ * número conectado ofrece "Vincular otro número".
+ */
+function WhatsappCard({ account, available, canAdd = false, onChange }: { account: InboxAccountDto | undefined; available: boolean; canAdd?: boolean; onChange: () => void }) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
-  const [linking, setLinking] = useState<false | 'link' | 'resync'>(false);
+  const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
   const [err, setErr] = useState('');
   const [confirm, setConfirm] = useState<'' | 'unlink' | 'remove' | 'resync'>('');
 
   const unlink = async () => {
     setConfirm('');
-    const r = await api('/api/inbox/whatsapp', { method: 'DELETE' });
+    const r = await api(`/api/inbox/whatsapp${account ? `?account=${encodeURIComponent(account.id)}` : ''}`, { method: 'DELETE' });
     if (!r.ok) setErr(te('generic'));
     onChange();
   };
@@ -135,12 +165,12 @@ function WhatsappCard({ account, available, onChange }: { account: InboxAccountD
 
   const connected = account?.status === 'connected';
   return (
-    <div className="ib-card" data-testid="inbox-wa-card">
+    <div className="ib-card" data-testid="inbox-wa-card" data-account={account?.id}>
       <div className="ib-card-head">
         <div>
           <h3 className="ib-h3">WhatsApp</h3>
           <p className="ib-help">
-            {connected ? t('connectedAs', { phone: account?.address ? `+${account.address}` : '' }) : account ? t('notConnected') : t('intro')}
+            {connected ? t('connectedAs', { phone: account?.address ? formatPhone(account.address) : '' }) : account ? t('notConnected') : t('intro')}
             {connected && account?.backfilling ? ` · ${t('backfilling')}` : ''}
           </p>
         </div>
@@ -175,6 +205,11 @@ function WhatsappCard({ account, available, onChange }: { account: InboxAccountD
               {t('remove')}
             </button>
           )}
+          {connected && canAdd && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setLinking('add')} data-testid="inbox-wa-add">
+              {t('addAnother')}
+            </button>
+          )}
         </div>
       )}
       {err && (
@@ -183,7 +218,20 @@ function WhatsappCard({ account, available, onChange }: { account: InboxAccountD
         </p>
       )}
       <p className="ib-help">{t('privacy')}</p>
-      <WhatsappQrDialog open={!!linking} resync={linking === 'resync'} onClose={() => setLinking(false)} onLinked={onChange} />
+      <WhatsappQrDialog
+        // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
+        key={linking === 'add' ? 'add' : 'own'}
+        open={!!linking}
+        resync={linking === 'resync'}
+        add={linking === 'add'}
+        accountId={linking === 'add' ? undefined : account?.id}
+        onClose={() => {
+          setLinking(false);
+          // Un número agregado aparece como su propia tarjeta al cerrar (o al vincularse).
+          onChange();
+        }}
+        onLinked={onChange}
+      />
       <Modal open={!!confirm} title={confirm === 'remove' ? t('removeTitle') : confirm === 'resync' ? t('resyncTitle') : t('unlinkTitle')} onClose={() => setConfirm('')}>
         <div className="ui-modal-body">
           <p>{confirm === 'remove' ? t('removeBody') : confirm === 'resync' ? t('resyncBody') : t('unlinkBody')}</p>
@@ -567,7 +615,10 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
   const reloadQuiet = useCallback(() => void reload(), [reload]);
   // Conectar pasa en otra pestaña o en el navegador del sistema (app de escritorio): al volver se actualiza.
   useRefetchOnReturn(reload);
-  const wa = state.accounts.find((a) => a.kind === 'whatsapp');
+  const was = state.accounts.filter((a) => a.kind === 'whatsapp');
+  // El último número vinculado ofrece agregar otro (las cuentas sin vincular no cuentan: se reusan al agregar).
+  const lastLinked = [...was].reverse().find((a) => a.status === 'connected');
+  const canAddWa = was.filter((a) => a.status === 'connected' || a.address).length < MAX_WHATSAPP_ACCOUNTS;
   const gmail = state.accounts.filter((a) => a.kind === 'gmail');
   return (
     <div className="app-page ui-page ib-settings">
@@ -593,11 +644,15 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           {t('accounts')}
         </h2>
         <div className="ib-cards">
-          <WhatsappCard account={wa} available={state.available.whatsapp} onChange={() => void reload()} />
+          {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
+          {was.map((a) => (
+            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} onChange={() => void reload()} />
+          ))}
           <GmailCard accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <HubspotCard />
         </div>
       </section>
+      <InboxPushSection />
       <ChatStyleSection variant="inbox" />
       <DisplaySection variant="inbox" />
       <FoldersSection folders={state.folders} onChange={() => void reload()} />

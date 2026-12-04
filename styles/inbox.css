@@ -52,6 +52,10 @@ body:has(:is(.ib-composer, .ib-wa-composer)) #zs-chat-root { display: none !impo
   .ib-list-title .ib-compose-btn { display: none; }
   .ib-list-title:not(.has-folder) { display: none; }
 }
+/* Con varios números de WhatsApp: el selector de número (como el de línea en Lines) y, en "Todos", la marca del número en cada fila. */
+.ib-number-row { display: flex; min-width: 0; }
+.ib-number-select { max-width: 100%; min-width: 0; }
+.ib-number-tag { flex: none; font-variant-numeric: tabular-nums; }
 .ib-search { position: relative; }
 .ib-search .input { width: 100%; }
 .ib-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; }

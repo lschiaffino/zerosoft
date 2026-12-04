@@ -21,9 +21,9 @@ export const boardThumbnailSchema = z.object({
 export const boardSceneSchema = z.object({
   version: z.number().int().min(1),
   scene: z.object({
-    elements: z.array(z.record(z.unknown())).max(50_000),
-    appState: z.record(z.unknown()).default({}),
-    files: z.record(z.unknown()).default({}),
+    elements: z.array(z.record(z.string(), z.unknown())).max(50_000),
+    appState: z.record(z.string(), z.unknown()).default({}),
+    files: z.record(z.string(), z.unknown()).default({}),
   }),
   thumbnail: z.string().max(400_000).nullish(),
 });

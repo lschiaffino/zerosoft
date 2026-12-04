@@ -33,6 +33,7 @@ import { getUserTimeZone } from '@/lib/user-tz';
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
 import ViewTabs from '@/components/crm/ViewTabs';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
+import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import { loadListViews } from '@/components/crm/viewTabsData';
 import CrmPager from '@/components/crm/CrmPager';
 import PageHeader from '@/components/ui/PageHeader';
@@ -207,7 +208,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     })
     .filter((cf) => cf.options.length > 0);
 
-  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])) };
+  const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: new Map(owners.map((o) => [o.value, o.label])), timeZone: await getUserTimeZone() };
   const tableRows: CompanyRow[] = rows.map((c) => ({
     id: c.id,
     name: c.name,
@@ -320,6 +321,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         viewCols={state.cols}
         viewFreeze={state.freeze === '1' ? true : state.freeze === '0' ? false : undefined}
         viewWidths={state.widths}
+        browser={await browserColumnsFor('companies')}
         filters={{ fields: filterFields, model: filterModel, baseQuery: query, quick: [industry && 'industry', lifecycle && 'lifecycle', owner && 'owner', tag && 'tag', (createdFrom || createdTo) && 'created', (activityFrom || activityTo || noActivity) && 'lastActivity'].filter((k): k is string => !!k) }}
       >
       <CompanyFilters

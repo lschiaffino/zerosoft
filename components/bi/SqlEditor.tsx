@@ -51,20 +51,23 @@ export default function SqlEditor({ value, onChange, onRun, schema, label }: { v
     return out.slice(0, 8);
   }, [word, schema]);
 
+  /** La palabra que termina en el cursor, leída del textarea (no del estado, que se actualiza un frame después). */
+  const wordAtCursor = (el: HTMLTextAreaElement) => /[A-Za-z_][A-Za-z0-9_.]*$/.exec(el.value.slice(0, el.selectionStart))?.[0] ?? '';
+
   const updateWord = () => {
     const el = ref.current;
     if (!el) return;
-    const before = el.value.slice(0, el.selectionStart);
-    const m = /[A-Za-z_][A-Za-z0-9_.]*$/.exec(before);
-    setWord(m ? m[0] : '');
+    const w = wordAtCursor(el);
+    setWord(w);
     setActive(0);
-    setOpen(!!m);
+    setOpen(!!w);
   };
 
   const insert = (text: string, replaceWord: boolean) => {
     const el = ref.current;
     if (!el) return;
-    const start = el.selectionStart - (replaceWord ? word.length : 0);
+    // Tab o Enter justo después de escribir: la palabra del estado puede ser la de una tecla antes.
+    const start = el.selectionStart - (replaceWord ? wordAtCursor(el).length : 0);
     const end = el.selectionEnd;
     const next = el.value.slice(0, start) + text + el.value.slice(end);
     onChange(next);
@@ -112,8 +115,12 @@ export default function SqlEditor({ value, onChange, onRun, schema, label }: { v
               e.preventDefault();
               setActive((a) => (a - 1 + suggestions.length) % suggestions.length);
             } else if (e.key === 'Enter' || e.key === 'Tab') {
+              // Si la lista todavía es la de una tecla antes, la sugerencia tiene que seguir sirviendo para lo escrito.
+              const typed = wordAtCursor(e.currentTarget).toLowerCase();
+              const pick = typed === word.toLowerCase() ? suggestions[active] : suggestions.find((s) => s.text.toLowerCase().startsWith(typed));
+              if (!pick) return;
               e.preventDefault();
-              insert(suggestions[active].text, true);
+              insert(pick.text, true);
             } else if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();

@@ -52,7 +52,7 @@ export function sessionCaller(user: SessionUser): McpCaller {
 const opInput = z.object({
   operation: z.string().trim().min(1).max(120).describe('Operation id from find_operations, such as v1.track.issues.get.'),
   args: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .describe('Input with the shape from get_operation: { path, query, body }. Path parameters such as id go in path.'),
   offset: z.number().int().min(0).optional().describe('Where to continue a paginated result (page.nextOffset).'),
