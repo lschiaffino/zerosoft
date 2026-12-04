@@ -853,7 +853,9 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 /* Panel de detalles con la cabecera de "info del contacto". */
 .wa-details-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 20px var(--wa-pad-x) 16px; text-align: center; border-bottom: 1px solid var(--wa-border); }
 .wa-details-head strong { font-size: 1rem; font-weight: 500; color: var(--wa-text); overflow-wrap: anywhere; }
-.wa-details-head span { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
+/* El avatar sin foto también es un span: sus iniciales (o el ícono) quedaban en el gris del número, sobre el color.
+   :where() deja la especificidad de antes (0,1,1): las reglas de abajo (nombre editable, contador) le siguen ganando. */
+.wa-details-head span:where(:not(.wa-avatar)) { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
 /* El nombre del grupo que se cambia ahí mismo (components/groups/wa/GroupNameInline.tsx, Lines e Inbox): el texto es el
    botón (un clic lo edita), con el lápiz al lado; los botones, de 40 px. */
 .wa-name-edit { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; vertical-align: middle; }
