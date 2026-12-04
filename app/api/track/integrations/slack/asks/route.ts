@@ -71,6 +71,9 @@ const schema = z.object({
 });
 
 /** Prende los pedidos de un canal para el team (o cambia su emoji y su plantilla). */
+/** Sumar o cambiar canales con pedidos está en pausa por ahora. */
+const ASKS_SETUP_PAUSED: boolean = true;
+
 export async function POST(req: NextRequest) {
   if (delegatedIdentity()) return trackError(403, 'web_only');
   const a = await ctx();
@@ -83,6 +86,8 @@ export async function POST(req: NextRequest) {
   if (!project) return trackError(404, 'not_found');
   if (!manage) return trackError(403, 'forbidden');
   if (!(await getSlackConnection(a.ws))) return trackError(409, 'slack_not_connected');
+  // Por ahora no se suman ni se cambian canales con pedidos (los que ya están se pueden quitar).
+  if (ASKS_SETUP_PAUSED) return trackError(409, 'asks_paused');
   const emojiRaw = parsed.data.emoji?.trim() ?? '';
   const emoji = emojiRaw ? normalizeEmoji(emojiRaw) : null;
   if (emojiRaw && !emoji) return trackError(400, 'invalid_emoji');
