@@ -107,7 +107,10 @@ export function isIncomingPathname(pathname: unknown, personId: string): pathnam
 export function tokenConstraints(purpose: DirectPurpose, pathname: string) {
   const rule = PURPOSES[purpose];
   const ext = (pathname.split('.').pop() ?? '').toLowerCase();
-  if (rule.exts ? !rule.exts.includes(ext) : !rule.anyType && !isAllowedUpload(pathname, 'application/octet-stream')) throw new Error('file_type_not_allowed');
+  // Adjuntos de WhatsApp: el nombre real va en finalize; lo que sube a Blob lleva una extensión de la lista o ".bin"
+  // (nada que el store público de la suite sirva como .html o .svg mientras dura la subida).
+  const allowed = rule.exts ? rule.exts.includes(ext) : isAllowedUpload(pathname, 'application/octet-stream') || (rule.anyType === true && ext === 'bin');
+  if (!allowed) throw new Error('file_type_not_allowed');
   return {
     maximumSizeInBytes: rule.max,
     allowedContentTypes: rule.types,

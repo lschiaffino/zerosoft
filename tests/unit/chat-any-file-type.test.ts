@@ -134,12 +134,19 @@ describe('subida directa (archivos grandes)', () => {
   const prefix = incomingPrefix('person-direct-any');
   const path = (name: string) => `${prefix}00000000-0000-4000-8000-000000000000-${name}`;
 
-  it('los adjuntos de WhatsApp aceptan cualquier extensión; Docs, Notes y CRM no', () => {
+  it('los adjuntos de WhatsApp suben como .bin; Docs, Notes y CRM siguen con la lista', () => {
+    // El navegador sube los adjuntos de WhatsApp como "file.bin" (el nombre real va en finalize).
     for (const purpose of ['lines-media', 'inbox-media', 'inbox-schedule'] as const) {
-      expect(() => tokenConstraints(purpose, path('something.gs'))).not.toThrow();
-      expect(() => tokenConstraints(purpose, path('setup.exe'))).not.toThrow();
+      expect(() => tokenConstraints(purpose, path('file.bin'))).not.toThrow();
+      expect(() => tokenConstraints(purpose, path('foto.png'))).not.toThrow();
+      // Nada que el store público sirva como página mientras dura la subida.
+      expect(() => tokenConstraints(purpose, path('page.html'))).toThrow('file_type_not_allowed');
+      expect(() => tokenConstraints(purpose, path('logo.svg'))).toThrow('file_type_not_allowed');
     }
-    for (const purpose of ['docs', 'notes', 'crm-media'] as const) expect(() => tokenConstraints(purpose, path('something.gs'))).toThrow('file_type_not_allowed');
+    for (const purpose of ['docs', 'notes', 'crm-media'] as const) {
+      expect(() => tokenConstraints(purpose, path('something.gs'))).toThrow('file_type_not_allowed');
+      expect(() => tokenConstraints(purpose, path('file.bin'))).toThrow('file_type_not_allowed');
+    }
   });
 
   it('el navegador sube lo desconocido como octet-stream (el storage nunca guarda un tipo ejecutable)', () => {
