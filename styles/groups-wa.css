@@ -848,7 +848,8 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 /* Panel de detalles con la cabecera de "info del contacto". */
 .wa-details-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 20px var(--wa-pad-x) 16px; text-align: center; border-bottom: 1px solid var(--wa-border); }
 .wa-details-head strong { font-size: 1rem; font-weight: 500; color: var(--wa-text); overflow-wrap: anywhere; }
-.wa-details-head span { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
+/* El avatar sin foto también es un span: sus iniciales (o el ícono) quedaban en el gris del número, sobre el color. */
+.wa-details-head span:not(.wa-avatar) { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
 .wa-details-close { position: absolute; top: 8px; right: 8px; display: none; }
 
 /* Pantalla ancha con el panel de detalles escondido (components/groups/details-hidden.ts). */
