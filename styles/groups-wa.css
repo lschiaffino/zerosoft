@@ -492,6 +492,11 @@
 .wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 strong { color: var(--wa-n11) !important; }
 .gr-inbox .gr-quote:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
 .gr-quote-plain { cursor: default; }
+/* Como WhatsApp Web: el ícono de lo que es el mensaje citado (foto, nota de voz, ubicación, encuesta...) antes de su
+   texto y, en fotos, videos y stickers, la miniatura pegada al borde derecho de la cita (lib/wa-quote.ts). */
+.gr-inbox .wa-quote-kind { display: inline-flex; margin-right: 3px; vertical-align: -3px; color: var(--wa-text-2); }
+.gr-inbox .gr-quote:has(> .wa-quote-thumb) { position: relative; min-height: 56px; padding-right: 64px; overflow: hidden; }
+.gr-inbox .wa-quote-thumb { position: absolute; top: 0; right: 0; bottom: 0; width: 56px; height: 100%; object-fit: cover; border-radius: 0 6px 6px 0; }
 
 /* Menú con la flecha al pasar por la burbuja. */
 .wa-hover { position: absolute; top: 2px; right: 2px; z-index: 2; opacity: 0; transition: opacity 0.1s; }
@@ -848,7 +853,29 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 /* Panel de detalles con la cabecera de "info del contacto". */
 .wa-details-head { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 20px var(--wa-pad-x) 16px; text-align: center; border-bottom: 1px solid var(--wa-border); }
 .wa-details-head strong { font-size: 1rem; font-weight: 500; color: var(--wa-text); overflow-wrap: anywhere; }
-.wa-details-head span { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
+/* El avatar sin foto también es un span: sus iniciales (o el ícono) quedaban en el gris del número, sobre el color.
+   :where() deja la especificidad de antes (0,1,1): las reglas de abajo (nombre editable, contador) le siguen ganando. */
+.wa-details-head span:where(:not(.wa-avatar)) { font-size: var(--wa-fs-preview); color: var(--wa-text-2); }
+/* El nombre del grupo que se cambia ahí mismo (components/groups/wa/GroupNameInline.tsx, Lines e Inbox): el texto es el
+   botón (un clic lo edita), con el lápiz al lado; los botones, de 40 px. */
+.wa-name-edit { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; vertical-align: middle; }
+.wa-details-head .wa-name-edit, .wa-details-head .wa-name-edit-static { font-size: inherit; color: inherit; }
+.wa-name-edit-text {
+  min-width: 0; min-height: 40px; padding: 0 4px; border: 0; border-radius: 6px; background: none;
+  font: inherit; color: inherit; text-align: center; overflow-wrap: anywhere; cursor: text;
+}
+.wa-name-edit-text:hover:not(:disabled) { background: var(--wa-row-hover); }
+/* Mientras se guarda: el nombre nuevo a la vista, sin abrir otro campo. */
+.wa-name-edit[aria-busy] button:disabled { cursor: progress; color: inherit; opacity: 1; }
+.wa-name-edit[aria-busy] .wa-name-edit-pencil:disabled { color: var(--wa-text-2); opacity: 0.5; }
+.wa-name-edit-text:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-name-edit .wa-icon-btn { --wa-btn: 40px; flex: none; color: var(--wa-text-2); }
+.wa-name-edit .wa-icon-btn.is-primary { color: var(--wa-primary); }
+.wa-name-edit.is-editing { display: flex; width: 100%; gap: 4px; }
+/* Mientras se edita, el campo usa el ancho del panel (el nombre, centrado, ocupa solo lo suyo). */
+.wa-details-head strong:has(> .wa-name-edit.is-editing), .ib-wa-hero-name:has(> .wa-name-edit.is-editing) { align-self: stretch; width: 100%; }
+.wa-name-edit-input { flex: 1; min-width: 0; font-size: var(--wa-fs-ui, 0.9375rem); }
+.wa-details-head .wa-name-edit-count, .wa-name-edit-count { flex: none; font-size: var(--wa-fs-small, 0.75rem); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
 .wa-details-close { position: absolute; top: 8px; right: 8px; display: none; }
 
 /* Pantalla ancha con el panel de detalles escondido (components/groups/details-hidden.ts). */
@@ -1470,6 +1497,7 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 /* La fecha que queda pegada arriba mientras se desplaza pasa por encima de los mensajes: sin fondo, su texto se encimaba con el de las burbujas. */
 .gr-inbox[data-chat-style='zerosoft'] .wa-day.is-stuck > span { background: var(--wa-system-chip); border-radius: var(--radius-1); box-shadow: 0 0 0 1px var(--line); }
 .gr-inbox[data-chat-style='zerosoft'] .gr-quote { border-radius: var(--radius-1); border-left-width: 2px; }
+.gr-inbox[data-chat-style='zerosoft'] .wa-quote-thumb { border-radius: 0 var(--radius-1) var(--radius-1) 0; }
 .gr-inbox[data-chat-style='zerosoft'] .gr-reactions { border-color: var(--line); border-radius: var(--radius-1); }
 .gr-inbox[data-chat-style='zerosoft'] .wa-mention-badge,
 .gr-inbox[data-chat-style='zerosoft'] .gr-unread,
