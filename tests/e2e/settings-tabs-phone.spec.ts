@@ -21,7 +21,9 @@ import { PHONE, setTheme, settle } from './responsive-audit';
  * la analítica de Lines) se ven igual: pestañas que no se encogen ni crecen.
  */
 
-const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+const ALL_LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+// E2E_LOOKS=liquid,retro corre solo esos aspectos (en una máquina chica, de a uno con next dev). CI corre los cinco.
+const LOOKS = ALL_LOOKS.filter((l) => !process.env.E2E_LOOKS || process.env.E2E_LOOKS.split(',').includes(l));
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 /** Ancho de la sombra del borde (styles/app-shared.css). */
 const SHADE = 28;
@@ -34,7 +36,7 @@ const PAGES = [
   { name: 'docs-rest', url: '/en/app/docs/settings?tab=integrations', rest: true },
 ];
 
-type Look = (typeof LOOKS)[number];
+type Look = (typeof ALL_LOOKS)[number];
 type Combo = { look: Look; theme: 'light' | 'dark'; width: 390 | 1280 };
 
 async function measure(row: Locator) {
@@ -165,7 +167,7 @@ async function openCombo(browser: Browser, baseURL: string, { theme, width }: Co
 
 const allCombos = (): Combo[] => [
   ...LOOKS.flatMap((look) => (['light', 'dark'] as const).map((theme) => ({ look, theme, width: 390 as const }))),
-  ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), width: 1280 as const })),
+  ...LOOKS.map((look) => ({ look, theme: ALL_LOOKS.indexOf(look) % 2 ? ('dark' as const) : ('light' as const), width: 1280 as const })),
 ];
 
 /** Con next dev la primera carga compila la ruta: se reintenta hasta que la fila está. */
@@ -269,6 +271,8 @@ const ROWS = [
 
 test('Shop, Inbox y la analítica de Lines: las filas de pestañas quedan igual sin su arreglo propio, en los cinco aspectos', async ({ browser, request, baseURL }) => {
   test.setTimeout(1_200_000);
+  // La tienda del demo existe desde el primer pedido a la API (si no, Shop muestra cómo empezar).
+  await expect(async () => expect((await request.get('/api/shop/store')).ok()).toBe(true)).toPass({ timeout: 180_000 });
   const found: string[] = [];
   try {
     for (const combo of allCombos()) {
