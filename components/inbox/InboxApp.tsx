@@ -1910,6 +1910,12 @@ export default function InboxApp(props: {
           onError={(code) => toast(errText(code), { bad: true })}
           onToast={(text) => toast(text)}
           onChanged={() => void loadDetail(detail.thread.id, true)}
+          onTitle={(title) => {
+            // El nombre nuevo del grupo enseguida en el encabezado y la lista (y el de antes si no salió).
+            const id = detail.thread.id;
+            setDetail((d) => (d && d.thread.id === id ? { ...d, thread: { ...d.thread, title } } : d));
+            setThreads((xs) => xs.map((x) => (x.id === id ? { ...x, title } : x)));
+          }}
           me={props.me ?? ''}
           aiUnread={unreadAtOpen?.id === detail.thread.id ? unreadAtOpen.n : 0}
           aiUnreadFrom={unreadAtOpen?.id === detail.thread.id ? unreadAtOpen.from : undefined}

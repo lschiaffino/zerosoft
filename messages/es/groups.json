@@ -1802,6 +1802,7 @@
     "action": "Ir a la bandeja"
   },
   "wa": {
+    "groupName": {"edit": "Cambiar el nombre del grupo", "field": "Nombre del grupo", "save": "Guardar", "cancel": "Cancelar", "saved": "Cambiaste el nombre del grupo"},
     "shortcuts": {
       "title": "Los mismos de WhatsApp Web",
       "nextChat": "Chat siguiente",
