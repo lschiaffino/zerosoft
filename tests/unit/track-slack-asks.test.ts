@@ -53,7 +53,7 @@ import {
   saveChannelSub,
   slackOnTrackEvent,
 } from '@/lib/track-slack';
-import { askThreadsFor, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
+import { askThreadsFor, handleAskSubmission, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
 import { makeUser } from './helpers';
 
 process.env.SLACK_FAKE = '1';
@@ -188,6 +188,7 @@ describe('Asks: ajustes del team', () => {
     expect(delegated.status).toBe(403);
     expect(await listAskChannels(s.team.id, s.web.id)).toHaveLength(0);
 
+    // Configurar canales anda otra vez (sin la pausa).
     const ok = await call(s.as(s.lead), add({ channelId: 'C_ENG', emoji: ':ticket:', templateId: form.id }));
     expect(ok.status).toBe(200);
     const saved = (await listAskChannels(s.team.id, s.web.id))[0];
@@ -452,6 +453,40 @@ describe('Asks: pedidos desde Slack', () => {
     expect(receipt.text).not.toContain('Rotate the keys');
     const secretRow = (await (await import('@/lib/track-data')).getProject(secret.id))!;
     expect((await askThreadsFor(s.team.id, issue, secretRow)).allowed).toHaveLength(0);
+  });
+
+  it('otro workspace conectado al mismo Slack no se lleva los pedidos de un canal que no configuró', async () => {
+    const s = await setup('ask-two');
+    await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.lead.id });
+    const ts = nextTs();
+    fakeSlackMessages.set(`C_ENG:${ts}`, { user: 'UEXT_T', text: 'Search is slow' });
+    // Otro workspace conecta el mismo Slack.
+    const otherOwner = await makeUser('ask-two-other');
+    const otherTeam = await createTeam(otherOwner.id, 'Other');
+    await saveSlackConnection(otherTeam.id, { teamId: s.slackTeam, teamName: 'Acme', botToken: 'xoxb-other', botUserId: 'UB2', installedBy: otherOwner.id });
+    await react(s.slackTeam, 'C_ENG', ts);
+    expect(await askRows(s.team.id)).toHaveLength(1);
+    expect(await askRows(otherTeam.id)).toHaveLength(0);
+    // El atajo abre el pedido con el bot del workspace dueño del canal, y el envío entra ahí.
+    const askModals = (ws: string) => fakeSlackCalls.filter((c) => c.workspaceId === ws && c.method === 'views.open' && JSON.stringify(c.body).includes('track_ask_modal')).length;
+    const [mine, theirs] = [askModals(s.team.id), askModals(otherTeam.id)];
+    const ts2 = nextTs();
+    await handleSlackInteraction({ type: 'message_action', callback_id: 'track_ask', trigger_id: 'tr2', team: { id: s.slackTeam }, user: { id: 'UEXT_T' }, channel: { id: 'C_ENG' }, message: { ts: ts2, text: 'Search is slow' } });
+    expect(askModals(s.team.id)).toBe(mine + 1);
+    expect(askModals(otherTeam.id)).toBe(theirs);
+    // Un envío con el workspace cambiado al otro no entra.
+    const meta = { w: s.team.id, c: (await listAskChannels(s.team.id, s.web.id))[0].id, ch: 'C_ENG', m: ts2, th: ts2 };
+    const submit = (m: Record<string, string>) =>
+      handleAskSubmission({
+        type: 'view_submission',
+        team: { id: s.slackTeam },
+        user: { id: 'UEXT_T' },
+        view: { callback_id: 'track_ask_modal', private_metadata: JSON.stringify(m), state: { values: { title: { value: { value: 'Search is slow' } } } } },
+      } as never);
+    expect(await submit({ ...meta, w: otherTeam.id })).toMatchObject({ response_action: 'errors' });
+    expect(await askRows(otherTeam.id)).toHaveLength(0);
+    expect(await submit(meta)).toEqual({ response_action: 'clear' });
+    expect(await askRows(s.team.id)).toHaveLength(2);
   });
 });
 

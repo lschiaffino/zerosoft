@@ -6,19 +6,24 @@ import { PHONE, settle } from './responsive-audit';
 /**
  * Track: pedidos desde Slack (como Linear Asks), con el Slack falso. El admin
  * (demo) conecta Slack; en los ajustes del team, Integraciones, elige un canal
- * con un emoji y una plantilla. Una reacción con ese emoji, firmada como la
- * manda Slack a Events, crea el pedido en el triage del team a nombre de la
- * integración, con quien pidió (sin cuenta en zerosoft) en la descripción y el
- * hilo vinculado, y el acuse sale al hilo de ese canal. Una segunda reacción
- * no crea otro. Quitar el canal deja el estado vacío. A 1280 y a 390 sin
- * scroll lateral, áreas de 40 px en el teléfono y capturas en los cinco
- * aspectos, claro y oscuro.
+ * con un emoji y una plantilla. Un canal privado no se puede elegir sin la
+ * cuenta de Slack vinculada y sin estar en el canal: se ve el error y no se
+ * agrega. Una reacción con ese emoji, firmada como la manda Slack a Events,
+ * crea el pedido en el triage del team a nombre de la integración, con quien
+ * pidió (sin cuenta en zerosoft) en la descripción y el hilo vinculado, y el
+ * acuse sale al hilo de ese canal. Una segunda reacción no crea otro. Si a la
+ * conexión le falta reactions:read, el bloque lo dice. Quitar el canal deja el
+ * estado vacío. Otro workspace conectado al mismo Slack no se lleva los pedidos
+ * de un canal que no configuró, y un canal configurado en dos no manda pedidos
+ * a ninguno. A 1280 y a 390 sin scroll lateral, áreas de 40 px en el teléfono y
+ * capturas en los cinco aspectos, claro y oscuro.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const EVENTS = '/api/track/slack/events';
+const ASKS = '/api/track/integrations/slack/asks';
 
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false });
@@ -61,11 +66,13 @@ async function openTeamIntegrations(page: Page, teamId: string) {
   return drawer;
 }
 
+const newTs = () => `${Math.floor(Date.now() / 1000)}.${String(Math.floor(Math.random() * 900000) + 100000)}`;
+
 /** Una reacción firmada como la manda Slack a Events. */
-async function slackReaction(request: APIRequestContext, input: { channel: string; ts: string; reaction: string }) {
+async function slackReaction(request: APIRequestContext, input: { channel: string; ts: string; reaction: string; teamId: string }) {
   const body = JSON.stringify({
     type: 'event_callback',
-    team_id: 'T_FAKE',
+    team_id: input.teamId,
     event: { type: 'reaction_added', user: 'UEXT_REACTOR', reaction: input.reaction, item: { type: 'message', channel: input.channel, ts: input.ts } },
   });
   const ts = Math.floor(Date.now() / 1000);
@@ -96,107 +103,160 @@ test('Slack Asks: el dueño elige el canal, una reacción crea el pedido en tria
   expect(install.status(), await install.text()).toBeGreaterThanOrEqual(300);
   const ws = String((await sql("SELECT workspace_id FROM track_slack WHERE installed_by = (SELECT id FROM users WHERE email = 'demo@zerosoft.ai') LIMIT 1"))[0]?.workspace_id);
   expect(ws).toBeTruthy();
-  // El canal del Slack falso puede haber quedado prendido para otro team de una corrida anterior.
+  // Otras pruebas conectan el mismo Slack falso a sus workspaces, y un canal es de un solo workspace: el de la demo
+  // recibe un Slack propio para esta corrida (y lo devuelve al final).
+  const slackTeam = `T_ASKS_${uid().toUpperCase()}`;
   await sql("DELETE FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = 'C_ENG'", [ws]);
+  await sql('UPDATE track_slack SET slack_team_id = ? WHERE workspace_id = ?', [slackTeam, ws]);
+  const otherWs = `ws_asks_${uid()}`;
 
-  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Asks ${uid()}` } }));
-  await ok(request.patch(`/api/track/projects/${team.id}`, { data: { triageEnabled: true } }));
-  const tplName = `Access ${uid()}`;
-  await ok(
-    request.post(`/api/track/projects/${team.id}/templates`, {
-      data: { name: tplName, fields: [{ id: 'why', label: 'Why do you need it', type: 'text', required: true }] },
-    }),
-  );
-
-  // 1280: el dueño (el admin demo) prende los pedidos de #eng con :ticket: y la plantilla.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const drawer = await openTeamIntegrations(page, team.id);
-  const section = drawer.getByTestId('track-team-asks');
-  await expect(section).toBeVisible({ timeout: 90_000 });
-  await expect(section.getByTestId('track-team-asks-empty')).toBeVisible();
-  await section.getByTestId('track-team-asks-channel').selectOption('C_ENG');
-  await section.getByTestId('track-team-asks-emoji').fill(':ticket:');
-  await section.getByTestId('track-team-asks-template').selectOption({ label: tplName });
-  const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/track/integrations/slack/asks' && r.request().method() === 'POST');
-  await section.getByTestId('track-team-asks-add').click();
-  expect((await saved).status()).toBe(200);
-  const row = section.getByTestId('track-team-ask');
-  await expect(row).toHaveCount(1);
-  await expect(row).toHaveAttribute('data-channel-id', 'C_ENG');
-  await expect(row).toContainText('#eng');
-  await expect(row).toContainText(':ticket:');
-  await expect(row).toContainText(tplName);
-  // Un emoji inválido muestra el error y no agrega nada.
-  await section.getByTestId('track-team-asks-emoji').fill('two words');
-  await section.getByTestId('track-team-asks-add').click();
-  await expect(section.getByTestId('track-team-asks-error')).toBeVisible();
-  await expect(row).toHaveCount(1);
-  await section.getByTestId('track-team-asks-emoji').fill('');
-  // Con mouse rigen los tamaños de escritorio; los 40 px se miran en el teléfono (tacto).
-  await looks(page, section, '1280', []);
-
-  // La reacción en Slack crea el pedido (de alguien sin cuenta), en triage, y la segunda no crea otro.
-  const msgTs = `${Math.floor(Date.now() / 1000)}.${String(Math.floor(Math.random() * 900000) + 100000)}`;
-  expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'eyes' })).status()).toBe(200);
-  expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'ticket' })).status()).toBe(200);
-  expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'ticket' })).status()).toBe(200);
-  const asks = await sql('SELECT issue_id, via, requester_user_id FROM track_slack_asks WHERE workspace_id = ? AND channel_id = ? AND message_ts = ?', [ws, 'C_ENG', msgTs]);
-  expect(asks).toHaveLength(1);
-  expect(asks[0]).toMatchObject({ via: 'emoji', requester_user_id: null });
-  const issueId = String(asks[0].issue_id);
-  const issue = (await sql('SELECT project_id, triage, source, title FROM track_issues WHERE id = ?', [issueId]))[0];
-  expect(issue).toMatchObject({ project_id: team.id, triage: 1, source: 'slack', title: `Fake request ${msgTs}` });
-  // El acuse sale al hilo del mensaje, en ese canal (después de responderle a Slack).
-  await expect
-    .poll(
-      async () =>
-        (
-          await sql(
-            "SELECT status FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'slack' AND json_extract(payload, '$.channel') = 'C_ENG' AND json_extract(payload, '$.thread_ts') = ?",
-            [ws, msgTs],
-          )
-        ).map((r) => r.status),
-      { timeout: 30_000 },
-    )
-    .toContain('sent');
-
-  // El issue muestra quién pidió y el hilo de Slack.
-  await page.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
-  await expect(page.getByText('Requested in Slack by Outside Requester')).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByTestId('track-issue-links')).toContainText('Request from Outside Requester');
-  await shot(page, 'track-slack-asks-issue-1280');
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await shot(page, 'track-slack-asks-issue-1280-dark');
-  await page.emulateMedia({ colorScheme: 'light' });
-
-  // 390 en un teléfono: el bloque de pedidos sin scroll lateral, áreas de 40 px y los cinco aspectos.
-  const phoneCtx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
   try {
-    const p2 = await phoneCtx.newPage();
-    const phoneDrawer = await openTeamIntegrations(p2, team.id);
-    const phoneSection = phoneDrawer.getByTestId('track-team-asks');
-    await expect(phoneSection.getByTestId('track-team-ask')).toHaveCount(1, { timeout: 90_000 });
-    await looks(p2, phoneSection, '390', [
-      phoneSection.getByTestId('track-team-asks-add'),
-      phoneSection.getByTestId('track-team-ask-remove'),
-      phoneSection.getByTestId('track-team-asks-emoji'),
-    ]);
-    await p2.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
-    await expect(p2.getByText('Requested in Slack by Outside Requester')).toBeVisible({ timeout: 90_000 });
-    await noHorizontalScroll(p2);
-    await shot(p2, 'track-slack-asks-issue-390');
-  } finally {
-    await phoneCtx.close();
-  }
+    const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Asks ${uid()}` } }));
+    await ok(request.patch(`/api/track/projects/${team.id}`, { data: { triageEnabled: true } }));
+    const tplName = `Access ${uid()}`;
+    await ok(
+      request.post(`/api/track/projects/${team.id}/templates`, {
+        data: { name: tplName, fields: [{ id: 'why', label: 'Why do you need it', type: 'text', required: true }] },
+      }),
+    );
 
-  // Quitar el canal: vuelve el estado vacío y una reacción nueva ya no crea nada.
-  const back = await openTeamIntegrations(page, team.id);
-  const sec = back.getByTestId('track-team-asks');
-  const removed = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/track/integrations/slack/asks' && r.request().method() === 'DELETE');
-  await sec.getByTestId('track-team-ask-remove').click();
-  expect((await removed).status()).toBe(200);
-  await expect(sec.getByTestId('track-team-asks-empty')).toBeVisible();
-  const otherTs = `${Math.floor(Date.now() / 1000)}.${String(Math.floor(Math.random() * 900000) + 100000)}`;
-  expect((await slackReaction(request, { channel: 'C_ENG', ts: otherTs, reaction: 'ticket' })).status()).toBe(200);
-  expect(await sql('SELECT 1 FROM track_slack_asks WHERE workspace_id = ? AND message_ts = ?', [ws, otherTs])).toHaveLength(0);
+    // 1280: el dueño (el admin demo) prende los pedidos de #eng con :ticket: y la plantilla.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const drawer = await openTeamIntegrations(page, team.id);
+    const section = drawer.getByTestId('track-team-asks');
+    await expect(section).toBeVisible({ timeout: 90_000 });
+    await expect(section.getByTestId('track-team-asks-empty')).toBeVisible();
+    // Con todos los permisos, no hay aviso de reconectar.
+    await expect(section.getByTestId('track-team-asks-reactions')).toHaveCount(0);
+    await section.getByTestId('track-team-asks-channel').selectOption('C_ENG');
+    await section.getByTestId('track-team-asks-emoji').fill(':ticket:');
+    await section.getByTestId('track-team-asks-template').selectOption({ label: tplName });
+    const saved = page.waitForResponse((r) => new URL(r.url()).pathname === ASKS && r.request().method() === 'POST');
+    await section.getByTestId('track-team-asks-add').click();
+    expect((await saved).status()).toBe(200);
+    const row = section.getByTestId('track-team-ask');
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute('data-channel-id', 'C_ENG');
+    await expect(row).toContainText('#eng');
+    await expect(row).toContainText(':ticket:');
+    await expect(row).toContainText(tplName);
+    // Un canal privado pide la cuenta de Slack vinculada y estar en el canal: el error se ve y no se agrega.
+    await section.getByTestId('track-team-asks-channel').selectOption('C_PRIVATE');
+    const refused = page.waitForResponse((r) => new URL(r.url()).pathname === ASKS && r.request().method() === 'POST');
+    await section.getByTestId('track-team-asks-add').click();
+    const refusedRes = await refused;
+    expect(refusedRes.status()).toBe(409);
+    expect(((await refusedRes.json()) as { error?: string }).error).toBe('private_needs_member');
+    await expect(section.getByTestId('track-team-asks-error')).toBeVisible();
+    await expect(row).toHaveCount(1);
+    // Un emoji inválido muestra el error y no agrega nada.
+    await section.getByTestId('track-team-asks-channel').selectOption('C_ENG');
+    await section.getByTestId('track-team-asks-emoji').fill('two words');
+    await section.getByTestId('track-team-asks-add').click();
+    await expect(section.getByTestId('track-team-asks-error')).toBeVisible();
+    await expect(row).toHaveCount(1);
+    await section.getByTestId('track-team-asks-emoji').fill('');
+    // Con mouse rigen los tamaños de escritorio; los 40 px se miran en el teléfono (tacto).
+    await looks(page, section, '1280', []);
+
+    // La reacción en Slack crea el pedido (de alguien sin cuenta), en triage, y la segunda no crea otro.
+    const msgTs = newTs();
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'eyes', teamId: slackTeam })).status()).toBe(200);
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'ticket', teamId: slackTeam })).status()).toBe(200);
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: msgTs, reaction: 'ticket', teamId: slackTeam })).status()).toBe(200);
+    const asks = await sql('SELECT issue_id, via, requester_user_id FROM track_slack_asks WHERE workspace_id = ? AND channel_id = ? AND message_ts = ?', [ws, 'C_ENG', msgTs]);
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toMatchObject({ via: 'emoji', requester_user_id: null });
+    const issueId = String(asks[0].issue_id);
+    const issue = (await sql('SELECT project_id, triage, source, title FROM track_issues WHERE id = ?', [issueId]))[0];
+    expect(issue).toMatchObject({ project_id: team.id, triage: 1, source: 'slack', title: `Fake request ${msgTs}` });
+    // El acuse sale al hilo del mensaje, en ese canal (después de responderle a Slack).
+    await expect
+      .poll(
+        async () =>
+          (
+            await sql(
+              "SELECT status FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'slack' AND json_extract(payload, '$.channel') = 'C_ENG' AND json_extract(payload, '$.thread_ts') = ?",
+              [ws, msgTs],
+            )
+          ).map((r) => r.status),
+        { timeout: 30_000 },
+      )
+      .toContain('sent');
+    // El log de la integración no guarda el texto del mensaje ni el título.
+    const logged = await sql("SELECT summary FROM track_integration_events WHERE workspace_id = ? AND provider = 'slack' ORDER BY created_at DESC LIMIT 50", [ws]);
+    expect(logged.map((r) => String(r.summary)).join('\n')).not.toContain(`Fake request ${msgTs}`);
+
+    // El issue muestra quién pidió y el hilo de Slack.
+    await page.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
+    await expect(page.getByText('Requested in Slack by Outside Requester')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId('track-issue-links')).toContainText('Request from Outside Requester');
+    await shot(page, 'track-slack-asks-issue-1280');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await shot(page, 'track-slack-asks-issue-1280-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    // 390 en un teléfono: el bloque de pedidos sin scroll lateral, áreas de 40 px y los cinco aspectos. La conexión se
+    // muestra sin reactions:read (la respuesta se cambia acá): el bloque avisa que hay que reconectar.
+    const phoneCtx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
+    try {
+      const p2 = await phoneCtx.newPage();
+      await p2.route(`**${ASKS}*`, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const res = await route.fetch();
+        const json = (await res.json()) as Record<string, unknown>;
+        await route.fulfill({ response: res, json: { ...json, reactions: false } });
+      });
+      const phoneDrawer = await openTeamIntegrations(p2, team.id);
+      const phoneSection = phoneDrawer.getByTestId('track-team-asks');
+      await expect(phoneSection.getByTestId('track-team-ask')).toHaveCount(1, { timeout: 90_000 });
+      await expect(phoneSection.getByTestId('track-team-asks-reactions')).toBeVisible();
+      await looks(p2, phoneSection, '390', [
+        phoneSection.getByTestId('track-team-asks-add'),
+        phoneSection.getByTestId('track-team-ask-remove'),
+        phoneSection.getByTestId('track-team-asks-emoji'),
+      ]);
+      await p2.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
+      await expect(p2.getByText('Requested in Slack by Outside Requester')).toBeVisible({ timeout: 90_000 });
+      await noHorizontalScroll(p2);
+      await shot(p2, 'track-slack-asks-issue-390');
+    } finally {
+      await phoneCtx.close();
+    }
+
+    // Otro workspace conecta el mismo Slack: el canal sigue mandando pedidos al que lo configuró.
+    await sql("INSERT INTO track_slack (workspace_id, slack_team_id, slack_team_name, bot_token, bot_user_id, installed_by) VALUES (?, ?, 'Fake Slack', 'x', 'U_BOT', 'demo')", [
+      otherWs,
+      slackTeam,
+    ]);
+    const sharedTs = newTs();
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: sharedTs, reaction: 'ticket', teamId: slackTeam })).status()).toBe(200);
+    expect((await sql('SELECT workspace_id FROM track_slack_asks WHERE message_ts = ?', [sharedTs])).map((r) => String(r.workspace_id))).toEqual([ws]);
+    // Si los dos tienen el canal (filas de antes de la regla), no va a ninguno.
+    await sql("INSERT INTO track_slack_ask_channels (id, workspace_id, project_id, channel_id, channel_name, emoji, template_id, created_by) VALUES (?, ?, ?, 'C_ENG', 'eng', 'ticket', NULL, NULL)", [
+      `ask_${uid()}`,
+      otherWs,
+      `p_${uid()}`,
+    ]);
+    const twoTs = newTs();
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: twoTs, reaction: 'ticket', teamId: slackTeam })).status()).toBe(200);
+    expect(await sql('SELECT 1 FROM track_slack_asks WHERE message_ts = ?', [twoTs])).toHaveLength(0);
+    await sql('DELETE FROM track_slack_ask_channels WHERE workspace_id = ?', [otherWs]);
+
+    // Quitar el canal: vuelve el estado vacío y una reacción nueva ya no crea nada.
+    const back = await openTeamIntegrations(page, team.id);
+    const sec = back.getByTestId('track-team-asks');
+    const removed = page.waitForResponse((r) => new URL(r.url()).pathname === ASKS && r.request().method() === 'DELETE');
+    await sec.getByTestId('track-team-ask-remove').click();
+    expect((await removed).status()).toBe(200);
+    await expect(sec.getByTestId('track-team-asks-empty')).toBeVisible();
+    const otherTs = newTs();
+    expect((await slackReaction(request, { channel: 'C_ENG', ts: otherTs, reaction: 'ticket', teamId: slackTeam })).status()).toBe(200);
+    expect(await sql('SELECT 1 FROM track_slack_asks WHERE workspace_id = ? AND message_ts = ?', [ws, otherTs])).toHaveLength(0);
+  } finally {
+    await sql('DELETE FROM track_slack_ask_channels WHERE workspace_id = ?', [otherWs]);
+    await sql('DELETE FROM track_slack WHERE slack_team_id = ? AND workspace_id != ?', [slackTeam, ws]);
+    await sql("DELETE FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = 'C_ENG'", [ws]);
+    await sql("UPDATE track_slack SET slack_team_id = 'T_FAKE' WHERE workspace_id = ?", [ws]);
+  }
 });
