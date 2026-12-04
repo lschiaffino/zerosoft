@@ -1,7 +1,7 @@
 'use client';
 
 import { iconPath } from '@/lib/design-icons';
-import { dashArray, imagePlacement, linePaths, lineX, shapePath, type DesignDoc, type DesignElement, type DesignPage } from '@/lib/design-model';
+import { dashArray, imagePlacement, linePaths, lineX, shadowSigma, shapePath, type DesignDoc, type DesignElement, type DesignPage } from '@/lib/design-model';
 import { buildImagePdf } from '@/lib/pdf-images';
 import { exportFileName, type ExportFormat } from '@/lib/design-export';
 import { fontCss, loadDocFonts } from './fonts';
@@ -61,6 +61,15 @@ function drawText(ctx: CanvasRenderingContext2D, el: Extract<DesignElement, { ty
 
 async function drawElement(ctx: CanvasRenderingContext2D, el: DesignElement, token: string | null) {
   ctx.save();
+  // La sombra de canvas no sigue la transformación: se pasa a px del canvas antes de mover y rotar.
+  const k = ctx.getTransform().a;
+  const shadow = el.type !== 'image' ? el.shadow : undefined;
+  if (shadow) {
+    ctx.shadowColor = shadow.color;
+    ctx.shadowOffsetX = shadow.x * k;
+    ctx.shadowOffsetY = shadow.y * k;
+    ctx.shadowBlur = shadowSigma(shadow) * 2 * k;
+  }
   ctx.translate(el.x, el.y);
   if (el.rotation) {
     ctx.translate(el.w / 2, el.h / 2);
