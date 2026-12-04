@@ -48,6 +48,24 @@ describe('fetchAllTrackTeams', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('onPage entrega cada página al llegar: el sidebar no espera a la última para mostrar teams', async () => {
+    // Con muchos teams "Your teams" quedaba vacío hasta juntar todas las páginas (de a un pedido).
+    const all = teams(250);
+    const { fetcher } = pagedFetcher(all);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const slow = async (url: string) => {
+      if (url.includes('page=2')) await gate;
+      return fetcher(url);
+    };
+    const seen: number[] = [];
+    const done = fetchAllTrackTeams<Row>(slow, (soFar) => seen.push(soFar.length));
+    await vi.waitFor(() => expect(seen).toEqual([100]));
+    release();
+    expect(await done).toHaveLength(250);
+    expect(seen).toEqual([100, 200, 250]);
+  });
+
   it('null si falla el primer pedido; lo juntado si falla uno posterior', async () => {
     expect(await fetchAllTrackTeams<Row>(async () => new Response('no', { status: 500 }))).toBeNull();
     expect(await fetchAllTrackTeams<Row>(async () => Promise.reject(new Error('offline')))).toBeNull();

@@ -1114,7 +1114,10 @@
     "views": "Visualizações",
     "expand": "Expandir",
     "collapse": "Recolher",
-    "triage": "Triage"
+    "triage": "Triage",
+    "error": "Não foi possível carregar suas equipes.",
+    "retry": "Tentar de novo",
+    "loading": "Carregando equipes"
   },
   "importer": {
     "tab": "Importar e exportar",

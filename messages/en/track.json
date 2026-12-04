@@ -1114,7 +1114,10 @@
     "views": "Views",
     "expand": "Expand",
     "collapse": "Collapse",
-    "triage": "Triage"
+    "triage": "Triage",
+    "error": "Couldn't load your teams.",
+    "retry": "Try again",
+    "loading": "Loading teams"
   },
   "importer": {
     "tab": "Import and export",

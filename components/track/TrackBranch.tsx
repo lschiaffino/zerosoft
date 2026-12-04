@@ -53,6 +53,8 @@ export default function TrackBranch() {
   const searchParams = useSearchParams();
   const slot = useShellBranch();
   const [projects, setProjects] = useState<ProjectItem[] | null>(null);
+  // El primer pedido de teams falló: "Your teams" lo dice y deja reintentar (antes quedaba vacío).
+  const [failed, setFailed] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteView[]>([]);
   const [favoriteIssues, setFavoriteIssues] = useState<FavoriteIssue[]>([]);
   // Projects activos de cada team: se abren bajo "Projects" y reciben issues arrastrados.
@@ -113,11 +115,21 @@ export default function TrackBranch() {
 
   useEffect(() => {
     let alive = true;
-    fetchAllTrackTeams<ProjectItem>()
+    const active = (rows: ProjectItem[]) => rows.filter((p) => p.status === 'active');
+    // Cada página se muestra al llegar: con muchos teams no se espera a la última.
+    fetchAllTrackTeams<ProjectItem>(undefined, (soFar) => {
+      if (alive) setProjects(active(soFar));
+    })
       .then((rows) => {
-        if (alive && rows) setProjects(rows.filter((p) => p.status === 'active'));
+        if (!alive) return;
+        if (rows) {
+          setProjects(active(rows));
+          setFailed(false);
+        } else setFailed(true);
       })
-      .catch(() => null);
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
     fetch('/api/track/views/favorites')
       .then((r) => (r.ok ? (r.json() as Promise<{ rows: FavoriteView[] }>) : null))
       .then((d) => {
@@ -154,10 +166,42 @@ export default function TrackBranch() {
     if (currentTeamName) setTopbarLabel(pathname, currentTeamName);
   }, [pathname, currentTeamName]);
 
-  if (!slot || !projects) return null;
+  if (!slot) return null;
+  if (!projects) {
+    // Cargando o con error: el título "Your teams" del sidebar no queda solo.
+    return createPortal(
+      <nav className="docs-branch track-branch" aria-label={t('label')} aria-busy={!failed} data-testid="track-branch">
+        {failed ? (
+          <div className="docs-sidebar-empty track-branch-error" role="alert" data-testid="track-branch-error">
+            <p>{t('error')}</p>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setFailed(false);
+                setTick((n) => n + 1);
+              }}
+              data-testid="track-branch-retry"
+            >
+              {t('retry')}
+            </button>
+          </div>
+        ) : (
+          <ul className="docs-tree track-branch-loading" role="list" aria-label={t('loading')} data-testid="track-branch-loading">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className="docs-tree-row" aria-hidden="true">
+                <span className="ui-skeleton ui-skeleton-text track-branch-skeleton" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </nav>,
+      slot,
+    );
+  }
   const currentView = searchParams.get('savedView');
   return createPortal(
-    <nav className="docs-branch track-branch" aria-label={t('label')}>
+    <nav className="docs-branch track-branch" aria-label={t('label')} data-testid="track-branch">
       {(favorites.length > 0 || favoriteIssues.length > 0 || personalViews.length > 0) && (
         <>
           <p className="track-branch-section">{tv('favorites')}</p>
@@ -249,7 +293,13 @@ export default function TrackBranch() {
             ];
             return (
               <li key={p.id} className="track-branch-team">
-                <div className={`docs-tree-row${here && !open ? ' active' : ''}`} data-track-drop={`team:${p.id}`} data-track-drop-name={p.name}>
+                <div
+                  className={`docs-tree-row${here && !open ? ' active' : ''}`}
+                  data-track-drop={`team:${p.id}`}
+                  data-track-drop-name={p.name}
+                  data-testid="track-branch-team"
+                  data-team-id={p.id}
+                >
                   <button
                     type="button"
                     className={`docs-tree-chevron${open ? ' open' : ''}`}
