@@ -21,6 +21,7 @@ import DealsBoard from '@/components/crm/DealsBoard';
 import DealsFilters from '@/components/crm/DealsFilters';
 import DealsTable, { type DealRow } from '@/components/crm/DealsTable';
 import { TableColumnsProvider } from '@/components/crm/EditColumns';
+import { browserColumnsFor } from '@/lib/crm-columns-cookie';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
 import { dealFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
@@ -598,6 +599,7 @@ export default async function DealsPage(props: DealsPageProps) {
         viewCols={state.cols}
         viewFreeze={state.freeze === '1' ? true : searchParams.freeze === '0' ? false : undefined}
         viewWidths={state.widths}
+        browser={await browserColumnsFor('deals')}
         filters={{ fields: filterFields, model: filterModel, baseQuery: query, quick: [viewStageId && 'stage', priority && 'priority', source && 'source', owner && 'owner', tag && 'tag', (createdFrom || createdTo) && 'created', (closeFrom || closeTo) && 'closeDate', (activityFrom || activityTo || noActivity) && 'lastActivity'].filter((k): k is string => !!k) }}
       >
       {filterBar}

@@ -235,6 +235,50 @@ export function serializeWidths(widths: Readonly<Record<string, number>>): strin
   return parts.join(',');
 }
 
+// ---------- Columnas elegidas en este navegador ----------
+
+/**
+ * Lo que la persona eligió en "Editar columnas" sin una vista guardada activa
+ * (orden, primera fija y anchos). Vive en localStorage y, copiado, en una
+ * cookie con el mismo nombre que la clave, para que el server dibuje la tabla
+ * ya con esas columnas y no con las de siempre hasta que monta el navegador.
+ */
+export interface BrowserColumns {
+  order: string[] | null;
+  freeze: boolean | null;
+  widths: string | null;
+}
+
+export const NO_BROWSER_COLUMNS: BrowserColumns = { order: null, freeze: null, widths: null };
+
+/** Valor de la cookie (sin codificar): `c` columnas, `f` "1"/"0", `w` anchos. */
+export function serializeBrowserColumns(v: BrowserColumns): string {
+  const out: Record<string, string> = {};
+  if (v.order?.length) out.c = serializeColumns(v.order);
+  if (v.freeze !== null) out.f = v.freeze ? '1' : '0';
+  if (v.widths !== null) out.w = serializeWidths(parseWidths(v.widths));
+  return JSON.stringify(out);
+}
+
+/** Lee la cookie: lo que no tiene forma de columnas o anchos se descarta. */
+export function parseBrowserColumns(raw: string | null | undefined): BrowserColumns {
+  if (!raw) return NO_BROWSER_COLUMNS;
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return NO_BROWSER_COLUMNS;
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return NO_BROWSER_COLUMNS;
+  const { c, f, w } = v as Record<string, unknown>;
+  const order = typeof c === 'string' ? parseColumns(c) : [];
+  return {
+    order: order.length ? order : null,
+    freeze: f === '1' ? true : f === '0' ? false : null,
+    widths: typeof w === 'string' ? serializeWidths(parseWidths(w)) : null,
+  };
+}
+
 /**
  * Columnas a mostrar, en orden: las de la vista que existen para quien mira;
  * la primera (`first`, el nombre) siempre va y va primera.
