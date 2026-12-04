@@ -9,14 +9,22 @@
  * hilo (Re: el asunto, In-Reply-To y References), con Reply-To a
  * track+<token del issue>@<dominio de entrada>, y queda como comentario de esa
  * persona en el issue. Al remitente solo le llega lo que se escribió en la
- * respuesta, nunca la descripción ni otros comentarios.
+ * respuesta, nunca la descripción ni otros comentarios. Sale con el remitente
+ * de la app ("<persona> vía zerosoft") y Reply-To a la dirección del issue.
+ * Topes de lo que sale: por issue (por hora y por día), por persona (la ruta)
+ * y por workspace. Cada envío tiene clave de idempotencia (issue, autor, un
+ * nonce del formulario y el contenido): un reintento no lo repite. Si el
+ * email que creó el issue no pasó DMARC, el issue muestra al remitente como
+ * sin verificar.
  *
  * Lo que el remitente contesta (a esa dirección, o a la de entrada citando el
  * email que creó el issue) entra como comentario del issue con "De:" y sus
  * adjuntos, solo si viene de su mismo email, pasa los mismos filtros que la
  * entrada (respuestas automáticas, rebotes, DMARC fallido) y el issue sigue en
- * ese workspace. Cada email entra una vez (reclamo por id de Resend) y hay un
- * tope por día y por issue. El comentario lo firma la integración (el dueño
+ * ese workspace, con la dirección de entrada prendida y su team activo. Cada
+ * email entra una vez (reclamo por id de Resend) y cuenta en los topes de la
+ * entrada (remitente, dirección y workspace) más uno por issue. El comentario
+ * lo firma la integración (el dueño
  * del workspace, o quien creó la dirección si el dueño no ve el team).
  *
  * Server-only.
@@ -28,7 +36,7 @@ import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
 import pt from '@/messages/pt/track.json';
 import { parseFrom, rejectReason, stripQuotedReply } from './chat-email';
-import { emailAccepted, namedSender, sendEmail } from './email';
+import { emailAccepted, emailContentKey, namedSender, sendEmail } from './email';
 import { rateLimit } from './rate-limit';
 import { runAsTrackViewer } from './track-access';
 import { projectWorkspaceId } from './track-labels';
@@ -37,11 +45,13 @@ import {
   composeIntakeDescription,
   fallbackCreator,
   INTAKE_BODY_MAX,
+  liveIntakeAddress,
   normalizeMessageId,
   saveIntakeFiles,
   senderLine,
   stringsFor,
   trackIntakeAddress,
+  withinIntakeCaps,
   type TrackInboundEmail,
   type TrackInboundResult,
 } from './track-email-intake';
@@ -59,6 +69,7 @@ export interface RequesterRow {
   email: string;
   name: string | null;
   subject: string;
+  verified: number;
   reply_token: string;
   thread: string;
   replies_sent: number;
@@ -100,11 +111,13 @@ export async function rememberRequester(input: {
   name: string | null;
   subject: string;
   messageId: string | null;
+  /** El email que creó el issue pasó DMARC. */
+  verified: boolean;
 }): Promise<void> {
   await getDb()
     .prepare(
-      `INSERT OR IGNORE INTO track_email_requesters (issue_id, workspace_id, address_id, email, name, subject, reply_token, thread, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR IGNORE INTO track_email_requesters (issue_id, workspace_id, address_id, email, name, subject, verified, reply_token, thread, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.issueId,
@@ -113,6 +126,7 @@ export async function rememberRequester(input: {
       input.email.trim().toLowerCase(),
       oneLine(input.name, 120) || null,
       oneLine(input.subject, 250),
+      input.verified ? 1 : 0,
       randomBytes(16).toString('hex'),
       JSON.stringify(input.messageId ? [input.messageId] : []),
       new Date().toISOString(),
@@ -131,11 +145,13 @@ export async function requesterByToken(token: string): Promise<RequesterRow | un
 export interface RequesterView {
   email: string;
   name: string | null;
+  /** El email que creó el issue pasó DMARC; si no, el remitente puede no ser quien dice. */
+  verified: boolean;
   repliesSent: number;
 }
 
 export function requesterView(row: RequesterRow): RequesterView {
-  return { email: row.email, name: row.name, repliesSent: Number(row.replies_sent) || 0 };
+  return { email: row.email, name: row.name, verified: Number(row.verified) === 1, repliesSent: Number(row.replies_sent) || 0 };
 }
 
 async function ownerLocale(workspaceId: string): Promise<string | null> {
@@ -163,51 +179,95 @@ export function replySubject(subject: string, fallback: string): string {
 
 export type SendReplyResult =
   | { ok: true; commentId: string }
-  | { ok: false; reason: 'no_requester' | 'unavailable' | 'send_failed' | 'rate_limited' };
+  | { ok: false; reason: 'no_requester' | 'unavailable' | 'send_failed' | 'rate_limited' | 'in_progress' };
+
+/** Respuestas que salen desde Track por issue: por hora y por día. */
+export const REPLIES_PER_ISSUE_HOUR = 5;
+export const REPLIES_PER_ISSUE_DAY = 20;
+/** Respuestas que salen desde Track por workspace y día. */
+export const REPLIES_PER_WORKSPACE_DAY = 300;
 
 /**
  * Manda la respuesta al remitente y la deja como comentario de quien la
  * escribió. El llamador ya miró que la persona ve el issue y puede contestar.
+ *
+ * `nonce` lo genera el formulario (uno por respuesta que se escribe): con el
+ * issue, el autor y el contenido arma la clave de idempotencia. Un reintento
+ * con la misma clave (después de un corte) no vuelve a mandar el email: si ya
+ * salió, solo crea el comentario si faltaba.
  */
 export async function sendRequesterReply(input: {
   issueId: string;
   project: TrackProjectRow;
   author: { id: string; name: string | null };
   body: string;
+  nonce: string;
 }): Promise<SendReplyResult> {
+  const db = getDb();
   const ws = projectWorkspaceId(input.project);
   const row = await getRequester(input.issueId);
   // El issue pasó a otro workspace: ese remitente no es de este.
   if (!row || !ws || row.workspace_id !== ws) return { ok: false, reason: 'no_requester' };
   const replyTo = trackIntakeAddress(row.reply_token);
   if (!replyTo) return { ok: false, reason: 'unavailable' };
-  // Tope por workspace: un equipo no manda cientos de emails por día desde Track.
-  if (!(await rateLimit(`track-email-reply-ws:${ws}`, 300, 86_400)).ok) return { ok: false, reason: 'rate_limited' };
-  const strings = replyStrings(await ownerLocale(ws));
+  const locale = await ownerLocale(ws);
+  const strings = replyStrings(locale);
   const text = input.body.replace(/\r\n?/g, '\n').trim().slice(0, REPLY_MAX);
-  const thread = parseThread(row.thread);
+  const mail = {
+    from: namedSender(input.author.name || input.project.name, strings.via),
+    to: row.email,
+    subject: replySubject(row.subject, strings.noSubject),
+    text: `${text}\n\n-- \n${strings.footer}`,
+  };
+  const key = emailContentKey('track-reply', [input.issueId, input.author.id, input.nonce], mail);
+  const commentBody = `${strings.emailed.replace('{email}', () => plainText(row.email))}\n\n${text}`.slice(0, TRACK_MARKDOWN_MAX);
+  const addComment = async (): Promise<SendReplyResult> => {
+    const { createIssueComment } = await import('./track-data');
+    const comment = await runAsTrackViewer(input.author.id, () => createIssueComment(input.issueId, input.author.id, { body: commentBody }), 'app');
+    await db.prepare("UPDATE track_email_reply_sends SET status = 'done', comment_id = ? WHERE idem_key = ?").run(comment.id, key);
+    return { ok: true, commentId: comment.id };
+  };
+
+  // Un reintento de una respuesta que ya salió: no se vuelve a mandar (y el comentario, solo si faltaba).
+  const prior = (await db.prepare('SELECT status, comment_id FROM track_email_reply_sends WHERE idem_key = ?').get(key)) as
+    | { status: string; comment_id: string | null }
+    | undefined;
+  if (prior?.status === 'done' && prior.comment_id) return { ok: true, commentId: prior.comment_id };
+  if (prior?.status === 'sent') return addComment();
+  if (prior) return { ok: false, reason: 'in_progress' };
+
+  // Topes de lo que sale (solo para envíos nuevos): por issue (hora y día) y por workspace.
+  const limits = [
+    [`track-email-reply-issue-h:${input.issueId}`, REPLIES_PER_ISSUE_HOUR, 3_600],
+    [`track-email-reply-issue-d:${input.issueId}`, REPLIES_PER_ISSUE_DAY, 86_400],
+    [`track-email-reply-ws:${ws}`, REPLIES_PER_WORKSPACE_DAY, 86_400],
+  ] as const;
+  for (const [bucket, max, window] of limits) {
+    if (!(await rateLimit(bucket, max, window)).ok) return { ok: false, reason: 'rate_limited' };
+  }
+  const claim = await db
+    .prepare("INSERT OR IGNORE INTO track_email_reply_sends (idem_key, issue_id, author_id, status, created_at) VALUES (?, ?, ?, 'sending', ?)")
+    .run(key, input.issueId, input.author.id, new Date().toISOString());
+  if (claim.changes === 0) return { ok: false, reason: 'in_progress' };
+
   // Las respuestas vuelven por el Reply-To (el token del issue); los headers solo agrupan el hilo en su correo.
+  const thread = parseThread(row.thread);
   const headers: Record<string, string> = {};
   if (thread.length) {
     headers['In-Reply-To'] = thread[thread.length - 1];
     headers.References = thread.join(' ');
   }
-  const sent = await sendEmail({
-    from: namedSender(input.author.name || input.project.name),
-    to: row.email,
-    subject: replySubject(row.subject, strings.noSubject),
-    text: `${text}\n\n-- \n${strings.footer}`,
-    replyTo,
-    headers,
-  });
-  if (!emailAccepted(sent)) return { ok: false, reason: 'send_failed' };
-  await getDb()
+  const sent = await sendEmail({ ...mail, replyTo, headers, idempotencyKey: key });
+  if (!emailAccepted(sent)) {
+    // No salió: sin rastro, se puede volver a intentar con la misma clave.
+    await db.prepare("DELETE FROM track_email_reply_sends WHERE idem_key = ? AND status = 'sending'").run(key);
+    return { ok: false, reason: 'send_failed' };
+  }
+  await db.prepare("UPDATE track_email_reply_sends SET status = 'sent' WHERE idem_key = ?").run(key);
+  await db
     .prepare('UPDATE track_email_requesters SET replies_sent = replies_sent + 1, last_sent_at = ? WHERE issue_id = ?')
     .run(new Date().toISOString(), input.issueId);
-  const { createIssueComment } = await import('./track-data');
-  const body = `${strings.emailed.replace('{email}', () => plainText(row.email))}\n\n${text}`.slice(0, TRACK_MARKDOWN_MAX);
-  const comment = await runAsTrackViewer(input.author.id, () => createIssueComment(input.issueId, input.author.id, { body }), 'app');
-  return { ok: true, commentId: comment.id };
+  return addComment();
 }
 
 /**
@@ -225,6 +285,9 @@ export async function processRequesterReply(row: RequesterRow, email: TrackInbou
   const project = issue ? await getProject(issue.project_id) : undefined;
   const ws = project ? projectWorkspaceId(project) : null;
   if (!issue || !project || ws !== row.workspace_id) return { status: 'skipped', reason: 'no_issue' };
+  // Lo mismo que un email nuevo: la dirección de entrada prendida, con su team activo en ese workspace.
+  const live = await liveIntakeAddress(row.address_id, row.workspace_id);
+  if (!live.address) return { status: 'skipped', reason: live.reason };
   const body = stripQuotedReply(email.text.replace(/\r\n?/g, '\n'), INTAKE_BODY_MAX);
   const files = email.attachments.slice(0, 10);
   if (!body && files.length === 0) return { status: 'skipped', reason: 'empty' };
@@ -235,14 +298,14 @@ export async function processRequesterReply(row: RequesterRow, email: TrackInbou
     .prepare("INSERT OR IGNORE INTO track_email_intake_received (email_id, address_id, workspace_id, message_id, status, created_at) VALUES (?, ?, ?, ?, 'processing', ?)")
     .run(emailKey, row.address_id, row.workspace_id, messageId, new Date().toISOString());
   if (claim.changes === 0) return { status: 'skipped', reason: 'duplicate' };
-  if (!(await rateLimit(`track-email-reply-in:${row.issue_id}`, REQUESTER_REPLIES_DAILY, 86_400)).ok) {
+  // Los topes de la entrada (remitente, dirección y workspace) y uno propio por issue.
+  if (!(await withinIntakeCaps(row.address_id, row.workspace_id, from.email)) || !(await rateLimit(`track-email-reply-in:${row.issue_id}`, REQUESTER_REPLIES_DAILY, 86_400)).ok) {
     await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
     return { status: 'skipped', reason: 'rate_limited' };
   }
 
   const ownerId = await workspaceOwnerId(row.workspace_id);
-  const address = (await db.prepare('SELECT created_by FROM track_email_intake_addresses WHERE id = ?').get(row.address_id)) as { created_by: string | null } | undefined;
-  const actor = await fallbackCreator(row.workspace_id, ownerId, project, address?.created_by ?? null);
+  const actor = await fallbackCreator(row.workspace_id, ownerId, project, live.address.created_by);
   if (!actor) {
     await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
     return { status: 'skipped', reason: 'no_creator' };

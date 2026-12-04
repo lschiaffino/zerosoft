@@ -112,6 +112,8 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
   const panel = page.getByTestId('track-issue-requester');
   await expect(panel).toBeVisible({ timeout: 90_000 });
   await expect(panel.getByTestId('track-issue-requester-who')).toContainText('casey@customer.test');
+  // El webhook de prueba no trae veredicto DMARC: el remitente figura sin verificar.
+  await expect(panel.getByTestId('track-issue-requester-unverified')).toBeVisible();
   await panel.getByTestId('track-issue-requester-reply').click();
   await expect(panel.getByTestId('track-issue-requester-body')).toBeFocused();
   await page.keyboard.press('Escape');

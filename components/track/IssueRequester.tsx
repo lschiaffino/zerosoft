@@ -9,11 +9,16 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 interface Data {
-  requester: { email: string; name: string | null; repliesSent: number } | null;
+  requester: { email: string; name: string | null; verified: boolean; repliesSent: number } | null;
   canReply: boolean;
 }
 
-const ERRORS = ['send_failed', 'unavailable', 'rate_limited', 'forbidden'] as const;
+const ERRORS = ['send_failed', 'unavailable', 'rate_limited', 'forbidden', 'in_progress'] as const;
+
+/** Uno por respuesta que se escribe: un reintento (después de un corte) usa el mismo y no la vuelve a mandar. */
+function newNonce(): string {
+  return crypto.randomUUID().replace(/-/g, '');
+}
 
 export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSent?: () => void }) {
   const t = useTranslations('track');
@@ -24,6 +29,7 @@ export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(newNonce);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/track/email-replies?issueId=${encodeURIComponent(issueId)}`).catch(() => null);
@@ -50,7 +56,7 @@ export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSe
     const res = await fetch('/api/track/email-replies', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ issueId, body }),
+      body: JSON.stringify({ issueId, body, nonce }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
@@ -59,6 +65,7 @@ export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSe
       return;
     }
     setBody('');
+    setNonce(newNonce());
     setOpen(false);
     setNotice(t('emailReply.sent'));
     onSent?.();
@@ -86,6 +93,11 @@ export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSe
       <p className="track-requester-who" data-testid="track-issue-requester-who">
         {t('emailReply.who', { sender })}
       </p>
+      {requester.verified ? null : (
+        <p className="ui-help track-requester-unverified" data-testid="track-issue-requester-unverified">
+          {t('emailReply.unverified')}
+        </p>
+      )}
       <p className="ui-help">{t('emailReply.replies', { count: requester.repliesSent })}</p>
       {notice ? (
         <p className="ui-help" role="status">

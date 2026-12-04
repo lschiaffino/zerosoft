@@ -262,6 +262,33 @@ export function composeIntakeDescription(args: { sender: string; body: string; n
 
 // ---------- Procesar un email ----------
 
+/**
+ * Topes del día, del más chico al más grande: un remitente que ya pasó el suyo no gasta el de la dirección ni el
+ * del workspace (no deja sin intake a los demás). El remitente va como hash: la tabla de topes no guarda emails. Los
+ * usan los emails que crean issues y las respuestas de los remitentes (lib/track-email-reply.ts).
+ */
+export async function withinIntakeCaps(addressId: string, workspaceId: string, fromEmail: string): Promise<boolean> {
+  const day = 86_400;
+  return (
+    (await rateLimit(`track-email-from:${addressId}:${createHash('sha256').update(fromEmail.trim().toLowerCase()).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day)).ok &&
+    (await rateLimit(`track-email:${addressId}`, TRACK_EMAIL_DAILY, day)).ok &&
+    (await rateLimit(`track-email-ws:${workspaceId}`, TRACK_EMAIL_WORKSPACE_DAILY, day)).ok
+  );
+}
+
+/**
+ * ¿La dirección de entrada sigue valiendo? Prendida, con su team activo y en el mismo workspace. La usan los emails
+ * nuevos y las respuestas de los remitentes.
+ */
+export async function liveIntakeAddress(addressId: string, workspaceId: string): Promise<{ address: IntakeAddressRow; reason: null } | { address: null; reason: 'disabled' | 'no_team' }> {
+  const address = (await getDb().prepare('SELECT * FROM track_email_intake_addresses WHERE id = ?').get(addressId)) as IntakeAddressRow | undefined;
+  if (!address || address.workspace_id !== workspaceId) return { address: null, reason: 'no_team' };
+  if (Number(address.enabled) !== 1) return { address: null, reason: 'disabled' };
+  const project = await getProject(address.project_id);
+  if (!project || projectWorkspaceId(project) !== workspaceId || project.status === 'archived') return { address: null, reason: 'no_team' };
+  return { address, reason: null };
+}
+
 /** Guarda los adjuntos de un email en el issue; devuelve los nombres de los que no se pudieron guardar. */
 export async function saveIntakeFiles(issueId: string, files: InboundAttachment[], who: { ownerId: string; creatorId: string }): Promise<string[]> {
   const failed: string[] = [];
@@ -374,12 +401,7 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
 
   // Topes del día, del más chico al más grande: un remitente que ya pasó el suyo no gasta el de la dirección ni el
   // del workspace (no deja sin intake a los demás). El remitente va como hash: la tabla de topes no guarda emails.
-  const day = 86_400;
-  const capped =
-    !(await rateLimit(`track-email-from:${address.id}:${createHash('sha256').update(from.email).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day)).ok ||
-    !(await rateLimit(`track-email:${address.id}`, TRACK_EMAIL_DAILY, day)).ok ||
-    !(await rateLimit(`track-email-ws:${ws}`, TRACK_EMAIL_WORKSPACE_DAILY, day)).ok;
-  if (capped) {
+  if (!(await withinIntakeCaps(address.id, ws, from.email))) {
     // Sin issue no queda registrado: si lo mandan de nuevo otro día, entra.
     await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
     return { status: 'skipped', reason: 'rate_limited' };
@@ -422,6 +444,7 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
       name: from.name,
       subject: email.subject,
       messageId,
+      verified: email.authentication?.dmarc === 'pass',
     });
   } catch (err) {
     console.error('[track-email] requester not saved', (err as Error)?.name ?? 'Error');

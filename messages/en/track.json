@@ -2313,7 +2313,8 @@
     "reply": {
       "noSubject": "Your request",
       "footer": "Reply to this email and your answer is added to the request.",
-      "emailed": "**Emailed to {email}:**"
+      "emailed": "**Emailed to {email}:**",
+      "via": "via"
     }
   },
   "emailReply": {
@@ -2331,8 +2332,10 @@
       "unavailable": "Email isn’t set up on this server.",
       "rate_limited": "Too many emails for now. Try again later.",
       "forbidden": "Only workspace members can reply by email.",
-      "generic": "The email wasn’t sent. Try again."
-    }
+      "generic": "The email wasn’t sent. Try again.",
+      "in_progress": "This reply is still being sent."
+    },
+    "unverified": "Unverified sender: the email that created this issue didn’t pass the sender check, so it may not be from this address."
   },
   "slackAsks": {
     "title": "Requests from Slack",

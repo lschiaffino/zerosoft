@@ -2313,7 +2313,8 @@
     "reply": {
       "noSubject": "Tu pedido",
       "footer": "Respondé este email y tu respuesta se suma al pedido.",
-      "emailed": "**Enviado por email a {email}:**"
+      "emailed": "**Enviado por email a {email}:**",
+      "via": "vía"
     }
   },
   "emailReply": {
@@ -2331,8 +2332,10 @@
       "unavailable": "El email no está configurado en este servidor.",
       "rate_limited": "Demasiados emails por ahora. Probá más tarde.",
       "forbidden": "Solo las personas del workspace pueden responder por email.",
-      "generic": "No se mandó el email. Probá de nuevo."
-    }
+      "generic": "No se mandó el email. Probá de nuevo.",
+      "in_progress": "Esta respuesta todavía se está mandando."
+    },
+    "unverified": "Remitente sin verificar: el email que creó este issue no pasó el control del remitente, así que puede no venir de esta dirección."
   },
   "slackAsks": {
     "title": "Pedidos desde Slack",

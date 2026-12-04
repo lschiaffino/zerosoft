@@ -3300,6 +3300,12 @@ a.track-board-card-title:hover {
   overflow-wrap: anywhere;
 }
 
+.track-requester-unverified {
+  margin: 4px 0 0;
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
 .track-requester-form {
   display: grid;
   gap: 8px;

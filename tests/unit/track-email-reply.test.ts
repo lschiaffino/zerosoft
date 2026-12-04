@@ -11,11 +11,11 @@ import { NextRequest } from 'next/server';
 import { getDb } from '@/lib/db';
 import { realUserId, type SessionUser } from '@/lib/session';
 import { addMember, createTeam } from '@/lib/teams';
-import { createIssue, createProject, getProject, listIssueComments, updateProject } from '@/lib/track-data';
+import { createIssue, createProject, deleteIssue, getProject, listIssueComments, updateProject } from '@/lib/track-data';
 import { runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { setTeamRole } from '@/lib/track-team-roles';
-import { createIntakeAddress, parseTrackAddress, processTrackInbound, type TrackInboundEmail } from '@/lib/track-email-intake';
-import { getRequester, replySubject } from '@/lib/track-email-reply';
+import { createIntakeAddress, parseTrackAddress, processTrackInbound, updateIntakeAddress, type TrackInboundEmail } from '@/lib/track-email-intake';
+import { getRequester, replySubject, REPLIES_PER_ISSUE_HOUR } from '@/lib/track-email-reply';
 import { runAsDelegated } from '@/lib/mcp/identity';
 import { makeUser } from './helpers';
 
@@ -30,6 +30,22 @@ vi.mock('@/lib/email', async (orig) => ({
     return { ok: true, provider: 'test' };
   },
 }));
+
+const flags = vi.hoisted(() => ({ failComment: false }));
+vi.mock('@/lib/track-data', async (orig) => {
+  const m = (await orig()) as typeof import('@/lib/track-data');
+  return {
+    ...m,
+    // Para probar un corte entre el envío y el comentario.
+    createIssueComment: async (...args: Parameters<typeof m.createIssueComment>) => {
+      if (flags.failComment) {
+        flags.failComment = false;
+        throw new Error('comment_failed');
+      }
+      return m.createIssueComment(...args);
+    },
+  };
+});
 
 const route = await import('@/app/api/track/email-replies/route');
 
@@ -62,7 +78,9 @@ function email(over: Partial<TrackInboundEmail> = {}): TrackInboundEmail {
   };
 }
 
-async function setup() {
+const nonce = () => crypto.randomUUID().replace(/-/g, '');
+
+async function setup(firstOver: Partial<TrackInboundEmail> = {}) {
   const owner = await makeUser('ter-owner');
   const lead = await makeUser('ter-lead');
   const dev = await makeUser('ter-dev');
@@ -77,7 +95,7 @@ async function setup() {
   const otherTeam = await createTeam(stranger.id, 'Other');
   const address = await createIntakeAddress((await getProject(project.id))!, lead.id);
   const token = parseTrackAddress([address.address!])!;
-  const first = email();
+  const first = email(firstOver);
   const created = (await processTrackInbound(token, first)) as { status: string; issueId: string };
   expect(created.status).toBe('created');
   const as = (u: { id: string }): SessionUser =>
@@ -90,6 +108,7 @@ async function setup() {
     team,
     project,
     token,
+    addressId: address.id,
     first,
     issueId: created.issueId,
     as,
@@ -114,12 +133,13 @@ describe('responder por email al remitente', () => {
   it('quién ve al remitente y quién le escribe; solo sale lo escrito, en el hilo', async () => {
     const s = await setup();
     const get = () => route.GET(req(`${URL_}?issueId=${s.issueId}`));
-    const post = (body = 'We found the cause and are fixing it.') => () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body }));
+    const post = (body = 'We found the cause and are fixing it.') => () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body, nonce: nonce() }));
 
     expect((await call(null, get)).status).toBe(401);
     expect((await call(s.stranger, get)).status).toBe(404);
     const asGuest = await call(s.as(s.guest), get);
-    expect(asGuest.body).toMatchObject({ requester: { email: 'casey@customer.test', name: 'Casey Sample' }, canReply: false });
+    // Sin veredicto DMARC del email que lo creó: sin verificar.
+    expect(asGuest.body).toMatchObject({ requester: { email: 'casey@customer.test', name: 'Casey Sample', verified: false }, canReply: false });
     expect((await call(s.as(s.dev), get)).body).toMatchObject({ canReply: true });
     // Un issue que no vino por email no tiene remitente.
     const plain = await createIssue(s.project.id, s.owner.id, { title: 'Internal' }, { source: 'app' });
@@ -131,7 +151,9 @@ describe('responder por email al remitente', () => {
     expect((await call(s.as(s.guest), post())).status).toBe(403);
     const delegated = await runAsDelegated({ real: s.dev, pinnedTeamId: s.team.id, apiPath: URL_ }, () => call(s.as(s.dev), post()));
     expect(delegated.status).toBe(403);
-    expect((await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: plain.id, body: 'x' })))).status).toBe(404);
+    expect((await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: plain.id, body: 'x', nonce: nonce() })))).status).toBe(404);
+    // Sin nonce, no.
+    expect((await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'x' })))).status).toBe(400);
     expect(mail.sent).toHaveLength(0);
 
     const ok = await call(s.as(s.dev), post());
@@ -193,5 +215,85 @@ describe('responder por email al remitente', () => {
     const otherTeam = await createTeam(other.id, 'Elsewhere');
     await getDb().prepare('UPDATE track_projects SET team_id = ? WHERE id = ?').run(otherTeam.id, s.project.id);
     expect(await processTrackInbound(row.reply_token, reply({ text: 'Any news?' }))).toEqual({ status: 'skipped', reason: 'no_issue' });
+  });
+
+  it('remitente verificado solo con DMARC aprobado', async () => {
+    const s = await setup({ authentication: { spf: 'pass', dkim: 'pass', dmarc: 'pass' } });
+    const got = await call(s.as(s.dev), () => route.GET(req(`${URL_}?issueId=${s.issueId}`)));
+    expect(got.body).toMatchObject({ requester: { verified: true } });
+  });
+
+  it('tope de respuestas por issue, aunque las mande gente distinta', async () => {
+    const s = await setup();
+    mail.sent.length = 0;
+    for (let i = 0; i < REPLIES_PER_ISSUE_HOUR; i++) {
+      const who = i % 2 ? s.dev : s.lead;
+      expect((await call(s.as(who), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: `Update ${i}`, nonce: nonce() })))).status).toBe(201);
+    }
+    const over = await call(s.as(s.owner), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'One more', nonce: nonce() })));
+    expect(over).toMatchObject({ status: 429, body: { error: 'rate_limited' } });
+    expect(mail.sent).toHaveLength(REPLIES_PER_ISSUE_HOUR);
+  });
+
+  it('idempotencia: el mismo nonce no vuelve a mandar, y si el comentario falló, el reintento solo lo crea', async () => {
+    const s = await setup();
+    mail.sent.length = 0;
+    const n = nonce();
+    const send = () => call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'Fixed in the next release.', nonce: n })));
+    const first = await send();
+    expect(first.status).toBe(201);
+    const again = await send();
+    expect(again).toMatchObject({ status: 201, body: { commentId: first.body.commentId } });
+    expect(mail.sent).toHaveLength(1);
+    const count = async (text: string) => (await listIssueComments(s.issueId)).filter((c) => c.body.includes(text)).length;
+    expect(await count('Fixed in the next release.')).toBe(1);
+    expect(mail.sent[0]).toHaveProperty('idempotencyKey');
+
+    // Sale el email y falla el comentario: el reintento con el mismo nonce no lo manda de nuevo.
+    const m = nonce();
+    flags.failComment = true;
+    await expect(call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'Deploying now.', nonce: m })))).rejects.toThrow('comment_failed');
+    expect(mail.sent).toHaveLength(2);
+    expect(await count('Deploying now.')).toBe(0);
+    const retry = await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'Deploying now.', nonce: m })));
+    expect(retry.status).toBe(201);
+    expect(mail.sent).toHaveLength(2);
+    expect(await count('Deploying now.')).toBe(1);
+  });
+
+  it('borrar el issue borra al remitente y sus envíos', async () => {
+    const s = await setup();
+    await call(s.as(s.dev), () => route.POST(req(URL_, 'POST', { issueId: s.issueId, body: 'Hi', nonce: nonce() })));
+    expect(await getRequester(s.issueId)).toBeTruthy();
+    await deleteIssue(s.issueId);
+    expect(await getRequester(s.issueId)).toBeUndefined();
+    const sends = (await getDb().prepare('SELECT COUNT(*) AS n FROM track_email_reply_sends WHERE issue_id = ?').get(s.issueId)) as { n: number };
+    expect(Number(sends.n)).toBe(0);
+  });
+
+  it('las respuestas por la dirección del issue pasan los mismos controles que la entrada: apagada, team archivado y topes', async () => {
+    const s = await setup();
+    const row = (await getRequester(s.issueId))!;
+    const reply = (text: string) => email({ subject: 'Re: Export fails', text });
+    const project = (await getProject(s.project.id))!;
+    await updateIntakeAddress(project, s.addressId, { enabled: false });
+    expect(await processTrackInbound(row.reply_token, reply('While off'))).toEqual({ status: 'skipped', reason: 'disabled' });
+    await updateIntakeAddress(project, s.addressId, { enabled: true });
+    await updateProject(s.project.id, { status: 'archived' });
+    expect(await processTrackInbound(row.reply_token, reply('While archived'))).toEqual({ status: 'skipped', reason: 'no_team' });
+    await updateProject(s.project.id, { status: 'active' });
+    // El tope por remitente de la entrada (el email que creó el issue ya contó uno).
+    let accepted = 0;
+    let limited = false;
+    for (let i = 0; i < 25 && !limited; i++) {
+      const res = await processTrackInbound(row.reply_token, reply(`Follow up ${i}`));
+      if (res.status === 'commented') accepted++;
+      else {
+        expect(res).toEqual({ status: 'skipped', reason: 'rate_limited' });
+        limited = true;
+      }
+    }
+    expect(limited).toBe(true);
+    expect(accepted).toBeLessThan(20);
   });
 });

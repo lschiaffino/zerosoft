@@ -52,6 +52,8 @@ export async function GET(req: NextRequest) {
 const schema = z.object({
   issueId: z.string().trim().min(1).max(64),
   body: z.string().trim().min(1).max(REPLY_MAX),
+  /** Uno por respuesta que se escribe en el formulario: un reintento con el mismo no la vuelve a mandar. */
+  nonce: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
 });
 
 /** Manda la respuesta al remitente; queda como comentario de quien la escribió. */
@@ -68,9 +70,9 @@ export async function POST(req: NextRequest) {
   if (!found) return trackError(404, 'not_found');
   if (!(await canReply(user, found.project))) return trackError(403, 'forbidden');
   const person = await getUserById(me);
-  const res = await sendRequesterReply({ issueId: found.issue.id, project: found.project, author: { id: me, name: person?.name ?? null }, body: parsed.data.body });
+  const res = await sendRequesterReply({ issueId: found.issue.id, project: found.project, author: { id: me, name: person?.name ?? null }, body: parsed.data.body, nonce: parsed.data.nonce });
   if (!res.ok) {
-    const status = { no_requester: 404, unavailable: 503, send_failed: 502, rate_limited: 429 }[res.reason];
+    const status = { no_requester: 404, unavailable: 503, send_failed: 502, rate_limited: 429, in_progress: 409 }[res.reason];
     return trackError(status, res.reason);
   }
   return NextResponse.json({ ok: true, commentId: res.commentId }, { status: 201 });
