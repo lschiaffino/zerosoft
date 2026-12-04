@@ -221,3 +221,17 @@ test('Forms: la redirección del final lleva las respuestas en la URL, codificad
   expect(url.searchParams.get('name')).toBe('Ana María');
   expect(url.searchParams.get('email')).toBe('ana+demo@example.com');
 });
+
+test('Forms: Enter empieza desde la bienvenida, con el foco en el título y sin marco', async ({ page, request }) => {
+  const { form } = (await (await request.post('/api/forms', { data: { name: `Welcome ${uid()}`, template: 'lead' } })).json()) as { form: { id: string; slug: string } };
+  expect((await request.patch(`/api/forms/${form.id}`, { data: { status: 'published' } })).ok()).toBe(true);
+  await page.goto(`/en/f/${form.slug}`, { waitUntil: 'networkidle' });
+  // El foco va al título por código (lectores de pantalla); no es un control y no se enmarca.
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
+  // La pista dice "press Enter": antes el teclado solo atendía las preguntas y no pasaba nada.
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('textbox').first()).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+});

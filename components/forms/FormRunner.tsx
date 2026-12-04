@@ -322,6 +322,17 @@ export default function FormRunner(props: RunnerProps) {
 
   /** Teclado de la pantalla de a una: Enter avanza; letras, S/N y números eligen. */
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    // Bienvenida: el foco queda en el título (lectores de pantalla), así que
+    // Enter empieza desde ahí, como promete la pista. Sobre un control
+    // (el botón, la casilla del guardado parcial) manda el control.
+    if (screen === 'welcome') {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+        e.preventDefault();
+        setScreen('question');
+      }
+      return;
+    }
     if (screen !== 'question' || !conversational || !current) return;
     const q = qById.get(current);
     if (!q) return;
