@@ -2276,7 +2276,7 @@
   },
   "emailIntake": {
     "title": "Entrada por email",
-    "help": "Cualquiera puede escribir a estas direcciones, sin cuenta. Cada email se vuelve un issue de este team: el asunto es el título, el mensaje es la descripción y los adjuntos se suman al issue. Con triage prendido, espera en Triage. Quien escribe no recibe respuesta ni avisos.",
+    "help": "Cualquiera puede escribir a estas direcciones, sin cuenta. Cada email se vuelve un issue de este team: el asunto es el título, el mensaje la descripción y los adjuntos van al issue. Con triage prendido, espera en Triage. Al remitente no le llega una respuesta automática; las personas del team le pueden contestar desde el issue.",
     "unavailable": "La entrada por email no está configurada en este servidor: falta un dominio de entrada de email.",
     "emptyTitle": "Todavía no hay direcciones",
     "emptyBody": "Creá una dirección y reenviá los pedidos ahí, o compartila con tus clientes.",
@@ -2303,13 +2303,39 @@
     "error": "No se pudo guardar el cambio.",
     "loadError": "No se pudieron cargar las direcciones.",
     "limit": "Este team ya tiene {count} direcciones, el máximo.",
-    "replies": "Las respuestas a un email que ya creó un issue no crean otro.",
+    "replies": "Las respuestas a un email que ya creó un issue no crean otro: las del mismo remitente se suman a ese issue como comentarios.",
     "limits": "Cada dirección recibe hasta {count} emails por día, con adjuntos de hasta 10 MB cada uno.",
     "issue": {
       "from": "**De:** {sender}",
       "noSubject": "Email sin asunto",
       "attachmentsNotSaved": "Adjuntos que no se guardaron: {names}"
+    },
+    "reply": {
+      "noSubject": "Tu pedido",
+      "footer": "Respondé este email y tu respuesta se suma al pedido.",
+      "emailed": "**Enviado por email a {email}:**",
+      "via": "vía"
     }
+  },
+  "emailReply": {
+    "title": "Quién lo pidió",
+    "who": "Enviado por email por {sender}",
+    "replies": "{count, plural, =0 {Todavía sin respuestas enviadas} one {# respuesta enviada} other {# respuestas enviadas}}",
+    "reply": "Responder por email",
+    "label": "Respuesta a {email}",
+    "help": "Solo se manda este texto. Su respuesta vuelve acá como comentario.",
+    "send": "Mandar email",
+    "cancel": "Cancelar",
+    "sent": "Email enviado.",
+    "errors": {
+      "send_failed": "No se mandó el email. Probá de nuevo.",
+      "unavailable": "El email no está configurado en este servidor.",
+      "rate_limited": "Demasiados emails por ahora. Probá más tarde.",
+      "forbidden": "Solo las personas del workspace pueden responder por email.",
+      "generic": "No se mandó el email. Probá de nuevo.",
+      "in_progress": "Esta respuesta todavía se está mandando."
+    },
+    "unverified": "Remitente sin verificar: el email que creó este issue no pasó el control del remitente, así que puede no venir de esta dirección."
   },
   "slackAsks": {
     "title": "Pedidos desde Slack",

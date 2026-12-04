@@ -14,6 +14,7 @@ import * as r_track_dashboard_widgets_id_63698f from "@/lib/routes/track/dashboa
 import * as r_track_dashboards_e551d3 from "@/app/api/track/dashboards/route";
 import * as r_track_dashboards_id_6b9098 from "@/lib/routes/track/dashboards/[id]/route";
 import * as r_track_dashboards_id_widgets_c1929a from "@/lib/routes/track/dashboards/[id]/widgets/route";
+import * as r_track_email_replies_da855c from "@/app/api/track/email-replies/route";
 import * as r_track_export_dc8f8c from "@/app/api/track/export/route";
 import * as r_track_github_rules_ae7f54 from "@/app/api/track/github/rules/route";
 import * as r_track_initiative_updates_id_234a0f from "@/lib/routes/track/initiative-updates/[id]/route";
@@ -128,6 +129,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/dashboards": r_track_dashboards_e551d3,
   "/api/track/dashboards/[id]": r_track_dashboards_id_6b9098,
   "/api/track/dashboards/[id]/widgets": r_track_dashboards_id_widgets_c1929a,
+  "/api/track/email-replies": r_track_email_replies_da855c,
   "/api/track/export": r_track_export_dc8f8c,
   "/api/track/github/rules": r_track_github_rules_ae7f54,
   "/api/track/initiative-updates/[id]": r_track_initiative_updates_id_234a0f,

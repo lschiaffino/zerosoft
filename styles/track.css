@@ -3293,6 +3293,38 @@ a.track-board-card-title:hover {
   gap: 12px;
 }
 
+/* Quién pidió el issue por email y la respuesta (components/track/IssueRequester.tsx). */
+.track-requester-who {
+  margin: 4px 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.track-requester-unverified {
+  margin: 4px 0 0;
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+.track-requester-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.track-requester-body {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+}
+
+.track-requester-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .track-link-item {
   display: flex;
   align-items: center;
