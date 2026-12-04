@@ -467,7 +467,8 @@ select.select,
   text-transform: none;
   white-space: nowrap;
   color: var(--brand-gray-1);
-  background: var(--brand-enamel);
+  /* --badge-bg: un aspecto lo cambia cuando sus cajas tienen el mismo tono que el esmalte (Líquido oscuro). */
+  background: var(--badge-bg, var(--brand-enamel));
   border: 1px solid transparent;
   border-radius: var(--radius-1);
 }

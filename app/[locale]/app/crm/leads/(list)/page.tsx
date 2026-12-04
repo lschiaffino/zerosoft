@@ -210,7 +210,7 @@ export default async function LeadsPage(props: {
                       )}
                     </td>
                     <td data-label={t('leads.columns.stage')}>
-                      <span className={`badge lead-kind-${l.stage_kind ?? 'open'}`}>{l.stage_name ?? '—'}</span>
+                      <span className={`badge lead-kind-${l.stage_kind ?? 'open'}`} data-testid="lead-stage-badge">{l.stage_name ?? '—'}</span>
                     </td>
                     <td className="muted hide-sm" data-label={t('leads.columns.contact')}>
                       {l.contact_id ? (
