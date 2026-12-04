@@ -936,24 +936,6 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-detail-section fieldset.ui-field > legend,
 .ui-modal fieldset.ui-field > legend { padding: 0; margin-bottom: 6px; }
 
-/* Ajustes a <900px: las pestañas van en una fila con scroll; el borde del lado
-   donde hay más se desvanece (SettingsTabs marca data-more-left/right). */
-@media (max-width: 900px) {
-  /* Hay más pestañas a un lado: ese borde se desvanece (SettingsTabs marca data-more-*). */
-  .ui-settings-nav[data-more-right] {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  }
-  .ui-settings-nav[data-more-left] {
-    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
-  }
-  .ui-settings-nav[data-more-left][data-more-right] {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  }
-}
-
 /* 390: columnas con su ancho y scroll en la tabla; la tabla de tickets se apila aparte. */
 @media (max-width: 640px) {
   .gr-table:not(.gr-tickets-table) { min-width: 560px; }

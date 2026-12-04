@@ -3159,13 +3159,6 @@ td.crm-row-actions > * + * { margin-left: 4px; }
   .crm-settings .cf-row > :nth-child(4) { grid-column: 1 / -1; }
   .crm-settings .cf-options-empty { display: none; }
 
-  /* Pestañas de Ajustes: el borde derecho se desvanece para avisar que hay más. */
-  .crm-settings .ui-settings-nav {
-    padding-right: 32px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
-  }
-
   /* Listas: cada fila es un bloque. Nombre y estado arriba; los datos, en dos columnas debajo. */
   .crm-stack, .crm-stack tbody { display: block; width: 100%; }
   .crm-stack thead {

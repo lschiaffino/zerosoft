@@ -114,11 +114,30 @@
   --glass-btn-line: var(--glass-line);
   --glass-btn-hover: var(--glass-strong);
   --glass-btn-line-hover: color-mix(in srgb, var(--ink) 22%, transparent);
-  /* El fondo es un degradé (--wall): la tapa lisa de las pestañas que no entran se vería como un
-     bloque en los bordes. Sin tapa ni sombra; el corte de la última pestaña ya dice que sigue. */
-  --tabs-edge-cover: transparent;
-  --tabs-edge-shade: transparent;
-  --tabs-edge-shade-soft: transparent;
+}
+
+/* Pestañas que no entran: la sombra del borde que sigue es la de todos los aspectos (styles/app-shared.css).
+   Sin animaciones atadas al scroll (Firefox) esa sombra usa una tapa lisa del color de la página, que sobre
+   el degradé (--wall) se vería como un bloque en los bordes: sin tapa ni sombra, y las filas que marcan de
+   qué lado hay más (SettingsTabs: data-more-left/right) esfuman ese borde. */
+@supports not (animation-timeline: scroll()) {
+  :root[data-look='liquid'] {
+    --tabs-edge-cover: transparent;
+    --tabs-edge-shade: transparent;
+    --tabs-edge-shade-soft: transparent;
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-left] {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  }
+  :root[data-look='liquid'] .ui-tabs[data-more-left][data-more-right] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  }
 }
 
 @media (prefers-color-scheme: dark) {

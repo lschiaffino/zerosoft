@@ -60,7 +60,6 @@ body:has(:is(.ib-composer, .ib-wa-composer)) #zs-chat-root { display: none !impo
 .ib-search .input { width: 100%; }
 .ib-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; }
 .ib-tabs::-webkit-scrollbar { display: none; }
-.ib-tabs .ui-tab { flex: none; }
 .ib-mobile-views { display: none; }
 .ib-mobile-views .select { width: 100%; }
 .ib-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; background: var(--ib-soft); font-size: 0.8125rem; font-weight: 600; }
