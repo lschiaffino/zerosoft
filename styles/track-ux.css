@@ -2657,3 +2657,10 @@ tr.is-drop-after {
     transition: none;
   }
 }
+
+/* Sidebar de Track mientras llegan los teams (y si el pedido falla): "Your teams" no queda solo. */
+.track-branch-loading .docs-tree-row { align-items: center; }
+.track-branch-skeleton { margin-left: 26px; width: 55%; }
+.track-branch-loading .docs-tree-row:nth-child(2) .track-branch-skeleton { width: 42%; }
+.track-branch-loading .docs-tree-row:nth-child(3) .track-branch-skeleton { width: 48%; }
+.track-branch-error { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

@@ -51,6 +51,7 @@ import { randomUUID } from 'crypto';
 import { deflateSync } from 'zlib';
 import { FAKE_ANIMATED_STICKER_WEBP, FAKE_STICKER_WEBP } from './wa-sticker-fixtures';
 import { FAKE_GIF_MP4 } from './wa-gif-fixtures';
+import { fakeLottieWas } from './wa-lottie-fixtures';
 import { evolutionForward } from './wa-forward';
 import { waMentionPayload } from './wa-mention-jids';
 import { FAKE_VIDEO_WEBM } from './wa-video-fixtures';
@@ -432,6 +433,8 @@ function fakeMedia(id: string): { data: Buffer; mimetype: string; filename: stri
   const kind = id.replace(/^fail\d-/, '');
   if (kind.startsWith('gif-')) return { data: FAKE_GIF_MP4, mimetype: 'video/mp4', filename: '' };
   if (kind.startsWith('mov-')) return { data: FAKE_VIDEO_WEBM, mimetype: 'video/webm', filename: '' };
+  // "lot-": un sticker Lottie como los de WhatsApp (un ZIP con la animación en JSON).
+  if (kind.startsWith('lot-')) return { data: fakeLottieWas(), mimetype: 'application/was', filename: '' };
   if (kind.startsWith('astk-')) return { data: FAKE_ANIMATED_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('stk-')) return { data: FAKE_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('aud-')) return { data: fakeWav(), mimetype: 'audio/wav', filename: 'audio.wav' };

@@ -61,6 +61,7 @@ import { dragIds, rowSwipeLayout, swipeActionKey, type RowSwipeKey } from '@/lib
 import { flattenTree } from '@/lib/inbox/folder-tree';
 import { useCollapsedBranch, useShellBranch } from '@/components/app/useShellBranch';
 import PanelSplitters from './PanelSplitters';
+import { useWaShortcuts } from './wa/wa-shortcuts';
 import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
@@ -785,6 +786,13 @@ export default function InboxShell({
   useKeyShortcut('/', () => searchRef.current?.focus());
   useKeyShortcut('j', () => go(1));
   useKeyShortcut('k', () => go(-1));
+  // Los de WhatsApp Web sobre la lista (el chat abierto maneja leído, fijar, archivar y silenciar).
+  useWaShortcuts({
+    search: () => searchRef.current?.focus(),
+    newChat: () => setNewChat(true),
+    nextChat: () => go(1),
+    prevChat: () => go(-1),
+  });
   useKeyShortcut('x', () => {
     if (current) toggleSelect(current);
   });
@@ -1188,7 +1196,7 @@ export default function InboxShell({
                   (c.markedUnread && c.unread <= 1 ? (
                     <span className="gr-unread is-dot" role="img" aria-label={t('wa.markedUnread')} />
                   ) : (
-                    <span className="gr-unread" aria-label={t('inbox.unread', { n: c.unread })}>
+                    <span className="gr-unread" aria-label={t('inbox.unread', { n: c.unread })} data-testid="row-unread">
                       {c.unread > 999 ? '999+' : c.unread}
                     </span>
                   ))}

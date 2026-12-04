@@ -52,6 +52,10 @@ body:has(:is(.ib-composer, .ib-wa-composer)) #zs-chat-root { display: none !impo
   .ib-list-title .ib-compose-btn { display: none; }
   .ib-list-title:not(.has-folder) { display: none; }
 }
+/* Con varios números de WhatsApp: el selector de número (como el de línea en Lines) y, en "Todos", la marca del número en cada fila. */
+.ib-number-row { display: flex; min-width: 0; }
+.ib-number-select { max-width: 100%; min-width: 0; }
+.ib-number-tag { flex: none; font-variant-numeric: tabular-nums; }
 .ib-search { position: relative; }
 .ib-search .input { width: 100%; }
 .ib-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; }
@@ -324,3 +328,9 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-compose-label-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; margin-left: auto; }
 .ib-compose-label-tools .ib-format { border-left: 0; margin-left: 0; padding-left: 0; }
 .ib-compose-label { flex-wrap: wrap; }
+
+/* Correo recibido con formato: el HTML en un marco aislado (lib/inbox/email-html.ts), con alto propio y que se puede agrandar. */
+.ib-mail-html { margin-top: 6px; display: grid; gap: 4px; min-width: 0; }
+.ib-mail-html iframe { width: 100%; max-width: 100%; height: 420px; min-height: 160px; border: 1px solid var(--line); border-radius: var(--radius-1); background: #fff; resize: vertical; display: block; }
+.ib-mail-html-bar { flex-wrap: wrap; gap: 4px; }
+.ib-mail-html-bar .btn { min-height: 40px; }

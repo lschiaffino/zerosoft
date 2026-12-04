@@ -7,6 +7,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import NameDialog from './NameDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import { personLabel, type PersonRow } from '@/lib/analytics/types';
+import { PERSONS_CSV_MAX, personsCsv } from '@/lib/analytics/persons-csv';
 import { api, fmtTime } from './client';
 
 /** Personas del proyecto con búsqueda (distinct_id, email, cualquier propiedad) y paginado. */
@@ -81,6 +82,33 @@ export default function PersonsList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, initial]);
 
+  // Toda la lista (no solo la página cargada), hasta PERSONS_CSV_MAX.
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = async () => {
+    setExporting(true);
+    setError(false);
+    try {
+      const all: PersonRow[] = [];
+      let pending = true;
+      while (pending && all.length < PERSONS_CSV_MAX) {
+        const r = await api<{ persons: PersonRow[]; hasMore: boolean }>(params(all.length));
+        all.push(...r.persons);
+        pending = r.hasMore && r.persons.length > 0;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([personsCsv(all)], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'people.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      setError(true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const more = async () => {
     setLoading(true);
     try {
@@ -107,6 +135,11 @@ export default function PersonsList({
           <span className="ui-error" role="alert">
             {saveMsg}
           </span>
+        )}
+        {(ids || cohortId) && persons.length > 0 && (
+          <button type="button" className="btn btn-sm" data-testid="an-persons-csv" disabled={exporting} onClick={() => void exportCsv()}>
+            {t('exportCsv')}
+          </button>
         )}
         <NameDialog open={asking} title={t('saveCohort')} label={t('cohortName')} submitLabel={t('saveCohort')} busy={saving} onClose={() => setAsking(false)} onSubmit={(n) => void saveCohort(n)} />
         {(cohortId || ids) && (

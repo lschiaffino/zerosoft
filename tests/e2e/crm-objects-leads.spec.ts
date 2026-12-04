@@ -143,6 +143,38 @@ test('leads: alta, tabla, board con cambio de etapa, conversión a deal', async 
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('leads: convertir sin pipelines de deals muestra cómo crear uno, no un formulario vacío', async ({ browser, baseURL }) => {
+  // Workspace nuevo (solo CRM): todavía no tiene pipelines de deals.
+  const email = `leads-nopipe-${uid()}@crm-e2e.test`;
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL! }]);
+  const req = ctx.request;
+  expect((await req.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'No pipe', locale: 'en', apps: ['crm'] } })).ok()).toBe(true);
+  await req.post('/api/tours', { data: { kind: 'off', off: true } });
+  const leadRes = await req.post('/api/crm/leads', { data: { name: `Lead ${uid()}` } });
+  expect(leadRes.status()).toBe(201);
+  const lead = (await leadRes.json()) as { id: string };
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+
+  await page.goto(`/en/app/crm/leads/${lead.id}`, { waitUntil: 'networkidle' });
+  await page.getByTestId('lead-convert').first().click();
+  const empty = page.getByTestId('lead-convert-no-pipeline');
+  const dialog = page.getByRole('dialog').filter({ has: empty });
+  await expect(empty).toBeVisible();
+  // Sin selects de pipeline ni de etapa vacíos, ni el aviso como error.
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await noHorizontalScroll(page);
+  // El botón lleva a crear el pipeline.
+  const create = empty.getByTestId('lead-convert-create-pipeline');
+  await expect(create).toHaveAttribute('href', /\/app\/crm\/settings$/);
+  await create.click();
+  await expect(page).toHaveURL(/\/app\/crm\/settings/, { timeout: 90_000 });
+  expect(errors, errors.join('\n')).toEqual([]);
+  await ctx.close();
+});
+
 test('ajustes: pipeline de leads y permisos por campo', async ({ page, request }) => {
   const errors = watchErrors(page);
   const tag = uid();

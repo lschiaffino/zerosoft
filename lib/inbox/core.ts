@@ -129,8 +129,9 @@ export async function setAccountSignature(owner: string, id: string, raw: unknow
   return getAccount(owner, id);
 }
 
+/** Las cuentas de la persona: WhatsApp primero, en el orden en que las agregó (rowid desempata dos del mismo instante). */
 export async function listAccounts(owner: string): Promise<AccountRow[]> {
-  return (await getDb().prepare('SELECT * FROM inbox_accounts WHERE owner_id = ? ORDER BY kind DESC, created_at').all(owner)) as unknown as AccountRow[];
+  return (await getDb().prepare('SELECT * FROM inbox_accounts WHERE owner_id = ? ORDER BY kind DESC, created_at, rowid').all(owner)) as unknown as AccountRow[];
 }
 
 export async function getAccount(owner: string, id: string): Promise<AccountRow> {
@@ -598,6 +599,11 @@ export interface ListOptions {
    * "Por responder" ni en "Esperando", tienen su vista y la marca `internal`. Sin esto, nadie es interno.
    */
   internal?: InternalSet;
+  /**
+   * Solo los chats de una cuenta (uno de los números de WhatsApp de la persona, como la línea elegida en Lines). Sin
+   * esto, todas. Con esto, el mismo chat en otro número no se junta en esta fila.
+   */
+  accountId?: string;
 }
 
 /** Columnas que usa una fila de la lista (sin info del contacto, notas ni resumen: no viajan en cada consulta). */
@@ -673,6 +679,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   // Los sacados de Inbox no están en ninguna vista, carpeta ni búsqueda.
   const where: string[] = ['t.removed_at IS NULL'];
   const args: Array<string | number> = [];
+  // Un número: va primero, así su argumento queda antes que los de la búsqueda y la vista (el owner_id ya acota).
+  if (opts.accountId) {
+    where.push('t.account_id = ?');
+    args.push(opts.accountId);
+  }
   const q = (opts.q ?? '').trim().slice(0, LIMITS.searchQuery);
   const view = opts.view ?? 'inbox';
   const active = '(t.done_at IS NULL AND t.archived_at IS NULL AND (t.snoozed_until IS NULL OR t.snoozed_until <= ?))';
@@ -860,7 +871,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   // El mismo chat en varias cuentas de WhatsApp: una sola fila (la primera en este orden entre las que cumplen la
   // vista), con los no leídos de todas. Si la que encabeza quedó en una página anterior, esta no se repite.
   let shown = [...pinned, ...page];
-  const sameChat = await inboxSiblingsByKey(owner, shown, rank ? SORT_KEY : mode.key, rank);
+  // Con un número elegido cada fila es la de ese número: no se juntan los de los otros (ni sus no leídos).
+  const sameChat = opts.accountId ? (new Map() as Awaited<ReturnType<typeof inboxSiblingsByKey>>) : await inboxSiblingsByKey(owner, shown, rank ? SORT_KEY : mode.key, rank);
   // Con búsqueda cada fila dice si coincide por nombre, para que la lista separe "Chats" de "Mensajes".
   const internal = opts.internal;
   const dtoOf = (r: Row): ThreadDto => {
@@ -1201,6 +1213,12 @@ export async function listMessages(
   const siblings = opts.merge === false ? [] : all;
   const ids = siblings.length > 1 ? [threadId, ...siblings.map((x) => x.id).filter((x) => x !== threadId)] : [threadId];
   const page = await messagePage(owner, ids, opts);
+  // Correos recibidos con HTML: la pantalla los muestra en un marco aislado (lib/inbox/email-html.ts).
+  if (thread.channel === 'gmail' && page.messages.length) {
+    const { messagesWithHtml } = await import('./email-html');
+    const withHtml = await messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>());
+    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+  }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));
     for (const accountId of new Set([thread.account_id, ...accountOf.values()])) {

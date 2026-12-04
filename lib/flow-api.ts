@@ -13,7 +13,7 @@ import { roleAtLeast, type TeamRole } from './teams';
 
 /** Cuerpo de POST /api/v1/flows/:id/runs. */
 export const flowApiRunSchema = z.object({
-  input: z.record(z.unknown()).optional(),
+  input: z.record(z.string(), z.unknown()).optional(),
   wait: z.boolean().optional(),
 });
 

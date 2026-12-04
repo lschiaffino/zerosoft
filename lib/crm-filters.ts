@@ -395,7 +395,17 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
   if (op === 'known') return { sql: known(expr), args: [] };
   if (op === 'unknown') return { sql: unknown(expr), args: [] };
 
-  if (type === 'date') return dateCondition(def, rule, ctx);
+  if (type === 'date') {
+    if (customName) {
+      // Una propiedad propia de fecha guarda 'YYYY-MM-DD'; una de fecha y hora, un instante ISO en UTC
+      // (más largo). Cada valor se compara a su manera: el instante, por los días de quien mira.
+      const day = dateCondition(def, rule, ctx);
+      const instant = dateCondition({ expr: expr, type: 'date' }, rule, ctx);
+      if (!day || !instant) return null;
+      return { sql: `((length(${expr}) <= 10 AND ${day.sql}) OR (length(${expr}) > 10 AND ${instant.sql}))`, args: [...day.args, ...instant.args] };
+    }
+    return dateCondition(def, rule, ctx);
+  }
 
   if (!values.length) return null;
 

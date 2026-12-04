@@ -35,7 +35,7 @@ import { getCohort, loadActions, type ActionMap } from './records';
 import { channelSql, referrerSql, webFiltersSql } from './web-core';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
-import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS } from './types';
+import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS, TREND_DRILL_BLOCKED } from './types';
 import { pathWindow } from './funnel-core';
 import { activeInWindow, isWeekend, rolling } from './trend-core';
 import type {
@@ -438,7 +438,7 @@ function seriesExtra(project: ProjectRow, s: TrendsQuery['series'][number], filt
   return andFrag(match, first);
 }
 
-async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: number; to: number }, now: number, bins: BinCache = new Map()): Promise<{ buckets: string[]; series: Array<{ label: string; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }>; usedRollup: boolean }> {
+async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: number; to: number }, now: number, bins: BinCache = new Map()): Promise<{ buckets: string[]; series: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }>; usedRollup: boolean }> {
   // Por cohorte: una corrida por cada una, con su nombre como valor.
   if (q.breakdownCohorts?.length) {
     const runs = [];
@@ -458,7 +458,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
   const cohort = await cohortFrag(project, q.cohortId, now);
   const actions = await loadActions(project.id, q.series.flatMap((s) => [s.event, ...(s.orEvents ?? [])]));
   let usedRollup = false;
-  const out: Array<{ label: string; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
+  const out: Array<{ label: string; index?: number; breakdownValue: string | null; data: number[]; total: number; latest?: boolean }> = [];
   for (const [seriesIndex, s] of q.series.entries()) {
     const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
     const label = seriesLabel(s.event, s, actions);
@@ -467,7 +467,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
       const data = await trendFromRollup(project, s.event, s.math, q.interval, range, buckets);
       if (data) {
         usedRollup = true;
-        out.push({ label, breakdownValue: null, data, total: data.reduce((a, b) => a + b, 0) });
+        out.push({ label, index: seriesIndex, breakdownValue: null, data, total: data.reduce((a, b) => a + b, 0) });
         continue;
       }
     }
@@ -482,15 +482,15 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
     const where = hideWeekends ? andFrag(base, { sql: `CAST(strftime('%w', (e.ts + CAST(? AS INTEGER)${shift}) / 1000, 'unixepoch') AS INTEGER) NOT IN (0, 6)`, args: [off] }) : base;
     const bd = await trendBreakdownFrag(q, where, joins, seriesIndex, bins);
     if (isActive) {
-      for (const b of await activeSeries(project, s, q, extra, filters, cohort, actions, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total, latest: true });
+      for (const b of await activeSeries(project, s, q, extra, filters, cohort, actions, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total, latest: true });
       continue;
     }
     if (isPerUser) {
-      for (const b of await perUserSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total });
+      for (const b of await perUserSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total });
       continue;
     }
     if (PERCENTILE_OF[s.math] !== undefined) {
-      for (const b of await percentileSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, breakdownValue: b.value, data: b.data, total: b.total });
+      for (const b of await percentileSeries(project, s, q, where, joins, buckets, range, bd)) out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: b.total });
       continue;
     }
     const agg = aggSql(s);
@@ -511,7 +511,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
             ),
           );
       for (const b of breakdownSeries(rows.map((r) => ({ ...r, count: round2(Number(r.count ?? 0)) })), buckets, q.breakdownLimit ?? 25, summable)) {
-        out.push({ label, breakdownValue: b.value, data: b.data, total: exact ? (exact.get(b.value) ?? 0) : round2(b.total) });
+        out.push({ label, index: seriesIndex, breakdownValue: b.value, data: b.data, total: exact ? (exact.get(b.value) ?? 0) : round2(b.total) });
       }
     } else {
       const rows = (await all(`SELECT ${bucketSql(q.interval, 'e.ts', shift)} AS bucket, ${agg.sql} AS count FROM analytics_events e ${joins} WHERE ${where.sql} GROUP BY 1`, [
@@ -528,7 +528,7 @@ async function trendOnce(project: ProjectRow, q: TrendsQuery, range: { from: num
           .get(...agg.args, ...where.args)) as { n: number | null } | undefined;
         total = round2(Number(t?.n ?? 0));
       }
-      out.push({ label, breakdownValue: null, data, total });
+      out.push({ label, index: seriesIndex, breakdownValue: null, data, total });
     }
   }
   return { buckets, series: sortBinned(q, out), usedRollup };
@@ -567,7 +567,68 @@ async function trendsFor(project: ProjectRow, q: TrendsQuery, range: { from: num
   return { buckets: cur.buckets, series, usedRollup: cur.usedRollup };
 }
 
+/** Tope de personas que devuelve el detalle de un punto (el que acepta la lista de personas por ids). */
+export const TREND_DRILL_CAP = 200;
+
+/**
+ * Quiénes están detrás de un punto de una tendencia: las mismas condiciones
+ * que la serie (eventos, filtros, cohorte, apertura, sin fines de semana),
+ * acotadas a una cubeta (o a todo el rango) y a un valor de la apertura. Los
+ * de más eventos primero, hasta TREND_DRILL_CAP.
+ */
+async function trendDrill(project: ProjectRow, query: TrendsQuery, now: number): Promise<string[]> {
+  const d = query.drill!;
+  const s = query.series[d.series];
+  if (!s) throw new QueryError('invalid_drill');
+  if (TREND_DRILL_BLOCKED.includes(s.math)) throw new QueryError('drill_unsupported');
+  if (d.value === '$other') throw new QueryError('drill_unsupported');
+  let q = query;
+  let value = d.value;
+  // Por cohorte: el valor es el nombre de la cohorte, que pasa a ser el filtro de cohorte.
+  if (q.breakdownCohorts?.length) {
+    let id: string | null = null;
+    for (const cid of q.breakdownCohorts) {
+      const c = await getCohort(project.id, cid);
+      if (c && c.name === value) {
+        id = c.id;
+        break;
+      }
+    }
+    if (!id) throw new QueryError('cohort_not_found');
+    q = { ...q, breakdownCohorts: null, breakdown: null, breakdownsMore: [], cohortId: id };
+    value = undefined;
+  }
+  const range = resolveRange(q.dateRange, now, projectTz(project));
+  const off = offAt(project, range.from);
+  const shift = shiftFor(project, range);
+  const cohort = await cohortFrag(project, q.cohortId, now);
+  const actions = await loadActions(project.id, [s.event, ...(s.orEvents ?? [])]);
+  const filters = [...internalFilters(project, q.excludeInternal), ...q.filters, ...s.filters];
+  const withPerson = needsPerson(filters) || q.breakdown?.type === 'person' || Boolean(q.breakdownsMore?.some((b) => b.type === 'person'));
+  const joins = personJoins(withPerson);
+  const extra = seriesExtra(project, s, filters, actions);
+  let where = extra ? andFrag(whereFor(project, range, null, filters, cohort, actions), extra) : whereFor(project, range, s.event, filters, cohort, actions);
+  if (q.interval === 'day' && q.options?.hideWeekends) {
+    where = andFrag(where, { sql: `CAST(strftime('%w', (e.ts + CAST(? AS INTEGER)${shift}) / 1000, 'unixepoch') AS INTEGER) NOT IN (0, 6)`, args: [off] });
+  }
+  // La apertura se arma con el mismo WHERE que el resultado, así los rangos numéricos coinciden.
+  const bd = await trendBreakdownFrag(q, where, joins, d.series, new Map());
+  if (bd && value !== undefined && value !== null) {
+    where = andFrag(where, value === '(none)' ? { sql: `(${bd.sql}) IS NULL`, args: bd.args } : { sql: `(${bd.sql}) = ?`, args: [...bd.args, value] });
+  }
+  if (d.bucket !== null) where = andFrag(where, { sql: `${bucketSql(q.interval, 'e.ts', shift)} = ?`, args: [off, d.bucket] });
+  const rows = (await all(`SELECT ${PERSON_KEY} AS person, COUNT(*) AS n FROM analytics_events e ${joins} WHERE ${where.sql} GROUP BY 1 ORDER BY n DESC, person LIMIT ?`, [
+    ...where.args,
+    TREND_DRILL_CAP,
+  ])) as Array<{ person: string }>;
+  return rows.map((r) => String(r.person));
+}
+
 export async function runTrends(project: ProjectRow, q: TrendsQuery, now = Date.now()): Promise<TrendsResult> {
+  if (q.drill) {
+    // Solo la lista: el gráfico ya está en pantalla.
+    return { kind: 'trends', buckets: [], series: [], usedRollup: false, options: q.options ?? null, drillPersons: await trendDrill(project, q, now) };
+  }
   const tz = projectTz(project);
   const range = resolveRange(q.dateRange, now, tz);
   const bins: BinCache = new Map();

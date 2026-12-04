@@ -91,6 +91,9 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
+  // Correo con HTML: se ve con su formato en un marco aislado; las imágenes de afuera, solo si se piden.
+  const [asText, setAsText] = useState(false);
+  const [images, setImages] = useState(false);
   const time = new Date(m.sentAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (email) {
     const [own, quoted] = splitQuoted(m.body);
@@ -102,8 +105,39 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
         </header>
         {m.subject && <p className="ib-mail-subject">{m.subject}</p>}
-        <div className="ib-mail-body">{linkify(own || m.body)}</div>
-        {quoted && (
+        {m.hasHtml && !asText ? (
+          <div className="ib-mail-html">
+            <iframe
+              // Sin scripts, sin formularios y sin nuestro origen: el correo no puede hacer nada en zerosoft.
+              // allow-popups: los links abren en otra pestaña (target _blank, sin opener).
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerPolicy="no-referrer"
+              src={`/api/inbox/media/${encodeURIComponent(m.id)}?html=1${images ? '&images=1' : ''}`}
+              title={t('htmlTitle', { from: m.senderName || m.senderHandle || '' })}
+              data-testid="mail-html"
+            />
+            <div className="ib-row ib-mail-html-bar">
+              {!images && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImages(true)}>
+                  {t('loadImages')}
+                </button>
+              )}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsText(true)}>
+                {t('showText')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="ib-mail-body">{linkify(own || m.body)}</div>
+            {m.hasHtml && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAsText(false)}>
+                {t('showFormatted')}
+              </button>
+            )}
+          </>
+        )}
+        {quoted && (!m.hasHtml || asText) && (
           <button type="button" className="btn btn-ghost btn-sm ib-quote-toggle" aria-expanded={showQuote} onClick={() => setShowQuote((v) => !v)}>
             {showQuote ? t('hideQuote') : t('showQuote')}
           </button>

@@ -467,7 +467,8 @@ select.select,
   text-transform: none;
   white-space: nowrap;
   color: var(--brand-gray-1);
-  background: var(--brand-enamel);
+  /* --badge-bg: un aspecto lo cambia cuando sus cajas tienen el mismo tono que el esmalte (Líquido oscuro). */
+  background: var(--badge-bg, var(--brand-enamel));
   border: 1px solid transparent;
   border-radius: var(--radius-1);
 }
@@ -606,14 +607,19 @@ select.select,
   scrollbar-width: none;
 }
 .ui-tabs::-webkit-scrollbar { display: none; }
-/* En el teléfono, cinco pestañas cortas entran sin cortar la última. */
+/* En el teléfono, menos aire entre pestañas; si igual no entran, la fila se corre de costado. */
 @media (max-width: 420px) {
   .ui-tabs { gap: 2px; }
   .ui-tabs .ui-tab { padding-left: 8px; padding-right: 8px; }
 }
+/* Una pestaña mide lo que su texto y no se achica: si no entran, la fila scrollea en su caja.
+   Con el dedo, el min-width: 40px de arriba reemplaza al mínimo automático de flex (el ancho
+   del texto), y con flex-shrink las pestañas se apretaban a 40px y los nombres se pisaban
+   (los ajustes de Track a 390). */
 .ui-tab {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
   height: 40px;

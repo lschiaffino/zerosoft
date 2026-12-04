@@ -50,7 +50,7 @@ screencapturekit = { version = "=1.5.4", default-features = false }
 objc2 = "0.5"
 objc2-foundation = { version = "0.2", features = ["NSString"] }
 # Menú del dock (tabs.rs): el mismo muda que usa Tauri.
-muda = { version = "0.20", default-features = false }
+muda = { version = "0.22", default-features = false }
 
 [profile.release]
 codegen-units = 1

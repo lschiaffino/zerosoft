@@ -970,8 +970,10 @@ function inboundEvolutionMedia(
   remoteJid: string,
   fromMe: boolean,
 ): NonNullable<Extract<InboundEvent, { type: 'message' }>['media']> {
-  // Un sticker Lottie (application/was) no se puede dibujar en el navegador: queda el lugar del sticker, sin bajarlo.
-  const fetchable = media.size <= MAX_INBOUND_MEDIA && !media.info.viewOnce && !media.info.lottie;
+  // Un sticker Lottie (application/was) se baja como los demás y el navegador lo dibuja con lottie-web
+  // (components/groups/wa/LottieSticker.tsx). Evolution no abre el envoltorio lottieStickerMessage al buscarlo por la
+  // key: sin la clave del archivo (wire) para pedirlo directo, queda el lugar del sticker.
+  const fetchable = media.size <= MAX_INBOUND_MEDIA && !media.info.viewOnce && (!media.info.lottie || Boolean(media.wire));
   return {
     url: fetchable ? `evo:${id}` : '',
     type: media.type,

@@ -56,8 +56,8 @@ export async function POST(_req: NextRequest, props: Params) {
 }
 
 const patchSchema = z.object({
-  config: z.record(z.unknown()).optional(),
-  secret: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  secret: z.record(z.string(), z.unknown()).optional(),
   intervalMin: z.number().int().optional(),
 });
 

@@ -53,6 +53,25 @@ export async function GET(req: Request, ctx: Ctx) {
       });
     }
     const thread = await getThreadRow(owner, msg.thread_id);
+    // ?html=1: el HTML de un correo recibido, como documento aislado (sin scripts, sin origen, sin cargas de afuera;
+    // las imágenes remotas solo con ?images=1). Lo muestra un iframe con sandbox (lib/inbox/email-html.ts).
+    if (new URL(req.url).searchParams.get('html') === '1') {
+      if (thread.channel !== 'gmail') throw new InboxError('not_found', 404);
+      const { emailHtmlCsp, emailHtmlDocument, getEmailHtml } = await import('@/lib/inbox/email-html');
+      const html = await getEmailHtml(owner, msg.id);
+      if (html === null) throw new InboxError('not_found', 404);
+      const images = new URL(req.url).searchParams.get('images') === '1';
+      return new NextResponse(emailHtmlDocument(html), {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'content-security-policy': emailHtmlCsp(images),
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'cache-control': 'private, no-store',
+          'cross-origin-resource-policy': 'same-origin',
+        },
+      });
+    }
     // ?att=<n>: el adjunto n de un correo de Gmail. Se pide a Gmail con la cuenta de ese correo y siempre se baja
     // (nunca se muestra en la página); uno más grande que lo que devuelve una función se abre en Gmail.
     const att = new URL(req.url).searchParams.get('att');

@@ -101,8 +101,11 @@ const Composer = forwardRef<
     if ((!body && !attachments.length) || att.uploading || att.failed || busy || disabled || paused) return;
     setBusy('send');
     draft.sending();
+    // Mientras sale (también si se cambia de chat en el medio), sus archivos no se borran desde la pantalla.
+    att.sendingStart(attachments.map((a) => a.url));
     // Deshacer envío (Ajustes › Visualización): el correo espera con el texto en el campo; deshecho, queda como estaba.
     if (!(await holdSend(newClientId(), `inbox:${thread.id}`, undoMs))) {
+      att.sendingEnd();
       setBusy('');
       draft.failed(text);
       area.current?.focus();
@@ -110,6 +113,7 @@ const Composer = forwardRef<
     }
     const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}) } });
     setBusy('');
+    att.sendingEnd();
     if (!r.ok) {
       draft.failed(text);
       onError(r.data.error ?? 'send_failed');

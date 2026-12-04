@@ -2,7 +2,7 @@
 
 import { useId, useSyncExternalStore, type ReactNode, type Ref, type SVGProps } from 'react';
 import { iconPath } from '@/lib/design-icons';
-import { dashArray, imagePlacement, linePaths, lineX, shapePath, type DesignDoc, type DesignElement, type DesignPage, type ImageEl, type TextEl } from '@/lib/design-model';
+import { dashArray, imagePlacement, linePaths, lineX, shadowSigma, shapePath, type DesignDoc, type DesignElement, type DesignPage, type ImageEl, type TextEl } from '@/lib/design-model';
 import { fontFamily } from './fonts';
 import { layoutText } from './textLayout';
 
@@ -59,7 +59,7 @@ function TextSvg({ el, common }: { el: TextEl; common: { transform: string; opac
   );
 }
 
-export function ElementSvg({ el, uid, token, placeholderLabel }: { el: DesignElement; uid: string; token?: string | null; placeholderLabel?: string }) {
+function ElementBody({ el, uid, token, placeholderLabel }: { el: DesignElement; uid: string; token?: string | null; placeholderLabel?: string }) {
   const transform = `translate(${el.x} ${el.y})${el.rotation ? ` rotate(${el.rotation} ${el.w / 2} ${el.h / 2})` : ''}`;
   const common = { transform, opacity: el.opacity, 'data-el': el.id } as const;
   switch (el.type) {
@@ -147,6 +147,24 @@ export function ElementSvg({ el, uid, token, placeholderLabel }: { el: DesignEle
       );
     }
   }
+}
+
+export function ElementSvg(props: { el: DesignElement; uid: string; token?: string | null; placeholderLabel?: string }) {
+  const { el, uid } = props;
+  const shadow = el.type !== 'image' ? el.shadow : undefined;
+  if (!shadow) return <ElementBody {...props} />;
+  // El filtro va afuera del grupo que rota: la sombra mantiene su dirección en la página, como en canvas.
+  const id = `${uid}-s-${el.id}`;
+  return (
+    <g filter={`url(#${id})`} data-shadow={el.id}>
+      <defs>
+        <filter id={id} x="-50%" y="-50%" width="200%" height="200%" colorInterpolationFilters="sRGB">
+          <feDropShadow dx={shadow.x} dy={shadow.y} stdDeviation={shadowSigma(shadow)} floodColor={shadow.color.slice(0, 7)} floodOpacity={shadow.color.length === 9 ? parseInt(shadow.color.slice(7), 16) / 255 : 1} />
+        </filter>
+      </defs>
+      <ElementBody {...props} />
+    </g>
+  );
 }
 
 export function PageBackground({ doc, page, token }: { doc: DesignDoc; page: DesignPage; token?: string | null }) {

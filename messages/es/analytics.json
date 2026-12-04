@@ -201,7 +201,13 @@
     "retentionValue": "Cohortes de {value}. Elegilo de nuevo para ver a todos.",
     "smoothedNote": "El gráfico muestra un promedio de {n} días. Los totales son las cuentas reales del rango.",
     "peopleCap": "La lista abre las primeras 100 personas.",
-    "loadMoreValues": "Cargar más valores"
+    "loadMoreValues": "Cargar más valores",
+    "drillHint": "Hacé clic para ver las personas",
+    "drillTitle": "Personas del {date}",
+    "drillSeries": "Ver las personas detrás de {name} el {date}",
+    "drillTotal": "Ver las personas detrás de {name}",
+    "drillNothing": "Ninguna serie tiene eventos en esta fecha.",
+    "drillClose": "Cerrar"
   },
   "filters": {
     "filterN": "Filtro {n}",
@@ -217,14 +223,27 @@
       "neq": "no es igual a",
       "contains": "contiene",
       "not_contains": "no contiene",
+      "starts_with": "empieza con",
+      "ends_with": "termina con",
       "is_set": "tiene valor",
       "is_not_set": "no tiene valor",
       "gt": "mayor que",
-      "lt": "menor que"
+      "gte": "mayor o igual a",
+      "lt": "menor que",
+      "lte": "menor o igual a",
+      "between": "entre",
+      "not_between": "no está entre"
     },
     "value": "Valor",
     "remove": "Quitar filtro",
-    "add": "Filtro"
+    "add": "Filtro",
+    "min": "Mínimo",
+    "max": "Máximo",
+    "and": "y",
+    "values": "Valores",
+    "removeValue": "Quitar el valor {value}",
+    "anotherValue": "Otro valor",
+    "valuesHint": "Enter suma otro valor. Es igual a coincide con cualquiera; no es igual a deja afuera a todos."
   },
   "editor": {
     "cohort": "Cohorte",
@@ -330,7 +349,9 @@
       "math_property_required": "Elegí la propiedad numérica para calcular.",
       "group_type_required": "Escribí el tipo de grupo para contar.",
       "shared_admin_only": "Esto aparece en un link público o en un email, así que solo un admin lo puede cambiar.",
-      "admin_only": "Solo un admin puede cambiar los feature flags."
+      "admin_only": "Solo un admin puede cambiar los feature flags.",
+      "drill_unsupported": "Esta serie no puede listar sus personas: cuenta grupos o personas activas en una ventana más larga.",
+      "invalid_drill": "Esa serie ya no está en el insight. Volvé a correrlo."
     },
     "noCohorts": "Todavía no hay cohortes",
     "excludeInternal": "Sacar gente interna y de prueba",
@@ -515,7 +536,8 @@
     "pathGroupsHelp": "Las páginas que coinciden con un patrón cuentan como un solo paso (/blog/* para todas las notas del blog).",
     "pathAdd": "Sumar",
     "pathRemove": "Sacar {value}",
-    "pathListFull": "Hasta 20."
+    "pathListFull": "Hasta 20.",
+    "drillEmpty": "No hay personas detrás de este punto. Puede que sus eventos se hayan borrado."
   },
   "sql": {
     "title": "SQL",
@@ -661,7 +683,9 @@
     "cohortName": "Nombre de la cohorte",
     "saveCohortError": "No se pudo guardar la cohorte.",
     "fromRetention": "{count, plural, one {# persona en esta celda de retención} other {# personas en esta celda de retención}}.",
-    "fromReached": "{count, plural, one {# persona que llegó a este paso} other {# personas que llegaron a este paso}}."
+    "fromReached": "{count, plural, one {# persona que llegó a este paso} other {# personas que llegaron a este paso}}.",
+    "fromTrends": "{count, plural, one {# persona detrás de este punto} other {# personas detrás de este punto}}, primero las que tienen más eventos.",
+    "exportCsv": "Exportar CSV"
   },
   "cohorts": {
     "title": "Cohortes",
@@ -883,7 +907,7 @@
   },
   "alerts": {
     "title": "Alertas",
-    "description": "Recibí un aviso en la app, y un email si querés, cuando un insight de tendencias cruza un umbral. Se crean desde el insight.",
+    "description": "Recibí un aviso en la app, un email si querés, o un mensaje en Slack, Discord o un webhook, cuando un insight de tendencias cruza un umbral. Se crean desde el insight.",
     "new": "Nueva alerta",
     "emptyTitle": "Todavía no hay alertas",
     "emptyBody": "Abrí un insight de tendencias guardado y sumá una alerta debajo del gráfico.",
@@ -891,7 +915,7 @@
     "meta": "Estado e insight",
     "deleteTitle": "¿Borrar \"{name}\"?",
     "deleteBody": "Deja de controlar y de avisar. El insight queda.",
-    "help": "Se controla cada hora o cada día sobre el último período cerrado. Avisa en la app cuando se dispara, y por email si lo activás, una vez hasta que se normaliza.",
+    "help": "Se revisa cada hora o cada día sobre el último período cerrado. Te avisa en la app cuando empieza a dispararse, por email si lo activás y a un webhook si agregás uno, una vez hasta que vuelve a la normalidad.",
     "none": "Este insight no tiene alertas.",
     "line": "{condition} {value}, {frequency}",
     "lastValue": "último valor {value}",
@@ -922,7 +946,29 @@
       "off": "Pausada"
     },
     "emailNew": "Mandarme también un email",
-    "email": "Email"
+    "email": "Email",
+    "webhook": "Webhook",
+    "webhookNew": "URL de webhook (opcional)",
+    "webhookTitle": "Webhook de \"{name}\"",
+    "webhookHelp": "Pegá la URL de un webhook de Slack o Discord, o cualquier URL https que reciba JSON. Recibe un mensaje cada vez que la alerta empieza a dispararse.",
+    "webhookNone": "Esta alerta todavía no tiene webhook.",
+    "webhookCurrent": "Avisa a {kind}: {hint}.",
+    "webhookUrl": "URL del webhook",
+    "webhookReplace": "URL nueva (reemplaza la actual)",
+    "webhookKinds": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Webhook"
+    },
+    "webhookTest": "Enviar prueba",
+    "webhookTestOk": "Prueba enviada. Revisá el canal.",
+    "webhookFailed": "La última entrega falló ({error}).",
+    "webhookFailedShort": "{kind} falló",
+    "webhookRemove": "Quitar webhook",
+    "webhookSaved": "Webhook guardado. Enviá una prueba para revisarlo.",
+    "webhookRemoved": "Webhook quitado.",
+    "webhookInvalid": "Escribí una URL https completa.",
+    "webhookPrivate": "Esa URL apunta a una red privada. Usá una URL pública."
   },
   "correlation": {
     "title": "Qué empuja la conversión",

@@ -72,6 +72,8 @@ import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa
 import { colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
+import { LottieSticker } from './wa/LottieSticker';
+import { stickerView } from '@/lib/wa-lottie';
 
 /** Comandos del "/" que viven en el campo de texto y no van en ⌘K. */
 const LINES_CMDK_SKIP = ['emoji'];
@@ -134,6 +136,7 @@ import {
 } from './wa/icons';
 import TouchMessageMenu from './wa/TouchMessageMenu';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
+import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import SelectionBar from './wa/SelectionBar';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
@@ -1690,6 +1693,13 @@ export default function ChatThread(props: ThreadProps) {
   useKeyShortcut('u', () => void toggleUnread());
   useKeyShortcut('p', () => void patchChat({ pinned: !chat.pinned }));
   useKeyShortcut('l', () => toggleTranslate());
+  // Los de WhatsApp Web sobre el chat abierto (la lista maneja buscar, chat nuevo y siguiente).
+  useWaShortcuts({
+    unread: () => void toggleUnread(),
+    pin: () => void patchChat({ pinned: !chat.pinned }),
+    mute: () => void toggleMute(),
+    archive: () => void patchChat({ archived: !chat.archived }).then((res) => res && showToast(res.archived ? t('wa.archived') : t('wa.unarchived'))),
+  });
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -2103,6 +2113,12 @@ export default function ChatThread(props: ThreadProps) {
     const flush = (kind === 'image' || kind === 'video') && !media?.viewOnce && !(m.deletedAt && !revealed.has(m.id));
     const groupIn = m.direction === 'in' && chat.kind === 'group';
     const starred = (m.meta as Record<string, unknown>).starred === true;
+    const canRetry = m.direction === 'out' && m.status === 'failed' && (props.isAdmin || m.authorId === props.me);
+    // Lugar para la hora flotante: la estrella, el pin, la bandera, "editado", los ticks y el botón de reintentar
+    // van en la misma línea que la hora (sin contarlos, el texto se pisaba con la hora de un mensaje que no salió).
+    const spacer = Math.ceil(
+      time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0) + (canRetry ? 22 : 0),
+    );
     // Borrado: "Se eliminó este mensaje"; un admin puede ver el original.
     const hidden = Boolean(m.deletedAt) && !revealed.has(m.id);
     // En un álbum cada foto se elige sola (su casilla va en la foto).
@@ -2323,6 +2339,8 @@ export default function ChatThread(props: ThreadProps) {
                   gone={(m.meta as Record<string, unknown>).mediaGone === true}
                   onRetry={isTempId(m.id) ? undefined : () => retryLinesMedia(m.id)}
                 />
+              ) : sticker && stickerView({ lottie: media.lottie, url: media.url, mime: media.type }) === 'lottie' ? (
+                <LottieSticker key={media.url} url={media.url} label={t('media.sticker')} missingLabel={t('wa.stickers.missing')} />
               ) : kind === 'image' || kind === 'sticker' ? (
                 <ImageView
                   url={media.url}
@@ -2409,7 +2427,7 @@ export default function ChatThread(props: ThreadProps) {
                       )
                     : <LongText text={m.body} mentions={mentionsFor(m)} label={t('wa.readMore')} />}
                 {/* Lugar para la hora flotante (como en WhatsApp: el texto no se pisa con la hora). */}
-                <span className="wa-spacer" aria-hidden="true" style={{ width: `${Math.ceil(time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0))}px` }} />
+                <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
               </p>
             )
           )}
@@ -2449,7 +2467,7 @@ export default function ChatThread(props: ThreadProps) {
               )}
               {m.direction === 'in' && m.needsReply === true && <span className="gr-question-tag">{t('thread.question')}</span>}
               {/* Lugar para la hora (va abajo a la derecha, encima del último renglón): sin esto, "Enviado desde …" se pisaba con la hora. */}
-              <span className="wa-spacer" aria-hidden="true" style={{ width: `${Math.ceil(time.length * 6.6 + (m.direction === 'out' ? 26 : 8) + (m.editedAt ? 52 : 0) + (m.pinnedAt ? 16 : 0) + ((m.meta as Record<string, unknown>).reported ? 16 : 0))}px` }} />
+              <span className="wa-spacer" aria-hidden="true" style={{ width: `${spacer}px` }} />
             </p>
           )}
           <p className="gr-msg-foot">
@@ -2461,7 +2479,7 @@ export default function ChatThread(props: ThreadProps) {
               <LocalText>{time}</LocalText>
             </time>
             {m.direction === 'out' && !m.deletedAt && <Ticks status={m.status} label={t(m.status === 'read' && chat.readHidden ? 'status.readHidden' : `status.${m.status}`)} />}
-            {m.direction === 'out' && m.status === 'failed' && (props.isAdmin || m.authorId === props.me) && (
+            {canRetry && (
               <button type="button" className="wa-retry" onClick={() => void retrySend(m)} aria-label={t('wa.retry')} title={t('wa.retry')}>
                 <Retry size={14} />
               </button>

@@ -3,7 +3,8 @@
  * vencieron (compare-and-set), mira el último intervalo cerrado y avisa solo
  * al pasar de "bien" a "disparada", así una alerta sostenida no repite el
  * aviso. Se avisa por notificación dentro de la app y, si la alerta lo pide,
- * por email, a quienes siguen teniendo acceso a Pulse en el workspace.
+ * por email, a quienes siguen teniendo acceso a Pulse en el workspace, y
+ * además a un webhook propio de la alerta (Slack, Discord o JSON).
  * Server-only.
  */
 import { nanoid } from 'nanoid';
@@ -13,7 +14,9 @@ import { appSender, escapeHtml, sendEmail } from '../email';
 import { createNotification } from '../notifications';
 import { localized, recipientLocale, renderLocalized } from '../notification-copy';
 import { rateLimit } from '../rate-limit';
+import { open, seal } from '../secret-box';
 import { listOwnerSpacePeople } from '../workspace';
+import { alertWebhookHint, alertWebhookKind, cleanAlertWebhookUrl, postAlertWebhook, type AlertWebhookPayload } from './alert-webhook';
 import { getInsight } from './records';
 import { runTrends } from './query';
 import type { ProjectRow } from './projects';
@@ -25,6 +28,8 @@ const CLAIM_MS = 10 * 60_000;
 export const ALERTS_PER_PROJECT = 50;
 /** Emails de alertas por workspace y por hora: un umbral mal puesto no llena casillas. */
 export const ALERT_EMAILS_PER_HOUR = 60;
+/** Entregas a webhooks (disparos y pruebas) por workspace y por hora. */
+export const ALERT_WEBHOOKS_PER_HOUR = 120;
 
 interface AlertRow {
   id: string;
@@ -39,6 +44,9 @@ interface AlertRow {
   enabled: number;
   subscribers: string;
   email?: number | null;
+  webhook_url?: string | null;
+  webhook_error?: string | null;
+  webhook_sent_at?: number | null;
   state: string;
   last_value: number | null;
   last_checked_at: number | null;
@@ -55,6 +63,7 @@ function toDto(r: AlertRow): AlertDto {
   } catch {
     subs = [];
   }
+  const url = r.webhook_url ? open(r.webhook_url) : '';
   return {
     id: r.id,
     name: r.name,
@@ -67,6 +76,9 @@ function toDto(r: AlertRow): AlertDto {
     enabled: Number(r.enabled) === 1,
     subscribers: subs,
     email: Number(r.email ?? 0) === 1,
+    webhook: url ? { kind: alertWebhookKind(url), hint: alertWebhookHint(url) } : null,
+    webhookError: url && r.webhook_error ? r.webhook_error : null,
+    webhookSentAt: url && r.webhook_sent_at != null ? Number(r.webhook_sent_at) : null,
     state: r.state as AlertDto['state'],
     lastValue: r.last_value === null ? null : Number(r.last_value),
     lastCheckedAt: r.last_checked_at === null ? null : Number(r.last_checked_at),
@@ -90,9 +102,34 @@ export async function getAlert(projectId: string, id: string): Promise<AlertDto 
   return r ? toDto(r) : null;
 }
 
-export async function createAlert(projectId: string, personId: string, input: Omit<AlertInput, 'email'> & { email?: boolean }): Promise<AlertDto | 'too_many' | 'insight_not_found'> {
+export type WebhookUrlError = 'invalid_webhook_url' | 'private_webhook_url';
+
+/** updateAlert con una URL de webhook que no sirve. */
+export class AlertWebhookUrlError extends Error {
+  constructor(public code: WebhookUrlError) {
+    super(code);
+    this.name = 'AlertWebhookUrlError';
+  }
+}
+
+/** undefined: no tocar. null: quitar. string: la URL cifrada. */
+async function sealedWebhook(raw: string | null | undefined): Promise<{ value: string | null | undefined } | { error: WebhookUrlError }> {
+  if (raw === undefined) return { value: undefined };
+  if (raw === null || !raw.trim()) return { value: null };
+  const clean = await cleanAlertWebhookUrl(raw);
+  if ('error' in clean) return clean;
+  return { value: seal(clean.url) };
+}
+
+export async function createAlert(
+  projectId: string,
+  personId: string,
+  input: Omit<AlertInput, 'email'> & { email?: boolean },
+): Promise<AlertDto | 'too_many' | 'insight_not_found' | WebhookUrlError> {
   const insight = await getInsight(projectId, input.insightId);
   if (!insight || insight.query.kind !== 'trends') return 'insight_not_found';
+  const webhook = await sealedWebhook(input.webhookUrl);
+  if ('error' in webhook) return webhook.error;
   const n = (await getDb().prepare('SELECT COUNT(*) AS n FROM analytics_alerts WHERE project_id = ?').get(projectId)) as { n: number };
   if (Number(n.n) >= ALERTS_PER_PROJECT) return 'too_many';
   const id = `al_${nanoid(12)}`;
@@ -100,25 +137,45 @@ export async function createAlert(projectId: string, personId: string, input: Om
   const subs = input.subscribers.length ? input.subscribers : [personId];
   await getDb()
     .prepare(
-      `INSERT INTO analytics_alerts (id, project_id, insight_id, name, series_index, condition, threshold, frequency, enabled, subscribers, email, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO analytics_alerts (id, project_id, insight_id, name, series_index, condition, threshold, frequency, enabled, subscribers, email, webhook_url, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, projectId, input.insightId, input.name, input.seriesIndex, input.condition, input.threshold, input.frequency, input.enabled ? 1 : 0, JSON.stringify(subs), input.email ? 1 : 0, personId, ts, ts);
+    .run(id, projectId, input.insightId, input.name, input.seriesIndex, input.condition, input.threshold, input.frequency, input.enabled ? 1 : 0, JSON.stringify(subs), input.email ? 1 : 0, webhook.value ?? null, personId, ts, ts);
   return (await getAlert(projectId, id))!;
 }
 
+/** Tira AlertWebhookUrlError si `webhookUrl` no sirve; no cambia nada en ese caso. */
 export async function updateAlert(projectId: string, id: string, patch: Partial<AlertInput>): Promise<AlertDto | null> {
   const cur = await getAlert(projectId, id);
   if (!cur) return null;
-  const next = { ...cur, ...patch };
+  const webhook = await sealedWebhook(patch.webhookUrl);
+  if ('error' in webhook) throw new AlertWebhookUrlError(webhook.error);
+  const { webhookUrl: _ignored, ...rest } = patch;
+  void _ignored;
+  const next = { ...cur, ...rest };
   // Cambiar la condición vuelve a evaluar y olvida el estado anterior.
   const reset = patch.condition !== undefined || patch.threshold !== undefined || patch.seriesIndex !== undefined || patch.frequency !== undefined;
   await getDb()
     .prepare(
-      `UPDATE analytics_alerts SET name = ?, series_index = ?, condition = ?, threshold = ?, frequency = ?, enabled = ?, subscribers = ?, email = ?, updated_at = ?${reset ? ", state = 'ok', next_check_at = 0" : ''}
+      `UPDATE analytics_alerts SET name = ?, series_index = ?, condition = ?, threshold = ?, frequency = ?, enabled = ?, subscribers = ?, email = ?, updated_at = ?${reset ? ", state = 'ok', next_check_at = 0" : ''}${
+        webhook.value !== undefined ? ', webhook_url = ?, webhook_error = NULL, webhook_sent_at = NULL' : ''
+      }
        WHERE id = ? AND project_id = ?`,
     )
-    .run(next.name, next.seriesIndex, next.condition, next.threshold, next.frequency, next.enabled ? 1 : 0, JSON.stringify(next.subscribers), next.email ? 1 : 0, new Date().toISOString(), id, projectId);
+    .run(
+      next.name,
+      next.seriesIndex,
+      next.condition,
+      next.threshold,
+      next.frequency,
+      next.enabled ? 1 : 0,
+      JSON.stringify(next.subscribers),
+      next.email ? 1 : 0,
+      new Date().toISOString(),
+      ...(webhook.value !== undefined ? [webhook.value] : []),
+      id,
+      projectId,
+    );
   return getAlert(projectId, id);
 }
 
@@ -241,7 +298,67 @@ async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): 
       });
     }
   }
+  // El webhook va una vez por disparo, no por persona. Si falla, la alerta sigue disparada y el error queda a la vista.
+  await deliverWebhook(a, 'pulse.alert.fired', { id: insight.id, name: insight.name }, v.value, v.previous, now);
   return true;
+}
+
+const WEBHOOK_TEXT: Record<'en' | 'es' | 'pt', { test: string }> = {
+  en: { test: 'Test from Pulse: this alert will post here when it fires.' },
+  es: { test: 'Prueba de Pulse: esta alerta va a avisar acá cuando se dispare.' },
+  pt: { test: 'Teste do Pulse: este alerta vai avisar aqui quando disparar.' },
+};
+
+/** Envía al webhook de la alerta y guarda el resultado. Devuelve null si la alerta no tiene webhook. */
+async function deliverWebhook(
+  a: AlertRow & { workspace_id: string },
+  event: AlertWebhookPayload['event'],
+  insight: { id: string; name: string },
+  value: number | null,
+  previous: number | null,
+  now: number,
+): Promise<{ ok: true } | { ok: false; error: string } | null> {
+  const url = a.webhook_url ? open(a.webhook_url) : '';
+  if (!url) return null;
+  const db = getDb();
+  if (process.env.RATE_LIMIT_DISABLED !== 'true' && !(await rateLimit(`aalert-hook:${a.workspace_id}`, ALERT_WEBHOOKS_PER_HOUR, 3600)).ok) {
+    await db.prepare('UPDATE analytics_alerts SET webhook_error = ? WHERE id = ?').run('rate_limited', a.id);
+    return { ok: false, error: 'rate_limited' };
+  }
+  const locale = a.created_by ? await recipientLocale(a.created_by) : 'en';
+  const text =
+    event === 'pulse.alert.test'
+      ? WEBHOOK_TEXT[locale].test
+      : `${renderLocalized(localized('analyticsAlertTitle', { name: a.name }), locale)}. ${renderLocalized(localized('analyticsAlertBody', { value: String(value), insight: insight.name }), locale)}`;
+  const res = await postAlertWebhook(url, {
+    event,
+    text,
+    alert: { id: a.id, name: a.name, condition: a.condition, threshold: Number(a.threshold), frequency: a.frequency },
+    insight: { id: insight.id, name: insight.name, url: `${appUrl()}/${locale}/app/pulse/insights/${encodeURIComponent(insight.id)}` },
+    value,
+    previous,
+    sentAt: new Date(now).toISOString(),
+  });
+  if (res.ok) await db.prepare("UPDATE analytics_alerts SET webhook_error = '', webhook_sent_at = ? WHERE id = ?").run(now, a.id);
+  else {
+    console.error('[analytics alerts] webhook', a.id, res.error);
+    await db.prepare('UPDATE analytics_alerts SET webhook_error = ? WHERE id = ?').run(res.error, a.id);
+  }
+  return res;
+}
+
+/** Manda un mensaje de prueba al webhook de la alerta, con el último valor si lo hay. */
+export async function sendAlertWebhookTest(projectId: string, id: string, now = Date.now()): Promise<{ ok: true } | { ok: false; error: string } | 'not_found' | 'no_webhook'> {
+  const a = (await getDb()
+    .prepare(
+      `SELECT a.*, i.name AS insight_name, p.workspace_id AS workspace_id FROM analytics_alerts a
+       JOIN analytics_insights i ON i.id = a.insight_id JOIN analytics_projects p ON p.id = a.project_id
+       WHERE a.id = ? AND a.project_id = ?`,
+    )
+    .get(id, projectId)) as (AlertRow & { workspace_id: string }) | undefined;
+  if (!a) return 'not_found';
+  const res = await deliverWebhook(a, 'pulse.alert.test', { id: a.insight_id, name: a.insight_name ?? '' }, a.last_value === null ? null : Number(a.last_value), null, now);
+  return res ?? 'no_webhook';
 }
 
 const EMAIL_COPY: Record<'en' | 'es' | 'pt', { open: string; why: string }> = {

@@ -2876,6 +2876,9 @@ a.track-board-card-title:hover {
 
 .track-color-swatches {
   display: inline-flex;
+  /* Con el dedo cada color mide 40px: en un panel angosto (390, Retro) bajan de línea en vez de salirse. */
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
 }
@@ -3743,6 +3746,30 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
 
 .track-slackdm-pending > p:first-child {
   font-size: 0.875rem;
+}
+
+/* Al confirmar: el workspace de Slack (el nombre que dio Slack) y la cuenta, cada uno con su etiqueta. */
+.track-slackdm-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 4px 0;
+  font-size: 0.875rem;
+}
+
+.track-slackdm-facts > div {
+  display: contents;
+}
+
+.track-slackdm-facts dt {
+  color: var(--brand-gray-2);
+}
+
+.track-slackdm-facts dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .track-slackdm-actions {

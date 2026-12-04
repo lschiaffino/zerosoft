@@ -126,6 +126,33 @@ test.describe('CRM a 390px', () => {
       })
       .toBe(qualified.id);
   });
+
+  test('board de leads: en táctil la ayuda nombra el select de la card, no arrastrar', async ({ page, request }) => {
+    const res = await request.post('/api/crm/leads', { data: { name: `Lead táctil ${uid()}` } });
+    expect(res.status()).toBe(201);
+    const lead = (await res.json()) as { id: string };
+
+    await page.goto('/en/app/crm/leads?view=board', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('leads-board')).toBeVisible();
+    await expect(page.getByTestId('leads-board-hint-touch')).toBeVisible();
+    await expect(page.getByTestId('leads-board-hint-drag')).toBeHidden();
+    // Lo que nombra la ayuda está en la card.
+    const card = page.getByTestId('lead-card').filter({ has: page.locator(`a[href$="/app/crm/leads/${lead.id}"]`) });
+    await expect(card.locator('select.kb-move')).toBeVisible();
+    await noHorizontalScroll(page);
+  });
+});
+
+test.describe('CRM con mouse', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('board de leads: con mouse la ayuda habla de arrastrar', async ({ page, request }) => {
+    expect((await request.post('/api/crm/leads', { data: { name: `Lead mouse ${uid()}` } })).status()).toBe(201);
+    await page.goto('/en/app/crm/leads?view=board', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('leads-board')).toBeVisible();
+    await expect(page.getByTestId('leads-board-hint-drag')).toBeVisible();
+    await expect(page.getByTestId('leads-board-hint-touch')).toBeHidden();
+  });
 });
 
 test.describe('CRM instalable y offline', () => {
