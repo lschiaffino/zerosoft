@@ -51,6 +51,7 @@ import { DEFAULT_RULE, RecurrenceFields, browserTimezone, checkRule, endsIso } f
 import type { RecurrenceRule } from '@/lib/groups-recurrence';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './wa/Avatar';
+import GroupNameInline, { type RenameResult } from './wa/GroupNameInline';
 import { FloatingReactPicker, ReactionChip, ReactionDetails } from './wa/Reactions';
 import { useDismiss } from './wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
@@ -3169,7 +3170,29 @@ export default function ChatThread(props: ThreadProps) {
       <aside className={`gr-details${detailsOpen ? ' is-open' : ''}`} aria-label={t('thread.details')}>
         <div className="wa-details-head">
           <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={84} seed={chat.id} />
-          <strong>{chat.name}</strong>
+          {/* El nombre del grupo se cambia ahí mismo (clic o lápiz), como en WhatsApp: va a WhatsApp y queda el aviso en el chat.
+              Sin grupos en la línea (API oficial), después de salir o si el grupo solo deja editar a los admins y la línea no es admin, solo se lee. */}
+          <strong>
+            <GroupNameInline
+              key={chat.id}
+              value={chat.name}
+              canEdit={chat.kind === 'group' && props.caps.groups && !chat.leftAt && !props.sample && !(chat.locked && chat.selfRole === 'member')}
+              labels={{ edit: t('wa.groupName.edit'), field: t('wa.groupName.field'), save: t('wa.groupName.save'), cancel: t('wa.groupName.cancel') }}
+              save={async (name): Promise<RenameResult> => {
+                const res = await api<ChatDto>(`/api/groups/chats/${chat.id}`, { method: 'PATCH', body: { name } });
+                if (!res.data) return { ok: false, code: res.error ?? 'generic' };
+                setChat(res.data);
+                refresh();
+                // El aviso "Cambiaste el nombre del grupo" aparece en el hilo.
+                const fresh = await api<{ messages: MessageDto[] }>(`/api/groups/chats/${chat.id}/messages?limit=20`);
+                if (fresh.data) merge(fresh.data.messages);
+                return { ok: true, name: res.data.name };
+              }}
+              onOptimistic={(name) => setChat((c) => ({ ...c, name }))}
+              onSaved={() => showToast(t('wa.groupName.saved'))}
+              onError={(code) => showToast(errText(code), true)}
+            />
+          </strong>
           {chat.kind === 'group' ? (
             <span>{t('thread.groupMeta', { n: chat.memberCount })}</span>
           ) : visiblePhone(chat.phone) ? (

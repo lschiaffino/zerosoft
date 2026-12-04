@@ -86,6 +86,10 @@ for (const width of [1280, 390]) {
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     // El script del correo no corrió (ni siquiera sobre su propia página) y la imagen de afuera no se pidió.
     await expect(inner.locator('body')).not.toHaveAttribute('data-ran', '1');
+    // La firma es una imagen del propio correo (cid:): se ve sin "Load images", sin pedir nada afuera.
+    const firma = inner.getByRole('img', { name: 'Firma del banco' });
+    await expect(firma).toHaveAttribute('src', /^data:image\/png;base64,/);
+    await expect.poll(() => firma.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 10_000 }).toBe(1);
     expect(remote).toEqual([]);
     await noSideScroll(page);
     await shot(page.locator('.ib-mail', { has: frame }), `mail-html-${width}`);

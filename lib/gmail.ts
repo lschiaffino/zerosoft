@@ -105,6 +105,14 @@ export interface GmailAttachmentRef {
   name: string;
   type: string;
   size: number;
+  /** Content-ID sin los <>: una imagen puesta dentro del HTML (src="cid:…"), como el logo de una firma. */
+  cid?: string;
+}
+
+/** El Content-ID de una parte, sin los <> y en minúsculas (así lo busca el HTML). */
+function contentIdOf(part: GmailPart): string {
+  const raw = part.headers?.find((h) => h.name.toLowerCase() === 'content-id')?.value ?? '';
+  return raw.trim().replace(/^<|>$/g, '').trim().toLowerCase().slice(0, 200);
 }
 
 interface GmailMessage {
@@ -133,16 +141,31 @@ export interface ParsedGmailMessage {
   internalDate: string; // ISO
   /** Adjuntos (no los inline del HTML, como la imagen de una firma). Hasta 20. */
   attachments?: GmailAttachmentRef[];
+  /**
+   * Imágenes del HTML sin nombre de archivo, solo con Content-ID (src="cid:…"). Aparte de los adjuntos: no ocupan sus
+   * 20 lugares ni salen en la lista para bajar; el documento del correo las pone en su lugar. Hasta 20.
+   */
+  inline?: GmailAttachmentRef[];
 }
 
 function b64urlDecode(data: string): string {
   return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 }
 
-function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[]; attachments: GmailAttachmentRef[] }): void {
+function collectBodies(part: GmailPart | undefined, out: { text: string[]; html: string[]; attachments: GmailAttachmentRef[]; inline: GmailAttachmentRef[] }): void {
   if (!part) return;
   // Un adjunto: solo su referencia (el archivo se pide al bajarlo). También las imágenes puestas dentro del texto (inline
   // con Content-ID): Inbox muestra el correo como texto, así que si no se listan no hay forma de verlas.
+  const mime = (part.mimeType ?? '').toLowerCase();
+  const cid = contentIdOf(part);
+  const size = Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0);
+  // Una imagen dentro del HTML sin nombre de archivo (solo con Content-ID): va aparte (ver `inline`).
+  if (!part.filename && cid && mime.startsWith('image/')) {
+    if (part.partId !== undefined && out.inline.length < 20) {
+      out.inline.push({ part: part.partId.slice(0, 40), name: `image.${mime.slice(6).replace(/[^a-z0-9]/g, '').slice(0, 8) || 'img'}`, type: mime.slice(0, 100), size, cid });
+    }
+    return;
+  }
   if (part.filename) {
     if (part.partId !== undefined && out.attachments.length < 20) {
       out.attachments.push({
@@ -150,12 +173,12 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
         // Cortado por caracteres (no por mitades de un emoji).
         name: Array.from(part.filename.replace(/[\r\n]+/g, ' ')).slice(0, 200).join(''),
         type: (part.mimeType ?? 'application/octet-stream').slice(0, 100),
-        size: Math.max(0, Math.round(Number(part.body?.size ?? 0)) || 0),
+        size,
+        ...(cid ? { cid } : {}),
       });
     }
     return;
   }
-  const mime = (part.mimeType ?? '').toLowerCase();
   // Una invitación de calendario puesta en el cuerpo, sin nombre de archivo (Outlook y otros): se lista como invite.ics,
   // para bajarla y para que el correo entre en la división Calendario.
   if (mime === 'text/calendar') {
@@ -173,7 +196,7 @@ function collectBodies(part: GmailPart | undefined, out: { text: string[]; html:
 
 export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
   const headers = new Map((data.payload?.headers ?? []).map((h) => [h.name.toLowerCase(), h.value]));
-  const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[] };
+  const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[], inline: [] as GmailAttachmentRef[] };
   collectBodies(data.payload, bodies);
   const internalMs = Number(data.internalDate ?? 0);
   return {
@@ -192,6 +215,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     html: bodies.html.join('\n'),
     internalDate: internalMs ? new Date(internalMs).toISOString() : new Date().toISOString(),
     ...(bodies.attachments.length ? { attachments: bodies.attachments } : {}),
+    ...(bodies.inline.length ? { inline: bodies.inline } : {}),
   };
 }
 
@@ -212,13 +236,38 @@ function findPart(part: GmailPart | undefined, partId: string): GmailPart | null
 export async function gmailAttachmentBytes(token: string, messageId: string, partId: string): Promise<Buffer | null> {
   const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
   const part = findPart(data.payload, partId);
-  // Un adjunto, o la invitación de calendario puesta en el cuerpo (listada como invite.ics).
-  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar')) return null;
+  // Un adjunto, la invitación de calendario puesta en el cuerpo (listada como invite.ics) o una imagen del HTML (Content-ID).
+  if (!part || (!part.filename && (part.mimeType ?? '').toLowerCase() !== 'text/calendar' && !contentIdOf(part))) return null;
   if (part.body?.data) return Buffer.from(part.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
   const id = part.body?.attachmentId;
   if (!id) return null;
   const att = await gmailRequest<{ data?: string }>(token, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(id)}`);
   return att.data ? Buffer.from(att.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64') : null;
+}
+
+/**
+ * Los bytes de varias partes de un mensaje con un solo pedido del mensaje (y, para las que vienen aparte, sus pedidos en
+ * paralelo). Solo partes con Content-ID o nombre de archivo; la que falla queda afuera.
+ */
+export async function gmailPartsBytes(token: string, messageId: string, partIds: string[]): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
+  const data = await gmailRequest<GmailMessage>(token, `/messages/${encodeURIComponent(messageId)}?format=full`);
+  const decode = (b64: string) => Buffer.from(b64.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  await Promise.all(
+    [...new Set(partIds)].slice(0, 20).map(async (id) => {
+      const part = findPart(data.payload, id);
+      if (!part || (!part.filename && !contentIdOf(part))) return;
+      if (part.body?.data) {
+        out.set(id, decode(part.body.data));
+        return;
+      }
+      const att = part.body?.attachmentId;
+      if (!att) return;
+      const r = await gmailRequest<{ data?: string }>(token, `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(att)}`).catch(() => null);
+      if (r?.data) out.set(id, decode(r.data));
+    }),
+  );
+  return out;
 }
 
 export async function gmailGetMessage(token: string, id: string): Promise<ParsedGmailMessage> {
