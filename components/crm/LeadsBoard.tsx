@@ -8,6 +8,7 @@ import LeadCardFields, { type CardLead } from './LeadCardFields';
 import type { CardCustomDef } from './DealCardFields';
 import { DEFAULT_LEAD_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
 import { useLeadPreview } from './LeadsPreview';
+import QuickModal from '@/components/app/QuickModal';
 
 export interface BoardLead extends CardLead {
   id: string;
@@ -26,7 +27,9 @@ export interface BoardColumn {
 /**
  * Board de leads por etapa. Arrastrar una card a otra columna cambia la
  * etapa (la columna entera es zona de soltar); con teclado, el select
- * "Mover a" de cada card hace lo mismo.
+ * "Mover a" de cada card hace lo mismo. Llevarla a una etapa de descalificado
+ * pide el motivo antes (como el botón Descalificar y como HubSpot); cancelar
+ * deja la card donde estaba.
  */
 export default function LeadsBoard({
   columns: initial,
@@ -50,6 +53,10 @@ export default function LeadsBoard({
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Card que se está por descalificar: espera el motivo del diálogo. */
+  const [disqualify, setDisqualify] = useState<{ leadId: string; stageId: string } | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => setColumns(initial), [initial]);
 
@@ -57,9 +64,33 @@ export default function LeadsBoard({
   const leadIds = useMemo(() => initial.flatMap((c) => c.leads.map((l) => l.id)), [initial]);
   useCrmLive({ list: 'leads', ids: leadIds }, undefined, { enabled: !dragId });
 
-  async function move(leadId: string, stageId: string) {
+  /** Mover desde la card: a descalificado primero pide el motivo. */
+  function requestMove(leadId: string, stageId: string) {
     const from = columns.find((c) => c.leads.some((l) => l.id === leadId));
-    if (!from || from.id === stageId) return;
+    const to = columns.find((c) => c.id === stageId);
+    if (!from || !to || from.id === stageId) return;
+    if (to.kind === 'disqualified' && from.kind !== 'disqualified') {
+      setReason('');
+      setError(null);
+      setDisqualify({ leadId, stageId });
+      return;
+    }
+    void move(leadId, stageId);
+  }
+
+  async function confirmDisqualify() {
+    if (!disqualify || busy) return;
+    setBusy(true);
+    const ok = await move(disqualify.leadId, disqualify.stageId, reason.trim());
+    setBusy(false);
+    if (ok) setDisqualify(null);
+  }
+
+  /** `reason`: motivo al descalificar. Al salir de descalificado se borra, como al reabrir. */
+  async function move(leadId: string, stageId: string, reason?: string): Promise<boolean> {
+    const from = columns.find((c) => c.leads.some((l) => l.id === leadId));
+    const to = columns.find((c) => c.id === stageId);
+    if (!from || !to || from.id === stageId) return false;
     const lead = from.leads.find((l) => l.id === leadId)!;
     const prev = columns;
     // Optimista: la card pasa arriba de la columna nueva.
@@ -73,17 +104,21 @@ export default function LeadsBoard({
       ),
     );
     setError(null);
+    const body: { stageId: string; disqualifyReason?: string } = { stageId };
+    if (to.kind === 'disqualified' && reason !== undefined) body.disqualifyReason = reason;
+    else if (from.kind === 'disqualified' && to.kind !== 'disqualified') body.disqualifyReason = '';
     const res = await fetch(`/api/crm/leads/${leadId}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ stageId }),
+      body: JSON.stringify(body),
     }).catch(() => null);
     if (!res?.ok) {
       setColumns(prev);
       setError(t('errors.generic'));
-      return;
+      return false;
     }
     router.refresh();
+    return true;
   }
 
   return (
@@ -108,6 +143,8 @@ export default function LeadsBoard({
             className={`kb-col lead-col kind-${col.kind}`}
             aria-label={col.name}
             data-stage={col.id}
+            data-kind={col.kind}
+            data-testid="leads-board-col"
             onDragOver={(e) => {
               if (!dragId) return;
               e.preventDefault();
@@ -119,7 +156,7 @@ export default function LeadsBoard({
               const id = dragId ?? e.dataTransfer.getData('text/plain');
               setDragId(null);
               setOverId(null);
-              if (id) void move(id, col.id);
+              if (id) requestMove(id, col.id);
             }}
           >
             <header className="kb-col-head">
@@ -166,7 +203,7 @@ export default function LeadsBoard({
                           className="filter-select kb-move"
                           aria-label={`${t('leads.moveTo')}: ${l.name}`}
                           value={col.id}
-                          onChange={(e) => void move(l.id, e.target.value)}
+                          onChange={(e) => requestMove(l.id, e.target.value)}
                         >
                           {columns.map((c) => (
                             <option key={c.id} value={c.id}>
@@ -183,6 +220,22 @@ export default function LeadsBoard({
           </div>
         ))}
       </div>
+      <QuickModal
+        open={disqualify !== null}
+        onClose={() => setDisqualify(null)}
+        title={t('leads.disqualify.title')}
+        centered
+        onSubmit={confirmDisqualify}
+        submitLabel={t('leads.disqualify.submit')}
+        cancelLabel={t('common.cancel')}
+        busy={busy}
+        error={disqualify ? error : null}
+      >
+        <label className="qm-field">
+          <span>{t('leads.disqualify.reason')}</span>
+          <input data-autofocus data-testid="leads-board-disqualify-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        </label>
+      </QuickModal>
     </>
   );
 }
