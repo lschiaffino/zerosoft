@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { heldSends, holdSend, releaseHeldSend, subscribeHeld, undoHeldSend, undoSendMs } from '@/lib/undo-send';
+import { heldSends, holdSend, leaveHeldSends, releaseHeldSend, subscribeHeld, undoHeldSend, undoSendMs } from '@/lib/undo-send';
 import { DEFAULT_DISPLAY, cleanDisplay, patchDisplay } from '@/lib/chat-display';
 
 describe('undo send', () => {
@@ -44,5 +44,22 @@ describe('undo send', () => {
     expect(heldSends()).toHaveLength(0);
     expect(seen).toEqual([1, 2, 1, 0]);
     stop();
+  });
+
+  it('leaving the page saves what waits, without sending or dropping it', async () => {
+    const saved: string[] = [];
+    const p = holdSend('e', 'inbox:2', 10_000, Date.now(), () => saved.push('e'));
+    const q = holdSend('f', 'inbox:2', 10_000, Date.now(), () => {
+      throw new Error('boom');
+    });
+    const r = holdSend('g', 'inbox:3', 10_000);
+    leaveHeldSends();
+    expect(saved).toEqual(['e']);
+    expect(heldSends()).toHaveLength(3);
+    // Si la página vuelve, cada uno sigue a su hora.
+    vi.advanceTimersByTime(10_000);
+    await expect(Promise.all([p, q, r])).resolves.toEqual([true, true, true]);
+    leaveHeldSends();
+    expect(saved).toEqual(['e']);
   });
 });
