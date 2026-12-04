@@ -492,6 +492,11 @@
 .wa-q11 { border-left-color: var(--wa-n11) !important; } .wa-q11 strong { color: var(--wa-n11) !important; }
 .gr-inbox .gr-quote:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
 .gr-quote-plain { cursor: default; }
+/* Como WhatsApp Web: el ícono de lo que es el mensaje citado (foto, nota de voz, ubicación, encuesta...) antes de su
+   texto y, en fotos, videos y stickers, la miniatura pegada al borde derecho de la cita (lib/wa-quote.ts). */
+.gr-inbox .wa-quote-kind { display: inline-flex; margin-right: 3px; vertical-align: -3px; color: var(--wa-text-2); }
+.gr-inbox .gr-quote:has(> .wa-quote-thumb) { position: relative; min-height: 56px; padding-right: 64px; overflow: hidden; }
+.gr-inbox .wa-quote-thumb { position: absolute; top: 0; right: 0; bottom: 0; width: 56px; height: 100%; object-fit: cover; border-radius: 0 6px 6px 0; }
 
 /* Menú con la flecha al pasar por la burbuja. */
 .wa-hover { position: absolute; top: 2px; right: 2px; z-index: 2; opacity: 0; transition: opacity 0.1s; }
@@ -1470,6 +1475,7 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 /* La fecha que queda pegada arriba mientras se desplaza pasa por encima de los mensajes: sin fondo, su texto se encimaba con el de las burbujas. */
 .gr-inbox[data-chat-style='zerosoft'] .wa-day.is-stuck > span { background: var(--wa-system-chip); border-radius: var(--radius-1); box-shadow: 0 0 0 1px var(--line); }
 .gr-inbox[data-chat-style='zerosoft'] .gr-quote { border-radius: var(--radius-1); border-left-width: 2px; }
+.gr-inbox[data-chat-style='zerosoft'] .wa-quote-thumb { border-radius: 0 var(--radius-1) var(--radius-1) 0; }
 .gr-inbox[data-chat-style='zerosoft'] .gr-reactions { border-color: var(--line); border-radius: var(--radius-1); }
 .gr-inbox[data-chat-style='zerosoft'] .wa-mention-badge,
 .gr-inbox[data-chat-style='zerosoft'] .gr-unread,

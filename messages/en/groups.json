@@ -1130,6 +1130,7 @@
     "gif": "GIF",
     "location": "Location",
     "contact": "Contact",
+    "poll": "Poll",
     "viewOnce": "View once message"
   },
   "langs": {
