@@ -6,16 +6,19 @@ import { waLinkIp } from './helpers/wa-link';
  * Inbox › Ajustes › Avisos: con los avisos prendidos, un mensaje nuevo de WhatsApp (el falso) deja el aviso push de
  * ese chat para los navegadores de la persona; apagados, no. El navegador de prueba no tiene servicio de push: la
  * suscripción se manda por la API con un endpoint de prueba (GROUPS_PUSH_FAKE=1), y el interruptor se mira y se apaga
- * desde la pantalla, a 1280 y a 390. Cada test con su propia persona.
+ * desde la pantalla, en claro y en oscuro, a 1280 y a 390. Cada test con su propia persona.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
-async function person(browser: Browser, width: number): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
+async function person(browser: Browser, width: number, theme: 'light' | 'dark'): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
   const baseURL = test.info().project.use.baseURL as string;
   const ctx = await browser.newContext({ baseURL, viewport: { width, height: width < 500 ? 844 : 900 } });
   const email = `ipush-${uid()}@${uid()}.ipush-e2e.test`;
-  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL }]);
+  await ctx.addCookies([
+    { name: 'zs_e2e_as', value: email, url: baseURL },
+    { name: 'zs_theme', value: theme, url: baseURL },
+  ]);
   const onb = await ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Push', locale: 'en' } });
   expect(onb.ok(), await onb.text()).toBe(true);
   await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
@@ -52,11 +55,11 @@ async function inboxPushes(email: string): Promise<number> {
   }
 }
 
-for (const width of [1280, 390]) {
-  test(`Inbox: avisos push de los mensajes nuevos (${width})`, async ({ browser }) => {
+for (const theme of ['light', 'dark'] as const) for (const width of [1280, 390]) {
+  test(`Inbox: avisos push de los mensajes nuevos (${theme}, ${width})`, async ({ browser }) => {
     test.setTimeout(180_000);
     test.slow(process.env.E2E_DEV === '1');
-    const { ctx, page, email } = await person(browser, width);
+    const { ctx, page, email } = await person(browser, width, theme);
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
     try {
@@ -64,9 +67,12 @@ for (const width of [1280, 390]) {
 
       // Apagados (lo de siempre): un mensaje no deja aviso.
       await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const toggle = page.getByTestId('inbox-push-toggle');
       await expect(toggle).toBeVisible();
       await expect(toggle).not.toBeChecked();
+      const box = await toggle.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= width, `toggle ${JSON.stringify(box)}`).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await incoming(ctx, hook);
       expect(await inboxPushes(email)).toBe(0);
