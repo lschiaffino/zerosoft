@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import type { FunnelPathMode, FunnelQuery, FunnelResult, InsightQuery, InsightResult, PathsResult, RetentionResult, SqlResult, TrendDisplay, TrendsResult } from '@/lib/analytics/types';
+import { TREND_DRILL_BLOCKED, type FunnelPathMode, type FunnelQuery, type FunnelResult, type InsightQuery, type InsightResult, type PathsResult, type RetentionResult, type SqlResult, type TrendDisplay, type TrendsResult } from '@/lib/analytics/types';
 import { retentionMean, retentionRate } from '@/lib/analytics/retention-view';
 import { formatTrendValue } from '@/lib/analytics/trend-core';
 import Chart from './Chart';
@@ -97,10 +97,36 @@ function ProportionBar({ items, format, summary }: { items: Array<{ label: strin
   );
 }
 
-function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResult; display: TrendDisplay; annotations?: Array<{ date: string; content: string }>; onLoadMore?: () => void; limit?: number }) {
+/** Un punto de una tendencia para pedir quiénes están detrás: bucket null es todo el rango. */
+export interface TrendDrillCell {
+  series: number;
+  bucket: string | null;
+  value: string | null;
+}
+
+function Trends({
+  r,
+  display,
+  annotations,
+  onLoadMore,
+  limit,
+  onDrill,
+  canDrill,
+}: {
+  r: TrendsResult;
+  display: TrendDisplay;
+  annotations?: Array<{ date: string; content: string }>;
+  onLoadMore?: () => void;
+  limit?: number;
+  onDrill?: (cell: TrendDrillCell) => Promise<void>;
+  canDrill?: (s: TrendsResult['series'][number]) => boolean;
+}) {
   const t = useTranslations('analytics.result');
   const locale = useLocale();
   const [hidden, setHidden] = useState<Set<number>>(new Set());
+  // Cubeta elegida en el gráfico, cuando hay varias series para elegir.
+  const [picked, setPicked] = useState<number | null>(null);
+  const [drilling, setDrilling] = useState(false);
   const labels = r.buckets.map((b) => bucketLabel(b, locale));
   const names = r.series.map((s) => seriesName(s, t('other'), t('none')));
   const total = r.series.reduce((a, s) => a + s.total, 0);
@@ -121,6 +147,23 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
       return next;
     });
   const many = r.series.length > 1;
+  const drillable = (i: number) => Boolean(onDrill && canDrill?.(r.series[i]));
+  const drill = (i: number, bucket: number | null) => {
+    if (!onDrill || drilling) return;
+    const s = r.series[i];
+    setDrilling(true);
+    void onDrill({ series: s.index ?? 0, bucket: bucket === null ? null : r.buckets[bucket], value: s.breakdownValue }).finally(() => setDrilling(false));
+  };
+  // Acumulado: el punto suma todo lo anterior, no es la gente de esa cubeta.
+  const pickable = Boolean(onDrill) && display !== 'cumulative' && visible.some(({ i }) => drillable(i));
+  const choices = picked === null ? [] : visible.filter(({ s, i }) => drillable(i) && (s.data[picked] ?? 0) > 0);
+  const pick = (index: number) => {
+    const options = visible.filter(({ s, i }) => drillable(i) && (s.data[index] ?? 0) > 0);
+    if (options.length === 1) {
+      setPicked(null);
+      drill(options[0].i, index);
+    } else setPicked(index);
+  };
   return (
     <div className="an-result">
       {r.weekendsHidden && <p className="an-note">{t('weekendsHidden')}</p>}
@@ -174,7 +217,54 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
             hideLegend: o?.hideLegend,
             lastIncomplete: r.lastIncomplete && display !== 'cumulative',
           }}
+          onPick={pickable ? pick : undefined}
+          pickHint={t('drillHint')}
         />
+      )}
+      {picked !== null && picked < r.buckets.length && (
+        <div
+          className="an-drill"
+          role="group"
+          aria-label={t('drillTitle', { date: labels[picked] })}
+          data-testid="an-trend-drill"
+          aria-busy={drilling}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setPicked(null);
+            }
+          }}
+        >
+          <p className="an-drill-title">{t('drillTitle', { date: labels[picked] })}</p>
+          {choices.length ? (
+            <div className="an-row an-wrap">
+              {choices.map(({ s, i }, k) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="btn btn-sm"
+                  data-testid="an-trend-drill-series"
+                  disabled={drilling}
+                  autoFocus={k === 0}
+                  aria-label={t('drillSeries', { name: names[i], date: labels[picked] })}
+                  onClick={() => drill(i, picked)}
+                >
+                  <span className={`an-s${i % 6}`}>
+                    <i className="an-swatch" aria-hidden="true" />
+                  </span>
+                  <span className="an-drill-label">
+                    {names[i]}: {formatted ? format(s.data[picked]) : fmtNumber(s.data[picked], locale)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="an-note">{t('drillNothing')}</p>
+          )}
+          <button type="button" className="btn btn-ghost btn-sm an-self-start" onClick={() => setPicked(null)}>
+            {t('drillClose')}
+          </button>
+        </div>
       )}
       {onLoadMore && limit !== undefined && r.series.filter((x) => x.breakdownValue !== null && x.breakdownValue !== '$other').length >= limit && (
         <button type="button" className="btn btn-sm an-self-start" onClick={onLoadMore}>
@@ -228,7 +318,25 @@ function Trends({ r, display, annotations, onLoadMore, limit }: { r: TrendsResul
                     </>
                   )}
                 </td>
-                <td className="num">{formatted ? format(s.total) : fmtNumber(s.total, locale)}</td>
+                <td className="num">
+                  {drillable(i) && s.total > 0 ? (
+                    <button
+                      type="button"
+                      className="an-drill-total"
+                      data-testid="an-trend-total-drill"
+                      disabled={drilling}
+                      // El número sigue siendo el nombre de la celda; la acción va como descripción.
+                      title={t('drillTotal', { name: names[i] })}
+                      onClick={() => drill(i, null)}
+                    >
+                      {formatted ? format(s.total) : fmtNumber(s.total, locale)}
+                    </button>
+                  ) : formatted ? (
+                    format(s.total)
+                  ) : (
+                    fmtNumber(s.total, locale)
+                  )}
+                </td>
                 {r.series.some((x) => x.compare) && <td className="num">{formatted ? format(s.compareTotal ?? 0) : fmtNumber(s.compareTotal ?? 0, locale)}</td>}
                 {many && (
                   <td className="an-td-action">
@@ -788,6 +896,7 @@ export default function InsightResultView({
   query,
   onRetentionCell,
   onLoadMore,
+  onTrendDrill,
 }: {
   result: InsightResult;
   display?: TrendDisplay;
@@ -799,11 +908,19 @@ export default function InsightResultView({
   onRetentionCell?: (cell: { cohort: number; k: number; value?: string | null }) => void;
   /** Traer más valores de una apertura. */
   onLoadMore?: () => void;
+  /** Abrir quiénes están detrás de un punto o del total de una serie de tendencias. */
+  onTrendDrill?: (cell: TrendDrillCell) => Promise<void>;
 }) {
   switch (result.kind) {
     case 'trends':
       return (
         <Trends
+          onDrill={query?.kind === 'trends' ? onTrendDrill : undefined}
+          canDrill={
+            query?.kind === 'trends'
+              ? (s) => s.index !== undefined && s.breakdownValue !== '$other' && Boolean(query.series[s.index]) && !TREND_DRILL_BLOCKED.includes(query.series[s.index].math)
+              : undefined
+          }
           r={result}
           display={display}
           annotations={annotations}

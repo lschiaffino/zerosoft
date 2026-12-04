@@ -65,9 +65,11 @@ export async function listPersons(projectId: string, opts: PersonsQuery = {}, no
     parts.push(`p.id IN (${ids.map(() => '?').join(',')})`);
     args.push(...ids);
   }
+  // Una lista de ids llega ya ordenada (por ejemplo, los de más eventos de un punto primero): se respeta ese orden.
+  const order = opts.ids?.length ? { sql: "instr(?, ',' || p.id || ','), ", args: [`,${opts.ids.slice(0, 200).join(',')},`] } : { sql: '', args: [] };
   const rows = (await getDb()
-    .prepare(`SELECT p.*, ${IDS} FROM analytics_persons p WHERE ${parts.join(' AND ')} ORDER BY p.last_seen DESC, p.id LIMIT ? OFFSET ?`)
-    .all(...args, limit + 1, Math.max(0, opts.offset ?? 0))) as Row[];
+    .prepare(`SELECT p.*, ${IDS} FROM analytics_persons p WHERE ${parts.join(' AND ')} ORDER BY ${order.sql}p.last_seen DESC, p.id LIMIT ? OFFSET ?`)
+    .all(...args, ...order.args, limit + 1, Math.max(0, opts.offset ?? 0))) as Row[];
   return { persons: rows.slice(0, limit).map(toPerson), hasMore: rows.length > limit };
 }
 

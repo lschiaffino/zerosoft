@@ -201,7 +201,13 @@
     "retentionValue": "Coortes de {value}. Escolha de novo para ver todos.",
     "smoothedNote": "O gráfico mostra uma média de {n} dias. Os totais são as contagens reais do período.",
     "peopleCap": "A lista abre as primeiras 100 pessoas.",
-    "loadMoreValues": "Carregar mais valores"
+    "loadMoreValues": "Carregar mais valores",
+    "drillHint": "Clique para ver as pessoas",
+    "drillTitle": "Pessoas em {date}",
+    "drillSeries": "Ver as pessoas por trás de {name} em {date}",
+    "drillTotal": "Ver as pessoas por trás de {name}",
+    "drillNothing": "Nenhuma série tem eventos nesta data.",
+    "drillClose": "Fechar"
   },
   "filters": {
     "filterN": "Filtro {n}",
@@ -343,7 +349,9 @@
       "math_property_required": "Escolha a propriedade numérica para calcular.",
       "group_type_required": "Escreva o tipo de grupo para contar.",
       "shared_admin_only": "Isto aparece em um link público ou em um email, então só um admin pode mudar.",
-      "admin_only": "Só um admin pode mudar feature flags."
+      "admin_only": "Só um admin pode mudar feature flags.",
+      "drill_unsupported": "Esta série não pode listar suas pessoas: ela conta grupos ou pessoas ativas em uma janela mais longa.",
+      "invalid_drill": "Essa série não está mais no insight. Rode de novo."
     },
     "noCohorts": "Ainda não há coortes",
     "excludeInternal": "Tirar pessoas internas e de teste",
@@ -528,7 +536,8 @@
     "pathGroupsHelp": "As páginas que batem com um padrão contam como uma só etapa (/blog/* para todos os posts do blog).",
     "pathAdd": "Adicionar",
     "pathRemove": "Remover {value}",
-    "pathListFull": "Até 20."
+    "pathListFull": "Até 20.",
+    "drillEmpty": "Não há pessoas por trás deste ponto. Os eventos podem ter sido apagados."
   },
   "sql": {
     "title": "SQL",
@@ -674,7 +683,9 @@
     "cohortName": "Nome da coorte",
     "saveCohortError": "Não foi possível salvar a coorte.",
     "fromRetention": "{count, plural, one {# pessoa nesta célula de retenção} other {# pessoas nesta célula de retenção}}.",
-    "fromReached": "{count, plural, one {# pessoa que chegou a esta etapa} other {# pessoas que chegaram a esta etapa}}."
+    "fromReached": "{count, plural, one {# pessoa que chegou a esta etapa} other {# pessoas que chegaram a esta etapa}}.",
+    "fromTrends": "{count, plural, one {# pessoa por trás deste ponto} other {# pessoas por trás deste ponto}}, primeiro as que têm mais eventos.",
+    "exportCsv": "Exportar CSV"
   },
   "cohorts": {
     "title": "Coortes",

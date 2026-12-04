@@ -921,7 +921,10 @@ const WaConversation = forwardRef<
     const body = m.body ?? '';
     const poll = meta.poll;
     const caption = !!body && !poll && !(kind === 'document' && body === m.mediaName);
-    const spacer = Math.ceil(time.length * 6.6 + (m.fromMe ? 26 : 8) + (m.edited ? 52 : 0) + (m.starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + (m.meta?.reported ? 16 : 0));
+    const canRetry = isTempId(m.id) && m.status === 'failed' && (m.hasMedia || !!queuedText(m.id));
+    // Lugar para la hora flotante, con lo que va en su línea (también el botón de reintentar: sin él, el texto de un
+    // mensaje que no salió se pisaba con la hora).
+    const spacer = Math.ceil(time.length * 6.6 + (m.fromMe ? 26 : 8) + (m.edited ? 52 : 0) + (m.starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + (m.meta?.reported ? 16 : 0) + (canRetry ? 22 : 0));
     const gestures = swipeAndHold({
       onSwipe: selecting || readOnly || m.revoked || isTempId(m.id) ? undefined : () => startReply(m),
       onHold: (el) => (selecting ? toggleSelected(m.id) : setHeld({ id: m.id, el })),
@@ -1139,7 +1142,7 @@ const WaConversation = forwardRef<
               {time}
             </time>
             {m.fromMe && !m.revoked && m.status && <Ticks status={m.status} label={t(m.status === 'read' && thread.readHidden ? 'message.status.readHidden' : `message.status.${['pending', 'queued', 'sent', 'delivered', 'read', 'failed'].includes(m.status) ? m.status : 'sent'}`)} />}
-            {isTempId(m.id) && m.status === 'failed' && (m.hasMedia || queuedText(m.id)) && (
+            {canRetry && (
               <button type="button" className="wa-retry" onClick={() => (m.hasMedia ? retryInboxMedia(m.id) : retryInboxText(m.id))} aria-label={w('retry')} title={w('retry')}>
                 <Retry size={14} />
               </button>
