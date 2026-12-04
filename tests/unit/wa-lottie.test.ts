@@ -7,6 +7,7 @@ import { gzipSync } from 'zlib';
 import { describe, expect, it } from 'vitest';
 import { LOTTIE_MAX_FILE, lottieContainer, lottieFromBytes, pickAnimationEntry, sanitizeLottie, stickerView, zipEntries } from '@/lib/wa-lottie';
 import { FAKE_LOTTIE_JSON, fakeLottieWas, zipFiles } from '@/lib/wa-lottie-fixtures';
+import { isAllowedUpload } from '@/lib/uploads';
 
 const u8 = (b: Buffer) => new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
 
@@ -23,6 +24,12 @@ describe('stickerView: cómo se dibuja un sticker', () => {
   it('WebP (quieto o animado): la imagen', () => {
     expect(stickerView({ url: '/x', mime: 'image/webp' })).toBe('image');
     expect(stickerView({ url: '/x' })).toBe('image');
+  });
+});
+
+describe('guardado', () => {
+  it('Lines guarda el sticker Lottie que baja sin nombre (application/was, un ZIP)', () => {
+    expect(isAllowedUpload('whatsapp-3EB0ABC', 'application/was')).toBe(true);
   });
 });
 

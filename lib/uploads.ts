@@ -70,6 +70,8 @@ const EXT_FOR_MIME: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  // Sticker Lottie de WhatsApp: un ZIP con la animación en JSON (lib/wa-lottie.ts).
+  'application/was': 'zip',
 };
 
 export class UploadError extends Error {
