@@ -325,7 +325,8 @@ function Trends({
                       className="an-drill-total"
                       data-testid="an-trend-total-drill"
                       disabled={drilling}
-                      aria-label={t('drillTotal', { name: names[i] })}
+                      // El número sigue siendo el nombre de la celda; la acción va como descripción.
+                      title={t('drillTotal', { name: names[i] })}
                       onClick={() => drill(i, null)}
                     >
                       {formatted ? format(s.total) : fmtNumber(s.total, locale)}
