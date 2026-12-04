@@ -94,7 +94,7 @@ export interface FakeSent {
   kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
-  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean };
+  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
   /** Teléfonos mencionados (textos en grupos), como los pidió la app. */
   mentions?: string[];
   /** Voto en una encuesta: el id de la encuesta y las opciones, como los recibiría WAHA (sendPollVote). */
@@ -658,7 +658,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return r;
     },
     sendMedia: async (chatId, media) => {
-      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), ...(media.gifPlayback ? { gifPlayback: true } : {}) });
+      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), filename: media.filename, ...(media.gifPlayback ? { gifPlayback: true } : {}) });
       if (media.forward) s.sent[s.sent.length - 1].forward = evolutionForward(media.forward).forward;
       if (media.caption && media.mentionAll && chatId.endsWith('@g.us') && media.kind !== 'sticker' && media.kind !== 'voice' && media.kind !== 'audio') {
         const wire = fakeMentionAll(chatId, media.caption, media.mentions ?? []);

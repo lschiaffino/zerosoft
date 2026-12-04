@@ -11,7 +11,17 @@ import { getDb } from '@/lib/db';
 import { asMember, asOwner, workspaceWithMember, type AccessWorkspace } from './access-helpers';
 
 const session = vi.hoisted(() => ({ user: null as SessionUser | null }));
-vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCurrentUser: async () => session.user }));
+// Sin el módulo original (la ruta de la media lo importa en ciclo con file-attachments): solo lo que usan estos caminos.
+vi.mock('@/lib/session', () => ({
+  DEMO_MODE: false,
+  DEMO_EMAIL: 'demo@zerosoft.ai',
+  getCurrentUser: async () => session.user,
+  realUserId: (u: { id: string; actingUser?: { id: string } }) => u.actingUser?.id ?? u.id,
+  isWorkspaceAdmin: (u: { role: string }) => u.role === 'owner' || u.role === 'admin',
+  userCanUseApp: () => true,
+  hasAllApps: () => true,
+  workspaceTeamId: async () => null,
+}));
 
 const { anyTypeMime, chatAttachmentMime, isAllowedUpload, saveUpload } = await import('@/lib/uploads');
 const { fileRowForUrl } = await import('@/lib/files/store');
@@ -191,18 +201,22 @@ describe('Lines: subir un .gs y mandarlo', () => {
     const n = await groups.createNumber(ws, ws, { provider: 'fake', visibility: 'all' });
     numberId = n.id;
     await groups.connectNumber(ws, n.id);
+    // El número falso ya "escaneado" (si no, tarda en conectar).
+    const fake = (globalThis as unknown as { __groupsFake: Map<string, { connectedAt: number | null }> }).__groupsFake.get(n.id);
+    if (fake) fake.connectedAt = Date.now() - 5000;
     await getDb().prepare("UPDATE groups_numbers SET status = 'connected' WHERE id = ?").run(n.id);
     const number = (await groups.getNumberRowById(n.id))!;
     const chat = '15550009001@s.whatsapp.net';
     const base = { type: 'message' as const, chatId: chat, isGroup: false, fromMe: false, senderPhone: '15550009001', senderName: 'Cliente Prueba', timestamp: new Date().toISOString() };
+    const gs = `gs-${Math.random().toString(36).slice(2)}`;
     await groups.ingestEvents(number, [
       { ...base, providerMessageId: `t-${Math.random().toString(36).slice(2)}`, body: 'hola' },
       // Un documento de un tipo desconocido que llega (Evolution: se baja del gateway).
       {
         ...base,
-        providerMessageId: `gs-${Math.random().toString(36).slice(2)}`,
+        providerMessageId: gs,
         body: '',
-        media: { url: '', type: 'application/javascript', name: 'script.gs', fetchRef: { providerMessageId: 'gs-in', chatId: chat, fromMe: false }, info: { kind: 'document' } },
+        media: { url: `evo:${gs}`, type: 'application/javascript', name: 'script.gs', fetchRef: { providerMessageId: gs, chatId: chat, fromMe: false }, info: { kind: 'document' } },
       },
     ]);
     const [c] = (await groups.listChats(ws, ws, {})).rows;
@@ -259,7 +273,7 @@ describe('Lines: subir un .gs y mandarlo', () => {
     messageId = msg.id;
     const out = fakeSent(numberId).slice(before);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ kind: 'media', text: 'something.gs', media: { kind: 'document', mimetype: 'application/octet-stream' } });
+    expect(out[0]).toMatchObject({ kind: 'media', media: { kind: 'document', mimetype: 'application/octet-stream', filename: 'something.gs' } });
     expect(msg.status).toBe('sent');
 
     const get = (user: SessionUser | null) => {
@@ -358,7 +372,7 @@ describe('Inbox: subir y mandar un .gs; lo que llega se baja', () => {
     await sendWhatsappMedia(w.owner.id, threadId, { data: SCRIPT, mimetype: 'text/javascript', filename: 'something.gs', size: SCRIPT.length });
     const out = sent().slice(before);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ kind: 'media', text: 'something.gs', media: { kind: 'document', mimetype: 'application/octet-stream' } });
+    expect(out[0]).toMatchObject({ kind: 'media', media: { kind: 'document', mimetype: 'application/octet-stream', filename: 'something.gs' } });
   });
 
   it('el documento que llega: solo la dueña lo baja, como descarga', async () => {
