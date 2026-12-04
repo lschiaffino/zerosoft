@@ -120,9 +120,14 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
   await panel.getByTestId('track-issue-requester-reply').click();
   await panel.getByTestId('track-issue-requester-body').fill('Thanks, we found the cause and are fixing it.');
   await looks(page, panel, '1280-form', []);
-  const sent = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/track/email-replies' && r.request().method() === 'POST');
-  await panel.getByTestId('track-issue-requester-send').click();
-  expect((await sent).status()).toBe(201);
+  // next dev se reinicia solo cuando se queda sin memoria: un envío que no llegó al servidor (conexión rechazada)
+  // deja el formulario abierto y se vuelve a mandar; uno que llegó lo cierra.
+  await expect(async () => {
+    if ((await panel.getByTestId('track-issue-requester-form').count()) === 0) return;
+    const sent = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/track/email-replies' && r.request().method() === 'POST', { timeout: 60_000 });
+    await panel.getByTestId('track-issue-requester-send').click();
+    expect((await sent).status()).toBe(201);
+  }).toPass({ timeout: 300_000 });
   await expect(panel.getByTestId('track-issue-requester-form')).toHaveCount(0);
   await expect(page.getByText('Thanks, we found the cause and are fixing it.')).toBeVisible();
   // Lo que salió: al remitente, en el hilo, solo lo escrito.
@@ -143,7 +148,9 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
     track: 'skipped',
     reason: 'not_requester',
   });
-  await page.reload({ waitUntil: 'networkidle' });
+  await expect(async () => {
+    await page.reload({ waitUntil: 'networkidle' });
+  }).toPass({ timeout: 120_000 });
   await expect(page.getByText('Great, it also fails on Firefox.')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Not the requester.')).toHaveCount(0);
   await looks(page, panel, '1280', []);
@@ -152,7 +159,9 @@ test('responder por email al remitente y recibir su respuesta como comentario (1
   const phone = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
   try {
     const p = await phone.newPage();
-    await p.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
+    await expect(async () => {
+      await p.goto(`/en/app/track/issues/${issueId}`, { waitUntil: 'networkidle' });
+    }).toPass({ timeout: 120_000 });
     const phonePanel = p.getByTestId('track-issue-requester');
     await expect(phonePanel).toBeVisible({ timeout: 90_000 });
     await phonePanel.getByTestId('track-issue-requester-reply').click();
