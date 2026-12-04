@@ -18,15 +18,31 @@ describe('pickBarPosition (botón de dictar)', () => {
     const foot = box(field.bottom + 20, 0, 390, 60);
     // Arriba del campo hay otro campo (DOM: no libre); abajo solo el relleno del cuerpo y el pie.
     const free = (c: { top: number }) => c.top > field.bottom;
-    const pos = pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal, blocked: [foot], free })!;
-    expect(pos).not.toBeNull();
-    // Sin tocar el pie, ni con el margen.
+    // Antes iba abajo a la derecha, sobre el borde del pie. Sin otro lugar, no se muestra (el atajo sigue).
+    expect(pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal, blocked: [foot], free })).toBeNull();
+    // Sin el pie bloqueado habría caído encima del borde: es el caso que se arregla.
+    const old = pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal, blocked: [], free })!;
+    expect(old.top + BAR).toBeGreaterThan(foot.top);
+  });
+
+  it('nunca va dentro de un campo de formulario o de diálogo (no tapa el campo enfocado)', () => {
+    // Contacto nuevo a 1280 (ventana rápida): el título no tiene lugar libre afuera.
+    const modal = box(120, 340, 600, 300);
+    const field = box(180, 360, 560, 36);
+    const foot = box(370, 340, 600, 50);
+    for (const vw of [1280, 390]) {
+      const pos = pickBarPosition({ field, vw, vh: 844, inset: false, modal, blocked: [foot], free: () => false });
+      expect(pos).toBeNull();
+    }
+  });
+
+  it('con lugar afuera nunca toca el pie, con el margen', () => {
+    const modal = box(100, 0, 390, 400);
+    const field = box(300, 20, 350, 40);
+    const foot = box(field.bottom + 40, 0, 390, 60);
+    const pos = pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal, blocked: [foot], free: (c) => c.top > field.bottom })!;
+    expect(pos.inset).toBe(false);
     expect(pos.top + BAR + MARGIN).toBeLessThanOrEqual(foot.top);
-    // Queda dentro del campo, a la derecha.
-    expect(pos.inset).toBe(true);
-    expect(pos.top).toBeGreaterThanOrEqual(field.top);
-    expect(pos.top + BAR).toBeLessThanOrEqual(field.bottom);
-    expect(pos.left + BAR).toBeLessThanOrEqual(field.right);
   });
 
   it('en un diálogo con lugar libre abajo (lejos del pie) sigue afuera', () => {
@@ -41,12 +57,6 @@ describe('pickBarPosition (botón de dictar)', () => {
   it('fuera de un diálogo, si nada entra, no se muestra', () => {
     const field = box(200, 20, 350, 40);
     expect(pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal: null, blocked: [], free: () => false })).toBeNull();
-  });
-
-  it('un campo chico en un diálogo no recibe el botón adentro', () => {
-    const modal = box(100, 0, 390, 400);
-    const field = box(300, 20, 60, 20);
-    expect(pickBarPosition({ field, vw: 390, vh: 844, inset: false, modal, blocked: [], free: () => false })).toBeNull();
   });
 
   it('el campo del chat (inset) siempre va adentro, abajo a la derecha', () => {

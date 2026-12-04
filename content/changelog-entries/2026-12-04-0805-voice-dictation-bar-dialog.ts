@@ -11,9 +11,9 @@ export default {
   items: [
     {
       product: 'voice',
-      en: 'In a dialog on a narrow screen, the dictation button sat on the line between the last field and the row of buttons. It now stays clear of the dialog’s header and footer, and when there is no room around the field it goes inside the field, at its right edge.',
-      es: 'En un diálogo en una pantalla angosta, el botón de dictar quedaba sobre la línea entre el último campo y la fila de botones. Ahora no toca la cabecera ni el pie del diálogo, y si no hay lugar alrededor del campo va dentro del campo, a la derecha.',
-      pt: 'Num diálogo numa tela estreita, o botão de ditar ficava sobre a linha entre o último campo e a fila de botões. Agora não toca o cabeçalho nem o rodapé do diálogo, e se não há espaço em volta do campo ele vai dentro do campo, à direita.',
+      en: 'In a dialog on a narrow screen, the dictation button sat on the line between the last field and the row of buttons. It now stays clear of the dialog’s header and footer. When there is no free spot around the field, it stays hidden and the dictation shortcut still works.',
+      es: 'En un diálogo en una pantalla angosta, el botón de dictar quedaba sobre la línea entre el último campo y la fila de botones. Ahora no toca la cabecera ni el pie del diálogo. Si no hay lugar libre alrededor del campo, no se muestra y el atajo de dictado sigue andando.',
+      pt: 'Num diálogo numa tela estreita, o botão de ditar ficava sobre a linha entre o último campo e a fila de botões. Agora não toca o cabeçalho nem o rodapé do diálogo. Se não há espaço livre em volta do campo, ele não aparece e o atalho de ditado continua funcionando.',
     },
   ],
 } satisfies ChangelogEntry;

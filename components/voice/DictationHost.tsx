@@ -139,13 +139,7 @@ function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonE
         }
         return true;
       };
-      const next = pickBarPosition({ field: r, vw: window.innerWidth, vh: window.innerHeight, inset, modal, blocked, free });
-      // Adentro por falta de lugar afuera (diálogo): el campo deja libre su esquina, como el del chat.
-      if (!inset) {
-        if (next?.inset) field.setAttribute('data-vc-bar', 'on');
-        else field.removeAttribute('data-vc-bar');
-      }
-      setPos(next);
+      setPos(pickBarPosition({ field: r, vw: window.innerWidth, vh: window.innerHeight, inset, modal, blocked, free }));
     };
     place();
     const ro = new ResizeObserver(place);
@@ -156,7 +150,7 @@ function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonE
       ro.disconnect();
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
-      field.removeAttribute('data-vc-bar');
+      if (inset) field.removeAttribute('data-vc-bar');
     };
   }, [field, barRef]);
   return pos;

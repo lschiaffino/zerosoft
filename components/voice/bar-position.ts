@@ -18,7 +18,7 @@ export interface Box {
 export interface BarPos {
   top: number;
   left: number;
-  /** Dentro del campo: el campo deja libre su esquina derecha (data-vc-bar, styles/voice-host.css). */
+  /** Dentro del campo del chat: el campo deja libre su esquina derecha (data-vc-bar, styles/voice-host.css). */
   inset: boolean;
 }
 
@@ -57,7 +57,9 @@ export function fitsFrame(
 
 /**
  * Elige el lugar. `free` es la prueba que mira el DOM (otro control o texto debajo); `fitsFrame` va antes.
- * En un diálogo, si ninguna esquina de afuera sirve, el botón va dentro del campo (antes caía sobre el pie).
+ * Si ninguna esquina de afuera sirve, no se muestra (el atajo sigue andando). Dentro del campo va solo el del
+ * chat (inset): en un formulario o un diálogo el botón no tapa ningún control, tampoco el campo enfocado
+ * (tests/e2e/voice.spec.ts, "el botón de dictar no tapa otros controles").
  */
 export function pickBarPosition(opts: {
   field: Box;
@@ -77,10 +79,5 @@ export function pickBarPosition(opts: {
     return onScreen(c) ? { ...c, inset: true } : null;
   }
   const out = outsideCandidates(field).find((c) => fitsFrame(c, { vw, vh, modal, blocked }) && opts.free(c));
-  if (out) return { ...out, inset: false };
-  if (!modal) return null;
-  // Un campo de menos de un renglón (un checkbox, un campo de 20px) no tiene lugar adentro.
-  if (field.bottom - field.top < BAR + 4 || field.right - field.left < BAR * 4) return null;
-  const c = insetPosition(field);
-  return fitsFrame(c, { vw, vh, modal, blocked }) ? { ...c, inset: true } : null;
+  return out ? { ...out, inset: false } : null;
 }

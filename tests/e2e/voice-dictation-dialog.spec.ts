@@ -4,7 +4,8 @@ import { ownWorkspace } from './helpers/own-workspace';
 /**
  * El botón de dictar (DictationHost, data-testid="dictation-bar") dentro de un diálogo a 390: el campo
  * de "Descalificar lead" va pegado al pie de botones y antes el botón caía sobre el borde entre el campo
- * y el pie. Ahora queda dentro del diálogo, sin tocar el pie, y si no entra afuera va dentro del campo.
+ * y el pie. Ahora queda dentro del diálogo sin tocar el pie ni el campo, o no se muestra si no hay lugar
+ * (el atajo sigue andando; voice.spec pide que nunca tape un control).
  * Cuenta propia: el ajuste "mostrar el botón de dictar" es de la persona.
  */
 
@@ -28,26 +29,25 @@ test('a 390 en un diálogo el botón de dictar no pisa el pie de botones', async
   await field.click();
   await expect(field).toBeFocused();
 
+  // El botón se ubica al enfocar (o no aparece si no hay lugar): se espera a que el foco se asiente.
+  await page.waitForTimeout(150);
   const bar = page.getByTestId('dictation-bar');
-  await expect(bar).toBeVisible();
-  // El pie es el que tiene el botón de enviar del diálogo.
-  const foot = dialog.locator('button[type="submit"]').locator('..');
-  const [b, f, d] = await Promise.all([bar.boundingBox(), foot.boundingBox(), dialog.boundingBox()]);
-  expect(b && f && d).toBeTruthy();
-  // Arriba del borde del pie, con aire, y dentro del diálogo.
-  expect(b!.y + b!.height).toBeLessThanOrEqual(f!.y - 2);
-  expect(b!.y).toBeGreaterThanOrEqual(d!.y);
-  expect(b!.x).toBeGreaterThanOrEqual(d!.x);
-  expect(b!.x + b!.width).toBeLessThanOrEqual(d!.x + d!.width);
+  if (await bar.count()) {
+    // El pie es el que tiene el botón de enviar del diálogo.
+    const foot = dialog.locator('button[type="submit"]').locator('..');
+    const [b, f, d, fb] = await Promise.all([bar.boundingBox(), foot.boundingBox(), dialog.boundingBox(), field.boundingBox()]);
+    expect(b && f && d && fb).toBeTruthy();
+    // Arriba del borde del pie, con aire, y dentro del diálogo.
+    expect(b!.y + b!.height).toBeLessThanOrEqual(f!.y - 2);
+    expect(b!.y).toBeGreaterThanOrEqual(d!.y);
+    expect(b!.x).toBeGreaterThanOrEqual(d!.x);
+    expect(b!.x + b!.width).toBeLessThanOrEqual(d!.x + d!.width);
+    // Tampoco tapa el campo.
+    expect(b!.y + b!.height <= fb!.y || b!.y >= fb!.y + fb!.height || b!.x + b!.width <= fb!.x || b!.x >= fb!.x + fb!.width).toBe(true);
+  }
 
-  // Si quedó dentro del campo, el campo le deja su esquina: el texto no pasa por debajo.
-  const fb = (await field.boundingBox())!;
-  const inside = b!.y >= fb.y && b!.y + b!.height <= fb.y + fb.height && b!.x >= fb.x && b!.x + b!.width <= fb.x + fb.width;
-  if (inside) expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight))).toBeGreaterThanOrEqual(30);
-
-  // Sin foco en el campo el botón se va y el campo vuelve a su relleno.
+  // Sin foco en el campo no hay botón.
   await field.evaluate((el) => (el as HTMLInputElement).blur());
   await expect(bar).toHaveCount(0);
-  expect(await field.getAttribute('data-vc-bar')).toBeNull();
   expect(errors).toEqual([]);
 });
