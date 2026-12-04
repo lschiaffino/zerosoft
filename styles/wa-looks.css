@@ -192,6 +192,21 @@ html[data-look='retro'] .gr-inbox .gr-emoji-picker button:is(:hover, :focus-visi
 html[data-look='retro'] .gr-inbox .wa-emoji { background: var(--rt-face); border-radius: 0; box-shadow: var(--pop-shadow); }
 html[data-look='retro'] .gr-inbox .wa-emoji-grid button { border-radius: 0; }
 html[data-look='retro'] .gr-inbox .wa-emoji-grid button:is(:hover, :focus-visible) { color: var(--rt-select-fg); background: var(--rt-select); }
+/* Sus pestañas (Emoji, GIFs, Stickers) y el buscador quedaban redondeados: botones como los filtros de la lista
+   (la elegida, hundida y en negrita) y un campo hundido. */
+html[data-look='retro'] .gr-inbox :is(.wa-xp-tabs, .wa-xp-tabs button, .wa-emoji-search) { border-radius: 0; }
+html[data-look='retro'] .gr-inbox .wa-xp-tabs { background: transparent; }
+html[data-look='retro'] .gr-inbox .wa-xp-tabs button { color: var(--ink); background: var(--rt-face); box-shadow: var(--rt-raised); }
+html[data-look='retro'] .gr-inbox .wa-xp-tabs button[aria-selected='true'] { color: var(--ink); background: var(--brand-enamel); box-shadow: var(--rt-pressed); font-weight: 700; }
+html[data-look='retro'] .gr-inbox .wa-emoji-search { background: var(--rt-field); box-shadow: var(--rt-sunken); }
+html[data-look='retro'] .gr-inbox :is(.wa-xp-tabs button, .wa-emoji-search):focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+
+/* ---------- Menús del chat (Líneas, Clásico, Líquido, Retro) ---------- */
+
+/* El relleno del ítem elegido del menú de un mensaje (y del ⋯ del chat) tenía 8px fijos: en Retro quedaba una pastilla
+   redondeada dentro de una ventana cuadrada, y en Líneas más redondo que el menú. Sigue la esquina de ítem del
+   aspecto (styles/looks.css); Actual no cambia. */
+html:is([data-look='lines'], [data-look='classic'], [data-look='liquid'], [data-look='retro']) .gr-menu-list.is-portal .gr-menu-item { border-radius: var(--radius-item); }
 
 /* Info del contacto o del grupo en Inbox: entre las tarjetas se veía el azul de selección (--wa-row-active); la cara
    gris de la ventana, como el panel de Lines. */
