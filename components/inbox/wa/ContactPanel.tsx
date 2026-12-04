@@ -21,7 +21,8 @@ import PhoneCopy from '@/components/groups/wa/PhoneCopy';
 import { useInboxPersonSheet } from './person-sheet';
 import InboxHubspotCard from './InboxHubspotCard';
 import InboxCrm from './InboxCrm';
-import { GroupDescriptionEdit, GroupNameEdit } from './GroupInfoEdit';
+import { GroupDescriptionEdit } from './GroupInfoEdit';
+import GroupNameInline, { type RenameResult } from '@/components/groups/wa/GroupNameInline';
 import { GroupPhoto, GroupSettingsCard, canEditGroupInfo } from './GroupSettings';
 import GroupMembers, { type GroupMember } from '@/components/groups/wa/GroupMembers';
 import type { ParticipantDto } from '@/lib/inbox/types';
@@ -68,6 +69,7 @@ export default function ContactPanel({
   onError,
   onToast,
   onChanged,
+  onTitle,
   onJumpToMessage,
   starredKey = '',
   me = '',
@@ -95,8 +97,11 @@ export default function ContactPanel({
   onError: (code: string) => void;
   onToast: (text: string) => void;
   onChanged: () => void;
+  /** El nombre del grupo mientras se guarda (y el de antes si WhatsApp no lo aceptó): el encabezado y la lista lo siguen. */
+  onTitle?: (title: string) => void;
 }) {
   const w = useTranslations('inboxWa');
+  const tedit = useTranslations('inboxWa.groupEdit');
   const tdet = useTranslations('groups.wa.details');
   const locale = useLocale();
   const group = thread.kind === 'group';
@@ -270,7 +275,25 @@ export default function ContactPanel({
             </button>
           )}
           {infoEditable ? (
-            <GroupNameEdit threadId={thread.id} value={name} onSaved={onChanged} onToast={onToast} onError={onError} />
+            // Un clic en el nombre (o el lápiz) lo cambia ahí mismo, como en WhatsApp; se ve enseguida en el encabezado y la lista.
+            <p className="ib-wa-hero-name">
+              <GroupNameInline
+                key={thread.id}
+                value={name}
+                canEdit
+                labels={{ edit: tedit('editName'), field: tedit('nameLabel'), save: tedit('save'), cancel: tedit('cancel') }}
+                save={async (text): Promise<RenameResult> => {
+                  const r = await api<{ title: string; about: string }>(`/api/inbox/threads/${thread.id}/wa`, { method: 'POST', json: { action: 'groupInfo', name: text } });
+                  return r.ok ? { ok: true, name: r.data.title } : { ok: false, code: r.data.error ?? 'generic' };
+                }}
+                onOptimistic={onTitle}
+                onSaved={() => {
+                  onToast(tedit('nameSaved'));
+                  onChanged();
+                }}
+                onError={onError}
+              />
+            </p>
           ) : (
             <p className="ib-wa-hero-name" dir="auto">
               {name}
