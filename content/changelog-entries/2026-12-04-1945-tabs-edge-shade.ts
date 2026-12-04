@@ -1,8 +1,8 @@
 import type { ChangelogEntry } from '../changelog';
 
 export default {
-  id: '2026-11-30-1556-tabs-edge-shade',
-  date: '2026-11-30',
+  id: '2026-12-04-1945-tabs-edge-shade',
+  date: '2026-12-04',
   title: {
     en: 'Tab rows that slide sideways show where more tabs are, in every look',
     es: 'Las filas de pestañas que se deslizan muestran dónde hay más, en todos los aspectos',
