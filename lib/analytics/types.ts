@@ -4,7 +4,7 @@
  * cliente.
  */
 import { z } from 'zod';
-import { keepMissing } from '@/lib/zod-patch';
+import { keepMissing, patchOf } from '@/lib/zod-patch';
 
 // ---------- Filtros de propiedades ----------
 
@@ -718,6 +718,8 @@ export const actionInputSchema = z.object({
   description: z.string().max(1000).default(''),
   steps: z.array(actionStepSchema).min(1).max(10),
 });
+/** PATCH: lo que no viene queda como está. */
+export const actionPatchSchema = patchOf(actionInputSchema);
 export interface ActionDto {
   id: string;
   name: string;
@@ -742,6 +744,8 @@ export const alertInputSchema = z.object({
   /** URL de un webhook (Slack, Discord o JSON). null o '' la quita; sin el campo queda como estaba. */
   webhookUrl: z.string().max(1000).nullable().optional(),
 });
+/** PATCH: lo que no viene queda como está. */
+export const alertPatchSchema = patchOf(alertInputSchema.omit({ insightId: true }));
 export type AlertInput = z.infer<typeof alertInputSchema>;
 export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   id: string;
