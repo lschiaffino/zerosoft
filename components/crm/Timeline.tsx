@@ -302,6 +302,7 @@ export default function Timeline({
     if (field === 'lifecycle_stage') return crmOpts.label('lifecycle', v);
     if (field === 'lead_status') return crmOpts.label('leadStatus', v);
     const kind = c.valueType ?? (field === 'close_date' ? 'date' : field === 'amount' || field === 'employees' ? 'number' : '');
+    if (kind === 'datetime' && !Number.isNaN(Date.parse(v))) return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v));
     if (kind === 'date' && /^\d{4}-\d{2}-\d{2}/.test(v)) return formatDay(v.slice(0, 10), locale);
     if (kind === 'boolean') return v === 'true' ? t('common.yes') : v === 'false' ? t('common.no') : v;
     if ((kind === 'number' || kind === 'currency') && v.trim() !== '' && Number.isFinite(Number(v))) {

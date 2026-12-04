@@ -14,8 +14,8 @@ export const maxDuration = 60;
 const createSchema = z.object({
   pageId: z.string().min(1).max(100),
   provider: z.enum(['github', 'jira', 'salesforce', 'crm']),
-  config: z.record(z.unknown()).default({}),
-  secret: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).default({}),
+  secret: z.record(z.string(), z.unknown()).optional(),
   intervalMin: z.number().int().optional(),
 });
 

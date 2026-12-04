@@ -24,6 +24,7 @@ import {
   type Viz,
 } from './types';
 import { z } from 'zod';
+import { patchOf } from '@/lib/zod-patch';
 
 export class BiStoreError extends Error {
   constructor(
@@ -452,7 +453,7 @@ export async function updateQuestion(viewer: BiViewer, id: string, raw: unknown,
   if (!r) throw new BiStoreError('not_found', 404);
   if (!canEditItem(viewer, r.created_by)) throw new BiStoreError('forbidden', 403);
   const cur = questionDto(r, viewer);
-  const input = questionInputSchema.partial().parse(raw);
+  const input = patchOf(questionInputSchema).parse(raw);
   const source = input.source ?? cur.source;
   if (input.source !== undefined || input.query !== undefined) await checkSource(viewer, source, input.query ?? cur.query);
   const collectionId = input.collectionId === undefined ? cur.collectionId : await checkCollection(viewer, input.collectionId);
@@ -635,7 +636,7 @@ export async function updateDashboard(viewer: BiViewer, id: string, raw: unknown
   const r = await dashRow(viewer, id);
   if (!r) throw new BiStoreError('not_found', 404);
   if (!canEditItem(viewer, r.created_by)) throw new BiStoreError('forbidden', 403);
-  const input = dashboardInputSchema.partial().parse(raw);
+  const input = patchOf(dashboardInputSchema).parse(raw);
   const collectionId = input.collectionId === undefined ? r.collection_id : await checkCollection(viewer, input.collectionId);
   await db()
     .prepare('UPDATE bi_dashboards SET name = ?, description = ?, collection_id = ?, filters_json = ?, refresh_sec = ?, updated_at = ? WHERE id = ?')

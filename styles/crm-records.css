@@ -325,6 +325,8 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .prop-btn:hover { background: var(--ui-hover); text-decoration: none; }
 .prop-btn.empty { color: var(--brand-gray-3); }
+/* Texto de varias líneas: los saltos se ven. */
+.prop-multiline { white-space: pre-wrap; }
 .prop-row .prop-edit { opacity: 0; }
 .prop-row:hover .prop-edit, .prop-row:focus-within .prop-edit { opacity: 1; }
 .prop-row .saved-note { font-size: 0.75rem; color: var(--ok-ink); }
@@ -630,6 +632,9 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge.lead-kind-qualified { border-color: var(--ok); color: var(--ok); }
 .badge.lead-kind-disqualified { color: var(--dim); }
 .lead-col.kind-disqualified .kb-card { opacity: 0.75; }
+/* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */
+.lead-convert-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lead-convert-empty p { margin: 0; }
 
 /* Camino de etapas del lead (arriba de las pestañas). */
 .lead-path-wrap { margin: -8px 0 4px; min-width: 0; }

@@ -637,6 +637,12 @@ tr:hover .cell-quick { opacity: 0.8; }
 .kb-card:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .kb-hint { font-size: 12px; margin: 0; }
 @media (hover: none) { .kb-hint { display: none; } }
+/* Board de leads: con mouse se arrastra; en táctil o a lo angosto se cambia la etapa con el select de la card. */
+.leads-hint.leads-hint-touch { display: none; }
+@media (hover: none), (pointer: coarse), (max-width: 640px) {
+  .leads-hint.leads-hint-drag { display: none; }
+  .leads-hint.leads-hint-touch { display: block; }
+}
 
 .kb-deal-form {
   border: 1px solid var(--ink);

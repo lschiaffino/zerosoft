@@ -15,7 +15,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Chats de una vista (?view=), una carpeta (?folder=) o una búsqueda (?q=).
+ * Chats de una vista (?view=), una carpeta (?folder=) o una búsqueda (?q=), de todos los números o de uno (?account=).
  * Con ?cursor= (vacío para la primera página) viene paginado: { threads, next, pinned };
  * `next` es el cursor de la página que sigue (null si no hay más) y `pinned`, cuántos
  * fijados vienen adelante en la primera página (no cuentan para ?limit=, hasta 1000).
@@ -41,6 +41,8 @@ async function buildList(owner: string, sp: URLSearchParams, internal: InternalS
     q: sp.get('q') ?? '',
     limit: Number(sp.get('limit') ?? (paged ? 60 : 300)) || (paged ? 60 : 300),
     cursor: sp.get('cursor') || null,
+    // ?account=: uno de los números de WhatsApp de la persona (la consulta ya va acotada a sus chats).
+    accountId: sp.get('account')?.slice(0, 60) || undefined,
     internal,
   });
   const threads = page.threads;

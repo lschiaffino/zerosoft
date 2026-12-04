@@ -8,6 +8,7 @@ import { useDictation } from './useDictation';
 import { contextFor, copyText, editableTarget, insertIntoField, replaceSelection, selectionIn, type FieldSelection } from './insert';
 import { LevelBars, MicIcon, voiceErrorKey } from './voice-icons';
 import { whenIdle } from '@/lib/idle';
+import { BAR, MARGIN, pickBarPosition, type BarPos } from './bar-position';
 
 /** Mantener el atajo al menos esto empieza a dictar; un toque más corto deja pasar la tecla. */
 const HOLD_MS = 300;
@@ -69,8 +70,8 @@ function insertTapChar(tap: PendingTap) {
   }
 }
 
-const BAR = 24;
-const GAP = 8;
+/** Cabecera y pie de los diálogos (ui-modal, ui-drawer, la ventana rápida): el botón no se apoya sobre su borde. */
+const DIALOG_EDGES = '.ui-modal-head, .ui-modal-foot, .ui-drawer-head, .ui-drawer-foot, .qm-head, .qm-foot, header, footer';
 const INTERACTIVE = 'button, a[href], input, textarea, select, [role="button"], [role="tab"], [contenteditable="true"], [contenteditable=""]';
 
 /**
@@ -93,8 +94,8 @@ function hasTextAt(el: Element, x: number, y: number): boolean {
   return false;
 }
 
-function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonElement | null>): { top: number; left: number } | null {
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonElement | null>): BarPos | null {
+  const [pos, setPos] = useState<BarPos | null>(null);
   useEffect(() => {
     if (!field) {
       setPos(null);
@@ -107,27 +108,16 @@ function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonE
     if (inset) field.setAttribute('data-vc-bar', 'on');
     const place = () => {
       const r = field.getBoundingClientRect();
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (inset) {
-        // Centrado en un renglón de 40px; con varios renglones, a la altura del último.
-        const c = { top: r.bottom - BAR - Math.max(4, (Math.min(r.height, 40) - BAR) / 2), left: r.right - BAR - 6 };
-        setPos(c.top < 4 || c.left < 4 || c.top + BAR > vh - 4 || c.left + BAR > vw - 4 ? null : c);
-        return;
-      }
-      const candidates = [
-        { top: r.top - BAR - GAP, left: r.right - BAR },
-        { top: r.bottom + GAP, left: r.right - BAR },
-        { top: r.top - BAR - GAP, left: r.left },
-        { top: r.bottom + GAP, left: r.left },
-      ];
-      // Dentro de un diálogo el botón queda dentro del diálogo: afuera flota sobre la página atenuada.
-      const modal = field.closest('dialog, [role="dialog"], [aria-modal="true"]')?.getBoundingClientRect() ?? null;
+      // Dentro de un diálogo el botón queda dentro del diálogo (afuera flota sobre la página atenuada) y sin tocar su
+      // cabecera ni su pie: a 390 el último campo queda pegado a la fila de botones y el botón caía sobre ese borde.
+      const dialog = inset ? null : field.closest('dialog, [role="dialog"], [aria-modal="true"]');
+      const modal = dialog?.getBoundingClientRect() ?? null;
+      const blocked = dialog
+        ? [...dialog.querySelectorAll(DIALOG_EDGES)].filter((el) => !el.contains(field)).map((el) => el.getBoundingClientRect())
+        : [];
+      // Con un margen alrededor: tampoco se apoya sobre el borde de otro campo o botón.
       const free = (c: { top: number; left: number }) => {
-        if (c.top < 4 || c.left < 4 || c.top + BAR > vh - 4 || c.left + BAR > vw - 4) return false;
-        if (modal && (c.top < modal.top || c.left < modal.left || c.top + BAR > modal.bottom || c.left + BAR > modal.right)) return false;
-        // Con un margen alrededor: tampoco se apoya sobre el borde de otro campo o botón.
-        const m = 4;
+        const m = MARGIN;
         const points = [
           [c.left - m, c.top - m],
           [c.left + BAR + m, c.top - m],
@@ -149,7 +139,7 @@ function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonE
         }
         return true;
       };
-      setPos(candidates.find(free) ?? null);
+      setPos(pickBarPosition({ field: r, vw: window.innerWidth, vh: window.innerHeight, inset, modal, blocked, free }));
     };
     place();
     const ro = new ResizeObserver(place);
@@ -554,7 +544,8 @@ export default function DictationHost() {
         <button
           ref={barRef}
           type="button"
-          className={`vc-bar${focused?.hasAttribute('data-vc-inset') ? ' is-inset' : ''}`}
+          className={`vc-bar${barPos?.inset ? ' is-inset' : ''}`}
+          data-testid="dictation-bar"
           style={{ top: barPos!.top, left: barPos!.left }}
           aria-label={t('barLabel', { shortcut })}
           title={t('barLabel', { shortcut })}
@@ -568,7 +559,7 @@ export default function DictationHost() {
       {showBar && selection && focused && !transformsOpen && (
         <button
           type="button"
-          className={`vc-bar vc-bar-transform${focused?.hasAttribute('data-vc-inset') ? ' is-inset' : ''}`}
+          className={`vc-bar vc-bar-transform${barPos?.inset ? ' is-inset' : ''}`}
           style={{ top: barPos!.top, left: barPos!.left - BAR - 4 }}
           aria-label={t('transformsLabel')}
           title={t('transformsLabel')}

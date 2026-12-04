@@ -110,7 +110,7 @@ export interface MediaInfo {
   viewOnce?: boolean;
   /** Sticker animado o video que se reproduce como GIF. */
   animated?: boolean;
-  /** Sticker Lottie (application/was): WhatsApp lo dibuja con su motor; acá se muestra el lugar del sticker. */
+  /** Sticker Lottie (application/was, un ZIP con la animación en JSON): el navegador lo dibuja con lottie-web (lib/wa-lottie.ts). */
   lottie?: boolean;
   /** SHA-256 del archivo (hex), el fileSha256 de WhatsApp: el mismo sticker no se guarda dos veces en la colección. */
   sha?: string;

@@ -262,12 +262,12 @@ export const bookingCreateSchema = z.object({
   start: isoDate,
   timezone: ianaTimezone.optional(),
   answers: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .refine((a) => Object.keys(a).length <= 20, { message: 'too_many_answers' })
     .optional(),
   locale: z.enum(['en', 'es', 'pt']).optional(),
   /** utm_* de la URL de la página de reserva (se limpian con sanitizeUtm). */
-  utm: z.record(z.unknown()).optional(),
+  utm: z.record(z.string(), z.unknown()).optional(),
   /** Invitados extra (emails): solo si el evento los permite (validateGuests). */
   guests: z.array(email).max(MAX_GUESTS).optional(),
   /** Envío del routing form que trajo al invitado (embudo de routing forms). */
@@ -460,7 +460,7 @@ export const routingRuleCreateSchema = routingRuleFields.superRefine((r, ctx) =>
 export const routingRuleUpdateSchema = routingRuleFields.partial();
 
 export const routingEvaluateSchema = z.object({
-  answers: z.record(z.unknown()),
+  answers: z.record(z.string(), z.unknown()),
 });
 
 // ---------- Tipos inferidos ----------

@@ -342,6 +342,7 @@ export default function PropertiesPanel({
                 className="textarea"
                 value={draft}
                 rows={4}
+                maxLength={5000}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
@@ -377,7 +378,7 @@ export default function PropertiesPanel({
               />
             )
           ) : field.readOnly ? (
-            <span className={`prop-value prop-readonly${field.value && field.value !== '[]' ? '' : ' empty'}`} data-testid="prop-readonly">
+            <span className={`prop-value prop-readonly${field.value && field.value !== '[]' ? '' : ' empty'}${field.type === 'textarea' ? ' prop-multiline' : ''}`} data-testid="prop-readonly">
               {field.href && field.value ? (
                 <a className="prop-link" href={field.href} target={/^(tel|mailto):/.test(field.href) ? undefined : '_blank'} rel="noreferrer">
                   {display}
@@ -400,7 +401,7 @@ export default function PropertiesPanel({
           ) : (
             <button
               type="button"
-              className={`prop-value prop-btn${field.value && field.value !== '[]' ? '' : ' empty'}`}
+              className={`prop-value prop-btn${field.value && field.value !== '[]' ? '' : ' empty'}${field.type === 'textarea' ? ' prop-multiline' : ''}`}
               onClick={() => startEdit(field)}
             >
               {display || '—'}

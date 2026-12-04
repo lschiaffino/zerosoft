@@ -150,6 +150,7 @@ function CHAT_DISPLAY_KW(): SettingDef['kw'] {
 const INBOX = '/app/inbox/settings';
 const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-accounts', area: 'inbox', href: INBOX, title: 'inbox:settings.accounts', kw: { en: 'whatsapp, gmail, hubspot, connect account, QR', es: 'whatsapp, gmail, hubspot, conectar cuenta, QR', pt: 'whatsapp, gmail, hubspot, conectar conta, QR' } },
+  { id: 'inbox-notifications', area: 'inbox', href: INBOX, title: 'inbox:settings.push.title', kw: { en: 'push, alerts, new message, phone, desktop', es: 'push, avisos, notificaciones, mensaje nuevo, teléfono', pt: 'push, alertas, avisos, mensagem nova, celular' } },
   { id: 'inbox-chat-style', area: 'inbox', href: INBOX, title: 'inboxWa:chatStyle.title', desc: 'inboxWa:chatStyle.help', anchor: 'chat-style', kw: CHAT_STYLE_KW() },
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },

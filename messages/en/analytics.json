@@ -201,7 +201,13 @@
     "retentionValue": "Cohorts for {value}. Choose it again to see everyone.",
     "smoothedNote": "The chart shows a {n}-day average. Totals are the real counts for the range.",
     "peopleCap": "The list opens the first 100 people.",
-    "loadMoreValues": "Load more values"
+    "loadMoreValues": "Load more values",
+    "drillHint": "Click to see the people",
+    "drillTitle": "People on {date}",
+    "drillSeries": "See the people behind {name} on {date}",
+    "drillTotal": "See the people behind {name}",
+    "drillNothing": "No series has events on this date.",
+    "drillClose": "Close"
   },
   "filters": {
     "filterN": "Filter {n}",
@@ -217,14 +223,27 @@
       "neq": "doesn't equal",
       "contains": "contains",
       "not_contains": "doesn't contain",
+      "starts_with": "starts with",
+      "ends_with": "ends with",
       "is_set": "is set",
       "is_not_set": "is not set",
       "gt": "greater than",
-      "lt": "less than"
+      "gte": "at least",
+      "lt": "less than",
+      "lte": "at most",
+      "between": "between",
+      "not_between": "not between"
     },
     "value": "Value",
     "remove": "Remove filter",
-    "add": "Filter"
+    "add": "Filter",
+    "min": "Minimum",
+    "max": "Maximum",
+    "and": "and",
+    "values": "Values",
+    "removeValue": "Remove value {value}",
+    "anotherValue": "Another value",
+    "valuesHint": "Press Enter to add another value. Equals matches any of them; doesn't equal leaves out all of them."
   },
   "editor": {
     "cohort": "Cohort",
@@ -330,7 +349,9 @@
       "math_property_required": "Choose the numeric property to calculate.",
       "group_type_required": "Write the group type to count.",
       "shared_admin_only": "This appears on a public link or in an email, so only admins can change it.",
-      "admin_only": "Only admins can change feature flags."
+      "admin_only": "Only admins can change feature flags.",
+      "drill_unsupported": "This series can't list its people: it counts groups or people active over a longer window.",
+      "invalid_drill": "That series is no longer in the insight. Run it again."
     },
     "noCohorts": "No cohorts yet",
     "excludeInternal": "Filter out internal and test people",
@@ -515,7 +536,8 @@
     "pathGroupsHelp": "Pages that match one pattern count as one step (/blog/* for every blog post).",
     "pathAdd": "Add",
     "pathRemove": "Remove {value}",
-    "pathListFull": "Up to 20."
+    "pathListFull": "Up to 20.",
+    "drillEmpty": "No people behind this point. Its events may have been deleted."
   },
   "sql": {
     "title": "SQL",
@@ -661,7 +683,9 @@
     "cohortName": "Cohort name",
     "saveCohortError": "Could not save the cohort.",
     "fromRetention": "{count, plural, one {# person in this retention cell} other {# people in this retention cell}}.",
-    "fromReached": "{count, plural, one {# person who reached this step} other {# people who reached this step}}."
+    "fromReached": "{count, plural, one {# person who reached this step} other {# people who reached this step}}.",
+    "fromTrends": "{count, plural, one {# person behind this data point} other {# people behind this data point}}, the ones with the most events first.",
+    "exportCsv": "Export CSV"
   },
   "cohorts": {
     "title": "Cohorts",
@@ -883,7 +907,7 @@
   },
   "alerts": {
     "title": "Alerts",
-    "description": "Get a notice in the app, and an email if you want, when a trends insight crosses a threshold. Create them from the insight.",
+    "description": "Get a notice in the app, an email if you want, or a message on Slack, Discord or a webhook, when a trends insight crosses a threshold. Create them from the insight.",
     "new": "New alert",
     "emptyTitle": "No alerts yet",
     "emptyBody": "Open a saved trends insight and add an alert below the chart.",
@@ -891,7 +915,7 @@
     "meta": "State and insight",
     "deleteTitle": "Delete \"{name}\"?",
     "deleteBody": "It stops checking and notifying. The insight stays.",
-    "help": "Checked every hour or day on the last closed period. It notifies you in the app when it starts firing, and by email if you turn it on, once until it clears.",
+    "help": "Checked every hour or day on the last closed period. It notifies you in the app when it starts firing, by email if you turn it on, and on a webhook if you add one, once until it clears.",
     "none": "No alerts on this insight.",
     "line": "{condition} {value}, {frequency}",
     "lastValue": "last value {value}",
@@ -922,7 +946,29 @@
       "off": "Paused"
     },
     "emailNew": "Also send me an email",
-    "email": "Email"
+    "email": "Email",
+    "webhook": "Webhook",
+    "webhookNew": "Webhook URL (optional)",
+    "webhookTitle": "Webhook for \"{name}\"",
+    "webhookHelp": "Paste a Slack or Discord webhook URL, or any https URL that accepts JSON. It gets one message each time the alert starts firing.",
+    "webhookNone": "This alert has no webhook yet.",
+    "webhookCurrent": "Posting to {kind}: {hint}.",
+    "webhookUrl": "Webhook URL",
+    "webhookReplace": "New URL (replaces the current one)",
+    "webhookKinds": {
+      "slack": "Slack",
+      "discord": "Discord",
+      "generic": "Webhook"
+    },
+    "webhookTest": "Send test",
+    "webhookTestOk": "Test sent. Check the channel.",
+    "webhookFailed": "Last delivery failed ({error}).",
+    "webhookFailedShort": "{kind} failed",
+    "webhookRemove": "Remove webhook",
+    "webhookSaved": "Webhook saved. Send a test to check it.",
+    "webhookRemoved": "Webhook removed.",
+    "webhookInvalid": "Enter a full https URL.",
+    "webhookPrivate": "That URL points to a private network. Use a public URL."
   },
   "correlation": {
     "title": "What drives conversion",

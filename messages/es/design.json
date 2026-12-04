@@ -393,6 +393,14 @@
     "flipV": "Voltear vertical",
     "replace": "Reemplazar",
     "opacity": "Transparencia",
+    "shadow": {
+      "label": "Sombra",
+      "on": "Sombra paralela",
+      "x": "Horizontal",
+      "y": "Vertical",
+      "blur": "Desenfoque",
+      "color": "Color de la sombra"
+    },
     "position": "Posición",
     "arrange": "Orden",
     "z": {

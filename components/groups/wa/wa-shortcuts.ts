@@ -1,0 +1,89 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+
+/**
+ * Los atajos de WhatsApp Web (Ctrl+Alt+…), en Lines y en Inbox, para que quien
+ * viene de WhatsApp use los mismos dedos. Andan también con el foco en el campo
+ * del mensaje, como en WhatsApp. En Mac sirven Ctrl+Option y Cmd+Ctrl.
+ *
+ * Se reconoce la tecla física (`code`), no el carácter: con Alt el carácter
+ * cambia según el teclado. AltGr (que el navegador manda como Ctrl+Alt en
+ * Windows) no cuenta: escribe @, € o ñ en muchos teclados.
+ */
+
+export type WaShortcut = 'unread' | 'mute' | 'archive' | 'pin' | 'search' | 'searchChat' | 'newChat' | 'nextChat' | 'prevChat';
+
+type KeyLike = Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'code'> & {
+  getModifierState?: (key: string) => boolean;
+};
+
+const WITH_SHIFT: Record<string, WaShortcut> = {
+  KeyU: 'unread',
+  KeyM: 'mute',
+  KeyE: 'archive',
+  KeyP: 'pin',
+  KeyF: 'searchChat',
+  Tab: 'prevChat',
+};
+
+const NO_SHIFT: Record<string, WaShortcut> = {
+  Slash: 'search',
+  KeyN: 'newChat',
+  Tab: 'nextChat',
+};
+
+/** Qué atajo de WhatsApp Web es esta tecla, o null. */
+export function waShortcutOf(e: KeyLike): WaShortcut | null {
+  if (e.getModifierState?.('AltGraph')) return null;
+  const ctrlAlt = e.ctrlKey && e.altKey && !e.metaKey;
+  const cmdCtrl = e.metaKey && e.ctrlKey && !e.altKey;
+  if (!ctrlAlt && !cmdCtrl) return null;
+  return (e.shiftKey ? WITH_SHIFT : NO_SHIFT)[e.code] ?? null;
+}
+
+/**
+ * Escucha los atajos de WhatsApp Web y llama al que corresponda. Cada pantalla
+ * pasa solo los que maneja (la lista los de la lista, el chat los del chat).
+ * Con un diálogo modal abierto no hace nada.
+ */
+export function useWaShortcuts(handlers: Partial<Record<WaShortcut, () => void>>, enabled = true): void {
+  const ref = useRef(handlers);
+  ref.current = handlers;
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+      const which = waShortcutOf(e);
+      const run = which ? ref.current[which] : undefined;
+      if (!run) return;
+      if (modalOpen()) return;
+      e.preventDefault();
+      run();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [enabled]);
+}
+
+function modalOpen(): boolean {
+  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return true;
+  try {
+    return !!document.querySelector('dialog:modal');
+  } catch {
+    return false;
+  }
+}
+
+/** Las teclas de cada atajo, para la ayuda (en Mac también sirve Cmd+Ctrl). */
+export const WA_SHORTCUT_KEYS: ReadonlyArray<{ id: WaShortcut; keys: string[] }> = [
+  { id: 'nextChat', keys: ['Ctrl', 'Alt', 'Tab'] },
+  { id: 'prevChat', keys: ['Ctrl', 'Alt', '⇧', 'Tab'] },
+  { id: 'search', keys: ['Ctrl', 'Alt', '/'] },
+  { id: 'searchChat', keys: ['Ctrl', 'Alt', '⇧', 'F'] },
+  { id: 'newChat', keys: ['Ctrl', 'Alt', 'N'] },
+  { id: 'unread', keys: ['Ctrl', 'Alt', '⇧', 'U'] },
+  { id: 'pin', keys: ['Ctrl', 'Alt', '⇧', 'P'] },
+  { id: 'archive', keys: ['Ctrl', 'Alt', '⇧', 'E'] },
+  { id: 'mute', keys: ['Ctrl', 'Alt', '⇧', 'M'] },
+];

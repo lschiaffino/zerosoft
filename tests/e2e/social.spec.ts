@@ -41,7 +41,8 @@ async function runCron(request: APIRequestContext) {
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  // Con la ruta: un #418 suelto no dice en qué pantalla pasó (la prueba recorre siete).
+  page.on('pageerror', (err) => errors.push(`pageerror en ${new URL(page.url()).pathname}: ${err.message}`));
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
   });

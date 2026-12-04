@@ -100,6 +100,8 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+/* El título recibe el foco por código en cada pantalla (para lectores de pantalla): no es un control y no lleva marco. */
+.fr-title:focus { outline: none; }
 .fr-desc { margin: 0; color: var(--fr-dim); font-size: 1.05rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 
 .fr-question { display: flex; flex-direction: column; gap: 14px; }

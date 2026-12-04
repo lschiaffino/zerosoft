@@ -237,6 +237,14 @@
 .tp-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .tp-legend-swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid; }
 .tp-legend-swatch.dashed { border-style: dashed; }
+/* Scatter de tiempos: un punto por issue y la mediana punteada. */
+.tp-scatter-median { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.tp-scatter-mark { fill: var(--accent); fill-opacity: 0.55; stroke: var(--accent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tp-scatter-dot { cursor: pointer; }
+.tp-scatter-dot.on .tp-scatter-mark { fill-opacity: 1; }
+.tp-scatter-dot:focus-visible { outline: none; }
+.tp-scatter-dot:focus-visible .tp-scatter-mark { stroke: var(--ink); stroke-width: 2; }
+.tp-scatter-hover { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 0; }
 
 /* ---------- Insights ---------- */
 .tp-insights { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
