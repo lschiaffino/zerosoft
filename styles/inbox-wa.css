@@ -163,7 +163,6 @@
 .ib-wa-row.ib-wa-left-note { margin: 0; font-size: var(--wa-fs-preview); color: var(--wa-text-2); cursor: default; }
 /* Nombre y descripción del grupo con su lápiz (components/inbox/wa/GroupInfoEdit.tsx). El lápiz está siempre: nada salta al pasar el mouse. */
 .ib-wa-editable { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
-.ib-wa-hero-name.ib-wa-editable { justify-content: center; align-items: center; max-width: 100%; }
 .ib-wa-editable > span, .ib-wa-editable > .ib-wa-about { min-width: 0; overflow-wrap: anywhere; }
 .ib-wa-editable-block { justify-content: space-between; }
 .ib-wa-edit-btn { --wa-btn: 40px; color: var(--wa-text-2); }

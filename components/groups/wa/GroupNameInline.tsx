@@ -42,19 +42,33 @@ export default function GroupNameInline({ value, canEdit, labels, save, onError,
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const pencil = useRef<HTMLButtonElement>(null);
+  // Al cerrar el campo (Esc o guardar), el foco vuelve al lápiz: un segundo Esc no cierra el panel sin querer.
+  const refocus = useRef(false);
   useEffect(() => setPending(null), [value]);
   const shown = pending ?? value;
+  // Lo último que se ve: si mientras se guardaba llegó otro nombre (lo cambiaron en el teléfono), no se pisa al volver atrás.
+  const latest = useRef(shown);
+  latest.current = shown;
 
   useEffect(() => {
     if (editing) input.current?.select();
-  }, [editing]);
+    // Mientras se guarda el lápiz está apagado: el foco vuelve cuando termina.
+    else if (refocus.current && !busy) {
+      refocus.current = false;
+      pencil.current?.focus();
+    }
+  }, [editing, busy]);
 
   const start = () => {
     if (busy) return;
     setDraft(shown);
     setEditing(true);
   };
-  const cancel = () => setEditing(false);
+  const cancel = () => {
+    refocus.current = true;
+    setEditing(false);
+  };
   const commit = async () => {
     const text = cleanGroupName(draft);
     if (!text) {
@@ -62,6 +76,7 @@ export default function GroupNameInline({ value, canEdit, labels, save, onError,
       input.current?.focus();
       return;
     }
+    refocus.current = true;
     setEditing(false);
     if (text === shown) return;
     const before = shown;
@@ -71,12 +86,17 @@ export default function GroupNameInline({ value, canEdit, labels, save, onError,
     const r = await save(text).catch((): RenameResult => ({ ok: false, code: 'generic' }));
     setBusy(false);
     if (r.ok) {
-      setPending(r.name);
+      // El nombre como quedó en el servidor, también para la lista (un refresco a mitad de camino pudo traer el de antes).
+      if (onOptimistic) {
+        setPending(null);
+        onOptimistic(r.name);
+      } else setPending(r.name);
       onSaved?.(r.name);
       return;
     }
     setPending(null);
-    onOptimistic?.(before);
+    // Vuelve el de antes solo si sigue a la vista el que se intentó guardar.
+    if (latest.current === text) onOptimistic?.(before);
     onError(r.code);
   };
   const onKey = (e: KeyboardEvent) => {
@@ -101,10 +121,10 @@ export default function GroupNameInline({ value, canEdit, labels, save, onError,
   if (!editing) {
     return (
       <span className={`wa-name-edit ${className}`} data-testid={testid} aria-busy={busy || undefined}>
-        <button type="button" className="wa-name-edit-text" onClick={start} title={labels.edit} dir="auto" data-testid={`${testid}-text`}>
+        <button type="button" className="wa-name-edit-text" onClick={start} title={labels.edit} dir="auto" disabled={busy} data-testid={`${testid}-text`}>
           {shown}
         </button>
-        <button type="button" className="wa-icon-btn wa-name-edit-pencil" onClick={start} aria-label={labels.edit} title={labels.edit} data-testid={`${testid}-edit`}>
+        <button ref={pencil} type="button" className="wa-icon-btn wa-name-edit-pencil" onClick={start} aria-label={labels.edit} title={labels.edit} disabled={busy} data-testid={`${testid}-edit`}>
           <PencilIcon size={18} />
         </button>
       </span>

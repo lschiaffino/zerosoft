@@ -857,7 +857,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
   min-width: 0; min-height: 40px; padding: 0 4px; border: 0; border-radius: 6px; background: none;
   font: inherit; color: inherit; text-align: center; overflow-wrap: anywhere; cursor: text;
 }
-.wa-name-edit-text:hover { background: var(--wa-row-hover); }
+.wa-name-edit-text:hover:not(:disabled) { background: var(--wa-row-hover); }
+/* Mientras se guarda: el nombre nuevo a la vista, sin abrir otro campo. */
+.wa-name-edit[aria-busy] button:disabled { cursor: progress; color: inherit; opacity: 1; }
+.wa-name-edit[aria-busy] .wa-name-edit-pencil:disabled { color: var(--wa-text-2); opacity: 0.5; }
 .wa-name-edit-text:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
 .wa-name-edit .wa-icon-btn { --wa-btn: 40px; flex: none; color: var(--wa-text-2); }
 .wa-name-edit .wa-icon-btn.is-primary { color: var(--wa-primary); }

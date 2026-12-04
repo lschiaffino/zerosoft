@@ -129,6 +129,20 @@ describe('Lines: cambiar el nombre del grupo', () => {
     expect((await subjectLines(x.chatId)).map((e) => e?.subject)).toEqual(['Primero']);
   });
 
+  it('si ya se sabe que el grupo es solo de admins y la línea es miembro, 403 sin ir a WhatsApp', async () => {
+    const x = await linesWorld('grn-known');
+    session.user = asOwner(x.w.owner);
+    const db = getDb();
+    await db.prepare('UPDATE groups_chats SET locked = 1 WHERE id = ?').run(x.chatId);
+    await db.prepare("INSERT INTO groups_members (chat_id, phone, name, role, created_at) VALUES (?, '15550000001', '', 'member', ?) ON CONFLICT (chat_id, phone) DO UPDATE SET role = 'member'").run(x.chatId, new Date().toISOString());
+    const before = fake(x.row.id)?.groups.get(GROUP)?.name;
+    const res = await linesRename(x.chatId, 'No sale');
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe('not_group_admin');
+    expect(await chatName(x.chatId)).toBe('Grupo grn-known');
+    expect(fake(x.row.id)?.groups.get(GROUP)?.name).toBe(before);
+  });
+
   it('otro cambia el nombre en WhatsApp: el chat lo toma y queda el aviso', async () => {
     const x = await linesWorld('grn-in');
     await ingestEvents(x.row, [{ type: 'group', chatId: GROUP, event: 'subject', subject: 'Asado del sábado', author: `${SOMEONE}@s.whatsapp.net` }]);
@@ -154,7 +168,7 @@ const inboxRename = async (threadId: string, name: string) => {
 const threadTitle = async (id: string) => ((await getDb().prepare('SELECT title FROM inbox_threads WHERE id = ?').get(id)) as { title: string }).title;
 
 describe('Inbox: cambiar el nombre del grupo, solo la dueña de la cuenta', () => {
-  it('anónimo 401; otro workspace, otra persona del equipo y el owner del workspace como otra persona 404', async () => {
+  it('anónimo 401; otro workspace, otra persona del equipo y un admin del workspace 404', async () => {
     const x = await inboxWorld('igrn-out');
     expect((await inboxRename(x.thread.id, 'Nada')).status).toBe(401);
     session.user = asOwner(x.w.stranger);

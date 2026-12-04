@@ -1557,6 +1557,9 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
     if (row.kind === 'group') {
       const number = await getNumberRow(ws, row.number_id);
       if (!number) throw new GroupsError('not_found', 404);
+      // Ya se sabe que el grupo solo deja editar la info a los admins y la línea es miembro: el motivo claro, sin ir a
+      // WhatsApp (los gateways de verdad contestan esto como un 401/403 que no se distingue de una clave mal puesta).
+      if (row.locked && (await selfGroupRole(ws, row.id)) === 'member') throw new GroupsError('not_group_admin', 403);
       try {
         await providerFor(number).updateGroup(row.provider_chat_id, { name, description });
       } catch (err) {

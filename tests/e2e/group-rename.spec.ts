@@ -76,6 +76,8 @@ async function inboxGroup(request: APIRequestContext, title: string) {
 interface App {
   /** Abre el chat y su info; devuelve el lugar del nombre en el panel. */
   open: () => Promise<Locator>;
+  /** El pedido que guarda el nombre (para simular que WhatsApp no lo acepta). */
+  save: (url: URL, method: string) => boolean;
   header: () => Locator;
   row: (name: string) => Locator;
   thread: () => Locator;
@@ -93,12 +95,15 @@ function linesApp(page: Page, title: string): App {
       }
       await page.goto(url, { waitUntil: 'networkidle' });
       const head = page.locator('.gr-details.is-open .wa-details-head');
+      const avatar = page.locator('.wa-head-avatar');
+      // Solo se toca si el panel está cerrado (un segundo clic lo cerraría); antes de hidratar el clic no hace nada.
       await expect(async () => {
-        if (!(await head.isVisible())) await page.locator('.wa-head-avatar').click();
-        await expect(head).toBeVisible({ timeout: 3_000 });
+        if ((await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
+        await expect(head).toBeVisible({ timeout: 5_000 });
       }).toPass({ timeout: 30_000 });
       return head;
     },
+    save: (url, method) => method === 'PATCH' && /^\/api\/groups\/chats\/[^/]+$/.test(url.pathname),
     header: () => page.locator('.gr-thread-head .gr-thread-title h2'),
     row: (name) => page.getByRole('link', { name: new RegExp(name) }),
     thread: () => page.locator('.wa-messages'),
@@ -117,6 +122,7 @@ function inboxApp(page: Page, title: string): App {
       }).toPass({ timeout: 60_000 });
       return panel.locator('.ib-wa-hero');
     },
+    save: (url, method) => method === 'POST' && /^\/api\/inbox\/threads\/[^/]+\/wa$/.test(url.pathname),
     header: () => page.locator('.ib-wa-thread .wa-head-who h2'),
     row: (name) => page.locator('.ib-item', { hasText: name }),
     thread: () => page.locator('.ib-wa-thread'),
@@ -152,6 +158,27 @@ async function renameFlow(page: Page, app: App, title: string) {
   await expect(app.thread().getByTestId('wa-group-event').filter({ hasText: `You changed the group name to “${renamed}”` })).toHaveCount(1, { timeout: 20_000 });
   await expect(app.row(renamed).first()).toBeVisible({ timeout: 20_000 });
   await noSideScroll(page);
+
+  // WhatsApp no lo acepta (la línea no es admin): el nombre nuevo se ve mientras tanto y vuelve el de antes, con el motivo.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route((u) => app.save(u, 'PATCH') || app.save(u, 'POST'), async (route) => {
+    if (!app.save(new URL(route.request().url()), route.request().method())) return route.fallback();
+    await held;
+    await route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'not_group_admin' }) });
+  });
+  await hero.getByTestId('group-name-edit').click();
+  await field.fill(`${title} sin permiso`);
+  await field.press('Enter');
+  await expect(app.header()).toHaveText(`${title} sin permiso`);
+  await expect(hero.getByTestId('group-name-edit')).toBeDisabled();
+  release();
+  await expect(hero.getByTestId('group-name')).toHaveText(renamed);
+  await expect(app.header()).toHaveText(renamed);
+  await expect(page.getByText(/Only group admins can/).first()).toBeVisible();
+  // El foco vuelve al lápiz (un segundo Esc no cierra el panel sin querer).
+  await expect(hero.getByTestId('group-name-edit')).toBeFocused();
+  await page.unrouteAll({ behavior: 'wait' });
   return renamed;
 }
 
