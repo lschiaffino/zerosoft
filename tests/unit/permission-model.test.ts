@@ -259,13 +259,13 @@ describe('la invitación delegada se revalida al aceptarla', () => {
     expect(await acceptInvite(inv, n.id)).not.toBeNull();
   });
 
-  it('las invitaciones de admins no cambian: siguen valiendo aunque el admin se vaya', async () => {
+  it('las invitaciones de un admin que se fue tampoco valen (tests/unit/admin-invite-recheck.test.ts)', async () => {
     const c = await cast();
     await actAs(c.owner, c.admin);
     const body = (await (await post({ emails: 'g7@pm-test.io', apps: ['crm'] })).json()) as { results: Array<{ inviteId: string }> };
     const inv = (await getDb().prepare('SELECT * FROM team_invites WHERE id = ?').get(body.results[0].inviteId)) as never;
     await removeMember(c.team.id, c.admin.id);
-    expect(await acceptInvite(inv, (await makeUser('n7')).id)).not.toBeNull();
+    expect(await acceptInvite(inv, (await makeUser('n7')).id)).toBeNull();
   });
 });
 

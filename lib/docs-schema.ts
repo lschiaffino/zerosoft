@@ -87,7 +87,7 @@ const dbTarget = z.object({ page_id: z.string().max(64), block_id: z.string().ma
 /** Acción de un botón o automatización (lib/docs-db-ops.ts). */
 const dbAction = z.discriminatedUnion('type', [
   z.object({ id: dbId, type: z.literal('set_prop'), prop: dbId, value: dbValue, mode: z.enum(['set', 'add', 'remove']).optional() }),
-  z.object({ id: dbId, type: z.literal('add_row'), target: dbTarget, title: z.string().max(500).optional(), values: z.record(dbValue).optional() }),
+  z.object({ id: dbId, type: z.literal('add_row'), target: dbTarget, title: z.string().max(500).optional(), values: z.record(z.string(), dbValue).optional() }),
   z.object({
     id: dbId,
     type: z.literal('notify'),
@@ -213,7 +213,7 @@ const dbView = z.object({
   sorts: z.array(z.object({ property: dbId, direction: z.enum(['asc', 'desc']) })).max(10).optional(),
   group_by: dbId.nullish(),
   hidden: z.array(dbId).max(40).optional(),
-  widths: z.record(z.number().min(40).max(2000)).optional(),
+  widths: z.record(z.string(), z.number().min(40).max(2000)).optional(),
   sub_group_by: dbId.nullish(),
   date_by: dbId.nullish(),
   end_by: dbId.nullish(),
@@ -271,9 +271,9 @@ const dbFile = z.object({
 
 const dbRow = z.object({
   id: dbId,
-  values: z.record(dbValue),
+  values: z.record(z.string(), dbValue),
   body: z.array(docsBaseBlockSchema).max(500).optional(),
-  files: z.record(z.array(dbFile).max(20)).optional(),
+  files: z.record(z.string(), z.array(dbFile).max(20)).optional(),
   created_at: z.string().max(40),
   updated_at: z.string().max(40),
   created_by: dbId.optional(),
@@ -304,7 +304,7 @@ export const docsDatabaseSchema = z.object({
       z.object({
         id: dbId,
         name: shortText,
-        values: z.record(dbValue),
+        values: z.record(z.string(), dbValue),
         body: z.array(docsBaseBlockSchema).max(500).optional(),
       }),
     )
@@ -342,10 +342,10 @@ export const docsDbOpSchema = z.discriminatedUnion('op', [
   z.object({
     op: z.literal('add_row'),
     id: dbId.optional(),
-    values: z.record(dbValue).optional(),
+    values: z.record(z.string(), dbValue).optional(),
     title: z.string().max(500).optional(),
     body: z.array(docsBaseBlockSchema).max(500).optional(),
-    files: z.record(z.array(dbFile).max(20)).optional(),
+    files: z.record(z.string(), z.array(dbFile).max(20)).optional(),
     before: dbId.nullish(),
   }),
   z.object({ op: z.literal('delete_rows'), rows: z.array(dbId).max(2000) }),
@@ -375,7 +375,7 @@ export const docsDbRunSchema = z.object({
   row_id: dbId,
   prop_id: dbId,
   /** La fila como la ve el editor (puede no estar guardada todavía): para el mensaje y el webhook. */
-  row: z.object({ title: z.string().max(2000), values: z.record(z.string().max(2000)) }).optional(),
+  row: z.object({ title: z.string().max(2000), values: z.record(z.string(), z.string().max(2000)) }).optional(),
   actions: z.array(dbAction).max(10),
 });
 

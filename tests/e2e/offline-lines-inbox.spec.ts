@@ -61,6 +61,35 @@ async function noSideScroll(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+/**
+ * La hora y lo que va con ella (ticks, reintentar) no pisan el texto: si el último renglón comparte línea con el pie,
+ * el texto termina antes de que empiece el pie. Antes, el botón de reintentar no tenía lugar reservado y la hora de un
+ * mensaje que no salió quedaba encima de la última palabra.
+ */
+async function timeClearOfText(b: Locator) {
+  const r = await b.evaluate((el) => {
+    const p = el.querySelector('.wa-text');
+    const foot = el.querySelector('.gr-msg-foot');
+    if (!p || !foot) return null;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    let last: Text | null = null;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if ((n.textContent ?? '').trim()) last = n as Text;
+    if (!last) return null;
+    const range = document.createRange();
+    const len = (last.textContent ?? '').trimEnd().length;
+    range.setStart(last, len - 1);
+    range.setEnd(last, len);
+    const text = range.getBoundingClientRect();
+    const kids = [...foot.children].map((c) => c.getBoundingClientRect()).filter((x) => x.width > 0);
+    const left = Math.min(...kids.map((x) => x.left));
+    const top = Math.min(...kids.map((x) => x.top));
+    const bottom = Math.max(...kids.map((x) => x.bottom));
+    return { sameLine: text.bottom > top && text.top < bottom, textRight: text.right, footLeft: left };
+  });
+  expect(r).not.toBeNull();
+  if (r!.sameLine) expect(r!.textRight).toBeLessThanOrEqual(r!.footLeft + 1);
+}
+
 // ---------------------------------------------------------------- Lines
 
 interface NumberInfo {
@@ -176,6 +205,7 @@ test.describe('Lines sin conexión', () => {
     await expect(bubble(page, text)).toHaveAttribute('data-status', 'failed', { timeout: 30_000 });
     const retry = bubble(page, text).locator('.wa-retry');
     await expect(retry).toBeVisible();
+    await timeClearOfText(bubble(page, text));
     reject = false;
     await retry.click();
     await expect(bubble(page, text)).not.toHaveAttribute('data-unsent', 'true', { timeout: 30_000 });
@@ -325,6 +355,7 @@ test.describe('Inbox sin conexión', () => {
     await expect(bubble(page, text)).toHaveAttribute('data-status', 'failed', { timeout: 30_000 });
     const retry = bubble(page, text).locator('.wa-retry');
     await expect(retry).toBeVisible();
+    await timeClearOfText(bubble(page, text));
     reject = false;
     await retry.click();
     await expect(bubble(page, text)).not.toHaveAttribute('data-unsent', 'true', { timeout: 30_000 });

@@ -1,4 +1,5 @@
 import { getTranslations } from 'next-intl/server';
+import WaShortcutList from '@/components/groups/wa/WaShortcutList';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,7 @@ export default async function GroupsInboxPage(props: { params: Promise<{ locale:
             </div>
           ))}
         </dl>
+        <WaShortcutList />
       </div>
     </section>
   );

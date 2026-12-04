@@ -15,6 +15,9 @@
  * - En modo oscuro el relleno sube un poco de luz (hasta donde el blanco se
  *   sigue leyendo) para que no se hunda en el fondo casi negro.
  * - Al pasar el mouse baja de luz; al apretar, un poco más.
+ * - Un color casi sin croma (el gris de Robots) no tiene color propio: un botón
+ *   gris se lee como deshabilitado al lado de uno deshabilitado de verdad. Esos
+ *   quedan con la placa de tinta, como fuera de las apps.
  */
 
 function channel(v: number): number {
@@ -114,6 +117,8 @@ const DARK_LIFT = 0.06;
 /** Luz mínima del relleno en modo oscuro, para que no se pierda sobre el fondo. */
 const DARK_FLOOR = 0.48;
 /** Cuánto baja la luz al pasar el mouse y al apretar. En los claros, menos: un amarillo que baja mucho se vuelve mostaza. */
+/** Por debajo de este croma (OKLCH) un color es gris: el primario queda en tinta. */
+export const NEUTRAL_CHROMA = 0.04;
 const STEPS = { strong: { hover: 0.05, active: 0.09 }, light: { hover: 0.03, active: 0.06 } };
 
 export interface ButtonTone {
@@ -151,12 +156,13 @@ function toneFor(l: number, c: number, h: number, on: string, steps: { hover: nu
 
 /**
  * Rellenos y texto del botón primario para el color de una app, en modo claro
- * y oscuro. null si el color no es un hex válido.
+ * y oscuro. null si el color no es un hex válido o es gris (queda la tinta).
  */
 export function appButtonColors(color: string | null | undefined): AppButtonColors | null {
   const base = color ? hexToOklch(color) : null;
   if (!base) return null;
   const { l, c, h } = base;
+  if (c < NEUTRAL_CHROMA) return null;
 
   if (l >= LIGHT_COLOR) {
     // Claro: el relleno se queda y el texto es tinta del mismo tono. Al pasar el mouse baja un poco de luz.

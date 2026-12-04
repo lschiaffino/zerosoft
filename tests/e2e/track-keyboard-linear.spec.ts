@@ -288,9 +288,17 @@ test('⇧C: el cycle activo va primero y Enter lo asigna; "No cycle" al final', 
   const now = await ok<{ id: string; name: string }>(request.post(`/api/track/projects/${t.id}/cycles`, { data: { name: `Now ${uid()}`, startAt: iso(plus(-3)), endAt: iso(plus(10)) } }));
   const a = await ok<Issue>(request.post(`/api/track/projects/${t.id}/issues`, { data: { title: 'Cycle me' } }));
   await page.goto(`/en/app/track/issues/${a.id}`);
+  // La URL del UUID se cambia por la del identificador (/issue/KEY/titulo): un atajo en medio de ese cambio se pierde.
+  await expect(page).toHaveURL(/\/app\/track\/issue\//);
   await expect(page.getByTestId('track-issue-title')).toHaveValue('Cycle me');
-  await blur(page);
-  await page.keyboard.press('Shift+C');
+  // Un atajo antes de que la página hidrate se pierde: se repite hasta que el menú abre.
+  await expect(async () => {
+    if (!(await page.locator('.cmdk').isVisible())) {
+      await blur(page);
+      await page.keyboard.press('Shift+C');
+    }
+    await expect(page.locator('.cmdk')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   const opts = page.locator('.cmdk').getByRole('option');
   await expect(opts.first()).toContainText(now.name);
   await expect(opts.last()).toContainText('No cycle');

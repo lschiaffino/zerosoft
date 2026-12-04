@@ -15,7 +15,7 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   return { title: `${t('sidebar.persons')} · Pulse` };
 }
 
-/** Personas del proyecto (?cohort= para las de una cohorte, ?ids= para las que abandonaron un embudo). */
+/** Personas del proyecto (?cohort= para las de una cohorte, ?ids= para las de un paso de embudo, una celda de retención o un punto de una tendencia). */
 export default async function AnalyticsPersonsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ cohort?: string; ids?: string; from?: string }> }) {
   const { locale } = await props.params;
   const sp = await props.searchParams;
@@ -28,7 +28,7 @@ export default async function AnalyticsPersonsPage(props: { params: Promise<{ lo
     <div className="app-page ui-page an-page">
       <PageHeader
         title={t('title')}
-        description={cohort ? t('inCohort', { name: cohort.name }) : ids ? t(sp.from === 'retention' ? 'fromRetention' : sp.from === 'reached' ? 'fromReached' : 'dropped', { count: ids.length }) : t('description')}
+        description={cohort ? t('inCohort', { name: cohort.name }) : ids ? t(sp.from === 'retention' ? 'fromRetention' : sp.from === 'reached' ? 'fromReached' : sp.from === 'trends' ? 'fromTrends' : 'dropped', { count: ids.length }) : t('description')}
       />
       <PersonsList
         key={`${ctx.project.id}:${cohort?.id ?? ''}:${sp.ids ?? ''}`}

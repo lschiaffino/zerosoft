@@ -81,7 +81,7 @@ const priority = z.string().trim().toLowerCase().regex(OPTION_VALUE_RE);
 /** Tipo de deal: una clave de opción (las de fábrica, DEAL_TYPES, o las propias del workspace); '' lo deja sin elegir. */
 const dealType = z.union([z.string().trim().toLowerCase().regex(OPTION_VALUE_RE), z.literal('')]);
 const activityType = z.enum(ACTIVITY_TYPES);
-const custom = z.record(z.unknown());
+const custom = z.record(z.string(), z.unknown());
 
 // ---------- Contacts ----------
 
@@ -362,7 +362,7 @@ export const REPORT_TYPES = [
 export const savedReportCreateSchema = z.object({
   name,
   reportType: z.enum(REPORT_TYPES),
-  filters: z.record(z.unknown()).optional(),
+  filters: z.record(z.string(), z.unknown()).optional(),
 });
 
 // ---------- Custom fields ----------

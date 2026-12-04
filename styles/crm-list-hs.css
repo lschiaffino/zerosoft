@@ -25,7 +25,8 @@
   color: var(--brand-gray-1);
 }
 .hs-name .co-logo { border-radius: var(--radius-1); }
-.hs-name .cell-name { min-width: 0; max-width: 220px; }
+/* min-width: con la columna angosta (tablet) el nombre se recortaba a 16px pegado al botón de abrir; 40px se tocan. */
+.hs-name .cell-name { min-width: 40px; max-width: 220px; }
 .hs-name .cell-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .hs-open {
   flex: none;

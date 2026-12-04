@@ -33,7 +33,7 @@ import {
   type AccountRow,
   type ThreadRow,
 } from './core';
-import { InboxError, normalizeWaJid, waKindOf, type AccountStatus } from './types';
+import { InboxError, MAX_WHATSAPP_ACCOUNTS, normalizeWaJid, waKindOf, type AccountStatus } from './types';
 import { messageMeta, storePresence, storeReaction } from './wa-meta';
 import { contactInput, inboxScope, learnFromEvents, senderPhoneFor } from './wa-names';
 import { contactsFromMessage, lidPhonePairs, lookupContacts, displayName, phoneForLid, resolveLidChats, type ContactInput } from '../wa-contacts';
@@ -106,7 +106,7 @@ function statusOf(s: ConnectState['status']): AccountStatus {
   return s === 'connected' ? 'connected' : s === 'qr' ? 'qr' : s === 'error' ? 'error' : s === 'pending' ? 'pending' : 'disconnected';
 }
 
-/** La cuenta de WhatsApp de la persona (una por persona), creándola si no existe. */
+/** La primera cuenta de WhatsApp de la persona, creándola si no existe. */
 export async function ensureWhatsappAccount(owner: string): Promise<AccountRow> {
   const existing = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
   if (existing) return existing;
@@ -114,13 +114,39 @@ export async function ensureWhatsappAccount(owner: string): Promise<AccountRow> 
 }
 
 /**
+ * La cuenta de WhatsApp a la que apunta un pedido: `accountId` (de la persona y de WhatsApp; otra es 404), o la
+ * primera si no viene. null si la persona no tiene ninguna.
+ */
+export async function whatsappAccountFor(owner: string, accountId?: string | null): Promise<AccountRow | null> {
+  const list = (await listAccounts(owner)).filter((a) => a.kind === 'whatsapp');
+  if (!accountId) return list[0] ?? null;
+  const found = list.find((a) => a.id === accountId);
+  if (!found) throw new InboxError('not_found', 404);
+  return found;
+}
+
+/**
+ * "Agregar otro número": una cuenta de WhatsApp nueva para vincular. Reusa una que la persona agregó y nunca
+ * vinculó (sin servidor), así cerrar el QR y volver a tocar el botón no deja cuentas vacías. Hasta
+ * MAX_WHATSAPP_ACCOUNTS.
+ */
+export async function addWhatsappAccount(owner: string): Promise<AccountRow> {
+  const list = (await listAccounts(owner)).filter((a) => a.kind === 'whatsapp');
+  const unused = list.find((a) => !a.provider && a.status !== 'connected' && !a.address);
+  if (unused) return unused;
+  if (list.length >= MAX_WHATSAPP_ACCOUNTS) throw new InboxError('whatsapp_limit', 409);
+  return createAccount(owner, { kind: 'whatsapp', provider: '', label: 'WhatsApp' });
+}
+
+/**
  * Arranca la vinculación por QR: crea la instancia (o reusa la que hay) y
  * devuelve el estado con el QR. La persona lo escanea desde WhatsApp ›
- * Dispositivos vinculados.
+ * Dispositivos vinculados. `accountId`: una cuenta en particular (la persona
+ * tiene varios números); `add`: un número más. Sin ninguno, la primera.
  */
-export async function connectWhatsapp(owner: string): Promise<{ account: AccountRow; state: ConnectState }> {
+export async function connectWhatsapp(owner: string, opts: { accountId?: string | null; add?: boolean } = {}): Promise<{ account: AccountRow; state: ConnectState }> {
   if (!whatsappAvailable()) throw new InboxError('whatsapp_unavailable', 503);
-  let account = await ensureWhatsappAccount(owner);
+  let account = opts.add ? await addWhatsappAccount(owner) : ((await whatsappAccountFor(owner, opts.accountId)) ?? (await ensureWhatsappAccount(owner)));
   if (!account.provider || (account.provider === 'managed' && !validManagedConfig(readAccountConfig(account)))) {
     if (fakeProviderAllowed()) {
       await setAccountState(account.id, { provider: 'fake' });
@@ -128,7 +154,7 @@ export async function connectWhatsapp(owner: string): Promise<{ account: Account
       await writeAccountConfig(account.id, newManagedInstance());
       await setAccountState(account.id, { provider: 'managed' });
     }
-    account = (await ensureWhatsappAccount(owner))!;
+    account = (await whatsappAccountFor(owner, account.id))!;
   }
   // Empieza una vinculación (la primera, o la línea se volvió a vincular): lo que entre desde ahora es "nuevo"; los
   // chats que ya estaban conservan lo que la persona hizo (isFreshThread). Con la cuenta ya conectada no cambia.
@@ -292,6 +318,11 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   }
   // Quien tenga Inbox abierto en esta instancia se entera ya (lib/wa-live.ts).
   if (added) pokeLive('inbox', account.owner_id);
+  // Un mensaje nuevo de otro (no el historial): el aviso push, si la persona lo prendió (lib/inbox/push.ts).
+  if (added && !e.fromMe && !history && !e.history) {
+    const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone };
+    await afterResponse(() => import('./push').then((p) => p.notifyInboxMessage(account.owner_id, msg)));
+  }
   // Fleet: lo que escribiste en tu propio chat citando el aviso de un agente va a la cola de ese agente.
   if (added && e.fromMe && e.replyToProviderId && !history && !e.history) {
     await import('../fleet/link')
@@ -648,11 +679,11 @@ export async function scheduleWhatsappBackfill(accountId: string, now = Date.now
  * pide el historial completo y devuelve el QR para escanear de nuevo. Los
  * chats guardados quedan (no se duplican: el id de cada mensaje es el mismo).
  */
-export async function resyncWhatsapp(owner: string): Promise<{ account: AccountRow; state: ConnectState }> {
-  const account = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
+export async function resyncWhatsapp(owner: string, accountId?: string | null): Promise<{ account: AccountRow; state: ConnectState }> {
+  const account = await whatsappAccountFor(owner, accountId);
   if (!account) throw new InboxError('not_connected', 409);
   await disconnectWhatsapp(account);
-  return connectWhatsapp(owner);
+  return connectWhatsapp(owner, { accountId: account.id });
 }
 
 /** Manda un texto al chat y lo guarda como enviado. */
@@ -706,11 +737,11 @@ export async function sendWhatsappText(
   return id;
 }
 
-/** Chat nuevo con un número (con código de país). */
-export async function startWhatsappChat(owner: string, phone: string): Promise<ThreadRow> {
+/** Chat nuevo con un número (con código de país), desde `accountId` (uno de los números de la persona) o el primero. */
+export async function startWhatsappChat(owner: string, phone: string, accountId?: string | null): Promise<ThreadRow> {
   const digits = phoneDigits(phone);
   if (digits.length < 8 || digits.length > 15) throw new InboxError('invalid_phone', 400);
-  const account = (await listAccounts(owner)).find((a) => a.kind === 'whatsapp');
+  const account = await whatsappAccountFor(owner, accountId);
   if (!account || account.status !== 'connected') throw new InboxError('not_connected', 409);
   return upsertThread(account, { externalId: `${digits}@s.whatsapp.net`, kind: 'dm', handle: digits });
 }

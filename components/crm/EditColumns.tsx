@@ -11,7 +11,10 @@ import type { FilterModel } from '@/lib/crm-filter-model';
 import { CHECK_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH, INDEX_TABLES, type IndexEntity } from './tableColumns';
 import {
   MODIFIED_PARAM,
+  NO_BROWSER_COLUMNS,
   SAVED_VIEW_PARAM,
+  serializeBrowserColumns,
+  type BrowserColumns,
   orderedColumns,
   parseColumns,
   AUTO_WIDTHS,
@@ -73,8 +76,10 @@ export function useTableColumns(opts: {
   viewWidths?: string;
   /** Primera columna fija si nadie eligió (contactos y empresas, como HubSpot). */
   defaultFreeze?: boolean;
+  /** Lo elegido en este navegador según su cookie (la lee el server): la tabla sale ya con esas columnas. */
+  browser?: BrowserColumns;
 }) {
-  const { entity, columns, storageKey, first, viewCols, viewFreeze, viewWidths, defaultFreeze = false } = opts;
+  const { entity, columns, storageKey, first, viewCols, viewFreeze, viewWidths, defaultFreeze = false, browser = NO_BROWSER_COLUMNS } = opts;
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -83,18 +88,32 @@ export function useTableColumns(opts: {
     () => orderedColumns(columns.filter((c) => c.defaultVisible !== false).map((c) => c.id), ids, first),
     [columns, ids, first],
   );
-  const [stored, setStored] = useState<{ order: string[] | null; freeze: boolean | null; widths: string | null }>({
-    order: null,
-    freeze: null,
-    widths: null,
-  });
+  // Empieza con lo de la cookie (igual en el server y al hidratar); localStorage, si tiene algo, manda después.
+  const [stored, setStored] = useState<BrowserColumns>(browser);
+  const loaded = useRef(false);
 
   useEffect(() => {
     const order = readStorage(storageKey);
     const freeze = readStorage(`${storageKey}:freeze`);
     const widths = readStorage(`${storageKey}:widths`);
-    setStored({ order, freeze: freeze ? freeze[0] === '1' : null, widths: widths?.[0] ?? null });
+    setStored((prev) => ({
+      order: order ?? prev.order,
+      freeze: freeze ? freeze[0] === '1' : prev.freeze,
+      widths: widths?.[0] ?? prev.widths,
+    }));
+    loaded.current = true;
   }, [storageKey]);
+
+  // La cookie copia lo elegido en este navegador (también lo que ya estaba solo en localStorage).
+  useEffect(() => {
+    if (!loaded.current) return;
+    if (stored.order === null && stored.freeze === null && stored.widths === null) return;
+    try {
+      document.cookie = `${storageKey}=${encodeURIComponent(serializeBrowserColumns(stored))}; path=/; max-age=31536000; samesite=lax`;
+    } catch {
+      /* sin cookies: queda en localStorage */
+    }
+  }, [storageKey, stored]);
 
   const order = viewCols
     ? orderedColumns(parseColumns(viewCols), ids, first)
@@ -241,6 +260,7 @@ export function TableColumnsProvider({
   viewCols,
   viewFreeze,
   viewWidths,
+  browser,
   filters,
   children,
 }: {
@@ -250,6 +270,8 @@ export function TableColumnsProvider({
   viewCols?: string;
   viewFreeze?: boolean;
   viewWidths?: string;
+  /** Columnas elegidas en este navegador, de su cookie (`browserColumnsFor`, lib/crm-columns-cookie.ts). */
+  browser?: BrowserColumns;
   /** Filtro avanzado del listado (los encabezados filtran con él). */
   filters?: ColumnFilters;
   children: ReactNode;
@@ -272,6 +294,7 @@ export function TableColumnsProvider({
     viewFreeze,
     viewWidths,
     defaultFreeze: spec.defaultFreeze,
+    browser,
   });
   return <TableColumnsContext.Provider value={{ ...state, columns, first: 'name', entity, filters }}>{children}</TableColumnsContext.Provider>;
 }
@@ -492,6 +515,7 @@ export default function EditColumns({ columns, first, order, freeze, onApply, on
                             className="icon-btn"
                             onClick={() => toggle(id)}
                             aria-label={t('views.columns.remove', { name: labels.get(id) ?? id })}
+                            data-testid={`edit-columns-remove-${id}`}
                           >
                             <CrmIcon name="x" size={14} />
                           </button>

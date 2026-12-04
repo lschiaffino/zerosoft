@@ -816,12 +816,12 @@
         "es": "Detalle de personas desde un punto del gráfico",
         "pt": "Detalhe de pessoas a partir de um ponto do gráfico"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Funnels list the people who dropped off; trends and other insights cannot open the people behind a data point, and there is no cohort save or CSV from that list",
-        "es": "Los embudos listan la gente que abandonó; las tendencias y otros insights no abren las personas detrás de un punto, ni guardan cohorte ni exportan CSV desde esa lista",
-        "pt": "Os funis listam as pessoas que desistiram; tendências e outros insights não abrem as pessoas por trás de um ponto, nem salvam coorte nem exportam CSV dessa lista"
+        "en": "A point or a series total on trends, a retention cell and a funnel step open their people (up to 200, the ones with the most events first), with search, each person's properties and recordings, save as cohort and CSV. Stickiness and lifecycle have their own rows",
+        "es": "Un punto o el total de una serie en tendencias, una celda de retención y un paso de embudo abren sus personas (hasta 200, primero las de más eventos), con búsqueda, propiedades y grabaciones de cada una, guardar como cohorte y CSV. Stickiness y lifecycle tienen sus propias filas",
+        "pt": "Um ponto ou o total de uma série em tendências, uma célula de retenção e um passo de funil abrem suas pessoas (até 200, primeiro as com mais eventos), com busca, propriedades e gravações de cada uma, salvar como coorte e CSV. Stickiness e lifecycle têm suas próprias linhas"
       }
     },
     {
@@ -894,9 +894,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Equals, not equals, contains and not contains; no starts with, ends with or regex",
-        "es": "Igual, distinto, contiene y no contiene; sin empieza con, termina con ni regex",
-        "pt": "Igual, diferente, contém e não contém; sem começa com, termina com nem regex"
+        "en": "Equals, not equals, contains, not contains, starts with and ends with, all case-insensitive, in insights, cohorts, flags and surveys; no regex",
+        "es": "Igual, distinto, contiene, no contiene, empieza con y termina con, sin distinguir mayúsculas, en insights, cohortes, flags y encuestas; sin regex",
+        "pt": "Igual, diferente, contém, não contém, começa com e termina com, sem diferenciar maiúsculas, em insights, coortes, flags e pesquisas; sem regex"
       }
     },
     {
@@ -907,12 +907,12 @@
         "es": "Operadores numéricos",
         "pt": "Operadores numéricos"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Greater than and less than; no between, not between, minimum or maximum",
-        "es": "Mayor que y menor que; sin entre, no entre, mínimo ni máximo",
-        "pt": "Maior que e menor que; sem entre, não entre, mínimo nem máximo"
+        "en": "Greater than, at least, less than, at most, between and not between (two bounds, in any order), in insights, cohorts, flags and surveys",
+        "es": "Mayor que, mayor o igual, menor que, menor o igual, entre y no entre (dos extremos, en cualquier orden), en insights, cohortes, flags y encuestas",
+        "pt": "Maior que, maior ou igual, menor que, menor ou igual, entre e não entre (dois limites, em qualquer ordem), em insights, coortes, flags e pesquisas"
       }
     },
     {
@@ -977,8 +977,13 @@
         "es": "Varios valores por filtro",
         "pt": "Vários valores por filtro"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Equals matches any of up to 50 values and doesn't equal leaves out all of them, in insights, dashboards, cohorts, flags and surveys. Enter or a multi-line paste adds values",
+        "es": "Es igual a coincide con cualquiera de hasta 50 valores y no es igual a deja afuera a todos, en insights, tableros, cohortes, flags y encuestas. Enter o pegar varias líneas suma valores",
+        "pt": "É igual a corresponde a qualquer um de até 50 valores e não é igual a deixa todos de fora, em insights, painéis, coortes, flags e pesquisas. Enter ou colar várias linhas adiciona valores"
+      }
     },
     {
       "id": "filter-sql-expression",
@@ -3903,9 +3908,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "In-app notices, plus an email to each subscriber when the alert is set to email; no Slack, Discord, Teams or webhooks",
-        "es": "Avisos en la app y, si la alerta tiene el email activado, un email a cada persona suscripta; sin Slack, Discord, Teams ni webhooks",
-        "pt": "Avisos no app e, se o alerta tiver o email ativado, um email para cada pessoa inscrita; sem Slack, Discord, Teams nem webhooks"
+        "en": "In-app notices, an email to each subscriber when the alert is set to email, and one webhook per alert: Slack incoming webhooks, Discord webhooks or any URL that takes JSON. No Slack channel picker or Microsoft Teams format",
+        "es": "Avisos en la app, un email a cada persona suscripta si la alerta lo pide, y un webhook por alerta: webhooks entrantes de Slack, webhooks de Discord o cualquier URL que reciba JSON. Sin selector de canales de Slack ni formato de Microsoft Teams",
+        "pt": "Avisos no app, um email para cada pessoa inscrita se o alerta pedir, e um webhook por alerta: webhooks de entrada do Slack, webhooks do Discord ou qualquer URL que receba JSON. Sem seletor de canais do Slack nem formato do Microsoft Teams"
       }
     },
     {
@@ -4483,9 +4488,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Person property rules use the same short operator set as insight filters; no regex or between",
-        "es": "Las reglas por propiedad de la persona usan el mismo conjunto corto de operadores que los filtros; sin regex ni entre",
-        "pt": "As regras por propriedade da pessoa usam o mesmo conjunto curto de operadores dos filtros; sem regex nem entre"
+        "en": "Person property rules use the same operators as insight filters, including starts with, ends with and between; no regex, date or semver operators",
+        "es": "Las reglas por propiedad de la persona usan los mismos operadores que los filtros, con empieza con, termina con y entre; sin regex ni operadores de fecha o semver",
+        "pt": "As regras por propriedade da pessoa usam os mesmos operadores dos filtros, com começa com, termina com e entre; sem regex nem operadores de data ou semver"
       }
     },
     {
@@ -5142,8 +5147,13 @@
         "es": "Condiciones empieza con y termina con",
         "pt": "Condições começa com e termina com"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Release conditions can use starts with and ends with, case-insensitive, evaluated on the server by /decide",
+        "es": "Las condiciones de release aceptan empieza con y termina con, sin distinguir mayúsculas, evaluadas en el servidor por /decide",
+        "pt": "As condições de release aceitam começa com e termina com, sem diferenciar maiúsculas, avaliadas no servidor por /decide"
+      }
     },
     {
       "id": "flags-decimal-rollout",

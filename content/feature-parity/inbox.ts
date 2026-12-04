@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-11-30',
+  lastReviewed: '2026-12-04',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -51,7 +51,11 @@ const parity: ProductParity = {
     }),
     row('outlook', 'channels', ['Outlook and Microsoft 365', 'Outlook y Microsoft 365', 'Outlook e Microsoft 365'], 'missing'),
     row('multi-account', 'channels', ['Several accounts', 'Varias cuentas', 'Várias contas'], 'partial', {
-      detail: ['Several Gmail accounts and one WhatsApp, in the same list', 'Varios Gmail y un WhatsApp, en la misma lista', 'Vários Gmail e um WhatsApp, na mesma lista'],
+      detail: [
+        'Several Gmail accounts and up to three WhatsApp numbers in the same list, each number with its own QR, sync again, unlink and remove. New chat and New message ask which number to write from, like Lines, and the list shows all numbers (each chat with the last digits of its number) or one; each new number brings its own history when it is linked. Importing a JSON from another inbox goes to the first number. Tested with the fake provider; not yet tried with two real numbers',
+        'Varios Gmail y hasta tres números de WhatsApp en la misma lista, cada número con su QR, volver a sincronizar, desvincular y quitar. Chat nuevo y Mensaje nuevo preguntan desde qué número escribir, como en Lines, y la lista muestra todos los números (cada chat con los últimos dígitos del suyo) o uno; cada número nuevo trae su historial al vincularlo. Importar un JSON de otra bandeja va al primer número. Probado con el proveedor falso; falta probarlo con dos números reales',
+        'Vários Gmail e até três números do WhatsApp na mesma lista, cada número com seu QR, sincronizar de novo, desvincular e remover. Nova conversa e Nova mensagem perguntam de qual número escrever, como no Lines, e a lista mostra todos os números (cada conversa com os últimos dígitos do seu) ou um; cada número novo traz seu histórico ao ser vinculado. Importar um JSON de outra caixa vai para o primeiro número. Testado com o provedor falso; falta testar com dois números reais',
+      ],
     }),
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
@@ -168,7 +172,11 @@ const parity: ProductParity = {
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
       weight: 2,
-      detail: ['J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list', 'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista', 'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista'],
+      detail: [
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N and Ctrl+Alt+Tab), also while typing',
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N y Ctrl+Alt+Tab), también mientras escribís',
+        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita',
+      ],
     }),
     row('command', 'navigation', ['Command palette', 'Paleta de comandos', 'Paleta de comandos'], 'have', {
       detail: [
@@ -202,7 +210,11 @@ const parity: ProductParity = {
 
     // Plataforma
     row('mobile', 'platform', ['Mobile apps', 'Apps móviles', 'Apps móveis'], 'partial', {
-      detail: ['The web app works at phone width, one panel at a time. No native app', 'La web funciona en el teléfono, un panel por vez. Sin app nativa', 'A web funciona no celular, um painel por vez. Sem app nativo'],
+      detail: [
+        'The web app works at phone width, one panel at a time, and installs as the zerosoft app (PWA) with notifications for new WhatsApp messages (Settings › Notifications; muted chats do not notify). Tested with a simulated push service. No native app',
+        'La web funciona en el teléfono, un panel por vez, y se instala como la app de zerosoft (PWA) con avisos de los mensajes nuevos de WhatsApp (Ajustes › Avisos; los chats silenciados no avisan). Probado con un servicio de push simulado. Sin app nativa',
+        'A web funciona no celular, um painel por vez, e se instala como o app do zerosoft (PWA) com notificações das mensagens novas do WhatsApp (Ajustes › Notificações; conversas silenciadas não avisam). Testado com um serviço de push simulado. Sem app nativo',
+      ],
     }),
     row('insights', 'platform', ['Inbox analytics', 'Analítica del Inbox', 'Análise do Inbox'], 'have', {
       detail: [
@@ -317,9 +329,9 @@ const parity: ProductParity = {
     }),
     row('wa-stickers', 'whatsapp', ['Stickers and GIFs: see, send, favorites', 'Stickers y GIF: verlos, mandarlos, favoritos', 'Figurinhas e GIFs: ver, enviar, favoritas'], 'partial', {
       detail: [
-        'Received stickers show small and without a bubble (animated ones move), GIFs play inside the bubble. The Stickers tab of the emoji panel shows yours first, like WhatsApp: Recent (what you sent from that number, also from the phone), Favorites and Created by you, with received stickers folded under "From your chats"; one collection per number (each chat shows the stickers of its own number); WhatsApp does not let linked devices read the stickers saved on the phone, so the collection is built from the stickers in the chats of that number (imported on their own the first time you open the tab, then it stays up to date) and from images you turn into stickers. Lottie stickers show as a placeholder. Tested with the fake provider',
-        'Los stickers que llegan se ven chicos y sin burbuja (los animados se mueven) y los GIF se reproducen en la burbuja. La pestaña Stickers del panel de emojis muestra primero lo tuyo, como WhatsApp: Recientes (lo que mandaste desde ese número, también desde el teléfono), Favoritos y Creados por vos, con los recibidos plegados en "De tus chats"; una colección por número (cada chat muestra los stickers de su número); WhatsApp no deja que los dispositivos vinculados lean los stickers guardados en el teléfono, así que la colección se arma con los stickers de los chats de ese número (se importan solos la primera vez que abrís la pestaña y después se mantiene sola) y con imágenes que convertís en sticker. Los stickers Lottie se ven como un lugar vacío. Probado con el proveedor falso',
-        'As figurinhas recebidas aparecem pequenas e sem balão (as animadas se mexem) e os GIFs tocam no balão. A aba Figurinhas do painel de emojis mostra primeiro as suas, como o WhatsApp: Recentes (o que você enviou desse número, também pelo celular), Favoritas e Criadas por você, com as recebidas recolhidas em "Das suas conversas"; uma coleção por número (cada conversa mostra as figurinhas do seu número); o WhatsApp não deixa aparelhos vinculados lerem as figurinhas salvas no celular, então a coleção é montada com as figurinhas das conversas desse número (importadas sozinhas na primeira vez que você abre a aba e depois se atualiza sozinha) e com imagens que você transforma em figurinha. Figurinhas Lottie aparecem como um espaço vazio. Testado com o provedor falso',
+        'Received stickers show small and without a bubble (animated ones move), GIFs play inside the bubble. The Stickers tab of the emoji panel shows yours first, like WhatsApp: Recent (what you sent from that number, also from the phone), Favorites and Created by you, with received stickers folded under "From your chats"; one collection per number (each chat shows the stickers of its own number); WhatsApp does not let linked devices read the stickers saved on the phone, so the collection is built from the stickers in the chats of that number (imported on their own the first time you open the tab, then it stays up to date) and from images you turn into stickers. Lottie stickers (the animated ones made in WhatsApp) play too, with lottie-web loaded only when one shows up, still on the first frame with reduced motion and the sticker placeholder if the file cannot be opened. Tested with the fake provider; Lottie stickers from a real phone are not checked yet',
+        'Los stickers que llegan se ven chicos y sin burbuja (los animados se mueven) y los GIF se reproducen en la burbuja. La pestaña Stickers del panel de emojis muestra primero lo tuyo, como WhatsApp: Recientes (lo que mandaste desde ese número, también desde el teléfono), Favoritos y Creados por vos, con los recibidos plegados en "De tus chats"; una colección por número (cada chat muestra los stickers de su número); WhatsApp no deja que los dispositivos vinculados lean los stickers guardados en el teléfono, así que la colección se arma con los stickers de los chats de ese número (se importan solos la primera vez que abrís la pestaña y después se mantiene sola) y con imágenes que convertís en sticker. Los stickers Lottie (los animados hechos en WhatsApp) también se reproducen, con lottie-web cargado solo cuando aparece uno, quietos en el primer cuadro con movimiento reducido y con el lugar del sticker si el archivo no se puede abrir. Probado con el proveedor falso; los stickers Lottie de un teléfono real todavía no se probaron',
+        'As figurinhas recebidas aparecem pequenas e sem balão (as animadas se mexem) e os GIFs tocam no balão. A aba Figurinhas do painel de emojis mostra primeiro as suas, como o WhatsApp: Recentes (o que você enviou desse número, também pelo celular), Favoritas e Criadas por você, com as recebidas recolhidas em "Das suas conversas"; uma coleção por número (cada conversa mostra as figurinhas do seu número); o WhatsApp não deixa aparelhos vinculados lerem as figurinhas salvas no celular, então a coleção é montada com as figurinhas das conversas desse número (importadas sozinhas na primeira vez que você abre a aba e depois se atualiza sozinha) e com imagens que você transforma em figurinha. As figurinhas Lottie (as animadas feitas no WhatsApp) também tocam, com o lottie-web carregado só quando aparece uma, paradas no primeiro quadro com movimento reduzido e com o espaço da figurinha se o arquivo não abrir. Testado com o provedor falso; figurinhas Lottie de um celular real ainda não foram testadas',
       ],
     }),
     row('wa-gifs', 'whatsapp', ['Search and send GIFs', 'Buscar y mandar GIF', 'Pesquisar e enviar GIFs'], 'partial', {

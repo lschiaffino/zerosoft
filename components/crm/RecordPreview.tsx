@@ -12,6 +12,7 @@ import { useCrmAdmin, useCrmOptions } from './CrmViewer';
 import { customLayoutName, defaultPreviewLayout, type LayoutEntity, type PreviewLayout } from '@/lib/crm-layouts-shared';
 import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from './leadServerActions';
 import PhoneTouch from './PhoneTouch';
+import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields } from './customPropFields';
@@ -126,6 +127,20 @@ interface PreviewLead {
   custom: string;
 }
 
+/** Etapa del pipeline de leads (GET /api/crm/lead-stages). */
+interface LeadStageRow {
+  id: string;
+  name: string;
+  kind: 'open' | 'qualified' | 'disqualified';
+}
+
+/** Pipeline de deals al que se convierte un lead (GET /api/crm/pipelines). */
+interface LeadConvertPipeline {
+  id: string;
+  name: string;
+  stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
+}
+
 type PreviewPayload = ContactPayload | CompanyPayload | DealPayload | PreviewLead;
 type FieldDef = CrmCustomFieldRow & { access?: 'edit' | 'read' | 'hidden' };
 
@@ -196,6 +211,9 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [defs, setDefs] = useState<FieldDef[]>([]);
   const [stages, setStages] = useState<StageOption[]>([]);
+  /** Lead: el tipo de cada etapa, los pipelines de deals y la moneda base (convertir y descalificar). */
+  const [leadStageKinds, setLeadStageKinds] = useState<Array<{ id: string; kind: 'open' | 'qualified' | 'disqualified' }>>([]);
+  const [leadConvert, setLeadConvert] = useState<{ pipelines: LeadConvertPipeline[]; currency: string } | null>(null);
   const [layout, setLayout] = useState<PreviewLayout>(() => defaultPreviewLayout(PLURAL[type]));
   /** La configuración ya llegó (la actividad reciente no se pide si está oculta). */
   const [layoutReady, setLayoutReady] = useState(false);
@@ -269,8 +287,11 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         : type === 'lead'
           ? // Las etapas de leads, como un solo "pipeline".
             fetch('/api/crm/lead-stages')
-              .then((r) => (r.ok ? (r.json() as Promise<{ rows: StageOption[] }>) : { rows: [] as StageOption[] }))
-              .then((d) => ({ rows: [{ id: '', stages: d.rows }] }))
+              .then(async (r): Promise<LeadStageRow[]> => (r.ok ? ((await r.json()) as { rows: LeadStageRow[] }).rows : []))
+              .then((rows) => {
+                if (!cancelled) setLeadStageKinds(rows.map((s) => ({ id: s.id, kind: s.kind })));
+                return { rows: [{ id: '', stages: rows.map((r): StageOption => ({ id: r.id, name: r.name, is_won: 0, is_lost: 0 })) }] };
+              })
               .catch(() => ({ rows: [] as Array<{ id: string; stages: StageOption[] }> }))
           : Promise.resolve(null),
       // Qué muestra la vista previa (Ajustes › Datos), ya sin las propiedades que la persona tiene ocultas.
@@ -303,6 +324,33 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
       cancelled = true;
     };
   }, [plural, id, type, attempt]);
+
+  // Lead: convertir en deal pide los pipelines y la moneda base (como la ficha del lead).
+  useEffect(() => {
+    if (type !== 'lead') return;
+    let cancelled = false;
+    Promise.all([
+      fetch('/api/crm/pipelines')
+        .then(async (r): Promise<LeadConvertPipeline[]> => (r.ok ? (((await r.json()) as { rows?: LeadConvertPipeline[] }).rows ?? []) : []))
+        .catch((): LeadConvertPipeline[] => []),
+      fetch('/api/crm/settings')
+        .then(async (r): Promise<string> => (r.ok ? (((await r.json()) as { baseCurrency?: string }).baseCurrency ?? '') : ''))
+        .catch(() => ''),
+    ]).then(([pipelines, currency]) => {
+      if (cancelled) return;
+      setLeadConvert({
+        pipelines: pipelines.map((x) => ({
+          id: x.id,
+          name: x.name,
+          stages: x.stages.map((st) => ({ id: st.id, name: st.name, is_won: st.is_won, is_lost: st.is_lost })),
+        })),
+        currency: currency || 'USD',
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [type]);
 
   // Es un diálogo: el foco entra al abrir y vuelve a donde estaba al cerrar.
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -514,6 +562,30 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     prefillEmail = c.email || undefined;
   }
 
+  /** Lead: convertir en deal, descalificar o reabrir, como en la ficha (y los botones de HubSpot). */
+  function renderLeadActions() {
+    if (type !== 'lead' || !payload || !leadConvert) return null;
+    const l = payload as PreviewLead;
+    const kind = leadStageKinds.find((s) => s.id === l.stage_id)?.kind ?? l.stage_kind ?? 'open';
+    return (
+      <div className="preview-lead-actions" data-testid="preview-lead-actions">
+        <LeadActions
+          key={`${l.id}:${l.stage_id}:${l.deal_id ?? ''}`}
+          leadId={l.id}
+          leadName={l.name}
+          dealId={l.deal_id}
+          dealPrivate={!!l.deal_private}
+          stageKind={kind}
+          disqualifiedStageId={leadStageKinds.find((s) => s.kind === 'disqualified')?.id ?? null}
+          firstOpenStageId={leadStageKinds.find((s) => s.kind === 'open')?.id ?? null}
+          pipelines={leadConvert.pipelines}
+          currency={leadConvert.currency}
+          onChanged={() => void reload()}
+        />
+      </div>
+    );
+  }
+
   function renderHeader() {
     if (!payload) return null;
     let title = '';
@@ -703,6 +775,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         onRemove={() => (isContact ? clearLeadContact(id) : clearLeadCompany(id))}
         addLabel={t(isContact ? 'previewActions.addContact' : 'previewActions.addCompany')}
         emptyLabel={hidden ? t('common.privateRecord') : t('leads.none')}
+        full={!!refId || !!hidden}
         // Un lead tiene un contacto y una empresa: con uno puesto (o uno privado), no se agrega otro.
         search={refId || hidden ? undefined : loaders[sid].search}
         loadOptions={refId || hidden ? undefined : loaders[sid].load}
@@ -893,6 +966,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           {!gone && !loading && !error && payload && (
             <>
               {renderHeader()}
+              {renderLeadActions()}
               <PreviewActions
                 type={type}
                 id={id}

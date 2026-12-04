@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { SHOP_CURRENCIES } from './shop-money';
+import { patchOf } from '@/lib/zod-patch';
 
 export class ShopError extends Error {
   constructor(
@@ -225,7 +226,7 @@ export const productInputSchema = z.object({
 });
 export type ProductInput = z.infer<typeof productInputSchema>;
 
-export const productPatchSchema = productInputSchema.partial();
+export const productPatchSchema = patchOf(productInputSchema);
 export type ProductPatch = z.infer<typeof productPatchSchema>;
 
 export const COLLECTION_FIELDS = ['tag', 'type', 'vendor', 'title', 'price'] as const;

@@ -3486,5 +3486,116 @@
     "description": "Xero exports every report to PDF, Excel and Google Sheets with the report title, period and company in the header (see Export reports in Xero Central). Books exports CSV only (app/api/books/export/route.ts), so a founder sending the P&L to a bank or an investor has to format it by hand. First scope: a print-ready PDF for P&L, balance sheet and aging using the same renderer as invoice PDFs (lib/books-pdf.ts), and an xlsx download with one sheet per report and number cells instead of text. Keep CSV as it is.",
     "product": "books",
     "kind": "idea"
+  },
+  {
+    "title": "Cal: Require an email verification code before a booking is confirmed",
+    "description": "Calendly can require email verification on an event type: the invitee gets a code and the booking is only confirmed after entering it (https://calendly.com/help/how-to-require-email-verification-for-event-types.html). Today any public booking on components/calendar/PublicBookingPage.tsx is accepted with an unchecked email, so a typo or a fake address reaches the host and the confirmation email goes nowhere. This matters most for small teams that pay for the host's time on every no-show. First scope: an optional per event type toggle that emails a 6 digit code, holds the slot for a few minutes and confirms the booking only after the code is entered.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Block an invitee email or domain from booking",
+    "description": "Calendly lets hosts block a person from scheduling and manage the blocked list from account settings (https://calendly.com/help/how-to-block-someone-from-booking-with-you). We have no blocklist: lib/calendar.ts accepts any invitee email on a public page, so a repeat spammer or a cancelled client can keep booking. A small team has no admin to chase this. First scope: a workspace blocklist of emails and domains in Calendar settings, checked on booking, with a neutral error on the public page and a Block action on a booking row.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Add host priority to round-robin event types",
+    "description": "Calendly round robin lets you set a priority star per host, and the highest priority available host gets the meeting before the others (https://calendly.com/help/round-robin-distribution-overview). Our pool in lib/calendar.ts (roundRobinOrder) is ordered only by who has gone longest without a meeting, so a founder who should take most calls and an intern who covers overflow are treated the same. First scope: a priority of high, normal or low per host on the event type, used as the first sort key before the fairness order, and shown in the host list of the editor.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Add an internal note to event types",
+    "description": "Calendly event types have a note visible only to the team, used to say who the event is for and when to use it (https://calendly.com/help/how-to-organize-and-manage-your-event-types). In components/calendar/EventTypeEditor.tsx the only text field is the description shown to invitees, so teams put reminders there by mistake or keep them in another tool. First scope: an optional private note on the event type, edited in the editor, shown on the event type card, never returned by the public booking API.",
+    "product": "cal",
+    "kind": "idea"
+  },
+  {
+    "title": "Cal: Let invitees add the booking to Google, Outlook or Apple Calendar from the confirmation page",
+    "description": "Calendly's confirmation page offers add to calendar buttons for Google, Outlook and iCal after booking (https://calendly.com/help/calendly-scheduling-notifications). We attach an .ics in emails (lib/calendar-notify.ts), but the confirmation view in components/calendar/PublicBookingPage.tsx has no direct buttons, so an invitee who books from a phone has to open the email first. First scope: three links on the confirmation screen built from the booking data (Google and Outlook URL templates, plus the .ics download), with no new permissions.",
+    "product": "cal",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-11-30-1220-cal-add-to-calendar"
+  },
+  {
+    "title": "CRM: Merge two deals from the record menu",
+    "description": "HubSpot merges deals from the record Actions menu, moving associations and activity to the primary deal (see https://knowledge.hubspot.com/records/merge-records). The CRM only merged contacts and companies (lib/crm-company-merge.ts, app/api/crm/contacts/merge), so a duplicate deal created by a form and by a rep had to be deleted by hand, losing its notes and quotes. First scope: More > Merge deal on the deal page, moving contacts, companies, activities, line items, quotes, files and tags, filling empty properties and sending the other deal to the recycle bin.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "merge-deals",
+    "status": "done",
+    "changelog": "2026-12-03-1219-crm-merge-deals"
+  },
+  {
+    "title": "CRM: Follow a record to get its notifications",
+    "description": "HubSpot lets any user follow a contact, company or deal they do not own and get notified about its activity (see https://knowledge.hubspot.com/records/follow-a-record). We have no follower table for CRM records (lib/crm-schema.ts), so a manager or a teammate covering for someone learns about changes only if they are mentioned. A small team shares accounts constantly, so this matters from the first hire. First scope: a Follow button on the record page, a crm_record_followers table scoped to the workspace, in-app and email notifications for new notes, tasks done and stage changes, and a follower list in the sidebar.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "record-follow"
+  },
+  {
+    "title": "CRM: Add pipeline rules that block skipped stages and backward moves",
+    "description": "HubSpot pipeline rules can stop reps from skipping stages, moving a deal backwards, creating deals outside the first stage and editing closed deals (see https://knowledge.hubspot.com/object-settings/set-up-pipeline-rules). moveDeal in lib/crm.ts checks required fields and approvals only, so any member can drag a deal from New to Won. A founder who wants the funnel numbers to mean something needs this. First scope: per-pipeline toggles for no skipping and no moving back, enforced in moveDeal, the board drag and the API with a clear error, and an admin override.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "pipeline-rules"
+  },
+  {
+    "title": "CRM: Limit a pipeline to chosen people or teams",
+    "description": "HubSpot lets an admin restrict each pipeline to selected users and teams (see https://knowledge.hubspot.com/object-settings/set-up-and-customize-pipelines). Our crm_pipelines table has only id, name and position (lib/schema/baseline.ts), so a hiring or partner pipeline is visible to every member. First scope: an allowed teams and people list on the pipeline settings, filtering the pipeline picker, board, list and search for everyone else, and a check in the API so ids from other pipelines return not found.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "pipeline-access"
+  },
+  {
+    "title": "CRM: Organize lists in folders",
+    "description": "HubSpot organizes static and active lists in folders you can nest and move lists between (see https://knowledge.hubspot.com/segments/create-active-or-static-lists). Our crm_lists has no folder column (lib/schema/baseline.ts), so the Lists page is one flat table that gets long once a team keeps a list per campaign or event. First scope: a folder column, create, rename and delete folder on the Lists page, move a list from its menu, and a folder filter that survives reload.",
+    "product": "crm",
+    "kind": "idea",
+    "parity": "list-folders"
+  },
+  {
+    "title": "Design: Add rulers and draggable guides to the canvas",
+    "description": "Canva shows rulers at the top and left of the editor and lets you drag a guide out of either ruler, with preset column grids and a Clear guides action (https://www.canva.com/help/adding-and-removing-guides/). Today Design only has transient snapping guides while you drag, drawn from page and element edges in lib/design-model.ts and components/design/Stage.tsx, and nothing a person can place by hand. Teams that build layouts to a margin or a column grid need guides that stay put. A first scope is a Show rulers toggle, guides stored per page in the doc, drag from the rulers to create and drag back to delete, and snapping to them.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "rulers"
+  },
+  {
+    "title": "Design: Download a page as SVG",
+    "description": "Canva offers SVG as a download type for web graphics, sharp at any size and with transparency (https://www.canva.com/help/download-file-types/). Design exports PNG, JPG and a PDF made of page images in components/design/exporter.ts, so a logo or a diagram cannot be reused as a vector. PageSvg.tsx already renders every page as SVG, so the first scope is serializing that markup with fonts and uploaded images inlined as data URIs and adding SVG to the export dialog next to PNG.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "export-svg"
+  },
+  {
+    "title": "Design: Keep a version history and restore earlier saves",
+    "description": "Canva lets the owner or an editor open Version history from the File menu, preview saved versions and restore one or make a copy of it (https://www.canva.com/help/version-history/). Design keeps only the latest saved doc and a version counter used to detect conflicting saves (lib/design.ts), so a bad edit or an accidental delete of an element cannot be undone after the tab closes. A first scope is a design_versions table that snapshots the doc at most every few minutes and on restore, a panel listing recent snapshots with a thumbnail, and Restore and Make a copy actions.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "version-history"
+  },
+  {
+    "title": "Design: Add brightness, contrast and saturation to images",
+    "description": "Canva has an Adjust tool for photos with brightness, contrast, saturation, tint and blur sliders, plus one-click filters (https://www.canva.com/help/image-settings/). Design only offers crop, mask and flip for images (ImageTools in components/design/Toolbar.tsx), so a dull phone photo cannot be fixed without leaving the app. A first scope is three sliders stored on the image element, rendered with an SVG filter in PageSvg.tsx and the same filter string on the export canvas, with a Reset button.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "image-filters"
+  },
+  {
+    "title": "Design: Add text outline and curved text effects",
+    "description": "Canva groups text effects into Style (shadow, echo, outline, background, splice), Color (hollow, glitch, neon) and Shape (curve) (https://www.canva.com/help/text-effects/). Design now has a drop shadow for text but no outline, hollow text or curve, and text is laid out as straight lines in components/design/textLayout.ts. Outline plus hollow can be done with a stroke on the text in both the SVG and the canvas renderer, and a curve slider can place the text on an arc path. A first scope is outline width and color, hollow, and a curve amount for single-line text.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "text-effects"
+  },
+  {
+    "title": "Design: Export a print PDF with bleed and crop marks",
+    "description": "Canva's PDF Print option exports at 300 dpi with bleed, crop marks and an RGB or CMYK choice, and has page margins and bleed guides in the editor (https://www.canva.com/help/margins-bleed-crop-marks/). Design builds a PDF where each page is a JPEG of the canvas (lib/pdf-images.ts), with no bleed area or marks, so a flyer for a local printer needs rework elsewhere. A first scope is a bleed setting in millimetres on the export dialog that extends the page background and adds crop marks, kept at the page size in the PDF media box.",
+    "product": "design",
+    "kind": "idea",
+    "parity": "export-pdf"
   }
 ]

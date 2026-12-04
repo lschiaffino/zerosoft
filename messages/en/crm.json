@@ -532,6 +532,13 @@
       "cloneButton": "Clone deal",
       "cloning": "Cloning…",
       "cloneError": "Could not clone the deal. Try again.",
+      "mergeTitle": "Merge deals",
+      "mergeDesc": "Pick another deal to merge into “{name}”. This deal keeps its own values; empty ones are filled from the other. Contacts, companies, notes, tasks, line items and quotes move here. The other deal goes to the recycle bin, so you can restore it for 90 days.",
+      "mergePick": "Search for a deal",
+      "mergeButton": "Merge deal",
+      "merging": "Merging…",
+      "merged": "Deals merged.",
+      "mergeError": "Could not merge the deals. Try again.",
       "cloneSuffix": "(copy)"
     },
     "addPipeline": "+ Add pipeline",
@@ -1321,8 +1328,10 @@
     },
     "types": {
       "text": "Text",
+      "textarea": "Multi-line text",
       "number": "Number",
       "date": "Date",
+      "datetime": "Date and time",
       "select": "Select",
       "boolean": "Boolean",
       "multiselect": "Multi-select",
@@ -2495,7 +2504,8 @@
       "deleteContact": "Delete contact",
       "deleteCompany": "Delete company",
       "deleteDeal": "Delete deal",
-      "cloneDeal": "Clone deal"
+      "cloneDeal": "Clone deal",
+      "mergeDeal": "Merge deal"
     },
     "back": {
       "contacts": "Contacts",
@@ -3204,6 +3214,7 @@
     "clearFilters": "Clear filters",
     "boardEmpty": "No leads",
     "dragHint": "Drag a card to change its stage.",
+    "touchHint": "To change a card's stage, pick one in its Move to menu.",
     "moveTo": "Move to",
     "stageKinds": {
       "open": "Open",

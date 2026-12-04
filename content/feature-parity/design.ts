@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Canva',
-  lastReviewed: '2026-10-29',
+  lastReviewed: '2026-12-04',
   areas: [
     { id: 'create', label: loc(['Create', 'Crear', 'Criar']) },
     { id: 'editor', label: loc(['Editor', 'Editor', 'Editor']) },
@@ -131,8 +131,12 @@ const parity: ProductParity = {
     row('fonts', 'text', ['Fonts', 'Fuentes', 'Fontes'], 'partial', {
       detail: ['12 fonts. You cannot upload your own', '12 fuentes. No se pueden subir fuentes propias', '12 fontes. Não dá para enviar fontes próprias'],
     }),
-    row('text-effects', 'text', ['Text effects', 'Efectos de texto', 'Efeitos de texto'], 'missing', {
-      detail: ['Shadow, outline and curved text', 'Sombra, contorno y texto curvo', 'Sombra, contorno e texto curvo'],
+    row('text-effects', 'text', ['Text effects', 'Efectos de texto', 'Efeitos de texto'], 'partial', {
+      detail: [
+        'Drop shadow with offset, blur and color on text, shapes, icons and lines. No outline, glow or curved text',
+        'Sombra paralela con desplazamiento, desenfoque y color en texto, formas, íconos y líneas. Sin contorno, resplandor ni texto curvo',
+        'Sombra projetada com deslocamento, desfoque e cor em texto, formas, ícones e linhas. Sem contorno, brilho nem texto curvo',
+      ],
     }),
 
     // Imágenes

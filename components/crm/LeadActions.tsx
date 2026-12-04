@@ -76,6 +76,8 @@ interface LeadActionsProps {
   firstOpenStageId: string | null;
   pipelines: Pipeline[];
   currency: string;
+  /** Después de descalificar o reabrir (la vista previa vuelve a leer el lead). */
+  onChanged?: () => void;
 }
 
 /** Convertir en deal, descalificar (con motivo) y reabrir. */
@@ -89,6 +91,7 @@ export default function LeadActions({
   firstOpenStageId,
   pipelines,
   currency,
+  onChanged,
 }: LeadActionsProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -144,19 +147,23 @@ export default function LeadActions({
     setBusy(false);
     if (ok) {
       close();
+      onChanged?.();
       router.refresh();
     } else setError(t('errors.generic'));
   }
 
   async function reopen() {
     if (!firstOpenStageId) return;
-    if (await patchLead(leadId, { stageId: firstOpenStageId, disqualifyReason: '' })) router.refresh();
+    if (await patchLead(leadId, { stageId: firstOpenStageId, disqualifyReason: '' })) {
+      onChanged?.();
+      router.refresh();
+    }
   }
 
   if (dealPrivate) return null;
   if (dealId) {
     return (
-      <Link href={`/app/crm/deals/${dealId}`} className="btn btn-secondary btn-sm">
+      <Link href={`/app/crm/deals/${dealId}`} className="btn btn-secondary btn-sm" data-testid="lead-view-deal">
         {t('leads.convert.viewDeal')}
       </Link>
     );
@@ -166,13 +173,13 @@ export default function LeadActions({
     <>
       {stageKind === 'disqualified' ? (
         firstOpenStageId && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={reopen}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={reopen} data-testid="lead-reopen">
             {t('leads.reopen')}
           </button>
         )
       ) : (
         disqualifiedStageId && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDialog('disqualify')}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDialog('disqualify')} data-testid="lead-disqualify">
             {t('leads.disqualify.cta')}
           </button>
         )
@@ -194,53 +201,65 @@ export default function LeadActions({
         cancelLabel={t('common.cancel')}
         submitDisabled={!pipelineId}
         busy={busy}
-        error={error ?? (pipelines.length ? null : t('leads.convert.noPipeline'))}
+        error={error}
       >
-        <label className="qm-field">
-          <span>{t('leads.convert.dealName')}</span>
-          <input data-autofocus value={dealName} onChange={(e) => setDealName(e.target.value)} maxLength={500} />
-        </label>
-        <div className="qm-row">
-          <label className="qm-field">
-            <span>{t('leads.convert.pipeline')}</span>
-            <select
-              value={pipelineId}
-              onChange={(e) => {
-                setPipelineId(e.target.value);
-                const p = pipelines.find((x) => x.id === e.target.value);
-                setStageId(p?.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? '');
-              }}
-            >
-              {pipelines.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="qm-field">
-            <span>{t('leads.convert.stage')}</span>
-            <select value={stageId} onChange={(e) => setStageId(e.target.value)}>
-              {openStages.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="qm-row">
-          <label className="qm-field">
-            <span>
-              {t('leads.convert.amount')} ({currency})
-            </span>
-            <input type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </label>
-          <label className="qm-field">
-            <span>{t('leads.convert.closeDate')}</span>
-            <input type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
-          </label>
-        </div>
+        {pipelines.length === 0 ? (
+          // Sin pipelines no hay a dónde convertir: en vez de selects vacíos, el camino para crear uno.
+          <div className="lead-convert-empty" data-testid="lead-convert-no-pipeline">
+            <p className="ui-help">{t('leads.convert.noPipeline')}</p>
+            <Link href="/app/crm/settings" className="btn btn-secondary btn-sm" data-testid="lead-convert-create-pipeline">
+              {t('record.empty.noPipelineCta')}
+            </Link>
+          </div>
+        ) : (
+          <>
+            <label className="qm-field">
+              <span>{t('leads.convert.dealName')}</span>
+              <input data-autofocus value={dealName} onChange={(e) => setDealName(e.target.value)} maxLength={500} />
+            </label>
+            <div className="qm-row">
+              <label className="qm-field">
+                <span>{t('leads.convert.pipeline')}</span>
+                <select
+                  value={pipelineId}
+                  onChange={(e) => {
+                    setPipelineId(e.target.value);
+                    const p = pipelines.find((x) => x.id === e.target.value);
+                    setStageId(p?.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? '');
+                  }}
+                >
+                  {pipelines.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="qm-field">
+                <span>{t('leads.convert.stage')}</span>
+                <select value={stageId} onChange={(e) => setStageId(e.target.value)}>
+                  {openStages.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="qm-row">
+              <label className="qm-field">
+                <span>
+                  {t('leads.convert.amount')} ({currency})
+                </span>
+                <input type="number" min={0} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              </label>
+              <label className="qm-field">
+                <span>{t('leads.convert.closeDate')}</span>
+                <input type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
+              </label>
+            </div>
+          </>
+        )}
       </QuickModal>
 
       <QuickModal

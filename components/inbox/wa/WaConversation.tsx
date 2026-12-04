@@ -21,6 +21,8 @@ import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
+import { LottieSticker } from '@/components/groups/wa/LottieSticker';
+import { stickerView } from '@/lib/wa-lottie';
 import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
@@ -919,7 +921,10 @@ const WaConversation = forwardRef<
     const body = m.body ?? '';
     const poll = meta.poll;
     const caption = !!body && !poll && !(kind === 'document' && body === m.mediaName);
-    const spacer = Math.ceil(time.length * 6.6 + (m.fromMe ? 26 : 8) + (m.edited ? 52 : 0) + (m.starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + (m.meta?.reported ? 16 : 0));
+    const canRetry = isTempId(m.id) && m.status === 'failed' && (m.hasMedia || !!queuedText(m.id));
+    // Lugar para la hora flotante, con lo que va en su línea (también el botón de reintentar: sin él, el texto de un
+    // mensaje que no salió se pisaba con la hora).
+    const spacer = Math.ceil(time.length * 6.6 + (m.fromMe ? 26 : 8) + (m.edited ? 52 : 0) + (m.starred ? 14 : 0) + (m.pinnedAt ? 16 : 0) + (m.meta?.reported ? 16 : 0) + (canRetry ? 22 : 0));
     const gestures = swipeAndHold({
       onSwipe: selecting || readOnly || m.revoked || isTempId(m.id) ? undefined : () => startReply(m),
       onHold: (el) => (selecting ? toggleSelected(m.id) : setHeld({ id: m.id, el })),
@@ -1041,6 +1046,8 @@ const WaConversation = forwardRef<
                 <MediaUnavailable kind={kind} width={meta.width} height={meta.height} thumbnail={meta.thumb} />
               ) : !url ? (
                 <DocCard url="" name={m.mediaName || w(`kind.${['image', 'video', 'audio', 'document', 'sticker'].includes(kind) ? kind : 'document'}`)} type={meta.mime ?? ''} size={meta.size} pages={meta.pages} thumbnail={meta.thumb} />
+              ) : sticker && stickerView({ lottie: meta.lottie, url, mime: meta.mime }) === 'lottie' ? (
+                <LottieSticker key={url} url={url} label={w('kind.sticker')} missingLabel={ws('missing')} />
               ) : kind === 'image' || sticker ? (
                 <ImageView url={url} alt={m.mediaName || w('kind.image')} sticker={sticker} caption={!sticker && Boolean(m.body?.trim())} thumbnail={meta.thumb} width={meta.width} height={meta.height} onLoad={keepAtEnd} onOpen={() => setViewerAt(m.id)} />
               ) : kind === 'video' && meta.animated ? (
@@ -1135,7 +1142,7 @@ const WaConversation = forwardRef<
               {time}
             </time>
             {m.fromMe && !m.revoked && m.status && <Ticks status={m.status} label={t(m.status === 'read' && thread.readHidden ? 'message.status.readHidden' : `message.status.${['pending', 'queued', 'sent', 'delivered', 'read', 'failed'].includes(m.status) ? m.status : 'sent'}`)} />}
-            {isTempId(m.id) && m.status === 'failed' && (m.hasMedia || queuedText(m.id)) && (
+            {canRetry && (
               <button type="button" className="wa-retry" onClick={() => (m.hasMedia ? retryInboxMedia(m.id) : retryInboxText(m.id))} aria-label={w('retry')} title={w('retry')}>
                 <Retry size={14} />
               </button>
