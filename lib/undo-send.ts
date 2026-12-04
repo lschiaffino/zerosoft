@@ -8,7 +8,10 @@
  * Puro del lado del cliente (sin React): el composer pide `holdSend` y sigue
  * con el envío de siempre si la promesa da `true`. Lo que espera vive fuera
  * del componente: si la persona abre otro chat, el mensaje sale igual a su
- * hora. Cerrar o recargar la pestaña con algo esperando pide confirmación.
+ * hora. Cerrar o recargar la pestaña con algo esperando pide confirmación;
+ * si igual se cierra, el que esperaba no sale y su `onLeave` lo guarda (en
+ * Inbox, el correo queda como borrador del hilo en el servidor: no se pierde
+ * ni sale sin que la persona lo vea).
  */
 
 import type { ChatDisplay } from './chat-display';
@@ -31,6 +34,7 @@ interface Entry {
   item: HeldSend;
   resolve: (go: boolean) => void;
   timer: ReturnType<typeof setTimeout>;
+  onLeave?: () => void;
 }
 
 const held = new Map<string, Entry>();
@@ -42,11 +46,31 @@ function warnOnLeave(e: BeforeUnloadEvent) {
   e.returnValue = '';
 }
 
+/**
+ * La pestaña se cierra o se va con algo esperando: cada `onLeave` guarda lo
+ * suyo (pedido con keepalive). No se deshace: si la página vuelve (bfcache),
+ * el envío sigue a su hora y el servidor borra el borrador al mandarlo.
+ */
+export function leaveHeldSends() {
+  for (const e of [...held.values()]) {
+    try {
+      e.onLeave?.();
+    } catch {
+      // Uno que falla no frena a los demás.
+    }
+  }
+}
+
 function changed() {
   snapshot = [...held.values()].map((e) => e.item);
   if (typeof window !== 'undefined') {
-    if (held.size) window.addEventListener('beforeunload', warnOnLeave);
-    else window.removeEventListener('beforeunload', warnOnLeave);
+    if (held.size) {
+      window.addEventListener('beforeunload', warnOnLeave);
+      window.addEventListener('pagehide', leaveHeldSends);
+    } else {
+      window.removeEventListener('beforeunload', warnOnLeave);
+      window.removeEventListener('pagehide', leaveHeldSends);
+    }
   }
   for (const fn of [...listeners]) fn();
 }
@@ -64,13 +88,14 @@ function settle(id: string, go: boolean): boolean {
 /**
  * Espera `ms` antes de dejar salir el envío `id`. `true`: sale (se cumplió el
  * tiempo o se pidió mandarlo ya); `false`: se deshizo. Con `ms` 0 sale ya.
+ * `onLeave`: qué guardar si la pestaña se cierra mientras espera.
  */
-export function holdSend(id: string, scope: string, ms: number, now = Date.now()): Promise<boolean> {
+export function holdSend(id: string, scope: string, ms: number, now = Date.now(), onLeave?: () => void): Promise<boolean> {
   if (!(ms > 0)) return Promise.resolve(true);
   settle(id, true);
   return new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => settle(id, true), ms);
-    held.set(id, { item: { id, scope, until: now + ms }, resolve, timer });
+    held.set(id, { item: { id, scope, until: now + ms }, resolve, timer, onLeave });
     changed();
   });
 }

@@ -1550,16 +1550,22 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
 
   // Nombre y descripción de un grupo se cambian también en WhatsApp.
   if (patch.name !== undefined || patch.description !== undefined) {
-    const name = patch.name !== undefined ? patch.name.trim().slice(0, 100) : undefined;
+    // Como Inbox y WhatsApp: los espacios de más se juntan.
+    const name = patch.name !== undefined ? patch.name.replace(/\s+/g, ' ').trim().slice(0, 100) : undefined;
     const description = patch.description !== undefined ? patch.description.trim().slice(0, 2000) : undefined;
     if (name !== undefined && !name) throw new GroupsError('invalid_name');
     if (row.kind === 'group') {
       const number = await getNumberRow(ws, row.number_id);
       if (!number) throw new GroupsError('not_found', 404);
+      // Ya se sabe que el grupo solo deja editar la info a los admins y la línea es miembro: el motivo claro, sin ir a
+      // WhatsApp (los gateways de verdad contestan esto como un 401/403 que no se distingue de una clave mal puesta).
+      if (row.locked && (await selfGroupRole(ws, row.id)) === 'member') throw new GroupsError('not_group_admin', 403);
       try {
         await providerFor(number).updateGroup(row.provider_chat_id, { name, description });
       } catch (err) {
-        throw new GroupsError(providerErrorCode(err), 502);
+        // La línea no es admin de un grupo que solo deja editar a los admins: 403 con el motivo (no un error del proveedor).
+        const code = providerErrorCode(err);
+        throw new GroupsError(code, code === 'not_group_admin' ? 403 : code === 'not_connected' ? 409 : code === 'unsupported' ? 400 : 502);
       }
       // "Cambiaste el nombre/la descripción del grupo" en el chat (WhatsApp no nos avisa estos cambios).
       const { linesOwnGroupEvent } = await import('./wa-group-system');

@@ -31,7 +31,7 @@ import {
   saveChannelSub,
   slackOnTrackEvent,
 } from '@/lib/track-slack';
-import { askThreadsFor, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
+import { askThreadsFor, handleAskSubmission, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
 import { makeUser } from './helpers';
 
 process.env.SLACK_FAKE = '1';
@@ -121,30 +121,27 @@ describe('Asks: ajustes del team', () => {
     expect(JSON.stringify(lead.body.channels)).not.toContain('C_PRIVATE');
 
     const form = await createTemplate(s.web, { name: 'Access request', fields: [{ id: 'why', label: 'Why', type: 'text', required: true }] });
-    const other = await createProject(s.owner.id, s.team.id, { name: 'Ops', slug: `o${rand()}` });
-    const otherTpl = await createTemplate(other, { name: 'Ops form', fields: [{ id: 'x', label: 'X', type: 'text', required: false }] });
     const add = (body: Record<string, unknown>) => () => route.POST(req(URL_, 'POST', { projectId: s.web.id, ...body }));
 
     expect((await call(null, add({ channelId: 'C_ENG' }))).status).toBe(401);
     expect((await call(asStranger, add({ channelId: 'C_ENG' }))).status).toBe(404);
     expect((await call(s.as(s.dev), add({ channelId: 'C_ENG' }))).status).toBe(403);
     expect((await call(s.as(guest), add({ channelId: 'C_ENG' }))).status).toBe(403);
-    expect((await call(s.as(s.lead), add({ channelId: 'C_PRIVATE' }))).body.error).toBe('invalid_channel');
-    expect((await call(s.as(s.lead), add({ channelId: 'C_ENG', emoji: 'two words' }))).body.error).toBe('invalid_emoji');
-    expect((await call(s.as(s.lead), add({ channelId: 'C_ENG', templateId: otherTpl.id }))).body.error).toBe('invalid_template');
     // Un token delegado (MCP) no cambia adónde van los pedidos, aunque sea del dueño del team.
     const delegated = await runAsDelegated({ real: s.lead, pinnedTeamId: s.team.id, apiPath: URL_ }, () => call(s.as(s.lead), add({ channelId: 'C_ENG' })));
     expect(delegated.status).toBe(403);
+    // Sumar o cambiar canales está en pausa: tampoco el dueño del team ni un admin.
+    for (const body of [{ channelId: 'C_ENG' }, { channelId: 'C_ENG', emoji: ':ticket:', templateId: form.id }, { channelId: 'C_PRIVATE' }]) {
+      expect(await call(s.as(s.lead), add(body))).toMatchObject({ status: 409, body: { error: 'asks_paused' } });
+      expect(await call(s.as(s.owner), add(body))).toMatchObject({ status: 409, body: { error: 'asks_paused' } });
+    }
     expect(await listAskChannels(s.team.id, s.web.id)).toHaveLength(0);
 
-    const ok = await call(s.as(s.lead), add({ channelId: 'C_ENG', emoji: ':ticket:', templateId: form.id }));
-    expect(ok.status).toBe(200);
-    const saved = (await listAskChannels(s.team.id, s.web.id))[0];
+    // Los que ya estaban se pueden quitar.
+    await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: form.id, actorId: s.lead.id });
+    await saveAskChannel(s.team.id, s.web, { channelId: 'C_PRIVATE', channelName: 'private', emoji: null, templateId: null, actorId: s.owner.id });
+    const saved = (await listAskChannels(s.team.id, s.web.id)).find((c) => c.channelId === 'C_ENG')!;
     expect(saved).toMatchObject({ channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateName: 'Access request' });
-    // El admin puede un canal privado donde está el bot; el mismo canal no va a dos teams.
-    expect((await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).status).toBe(200);
-    const taken = await call(s.as(s.owner), () => route.POST(req(URL_, 'POST', { projectId: other.id, channelId: 'C_ENG' })));
-    expect(taken).toMatchObject({ status: 409, body: { error: 'channel_taken' } });
     // Leer sí, con un token delegado del dueño del team.
     const delegatedRead = await runAsDelegated({ real: s.lead, pinnedTeamId: s.team.id, apiPath: URL_ }, () => call(s.as(s.lead), list));
     expect(delegatedRead.status).toBe(200);
@@ -383,5 +380,33 @@ describe('Asks: pedidos desde Slack', () => {
     expect(receipt.text).not.toContain('Rotate the keys');
     const secretRow = (await (await import('@/lib/track-data')).getProject(secret.id))!;
     expect((await askThreadsFor(s.team.id, issue, secretRow)).allowed).toHaveLength(0);
+  });
+
+  it('con más de un workspace conectado al mismo Slack, los pedidos no van a ninguno', async () => {
+    const s = await setup('ask-two');
+    await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.lead.id });
+    const ts = nextTs();
+    fakeSlackMessages.set(`C_ENG:${ts}`, { user: 'UEXT_T', text: 'Search is slow' });
+    // Otro workspace conecta el mismo Slack.
+    const otherOwner = await makeUser('ask-two-other');
+    const otherTeam = await createTeam(otherOwner.id, 'Other');
+    await saveSlackConnection(otherTeam.id, { teamId: s.slackTeam, teamName: 'Acme', botToken: 'xoxb-other', botUserId: 'UB2', installedBy: otherOwner.id });
+    await react(s.slackTeam, 'C_ENG', ts);
+    expect(await askRows(s.team.id)).toHaveLength(0);
+    expect(await askRows(otherTeam.id)).toHaveLength(0);
+    // El atajo tampoco abre el pedido, y un envío que ya estaba abierto no entra.
+    const askModals = () =>
+      fakeSlackCalls.filter((c) => (c.workspaceId === s.team.id || c.workspaceId === otherTeam.id) && c.method === 'views.open' && JSON.stringify(c.body).includes('track_ask_modal')).length;
+    const before = askModals();
+    await handleSlackInteraction({ type: 'message_action', callback_id: 'track_ask', trigger_id: 'tr2', team: { id: s.slackTeam }, user: { id: 'UEXT_T' }, channel: { id: 'C_ENG' }, message: { ts, text: 'Search is slow' } });
+    expect(askModals()).toBe(before);
+    const submitted = await handleAskSubmission({
+      type: 'view_submission',
+      team: { id: s.slackTeam },
+      user: { id: 'UEXT_T' },
+      view: { callback_id: 'track_ask_modal', private_metadata: JSON.stringify({ w: s.team.id, c: (await listAskChannels(s.team.id, s.web.id))[0].id, ch: 'C_ENG', m: ts, th: ts }), state: { values: { title: { value: { value: 'Search is slow' } } } } },
+    } as never);
+    expect(submitted).toMatchObject({ response_action: 'errors' });
+    expect(await askRows(s.team.id)).toHaveLength(0);
   });
 });
