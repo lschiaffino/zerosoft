@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { PHONE, setTheme, settle } from './responsive-audit';
 
 /**
@@ -10,25 +10,41 @@ import { PHONE, setTheme, settle } from './responsive-audit';
  * el teclado (la pestaña enfocada entra entera en la fila) y la página sin scroll
  * lateral. A 1280 lo mismo. En los cinco aspectos, claro y oscuro a 390
  * (alternados a 1280), con capturas.
+ *
+ * El borde de la fila del lado donde hay más pestañas lleva una sombra
+ * (styles/app-shared.css: --tabs-more-left/right, atadas al scroll de la fila) en
+ * los cinco aspectos, Líquido incluido, y ninguna si la fila entra. La activa y la
+ * enfocada quedan fuera de esa sombra (lib/tab-row.ts), y si la activa ya se ve, la
+ * fila no se mueve: la primera pestaña queda entera en reposo.
+ *
+ * Las otras filas .ui-tabs que tenían su propio arreglo para lo mismo (Shop, Inbox,
+ * la analítica de Lines) se ven igual: pestañas que no se encogen ni crecen.
  */
 
 const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 const SHOTS = process.env.E2E_SHOTS_DIR ?? (process.env.CI ? 'e2e-results/shots' : '');
+/** Ancho de la sombra del borde (styles/app-shared.css). */
+const SHADE = 28;
 const PAGES = [
   // Once pestañas: no entran a 390 y la activa queda en el medio.
-  { name: 'track', url: '/en/app/track/settings?tab=notifications' },
-  // La última de cinco activa.
-  { name: 'docs', url: '/en/app/docs/settings?tab=audit' },
+  { name: 'track', url: '/en/app/track/settings?tab=notifications', rest: false },
+  // La última de cinco activa: la fila corre hasta el final.
+  { name: 'docs', url: '/en/app/docs/settings?tab=audit', rest: false },
+  // La cuarta de cinco: a 390 ya se ve, la fila queda al principio con "General" entera.
+  { name: 'docs-rest', url: '/en/app/docs/settings?tab=integrations', rest: true },
 ];
 
-type Combo = { look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; width: 390 | 1280 };
+type Look = (typeof LOOKS)[number];
+type Combo = { look: Look; theme: 'light' | 'dark'; width: 390 | 1280 };
 
-async function measure(page: Page) {
-  return page.getByTestId('settings-tabs').evaluate((nav) => {
+async function measure(row: Locator) {
+  return row.evaluate((nav) => {
     const n = nav.getBoundingClientRect();
+    const s = getComputedStyle(nav);
     const range = document.createRange();
-    const tabs = [...nav.querySelectorAll<HTMLElement>('a')].map((tab, i) => {
+    const tabs = [...nav.querySelectorAll<HTMLElement>(':scope > a, :scope > button, :scope > [role="tab"]')].map((tab, i) => {
       const box = tab.getBoundingClientRect();
+      const ts = getComputedStyle(tab);
       // La caja del texto, aunque se salga de la pestaña (con overflow visible no la recorta nadie).
       range.selectNodeContents(tab);
       const text = range.getBoundingClientRect();
@@ -40,12 +56,35 @@ async function measure(page: Page) {
         height: box.height,
         textLeft: text.left,
         textRight: text.right,
-        active: tab.getAttribute('aria-current') === 'page',
+        flex: `${ts.flexGrow} ${ts.flexShrink} ${ts.flexBasis}`,
+        active:
+          tab.getAttribute('aria-current') === 'page' ||
+          tab.getAttribute('aria-selected') === 'true' ||
+          tab.classList.contains('is-active') ||
+          tab.classList.contains('active'),
+        focused: tab === document.activeElement,
       };
     });
     const doc = document.documentElement;
     return {
-      nav: { left: n.left, right: n.right, overflowX: getComputedStyle(nav).overflowX, scrolls: nav.scrollWidth > nav.clientWidth + 1 },
+      nav: {
+        left: n.left,
+        right: n.right,
+        top: n.top,
+        height: n.height,
+        overflowX: s.overflowX,
+        scrolls: nav.scrollWidth > nav.clientWidth + 1,
+        moreLeft: nav.scrollWidth > nav.clientWidth + 1 && nav.scrollLeft > 1,
+        moreRight: nav.scrollWidth > nav.clientWidth + 1 && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1,
+        scrollLeft: nav.scrollLeft,
+        room: nav.scrollWidth - nav.clientWidth - nav.scrollLeft,
+        // Lo que prende cada sombra (0 apagada, 1 entera) y las capas que la pintan.
+        shadeLeft: parseFloat(s.getPropertyValue('--tabs-more-left')) || 0,
+        shadeRight: parseFloat(s.getPropertyValue('--tabs-more-right')) || 0,
+        layers: s.backgroundImage.split('linear-gradient').length - 1,
+        attrLeft: nav.hasAttribute('data-more-left'),
+        attrRight: nav.hasAttribute('data-more-right'),
+      },
       tabs,
       pageOverflow: Math.max(doc.scrollWidth, document.body.scrollWidth) - doc.clientWidth,
     };
@@ -59,12 +98,35 @@ function activeInView(m: Measured) {
   return Boolean(a && a.left >= m.nav.left - 1 && a.right <= m.nav.right + 1);
 }
 
-function problems(m: Measured): string[] {
+/** Sombra del lado donde hay más pestañas y ninguna del otro (ni si la fila entra). */
+function shadeProblems(m: Measured, marked: boolean): string[] {
+  const out: string[] = [];
+  const { nav } = m;
+  if (nav.layers !== 2) out.push(`the strip paints ${nav.layers} gradients, expected the two edge shades and no flat cover`);
+  if (nav.moreLeft && nav.shadeLeft <= 0) out.push('more tabs on the left but no shade there');
+  if (nav.moreRight && nav.shadeRight <= 0) out.push('more tabs on the right but no shade there');
+  if (nav.scrollLeft >= 16 && nav.shadeLeft < 0.99) out.push(`left shade only at ${nav.shadeLeft}`);
+  if (nav.scrolls && nav.room >= 16 && nav.shadeRight < 0.99) out.push(`right shade only at ${nav.shadeRight}`);
+  if (!nav.moreLeft && nav.shadeLeft > 0.07) out.push(`a shade on the left with nothing more there (${nav.shadeLeft})`);
+  if (!nav.moreRight && nav.shadeRight > 0.07) out.push(`a shade on the right with nothing more there (${nav.shadeRight})`);
+  // SettingsTabs marca lo mismo en data-more-left/right.
+  if (marked && (nav.attrLeft !== nav.moreLeft || nav.attrRight !== nav.moreRight)) out.push('data-more-left/right disagree with the scroll position');
+  return out;
+}
+
+/** La pestaña no queda debajo de la sombra de un borde que sigue. */
+function clearOfShade(m: Measured, t: Measured['tabs'][number]) {
+  return !(m.nav.moreLeft && t.left < m.nav.left + SHADE - 1) && !(m.nav.moreRight && t.right > m.nav.right - SHADE + 1);
+}
+
+function problems(m: Measured, opts: { rest: boolean; marked: boolean }): string[] {
   const out: string[] = [];
   if (m.pageOverflow > 1) out.push(`the page scrolls sideways by ${Math.round(m.pageOverflow)}px`);
   if (!['auto', 'scroll'].includes(m.nav.overflowX)) out.push(`the strip does not scroll on its own (overflow-x ${m.nav.overflowX})`);
-  if (!m.tabs.some((t) => t.active)) out.push('no active tab');
+  const active = m.tabs.find((t) => t.active);
+  if (!active) out.push('no active tab');
   else if (!activeInView(m)) out.push('the active tab is outside the strip');
+  else if (!clearOfShade(m, active)) out.push('the active tab sits under the edge shade');
   m.tabs.forEach((t, k) => {
     if (t.height < 39.5) out.push(`tab ${t.i} is ${Math.round(t.height)}px tall`);
     if (t.textLeft < t.left - 1 || t.textRight > t.right + 1) out.push(`tab ${t.i}: its label spills out of the tab`);
@@ -72,11 +134,18 @@ function problems(m: Measured): string[] {
     const prev = m.tabs[k - 1];
     if (prev && (t.left < prev.right - 0.5 || t.textLeft < prev.textRight - 0.5)) out.push(`tab ${t.i} overlaps tab ${prev.i}`);
   });
+  // En reposo (la activa ya se veía): la fila no se movió y la primera pestaña está entera en la caja.
+  if (opts.rest) {
+    const first = m.tabs[0];
+    if (m.nav.scrollLeft > 1) out.push(`the strip moved at rest (scrollLeft ${Math.round(m.nav.scrollLeft)})`);
+    if (first && (first.left < m.nav.left - 1 || first.right > m.nav.right + 1)) out.push('the first tab is cut at the strip edge at rest');
+  }
+  out.push(...shadeProblems(m, opts.marked));
   return out;
 }
 
 /** El aspecto se guarda en la cuenta del demo. Con next dev el servidor a veces se reinicia por memoria: se reintenta. */
-async function setLook(request: APIRequestContext, look: (typeof LOOKS)[number]) {
+async function setLook(request: APIRequestContext, look: Look) {
   await expect(async () => {
     const res = await request.put('/api/profile/look', { data: { look } });
     expect(res.ok(), await res.text()).toBe(true);
@@ -94,40 +163,67 @@ async function openCombo(browser: Browser, baseURL: string, { theme, width }: Co
   return ctx;
 }
 
-test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en los cinco aspectos', async ({ browser, request, baseURL }) => {
-  test.setTimeout(900_000);
-  const combos: Combo[] = [
-    ...LOOKS.flatMap((look) => (['light', 'dark'] as const).map((theme) => ({ look, theme, width: 390 as const }))),
-    ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), width: 1280 as const })),
-  ];
+const allCombos = (): Combo[] => [
+  ...LOOKS.flatMap((look) => (['light', 'dark'] as const).map((theme) => ({ look, theme, width: 390 as const }))),
+  ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), width: 1280 as const })),
+];
+
+/** Con next dev la primera carga compila la ruta: se reintenta hasta que la fila está. */
+async function open(page: Page, url: string, ready: Locator) {
+  await expect(async () => {
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await expect(ready).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 240_000 });
+}
+
+const nextFrame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+/** Captura de la fila con un poco de aire, de lado a lado de la pantalla. */
+async function shotStrip(page: Page, row: Locator, file: string) {
+  if (!SHOTS) return;
+  const box = await row.boundingBox();
+  const vw = page.viewportSize()!.width;
+  if (box) await page.screenshot({ path: `${SHOTS}/${file}.png`, clip: { x: 0, y: Math.max(0, box.y - 12), width: vw, height: box.height + 24 } });
+}
+
+test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en los cinco aspectos, con la sombra del borde que sigue', async ({ browser, request, baseURL }) => {
+  test.setTimeout(1_200_000);
   const found: string[] = [];
   try {
-    for (const combo of combos) {
+    for (const combo of allCombos()) {
       await setLook(request, combo.look);
       const ctx = await openCombo(browser, baseURL!, combo);
       const page = await ctx.newPage();
       try {
         for (const p of PAGES) {
           const where = `${p.name} ${combo.width} ${combo.look} ${combo.theme}`;
-          // Con next dev la primera carga compila la ruta: se reintenta hasta que las pestañas están.
-          await expect(async () => {
-            await page.goto(p.url, { waitUntil: 'domcontentloaded' });
-            await expect(page.getByTestId('settings-tabs')).toBeVisible({ timeout: 30_000 });
-          }).toPass({ timeout: 240_000 });
+          const row = page.getByTestId('settings-tabs');
+          await open(page, p.url, row);
           await expect(page.locator('html')).toHaveAttribute('data-look', combo.look);
+          if (combo.width === 390) expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
           await settle(page);
           // La activa se corre a la vista después de hidratar.
-          await expect.poll(async () => activeInView(await measure(page)), { timeout: 10_000 }).toBe(true).catch(() => {});
-          const m = await measure(page);
-          found.push(...problems(m).map((x) => `${where}: ${x}`));
+          await expect.poll(async () => activeInView(await measure(row)), { timeout: 10_000 }).toBe(true).catch(() => {});
+          await nextFrame(page);
+          const m = await measure(row);
+          // En reposo: la activa ya se veía (o la fila entra), así que la fila no se movió.
+          found.push(...problems(m, { rest: p.rest || !m.nav.scrolls, marked: true }).map((x) => `${where}: ${x}`));
           if (combo.width === 390) {
-            // Las de Track no entran a 390: la prueba mira una fila que scrollea en su caja.
-            if (p.name === 'track') expect(m.nav.scrolls).toBe(true);
-            if (SHOTS) await page.screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}.png` });
+            // Las de Track y Docs no entran a 390: la prueba mira una fila que scrollea en su caja, con sombra.
+            expect(m.nav.scrolls, where).toBe(true);
+            if (SHOTS) {
+              await page.screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}.png` });
+              await shotStrip(page, row, `strip-settings-${p.name}-390-${combo.look}-${combo.theme}`);
+            }
+          } else if (p.name !== 'track') {
+            // Las cinco de Docs entran a 1280: ninguna sombra.
+            expect(m.nav.scrolls, where).toBe(false);
           }
+          if (p.rest) continue;
 
-          // Teclado: de la activa a la vecina con Tab (o Shift+Tab si es la última); el foco se ve y la pestaña queda a la vista.
-          const tabs = page.getByTestId('settings-tabs').locator('a');
+          // Teclado: de la activa a la vecina con Tab (o Shift+Tab si es la última); el foco se ve y la pestaña
+          // queda a la vista, fuera de la sombra del borde.
+          const tabs = row.locator('a');
           const activeIndex = m.tabs.findIndex((t) => t.active);
           const last = activeIndex === m.tabs.length - 1;
           const next = tabs.nth(last ? activeIndex - 1 : activeIndex + 1);
@@ -135,15 +231,18 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
             await tabs.nth(activeIndex).focus();
             await page.keyboard.press(last ? 'Shift+Tab' : 'Tab');
             await expect(next).toBeFocused();
+            await nextFrame(page);
             const ring = await next.evaluate((el) => {
               const s = getComputedStyle(el);
-              const r = el.getBoundingClientRect();
-              const nav = el.closest('nav')!.getBoundingClientRect();
-              return { style: s.outlineStyle, width: parseFloat(s.outlineWidth), inView: r.left >= nav.left - 1 && r.right <= nav.right + 1 };
+              return { style: s.outlineStyle, width: parseFloat(s.outlineWidth) };
             });
             if (ring.style === 'none' || ring.width < 1) found.push(`${where}: no visible focus ring`);
-            if (!ring.inView) found.push(`${where}: the focused tab is outside the strip`);
-            if (SHOTS && combo.width === 390) await page.getByTestId('settings-tabs').screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}-focus.png` });
+            const after = await measure(row);
+            const focused = after.tabs.find((t) => t.focused);
+            if (!focused || focused.left < after.nav.left - 1 || focused.right > after.nav.right + 1) found.push(`${where}: the focused tab is outside the strip`);
+            else if (!clearOfShade(after, focused)) found.push(`${where}: the focused tab sits under the edge shade`);
+            found.push(...shadeProblems(after, true).map((x) => `${where} (after Tab): ${x}`));
+            if (SHOTS && combo.width === 390) await row.screenshot({ path: `${SHOTS}/settings-tabs-${p.name}-390-${combo.look}-${combo.theme}-focus.png` });
           }
         }
       } finally {
@@ -152,6 +251,59 @@ test('Ajustes: las pestañas de arriba no se pisan a 390 (tacto) ni a 1280, en l
     }
   } finally {
     // El usuario demo es compartido: vuelve al aspecto por defecto.
+    await setLook(request, 'current');
+  }
+  expect(found).toEqual([]);
+});
+
+/**
+ * Filas .ui-tabs que tenían `flex: none` / `flex-shrink: 0` propio para lo mismo (styles/shop.css, inbox.css,
+ * analytics-kit.css). Con la regla de .ui-tab alcanza: cada pestaña sigue en `0 0 auto`, nada se pisa, la
+ * sombra va del lado donde hay más. Inbox: a 390 la fila se reemplaza por una lista desplegable.
+ */
+const ROWS = [
+  { name: 'shop', url: '/en/app/shop/orders', row: '.shop-filter', phone: true },
+  { name: 'inbox', url: '/en/app/inbox', row: 'nav.ib-tabs', phone: false },
+  { name: 'analytics', url: '/en/app/lines/analytics', row: '.la .ui-tabs', phone: true },
+];
+
+test('Shop, Inbox y la analítica de Lines: las filas de pestañas quedan igual sin su arreglo propio, en los cinco aspectos', async ({ browser, request, baseURL }) => {
+  test.setTimeout(1_200_000);
+  const found: string[] = [];
+  try {
+    for (const combo of allCombos()) {
+      await setLook(request, combo.look);
+      const ctx = await openCombo(browser, baseURL!, combo);
+      const page = await ctx.newPage();
+      try {
+        for (const r of ROWS) {
+          const where = `${r.name} ${combo.width} ${combo.look} ${combo.theme}`;
+          const row = page.locator(r.row).first();
+          if (combo.width === 390 && !r.phone) {
+            // En el teléfono el Inbox muestra la lista desplegable en lugar de la fila.
+            await open(page, r.url, page.locator('.ib-mobile-views select'));
+            await expect(page.locator(r.row)).toBeHidden();
+            continue;
+          }
+          await open(page, r.url, row);
+          await expect(page.locator('html')).toHaveAttribute('data-look', combo.look);
+          await settle(page);
+          await nextFrame(page);
+          const m = await measure(row);
+          for (const t of m.tabs) if (t.flex !== '0 0 auto') found.push(`${where}: tab ${t.i} has flex ${t.flex}`);
+          // La activa que ya se ve no mueve la fila: en reposo, la primera pestaña está entera.
+          const active = m.tabs.find((t) => t.active);
+          const rest = Boolean(active && m.nav.scrollLeft <= 1);
+          // Lines (SettingsTabs) e Inbox (useScrollEdges) marcan también data-more-left/right.
+          found.push(...problems(m, { rest, marked: r.name !== 'shop' }).map((x) => `${where}: ${x}`));
+          if (combo.width === 390) await shotStrip(page, row, `strip-${r.name}-390-${combo.look}-${combo.theme}`);
+          else await shotStrip(page, row, `strip-${r.name}-1280-${combo.look}-${combo.theme}`);
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+  } finally {
     await setLook(request, 'current');
   }
   expect(found).toEqual([]);

@@ -252,14 +252,39 @@
 }
 
 /* Pestañas que no entran: sombra en el borde donde sigue la lista (como .table-wrap). Si entran, no se ve nada.
-   La tapa es del color del fondo de la página; un aspecto con fondo que no es liso (Líquido) la apaga
-   con los tokens --tabs-edge-cover y --tabs-edge-shade (styles/looks.css). */
+   La fila sabe de qué lado hay más con dos animaciones atadas a su propio scroll: --tabs-more-left y
+   --tabs-more-right pasan de 0 a 1 en los primeros (o últimos) 16px de scroll y prenden cada sombra. Si la
+   fila no scrollea, la línea de tiempo queda inactiva y las dos valen 0. No hace falta tapar la sombra con
+   el color del fondo, así se ve igual sobre un fondo liso o en degradé (Líquido), en los cinco aspectos.
+   lib/tab-row.ts corre la fila para que la pestaña activa (o la enfocada) no quede debajo de una sombra. */
+@property --tabs-more-left { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --tabs-more-right { syntax: '<number>'; inherits: false; initial-value: 0; }
+@keyframes tabs-more-left { from { --tabs-more-left: 0; } to { --tabs-more-left: 1; } }
+@keyframes tabs-more-right { from { --tabs-more-right: 1; } to { --tabs-more-right: 0; } }
+/* Sin animaciones atadas al scroll (Firefox): una tapa del color de la página tapa la sombra cuando la punta
+   del contenido llega al borde (capas "local"). Un aspecto con fondo que no es liso (Líquido) la apaga con
+   los tokens --tabs-edge-cover y --tabs-edge-shade (styles/looks.css). */
 .ui-tabs {
   background:
     linear-gradient(to right, var(--tabs-edge-cover, var(--bg)) 60%, transparent) left / 40px 100% no-repeat local,
     linear-gradient(to left, var(--tabs-edge-cover, var(--bg)) 60%, transparent) right / 40px 100% no-repeat local,
     linear-gradient(to right, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) left / 28px 100% no-repeat scroll,
     linear-gradient(to left, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) right / 28px 100% no-repeat scroll;
+}
+@supports (animation-timeline: scroll()) {
+  .ui-tabs {
+    background:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) calc(var(--tabs-more-left) * 9%), transparent), color-mix(in srgb, var(--ink) calc(var(--tabs-more-left) * 3%), transparent) 45%, transparent) left / 28px 100% no-repeat,
+      linear-gradient(to left, color-mix(in srgb, var(--ink) calc(var(--tabs-more-right) * 9%), transparent), color-mix(in srgb, var(--ink) calc(var(--tabs-more-right) * 3%), transparent) 45%, transparent) right / 28px 100% no-repeat;
+    animation-name: tabs-more-left, tabs-more-right;
+    /* auto: toda la línea de tiempo del scroll. 1ms antes, por si un navegador no lo entiende (dura lo mismo). */
+    animation-duration: 1ms;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 16px, calc(100% - 16px) 100%;
+  }
 }
 
 /* Botón de archivo de los importadores (CRM, Track, Notion). */

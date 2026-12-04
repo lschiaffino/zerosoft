@@ -44,7 +44,6 @@
 .la-range strong { font-weight: 500; color: var(--ink-2); }
 .la .ui-tabs { overflow-x: auto; display: flex; flex-wrap: nowrap; scrollbar-width: none; margin: 0; }
 .la .ui-tabs::-webkit-scrollbar { display: none; }
-.la .ui-tab { flex: none; white-space: nowrap; }
 
 /* ---------- Tarjetas de números ---------- */
 .la-kpis {
