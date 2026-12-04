@@ -957,7 +957,7 @@ interface AsksData {
   max: number;
 }
 
-const ASK_ERRORS = ['channel_taken', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
+const ASK_ERRORS = ['asks_paused', 'channel_taken', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
 
 /**
  * Pedidos desde Slack (como Linear Asks), en los ajustes del team: qué canales

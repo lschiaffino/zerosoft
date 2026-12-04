@@ -104,7 +104,9 @@ const Composer = forwardRef<
     // Mientras sale (también si se cambia de chat en el medio), sus archivos no se borran desde la pantalla.
     att.sendingStart(attachments.map((a) => a.url));
     // Deshacer envío (Ajustes › Visualización): el correo espera con el texto en el campo; deshecho, queda como estaba.
-    if (!(await holdSend(newClientId(), `inbox:${thread.id}`, undoMs))) {
+    // Si la pestaña se cierra mientras espera, el texto queda como borrador del hilo (no sale ni se pierde).
+    const leave = () => void api(`/api/inbox/threads/${thread.id}`, { method: 'PATCH', json: { draft: text }, keepalive: true });
+    if (!(await holdSend(newClientId(), `inbox:${thread.id}`, undoMs, Date.now(), leave))) {
       att.sendingEnd();
       setBusy('');
       draft.failed(text);
@@ -208,6 +210,7 @@ const Composer = forwardRef<
       </label>
       <textarea
         id={`ib-compose-${thread.id}`}
+        data-testid="ib-composer-input"
         ref={area}
         readOnly={paused || busy !== ''}
         aria-busy={paused || undefined}

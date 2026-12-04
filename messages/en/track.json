@@ -2353,6 +2353,7 @@
     "withTemplate": "Template: {name}",
     "noChannels": "There are no channels to pick. Add the Track app to a channel in Slack.",
     "errors": {
+      "asks_paused": "Setting up request channels is paused for now. Existing ones can still be removed.",
       "channel_taken": "That channel already sends requests to another team.",
       "limit_reached": "A team can take requests from up to {count} channels.",
       "invalid_emoji": "Write the emoji name with letters, numbers, - _ or +.",
