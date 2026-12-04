@@ -208,7 +208,7 @@ describe('Lines: subir un .gs y mandarlo', () => {
     const [c] = (await groups.listChats(ws, ws, {})).rows;
     chatId = c.id;
     const msgs = await groups.listMessages(ws, chatId, { limit: 10 });
-    inboundId = msgs.find((m) => m.mediaName === 'script.gs')!.id;
+    inboundId = msgs.find((m) => m.media?.name === 'script.gs')!.id;
     // El chat lleva una etiqueta con acceso: `member` la tiene, `friend` no (miembro sin acceso al chat).
     const label = await groups.createLabel(ws, { name: 'zz-anytype' });
     labelId = label.id;
