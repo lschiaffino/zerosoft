@@ -3214,6 +3214,7 @@
     "clearFilters": "Clear filters",
     "boardEmpty": "No leads",
     "dragHint": "Drag a card to change its stage.",
+    "touchHint": "To change a card's stage, pick one in its Move to menu.",
     "moveTo": "Move to",
     "stageKinds": {
       "open": "Open",

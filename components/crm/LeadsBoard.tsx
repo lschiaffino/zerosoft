@@ -88,7 +88,13 @@ export default function LeadsBoard({
 
   return (
     <>
-      <p className="ui-help">{t('leads.dragHint')}</p>
+      {/* En táctil o angosto no se arrastra entre columnas: la ayuda nombra el select "Mover a" de la card. */}
+      <p className="ui-help leads-hint leads-hint-drag" data-testid="leads-board-hint-drag">
+        {t('leads.dragHint')}
+      </p>
+      <p className="ui-help leads-hint leads-hint-touch" data-testid="leads-board-hint-touch">
+        {t('leads.touchHint')}
+      </p>
       {error && (
         <p className="ui-error" role="alert">
           {error}
