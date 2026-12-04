@@ -166,8 +166,19 @@ export const trendsQuerySchema = z.object({
   formula: z.string().trim().max(200).nullable().optional(),
   excludeInternal: z.boolean().optional(),
   options: trendOptionsSchema.nullable().optional(),
+  /**
+   * Pedir quiénes están detrás de un punto: la serie (su posición en `series`),
+   * la cubeta (null = todo el rango) y el valor de la apertura. No se guarda.
+   */
+  drill: z
+    .object({ series: z.number().int().min(0).max(4), bucket: z.string().max(40).nullable(), value: z.string().max(500).nullable().optional() })
+    .nullable()
+    .optional(),
 });
 export type TrendsQuery = z.infer<typeof trendsQuerySchema>;
+
+/** Maths de tendencias cuyo punto no es un conjunto de personas del período: grupos, o activos en una ventana más larga. */
+export const TREND_DRILL_BLOCKED: ReadonlyArray<(typeof SERIES_MATHS)[number]> = ['unique_group', 'wau', 'mau'];
 
 export const FUNNEL_PATH_MODES = ['before', 'between', 'after', 'after_dropoff', 'before_dropoff'] as const;
 export type FunnelPathMode = (typeof FUNNEL_PATH_MODES)[number];
@@ -328,6 +339,8 @@ export type WebQuery = z.infer<typeof webQuerySchema>;
 
 export interface TrendSeriesResult {
   label: string;
+  /** Posición de su serie en la consulta (para pedir quiénes están detrás). Una fórmula no la tiene. */
+  index?: number;
   /** Valor de la apertura (breakdown) o null. */
   breakdownValue: string | null;
   /** El total es el valor del último punto (activos en una ventana). */
@@ -351,6 +364,8 @@ export interface TrendsResult {
   lastIncomplete?: boolean;
   /** Se sacaron sábados y domingos. */
   weekendsHidden?: boolean;
+  /** Quiénes están detrás del punto pedido con `drill` (hasta 200, los de más eventos primero). */
+  drillPersons?: string[];
 }
 
 export interface FunnelStepResult {

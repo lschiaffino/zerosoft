@@ -201,7 +201,13 @@
     "retentionValue": "Cohorts for {value}. Choose it again to see everyone.",
     "smoothedNote": "The chart shows a {n}-day average. Totals are the real counts for the range.",
     "peopleCap": "The list opens the first 100 people.",
-    "loadMoreValues": "Load more values"
+    "loadMoreValues": "Load more values",
+    "drillHint": "Click to see the people",
+    "drillTitle": "People on {date}",
+    "drillSeries": "See the people behind {name} on {date}",
+    "drillTotal": "See the people behind {name}",
+    "drillNothing": "No series has events on this date.",
+    "drillClose": "Close"
   },
   "filters": {
     "filterN": "Filter {n}",
@@ -343,7 +349,9 @@
       "math_property_required": "Choose the numeric property to calculate.",
       "group_type_required": "Write the group type to count.",
       "shared_admin_only": "This appears on a public link or in an email, so only admins can change it.",
-      "admin_only": "Only admins can change feature flags."
+      "admin_only": "Only admins can change feature flags.",
+      "drill_unsupported": "This series can't list its people: it counts groups or people active over a longer window.",
+      "invalid_drill": "That series is no longer in the insight. Run it again."
     },
     "noCohorts": "No cohorts yet",
     "excludeInternal": "Filter out internal and test people",
@@ -528,7 +536,8 @@
     "pathGroupsHelp": "Pages that match one pattern count as one step (/blog/* for every blog post).",
     "pathAdd": "Add",
     "pathRemove": "Remove {value}",
-    "pathListFull": "Up to 20."
+    "pathListFull": "Up to 20.",
+    "drillEmpty": "No people behind this point. Its events may have been deleted."
   },
   "sql": {
     "title": "SQL",
@@ -674,7 +683,9 @@
     "cohortName": "Cohort name",
     "saveCohortError": "Could not save the cohort.",
     "fromRetention": "{count, plural, one {# person in this retention cell} other {# people in this retention cell}}.",
-    "fromReached": "{count, plural, one {# person who reached this step} other {# people who reached this step}}."
+    "fromReached": "{count, plural, one {# person who reached this step} other {# people who reached this step}}.",
+    "fromTrends": "{count, plural, one {# person behind this data point} other {# people behind this data point}}, the ones with the most events first.",
+    "exportCsv": "Export CSV"
   },
   "cohorts": {
     "title": "Cohorts",

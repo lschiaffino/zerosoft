@@ -445,3 +445,15 @@
 .an-filter-values { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 2 1 200px; min-width: 0; }
 .an-filter-values > .input { flex: 1 1 110px; min-width: 0; }
 .an-filter-values .an-chips { flex: 0 1 auto; }
+
+/* Quiénes están detrás de un punto de una tendencia */
+.an-chart-pick { cursor: pointer; }
+.an-tip-hint { color: var(--dim); border-top: 1px solid var(--line); padding-top: 2px; margin-top: 2px; }
+.an-drill { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); min-width: 0; }
+.an-drill-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.an-drill .btn { max-width: 100%; }
+.an-drill-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.an-drill-total { all: unset; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.an-drill-total:hover { text-decoration-style: solid; }
+.an-drill-total:focus-visible { outline: 2px solid var(--c-pulse); outline-offset: 2px; }
+.an-drill-total:disabled { cursor: progress; }

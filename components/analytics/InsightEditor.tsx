@@ -1267,6 +1267,16 @@ export default function InsightEditor({
                   ? () => set({ ...query, breakdownLimit: (query.breakdownLimit ?? 25) + 25 })
                   : undefined
               }
+              onTrendDrill={async (cell) => {
+                try {
+                  const r = await runQuery(projectId, { ...(cleaned as TrendsQuery), drill: cell });
+                  const ids = r.kind === 'trends' ? (r.drillPersons ?? []) : [];
+                  if (ids.length) router.push(`/app/pulse/persons?ids=${encodeURIComponent(ids.join(','))}&from=trends`);
+                  else setError(t('drillEmpty'));
+                } catch (err) {
+                  setError(err instanceof ApiError && t.has(`errors.${err.code}`) ? t(`errors.${err.code}`) : t('errors.request_failed'));
+                }
+              }}
               onRetentionCell={
                 insight || kind === 'retention'
                   ? (cell) => {

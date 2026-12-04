@@ -816,12 +816,12 @@
         "es": "Detalle de personas desde un punto del gráfico",
         "pt": "Detalhe de pessoas a partir de um ponto do gráfico"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Funnels list the people who dropped off; trends and other insights cannot open the people behind a data point, and there is no cohort save or CSV from that list",
-        "es": "Los embudos listan la gente que abandonó; las tendencias y otros insights no abren las personas detrás de un punto, ni guardan cohorte ni exportan CSV desde esa lista",
-        "pt": "Os funis listam as pessoas que desistiram; tendências e outros insights não abrem as pessoas por trás de um ponto, nem salvam coorte nem exportam CSV dessa lista"
+        "en": "A point or a series total on trends, a retention cell and a funnel step open their people (up to 200, the ones with the most events first), with search, each person's properties and recordings, save as cohort and CSV. Stickiness and lifecycle have their own rows",
+        "es": "Un punto o el total de una serie en tendencias, una celda de retención y un paso de embudo abren sus personas (hasta 200, primero las de más eventos), con búsqueda, propiedades y grabaciones de cada una, guardar como cohorte y CSV. Stickiness y lifecycle tienen sus propias filas",
+        "pt": "Um ponto ou o total de uma série em tendências, uma célula de retenção e um passo de funil abrem suas pessoas (até 200, primeiro as com mais eventos), com busca, propriedades e gravações de cada uma, salvar como coorte e CSV. Stickiness e lifecycle têm suas próprias linhas"
       }
     },
     {
