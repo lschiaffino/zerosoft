@@ -72,6 +72,39 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
       await expect(panel).toBeHidden();
     }
 
+    // Retro: el panel es una ventana cuadrada y sus pestañas y su buscador también (antes quedaban redondeados).
+    // En cada aspecto no-default, el ítem marcado del menú de un mensaje lleva la esquina de ítem del aspecto
+    // (antes, 8px fijos: una pastilla redondeada dentro del menú cuadrado de Retro).
+    for (const [look, item] of [
+      ['lines', '2px'],
+      ['classic', '8px'],
+      ['retro', '0px'],
+    ] as const) {
+      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      const thread = page.locator('.wa-thread');
+      const msg = thread.locator('.gr-msg').first();
+      await expect(msg).toBeVisible({ timeout: 45_000 });
+      if (look === 'retro') {
+        await thread.getByRole('button', { name: 'Emoji', exact: true }).click();
+        const panel = page.locator('.wa-emoji');
+        await expect(panel).toBeVisible();
+        expect((await box(page, '.wa-emoji')).radius).toBe('0px');
+        expect((await box(page, '.wa-emoji .wa-xp-tabs [role="tab"]')).radius).toBe('0px');
+        expect((await box(page, '.wa-emoji .wa-emoji-search')).radius).toBe('0px');
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+      }
+      await msg.hover();
+      await msg.getByRole('button', { name: 'More actions' }).click();
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      expect((await box(page, '[role="menu"] [role="menuitem"]')).radius).toBe(item);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+    }
+
     // Clásico: los segmentos de Visualización van pegados, con esquina solo afuera.
     await page.goto('/en/app/lines/settings?tab=appearance', { waitUntil: 'networkidle' });
     const seg = page.locator('.wa-display-seg').first().locator('.btn');
