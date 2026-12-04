@@ -36,6 +36,10 @@
   background: var(--wa-search-bg); border: 0; border-radius: 8px;
 }
 .ib-app.gr-inbox .ib-search .input::placeholder { color: var(--wa-text-2); }
+/* En el teléfono las pestañas son una lista (#ib-view-select), justo debajo del buscador: tenía el fondo de los
+   campos de la app (negro en oscuro) dentro del panel de WhatsApp. Con la cara del buscador (solo el color de fondo:
+   la flecha es una imagen de fondo). */
+.ib-app.gr-inbox .ib-mobile-views .select { color: var(--wa-text); background-color: var(--wa-search-bg); border: 0; border-radius: 8px; }
 .ib-app.gr-inbox .ib-tabs { gap: 6px; margin: 0; padding-bottom: 2px; border: 0; }
 .ib-app.gr-inbox .ib-tabs .ui-tab {
   height: var(--wa-chip-h); padding: 0 10px; font-size: var(--wa-fs-preview); line-height: var(--wa-chip-h); color: var(--wa-text-2);
