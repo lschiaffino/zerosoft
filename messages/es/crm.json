@@ -3214,6 +3214,7 @@
     "clearFilters": "Limpiar filtros",
     "boardEmpty": "Sin leads",
     "dragHint": "Arrastrá una card para cambiar su etapa.",
+    "touchHint": "Para cambiar la etapa de una card, elegí la nueva en su menú Mover a.",
     "moveTo": "Mover a",
     "stageKinds": {
       "open": "Abierta",
