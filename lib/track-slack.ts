@@ -32,7 +32,8 @@
  * que empieza con UEXT es alguien de afuera (sin cuenta en zerosoft). Todos
  * son del Slack conectado (team_id), salvo un id que empieza con `ext:` (de
  * otro Slack), `restricted:`, `ultra:` o `stranger:` (invitados y gente de
- * afuera, con esos flags); después del prefijo va el email.
+ * afuera, con esos flags) o `noconfirm:` (sin is_email_confirmed); después del
+ * prefijo va el email.
  * conversations.info dice que el bot no está en un canal privado con "NOBOT"
  * en el id; conversations.history/replies devuelven lo que haya en
  * fakeSlackMessages (`<canal>:<ts>`) o un mensaje de ejemplo de UEXT_AUTHOR.
@@ -284,7 +285,7 @@ const fakePrivate = (id: string) => id === 'C_PRIVATE' || id.includes('PRIV');
 /** Con SLACK_FAKE=1: los permisos del token de un workspace (por id de workspace); sin fila, todos los de SLACK_SCOPES. */
 export const fakeSlackScopes = new Map<string, string[]>();
 
-const FAKE_USER_KIND = /^(ext|restricted|ultra|stranger):(.*)$/;
+const FAKE_USER_KIND = /^(ext|restricted|ultra|stranger|noconfirm):(.*)$/;
 
 function fakeResponse(method: string, body: Record<string, unknown>, slackTeamId: string): Record<string, unknown> {
   const failure = fakeSlackFailures.get(method);
@@ -315,7 +316,8 @@ function fakeResponse(method: string, body: Record<string, unknown>, slackTeamId
       ? { team_id: kind[1] === 'ext' ? 'T_ELSEWHERE' : slackTeamId, is_restricted: kind[1] === 'restricted', is_ultra_restricted: kind[1] === 'ultra', is_stranger: kind[1] === 'stranger' }
       : { team_id: slackTeamId };
     const name = kind ? 'Guest User' : 'Slack User';
-    return { ok: true, user: { id: user, ...flags, real_name: name, is_email_confirmed: !email.includes('unverified'), profile: { email, real_name: name } } };
+    const confirmed = kind?.[1] === 'noconfirm' ? {} : { is_email_confirmed: !email.includes('unverified') };
+    return { ok: true, user: { id: user, ...flags, real_name: name, ...confirmed, profile: { email, real_name: name } } };
   }
   if (method === 'users.conversations') {
     const user = String(body.user ?? '');
@@ -494,17 +496,23 @@ const MEMBER_CACHE_MS = 30_000;
 const MEMBER_PAGES = 20;
 const memberCache = new Map<string, { at: number; channels: Set<string> }>();
 
-/** Olvida lo que se sabe de en qué canales está cada cuenta (las pruebas, al cambiar quién está en un canal). */
-export function forgetSlackMemberCache(): void {
+/** Olvida lo que se sabe de canales y de en cuáles está cada cuenta (las pruebas, al cambiar algo del Slack falso). */
+export function forgetSlackCaches(): void {
   memberCache.clear();
+  channelCache.clear();
 }
 
 class MemberCheckTimeout extends Error {}
 
-function beforeDeadline<T>(p: Promise<T>, deadline: number | undefined): Promise<T> {
-  if (!deadline) return p;
+/**
+ * Corre la llamada si queda tiempo. Sin tiempo, ni la empieza; si se pasa mientras corre, se la deja de esperar (su
+ * resultado o su error se descartan: siempre tiene quien los reciba).
+ */
+function beforeDeadline<T>(start: () => Promise<T>, deadline: number | undefined): Promise<T> {
+  if (!deadline) return start();
   const left = deadline - Date.now();
   if (left <= 0) return Promise.reject(new MemberCheckTimeout());
+  const p = start();
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new MemberCheckTimeout()), left);
     p.then(
@@ -541,14 +549,16 @@ export async function slackMemberChannels(
   for (let page = 0; page < MEMBER_PAGES; page++) {
     let out: Record<string, unknown>;
     try {
+      const pageCursor = cursor;
       out = await beforeDeadline(
-        slackCall(workspaceId, 'users.conversations', {
-          user: slackUserId,
-          types: kind === 'private' ? 'private_channel' : 'public_channel',
-          exclude_archived: true,
-          limit: 999,
-          ...(cursor ? { cursor } : {}),
-        }),
+        () =>
+          slackCall(workspaceId, 'users.conversations', {
+            user: slackUserId,
+            types: kind === 'private' ? 'private_channel' : 'public_channel',
+            exclude_archived: true,
+            limit: 999,
+            ...(pageCursor ? { cursor: pageCursor } : {}),
+          }),
         opts.deadline,
       );
     } catch (err) {
@@ -563,6 +573,47 @@ export async function slackMemberChannels(
     }
   }
   return { ok: false, reason: 'membership_check_failed' };
+}
+
+/** Lo que dice conversations.info de un canal. */
+export interface SlackChannelInfo {
+  is_private?: boolean;
+  is_member?: boolean;
+  is_archived?: boolean;
+  is_im?: boolean;
+  is_mpim?: boolean;
+}
+
+/**
+ * Un canal según Slack: `found`, `gone` (Slack dice que no existe o que no se puede: no se encontró, archivado, sin
+ * permisos, desconectado) o `unknown` (un error que puede pasar: límite, red, error interno, tiempo).
+ */
+export type SlackChannelLookup = { state: 'found'; channel: SlackChannelInfo } | { state: 'gone' } | { state: 'unknown' };
+
+/** Cuánto vale lo que Slack dijo de un canal (una tanda de avisos no pregunta por cada uno). */
+const CHANNEL_CACHE_MS = 30_000;
+const channelCache = new Map<string, { at: number; lookup: SlackChannelLookup }>();
+
+/**
+ * Un canal (conversations.info). Lo que Slack dijo seguro (`found`, `gone`) se guarda 30 s; con `fresh`, se pregunta
+ * de nuevo (al guardar un canal). Un error que puede pasar no se guarda y da `unknown`.
+ */
+export async function slackChannelInfo(workspaceId: string, channelId: string, opts: { fresh?: boolean; deadline?: number } = {}): Promise<SlackChannelLookup> {
+  const key = `${workspaceId}|${channelId}`;
+  const hit = channelCache.get(key);
+  if (!opts.fresh && hit && Date.now() - hit.at < CHANNEL_CACHE_MS) return hit.lookup;
+  let lookup: SlackChannelLookup;
+  try {
+    const out = await beforeDeadline(() => slackCall(workspaceId, 'conversations.info', { channel: channelId }), opts.deadline);
+    const channel = out.channel as SlackChannelInfo | undefined;
+    lookup = channel ? { state: 'found', channel } : { state: 'gone' };
+  } catch (err) {
+    // IntegrationSkip: Slack contestó que no (canal, permisos, conexión). Lo demás puede pasar.
+    if (!(err instanceof IntegrationSkip)) return { state: 'unknown' };
+    lookup = { state: 'gone' };
+  }
+  channelCache.set(key, { at: Date.now(), lookup });
+  return lookup;
 }
 
 /** Lo que dice users.info de una cuenta, para saber si es de confianza. */
@@ -763,14 +814,16 @@ export async function slackOnTrackEvent(
 
   const id = issueLink(issue);
   const title = slackEscape(issue.title);
-  const posts: Array<{ channel: string; text: string; thread_ts?: string }> = [];
+  const posts: Array<{ channel: string; text: string; thread_ts?: string; ask?: boolean }> = [];
   const toChannels = (ev: SlackChannelEvent, text: string) => {
     for (const s of subs) if (s.events.includes(ev)) posts.push({ channel: s.channelId, text });
   };
+  // Los hilos de pedidos: lo que sale a ellos se vuelve a mirar al mandarlo (runSlackOutbox).
+  const askKeys = new Set(asks.allowed.map((t) => `${t.channel}:${t.ts}`));
   const toThreads = (text: string) => {
     for (const ref of threads) {
       const [channel, ts] = ref.split(':');
-      if (channel && ts) posts.push({ channel, text, thread_ts: ts });
+      if (channel && ts) posts.push({ channel, text, thread_ts: ts, ...(askKeys.has(ref) ? { ask: true } : {}) });
     }
   };
 
@@ -784,10 +837,9 @@ export async function slackOnTrackEvent(
       toChannels('status_changed', statusText);
       if (event.after.status_category === 'done') toChannels('issue_done', copy('done', { id }));
       // Como en Linear: el hilo se entera cuando el issue se completa o se cancela; el de un pedido, de cada cambio.
-      const askKeys = new Set(asks.allowed.map((t) => `${t.channel}:${t.ts}`));
       if (asks.allowed.length) {
         const askText = await (await import('./track-slack-asks')).askStatusText(workspaceId, issue, event.after.status_name ?? '');
-        for (const t of asks.allowed) posts.push({ channel: t.channel, text: askText, thread_ts: t.ts });
+        for (const t of asks.allowed) posts.push({ channel: t.channel, text: askText, thread_ts: t.ts, ask: true });
       }
       if (doneNow) {
         for (const ref of threads) {
@@ -813,6 +865,13 @@ export async function slackOnTrackEvent(
 /** Ejecuta una fila de la cola de Slack (lo llama lib/track-integrations). */
 export async function runSlackOutbox(workspaceId: string, kind: string, payload: Record<string, unknown>): Promise<void> {
   if (kind === 'post') {
+    // Lo que va al hilo de un pedido se vuelve a mirar al mandarlo (también en cada reintento): el canal puede haber
+    // dejado de poder tomar pedidos desde que se encoló. Si no se pudo saber, se reintenta.
+    if (payload.ask) {
+      const check = await (await import('./track-slack-asks')).askSendCheck(workspaceId, String(payload.channel ?? ''));
+      if (check === 'retry') throw new Error('ask_check_unavailable');
+      if (check) throw new IntegrationSkip(check);
+    }
     await slackCall(workspaceId, 'chat.postMessage', {
       channel: payload.channel,
       text: payload.text,
@@ -845,7 +904,7 @@ export async function workspacesForTeam(slackTeamId: string): Promise<string[]> 
  * Persona de zerosoft detrás de un usuario de Slack (por email, con
  * users:read.email) en alguno de los workspaces conectados a ese team. Solo
  * para alguien de ese Slack que no es invitado ni de afuera, y con el email
- * confirmado si Slack lo informa.
+ * confirmado (si Slack no lo dice, no cuenta).
  */
 async function resolveSlackUser(
   slackTeamId: string,
@@ -854,8 +913,8 @@ async function resolveSlackUser(
   for (const ws of await workspacesForTeam(slackTeamId)) {
     const info = await slackCall(ws, 'users.info', { user: slackUserId }).catch(() => null);
     const u = info?.user as (SlackUserFlags & { is_email_confirmed?: boolean; profile?: { email?: string } }) | undefined;
-    // Solo alguien de este Slack, que no es invitado ni de afuera, con el email confirmado (si Slack lo dice).
-    if (!u || u.deleted || u.is_bot || u.is_email_confirmed === false || !slackUserTrusted(u, (await getRow(ws))?.slack_team_id)) continue;
+    // Solo alguien de este Slack, que no es invitado ni de afuera, con el email confirmado.
+    if (!u || u.deleted || u.is_bot || u.is_email_confirmed !== true || !slackUserTrusted(u, (await getRow(ws))?.slack_team_id)) continue;
     const email = u.profile?.email;
     const person = await workspacePersonByEmail(ws, email);
     if (person) return { workspaceId: ws, person };

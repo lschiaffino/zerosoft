@@ -1105,6 +1105,11 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
             ))}
           </ul>
         )}
+        {data.asks.length > 0 ? (
+          <p className="ui-help" data-testid="track-team-asks-remove-help">
+            {t('slackAsks.removeHelp')}
+          </p>
+        ) : null}
         {data.channels.length === 0 ? <p className="ui-help">{t('slackAsks.noChannels')}</p> : null}
         {data.reactions === false ? (
           <p className="ui-help" data-testid="track-team-asks-reactions">

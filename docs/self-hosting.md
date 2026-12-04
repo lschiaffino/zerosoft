@@ -137,7 +137,10 @@ the channel is still set up there, that no other workspace has it, and that
 this person is still linked, still an admin and still in the channel
 (`users.conversations`, with the `channels:read` and `groups:read` scopes
 above). If not, nothing is read or sent, the team settings show the channel as
-paused, and the integration log keeps only the reason. Settings only list the
+paused, and the integration log keeps only the reason (once an hour per channel
+for thread updates). Updates already queued for a thread are checked again when
+they are sent; if Slack doesn't answer, they are retried. Removing a channel
+from requests also stops its request threads from syncing. Settings only list the
 private channels where the person's own linked Slack account is a member. A
 Slack user's email leads to a zerosoft person (for requests, thread replies,
 `/track` and "Create Track issue") only for full members of the connected

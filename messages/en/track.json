@@ -2325,14 +2325,15 @@
     "add": "Take requests",
     "remove": "Remove",
     "removeLabel": "Stop requests from #{channel}",
+    "removeHelp": "Removing a channel also stops syncing the threads of the requests that came from it.",
     "shortcutOnly": "Message shortcut",
     "withEmoji": "Message shortcut or :{emoji}:",
     "withTemplate": "Template: {name}",
     "noChannels": "There are no channels to pick. Add the Track app to a channel in Slack.",
     "reactionsMissing": "This Slack connection can’t read reactions, so the emoji doesn’t create requests yet. A workspace admin reconnects Slack in Track settings, Integrations. The message shortcut works now.",
     "paused": {
-      "conflict": "Paused: another workspace connected to this Slack also set up this channel.",
-      "configurer": "Paused: needs a workspace admin who linked their Slack account and is in the channel. That admin can add it again here.",
+      "conflict": "Paused: another workspace connected to this Slack also set up this channel. Its request threads don’t sync until one of them removes it.",
+      "configurer": "Paused: needs a workspace admin who linked their Slack account and is in the channel. That admin can add it again here. Its request threads don’t sync meanwhile.",
       "channel": "Paused: the Track app can’t reach this channel. Add the app to the channel in Slack."
     },
     "errors": {

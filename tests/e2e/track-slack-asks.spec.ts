@@ -140,6 +140,8 @@ test('Slack Asks: el dueño elige el canal, una reacción crea el pedido en tria
     await expect(row).toContainText('#eng');
     await expect(row).toContainText(':ticket:');
     await expect(row).toContainText(tplName);
+    // Con canales en la lista, se avisa que quitar uno corta la sincronización de sus hilos.
+    await expect(section.getByTestId('track-team-asks-remove-help')).toBeVisible();
     // Un canal privado donde no está la cuenta de Slack vinculada del admin ni aparece (tampoco su nombre).
     await expect(section.getByTestId('track-team-asks-channel').locator('option[value="C_PRIVATE"]')).toHaveCount(0);
     await expect(section.getByTestId('track-team-ask-paused')).toHaveCount(0);

@@ -47,7 +47,7 @@ import {
   fakeSlackMembers,
   fakeSlackMessages,
   fakeSlackScopes,
-  forgetSlackMemberCache,
+  forgetSlackCaches,
   handleSlackCommand,
   handleSlackEvent,
   handleSlackInteraction,
@@ -56,7 +56,7 @@ import {
   slackMemberChannels,
   slackOnTrackEvent,
 } from '@/lib/track-slack';
-import { askThreadsFor, handleAskSubmission, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
+import { askChannelPauses, askThreadsFor, handleAskSubmission, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
 import { makeUser } from './helpers';
 
 process.env.SLACK_FAKE = '1';
@@ -131,12 +131,12 @@ function members(channelId: string, slackUserIds: string[]) {
   // Al final de la lista: users.conversations los devuelve en ese orden.
   fakeSlackMembers.delete(channelId);
   fakeSlackMembers.set(channelId, slackUserIds);
-  forgetSlackMemberCache();
+  forgetSlackCaches();
 }
 
-/** Motivos de los pedidos que no se tomaron (lo único que queda en el log). */
+/** Motivos de los pedidos (o de los hilos) que no se tomaron: lo único que queda en el log, sin el canal. */
 const skips = async (workspaceId: string, kind = 'ask_skipped') =>
-  (await listIntegrationEvents(workspaceId, 'slack', 200)).filter((e) => e.kind === kind).map((e) => e.summary);
+  (await listIntegrationEvents(workspaceId, 'slack', 200)).filter((e) => e.kind === kind).map((e) => e.summary.split(' · ')[0]);
 
 /** Manda lo que quedó en la cola de Slack del workspace (como el cron). */
 async function flushOutbox(workspaceId: string) {
@@ -680,7 +680,7 @@ describe('Asks: canales privados', () => {
 
     // Si Slack pone un límite mientras se mira, no se guarda (y no se confunde con no estar en el canal).
     await linkSlack(admin.id, s.team.id, s.slackTeam, 'UPRIVADMIN');
-    forgetSlackMemberCache();
+    forgetSlackCaches();
     fakeSlackFailures.set('users.conversations', 'ratelimited');
     expect(await save(admin.id)).toEqual({ ok: false, error: 'slack_error' });
     fakeSlackFailures.delete('users.conversations');
@@ -728,12 +728,12 @@ describe('Asks: canales privados', () => {
     expect(await commentsIn()).toContain('Reply when back');
 
     // Un límite de Slack al mirar: falla cerrado con su propio motivo.
-    forgetSlackMemberCache();
+    forgetSlackCaches();
     fakeSlackFailures.set('users.conversations', 'ratelimited');
     expect(await ask()).toBe(0);
     expect(await skips(s.team.id)).toContain('slack_rate_limited');
     fakeSlackFailures.delete('users.conversations');
-    forgetSlackMemberCache();
+    forgetSlackCaches();
 
     // Se desvincula.
     await getDb().prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(admin.id, s.team.id);
@@ -772,7 +772,10 @@ describe('Asks: canales privados', () => {
   it('mirar en qué canales está una cuenta: sin tiempo o con un error de Slack, no se sabe', async () => {
     const s = await setup('ask-members');
     members('C_PRIVTIME', ['UTIME']);
+    // Sin tiempo, ni se llama a Slack (y nada queda colgado aunque después falle).
+    fakeSlackCalls.length = 0;
     expect(await slackMemberChannels(s.team.id, 'UTIME', 'private', { deadline: Date.now() - 1 })).toEqual({ ok: false, reason: 'membership_check_timeout' });
+    expect(fakeSlackCalls.filter((c) => c.method === 'users.conversations')).toHaveLength(0);
     fakeSlackFailures.set('users.conversations', 'internal_error');
     expect(await slackMemberChannels(s.team.id, 'UTIME', 'private')).toEqual({ ok: false, reason: 'membership_check_failed' });
     fakeSlackFailures.set('users.conversations', 'ratelimited');
@@ -844,7 +847,8 @@ describe('Slack: quién usa /track y "Create Track issue"', () => {
   it('solo alguien del Slack conectado, que no es invitado ni de afuera, con el email confirmado, actúa como persona de zerosoft', async () => {
     const s = await setup('slack-who');
     const command = (user: string) => handleSlackCommand(new URLSearchParams({ team_id: s.slackTeam, user_id: user, text: 'Login fails on Safari' }));
-    for (const user of [`ext:${s.dev.email}`, `restricted:${s.dev.email}`, `ultra:${s.dev.email}`, `stranger:${s.dev.email}`]) {
+    // También sin is_email_confirmed (si Slack no lo dice, no cuenta).
+    for (const user of [`ext:${s.dev.email}`, `restricted:${s.dev.email}`, `ultra:${s.dev.email}`, `stranger:${s.dev.email}`, `noconfirm:${s.dev.email}`]) {
       expect((await command(user)).text, user).toMatch(/not a member/);
     }
     const unverified = await makeUser('slack-who-unverified');
@@ -942,5 +946,120 @@ describe('Asks: duplicados', () => {
     expect(await slackOnTrackEvent(s.team.id, { type: 'comment.created', issueId: original.id, commentId: 'c-old', actorId: s.owner.id, body: 'Another internal note' }, { via: 'app' }, (await getIssue(original.id))!, opsRow)).toBe(0);
     await reply(3, 'Moved thread reply');
     expect((await listIssueComments(original.id)).map((c) => c.body).join(' ')).not.toContain('Moved thread reply');
+  });
+});
+
+describe('Asks: lo que sale al hilo se vuelve a mirar al mandarlo', () => {
+  it('un aviso encolado no sale si el canal dejó de poder tomar pedidos; si Slack no contesta, se reintenta', async () => {
+    const s = await setup('ask-send');
+    const admin = await makeUser('ask-send-admin');
+    await addMember(s.team.id, admin.id, 'admin');
+    const ch = `C_PRIVSEND${rand().toUpperCase()}`;
+    await linkSlack(admin.id, s.team.id, s.slackTeam, 'USENDADMIN');
+    members(ch, ['USENDADMIN']);
+    expect(await saveAskChannel(s.team.id, s.web, { channelId: ch, channelName: 'private', emoji: 'ticket', templateId: null, actorId: admin.id })).toMatchObject({ ok: true });
+    const ts = nextTs();
+    fakeSlackMessages.set(`${ch}:${ts}`, { user: 'UEXT_SEND', text: 'Send check request' });
+    await react(s.slackTeam, ch, ts);
+    const issue = (await getIssue((await askRows(s.team.id))[0].issue_id))!;
+    const outbox = async () =>
+      (await getDb().prepare("SELECT id, status, payload FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'slack' ORDER BY created_at, rowid").all(s.team.id)) as Array<{
+        id: string;
+        status: string;
+        payload: string;
+      }>;
+    const queue = async (commentId: string) => {
+      expect(await slackOnTrackEvent(s.team.id, { type: 'comment.created', issueId: issue.id, commentId, actorId: s.owner.id, body: 'Note' }, { via: 'app' }, issue, s.web)).toBe(1);
+      const row = (await outbox()).at(-1)!;
+      // Marcado como aviso al hilo de un pedido.
+      expect(JSON.parse(row.payload)).toMatchObject({ channel: ch, thread_ts: ts, ask: true });
+      return row.id;
+    };
+    const statusOf = async (id: string) => (await outbox()).find((r) => r.id === id)!.status;
+    const sentTo = () => fakeSlackCalls.filter((c) => c.workspaceId === s.team.id && c.method === 'chat.postMessage' && c.body.channel === ch).length;
+
+    // Encolado mientras se podía; quien lo configuró sale del canal antes de mandarlo: no sale.
+    const first = await queue('c-send1');
+    members(ch, []);
+    fakeSlackCalls.length = 0;
+    await runOutboxItem(first);
+    expect(await statusOf(first)).toBe('skipped');
+    expect(sentTo()).toBe(0);
+    const outSkips = (await listIntegrationEvents(s.team.id, 'slack', 200)).filter((e) => e.kind === 'ask_sync_skipped');
+    expect(outSkips.some((e) => e.direction === 'out' && e.summary === `configurer_not_member · ${ch}`)).toBe(true);
+
+    // Slack no contesta al mandarlo: queda para reintentar (no se descarta), y sale cuando contesta.
+    members(ch, ['USENDADMIN']);
+    const second = await queue('c-send2');
+    forgetSlackCaches();
+    fakeSlackFailures.set('conversations.info', 'internal_error');
+    await runOutboxItem(second);
+    expect(await statusOf(second)).toBe('pending');
+    expect(sentTo()).toBe(0);
+    fakeSlackFailures.delete('conversations.info');
+    await runOutboxItem(second);
+    expect(await statusOf(second)).toBe('sent');
+    expect(sentTo()).toBe(1);
+
+    // El canal se quita de los pedidos entre que se encola y se manda: tampoco sale.
+    const third = await queue('c-send3');
+    await getDb().prepare('DELETE FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = ?').run(s.team.id, ch);
+    await runOutboxItem(third);
+    expect(await statusOf(third)).toBe('skipped');
+    expect(sentTo()).toBe(1);
+    members(ch, []);
+  });
+
+  it('un error de Slack que puede pasar no pausa el canal ni corta el hilo para siempre; un canal que no existe, sí', async () => {
+    const s = await setup('ask-transient');
+    await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.lead.id });
+    const ts = nextTs();
+    fakeSlackMessages.set(`C_ENG:${ts}`, { user: 'UEXT_TR', text: 'Transient check' });
+    await react(s.slackTeam, 'C_ENG', ts);
+    const issue = (await getIssue((await askRows(s.team.id))[0].issue_id))!;
+    const channels = await listAskChannels(s.team.id, s.web.id);
+    const syncLog = async () => (await listIntegrationEvents(s.team.id, 'slack', 200)).filter((e) => e.kind === 'ask_sync_skipped').length;
+
+    // Un canal público con un solo workspace: lo que dijo Slack se guarda un rato (no se pregunta en cada aviso).
+    forgetSlackCaches();
+    fakeSlackCalls.length = 0;
+    await askThreadsFor(s.team.id, issue, s.web);
+    await askThreadsFor(s.team.id, issue, s.web);
+    expect(fakeSlackCalls.filter((c) => c.method === 'conversations.info')).toHaveLength(1);
+
+    // Slack no contesta: el aviso se encola igual (al mandarlo se vuelve a mirar), los ajustes no lo marcan en pausa
+    // y no queda nada en el log; lo que entra por el hilo no entra (falla cerrado).
+    forgetSlackCaches();
+    fakeSlackFailures.set('conversations.info', 'internal_error');
+    const before = await syncLog();
+    expect((await askThreadsFor(s.team.id, issue, s.web)).allowed).toEqual([{ channel: 'C_ENG', ts }]);
+    expect(await syncLog()).toBe(before);
+    expect((await askChannelPauses(s.team.id, channels, new Map())).size).toBe(0);
+    await handleSlackEvent({ type: 'event_callback', team_id: s.slackTeam, event: { type: 'message', channel: 'C_ENG', thread_ts: ts, ts: `${ts}1`, user: 'UEXT_TR', text: 'While Slack is down' } });
+    expect((await listIssueComments(issue.id)).map((c) => c.body).join(' ')).not.toContain('While Slack is down');
+    expect(await skips(s.team.id, 'ask_sync_skipped')).toContain('channel_check_failed');
+    // Un límite al pedir un pedido nuevo tampoco crea nada.
+    fakeSlackFailures.set('conversations.info', 'ratelimited');
+    const ts2 = nextTs();
+    await react(s.slackTeam, 'C_ENG', ts2);
+    expect((await askRows(s.team.id)).filter((r) => r.thread_ts === ts2)).toHaveLength(0);
+
+    // Slack dice que el canal no existe: eso sí es definitivo (en pausa, y el hilo deja de sincronizar).
+    forgetSlackCaches();
+    fakeSlackFailures.set('conversations.info', 'channel_not_found');
+    expect((await askThreadsFor(s.team.id, issue, s.web)).allowed).toEqual([]);
+    expect([...(await askChannelPauses(s.team.id, channels, new Map())).values()]).toEqual(['channel']);
+    fakeSlackFailures.delete('conversations.info');
+    forgetSlackCaches();
+    // El log de lo que no sincronizó se anota una vez por hora por canal, motivo y dirección.
+    const count = async () => (await listIntegrationEvents(s.team.id, 'slack', 200)).filter((e) => e.kind === 'ask_sync_skipped' && e.summary === 'channel_unavailable · C_ENG').length;
+    expect(await count()).toBe(1);
+    fakeSlackFailures.set('conversations.info', 'channel_not_found');
+    await askThreadsFor(s.team.id, issue, s.web);
+    forgetSlackCaches();
+    await askThreadsFor(s.team.id, issue, s.web);
+    expect(await count()).toBe(1);
+    fakeSlackFailures.delete('conversations.info');
+    forgetSlackCaches();
   });
 });

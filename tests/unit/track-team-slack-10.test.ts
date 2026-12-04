@@ -14,7 +14,7 @@ import { addMember, createTeam } from '@/lib/teams';
 import { createProject } from '@/lib/track-data';
 import { runAsTrackViewer } from '@/lib/track-access';
 import { setTeamRole } from '@/lib/track-team-roles';
-import { fakeSlackMembers, forgetSlackMemberCache, listChannelSubs, saveSlackConnection } from '@/lib/track-slack';
+import { fakeSlackMembers, forgetSlackCaches, listChannelSubs, saveSlackConnection } from '@/lib/track-slack';
 import { makeUser } from './helpers';
 
 process.env.SLACK_FAKE = '1';
@@ -48,7 +48,7 @@ async function setup(label: string) {
       )
       .run(owner.id, team.id, slackTeam, `UADM${slackTeam}`, new Date().toISOString());
     fakeSlackMembers.set('C_PRIVATE', inside ? [`UADM${slackTeam}`] : []);
-    forgetSlackMemberCache();
+    forgetSlackCaches();
   };
   return { team, a, adminInPrivate, users: { admin: as(owner), lead: as(lead), dev: as(dev) } };
 }

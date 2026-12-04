@@ -71,10 +71,12 @@ import {
   confirmedSlackAccount,
   getSlackConnection,
   slackCall,
+  slackChannelInfo,
   slackEscape,
   slackMemberChannels,
   slackUserTrusted,
   workspacesForTeam,
+  type SlackChannelInfo,
   type SlackMemberCheckFailure,
   type SlackUserFlags,
 } from './track-slack';
@@ -192,18 +194,7 @@ async function channelElsewhere(workspaceId: string, slackTeamId: string, channe
 
 // ---------- Quién se hace cargo de un canal ----------
 
-interface ChannelInfo {
-  is_private?: boolean;
-  is_member?: boolean;
-  is_archived?: boolean;
-  is_im?: boolean;
-  is_mpim?: boolean;
-}
-
-async function channelInfo(workspaceId: string, channelId: string): Promise<ChannelInfo | null> {
-  const info = await slackCall(workspaceId, 'conversations.info', { channel: channelId }).catch(() => null);
-  return (info?.channel as ChannelInfo | undefined) ?? null;
-}
+type ChannelInfo = SlackChannelInfo;
 
 /** ¿Es dueño o admin del workspace hoy (y no está desactivado)? En un workspace personal, su dueño. */
 async function workspaceAdmin(workspaceId: string, personId: string): Promise<boolean> {
@@ -285,8 +276,11 @@ export async function saveAskChannel(
   const existing = await channelRow(workspaceId, input.channelId);
   if (existing && existing.project_id !== project.id) return { ok: false, error: 'channel_taken' };
   if (await channelElsewhere(workspaceId, conn.teamId, input.channelId)) return { ok: false, error: 'channel_in_use' };
-  const info = await channelInfo(workspaceId, input.channelId);
-  if (!info) return { ok: false, error: 'slack_error' };
+  // Al guardar se pregunta de nuevo (nada guardado de antes).
+  const lookup = await slackChannelInfo(workspaceId, input.channelId, { fresh: true });
+  if (lookup.state === 'unknown') return { ok: false, error: 'slack_error' };
+  if (lookup.state === 'gone') return { ok: false, error: 'invalid_channel' };
+  const info = lookup.channel;
   if (info.is_archived || info.is_im || info.is_mpim) return { ok: false, error: 'invalid_channel' };
   const kind = await needsConfigurer(conn.teamId, info);
   if (kind) {
@@ -508,7 +502,15 @@ type AskSkip =
   | 'channel_unavailable'
   | 'bot_not_in_channel'
   | 'channel_in_several_workspaces'
+  | 'channel_check_failed'
   | ConfigurerProblem;
+
+/** Motivos que pueden pasar (Slack no contestó): no dicen nada del canal. Se falla cerrado y se vuelve a intentar. */
+const TRANSIENT_SKIPS: ReadonlySet<AskSkip> = new Set(['channel_check_failed', 'slack_rate_limited', 'membership_check_failed', 'membership_check_timeout']);
+
+function askSkipIsTransient(reason: AskSkip): boolean {
+  return TRANSIENT_SKIPS.has(reason);
+}
 
 /** Más de un workspace conectado a ese Slack tiene el canal (filas de antes de la regla, o dos guardadas a la vez). */
 async function channelConflict(slackTeamId: string, channelId: string): Promise<boolean> {
@@ -537,7 +539,13 @@ async function askChannelProblem(
   const conn = await getSlackConnection(workspaceId);
   if (!conn) return 'slack_not_connected';
   if (await channelConflict(conn.teamId, cfg.channel_id)) return 'channel_in_several_workspaces';
-  const c = opts.info !== undefined ? opts.info : await channelInfo(workspaceId, cfg.channel_id);
+  let c: ChannelInfo | null;
+  if (opts.info !== undefined) c = opts.info;
+  else {
+    const lookup = await slackChannelInfo(workspaceId, cfg.channel_id, { deadline: opts.deadline });
+    if (lookup.state === 'unknown') return 'channel_check_failed';
+    c = lookup.state === 'found' ? lookup.channel : null;
+  }
   if (!c || c.is_archived || c.is_im || c.is_mpim) return 'channel_unavailable';
   if (c.is_private && c.is_member !== true) return 'bot_not_in_channel';
   const kind = await needsConfigurer(conn.teamId, c);
@@ -545,8 +553,28 @@ async function askChannelProblem(
 }
 
 /** Un pedido que no se tomó: en el log, solo el motivo. */
-async function logSkip(workspaceId: string, reason: AskSkip, kind = 'ask_skipped'): Promise<void> {
-  await logIntegrationEvent(workspaceId, 'slack', 'in', kind, reason, false);
+async function logSkip(workspaceId: string, reason: AskSkip): Promise<void> {
+  await logIntegrationEvent(workspaceId, 'slack', 'in', 'ask_skipped', reason, false);
+}
+
+/**
+ * Un hilo de pedido que no sincronizó: en el log, el motivo y el canal, una vez por hora por canal, motivo y dirección
+ * (`out`: lo que iba al hilo; `in`: lo que entraba). Nunca lanza.
+ */
+async function logSyncSkip(workspaceId: string, channelId: string, reason: AskSkip, direction: 'in' | 'out'): Promise<void> {
+  const summary = `${reason} · ${channelId}`;
+  try {
+    const recent = await getDb()
+      .prepare(
+        `SELECT 1 AS x FROM track_integration_events WHERE workspace_id = ? AND provider = 'slack' AND kind = 'ask_sync_skipped' AND direction = ? AND summary = ?
+         AND created_at > datetime('now', '-1 hour') LIMIT 1`,
+      )
+      .get(workspaceId, direction, summary);
+    if (recent) return;
+  } catch {
+    // Sin poder mirar, se anota igual.
+  }
+  await logIntegrationEvent(workspaceId, 'slack', direction, 'ask_sync_skipped', summary, false);
 }
 
 /** Por qué un canal con pedidos está en pausa, como lo muestran los ajustes del team. */
@@ -556,7 +584,7 @@ function pauseOf(problem: AskSkip | null): AskPause | null {
   if (problem === 'channel_in_several_workspaces') return 'conflict';
   if (problem === 'configurer_not_admin' || problem === 'configurer_not_linked' || problem === 'configurer_not_member') return 'configurer';
   if (problem === 'bot_not_in_channel' || problem === 'channel_unavailable') return 'channel';
-  // Sin saber (límite de Slack, error): no se marca nada.
+  // Sin saber (límite de Slack, error que puede pasar): no se marca nada.
   return null;
 }
 
@@ -732,7 +760,7 @@ async function createAsk(input: CreateAskInput): Promise<AskResult> {
   const text = hidden
     ? fill(strings.slack.receivedPlain, { user })
     : fill(strings.slack.received, { user, id: `<${issueUrl(issue.id)}|${now.identifier}>`, title: slackEscape(now.title) });
-  const outId = await enqueueOutbox(input.ws, 'slack', 'post', { channel: input.channel, thread_ts: input.threadTs, text });
+  const outId = await enqueueOutbox(input.ws, 'slack', 'post', { channel: input.channel, thread_ts: input.threadTs, text, ask: true });
   await sendSoon(outId);
   return { status: 'created', issueId: issue.id, identifier: issue.identifier };
 }
@@ -1077,11 +1105,12 @@ export async function askThreadsFor(
       continue;
     }
     const problem = await askSyncProblem(workspaceId, r.channel_id, memo);
-    if (problem) {
+    // Si Slack no contestó, se encola igual: al mandarlo se vuelve a mirar (y se reintenta si sigue sin saberse).
+    if (problem && !askSkipIsTransient(problem)) {
       blocked.add(key);
       if (!logged.has(r.channel_id)) {
         logged.add(r.channel_id);
-        await logSkip(workspaceId, problem, 'ask_sync_skipped');
+        await logSyncSkip(workspaceId, r.channel_id, problem, 'out');
       }
     } else if (!seen.has(key)) {
       seen.add(key);
@@ -1109,12 +1138,25 @@ export async function askThreadLive(workspaceId: string, ref: { issue_id: string
     .all(workspaceId, channel ?? '', ts ?? '', ref.issue_id)) as Array<{ status: string }>;
   if (!rows.length) return !isAskRef(ref.meta);
   if (!rows.some((r) => r.status === 'created')) return false;
+  // Lo que entra no se puede reintentar: sin saber, tampoco entra (falla cerrado).
   const problem = await askSyncProblem(workspaceId, channel ?? '');
   if (problem) {
-    await logSkip(workspaceId, problem, 'ask_sync_skipped');
+    await logSyncSkip(workspaceId, channel ?? '', problem, 'in');
     return false;
   }
   return true;
+}
+
+/**
+ * Al mandar algo al hilo de un pedido (lib/track-slack.ts, runSlackOutbox): ¿el canal sigue pudiendo tomar pedidos?
+ * null: sí; 'retry': Slack no contestó (se reintenta); si no, el motivo (no se manda, queda en el log).
+ */
+export async function askSendCheck(workspaceId: string, channelId: string): Promise<AskSkip | 'retry' | null> {
+  const problem = await askSyncProblem(workspaceId, channelId);
+  if (!problem) return null;
+  if (askSkipIsTransient(problem)) return 'retry';
+  await logSyncSkip(workspaceId, channelId, problem, 'out');
+  return problem;
 }
 
 /** Hilos (`canal:ts`) de los pedidos que crearon este issue: al marcarlo como duplicado no pasan al original. */
@@ -1153,7 +1195,7 @@ export async function askDuplicateNotice(
   try {
     const strings = (await stringsFor(stopped.workspaceId)).slack;
     const text = fill(strings.duplicate, { id: `<${issueUrl(issue.id)}|${issue.identifier}>` });
-    for (const t of stopped.threads) await sendSoon(await enqueueOutbox(stopped.workspaceId, 'slack', 'post', { channel: t.channel, thread_ts: t.ts, text }));
+    for (const t of stopped.threads) await sendSoon(await enqueueOutbox(stopped.workspaceId, 'slack', 'post', { channel: t.channel, thread_ts: t.ts, text, ask: true }));
   } catch (err) {
     console.error('[track-slack-asks] duplicate', err instanceof Error ? err.name : 'error');
   }
@@ -1187,7 +1229,7 @@ export async function askAccepted(issueId: string): Promise<void> {
     if (!allowed.length) return;
     const strings = (await stringsFor(ws)).slack;
     const text = fill(strings.accepted, { id: `<${issueUrl(issue.id)}|${issue.identifier}>`, status: slackEscape(issue.status_name ?? '') });
-    for (const t of allowed) await sendSoon(await enqueueOutbox(ws, 'slack', 'post', { channel: t.channel, thread_ts: t.ts, text }));
+    for (const t of allowed) await sendSoon(await enqueueOutbox(ws, 'slack', 'post', { channel: t.channel, thread_ts: t.ts, text, ask: true }));
   } catch (err) {
     console.error('[track-slack-asks] accepted', err instanceof Error ? err.name : 'error');
   }

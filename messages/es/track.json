@@ -2325,14 +2325,15 @@
     "add": "Recibir pedidos",
     "remove": "Quitar",
     "removeLabel": "Dejar de recibir pedidos de #{channel}",
+    "removeHelp": "Si quitás un canal, los hilos de los pedidos que vinieron de él dejan de sincronizarse.",
     "shortcutOnly": "Atajo del mensaje",
     "withEmoji": "Atajo del mensaje o :{emoji}:",
     "withTemplate": "Plantilla: {name}",
     "noChannels": "No hay canales para elegir. Sumá la app de Track a un canal en Slack.",
     "reactionsMissing": "Esta conexión con Slack no puede leer reacciones, así que el emoji todavía no crea pedidos. Un admin del workspace reconecta Slack en Ajustes de Track, Integraciones. El atajo de mensaje ya funciona.",
     "paused": {
-      "conflict": "En pausa: otro workspace conectado a este Slack también configuró este canal.",
-      "configurer": "En pausa: necesita un admin del workspace que vinculó su cuenta de Slack y está en el canal. Ese admin lo puede volver a agregar acá.",
+      "conflict": "En pausa: otro workspace conectado a este Slack también configuró este canal. Los hilos de sus pedidos no se sincronizan hasta que uno de los dos lo quite.",
+      "configurer": "En pausa: necesita un admin del workspace que vinculó su cuenta de Slack y está en el canal. Ese admin lo puede volver a agregar acá. Mientras tanto, los hilos de sus pedidos no se sincronizan.",
       "channel": "En pausa: la app de Track no llega a este canal. Sumá la app al canal en Slack."
     },
     "errors": {
