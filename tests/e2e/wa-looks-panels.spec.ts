@@ -143,6 +143,7 @@ test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre
   const id = await chatId(page);
   const baseURL = test.info().project.use.baseURL as string;
   await page.context().addCookies([{ name: 'zs_theme', value: 'dark', url: baseURL }]);
+  await page.setViewportSize({ width: 1500, height: 900 });
   try {
     for (const look of ['current', 'classic', 'liquid'] as const) {
       expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
@@ -151,7 +152,11 @@ test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
       const toggle = page.getByRole('button', { name: 'Details', exact: true });
       await expect(toggle).toBeVisible({ timeout: 45_000 });
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      // Desde 1440px el panel va al costado y abierto; si quedó escondido, el botón lo muestra.
+      await expect(async () => {
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
       const avatar = page.getByRole('complementary', { name: 'Details' }).locator('.wa-avatar').first();
       await expect(avatar).toBeVisible();
       await expect(avatar).not.toHaveText('');
