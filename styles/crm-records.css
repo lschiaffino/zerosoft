@@ -632,6 +632,9 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge.lead-kind-qualified { border-color: var(--ok); color: var(--ok); }
 .badge.lead-kind-disqualified { color: var(--dim); }
 .lead-col.kind-disqualified .kb-card { opacity: 0.75; }
+/* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */
+.lead-convert-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lead-convert-empty p { margin: 0; }
 
 /* Camino de etapas del lead (arriba de las pestañas). */
 .lead-path-wrap { margin: -8px 0 4px; min-width: 0; }
