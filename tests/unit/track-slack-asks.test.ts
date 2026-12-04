@@ -43,14 +43,17 @@ import { runAsDelegated } from '@/lib/mcp/identity';
 import {
   disconnectSlack,
   fakeSlackCalls,
+  fakeSlackFailures,
   fakeSlackMembers,
   fakeSlackMessages,
   fakeSlackScopes,
+  forgetSlackMemberCache,
   handleSlackCommand,
   handleSlackEvent,
   handleSlackInteraction,
   saveSlackConnection,
   saveChannelSub,
+  slackMemberChannels,
   slackOnTrackEvent,
 } from '@/lib/track-slack';
 import { askThreadsFor, handleAskSubmission, listAskChannels, normalizeEmoji, saveAskChannel, slackTextToPlain } from '@/lib/track-slack-asks';
@@ -123,9 +126,17 @@ async function linkSlack(userId: string, workspaceId: string, slackTeam: string,
     .run(userId, workspaceId, slackTeam, slackUserId, 'someone', confirmed ? new Date().toISOString() : null);
 }
 
+/** Quiénes están en un canal (lo que ve users.conversations en el Slack falso); se olvida lo que se sabía. */
+function members(channelId: string, slackUserIds: string[]) {
+  // Al final de la lista: users.conversations los devuelve en ese orden.
+  fakeSlackMembers.delete(channelId);
+  fakeSlackMembers.set(channelId, slackUserIds);
+  forgetSlackMemberCache();
+}
+
 /** Motivos de los pedidos que no se tomaron (lo único que queda en el log). */
-const skips = async (workspaceId: string) =>
-  (await listIntegrationEvents(workspaceId, 'slack', 200)).filter((e) => e.kind === 'ask_skipped').map((e) => e.summary);
+const skips = async (workspaceId: string, kind = 'ask_skipped') =>
+  (await listIntegrationEvents(workspaceId, 'slack', 200)).filter((e) => e.kind === kind).map((e) => e.summary);
 
 /** Manda lo que quedó en la cola de Slack del workspace (como el cron). */
 async function flushOutbox(workspaceId: string) {
@@ -193,17 +204,32 @@ describe('Asks: ajustes del team', () => {
     expect(ok.status).toBe(200);
     const saved = (await listAskChannels(s.team.id, s.web.id))[0];
     expect(saved).toMatchObject({ channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateName: 'Access request' });
-    // El admin puede un canal privado donde está el bot, si vinculó y confirmó su cuenta de Slack y está en el canal.
-    const needsMember = { status: 409, body: { error: 'private_needs_member' } };
-    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(needsMember);
+    // El admin ve y elige un canal privado donde está el bot solo si vinculó y confirmó su cuenta de Slack y está en
+    // el canal (sin eso, ni el nombre del canal).
+    const notListed = { status: 400, body: { error: 'invalid_channel' } };
+    const privateListed = async () => JSON.stringify((await call(s.as(s.owner), list)).body.channels).includes('C_PRIVATE');
+    expect(await privateListed()).toBe(false);
+    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(notListed);
     await linkSlack(s.owner.id, s.team.id, s.slackTeam, 'UOWNERPRIV', false);
-    fakeSlackMembers.set('C_PRIVATE', ['USOMEONE', 'UOWNERPRIV']);
-    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(needsMember);
+    members('C_PRIVATE', ['USOMEONE', 'UOWNERPRIV']);
+    expect(await privateListed()).toBe(false);
+    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(notListed);
     await linkSlack(s.owner.id, s.team.id, s.slackTeam, 'UOWNERPRIV');
-    fakeSlackMembers.set('C_PRIVATE', ['USOMEONE']);
-    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(needsMember);
-    fakeSlackMembers.set('C_PRIVATE', ['USOMEONE', 'UOWNERPRIV']);
+    members('C_PRIVATE', ['USOMEONE']);
+    expect(await privateListed()).toBe(false);
+    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).toMatchObject(notListed);
+    members('C_PRIVATE', ['USOMEONE', 'UOWNERPRIV']);
+    expect(await privateListed()).toBe(true);
     expect((await call(s.as(s.owner), add({ channelId: 'C_PRIVATE' }))).status).toBe(200);
+    // Ya configurado, si el admin sale del canal no lo puede volver a guardar, y los ajustes lo muestran en pausa.
+    members('C_PRIVATE', ['USOMEONE']);
+    expect(await call(s.as(s.owner), add({ channelId: 'C_PRIVATE', emoji: 'eyes' }))).toMatchObject({ status: 409, body: { error: 'private_needs_member' } });
+    const paused = ((await call(s.as(s.owner), list)).body.asks as Array<{ channelId: string; paused: string | null }>).map((a) => [a.channelId, a.paused]);
+    expect(paused).toEqual([
+      ['C_ENG', null],
+      ['C_PRIVATE', 'configurer'],
+    ]);
+    members('C_PRIVATE', ['USOMEONE', 'UOWNERPRIV']);
     // El dueño del team (no admin del workspace) no cambia un canal privado que ya estaba.
     expect((await call(s.as(s.lead), add({ channelId: 'C_PRIVATE', emoji: 'eyes' }))).body.error).toBe('invalid_channel');
     // El mismo canal no va a dos teams.
@@ -314,12 +340,12 @@ describe('Asks: pedidos desde Slack', () => {
 
   it('nada de un canal privado sin el bot, ni de un mensaje de un bot', async () => {
     const s = await setup('ask-priv');
-    // Lo prendió un admin vinculado y en el canal; después sacaron al bot.
+    // Lo prendió un admin vinculado y en el canal (la fila, como quedó); después sacaron al bot.
     await linkSlack(s.owner.id, s.team.id, s.slackTeam, 'UOWNERNOBOT');
-    fakeSlackMembers.set('C_PRIVNOBOT', ['UOWNERNOBOT']);
-    expect(await saveAskChannel(s.team.id, s.web, { channelId: 'C_PRIVNOBOT', channelName: 'secret', emoji: 'ticket', templateId: null, actorId: s.owner.id })).toMatchObject({
-      ok: true,
-    });
+    members('C_PRIVNOBOT', ['UOWNERNOBOT']);
+    await getDb()
+      .prepare('INSERT INTO track_slack_ask_channels (id, workspace_id, project_id, channel_id, channel_name, emoji, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(crypto.randomUUID(), s.team.id, s.web.id, 'C_PRIVNOBOT', 'secret', 'ticket', s.owner.id);
     await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.owner.id });
     const ts = nextTs();
     fakeSlackMessages.set(`C_PRIVNOBOT:${ts}`, { user: 'UEXT_P', text: 'Hidden' });
@@ -335,6 +361,10 @@ describe('Asks: pedidos desde Slack', () => {
     expect(JSON.stringify(view.blocks)).toContain('private channel');
     expect(JSON.stringify(view.blocks)).not.toContain('Hidden');
     expect(await skips(s.team.id)).toContain('bot_not_in_channel');
+    // Los ajustes lo muestran en pausa (falta el bot en el canal).
+    const asks = (await call(s.as(s.owner), () => route.GET(req(`${URL_}?projectId=${s.web.id}`)))).body.asks as Array<{ channelId: string; paused: string | null }>;
+    expect(asks.find((a) => a.channelId === 'C_PRIVNOBOT')?.paused).toBe('channel');
+    expect(asks.find((a) => a.channelId === 'C_ENG')?.paused).toBeNull();
   });
 
   it('atajo: modal con los campos de la plantilla, validación, envío y un pedido por mensaje', async () => {
@@ -455,17 +485,42 @@ describe('Asks: pedidos desde Slack', () => {
     expect((await askThreadsFor(s.team.id, issue, secretRow)).allowed).toHaveLength(0);
   });
 
-  it('otro workspace conectado al mismo Slack no se lleva los pedidos de un canal que no configuró', async () => {
+  it('con otro workspace en el mismo Slack, un canal público también pide un admin vinculado y en el canal, y nunca va al otro', async () => {
     const s = await setup('ask-two');
-    await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.lead.id });
-    const ts = nextTs();
-    fakeSlackMessages.set(`C_ENG:${ts}`, { user: 'UEXT_T', text: 'Search is slow' });
-    // Otro workspace conecta el mismo Slack.
+    // Con un solo workspace, el dueño del team prende un canal público como siempre.
+    expect(await saveAskChannel(s.team.id, s.web, { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null, actorId: s.lead.id })).toMatchObject({ ok: true });
+    const ask = async (text: string) => {
+      const ts = nextTs();
+      fakeSlackMessages.set(`C_ENG:${ts}`, { user: 'UEXT_T', text });
+      await react(s.slackTeam, 'C_ENG', ts);
+      return ts;
+    };
+    const first = await ask('Search is slow');
+    expect(await askRows(s.team.id)).toHaveLength(1);
+    // Otro workspace conecta el mismo Slack: el canal que prendió alguien que no es admin queda en pausa.
     const otherOwner = await makeUser('ask-two-other');
     const otherTeam = await createTeam(otherOwner.id, 'Other');
     await saveSlackConnection(otherTeam.id, { teamId: s.slackTeam, teamName: 'Acme', botToken: 'xoxb-other', botUserId: 'UB2', installedBy: otherOwner.id });
-    await react(s.slackTeam, 'C_ENG', ts);
+    await ask('Paused request');
     expect(await askRows(s.team.id)).toHaveLength(1);
+    expect(await askRows(otherTeam.id)).toHaveLength(0);
+    expect(await skips(s.team.id)).toContain('configurer_not_admin');
+    // Su hilo tampoco sincroniza: ni lo que sale ni lo que entra.
+    const issue = (await getIssue((await askRows(s.team.id))[0].issue_id))!;
+    expect(await slackOnTrackEvent(s.team.id, { type: 'comment.created', issueId: issue.id, commentId: 'c-two', actorId: s.lead.id, body: 'Internal' }, { via: 'app' }, issue, s.web)).toBe(0);
+    await handleSlackEvent({ type: 'event_callback', team_id: s.slackTeam, event: { type: 'message', channel: 'C_ENG', thread_ts: first, ts: `${first}1`, user: 'UEXT_T', text: 'Paused reply' } });
+    expect((await listIssueComments(issue.id)).map((c) => c.body).join(' ')).not.toContain('Paused reply');
+    expect(await skips(s.team.id, 'ask_sync_skipped')).toContain('configurer_not_admin');
+    // Guardarlo de nuevo: el dueño del team no puede; un admin, solo vinculado y en el canal.
+    const input = { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null };
+    expect(await saveAskChannel(s.team.id, s.web, { ...input, actorId: s.lead.id })).toEqual({ ok: false, error: 'shared_needs_admin' });
+    expect(await saveAskChannel(s.team.id, s.web, { ...input, actorId: s.owner.id })).toEqual({ ok: false, error: 'shared_needs_member' });
+    await linkSlack(s.owner.id, s.team.id, s.slackTeam, 'UTWOOWNER');
+    expect(await saveAskChannel(s.team.id, s.web, { ...input, actorId: s.owner.id })).toEqual({ ok: false, error: 'shared_needs_member' });
+    members('C_ENG', ['UTWOOWNER']);
+    expect(await saveAskChannel(s.team.id, s.web, { ...input, actorId: s.owner.id })).toMatchObject({ ok: true });
+    await ask('Back on');
+    expect(await askRows(s.team.id)).toHaveLength(2);
     expect(await askRows(otherTeam.id)).toHaveLength(0);
     // El atajo abre el pedido con el bot del workspace dueño del canal, y el envío entra ahí.
     const askModals = (ws: string) => fakeSlackCalls.filter((c) => c.workspaceId === ws && c.method === 'views.open' && JSON.stringify(c.body).includes('track_ask_modal')).length;
@@ -486,7 +541,10 @@ describe('Asks: pedidos desde Slack', () => {
     expect(await submit({ ...meta, w: otherTeam.id })).toMatchObject({ response_action: 'errors' });
     expect(await askRows(otherTeam.id)).toHaveLength(0);
     expect(await submit(meta)).toEqual({ response_action: 'clear' });
-    expect(await askRows(s.team.id)).toHaveLength(2);
+    expect(await askRows(s.team.id)).toHaveLength(3);
+    // Y el hilo viejo vuelve a sincronizar.
+    expect(await slackOnTrackEvent(s.team.id, { type: 'comment.created', issueId: issue.id, commentId: 'c-two2', actorId: s.lead.id, body: 'Looking' }, { via: 'app' }, issue, s.web)).toBe(1);
+    members('C_ENG', []);
   });
 });
 
@@ -500,6 +558,11 @@ describe('Asks: un canal, un workspace', () => {
     await saveSlackConnection(bTeam.id, { teamId: a.slackTeam, teamName: 'Acme', botToken: 'xoxb-b', botUserId: 'UB2', installedBy: bOwner.id });
     const asB = { ...bOwner, team: bTeam, role: 'owner', apps: '*' } as unknown as SessionUser;
     const input = { channelId: 'C_ENG', channelName: 'eng', emoji: 'ticket', templateId: null };
+    // Con dos workspaces en el mismo Slack, cada dueño está vinculado y en los canales que configura.
+    await linkSlack(a.owner.id, a.team.id, a.slackTeam, 'UOWNA');
+    await linkSlack(bOwner.id, bTeam.id, a.slackTeam, 'UOWNB');
+    members('C_ENG', ['UOWNA', 'UOWNB']);
+    members('C_GENERAL', ['UOWNB']);
 
     expect(await saveAskChannel(a.team.id, a.web, { ...input, actorId: a.owner.id })).toMatchObject({ ok: true });
     expect(await saveAskChannel(bTeam.id, bWeb, { ...input, actorId: bOwner.id })).toEqual({ ok: false, error: 'channel_in_use' });
@@ -552,12 +615,36 @@ describe('Asks: un canal, un workspace', () => {
     // Editar la fila repetida tampoco: el canal ya es del otro.
     expect(await saveAskChannel(bTeam.id, bWeb, { ...input, emoji: 'eyes', actorId: bOwner.id })).toEqual({ ok: false, error: 'channel_in_use' });
 
-    // Cuando uno de los dos la quita, el canal vuelve a mandar pedidos al que quedó.
+    // El hilo del pedido que ya existía tampoco sincroniza mientras tanto, en ninguna dirección.
+    const owned = (await getIssue((await askRows(a.team.id)).find((r) => r.thread_ts === ts)!.issue_id))!;
+    const commentOut = (id: string) =>
+      slackOnTrackEvent(a.team.id, { type: 'comment.created', issueId: owned.id, commentId: id, actorId: a.owner.id, body: 'Note' }, { via: 'app' }, owned, a.web);
+    expect(await commentOut('c-own1')).toBe(0);
+    await handleSlackEvent({ type: 'event_callback', team_id: a.slackTeam, event: { type: 'message', channel: 'C_ENG', thread_ts: ts, ts: `${ts}1`, user: 'UEXT_O', text: 'Reply while repeated' } });
+    expect((await listIssueComments(owned.id)).map((c) => c.body).join(' ')).not.toContain('Reply while repeated');
+    expect(await skips(a.team.id, 'ask_sync_skipped')).toContain('channel_in_several_workspaces');
+    // Los ajustes de los dos workspaces lo muestran en pausa.
+    const pausedIn = async (as: SessionUser, projectId: string) =>
+      ((await call(as, () => route.GET(req(`${URL_}?projectId=${projectId}`)))).body.asks as Array<{ channelId: string; paused: string | null }>).find(
+        (x) => x.channelId === 'C_ENG',
+      )?.paused;
+    expect(await pausedIn(a.as(a.owner), a.web.id)).toBe('conflict');
+    expect(await pausedIn(asB, bWeb.id)).toBe('conflict');
+
+    // Cuando uno de los dos la quita, el canal vuelve a mandar pedidos al que quedó, y su hilo vuelve a sincronizar.
     await getDb().prepare("DELETE FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = 'C_ENG'").run(bTeam.id);
     const ts3 = nextTs();
     fakeSlackMessages.set(`C_ENG:${ts3}`, { user: 'UEXT_O', text: 'Back to one' });
     await react(a.slackTeam, 'C_ENG', ts3);
     expect((await askRows(a.team.id)).filter((r) => r.thread_ts === ts3)).toHaveLength(1);
+    expect(await commentOut('c-own2')).toBe(1);
+    expect(await pausedIn(a.as(a.owner), a.web.id)).toBeNull();
+    // Si el workspace dueño quita el canal de los pedidos, sus hilos dejan de sincronizar.
+    await getDb().prepare("DELETE FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = 'C_ENG'").run(a.team.id);
+    expect(await commentOut('c-own3')).toBe(0);
+    expect(await skips(a.team.id, 'ask_sync_skipped')).toContain('channel_not_configured');
+    members('C_ENG', []);
+    members('C_GENERAL', []);
   });
 });
 
@@ -569,29 +656,40 @@ describe('Asks: canales privados', () => {
     const ch = `C_PRIV${rand().toUpperCase()}`;
     const save = (actorId: string) => saveAskChannel(s.team.id, s.web, { channelId: ch, channelName: 'private', emoji: 'ticket', templateId: null, actorId });
     const needsMember = { ok: false, error: 'private_needs_member' };
-    // Muchos miembros: el admin queda en la tercera página de conversations.members.
-    const crowd = Array.from({ length: 450 }, (_, i) => `UMEMBER${i}`);
+    // El admin está en muchos canales privados: el que importa llega en la segunda página de users.conversations.
+    const fillers = Array.from({ length: 1200 }, (_, i) => `C_PRIVFILL${s.slackTeam}${i}`);
+    for (const f of fillers) fakeSlackMembers.set(f, ['UPRIVADMIN']);
 
     // Sin cuenta vinculada, con una sin confirmar o sin estar en el canal: no.
     expect(await save(admin.id)).toEqual(needsMember);
     await linkSlack(admin.id, s.team.id, s.slackTeam, 'UPRIVADMIN', false);
-    fakeSlackMembers.set(ch, [...crowd, 'UPRIVADMIN']);
+    members(ch, ['UOTHER', 'UPRIVADMIN']);
     expect(await save(admin.id)).toEqual(needsMember);
     await linkSlack(admin.id, s.team.id, s.slackTeam, 'UPRIVADMIN');
-    fakeSlackMembers.set(ch, crowd);
+    members(ch, ['UOTHER']);
     expect(await save(admin.id)).toEqual(needsMember);
     // Una cuenta de otro Slack (de una conexión anterior) tampoco cuenta.
     await linkSlack(admin.id, s.team.id, `T${rand()}`, 'UPRIVADMIN');
-    fakeSlackMembers.set(ch, [...crowd, 'UPRIVADMIN']);
+    members(ch, ['UOTHER', 'UPRIVADMIN']);
     expect(await save(admin.id)).toEqual(needsMember);
     // Alguien que no es admin, aunque esté vinculado y en el canal, no elige canales privados.
     await linkSlack(s.dev.id, s.team.id, s.slackTeam, 'UPRIVDEV');
-    fakeSlackMembers.set(ch, [...crowd, 'UPRIVADMIN', 'UPRIVDEV']);
+    members(ch, ['UOTHER', 'UPRIVADMIN', 'UPRIVDEV']);
     expect(await save(s.dev.id)).toEqual({ ok: false, error: 'invalid_channel' });
     expect(await listAskChannels(s.team.id, s.web.id)).toHaveLength(0);
 
+    // Si Slack pone un límite mientras se mira, no se guarda (y no se confunde con no estar en el canal).
     await linkSlack(admin.id, s.team.id, s.slackTeam, 'UPRIVADMIN');
+    forgetSlackMemberCache();
+    fakeSlackFailures.set('users.conversations', 'ratelimited');
+    expect(await save(admin.id)).toEqual({ ok: false, error: 'slack_error' });
+    fakeSlackFailures.delete('users.conversations');
+    // (La lista de llamadas tiene tope: se vacía para contar.)
+    fakeSlackCalls.length = 0;
     expect(await save(admin.id)).toMatchObject({ ok: true });
+    // Una lista por cuenta, paginada, sin recorrer los miembros del canal.
+    expect(fakeSlackCalls.filter((c) => c.workspaceId === s.team.id && c.method === 'users.conversations')).toHaveLength(2);
+    expect(fakeSlackCalls.some((c) => c.workspaceId === s.team.id && c.method === 'conversations.members')).toBe(false);
     const cfg = (await getDb().prepare('SELECT created_by FROM track_slack_ask_channels WHERE workspace_id = ? AND channel_id = ?').get(s.team.id, ch)) as { created_by: string };
     expect(cfg.created_by).toBe(admin.id);
 
@@ -603,15 +701,39 @@ describe('Asks: canales privados', () => {
     };
     const historyCalls = () => fakeSlackCalls.filter((c) => c.workspaceId === s.team.id && c.method === 'conversations.history').length;
     expect(await ask()).toBe(1);
+    const firstRow = (await askRows(s.team.id))[0];
+    const firstIssue = (await getIssue(firstRow.issue_id))!;
+    const commentOut = (id: string) =>
+      slackOnTrackEvent(s.team.id, { type: 'comment.created', issueId: firstIssue.id, commentId: id, actorId: s.owner.id, body: 'Note' }, { via: 'app' }, firstIssue, s.web);
+    const replyIn = (n: number, text: string) =>
+      handleSlackEvent({ type: 'event_callback', team_id: s.slackTeam, event: { type: 'message', channel: ch, thread_ts: firstRow.thread_ts, ts: `${firstRow.thread_ts}${n}`, user: 'UEXT_PRIV', text } });
+    const commentsIn = async () => (await listIssueComments(firstIssue.id)).map((c) => c.body).join(' ');
+    expect(await commentOut('c-p1')).toBe(1);
 
-    // Sale del canal: nada (ni se lee el mensaje) y el log guarda solo el motivo.
-    fakeSlackMembers.set(ch, crowd);
+    // Sale del canal: nada (ni se lee el mensaje), el hilo del pedido de antes deja de sincronizar en las dos
+    // direcciones y el log guarda solo el motivo.
+    members(ch, ['UOTHER']);
     const read = historyCalls();
     expect(await ask()).toBe(0);
     expect(historyCalls()).toBe(read);
     expect(await skips(s.team.id)).toContain('configurer_not_member');
-    fakeSlackMembers.set(ch, [...crowd, 'UPRIVADMIN']);
+    expect(await commentOut('c-p2')).toBe(0);
+    await replyIn(1, 'Reply after leaving');
+    expect(await commentsIn()).not.toContain('Reply after leaving');
+    expect(await skips(s.team.id, 'ask_sync_skipped')).toContain('configurer_not_member');
+    members(ch, ['UOTHER', 'UPRIVADMIN']);
     expect(await ask()).toBe(1);
+    expect(await commentOut('c-p3')).toBe(1);
+    await replyIn(2, 'Reply when back');
+    expect(await commentsIn()).toContain('Reply when back');
+
+    // Un límite de Slack al mirar: falla cerrado con su propio motivo.
+    forgetSlackMemberCache();
+    fakeSlackFailures.set('users.conversations', 'ratelimited');
+    expect(await ask()).toBe(0);
+    expect(await skips(s.team.id)).toContain('slack_rate_limited');
+    fakeSlackFailures.delete('users.conversations');
+    forgetSlackMemberCache();
 
     // Se desvincula.
     await getDb().prepare('DELETE FROM track_slack_links WHERE user_id = ? AND workspace_id = ?').run(admin.id, s.team.id);
@@ -644,6 +766,24 @@ describe('Asks: canales privados', () => {
     const log = (await listIntegrationEvents(s.team.id, 'slack', 200)).map((e) => e.summary).join('\n');
     expect(log).not.toMatch(/Private channel request|Modal request/);
     for (const reason of await skips(s.team.id)) expect(reason).toMatch(/^[a-z_]+$/);
+    for (const f of fillers) fakeSlackMembers.delete(f);
+  });
+
+  it('mirar en qué canales está una cuenta: sin tiempo o con un error de Slack, no se sabe', async () => {
+    const s = await setup('ask-members');
+    members('C_PRIVTIME', ['UTIME']);
+    expect(await slackMemberChannels(s.team.id, 'UTIME', 'private', { deadline: Date.now() - 1 })).toEqual({ ok: false, reason: 'membership_check_timeout' });
+    fakeSlackFailures.set('users.conversations', 'internal_error');
+    expect(await slackMemberChannels(s.team.id, 'UTIME', 'private')).toEqual({ ok: false, reason: 'membership_check_failed' });
+    fakeSlackFailures.set('users.conversations', 'ratelimited');
+    expect(await slackMemberChannels(s.team.id, 'UTIME', 'private')).toEqual({ ok: false, reason: 'slack_rate_limited' });
+    fakeSlackFailures.delete('users.conversations');
+    const ok = await slackMemberChannels(s.team.id, 'UTIME', 'private');
+    expect(ok.ok && ok.channels.has('C_PRIVTIME')).toBe(true);
+    // Se guarda un rato: la segunda vez no llama a Slack.
+    fakeSlackCalls.length = 0;
+    await slackMemberChannels(s.team.id, 'UTIME', 'private');
+    expect(fakeSlackCalls.filter((c) => c.method === 'users.conversations')).toHaveLength(0);
   });
 
   it('un canal público que pasa a privado deja de tomar pedidos si quien lo prendió no está vinculado', async () => {
@@ -697,6 +837,27 @@ describe('Asks: quién pide', () => {
     expect(byBody('Reply from a guest').user_id).not.toBe(s.dev.id);
     expect(byBody('Reply from another org').user_id).not.toBe(s.dev.id);
     expect(byBody('Reply from the member')).toMatchObject({ body: 'Reply from the member', user_id: s.dev.id });
+  });
+});
+
+describe('Slack: quién usa /track y "Create Track issue"', () => {
+  it('solo alguien del Slack conectado, que no es invitado ni de afuera, con el email confirmado, actúa como persona de zerosoft', async () => {
+    const s = await setup('slack-who');
+    const command = (user: string) => handleSlackCommand(new URLSearchParams({ team_id: s.slackTeam, user_id: user, text: 'Login fails on Safari' }));
+    for (const user of [`ext:${s.dev.email}`, `restricted:${s.dev.email}`, `ultra:${s.dev.email}`, `stranger:${s.dev.email}`]) {
+      expect((await command(user)).text, user).toMatch(/not a member/);
+    }
+    const unverified = await makeUser('slack-who-unverified');
+    await addMember(s.team.id, unverified.id, 'member');
+    expect((await command(unverified.email)).text).toMatch(/not a member/);
+    expect((await command(s.dev.email)).text).toMatch(/^Created /);
+    // "Create Track issue": un invitado de Slack no abre el modal de crear issue (en un canal sin pedidos, nada).
+    const issueModals = () => views(s.team.id).filter((c) => (c.body.view as { callback_id?: string }).callback_id === 'track_create_issue_modal').length;
+    const before = issueModals();
+    await handleSlackInteraction({ type: 'message_action', callback_id: 'create_issue', trigger_id: 'tr-who', team: { id: s.slackTeam }, user: { id: `restricted:${s.dev.email}` }, channel: { id: 'C_GENERAL' }, message: { ts: nextTs(), text: 'x' } });
+    expect(issueModals()).toBe(before);
+    await handleSlackInteraction({ type: 'message_action', callback_id: 'create_issue', trigger_id: 'tr-who2', team: { id: s.slackTeam }, user: { id: s.dev.email }, channel: { id: 'C_GENERAL' }, message: { ts: nextTs(), text: 'x' } });
+    expect(issueModals()).toBe(before + 1);
   });
 });
 

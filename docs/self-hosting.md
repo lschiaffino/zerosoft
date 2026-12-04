@@ -128,15 +128,21 @@ app gets `reactions:read`; the team settings say so while it's missing.
 
 If several zerosoft workspaces connect the same Slack, each channel takes
 requests for one of them only: the second one can't pick it, and a channel set
-up in more than one workspace takes no requests until all but one remove it. A
-private channel can only be set up by a workspace admin who linked their own
-Slack account (Track settings, Notifications) and is a member of the channel.
-Each request from a private channel checks again that this person is still
-linked, still an admin and still in the channel (`conversations.members`, with
-the `channels:read` and `groups:read` scopes above); if not, nothing is read and
-the integration log keeps only the reason. A Slack user's email leads to a
-zerosoft person only for full members of the connected Slack: guests and people
-from other organizations in shared channels show up by name only.
+up in more than one workspace takes no requests until all but one remove it.
+A private channel, and any channel when several workspaces connect the same
+Slack, can only be set up by a workspace admin who linked their own Slack
+account (Track settings, Notifications) and is a member of the channel. Each
+request, and everything synced through a request's thread, checks again that
+the channel is still set up there, that no other workspace has it, and that
+this person is still linked, still an admin and still in the channel
+(`users.conversations`, with the `channels:read` and `groups:read` scopes
+above). If not, nothing is read or sent, the team settings show the channel as
+paused, and the integration log keeps only the reason. Settings only list the
+private channels where the person's own linked Slack account is a member. A
+Slack user's email leads to a zerosoft person (for requests, thread replies,
+`/track` and "Create Track issue") only for full members of the connected
+Slack with a confirmed email: guests and people from other organizations in
+shared channels show up by name only.
 
 ## Managed services: bring your own
 

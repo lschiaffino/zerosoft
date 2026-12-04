@@ -67,7 +67,17 @@ import { issueUrl } from './track-api';
 import { composeFormDescription, MAX_ANSWER_LENGTH, parseFormFields, validateFormAnswers, type FormAnswerError, type TrackFormAnswers, type TrackFormField } from './track-forms';
 import { enqueueOutbox, findExternalRef, logIntegrationEvent, runOutboxItem, upsertExternalRef, workspaceOwnerId, workspacePersonByEmail } from './track-integrations';
 import { projectWorkspaceId } from './track-labels';
-import { getSlackConnection, slackCall, slackEscape, workspacesForTeam } from './track-slack';
+import {
+  confirmedSlackAccount,
+  getSlackConnection,
+  slackCall,
+  slackEscape,
+  slackMemberChannels,
+  slackUserTrusted,
+  workspacesForTeam,
+  type SlackMemberCheckFailure,
+  type SlackUserFlags,
+} from './track-slack';
 import { slackShownText } from './track-slack-dm';
 import { TRACK_MARKDOWN_MAX } from './track-markdown';
 
@@ -180,7 +190,7 @@ async function channelElsewhere(workspaceId: string, slackTeamId: string, channe
   return row !== undefined;
 }
 
-// ---------- Canales privados: quién se hace cargo ----------
+// ---------- Quién se hace cargo de un canal ----------
 
 interface ChannelInfo {
   is_private?: boolean;
@@ -204,49 +214,48 @@ async function workspaceAdmin(workspaceId: string, personId: string): Promise<bo
   return role !== null && roleAtLeast(role, 'admin') && !(await isDeactivated(workspaceId, personId));
 }
 
-/** La cuenta de Slack que la persona vinculó y confirmó desde Track en el workspace, del Slack conectado hoy. */
-async function confirmedSlackUser(workspaceId: string, personId: string): Promise<string | null> {
-  const conn = await getSlackConnection(workspaceId);
-  if (!conn) return null;
-  const row = (await getDb()
-    .prepare('SELECT slack_user_id FROM track_slack_links WHERE user_id = ? AND workspace_id = ? AND slack_team_id = ? AND confirmed_at IS NOT NULL')
-    .get(personId, workspaceId, conn.teamId)) as { slack_user_id: string } | undefined;
-  return row?.slack_user_id || null;
+/** ¿Hay más de un workspace de zerosoft conectado a ese Slack? */
+async function sharedSlack(slackTeamId: string): Promise<boolean> {
+  return (await workspacesForTeam(slackTeamId)).length > 1;
 }
 
-/** Páginas de conversations.members que se miran (de a 200): pasado eso, como si no estuviera. */
-const MEMBER_PAGES = 100;
-
-/** ¿Esa cuenta está en el canal? Recorre conversations.members página por página. Ante un error, no. */
-async function inChannel(workspaceId: string, channelId: string, slackUserId: string): Promise<boolean> {
-  let cursor = '';
-  for (let page = 0; page < MEMBER_PAGES; page++) {
-    const out = await slackCall(workspaceId, 'conversations.members', { channel: channelId, limit: 200, ...(cursor ? { cursor } : {}) }).catch(() => null);
-    if (!out) return false;
-    if (((out.members as string[] | undefined) ?? []).includes(slackUserId)) return true;
-    cursor = String((out.response_metadata as { next_cursor?: string } | undefined)?.next_cursor ?? '');
-    if (!cursor) return false;
-  }
-  return false;
-}
-
-type ConfigurerProblem = 'configurer_not_admin' | 'configurer_not_linked' | 'configurer_not_member';
+type ConfigurerProblem = 'configurer_not_admin' | 'configurer_not_linked' | 'configurer_not_member' | SlackMemberCheckFailure;
 
 /**
- * Lo que le falta a una persona para hacerse cargo de un canal privado: ser admin del workspace, tener su cuenta de
- * ese Slack vinculada y confirmada desde Track, y estar en el canal. null si tiene todo.
+ * Lo que le falta a una persona para hacerse cargo de un canal: ser admin del workspace, tener su cuenta de ese
+ * Slack vinculada y confirmada desde Track, y estar en el canal. null si tiene todo. Si no se pudo saber si está en el
+ * canal (límite de Slack, error, tiempo), ese motivo: falla cerrado.
  */
-async function privateConfigurerProblem(workspaceId: string, channelId: string, personId: string | null): Promise<ConfigurerProblem | null> {
+async function configurerProblem(
+  workspaceId: string,
+  channelId: string,
+  kind: 'public' | 'private',
+  personId: string | null,
+  opts: { deadline?: number } = {},
+): Promise<ConfigurerProblem | null> {
   if (!personId || !(await workspaceAdmin(workspaceId, personId))) return 'configurer_not_admin';
-  const slackUser = await confirmedSlackUser(workspaceId, personId);
-  if (!slackUser) return 'configurer_not_linked';
-  return (await inChannel(workspaceId, channelId, slackUser)) ? null : 'configurer_not_member';
+  const account = await confirmedSlackAccount(workspaceId, personId);
+  if (!account) return 'configurer_not_linked';
+  const res = await slackMemberChannels(workspaceId, account, kind, opts);
+  if (!res.ok) return res.reason;
+  return res.channels.has(channelId) ? null : 'configurer_not_member';
+}
+
+/**
+ * ¿El canal necesita a alguien que se haga cargo? Uno privado, siempre. Uno público, cuando hay más de un workspace
+ * conectado al mismo Slack (con uno solo, los públicos siguen como siempre).
+ */
+async function needsConfigurer(slackTeamId: string, info: ChannelInfo): Promise<'public' | 'private' | null> {
+  if (info.is_private) return 'private';
+  return (await sharedSlack(slackTeamId)) ? 'public' : null;
 }
 
 export type SaveAskChannelError =
   | 'channel_taken'
   | 'channel_in_use'
   | 'private_needs_member'
+  | 'shared_needs_admin'
+  | 'shared_needs_member'
   | 'invalid_channel'
   | 'limit_reached'
   | 'invalid_template'
@@ -257,8 +266,8 @@ export type SaveAskChannelResult = { ok: true; channel: AskChannel } | { ok: fal
  * Prende los pedidos de un canal para el team, o cambia su emoji y su
  * plantilla. Un canal que ya manda pedidos a otro team no se pisa, ni uno que
  * ya tiene otro workspace conectado al mismo Slack (sin decir cuál). Un canal
- * privado solo lo guarda un admin vinculado que está en el canal, y queda a su
- * nombre.
+ * privado (o cualquiera, si hay más de un workspace en ese Slack) solo lo
+ * guarda un admin vinculado que está en el canal, y queda a su nombre.
  */
 export async function saveAskChannel(
   workspaceId: string,
@@ -279,22 +288,23 @@ export async function saveAskChannel(
   const info = await channelInfo(workspaceId, input.channelId);
   if (!info) return { ok: false, error: 'slack_error' };
   if (info.is_archived || info.is_im || info.is_mpim) return { ok: false, error: 'invalid_channel' };
-  const isPrivate = info.is_private === true;
-  if (isPrivate) {
-    const problem = await privateConfigurerProblem(workspaceId, input.channelId, input.actorId);
+  const kind = await needsConfigurer(conn.teamId, info);
+  if (kind) {
+    const problem = await configurerProblem(workspaceId, input.channelId, kind, input.actorId);
+    if (problem === 'slack_rate_limited' || problem === 'membership_check_failed' || problem === 'membership_check_timeout') return { ok: false, error: 'slack_error' };
     // Quien no es admin no elige canales privados (tampoco cambia uno que ya estaba).
-    if (problem === 'configurer_not_admin') return { ok: false, error: 'invalid_channel' };
-    if (problem) return { ok: false, error: 'private_needs_member' };
+    if (problem === 'configurer_not_admin') return { ok: false, error: kind === 'private' ? 'invalid_channel' : 'shared_needs_admin' };
+    if (problem) return { ok: false, error: kind === 'private' ? 'private_needs_member' : 'shared_needs_member' };
   }
   const now = new Date().toISOString();
   if (existing) {
-    // En un canal privado, queda a nombre del admin que lo guardó recién (lo que se acaba de mirar es de esa persona).
+    // Si hace falta alguien a cargo, queda a nombre del admin que lo guardó recién (lo que se acaba de mirar es suyo).
     await db
       .prepare(
-        `UPDATE track_slack_ask_channels SET channel_name = ?, emoji = ?, template_id = ?, updated_at = ?${isPrivate ? ', created_by = ?' : ''}
+        `UPDATE track_slack_ask_channels SET channel_name = ?, emoji = ?, template_id = ?, updated_at = ?${kind ? ', created_by = ?' : ''}
          WHERE id = ? AND project_id = ?`,
       )
-      .run(input.channelName, input.emoji, input.templateId, now, ...(isPrivate ? [input.actorId] : []), existing.id, project.id);
+      .run(input.channelName, input.emoji, input.templateId, now, ...(kind ? [input.actorId] : []), existing.id, project.id);
     return { ok: true, channel: (await getAskChannel(workspaceId, existing.id))! };
   }
   const count = (await db.prepare('SELECT COUNT(*) AS n FROM track_slack_ask_channels WHERE workspace_id = ? AND project_id = ?').get(workspaceId, project.id)) as {
@@ -414,16 +424,10 @@ export interface SlackProfile {
   trusted: boolean;
 }
 
-interface SlackUserInfo {
-  team_id?: string;
+interface SlackUserInfo extends SlackUserFlags {
   real_name?: string;
   name?: string;
-  deleted?: boolean;
-  is_bot?: boolean;
   is_email_confirmed?: boolean;
-  is_restricted?: boolean;
-  is_ultra_restricted?: boolean;
-  is_stranger?: boolean;
   profile?: { email?: string; real_name?: string; display_name?: string };
 }
 
@@ -434,7 +438,7 @@ export async function slackProfile(workspaceId: string, slackUserId: string): Pr
   if (!u) return null;
   const conn = await getSlackConnection(workspaceId);
   const name = slackShownText(u.profile?.display_name || u.real_name || u.profile?.real_name || u.name || '') || 'Slack';
-  const trusted = Boolean(conn?.teamId) && u.team_id === conn?.teamId && !u.is_restricted && !u.is_ultra_restricted && !u.is_stranger;
+  const trusted = slackUserTrusted(u, conn?.teamId);
   return { name, email: u.profile?.email ?? null, emailConfirmed: u.is_email_confirmed === true, active: !u.deleted && !u.is_bot, trusted };
 }
 
@@ -497,27 +501,84 @@ async function integrationActor(workspaceId: string, project: TrackProjectRow, c
 
 // ---------- Canal y mensaje ----------
 
-/** Por qué no se toma un pedido de un canal (lo único que queda en el log). */
-type AskSkip = 'channel_unavailable' | 'bot_not_in_channel' | 'channel_in_several_workspaces' | ConfigurerProblem;
+/** Por qué un canal no toma pedidos ni sincroniza sus hilos (lo único que queda en el log). */
+type AskSkip =
+  | 'slack_not_connected'
+  | 'channel_not_configured'
+  | 'channel_unavailable'
+  | 'bot_not_in_channel'
+  | 'channel_in_several_workspaces'
+  | ConfigurerProblem;
+
+/** Más de un workspace conectado a ese Slack tiene el canal (filas de antes de la regla, o dos guardadas a la vez). */
+async function channelConflict(slackTeamId: string, channelId: string): Promise<boolean> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM track_slack_ask_channels a JOIN track_slack s ON s.workspace_id = a.workspace_id
+       WHERE s.slack_team_id = ? AND a.channel_id = ?`,
+    )
+    .get(slackTeamId, channelId)) as { n: number };
+  return Number(row.n) > 1;
+}
 
 /**
- * ¿Se puede tomar un pedido de este canal? Tiene que existir, no estar
- * archivado, no ser un DM y, si es privado, tener al bot adentro y a quien lo
- * configuró todavía vinculado, admin del workspace y en el canal. Se mira antes
- * de leer o crear nada. Devuelve el motivo si no (null: sí).
+ * ¿Puede este canal tomar pedidos (y sincronizar sus hilos) hoy? Las mismas reglas para un pedido nuevo, para lo
+ * que entra y sale por el hilo de uno viejo y para el estado en los ajustes: el workspace sigue conectado, ningún otro
+ * workspace de ese Slack tiene el canal, el canal existe y no es un DM, y si necesita a alguien a cargo (privado, o
+ * cualquiera con más de un workspace en ese Slack), quien lo configuró sigue siendo admin, vinculado y en el canal
+ * (un privado, además, con el bot adentro). Se mira antes de leer o mandar nada. Devuelve el motivo (null: puede).
+ * `info`: lo que ya se sabe del canal (los ajustes lo sacan de la lista de canales).
  */
-async function askChannelProblem(workspaceId: string, cfg: AskChannelRow): Promise<AskSkip | null> {
-  const c = await channelInfo(workspaceId, cfg.channel_id);
+async function askChannelProblem(
+  workspaceId: string,
+  cfg: AskChannelRow,
+  opts: { deadline?: number; info?: ChannelInfo | null } = {},
+): Promise<AskSkip | null> {
+  const conn = await getSlackConnection(workspaceId);
+  if (!conn) return 'slack_not_connected';
+  if (await channelConflict(conn.teamId, cfg.channel_id)) return 'channel_in_several_workspaces';
+  const c = opts.info !== undefined ? opts.info : await channelInfo(workspaceId, cfg.channel_id);
   if (!c || c.is_archived || c.is_im || c.is_mpim) return 'channel_unavailable';
-  if (!c.is_private) return null;
-  if (c.is_member !== true) return 'bot_not_in_channel';
-  return privateConfigurerProblem(workspaceId, cfg.channel_id, cfg.created_by);
+  if (c.is_private && c.is_member !== true) return 'bot_not_in_channel';
+  const kind = await needsConfigurer(conn.teamId, c);
+  return kind ? configurerProblem(workspaceId, cfg.channel_id, kind, cfg.created_by, opts) : null;
 }
 
 /** Un pedido que no se tomó: en el log, solo el motivo. */
-async function logSkip(workspaceId: string, reason: AskSkip): Promise<void> {
-  await logIntegrationEvent(workspaceId, 'slack', 'in', 'ask_skipped', reason, false);
+async function logSkip(workspaceId: string, reason: AskSkip, kind = 'ask_skipped'): Promise<void> {
+  await logIntegrationEvent(workspaceId, 'slack', 'in', kind, reason, false);
 }
+
+/** Por qué un canal con pedidos está en pausa, como lo muestran los ajustes del team. */
+export type AskPause = 'conflict' | 'configurer' | 'channel';
+
+function pauseOf(problem: AskSkip | null): AskPause | null {
+  if (problem === 'channel_in_several_workspaces') return 'conflict';
+  if (problem === 'configurer_not_admin' || problem === 'configurer_not_linked' || problem === 'configurer_not_member') return 'configurer';
+  if (problem === 'bot_not_in_channel' || problem === 'channel_unavailable') return 'channel';
+  // Sin saber (límite de Slack, error): no se marca nada.
+  return null;
+}
+
+/**
+ * Qué canales con pedidos están en pausa hoy y por qué (por id de canal con pedidos), para los ajustes: así un canal
+ * que dejó de tomar pedidos no queda callado. `known`: lo que dice la lista de canales del bot (un privado que aparece
+ * ahí tiene al bot adentro); los que no aparecen se miran en Slack.
+ */
+export async function askChannelPauses(workspaceId: string, channels: AskChannel[], known: Map<string, { private: boolean }>): Promise<Map<string, AskPause>> {
+  const out = new Map<string, AskPause>();
+  for (const ch of channels) {
+    const cfg = await channelRow(workspaceId, ch.channelId);
+    if (!cfg) continue;
+    const k = known.get(ch.channelId);
+    const pause = pauseOf(await askChannelProblem(workspaceId, cfg, k ? { info: { is_private: k.private, is_member: true } } : {}));
+    if (pause) out.set(ch.id, pause);
+  }
+  return out;
+}
+
+/** Lo que tienen el atajo y el modal para mirar en Slack antes de responder (Slack corta a los 3 s). */
+const INTERACTIVE_BUDGET_MS = 2_000;
 
 interface SlackMessage {
   ts: string;
@@ -773,6 +834,7 @@ async function templateFields(cfg: AskChannelRow, project: TrackProjectRow): Pro
  * pedidos. Devuelve si lo manejó.
  */
 export async function openAskModal(payload: AskInteraction, opts: { onlyAskChannels?: boolean } = {}): Promise<boolean> {
+  const deadline = Date.now() + INTERACTIVE_BUDGET_MS;
   const teamId = payload.team?.id ?? '';
   const channel = payload.channel?.id ?? '';
   const message = payload.message;
@@ -798,7 +860,7 @@ export async function openAskModal(payload: AskInteraction, opts: { onlyAskChann
     await open(infoModal(strings, strings.notSetUp));
     return true;
   }
-  const problem = await askChannelProblem(found.ws, found.cfg);
+  const problem = await askChannelProblem(found.ws, found.cfg, { deadline });
   if (problem) {
     await logSkip(found.ws, problem);
     await open(infoModal(strings, problem === 'bot_not_in_channel' || problem === 'channel_unavailable' ? strings.botMissing : strings.notAvailable));
@@ -831,6 +893,7 @@ function fieldError(strings: AskStrings, code: FormAnswerError['code']): string 
 
 /** Envío del modal: valida contra la configuración actual del canal y crea el pedido. */
 export async function handleAskSubmission(payload: AskInteraction): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + INTERACTIVE_BUDGET_MS;
   const teamId = payload.team?.id ?? '';
   const userId = payload.user?.id ?? '';
   let meta: { w?: string; c?: string; ch?: string; m?: string; th?: string } = {};
@@ -852,7 +915,7 @@ export async function handleAskSubmission(payload: AskInteraction): Promise<Reco
   const cfg = found.cfg;
   const project = await askProject(ws, cfg);
   if (!project) return unavailable(strings);
-  const problem = await askChannelProblem(ws, cfg);
+  const problem = await askChannelProblem(ws, cfg, { deadline });
   if (problem) {
     await logSkip(ws, problem);
     return unavailable(strings);
@@ -963,12 +1026,34 @@ function isAskRef(meta: string | null | undefined): boolean {
 }
 
 /**
+ * Por qué los hilos de pedidos de un canal no sincronizan hoy (null: sincronizan): la configuración del canal ya no
+ * está en el workspace, o no pasa las mismas reglas que un pedido nuevo (askChannelProblem). `memo`: lo ya mirado en
+ * esta tanda, para no repetir llamadas a Slack por cada hilo del mismo canal.
+ */
+async function askSyncProblem(workspaceId: string, channelId: string, memo?: Map<string, Promise<AskSkip | null>>): Promise<AskSkip | null> {
+  const run = async (): Promise<AskSkip | null> => {
+    const cfg = await channelRow(workspaceId, channelId);
+    return cfg ? askChannelProblem(workspaceId, cfg) : 'channel_not_configured';
+  };
+  if (!memo) return run();
+  const key = `${workspaceId}|${channelId}`;
+  let pending = memo.get(key);
+  if (!pending) {
+    pending = run();
+    memo.set(key, pending);
+  }
+  return pending;
+}
+
+/**
  * Hilos de pedidos del issue en este workspace. `allowed`: donde se puede
- * avisar (el issue sigue en el team del pedido o en uno que no es privado);
- * `blocked`: hilos (`canal:ts`) donde ya no sale nada del issue: los de un
- * pedido que pasó a un team privado, los de un pedido marcado como duplicado
- * y el hilo de un pedido de otro issue cuyo vínculo quedó en este (lo movió
- * una marca de duplicado de antes de que los hilos de pedidos se quedaran).
+ * avisar (el issue sigue en el team del pedido o en uno que no es privado, y el
+ * canal sigue pudiendo tomar pedidos); `blocked`: hilos (`canal:ts`) donde ya
+ * no sale nada del issue: los de un pedido que pasó a un team privado, los de
+ * un pedido marcado como duplicado, los de un canal que hoy no podría tomar un
+ * pedido (se anota el motivo, una vez por canal) y el hilo de un pedido de otro
+ * issue cuyo vínculo quedó en este (lo movió una marca de duplicado de antes de
+ * que los hilos de pedidos se quedaran).
  */
 export async function askThreadsFor(
   workspaceId: string,
@@ -982,11 +1067,23 @@ export async function askThreadsFor(
   const allowed: Array<{ channel: string; ts: string }> = [];
   const blocked = new Set<string>();
   const seen = new Set<string>();
+  const memo = new Map<string, Promise<AskSkip | null>>();
+  const logged = new Set<string>();
   for (const r of rows) {
     const key = `${r.channel_id}:${r.thread_ts}`;
     const ok = r.status === 'created' && issue.project_id === project.id && (r.project_id === project.id || project.visibility !== 'private');
-    if (!ok) blocked.add(key);
-    else if (!seen.has(key)) {
+    if (!ok) {
+      blocked.add(key);
+      continue;
+    }
+    const problem = await askSyncProblem(workspaceId, r.channel_id, memo);
+    if (problem) {
+      blocked.add(key);
+      if (!logged.has(r.channel_id)) {
+        logged.add(r.channel_id);
+        await logSkip(workspaceId, problem, 'ask_sync_skipped');
+      }
+    } else if (!seen.has(key)) {
       seen.add(key);
       allowed.push({ channel: r.channel_id, ts: r.thread_ts });
     }
@@ -1001,16 +1098,23 @@ export async function askThreadsFor(
 
 /**
  * ¿Una respuesta en este hilo entra como comentario del issue del vínculo? No
- * si es el hilo de un pedido marcado como duplicado, ni el hilo de un pedido
- * cuyo vínculo quedó en otro issue. Los demás hilos, como siempre.
+ * si es el hilo de un pedido marcado como duplicado, ni el de un pedido cuyo
+ * canal hoy no podría tomar pedidos (se anota el motivo), ni el hilo de un
+ * pedido cuyo vínculo quedó en otro issue. Los demás hilos, como siempre.
  */
 export async function askThreadLive(workspaceId: string, ref: { issue_id: string; external_id: string; meta?: string | null }): Promise<boolean> {
   const [channel, ts] = ref.external_id.split(':');
   const rows = (await getDb()
     .prepare('SELECT status FROM track_slack_asks WHERE workspace_id = ? AND channel_id = ? AND thread_ts = ? AND issue_id = ?')
     .all(workspaceId, channel ?? '', ts ?? '', ref.issue_id)) as Array<{ status: string }>;
-  if (rows.length) return rows.some((r) => r.status === 'created');
-  return !isAskRef(ref.meta);
+  if (!rows.length) return !isAskRef(ref.meta);
+  if (!rows.some((r) => r.status === 'created')) return false;
+  const problem = await askSyncProblem(workspaceId, channel ?? '');
+  if (problem) {
+    await logSkip(workspaceId, problem, 'ask_sync_skipped');
+    return false;
+  }
+  return true;
 }
 
 /** Hilos (`canal:ts`) de los pedidos que crearon este issue: al marcarlo como duplicado no pasan al original. */

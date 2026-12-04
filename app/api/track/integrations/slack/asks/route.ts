@@ -5,8 +5,8 @@ import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
 import { trackWorkspaceId } from '@/lib/track-labels';
 import { canAccessTrackProject, getProject } from '@/lib/track-data';
-import { getSlackConnection, slackChannelsFor, slackTokenScopes } from '@/lib/track-slack';
-import { deleteAskChannel, getAskChannel, listAskChannels, MAX_ASK_CHANNELS, normalizeEmoji, saveAskChannel } from '@/lib/track-slack-asks';
+import { getSlackConnection, listSlackChannels, slackChannelsFor, slackTokenScopes } from '@/lib/track-slack';
+import { askChannelPauses, deleteAskChannel, getAskChannel, listAskChannels, MAX_ASK_CHANNELS, normalizeEmoji, saveAskChannel } from '@/lib/track-slack-asks';
 import { listTemplates } from '@/lib/track-templates';
 import { parseFormFields } from '@/lib/track-forms';
 import { recordAudit } from '@/lib/track-audit';
@@ -41,8 +41,19 @@ async function teamFor(user: SessionUser, projectId: string | null | undefined):
   return { project, manage: await teamCan(user, project, 'owner') };
 }
 
+/** Los canales del team, cada uno con su pausa si hoy no toma pedidos (`paused`: conflict, configurer o channel). */
 async function listFor(ws: string, projectId: string) {
-  return { asks: await listAskChannels(ws, projectId), max: MAX_ASK_CHANNELS };
+  const asks = await listAskChannels(ws, projectId);
+  let known = new Map<string, { private: boolean }>();
+  if (asks.length) {
+    try {
+      known = new Map((await listSlackChannels(ws)).map((c) => [c.id, { private: c.private }]));
+    } catch {
+      // Sin la lista, cada canal se mira en Slack.
+    }
+  }
+  const pauses = asks.length ? await askChannelPauses(ws, asks, known) : new Map();
+  return { asks: asks.map((a) => ({ ...a, paused: pauses.get(a.id) ?? null })), max: MAX_ASK_CHANNELS };
 }
 
 /** Canales que reciben pedidos para el team, los que se pueden elegir y las plantillas del team. */
@@ -55,7 +66,7 @@ export async function GET(req: NextRequest) {
   if (!(await getSlackConnection(a.ws))) return NextResponse.json({ connected: false, channels: [], asks: [], templates: [], max: MAX_ASK_CHANNELS }, { headers: NO_STORE });
   let channels: Array<{ id: string; name: string }>;
   try {
-    channels = await slackChannelsFor(a.ws, a.admin);
+    channels = await slackChannelsFor(a.ws, a.admin, realUserId(a.user));
   } catch {
     return trackError(502, 'slack_error');
   }
@@ -95,7 +106,7 @@ export async function POST(req: NextRequest) {
   let channel: { id: string; name: string } | null = current ? { id: current.channelId, name: current.channelName } : null;
   if (!channel) {
     try {
-      channel = (await slackChannelsFor(a.ws, a.admin)).find((c) => c.id === parsed.data.channelId) ?? null;
+      channel = (await slackChannelsFor(a.ws, a.admin, realUserId(a.user))).find((c) => c.id === parsed.data.channelId) ?? null;
     } catch {
       return trackError(502, 'slack_error');
     }

@@ -3354,6 +3354,11 @@ a.track-board-card-title:hover {
   overflow-wrap: anywhere;
 }
 
+/* Una nota del canal (por ejemplo, en pausa) va en su propia línea, debajo. */
+.track-int-row > .track-int-note {
+  flex-basis: 100%;
+}
+
 .track-int-form {
   display: grid;
   gap: 12px;

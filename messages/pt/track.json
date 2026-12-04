@@ -2330,10 +2330,17 @@
     "withTemplate": "Modelo: {name}",
     "noChannels": "Não há canais para escolher. Adicione o app do Track a um canal no Slack.",
     "reactionsMissing": "Esta conexão com o Slack não consegue ler reações, então o emoji ainda não cria pedidos. Um admin do workspace reconecta o Slack em Ajustes do Track, Integrações. O atalho de mensagem já funciona.",
+    "paused": {
+      "conflict": "Em pausa: outro workspace conectado a este Slack também configurou este canal.",
+      "configurer": "Em pausa: precisa de um admin do workspace que vinculou a conta do Slack e está no canal. Esse admin pode adicioná-lo de novo aqui.",
+      "channel": "Em pausa: o app do Track não alcança este canal. Adicione o app ao canal no Slack."
+    },
     "errors": {
       "channel_taken": "Esse canal já envia pedidos para outra equipe.",
       "channel_in_use": "Outro workspace conectado a este Slack já recebe pedidos desse canal. Um canal envia pedidos para um só workspace.",
       "private_needs_member": "Para receber pedidos de um canal privado, vincule sua conta do Slack em Ajustes do Track, Avisos, e entre no canal primeiro.",
+      "shared_needs_admin": "Mais de um workspace conecta este Slack, então só um admin do workspace pode configurar os canais dele.",
+      "shared_needs_member": "Mais de um workspace conecta este Slack, então os canais dele precisam de um admin do workspace que vinculou a conta do Slack em Ajustes do Track, Avisos, e está no canal.",
       "limit_reached": "Uma equipe pode receber pedidos de até {count} canais.",
       "invalid_emoji": "Escreva o nome do emoji com letras, números, - _ ou +.",
       "invalid_channel": "Escolha um dos canais da lista.",

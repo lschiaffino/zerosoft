@@ -2330,10 +2330,17 @@
     "withTemplate": "Template: {name}",
     "noChannels": "There are no channels to pick. Add the Track app to a channel in Slack.",
     "reactionsMissing": "This Slack connection can’t read reactions, so the emoji doesn’t create requests yet. A workspace admin reconnects Slack in Track settings, Integrations. The message shortcut works now.",
+    "paused": {
+      "conflict": "Paused: another workspace connected to this Slack also set up this channel.",
+      "configurer": "Paused: needs a workspace admin who linked their Slack account and is in the channel. That admin can add it again here.",
+      "channel": "Paused: the Track app can’t reach this channel. Add the app to the channel in Slack."
+    },
     "errors": {
       "channel_taken": "That channel already sends requests to another team.",
       "channel_in_use": "Another workspace connected to this Slack already takes requests from that channel. A channel sends requests to one workspace only.",
       "private_needs_member": "To take requests from a private channel, link your Slack account in Track settings, Notifications, and join the channel first.",
+      "shared_needs_admin": "More than one workspace connects this Slack, so only a workspace admin can set up its channels.",
+      "shared_needs_member": "More than one workspace connects this Slack, so its channels need a workspace admin who linked their Slack account in Track settings, Notifications, and is in the channel.",
       "limit_reached": "A team can take requests from up to {count} channels.",
       "invalid_emoji": "Write the emoji name with letters, numbers, - _ or +.",
       "invalid_channel": "Pick one of the channels in the list.",

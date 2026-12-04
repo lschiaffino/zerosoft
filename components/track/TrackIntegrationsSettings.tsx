@@ -947,6 +947,8 @@ interface AskChannelView {
   emoji: string | null;
   templateId: string | null;
   templateName: string | null;
+  /** Por qué hoy no toma pedidos (null: los toma). */
+  paused?: 'conflict' | 'configurer' | 'channel' | null;
 }
 
 interface AsksData {
@@ -959,7 +961,17 @@ interface AsksData {
   reactions?: boolean | null;
 }
 
-const ASK_ERRORS = ['channel_taken', 'channel_in_use', 'private_needs_member', 'limit_reached', 'invalid_emoji', 'invalid_channel', 'invalid_template'] as const;
+const ASK_ERRORS = [
+  'channel_taken',
+  'channel_in_use',
+  'private_needs_member',
+  'shared_needs_admin',
+  'shared_needs_member',
+  'limit_reached',
+  'invalid_emoji',
+  'invalid_channel',
+  'invalid_template',
+] as const;
 
 /**
  * Pedidos desde Slack (como Linear Asks), en los ajustes del team: qué canales
@@ -1084,6 +1096,11 @@ export function TeamSlackAsks({ projectId, canEdit }: { projectId: string; canEd
                 >
                   {t('slackAsks.remove')}
                 </button>
+                {a.paused ? (
+                  <span className="st-muted track-int-note" data-testid="track-team-ask-paused" data-reason={a.paused}>
+                    {t(`slackAsks.paused.${a.paused}`)}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
