@@ -18,6 +18,7 @@ import { publicLink } from '../wa-link-thumb';
 import { cleanWaMentionPicks } from '../wa-compose-mentions';
 import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalSet } from '../internal-contacts';
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
+import { quoteKind } from '../wa-quote';
 import {
   InboxError,
   LIMITS,
@@ -1326,6 +1327,21 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
 }
 
 /** Los mensajes citados por las respuestas de una página (por id del proveedor, dentro del mismo chat). */
+type QuoteRow = { id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; media_ref: string | null; meta: string | null; revoked_at: string | null };
+
+/** Qué es el mensaje citado (como su burbuja: encuesta, ubicación, contacto, nota de voz, GIF) y si tiene archivo, para la miniatura de la cita. */
+function quoteMedia(q: QuoteRow): Pick<MessageQuote, 'kind' | 'hasMedia'> {
+  if (q.revoked_at) return {};
+  let meta: { ptt?: boolean; animated?: boolean; poll?: unknown; location?: unknown; contacts?: Array<{ name?: string }> } = {};
+  try {
+    meta = q.meta ? (JSON.parse(q.meta) as typeof meta) : {};
+  } catch {
+    meta = {};
+  }
+  const kind = quoteKind({ mediaType: q.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ? {} : null, location: meta.location ? {} : null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null });
+  return { ...(kind ? { kind } : {}), ...(q.media_ref ? { hasMedia: true } : {}) };
+}
+
 async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<string, MessageQuote>> {
   const threadId = threadIds[0];
   const ids = [...new Set(rows.map((r) => r.reply_to).filter((x): x is string => !!x))].slice(0, 200);
@@ -1333,9 +1349,9 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
   if (!ids.length) return out;
   const found = (await getDb()
     .prepare(
-      `SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, revoked_at FROM inbox_messages WHERE thread_id IN (${threadIds.map(() => '?').join(',')}) AND external_id IN (${ids.map(() => '?').join(',')})`,
+      `SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, media_ref, meta, revoked_at FROM inbox_messages WHERE thread_id IN (${threadIds.map(() => '?').join(',')}) AND external_id IN (${ids.map(() => '?').join(',')})`,
     )
-    .all(...threadIds, ...ids)) as Array<{ id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; revoked_at: string | null }>;
+    .all(...threadIds, ...ids)) as Array<QuoteRow>;
   for (const q of found) {
     out.set(q.external_id, {
       id: q.id,
@@ -1344,6 +1360,7 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
       senderHandle: q.sender_handle,
       body: q.revoked_at ? '' : q.body.slice(0, 300),
       mediaType: q.media_type,
+      ...quoteMedia(q),
     });
   }
   // Respuestas en privado (las mías o las que me mandaron): el citado es de un grupo de la misma cuenta.
@@ -1351,12 +1368,12 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
   if (missing.length) {
     const other = (await getDb()
       .prepare(
-        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.revoked_at, t.id AS chat_id, t.title AS chat_title
+        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.media_ref, m.meta, m.revoked_at, t.id AS chat_id, t.title AS chat_title
          FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
          WHERE t.account_id = (SELECT account_id FROM inbox_threads WHERE id = ?) AND t.kind = 'group' AND m.external_id IN (${missing.map(() => '?').join(',')})
          LIMIT 200`,
       )
-      .all(threadId, ...missing)) as Array<{ id: string; external_id: string; from_me: number; sender_name: string; sender_handle: string; body: string; media_type: string; revoked_at: string | null; chat_id: string; chat_title: string }>;
+      .all(threadId, ...missing)) as Array<QuoteRow & { chat_id: string; chat_title: string }>;
     for (const q of other) {
       out.set(q.external_id, {
         id: q.id,
@@ -1365,6 +1382,7 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
         senderHandle: q.sender_handle,
         body: q.revoked_at ? '' : q.body.slice(0, 300),
         mediaType: q.media_type,
+        ...quoteMedia(q),
         chat: { id: q.chat_id, title: q.chat_title },
       });
     }

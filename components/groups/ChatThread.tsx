@@ -140,6 +140,8 @@ import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSea
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import SelectionBar from './wa/SelectionBar';
+import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
+import { quoteHasThumb, quoteKind, quoteName, type QuoteKind } from '@/lib/wa-quote';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
 import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
@@ -1972,7 +1974,28 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   // Las menciones se nombran antes de cortar: un corte en medio de "@<dígitos>" dejaría el número a la vista.
-  const quoteLine = (q: MessageDto) => waText(q).slice(0, 160) || mediaText({ media: q.media });
+  // La cita como WhatsApp Web: el ícono de lo que es, su texto o lo que lo nombra (archivo, contacto, pregunta, lugar)
+  // y, en fotos, videos y stickers, la miniatura a la derecha (lib/wa-quote.ts).
+  const quoteSrc = (q: MessageDto) => ({ mediaType: q.media?.kind, ptt: q.media?.ptt, animated: q.media?.animated, poll: q.poll, location: q.location, contacts: q.contacts });
+  const QUOTE_WORD: Record<Exclude<QuoteKind, ''>, string> = { image: 'image', video: 'video', gif: 'gif', voice: 'voice', audio: 'audio', document: 'file', sticker: 'sticker', location: 'location', contact: 'contact', poll: 'poll' };
+  const quoteLine = (q: MessageDto) => {
+    const k = quoteKind(quoteSrc(q));
+    return waText(q).slice(0, 160) || quoteName(quoteSrc(q)) || (q.media?.name && k === 'document' ? q.media.name : '') || (k ? t(`media.${QUOTE_WORD[k]}`) : mediaText({ media: q.media }));
+  };
+  const quoteThumb = (q: MessageDto) => {
+    const k = quoteKind(quoteSrc(q));
+    if (!quoteHasThumb(k) || !q.media || q.media.viewOnce || q.deletedAt) return '';
+    return q.media.thumbnail || (k === 'image' || k === 'sticker' ? q.media.url : '');
+  };
+  const quoteBody = (q: MessageDto) => (
+    <>
+      <span>
+        <QuoteKindIcon kind={quoteKind(quoteSrc(q))} />
+        <RichText text={quoteLine(q)} inline />
+      </span>
+      <QuoteThumb src={quoteThumb(q)} />
+    </>
+  );
   /** En el selector de "cuándo": qué va a salir (texto, archivo, cita). */
   const laterPreview = () => {
     const d = laterDraft();
@@ -2252,9 +2275,7 @@ export default function ChatThread(props: ThreadProps) {
               onClick={() => jumpTo(quoted)}
             >
               <strong>{quoteAuthor(quoted)}</strong>
-              <span>
-                <RichText text={quoteLine(quoted)} inline />
-              </span>
+              {quoteBody(quoted)}
             </button>
           )}
           {hidden ? (
@@ -2912,7 +2933,7 @@ export default function ChatThread(props: ThreadProps) {
                   {t('thread.replyingTo')} {quoteAuthor(replyTo)}
                   {replyChat?.msgId === replyTo.id && <span className="wa-quote-chat"> · {replyChat.chatName}</span>}
                 </strong>
-                <span>{quoteLine(replyTo)}</span>
+                {quoteBody(replyTo)}
               </span>
               <button type="button" className="wa-icon-btn" onClick={() => setReplyTo(null)} aria-label={t('common.cancel')} title={t('common.cancel')}>
                 <Close size={18} />

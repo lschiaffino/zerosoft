@@ -2,6 +2,8 @@
  * Inbox: tipos y funciones puras (sin base ni red). Las comparte el cliente.
  */
 
+import type { QuoteKind } from '../wa-quote';
+
 export type InboxChannel = 'whatsapp' | 'gmail';
 export type ThreadKind = 'dm' | 'group' | 'email';
 export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'error';
@@ -242,6 +244,10 @@ export interface MessageQuote {
   senderHandle: string;
   body: string;
   mediaType: string;
+  /** Qué es, si no es solo texto (lib/wa-quote.ts): el ícono de la cita. */
+  kind?: QuoteKind;
+  /** Tiene archivo guardado: fotos, videos y stickers muestran su miniatura en la cita. */
+  hasMedia?: boolean;
   /** A quién son las menciones del texto citado ("@<dígitos>" → nombre y teléfono), si se sabe. */
   mentionNames?: MentionNames;
   /** Respuesta en privado: el mensaje citado es de otro chat (el grupo), con su nombre y su id. */
