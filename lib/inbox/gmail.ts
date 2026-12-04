@@ -8,7 +8,7 @@
  * (los tests lo mockean). En tests y demo (INBOX_FAKE=1) una cuenta falsa con
  * hilos de ejemplo y envíos en memoria.
  */
-import { buildMime, gmailAttachmentBytes, gmailSend, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type ParsedGmailMessage } from '../gmail';
+import { buildMime, gmailAttachmentBytes, gmailPartsBytes, gmailSend, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type ParsedGmailMessage } from '../gmail';
 import { googleAuthUrl, gmailRedirectUri } from '../integrations';
 import { getDb } from '../db';
 import { seal } from '../secret-box';
@@ -231,8 +231,9 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       sentAt: m.internalDate,
       history: opts.initial || !existed,
       read: !m.labelIds.includes('UNREAD'),
-      // Los adjuntos: solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide a Gmail al bajarlo.
-      ...(m.attachments?.length ? { meta: JSON.stringify({ attachments: m.attachments }) } : {}),
+      // Los adjuntos y las imágenes del HTML (cid:): solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide
+      // a Gmail al bajarlo o al armar el documento del correo.
+      ...(m.attachments?.length || m.inline?.length ? { meta: JSON.stringify(storedRefs(m)) } : {}),
     });
     // El HTML del correo recibido, para verlo con formato (lib/inbox/email-html.ts). Lo mandado desde acá ya está como texto.
     if (!mine && m.html.trim()) {
@@ -240,10 +241,10 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       await storeEmailHtml(account.owner_id, thread.id, m.id, m.html).catch(() => null);
     }
     // Un correo guardado antes de leer adjuntos: al volver a pasar por el hilo, se completan (solo si no tiene meta).
-    if (m.attachments?.length) {
+    if (m.attachments?.length || m.inline?.length) {
       await getDb()
         .prepare("UPDATE inbox_messages SET meta = ? WHERE thread_id = ? AND external_id = ? AND (meta IS NULL OR meta = '')")
-        .run(JSON.stringify({ attachments: m.attachments }), thread.id, m.id);
+        .run(JSON.stringify(storedRefs(m)), thread.id, m.id);
     }
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
@@ -556,14 +557,41 @@ export function emailAttachmentOf(meta: string | null | undefined, index: number
   }
 }
 
-/** Todos los adjuntos de un correo guardado (hasta 20, como los guarda la sincronización). */
-export function emailAttachmentsOf(meta: string | null | undefined): GmailAttachmentRef[] {
-  const out: GmailAttachmentRef[] = [];
-  for (let i = 0; i < 20; i++) {
-    const a = emailAttachmentOf(meta, i);
-    if (!a) break;
-    out.push(a);
+/** Lo que se guarda de un correo: los adjuntos y, aparte, las imágenes del HTML sin nombre de archivo. */
+function storedRefs(m: Pick<ParsedGmailMessage, 'attachments' | 'inline'>): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[] } {
+  return { ...(m.attachments?.length ? { attachments: m.attachments } : {}), ...(m.inline?.length ? { inline: m.inline } : {}) };
+}
+
+/** Las imágenes que el HTML de un correo guardado puede usar (cid:): los adjuntos con Content-ID y las de `inline`. */
+export function emailCidRefsOf(meta: string | null | undefined): GmailAttachmentRef[] {
+  if (!meta) return [];
+  try {
+    const parsed = JSON.parse(meta) as { attachments?: unknown; inline?: unknown };
+    const list = [...(Array.isArray(parsed.attachments) ? parsed.attachments : []), ...(Array.isArray(parsed.inline) ? parsed.inline : [])].slice(0, 40);
+    return list.flatMap((a: Partial<GmailAttachmentRef>) =>
+      a && typeof a.part === 'string' && typeof a.cid === 'string' && a.cid
+        ? [{ part: a.part, name: typeof a.name === 'string' ? a.name : 'image', type: typeof a.type === 'string' ? a.type : '', size: Number(a.size) || 0, cid: a.cid }]
+        : [],
+    );
+  } catch {
+    return [];
   }
+}
+
+/**
+ * Los bytes de las imágenes del HTML de un correo, de una vez: el mensaje se pide a Gmail una sola vez y las partes que
+ * vienen aparte, en paralelo. La que falla queda afuera. La cuenta de prueba devuelve el PNG de ejemplo.
+ */
+export async function emailInlineImages(account: AccountRow, gmailMessageId: string, refs: GmailAttachmentRef[]): Promise<Map<string, Buffer>> {
+  const out = new Map<string, Buffer>();
+  if (!refs.length) return out;
+  if (account.provider === 'fake') {
+    if (!inboxFakeAllowed()) return out;
+    for (const r of refs) if (r.type === 'image/png') out.set(r.part, FAKE_PNG);
+    return out;
+  }
+  const bytes = await gmailPartsBytes(await accessToken(account), gmailMessageId, refs.map((r) => r.part)).catch(() => new Map<string, Buffer>());
+  for (const [part, b] of bytes) out.set(part, b);
   return out;
 }
 

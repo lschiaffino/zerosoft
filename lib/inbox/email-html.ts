@@ -67,10 +67,14 @@ const COMMON_ATTRS = ['style', 'class', 'id', 'align', 'valign', 'width', 'heigh
  * Las imágenes del propio correo (src="cid:…", como el logo de una firma): no son de afuera, así que se ven sin
  * "Cargar imágenes". El marco no tiene origen propio (sandbox sin allow-same-origin): no puede pedirlas a zerosoft con la
  * sesión, así que van dentro del documento como data: (la política ya deja img-src data:). Solo PNG, JPEG, GIF y WebP
- * verificados por sus bytes, hasta 20, de 1 MB cada una y 2,5 MB en total (la respuesta entra en una función).
+ * verificados por sus bytes, hasta 20, de 1 MB cada una y 2,5 MB en total; en el documento, cada <img> que usa una cuenta
+ * (una imagen repetida no se copia sin fin): hasta INLINE_DOCUMENT_CHARS de data: (la respuesta entra en una función).
  */
 export const INLINE_IMAGE_MAX_BYTES = 1_000_000;
 export const INLINE_IMAGES_TOTAL_BYTES = 2_500_000;
+export const INLINE_DOCUMENT_CHARS = 3_400_000;
+/** Lo que se espera a Gmail por las imágenes del correo antes de mostrarlo sin ellas. */
+export const INLINE_IMAGES_DEADLINE_MS = 5_000;
 const INLINE_IMAGES_MAX = 20;
 
 const IMAGE_MAGIC: Array<[string, (b: Buffer) => boolean]> = [
@@ -106,16 +110,22 @@ export function cidsIn(html: string): string[] {
 }
 
 /**
- * Las imágenes del correo que pide el HTML, como data: (Content-ID → data:…). Cada una se pide con `load` (Gmail, con
- * la cuenta del correo); la que falla, no es imagen o se pasa del tamaño queda afuera (se ve el texto alternativo).
+ * Las imágenes del correo que pide el HTML, como data: (Content-ID → data:…). Se piden juntas con `loadAll` (Gmail, con
+ * la cuenta del correo: el mensaje una vez); la que falla, no es imagen o se pasa del tamaño queda afuera (se ve el
+ * texto alternativo).
  */
-export async function inlineCidImages<R extends { cid?: string; size: number }>(cids: string[], refs: R[], load: (ref: R) => Promise<Buffer>): Promise<Map<string, string>> {
+export async function inlineCidImages<R extends { part: string; cid?: string; size: number }>(cids: string[], refs: R[], loadAll: (refs: R[]) => Promise<Map<string, Buffer>>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  let total = 0;
+  const wanted: Array<[string, R]> = [];
   for (const cid of cids.slice(0, INLINE_IMAGES_MAX)) {
     const ref = refs.find((r) => r.cid && cidKey(r.cid) === cid);
-    if (!ref || ref.size > INLINE_IMAGE_MAX_BYTES) continue;
-    const bytes = await load(ref).catch(() => null);
+    if (ref && ref.size <= INLINE_IMAGE_MAX_BYTES) wanted.push([cid, ref]);
+  }
+  if (!wanted.length) return out;
+  const bytesOf = await loadAll(wanted.map(([, r]) => r)).catch(() => new Map<string, Buffer>());
+  let total = 0;
+  for (const [cid, ref] of wanted) {
+    const bytes = bytesOf.get(ref.part);
     if (!bytes || bytes.length > INLINE_IMAGE_MAX_BYTES || total + bytes.length > INLINE_IMAGES_TOTAL_BYTES) continue;
     const type = imageTypeOf(bytes);
     if (!type) continue;
@@ -135,13 +145,17 @@ const toNewTab = (tagName: string, attribs: Record<string, string>) => ({ tagNam
  * `inline`: las imágenes del propio correo (cid:) como data: (inlineCidImages); una cid: sin la suya queda sin src.
  */
 export function emailHtmlDocument(html: string, inline: Map<string, string> = new Map()): string {
+  // Cada <img> que usa una imagen del correo cuenta: una repetida mil veces no arma una respuesta enorme.
+  let budget = INLINE_DOCUMENT_CHARS;
   const img = (tagName: string, attribs: Record<string, string>) => {
     const src = attribs.src ?? '';
     if (!/^\s*cid:/i.test(src)) return { tagName, attribs };
     const data = inline.get(cidKey(src.replace(/^\s*cid:/i, '')));
     const { src: _drop, ...rest } = attribs;
     void _drop;
-    return { tagName, attribs: data ? { ...rest, src: data } : rest };
+    if (!data || data.length > budget) return { tagName, attribs: rest };
+    budget -= data.length;
+    return { tagName, attribs: { ...rest, src: data } };
   };
   const body = sanitizeHtml(html, {
     allowedTags: ALLOWED_TAGS,

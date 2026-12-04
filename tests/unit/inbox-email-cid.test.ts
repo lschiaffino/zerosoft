@@ -7,8 +7,8 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { parseGmailMessage } from '@/lib/gmail';
-import { cidsIn, emailHtmlCsp, emailHtmlDocument, imageTypeOf, inlineCidImages, INLINE_IMAGE_MAX_BYTES, INLINE_IMAGES_TOTAL_BYTES } from '@/lib/inbox/email-html';
-import { connectFakeGmail, emailAttachmentsOf, syncGmail } from '@/lib/inbox/gmail';
+import { cidsIn, emailHtmlCsp, emailHtmlDocument, imageTypeOf, inlineCidImages, INLINE_DOCUMENT_CHARS, INLINE_IMAGE_MAX_BYTES, INLINE_IMAGES_TOTAL_BYTES } from '@/lib/inbox/email-html';
+import { connectFakeGmail, emailCidRefsOf, syncGmail } from '@/lib/inbox/gmail';
 import { getAccount } from '@/lib/inbox/core';
 import { asMember, asOwner, workspaceWithMember, type AccessWorkspace } from './access-helpers';
 
@@ -33,7 +33,7 @@ describe('qué imágenes del correo', () => {
     expect(imageTypeOf(Buffer.from('hola'))).toBeNull();
   });
 
-  it('la sincronización guarda el Content-ID, también de una imagen sin nombre de archivo', () => {
+  it('la sincronización guarda el Content-ID; una imagen sin nombre de archivo va aparte (no ocupa lugar de adjunto)', () => {
     const b64 = (s: string) => Buffer.from(s).toString('base64url');
     const parsed = parseGmailMessage({
       id: 'm1',
@@ -51,34 +51,49 @@ describe('qué imágenes del correo', () => {
     });
     expect(parsed.attachments).toEqual([
       { part: '1', name: 'firma.png', type: 'image/png', size: 70, cid: 'firma@x.test' },
-      { part: '2', name: 'image.gif', type: 'image/gif', size: 40, cid: 'sello@x.test' },
       { part: '3', name: 'factura.pdf', type: 'application/pdf', size: 900 },
     ]);
+    expect(parsed.inline).toEqual([{ part: '2', name: 'image.gif', type: 'image/gif', size: 40, cid: 'sello@x.test' }]);
+    // Las dos se pueden usar en el HTML; un adjunto sin Content-ID, no.
+    const meta = JSON.stringify({ attachments: parsed.attachments, inline: parsed.inline });
+    expect(emailCidRefsOf(meta).map((r) => r.cid)).toEqual(['firma@x.test', 'sello@x.test']);
   });
 });
 
 describe('las imágenes dentro del documento', () => {
-  const ref = (cid: string, size = 70) => ({ cid, size });
+  const ref = (cid: string, size = 70) => ({ part: `p-${cid}`, cid, size });
+  /** Gmail de prueba: devuelve los bytes de cada parte pedida (la que no está, falló). */
+  const gmail = (bytes: Record<string, Buffer>) => async (refs: Array<{ part: string; cid?: string }>) => new Map(refs.filter((r) => bytes[r.cid!]).map((r) => [r.part, bytes[r.cid!]] as const));
 
   it('van como data: con el tipo de sus bytes; la que no es imagen, falla o no está, afuera', async () => {
-    const bytes: Record<string, Buffer> = { 'a@x': PNG, 'b@x': SVG, 'c@x': GIF };
-    const map = await inlineCidImages(['a@x', 'b@x', 'c@x', 'd@x', 'e@x'], [ref('a@x'), ref('b@x'), ref('c@x'), ref('e@x')], async (r) => {
-      if (r.cid === 'e@x') throw new Error('Gmail no contestó');
-      return bytes[r.cid!];
-    });
+    const map = await inlineCidImages(['a@x', 'b@x', 'c@x', 'd@x', 'e@x'], [ref('a@x'), ref('b@x'), ref('c@x'), ref('e@x')], gmail({ 'a@x': PNG, 'b@x': SVG, 'c@x': GIF }));
     expect([...map.keys()]).toEqual(['a@x', 'c@x']);
     expect(map.get('a@x')).toBe(`data:image/png;base64,${PNG.toString('base64')}`);
     expect(map.get('c@x')!.startsWith('data:image/gif;base64,')).toBe(true);
+    // Gmail que no contesta: ninguna, sin romper el correo.
+    expect((await inlineCidImages(['a@x'], [ref('a@x')], async () => Promise.reject(new Error('caído')))).size).toBe(0);
   });
 
   it('respeta el tamaño de cada una y el total', async () => {
     const big = Buffer.concat([PNG, Buffer.alloc(INLINE_IMAGE_MAX_BYTES)]);
-    expect((await inlineCidImages(['a@x'], [ref('a@x', 10)], async () => big)).size).toBe(0);
-    expect((await inlineCidImages(['a@x'], [ref('a@x', INLINE_IMAGE_MAX_BYTES + 1)], async () => PNG)).size).toBe(0);
+    expect((await inlineCidImages(['a@x'], [ref('a@x', 10)], gmail({ 'a@x': big }))).size).toBe(0);
+    let asked = 0;
+    const counting = async (refs: Array<{ part: string }>) => ((asked += refs.length), new Map<string, Buffer>());
+    expect((await inlineCidImages(['a@x'], [ref('a@x', INLINE_IMAGE_MAX_BYTES + 1)], counting)).size).toBe(0);
+    expect(asked).toBe(0);
     const near = Buffer.concat([PNG, Buffer.alloc(INLINE_IMAGE_MAX_BYTES - PNG.length - 10)]);
     const cids = ['a@x', 'b@x', 'c@x', 'd@x'];
-    const many = await inlineCidImages(cids, cids.map((c) => ref(c)), async () => near);
+    const many = await inlineCidImages(cids, cids.map((c) => ref(c)), gmail(Object.fromEntries(cids.map((c) => [c, near]))));
     expect(many.size).toBe(Math.floor(INLINE_IMAGES_TOTAL_BYTES / near.length));
+  });
+
+  it('una imagen repetida en muchos <img> no arma una respuesta enorme: cada uso cuenta', () => {
+    const data = `data:image/png;base64,${'A'.repeat(400_000)}`;
+    const doc = emailHtmlDocument('<img src="cid:a@x">'.repeat(5_000), new Map([['a@x', data]]));
+    const used = doc.split(data).length - 1;
+    expect(used).toBe(Math.floor(INLINE_DOCUMENT_CHARS / data.length));
+    expect(doc.length).toBeLessThan(INLINE_DOCUMENT_CHARS + 200_000);
+    expect(doc).not.toContain('cid:');
   });
 
   it('el documento cambia cid: por su data:; una sin imagen queda sin src; la política no cambia', () => {
@@ -112,7 +127,7 @@ describe('Inbox: la firma del correo del banco, solo a la dueña', () => {
 
   it('la sincronización guardó su Content-ID', async () => {
     const meta = ((await getDb().prepare('SELECT meta FROM inbox_messages WHERE id = ?').get(htmlId)) as { meta: string }).meta;
-    expect(emailAttachmentsOf(meta)).toEqual([expect.objectContaining({ name: 'firma.png', cid: 'firma@banco.example.test' })]);
+    expect(emailCidRefsOf(meta)).toEqual([expect.objectContaining({ name: 'firma.png', cid: 'firma@banco.example.test' })]);
   });
 
   it('anónimo 401; otra persona, otro workspace y el owner del workspace 404; la dueña ve la firma dentro, sin abrir la política', async () => {
