@@ -2265,7 +2265,7 @@
   },
   "emailIntake": {
     "title": "Email intake",
-    "help": "Anyone can email these addresses, no account needed. Each email becomes an issue in this team: the subject is the title, the message is the description and attachments are added to the issue. With triage on, it waits in Triage. The sender gets no reply or updates.",
+    "help": "Anyone can email these addresses, no account needed. Each email becomes an issue in this team: the subject is the title, the message is the description and attachments are added to the issue. With triage on, it waits in Triage. The sender gets no automatic reply; people on the team can answer them from the issue.",
     "unavailable": "Email intake is not set up on this server: it needs an inbound email domain.",
     "emptyTitle": "No address yet",
     "emptyBody": "Create an address, then forward requests to it or share it with customers.",
@@ -2292,12 +2292,35 @@
     "error": "Could not save the change.",
     "loadError": "Could not load the addresses.",
     "limit": "This team already has {count} addresses, the most it can have.",
-    "replies": "Replies to an email that already created an issue don’t create another one.",
+    "replies": "Replies to an email that already created an issue don’t create another one: replies from the same sender are added to that issue as comments.",
     "limits": "Each address takes up to {count} emails a day, with attachments up to 10 MB each.",
     "issue": {
       "from": "**From:** {sender}",
       "noSubject": "Email without a subject",
       "attachmentsNotSaved": "Attachments not saved: {names}"
+    },
+    "reply": {
+      "noSubject": "Your request",
+      "footer": "Reply to this email and your answer is added to the request.",
+      "emailed": "**Emailed to {email}:**"
+    }
+  },
+  "emailReply": {
+    "title": "Requester",
+    "who": "Sent by email by {sender}",
+    "replies": "{count, plural, =0 {No replies sent yet} one {# reply sent} other {# replies sent}}",
+    "reply": "Reply by email",
+    "label": "Reply to {email}",
+    "help": "Only this text is sent. Their answer comes back here as a comment.",
+    "send": "Send email",
+    "cancel": "Cancel",
+    "sent": "Email sent.",
+    "errors": {
+      "send_failed": "The email wasn’t sent. Try again.",
+      "unavailable": "Email isn’t set up on this server.",
+      "rate_limited": "Too many emails for now. Try again later.",
+      "forbidden": "Only workspace members can reply by email.",
+      "generic": "The email wasn’t sent. Try again."
     }
   }
 }
