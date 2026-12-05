@@ -1,6 +1,7 @@
 'use client';
 
 import LocalText from '@/components/ui/LocalText';
+import { shouldFollowEnd } from '@/lib/scroll-anchor';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import LeftGroupBar from '@/components/groups/wa/LeftGroupBar';
@@ -406,6 +407,8 @@ export default function ChatThread(props: ThreadProps) {
   // Abrir el chat con un clic deja el cursor en el campo, como WhatsApp (no con j/k ni en el teléfono).
   useFocusOnOpen(inputRef, props.chat.id);
   const boxRef = useRef<HTMLDivElement>(null);
+  /** La lista sigue al último mensaje (se estaba abajo de todo). Lo pone el scroll, sin esperar a un render. */
+  const stickRef = useRef(true);
   const endRef = useRef<HTMLDivElement>(null);
   const attachRef = useRef<AttachMenuHandle>(null);
   const requested = useRef<Set<string>>(new Set());
@@ -538,6 +541,7 @@ export default function ChatThread(props: ThreadProps) {
   const scrollToEnd = useCallback((smooth = false) => {
     const box = boxRef.current;
     if (!box) return;
+    stickRef.current = true;
     box.scrollTo({ top: box.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
     setBottomAt(latestAt.current);
   }, []);
@@ -553,11 +557,13 @@ export default function ChatThread(props: ThreadProps) {
     const box = boxRef.current;
     // Lo sin leer arranca arriba solo si no entra entero en pantalla; si entra, se ve el final (como WhatsApp).
     if (unreadEl && box && box.scrollHeight - unreadEl.offsetTop > box.clientHeight) {
+      stickRef.current = false;
       unreadEl.scrollIntoView({ block: 'start' });
       boxRef.current?.scrollBy({ top: -80 });
       return;
     }
     if (target) {
+      stickRef.current = false;
       openReadMore(target);
       target.scrollIntoView({ block: 'center' });
       target.classList.add('is-target');
@@ -591,6 +597,30 @@ export default function ChatThread(props: ThreadProps) {
     if (window.location.hash.startsWith('#m-')) return;
     if (atBottom) scrollToEnd();
   }, [atBottom, scrollToEnd]);
+
+  // Lo que crece después de pintarse (la vista previa de un link, una reacción, una cita, el teclado del teléfono que
+  // achica la lista): si estábamos al final, se sigue ahí, como en Inbox (components/ui/useScrollAnchor.ts). Se lee del
+  // scroll, no del estado de React, que llega un render tarde. Solo cuando cambió el alto: el aviso inicial del
+  // observador no pisa el salto a lo sin leer ni a un #m-<id>.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const follow = () => {
+      if (shouldFollowEnd(box, stickRef.current, window.location.hash)) scrollToEnd();
+    };
+    // Lo que creció antes de llegar a observar (entre el primer pintado y este efecto).
+    follow();
+    let size = `${box.scrollHeight}x${box.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${box.scrollHeight}x${box.clientHeight}`;
+      if (now === size) return;
+      size = now;
+      follow();
+    });
+    ro.observe(box);
+    for (const child of Array.from(box.children)) ro.observe(child);
+    return () => ro.disconnect();
+  }, [messages, scrollToEnd]);
 
   const merge = useCallback((incoming: MessageDto[]) => {
     if (incoming.length === 0) return;
@@ -708,6 +738,7 @@ export default function ChatThread(props: ThreadProps) {
     scrollIdle.current = setTimeout(() => box.classList.remove('is-scrolling'), 1200);
     const fromEnd = box.scrollHeight - box.scrollTop - box.clientHeight;
     const bottom = fromEnd < 80;
+    stickRef.current = bottom;
     if (bottom !== atBottom) setAtBottom(bottom);
     if (bottom && bottomAt !== latestAt.current) setBottomAt(latestAt.current);
     if (box.scrollTop < 240) void loadOlder();
