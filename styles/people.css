@@ -897,3 +897,12 @@ td.ppl-ellipsis {
 .table-stack .ppl-table .ppl-rowmeta {
   font-weight: 400;
 }
+.ppl-localtime {
+  font-variant-numeric: tabular-nums;
+}
+.ppl-tz-device {
+  justify-self: start;
+  align-self: flex-start;
+  width: auto;
+  margin-top: var(--s-1, 4px);
+}

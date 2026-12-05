@@ -49,7 +49,9 @@
     "address": "Domicilio",
     "birthDate": "Fecha de nacimiento",
     "nationalId": "Documento",
-    "emergencyContacts": "Contactos de emergencia"
+    "emergencyContacts": "Contactos de emergencia",
+    "localTime": "Hora local",
+    "timezone": "Zona horaria"
   },
   "types": {
     "full_time": "Jornada completa",
@@ -136,7 +138,10 @@
     "exitOverdue": "Pasó la fecha de salida: confirmala.",
     "finishExit": "Cerrar salida",
     "cancelExit": "Cancelar salida",
-    "reactivate": "Reactivar"
+    "reactivate": "Reactivar",
+    "timezoneHint": "Se muestra como hora local en el directorio y en la ficha.",
+    "useDeviceTimezone": "Usar {zone}",
+    "localTimeAria": "Hora local {time}, {zone}"
   },
   "offboard": {
     "action": "Offboarding",
@@ -578,6 +583,7 @@
     "title_required": "Escribí un título.",
     "options_required": "Una lista necesita al menos una opción.",
     "invalid_date": "Usá fechas como AAAA-MM-DD.",
+    "invalid_timezone": "Elegí una zona horaria de la lista.",
     "invalid_dates": "Revisá las fechas: el fin no puede ser antes del inicio.",
     "invalid_manager": "Ninguna ficha tiene ese email de manager.",
     "manager_cycle": "Eso haría que alguien sea su propio manager en la cadena.",

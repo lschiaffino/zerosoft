@@ -282,7 +282,13 @@ const parity: ProductParity = {
       detail: ['Rejoining the workspace reactivates the profile. Built; not yet walked end to end in a browser for each role', 'Volver al workspace reactiva la ficha. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Voltar ao workspace reativa o perfil. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
     row('data-hygiene', 'records', ['Data hygiene widget', 'Widget de higiene de datos (beta)', 'Widget de qualidade dos dados'], 'missing'),
-    row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'missing'),
+    row('directory-timezones', 'org', ['Local time zones in the directory', 'Hora local en el directorio', 'Fuso horário local no diretório'], 'have', {
+      detail: [
+        'Each person picks their time zone (or HR does); the directory and the profile show their local time with the UTC offset, updated every minute. It follows the location visibility setting. Not set from an office location automatically',
+        'Cada persona elige su zona horaria (o lo hace HR); el directorio y la ficha muestran su hora local con el desfase de UTC, actualizada cada minuto. Sigue la visibilidad de la ubicación. No sale sola de la ubicación de una oficina',
+        'Cada pessoa escolhe seu fuso horário (ou o RH escolhe); o diretório e o perfil mostram a hora local com a diferença de UTC, atualizada a cada minuto. Segue a visibilidade da localização. Não vem sozinho da localização de um escritório',
+      ],
+    }),
     row('directory-export', 'org', ['Directory export', 'Exportar directorio', 'Exportar diretório'], 'partial', {
       detail: ['Through a custom report CSV, for HR. Built; not yet walked end to end in a browser for each role', 'Con el CSV de un reporte a medida, para HR. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Pelo CSV de um relatório personalizado, para o RH. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
