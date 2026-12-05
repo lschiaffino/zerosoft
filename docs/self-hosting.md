@@ -124,7 +124,28 @@ People in those channels send a request with the "Send a request" shortcut or
 the emoji, with or without a zerosoft account. The request lands in the team's
 triage, and status changes and comments are posted in the message thread.
 Workspaces that connected Slack before this need to reconnect it once so the
-app gets `reactions:read`.
+app gets `reactions:read`; the team settings say so while it's missing.
+
+If several zerosoft workspaces connect the same Slack, each channel takes
+requests for one of them only: the second one can't pick it, and a channel set
+up in more than one workspace takes no requests until all but one remove it.
+A private channel, and any channel when several workspaces connect the same
+Slack, can only be set up by a workspace admin who linked their own Slack
+account (Track settings, Notifications) and is a member of the channel. Each
+request, and everything synced through a request's thread, checks again that
+the channel is still set up there, that no other workspace has it, and that
+this person is still linked, still an admin and still in the channel
+(`users.conversations`, with the `channels:read` and `groups:read` scopes
+above). If not, nothing is read or sent, the team settings show the channel as
+paused, and the integration log keeps only the reason (once an hour per channel
+for thread updates). Updates already queued for a thread are checked again when
+they are sent; if Slack doesn't answer, they are retried. Removing a channel
+from requests also stops its request threads from syncing. Settings only list the
+private channels where the person's own linked Slack account is a member. A
+Slack user's email leads to a zerosoft person (for requests, thread replies,
+`/track` and "Create Track issue") only for full members of the connected
+Slack with a confirmed email: guests and people from other organizations in
+shared channels show up by name only.
 
 ## Managed services: bring your own
 

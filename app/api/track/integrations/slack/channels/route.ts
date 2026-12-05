@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   if (!conn) return projectId ? NextResponse.json({ connected: false, channels: [], subs: [] }) : trackError(409, 'slack_not_connected');
   let channels: Array<{ id: string; name: string }>;
   try {
-    channels = await slackChannelsFor(a.ws, a.admin);
+    channels = await slackChannelsFor(a.ws, a.admin, realUserId(a.user));
   } catch {
     return trackError(502, 'slack_error');
   }
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (!channel) {
     let channels: Array<{ id: string; name: string }>;
     try {
-      channels = await slackChannelsFor(a.ws, a.admin);
+      channels = await slackChannelsFor(a.ws, a.admin, realUserId(a.user));
     } catch {
       return trackError(502, 'slack_error');
     }

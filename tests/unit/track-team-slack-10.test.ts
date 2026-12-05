@@ -1,19 +1,20 @@
 /**
  * Track: avisos de Slack por team. El dueño de un team (también el que lo creó
  * recién) ve y elige solo canales públicos donde está el bot; los privados son
- * de los admins del workspace. El canal se valida contra Slack y su nombre sale
- * de ahí, no del pedido. Miradas: anónimo, miembro común, dueño del team y
- * admin. Datos inventados.
+ * de los admins del workspace, y solo los privados donde está su propia cuenta
+ * de Slack vinculada y confirmada (los nombres de los demás no son suyos). El
+ * canal se valida contra Slack y su nombre sale de ahí, no del pedido. Miradas:
+ * anónimo, miembro común, dueño del team y admin. Datos inventados.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { realUserId, type SessionUser } from '@/lib/session';
-import type { UserRow } from '@/lib/db';
+import { getDb, type UserRow } from '@/lib/db';
 import { addMember, createTeam } from '@/lib/teams';
 import { createProject } from '@/lib/track-data';
 import { runAsTrackViewer } from '@/lib/track-access';
 import { setTeamRole } from '@/lib/track-team-roles';
-import { listChannelSubs, saveSlackConnection } from '@/lib/track-slack';
+import { fakeSlackMembers, forgetSlackCaches, listChannelSubs, saveSlackConnection } from '@/lib/track-slack';
 import { makeUser } from './helpers';
 
 process.env.SLACK_FAKE = '1';
@@ -34,10 +35,22 @@ async function setup(label: string) {
   for (const u of [lead, dev]) await addMember(team.id, u.id, 'member');
   const a = await createProject(owner.id, team.id, { name: 'Alpha', slug: `s${crypto.randomUUID().slice(0, 5)}` });
   await setTeamRole(a.id, lead.id, 'owner', owner.id);
-  await saveSlackConnection(team.id, { teamId: `T${crypto.randomUUID().slice(0, 6)}`, teamName: 'Acme', botToken: 'xoxb-test', botUserId: 'UB', installedBy: owner.id });
+  const slackTeam = `T${crypto.randomUUID().slice(0, 6)}`;
+  await saveSlackConnection(team.id, { teamId: slackTeam, teamName: 'Acme', botToken: 'xoxb-test', botUserId: 'UB', installedBy: owner.id });
   const as = (u: UserRow): SessionUser =>
     (u.id === owner.id ? { ...owner, team, role: 'owner', apps: '*' } : { ...owner, actingUser: u, team, role: 'member', apps: '*' }) as unknown as SessionUser;
-  return { team, a, users: { admin: as(owner), lead: as(lead), dev: as(dev) } };
+  /** La cuenta de Slack del admin, vinculada y confirmada desde Track, y en el canal privado (o no). */
+  const adminInPrivate = async (inside: boolean) => {
+    await getDb()
+      .prepare(
+        `INSERT INTO track_slack_links (user_id, workspace_id, slack_team_id, slack_user_id, slack_handle, confirmed_at) VALUES (?, ?, ?, ?, 'admin', ?)
+         ON CONFLICT (user_id, workspace_id) DO UPDATE SET slack_team_id = excluded.slack_team_id, slack_user_id = excluded.slack_user_id, confirmed_at = excluded.confirmed_at`,
+      )
+      .run(owner.id, team.id, slackTeam, `UADM${slackTeam}`, new Date().toISOString());
+    fakeSlackMembers.set('C_PRIVATE', inside ? [`UADM${slackTeam}`] : []);
+    forgetSlackCaches();
+  };
+  return { team, a, adminInPrivate, users: { admin: as(owner), lead: as(lead), dev: as(dev) } };
 }
 
 async function call(user: SessionUser | null, run: () => Promise<Response | undefined>): Promise<{ status: number; text: string }> {
@@ -58,6 +71,11 @@ describe('Slack por team: canales privados solo para admins', () => {
     expect(lead.text).toContain('C_ENG');
     expect(lead.text).not.toContain('C_PRIVATE');
     expect(lead.text).not.toContain('leadership');
+    // El admin sin su cuenta de Slack vinculada, o vinculada pero fuera del canal, no ve el privado.
+    expect((await call(s.users.admin, list)).text).not.toContain('C_PRIVATE');
+    await s.adminInPrivate(false);
+    expect((await call(s.users.admin, list)).text).not.toContain('leadership');
+    await s.adminInPrivate(true);
     const admin = await call(s.users.admin, list);
     expect(admin.text).toContain('C_PRIVATE');
   });
@@ -71,7 +89,12 @@ describe('Slack por team: canales privados solo para admins', () => {
     expect((await call(s.users.lead, sub('C_ENG'))).status).toBe(200);
     const subs = await listChannelSubs(s.team.id);
     expect(subs.find((x) => x.channelId === 'C_ENG')?.channelName).toBe('eng');
-    // El admin sí puede el privado; después el dueño puede cambiarle los avisos a ese mismo canal del team.
+    // El admin puede el privado solo si su cuenta de Slack confirmada está en el canal; después el dueño puede
+    // cambiarle los avisos a ese mismo canal del team.
+    expect((await call(s.users.admin, sub('C_PRIVATE'))).status).toBe(400);
+    await s.adminInPrivate(false);
+    expect((await call(s.users.admin, sub('C_PRIVATE'))).status).toBe(400);
+    await s.adminInPrivate(true);
     expect((await call(s.users.admin, sub('C_PRIVATE'))).status).toBe(200);
     const edit = () => route.POST(req('/api/track/integrations/slack/channels', 'POST', { projectId: s.a.id, channelId: 'C_PRIVATE', events: ['issue_done'] }));
     expect((await call(s.users.lead, edit)).status).toBe(200);

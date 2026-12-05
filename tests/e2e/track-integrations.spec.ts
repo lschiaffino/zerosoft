@@ -147,7 +147,8 @@ test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', 
   await expect(page.getByTestId('track-slack-subs')).toContainText('#eng');
 
   // Slash command firmado como lo haría Slack.
-  const body = new URLSearchParams({ team_id: 'T_FAKE', user_id: 'U1', text: `From Slack ${uid()}` }).toString();
+  const typed = `From Slack ${uid()}`;
+  const body = new URLSearchParams({ team_id: 'T_FAKE', user_id: 'U1', text: typed }).toString();
   const ts = Math.floor(Date.now() / 1000);
   const sig = `v0=${createHmac('sha256', 'fake-signing-secret').update(`v0:${ts}:${body}`).digest('hex')}`;
   const res = await request.post('/api/track/slack/commands', {
@@ -163,7 +164,10 @@ test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', 
   expect(bad.status()).toBe(401);
 
   await page.reload();
-  await expect(page.getByTestId('track-slack-settings')).toContainText('/track From Slack');
+  // El log registra el comando, sin lo que se escribió.
+  const log = page.getByTestId('track-slack-settings').locator('.track-int-log');
+  await expect(log.locator('.track-int-log-text', { hasText: /^\/track$/ }).first()).toBeVisible();
+  await expect(log).not.toContainText(typed);
 
   // Claro y oscuro, y 390px.
   await page.emulateMedia({ colorScheme: 'dark' });
