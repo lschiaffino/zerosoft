@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
 import { isWorkspaceAdmin } from '@/lib/session';
+import { can } from '@/lib/permissions';
 import { inviteAppsOf } from '@/lib/capabilities';
 import LinesInvite from '@/components/groups/LinesInvite';
 import { availableProviders, getSettings, groupsBaseUrl, listLabels, listNumbers, listPeople, listPropertyDefs, listQuickReplies } from '@/lib/groups';
@@ -85,6 +86,9 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   if (alias) redirect(`/${locale}/app/lines/settings?tab=${alias}`);
   const tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as (typeof TABS)[number]) : 'numbers';
   const admin = isWorkspaceAdmin(user);
+  // Admin de Lines (`lines.admin`, lib/capabilities.ts): ajustes de Lines que no salen de Lines. Accesos, equipos,
+  // contactos internos, registro, integraciones (mandan chats afuera), webhooks e importar siguen siendo de admins.
+  const linesAdmin = admin || can(user, 'lines.admin');
 
   let body;
   if (tab === 'numbers') {
@@ -108,9 +112,10 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   else if (tab === 'invite') body = <LinesInvite allowed={admin || inviteAppsOf(user).includes('groups')} locale={locale} />;
   else if (tab === 'labels') body = <LabelsPanel initial={await listLabels(user.id, await pageViewer(user))} />;
   else if (tab === 'quick') body = <QuickRepliesPanel initial={await listQuickReplies(user.id)} />;
-  else if (tab === 'properties') body = <PropertiesPanel initial={await listPropertyDefs(user.id)} canEdit={admin} />;
-  else if (tab === 'ticketFields') body = <PropertiesPanel initial={await listPropertyDefs(user.id, 'ticket')} canEdit={admin} scope="ticket" />;
-  else if (tab === 'tickets') body = <TicketRulesPanel initial={await getSettings(user.id)} canEdit={admin} aiAvailable={aiEnabled() || groupsAiFakeActive()} />;
+  else if (tab === 'properties') body = <PropertiesPanel initial={await listPropertyDefs(user.id)} canEdit={linesAdmin} />;
+  else if (tab === 'ticketFields') body = <PropertiesPanel initial={await listPropertyDefs(user.id, 'ticket')} canEdit={linesAdmin} scope="ticket" />;
+  else if (tab === 'tickets')
+    body = <TicketRulesPanel initial={await getSettings(user.id)} canEdit={linesAdmin} workspaceAdmin={admin} aiAvailable={aiEnabled() || groupsAiFakeActive()} />;
   else if (tab === 'assignment') {
     const [teams, rules, people, numbers, labels, presence] = await Promise.all([
       listTeams(user.id),

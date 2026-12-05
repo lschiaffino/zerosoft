@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { AiError } from './ai';
 import { getCurrentUser, type SessionUser } from './session';
 import { roleAtLeast } from './teams';
+import { can } from './permissions';
 import { limitWrites } from './write-limit';
 import { GroupsError, getNumberRow, type NumberRow } from './groups';
 import { canManageNumber, numberManager, type NumberManager } from './groups-number-perms';
@@ -24,6 +25,11 @@ export interface GroupsSession {
   /** Persona real logueada. */
   me: string;
   isAdmin: boolean;
+  /**
+   * Admin de Lines: admin del workspace o member con `lines.admin`. Abre solo los ajustes de Lines que no
+   * salen de Lines (las rutas lo piden con `{ linesAdmin: true }`); el resto sigue con `{ admin: true }`.
+   */
+  linesAdmin: boolean;
   /** Qué líneas puede agregar y administrar (lib/groups-number-perms.ts). */
   manager: NumberManager;
 }
@@ -48,17 +54,32 @@ export async function lineGuard(s: GroupsSession, numberId: string): Promise<{ v
 }
 
 /** Sesión o respuesta 401. `write` aplica el rate limit de escrituras. */
-export async function groupsSession(opts: { write?: boolean; admin?: boolean } = {}): Promise<GroupsSession | NextResponse> {
+export async function groupsSession(opts: { write?: boolean; admin?: boolean; linesAdmin?: boolean } = {}): Promise<GroupsSession | NextResponse> {
   const user = await getCurrentUser();
   if (!user) return groupsError(401, 'unauthorized');
   const me = user.actingUser?.id ?? user.id;
   const isAdmin = roleAtLeast(user.role, 'admin');
+  const linesAdmin = isAdmin || can(user, 'lines.admin');
   if (opts.admin && !isAdmin) return groupsError(403, 'forbidden');
+  if (opts.linesAdmin && !linesAdmin) return groupsError(403, 'forbidden');
   if (opts.write) {
     const limited = await limitWrites('groups', me);
     if (limited) return limited;
   }
-  return { user, ws: user.id, me, isAdmin, manager: numberManager(user) };
+  return { user, ws: user.id, me, isAdmin, linesAdmin, manager: numberManager(user) };
+}
+
+/**
+ * Lo que hace un admin de Lines por capacidad (no admin del workspace) queda en
+ * el registro de Miembros, con `via: 'capability'`. Lo de los admins sigue como antes.
+ */
+export async function auditLinesAdmin(s: GroupsSession, what: string, detail: Record<string, unknown> = {}): Promise<void> {
+  if (s.isAdmin) return;
+  const team = s.user.workspace;
+  // Falla cerrado: sin poder registrarlo, lo que hace un admin de Lines no corre (la ruta responde 500).
+  if (!team) throw new Error('lines_admin_audit');
+  const { recordAudit } = await import('./workspace-admin');
+  await recordAudit({ teamId: team.id, actorId: s.me, targetLabel: 'Lines', action: 'lines.admin', after: { what, ...detail, via: 'capability' } });
 }
 
 /**

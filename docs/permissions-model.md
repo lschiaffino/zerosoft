@@ -113,8 +113,12 @@ Sin conjuntos ni capacidades nuevas, todo funciona como antes. `lines.invite` y
 
 - ¿Un admin pierde las invitaciones que hizo al dejar de ser admin? Hoy no, y no
   se cambia; solo se revalidan las delegadas.
-- `<app>.admin` (ajustes de una app sin ser admin del workspace): queda para
-  después, app por app, empezando por Lines. Cada app tiene hoy sus propios
-  chequeos de admin.
+- `<app>.admin` (ajustes de una app sin ser admin del workspace): primero
+  `lines.admin`. El patrón: una capacidad propia de la app, una bandera en la
+  sesión de la app (`linesAdmin` en `lib/groups-http.ts`) que las rutas piden
+  una por una, y el registro con `via: 'capability'`. Solo abre lo que no sale
+  de la app (nada de visibilidad, equipos del workspace, integraciones con otras
+  apps ni webhooks). Cada app se suma revisando sus rutas; no hay un `<app>.admin`
+  genérico porque cada app tiene sus propios chequeos.
 - ¿Pedir dos pasos a quien tiene capacidades de gestionar personas aunque el
   workspace no los exija? Por ahora no.
