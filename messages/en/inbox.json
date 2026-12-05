@@ -173,6 +173,33 @@
     "loadError": "Could not load this person.",
     "retry": "Try again"
   },
+  "agenda": {
+    "button": "Agenda",
+    "dialog": "Your agenda",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "todayButton": "Today",
+    "prev": "Previous day",
+    "next": "Next day",
+    "error": "Your calendar didn't load.",
+    "retry": "Try again",
+    "empty": "Nothing on your calendar this day.",
+    "connect": "Connect your calendar to see your meetings next to your inbox. Only you see it.",
+    "connectGoogle": "Connect Google Calendar",
+    "connectOther": "Outlook in Cal settings",
+    "openInCal": "Open in Cal",
+    "private": "Only you see your agenda",
+    "join": "Join",
+    "now": "Now",
+    "untitled": "(no title)",
+    "guests": "{n, plural, one {# guest} other {# guests}}",
+    "provider": {
+      "cal": "Cal booking",
+      "google": "Google Calendar",
+      "outlook": "Outlook"
+    }
+  },
   "scheduled": {
     "title": "Scheduled messages",
     "at": "Sends {when}",

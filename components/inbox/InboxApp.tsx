@@ -19,6 +19,7 @@ import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
 import ContactPanel from './wa/ContactPanel';
 import EmailPersonPanel from './EmailPersonPanel';
+import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import HubspotDock from '@/components/groups/HubspotDock';
 import { ArchiveIcon, ArrowLeft, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
@@ -1514,6 +1515,7 @@ export default function InboxApp(props: {
             </div>
           )}
           {!(view === 'removed' && !folder) && (
+            <div className="ib-search-row">
             <div className="ib-search" data-tour={noAccounts ? undefined : 'inbox-search'}>
               <label className="sr-only" htmlFor="ib-search">
                 {t('list.search')}
@@ -1542,6 +1544,9 @@ export default function InboxApp(props: {
                   }
                 }}
               />
+            </div>
+            {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
+            <AgendaButton />
             </div>
           )}
           {tabView && !q && (
@@ -1876,6 +1881,8 @@ export default function InboxApp(props: {
             <p className="ib-dim ib-keys-inline">
               <span className="kbd">J</span> <span className="kbd">K</span> {t('convo.keysMove')} · <span className="kbd">E</span> {t('convo.keysDone')} · <span className="kbd">H</span> {t('convo.keysSnooze')} · <span className="kbd">?</span>
             </p>
+            {/* Sin nada abierto, el día de la persona al lado de la bandeja (como Superhuman). */}
+            <InboxAgenda variant="pane" />
           </div>
         )}
       </div>

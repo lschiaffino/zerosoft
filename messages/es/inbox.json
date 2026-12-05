@@ -173,6 +173,33 @@
     "loadError": "No se pudo cargar esta persona.",
     "retry": "Reintentar"
   },
+  "agenda": {
+    "button": "Agenda",
+    "dialog": "Tu agenda",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "todayButton": "Hoy",
+    "prev": "Día anterior",
+    "next": "Día siguiente",
+    "error": "No se pudo cargar tu calendario.",
+    "retry": "Reintentar",
+    "empty": "Nada en tu calendario este día.",
+    "connect": "Conectá tu calendario para ver tus reuniones al lado de la bandeja. Solo lo ves vos.",
+    "connectGoogle": "Conectar Google Calendar",
+    "connectOther": "Outlook en Ajustes de Cal",
+    "openInCal": "Abrir en Cal",
+    "private": "Solo vos ves tu agenda",
+    "join": "Entrar",
+    "now": "Ahora",
+    "untitled": "(sin título)",
+    "guests": "{n, plural, one {# invitado} other {# invitados}}",
+    "provider": {
+      "cal": "Reserva de Cal",
+      "google": "Google Calendar",
+      "outlook": "Outlook"
+    }
+  },
   "scheduled": {
     "title": "Mensajes programados",
     "at": "Sale {when}",
