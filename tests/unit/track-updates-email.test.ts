@@ -438,7 +438,7 @@ describe('Track: resumen de updates por email', () => {
         {
           kind: 'project', id: 'u1', parent_id: 'p1', parent_name: '<img src=x onerror=alert(1)>', parent_icon: null,
           user_id: 'a', user_name: '<b>Ana</b>', user_email: 'a@x.test', health: 'on_track', body: '<script>x</script>', progress: null,
-          meta: '{}', created_at: '2027-01-01T00:00:00Z', updated_at: null, comment_count: 0,
+          meta: '{}', created_at: '2027-01-01T00:00:00Z', updated_at: null, comment_count: 0, reaction_count: 0, reactions: [],
         },
       ],
       3,
