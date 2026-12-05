@@ -432,7 +432,8 @@
       "sla_breach": "SLA breached",
       "agent": "{agent} posted an update",
       "project": "{actor} posted a project update",
-      "approval": "Waiting for your approval"
+      "approval": "Waiting for your approval",
+      "pulse": "Summary of updates on what you follow"
     },
     "unsubscribeIssue": "Unsubscribe from issue",
     "subscribeIssue": "Subscribe to issue",

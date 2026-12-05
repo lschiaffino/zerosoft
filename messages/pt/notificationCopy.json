@@ -102,5 +102,10 @@
   "sequenceSenderLeft": "A sequência \"{sequence}\" foi pausada: o remetente não está mais no workspace",
   "sequenceSenderLeftBody": "As inscrições dessa caixa pararam de enviar. Remova-as e inscreva os contatos de novo com outro remetente.",
   "slackDmPaused": "Suas mensagens do Track no Slack estão pausadas",
-  "slackDmPausedBody": "Confirme sua conta do Slack em {team} para voltar a recebê-las. Abra Configurações do Track, Avisos."
+  "slackDmPausedBody": "Confirme sua conta do Slack em {team} para voltar a recebê-las. Abra Configurações do Track, Avisos.",
+  "trackPulseDaily": "Pulse: {count} updates novos do que você segue",
+  "trackPulseDailyOne": "Pulse: 1 update novo do que você segue",
+  "trackPulseWeekly": "Pulse da semana: {count} updates novos do que você segue",
+  "trackPulseWeeklyOne": "Pulse da semana: 1 update novo do que você segue",
+  "trackPulseBodyMore": "{names} e mais {count}"
 }

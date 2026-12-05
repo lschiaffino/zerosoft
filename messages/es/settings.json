@@ -1,11 +1,16 @@
 {
   "trackUpdatesEmail": {
     "title": "Resumen de updates de Track",
-    "desc": "Los updates nuevos de los projects e iniciativas que seguís en el workspace en el que estás, por email a la mañana. Solo sale cuando hay algo nuevo.",
+    "desc": "Los updates nuevos de los projects e iniciativas que seguís en el workspace en el que estás, a la mañana. Solo sale cuando hay algo nuevo.",
     "label": "Mandarme el resumen",
     "off": "Apagado",
     "daily": "Cada mañana",
     "weekly": "Los lunes a la mañana",
+    "channels": "Dónde llega",
+    "inbox": "Inbox de Track",
+    "inboxHelp": "Un aviso con el resumen en tu Inbox que abre Track › Updates.",
+    "email": "Email",
+    "emailHelp": "El mismo resumen por email, con los updates y sus links.",
     "saveError": "No se pudo guardar. Probá de nuevo."
   },
   "title": "Ajustes",

@@ -32,6 +32,8 @@ async function me(request: APIRequestContext): Promise<string> {
 }
 
 const frequency = async (id: string) => String((await sql('SELECT frequency FROM track_updates_email_prefs WHERE user_id = ?', [id]))[0]?.frequency ?? 'off');
+/** Si le llega por email (la baja apaga solo eso; el aviso en la bandeja sigue). */
+const byEmail = async (id: string) => Number((await sql('SELECT email FROM track_updates_email_prefs WHERE user_id = ?', [id]))[0]?.email ?? 1) === 1;
 
 test.beforeEach(() => {
   test.slow();
@@ -93,7 +95,7 @@ test('la baja sin sesión: la página confirma, el clic único apaga y un token 
     if (before === undefined) delete process.env.NEXTAUTH_SECRET;
     else process.env.NEXTAUTH_SECRET = before;
   }
-  await sql("INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, updated_at) VALUES (?, 'daily', '', '2026-11-29') ON CONFLICT(user_id) DO UPDATE SET frequency = 'daily'", [id]);
+  await sql("INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, updated_at, email) VALUES (?, 'daily', '', '2026-11-29', 1) ON CONFLICT(user_id) DO UPDATE SET frequency = 'daily', email = 1", [id]);
 
   // Abrir el link no apaga nada; el botón confirma.
   for (const width of [1280, 390]) {
@@ -104,18 +106,21 @@ test('la baja sin sesión: la página confirma, el clic único apaga y un token 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await shot(page, `unsubscribe-track-updates-${width}`);
   }
-  expect(await frequency(id)).toBe('daily');
+  expect(await byEmail(id)).toBe(true);
   await page.getByTestId('email-unsubscribe').getByRole('button', { name: 'Unsubscribe' }).click();
   await expect(page.getByRole('status')).toContainText('the Track updates summary email');
-  expect(await frequency(id)).toBe('off');
+  expect(await byEmail(id)).toBe(false);
+  // Solo el email: el resumen sigue en la bandeja de Track.
+  expect(await frequency(id)).toBe('daily');
 
   // Clic único (RFC 8058): con la firma cambiada o con el token del resumen del día, nada.
-  await sql("UPDATE track_updates_email_prefs SET frequency = 'weekly' WHERE user_id = ?", [id]);
+  await sql("UPDATE track_updates_email_prefs SET frequency = 'weekly', email = 1 WHERE user_id = ?", [id]);
   const oneClick = (t: string) => request.post(`/api/track-updates-email/unsubscribe?t=${encodeURIComponent(t)}`, { form: { 'List-Unsubscribe': 'One-Click' } });
   // Firma con un carácter cambiado (siempre distinto del real).
   expect((await oneClick(`${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`)).status()).toBe(400);
   expect((await oneClick(briefToken)).status()).toBe(400);
-  expect(await frequency(id)).toBe('weekly');
+  expect(await byEmail(id)).toBe(true);
   expect((await oneClick(token)).ok()).toBe(true);
-  expect(await frequency(id)).toBe('off');
+  expect(await byEmail(id)).toBe(false);
+  expect(await frequency(id)).toBe('weekly');
 });

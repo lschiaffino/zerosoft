@@ -102,5 +102,10 @@
   "sequenceSenderLeft": "Sequence \"{sequence}\" paused: its sender is no longer in the workspace",
   "sequenceSenderLeftBody": "Enrollments from that mailbox stopped sending. Remove them and enroll the contacts again with another sender.",
   "slackDmPaused": "Your Track messages in Slack are paused",
-  "slackDmPausedBody": "Confirm your Slack account in {team} to get them again. Open Track settings, Notifications."
+  "slackDmPausedBody": "Confirm your Slack account in {team} to get them again. Open Track settings, Notifications.",
+  "trackPulseDaily": "Pulse: {count} new updates on what you follow",
+  "trackPulseDailyOne": "Pulse: 1 new update on what you follow",
+  "trackPulseWeekly": "Weekly Pulse: {count} new updates on what you follow",
+  "trackPulseWeeklyOne": "Weekly Pulse: 1 new update on what you follow",
+  "trackPulseBodyMore": "{names} and {count} more"
 }

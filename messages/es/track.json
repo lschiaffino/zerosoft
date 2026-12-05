@@ -432,7 +432,8 @@
       "sla_breach": "SLA vencido",
       "agent": "{agent} publicó un update",
       "project": "{actor} publicó un update del project",
-      "approval": "Espera tu aprobación"
+      "approval": "Espera tu aprobación",
+      "pulse": "Resumen de updates de lo que seguís"
     },
     "unsubscribeIssue": "Dejar de seguir el issue",
     "subscribeIssue": "Seguir el issue",
