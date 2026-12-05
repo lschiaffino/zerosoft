@@ -1,0 +1,111 @@
+import type { Page } from '@playwright/test';
+
+/**
+ * Para cazar un error #418 de hidratación ("HTML": el árbol del servidor no es
+ * el del cliente). En producción React no dice dónde fue; lo que sí se ve es
+ * lo que hace después: tira los nodos del servidor de ese boundary y pone los
+ * que armó el cliente. Esto registra, desde antes de que corra React, cada
+ * tanda de nodos sacados del DOM en los primeros segundos de cada documento,
+ * con lo que entró en el mismo lugar, y lo resume en el mensaje del error.
+ *
+ *   await recordHydration(page);
+ *   page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror: ${err.message}`)));
+ *
+ * Entre las tandas también aparece el esqueleto de carga que React cambia por
+ * el contenido al terminar el streaming: es normal. La que importa es la que
+ * saca contenido de verdad y pone otro parecido pero distinto.
+ */
+export async function recordHydration(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __zsHydration?: () => unknown };
+    if (w.__zsHydration) return;
+    const t0 = performance.now();
+    type Entry = { at: number; parent: string; removed: string[]; added: string[] };
+    const log: Entry[] = [];
+    const label = (el: Element) => {
+      const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [];
+      const id = el.id ? `#${el.id}` : '';
+      const tid = el.getAttribute('data-testid');
+      return `${el.tagName.toLowerCase()}${id}${cls.map((c) => `.${c}`).join('')}${tid ? `[${tid}]` : ''}`;
+    };
+    const skeleton = (root: Element, out: string[], depth = 0) => {
+      if (out.length >= 60 || depth > 14) return;
+      out.push(`${'  '.repeat(depth)}${label(root)}`);
+      for (const child of Array.from(root.children)) skeleton(child, out, depth + 1);
+    };
+    const path = (el: Node | null) => {
+      const parts: string[] = [];
+      for (let n = el; n && n.nodeType === 1 && parts.length < 6; n = n.parentNode) parts.unshift(label(n as Element));
+      return parts.join(' > ');
+    };
+    // Segmentos del streaming (<div hidden id="S:n">) y plantillas: los mueve React al revelar, no son el error.
+    const streaming = (el: Element) => el.tagName === 'TEMPLATE' || (el.tagName === 'DIV' && (el as HTMLElement).hidden && /^S:/.test(el.id));
+    const observer = new MutationObserver((records) => {
+      if (performance.now() - t0 > 15_000 || log.length >= 30) {
+        observer.disconnect();
+        return;
+      }
+      const byParent = new Map<Node, { removed: Element[]; added: Element[] }>();
+      for (const r of records) {
+        const removed = Array.from(r.removedNodes).filter((n): n is Element => n.nodeType === 1 && !streaming(n as Element));
+        const added = Array.from(r.addedNodes).filter((n): n is Element => n.nodeType === 1 && !streaming(n as Element));
+        if (!removed.length && !added.length) continue;
+        let b = byParent.get(r.target);
+        if (!b) byParent.set(r.target, (b = { removed: [], added: [] }));
+        b.removed.push(...removed);
+        b.added.push(...added);
+      }
+      for (const [parent, b] of byParent) {
+        if (!b.removed.length) continue;
+        const removed: string[] = [];
+        const added: string[] = [];
+        for (const el of b.removed) skeleton(el, removed);
+        for (const el of b.added) skeleton(el, added);
+        log.push({ at: Math.round(performance.now() - t0), parent: path(parent), removed, added });
+      }
+    });
+    observer.observe(document, { childList: true, subtree: true });
+    w.__zsHydration = () => log;
+  });
+}
+
+type Entry = { at: number; parent: string; removed: string[]; added: string[] };
+
+/** Lo que cambió entre lo sacado y lo puesto, sin lo que coincide al principio y al final. */
+function core(a: string[], b: string[]): { from: number; removed: string[]; added: string[] } {
+  let s = 0;
+  while (s < a.length && s < b.length && a[s] === b[s]) s++;
+  let e = 0;
+  while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
+  return { from: s, removed: a.slice(s, a.length - e), added: b.slice(s, b.length - e) };
+}
+
+/** El resumen de las tandas registradas en el documento actual (vacío si no hay nada). */
+export async function hydrationReport(page: Page): Promise<string> {
+  const log = (await page.evaluate(() => (window as unknown as { __zsHydration?: () => unknown }).__zsHydration?.() ?? []).catch(() => [])) as Entry[];
+  if (!log.length) return '';
+  // Las tandas más grandes primero: el boundary que React rehízo saca bastante.
+  const top = [...log].sort((x, y) => y.removed.length - x.removed.length).slice(0, 3);
+  const lines = ['', '--- hidratación: nodos que React sacó y puso (instrumento de tests/e2e/helpers/hydration.ts) ---'];
+  for (const e of top) {
+    const c = core(e.removed, e.added);
+    lines.push(`@${e.at}ms en ${e.parent}: sacó ${e.removed.length}, puso ${e.added.length}; difieren desde la línea ${c.from}:`);
+    lines.push(...c.removed.slice(0, 14).map((l) => `  - ${l}`));
+    lines.push(...c.added.slice(0, 14).map((l) => `  + ${l}`));
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Para el handler de pageerror: devuelve el mensaje y, si es un #418, le suma
+ * el resumen apenas lo tiene (en el mismo lugar del arreglo de errores).
+ */
+export function withHydrationReport(page: Page, errors: string[], message: string): string {
+  if (/#418|#423|Hydration/i.test(message)) {
+    const at = errors.length;
+    void hydrationReport(page).then((report) => {
+      if (report && errors[at] === message) errors[at] = `${message}${report}`;
+    });
+  }
+  return message;
+}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 import { ownWorkspace } from './helpers/own-workspace';
 
 /**
@@ -68,7 +69,8 @@ async function noHorizontalScroll(page: Page) {
 
 test('Social: analítica con el kit, por red, período, cuenta y vacío', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(err.message));
+  await recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror en ${new URL(page.url()).pathname}${new URL(page.url()).search}: ${err.message}`)));
   await seed();
   await page.goto('/en/app/social/analytics', { waitUntil: 'networkidle' });
   expect(await kpi(page, 'Posts')).toBe(3);
@@ -99,4 +101,29 @@ test('Social: analítica con el kit, por red, período, cuenta y vacío', async 
   await expect(page.locator('.la-kpi').first()).toBeVisible();
   await noHorizontalScroll(page);
   expect(errors).toEqual([]);
+});
+
+test('Social: en otra zona horaria la analítica se vuelve a pedir una vez, sin errores de hidratación ni contenido doble', async ({ browser, baseURL }) => {
+  await seed();
+  const tz = 'America/Argentina/Buenos_Aires';
+  const cookie = { name: 'zs_e2e_as', value: email, domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const };
+  const ctx = await browser.newContext({ baseURL, timezoneId: tz, storageState: { cookies: [cookie], origins: [] } });
+  try {
+    const page = await ctx.newPage();
+    const errors: string[] = [];
+    await recordHydration(page);
+    page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror en ${new URL(page.url()).pathname}: ${err.message}`)));
+    // Sin la cookie de la zona el servidor arma el tablero en UTC; el navegador la guarda y pide la página de nuevo.
+    await page.goto('/en/app/social/analytics', { waitUntil: 'networkidle' });
+    await expect(page.locator('.la-range')).toHaveAttribute('data-tz', tz);
+    await expect(page.locator('.la-kpi[data-kpi="Posts"] .la-num')).toHaveAttribute('data-value', '3');
+    await expect(page.locator('.la-kpis')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'By post' })).toHaveCount(1);
+    // Con la cookie ya puesta, la segunda visita llega en la zona del navegador sin otro pedido.
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('.la-range')).toHaveAttribute('data-tz', tz);
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
 });

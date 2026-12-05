@@ -1,4 +1,5 @@
 import { e2eDb } from './helpers/db';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
@@ -39,10 +40,12 @@ async function runCron(request: APIRequestContext) {
   await ok(request.get('/api/cron/minute', { headers: CRON }));
 }
 
-function watchErrors(page: Page): string[] {
+async function watchErrors(page: Page): Promise<string[]> {
   const errors: string[] = [];
-  // Con la ruta: un #418 suelto no dice en qué pantalla pasó (la prueba recorre siete).
-  page.on('pageerror', (err) => errors.push(`pageerror en ${new URL(page.url()).pathname}: ${err.message}`));
+  // Con la ruta: un #418 suelto no dice en qué pantalla pasó (la prueba recorre siete). Y con lo
+  // que React rehízo al hidratar (helpers/hydration.ts), que dice en qué parte de la pantalla.
+  await recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror en ${new URL(page.url()).pathname}: ${err.message}`)));
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
   });
@@ -52,7 +55,7 @@ function watchErrors(page: Page): string[] {
 test.describe.configure({ mode: 'serial' });
 
 test('conectar por OAuth desde la pantalla de cuentas', async ({ page }) => {
-  const errors = watchErrors(page);
+  const errors = await watchErrors(page);
   await page.goto('/en/app/social/accounts', { waitUntil: 'networkidle' });
   await page.getByTestId('connect-facebook').click();
   await expect(page).toHaveURL(/\/en\/app\/social\/accounts\?connected=facebook/);
@@ -78,7 +81,7 @@ test('componer con texto por red, publicar, links, bandeja con respuesta y métr
   const text = `Launch day ${uid()} #launch`;
   const override = `On LinkedIn: ${uid()}`;
 
-  const errors = watchErrors(page);
+  const errors = await watchErrors(page);
   await page.goto('/en/app/social/posts/new', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: /Fake Coffee Page/ }).click();
   await page.getByRole('button', { name: /Fake Person/ }).click();
