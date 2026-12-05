@@ -48,7 +48,7 @@ test('CRM C9: columnas de las propiedades de contacto, editar, ordenar y en los 
   await expect(row).toContainText('742 Evergreen Terrace');
   await expect(row).toContainText('America/New York');
   await row.locator('td', { hasText: 'Oregon' }).getByText('Oregon').click();
-  const input = row.locator('input').first();
+  const input = row.getByRole('textbox', { name: 'state' });
   await input.fill('Washington');
   await input.press('Enter');
   await expect
@@ -58,6 +58,11 @@ test('CRM C9: columnas de las propiedades de contacto, editar, ordenar y en los 
   await expect(page.locator('tbody tr').first()).toContainText(`Zed ${tag}`);
   await page.goto(`${url}&sort=state`, { waitUntil: 'networkidle' });
   await expect(page.locator('tbody tr').first()).toContainText(`Amy ${tag}`);
+  // El menú "Ordenar por" muestra el mismo orden (en el teléfono es el único camino).
+  await expect(page.locator('select.filter-sort')).toHaveValue('state');
+  await page.locator('select.filter-sort').selectOption('state_desc');
+  await expect(page).toHaveURL(/sort=state_desc/);
+  await expect(page.locator('tbody tr').first()).toContainText(`Zed ${tag}`);
   await setup.close();
 
   const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [

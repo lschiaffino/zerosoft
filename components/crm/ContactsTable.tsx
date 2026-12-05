@@ -191,6 +191,10 @@ export default function ContactsTable({
     headCells[c.id] = H(c.id, c.label, { asc: customSortValue(name), desc: customSortValue(name, true), className: c.numeric ? 'num' : undefined });
   }
   const customById = new Map(customColumns.map((c) => [c.id, c]));
+  // Unas 400 zonas: la lista se arma una vez por tabla; una fila con una zona que el runtime no lista la suma.
+  const tzOptions = useMemo(() => timeZoneOptions(''), []);
+  const tzOptionsFor = (current: string) =>
+    !current || tzOptions.some((o) => o.value === current) ? tzOptions : [tzOptions[0], { value: current, label: current.replace(/_/g, ' ') }, ...tzOptions.slice(1)];
 
   function bodyCell(id: string, row: ContactRow): ReactNode {
     switch (id) {
@@ -328,7 +332,7 @@ export default function ContactsTable({
               value={row.timeZone ?? ''}
               displayValue={(row.timeZone ?? '').replace(/_/g, ' ')}
               type="select"
-              options={timeZoneOptions(row.timeZone ?? '')}
+              options={tzOptionsFor(row.timeZone ?? '')}
               className="muted"
             />
           </td>
