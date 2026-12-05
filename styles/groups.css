@@ -330,6 +330,9 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-detail-foot { flex-direction: row; flex-wrap: wrap; align-items: center; border-bottom: 0; }
 /* "Bloquear a X" (chat 1:1): a la izquierda, del ancho del texto, como "Quitar de Lines". */
 .gr-detail-block { align-items: flex-start; }
+/* Con un nombre largo el botón se salía del panel y el texto quedaba cortado sin aviso: entra en el panel y termina en "…". */
+.gr-detail-block .btn { max-width: 100%; }
+.gr-detail-block .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-inline-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .gr-inline-form .input { flex: 1 1 160px; min-width: 0; }
 .gr-crm-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
