@@ -358,7 +358,7 @@ const Conversation = forwardRef<
             <span className="ib-chan">{thread.channel === 'gmail' ? 'Gmail' : group ? t('list.group') : 'WhatsApp'}</span>
             {thread.handle && !(thread.channel === 'whatsapp' && group) && <span className="ib-dim"> {thread.channel === 'whatsapp' ? phoneLabel(thread.handle) : thread.handle}</span>}
             {folderNames.map((n) => (
-              <span key={n} className="ib-tag">
+              <span key={n} className="ib-tag" data-testid="inbox-thread-folder">
                 {n}
               </span>
             ))}

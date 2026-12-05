@@ -227,6 +227,10 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-swatch-pick.is-on { border-color: var(--ink); }
 .ib-swatch-pick:has(input:focus-visible) { outline: 2px solid var(--ink); }
 .ib-rule { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+.ib-ai-opts { display: grid; gap: 8px; margin-top: 2px; }
+/* Carpetas del hilo en la fila de un correo (etiquetas, como Gmail): punto del color y nombre, sin cortar la fila. */
+.ib-label-name { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-label-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ib-label, var(--c-inbox)); }
 .ib-confirm { display: grid; gap: 10px; padding: 10px; border: 1px solid var(--bad-ink); border-radius: var(--radius-1); }
 .ib-confirm p { margin: 0; }
 .ib-foot-left { margin-right: auto; }

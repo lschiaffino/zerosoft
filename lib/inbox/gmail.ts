@@ -215,10 +215,12 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   const counterpart = lastOther ? splitAddress(lastOther.from) : splitAddress(sorted[sorted.length - 1].to);
   const existed = await findThread(account.id, threadId);
   const thread = await upsertThread(account, { externalId: threadId, kind: 'email', title: counterpart.name, handle: counterpart.email });
+  // El correo entrante más nuevo que se guardó ahora (no en la carga inicial): pasa por las etiquetas por IA.
+  let incomingAt = '';
   for (const m of sorted) {
     const mine = isMine(m);
     const from = splitAddress(m.from);
-    await addMessage(thread, {
+    const added = await addMessage(thread, {
       externalId: m.id,
       fromMe: mine,
       senderName: mine ? '' : from.name,
@@ -235,6 +237,7 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       // a Gmail al bajarlo o al armar el documento del correo.
       ...(m.attachments?.length || m.inline?.length ? { meta: JSON.stringify(storedRefs(m)) } : {}),
     });
+    if (added && !mine && !opts.initial) incomingAt = m.internalDate;
     // El HTML del correo recibido, para verlo con formato (lib/inbox/email-html.ts). Lo mandado desde acá ya está como texto.
     if (!mine && m.html.trim()) {
       const { storeEmailHtml } = await import('./email-html');
@@ -255,6 +258,10 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
     )
     .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
+  if (incomingAt) {
+    const { enqueueIncomingEmail } = await import('./ai-labels');
+    await enqueueIncomingEmail(thread, incomingAt).catch(() => null);
+  }
   return thread;
 }
 

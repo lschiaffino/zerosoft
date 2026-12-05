@@ -302,6 +302,8 @@ export default function InboxApp(props: {
   const waNumber = waNumbers.length > 1 && waNumbers.some((a) => a.id === waPick) ? waPick : '';
   // En "Todos", cada chat de WhatsApp dice de qué número es (los últimos dígitos).
   const waTail = useMemo(() => new Map(waNumbers.map((a) => [a.id, a.address ? phoneTail(a.address) : waNumberLabel(a)])), [waNumbers]);
+  // Las carpetas de un correo se ven en su fila, como las etiquetas de Gmail (también las que puso la IA).
+  const folderById = useMemo(() => new Map(state.folders.map((f) => [f.id, f])), [state.folders]);
   const pickWaNumber = useCallback((v: string) => {
     const id = v === 'all' ? '' : v;
     setWaPick(id);
@@ -1436,6 +1438,7 @@ export default function InboxApp(props: {
             extra={
               <>
                 {th.channel === 'gmail' && <span className="ib-chan-dot" data-ch="gmail" role="img" aria-label="Gmail" />}
+                {th.channel === 'gmail' && <EmailLabels ids={th.folderIds} folders={folderById} skip={folderId} />}
                 {th.channel === 'whatsapp' && waNumbers.length > 1 && !waNumber && (
                   <span className="ib-tag ib-number-tag" data-testid="inbox-row-number" title={t('list.fromNumber')}>
                     {[...new Set(th.lines?.length ? th.lines.map((l) => l.lineId) : [th.accountId])].map((id) => waTail.get(id) ?? '').filter(Boolean).join(' · ')}
@@ -2082,5 +2085,22 @@ export default function InboxApp(props: {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Las carpetas de un correo en su fila (hasta dos y "+n"), sin la que se está mirando. */
+function EmailLabels({ ids, folders, skip }: { ids: string[]; folders: Map<string, FolderDto>; skip: string | null }) {
+  const list = ids.filter((id) => id !== skip).map((id) => folders.get(id)).filter((f): f is FolderDto => !!f);
+  if (!list.length) return null;
+  return (
+    <>
+      {list.slice(0, 2).map((f) => (
+        <span key={f.id} className="ib-tag ib-label-tag" data-testid="inbox-row-label" style={{ ['--ib-label' as string]: f.color || undefined }}>
+          <span className="ib-label-dot" aria-hidden />
+          <span className="ib-label-name">{f.name}</span>
+        </span>
+      ))}
+      {list.length > 2 && <span className="ib-tag">+{list.length - 2}</span>}
+    </>
   );
 }

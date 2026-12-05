@@ -101,7 +101,13 @@ const parity: ProductParity = {
         'Pastas aninhadas na barra que recolhem, não lidos que sobem para a pasta mãe, segurar uma conversa (ou uma seleção) e soltar numa pasta com desfazer, e arrastar pastas para ordenar ou aninhar. "Sem pasta" no topo da árvore lista as conversas que não estão em nenhuma, para organizá-las. V e Alt+setas pelo teclado',
       ],
     }),
-    row('auto-labels', 'triage', ['AI labels and auto-archive', 'Etiquetas por IA y archivado automático', 'Etiquetas por IA e arquivamento automático'], 'missing'),
+    row('auto-labels', 'triage', ['AI labels and auto-archive', 'Etiquetas por IA y archivado automático', 'Etiquetas por IA e arquivamento automático'], 'partial', {
+      detail: [
+        'A folder with a plain-language description sorts new email by itself, with skip inbox and mark as read. Labels show in the list and the thread, and taking an email out by hand sticks. Email only; tested with the test Gmail account and test AI',
+        'Una carpeta con una descripción en lenguaje común ordena sola el correo nuevo, con saltear la bandeja y marcar leído. Las etiquetas se ven en la lista y en el hilo, y sacar un correo a mano queda así. Solo correo; probado con la cuenta de Gmail y la IA de prueba',
+        'Uma pasta com uma descrição em linguagem comum organiza sozinha o e-mail novo, com pular a caixa de entrada e marcar como lido. As etiquetas aparecem na lista e na conversa, e tirar um e-mail à mão fica assim. Só e-mail; testado com a conta de Gmail e a IA de teste',
+      ],
+    }),
     row('bulk', 'triage', ['Act on several at once', 'Varios a la vez', 'Vários de uma vez'], 'have', {
       detail: ['X or Shift+click to select, then done, snooze or folder', 'X o Shift+clic para elegir, después hecho, posponer o carpeta', 'X ou Shift+clique para selecionar, depois concluir, adiar ou pasta'],
     }),
