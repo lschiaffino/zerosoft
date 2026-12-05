@@ -14,6 +14,15 @@ import { Reactions, updateAuthor } from './PlanUpdates';
 import TrackIcon from '../TrackIcon';
 import { speakableMarkdown } from '@/lib/track-pulse-speech';
 import { usePulseSpeech } from './usePulseSpeech';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import PulseFeedDialog, { type PulseFeedChoices, type PulseFeedValue } from './PulseFeedDialog';
+
+interface Feed extends PulseFeedValue {
+  id: string;
+}
+
+/** Clave de una pestaña: una de las tres, o `feed:<id>` para un feed propio. */
+type TabKey = PulseTab | `feed:${string}`;
 
 const TABS = PULSE_TABS;
 
@@ -37,13 +46,21 @@ function previousProgress(meta: string): number | null {
  * workspace en un solo feed: "Para mí", "Populares" (con reacciones o
  * comentarios en los últimos 30 días) o "Recientes", con "Cargar más". Las
  * reacciones de los updates de projects se ponen desde el feed. "Escuchar"
- * lee en voz alta los updates cargados (el Play del Pulse de Linear).
+ * lee en voz alta los updates cargados (el Play del Pulse de Linear). Los
+ * feeds propios (los custom feeds de Linear) van como pestañas después de las
+ * tres: se crean con "+", y se editan o borran con su pestaña abierta.
  */
 export default function UpdatesFeed() {
   const t = useTranslations('trackPlanning');
   const locale = useLocale();
   const sp = useSearchParams();
   const [tab, setTab] = useState<PulseTab>(() => parsePulseTab(sp.get('tab')));
+  const [feedId, setFeedId] = useState<string | null>(() => sp.get('feed'));
+  const [feeds, setFeeds] = useState<Feed[]>([]);
+  const [choices, setChoices] = useState<PulseFeedChoices | null>(null);
+  const [dialog, setDialog] = useState<{ open: boolean; feed: Feed | null }>({ open: false, feed: null });
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [me, setMe] = useState('');
   const [items, setItems] = useState<PulseItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
@@ -57,11 +74,16 @@ export default function UpdatesFeed() {
   const load = useCallback(
     async (before: string | null) => {
       const mine = ++seq.current;
-      const q = new URLSearchParams({ tab });
+      const q = new URLSearchParams(feedId ? { feed: feedId } : { tab });
       if (before) q.set('before', before);
       const res = await fetch(`/api/track/updates?${q}`).catch(() => null);
       if (mine !== seq.current) return;
       if (!res?.ok) {
+        // Un feed que ya no existe (borrado en otra pestaña): vuelve a "Para mí".
+        if (feedId && res?.status === 404) {
+          selectRef.current('for_me');
+          return;
+        }
         setError(true);
         return;
       }
@@ -72,8 +94,22 @@ export default function UpdatesFeed() {
       setItems((cur) => (before ? [...(cur ?? []), ...data.items] : data.items));
       setNext(data.nextBefore);
     },
-    [tab],
+    [tab, feedId],
   );
+
+  // Los feeds propios de la persona en este workspace.
+  useEffect(() => {
+    let alive = true;
+    void fetch('/api/track/pulse-feeds')
+      .then((res) => (res.ok ? (res.json() as Promise<{ feeds: Feed[] }>) : null))
+      .then((data) => {
+        if (alive && data) setFeeds(data.feeds);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     stopSpeech();
@@ -108,21 +144,76 @@ export default function UpdatesFeed() {
     document.querySelector(`[data-pulse-key="${speech.speaking}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [speech.speaking]);
 
-  // La pestaña va en la URL (se comparte y sobrevive a recargar) sin navegar.
-  const select = (k: PulseTab) => {
-    setTab(k);
+  // La pestaña (o el feed) va en la URL (se comparte y sobrevive a recargar) sin navegar.
+  const select = (k: TabKey) => {
+    const feed = k.startsWith('feed:') ? k.slice(5) : null;
+    if (feed) setFeedId(feed);
+    else {
+      setFeedId(null);
+      setTab(k as PulseTab);
+    }
     const url = new URL(window.location.href);
-    if (k === 'for_me') url.searchParams.delete('tab');
-    else url.searchParams.set('tab', k);
+    url.searchParams.delete('feed');
+    url.searchParams.delete('tab');
+    if (feed) url.searchParams.set('feed', feed);
+    else if (k !== 'for_me') url.searchParams.set('tab', k);
     window.history.replaceState(window.history.state, '', url);
   };
+  const selectRef = useRef(select);
+  selectRef.current = select;
+
+  const keys: TabKey[] = [...TABS, ...feeds.map((f) => `feed:${f.id}` as const)];
+  const current: TabKey = feedId ? `feed:${feedId}` : tab;
+  const activeFeed = feedId ? (feeds.find((f) => f.id === feedId) ?? null) : null;
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
-    const k = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
+    const k = keys[(i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length];
     select(k);
     tabRefs.current[k]?.focus();
+  };
+
+  const openDialog = (feed: Feed | null) => {
+    setDialog({ open: true, feed });
+    if (!choices) {
+      void fetch('/api/track/pulse-feeds?options=1')
+        .then((res) => (res.ok ? (res.json() as Promise<{ options: PulseFeedChoices }>) : null))
+        .then((data) => setChoices(data?.options ?? { teams: [], plans: [], initiatives: [] }))
+        .catch(() => setChoices({ teams: [], plans: [], initiatives: [] }));
+    }
+  };
+
+  const saveFeed = async (value: PulseFeedValue): Promise<string | void> => {
+    const editing = dialog.feed;
+    const res = await fetch(editing ? `/api/track/pulse-feeds/${encodeURIComponent(editing.id)}` : '/api/track/pulse-feeds', {
+      method: editing ? 'PATCH' : 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(value),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const code = ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
+      return t(code === 'too_many' ? 'pulse.feeds.tooMany' : 'pulse.feeds.saveError');
+    }
+    const { feed } = (await res.json()) as { feed: Feed };
+    setFeeds((cur) => (editing ? cur.map((f) => (f.id === feed.id ? feed : f)) : [...cur, feed]));
+    setDialog({ open: false, feed: null });
+    if (editing && feedId === feed.id) {
+      // Mismo feed con otras fuentes: se vuelve a leer.
+      setItems(null);
+      void load(null);
+    } else select(`feed:${feed.id}`);
+  };
+
+  const removeFeed = async () => {
+    if (!activeFeed || deleting) return;
+    setDeleting(true);
+    const res = await fetch(`/api/track/pulse-feeds/${encodeURIComponent(activeFeed.id)}`, { method: 'DELETE' }).catch(() => null);
+    setDeleting(false);
+    setConfirmDelete(false);
+    if (!res?.ok && res?.status !== 404) return;
+    setFeeds((cur) => cur.filter((f) => f.id !== activeFeed.id));
+    select('for_me');
   };
 
   const more = async () => {
@@ -136,27 +227,42 @@ export default function UpdatesFeed() {
     <div className="tp-pulse" data-testid="tp-pulse">
       <div className="tp-pulse-bar">
         <div className="ui-tabs" role="tablist" aria-label={t('pulse.title')}>
-          {TABS.map((k, i) => (
-            <button
-              key={k}
-              ref={(el) => {
-                tabRefs.current[k] = el;
-              }}
-              type="button"
-              role="tab"
-              className="ui-tab"
-              id={`tp-pulse-tab-${k}`}
-              aria-selected={tab === k}
-              aria-controls="tp-pulse-panel"
-              tabIndex={tab === k ? 0 : -1}
-              onClick={() => select(k)}
-              onKeyDown={(e) => onTabKey(e, i)}
-              data-testid={`tp-pulse-tab-${k}`}
-            >
-              {t(`pulse.tabs.${k}`)}
-            </button>
-          ))}
+          {keys.map((k, i) => {
+            const feed = k.startsWith('feed:') ? feeds.find((f) => `feed:${f.id}` === k) : null;
+            const domId = feed ? `tp-pulse-tab-feed-${feed.id}` : `tp-pulse-tab-${k}`;
+            return (
+              <button
+                key={k}
+                ref={(el) => {
+                  tabRefs.current[k] = el;
+                }}
+                type="button"
+                role="tab"
+                className="ui-tab"
+                id={domId}
+                aria-selected={current === k}
+                aria-controls="tp-pulse-panel"
+                tabIndex={current === k ? 0 : -1}
+                onClick={() => select(k)}
+                onKeyDown={(e) => onTabKey(e, i)}
+                data-testid={feed ? 'tp-pulse-feed-tab' : `tp-pulse-tab-${k}`}
+                data-feed-id={feed?.id}
+              >
+                {feed ? feed.name : t(`pulse.tabs.${k}`)}
+              </button>
+            );
+          })}
         </div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm tp-pulse-new-feed"
+          onClick={() => openDialog(null)}
+          aria-label={t('pulse.feeds.new')}
+          title={t('pulse.feeds.new')}
+          data-testid="tp-pulse-new-feed"
+        >
+          <TrackIcon name="plus" />
+        </button>
         {speech.supported && (
           <button
             type="button"
@@ -172,7 +278,23 @@ export default function UpdatesFeed() {
           </button>
         )}
       </div>
-      <div role="tabpanel" id="tp-pulse-panel" aria-labelledby={`tp-pulse-tab-${tab}`}>
+      {activeFeed && (
+        <div className="tp-pulse-feed-bar" data-testid="tp-pulse-feed-bar">
+          <span className="ui-help tp-pulse-feed-summary">
+            {(['teams', 'plans', 'initiatives'] as const)
+              .filter((g) => activeFeed[g].length > 0)
+              .map((g) => t(`pulse.feeds.count.${g}`, { n: activeFeed[g].length }))
+              .join(' · ')}
+          </span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDialog(activeFeed)} data-testid="tp-pulse-feed-edit">
+            {t('pulse.feeds.edit')}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(true)} data-testid="tp-pulse-feed-delete">
+            {t('pulse.feeds.delete')}
+          </button>
+        </div>
+      )}
+      <div role="tabpanel" id="tp-pulse-panel" aria-labelledby={activeFeed ? `tp-pulse-tab-feed-${activeFeed.id}` : `tp-pulse-tab-${tab}`}>
         {error && items === null ? (
           <EmptyState
             quiet
@@ -185,6 +307,19 @@ export default function UpdatesFeed() {
           />
         ) : items === null ? (
           <LoadingRows rows={3} />
+        ) : items.length === 0 && feedId ? (
+          <EmptyState
+            quiet
+            title={t('pulse.feeds.empty')}
+            body={t('pulse.feeds.emptyBody')}
+            action={
+              activeFeed ? (
+                <button type="button" className="btn btn-sm" onClick={() => openDialog(activeFeed)}>
+                  {t('pulse.feeds.edit')}
+                </button>
+              ) : undefined
+            }
+          />
         ) : items.length === 0 ? (
           <EmptyState
             quiet
@@ -284,6 +419,18 @@ export default function UpdatesFeed() {
           </>
         )}
       </div>
+      <PulseFeedDialog open={dialog.open} initial={dialog.feed} choices={choices} onClose={() => setDialog({ open: false, feed: null })} onSave={saveFeed} />
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('pulse.feeds.deleteTitle', { name: activeFeed?.name ?? '' })}
+        body={t('pulse.feeds.deleteBody')}
+        confirmLabel={t('pulse.feeds.delete')}
+        cancelLabel={t('pulse.feeds.cancel')}
+        danger
+        busy={deleting}
+        onConfirm={() => void removeFeed()}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

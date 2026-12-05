@@ -93,6 +93,42 @@
       "stop": "Stop",
       "hint": "Read the loaded updates aloud with your browser voice",
       "item": "{kind} {name}, {health}, by {author}. {body}"
+    },
+    "feeds": {
+      "new": "New feed",
+      "newTitle": "New feed",
+      "editTitle": "Edit feed",
+      "name": "Name",
+      "namePlaceholder": "Mobile launch",
+      "sourcesHelp": "Updates from the teams, projects and initiatives you pick. Pick at least one.",
+      "filter": "Filter teams, projects and initiatives",
+      "loading": "Loading…",
+      "groups": {
+        "teams": "Teams",
+        "plans": "Projects",
+        "initiatives": "Initiatives"
+      },
+      "none": {
+        "teams": "No teams in this workspace.",
+        "plans": "No projects in this workspace.",
+        "initiatives": "No initiatives in this workspace."
+      },
+      "noMatch": "Nothing matches the filter.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saveError": "Could not save the feed. Try again.",
+      "tooMany": "You have reached the limit of 20 feeds in this workspace.",
+      "edit": "Edit feed",
+      "delete": "Delete feed",
+      "deleteTitle": "Delete the feed \"{name}\"?",
+      "deleteBody": "Only the feed goes away. The updates stay where they are.",
+      "count": {
+        "teams": "{n, plural, one {# team} other {# teams}}",
+        "plans": "{n, plural, one {# project} other {# projects}}",
+        "initiatives": "{n, plural, one {# initiative} other {# initiatives}}"
+      },
+      "empty": "No updates in this feed yet",
+      "emptyBody": "Updates from the teams, projects and initiatives in this feed show up here."
     }
   },
   "health": {

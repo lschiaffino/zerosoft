@@ -172,6 +172,20 @@
 .tp-pulse-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tp-pulse-bar .ui-tabs { flex: 1 1 auto; min-width: 0; }
 .tp-pulse-listen { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+/* Feeds propios: "+" al lado de las pestañas; con uno abierto, una fila con de qué es y Editar / Borrar. */
+.tp-pulse-new-feed { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; }
+.tp-pulse-bar .ui-tab { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-pulse-feed-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.tp-pulse-feed-summary { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tp-pulse-feed-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tp-pulse-feed-group { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tp-pulse-feed-options { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.tp-pulse-feed-options .ui-check { min-height: 32px; align-items: center; }
+.tp-pulse-feed-option-name { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .tp-pulse-new-feed { min-width: 40px; min-height: 40px; }
+  .tp-pulse-feed-options .ui-check { min-height: 40px; }
+}
 /* El update que se está leyendo: lo elegido en gris neutro (como una fila seleccionada), sin mover nada. */
 .track-page .tp-pulse-item.is-speaking { border-color: var(--ink); background: var(--ui-selected); }
 /* Updates de una initiative: el composer y la lista dentro de la misma tarjeta, separados por reglas. */
