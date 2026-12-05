@@ -9,6 +9,8 @@
  *   comentarios, los de más movimiento primero (el "Popular" de Linear). Los
  *   updates de initiatives no tienen comentarios ni reacciones: no entran.
  * - "Recientes" (`all`): todo el workspace.
+ * - Un feed propio (lib/track-pulse-feeds.ts): los updates de los equipos, projects e iniciativas que eligió la
+ *   persona (en vez de la pestaña).
  *
  * Los invitados no ven planificación (planningClosed): el feed queda vacío.
  * Paginado por fecha (cursor `before` = created_at del último que se vio).
@@ -18,6 +20,7 @@ import { planningClosed, scopeWhere, type WorkspaceScope } from './track-plans';
 import type { PlanHealth } from './track-planning-schema';
 import type { PlanUpdateReaction } from './track-plan-updates';
 import type { PulseTab } from './track-pulse-tabs';
+import type { PulseFeedFilter } from './track-pulse-feeds';
 
 export { PULSE_TABS, parsePulseTab, type PulseTab } from './track-pulse-tabs';
 
@@ -68,22 +71,29 @@ const FOR_ME_PLAN = `(
 export async function listPulse(
   scope: WorkspaceScope,
   me: string,
-  opts: { tab?: PulseTab; before?: string | null; limit?: number; sinceDay?: string | null; now?: Date } = {},
+  opts: { tab?: PulseTab; feed?: PulseFeedFilter | null; before?: string | null; limit?: number; sinceDay?: string | null; now?: Date } = {},
 ): Promise<{ items: PulseItem[]; nextBefore: string | null }> {
   if (await planningClosed(scope)) return { items: [], nextBefore: null };
-  if (opts.tab === 'popular') return { items: await withReactions(await listPopular(scope, opts)), nextBefore: null };
+  if (opts.tab === 'popular' && !opts.feed) return { items: await withReactions(await listPopular(scope, opts)), nextBefore: null };
   const limit = Math.min(Math.max(opts.limit ?? PULSE_PAGE, 1), 100);
   const before = parseCursor(opts.before);
-  const forMe = opts.tab === 'for_me';
+  const forMe = opts.tab === 'for_me' && !opts.feed;
   const sp = scopeWhere(scope, 'p');
   const si = scopeWhere(scope, 'i');
-  const planFilter = forMe ? FOR_ME_PLAN.replace(/:me/g, '?') : '1 = 1';
-  const planFilterArgs = forMe ? [me, me, me, me] : [];
+  let planFilter = forMe ? FOR_ME_PLAN.replace(/:me/g, '?') : '1 = 1';
+  let planFilterArgs: string[] = forMe ? [me, me, me, me] : [];
   // Una initiative es "para mí" si la lidero o tiene uno de mis projects.
-  const iniFilter = forMe
+  let iniFilter = forMe
     ? `(i.lead_id = ? OR EXISTS (SELECT 1 FROM track_initiative_plans ip JOIN track_plans p ON p.id = ip.plan_id WHERE ip.initiative_id = i.id AND ${FOR_ME_PLAN.replace(/:me/g, '?')}))`
     : '1 = 1';
-  const iniFilterArgs = forMe ? [me, me, me, me, me] : [];
+  let iniFilterArgs: string[] = forMe ? [me, me, me, me, me] : [];
+  if (opts.feed) {
+    const f = feedFilter(opts.feed);
+    planFilter = f.plan.sql;
+    planFilterArgs = f.plan.args;
+    iniFilter = f.initiative.sql;
+    iniFilterArgs = f.initiative.args;
+  }
   // Mismo orden que el ORDER BY de afuera: (created_at, id) descendente.
   const cursorParts: string[] = [];
   const cursorArgs: string[] = [];
@@ -123,6 +133,33 @@ export async function listPulse(
     .all(sp.arg, ...planFilterArgs, ...cursorArgs, si.arg, ...iniFilterArgs, ...cursorArgs, limit + 1)) as PulseItem[];
   const items = rows.slice(0, limit).map(normalize);
   return { items: await withReactions(items), nextBefore: rows.length > limit ? cursorOf(items[items.length - 1]) : null };
+}
+
+const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
+
+/**
+ * El filtro de un feed propio: un update de project entra si el project es uno de los elegidos, está vinculado a uno
+ * de los equipos o es parte de una de las iniciativas; uno de iniciativa, si la iniciativa es una de las elegidas.
+ */
+export function feedFilter(f: PulseFeedFilter): { plan: { sql: string; args: string[] }; initiative: { sql: string; args: string[] } } {
+  const parts: string[] = [];
+  const args: string[] = [];
+  if (f.plans.length) {
+    parts.push(`p.id IN (${marks(f.plans.length)})`);
+    args.push(...f.plans);
+  }
+  if (f.teams.length) {
+    parts.push(`EXISTS (SELECT 1 FROM track_plan_teams ft WHERE ft.plan_id = p.id AND ft.project_id IN (${marks(f.teams.length)}))`);
+    args.push(...f.teams);
+  }
+  if (f.initiatives.length) {
+    parts.push(`EXISTS (SELECT 1 FROM track_initiative_plans fi WHERE fi.plan_id = p.id AND fi.initiative_id IN (${marks(f.initiatives.length)}))`);
+    args.push(...f.initiatives);
+  }
+  return {
+    plan: { sql: parts.length ? `(${parts.join(' OR ')})` : '0 = 1', args },
+    initiative: f.initiatives.length ? { sql: `i.id IN (${marks(f.initiatives.length)})`, args: [...f.initiatives] } : { sql: '0 = 1', args: [] },
+  };
 }
 
 function normalize(r: PulseItem): PulseItem {

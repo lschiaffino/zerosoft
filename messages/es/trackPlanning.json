@@ -93,6 +93,42 @@
       "stop": "Detener",
       "hint": "Leer en voz alta los updates cargados con la voz del navegador",
       "item": "{kind} {name}, {health}, de {author}. {body}"
+    },
+    "feeds": {
+      "new": "Feed nuevo",
+      "newTitle": "Feed nuevo",
+      "editTitle": "Editar feed",
+      "name": "Nombre",
+      "namePlaceholder": "Lanzamiento mobile",
+      "sourcesHelp": "Los updates de los equipos, proyectos e iniciativas que elijas. Elegí al menos uno.",
+      "filter": "Filtrar equipos, proyectos e iniciativas",
+      "loading": "Cargando…",
+      "groups": {
+        "teams": "Equipos",
+        "plans": "Proyectos",
+        "initiatives": "Iniciativas"
+      },
+      "none": {
+        "teams": "No hay equipos en este workspace.",
+        "plans": "No hay proyectos en este workspace.",
+        "initiatives": "No hay iniciativas en este workspace."
+      },
+      "noMatch": "Nada coincide con el filtro.",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saveError": "No se pudo guardar el feed. Probá de nuevo.",
+      "tooMany": "Llegaste al tope de 20 feeds en este workspace.",
+      "edit": "Editar feed",
+      "delete": "Borrar feed",
+      "deleteTitle": "¿Borrar el feed \"{name}\"?",
+      "deleteBody": "Solo se va el feed. Los updates quedan donde están.",
+      "count": {
+        "teams": "{n, plural, one {# equipo} other {# equipos}}",
+        "plans": "{n, plural, one {# proyecto} other {# proyectos}}",
+        "initiatives": "{n, plural, one {# iniciativa} other {# iniciativas}}"
+      },
+      "empty": "Todavía no hay updates en este feed",
+      "emptyBody": "Los updates de los equipos, proyectos e iniciativas de este feed aparecen acá."
     }
   },
   "health": {
