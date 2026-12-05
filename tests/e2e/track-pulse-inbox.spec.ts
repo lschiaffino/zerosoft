@@ -111,7 +111,8 @@ test('Ajustes › Avisos: se elige si llega a la bandeja y por email', async ({ 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/en/app/settings/notifications', { waitUntil: 'networkidle' });
   const section = page.locator('[data-setting="notifications-track-updates"]');
-  const channels = page.getByTestId('track-updates-channels');
+  // toBeDisabled no mira el <fieldset> en sí: se mira la casilla de adentro, que hereda el disabled.
+  const channels = page.getByTestId('track-updates-channels').getByTestId('track-updates-inbox');
   // Apagado: no se elige por dónde.
   await expect(page.getByTestId('track-updates-email')).toHaveValue('off');
   await expect(channels).toBeDisabled();
