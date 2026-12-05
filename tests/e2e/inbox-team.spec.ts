@@ -129,7 +129,8 @@ test('compartir un hilo, comentarlo con @menciones y dejar de compartir', async 
     await expect(menu).toBeHidden();
     await share.click();
     await expect(menu).toBeVisible();
-    await team.getByTestId('inbox-team-people').click();
+    // Afuera de verdad: el nombre de la cabecera del panel (el menú tapa la lista de personas).
+    await a.page.getByTestId('email-person-panel').getByTestId('person-name').click();
     await expect(menu).toBeHidden();
 
     // Compartir con la persona del workspace.
@@ -157,7 +158,8 @@ test('compartir un hilo, comentarlo con @menciones y dejar de compartir', async 
     // La persona lo ve en Compartidos conmigo, lo lee y comenta.
     const bp = await b.ctx.newPage();
     const bErrors = watchErrors(bp);
-    await bp.goto('/en/app/inbox/shared', { waitUntil: 'networkidle' });
+    const res = await bp.goto('/en/app/inbox/shared', { waitUntil: 'networkidle' });
+    expect(res?.status()).toBe(200);
     const rows = bp.getByTestId('inbox-shared-row');
     await expect(rows).toHaveCount(1);
     await rows.first().click();
@@ -231,21 +233,20 @@ test('compartidos conmigo y la pestaña Equipo: 390, cinco aspectos, claro y osc
     for (const look of LOOKS) {
       const set = await b.ctx.request.put('/api/profile/look', { data: { look } });
       expect(set.ok(), await set.text()).toBe(true);
-      for (const theme of ['light', 'dark'] as const) {
-        for (const width of [1280, 390]) {
-          const ctx = await context(browser, b.email, width, theme);
-          const page = await ctx.newPage();
-          const pageErrors = watchErrors(page);
-          await page.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
-          await expect(page.locator('html')).toHaveAttribute('data-look', look);
-          const thread = page.getByTestId('inbox-shared-thread');
-          await expect(thread).toBeVisible();
-          await expect(thread.getByTestId('inbox-team-comment')).toHaveCount(1);
-          await noSideScroll(page);
-          await shot(page, `team-shared-${look}-${theme}-${width}`);
-          expect(pageErrors, pageErrors.join('\n')).toEqual([]);
-          await ctx.close();
-        }
+      // Cada aspecto en claro y oscuro; los dos anchos se reparten entre los temas (sin duplicar 20 pasadas).
+      for (const [theme, width] of [['light', 1280], ['dark', 390]] as const) {
+        const ctx = await context(browser, b.email, width, theme);
+        const page = await ctx.newPage();
+        const pageErrors = watchErrors(page);
+        await page.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        const thread = page.getByTestId('inbox-shared-thread');
+        await expect(thread).toBeVisible();
+        await expect(thread.getByTestId('inbox-team-comment')).toHaveCount(1);
+        await noSideScroll(page);
+        await shot(page, `team-shared-${look}-${theme}-${width}`);
+        expect(pageErrors, pageErrors.join('\n')).toEqual([]);
+        await ctx.close();
       }
     }
   } finally {

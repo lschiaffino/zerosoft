@@ -111,6 +111,7 @@
   "inbox-new-chat.spec.ts": 7355,
   "inbox-panels-resize.spec.ts": 2851,
   "inbox-slash-commands.spec.ts": 6784,
+  "inbox-team.spec.ts": 60000,
   "inbox-wa-names.spec.ts": 10005,
   "inbox-wa.spec.ts": 37675,
   "inbox.spec.ts": 51200,

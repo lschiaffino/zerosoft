@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { addMessage, createAccount, listMessages, upsertThread } from '@/lib/inbox/core';
 import { addComment, canSeeThread, deleteComment, shareThread, sharedThreadView, sharedWithMe, threadTeam, unshareThread } from '@/lib/inbox/team';
+import { isAppSection, sectionTakesId } from '@/lib/app-sections';
 import { asMember, asOwner, workspaceWithMember, type AccessWorkspace } from './access-helpers';
 
 const session = vi.hoisted(() => ({ user: null as unknown }));
@@ -197,5 +198,12 @@ describe('ruta /api/inbox/team', () => {
     expect(data.team.role).toBe('shared');
     expect(data.messages.length).toBeGreaterThan(0);
     expect((await r.POST(post({ op: 'comment', thread: threadId, body: 'Looks good' }))).status).toBe(201);
+  });
+});
+
+describe('ruta de Compartidos conmigo', () => {
+  it('/app/inbox/shared y /app/inbox/shared/<hilo> son secciones válidas (el layout no responde 404)', () => {
+    expect(isAppSection('inbox', 'shared')).toBe(true);
+    expect(sectionTakesId('inbox', 'shared', 'ibt_x')).toBe(true);
   });
 });
