@@ -69,6 +69,11 @@ async function rightClick(page: Page, row: Locator, at: 'center' | 'corner' = 'c
   return { x, y };
 }
 
+/** Deja pasar dos cuadros (el menú escucha el scroll desde el cuadro siguiente al que se abrió). */
+async function nextFrames(page: Page) {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
 async function insideViewport(page: Page, el: Locator) {
   const b = (await el.boundingBox())!;
   const vp = page.viewportSize()!;
@@ -128,6 +133,7 @@ test('Inbox: clic derecho en un chat abre el menú de WhatsApp en el puntero, co
   await page.mouse.click(5, 790);
   await expect(menu(page)).toHaveCount(0);
   await rightClick(page, row);
+  await nextFrames(page);
   await page.locator('[data-chat-list], .ib-list').first().dispatchEvent('scroll');
   await expect(menu(page)).toHaveCount(0);
 
@@ -429,6 +435,20 @@ test('Lines: clic derecho en un chat abre su menú en el puntero, con exportar, 
   await rightClick(page, row, 'corner');
   await insideViewport(page, menu(page));
   await page.screenshot({ path: info.outputPath('lines-menu-390.png') });
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+
+  // El scroll que llevó la fila a la vista justo antes del clic derecho llega en el cuadro siguiente: no cierra el
+  // menú que se acaba de abrir (en una lista larga a 390 el menú se cerraba solo). Un scroll después sí lo cierra.
+  await row.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: r.left + 20, clientY: r.top + r.height / 2 }));
+    requestAnimationFrame(() => el.closest('.gr-rows')?.dispatchEvent(new Event('scroll')));
+  });
+  await nextFrames(page);
+  await expect(menu(page)).toBeVisible();
+  await page.locator('.gr-rows').first().dispatchEvent('scroll');
+  await expect(menu(page)).toHaveCount(0);
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
