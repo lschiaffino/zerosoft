@@ -13,6 +13,9 @@
  *   (Slack, Zendesk, Intercom, Sentry) solo pasan entre teams con la misma
  *   audiencia. Los comentarios, los archivos subidos, los pull requests (se
  *   vinculan por el identificador) y el issue de GitHub sincronizado quedan;
+ * - el hilo de un pedido de Slack (lib/track-slack-asks.ts) tampoco pasa: los
+ *   comentarios del original no son para quien pidió. El hilo recibe un aviso
+ *   y deja de sincronizar; deshacer la marca lo vuelve a prender;
  * - deja en el original una entrada con el resumen del duplicado.
  *
  * Lo que se copia (título y extracto, pedidos, adjuntos) solo se copia si todo el que ve
@@ -317,6 +320,12 @@ export async function markIssueDuplicate(
     await record('relation_id = ?, relation_prev_type = NULL', row?.id ?? null);
   }
 
+  // Los hilos de pedidos de Slack dejan de sincronizar antes del cambio de estado (que ya no les llega): reciben un
+  // aviso propio al final.
+  const asks = await import('./track-slack-asks');
+  const askKeys = await asks.askThreadKeys(issue.id);
+  const stoppedAsks = await asks.stopAskThreads(issue.id);
+
   // Estado Duplicado. updateIssue deja la actividad y los avisos de siempre.
   if (fresh.status_id !== statusId) await updateIssue(issue.id, { statusId }, actorId, opts.via ? { via: opts.via } : {});
 
@@ -362,9 +371,11 @@ export async function markIssueDuplicate(
   const targets = await refTargets(fresh, original, viewer);
   if (targets.copy || targets.synced) {
     const rows = (await db
-      .prepare(`SELECT id, provider FROM track_external_refs WHERE issue_id = ? AND provider NOT IN (${KEEP_REF_PROVIDERS.map(() => '?').join(', ')})`)
-      .all(issue.id, ...KEEP_REF_PROVIDERS)) as Array<{ id: string; provider: string }>;
+      .prepare(`SELECT id, provider, external_id FROM track_external_refs WHERE issue_id = ? AND provider NOT IN (${KEEP_REF_PROVIDERS.map(() => '?').join(', ')})`)
+      .all(issue.id, ...KEEP_REF_PROVIDERS)) as Array<{ id: string; provider: string; external_id: string }>;
     refsMoved = rows.flatMap((r) => {
+      // El hilo de un pedido de este issue queda acá (ya no sincroniza).
+      if (r.provider === 'slack_thread' && askKeys.has(r.external_id)) return [];
       const to = SYNCED_REF_PROVIDERS.has(r.provider) ? targets.synced : targets.copy;
       return to ? [{ id: r.id, to }] : [];
     });
@@ -404,6 +415,7 @@ export async function markIssueDuplicate(
     ...(opts.via ? { via: opts.via.source, viaAuthor: opts.via.author ?? null } : {}),
   });
   await record('summary_activity_id = ?', summary.id);
+  await asks.askDuplicateNotice(issue, stoppedAsks);
 
   return {
     ok: true,
@@ -430,6 +442,8 @@ export async function unmarkIssueDuplicate(issueId: string, actorId: string): Pr
     .prepare('DELETE FROM track_issue_duplicates WHERE issue_id = ? AND (summary_activity_id IS NOT NULL OR created_at < ?) RETURNING *')
     .get(issueId, staleBefore)) as MarkRow | undefined;
   if (!mark) return false;
+  // Los hilos de pedidos de Slack vuelven a sincronizar (antes de devolverle el estado: el hilo se entera).
+  await (await import('./track-slack-asks')).resumeAskThreads(issueId);
   const issue = await getIssue(issueId);
   if (!issue) return true;
 

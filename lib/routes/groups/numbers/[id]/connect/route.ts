@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { connectNumber, disconnectNumber, getNumberRow, refreshNumber, syncGroups } from '@/lib/groups';
-import { groupsError, groupsSession, handleGroupsError, numberGuard, sessionViewer } from '@/lib/groups-http';
-import { canManageNumber } from '@/lib/groups-number-perms';
+import { auditLinesAdmin, groupsError, groupsSession, handleGroupsError, numberGuard, sessionViewer } from '@/lib/groups-http';
+import { canManageNumber, fullNumberControl } from '@/lib/groups-number-perms';
 import { canSeeNumber } from '@/lib/groups-access';
 import { getImportStatus, kickImport, reimport } from '@/lib/groups-import';
 
@@ -18,7 +18,8 @@ export async function GET(_req: Request, ctx: Ctx) {
   // El QR vincula el número: solo lo ve quien administra la línea. Los demás ven el último estado guardado, sin consultar al proveedor.
   const row = await getNumberRow(s.ws, id);
   if (!row || !(await canSeeNumber(await sessionViewer(s), id))) return groupsError(404, 'not_found');
-  if (!canManageNumber(s.manager, row)) {
+  // El QR solo con control completo: un admin de Lines en una línea ajena ve el estado guardado.
+  if (!canManageNumber(s.manager, row) || !fullNumberControl(s.manager, row)) {
     const imp = await getImportStatus(s.ws, id);
     return NextResponse.json({ status: row.status, phone: row.phone || undefined, ...(imp ? { import: imp } : {}) });
   }
@@ -42,6 +43,13 @@ export async function POST(req: Request, ctx: Ctx) {
   const guard = await numberGuard(s, id);
   if (guard instanceof NextResponse) return guard;
   const body = (await req.json().catch(() => ({}))) as { action?: string };
+  // Un admin de Lines en una línea ajena: solo traer grupos (queda en el registro). Desconectarla le cierra la
+  // sesión al dueño, que es el único que la vuelve a vincular; eso, vincular de nuevo o importar historial lo hace
+  // el dueño o un admin del workspace.
+  if (!fullNumberControl(s.manager, guard)) {
+    if (body.action !== 'sync') return groupsError(403, 'forbidden');
+    await auditLinesAdmin(s, 'number.sync', { id });
+  }
   try {
     if (body.action === 'disconnect') {
       await disconnectNumber(s.ws, id);

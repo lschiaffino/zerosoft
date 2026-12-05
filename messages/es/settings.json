@@ -757,7 +757,8 @@
         "setUpdate": "{actor} cambió el conjunto de permisos {set}",
         "setDelete": "{actor} borró el conjunto de permisos {set}",
         "setAssign": "{actor} cambió a quién se aplica el conjunto {set}",
-        "requestDenied": "{actor} rechazó el pedido de {target}: {apps}"
+        "requestDenied": "{actor} rechazó el pedido de {target}: {apps}",
+        "linesAdmin": "{actor} cambió ajustes de Lines ({what})"
       },
       "someone": "alguien",
       "undo": "Deshacer",
@@ -802,6 +803,11 @@
           "label": "Puede conectar números en Lines",
           "help": "Agrega números de WhatsApp con QR o credenciales, y reconecta, renombra, desconecta y borra los números que agrega. Sus números son privados: los chats los ven solo esta persona y los admins hasta que los comparta. No le deja ver números ni chats de otras personas.",
           "confirm": "Va a poder vincular números de WhatsApp a este workspace y borrar los que agregue, con sus chats. Los números que agregaron otras personas quedan fuera de su alcance."
+        },
+        "lines_admin": {
+          "label": "Administra Lines",
+          "help": "Agrega líneas y administra las suyas; en las de otras personas que ve, solo las renombra y trae sus grupos. Cambia campos de chats y tickets, reglas de tickets y SLA. No cambia quién ve qué, equipos, integraciones, webhooks ni contactos internos, y no ve más chats que antes.",
+          "confirm": "Va a poder cambiar los ajustes de Lines, agregar líneas y renombrar las que ve. Lo que hace queda en el registro."
         }
       },
       "promoteTitle": "¿Hacer admin a {name}?",

@@ -471,7 +471,18 @@ function EditPropertyModal({ def, onClose, onSaved }: { def: PropertyDef | null;
   );
 }
 
-export function TicketRulesPanel({ initial, canEdit, aiAvailable = true }: { initial: GroupsSettings; canEdit: boolean; aiAvailable?: boolean }) {
+export function TicketRulesPanel({
+  initial,
+  canEdit,
+  aiAvailable = true,
+  workspaceAdmin = true,
+}: {
+  initial: GroupsSettings;
+  canEdit: boolean;
+  aiAvailable?: boolean;
+  /** Un admin de Lines (`lines.admin`) no cambia los emails extra del SLA: salen del workspace. */
+  workspaceAdmin?: boolean;
+}) {
   const t = useTranslations('groups');
   const locale = useLocale();
   const errText = useErrorText();
@@ -591,7 +602,7 @@ export function TicketRulesPanel({ initial, canEdit, aiAvailable = true }: { ini
             </label>
             <label className="ui-field">
               <span className="label">{t('rules.slaEmailExtra')}</span>
-              <input className="input" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="soporte@acme.com" disabled={!canEdit} />
+              <input className="input" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="soporte@acme.com" disabled={!canEdit || !workspaceAdmin} />
               <span className="ui-help">{t('rules.slaEmailHelp')}</span>
             </label>
           </>

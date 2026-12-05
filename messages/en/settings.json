@@ -757,7 +757,8 @@
         "setUpdate": "{actor} changed the permission set {set}",
         "setDelete": "{actor} deleted the permission set {set}",
         "setAssign": "{actor} changed who gets the set {set}",
-        "requestDenied": "{actor} declined {target}'s request: {apps}"
+        "requestDenied": "{actor} declined {target}'s request: {apps}",
+        "linesAdmin": "{actor} changed Lines settings ({what})"
       },
       "someone": "someone",
       "undo": "Undo",
@@ -802,6 +803,11 @@
           "label": "Can connect numbers in Lines",
           "help": "Adds WhatsApp numbers with a QR code or credentials, and reconnects, renames, disconnects and deletes the numbers they add. Their numbers are private: only they and admins see the chats until they share them. It does not let them see other people's numbers or chats.",
           "confirm": "They will be able to link WhatsApp numbers to this workspace and delete the ones they add, along with those chats. Numbers added by others stay out of their reach."
+        },
+        "lines_admin": {
+          "label": "Administers Lines",
+          "help": "Adds lines and administers their own; on other people's lines they can see, only renames them and syncs their groups. Changes chat and ticket fields, ticket rules and SLA. Doesn't change who sees what, teams, integrations, webhooks or internal contacts, and sees no more chats than before.",
+          "confirm": "They will be able to change Lines settings, add lines and rename the lines they can see. What they do goes in the audit log."
         }
       },
       "promoteTitle": "Make {name} an admin?",

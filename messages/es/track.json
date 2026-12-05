@@ -2351,13 +2351,23 @@
     "add": "Recibir pedidos",
     "remove": "Quitar",
     "removeLabel": "Dejar de recibir pedidos de #{channel}",
+    "removeHelp": "Si quitás un canal, los hilos de los pedidos que vinieron de él dejan de sincronizarse.",
     "shortcutOnly": "Atajo del mensaje",
     "withEmoji": "Atajo del mensaje o :{emoji}:",
     "withTemplate": "Plantilla: {name}",
     "noChannels": "No hay canales para elegir. Sumá la app de Track a un canal en Slack.",
+    "reactionsMissing": "Esta conexión con Slack no puede leer reacciones, así que el emoji todavía no crea pedidos. Un admin del workspace reconecta Slack en Ajustes de Track, Integraciones. El atajo de mensaje ya funciona.",
+    "paused": {
+      "conflict": "En pausa: otro workspace conectado a este Slack también configuró este canal. Los hilos de sus pedidos no se sincronizan hasta que uno de los dos lo quite.",
+      "configurer": "En pausa: necesita un admin del workspace que vinculó su cuenta de Slack y está en el canal. Ese admin lo puede volver a agregar acá. Mientras tanto, los hilos de sus pedidos no se sincronizan.",
+      "channel": "En pausa: la app de Track no llega a este canal. Sumá la app al canal en Slack."
+    },
     "errors": {
-      "asks_paused": "Por ahora no se pueden configurar canales de pedidos. Los que ya están se pueden quitar.",
       "channel_taken": "Ese canal ya le manda pedidos a otro equipo.",
+      "channel_in_use": "Otro workspace conectado a este Slack ya recibe pedidos de ese canal. Un canal le manda pedidos a un solo workspace.",
+      "private_needs_member": "Para recibir pedidos de un canal privado, vinculá tu cuenta de Slack en Ajustes de Track, Avisos, y sumate al canal primero.",
+      "shared_needs_admin": "Más de un workspace conecta este Slack, así que solo un admin del workspace puede configurar sus canales.",
+      "shared_needs_member": "Más de un workspace conecta este Slack, así que sus canales necesitan un admin del workspace que vinculó su cuenta de Slack en Ajustes de Track, Avisos, y está en el canal.",
       "limit_reached": "Un equipo puede recibir pedidos de hasta {count} canales.",
       "invalid_emoji": "Escribí el nombre del emoji con letras, números, - _ o +.",
       "invalid_channel": "Elegí uno de los canales de la lista.",
@@ -2381,7 +2391,8 @@
       "received": "Recibimos el pedido de {user}: {id} {title}. Los cambios de estado se publican en este hilo.",
       "receivedPlain": "Recibimos el pedido de {user}. Los cambios de estado se publican en este hilo.",
       "statusUpdate": "{id} ahora está en {status}",
-      "accepted": "{id} fue aceptado ({status})"
+      "accepted": "{id} fue aceptado ({status})",
+      "duplicate": "{id} se marcó como duplicado. Este hilo no va a recibir más novedades."
     },
     "issue": {
       "requestedBy": "Pedido en Slack por {name}",
