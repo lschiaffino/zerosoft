@@ -251,6 +251,8 @@ export const collectionInputSchema = z.object({
   published: z.boolean().default(true),
   featured: z.boolean().default(false),
 });
+/** PATCH de una colección: lo que no viene queda como está (zod 4 aplicaría los .default). */
+export const collectionPatchSchema = patchOf(collectionInputSchema);
 export type CollectionInput = z.infer<typeof collectionInputSchema>;
 
 export const discountInputSchema = z.object({

@@ -11,10 +11,13 @@
  * aplican al issue.
  *
  * - El token decide el workspace y el team; el From nunca.
- * - Al remitente no se le contesta nunca (ni confirmación ni avisos).
+ * - Al remitente no se le contesta solo (ni confirmación ni avisos): alguien
+ *   del team puede contestarle desde el issue (lib/track-email-reply.ts), y lo
+ *   que el remitente responde entra como comentario.
  * - Cada email se reclama por su id de Resend: un reintento del webhook no
  *   duplica. Una respuesta que cita un email que ya creó un issue (In-Reply-To
- *   o References) no crea otro.
+ *   o References) no crea otro: si es del mismo remitente, entra como
+ *   comentario de ese issue.
  * - Se descartan respuestas automáticas, rebotes, DMARC fallido y lo que sale
  *   de nuestro propio dominio (rejectReason de lib/chat-email.ts).
  * - Topes por día: por dirección, por workspace y por remitente.
@@ -245,7 +248,7 @@ export function senderLine(from: { email: string | null; name: string | null }):
 
 type IntakeStrings = typeof en.emailIntake.issue;
 
-function stringsFor(locale: string | null | undefined): IntakeStrings {
+export function stringsFor(locale: string | null | undefined): IntakeStrings {
   return (locale === 'es' ? es : locale === 'pt' ? pt : en).emailIntake.issue;
 }
 
@@ -258,6 +261,49 @@ export function composeIntakeDescription(args: { sender: string; body: string; n
 }
 
 // ---------- Procesar un email ----------
+
+/**
+ * Topes del día, del más chico al más grande: un remitente que ya pasó el suyo no gasta el de la dirección ni el
+ * del workspace (no deja sin intake a los demás). El remitente va como hash: la tabla de topes no guarda emails. Los
+ * usan los emails que crean issues y las respuestas de los remitentes (lib/track-email-reply.ts).
+ */
+export async function withinIntakeCaps(addressId: string, workspaceId: string, fromEmail: string): Promise<boolean> {
+  const day = 86_400;
+  return (
+    (await rateLimit(`track-email-from:${addressId}:${createHash('sha256').update(fromEmail.trim().toLowerCase()).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day)).ok &&
+    (await rateLimit(`track-email:${addressId}`, TRACK_EMAIL_DAILY, day)).ok &&
+    (await rateLimit(`track-email-ws:${workspaceId}`, TRACK_EMAIL_WORKSPACE_DAILY, day)).ok
+  );
+}
+
+/**
+ * ¿La dirección de entrada sigue valiendo? Prendida, con su team activo y en el mismo workspace. La usan los emails
+ * nuevos y las respuestas de los remitentes.
+ */
+export async function liveIntakeAddress(addressId: string, workspaceId: string): Promise<{ address: IntakeAddressRow; reason: null } | { address: null; reason: 'disabled' | 'no_team' }> {
+  const address = (await getDb().prepare('SELECT * FROM track_email_intake_addresses WHERE id = ?').get(addressId)) as IntakeAddressRow | undefined;
+  if (!address || address.workspace_id !== workspaceId) return { address: null, reason: 'no_team' };
+  if (Number(address.enabled) !== 1) return { address: null, reason: 'disabled' };
+  const project = await getProject(address.project_id);
+  if (!project || projectWorkspaceId(project) !== workspaceId || project.status === 'archived') return { address: null, reason: 'no_team' };
+  return { address, reason: null };
+}
+
+/** Guarda los adjuntos de un email en el issue; devuelve los nombres de los que no se pudieron guardar. */
+export async function saveIntakeFiles(issueId: string, files: InboundAttachment[], who: { ownerId: string; creatorId: string }): Promise<string[]> {
+  const failed: string[] = [];
+  for (const f of files) {
+    if (f.data.length === 0) continue;
+    try {
+      const stored = await storeTrackFile(issueId, f, { workspaceId: who.ownerId, userId: who.creatorId });
+      await createIssueAttachment(issueId, who.creatorId, { filename: stored.filename, contentType: stored.contentType, size: stored.size, url: stored.ref });
+    } catch (err) {
+      failed.push(f.filename);
+      console.error('[track-email] attachment not stored', (err as Error)?.name ?? 'Error');
+    }
+  }
+  return failed;
+}
 
 export interface TrackInboundEmail {
   emailId: string;
@@ -275,7 +321,10 @@ export interface TrackInboundEmail {
   skippedCount?: number;
 }
 
-export type TrackInboundResult = { status: 'created'; issueId: string; identifier: string } | { status: 'skipped'; reason: string };
+export type TrackInboundResult =
+  | { status: 'created'; issueId: string; identifier: string }
+  | { status: 'commented'; issueId: string }
+  | { status: 'skipped'; reason: string };
 
 /** La persona del workspace con ese email, si el email pasó DMARC y ve el team. */
 async function memberCreator(ws: string, ownerId: string, project: TrackProjectRow, email: string, auth: InboundAuth | null): Promise<string | null> {
@@ -292,7 +341,7 @@ async function memberCreator(ws: string, ownerId: string, project: TrackProjectR
 }
 
 /** Sin persona verificada: el dueño del workspace (o quien creó la dirección, si el dueño no ve un team privado). */
-async function fallbackCreator(ws: string, ownerId: string, project: TrackProjectRow, createdBy: string | null): Promise<string | null> {
+export async function fallbackCreator(ws: string, ownerId: string, project: TrackProjectRow, createdBy: string | null): Promise<string | null> {
   if (await projectVisibleTo(project.id, ownerId)) return ownerId;
   if (createdBy && !(await isGuest(ws, createdBy)) && (await projectVisibleTo(project.id, createdBy))) return createdBy;
   return null;
@@ -306,7 +355,12 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
   const db = getDb();
   const emailKey = email.emailId.slice(0, 128);
   const address = (await db.prepare('SELECT * FROM track_email_intake_addresses WHERE token = ?').get(token)) as IntakeAddressRow | undefined;
-  if (!address) return { status: 'skipped', reason: 'unknown_address' };
+  if (!address) {
+    // La dirección de respuesta de un issue (track+<token propio>): lo que contesta el remitente entra como comentario.
+    const reply = await import('./track-email-reply');
+    const requester = await reply.requesterByToken(token);
+    return requester ? reply.processRequesterReply(requester, email) : { status: 'skipped', reason: 'unknown_address' };
+  }
   if (Number(address.enabled) !== 1) return { status: 'skipped', reason: 'disabled' };
   const project = await getProject(address.project_id);
   const ws = project ? projectWorkspaceId(project) : null;
@@ -326,10 +380,15 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
   // Una respuesta a un email que ya creó un issue en esta dirección no crea otro.
   const refs = referencedMessageIds(email.headers);
   if (refs.length) {
-    const hit = await db
-      .prepare(`SELECT 1 AS hit FROM track_email_intake_received WHERE address_id = ? AND status = 'created' AND message_id IN (${refs.map(() => '?').join(', ')}) LIMIT 1`)
-      .get(address.id, ...refs);
-    if (hit) return { status: 'skipped', reason: 'reply' };
+    const hit = (await db
+      .prepare(`SELECT issue_id FROM track_email_intake_received WHERE address_id = ? AND status = 'created' AND message_id IN (${refs.map(() => '?').join(', ')}) LIMIT 1`)
+      .get(address.id, ...refs)) as { issue_id: string | null } | undefined;
+    if (hit) {
+      // Del mismo remitente, al issue que creó su email (como comentario); si no, nada.
+      const reply = await import('./track-email-reply');
+      const requester = hit.issue_id ? await reply.getRequester(hit.issue_id) : undefined;
+      return requester && requester.address_id === address.id ? reply.processRequesterReply(requester, email) : { status: 'skipped', reason: 'reply' };
+    }
   }
   const messageId = normalizeMessageId(email.messageId ?? email.headers['message-id']);
   // El reclamo es único por id de Resend y por Message-ID en la dirección (índice único): un reintento del webhook o
@@ -342,12 +401,7 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
 
   // Topes del día, del más chico al más grande: un remitente que ya pasó el suyo no gasta el de la dirección ni el
   // del workspace (no deja sin intake a los demás). El remitente va como hash: la tabla de topes no guarda emails.
-  const day = 86_400;
-  const capped =
-    !(await rateLimit(`track-email-from:${address.id}:${createHash('sha256').update(from.email).digest('hex').slice(0, 24)}`, TRACK_EMAIL_SENDER_DAILY, day)).ok ||
-    !(await rateLimit(`track-email:${address.id}`, TRACK_EMAIL_DAILY, day)).ok ||
-    !(await rateLimit(`track-email-ws:${ws}`, TRACK_EMAIL_WORKSPACE_DAILY, day)).ok;
-  if (capped) {
+  if (!(await withinIntakeCaps(address.id, ws, from.email))) {
     // Sin issue no queda registrado: si lo mandan de nuevo otro día, entra.
     await db.prepare('DELETE FROM track_email_intake_received WHERE email_id = ?').run(emailKey);
     return { status: 'skipped', reason: 'rate_limited' };
@@ -380,17 +434,22 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
 
   // Desde acá el issue existe: nada de lo que sigue puede hacer que el reintento lo duplique.
   await setClaim(emailKey, 'created', issue.id);
-  const failed: string[] = [];
-  for (const f of files) {
-    if (f.data.length === 0) continue;
-    try {
-      const stored = await storeTrackFile(issue.id, f, { workspaceId: ownerId, userId: creatorId });
-      await createIssueAttachment(issue.id, creatorId, { filename: stored.filename, contentType: stored.contentType, size: stored.size, url: stored.ref });
-    } catch (err) {
-      failed.push(f.filename);
-      console.error('[track-email] attachment not stored', (err as Error)?.name ?? 'Error');
-    }
+  // Quién lo pidió, para poder contestarle desde el issue.
+  try {
+    await (await import('./track-email-reply')).rememberRequester({
+      issueId: issue.id,
+      workspaceId: ws,
+      addressId: address.id,
+      email: from.email,
+      name: from.name,
+      subject: email.subject,
+      messageId,
+      verified: email.authentication?.dmarc === 'pass',
+    });
+  } catch (err) {
+    console.error('[track-email] requester not saved', (err as Error)?.name ?? 'Error');
   }
+  const failed = await saveIntakeFiles(issue.id, files, { ownerId, creatorId });
   if (failed.length) {
     try {
       const locale = ((await db.prepare('SELECT locale FROM users WHERE id = ?').get(ownerId)) as { locale?: string | null } | undefined)?.locale;

@@ -2276,7 +2276,7 @@
   },
   "emailIntake": {
     "title": "Entrada por e-mail",
-    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada e-mail vira um issue deste team: o assunto é o título, a mensagem é a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. Quem escreve não recebe resposta nem avisos.",
+    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada email vira um issue deste team: o assunto é o título, a mensagem a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. O remetente não recebe resposta automática; as pessoas do team podem responder pelo issue.",
     "unavailable": "A entrada por e-mail não está configurada neste servidor: falta um domínio de entrada de e-mail.",
     "emptyTitle": "Ainda não há endereços",
     "emptyBody": "Crie um endereço e encaminhe os pedidos para ele, ou compartilhe com seus clientes.",
@@ -2303,13 +2303,39 @@
     "error": "Não foi possível salvar a mudança.",
     "loadError": "Não foi possível carregar os endereços.",
     "limit": "Este team já tem {count} endereços, o máximo.",
-    "replies": "Respostas a um e-mail que já criou um issue não criam outro.",
+    "replies": "Respostas a um email que já criou um issue não criam outro: as do mesmo remetente entram nesse issue como comentários.",
     "limits": "Cada endereço recebe até {count} e-mails por dia, com anexos de até 10 MB cada.",
     "issue": {
       "from": "**De:** {sender}",
       "noSubject": "E-mail sem assunto",
       "attachmentsNotSaved": "Anexos que não foram salvos: {names}"
+    },
+    "reply": {
+      "noSubject": "Seu pedido",
+      "footer": "Responda a este email e sua resposta entra no pedido.",
+      "emailed": "**Enviado por email para {email}:**",
+      "via": "via"
     }
+  },
+  "emailReply": {
+    "title": "Quem pediu",
+    "who": "Enviado por email por {sender}",
+    "replies": "{count, plural, =0 {Nenhuma resposta enviada ainda} one {# resposta enviada} other {# respostas enviadas}}",
+    "reply": "Responder por email",
+    "label": "Resposta para {email}",
+    "help": "Só este texto é enviado. A resposta volta aqui como comentário.",
+    "send": "Enviar email",
+    "cancel": "Cancelar",
+    "sent": "Email enviado.",
+    "errors": {
+      "send_failed": "O email não foi enviado. Tente de novo.",
+      "unavailable": "O email não está configurado neste servidor.",
+      "rate_limited": "Emails demais por agora. Tente mais tarde.",
+      "forbidden": "Só as pessoas do workspace podem responder por email.",
+      "generic": "O email não foi enviado. Tente de novo.",
+      "in_progress": "Esta resposta ainda está sendo enviada."
+    },
+    "unverified": "Remetente não verificado: o email que criou este issue não passou na verificação do remetente, então pode não ser deste endereço."
   },
   "slackAsks": {
     "title": "Pedidos do Slack",
@@ -2330,6 +2356,7 @@
     "withTemplate": "Modelo: {name}",
     "noChannels": "Não há canais para escolher. Adicione o app do Track a um canal no Slack.",
     "errors": {
+      "asks_paused": "Por enquanto não é possível configurar canais de pedidos. Os que já existem podem ser removidos.",
       "channel_taken": "Esse canal já envia pedidos para outra equipe.",
       "limit_reached": "Uma equipe pode receber pedidos de até {count} canais.",
       "invalid_emoji": "Escreva o nome do emoji com letras, números, - _ ou +.",

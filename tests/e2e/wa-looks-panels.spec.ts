@@ -122,3 +122,51 @@ test('Lines: el panel de emojis y los segmentos de Ajustes siguen los aspectos L
     await page.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
   }
 });
+
+/** Contraste WCAG entre dos colores `rgb(...)` de getComputedStyle. */
+function contrast(a: string, b: string): number {
+  const lum = (c: string) => {
+    const [r, g, bl] = (c.match(/[\d.]+/g) ?? ['0', '0', '0']).slice(0, 3).map((v) => {
+      const s = Number(v) / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('Lines: las iniciales del avatar grande del panel de detalles se leen sobre su color, en cada aspecto y en oscuro', async ({ page }) => {
+  // Antes heredaban el gris del número de teléfono (.wa-details-head span): gris sobre malva, casi ilegible.
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  const id = await chatId(page);
+  const baseURL = test.info().project.use.baseURL as string;
+  await page.context().addCookies([{ name: 'zs_theme', value: 'dark', url: baseURL }]);
+  await page.setViewportSize({ width: 1500, height: 900 });
+  try {
+    for (const look of ['current', 'classic', 'liquid'] as const) {
+      expect((await page.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+      await page.goto(`/en/app/lines/inbox/${id}`, { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-look', look);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      const toggle = page.getByRole('button', { name: 'Details', exact: true });
+      await expect(toggle).toBeVisible({ timeout: 45_000 });
+      // Desde 1440px el panel va al costado y abierto; si quedó escondido, el botón lo muestra.
+      await expect(async () => {
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      const avatar = page.getByRole('complementary', { name: 'Details' }).locator('.wa-avatar').first();
+      await expect(avatar).toBeVisible();
+      await expect(avatar).not.toHaveText('');
+      const { color, background } = await avatar.evaluate((el) => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }));
+      // Texto grande (30px): 3:1 como mínimo. Blanco, como las iniciales de la lista.
+      expect(color, look).toBe('rgb(255, 255, 255)');
+      expect(contrast(color, background), `${look}: ${color} sobre ${background}`).toBeGreaterThanOrEqual(3);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await page.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+  }
+});

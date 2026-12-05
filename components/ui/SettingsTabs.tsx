@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { activeRouteTab } from '@/lib/settings-nav';
+import { revealTab } from '@/lib/tab-row';
 
 export interface SettingsTab {
   /** Valor del parámetro (modo query) o identificador. */
@@ -81,8 +82,10 @@ export default function SettingsTabs({
     activeKey = activeRouteTab(items, pathname);
   }
 
-  // Con tabs en una fila con scroll (mobile), la activa queda a la vista y los
-  // bordes se desvanecen del lado donde hay más pestañas.
+  // Con tabs en una fila con scroll (mobile), la activa queda a la vista: la fila se mueve solo si está
+  // cortada, así en reposo arranca con la primera pestaña entera. data-more-left/right marcan de qué lado
+  // hay más pestañas. Se vuelve a mirar cuando llega la letra de la app o cambia el ancho de la fila o de
+  // una pestaña, mientras la persona no haya corrido la fila.
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = navRef.current;
@@ -92,34 +95,38 @@ export default function SettingsTabs({
       nav.toggleAttribute('data-more-left', scrollable && nav.scrollLeft > 1);
       nav.toggleAttribute('data-more-right', scrollable && nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1);
     };
-    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (active && nav.scrollWidth > nav.clientWidth + 1) {
-      const a = active.getBoundingClientRect();
-      const n = nav.getBoundingClientRect();
-      const target = nav.scrollLeft + (a.left - n.left) - (nav.clientWidth - a.width) / 2;
-      nav.scrollLeft = Math.max(0, target);
-    }
-    mark();
+    let placed: number | null = null;
+    const settle = () => {
+      if (placed === null || Math.abs(nav.scrollLeft - placed) <= 1) {
+        const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+        if (active) revealTab(nav, active, 'center');
+        placed = nav.scrollLeft;
+      }
+      mark();
+    };
+    settle();
+    let live = true;
+    void document.fonts?.ready.then(() => live && settle());
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(settle) : null;
+    ro?.observe(nav);
+    for (const tab of nav.children) ro?.observe(tab);
     nav.addEventListener('scroll', mark, { passive: true });
-    window.addEventListener('resize', mark);
     return () => {
+      live = false;
+      ro?.disconnect();
       nav.removeEventListener('scroll', mark);
-      window.removeEventListener('resize', mark);
     };
   }, [activeKey]);
 
-  // Con el teclado, la pestaña enfocada entra entera en la fila (el navegador no corre una
-  // que ya asoma un poco). Solo con foco de teclado: con un clic o un toque, correr la fila
-  // entre que se aprieta y se suelta movería la pestaña de abajo del dedo.
+  // Con el teclado, la pestaña enfocada entra entera en la fila y fuera de la sombra del borde
+  // (el navegador no corre una que ya asoma un poco). Solo con foco de teclado: con un clic o
+  // un toque, correr la fila entre que se aprieta y se suelta movería la pestaña de abajo del dedo.
   const revealFocused = (e: FocusEvent<HTMLElement>) => {
     const el = e.target;
     const row = navRef.current;
     if (!row || !(el instanceof HTMLElement) || !el.matches(':focus-visible')) return;
     // Solo la fila, de costado (scrollIntoView correría también la página, p. ej. al volver a la ventana).
-    const box = row.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    if (r.left < box.left) row.scrollLeft -= box.left - r.left;
-    else if (r.right > box.right) row.scrollLeft += r.right - box.right;
+    revealTab(row, el, 'nearest');
   };
 
   const nav = (

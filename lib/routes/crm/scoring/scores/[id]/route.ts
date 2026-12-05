@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { deleteScore, getScore, recalcWorkspaceScores, updateScore } from '@/lib/crm-scoring';
-import { scoreDefSchema } from '@/lib/crm-scoring-schema';
+import { scoreDefPatchSchema } from '@/lib/crm-scoring-schema';
 import { crmError, forbidden, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -15,7 +15,7 @@ export async function PATCH(req: NextRequest, props: Ctx) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!isWorkspaceAdmin(user)) return forbidden();
-  const parsed = scoreDefSchema.partial().safeParse(await req.json().catch(() => null));
+  const parsed = scoreDefPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   const before = await getScore(user.id, id);
   if (!before) return notFound();

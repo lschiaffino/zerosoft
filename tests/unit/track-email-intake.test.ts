@@ -204,14 +204,17 @@ describe('del email al issue', () => {
     expect(await issueCount(project.id)).toBe(1);
   });
 
-  it('una respuesta a un email que ya creó un issue no crea otro; una que cita otra cosa sí', async () => {
+  it('una respuesta a un email que ya creó un issue no crea otro (la del remitente es un comentario); una que cita otra cosa sí', async () => {
     const s = await setup();
     const project = s.project;
     const { token } = await intake(project.id, s.lead.id);
     const first = email();
-    expect((await processTrackInbound(token, first)).status).toBe('created');
+    const created = await processTrackInbound(token, first);
+    expect(created.status).toBe('created');
     const reply = email({ subject: 'Re: Checkout button does nothing', headers: { 'in-reply-to': first.messageId!, references: first.messageId! } });
-    expect(await processTrackInbound(token, reply)).toEqual({ status: 'skipped', reason: 'reply' });
+    expect(await processTrackInbound(token, reply)).toEqual({ status: 'commented', issueId: (created as { issueId: string }).issueId });
+    const other = email({ from: 'someone@else.test', subject: 'Re: Checkout button does nothing', headers: { 'in-reply-to': first.messageId!, references: first.messageId! } });
+    expect(await processTrackInbound(token, other)).toEqual({ status: 'skipped', reason: 'not_requester' });
     const unrelated = email({ headers: { 'in-reply-to': '<elsewhere@customer.test>' } });
     expect((await processTrackInbound(token, unrelated)).status).toBe('created');
     expect(await issueCount(project.id)).toBe(2);

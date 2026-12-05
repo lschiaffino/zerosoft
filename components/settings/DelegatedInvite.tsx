@@ -3,10 +3,12 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import CopyButton from '@/components/link/CopyButton';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import FormSection from '@/components/ui/FormSection';
 import { joinNames } from '@/lib/app-access-label';
 import { PRODUCT_CONFIG, type ProductKey } from '@/lib/products';
 import type { InviteOutcome } from '@/lib/workspace-invites';
+import type { InviteDto } from '@/lib/workspace-directory';
 
 /**
  * Invitar por una capacidad (`<app>.invite` o `<app>.people`) sin ser admin:
@@ -14,8 +16,36 @@ import type { InviteOutcome } from '@/lib/workspace-invites';
  * las que quien invita puede dar. El servidor lo fuerza (/api/teams/invites);
  * esto solo lo refleja.
  */
-export default function DelegatedInvite({ apps, locale }: { apps: ProductKey[]; locale: string }) {
+export default function DelegatedInvite({
+  apps,
+  locale,
+  invites = [],
+  onChanged,
+}: {
+  apps: ProductKey[];
+  locale: string;
+  /** Las invitaciones delegadas pendientes que hizo quien mira (el servidor no manda otras). */
+  invites?: InviteDto[];
+  onChanged?: () => Promise<void> | void;
+}) {
   const t = useTranslations('settings.members.perm.delegated');
+  const [revoking, setRevoking] = useState<InviteDto | null>(null);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
+  const [rowMsg, setRowMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const appNames = (a: InviteDto['apps']) => (a === '*' ? '' : joinNames(a.map((k) => PRODUCT_CONFIG[k].name), locale));
+
+  async function act(inv: InviteDto, method: 'POST' | 'DELETE') {
+    setRowBusy(inv.id);
+    setRowMsg(null);
+    const res = await fetch(`/api/teams/invites/${encodeURIComponent(inv.id)}`, { method, headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => null);
+    setRowBusy(null);
+    if (!res?.ok) {
+      setRowMsg({ ok: false, text: res?.status === 429 ? t('limited') : res?.status === 403 ? t('forbidden') : t('failed') });
+      return;
+    }
+    setRowMsg({ ok: true, text: method === 'DELETE' ? t('revoked', { email: inv.email || t('linkLabel') }) : t('resent', { email: inv.email }) });
+    await onChanged?.();
+  }
   const [emails, setEmails] = useState('');
   const [picked, setPicked] = useState<ProductKey[]>(apps.length === 1 ? apps : []);
   const [busy, setBusy] = useState(false);
@@ -54,12 +84,14 @@ export default function DelegatedInvite({ apps, locale }: { apps: ProductKey[]; 
     setResults(data.results);
     if (data.invalid?.length) setError(t('invalidList', { list: data.invalid.join(', ') }));
     setEmails('');
+    await onChanged?.();
   }
 
   async function onLink() {
     if (busy) return;
     const data = await post({ link: true });
     if (data) setResults(data.results);
+    await onChanged?.();
   }
 
   return (
@@ -116,6 +148,53 @@ export default function DelegatedInvite({ apps, locale }: { apps: ProductKey[]; 
           {error}
         </p>
       )}
+      {invites.length > 0 && (
+        <section className="ws-delegated-requests" aria-labelledby="delegated-pending-title" data-testid="delegated-pending">
+          <h3 id="delegated-pending-title" className="ws-access-title">
+            {t('pendingTitle')}
+          </h3>
+          <ul className="ws-delegated-list">
+            {invites.map((inv) => (
+              <li key={inv.id} className="ws-delegated-row" data-testid={`delegated-pending-${inv.id}`}>
+                <span className="ws-delegated-who">
+                  <span className="st-strong">{inv.email || t('linkLabel')}</span>
+                  <span className="ui-help">{inv.expired ? t('expired', { apps: appNames(inv.apps) }) : t('pendingApps', { apps: appNames(inv.apps) })}</span>
+                </span>
+                <span className="ws-delegated-actions">
+                  {inv.url && !inv.email && <CopyButton text={inv.url} label={t('copy')} className="btn btn-secondary btn-sm" />}
+                  {inv.canResend && (
+                    <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} disabled={rowBusy === inv.id} onClick={() => void act(inv, 'POST')} data-testid={`delegated-resend-${inv.id}`}>
+                      {t('resend')}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: 40 }} disabled={rowBusy === inv.id} onClick={() => setRevoking(inv)} data-testid={`delegated-revoke-${inv.id}`} aria-label={t('revokeOf', { email: inv.email || t('linkLabel') })}>
+                    {t('revoke')}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {rowMsg && (
+            <p className={rowMsg.ok ? 'ui-help' : 'ui-error'} role={rowMsg.ok ? 'status' : 'alert'} data-testid="delegated-pending-status">
+              {rowMsg.text}
+            </p>
+          )}
+        </section>
+      )}
+      <ConfirmDialog
+        open={revoking !== null}
+        busy={rowBusy !== null}
+        title={t('revokeTitle', { email: revoking?.email || t('linkLabel') })}
+        body={t('revokeBody')}
+        confirmLabel={t('revoke')}
+        cancelLabel={t('cancel')}
+        onConfirm={() => {
+          const inv = revoking;
+          setRevoking(null);
+          if (inv) void act(inv, 'DELETE');
+        }}
+        onCancel={() => setRevoking(null)}
+      />
       {results && (
         <div className="ws-results" role="status" aria-live="polite">
           {results.map((r, i) => (
