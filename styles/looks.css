@@ -488,6 +488,20 @@
   /* Cajón del teléfono: opaco, sin backdrop-filter (los menús fijos de adentro se ubican contra la ventana). */
   :root[data-look='liquid'] .side { background: var(--bg); }
 }
+/* La flecha de "hay más abajo" del sidebar (styles/app.css) tapa el ítem recortado con el fondo del sidebar. En
+   Líquido ese fondo es vidrio translúcido: el ítem se veía a través de la flecha, gris como deshabilitado (en Lines,
+   "Ajustes" debajo de la flecha). Lleva lo mismo que hay detrás (el fondo de .app-frame, fijo a la ventana) con el
+   vidrio del sidebar encima: tapa sin cambiar el color. */
+@media (min-width: 1024px) {
+  :root[data-look='liquid'] .side-line[data-more-below]::after {
+    background:
+      linear-gradient(var(--side-bg), var(--side-bg)),
+      radial-gradient(1100px 640px at 0% 0%, color-mix(in srgb, var(--accent) var(--wall-tint), transparent), transparent 70%),
+      radial-gradient(900px 700px at 100% 100%, color-mix(in srgb, var(--accent) calc(var(--wall-tint) * 0.7), transparent), transparent 70%),
+      var(--wall);
+    background-attachment: fixed;
+  }
+}
 :root[data-look='liquid'] .side-link.active {
   background: var(--glass-strong);
   box-shadow: inset 0 1px 0 var(--glass-hi), 0 1px 3px rgb(0 0 0 / 0.08);
