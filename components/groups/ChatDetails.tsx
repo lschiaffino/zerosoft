@@ -351,7 +351,8 @@ export default function ChatDetails({
               </button>
             </div>
           </form>
-          {caps.groups && <p className="ui-help">{t('details.descriptionHelp')}</p>}
+          {/* Si la línea salió del grupo, la descripción no se cambia: "también cambia en WhatsApp" ya no aplica. */}
+          {caps.groups && !leftGroup && <p className="ui-help" data-testid="group-description-help">{t('details.descriptionHelp')}</p>}
         </section>
       )}
       {!isGroup && chat.about && (

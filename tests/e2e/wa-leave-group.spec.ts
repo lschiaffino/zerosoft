@@ -186,6 +186,11 @@ for (const size of [
       await thread.locator('.wa-mode-reply').click();
       await expect(thread.getByTestId('wa-left-bar')).toBeVisible();
       if (size.width < 720) expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+      // Página del grupo: nombre y descripción quietos, sin el "también cambia en WhatsApp" debajo.
+      await page.goto(`/en/app/lines/list/${chatId}`, { waitUntil: 'networkidle' });
+      await expect(page.getByRole('textbox', { name: 'Description', exact: true })).toBeDisabled({ timeout: 45_000 });
+      await expect(page.getByTestId('group-description-help')).toHaveCount(0);
+      if (size.width < 720) expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
       expect(errors, errors.join('\n')).toEqual([]);
     } finally {
       await request.delete(`/api/groups/numbers/${numberId}`).catch(() => null);
