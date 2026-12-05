@@ -103,19 +103,43 @@ async function memberCaps(teamId: string): Promise<Map<string, Capability[]>> {
   return new Map(rows.map((r) => [r.user_id, parseCapabilities(r.capabilities)]));
 }
 
-export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: string, viewerApps: AppAccess = '*', viewerId?: string): Promise<DirectoryDto> {
+export async function loadDirectory(
+  team: TeamRow,
+  viewerRole: TeamRole,
+  base: string,
+  viewerApps: AppAccess = '*',
+  viewerId?: string,
+  /**
+   * Un member con capacidades (lib/capabilities.ts, ya resueltas en el servidor): ve los pedidos de acceso de
+   * members a las apps que gestiona (`<app>.people`) y sus propias invitaciones delegadas pendientes.
+   */
+  delegated: { peopleApps: readonly string[]; inviteApps: readonly string[] } = { peopleApps: [], inviteApps: [] },
+): Promise<DirectoryDto> {
   const admin = viewerRole === 'owner' || viewerRole === 'admin';
-  const [people, invites, groups, requests, lastActive, deactivated, audit, caps, permissionSets] = await Promise.all([
+  const delegatedViewer = !admin && viewerRole === 'member' && Boolean(viewerId);
+  const [people, invitesAll, groups, requestsAll, lastActive, deactivated, audit, caps, permissionSets] = await Promise.all([
     listTeamPeople(team, { includeGuests: true }),
-    admin ? listPendingInvites(team.id) : Promise.resolve([]),
+    admin || delegatedViewer ? listPendingInvites(team.id) : Promise.resolve([]),
     listGroups(team.owner_id),
-    admin ? pendingRequests(team.id) : Promise.resolve(new Map<string, ProductKey[]>()),
+    admin || (delegatedViewer && delegated.peopleApps.length) ? pendingRequests(team.id) : Promise.resolve(new Map<string, ProductKey[]>()),
     admin ? lastActiveByPerson(team.id) : Promise.resolve(new Map<string, string>()),
     admin ? listDeactivated(team.id) : Promise.resolve([]),
     admin ? listAudit(team.id, { limit: 50 }).catch(() => []) : Promise.resolve([]),
     admin ? memberCaps(team.id) : Promise.resolve(new Map<string, Capability[]>()),
     admin ? listPermissionSets(team.id) : Promise.resolve([] as PermissionSet[]),
   ]);
+  // Un member delegado: solo sus invitaciones delegadas, y solo pedidos de members por las apps que gestiona.
+  const invites = admin ? invitesAll : invitesAll.filter((i) => i.kind !== 'request' && Number(i.delegated ?? 0) === 1 && i.invited_by === viewerId);
+  const roleOf = new Map(people.map((p) => [p.user_id, p.role]));
+  const requests = admin
+    ? requestsAll
+    : new Map(
+        [...requestsAll]
+          .filter(([personId]) => personId !== viewerId && roleOf.get(personId) === 'member')
+          .map(([personId, apps]) => [personId, apps.filter((a) => delegated.peopleApps.includes(a))] as const)
+          .filter(([, apps]) => apps.length > 0),
+      );
+  const delegatedCanResend = (apps: AppAccess) => apps !== '*' && apps.length > 0 && apps.every((a) => delegated.inviteApps.includes(a));
   const groupsOf = new Map<string, string[]>();
   for (const g of groups) for (const m of g.members) groupsOf.set(m.user_id, [...(groupsOf.get(m.user_id) ?? []), g.id]);
   // Lo mismo que getMembership: los conjuntos asignados a la persona.
@@ -157,10 +181,12 @@ export async function loadDirectory(team: TeamRow, viewerRole: TeamRole, base: s
         expiresAt: i.expires_at,
         expired: inviteExpired(i),
         createdAt: i.created_at,
-        url: i.kind === 'request' || !canHandleInvite(viewerRole, viewerApps, i) ? undefined : inviteUrl(base, i.token, i.locale ?? 'en'),
-        canResend: i.kind !== 'request' && Boolean(i.email) && canHandleInvite(viewerRole, viewerApps, i),
-        canRevoke: i.kind === 'request' || canHandleInvite(viewerRole, viewerApps, i),
-        canAllowAnyEmail: i.kind !== 'request' && Boolean(i.email) && normalizeInviteRole(i.role) !== 'admin' && (viewerRole === 'owner' || (i.invited_by === viewerId && canHandleInvite(viewerRole, viewerApps, i))),
+        url: !admin
+          ? delegatedCanResend(parseApps(i.apps)) ? inviteUrl(base, i.token, i.locale ?? 'en') : undefined
+          : i.kind === 'request' || !canHandleInvite(viewerRole, viewerApps, i) ? undefined : inviteUrl(base, i.token, i.locale ?? 'en'),
+        canResend: !admin ? Boolean(i.email) && delegatedCanResend(parseApps(i.apps)) : i.kind !== 'request' && Boolean(i.email) && canHandleInvite(viewerRole, viewerApps, i),
+        canRevoke: !admin ? true : i.kind === 'request' || canHandleInvite(viewerRole, viewerApps, i),
+        canAllowAnyEmail: admin && i.kind !== 'request' && Boolean(i.email) && normalizeInviteRole(i.role) !== 'admin' && (viewerRole === 'owner' || (i.invited_by === viewerId && canHandleInvite(viewerRole, viewerApps, i))),
         kind: i.kind === 'request' ? 'request' : 'invite',
         anyEmail: Number(i.any_email ?? 0) === 1,
       };

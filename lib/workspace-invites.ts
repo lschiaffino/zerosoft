@@ -167,12 +167,21 @@ export async function resendInvite(opts: {
   // Reenviar renueva el plazo (también si ya había vencido). Quien la reenvía se hace cargo: la invitación
   // pasa a ser suya (y al aceptarla se mira lo que puede él), así no muere si quien la hizo ya no está. Si era
   // de otra persona, vuelve a aceptarse solo con el email invitado (abrirla a otro email lo decide quien la hizo).
-  await renewInvite(invite.id, opts.team.id);
-  await getDb()
-    .prepare(
-      "UPDATE team_invites SET invited_by = ?, delegated = ?, any_email = CASE WHEN invited_by = ? THEN any_email ELSE 0 END WHERE id = ? AND team_id = ? AND status = 'pending'",
-    )
-    .run(opts.inviter.id, opts.delegated ? 1 : 0, opts.inviter.id, invite.id, opts.team.id);
+  // Un member reenvía solo si sigue siendo suya y delegada (si un admin la tomó en el medio, no se la saca).
+  if (opts.delegated) {
+    const own = await getDb()
+      .prepare("UPDATE team_invites SET invited_by = ?, delegated = 1 WHERE id = ? AND team_id = ? AND status = 'pending' AND invited_by = ? AND delegated = 1")
+      .run(opts.inviter.id, invite.id, opts.team.id, opts.inviter.id);
+    if (own.changes === 0) return { error: 'not_found' };
+    await renewInvite(invite.id, opts.team.id);
+  } else {
+    await renewInvite(invite.id, opts.team.id);
+    await getDb()
+      .prepare(
+        "UPDATE team_invites SET invited_by = ?, delegated = 0, any_email = CASE WHEN invited_by = ? THEN any_email ELSE 0 END WHERE id = ? AND team_id = ? AND status = 'pending'",
+      )
+      .run(opts.inviter.id, opts.inviter.id, invite.id, opts.team.id);
+  }
   const fresh = (await getInvite(invite.id, opts.team.id))!;
   return deliver(opts.team, fresh, opts.inviter, opts.base);
 }

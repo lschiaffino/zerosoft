@@ -44,11 +44,47 @@ export async function workspaceAdminIds(team: Pick<TeamRow, 'id' | 'owner_id'>):
   return (await managers(team)).map((m) => m.id);
 }
 
-/** Quién puede resolver un pedido de esta persona por esta app. */
-async function requestRecipients(team: Pick<TeamRow, 'id' | 'owner_id'>, whoId: string, whoRole: string, app: ProductKey): Promise<string[]> {
+/**
+ * Quién puede resolver un pedido de esta persona por esta app: owner y admins
+ * con la app y, si quien pide es member, los members que gestionan esa app
+ * (`<app>.people`, con la app en uso de verdad).
+ */
+async function requestRecipients(team: Pick<TeamRow, 'id' | 'owner_id'>, whoId: string, whoRole: string, app: ProductKey): Promise<Array<{ id: string; delegated: boolean }>> {
   const all = (await managers(team)).filter((m) => m.id !== whoId);
-  if (whoRole === 'admin') return all.filter((m) => m.role === 'owner').map((m) => m.id);
-  return all.filter((m) => canUseApp({ role: m.role, apps: m.apps }, app)).map((m) => m.id);
+  if (whoRole === 'admin') return all.filter((m) => m.role === 'owner').map((m) => ({ id: m.id, delegated: false }));
+  const out = all.filter((m) => canUseApp({ role: m.role, apps: m.apps }, app)).map((m) => ({ id: m.id, delegated: false }));
+  if (whoRole === 'member') for (const id of await peopleManagers(team, app, whoId)) out.push({ id, delegated: true });
+  return out;
+}
+
+/** Members que gestionan la app por `<app>.people` (directo o por conjunto). Como mucho 50. */
+async function peopleManagers(team: Pick<TeamRow, 'id' | 'owner_id'>, app: ProductKey, exclude: string): Promise<string[]> {
+  const { capabilityFor, peopleAppsOf } = await import('./capabilities');
+  const key = capabilityFor(app, 'people');
+  if (!key) return [];
+  let ids: string[] = [];
+  try {
+    const rows = (await getDb()
+      .prepare(
+        `SELECT m.user_id FROM team_members m WHERE m.team_id = ? AND m.role = 'member' AND m.user_id != ? AND (
+           EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(m.capabilities) THEN m.capabilities ELSE '[]' END) j WHERE j.value = ?)
+           OR EXISTS (SELECT 1 FROM workspace_permission_set_members a JOIN workspace_permission_sets s ON s.id = a.set_id
+                      WHERE a.team_id = m.team_id AND a.subject_type = 'person' AND a.subject_id = m.user_id
+                        AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(s.caps) THEN s.caps ELSE '[]' END) k WHERE k.value = ?)))
+         LIMIT 50`,
+      )
+      .all(team.id, exclude, key, key)) as Array<{ user_id: string }>;
+    ids = rows.map((r) => r.user_id);
+  } catch {
+    return [];
+  }
+  const { memberActor } = await import('./member-permissions');
+  const out: string[] = [];
+  for (const id of ids) {
+    const actor = await memberActor({ ...team, require_mfa: (team as { require_mfa?: number | null }).require_mfa ?? null }, id).catch(() => null);
+    if (actor && peopleAppsOf(actor).includes(app)) out.push(id);
+  }
+  return out;
 }
 
 /** Pendientes de un workspace: persona → apps. */
@@ -85,7 +121,7 @@ export async function askForApp(team: TeamRef, who: { id: string; name: string |
     .run(team.id, who.id, app, now.toISOString(), new Date(now.getTime() - REPEAT_AFTER_MS).toISOString());
   if (res.changes === 0) return { already: true };
   const person = who.name?.trim() || who.email;
-  for (const userId of await requestRecipients(team, who.id, who.role, app)) {
+  for (const { id: userId, delegated } of await requestRecipients(team, who.id, who.role, app)) {
     const open = (await db
       .prepare(
         `SELECT id, meta FROM notifications
@@ -109,7 +145,8 @@ export async function askForApp(team: TeamRef, who: { id: string; name: string |
       type: 'workspace_access',
       title: localized('appAccessRequest', { who: person, app: PRODUCT_CONFIG[app].name }),
       body: localized('appAccessRequestBody', { workspace: team.name }),
-      href: accessRequestHref(team.id, who.id),
+      // Quien gestiona la app sin ser admin la resuelve en su lista "Quién usa <app>" de Miembros.
+      href: delegated ? `/app/settings/members?ws=${encodeURIComponent(team.id)}#delegated-access-${app}` : accessRequestHref(team.id, who.id),
       sourceType: 'workspace',
       sourceId: team.id,
       meta: { apps: [app], requestedBy: who.id },

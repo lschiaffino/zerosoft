@@ -525,6 +525,8 @@ body:has(.wl-page) .zs-support-launcher { display: none; }
 .ws-delegated-who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .ws-delegated-switch { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; flex-shrink: 0; }
 .ws-delegated-apps { display: flex; flex-wrap: wrap; gap: 4px 16px; border: 0; margin: 0; padding: 0; }
+.ws-delegated-requests { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.ws-delegated-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
 .ws-delegated-app { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .ws-access-list { margin: 0; padding-left: 18px; font-size: 0.875rem; line-height: 1.6; }
 .ws-access .ws-request-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); }
