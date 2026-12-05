@@ -87,6 +87,10 @@ test('Populares: el update con reacciones y comentarios, y reaccionar desde el f
   await expect(item(`Hot ${tag}`)).toHaveCount(1);
   await expect(item(`Quiet ${tag}`)).toHaveCount(0);
   await expect(item(`Hot ${tag}`).getByTestId('tp-reaction')).toHaveCount(4);
+  // Las reacciones arrancan alineadas con el texto del update (sin la sangría de los comentarios).
+  const bodyX = (await item(`Hot ${tag}`).locator('.tp-pulse-body').boundingBox())!.x;
+  const reactionX = (await item(`Hot ${tag}`).getByTestId('tp-reaction').first().boundingBox())!.x;
+  expect(Math.abs(reactionX - bodyX)).toBeLessThanOrEqual(1);
 
   // Flechas: de Populares a Recientes, donde está el update sin movimiento.
   await page.getByTestId('tp-pulse-tab-popular').focus();

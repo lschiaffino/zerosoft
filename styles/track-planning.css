@@ -165,6 +165,8 @@
 .tp-pulse-parent-link { font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; min-width: 0; }
 .tp-pulse-parent-link:hover { text-decoration: underline; }
 .tp-pulse-body { overflow-wrap: anywhere; }
+/* Reacciones en el feed: alineadas con el texto del update (la sangría de 28px es para los comentarios, con avatar). */
+.tp-pulse-item .track-reactions { padding-left: 0; }
 .tp-pulse-foot { margin: 0; }
 .tp-pulse-comments { color: inherit; }
 .tp-pulse-more { display: flex; justify-content: center; padding: 4px 0 12px; }
