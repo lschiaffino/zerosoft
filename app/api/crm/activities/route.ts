@@ -14,6 +14,7 @@ import { activityCreateSchema } from '@/lib/crm-schema';
 import { bodyTooLong } from '@/lib/crm-note-format';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { mentionablePeople, mentionsNotNotified, notifyMentionsDetailed } from '@/lib/crm-mention-notify';
+import { notifyFollowers } from '@/lib/crm-follows';
 import { requestLocale } from '@/lib/request-locale';
 import { getQueue, maskQueueRefs, sessionQueueViewer } from '@/lib/crm-task-queues';
 
@@ -84,13 +85,18 @@ export async function POST(req: NextRequest) {
   if (activity instanceof CrmRefError) return crmError(400, activity.code);
   // @menciones: aviso in-app y por email a cada persona mencionada que puede ver la actividad. A quien
   // escribe se le dice quiénes no la ven (no reciben nada).
+  const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
   const people = await mentionablePeople(user);
   const mentions = await notifyMentionsDetailed({
     activity,
     actor: user.actingUser ?? user,
     people,
     workspaceId: user.id,
-    locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')),
-  }).catch(() => ({ notified: [], withoutAccess: [] as string[] }));
+    locale,
+  }).catch(() => ({ notified: [] as string[], withoutAccess: [] as string[] }));
+  // Quienes siguen el contacto, la empresa, el deal o el lead: un aviso cada uno (no a los ya mencionados).
+  await notifyFollowers({ workspaceId: user.id, actor: user.actingUser ?? user, event: { kind: 'activity', activity }, exclude: mentions.notified, locale }).catch(
+    () => null,
+  );
   return NextResponse.json({ ...activity, ...mentionsNotNotified(mentions.withoutAccess, people) }, { status: 201 });
 }

@@ -9,7 +9,7 @@ import TagBulkControls from './TagBulkControls';
 import { OWNER_UNASSIGNED } from '@/lib/crm-filter-model';
 
 type Entity = 'contact' | 'company' | 'deal';
-type Panel = 'assign' | 'edit' | 'list' | 'tags' | 'sequence' | 'tasks' | 'delete';
+type Panel = 'assign' | 'edit' | 'list' | 'tags' | 'follow' | 'sequence' | 'tasks' | 'delete';
 
 const PLURAL = { contact: 'contacts', company: 'companies', deal: 'deals' } as const;
 
@@ -20,8 +20,8 @@ interface Option {
 
 /**
  * Barra de acciones masivas de contactos, empresas y deals, con las de HubSpot
- * a la vista: Asignar, Editar, Agregar a lista (contactos), Tags, Inscribir en
- * secuencia (contactos), Crear tareas, Exportar y Eliminar. Cada una abre su
+ * a la vista: Asignar, Editar, Agregar a lista (contactos), Tags, Seguir,
+ * Inscribir en secuencia (contactos), Crear tareas, Exportar y Eliminar. Cada una abre su
  * panel encima de la barra (cierra con Esc o un clic afuera). Con `matching`
  * actúa sobre todos los que coinciden con el listado: manda la query, no ids.
  * El server vuelve a chequear todo: solo los registros que la persona ve,
@@ -155,6 +155,11 @@ export default function BulkActionsBar({
     finish(`${t('sequences.enrolledOk', { count: enrolled })}${skipped ? ` ${t('sequences.enrolledSkipped', { count: skipped })}` : ''}`);
   }
 
+  async function follow(on: boolean) {
+    const data = await post(endpoint, { action: on ? 'follow' : 'unfollow', ...target });
+    if (data) finish(t(on ? 'follow.followed' : 'follow.unfollowed', { count: Number(data.count ?? 0) }));
+  }
+
   async function remove() {
     const data = await post(endpoint, { action: 'delete', ...target });
     if (data) finish(entity === 'deal' ? t('trash.movedNotice') : t('bulkBar.deleted', { count: Number(data.count ?? 0) }));
@@ -272,6 +277,19 @@ export default function BulkActionsBar({
           </div>,
           { testId: 'bulk-tags' },
         )}
+      {action(
+        'follow',
+        t('follow.bulk'),
+        <div className="bk-options" role="group" aria-label={t('follow.bulk')}>
+          <button type="button" className="bk-option" disabled={busy} onClick={() => follow(true)} data-testid="bulk-follow-on">
+            {t('follow.bulkFollow')}
+          </button>
+          <button type="button" className="bk-option" disabled={busy} onClick={() => follow(false)} data-testid="bulk-follow-off">
+            {t('follow.bulkUnfollow')}
+          </button>
+        </div>,
+        { testId: 'bulk-follow' },
+      )}
       {entity === 'contact' &&
         !matching &&
         sequences.length > 0 &&

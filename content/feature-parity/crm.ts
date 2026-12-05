@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-03',
+  lastReviewed: '2026-12-05',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -522,7 +522,12 @@ const parity: ProductParity = {
       id: 'record-follow',
       area: 'record',
       label: { en: 'Follow a record to get its notifications', es: 'Seguir un registro para recibir sus avisos', pt: 'Seguir um registro para receber os avisos' },
-      status: 'missing',
+      status: 'have',
+      detail: {
+        en: 'Follow and Unfollow on contacts, companies, deals and leads, and Follow from the table for the selected rows. The owner follows by default. Followers get an in-app notification when someone adds a note, logs a call, email or meeting, creates a task, comments on an activity or changes the stage; one per event, none if they were already mentioned, and only for what they can see. "Records I follow" is a filter you can save as a view',
+        es: 'Seguir y Dejar de seguir en contactos, empresas, deals y leads, y Seguir desde la tabla para las filas elegidas. El owner sigue por defecto. Quien sigue recibe un aviso en la app cuando alguien agrega una nota, registra una llamada, un correo o una reunión, crea una tarea, comenta una actividad o cambia la etapa; uno por evento, ninguno si ya lo mencionaron, y solo de lo que puede ver. "Registros que sigo" es un filtro que se guarda como vista',
+        pt: 'Seguir e Deixar de seguir em contatos, empresas, negócios e leads, e Seguir pela tabela para as linhas escolhidas. O responsável segue por padrão. Quem segue recebe um aviso no app quando alguém adiciona uma nota, registra uma ligação, um e-mail ou uma reunião, cria uma tarefa, comenta uma atividade ou muda a etapa; um por evento, nenhum se já foi mencionado, e só do que pode ver. "Registros que sigo" é um filtro que pode ser salvo como visualização',
+      },
       competitorHas: true,
     },
     {

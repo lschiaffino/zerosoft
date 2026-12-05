@@ -5779,5 +5779,17 @@
       "meeting": "Reunião",
       "whatsapp": "WhatsApp"
     }
+  },
+  "follow": {
+    "follow": "Seguir",
+    "following": "Seguindo",
+    "followHint": "Receba um aviso quando alguém adicionar uma nota, registrar uma ligação, um e-mail ou uma reunião, criar uma tarefa, comentar ou mudar a etapa deste registro.",
+    "followingHint": "Você recebe avisos da atividade deste registro. Clique para deixar de seguir.",
+    "filterField": "Registros que sigo",
+    "bulk": "Seguir",
+    "bulkFollow": "Seguir",
+    "bulkUnfollow": "Deixar de seguir",
+    "followed": "{count, plural, one {Seguindo # registro.} other {Seguindo # registros.}}",
+    "unfollowed": "{count, plural, one {Você deixou de seguir # registro.} other {Você deixou de seguir # registros.}}"
   }
 }
