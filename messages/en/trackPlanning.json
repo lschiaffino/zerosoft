@@ -87,7 +87,13 @@
     "emptyAll": "No updates yet",
     "emptyAllBody": "When someone posts a project or initiative update, it shows up here.",
     "seeAll": "See all updates",
-    "goProjects": "Go to projects"
+    "goProjects": "Go to projects",
+    "listen": {
+      "play": "Listen",
+      "stop": "Stop",
+      "hint": "Read the loaded updates aloud with your browser voice",
+      "item": "{kind} {name}, {health}, by {author}. {body}"
+    }
   },
   "health": {
     "on_track": "On track",

@@ -11,6 +11,9 @@ import { PULSE_TABS, parsePulseTab, type PulseTab } from '@/lib/track-pulse-tabs
 import { MarkdownView } from '../MarkdownView';
 import { HealthDot, LoadingRows, fmtWhen, initialsOf } from './shared';
 import { Reactions, updateAuthor } from './PlanUpdates';
+import TrackIcon from '../TrackIcon';
+import { speakableMarkdown } from '@/lib/track-pulse-speech';
+import { usePulseSpeech } from './usePulseSpeech';
 
 const TABS = PULSE_TABS;
 
@@ -33,7 +36,8 @@ function previousProgress(meta: string): number | null {
  * Updates (Pulse de Linear): los updates de projects e initiatives del
  * workspace en un solo feed: "Para mí", "Populares" (con reacciones o
  * comentarios en los últimos 30 días) o "Recientes", con "Cargar más". Las
- * reacciones de los updates de projects se ponen desde el feed.
+ * reacciones de los updates de projects se ponen desde el feed. "Escuchar"
+ * lee en voz alta los updates cargados (el Play del Pulse de Linear).
  */
 export default function UpdatesFeed() {
   const t = useTranslations('trackPlanning');
@@ -47,6 +51,8 @@ export default function UpdatesFeed() {
   const [loadingMore, setLoadingMore] = useState(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const seq = useRef(0);
+  const speech = usePulseSpeech(locale);
+  const { stop: stopSpeech } = speech;
 
   const load = useCallback(
     async (before: string | null) => {
@@ -70,10 +76,37 @@ export default function UpdatesFeed() {
   );
 
   useEffect(() => {
+    stopSpeech();
     setItems(null);
     setNext(null);
     void load(null);
-  }, [load]);
+  }, [load, stopSpeech]);
+
+  const keyOf = (u: PulseItem) => `${u.kind}-${u.id}`;
+  const listen = () => {
+    if (speech.speaking) {
+      speech.stop();
+      return;
+    }
+    speech.start(
+      (items ?? []).map((u) => ({
+        key: keyOf(u),
+        text: t('pulse.listen.item', {
+          kind: t(`pulse.kind.${u.kind}`),
+          name: u.parent_name,
+          health: t(`health.${u.health}`),
+          author: updateAuthor(u),
+          body: speakableMarkdown(u.body),
+        }),
+      })),
+    );
+  };
+
+  // El que suena queda a la vista.
+  useEffect(() => {
+    if (!speech.speaking) return;
+    document.querySelector(`[data-pulse-key="${speech.speaking}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [speech.speaking]);
 
   // La pestaña va en la URL (se comparte y sobrevive a recargar) sin navegar.
   const select = (k: PulseTab) => {
@@ -101,27 +134,43 @@ export default function UpdatesFeed() {
 
   return (
     <div className="tp-pulse" data-testid="tp-pulse">
-      <div className="ui-tabs" role="tablist" aria-label={t('pulse.title')}>
-        {TABS.map((k, i) => (
+      <div className="tp-pulse-bar">
+        <div className="ui-tabs" role="tablist" aria-label={t('pulse.title')}>
+          {TABS.map((k, i) => (
+            <button
+              key={k}
+              ref={(el) => {
+                tabRefs.current[k] = el;
+              }}
+              type="button"
+              role="tab"
+              className="ui-tab"
+              id={`tp-pulse-tab-${k}`}
+              aria-selected={tab === k}
+              aria-controls="tp-pulse-panel"
+              tabIndex={tab === k ? 0 : -1}
+              onClick={() => select(k)}
+              onKeyDown={(e) => onTabKey(e, i)}
+              data-testid={`tp-pulse-tab-${k}`}
+            >
+              {t(`pulse.tabs.${k}`)}
+            </button>
+          ))}
+        </div>
+        {speech.supported && (
           <button
-            key={k}
-            ref={(el) => {
-              tabRefs.current[k] = el;
-            }}
             type="button"
-            role="tab"
-            className="ui-tab"
-            id={`tp-pulse-tab-${k}`}
-            aria-selected={tab === k}
-            aria-controls="tp-pulse-panel"
-            tabIndex={tab === k ? 0 : -1}
-            onClick={() => select(k)}
-            onKeyDown={(e) => onTabKey(e, i)}
-            data-testid={`tp-pulse-tab-${k}`}
+            className="btn btn-sm tp-pulse-listen"
+            onClick={listen}
+            disabled={!items?.length}
+            aria-pressed={speech.speaking !== null}
+            title={t('pulse.listen.hint')}
+            data-testid="tp-pulse-listen"
           >
-            {t(`pulse.tabs.${k}`)}
+            <TrackIcon name={speech.speaking ? 'stop' : 'speaker'} />
+            {t(speech.speaking ? 'pulse.listen.stop' : 'pulse.listen.play')}
           </button>
-        ))}
+        )}
       </div>
       <div role="tabpanel" id="tp-pulse-panel" aria-labelledby={`tp-pulse-tab-${tab}`}>
         {error && items === null ? (
@@ -161,7 +210,15 @@ export default function UpdatesFeed() {
                 const href = u.kind === 'project' ? `/app/track/projects/${u.parent_id}?tab=updates` : `/app/track/initiatives/${u.parent_id}`;
                 const prev = u.kind === 'project' ? previousProgress(u.meta) : null;
                 return (
-                  <li key={`${u.kind}-${u.id}`} className="tp-card tp-update tp-pulse-item" data-testid="tp-pulse-item" data-kind={u.kind}>
+                  <li
+                    key={keyOf(u)}
+                    className={`tp-card tp-update tp-pulse-item${speech.speaking === keyOf(u) ? ' is-speaking' : ''}`}
+                    data-testid="tp-pulse-item"
+                    data-kind={u.kind}
+                    data-pulse-key={keyOf(u)}
+                    data-speaking={speech.speaking === keyOf(u) || undefined}
+                    aria-current={speech.speaking === keyOf(u) || undefined}
+                  >
                     <div className="tp-pulse-parent">
                       <span className="ui-help">{t(`pulse.kind.${u.kind}`)}</span>
                       <Link href={href} className="tp-pulse-parent-link" data-testid="tp-pulse-parent">

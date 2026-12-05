@@ -59,7 +59,9 @@ export type TrackIconName =
   | 'at'
   | 'assign'
   | 'duplicate'
-  | 'release';
+  | 'release'
+  | 'speaker'
+  | 'stop';
 
 // Trazo de 2px, cuadrado (mismo idioma que components/app/icons.tsx).
 const PATHS: Record<TrackIconName, ReactNode> = {
@@ -122,6 +124,8 @@ const PATHS: Record<TrackIconName, ReactNode> = {
   callout: <path d="M4 4h16v16H4zM12 8v.01M12 11v5" />,
   duplicate: <path d="M8 8h12v12H8zM16 8V4H4v12h4" />,
   release: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />,
+  speaker: <path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />,
+  stop: <path d="M7 7h10v10H7z" />,
 };
 
 /** Íconos de trazo de Track. Decorativos: el texto o aria-label va en el control. */
