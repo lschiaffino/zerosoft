@@ -40,10 +40,11 @@ for (const phone of [false, true]) {
       await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'networkidle' });
       const auto = page.getByTestId('lifecycle-auto');
       await expect(auto).toBeChecked();
-      const assoc = page.getByTestId('assoc-labels-contact_company');
-      await expect(assoc).not.toContainText('Champion');
-      const tags = page.locator('.tags-manager');
-      await expect(tags).not.toContainText('Renewal');
+      // Las etiquetas y los tags propios son campos editables: se mira su valor.
+      const ownLabels = page.getByTestId('assoc-labels-contact_company').locator('.assoc-labels-row input');
+      await expect(ownLabels).toHaveCount(0);
+      const tagNames = page.locator('.tags-manager input.tags-name');
+      await expect(tagNames).toHaveCount(0);
       const perms = page.getByTestId('field-perms').locator('.field-perms-row', { hasText: 'Tier' });
       await expect(perms.locator('.field-perms-count')).toHaveText('Can edit');
       await expect(page.getByTestId('create-form-row-custom.tier')).toHaveCount(0);
@@ -51,8 +52,8 @@ for (const phone of [false, true]) {
 
       // Otra sesión (otro pedido al servidor) cambia cada panel.
       await ok(ctx.request.patch('/api/crm/settings', { data: { lifecycleAuto: false } }));
-      await ok(ctx.request.post('/api/crm/association-labels', { data: { pair: 'contact_company', name: 'Champion' } }));
-      await ok(ctx.request.post('/api/crm/tags', { data: { name: 'Renewal', color: 'crm' } }));
+      await ok(ctx.request.post('/api/crm/association-labels', { data: { pair: 'contact_company', name: 'Exec sponsor' } }));
+      const tag = await ok<{ id: string }>(ctx.request.post('/api/crm/tags', { data: { name: 'Renewal', color: 'crm' } }));
       await ok(ctx.request.put(`/api/crm/field-permissions/${tier.id}`, { data: { rules: [{ subject: 'role:member', access: 'read' }] } }));
       await ok(ctx.request.put('/api/crm/create-form', { data: { entity: 'contacts', fields: [{ key: 'firstName', required: true }, { key: 'email' }, { key: 'custom.tier' }] } }));
       const preview = await ok<{ layout: { properties: string[]; sections: string[] } }>(ctx.request.get('/api/crm/layouts?kind=preview&entity=contacts'));
@@ -60,11 +61,14 @@ for (const phone of [false, true]) {
 
       // La pestaña abierta los toma sola.
       await expect(auto).not.toBeChecked({ timeout: 45_000 });
-      await expect(assoc).toContainText('Champion', { timeout: 45_000 });
-      await expect(tags).toContainText('Renewal', { timeout: 45_000 });
+      await expect(ownLabels).toHaveValue('Exec sponsor', { timeout: 45_000 });
+      await expect(tagNames).toHaveValue('Renewal', { timeout: 45_000 });
       await expect(perms.locator('.field-perms-count')).toHaveText('1 rule', { timeout: 45_000 });
       await expect(page.getByTestId('create-form-row-custom.tier')).toHaveCount(1, { timeout: 45_000 });
       await expect(page.getByTestId('preview-layout-props-row-custom.tier')).toHaveCount(1, { timeout: 45_000 });
+      // Un nombre nuevo de otra sesión también llega al campo ya armado.
+      await ok(ctx.request.patch(`/api/crm/tags/${tag.id}`, { data: { name: 'Renewal 2027' } }));
+      await expect(tagNames).toHaveValue('Renewal 2027', { timeout: 45_000 });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(over, 'sin scroll lateral').toBeLessThanOrEqual(0);
 

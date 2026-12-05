@@ -94,6 +94,8 @@ export default function AssociationLabelsPanel({ initial, canEdit }: { initial: 
                 {rows.map((l) => (
                   <li key={l.id} className="assoc-labels-row">
                     <input
+                      // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
+                      key={l.name}
                       className="input"
                       defaultValue={l.name}
                       aria-label={`${t('assocLabels.name')}: ${l.name}`}

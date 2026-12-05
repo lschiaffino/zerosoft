@@ -64,7 +64,8 @@ export default function FieldPermissionsPanel({ fields, teams, initialRules, can
     }).catch(() => null);
     setBusy(null);
     if (!res?.ok) {
-      setRules(prev);
+      // Solo este campo vuelve atrás: lo de los demás pudo llegar en vivo mientras se guardaba.
+      setRules((cur) => [...cur.filter((r) => r.field_id !== fieldId), ...prev.filter((r) => r.field_id === fieldId)]);
       setError(t('errors.generic'));
       return;
     }

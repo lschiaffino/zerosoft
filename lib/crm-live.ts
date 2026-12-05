@@ -18,8 +18,7 @@
  *   propiedades propias que la persona ve (una oculta para ella no cuenta).
  * - Ajustes › Datos abierto (dataSettingsSignature): lo de cada panel tal como
  *   esa persona lo ve: el formulario de alta y las vistas previas sin los campos
- *   que no ve, los tags con lo que cuentan en su alcance, y los permisos de
- *   campos y los equipos solo para quien los administra.
+ *   que no ve, y los permisos de campos solo para quien los administra.
  */
 import { createHash } from 'node:crypto';
 import { getDb, type Db } from './db';
@@ -34,7 +33,6 @@ import { CREATE_FORM_ENTITIES } from './crm-create-form-shared';
 import { resolvePreviewLayout } from './crm-layouts';
 import { LAYOUT_ENTITIES } from './crm-layouts-shared';
 import { listAssociationLabels } from './crm-assoc-labels';
-import { listTags } from './crm-tags';
 
 export const LIVE_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type LiveEntity = (typeof LIVE_ENTITIES)[number];
@@ -235,11 +233,12 @@ export async function settingsSignature(viewer: FieldViewer, db: Db = getDb()): 
  * settingsSignature ya cuenta nombres, opciones y propiedades propias): cambio
  * automático de etapa, formulario de alta y vistas previas (sin los campos que
  * la persona no ve, como los arma la página), etiquetas de asociación, tags
- * (con lo que cuentan en su alcance) y, solo para quien los administra, los
- * permisos de campos y los equipos de ventas. Cuando cambia, la pestaña
+ * (nombre y color: lo que cuentan no, que se mueve con cada registro etiquetado
+ * del workspace), equipos de ventas (la página se los muestra a todos) y, solo
+ * para quien los administra, los permisos de campos. Cuando cambia, la pestaña
  * recarga y cada panel toma lo nuevo (useSyncedState).
  */
-export async function dataSettingsSignature(viewer: FieldViewer, scope: OwnerScope, db: Db = getDb()): Promise<string> {
+export async function dataSettingsSignature(viewer: FieldViewer, db: Db = getDb()): Promise<string> {
   const ws = viewer.workspaceId;
   const admin = isUnrestricted(viewer);
   const [settings, forms, previews, assoc, tags, rules, teams] = await Promise.all([
@@ -247,17 +246,19 @@ export async function dataSettingsSignature(viewer: FieldViewer, scope: OwnerSco
     Promise.all(CREATE_FORM_ENTITIES.map((e) => resolveCreateForm(viewer, e, db))),
     Promise.all(LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e, db))),
     listAssociationLabels(ws, undefined, db),
-    listTags(ws, db, scope),
+    db.prepare('SELECT id, name, color FROM crm_tags WHERE user_id = ? ORDER BY id').all(ws) as Promise<Array<{ id: string; name: string; color: string }>>,
     admin ? listFieldPermissions(ws, db) : Promise.resolve([]),
-    admin ? listSalesTeams(ws, db) : Promise.resolve([]),
+    listSalesTeams(ws, db),
   ]);
+  // Por clave: con fechas empatadas (se borran y vuelven a crear al guardar) el orden de SQLite no mueve la firma.
+  const ruleKeys = rules.map((r) => [r.field_id, r.subject, r.access]).sort((a, b) => `${a[0]}\u0000${a[1]}`.localeCompare(`${b[0]}\u0000${b[1]}`));
   return hash([
     settings.lifecycleAuto,
     forms,
     previews,
     assoc.map((l) => [l.id, l.pair, l.name]),
-    tags.map((t) => [t.id, t.name, t.color, t.contacts, t.companies, t.deals]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
-    rules.map((r) => [r.field_id, r.subject, r.access]),
+    tags.map((t) => [t.id, t.name, t.color]),
+    ruleKeys,
     teams.map((t) => [t.id, t.name]),
   ]);
 }

@@ -126,6 +126,8 @@ export default function TagsManager({ initialTags, canEdit = false }: { initialT
               <span className="tag-dot-mark" style={{ background: tagColorVar(tag.color) }} aria-hidden />
               {canEdit ? (
                 <input
+                  // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
+                  key={tag.name}
                   className="input tags-name"
                   defaultValue={tag.name}
                   aria-label={t('tags.name')}
