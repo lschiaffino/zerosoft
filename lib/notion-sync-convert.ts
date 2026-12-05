@@ -297,7 +297,7 @@ export function docsBlockToNotion(b: DocsBlock, ctx: BlockReverseContext): Notio
       return make('table', {
         table_width: width,
         has_column_header: b.header_row === true,
-        has_row_header: false,
+        has_row_header: b.header_col === true,
         children: rows.map((r) => tableRow(r, width, ctx)),
       });
     }
@@ -364,6 +364,7 @@ export function blockHash(b: DocsBlock): string {
     b.type === 'code' ? (b.language ?? '') : null,
     b.rows ?? null,
     b.header_row ?? null,
+    b.header_col ?? null,
     b.toggle ?? null,
     b.icon ?? null,
     b.color ?? null,

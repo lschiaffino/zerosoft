@@ -374,7 +374,15 @@
     "table": {
       "cell": "Row {row}, column {col}",
       "addColumn": "Add column",
-      "headerRow": "Header row"
+      "headerRow": "Header row",
+      "headerColumn": "Header column",
+      "actions": "Table actions",
+      "rowAbove": "Row above",
+      "rowBelow": "Row below",
+      "colLeft": "Column left",
+      "colRight": "Column right",
+      "deleteRow": "Delete row",
+      "deleteColumn": "Delete column"
     }
   },
   "database": {

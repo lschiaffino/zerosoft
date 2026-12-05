@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { DocsBlock } from '@/lib/docs-types';
+import { deleteCol, deleteRow, insertCol, insertRow, TABLE_MAX_COLS as MAX_COLS, TABLE_MAX_ROWS as MAX_ROWS } from '@/lib/docs-table-ops';
 
 const EMPTY: string[][] = [['', ''], ['', '']];
-const MAX_ROWS = 200;
-const MAX_COLS = 20;
 
 /**
  * Tabla simple como la de Notion: Enter baja a la fila siguiente (y crea una
@@ -37,6 +36,11 @@ export default function DocsTableBlock({
   const rows = block.rows?.length ? block.rows : EMPTY;
   const cols = Math.max(1, ...rows.map((r) => r.length));
   const header = Boolean(block.header_row);
+  const headerCol = Boolean(block.header_col);
+  // Celda activa: las acciones de fila y columna de la barra actúan sobre ella.
+  const [active, setActive] = useState<[number, number]>([0, 0]);
+  const ar = Math.min(active[0], rows.length - 1);
+  const ac = Math.min(active[1], cols - 1);
 
   const copy = () => rows.map((r) => Array.from({ length: cols }, (_, c) => r[c] ?? ''));
   const cellAt = (r: number, c: number) => rootRef.current?.querySelector<HTMLInputElement>(`input[data-cell="${r}:${c}"]`) ?? null;
@@ -75,6 +79,11 @@ export default function DocsTableBlock({
   const addCol = () => {
     if (cols >= MAX_COLS) return;
     onChange(index, { rows: copy().map((r) => [...r, '']) });
+  };
+  const apply = (next: string[][], focus: [number, number]) => {
+    onChange(index, { rows: next });
+    setActive(focus);
+    focusCell(focus[0], focus[1]);
   };
 
   const onCellKey = (e: KeyboardEvent<HTMLInputElement>, r: number, c: number) => {
@@ -117,9 +126,11 @@ export default function DocsTableBlock({
             {rows.map((row, r) => (
               <tr key={r}>
                 {Array.from({ length: cols }, (_, c) => {
-                  const Cell = header && r === 0 ? 'th' : 'td';
+                  const isColHead = header && r === 0;
+                  const isRowHead = headerCol && c === 0 && !isColHead;
+                  const Cell = isColHead || isRowHead ? 'th' : 'td';
                   return (
-                    <Cell key={c} scope={header && r === 0 ? 'col' : undefined}>
+                    <Cell key={c} scope={isColHead ? 'col' : isRowHead ? 'row' : undefined}>
                       <input
                         className="docs-table-cell"
                         data-cell={`${r}:${c}`}
@@ -132,7 +143,10 @@ export default function DocsTableBlock({
                           onChange(index, { rows: next });
                         }}
                         onKeyDown={(e) => onCellKey(e, r, c)}
-                        onFocus={() => onFocus(index)}
+                        onFocus={() => {
+                          setActive([r, c]);
+                          onFocus(index);
+                        }}
                       />
                     </Cell>
                   );
@@ -148,13 +162,35 @@ export default function DocsTableBlock({
         )}
       </div>
       {!readOnly && (
-        <div className="docs-table-bar">
+        <div className="docs-table-bar" role="group" aria-label={t('editor.table.actions')}>
           <button type="button" className="docs-table-add" onClick={() => addRow()} disabled={rows.length >= MAX_ROWS}>
             {t('editor.addRow')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-row-above" onClick={() => apply(insertRow(rows, ar), [ar, ac])} disabled={rows.length >= MAX_ROWS}>
+            {t('editor.table.rowAbove')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-row-below" onClick={() => apply(insertRow(rows, ar + 1), [ar + 1, ac])} disabled={rows.length >= MAX_ROWS}>
+            {t('editor.table.rowBelow')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-col-left" onClick={() => apply(insertCol(rows, ac), [ar, ac])} disabled={cols >= MAX_COLS}>
+            {t('editor.table.colLeft')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-col-right" onClick={() => apply(insertCol(rows, ac + 1), [ar, ac + 1])} disabled={cols >= MAX_COLS}>
+            {t('editor.table.colRight')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-del-row" onClick={() => apply(deleteRow(rows, ar), [Math.max(0, Math.min(ar, rows.length - 2)), ac])} disabled={rows.length <= 1}>
+            {t('editor.table.deleteRow')}
+          </button>
+          <button type="button" className="docs-table-add" data-testid="docs-table-del-col" onClick={() => apply(deleteCol(rows, ac), [ar, Math.max(0, Math.min(ac, cols - 2))])} disabled={cols <= 1}>
+            {t('editor.table.deleteColumn')}
           </button>
           <label className="docs-table-header-toggle">
             <input type="checkbox" checked={header} onChange={(e) => onChange(index, { header_row: e.target.checked || undefined })} />
             {t('editor.table.headerRow')}
+          </label>
+          <label className="docs-table-header-toggle">
+            <input type="checkbox" data-testid="docs-table-header-col" checked={headerCol} onChange={(e) => onChange(index, { header_col: e.target.checked || undefined })} />
+            {t('editor.table.headerColumn')}
           </label>
         </div>
       )}

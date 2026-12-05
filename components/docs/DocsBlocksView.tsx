@@ -238,6 +238,8 @@ export default function DocsBlocksView({
                     {row.map((cell, c) =>
                       b.header_row && r === 0 ? (
                         <th key={c} scope="col">{cell}</th>
+                      ) : b.header_col && c === 0 ? (
+                        <th key={c} scope="row">{cell}</th>
                       ) : (
                         <td key={c}>{cell}</td>
                       ),

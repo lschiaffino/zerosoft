@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Notion',
   alsoCompared: ['Confluence'],
-  lastReviewed: '2026-11-29',
+  lastReviewed: '2026-12-05',
   areas: [
     { id: 'editing', label: { en: 'Editing', es: 'Edición', pt: 'Edição' } },
     { id: 'databases', label: { en: 'Databases', es: 'Bases de datos', pt: 'Bancos de dados' } },
@@ -58,7 +58,7 @@ const parity: ProductParity = {
       id: 'simple-table',
       area: 'editing',
       label: { en: 'Simple table', es: 'Tabla simple', pt: 'Tabela simples' },
-      detail: { en: 'Enter and Tab move between cells and add rows, + adds columns, optional header row', es: 'Enter y Tab pasan de celda y agregan filas, + agrega columnas, fila de encabezado opcional', pt: 'Enter e Tab passam de célula e adicionam linhas, + adiciona colunas, linha de cabeçalho opcional' },
+      detail: { en: 'Enter and Tab move between cells and add rows, + adds columns, optional header row and column; insert or delete a row or column at the active cell', es: 'Enter y Tab pasan de celda y agregan filas, + agrega columnas, fila y columna de encabezado opcionales; insertar o borrar una fila o columna en la celda activa', pt: 'Enter e Tab passam de célula e adicionam linhas, + adiciona colunas, linha e coluna de cabeçalho opcionais; inserir ou apagar uma linha ou coluna na célula ativa' },
       status: 'have',
       competitorHas: true,
     },
