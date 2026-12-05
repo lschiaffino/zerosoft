@@ -2874,6 +2874,14 @@ a.track-board-card-title:hover {
   color: var(--warn-ink);
 }
 
+/* Un link dentro de una ayuda gris (p. ej. "Lo tuyo está en Ajustes › Avisos"): subrayado, para que se vea que lleva a otro lado. */
+.track-help-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.track-help-link:hover { text-decoration-thickness: 2px; }
+
 .track-color-swatches {
   display: inline-flex;
   /* Con el dedo cada color mide 40px: en un panel angosto (390, Retro) bajan de línea en vez de salirse. */

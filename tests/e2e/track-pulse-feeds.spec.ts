@@ -139,6 +139,21 @@ test('un feed que no existe vuelve a Para mí; 390 sin scroll lateral en los cin
   await expect(page.getByTestId('tp-pulse-item').filter({ hasText: `Alpha shipped ${tag}` })).toHaveCount(1);
   // El "+" se puede tocar.
   expect((await page.getByTestId('tp-pulse-new-feed').boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  // El nombre largo termina en "…" dentro de la pestaña (no cortado a secas) y el nombre entero queda en el title.
+  const feedTab = page.getByTestId('tp-pulse-feed-tab');
+  await expect(feedTab).toHaveAttribute('title', `A feed with a long name to check the tab ${tag}`);
+  const label = await feedTab.evaluate((tab) => {
+    const el = tab.firstElementChild as HTMLElement;
+    return { ellipsis: getComputedStyle(el).textOverflow, cut: el.scrollWidth > el.clientWidth, inside: el.getBoundingClientRect().right <= tab.getBoundingClientRect().right + 0.5 };
+  });
+  expect(label).toEqual({ ellipsis: 'ellipsis', cut: true, inside: true });
+  // Y la pestaña elegida se ve entera en la tira (no queda tapada contra el borde).
+  const seen = await feedTab.evaluate((tab) => {
+    const list = tab.parentElement!.getBoundingClientRect();
+    const r = tab.getBoundingClientRect();
+    return r.left >= list.left - 0.5 && r.right <= list.right + 0.5;
+  });
+  expect(seen, 'la pestaña del feed entra en la tira').toBe(true);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const look of LOOKS) {

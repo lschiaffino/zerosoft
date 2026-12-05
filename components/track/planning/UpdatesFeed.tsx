@@ -166,6 +166,12 @@ export default function UpdatesFeed() {
   const current: TabKey = feedId ? `feed:${feedId}` : tab;
   const activeFeed = feedId ? (feeds.find((f) => f.id === feedId) ?? null) : null;
 
+  // La pestaña elegida (un feed abierto desde la URL, en el teléfono) se ve entera en la tira de pestañas.
+  const hasCurrentTab = current.startsWith('feed:') ? !!activeFeed : true;
+  useEffect(() => {
+    if (hasCurrentTab) tabRefs.current[current]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [current, hasCurrentTab]);
+
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     e.preventDefault();
@@ -247,8 +253,10 @@ export default function UpdatesFeed() {
                 onKeyDown={(e) => onTabKey(e, i)}
                 data-testid={feed ? 'tp-pulse-feed-tab' : `tp-pulse-tab-${k}`}
                 data-feed-id={feed?.id}
+                title={feed ? feed.name : undefined}
               >
-                {feed ? feed.name : t(`pulse.tabs.${k}`)}
+                {/* El texto en su propio span: en un botón inline-flex el ellipsis no se aplica al texto suelto. */}
+                <span className="tp-pulse-tab-label">{feed ? feed.name : t(`pulse.tabs.${k}`)}</span>
               </button>
             );
           })}
