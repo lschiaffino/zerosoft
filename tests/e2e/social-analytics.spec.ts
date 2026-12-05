@@ -105,7 +105,8 @@ test('Social: analítica con el kit, por red, período, cuenta y vacío', async 
 
 test('Social: en otra zona horaria la analítica se vuelve a pedir una vez, sin errores de hidratación ni contenido doble', async ({ browser, baseURL }) => {
   await seed();
-  const tz = 'America/Argentina/Buenos_Aires';
+  // Una zona sin alias: Chromium devuelve America/Argentina/Buenos_Aires como America/Buenos_Aires.
+  const tz = 'Asia/Tokyo';
   const cookie = { name: 'zs_e2e_as', value: email, domain: 'localhost', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax' as const };
   const ctx = await browser.newContext({ baseURL, timezoneId: tz, storageState: { cookies: [cookie], origins: [] } });
   try {
