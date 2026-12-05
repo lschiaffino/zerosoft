@@ -54,6 +54,14 @@ vi.mock('@vercel/blob', () => ({
   list: async () => ({ blobs: [], hasMore: false }),
 }));
 
+// Firmar la subida: el protocolo de @vercel/blob/client se reduce a llamar onBeforeGenerateToken con la ruta y el payload.
+vi.mock('@vercel/blob/client', () => ({
+  handleUpload: async (opts: { body: { payload: { pathname: string; clientPayload?: string } }; onBeforeGenerateToken: (p: string, c?: string) => Promise<unknown> }) => {
+    const constraints = await opts.onBeforeGenerateToken(opts.body.payload.pathname, opts.body.payload.clientPayload);
+    return { type: 'blob.generate-client-token', clientToken: 'x', constraints };
+  },
+}));
+
 const du = await import('@/lib/files/direct-upload');
 const store = await import('@/lib/files/store');
 const finalizeRoute = await import('@/app/api/files/upload/finalize/route');
@@ -145,6 +153,17 @@ describe('subida directa privada', () => {
       const none = (await (await uploadRoute.GET(new Request(`http://localhost/api/files/upload${q}`))).json()) as { prefix: string };
       expect(none.prefix).toBe('');
     }
+  });
+
+  it('firmar: la ruta tiene que estar en la carpeta del propósito que se pide', async () => {
+    const sign = (pathname: string, purpose: string) =>
+      uploadRoute.POST(new Request('http://localhost/api/files/upload', { method: 'POST', body: JSON.stringify({ type: 'blob.generate-client-token', payload: { pathname, clientPayload: JSON.stringify({ purpose }), multipart: false } }) }));
+    const docsPath = `${du.incomingPrefix(PERSON, 'docs')}${crypto.randomUUID()}-plan.pdf`;
+    expect((await sign(docsPath, 'docs')).status).toBe(200);
+    // Pedir las reglas de otro propósito (más amplias) con una ruta de este, o al revés: no se firma.
+    expect((await sign(docsPath, 'import-zip')).status).toBe(403);
+    const zipPath = `${du.incomingPrefix(PERSON, 'import-zip')}${crypto.randomUUID()}-plan.pdf`;
+    expect((await sign(zipPath, 'docs')).status).toBe(403);
   });
 
   it('una subida se registra solo con el propósito con el que se firmó', async () => {
