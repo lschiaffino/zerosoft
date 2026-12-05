@@ -115,6 +115,8 @@ export function cleanGroupInfoPatch(raw: { name?: unknown; description?: unknown
  */
 export async function updateGroupInfo(owner: string, threadId: string, raw: { name?: unknown; description?: unknown }): Promise<{ title: string; about: string }> {
   const { thread, account } = await groupThread(owner, threadId);
+  // Ya fuera del grupo: no se cambia (como los demás cambios del grupo).
+  if (thread.left_at) throw new InboxError('group_left', 409);
   const patch = cleanGroupInfoPatch(raw);
   const info = parseThreadInfo(thread.info);
   if (patch.name === thread.title) delete patch.name;

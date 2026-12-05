@@ -1556,6 +1556,9 @@ export async function updateChat(ws: string, id: string, patch: ChatPatch, actor
     const description = patch.description !== undefined ? patch.description.trim().slice(0, 2000) : undefined;
     if (name !== undefined && !name) throw new GroupsError('invalid_name');
     if (row.kind === 'group') {
+      // La línea ya salió del grupo: el nombre y la descripción no se cambian (en WhatsApp ya no puede). Vale para la app,
+      // la API y el MCP, que pasan todos por acá.
+      if (row.left_at) throw new GroupsError('group_left', 409);
       const number = await getNumberRow(ws, row.number_id);
       if (!number) throw new GroupsError('not_found', 404);
       // Ya se sabe que el grupo solo deja editar la info a los admins y la línea es miembro: el motivo claro, sin ir a
