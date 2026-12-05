@@ -33,9 +33,9 @@ test('Para mí y Todos: el update de mi project y el de otro', async ({ page, re
   await expect(item(`Shipped beta ${tag}`)).toHaveCount(1);
   await expect(item(`Vendor late ${tag}`)).toHaveCount(0);
 
-  // Flecha a la derecha pasa a Todos y queda en la URL.
+  // Flecha a la izquierda da la vuelta hasta Recientes (Todos) y queda en la URL.
   await page.getByTestId('tp-pulse-tab-for_me').focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('tp-pulse-tab-all')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('tp-pulse-tab-all')).toBeFocused();
   await expect(page).toHaveURL(/tab=all/);
@@ -67,4 +67,60 @@ test('Updates a 390 px en oscuro, sin scroll lateral', async ({ page, request })
   await expect(page.getByTestId('tp-pulse-item').first()).toBeVisible();
   await noSideScroll(page);
   await page.screenshot({ path: process.env.PULSE_SHOT || 'test-results/track-updates-390-dark.png', fullPage: true });
+});
+
+test('Populares: el update con reacciones y comentarios, y reaccionar desde el feed', async ({ page, request }) => {
+  const { me } = await ok<{ me: string }>(request.get('/api/track/plans?meta=only'));
+  const tag = uid();
+  const plan = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Pulse ${tag}`, leadId: me, status: 'in_progress' } }));
+  const hot = await ok<{ id: string }>(request.post(`/api/track/plans/${plan.id}/updates`, { data: { health: 'on_track', body: `Hot ${tag}` } }));
+  const quiet = await ok<{ id: string }>(request.post(`/api/track/plans/${plan.id}/updates`, { data: { health: 'on_track', body: `Quiet ${tag}` } }));
+  // Mucho movimiento para quedar entre los primeros aunque otras pruebas dejen updates con reacciones.
+  for (const emoji of ['🎉', '🚀', '❤️', '👀']) await ok(request.put(`/api/track/plan-updates/${hot.id}/comments`, { data: { emoji } }));
+  for (let i = 0; i < 4; i++) await ok(request.post(`/api/track/plan-updates/${hot.id}/comments`, { data: { body: `c${i} ${tag}` } }));
+
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/en/app/track/updates?tab=popular', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('tp-pulse-tab-popular')).toHaveAttribute('aria-selected', 'true');
+  const feed = page.getByTestId('tp-pulse-feed');
+  const item = (body: string) => feed.getByTestId('tp-pulse-item').filter({ hasText: body });
+  await expect(item(`Hot ${tag}`)).toHaveCount(1);
+  await expect(item(`Quiet ${tag}`)).toHaveCount(0);
+  await expect(item(`Hot ${tag}`).getByTestId('tp-reaction')).toHaveCount(4);
+
+  // Flechas: de Populares a Recientes, donde está el update sin movimiento.
+  await page.getByTestId('tp-pulse-tab-popular').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('tp-pulse-tab-all')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/tab=all/);
+  const q = item(`Quiet ${tag}`);
+  await expect(q).toHaveCount(1);
+  await expect(q.getByTestId('tp-reaction')).toHaveCount(0);
+
+  // Reaccionar desde el feed: queda puesta y se guarda.
+  await q.getByRole('button', { name: 'Add reaction' }).click();
+  await page.getByRole('menuitem', { name: '👍' }).click();
+  await expect(q.getByTestId('tp-reaction')).toHaveCount(1);
+  await expect(q.getByTestId('tp-reaction')).toHaveAttribute('aria-pressed', 'true');
+  const saved = await ok<{ reactions: Array<{ emoji: string; target_id: string }> }>(request.get(`/api/track/plan-updates/${quiet.id}/comments`));
+  expect(saved.reactions.filter((r) => r.target_id === quiet.id).map((r) => r.emoji)).toEqual(['👍']);
+
+  // Clic en la propia la saca.
+  await q.getByTestId('tp-reaction').click();
+  await expect(q.getByTestId('tp-reaction')).toHaveCount(0);
+});
+
+test('Populares a 390 px en oscuro, sin scroll lateral', async ({ page, request }) => {
+  const { me } = await ok<{ me: string }>(request.get('/api/track/plans?meta=only'));
+  const plan = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Popular narrow ${uid()}`, leadId: me, status: 'in_progress' } }));
+  const u = await ok<{ id: string }>(request.post(`/api/track/plans/${plan.id}/updates`, { data: { health: 'at_risk', body: 'Narrow popular update' } }));
+  for (const emoji of ['👍', '👎', '❤️', '🎉', '😄', '😕', '👀', '🚀']) await ok(request.put(`/api/track/plan-updates/${u.id}/comments`, { data: { emoji } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/en/app/track/updates?tab=popular', { waitUntil: 'networkidle' });
+  await page.context().addCookies([{ name: 'zs_theme', value: 'dark', url: page.url() }]);
+  await page.reload({ waitUntil: 'networkidle' });
+  const first = page.getByTestId('tp-pulse-item').first();
+  await expect(first).toBeVisible();
+  await expect(first.getByTestId('tp-reaction').first()).toBeVisible();
+  await noSideScroll(page);
 });

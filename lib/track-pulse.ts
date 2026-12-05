@@ -5,7 +5,10 @@
  * - "Para mí": projects donde la persona es lead, miembro o seguidora (y no
  *   dejó de seguir), e initiatives que lidera o que contienen uno de esos
  *   projects.
- * - "Todos": todo el workspace.
+ * - "Populares": updates de projects de los últimos 30 días con reacciones o
+ *   comentarios, los de más movimiento primero (el "Popular" de Linear). Los
+ *   updates de initiatives no tienen comentarios ni reacciones: no entran.
+ * - "Recientes" (`all`): todo el workspace.
  *
  * Los invitados no ven planificación (planningClosed): el feed queda vacío.
  * Paginado por fecha (cursor `before` = created_at del último que se vio).
@@ -13,8 +16,13 @@
 import { getDb } from './db';
 import { planningClosed, scopeWhere, type WorkspaceScope } from './track-plans';
 import type { PlanHealth } from './track-planning-schema';
+import type { PlanUpdateReaction } from './track-plan-updates';
+import type { PulseTab } from './track-pulse-tabs';
 
-export type PulseTab = 'for_me' | 'all';
+export { PULSE_TABS, parsePulseTab, type PulseTab } from './track-pulse-tabs';
+
+/** Días hacia atrás que mira "Populares". */
+export const POPULAR_DAYS = 30;
 
 export interface PulseItem {
   kind: 'project' | 'initiative';
@@ -32,6 +40,10 @@ export interface PulseItem {
   created_at: string;
   updated_at: string | null;
   comment_count: number;
+  /** Reacciones del update y de sus comentarios (solo projects). */
+  reaction_count: number;
+  /** Reacciones puestas en el update mismo (no en sus comentarios). */
+  reactions: PlanUpdateReaction[];
 }
 
 export const PULSE_PAGE = 30;
@@ -56,9 +68,10 @@ const FOR_ME_PLAN = `(
 export async function listPulse(
   scope: WorkspaceScope,
   me: string,
-  opts: { tab?: PulseTab; before?: string | null; limit?: number; sinceDay?: string | null } = {},
+  opts: { tab?: PulseTab; before?: string | null; limit?: number; sinceDay?: string | null; now?: Date } = {},
 ): Promise<{ items: PulseItem[]; nextBefore: string | null }> {
   if (await planningClosed(scope)) return { items: [], nextBefore: null };
+  if (opts.tab === 'popular') return { items: await withReactions(await listPopular(scope, opts)), nextBefore: null };
   const limit = Math.min(Math.max(opts.limit ?? PULSE_PAGE, 1), 100);
   const before = parseCursor(opts.before);
   const forMe = opts.tab === 'for_me';
@@ -91,7 +104,8 @@ export async function listPulse(
       `SELECT * FROM (
          SELECT 'project' AS kind, x.id, p.id AS parent_id, p.name AS parent_name, p.icon AS parent_icon,
            x.user_id, u.name AS user_name, u.email AS user_email, x.health, x.body, x.progress, x.meta, x.created_at, x.updated_at,
-           (SELECT COUNT(*) FROM track_plan_update_comments c WHERE c.update_id = x.id) AS comment_count
+           (SELECT COUNT(*) FROM track_plan_update_comments c WHERE c.update_id = x.id) AS comment_count,
+           (SELECT COUNT(*) FROM track_plan_update_reactions r WHERE r.update_id = x.id) AS reaction_count
          FROM track_plan_updates x
          JOIN track_plans p ON p.id = x.plan_id
          JOIN users u ON u.id = x.user_id
@@ -99,7 +113,7 @@ export async function listPulse(
          UNION ALL
          SELECT 'initiative' AS kind, x.id, i.id AS parent_id, i.name AS parent_name, i.icon AS parent_icon,
            x.user_id, u.name AS user_name, u.email AS user_email, x.health, x.body, NULL AS progress, '{}' AS meta, x.created_at, x.updated_at,
-           0 AS comment_count
+           0 AS comment_count, 0 AS reaction_count
          FROM track_initiative_updates x
          JOIN track_initiatives i ON i.id = x.initiative_id
          JOIN users u ON u.id = x.user_id
@@ -107,6 +121,57 @@ export async function listPulse(
        ) ORDER BY created_at DESC, id DESC LIMIT ?`,
     )
     .all(sp.arg, ...planFilterArgs, ...cursorArgs, si.arg, ...iniFilterArgs, ...cursorArgs, limit + 1)) as PulseItem[];
-  const items = rows.slice(0, limit).map((r) => ({ ...r, comment_count: Number(r.comment_count) || 0, progress: r.progress === null ? null : Number(r.progress) }));
-  return { items, nextBefore: rows.length > limit ? cursorOf(items[items.length - 1]) : null };
+  const items = rows.slice(0, limit).map(normalize);
+  return { items: await withReactions(items), nextBefore: rows.length > limit ? cursorOf(items[items.length - 1]) : null };
+}
+
+function normalize(r: PulseItem): PulseItem {
+  return {
+    ...r,
+    comment_count: Number(r.comment_count) || 0,
+    reaction_count: Number(r.reaction_count) || 0,
+    progress: r.progress === null ? null : Number(r.progress),
+    reactions: [],
+  };
+}
+
+/**
+ * "Populares": updates de projects de los últimos POPULAR_DAYS días con al
+ * menos una reacción o un comentario, ordenados por reacciones + comentarios
+ * y, a igual movimiento, del más nuevo al más viejo. Una sola página.
+ */
+async function listPopular(scope: WorkspaceScope, opts: { limit?: number; now?: Date }): Promise<PulseItem[]> {
+  const limit = Math.min(Math.max(opts.limit ?? PULSE_PAGE, 1), 100);
+  const since = new Date((opts.now ?? new Date()).getTime() - POPULAR_DAYS * 86_400_000).toISOString();
+  const sp = scopeWhere(scope, 'p');
+  const rows = (await getDb()
+    .prepare(
+      `SELECT * FROM (
+         SELECT 'project' AS kind, x.id, p.id AS parent_id, p.name AS parent_name, p.icon AS parent_icon,
+           x.user_id, u.name AS user_name, u.email AS user_email, x.health, x.body, x.progress, x.meta, x.created_at, x.updated_at,
+           (SELECT COUNT(*) FROM track_plan_update_comments c WHERE c.update_id = x.id) AS comment_count,
+           (SELECT COUNT(*) FROM track_plan_update_reactions r WHERE r.update_id = x.id) AS reaction_count
+         FROM track_plan_updates x
+         JOIN track_plans p ON p.id = x.plan_id
+         JOIN users u ON u.id = x.user_id
+         WHERE ${sp.where} AND p.archived_at IS NULL AND x.created_at >= ?
+       ) WHERE comment_count + reaction_count > 0
+       ORDER BY comment_count + reaction_count DESC, created_at DESC, id DESC LIMIT ?`,
+    )
+    .all(sp.arg, since, limit)) as PulseItem[];
+  return rows.map(normalize);
+}
+
+/** Suma a los updates de projects las reacciones puestas en el update mismo. */
+async function withReactions(items: PulseItem[]): Promise<PulseItem[]> {
+  const ids = items.filter((i) => i.kind === 'project' && i.reaction_count > 0).map((i) => i.id);
+  if (!ids.length) return items;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT r.target_id, r.update_id, r.user_id, u.name AS user_name, r.emoji FROM track_plan_update_reactions r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.update_id IN (${ids.map(() => '?').join(', ')}) AND r.target_id = r.update_id ORDER BY r.created_at ASC`,
+    )
+    .all(...ids)) as PlanUpdateReaction[];
+  return items.map((i) => (i.kind === 'project' ? { ...i, reactions: rows.filter((r) => r.update_id === i.id) } : i));
 }

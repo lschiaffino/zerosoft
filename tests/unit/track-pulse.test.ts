@@ -5,10 +5,10 @@ import { addMember, createTeam } from '@/lib/teams';
 import { createProject } from '@/lib/track-data';
 import { setGuest } from '@/lib/track-access';
 import { createPlan, setPlanFollow } from '@/lib/track-plans';
-import { createPlanUpdate } from '@/lib/track-plan-updates';
+import { createPlanUpdate, createUpdateComment, getPlanUpdate, togglePlanUpdateReaction } from '@/lib/track-plan-updates';
 import { createInitiative } from '@/lib/track-initiatives';
 import { createInitiativeUpdate } from '@/lib/track-initiative-updates';
-import { cursorOf, listPulse, parseCursor, type PulseItem } from '@/lib/track-pulse';
+import { cursorOf, listPulse, parseCursor, parsePulseTab, type PulseItem } from '@/lib/track-pulse';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -59,7 +59,7 @@ async function setup() {
     guest: { ...guest, id: owner.id, actingUser: guest, team, role: 'member' },
     stranger: { ...stranger, team: null, role: 'owner' },
   };
-  return { owner, member, scope, as };
+  return { owner, member, scope, as, u: { u1, u2, u3, u4 } };
 }
 
 const bodies = (items: PulseItem[]) => items.map((i) => i.body);
@@ -85,6 +85,43 @@ describe('Track: Updates (Pulse)', () => {
     expect(p2.nextBefore).toBeNull();
   });
 
+  it('Populares: updates de projects con reacciones o comentarios de los últimos 30 días, por movimiento', async () => {
+    const s = await setup();
+    const now = new Date('2026-11-30T12:00:00.000Z');
+    // Nada con movimiento todavía.
+    expect((await listPulse(s.scope, s.member.id, { tab: 'popular', now })).items).toEqual([]);
+    const { u1, u2, u3 } = s.u;
+    // u2: 1 reacción. u3: 2 reacciones + 1 comentario (la del comentario cuenta). u1: 1 comentario, pero viejo.
+    await togglePlanUpdateReaction(u2.id, u2.id, s.member.id, '👍');
+    await togglePlanUpdateReaction(u3.id, u3.id, s.member.id, '🎉');
+    await togglePlanUpdateReaction(u3.id, u3.id, s.owner.id, '🎉');
+    const full3 = await getPlanUpdate(u3.id);
+    const c = await createUpdateComment(full3!, s.member.id, 'Nice');
+    await togglePlanUpdateReaction(u3.id, c.id, s.owner.id, '👀');
+    const full1 = await getPlanUpdate(u1.id);
+    await createUpdateComment(full1!, s.owner.id, 'Old one');
+    await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE id = ?').run('2026-10-01T10:00:00.000Z', u1.id);
+
+    const { items, nextBefore } = await listPulse(s.scope, s.member.id, { tab: 'popular', now });
+    expect(bodies(items)).toEqual(['Redesign stuck', 'Vendor late']);
+    expect(nextBefore).toBeNull();
+    expect(items[0]).toMatchObject({ comment_count: 1, reaction_count: 3 });
+    // En el item van solo las reacciones del update, no las de sus comentarios.
+    expect(items[0].reactions.map((r) => r.emoji)).toEqual(['🎉', '🎉']);
+    expect(items[1].reactions).toMatchObject([{ emoji: '👍', user_id: s.member.id }]);
+    // Recientes también trae las reacciones del update; las initiatives van sin.
+    const all = await listPulse(s.scope, s.member.id, { tab: 'all' });
+    expect(all.items.find((i) => i.id === u3.id)?.reactions).toHaveLength(2);
+    expect(all.items.filter((i) => i.kind === 'initiative').every((i) => i.reactions.length === 0 && i.reaction_count === 0)).toBe(true);
+  });
+
+  it('pestaña de la URL', () => {
+    expect(parsePulseTab('popular')).toBe('popular');
+    expect(parsePulseTab('all')).toBe('all');
+    expect(parsePulseTab('x')).toBe('for_me');
+    expect(parsePulseTab(null)).toBe('for_me');
+  });
+
   it('cursor: solo fecha|id', () => {
     expect(parseCursor('2026-11-21T10:00:00.000Z|abc-1')).toEqual({ at: '2026-11-21T10:00:00.000Z', id: 'abc-1' });
     expect(parseCursor("2026-11-21' OR 1=1 --|x")).toBeNull();
@@ -105,6 +142,12 @@ describe('Track: Updates (Pulse)', () => {
     expect(bodies(mine.items)).toEqual(['All good', 'Vendor late', 'Beta shipped']);
     const all = (await (await route.GET(get('?tab=all&before=garbage'))).json()) as { items: PulseItem[] };
     expect(all.items).toHaveLength(6);
+    // Populares por la ruta: el update de hoy con una reacción, y quién soy para marcar las mías.
+    await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE id = ?').run(new Date().toISOString(), s.u.u2.id);
+    await togglePlanUpdateReaction(s.u.u2.id, s.u.u2.id, s.member.id, '🚀');
+    const pop = (await (await route.GET(get('?tab=popular'))).json()) as { items: PulseItem[]; me: string };
+    expect(bodies(pop.items)).toEqual(['Vendor late']);
+    expect(pop.me).toBe(s.member.id);
     session.user = null;
   });
 });

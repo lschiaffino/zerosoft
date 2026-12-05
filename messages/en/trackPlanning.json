@@ -67,10 +67,11 @@
   },
   "pulse": {
     "title": "Updates",
-    "subtitle": "Project and initiative updates in one feed, newest first.",
+    "subtitle": "Project and initiative updates in one feed.",
     "tabs": {
       "for_me": "For me",
-      "all": "All"
+      "popular": "Popular",
+      "all": "Recent"
     },
     "kind": {
       "project": "Project",
@@ -81,6 +82,8 @@
     "error": "Could not load the updates.",
     "emptyMine": "No updates for you yet",
     "emptyMineBody": "Updates from projects you lead, are a member of or follow, and from initiatives you lead, show up here.",
+    "emptyPopular": "No popular updates yet",
+    "emptyPopularBody": "Project updates with reactions or comments from the last 30 days show up here, the most discussed first.",
     "emptyAll": "No updates yet",
     "emptyAllBody": "When someone posts a project or initiative update, it shows up here.",
     "seeAll": "See all updates",

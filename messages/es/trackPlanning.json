@@ -67,10 +67,11 @@
   },
   "pulse": {
     "title": "Updates",
-    "subtitle": "Los updates de proyectos e iniciativas en un solo feed, del más nuevo al más viejo.",
+    "subtitle": "Los updates de proyectos e iniciativas en un solo feed.",
     "tabs": {
       "for_me": "Para mí",
-      "all": "Todos"
+      "popular": "Populares",
+      "all": "Recientes"
     },
     "kind": {
       "project": "Proyecto",
@@ -81,6 +82,8 @@
     "error": "No se pudieron cargar los updates.",
     "emptyMine": "Todavía no hay updates para vos",
     "emptyMineBody": "Acá aparecen los updates de los proyectos que liderás, de los que sos miembro o que seguís, y de las iniciativas que liderás.",
+    "emptyPopular": "Todavía no hay updates populares",
+    "emptyPopularBody": "Acá aparecen los updates de proyectos con reacciones o comentarios de los últimos 30 días, los más comentados primero.",
     "emptyAll": "Todavía no hay updates",
     "emptyAllBody": "Cuando alguien publica un update de un proyecto o una iniciativa, aparece acá.",
     "seeAll": "Ver todos los updates",
