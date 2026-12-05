@@ -87,6 +87,21 @@ export function standardProps(object: SyncObject): string[] {
   return out;
 }
 
+/** Opciones de la zona horaria de HubSpot por zona IANA (una vez por definición: son unas 400). */
+const TZ_OPTIONS = new WeakMap<HsPropDef, Map<string, string>>();
+function timeZoneOptions(def: HsPropDef): Map<string, string> {
+  let map = TZ_OPTIONS.get(def);
+  if (!map) {
+    map = new Map();
+    for (const o of def.options ?? []) {
+      const tz = cleanSourceTimeZone(o.value);
+      if (tz && !map.has(tz)) map.set(tz, o.value);
+    }
+    TZ_OPTIONS.set(def, map);
+  }
+  return map;
+}
+
 /** Lifecycle nuestro → valor interno de HubSpot. */
 const LIFECYCLE_OUT: Record<string, string> = {
   subscriber: 'subscriber',
@@ -234,8 +249,8 @@ export function toHubspot(object: SyncObject, field: string, value: string, ctx:
     if (!def) return { ok: false, code: 'property_missing' };
     if (def.readOnly) return { ok: false, code: 'read_only' };
     if (!value) return { ok: true, props: { [prop]: '' } };
-    const hit = def.options?.find((o) => cleanSourceTimeZone(o.value) === value);
-    return hit ? { ok: true, props: { [prop]: hit.value } } : { ok: false, code: 'value_not_accepted' };
+    const hit = timeZoneOptions(def).get(cleanSourceTimeZone(value) ?? value);
+    return hit ? { ok: true, props: { [prop]: hit } } : { ok: false, code: 'value_not_accepted' };
   }
   if (field === 'lifecycle_stage') raw = value ? (LIFECYCLE_OUT[value] ?? ctx.optionLabels?.lifecycle?.[value] ?? value) : '';
   else if (field === 'lead_status') raw = ctx.optionLabels?.leadStatus?.[value] ?? value.toUpperCase();

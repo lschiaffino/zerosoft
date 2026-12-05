@@ -124,4 +124,66 @@ describe('HubSpot ↔ contactos: celular, dirección, provincia, código postal 
     const conflicts = await one<{ n: number }>('SELECT COUNT(*) AS n FROM crm_hubspot_sync_conflicts WHERE user_id = ?', w.id);
     expect(Number(conflicts!.n)).toBe(0);
   });
+
+  it('vínculos de antes de esto: una vuelta los relee una vez y un cambio acá sale', async () => {
+    const w = await live('c9-hs-reread');
+    const link = (await one<{ record_id: string; shadow: string }>("SELECT record_id, shadow FROM crm_hubspot_links WHERE user_id = ? AND object = 'contact' AND hubspot_id = '4001'", w.id))!;
+    // Como antes del deploy: el shadow sin los campos nuevos y sin la marca de relectura.
+    const old = JSON.parse(link.shadow) as Record<string, string>;
+    for (const k of ['mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone']) delete old[k];
+    await db().prepare("UPDATE crm_hubspot_links SET shadow = ? WHERE user_id = ? AND object = 'contact' AND hubspot_id = '4001'").run(JSON.stringify(old), w.id);
+    const row = (await one<{ cursors: string }>('SELECT cursors FROM crm_hubspot_inbound WHERE user_id = ?', w.id))!;
+    const cursors = JSON.parse(row.cursors) as { reread?: Record<string, string> };
+    delete cursors.reread;
+    await db().prepare('UPDATE crm_hubspot_inbound SET cursors = ? WHERE user_id = ?').run(JSON.stringify(cursors), w.id);
+
+    await inboundPass(w.id);
+    expect((await contactOf(w.id, '4001')).shadow).toHaveProperty('state');
+    expect((await one<{ cursors: string }>('SELECT cursors FROM crm_hubspot_inbound WHERE user_id = ?', w.id))!.cursors).toContain('c9-contact-props');
+
+    expect((await previewOutbound(w.id)).ok).toBe(true);
+    expect((await setOutboundMode(w.id, w.id, true)).ok).toBe(true);
+    await updateContact(w.id, link.record_id, { state: 'Neuquén' });
+    await outboundPass(w.id);
+    expect(portal.contacts.get('4001')!.properties.state).toBe('Neuquén');
+  });
+
+  it('sin teléfono en HubSpot el celular también va al teléfono (las llamadas usan ese), y lo largo no vuelve recortado', async () => {
+    Object.assign(portal.contacts.get('4002')!.properties, { phone: '', mobilephone: '+1 918 555 0102', hs_timezone: 'america_slash_argentina_slash_buenos_aires' });
+    const w = await live('c9-hs-mobile');
+    const joel = await contactOf(w.id, '4002');
+    const phones = (await one<{ phone: string; mobile_phone: string }>('SELECT phone, mobile_phone FROM crm_contacts WHERE id = ?', joel.id))!;
+    expect(phones).toEqual({ phone: '+1 918 555 0102', mobile_phone: '+1 918 555 0102' });
+    const tz = joel.row.time_zone;
+    expect(tz).toMatch(/Buenos_Aires$/);
+
+    expect((await previewOutbound(w.id)).ok).toBe(true);
+    expect((await setOutboundMode(w.id, w.id, true)).ok).toBe(true);
+    // Una dirección más larga que lo que guarda la entrada: sale recortada y no vuelve como cambio.
+    const long = `Calle ${'x'.repeat(320)}`;
+    await updateContact(w.id, joel.id, { streetAddress: long, timeZone: tz });
+    await updateContact(w.id, joel.id, { state: 'Tulsa County' });
+    await outboundPass(w.id);
+    const sent = portal.contacts.get('4002')!.properties;
+    expect(sent.address).toBe(long.slice(0, 300));
+    expect(sent.state).toBe('Tulsa County');
+    // La zona no cambió acá: HubSpot sigue con su opción.
+    expect(sent.hs_timezone).toBe('america_slash_argentina_slash_buenos_aires');
+    await inboundPass(w.id);
+    const after = (await one<{ street_address: string }>('SELECT street_address FROM crm_contacts WHERE id = ?', joel.id))!;
+    expect(after.street_address).toBe(long);
+    const conflicts = await one<{ n: number }>('SELECT COUNT(*) AS n FROM crm_hubspot_sync_conflicts WHERE user_id = ?', w.id);
+    expect(Number(conflicts!.n)).toBe(0);
+  });
+
+  it('la zona sale como la opción de HubSpot que es la misma zona, aunque el nombre IANA sea un alias', () => {
+    const ctx = {
+      owners: new Map(),
+      stages: new Map(),
+      fields: [],
+      defs: { hs_timezone: { type: 'enumeration', readOnly: false, options: [{ value: 'america_slash_argentina_slash_buenos_aires', label: 'Buenos Aires' }] } },
+    } as unknown as OutboundCtx;
+    const stored = mapRecord('contacts', { hs_timezone: 'america_slash_argentina_slash_buenos_aires' }, emptyPlan()).values.time_zone;
+    expect(toHubspot('contacts', 'time_zone', stored, ctx)).toEqual({ ok: true, props: { hs_timezone: 'america_slash_argentina_slash_buenos_aires' } });
+  });
 });

@@ -25,11 +25,15 @@ export default {
     if (!outbox.rows.length) return;
     const current = String((await c.execute("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'trg_crm_contacts_hs_out_upd'")).rows[0]?.sql ?? '');
     if (current.includes('time_zone')) return;
-    await c.executeMultiple(`
-      DROP TRIGGER IF EXISTS trg_crm_contacts_hs_out_upd;
-      CREATE TRIGGER IF NOT EXISTS trg_crm_contacts_hs_out_upd AFTER UPDATE OF ${COLS} ON crm_contacts WHEN ${WRITING} BEGIN
+    // En una sola transacción: un cambio entre el DROP y el CREATE no se pierde.
+    await c.batch(
+      [
+        'DROP TRIGGER IF EXISTS trg_crm_contacts_hs_out_upd',
+        `CREATE TRIGGER IF NOT EXISTS trg_crm_contacts_hs_out_upd AFTER UPDATE OF ${COLS} ON crm_contacts WHEN ${WRITING} BEGIN
         ${ENQUEUE}
-      END;
-    `);
+      END`,
+      ],
+      'write',
+    );
   },
 } satisfies Migration;

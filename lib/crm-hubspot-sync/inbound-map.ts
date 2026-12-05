@@ -210,10 +210,17 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
 }
 
 /** Lo nuestro, normalizado igual que mapRecord. */
+/**
+ * Largo con el que la entrada guarda cada campo nuevo de contacto (mapRecord): lo nuestro se compara y
+ * sale con el mismo largo, así un valor más largo acá no vuelve recortado como un cambio de HubSpot.
+ */
+const CONTACT_PROP_LIMITS: Record<string, number> = { mobile_phone: 60, street_address: 300, state: 120, postal_code: 40 };
+
 export function localValues(object: InboundObject, row: Record<string, unknown>): Values {
   const out: Values = {};
   for (const f of INBOUND_FIELDS[object]) {
-    const raw = text(row[f === 'at' ? 'created_at' : f]);
+    const raw0 = text(row[f === 'at' ? 'created_at' : f]);
+    const raw = object === 'contacts' && CONTACT_PROP_LIMITS[f] ? raw0.slice(0, CONTACT_PROP_LIMITS[f]) : raw0;
     if (f === 'email') out[f] = raw.toLowerCase();
     else if (f === 'domain') out[f] = normalizeCompanyDomain(raw);
     else if (f === 'employees' || f === 'amount') out[f] = numberText(raw);

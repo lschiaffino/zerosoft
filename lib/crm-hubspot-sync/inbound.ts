@@ -146,7 +146,19 @@ interface Cursors {
   objects: Partial<Record<InboundObject, ObjectCursor>>;
   /** Barrido de archivados en curso: objeto y página. */
   sweep: { i: number; after: string } | null;
+  /** Relecturas completas ya hechas por campos nuevos (REREADS): objeto → marca. */
+  reread?: Partial<Record<InboundObject, string>>;
 }
+
+/**
+ * Campos nuevos que la entrada trae de un objeto: los vínculos de antes no los
+ * tienen en el shadow (la salida no los mandaría hasta que alguien edite el
+ * registro en HubSpot). Con una marca nueva, la próxima vuelta relee todo ese
+ * objeto una vez, desde cero y sin el "ya visto", y la regla de siempre
+ * (resolve) los empareja: igual queda en el shadow, un vacío de un lado se
+ * completa, distinto es conflicto.
+ */
+const REREADS: Partial<Record<InboundObject, string>> = { contacts: 'c9-contact-props' };
 
 interface InboundRow {
   user_id: string;
@@ -1179,6 +1191,25 @@ export async function runInboundStep(ws: string, opts: RunStepOptions = {}): Pro
     status = 'initial';
   }
   const objects = toggles(row.objects);
+  // Relectura por campos nuevos (REREADS), con el turno tomado: el cursor del objeto vuelve a cero y
+  // sus vínculos olvidan la fecha vista, así cada registro se vuelve a comparar una vez.
+  cursors.reread ??= {};
+  for (const [o, tag] of Object.entries(REREADS) as Array<[InboundObject, string]>) {
+    const c = cursors.objects[o];
+    if (cursors.reread[o] === tag) continue;
+    // Sin cursor todavía (primera vuelta por empezar): esa vuelta ya lee todo.
+    if (!c) {
+      cursors.reread[o] = tag;
+      continue;
+    }
+    c.hw = 0;
+    c.done = false;
+    c.read = { since: 0, tieAfter: '', tie: false };
+    await db
+      .prepare('UPDATE crm_hubspot_links SET hubspot_modified_at = NULL WHERE user_id = ? AND portal_id = ? AND object = ?')
+      .run(ws, conn.portalId, LINK_OBJECT[o as SyncObject]);
+    cursors.reread[o] = tag;
+  }
   const client = syncHubspotClient(conn.token, { portalId: conn.portalId, maxWaitMs: 3_000 });
   let planFresh = false;
   let pages = 0;
