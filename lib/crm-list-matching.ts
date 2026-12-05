@@ -9,6 +9,7 @@
  * permisos por campo (un campo oculto no filtra ni ordena: la regla que lo
  * nombra se descarta, igual que en la página). Siempre con tope.
  */
+import { CONTACT_PROP_SORTS } from './crm-contact-props';
 import { fieldAccessFor, scoreSqlRules, sessionFieldViewer } from './crm-field-perms';
 import { filterTypeFor } from './crm-custom-fields';
 import { listFilterModel } from './crm-filter-http';
@@ -39,7 +40,7 @@ export const EXPORT_VIEW_CAP = 10_000;
 /** Largo máximo de la query que describe el listado. */
 const MAX_QUERY = 20_000;
 
-const CONTACT_SORTS = ['newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS];
+const CONTACT_SORTS = ['newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS, ...CONTACT_PROP_SORTS];
 const COMPANY_SORTS = ['newest', 'oldest', 'name', 'name_desc', ...ACTIVITY_DATE_SORTS];
 const DEAL_SORTS = ['newest', 'oldest', 'amount', 'amount_asc', 'close_date', 'close_date_desc', ...ACTIVITY_DATE_SORTS];
 
