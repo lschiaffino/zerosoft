@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { RemoveIcon } from './RowTools';
 import DealCardFields, { type CardCustomDef } from './DealCardFields';
@@ -177,7 +178,7 @@ export function PreviewLayoutPanel({
 }) {
   const t = useTranslations('crm');
   const [entity, setEntity] = useState<LayoutEntity>(initialEntity);
-  const [layouts, setLayouts] = useState(initial);
+  const [layouts, setLayouts] = useSyncedState(initial);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
 

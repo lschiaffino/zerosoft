@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
@@ -25,7 +26,7 @@ const PAIRS: Pair[] = ['contact_company', 'deal_contact'];
 export default function AssociationLabelsPanel({ initial, canEdit }: { initial: Label[]; canEdit: boolean }) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [labels, setLabels] = useState(initial);
+  const [labels, setLabels] = useSyncedState(initial);
   const [drafts, setDrafts] = useState<Record<Pair, string>>({ contact_company: '', deal_contact: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
-import { LIVE_ENTITIES, MAX_LIVE_IDS, listSignature, recordSignature, settingsSignature } from '@/lib/crm-live';
+import { LIVE_ENTITIES, MAX_LIVE_IDS, dataSettingsSignature, listSignature, recordSignature, settingsSignature } from '@/lib/crm-live';
 import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -24,6 +24,10 @@ const liveSchema = z.union([
   z.object({
     /** Solo los ajustes (una página del CRM sin tabla ni ficha en vivo: reportes, dashboards, ajustes). */
     settings: z.literal(true),
+  }),
+  z.object({
+    /** Ajustes › Datos abierto: además de los nombres, lo de cada panel (lib/crm-live.ts dataSettingsSignature). */
+    data: z.literal(true),
   }),
 ]);
 
@@ -49,6 +53,10 @@ export async function POST(req: NextRequest) {
   const scope = await sessionScope(user);
   // Sin la firma de nombres (falló su lectura), la de los datos sigue llegando.
   const labelsSig = settingsSignature(viewer).catch(() => undefined);
+  if ('data' in body) {
+    const [sig, labels] = await Promise.all([dataSettingsSignature(viewer, scope), labelsSig]);
+    return NextResponse.json({ sig, labels });
+  }
   if ('record' in body) {
     const [sig, labels] = await Promise.all([recordSignature(viewer, scope, body.record.kind, body.record.id), labelsSig]);
     if (sig === null) return notFound();
