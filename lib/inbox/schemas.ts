@@ -90,12 +90,24 @@ const rule = z
   })
   .nullable();
 
+/** Etiqueta por IA de una carpeta (null la apaga). */
+const folderAi = z
+  .object({
+    prompt: z.string().max(LIMITS.folderAiPrompt * 2),
+    skipInbox: z.boolean().optional(),
+    markRead: z.boolean().optional(),
+  })
+  .nullable();
+
 export const folderCreateSchema = z.object({
   name: z.string().min(1).max(LIMITS.folderName),
   color: z.string().max(20).optional(),
   icon: z.string().max(16).optional(),
   parentId: id.nullable().optional(),
   rule: rule.optional(),
+  ai: folderAi.optional(),
+  /** Pasar también los correos que ya están en la bandeja (los últimos, con tope) por la etiqueta por IA. */
+  backfill: z.boolean().optional(),
 });
 
 export const folderPatchSchema = z.object({
@@ -104,6 +116,8 @@ export const folderPatchSchema = z.object({
   icon: z.string().max(16).optional(),
   parentId: id.nullable().optional(),
   rule: rule.optional(),
+  ai: folderAi.optional(),
+  backfill: z.boolean().optional(),
   position: z.number().int().min(0).max(10_000).optional(),
   /** Mover en el árbol: dentro de parentId (null = primer nivel), antes de before (null = al final). */
   move: z.object({ parentId: id.nullable(), before: id.nullable() }).optional(),

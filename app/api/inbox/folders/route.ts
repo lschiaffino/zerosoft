@@ -1,7 +1,8 @@
 import { createFolder, folderOverview, listFolders, reorderFolders } from '@/lib/inbox/core';
 import { iJson, parseBody, withOwner } from '@/lib/inbox/http';
 import { folderCreateSchema, reorderSchema } from '@/lib/inbox/schemas';
-import { parseRule } from '@/lib/inbox/types';
+import { parseFolderAi, parseRule } from '@/lib/inbox/types';
+import { backfillAiLabels } from '@/lib/inbox/ai-labels';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,11 @@ export async function GET() {
 
 export async function POST(req: Request) {
   return withOwner(async (owner) => {
-    const body = await parseBody(req, folderCreateSchema);
-    const folder = await createFolder(owner, { ...body, rule: parseRule(body.rule) });
+    const { backfill, ...body } = await parseBody(req, folderCreateSchema);
+    const ai = parseFolderAi(body.ai);
+    const folder = await createFolder(owner, { ...body, rule: parseRule(body.rule), ai });
+    // "Aplicar también a la bandeja": los últimos correos pasan por la etiqueta en el próximo minuto.
+    if (ai && backfill) await backfillAiLabels(owner);
     return iJson({ folder }, 201);
   });
 }

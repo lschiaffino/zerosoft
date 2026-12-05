@@ -564,7 +564,7 @@ function FoldersSection({ folders, onChange }: { folders: FolderDto[]; onChange:
         <h2 className="ib-h2" id="ib-folders-h">
           {t('title')}
         </h2>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdit('new')}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdit('new')} data-testid="inbox-folder-new">
           {t('new')}
         </button>
       </div>
@@ -579,8 +579,13 @@ function FoldersSection({ folders, onChange }: { folders: FolderDto[]; onChange:
                 <span className="ib-swatch" style={{ background: f.color || 'var(--c-inbox)' }} aria-hidden />
                 <Link href={`/app/inbox/f/${f.id}`}>{f.name}</Link>
                 {f.rule && <span className="ib-dim">{t('hasRule')}</span>}
+                {f.ai && (
+                  <span className="ib-dim" data-testid="inbox-folder-ai-mark">
+                    {t(f.ai.skipInbox ? 'ai.markSkip' : 'ai.mark')}
+                  </span>
+                )}
               </span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(f)}>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(f)} data-testid="inbox-folder-edit">
                 {t('edit')}
               </button>
             </li>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { FOLDER_COLORS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
+import { FOLDER_COLORS, LIMITS, SHORTCUTS, type FolderDto, type FolderRule, type InboxAccountDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
 import { waNumberLabel } from './wa/util';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
@@ -416,6 +416,11 @@ export function FolderDialog({
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(FOLDER_COLORS[0]);
   const [rule, setRule] = useState<FolderRule>({});
+  // Etiqueta por IA (lib/inbox/ai-labels.ts): descripción, saltear la bandeja, marcar leído y pasar la bandeja actual.
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiSkip, setAiSkip] = useState(false);
+  const [aiRead, setAiRead] = useState(false);
+  const [aiBackfill, setAiBackfill] = useState(false);
   const [parent, setParent] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -425,6 +430,10 @@ export function FolderDialog({
     setName(folder?.name ?? '');
     setColor(folder?.color || FOLDER_COLORS[0]);
     setRule(folder?.rule ?? {});
+    setAiPrompt(folder?.ai?.prompt ?? '');
+    setAiSkip(folder?.ai?.skipInbox ?? false);
+    setAiRead(folder?.ai?.markRead ?? false);
+    setAiBackfill(false);
     setParent((folder ? folder.parentId : defaultParent) ?? '');
     setErr('');
     setConfirmDelete(false);
@@ -434,13 +443,15 @@ export function FolderDialog({
     setBusy(true);
     setErr('');
     const cleanRule = rule.channel || rule.kind || rule.from?.trim() ? rule : null;
+    const ai = aiPrompt.trim() ? { prompt: aiPrompt.trim(), skipInbox: aiSkip, markRead: aiRead } : null;
+    const backfill = !!ai && aiBackfill;
     const parentId = parent || null;
     const r = folder
       ? await api<{ folders: FolderDto[] }>(`/api/inbox/folders/${folder.id}`, {
           method: 'PATCH',
-          json: { name: name.trim(), color, rule: cleanRule, ...(folders.length && parentId !== folder.parentId ? { move: { parentId, before: null } } : {}) },
+          json: { name: name.trim(), color, rule: cleanRule, ai, backfill, ...(folders.length && parentId !== folder.parentId ? { move: { parentId, before: null } } : {}) },
         })
-      : await api<{ folder: FolderDto }>('/api/inbox/folders', { method: 'POST', json: { name: name.trim(), color, rule: cleanRule, parentId } });
+      : await api<{ folder: FolderDto }>('/api/inbox/folders', { method: 'POST', json: { name: name.trim(), color, rule: cleanRule, ai, backfill, parentId } });
     setBusy(false);
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
@@ -530,6 +541,44 @@ export function FolderDialog({
               </label>
               <input id="ib-rule-from" className="input" placeholder={t('ruleFrom')} maxLength={80} value={rule.from ?? ''} onChange={(e) => setRule({ ...rule, from: e.target.value })} />
             </div>
+          </fieldset>
+          <fieldset className="ib-fieldset" data-testid="ib-folder-ai">
+            <legend className="label">{t('ai.title')}</legend>
+            <label className="ui-help" htmlFor="ib-folder-ai-prompt">
+              {t('ai.help')}
+            </label>
+            <textarea
+              id="ib-folder-ai-prompt"
+              className="textarea"
+              rows={3}
+              maxLength={LIMITS.folderAiPrompt}
+              placeholder={t('ai.placeholder')}
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              data-testid="ib-folder-ai-prompt"
+            />
+            {aiPrompt.trim() && (
+              <div className="ib-ai-opts">
+                <label className="ib-row">
+                  <span className="ui-switch">
+                    <input type="checkbox" role="switch" checked={aiSkip} onChange={(e) => setAiSkip(e.target.checked)} data-testid="ib-folder-ai-skip" />
+                  </span>
+                  <span>{t('ai.skipInbox')}</span>
+                </label>
+                <label className="ib-row">
+                  <span className="ui-switch">
+                    <input type="checkbox" role="switch" checked={aiRead} onChange={(e) => setAiRead(e.target.checked)} data-testid="ib-folder-ai-read" />
+                  </span>
+                  <span>{t('ai.markRead')}</span>
+                </label>
+                <label className="ib-row">
+                  <span className="ui-switch">
+                    <input type="checkbox" role="switch" checked={aiBackfill} onChange={(e) => setAiBackfill(e.target.checked)} data-testid="ib-folder-ai-backfill" />
+                  </span>
+                  <span>{t('ai.backfill')}</span>
+                </label>
+              </div>
+            )}
           </fieldset>
           {err && (
             <p className="ui-error" role="alert">

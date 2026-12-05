@@ -415,7 +415,8 @@
     "deleteTitle": "Excluir pasta",
     "deleteConfirmTree": "Excluir a pasta {name}? As conversas continuam na sua caixa e as subpastas sobem um nível.",
     "moveTitle": "Mover {name}",
-    "moveFilter": "Filtrar pastas"
+    "moveFilter": "Filtrar pastas",
+    "ai": {"title": "Organizar o e-mail com IA", "help": "Opcional. Descreva quais e-mails vão aqui e a IA coloca os novos assim que chegam. Se você tirar um e-mail desta pasta à mão, a IA não o coloca de volta.", "placeholder": "Faturas e recibos de fornecedores", "skipInbox": "Pular a caixa de entrada (arquivar)", "markRead": "Marcar como lido", "backfill": "Organizar também os últimos 50 e-mails da caixa de entrada", "mark": "IA", "markSkip": "IA, pula a caixa de entrada"}
   },
   "settings": {
     "push": {
