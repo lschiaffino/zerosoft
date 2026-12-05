@@ -60,6 +60,7 @@ import {
 } from './notesOffline';
 import { isRecordingActive } from './NoteCapture';
 import { parseDbUtc } from '@/lib/utils';
+import { pageLeaving, unloadSaveRequest } from '@/lib/notes-unload-save';
 
 export type { NotesFilter } from './notes-ui';
 
@@ -1017,9 +1018,33 @@ export default function NotesApp({
     }
   }, [startNew, initialTemplate, createNote]);
 
+  // Volvió del bfcache después de un guardado al salir: la lista se pone al día.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) void refreshListRef.current();
+    };
+    window.addEventListener('pageshow', back);
+    return () => window.removeEventListener('pageshow', back);
+  }, []);
+
+  /** Último guardado al salir de la página: un PATCH con keepalive, sin IndexedDB ni la cola. false = no aplica. */
+  const saveOnUnload = useCallback((id: string, patch: Record<string, unknown>): boolean => {
+    // Sin red va a la copia del dispositivo (asíncrona); una nota que todavía se está creando no tiene dónde ir.
+    if (offlineRef.current || pendingCreates.current.has(id)) return false;
+    const { body, keepalive } = unloadSaveRequest({ patch, base: bases.current.get(id), inFlight: saveChains.current.has(id) });
+    void fetch(`/api/notes/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body, keepalive })
+      .then(async (res) => {
+        const saved = res.ok ? ((await res.json().catch(() => null)) as NoteDetail | null) : null;
+        if (saved?.updated_at) bases.current.set(id, saved.updated_at);
+      })
+      .catch(() => undefined);
+    return true;
+  }, []);
+
   /** Autosave del editor (DocsEditor ya hace debounce de 600 ms). */
   const saveContent = useCallback(
     async (id: string, patch: { title: string; content: DocsBlock[]; lock?: NoteLockEnvelope; lock_proof?: string }) => {
+      if (pageLeaving() && saveOnUnload(id, patch)) return;
       setStatus('saving');
       const creating = pendingCreates.current.get(id);
       if (creating && !(await creating)) {
@@ -1051,7 +1076,7 @@ export default function NotesApp({
       };
       await enqueue(id, () => run(false));
     },
-    [sort, sendPatch, enqueue],
+    [sort, sendPatch, enqueue, saveOnUnload],
   );
 
   /** Cambios de metadatos (tags, libreta, fijada, papelera). null = falló (con aviso). */

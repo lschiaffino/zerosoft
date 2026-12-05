@@ -543,7 +543,29 @@ function offlineResponse(locale, kind, appName, prefs) {
   return new Response(offlineHtml(locale, kind, appName, prefs), { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
-self.addEventListener('install', () => {
+/*
+ * Rutas que no pasan por el worker (Static Routing API, Chromium): los PATCH de
+ * Notes no se encolan acá, y uno que sale con keepalive al cerrar la página
+ * (lib/notes-unload-save.ts) se perdía si el navegador primero se lo pasaba al
+ * worker: la pestaña ya no existía cuando el worker lo devolvía a la red.
+ */
+function addNetworkRoutes(event) {
+  if (typeof event.addRoutes !== 'function' || typeof URLPattern !== 'function') return;
+  try {
+    event.waitUntil(
+      Promise.resolve(
+        event.addRoutes([
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/notes/*' }), requestMethod: 'PATCH' }, source: 'network' },
+        ]),
+      ).catch(() => undefined),
+    );
+  } catch {
+    /* navegador sin esta condición: el worker deja pasar el pedido como antes */
+  }
+}
+
+self.addEventListener('install', (event) => {
+  addNetworkRoutes(event);
   self.skipWaiting();
 });
 
