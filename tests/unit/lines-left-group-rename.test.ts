@@ -78,16 +78,21 @@ describe('Lines: un grupo del que la línea salió no se renombra', () => {
     const x = await world('lgr-app');
     session.user = asOwner(x.owner);
     const before = await chatName(x.leftId);
+    const fakeBefore = fake(x.row.id)?.groups.get(x.left)?.name;
     for (const body of [{ name: 'Nuevo nombre' }, { description: 'Otra descripción' }]) {
       const res = await linesChat.PATCH(new Request(`http://localhost/api/groups/chats/${x.leftId}`, json('PATCH', body)), ctx(x.leftId));
       expect(res.status).toBe(409);
       expect(((await res.json()) as { error: string }).error).toBe('group_left');
     }
     expect(await chatName(x.leftId)).toEqual(before);
-    expect(fake(x.row.id)?.groups.get(x.left)?.name ?? '').not.toBe('Nuevo nombre');
+    expect(fake(x.row.id)?.groups.get(x.left)?.name).toBe(fakeBefore);
     expect(await renamedAudit(x.leftId)).toBe(0);
-    // Lo demás del chat (asignar, cerrar) sigue andando en un grupo del que salió.
+    // Lo demás del chat (asignar, cerrar) sigue andando en un grupo del que salió, también con el mismo nombre de siempre
+    // en el pedido (un cliente que devuelve el chat entero).
     expect((await linesChat.PATCH(new Request(`http://localhost/api/groups/chats/${x.leftId}`, json('PATCH', { status: 'closed' })), ctx(x.leftId))).status).toBe(200);
+    const same = await linesChat.PATCH(new Request(`http://localhost/api/groups/chats/${x.leftId}`, json('PATCH', { name: before.name, status: 'open' })), ctx(x.leftId));
+    expect(same.status).toBe(200);
+    expect(((await same.json()) as { status: string }).status).toBe('open');
     // Un grupo en el que sigue: se renombra.
     expect((await linesChat.PATCH(new Request(`http://localhost/api/groups/chats/${x.stillId}`, json('PATCH', { name: 'Sigue' })), ctx(x.stillId))).status).toBe(200);
     expect((await chatName(x.stillId)).name).toBe('Sigue');
@@ -96,11 +101,13 @@ describe('Lines: un grupo del que la línea salió no se renombra', () => {
   it('la API v1: 409 con el código y un mensaje claro', async () => {
     const x = await world('lgr-v1');
     const key = await createApiKey(x.ws, 'k', x.owner.id, ['groups:write']);
-    const res = await v1Chat.PATCH(new Request(`http://localhost/api/v1/groups/chats/${x.leftId}`, json('PATCH', { name: 'Por la API' }, { authorization: `Bearer ${key.key}` })), ctx(x.leftId));
-    expect(res.status).toBe(409);
-    const text = JSON.stringify(await res.json());
-    expect(text).toContain('group_left');
-    expect(text).toContain('already left the group');
+    for (const body of [{ name: 'Por la API' }, { description: 'Por la API' }]) {
+      const res = await v1Chat.PATCH(new Request(`http://localhost/api/v1/groups/chats/${x.leftId}`, json('PATCH', body, { authorization: `Bearer ${key.key}` })), ctx(x.leftId));
+      expect(res.status).toBe(409);
+      const text = JSON.stringify(await res.json());
+      expect(text).toContain('group_left');
+      expect(text).toContain('already left the group');
+    }
     expect((await chatName(x.leftId)).name).toBe('Fuera lgr-v1');
   });
 
@@ -108,8 +115,10 @@ describe('Lines: un grupo del que la línea salió no se renombra', () => {
     const x = await world('lgr-mcp');
     session.real = true;
     const caller = { kind: 'oauth', personId: x.owner.id, teamId: x.team.id, canWrite: true, clientId: 'c', clientName: 'Test', grantId: `g-${x.owner.id}`, apiKeyId: null, rateKey: `mcp:${x.owner.id}` } as McpCaller;
-    const r = await invokeOperation(new Request('http://localhost/api/mcp'), caller, getOperation('groups.chats.update') as Operation, { path: { id: x.leftId }, body: { name: 'Por el MCP' } }, { confirm: true });
-    expect(r).toMatchObject({ ok: false, status: 409, data: { error: 'group_left' } });
+    for (const body of [{ name: 'Por el MCP' }, { description: 'Por el MCP' }]) {
+      const r = await invokeOperation(new Request('http://localhost/api/mcp'), caller, getOperation('groups.chats.update') as Operation, { path: { id: x.leftId }, body }, { confirm: true });
+      expect(r).toMatchObject({ ok: false, status: 409, data: { error: 'group_left' } });
+    }
     expect((await chatName(x.leftId)).name).toBe('Fuera lgr-mcp');
   });
 });
@@ -127,6 +136,10 @@ describe('Inbox: un grupo del que la cuenta salió no se renombra', () => {
     const res = await inboxWa.POST(new Request('http://x/api', json('POST', { action: 'groupInfo', name: 'Club nuevo' })), ctx(thread.id));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string }).error).toBe('group_left');
+    // Con la cuenta desconectada, el motivo sigue siendo que salió del grupo (no "sin conexión").
+    await getDb().prepare("UPDATE inbox_accounts SET status = 'disconnected' WHERE id = ?").run(account.id);
+    const off = await inboxWa.POST(new Request('http://x/api', json('POST', { action: 'groupInfo', name: 'Club nuevo' })), ctx(thread.id));
+    expect(((await off.json()) as { error: string }).error).toBe('group_left');
     expect(((await getDb().prepare('SELECT title FROM inbox_threads WHERE id = ?').get(thread.id)) as { title: string }).title).toBe('Club viejo');
   });
 });

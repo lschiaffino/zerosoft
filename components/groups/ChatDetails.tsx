@@ -301,6 +301,7 @@ export default function ChatDetails({
 
   // Las secciones, una vez: el panel del chat (compact) las reparte en pestañas; la página del grupo las muestra
   // todas, una debajo de otra, como antes.
+  const leftGroup = isGroup && Boolean(chat.leftAt);
   const infoSection = (
     <>
       {!compact && (
@@ -313,12 +314,13 @@ export default function ChatDetails({
               if (name.trim() && name !== chat.name) void patch({ name });
             }}
           >
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('details.name')} />
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={!name.trim() || name === chat.name}>
+            {/* Un grupo del que la línea salió: el nombre ya no se cambia (el servidor responde group_left). */}
+            <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} aria-label={t('details.name')} disabled={leftGroup} />
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={leftGroup || !name.trim() || name === chat.name}>
               {t('common.save')}
             </button>
           </form>
-          {isGroup && !caps.groups && <p className="ui-help">{t('details.renameLocal')}</p>}
+          {leftGroup ? <p className="ui-help">{t('errors.group_left')}</p> : isGroup && !caps.groups && <p className="ui-help">{t('details.renameLocal')}</p>}
         </section>
       )}
 
@@ -341,9 +343,10 @@ export default function ChatDetails({
               rows={3}
               placeholder={t('details.descriptionPlaceholder')}
               aria-label={t('details.description')}
+              disabled={leftGroup}
             />
             <div>
-              <button type="submit" className="btn btn-secondary btn-sm" disabled={description === chat.description}>
+              <button type="submit" className="btn btn-secondary btn-sm" disabled={leftGroup || description === chat.description}>
                 {t('common.save')}
               </button>
             </div>

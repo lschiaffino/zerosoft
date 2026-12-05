@@ -114,9 +114,10 @@ export function cleanGroupInfoPatch(raw: { name?: unknown; description?: unknown
  * grupo solo deja editar a los admins, lo decide WhatsApp: not_group_admin.
  */
 export async function updateGroupInfo(owner: string, threadId: string, raw: { name?: unknown; description?: unknown }): Promise<{ title: string; about: string }> {
+  // Ya fuera del grupo: no se cambia (como los demás cambios del grupo). Antes que la conexión: es el motivo que importa.
+  const left = (await getDb().prepare("SELECT left_at FROM inbox_threads WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND kind = 'group'").get(threadId, owner)) as { left_at: string | null } | undefined;
+  if (left?.left_at) throw new InboxError('group_left', 409);
   const { thread, account } = await groupThread(owner, threadId);
-  // Ya fuera del grupo: no se cambia (como los demás cambios del grupo).
-  if (thread.left_at) throw new InboxError('group_left', 409);
   const patch = cleanGroupInfoPatch(raw);
   const info = parseThreadInfo(thread.info);
   if (patch.name === thread.title) delete patch.name;
