@@ -19,7 +19,7 @@ import { getIntegration } from './integrations';
 import { seal } from './secret-box';
 import { graphDate, graphRequest, microsoftAppBase, microsoftTokenRequest } from './microsoft';
 import { checkedCalendars, getPersonCalendars } from './calendar-calendars';
-import { guestEmails, type ExternalCalendar, type ExternalMeetingEvent } from './google-calendar';
+import { guestEmails, type CalendarInvite, type ExternalCalendar, type ExternalMeetingEvent, type InviteResponse } from './google-calendar';
 
 export const OUTLOOK_CALENDAR_PROVIDER = 'outlook_calendar';
 export const OUTLOOK_CALENDAR_SCOPES = ['openid', 'email', 'offline_access', 'User.Read', 'Calendars.ReadWrite'];
@@ -66,6 +66,62 @@ async function tokenFor(userId: string): Promise<string | null> {
 
 export async function outlookCalendarConnected(userId: string): Promise<boolean> {
   return !!(await getIntegration(userId, OUTLOOK_CALENDAR_PROVIDER));
+}
+
+// ---------- Invitaciones recibidas por correo (Inbox) ----------
+
+interface OutlookInviteItem {
+  id: string;
+  isOrganizer?: boolean;
+  isCancelled?: boolean;
+  responseStatus?: { response?: string };
+}
+
+async function outlookInviteItem(token: string, iCalUID: string): Promise<OutlookInviteItem | null> {
+  const qs = new URLSearchParams({ $filter: `iCalUId eq '${iCalUID.replace(/'/g, "''")}'`, $select: 'id,isOrganizer,isCancelled,responseStatus', $top: '5' });
+  const data = await graphRequest<{ value?: OutlookInviteItem[] }>(token, `/me/events?${qs.toString()}`).catch(() => null);
+  return data?.value?.find((e) => !e.isCancelled) ?? null;
+}
+
+function myOutlookStatus(e: OutlookInviteItem): CalendarInvite['myStatus'] {
+  switch (e.responseStatus?.response) {
+    case 'accepted':
+    case 'organizer':
+      return 'accepted';
+    case 'tentativelyAccepted':
+      return 'tentative';
+    case 'declined':
+      return 'declined';
+    default:
+      return 'needsAction';
+  }
+}
+
+/** La invitación (por su UID del .ics) en el Outlook de la persona; null si no hay Outlook conectado o no está. */
+export async function findOutlookInvite(userId: string, iCalUID: string): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await outlookInviteItem(token, iCalUID);
+  return e ? { id: e.id, myStatus: myOutlookStatus(e), organizer: e.isOrganizer === true } : null;
+}
+
+/** Responde la invitación en Outlook como la persona (con aviso a quien organiza). Usa Calendars.ReadWrite, el scope de Cal. */
+export async function respondOutlookInvite(userId: string, iCalUID: string, response: InviteResponse): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await outlookInviteItem(token, iCalUID);
+  if (!e || e.isOrganizer) return null;
+  const action = response === 'accepted' ? 'accept' : response === 'tentative' ? 'tentativelyAccept' : 'decline';
+  const ok = await graphRequest(token, `/me/events/${encodeURIComponent(e.id)}/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sendResponse: true }),
+  })
+    .then(() => true)
+    .catch(() => false);
+  if (!ok) return null;
+  invalidateOutlookBusyCache(userId);
+  return { id: e.id, myStatus: response, organizer: false };
 }
 
 /** Calendarios de la persona; null si Microsoft no responde. */

@@ -14,6 +14,8 @@ import Composer, { type ComposerHandle } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { Person } from '@/components/groups/wa/icons';
+import InviteCard from './InviteCard';
+import { hasInvite } from './invite-match';
 
 export interface ThreadDetail {
   thread: ThreadDto;
@@ -131,6 +133,8 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
           {m.fromMe && m.receipt && <ReadReceipt receipt={m.receipt} />}
         </header>
         {m.subject && <p className="ib-mail-subject">{m.subject}</p>}
+        {/* Una invitación de calendario: la tarjeta con Sí / Quizás / No y los choques con la agenda (InviteCard). */}
+        {!m.fromMe && hasInvite(m.meta?.attachments) && <InviteCard messageId={m.id} />}
         {m.hasHtml && !asText ? (
           <div className="ib-mail-html">
             <iframe

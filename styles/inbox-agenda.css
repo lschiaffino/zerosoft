@@ -52,6 +52,33 @@ a.ib-agenda-name:hover, a.ib-agenda-name:focus-visible { text-decoration: underl
 .ib-agenda-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; padding: 8px 14px 10px; border-top: 1px solid var(--line); font-size: 0.75rem; }
 .ib-agenda-foot .ib-link-btn { padding: 0; font-weight: 500; }
 
+/* La tarjeta de una invitación en un correo (components/inbox/InviteCard.tsx): la hoja de calendario con el mes y el
+   día, qué, cuándo, dónde, los choques con la agenda y Sí / Quizás / No. */
+.ib-invite { display: flex; gap: 12px; align-items: flex-start; max-width: 72ch; margin: 4px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg-soft); min-width: 0; }
+.ib-invite[aria-busy='true'] { display: block; min-height: 52px; }
+.ib-invite.is-cancelled .ib-invite-title span:last-child, .ib-invite.is-cancelled .ib-invite-when { text-decoration: line-through; color: var(--ink-2); }
+.ib-invite-cal { flex: none; display: flex; flex-direction: column; align-items: center; width: 48px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); font-variant-numeric: tabular-nums; }
+.ib-invite-cal-m { width: 100%; padding: 1px 0; text-align: center; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; color: var(--c-inbox-on, var(--bg)); background: var(--c-inbox, var(--ink)); }
+.ib-invite-cal-d { padding: 2px 0 3px; font-size: 1.125rem; font-weight: 600; line-height: 1.2; color: var(--ink); }
+.ib-invite-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ib-invite-main p { margin: 0; }
+.ib-invite-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
+.ib-invite-when { font-size: 0.8125rem; color: var(--ink); }
+.ib-invite-line { font-size: 0.75rem; overflow-wrap: anywhere; }
+.ib-invite-busy { font-size: 0.75rem; }
+.ib-invite-free { color: var(--ok-ink); }
+.ib-invite-conflict { color: var(--warn-ink); font-weight: 500; }
+.ib-invite-conflicts { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.ib-invite-conflicts li { display: flex; gap: 4px; min-width: 0; color: var(--ink-2); }
+.ib-invite-conflict-when { flex: none; font-variant-numeric: tabular-nums; }
+.ib-invite-conflict-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.ib-invite-rsvp { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.ib-invite-rsvp .btn.is-on { font-weight: 600; border-color: var(--ink); }
+.ib-invite-link { font-weight: 500; color: inherit; text-decoration: underline; }
+.ib-invite-status { font-size: 0.75rem; color: var(--ink-2); min-height: 0; }
+.ib-invite-status:empty { display: none; }
+
 /* Teléfono y tablet: el panel es una hoja desde abajo, del ancho de la pantalla. */
 @media (max-width: 1023px) {
   .ib-agenda-btn { min-height: 40px; min-width: 40px; }
@@ -62,10 +89,13 @@ a.ib-agenda-name:hover, a.ib-agenda-name:focus-visible { text-decoration: underl
   }
   .ib-agenda-nav .btn { min-height: 40px; min-width: 40px; }
   .ib-agenda-join { min-height: 40px; }
+  .ib-invite-actions .btn { min-height: 40px; }
 }
 @media (max-width: 640px) {
   .ib-agenda-ev { grid-template-columns: minmax(0, 1fr) auto; }
   .ib-agenda-when { grid-column: 1; }
   .ib-agenda-what { grid-column: 1; }
   .ib-agenda-join { grid-column: 2; grid-row: 1 / span 2; }
+  .ib-invite { gap: 10px; padding: 10px; }
+  .ib-invite-cal { width: 40px; }
 }

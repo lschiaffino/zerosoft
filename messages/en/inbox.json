@@ -200,6 +200,35 @@
       "outlook": "Outlook"
     }
   },
+  "invite": {
+    "label": "Calendar invitation",
+    "untitled": "(no title)",
+    "cancelled": "Cancelled",
+    "allDay": "{day} · all day",
+    "organizer": "Organized by {name}",
+    "guests": "{n, plural, one {# guest} other {# guests}}",
+    "conflicts": "{n, plural, one {Overlaps with an event on your calendar} other {Overlaps with # events on your calendar}}",
+    "free": "You're free at that time",
+    "answer": "Your answer",
+    "join": "Join",
+    "answers": {
+      "accepted": "Yes",
+      "tentative": "Maybe",
+      "declined": "No"
+    },
+    "saved": {
+      "accepted": "You said yes. The organizer gets your answer.",
+      "tentative": "You said maybe. The organizer gets your answer.",
+      "declined": "You said no. The organizer gets your answer."
+    },
+    "failed": "Your answer didn't go through. Try again.",
+    "connect": "Connect it in Cal",
+    "reason": {
+      "no_calendar": "To answer from here and see what overlaps, connect Google Calendar or Outlook.",
+      "not_in_calendar": "This invitation isn't on your calendar yet. Answer it from the invitation file or from your calendar.",
+      "organizer": "You organize this event."
+    }
+  },
   "scheduled": {
     "title": "Scheduled messages",
     "at": "Sends {when}",

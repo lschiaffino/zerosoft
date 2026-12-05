@@ -26,6 +26,7 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
+import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -619,11 +620,45 @@ export function gmailThreadUrl(account: Pick<AccountRow, 'address'>, threadExter
   return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(account.address)}#all/${encodeURIComponent(threadExternalId)}`;
 }
 
+/**
+ * La invitación de la cuenta de prueba (invite.ics de "Revisión del contrato"): empieza 15 minutos después de cada
+ * pedido y dura una hora, así se pisa con el evento de ejemplo del Google Calendar falso (que empieza a los 4
+ * minutos); su UID es el de la invitación que ese Google tiene en el calendario principal.
+ */
+function fakeInviteIcs(address: string): string {
+  const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const start = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 15 * 60_000);
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//zerosoft//Inbox fake//EN',
+    'METHOD:REQUEST',
+    'BEGIN:VEVENT',
+    `UID:${FAKE_GOOGLE_INVITE_UID}`,
+    `DTSTAMP:${stamp(new Date())}`,
+    `DTSTART:${stamp(start)}`,
+    `DTEND:${stamp(new Date(start.getTime() + 3_600_000))}`,
+    'SUMMARY:Revisión del contrato',
+    'LOCATION:Oficina\\, piso 3',
+    'ORGANIZER;CN=Lucía Gómez:mailto:lucia@example.test',
+    'ATTENDEE;CN=Lucía Gómez;PARTSTAT=ACCEPTED:mailto:lucia@example.test',
+    `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${address}`,
+    'BEGIN:VALARM',
+    'TRIGGER:-PT10M',
+    'ACTION:DISPLAY',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}
+
 /** Los bytes de un adjunto, pedidos a Gmail con la cuenta del correo (la cuenta de prueba devuelve un archivo de ejemplo). */
 export async function emailAttachmentBytes(account: AccountRow, gmailMessageId: string, att: GmailAttachmentRef): Promise<Buffer> {
   if (account.provider === 'fake') {
     if (!inboxFakeAllowed()) throw new InboxError('gmail_unavailable', 503);
     if (att.type === 'image/png') return FAKE_PNG;
+    if (att.type === 'text/calendar') return Buffer.from(fakeInviteIcs(account.address), 'utf8');
     return Buffer.from(`Archivo de ejemplo: ${att.name}\n`, 'utf8');
   }
   const bytes = await gmailAttachmentBytes(await accessToken(account), gmailMessageId, att.part).catch((err: unknown) => {

@@ -200,6 +200,35 @@
       "outlook": "Outlook"
     }
   },
+  "invite": {
+    "label": "Convite de agenda",
+    "untitled": "(sem título)",
+    "cancelled": "Cancelado",
+    "allDay": "{day} · dia inteiro",
+    "organizer": "Organizado por {name}",
+    "guests": "{n, plural, one {# convidado} other {# convidados}}",
+    "conflicts": "{n, plural, one {Coincide com um evento da sua agenda} other {Coincide com # eventos da sua agenda}}",
+    "free": "Você está livre nesse horário",
+    "answer": "Sua resposta",
+    "join": "Entrar",
+    "answers": {
+      "accepted": "Sim",
+      "tentative": "Talvez",
+      "declined": "Não"
+    },
+    "saved": {
+      "accepted": "Você disse sim. Quem organiza recebe sua resposta.",
+      "tentative": "Você disse talvez. Quem organiza recebe sua resposta.",
+      "declined": "Você disse não. Quem organiza recebe sua resposta."
+    },
+    "failed": "Sua resposta não foi enviada. Tente de novo.",
+    "connect": "Conecte no Cal",
+    "reason": {
+      "no_calendar": "Para responder daqui e ver o que coincide, conecte o Google Agenda ou o Outlook.",
+      "not_in_calendar": "Este convite ainda não está na sua agenda. Responda pelo arquivo do convite ou pela sua agenda.",
+      "organizer": "Você organiza este evento."
+    }
+  },
   "scheduled": {
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
