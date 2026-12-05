@@ -176,7 +176,8 @@
 .tp-pulse-listen { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 /* Feeds propios: "+" al lado de las pestañas; con uno abierto, una fila con de qué es y Editar / Borrar. */
 .tp-pulse-new-feed { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; }
-.tp-pulse-bar .ui-tab { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-pulse-bar .ui-tab { max-width: 22ch; overflow: hidden; white-space: nowrap; }
+.tp-pulse-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-pulse-feed-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .tp-pulse-feed-summary { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .tp-pulse-feed-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -186,6 +187,8 @@
 .tp-pulse-feed-option-name { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .tp-pulse-new-feed { min-width: 40px; min-height: 40px; }
+  /* En el teléfono la tira de pestañas mide ~250 px: un feed elegido entra entero, con su "…". */
+  .tp-pulse-bar .ui-tab { max-width: 15ch; }
   .tp-pulse-feed-options .ui-check { min-height: 40px; }
 }
 /* El update que se está leyendo: lo elegido en gris neutro (como una fila seleccionada), sin mover nada. */
