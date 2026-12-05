@@ -17,15 +17,9 @@ import { getDb } from './db';
 import { planningClosed, scopeWhere, type WorkspaceScope } from './track-plans';
 import type { PlanHealth } from './track-planning-schema';
 import type { PlanUpdateReaction } from './track-plan-updates';
+import type { PulseTab } from './track-pulse-tabs';
 
-export type PulseTab = 'for_me' | 'popular' | 'all';
-
-export const PULSE_TABS: readonly PulseTab[] = ['for_me', 'popular', 'all'];
-
-/** La pestaña de la URL; cualquier otra cosa es "Para mí". */
-export function parsePulseTab(raw: string | null | undefined): PulseTab {
-  return raw === 'all' || raw === 'popular' ? raw : 'for_me';
-}
+export { PULSE_TABS, parsePulseTab, type PulseTab } from './track-pulse-tabs';
 
 /** Días hacia atrás que mira "Populares". */
 export const POPULAR_DAYS = 30;
