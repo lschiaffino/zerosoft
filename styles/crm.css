@@ -524,6 +524,13 @@ tr:hover .cell-quick { opacity: 0.8; }
 }
 .bulk-input::placeholder { color: color-mix(in srgb, var(--bg) 55%, transparent); }
 .bulk-input:focus { outline: none; border-color: var(--bg); }
+.bulk-input[type='datetime-local'] { width: auto; min-width: 150px; }
+/* La barra va en tinta (el color del texto): el ícono nativo del calendario sigue al esquema contrario. */
+.bulk-input[type='date'], .bulk-input[type='datetime-local'] { color-scheme: dark; }
+:root[data-theme='dark'] .bulk-input[type='date'], :root[data-theme='dark'] .bulk-input[type='datetime-local'] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .bulk-input[type='date'], :root:not([data-theme='light']) .bulk-input[type='datetime-local'] { color-scheme: light; }
+}
 .bulk-error { color: color-mix(in srgb, var(--bad-ink) 60%, var(--bg)); white-space: normal; max-width: 220px; }
 
 /* ---------- Danger zone ---------- */

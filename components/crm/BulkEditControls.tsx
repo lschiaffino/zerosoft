@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
@@ -9,7 +9,8 @@ export interface BulkEditField {
   key: string;
   label: string;
   /** multiselect: lista de opciones (reemplaza la selección del registro). */
-  type: 'select' | 'multiselect' | 'text' | 'number' | 'date';
+  /** datetime: se elige en la hora local del navegador y se manda como instante ISO en UTC. */
+  type: 'select' | 'multiselect' | 'text' | 'number' | 'date' | 'datetime';
   options?: Array<{ value: string; label: string }>;
   /** Se puede vaciar (opción "Vacío" en selects; input vacío en el resto). */
   nullable?: boolean;
@@ -32,7 +33,14 @@ function initialValue(field: BulkEditField | undefined): string {
   return field.options?.[0]?.value ?? '';
 }
 
+/** datetime-local (hora local del navegador) → instante ISO en UTC; null si no es una fecha. */
+function localToIso(v: string): string | null {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 /** Bulk bar: elegir una propiedad (owner incluido) y un valor, y aplicarlo a los seleccionados. */
+
 export default function BulkEditControls({ endpoint, ids, matching, fields, disabled, onDone }: BulkEditControlsProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -42,6 +50,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
   const [multi, setMulti] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   if (!fields.length || !field) return null;
 
@@ -49,6 +58,12 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
 
   async function apply() {
     if (!field || !canApply) return;
+    // Fecha (o fecha y hora) a medio escribir: el campo dice '' y eso borraría el valor en todos los elegidos.
+    const iso = field.type === 'datetime' && value !== '' ? localToIso(value) : null;
+    if ((field.type === 'date' || field.type === 'datetime') && (inputRef.current?.validity.badInput || (field.type === 'datetime' && value !== '' && iso === null))) {
+      setError(t('errors.invalid_input'));
+      return;
+    }
     setBusy(true);
     setError(null);
     const payload: string | number | string[] | null =
@@ -60,7 +75,9 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
           ? null
           : field.type === 'number'
             ? Number(value)
-            : value;
+            : field.type === 'datetime'
+              ? iso
+              : value;
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -139,8 +156,9 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
         </select>
       ) : (
         <input
+          ref={inputRef}
           className="bulk-input"
-          type={field.type}
+          type={field.type === 'datetime' ? 'datetime-local' : field.type}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={field.nullable ? t('bulkEdit.empty') : t('bulkEdit.value')}

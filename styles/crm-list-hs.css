@@ -102,7 +102,17 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
   /* En el teléfono la barra ocupa el ancho y sus paneles se abren encima, a lo ancho. */
   .hs-bulk { left: 16px; right: 16px; transform: none; max-width: none; overflow-x: auto; }
   .bk-action { position: static; }
-  .bk-pop { position: fixed; left: 16px; right: 16px; bottom: 96px; }
+  /* El panel se apoya sobre la barra (posición medida en BulkActionsBar): sin hueco por donde asome la lista. */
+  .bk-pop {
+    position: fixed;
+    left: var(--bk-bar-left, 16px);
+    right: var(--bk-bar-right, 16px);
+    bottom: var(--bk-bar-top, 96px);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    box-shadow: 0 -10px 30px var(--ui-shadow-strong);
+  }
+  .hs-bulk:has(.bk-pop) { border-top-left-radius: 0; border-top-right-radius: 0; }
   .hs-bulk .bulk-btn, .hs-bulk .bk-clear { min-height: 40px; }
   .bk-option { min-height: 40px; }
   .crm-cards tbody tr.is-selected > td { background: none; }
