@@ -52,19 +52,23 @@ export function canManageNumber(m: NumberManager, row: { owner_id?: string | nul
 
 /**
  * ¿Control completo de la línea? Admins, o su dueño con permiso para conectar
- * números. Un admin de Lines en una línea ajena (que ve) la renombra, la
- * desconecta, trae sus grupos o la borra; no ve su QR, su webhook ni sus
- * credenciales, no la vuelve a vincular ni le cambia el servidor.
+ * números. Un admin de Lines en una línea ajena (que ve) le cambia el nombre y
+ * el color y trae sus grupos; no ve su QR, su webhook, su servidor ni sus
+ * credenciales, y no la vincula, desconecta, importa, comparte ni borra.
  */
 export function fullNumberControl(m: NumberManager, row: { owner_id?: string | null }): boolean {
   if (m.isAdmin) return true;
   return m.canAdd && Boolean(row.owner_id) && row.owner_id === m.me;
 }
 
-/** La lista con `canManage` y `fullControl` por línea, para la pantalla (que muestra solo lo que el servidor deja). */
-export function withManage<T extends { ownerId: string | null }>(m: NumberManager, list: T[]): Array<T & { canManage: boolean; fullControl: boolean }> {
+/**
+ * La lista con `canManage` y `fullControl` por línea, para la pantalla (que muestra solo lo que el servidor deja). Sin
+ * control completo, sin los datos de conexión (servidor, sesión, ids de Meta): no son secretos, pero no hacen falta.
+ */
+export function withManage<T extends { ownerId: string | null; settings?: object }>(m: NumberManager, list: T[]): Array<T & { canManage: boolean; fullControl: boolean }> {
   return list.map((n) => {
     const canManage = canManageNumber(m, n);
-    return { ...n, canManage, fullControl: canManage && fullNumberControl(m, { owner_id: n.ownerId }) };
+    const fullControl = canManage && fullNumberControl(m, { owner_id: n.ownerId });
+    return { ...n, ...(fullControl || !n.settings ? {} : { settings: {} }), canManage, fullControl };
   });
 }

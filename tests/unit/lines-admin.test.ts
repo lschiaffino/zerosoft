@@ -196,8 +196,15 @@ describe('líneas con lines.admin', () => {
     };
     // El owner del workspace: todo.
     expect(await flags(open)).toEqual({ canManage: true, fullControl: true });
-    // Una member sin permisos: ni administrar.
+    // Una member sin permisos: ni administrar; y sin los datos de conexión de la línea.
     await actAs(c.owner, c.max);
+    expect(await flags(open)).toEqual({ canManage: false, fullControl: false });
+    expect(((await (await number.GET(req(`${G}/numbers/${open}`, 'GET'), params({ id: open }))).json()) as { settings: object }).settings).toEqual({});
+    // Con "conectar números": la suya con todo; la ajena, ni administrarla.
+    await setMemberCapabilities(c.team.id, c.max.id, ['lines.numbers.manage']);
+    await actAs(c.owner, c.max);
+    const maxLine = await create('De Max');
+    expect(maxLine.body).toMatchObject({ canManage: true, fullControl: true });
     expect(await flags(open)).toEqual({ canManage: false, fullControl: false });
     // La admin de Lines: administra la ajena sin control completo; la suya, con todo (también lo que devuelve crearla).
     await actAs(c.owner, c.lea);

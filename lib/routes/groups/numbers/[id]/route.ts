@@ -20,7 +20,7 @@ export async function GET(req: Request, ctx: Ctx) {
   const manage = canManageNumber(s.manager, row);
   const full = manage && fullNumberControl(s.manager, row);
   // El webhook lleva el secreto de la línea: solo con control completo (no un admin de Lines en una ajena).
-  return NextResponse.json({ ...toNumberDto(row), canManage: manage, fullControl: full, webhookUrl: full ? webhookUrlFor(row, new URL(req.url).origin) : null });
+  return NextResponse.json({ ...toNumberDto(row), ...(full ? {} : { settings: {} }), canManage: manage, fullControl: full, webhookUrl: full ? webhookUrlFor(row, new URL(req.url).origin) : null });
 }
 
 /**

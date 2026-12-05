@@ -97,7 +97,9 @@ test('Administra Lines: en la línea de otra persona, sin QR, conectar, comparti
     await theirs.getByTestId('line-edit-btn').click();
     const dialog = lp.getByRole('dialog', { name: 'Rename line' });
     await expect(dialog).toBeVisible();
+    // Solo el nombre: ningún campo de conexión (servidor, sesión, credenciales).
     await expect(dialog.locator('input')).toHaveCount(1);
+    await expect(dialog.getByText(/Base URL|API key|Session|Phone number ID|Access token/i)).toHaveCount(0);
     const renamed = `${ownerLine} norte`;
     await dialog.locator('input').fill(renamed);
     const saved = lp.waitForResponse((r) => r.url().includes(`/api/groups/numbers/${ownerLineId}`) && r.request().method() === 'PATCH');
@@ -136,6 +138,10 @@ test('Administra Lines: en la línea de otra persona, sin QR, conectar, comparti
     }
   } finally {
     await sql('UPDATE users SET ui_look = NULL WHERE id = ?', [lea.id]).catch(() => undefined);
+    // Las líneas de la prueba no quedan en el workspace demo.
+    await page.request.delete(`/api/groups/numbers/${ownerLineId}`).catch(() => undefined);
+    const leaLines = await sql('SELECT id FROM groups_numbers WHERE owner_id = ?', [lea.id]);
+    for (const r of leaLines) await page.request.delete(`/api/groups/numbers/${String(r.id)}`).catch(() => undefined);
     await lea.ctx.close();
     await sql('DELETE FROM team_members WHERE team_id = ? AND user_id = ?', [lea.team, lea.id]);
   }
