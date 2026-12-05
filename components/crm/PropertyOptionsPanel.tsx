@@ -203,7 +203,7 @@ export function PropertyOptionsPanel({ initial, usage: initialUsage, canEdit }: 
 export function LifecycleAutoSetting({ initial, canEdit }: { initial: boolean; canEdit: boolean }) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [on, setOn] = useState(initial);
+  const [on, setOn] = useSyncedState(initial);
 
   async function save() {
     const res = await fetch('/api/crm/settings', {

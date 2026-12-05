@@ -60,6 +60,7 @@ import CreateFormPanel from '@/components/crm/CreateFormPanel';
 import { resolveCreateForm } from '@/lib/crm-create-form';
 import { listAssociationLabels } from '@/lib/crm-assoc-labels';
 import HubspotSyncPanel from '@/components/crm/HubspotSyncPanel';
+import CrmDataSettingsLive from '@/components/crm/CrmDataSettingsLive';
 import { listApps } from '@/lib/crm-apps';
 import { parseDbUtc } from '@/lib/utils';
 import { CardLayoutPanel, PreviewLayoutPanel } from '@/components/crm/LayoutSettings';
@@ -245,6 +246,7 @@ export default async function CrmSettingsPage(props: {
     };
     body = (
       <>
+        <CrmDataSettingsLive />
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
           <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:'))} canEditUnique={admin} />
         </FormSection>

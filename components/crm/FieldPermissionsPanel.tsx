@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 
@@ -34,7 +35,7 @@ interface Props {
 export default function FieldPermissionsPanel({ fields, teams, initialRules, canEdit }: Props) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [rules, setRules] = useState<Rule[]>(initialRules);
+  const [rules, setRules] = useSyncedState<Rule[]>(initialRules);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -63,7 +64,8 @@ export default function FieldPermissionsPanel({ fields, teams, initialRules, can
     }).catch(() => null);
     setBusy(null);
     if (!res?.ok) {
-      setRules(prev);
+      // Solo este campo vuelve atrás: lo de los demás pudo llegar en vivo mientras se guardaba.
+      setRules((cur) => [...cur.filter((r) => r.field_id !== fieldId), ...prev.filter((r) => r.field_id === fieldId)]);
       setError(t('errors.generic'));
       return;
     }

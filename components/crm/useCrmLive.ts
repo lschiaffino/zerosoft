@@ -12,7 +12,9 @@ export const CRM_SETTINGS_INTERVAL_MS = 15000;
 export type CrmLiveTarget =
   | { list: 'contacts' | 'companies' | 'deals' | 'leads'; ids?: string[]; pipelineId?: string }
   | { record: { kind: 'contact' | 'company' | 'deal'; id: string } }
-  | { settings: true };
+  | { settings: true }
+  /** Ajustes › Datos abierto: lo de cada panel, cada CRM_SETTINGS_INTERVAL_MS (trae también los nombres). */
+  | { data: true };
 
 /**
  * CRM en vivo: sondea POST /api/crm/live y, cuando la firma cambia (un
@@ -43,6 +45,7 @@ export function useCrmLive(
   const router = useRouter();
   const enabled = opts.enabled ?? true;
   const settingsOnly = !!target && 'settings' in target;
+  const slow = settingsOnly || (!!target && 'data' in target);
   const onChangeRef = useRef<() => void>(() => router.refresh());
   onChangeRef.current = onChange ?? (() => router.refresh());
   const refreshRef = useRef<() => void>(() => router.refresh());
@@ -102,7 +105,7 @@ export function useCrmLive(
       }
     };
     void tick();
-    timer = window.setInterval(() => void tick(), settingsOnly ? CRM_SETTINGS_INTERVAL_MS : CRM_LIVE_INTERVAL_MS);
+    timer = window.setInterval(() => void tick(), slow ? CRM_SETTINGS_INTERVAL_MS : CRM_LIVE_INTERVAL_MS);
     const onVisible = () => void tick();
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
@@ -112,5 +115,5 @@ export function useCrmLive(
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, [key, enabled, settingsOnly]);
+  }, [key, enabled, settingsOnly, slow]);
 }

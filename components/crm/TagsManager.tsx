@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSyncedState } from './useSyncedState';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { TAG_COLORS } from '@/lib/crm-constants';
@@ -46,7 +47,7 @@ function Swatches({ value, onPick, disabled }: { value: string; onPick: (c: stri
 export default function TagsManager({ initialTags, canEdit = false }: { initialTags: ManagedTag[]; canEdit?: boolean }) {
   const t = useTranslations('crm');
   const router = useRouter();
-  const [tags, setTags] = useState<ManagedTag[]>(initialTags);
+  const [tags, setTags] = useSyncedState<ManagedTag[]>(initialTags);
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>('crm');
   const [busy, setBusy] = useState(false);
@@ -125,6 +126,8 @@ export default function TagsManager({ initialTags, canEdit = false }: { initialT
               <span className="tag-dot-mark" style={{ background: tagColorVar(tag.color) }} aria-hidden />
               {canEdit ? (
                 <input
+                  // Sin controlar: un nombre nuevo (propio o de otro admin, en vivo) vuelve a armar el campo con ese nombre.
+                  key={tag.name}
                   className="input tags-name"
                   defaultValue={tag.name}
                   aria-label={t('tags.name')}
