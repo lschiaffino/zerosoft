@@ -87,7 +87,13 @@
     "emptyAll": "Ainda não há updates",
     "emptyAllBody": "Quando alguém publica um update de um projeto ou de uma iniciativa, ele aparece aqui.",
     "seeAll": "Ver todos os updates",
-    "goProjects": "Ir para projetos"
+    "goProjects": "Ir para projetos",
+    "listen": {
+      "play": "Ouvir",
+      "stop": "Parar",
+      "hint": "Ler em voz alta os updates carregados com a voz do navegador",
+      "item": "{kind} {name}, {health}, de {author}. {body}"
+    }
   },
   "health": {
     "on_track": "No caminho",

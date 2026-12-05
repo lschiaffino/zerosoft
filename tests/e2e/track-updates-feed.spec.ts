@@ -124,3 +124,84 @@ test('Populares a 390 px en oscuro, sin scroll lateral', async ({ page, request 
   await expect(first.getByTestId('tp-reaction').first()).toBeVisible();
   await noSideScroll(page);
 });
+
+test('Escuchar: lee los updates cargados uno por uno, marca el que suena y se detiene', async ({ page, request }) => {
+  // Voz del navegador falsa: guarda lo que se le pide leer y termina cuando la prueba dice.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const state = { spoken: [] as string[], cancels: 0, current: null as null | { text: string; onend?: () => void } };
+    w.__speech = state;
+    w.__endCurrent = () => {
+      const u = state.current;
+      state.current = null;
+      u?.onend?.();
+    };
+    class FakeUtterance {
+      text: string;
+      lang = '';
+      onend?: () => void;
+      onerror?: () => void;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: FakeUtterance, configurable: true, writable: true });
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        speak(u: { text: string; onend?: () => void }) {
+          state.spoken.push(u.text);
+          state.current = u;
+        },
+        cancel() {
+          state.cancels += 1;
+          state.current = null;
+        },
+      },
+    });
+  });
+  const { me } = await ok<{ me: string }>(request.get('/api/track/plans?meta=only'));
+  const tag = uid();
+  const plan = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `Listen ${tag}`, leadId: me, status: 'in_progress' } }));
+  await ok(
+    request.post(`/api/track/plans/${plan.id}/updates`, {
+      data: { health: 'on_track', body: `**Shipped** the [beta](https://example.com/b) ${tag}\n\n\`\`\`\nconst secret = 1\n\`\`\`` },
+    }),
+  );
+
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/en/app/track/updates?tab=all', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('tp-pulse-item').first()).toBeVisible();
+  const listen = page.getByTestId('tp-pulse-listen');
+  await expect(listen).toHaveAttribute('aria-pressed', 'false');
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'true');
+  // El primero del feed es el que suena.
+  await expect(page.getByTestId('tp-pulse-item').first()).toHaveAttribute('data-speaking', 'true');
+  await expect(page.locator('[data-testid="tp-pulse-item"][data-speaking]')).toHaveCount(1);
+
+  // Avanzar hasta el update de esta prueba (otras pueden haber dejado updates más nuevos).
+  const mine = page.getByTestId('tp-pulse-item').filter({ hasText: `Listen ${tag}` });
+  const spoken = () => page.evaluate(() => (window as unknown as { __speech: { spoken: string[] } }).__speech.spoken);
+  for (let i = 0; i < 30 && !(await spoken()).some((s) => s.includes(tag)); i++) {
+    await page.evaluate(() => (window as unknown as { __endCurrent: () => void }).__endCurrent());
+  }
+  const text = (await spoken()).find((s) => s.includes(tag)) ?? '';
+  expect(text).toContain(`Listen ${tag}`);
+  expect(text).toContain(`Shipped the beta ${tag}.`);
+  expect(text).not.toContain('https://');
+  expect(text).not.toContain('secret');
+  await expect(mine).toHaveAttribute('data-speaking', 'true');
+
+  // Detener: corta la voz y no queda ninguno marcado.
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-testid="tp-pulse-item"][data-speaking]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { __speech: { cancels: number } }).__speech.cancels)).toBeGreaterThan(0);
+
+  // Cambiar de pestaña también corta la lectura.
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('tp-pulse-tab-for_me').click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'false');
+});
