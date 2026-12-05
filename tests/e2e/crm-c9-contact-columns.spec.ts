@@ -39,6 +39,8 @@ test('CRM C9: columnas de las propiedades de contacto, editar, ordenar y en los 
   );
   await ok(setup.request.post('/api/crm/contacts', { data: { firstName: `Amy ${tag}`, state: 'Alabama' } }));
   const url = `/en/app/crm/contacts?q=${tag}&cols=${COLS}`;
+  // La ruta del registro (la que guarda la celda) ya compilada: en `next dev` la primera vez tarda.
+  await ok(setup.request.get(`/api/crm/contacts/${one.id}`));
 
   // A 1280: las columnas, editar la provincia en la celda y ordenar por provincia.
   const page = await setup.newPage();
@@ -52,7 +54,7 @@ test('CRM C9: columnas de las propiedades de contacto, editar, ordenar y en los 
   await input.fill('Washington');
   await input.press('Enter');
   await expect
-    .poll(async () => ((await (await setup.request.get(`/api/crm/contacts/${one.id}`)).json()) as { contact: { state: string } }).contact.state)
+    .poll(async () => ((await (await setup.request.get(`/api/crm/contacts/${one.id}`)).json()) as { contact: { state: string } }).contact.state, { timeout: 60_000 })
     .toBe('Washington');
   await page.goto(`${url}&sort=state_desc`, { waitUntil: 'networkidle' });
   await expect(page.locator('tbody tr').first()).toContainText(`Zed ${tag}`);
