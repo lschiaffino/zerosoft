@@ -53,6 +53,7 @@ jobs:
           node scripts/mcp-catalog.mjs > /dev/null
           if [ -n "$(git status --porcelain -- lib/mcp)" ]; then
             git status --short -- lib/mcp
+            git --no-pager diff -- lib/mcp
             echo "::error::The MCP catalog is out of date. Run 'NODE_OPTIONS=--max-old-space-size=6144 node scripts/mcp-catalog.mjs' and commit lib/mcp/*.generated.ts and lib/mcp/routes/."
             exit 1
           fi
