@@ -662,9 +662,10 @@ export default function ChatDetails({
             className="btn btn-ghost btn-sm gr-danger"
             data-testid="chat-block"
             data-blocked={chat.blocked ? 'true' : undefined}
+            title={chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}
             onClick={() => (chat.blocked ? void setBlocked(false) : setConfirmBlock(true))}
           >
-            {chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}
+            <span>{chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}</span>
           </button>
         </section>
       )}
