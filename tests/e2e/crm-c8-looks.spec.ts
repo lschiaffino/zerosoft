@@ -28,9 +28,11 @@ async function contextFor(browser: Browser, baseURL: string, email: string, phon
 }
 
 async function propsVisible(page: Page) {
-  for (const prop of ['mobilePhone', 'timeZone', 'streetAddress', 'postalCode', 'custom.kickoff_at', 'custom.notes_long']) {
-    await expect(page.locator(`[data-prop="${prop}"]`).first()).toBeAttached();
+  for (const prop of ['mobilePhone', 'linkedinUrl', 'timeZone', 'streetAddress', 'state', 'postalCode', 'custom.kickoff_at', 'custom.notes_long']) {
+    await expect(page.locator(`[data-prop="${prop}"]`).first()).toBeVisible();
   }
+  // El nombre propio de la propiedad de fábrica.
+  await expect(page.locator('[data-prop="lifecycleStage"] .prop-label').first()).toContainText('Customer stage');
 }
 
 test('CRM C8: ficha y Ajustes › Datos en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser, baseURL }) => {
@@ -68,21 +70,24 @@ test('CRM C8: ficha y Ajustes › Datos en los cinco aspectos, claro y oscuro, 1
   const errors: string[] = [];
   for (const { look, theme, phone } of combos) {
     const ctx = await contextFor(browser, baseURL!, email, phone, theme);
-    await ok(ctx.request.put('/api/profile/look', { data: { look } }));
-    const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(`${page.url()} pageerror ${e.message}`));
-    page.on('response', (r) => {
-      if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
-    });
-    for (const url of pages) {
-      await page.goto(url, { waitUntil: 'domcontentloaded' });
-      await settle(page);
-      await expect(page.locator('html')).toHaveAttribute('data-look', look);
-      if (url.includes('/contacts/')) await propsVisible(page);
-      else await expect(page.getByTestId('property-labels')).toBeAttached();
-      await check(page, `crm c8 ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
+    try {
+      await ok(ctx.request.put('/api/profile/look', { data: { look } }));
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(`${page.url()} pageerror ${e.message}`));
+      page.on('response', (r) => {
+        if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
+      });
+      for (const url of pages) {
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await settle(page);
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        if (url.includes('/contacts/')) await propsVisible(page);
+        else await expect(page.getByTestId('label-contacts-lifecycleStage').locator('input')).toHaveValue('Customer stage');
+        await check(page, `crm c8 ${look} ${theme} ${phone ? 390 : 1280} ${url}`, { tap: phone });
+      }
+    } finally {
+      await ctx.close();
     }
-    await ctx.close();
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
