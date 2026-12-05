@@ -52,28 +52,87 @@ export function parseUpdatesFrequency(raw: unknown): UpdatesEmailFrequency | nul
   return typeof raw === 'string' && (UPDATES_EMAIL_FREQUENCIES as readonly string[]).includes(raw) ? (raw as UpdatesEmailFrequency) : null;
 }
 
+/** Lo que elige cada persona: lo del workspace (la frecuencia por defecto que elige un admin) o una propia. */
+export const UPDATES_CHOICES = ['default', ...UPDATES_EMAIL_FREQUENCIES] as const;
+export type UpdatesChoice = (typeof UPDATES_CHOICES)[number];
+
+export function parseUpdatesChoice(raw: unknown): UpdatesChoice | null {
+  return raw === 'default' ? 'default' : parseUpdatesFrequency(raw);
+}
+
+/** La frecuencia que vale: la propia o, con "lo del workspace", la del workspace. */
+export function effectiveFrequency(choice: UpdatesChoice, workspaceDefault: UpdatesEmailFrequency): UpdatesEmailFrequency {
+  return choice === 'default' ? workspaceDefault : choice;
+}
+
 /** Cada cuánto y por dónde: un aviso en la bandeja de Track y/o un email. */
 export interface UpdatesPrefs {
-  frequency: UpdatesEmailFrequency;
+  frequency: UpdatesChoice;
   inbox: boolean;
   email: boolean;
 }
 
-/** Sin fila: apagado, y al prenderlo llega a la bandeja y por email. */
-export async function updatesPrefs(userId: string): Promise<UpdatesPrefs> {
+/**
+ * Sin fila: lo del workspace, solo en la bandeja (nadie recibe un email que no pidió; el aviso de la bandeja sí
+ * llega si un admin elige una frecuencia por defecto).
+ */
+export async function updatesPrefs(userId: string): Promise<UpdatesPrefs & { saved: boolean }> {
   const row = (await getDb().prepare('SELECT frequency, inbox, email FROM track_updates_email_prefs WHERE user_id = ?').get(userId)) as
     | { frequency: string; inbox: number | null; email: number | null }
     | undefined;
-  return { frequency: parseUpdatesFrequency(row?.frequency) ?? 'off', inbox: row ? row.inbox !== 0 : true, email: row ? row.email !== 0 : true };
+  if (!row) return { frequency: 'default', inbox: true, email: false, saved: false };
+  return { frequency: parseUpdatesChoice(row.frequency) ?? 'off', inbox: row.inbox !== 0, email: row.email !== 0, saved: true };
 }
 
-export async function updatesEmailFrequency(userId: string): Promise<UpdatesEmailFrequency> {
+export async function updatesEmailFrequency(userId: string): Promise<UpdatesChoice> {
   return (await updatesPrefs(userId)).frequency;
 }
 
-/** Prendido de verdad: con una frecuencia y al menos un lugar a donde llegar. */
-function prefsOn(p: UpdatesPrefs): boolean {
-  return p.frequency !== 'off' && (p.inbox || p.email);
+// ---------- Frecuencia por defecto del workspace ----------
+
+/** La frecuencia por defecto del workspace `key` (apagada si nadie la eligió). */
+export async function pulseDefault(key: string): Promise<UpdatesEmailFrequency> {
+  const row = (await getDb().prepare('SELECT frequency FROM track_pulse_defaults WHERE workspace_key = ?').get(key)) as { frequency: string } | undefined;
+  return parseUpdatesFrequency(row?.frequency) ?? 'off';
+}
+
+/** La frecuencia por defecto del workspace activo de la persona (apagada si hoy no puede abrir Track ahí). */
+export async function activePulseDefault(userId: string): Promise<UpdatesEmailFrequency> {
+  const user = await getUserById(userId);
+  const scope = user ? await trackScopeOf(user) : null;
+  return scope ? pulseDefault(workspaceKey(scope)) : 'off';
+}
+
+/**
+ * Un admin elige la frecuencia por defecto del workspace (Track › Ajustes › Avisos): vale para quien no eligió la
+ * suya. Al prenderla, a quien sigue lo del workspace no le llega de golpe todo lo de antes: su ventana arranca un día
+ * o una semana atrás, como al prenderlo uno mismo.
+ */
+export async function setPulseDefault(scope: WorkspaceScope, frequency: UpdatesEmailFrequency, by: string, now = new Date()): Promise<void> {
+  const db = getDb();
+  const key = workspaceKey(scope);
+  const before = await pulseDefault(key);
+  await db
+    .prepare(
+      `INSERT INTO track_pulse_defaults (workspace_key, owner_id, team_id, frequency, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(workspace_key) DO UPDATE SET frequency = excluded.frequency, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    )
+    .run(key, scope.ownerId, scope.teamId, frequency, by, now.toISOString());
+  if (before === 'off' && frequency !== 'off') {
+    const floor = new Date(now.getTime() - lookbackMs(frequency)).toISOString();
+    await db
+      .prepare(
+        `UPDATE track_updates_email_windows SET last_sent_at = MAX(last_sent_at, ?), pending_until = NULL, pending_at = NULL, sending_at = NULL
+         WHERE workspace_key = ? AND (pending_until IS NULL OR pending_at < ?)
+           AND user_id IN (SELECT user_id FROM track_updates_email_prefs WHERE frequency = 'default')`,
+      )
+      .run(floor, key, new Date(now.getTime() - PENDING_MAX_MS).toISOString());
+  }
+}
+
+/** Prendido de verdad: con una frecuencia (la propia o la del workspace) y al menos un lugar a donde llegar. */
+function prefsOn(p: UpdatesPrefs, workspaceDefault: UpdatesEmailFrequency): boolean {
+  return effectiveFrequency(p.frequency, workspaceDefault) !== 'off' && (p.inbox || p.email);
 }
 
 /** Lo que mira hacia atrás el primer email de un workspace (o el primero al prenderlo de nuevo). */
@@ -91,14 +150,17 @@ const PENDING_MAX_MS = 23 * 3_600_000;
  */
 export async function setUpdatesEmail(
   userId: string,
-  frequency: UpdatesEmailFrequency,
+  frequency: UpdatesChoice,
   timeZone = '',
   now = new Date(),
   channels: { inbox?: boolean; email?: boolean } = {},
 ): Promise<void> {
   const db = getDb();
   const before = await updatesPrefs(userId);
-  const after: UpdatesPrefs = { frequency, inbox: channels.inbox ?? before.inbox, email: channels.email ?? before.email };
+  // Sin fila y sin decir por dónde, elegir una frecuencia propia es pedir el email (como antes de la bandeja).
+  const email = channels.email ?? (!before.saved && (frequency === 'daily' || frequency === 'weekly') ? true : before.email);
+  const after: UpdatesPrefs = { frequency, inbox: channels.inbox ?? before.inbox, email };
+  const workspaceDefault = before.frequency === 'default' || frequency === 'default' ? await activePulseDefault(userId) : 'off';
   await db
     .prepare(
       `INSERT INTO track_updates_email_prefs (user_id, frequency, time_zone, sent_day, updated_at, inbox, email) VALUES (?, ?, ?, NULL, ?, ?, ?)
@@ -107,8 +169,8 @@ export async function setUpdatesEmail(
          time_zone = CASE WHEN excluded.time_zone <> '' THEN excluded.time_zone ELSE track_updates_email_prefs.time_zone END`,
     )
     .run(userId, frequency, cleanTimeZone(timeZone), now.toISOString(), after.inbox ? 1 : 0, after.email ? 1 : 0);
-  if (!prefsOn(before) && prefsOn(after)) {
-    const floor = new Date(now.getTime() - lookbackMs(frequency)).toISOString();
+  if (!prefsOn(before, workspaceDefault) && prefsOn(after, workspaceDefault)) {
+    const floor = new Date(now.getTime() - lookbackMs(effectiveFrequency(frequency, workspaceDefault))).toISOString();
     // Un pendiente reciente se respeta (puede haber salido: su reintento lo frena la clave); uno viejo, no.
     await db
       .prepare(
@@ -367,11 +429,21 @@ async function postPulseNotice(o: {
   });
 }
 
+/**
+ * Condición SQL "la persona `u` es de un workspace con una frecuencia por defecto prendida" (dueña, o miembro no
+ * invitada de un equipo de esa dueña). Es un filtro grueso para el tick: la frecuencia que vale se mira después con su
+ * workspace activo.
+ */
+const IN_DEFAULT_WORKSPACE = `EXISTS (SELECT 1 FROM track_pulse_defaults d WHERE d.frequency IN ('daily', 'weekly') AND (d.owner_id = u.id
+  OR EXISTS (SELECT 1 FROM team_members m JOIN teams t ON t.id = m.team_id WHERE m.user_id = u.id AND m.role <> 'guest' AND t.owner_id = d.owner_id)))`;
+
 interface Candidate {
   user_id: string;
   frequency: string;
   inbox: number;
   email: number;
+  /** 0: nunca eligió (sin fila): sigue lo del workspace, solo en la bandeja. */
+  saved: number;
   locale: string | null;
   tz: string;
   sent_day: string | null;
@@ -534,15 +606,26 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
         `SELECT * FROM (
            SELECT p.user_id, p.frequency, p.inbox, p.email, p.sent_day, p.updated_at, u.locale, COALESCE(NULLIF(p.time_zone, ''), NULLIF(u.time_zone, ''), 'UTC') AS tz,
              EXISTS (SELECT 1 FROM track_updates_email_windows w WHERE w.user_id = p.user_id AND w.pending_until IS NOT NULL
-               AND w.pending_at >= ? AND (w.sending_at IS NULL OR w.sending_at < ?)) AS stale
+               AND w.pending_at >= ? AND (w.sending_at IS NULL OR w.sending_at < ?)) AS stale, 1 AS saved
            FROM track_updates_email_prefs p JOIN users u ON u.id = p.user_id
-           WHERE p.frequency IN ('daily', 'weekly') AND (p.inbox = 1 OR (p.email = 1 AND u.email <> ''))
+           WHERE (p.frequency IN ('daily', 'weekly') OR (p.frequency = 'default' AND ${IN_DEFAULT_WORKSPACE}))
+             AND (p.inbox = 1 OR (p.email = 1 AND u.email <> ''))
+           UNION ALL
+           SELECT u.id, 'default', 1, 0, NULL, NULL, u.locale, COALESCE(NULLIF(u.time_zone, ''), 'UTC'), 0, 0
+           FROM users u
+           WHERE NOT EXISTS (SELECT 1 FROM track_updates_email_prefs p WHERE p.user_id = u.id) AND ${IN_DEFAULT_WORKSPACE}
          ) c
          WHERE (c.sent_day IS NULL OR c.sent_day < ? OR c.stale)
            AND (COALESCE(c.sent_day, ''), c.user_id) > (?, ?)
          ORDER BY COALESCE(c.sent_day, ''), c.user_id LIMIT 500`,
       )
       .all(pendingFloor, sendingFloor, latest, afterDay, afterId)) as Candidate[];
+  // La frecuencia por defecto de cada workspace, una vez por tick.
+  const defaults = new Map<string, UpdatesEmailFrequency>();
+  const defaultOf = async (key: string) => {
+    if (!defaults.has(key)) defaults.set(key, await pulseDefault(key));
+    return defaults.get(key)!;
+  };
   let sent = 0;
   let attempted = 0;
   let after = { day: '', id: '' };
@@ -555,14 +638,33 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
       if (Date.now() - started > budget || attempted >= maxSends) break;
       if (visited.has(c.user_id)) continue;
       visited.add(c.user_id);
-      const frequency = parseUpdatesFrequency(c.frequency);
-      if (!frequency || frequency === 'off') continue;
+      const choice = parseUpdatesChoice(c.frequency);
+      if (!choice || choice === 'off') continue;
+      // Con lo del workspace, la frecuencia sale del workspace activo: se mira solo a la hora (o con un pendiente).
+      let known: { user: UserRow; scope: WorkspaceScope | null } | null = null;
+      let frequency: UpdatesEmailFrequency;
+      if (choice === 'default') {
+        if (!c.stale && !updatesEmailDue('daily', c.tz, c.sent_day, now)) continue;
+        const user = await getUserById(c.user_id);
+        if (!user) continue;
+        known = { user, scope: await trackScopeOf(user) };
+        frequency = known.scope ? await defaultOf(workspaceKey(known.scope)) : 'off';
+      } else frequency = choice;
+      if (frequency === 'off') continue;
       let day = updatesEmailDue(frequency, c.tz, c.sent_day, now, c.updated_at);
       if (!day && !c.stale) continue;
       attempted++;
       if (day) {
+        // Quien nunca eligió queda con "lo del workspace", solo en la bandeja: así se reclama su día como el de todos.
+        if (!c.saved) {
+          await db
+            .prepare("INSERT OR IGNORE INTO track_updates_email_prefs (user_id, frequency, time_zone, sent_day, updated_at, inbox, email) VALUES (?, 'default', '', NULL, ?, 1, 0)")
+            .run(c.user_id, now.toISOString());
+        }
         const claimed = await db
-          .prepare("UPDATE track_updates_email_prefs SET sent_day = ? WHERE user_id = ? AND frequency IN ('daily', 'weekly') AND (sent_day IS NULL OR sent_day <> ?)")
+          .prepare(
+            "UPDATE track_updates_email_prefs SET sent_day = ? WHERE user_id = ? AND frequency IN ('daily', 'weekly', 'default') AND (sent_day IS NULL OR sent_day <> ?)",
+          )
           .run(day, c.user_id, day);
         if (!claimed.changes) {
           if (!c.stale) continue;
@@ -571,12 +673,12 @@ export async function sendTrackUpdatesEmails(opts: { now?: Date; limit?: number;
       }
       let ok = true;
       try {
-        const user = await getUserById(c.user_id);
+        const user = known?.user ?? (await getUserById(c.user_id));
         if (!user) continue;
         const inbox = c.inbox !== 0;
         const email = c.email !== 0 && Boolean(user.email);
         if (!inbox && !email) continue;
-        const scope = await trackScopeOf(user);
+        const scope = known ? known.scope : await trackScopeOf(user);
         const key = scope ? workspaceKey(scope) : null;
         if (day) {
           // Cada workspace, con su ventana desde que el resumen está prendido (la primera vez, un día o una semana),

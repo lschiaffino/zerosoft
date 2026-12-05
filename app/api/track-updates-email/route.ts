@@ -2,7 +2,13 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { limitWrites } from '@/lib/write-limit';
-import { parseUpdatesFrequency, setUpdatesEmail, updatesPrefs } from '@/lib/track-updates-email';
+import { parseUpdatesChoice, setUpdatesEmail, updatesPrefs } from '@/lib/track-updates-email';
+
+/** Lo que eligió la persona (sin decir si ya tenía fila). */
+async function prefsOf(userId: string) {
+  const { frequency, inbox, email } = await updatesPrefs(userId);
+  return { frequency, inbox, email };
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,11 +29,11 @@ async function person(): Promise<string | NextResponse> {
 export async function GET() {
   const me = await person();
   if (me instanceof NextResponse) return me;
-  return NextResponse.json(await updatesPrefs(me), { headers: NO_STORE });
+  return NextResponse.json(await prefsOf(me), { headers: NO_STORE });
 }
 
 /**
- * { frequency: 'off' | 'daily' | 'weekly', inbox?: boolean, email?: boolean, timeZone?: string } (la zona del
+ * { frequency: 'default' | 'off' | 'daily' | 'weekly', inbox?: boolean, email?: boolean, timeZone?: string } (la zona del
  * navegador: sale a su mañana). Sin inbox o email, queda lo que tenía.
  */
 export async function PATCH(req: Request) {
@@ -36,11 +42,11 @@ export async function PATCH(req: Request) {
   const limited = await limitWrites('settings', me);
   if (limited) return limited;
   const b = (await req.json().catch(() => null)) as { frequency?: unknown; inbox?: unknown; email?: unknown; timeZone?: unknown } | null;
-  const frequency = parseUpdatesFrequency(b?.frequency);
+  const frequency = parseUpdatesChoice(b?.frequency);
   const flag = (v: unknown) => (typeof v === 'boolean' ? v : v === undefined ? undefined : null);
   const inbox = flag(b?.inbox);
   const email = flag(b?.email);
   if (!frequency || inbox === null || email === null) return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   await setUpdatesEmail(me, frequency, typeof b?.timeZone === 'string' ? b.timeZone : '', new Date(), { inbox, email });
-  return NextResponse.json(await updatesPrefs(me), { headers: NO_STORE });
+  return NextResponse.json(await prefsOf(me), { headers: NO_STORE });
 }

@@ -3,6 +3,7 @@
     "title": "Resumo de updates do Track",
     "desc": "Os updates novos dos projects e iniciativas que você segue no workspace em que está, de manhã. Só é enviado quando há algo novo.",
     "label": "Me enviar o resumo",
+    "workspaceDefault": "Padrão do workspace ({value})",
     "off": "Desligado",
     "daily": "Toda manhã",
     "weekly": "Às segundas de manhã",

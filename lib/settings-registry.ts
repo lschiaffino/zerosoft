@@ -209,6 +209,7 @@ const TRACK_DEFS: SettingDef[] = [
   ...TRACK_TABS.map(([tab, title, kw]): SettingDef => ({ id: `track-tab-${tab}`, area: 'track', href: track(tab), title, kw, anchor: false })),
   { id: 'track-notifications', area: 'track', href: track('notifications'), title: 'track:notifySettings.title', kw: { en: 'email notifications, alerts', es: 'notificaciones por correo, avisos', pt: 'notificações por e-mail, alertas' } },
   { id: 'track-slack-notifications', area: 'track', href: track('notifications'), title: 'track:slackDm.title', kw: { en: 'slack direct messages, dm, notifications', es: 'mensajes directos de slack, dm, avisos', pt: 'mensagens diretas do slack, dm, notificações' } },
+  { id: 'track-pulse-default', area: 'track', href: track('notifications'), title: 'track:pulseDefault.title', kw: { en: 'pulse, updates summary, workspace default, digest', es: 'pulse, resumen de updates, por defecto del workspace', pt: 'pulse, resumo de updates, padrão do workspace' } },
 ];
 
 const docs = (tab: string) => `/app/docs/settings?tab=${tab}`;

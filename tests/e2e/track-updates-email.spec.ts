@@ -46,7 +46,8 @@ test('Ajustes › Avisos: el resumen de updates de Track se elige y queda', asyn
   await page.goto('/en/app/settings/notifications', { waitUntil: 'networkidle' });
   const section = page.locator('[data-setting="notifications-track-updates"]');
   const select = page.getByTestId('track-updates-email');
-  await expect(select).toHaveValue('off');
+  // Quien nunca eligió sigue lo del workspace.
+  await expect(select).toHaveValue('default');
   await select.selectOption('weekly');
   await section.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => frequency(id)).toBe('weekly');

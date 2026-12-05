@@ -5,8 +5,9 @@ import { useTranslations } from 'next-intl';
 import FormSection from '@/components/ui/FormSection';
 
 type Frequency = 'off' | 'daily' | 'weekly';
+type Choice = 'default' | Frequency;
 export interface TrackUpdatesPrefs {
-  frequency: Frequency;
+  frequency: Choice;
   inbox: boolean;
   email: boolean;
 }
@@ -14,12 +15,13 @@ export interface TrackUpdatesPrefs {
 /**
  * Ajustes › Avisos: el resumen de updates de Track (lib/track-updates-email.ts), apagado, cada mañana o los lunes, y
  * por dónde llega: un aviso en la bandeja de Track (abre Track › Updates, como el Pulse de Linear) y/o un email.
- * Arranca apagado. Es de la persona.
+ * Arranca en "lo del workspace" (la frecuencia por defecto que elige un admin en los ajustes de Track; apagada si
+ * nadie la eligió), solo en la bandeja. Es de la persona.
  */
-export default function TrackUpdatesEmail({ initial }: { initial: TrackUpdatesPrefs }) {
+export default function TrackUpdatesEmail({ initial, workspaceDefault }: { initial: TrackUpdatesPrefs; workspaceDefault: Frequency }) {
   const t = useTranslations('settings.trackUpdatesEmail');
   const [value, setValue] = useState<TrackUpdatesPrefs>(initial);
-  const off = value.frequency === 'off';
+  const off = (value.frequency === 'default' ? workspaceDefault : value.frequency) === 'off';
   return (
     <FormSection
       setting="notifications-track-updates"
@@ -44,9 +46,10 @@ export default function TrackUpdatesEmail({ initial }: { initial: TrackUpdatesPr
           id="track-updates-email-frequency"
           className="select"
           value={value.frequency}
-          onChange={(e) => setValue((v) => ({ ...v, frequency: e.target.value as Frequency }))}
+          onChange={(e) => setValue((v) => ({ ...v, frequency: e.target.value as Choice }))}
           data-testid="track-updates-email"
         >
+          <option value="default">{t('workspaceDefault', { value: t(workspaceDefault) })}</option>
           <option value="off">{t('off')}</option>
           <option value="daily">{t('daily')}</option>
           <option value="weekly">{t('weekly')}</option>

@@ -3,6 +3,7 @@
     "title": "Track updates summary",
     "desc": "New updates on projects and initiatives you follow in the workspace you're in, in the morning. Only sent when there is something new.",
     "label": "Send me the summary",
+    "workspaceDefault": "Workspace default ({value})",
     "off": "Off",
     "daily": "Every morning",
     "weekly": "Monday mornings",

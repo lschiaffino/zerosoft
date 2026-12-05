@@ -107,31 +107,78 @@ test('390: la fila del resumen sin scroll lateral en los cinco aspectos, claro y
 
 test('Ajustes › Avisos: se elige si llega a la bandeja y por email', async ({ page, request }) => {
   expect((await request.get('/api/track-updates-email')).ok()).toBe(true);
+  // Sin frecuencia por defecto en el workspace y sin una propia.
+  expect((await request.put('/api/track/pulse-default', { data: { frequency: 'off' } })).ok()).toBe(true);
   await sql('DELETE FROM track_updates_email_prefs WHERE user_id = ?', ['demo']);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/en/app/settings/notifications', { waitUntil: 'networkidle' });
   const section = page.locator('[data-setting="notifications-track-updates"]');
   // toBeDisabled no mira el <fieldset> en sí: se mira la casilla de adentro, que hereda el disabled.
   const channels = page.getByTestId('track-updates-channels').getByTestId('track-updates-inbox');
-  // Apagado: no se elige por dónde.
-  await expect(page.getByTestId('track-updates-email')).toHaveValue('off');
+  // Lo del workspace, que está apagado: no se elige por dónde.
+  await expect(page.getByTestId('track-updates-email')).toHaveValue('default');
   await expect(channels).toBeDisabled();
   await page.getByTestId('track-updates-email').selectOption('daily');
   await expect(channels).toBeEnabled();
+  // Quien nunca eligió arranca solo en la bandeja.
   await expect(page.getByTestId('track-updates-inbox')).toBeChecked();
-  await expect(page.getByTestId('track-updates-by-email')).toBeChecked();
-  await page.getByTestId('track-updates-by-email').uncheck();
+  await expect(page.getByTestId('track-updates-by-email')).not.toBeChecked();
+  await page.getByTestId('track-updates-by-email').check();
+  await page.getByTestId('track-updates-inbox').uncheck();
   await section.getByRole('button', { name: 'Save' }).click();
   const prefs = async () => {
     const r = (await sql('SELECT frequency, inbox, email FROM track_updates_email_prefs WHERE user_id = ?', ['demo']))[0];
     return r ? `${r.frequency}|${Number(r.inbox)}|${Number(r.email)}` : '';
   };
-  await expect.poll(prefs).toBe('daily|1|0');
+  await expect.poll(prefs).toBe('daily|0|1');
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(page.getByTestId('track-updates-inbox')).toBeChecked();
-  await expect(page.getByTestId('track-updates-by-email')).not.toBeChecked();
+  await expect(page.getByTestId('track-updates-inbox')).not.toBeChecked();
+  await expect(page.getByTestId('track-updates-by-email')).toBeChecked();
   await section.scrollIntoViewIfNeeded();
   await shot(page, 'settings-track-pulse-channels-1280');
   // Lo deja como estaba (otros specs miran la frecuencia de la cuenta demo).
   await sql('DELETE FROM track_updates_email_prefs WHERE user_id = ?', ['demo']);
+});
+
+test('Track › Ajustes › Avisos: un admin elige el resumen por defecto del workspace y la persona lo ve en sus ajustes', async ({ page, request }) => {
+  await sql('DELETE FROM track_updates_email_prefs WHERE user_id = ?', ['demo']);
+  expect((await request.put('/api/track/pulse-default', { data: { frequency: 'off' } })).ok()).toBe(true);
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/en/app/track/settings?tab=notifications', { waitUntil: 'networkidle' });
+    const section = page.locator('[data-setting="track-pulse-default"]');
+    const select = page.getByTestId('track-pulse-default-frequency');
+    await expect(select).toBeEnabled();
+    await expect(select).toHaveValue('off');
+    await select.selectOption('weekly');
+    await section.getByRole('button', { name: 'Save' }).click();
+    await expect
+      .poll(async () => ((await (await request.get('/api/track/pulse-default')).json()) as { frequency: string }).frequency)
+      .toBe('weekly');
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-pulse-default-frequency')).toHaveValue('weekly');
+    await section.scrollIntoViewIfNeeded();
+    await shot(page, 'track-pulse-default-1280');
+    // El link lleva a los ajustes propios, que siguen lo del workspace y dejan elegir dónde llega.
+    await page.getByTestId('track-pulse-default-own-link').click();
+    await expect(page).toHaveURL(/\/en\/app\/settings\/notifications/);
+    await expect(page.getByTestId('track-updates-email')).toHaveValue('default');
+    await expect(page.getByTestId('track-updates-channels').getByTestId('track-updates-inbox')).toBeEnabled();
+
+    // 390: sin scroll lateral en los cinco aspectos, claro y oscuro.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/en/app/track/settings?tab=notifications', { waitUntil: 'networkidle' });
+    await page.getByTestId('track-pulse-default-frequency').scrollIntoViewIfNeeded();
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const look of LOOKS) {
+        await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+        await settle(page);
+        expect(await noSideScroll(page)).toBe(true);
+        await shot(page, `track-pulse-default-390-${look}-${scheme}`);
+      }
+    }
+  } finally {
+    await request.put('/api/track/pulse-default', { data: { frequency: 'off' } });
+  }
 });

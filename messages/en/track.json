@@ -2401,5 +2401,17 @@
       "refTitle": "Request from {name}",
       "untitled": "Request from Slack"
     }
+  },
+  "pulseDefault": {
+    "title": "Updates summary for the workspace",
+    "help": "How often people who haven't chosen their own get the summary of new updates on what they follow, as an item in the Track Inbox. Each person can still change it.",
+    "label": "Default summary",
+    "off": "Off",
+    "daily": "Every morning",
+    "weekly": "Monday mornings",
+    "own": "Your own choice, and the email, are in",
+    "ownLink": "Settings › Notifications",
+    "adminOnly": "Only workspace admins can change the default.",
+    "error": "Could not save. Try again."
   }
 }
