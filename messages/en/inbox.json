@@ -229,6 +229,12 @@
       "organizer": "You organize this event."
     }
   },
+  "availability": {
+    "button": "Insert my availability",
+    "header": "Some times that work for me ({tz}):",
+    "headerPlain": "Some times that work for me:",
+    "range": "{from} to {to}"
+  },
   "scheduled": {
     "title": "Scheduled messages",
     "at": "Sends {when}",
@@ -237,6 +243,9 @@
     "cancel": "Cancel"
   },
   "errors": {
+    "availability_no_calendar": "Connect Google Calendar or Outlook in Cal to insert your availability.",
+    "availability_failed": "Your calendar didn't load. Try again.",
+    "availability_none": "No free time in the next working days between 9:00 and 18:00.",
     "generic": "Something went wrong. Try again.",
     "list": "The chats could not be loaded.",
     "network": "No connection. Check your internet and try again.",
@@ -683,6 +692,11 @@
     "count": "{n, plural, one {# message} other {# messages}}"
   },
   "slash": {
+    "availability": {
+      "name": "availability",
+      "desc": "Insert your free times for the next working days",
+      "keys": "free times slots calendar schedule meeting"
+    },
     "done": {
       "name": "done",
       "desc": "Mark this chat as done",

@@ -69,10 +69,12 @@ export function useInboxThreadCommands(ctx: {
   return out;
 }
 
-/** Comandos "/" del campo de Inbox: enviar más tarde, emojis y dictar (los botones del propio campo). */
-export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void }): SlashCommand[] {
+/** Comandos "/" del campo de Inbox: enviar más tarde, emojis, dictar y, en un correo, tu disponibilidad (los botones del propio campo). */
+export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void; availability?: () => void }): SlashCommand[] {
   const { make } = useAdd();
   const out: SlashCommand[] = [];
+  // Correo: pegar los huecos libres de tu agenda (components/inbox/availability.ts).
+  if (ctx.availability) out.push(make('availability', ctx.availability, { aliases: ['free', 'times', 'slots'], icon: <ClockIcon size={18} /> }));
   if (ctx.onLater) out.push(make('later', ctx.onLater, { shortcut: '⌘⇧Enter', aliases: ['schedule'], icon: <ClockIcon size={18} /> }));
   if (ctx.openEmoji) out.push(make('emoji', ctx.openEmoji, { icon: <Smiley size={18} /> }));
   out.push(make('dictate', ctx.dictate, { aliases: ['voice'], icon: <Mic size={18} /> }));

@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { initialDraft, useDraftAutosave } from '@/components/ui/useDraft';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
 import { api } from './api';
@@ -18,6 +18,7 @@ import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
+import { loadAvailability } from './availability';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -156,8 +157,38 @@ const Composer = forwardRef<
     });
   };
 
+  // Correo: pegar los huecos libres de los próximos días hábiles (components/inbox/availability.ts).
+  const ta = useTranslations('inbox.availability');
+  const locale = useLocale();
+  const [availBusy, setAvailBusy] = useState(false);
+  const insertAvailability = async () => {
+    if (availBusy) return;
+    const el = area.current;
+    const at = el?.selectionStart ?? text.length;
+    setAvailBusy(true);
+    const r = await loadAvailability(locale, (from, to) => ta('range', { from, to }));
+    setAvailBusy(false);
+    if (!r.ok) {
+      onError(r.code);
+      return;
+    }
+    setText((cur) => {
+      const caretAt = Math.min(at, cur.length);
+      const before = cur.slice(0, caretAt);
+      const lead = before && !before.endsWith('\n') ? '\n' : '';
+      const block = `${lead}${r.tz ? ta('header', { tz: r.tz }) : ta('headerPlain')}\n${r.lines.join('\n')}\n`;
+      requestAnimationFrame(() => {
+        el?.focus();
+        const pos = before.length + block.length;
+        el?.setSelectionRange(pos, pos);
+      });
+      return before + block + cur.slice(caretAt);
+    });
+  };
+
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   const fieldCommands = useInboxComposerCommands({
+    ...(email ? { availability: () => void insertAvailability() } : {}),
     onLater: () => busy === '' && text.trim() && onSendLater(text.trim()),
     dictate: () => {
       area.current?.focus();
@@ -274,6 +305,23 @@ const Composer = forwardRef<
         <div className="ib-composer-tools">
           {email && <AttachButton state={att} disabled={disabled || busy !== ''} />}
           {email && <EmailFormatBar target={area} setText={setText} disabled={disabled || busy !== ''} />}
+          {email && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-icon ib-avail-btn"
+              aria-label={ta('button')}
+              title={ta('button')}
+              aria-busy={availBusy || undefined}
+              disabled={disabled || availBusy}
+              onClick={() => void insertAvailability()}
+              data-testid="ib-insert-availability"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2.5" y="3.5" width="11" height="10" rx="1.5" />
+                <path d="M2.5 6.5h11M5.5 2v3M10.5 2v3M6 10l1.5 1.5L10.5 8.5" />
+              </svg>
+            </button>
+          )}
           <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} disabled={disabled} />
           <button
             type="button"

@@ -229,6 +229,12 @@
       "organizer": "Você organiza este evento."
     }
   },
+  "availability": {
+    "button": "Inserir minha disponibilidade",
+    "header": "Alguns horários em que posso ({tz}):",
+    "headerPlain": "Alguns horários em que posso:",
+    "range": "{from} às {to}"
+  },
   "scheduled": {
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
@@ -237,6 +243,9 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "availability_no_calendar": "Conecte o Google Agenda ou o Outlook no Cal para inserir sua disponibilidade.",
+    "availability_failed": "Não foi possível carregar sua agenda. Tente de novo.",
+    "availability_none": "Sem horários livres nos próximos dias úteis entre 9:00 e 18:00.",
     "generic": "Algo deu errado. Tente de novo.",
     "list": "Não foi possível carregar as conversas.",
     "network": "Sem conexão. Verifique a internet e tente de novo.",
@@ -683,6 +692,11 @@
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "availability": {
+      "name": "disponibilidade",
+      "desc": "Inserir seus horários livres dos próximos dias úteis",
+      "keys": "livre horários agenda calendário reunião"
+    },
     "done": {
       "name": "concluir",
       "desc": "Marcar esta conversa como concluída",

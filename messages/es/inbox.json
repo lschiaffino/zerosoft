@@ -229,6 +229,12 @@
       "organizer": "Organizás este evento."
     }
   },
+  "availability": {
+    "button": "Insertar mi disponibilidad",
+    "header": "Algunos horarios en los que puedo ({tz}):",
+    "headerPlain": "Algunos horarios en los que puedo:",
+    "range": "{from} a {to}"
+  },
   "scheduled": {
     "title": "Mensajes programados",
     "at": "Sale {when}",
@@ -237,6 +243,9 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "availability_no_calendar": "Conectá Google Calendar u Outlook en Cal para insertar tu disponibilidad.",
+    "availability_failed": "No se pudo cargar tu calendario. Probá de nuevo.",
+    "availability_none": "No tenés huecos libres en los próximos días hábiles entre las 9:00 y las 18:00.",
     "generic": "Algo salió mal. Probá de nuevo.",
     "list": "No se pudieron cargar los chats.",
     "network": "Sin conexión. Revisá internet y probá de nuevo.",
@@ -683,6 +692,11 @@
     "count": "{n, plural, one {# mensaje} other {# mensajes}}"
   },
   "slash": {
+    "availability": {
+      "name": "disponibilidad",
+      "desc": "Insertar tus horarios libres de los próximos días hábiles",
+      "keys": "libre horarios huecos calendario agenda reunión"
+    },
     "done": {
       "name": "hecho",
       "desc": "Marcar este chat como hecho",
