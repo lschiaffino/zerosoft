@@ -1484,6 +1484,8 @@ export default function ChatThread(props: ThreadProps) {
       showToast(t('thread.pinnedOld'));
       return;
     }
+    // Ir a un mensaje a propósito (cita, fijado, búsqueda): deja de seguir el final, o lo que crezca la devuelve abajo.
+    stickRef.current = false;
     openReadMore(el);
     el.scrollIntoView({ block: 'center' });
     document.querySelectorAll('.gr-msg.is-target').forEach((x) => x.classList.remove('is-target'));
@@ -1514,6 +1516,8 @@ export default function ChatThread(props: ThreadProps) {
   /** Ir a un resultado: si es más viejo que lo cargado, se cargan los anteriores hasta llegar (como mucho unos 3000). */
   async function jumpToHit(hit: ChatSearchHitView, covering: boolean) {
     if (covering) setSearchOpen(false);
+    // Los mensajes anteriores que se suman mientras se busca no llevan la lista al final.
+    stickRef.current = false;
     let found = messagesRef.current.find((x) => x.id === hit.id);
     let first = messagesRef.current[0];
     for (let page = 0; !found && first && page < 6; page++) {
