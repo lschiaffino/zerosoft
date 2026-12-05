@@ -10,6 +10,8 @@
  * llama sube por la ruta de su app.
  */
 
+import { ANY_TYPE_PURPOSES, directContentType } from './direct-types';
+
 export type DirectPurpose = 'lines-media' | 'inbox-media' | 'inbox-schedule' | 'crm-media' | 'docs' | 'notes' | 'inbox-import' | 'import-zip';
 
 export class DirectUploadUnavailable extends Error {
@@ -58,14 +60,17 @@ export async function directUpload(
   if (cfg.mode === 'server' || !cfg.prefix) throw new DirectUploadUnavailable();
   const name = opts.name ?? file.name ?? 'file';
   const { upload } = await import('@vercel/blob/client');
-  const pathname = `${cfg.prefix}${crypto.randomUUID()}-${safeName(name)}`;
+  // Adjuntos de WhatsApp (cualquier tipo): en el storage va como "file.bin"; el nombre real lo registra finalize.
+  const stored = ANY_TYPE_PURPOSES.includes(opts.purpose) ? 'file.bin' : safeName(name);
+  const pathname = `${cfg.prefix}${crypto.randomUUID()}-${stored}`;
   let uploaded: { pathname: string };
   try {
     uploaded = await upload(pathname, file, {
       access: cfg.access,
       handleUploadUrl: '/api/files/upload',
       clientPayload: JSON.stringify({ purpose: opts.purpose }),
-      contentType: opts.contentType ?? (file.type || undefined),
+      // Adjuntos de WhatsApp: lo que no es de la lista sube como application/octet-stream (lib/files/direct-types.ts).
+      contentType: opts.contentType ?? directContentType(opts.purpose, file.type),
       multipart: file.size > 32 * 1024 * 1024,
       abortSignal: opts.abortSignal,
       onUploadProgress: opts.onProgress ? (e) => opts.onProgress!(e.percentage / 100) : undefined,

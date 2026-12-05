@@ -57,6 +57,7 @@ import {
   kindFromMime,
   MediaPlanError,
   planOutboundKind,
+  wireMimetype,
   type ContactCard,
   type LocationInfo,
   type MediaInfo,
@@ -2638,7 +2639,8 @@ async function sendMediaMessage(
   body: string,
   replyProviderId: string | undefined,
 ): Promise<MessageDto> {
-  const media = input.media!;
+  // Cualquier tipo sale, como en WhatsApp: lo que el navegador ejecutaría (o un tipo vacío) va como documento genérico.
+  const media = { ...input.media!, mimetype: wireMimetype(input.media!.mimetype) };
   const bridged = provider.kind === 'evolution' || provider.kind === 'managed';
   const source = await outgoingMedia(ws, media.url, bridged);
   const size = source.size ?? posNum(media.size, 2 ** 40);
@@ -3071,8 +3073,9 @@ export async function storeInboundMedia(
     }
     const mimetype = file.mimetype.split(';')[0].trim() || 'application/octet-stream';
     const filename = file.filename || `whatsapp-${ref.providerMessageId.slice(0, 24)}`;
-    // 'internal': se ve solo por /api/groups/media/<mensaje>, con el acceso al chat.
-    const url = await saveUpload('chat', filename, mimetype, file.data, { workspaceId: number.user_id, userId: null, app: 'groups', access: 'internal' });
+    // 'internal': se ve solo por /api/groups/media/<mensaje>, con el acceso al chat. Cualquier tipo (un ".gs", un
+    // ".exe"), como WhatsApp: lo que no es de la lista queda como application/octet-stream y solo se baja.
+    const url = await saveUpload('chat', filename, mimetype, file.data, { workspaceId: number.user_id, userId: null, app: 'groups', access: 'internal', anyType: true });
     const r = await getDb()
       .prepare("UPDATE groups_messages SET media_url = ?, media_type = CASE WHEN media_type = '' THEN ? ELSE media_type END WHERE id = ? AND number_id = ? AND media_url LIKE 'evo:%'")
       .run(url, mimetype, messageId, number.id);

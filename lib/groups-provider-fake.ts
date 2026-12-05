@@ -94,7 +94,7 @@ export interface FakeSent {
   kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
-  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean };
+  media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
   /** Teléfonos mencionados (textos en grupos), como los pidió la app. */
   mentions?: string[];
   /** Voto en una encuesta: el id de la encuesta y las opciones, como los recibiría WAHA (sendPollVote). */
@@ -438,6 +438,9 @@ function fakeMedia(id: string): { data: Buffer; mimetype: string; filename: stri
   if (kind.startsWith('astk-')) return { data: FAKE_ANIMATED_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('stk-')) return { data: FAKE_STICKER_WEBP, mimetype: 'image/webp', filename: '' };
   if (kind.startsWith('aud-')) return { data: fakeWav(), mimetype: 'audio/wav', filename: 'audio.wav' };
+  // "gs-": un documento de un tipo que no está en la lista de subidas (un script de Apps Script), con el tipo que un
+  // navegador ejecutaría: se guarda igual y solo se baja.
+  if (kind.startsWith('gs-')) return { data: Buffer.from('function main() {\n  return 1;\n}\n'), mimetype: 'application/javascript', filename: 'script.gs' };
   if (kind.startsWith('doc-') || kind.startsWith('vid-')) return { data: Buffer.from('%PDF-1.4\n% archivo de prueba\n'), mimetype: 'application/pdf', filename: 'documento.pdf' };
   return { data: fakePng(480, 320, id.length % 5), mimetype: 'image/png', filename: 'foto.png' };
 }
@@ -655,7 +658,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       return r;
     },
     sendMedia: async (chatId, media) => {
-      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), ...(media.gifPlayback ? { gifPlayback: true } : {}) });
+      const r = send(chatId, media.caption ?? media.filename, 'media', { kind: media.kind ?? '', mimetype: media.mimetype, base64: Boolean(media.base64), filename: media.filename, ...(media.gifPlayback ? { gifPlayback: true } : {}) });
       if (media.forward) s.sent[s.sent.length - 1].forward = evolutionForward(media.forward).forward;
       if (media.caption && media.mentionAll && chatId.endsWith('@g.us') && media.kind !== 'sticker' && media.kind !== 'voice' && media.kind !== 'audio') {
         const wire = fakeMentionAll(chatId, media.caption, media.mentions ?? []);

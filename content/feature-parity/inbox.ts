@@ -60,9 +60,9 @@ const parity: ProductParity = {
     row('whatsapp', 'channels', ['Personal WhatsApp by QR', 'WhatsApp personal por QR', 'WhatsApp pessoal por QR'], 'partial', {
       competitorHas: false,
       detail: [
-        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents, groups, delivery ticks and recent history. Tested with the fake provider and in use with a real account',
-        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos, grupos, tildes de entrega e historial reciente. Probado con el proveedor falso y en uso con una cuenta real',
-        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos, grupos, confirmações de entrega e histórico recente. Testado com o provedor falso e em uso com uma conta real',
+        'Linked like WhatsApp Web on our WhatsApp server: text, photos, audio, documents of any type, groups, delivery ticks and recent history. Tested with the fake provider and in use with a real account',
+        'Vinculado como WhatsApp Web en nuestro servidor de WhatsApp: texto, fotos, audios, documentos de cualquier tipo, grupos, tildes de entrega e historial reciente. Probado con el proveedor falso y en uso con una cuenta real',
+        'Vinculado como o WhatsApp Web no nosso servidor de WhatsApp: texto, fotos, áudios, documentos de qualquer tipo, grupos, confirmações de entrega e histórico recente. Testado com o provedor falso e em uso com uma conta real',
       ],
     }),
 

@@ -18,7 +18,11 @@ import { deleteFileUrls, fileUrl, FileStoreError, isFileUrl, putFile, type FileA
  * scripts/migrate-private-files.ts los pasa al storage privado.
  *
  * Solo se aceptan tipos de una lista permitida: imágenes raster, video, audio,
- * PDF, documentos de oficina, texto plano y comprimidos.
+ * PDF, documentos de oficina, texto plano y comprimidos. Los adjuntos de
+ * WhatsApp de Lines e Inbox (carpetas 'chat' e 'inbox', con `anyType`)
+ * aceptan cualquier tipo, como WhatsApp: lo que no está en la lista se guarda
+ * como application/octet-stream y siempre se sirve como descarga
+ * (lib/file-attachments.ts servingFor: attachment, nosniff y CSP sandbox).
  */
 
 export const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -110,6 +114,28 @@ export function isAllowedUpload(filename: string, contentType: string): boolean 
   return storedExtension(filename, contentType) !== null;
 }
 
+/** El tipo genérico con el que se guarda (y se baja) lo que no está en la lista. */
+export const GENERIC_MIME = 'application/octet-stream';
+
+/** Carpetas que pueden aceptar cualquier tipo (`anyType`): los adjuntos de WhatsApp de Lines ('chat') e Inbox. */
+const ANY_TYPE_FOLDERS: ReadonlySet<UploadFolder> = new Set<UploadFolder>(['chat', 'inbox']);
+
+/**
+ * Cómo se guarda un archivo de cualquier tipo (adjuntos de WhatsApp): con la
+ * extensión de la lista y su tipo si está permitido; si no (".gs", ".exe",
+ * ".html", ".svg" o un tipo declarado que el navegador ejecutaría), con su
+ * extensión original y application/octet-stream, que solo se sirve como descarga.
+ */
+export function anyTypeMime(filename: string, contentType: string): string {
+  const ext = storedExtension(filename, contentType);
+  return ext ? ALLOWED[ext] : GENERIC_MIME;
+}
+
+/** El tipo que se informa (y se manda a WhatsApp) de un adjunto: el declarado si está en la lista, si no el genérico. */
+export function chatAttachmentMime(filename: string, contentType: string): string {
+  return isAllowedUpload(filename, contentType) ? baseMime(contentType) || GENERIC_MIME : GENERIC_MIME;
+}
+
 /** Tipo según la extensión (solo de la lista permitida); octet-stream si no. */
 export function mimeForUploadName(name: string): string {
   const ext = extOf(name);
@@ -162,6 +188,11 @@ export interface SaveUploadOptions {
   access?: FileAccess;
   /** Permiso más fino dentro del workspace (lib/files/scopes.ts), p. ej. "chat-widget:<id>". */
   scope?: string | null;
+  /**
+   * Cualquier tipo, como WhatsApp (solo en las carpetas 'chat' e 'inbox'; en las demás no cambia nada): lo que no
+   * está en la lista se guarda como application/octet-stream (anyTypeMime).
+   */
+  anyType?: boolean;
 }
 
 /**
@@ -198,13 +229,21 @@ export async function saveUpload(
   buffer: Buffer,
   opts: SaveUploadOptions = {},
 ): Promise<string> {
-  const ext = storedExtension(filename, contentType);
-  if (!ext) throw new UploadError('file_type_not_allowed', 415);
+  let ext: string | null;
+  let type: string;
+  if (opts.anyType && ANY_TYPE_FOLDERS.has(folder)) {
+    // De la lista: como siempre. Si no, el nombre (saneado) ya lleva su extensión: no se le agrega nada.
+    ext = storedExtension(filename, contentType);
+    type = anyTypeMime(filename, contentType);
+  } else {
+    ext = storedExtension(filename, contentType);
+    if (!ext) throw new UploadError('file_type_not_allowed', 415);
+    // El tipo sale de la extensión permitida, no del que mandó el cliente.
+    type = ALLOWED[ext];
+  }
 
   let safe = safeFilename(filename);
-  if (extOf(safe) !== ext) safe = `${safe}.${ext}`;
-  // El tipo sale de la extensión permitida, no del que mandó el cliente.
-  const type = ALLOWED[ext];
+  if (ext && extOf(safe) !== ext) safe = `${safe}.${ext}`;
 
   let workspaceId = opts.workspaceId;
   let userId = opts.userId;
