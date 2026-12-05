@@ -251,15 +251,71 @@
     linear-gradient(to left, color-mix(in srgb, var(--ink) 9%, transparent), color-mix(in srgb, var(--ink) 3%, transparent) 45%, transparent) right / 28px 100% no-repeat scroll;
 }
 
-/* Pestañas que no entran: sombra en el borde donde sigue la lista (como .table-wrap). Si entran, no se ve nada.
-   La tapa es del color del fondo de la página; un aspecto con fondo que no es liso (Líquido) la apaga
-   con los tokens --tabs-edge-cover y --tabs-edge-shade (styles/looks.css). */
-.ui-tabs {
-  background:
-    linear-gradient(to right, var(--tabs-edge-cover, var(--bg)) 60%, transparent) left / 40px 100% no-repeat local,
-    linear-gradient(to left, var(--tabs-edge-cover, var(--bg)) 60%, transparent) right / 40px 100% no-repeat local,
-    linear-gradient(to right, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) left / 28px 100% no-repeat scroll,
-    linear-gradient(to left, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) right / 28px 100% no-repeat scroll;
+/* Filas de pestañas que no entran (.ui-tabs, y la nav de ajustes que en el teléfono pasa a fila): el borde
+   del lado donde hay más pestañas se esfuma, así una pestaña cortada se lee como "hay más" y no como texto
+   roto. Si la fila entra, no se esfuma nada.
+   La fila sabe de qué lado hay más con dos animaciones atadas a su propio scroll: --tabs-more-left y
+   --tabs-more-right pasan de 0 a 1 en los primeros (o últimos) 16px de scroll y esfuman cada borde (32px).
+   Si la fila no scrollea, la línea de tiempo queda inactiva y las dos valen 0. Es una máscara: el contenido
+   se funde con lo que haya detrás (fondo liso, degradé de Líquido, panel), en los cinco aspectos, claro y
+   oscuro. lib/tab-row.ts corre la fila para que la activa quede entera y la enfocada fuera del borde. */
+@property --tabs-more-left { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --tabs-more-right { syntax: '<number>'; inherits: false; initial-value: 0; }
+@keyframes tabs-more-left { from { --tabs-more-left: 0; } to { --tabs-more-left: 1; } }
+@keyframes tabs-more-right { from { --tabs-more-right: 1; } to { --tabs-more-right: 0; } }
+@supports (animation-timeline: scroll()) {
+  .ui-tabs {
+    -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+    mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+    animation-name: tabs-more-left, tabs-more-right;
+    /* auto: toda la línea de tiempo del scroll. 1ms antes, por si un navegador no lo entiende (dura lo mismo). */
+    animation-duration: 1ms;
+    animation-duration: auto;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 16px, calc(100% - 16px) 100%;
+  }
+  @media (max-width: 900px) {
+    .ui-settings-nav {
+      -webkit-mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+      mask-image: linear-gradient(to right, rgb(0 0 0 / calc(1 - var(--tabs-more-left))), #000 32px, #000 calc(100% - 32px), rgb(0 0 0 / calc(1 - var(--tabs-more-right))));
+      animation-name: tabs-more-left, tabs-more-right;
+      animation-duration: 1ms;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: scroll(self inline);
+      animation-range: 0 16px, calc(100% - 16px) 100%;
+    }
+  }
+}
+/* Sin animaciones atadas al scroll (Firefox): .ui-tabs lleva una sombra en cada borde y una tapa del color de
+   la página que la tapa cuando la punta del contenido llega al borde (capas "local"); Líquido, con fondo en
+   degradé, la apaga (styles/looks.css). Las filas que marcan de qué lado hay más (SettingsTabs, Inbox:
+   data-more-left/right) se esfuman con una máscara fija. */
+@supports not (animation-timeline: scroll()) {
+  .ui-tabs {
+    background:
+      linear-gradient(to right, var(--tabs-edge-cover, var(--bg)) 60%, transparent) left / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--tabs-edge-cover, var(--bg)) 60%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to right, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) left / 28px 100% no-repeat scroll,
+      linear-gradient(to left, var(--tabs-edge-shade, color-mix(in srgb, var(--ink) 9%, transparent)), var(--tabs-edge-shade-soft, color-mix(in srgb, var(--ink) 3%, transparent)) 45%, transparent) right / 28px 100% no-repeat scroll;
+  }
+  @media (max-width: 900px) {
+    .ui-settings-nav[data-more-right] {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    }
+    .ui-settings-nav[data-more-left] {
+      -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+    }
+    .ui-settings-nav[data-more-left][data-more-right] {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    }
+  }
 }
 
 /* Botón de archivo de los importadores (CRM, Track, Notion). */

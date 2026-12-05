@@ -3,10 +3,14 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePathname } from '@/i18n/navigation';
+import { revealTab } from '@/lib/tab-row';
 
 const ACTIVE = '[aria-current="page"], [aria-current="true"], [aria-selected="true"], .active, .is-active';
 
-/** En una fila de pestañas con scroll (teléfono), la activa queda a la vista al entrar y al cambiar de pestaña. */
+/**
+ * En una fila de pestañas con scroll (teléfono), la activa queda a la vista, fuera de la sombra de los bordes,
+ * al entrar y al cambiar de pestaña. Si ya se ve así, la fila no se mueve (lib/tab-row.ts).
+ */
 export default function ActiveTabIntoView() {
   const pathname = usePathname();
   const search = useSearchParams()?.toString();
@@ -14,10 +18,7 @@ export default function ActiveTabIntoView() {
     for (const row of document.querySelectorAll<HTMLElement>('.ui-tabs, .app-tabs')) {
       if (row.scrollWidth <= row.clientWidth + 1) continue;
       const tab = row.querySelector<HTMLElement>(ACTIVE);
-      if (!tab) continue;
-      const a = tab.getBoundingClientRect();
-      const r = row.getBoundingClientRect();
-      row.scrollLeft = Math.max(0, row.scrollLeft + (a.left - r.left) - (row.clientWidth - a.width) / 2);
+      if (tab) revealTab(row, tab, 'center');
     }
     // En un sidebar largo, la página abierta queda a la vista dentro de su propia lista.
     const open = document.querySelector<HTMLElement>('.side-stop.active');

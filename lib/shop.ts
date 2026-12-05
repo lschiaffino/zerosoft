@@ -22,6 +22,7 @@ import {
   STORE_HANDLE_RE,
   ShopError,
   collectionInputSchema,
+  collectionPatchSchema,
   descriptionParagraphs,
   discountInputSchema,
   isCurrency,
@@ -47,7 +48,6 @@ import {
   type DiscountInput,
 } from './shop-schema';
 import { priceChangeError, repriceVariant, roundToCurrency, type DiscountRule, type PriceChange, type ShippingRate, type TaxRate } from './shop-money';
-import { patchOf } from '@/lib/zod-patch';
 
 export { ShopError };
 
@@ -1436,7 +1436,7 @@ export async function createCollection(actor: ShopActor, raw: unknown): Promise<
 export async function updateCollection(actor: ShopActor, id: string, raw: unknown): Promise<CollectionDto> {
   const c = await getCollectionRow(actor.ws, id);
   if (!c) throw new ShopError('not_found', 404);
-  const parsed = patchOf(collectionInputSchema).safeParse(raw);
+  const parsed = collectionPatchSchema.safeParse(raw);
   if (!parsed.success) throw new ShopError('invalid_input');
   const p = parsed.data;
   if (p.imageUrl && !isOwnShopImage(p.imageUrl)) throw new ShopError('invalid_image');

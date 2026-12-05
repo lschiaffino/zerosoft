@@ -419,6 +419,7 @@ export const questionInputSchema = z.object({
   query: querySchema,
   viz: vizSchema.default({ type: 'auto' }),
 });
+export const questionPatchSchema = patchOf(questionInputSchema);
 
 async function checkSource(viewer: BiViewer, source: string, query?: BiQuery): Promise<void> {
   if (source === ZS_SOURCE) return;
@@ -453,7 +454,7 @@ export async function updateQuestion(viewer: BiViewer, id: string, raw: unknown,
   if (!r) throw new BiStoreError('not_found', 404);
   if (!canEditItem(viewer, r.created_by)) throw new BiStoreError('forbidden', 403);
   const cur = questionDto(r, viewer);
-  const input = patchOf(questionInputSchema).parse(raw);
+  const input = questionPatchSchema.parse(raw);
   const source = input.source ?? cur.source;
   if (input.source !== undefined || input.query !== undefined) await checkSource(viewer, source, input.query ?? cur.query);
   const collectionId = input.collectionId === undefined ? cur.collectionId : await checkCollection(viewer, input.collectionId);
@@ -601,6 +602,7 @@ export const dashboardInputSchema = z.object({
   refreshSec: z.number().int().refine((n) => [0, 60, 300, 900, 1800, 3600].includes(n)).default(0),
   cards: z.array(cardInput).max(40).optional(),
 });
+export const dashboardPatchSchema = patchOf(dashboardInputSchema);
 
 export async function createDashboard(viewer: BiViewer, raw: unknown): Promise<DashboardDto> {
   const input = dashboardInputSchema.parse(raw);
@@ -636,7 +638,7 @@ export async function updateDashboard(viewer: BiViewer, id: string, raw: unknown
   const r = await dashRow(viewer, id);
   if (!r) throw new BiStoreError('not_found', 404);
   if (!canEditItem(viewer, r.created_by)) throw new BiStoreError('forbidden', 403);
-  const input = patchOf(dashboardInputSchema).parse(raw);
+  const input = dashboardPatchSchema.parse(raw);
   const collectionId = input.collectionId === undefined ? r.collection_id : await checkCollection(viewer, input.collectionId);
   await db()
     .prepare('UPDATE bi_dashboards SET name = ?, description = ?, collection_id = ?, filters_json = ?, refresh_sec = ?, updated_at = ? WHERE id = ?')

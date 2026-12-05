@@ -57,6 +57,8 @@ import OlderHistoryChip, { useOlderHistory, type OlderReply } from '@/components
 import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type RefreshReply } from '@/components/groups/wa/RefreshMissing';
 import { AttachButton, discardInboxMedia, retryInboxMedia, useSendTray, VoiceBar } from './media-send';
 import { inboxMediaUrl, pendingSends } from './pending';
+import { QuoteKindIcon, QuoteThumb } from '@/components/groups/wa/QuoteParts';
+import { quoteHasThumb, quoteKind, type QuoteKind } from '@/lib/wa-quote';
 import { discardInboxText, queuedText, retryInboxText } from './outbox';
 import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
 import UploadRing from '@/components/groups/wa/UploadRing';
@@ -729,7 +731,20 @@ const WaConversation = forwardRef<
     isTempId(id) || items.some((it) => it.key === 'select') ? items : [...items, { key: 'select', label: gw('select'), onSelect: () => setSelecting(new Set([id])) }];
 
   const quoteAuthor = (q: { fromMe: boolean; senderName: string; senderHandle: string }) => (q.fromMe ? w('you') : group ? names.get(q.senderHandle) || senderLabel(q.senderName, q.senderHandle) : name);
-  const quoteText = (q: { body: string; mediaType: string }) => q.body || (q.mediaType ? w(`kind.${['image', 'video', 'audio', 'document', 'sticker'].includes(q.mediaType) ? q.mediaType : 'document'}`) : '');
+  // La cita como WhatsApp Web (lib/wa-quote.ts): el ícono de lo que es, su texto o la palabra del tipo y, en fotos,
+  // videos y stickers, la miniatura a la derecha. `kind` viene del servidor en las citas; en el mensaje a responder sale de su meta.
+  type Quotable = { id: string; body: string; mediaType: string; kind?: QuoteKind; hasMedia?: boolean; meta?: MessageDto['meta'] };
+  const kindOfQuote = (q: Quotable): QuoteKind =>
+    q.kind || quoteKind({ mediaType: q.mediaType, ptt: q.meta?.ptt, animated: q.meta?.animated, poll: q.meta?.poll, location: q.meta?.location, contacts: q.meta?.contacts });
+  const quoteText = (q: Quotable) => {
+    const k = kindOfQuote(q);
+    return q.body || (k ? w(`kind.${k}`) : q.mediaType ? w('kind.document') : '');
+  };
+  const quoteThumb = (q: Quotable) => {
+    const k = kindOfQuote(q);
+    if (!q.hasMedia || !quoteHasThumb(k) || q.meta?.viewOnce) return '';
+    return k === 'image' || k === 'sticker' ? inboxMediaUrl({ id: q.id, hasMedia: true, meta: q.meta ?? null }) : `/api/inbox/media/${q.id}?thumb=1`;
+  };
 
   // Media para el visor (fotos y videos del chat, en orden).
   const viewerItems: ViewerItem[] = useMemo(
@@ -1001,8 +1016,10 @@ const WaConversation = forwardRef<
                 {m.reply.chat && <span className="wa-quote-chat"> · {m.reply.chat.title || w('group')}</span>}
               </strong>
               <span>
+                <QuoteKindIcon kind={kindOfQuote(m.reply)} />
                 <RichText text={quoteText(m.reply)} inline mentions={mentionsFor({ body: quoteText(m.reply), mentionNames: m.reply.mentionNames })} />
               </span>
+              <QuoteThumb src={quoteThumb(m.reply)} />
             </button>
           )}
           {hidden ? (
@@ -1228,8 +1245,10 @@ const WaConversation = forwardRef<
           {replyChat?.msgId === replyTo.id && <span className="wa-quote-chat"> · {replyChat.title}</span>}
         </strong>
         <span>
+          <QuoteKindIcon kind={kindOfQuote(replyTo)} />
           <RichText text={quoteText(replyTo)} inline mentions={mentionsFor({ body: quoteText(replyTo), mentionNames: replyTo.mentionNames })} />
         </span>
+        <QuoteThumb src={quoteThumb(replyTo)} />
       </span>
     </ComposerBanner>
   ) : null;
@@ -1523,7 +1542,7 @@ const WaConversation = forwardRef<
         <MessageInfo
           anchor={infoFor.anchor}
           load={() => loadInfo(infoFor.m.id)}
-          preview={mentionText(infoFor.m) || quoteText({ body: '', mediaType: infoFor.m.mediaType })}
+          preview={mentionText(infoFor.m) || quoteText({ ...infoFor.m, body: '' })}
           previewTime={new Date(infoFor.m.sentAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}
           status={infoFor.m.revoked ? '' : infoFor.m.status}
           statusLabel={t(

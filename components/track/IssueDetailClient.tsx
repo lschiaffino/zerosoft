@@ -16,6 +16,7 @@ import IssueAttachments from './IssueAttachments';
 import dynamic from 'next/dynamic';
 import { IssueGithubPanel, useIssueGithub } from './IssueGithub';
 import { IssueLinksPanel } from './IssueLinks';
+import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
 import { branchNameFor } from '@/lib/track-branch';
 import { TriageBanner } from './TriagePanel';
@@ -1695,6 +1696,7 @@ export default function IssueDetailClient({
 
           <IssueGithubPanel data={github} />
           <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} refreshKey={linksRefresh} />
+          <IssueRequesterPanel issueId={issue.id} onSent={() => void refreshActivities()} />
 
           <IssueAttachments
             issueId={issue.id}

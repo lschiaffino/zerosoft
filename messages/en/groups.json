@@ -1130,6 +1130,7 @@
     "gif": "GIF",
     "location": "Location",
     "contact": "Contact",
+    "poll": "Poll",
     "viewOnce": "View once message"
   },
   "langs": {
@@ -1802,6 +1803,7 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "groupName": {"edit": "Edit group name", "field": "Group name", "save": "Save", "cancel": "Cancel", "saved": "Group name changed"},
     "shortcuts": {
       "title": "Same as WhatsApp Web",
       "nextChat": "Next chat",

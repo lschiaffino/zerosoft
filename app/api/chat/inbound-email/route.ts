@@ -101,7 +101,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, notes: notes.status, ...(notes.status === 'skipped' ? { reason: notes.reason } : {}) });
   }
 
-  // Track: track+<token>@… crea un issue en el team de esa dirección (sin contestarle nunca al remitente).
+  // Track: track+<token>@… crea un issue en el team de esa dirección, o suma la respuesta del remitente a su issue
+  // (lib/track-email-reply.ts). Al remitente no se le contesta solo.
   const trackToken = parseTrackAddress(recipients);
   if (trackToken) {
     const track = await processTrackInbound(trackToken, { emailId, from, subject: typeof d.subject === 'string' ? d.subject : '', text, messageId, headers, attachments, authentication, skippedCount: skippedAttachments.length });
