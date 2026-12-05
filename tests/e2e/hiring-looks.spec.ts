@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { PHONE, check, setTheme, settle } from './responsive-audit';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 
 /**
  * Hiring entero en los cinco aspectos a 390 (claro y oscuro alternados) y en
@@ -67,7 +68,9 @@ test('Hiring: todas las páginas en los cinco aspectos, claro y oscuro, 1280 y 3
       const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
       await setTheme(ctx, baseURL!, theme);
       const page = await ctx.newPage();
-      page.on('pageerror', (e) => errors.push(`${page.url()} pageerror ${e.message}`));
+      // Un #418 suelto en el perfil del candidato (CI, 2026-12-04): con lo que React rehízo, para saber dónde.
+      await recordHydration(page);
+      page.on('pageerror', (e) => errors.push(withHydrationReport(page, errors, `${page.url()} pageerror ${e.message}`)));
       page.on('response', (r) => {
         if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
       });
