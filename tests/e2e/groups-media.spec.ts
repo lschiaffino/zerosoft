@@ -124,8 +124,16 @@ test('media por Evolution: subir y mandar imagen y documento, recibir imagen, no
     expect(multiBody.files.map((f) => f.filename)).toEqual(['logo.png', 'brief.pdf']);
     expect(multiBody.errors).toEqual([]);
     const svg = await ctx.request.post('/api/groups/upload', { multipart: { file: { name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') } } });
-    expect(svg.status()).toBe(415);
-    expect(((await svg.json()) as { error: string }).error).toBe('file_type_not_allowed');
+    // Cualquier tipo, como WhatsApp: un SVG entra como documento genérico y solo se baja (nunca se muestra en línea).
+    expect(svg.status()).toBe(201);
+    const svgBody = (await svg.json()) as { url: string; mimetype: string; filename: string };
+    expect(svgBody).toMatchObject({ mimetype: 'application/octet-stream', filename: 'x.svg' });
+    const svgGet = await ctx.request.get(svgBody.url);
+    expect(svgGet.status()).toBe(200);
+    expect(svgGet.headers()['content-type']).toBe('application/octet-stream');
+    expect(svgGet.headers()['content-disposition']).toMatch(/^attachment;/);
+    expect(svgGet.headers()['x-content-type-options']).toBe('nosniff');
+    expect(svgGet.headers()['content-security-policy']).toContain('sandbox');
 
     // Mandar una imagen con texto.
     const img = await upload(ctx.request, 'foto.png', 'image/png', PNG);
