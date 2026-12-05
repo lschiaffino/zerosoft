@@ -704,6 +704,9 @@
     }
   },
   "numbers": {
+    "rename": "Renomear",
+    "renameTitle": "Renomear a linha",
+    "ownerOnlyControls": "Conectar, compartilhar e excluir esta linha cabe ao dono ou a um admin do workspace.",
     "colLine": "Linha",
     "colStatus": "Status",
     "colLastMessage": "Última mensagem",

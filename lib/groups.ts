@@ -158,6 +158,11 @@ export interface NumberDto {
   access?: { personIds: string[]; teamIds: string[] };
   /** Quien mira puede conectarla, editarla y borrarla (lib/groups-number-perms.ts). Lo completan la ruta y la página. */
   canManage?: boolean;
+  /**
+   * Control completo (lib/groups-number-perms.ts fullNumberControl): QR, conectar, desconectar, importar, con quién se
+   * comparte, servidor y credenciales, borrar. Un admin de Lines en una línea ajena administra sin esto.
+   */
+  fullControl?: boolean;
 }
 
 const SECRET_KEYS = ['accessToken', 'appSecret', 'verifyToken', 'apiKey'] as const;

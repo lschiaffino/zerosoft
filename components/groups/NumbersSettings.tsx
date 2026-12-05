@@ -84,7 +84,7 @@ export default function NumbersSettings({
   const [numbers, setNumbers] = useState(initial);
   const [groups, setGroups] = useState(initialGroups);
   const [adding, setAdding] = useState(openNew && canEdit);
-  const [connecting, setConnecting] = useState<NumberDto | null>(() => (reconnect ? (initial.find((n) => n.id === reconnect && n.canManage) ?? null) : null));
+  const [connecting, setConnecting] = useState<NumberDto | null>(() => (reconnect ? (initial.find((n) => n.id === reconnect && n.canManage && n.fullControl) ?? null) : null));
   // Número recién agregado: si se cierra el QR sin escanear, no queda uno "esperando".
   const [freshId, setFreshId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<NumberDto | null>(null);
@@ -356,10 +356,31 @@ export default function NumbersSettings({
                           onChange={(v) => void setColor(n, v)}
                           options={colorOptions}
                         />
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAccessFor(n)} data-testid="line-access-btn">
-                          {t('lines.access')}
-                        </button>
-                        {n.provider === 'sample' ? (
+                        {/* Un admin de Lines en una línea ajena (sin control completo): color, traer grupos y nombre. El QR,
+                            conectar, desconectar, importar, con quién se comparte, servidor y borrar son del dueño o de un
+                            admin del workspace (el servidor responde 403). */}
+                        {n.fullControl && (
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAccessFor(n)} data-testid="line-access-btn">
+                            {t('lines.access')}
+                          </button>
+                        )}
+                        {!n.fullControl ? (
+                          <>
+                            {n.caps.groups && n.status === 'connected' && (
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
+                                {t('numbers.sync')}
+                              </button>
+                            )}
+                            {n.provider !== 'sample' && (
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)} data-testid="line-edit-btn">
+                                {t('numbers.rename')}
+                              </button>
+                            )}
+                            <span className="ui-help gr-number-note" data-testid="line-owner-only-note">
+                              {t('numbers.ownerOnlyControls')}
+                            </span>
+                          </>
+                        ) : n.provider === 'sample' ? (
                           <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)}>
                             {t('sample.clear')}
                           </button>
@@ -369,7 +390,7 @@ export default function NumbersSettings({
                               {n.status === 'connected' ? t('numbers.status') : n.status === 'disconnected' || n.status === 'error' ? t('numbers.reconnect') : t('numbers.connect')}
                             </button>
                             {n.caps.groups && n.status === 'connected' && (
-                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')}>
+                              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void act(n, 'sync')} data-testid="line-sync-btn">
                                 {t('numbers.sync')}
                               </button>
                             )}
@@ -389,7 +410,7 @@ export default function NumbersSettings({
                                 />
                               </span>
                             )}
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)}>
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(n)} data-testid="line-edit-btn">
                               {t('numbers.edit')}
                             </button>
                             {n.status === 'connected' && (
@@ -397,7 +418,7 @@ export default function NumbersSettings({
                                 {t('numbers.disconnect')}
                               </button>
                             )}
-                            <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)}>
+                            <button type="button" className="btn btn-ghost btn-sm gr-danger" onClick={() => setRemoving(n)} data-testid="line-delete-btn">
                               {t('common.delete')}
                             </button>
                           </>
@@ -534,11 +555,13 @@ function NumberForm({
     setError('');
   }, [open, editing, providers]);
 
+  // Sin control completo (un admin de Lines en una línea ajena): solo el nombre; el servidor y las credenciales no.
+  const nameOnly = Boolean(editing && !editing.fullControl);
   async function submit() {
     setBusy(true);
     setError('');
     const res = editing
-      ? await api<NumberDto>(`/api/groups/numbers/${editing.id}`, { method: 'PATCH', body: { name, config } })
+      ? await api<NumberDto>(`/api/groups/numbers/${editing.id}`, { method: 'PATCH', body: nameOnly ? { name } : { name, config } })
       : await api<NumberDto>('/api/groups/numbers', { body: { name, provider, config } });
     setBusy(false);
     if (!res.data) return setError(errText(res.error));
@@ -549,7 +572,7 @@ function NumberForm({
     <Modal
       open={open}
       wide
-      title={editing ? t('numbers.editTitle') : t('numbers.addTitle')}
+      title={nameOnly ? t('numbers.renameTitle') : editing ? t('numbers.editTitle') : t('numbers.addTitle')}
       onClose={onClose}
       onSubmit={() => void submit()}
       busy={busy}
@@ -593,14 +616,14 @@ function NumberForm({
             )}
           </fieldset>
         )}
-        {provider === 'managed' && <p className="gr-banner is-warn">{t('numbers.managedTips')}</p>}
-        {(provider === 'waha' || provider === 'evolution') && <p className="gr-banner is-warn">{t('numbers.bridgeRisk')}</p>}
-        {provider === 'cloud' && <p className="gr-banner">{t('numbers.cloudLimits')}</p>}
+        {!nameOnly && provider === 'managed' && <p className="gr-banner is-warn">{t('numbers.managedTips')}</p>}
+        {!nameOnly && (provider === 'waha' || provider === 'evolution') && <p className="gr-banner is-warn">{t('numbers.bridgeRisk')}</p>}
+        {!nameOnly && provider === 'cloud' && <p className="gr-banner">{t('numbers.cloudLimits')}</p>}
         <label className="ui-field">
           <span className="label">{t('numbers.name')}</span>
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('numbers.namePlaceholder')} />
         </label>
-        {FIELDS[provider].map((f) => (
+        {!nameOnly && FIELDS[provider].map((f) => (
           <label key={f.key} className="ui-field">
             <span className="label">
               {t(`numbers.fields.${f.key}`)}
@@ -617,9 +640,9 @@ function NumberForm({
             />
           </label>
         ))}
-        {provider === 'cloud' && <p className="ui-help">{t('numbers.cloudHelp')}</p>}
-        {(provider === 'waha' || provider === 'evolution') && <p className="ui-help">{t(`numbers.${provider}Help`)}</p>}
-        {provider === 'fake' && <p className="ui-help">{t('providers.fake.desc')}</p>}
+        {!nameOnly && provider === 'cloud' && <p className="ui-help">{t('numbers.cloudHelp')}</p>}
+        {!nameOnly && (provider === 'waha' || provider === 'evolution') && <p className="ui-help">{t(`numbers.${provider}Help`)}</p>}
+        {!nameOnly && provider === 'fake' && <p className="ui-help">{t('providers.fake.desc')}</p>}
         {error && (
           <p className="ui-error" role="alert">
             {error}

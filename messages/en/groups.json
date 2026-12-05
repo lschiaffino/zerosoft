@@ -704,6 +704,9 @@
     }
   },
   "numbers": {
+    "rename": "Rename",
+    "renameTitle": "Rename line",
+    "ownerOnlyControls": "Connecting, sharing and deleting this line are up to its owner or a workspace admin.",
     "colLine": "Line",
     "colStatus": "Status",
     "colLastMessage": "Last message",
