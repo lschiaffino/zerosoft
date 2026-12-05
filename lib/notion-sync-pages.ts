@@ -472,7 +472,7 @@ async function updateBlock(
       const rows = (b.rows?.length ? b.rows : [['']]).slice(0, 100);
       const width = Math.max(1, Math.min(20, Math.max(...rows.map((r) => r.length))));
       const existing = e.rows ?? [];
-      const header = { table: { has_column_header: b.header_row === true } };
+      const header = { table: { has_column_header: b.header_row === true, has_row_header: b.header_col === true } };
       await run.client.patch(`/blocks/${encodeURIComponent(e.n)}`, header);
       for (let r = 0; r < rows.length && r < existing.length; r++) {
         await run.client.patch(`/blocks/${encodeURIComponent(existing[r])}`, { table_row: { cells: tableRow(rows[r], width, ctx).table_row ? (tableRow(rows[r], width, ctx).table_row as { cells: unknown }).cells : [] } });

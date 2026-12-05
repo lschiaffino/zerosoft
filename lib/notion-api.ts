@@ -506,12 +506,12 @@ export function convertBlocks(nodes: NBlockNode[], ctx: NotionConvertContext, in
         push({ type: 'breadcrumb', content: '' });
         break;
       case 'table': {
-        const tableData = data as { has_column_header?: boolean };
+        const tableData = data as { has_column_header?: boolean; has_row_header?: boolean };
         const rows = node.children
           .filter((c) => c.block.type === 'table_row')
           .slice(0, 200)
           .map((c) => (((c.block.table_row as { cells?: NRichText[][] } | undefined)?.cells ?? []) as NRichText[][]).slice(0, 20).map((cell) => richTextToHtml(cell, ctx)));
-        push({ type: 'table', content: '', rows: rows.length ? rows : [['']], ...(tableData.has_column_header ? { header_row: true } : {}) });
+        push({ type: 'table', content: '', rows: rows.length ? rows : [['']], ...(tableData.has_column_header ? { header_row: true } : {}), ...(tableData.has_row_header ? { header_col: true } : {}) });
         break;
       }
       case 'column_list': {

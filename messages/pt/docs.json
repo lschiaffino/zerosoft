@@ -374,7 +374,15 @@
     "table": {
       "cell": "Linha {row}, coluna {col}",
       "addColumn": "Adicionar coluna",
-      "headerRow": "Linha de cabeçalho"
+      "headerRow": "Linha de cabeçalho",
+      "headerColumn": "Coluna de cabeçalho",
+      "actions": "Ações da tabela",
+      "rowAbove": "Linha acima",
+      "rowBelow": "Linha abaixo",
+      "colLeft": "Coluna à esquerda",
+      "colRight": "Coluna à direita",
+      "deleteRow": "Apagar linha",
+      "deleteColumn": "Apagar coluna"
     }
   },
   "database": {

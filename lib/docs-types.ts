@@ -447,6 +447,8 @@ export interface DocsBlock {
   meeting_id?: string;
   /** Tabla simple: la primera fila es encabezado. */
   header_row?: boolean;
+  /** Tabla simple: la primera columna es encabezado. */
+  header_col?: boolean;
   /** Color del bloque (como Notion): del texto, o de fondo con `_bg`. */
   color?: DocsBlockColor;
 }

@@ -855,7 +855,7 @@
 .docs-table-addcol:hover { color: var(--ink); border-color: var(--ink); }
 .docs-table-addcol:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 @media (hover: none) { .docs-table-addcol { opacity: 1; } }
-.docs-table-bar { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.docs-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .docs-table-header-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--brand-gray-1); cursor: pointer; }
 .docs-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .docs-table td,

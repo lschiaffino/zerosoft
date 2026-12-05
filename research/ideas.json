@@ -3597,5 +3597,41 @@
     "product": "design",
     "kind": "idea",
     "parity": "export-pdf"
+  },
+  {
+    "title": "Docs: Resize table column widths and wrap long cell text",
+    "description": "Notion simple tables let you drag a column border to resize it and toggle text wrap (https://www.notion.com/help/tables). Our table cells are single-line inputs in components/docs/DocsTableBlock.tsx with equal widths, so a sentence in a cell is cut off and never shows in full. Wiki tables with a notes column are common in small-team docs. First scope: a drag handle on the column border storing widths in a col_widths array on the block, and cells that render as auto-growing textareas.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Merge and split cells in simple tables",
+    "description": "Notion added merging cells in simple tables in 2026 (https://www.notion.com/releases). Our tables in components/docs/DocsTableBlock.tsx store a plain string matrix (rows) with no span data, so a header spanning two columns is impossible. Teams use merged cells for grouped headers in pricing or schedule tables. First scope: select adjacent cells, merge them with colspan stored per cell, and keep the Notion sync and Markdown export falling back to the top-left text.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Reorder table rows and columns by dragging",
+    "description": "Notion tables show a handle on each row and column that you drag to reorder, and also offers duplicate and clear from the same menu (https://www.notion.com/help/tables). Our tables can insert and delete rows and columns at the active cell, but moving a row means retyping it. First scope: Alt+Arrow up and down moves the active row and Alt+Arrow left and right the column, with a duplicate row action next to delete.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Color table rows, columns and cells",
+    "description": "Notion lets you set a background or text color on a table row, column or cell from its handle menu (https://www.notion.com/help/tables). Our table cells have no color; the block-level color in lib/docs-schema.ts applies to the whole table only. Colors flag status in checklists and comparisons. First scope: a per-row background color from the same palette as DOCS_BLOCK_COLORS, stored as row_colors on the block and rendered in the editor and on published pages.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Convert a simple table to a database",
+    "description": "Notion has a 'Turn into database' action on a simple table that keeps the cells as rows and the header as property names (https://www.notion.com/help/tables). Docs has simple tables (components/docs/DocsTableBlock.tsx) and database blocks (components/docs/DocsDatabaseBlock.tsx) but no way to go from one to the other, so a table that outgrows itself has to be retyped. First scope: a button in the table bar that creates a database block with text properties from the first row and a row per remaining row.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
+  },
+  {
+    "title": "Docs: Paste spreadsheet cells into a table and fill the grid",
+    "description": "Notion fills a table when you paste tab-separated cells from Google Sheets or Excel (https://www.notion.com/help/tables). In Docs, pasting into a table cell input in components/docs/DocsTableBlock.tsx inserts the whole clipboard text into that one cell, joining tabs and lines. A small team copying a range from a spreadsheet would expect a grid. First scope: onPaste in a cell parses TSV and writes it from the active cell, growing rows and columns up to the 200 by 20 limits.\n\nPriority: medium. Effort: S. Compared with Notion.",
+    "product": "docs",
+    "kind": "idea"
   }
 ]
