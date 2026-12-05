@@ -13,7 +13,9 @@ import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
-import { Person } from '@/components/groups/wa/icons';
+import { Person, UserPlus } from '@/components/groups/wa/icons';
+import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
+import { TEAM_TAB } from './ThreadTeam';
 import InviteCard from './InviteCard';
 import { hasInvite } from './invite-match';
 
@@ -412,6 +414,22 @@ const Conversation = forwardRef<
           <button type="button" className="btn btn-ghost btn-sm ib-hide-sm" onClick={() => void openNotes()} aria-expanded={notesOpen}>
             {t('actions.notes')}
           </button>
+          {email && !group && onToggleInfo && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm btn-icon"
+              onClick={() => {
+                // Compartir y comentar con el equipo: la pestaña Equipo del panel de la persona (components/inbox/ThreadTeam.tsx).
+                showDetailsTab(TEAM_TAB);
+                if (!infoOpen) onToggleInfo();
+              }}
+              aria-label={t('team.open')}
+              title={t('team.open')}
+              data-testid="inbox-team-open"
+            >
+              <UserPlus size={18} />
+            </button>
+          )}
           {email && !group && onToggleInfo && (
             <button
               type="button"

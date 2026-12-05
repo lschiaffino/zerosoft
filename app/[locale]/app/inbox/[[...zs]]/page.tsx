@@ -16,6 +16,7 @@ import { fleetActorOf } from '@/lib/fleet/api';
 import { feedCursor } from '@/lib/fleet/core';
 import { listMessages, listSessions, markRead } from '@/lib/fleet/sessions';
 import InboxContacts from '@/components/inbox/InboxContacts';
+import InboxShared from '@/components/inbox/InboxShared';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { roleAtLeast } from '@/lib/teams';
 import { inboxBriefPayload, serverLocalDay } from '@/lib/daily-brief';
@@ -27,7 +28,7 @@ type Props = { params: Promise<{ locale: string; zs?: string[] }>; searchParams:
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { locale, zs = [] } = await props.params;
   const t = await getTranslations({ locale, namespace: 'inbox' });
-  const title = zs[0] === 'settings' ? t('settings.title') : zs[0] === 'analytics' ? t('analytics.title') : zs[0] === 'contacts' ? t('nav.contacts') : zs[0] === 'v' && isInboxView(zs[1]) ? t(`views.${zs[1]}`) : t('views.inbox');
+  const title = zs[0] === 'settings' ? t('settings.title') : zs[0] === 'analytics' ? t('analytics.title') : zs[0] === 'contacts' ? t('nav.contacts') : zs[0] === 'shared' ? t('nav.shared') : zs[0] === 'v' && isInboxView(zs[1]) ? t(`views.${zs[1]}`) : t('views.inbox');
   return { title: `${title} · Inbox` };
 }
 
@@ -51,6 +52,11 @@ export default async function InboxPage(props: Props) {
   if (section === 'analytics') return <InboxAnalytics locale={locale} owner={owner} workspace={user.id} search={{ days: sp.days, from: sp.from, to: sp.to }} />;
   // Contactos: las personas de tus WhatsApp, una vez cada una (lib/inbox/contacts.ts).
   if (section === 'contacts') return <InboxContacts locale={locale} owner={owner} />;
+  // Compartidos conmigo: hilos que compañeros del workspace compartieron con la persona (lib/inbox/team.ts).
+  if (section === 'shared') {
+    const { sharedWithMe } = await import('@/lib/inbox/team');
+    return <InboxShared initial={await sharedWithMe(owner)} openId={id ?? null} />;
+  }
   // Fleet: los chats con los agentes dentro de Inbox (la fila "Agentes" de la bandeja).
   if (section === 'agents') {
     if (!userCanUseApp(user, 'fleet') || user.role === 'guest') notFound();
