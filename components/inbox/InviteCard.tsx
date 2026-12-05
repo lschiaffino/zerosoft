@@ -46,13 +46,29 @@ export default function InviteCard({ messageId }: { messageId: string }) {
   // Un evento de todo el día es una fecha, no una hora: se muestra en UTC (como viene en el .ics).
   const tz = invite.allDay ? { timeZone: 'UTC' } : {};
   const day = start.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long', ...tz });
-  const hm = (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const hm = (d: Date) => d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   const sameDay = start.toDateString() === end.toDateString();
-  const when = invite.allDay
-    ? t('allDay', { day })
-    : sameDay
-      ? `${day} · ${hm(start)} – ${hm(end)}`
-      : `${day} ${hm(start)} – ${end.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} ${hm(end)}`;
+  // El día y el horario van en piezas que no se parten: en el teléfono el horario baja entero, sin dejar "PM" solo.
+  const when = invite.allDay ? (
+    t('allDay', { day })
+  ) : sameDay ? (
+    <>
+      <span className="ib-invite-when-part">{day}</span> <span aria-hidden="true">·</span>{' '}
+      <span className="ib-invite-when-part" data-testid="mail-invite-time">
+        {hm(start)} – {hm(end)}
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="ib-invite-when-part">
+        {day} {hm(start)}
+      </span>{' '}
+      –{' '}
+      <span className="ib-invite-when-part" data-testid="mail-invite-time">
+        {end.toLocaleDateString(locale, { day: 'numeric', month: 'short' })} {hm(end)}
+      </span>
+    </>
+  );
 
   const answer = async (a: Answer) => {
     setBusy(a);
@@ -116,7 +132,7 @@ export default function InviteCard({ messageId }: { messageId: string }) {
                 <button
                   key={a}
                   type="button"
-                  className={`btn btn-sm ${invite.myStatus === a ? 'btn-secondary is-on' : 'btn-ghost'}`}
+                  className={`btn btn-sm btn-secondary${invite.myStatus === a ? ' is-on' : ''}`}
                   aria-pressed={invite.myStatus === a}
                   disabled={busy !== null}
                   onClick={() => void answer(a)}

@@ -71,6 +71,18 @@ async function awayFromMidnight() {
   if (toMidnight < 8 * 60_000) await new Promise((r) => setTimeout(r, toMidnight + 5_000));
 }
 
+/** Cuántos renglones ocupa un texto (una pieza que no se debe partir da 1). */
+async function lines(target: Locator): Promise<number> {
+  // Con un Range se ven los renglones del texto aunque el elemento sea un bloque (un hijo de flex o grid).
+  return target.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const tops = new Set<number>();
+    for (const r of Array.from(range.getClientRects())) if (r.width > 0) tops.add(Math.round(r.top));
+    return tops.size;
+  });
+}
+
 async function openAgenda(page: Page): Promise<Locator> {
   await page.getByTestId('inbox-agenda-button').click();
   await expect(page.getByTestId('inbox-agenda-button')).toHaveAttribute('aria-expanded', 'true');
@@ -202,6 +214,20 @@ test('la agenda en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ b
           const box = await agenda.boundingBox();
           const vw = page.viewportSize()?.width ?? width;
           expect(box && box.x >= 0 && box.x + box.width <= vw + 0.5, 'la agenda entra en el ancho').toBe(true);
+          // En la computadora el panel flotante no se mete sobre la barra lateral: queda dentro de la lista.
+          if (width >= 1024) {
+            const list = await page.locator('.ib-list-pane').boundingBox();
+            expect(box && list && box.x >= list.x - 0.5, 'la agenda no pisa la barra lateral').toBe(true);
+          }
+          // El horario y "1 invitado" no se parten en dos renglones, en el panel flotante y en el de la derecha.
+          const ev = agenda.locator(DEMO_EVENT);
+          expect(await lines(ev.locator('.ib-agenda-when'))).toBe(1);
+          expect(await lines(ev.getByTestId('inbox-agenda-guests'))).toBe(1);
+          if (width >= 1024) {
+            const paneEv = page.getByTestId('inbox-agenda-pane').locator(DEMO_EVENT);
+            await expect(paneEv).toBeVisible({ timeout: 30_000 });
+            expect(await lines(paneEv.getByTestId('inbox-agenda-guests'))).toBe(1);
+          }
           await noSideScroll(page);
           await shot(page, `agenda-${look}-${theme}-${width}`);
           expect(errors, errors.join('\n')).toEqual([]);

@@ -158,6 +158,20 @@ test('la tarjeta en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ 
           const box = await card.boundingBox();
           const vw = page.viewportSize()?.width ?? width;
           expect(box && box.x >= 0 && box.x + box.width <= vw + 0.5, 'la tarjeta entra en el ancho').toBe(true);
+          // El horario va entero en un renglón (en el teléfono no queda "PM" solo abajo).
+          const time = card.getByTestId('mail-invite-time');
+          const rows = await time.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+          });
+          expect(rows, 'el horario en un renglón').toBe(1);
+          // Sí / Quizás / No se ven como botones aun sin respuesta (con borde, no como texto suelto).
+          const border = await card.getByTestId('mail-invite-accepted').evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none' && cs.borderTopColor !== 'rgba(0, 0, 0, 0)';
+          });
+          expect(border, 'el botón Sí tiene borde').toBe(true);
           await noSideScroll(page);
           await shot(page, `invite-${look}-${theme}-${width}`);
           expect(errors, errors.join('\n')).toEqual([]);
