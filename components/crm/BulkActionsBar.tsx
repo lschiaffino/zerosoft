@@ -74,6 +74,26 @@ export default function BulkActionsBar({
     // Esc devuelve el foco al botón de la acción.
     if (reason === 'escape' && open) bar.current?.querySelector<HTMLElement>(`[data-panel="${open}"]`)?.focus();
   }, [bar]);
+  // En el teléfono el panel abierto se apoya justo sobre la barra (styles/crm-list-hs.css): sin hueco
+  // entre los dos, la lista no asoma ni queda un link tocable pegado a los botones de la barra.
+  useEffect(() => {
+    const el = bar.current;
+    if (!panel || !el) return;
+    const place = () => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--bk-bar-top', `${Math.max(0, window.innerHeight - r.top)}px`);
+      el.style.setProperty('--bk-bar-left', `${Math.max(0, r.left)}px`);
+      el.style.setProperty('--bk-bar-right', `${Math.max(0, window.innerWidth - r.right)}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener('resize', place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [panel]);
   // Al abrir un panel, el foco va a su primer control.
   useEffect(() => {
     if (!panel) return;
