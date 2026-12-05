@@ -78,8 +78,8 @@ function page(text: string) {
       emptyBody: 'empty',
       contentKey: `${d.range.from}-${d.range.to}-`,
       foot: 'analytics.updated',
+      children: h(SocialAnalyticsView, { f, d, bestNote }),
     },
-    h(SocialAnalyticsView, { f, d, bestNote }),
   );
 }
 
