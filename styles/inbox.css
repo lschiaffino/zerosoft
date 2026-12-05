@@ -164,6 +164,13 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-mail.is-me { background: var(--ib-mine); }
 .ib-mail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 0.8125rem; }
 .ib-mail-time { margin-left: auto; font-size: 0.6875rem; }
+/* Confirmación de lectura de un correo que mandé (lib/inbox/read-receipts.ts): punto y texto chico, verde si se abrió. */
+.ib-receipt { display: inline-flex; align-items: center; gap: 5px; font-size: 0.6875rem; color: var(--brand-gray-2); white-space: nowrap; min-width: 0; }
+.ib-receipt-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
+.ib-receipt.is-opened { color: var(--ok-ink); }
+.ib-receipt.is-opened .ib-receipt-dot { background: currentColor; }
+.ib-messages .ib-receipt { font-size: calc(0.6875rem * var(--wa-zoom, 1)); }
+.ib-receipts .ib-row { gap: 8px; }
 .ib-mail-subject { margin: 3px 0 6px; font-weight: 600; font-size: 0.8125rem; }
 .ib-mail-body { white-space: pre-wrap; font-size: 0.84375rem; line-height: 1.5; overflow-wrap: anywhere; max-width: 72ch; }
 /* Adjuntos de un correo: una fila por archivo, el nombre se corta (nunca empuja la página a los costados). */

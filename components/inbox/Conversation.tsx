@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNod
 import { useLocale, useTranslations } from 'next-intl';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto } from '@/lib/inbox/types';
 import { avatarHue, longWhen, api } from './api';
+import { formatTimeAgo } from '@/lib/datetime';
 import Avatar from '@/components/groups/wa/Avatar';
 import { fileSize } from '@/components/groups/wa/format';
 import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
@@ -87,6 +88,30 @@ function attachmentLabel(name: string, type: string): string {
   return ext.slice(0, 4).toUpperCase() || '·';
 }
 
+/**
+ * Confirmación de lectura de un correo que mandé (lib/inbox/read-receipts.ts): "Abierto hace 2 h" con la cantidad de
+ * veces y la última en el título, o "Sin abrir todavía". El tiempo relativo se recalcula cada minuto.
+ */
+function ReadReceipt({ receipt }: { receipt: NonNullable<MessageDto['receipt']> }) {
+  const t = useTranslations('inbox.message.receipt');
+  const locale = useLocale();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const opened = receipt.opens > 0 && !!receipt.firstOpenAt;
+  const label = opened ? t('opened', { when: formatTimeAgo(receipt.firstOpenAt!, locale) }) : t('notOpened');
+  const title = opened ? t('openedTitle', { count: receipt.opens, last: longWhen(receipt.lastOpenAt ?? receipt.firstOpenAt!, locale) }) : t('notOpenedTitle');
+  return (
+    <span className={`ib-receipt${opened ? ' is-opened' : ''}`} data-testid="mail-receipt" data-state={opened ? 'opened' : 'unopened'} data-opens={receipt.opens} title={title}>
+      <span className="ib-receipt-dot" aria-hidden="true" />
+      <span>{label}</span>
+      <span className="sr-only">{title}</span>
+    </span>
+  );
+}
+
 function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boolean }) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
@@ -103,6 +128,7 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
           <strong>{m.fromMe ? t('me') : m.senderName || m.senderHandle}</strong>
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
+          {m.fromMe && m.receipt && <ReadReceipt receipt={m.receipt} />}
         </header>
         {m.subject && <p className="ib-mail-subject">{m.subject}</p>}
         {m.hasHtml && !asText ? (

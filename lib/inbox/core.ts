@@ -83,6 +83,8 @@ export interface AccountRow {
   linked_at?: string | null;
   /** Gmail: la firma que se agrega al final de lo que se manda (lib/inbox/email-format.ts). */
   signature?: string;
+  /** Gmail: 1 si lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
+  email_receipts?: number;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -119,7 +121,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
-    ...(r.kind === 'gmail' ? { signature: r.signature ?? '' } : {}),
+    ...(r.kind === 'gmail' ? { signature: r.signature ?? '', readReceipts: r.email_receipts === 1 } : {}),
   };
 }
 
@@ -129,6 +131,14 @@ export async function setAccountSignature(owner: string, id: string, raw: unknow
   if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
   const { cleanSignature } = await import('./email-format');
   await getDb().prepare('UPDATE inbox_accounts SET signature = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(cleanSignature(raw), nowIso(), id, owner);
+  return getAccount(owner, id);
+}
+
+/** Gmail: prende o apaga la confirmación de lectura de lo que se manda desde la cuenta (de la persona; otra es 404). */
+export async function setAccountReadReceipts(owner: string, id: string, on: boolean): Promise<AccountRow> {
+  const account = await getAccount(owner, id);
+  if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
+  await getDb().prepare('UPDATE inbox_accounts SET email_receipts = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(on ? 1 : 0, nowIso(), id, owner);
   return getAccount(owner, id);
 }
 
@@ -1231,6 +1241,13 @@ export async function listMessages(
     const { messagesWithHtml } = await import('./email-html');
     const withHtml = await messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>());
     for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+    // Los que mandé con confirmación de lectura: si se abrieron y cuándo (lib/inbox/read-receipts.ts).
+    const { receiptsFor } = await import('./read-receipts');
+    const receipts = await receiptsFor(owner, page.messages.filter((m) => m.fromMe).map((m) => m.id)).catch(() => new Map());
+    for (const m of page.messages) {
+      const r = receipts.get(m.id);
+      if (r) m.receipt = r;
+    }
   }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));

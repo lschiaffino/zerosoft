@@ -57,6 +57,7 @@
   "message": {
     "htmlTitle": "Email from {from}",
     "loadImages": "Load images",
+    "receipt": { "opened": "Opened {when}", "notOpened": "Not opened yet", "openedTitle": "Opened {count, plural, one {# time} other {# times}}, last {last}", "notOpenedTitle": "No open seen yet. If the recipient blocks images, an open is not seen." },
     "showText": "Show as text",
     "showFormatted": "Show with formatting",
     "media": { "image": "Photo", "video": "Video", "audio": "Voice note", "document": "Document", "sticker": "Sticker" },
@@ -498,6 +499,8 @@
       "signatureSave": "Save signature",
       "signatureSaving": "Saving…",
       "signatureSaved": "Signature saved",
+      "readReceipts": "Read receipts",
+      "readReceiptsHelp": "Emails you send from Inbox with this account carry a tiny image. When the recipient's mail app loads it, the thread shows when it was opened. Some apps load images on arrival (Apple Mail Privacy Protection), and blocked images never show an open.",
       "intro": "Connect Gmail with Google. Archive also archives in Gmail, and read state stays in sync.",
       "synced": "Synced {when}",
       "syncPending": "First sync in progress",

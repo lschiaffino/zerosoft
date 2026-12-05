@@ -57,6 +57,7 @@
   "message": {
     "htmlTitle": "E-mail de {from}",
     "loadImages": "Carregar imagens",
+    "receipt": { "opened": "Aberto {when}", "notOpened": "Ainda não aberto", "openedTitle": "Aberto {count, plural, one {# vez} other {# vezes}}, a última {last}", "notOpenedTitle": "Ainda não se viu nenhuma abertura. Se quem recebe bloqueia as imagens, a abertura não aparece." },
     "showText": "Ver como texto",
     "showFormatted": "Ver com formatação",
     "media": { "image": "Foto", "video": "Vídeo", "audio": "Mensagem de voz", "document": "Documento", "sticker": "Figurinha" },
@@ -498,6 +499,8 @@
       "signatureSave": "Salvar assinatura",
       "signatureSaving": "Salvando…",
       "signatureSaved": "Assinatura salva",
+      "readReceipts": "Confirmação de leitura",
+      "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
       "intro": "Conecte o Gmail com o Google. Concluir também arquiva no Gmail e o status de leitura fica sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primeira sincronização em andamento",

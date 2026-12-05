@@ -12,6 +12,7 @@ import * as m6 from '@/lib/routes/inbox/threads/[id]/route';
 import * as m7 from '@/lib/routes/inbox/threads/[id]/messages/route';
 import * as m8 from '@/lib/routes/inbox/threads/[id]/wa/route';
 import * as m9 from '@/lib/routes/inbox/scheduled/[id]/media/route';
+import * as m10 from '@/lib/routes/inbox/o/[file]/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,7 @@ const d = createDispatcher('zsPath', [
   { pattern: 'threads/[id]/messages', mod: m7 }, // lib/routes/inbox/threads/[id]/messages
   { pattern: 'threads/[id]/wa', mod: m8 }, // lib/routes/inbox/threads/[id]/wa
   { pattern: 'scheduled/[id]/media', mod: m9 }, // lib/routes/inbox/scheduled/[id]/media
+  { pattern: 'o/[file]', mod: m10 }, // lib/routes/inbox/o/[file]
 ]);
 
 export const GET = d.GET;
