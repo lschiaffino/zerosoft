@@ -38,7 +38,7 @@ const send = (method: string, body: unknown, url = 'http://x/api/crm/follows') =
   new NextRequest(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 async function follows(userId: string) {
-  return (await listNotifications(userId)).filter((n) => n.type === 'crm_follow');
+  return (await listNotifications(userId)).filter((n) => (n.type as string) === 'crm_follow');
 }
 
 async function setup(label: string) {
@@ -156,7 +156,7 @@ describe('seguir: avisos', () => {
     // El deal es el registro más específico: el aviso apunta ahí.
     expect(friend[0].href).toBe(`/app/crm/deals/${s.deal.id}`);
     const memberAll = await listNotifications(s.w.member.id);
-    expect(memberAll.filter((n) => n.type === 'crm_follow')).toHaveLength(0);
+    expect(memberAll.filter((n) => (n.type as string) === 'crm_follow')).toHaveLength(0);
     expect(memberAll.filter((n) => n.type === 'mention')).toHaveLength(1);
     // Volver a avisar lo mismo no duplica.
     const { getDb } = await import('@/lib/db');
