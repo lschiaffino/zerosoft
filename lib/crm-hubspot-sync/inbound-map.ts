@@ -22,6 +22,7 @@
  * registro "de confianza" (traído por el importador y sin tocar desde
  * entonces). Un vacío de HubSpot nunca borra un valor nuestro la primera vez.
  */
+import { cleanSourceTimeZone } from '../crm-contact-props';
 import { coerceCustom } from '../crm-import';
 import { dbTimestamp, htmlToText } from '../crm-import-source';
 import { normalizeCompanyDomain } from '../crm-domain';
@@ -66,7 +67,11 @@ export const emptyPlan = (): InboundPlan => ({ owners: {}, knownOwners: [], stag
 
 /** Campos estándar que trae cada objeto, en el orden en que se escriben. */
 export const INBOUND_FIELDS: Record<InboundObject, readonly string[]> = {
-  contacts: ['first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'owner_id'],
+  contacts: [
+    'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'owner_id',
+    // C9: propiedades de fábrica de contacto que también tiene HubSpot (lib/crm-contact-props.ts; LinkedIn no).
+    'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone',
+  ],
   companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id'],
   deals: ['name', 'stage_id', 'amount', 'currency', 'close_date', 'description', 'lost_reason', 'owner_id'],
   notes: ACTIVITY_FIELDS(),
@@ -82,7 +87,10 @@ function ACTIVITY_FIELDS(): string[] {
 
 /** Lo que se le pide a HubSpot de cada objeto (además de los campos propios del plan). */
 export const INBOUND_PROPS: Record<InboundObject, readonly string[]> = {
-  contacts: ['firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country', 'lifecyclestage', 'hs_lead_status', 'hubspot_owner_id', 'hs_additional_emails', 'hs_merged_object_ids'],
+  contacts: [
+    'firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country', 'lifecyclestage', 'hs_lead_status', 'hubspot_owner_id',
+    'address', 'state', 'zip', 'hs_timezone', 'hs_additional_emails', 'hs_merged_object_ids',
+  ],
   companies: ['name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country', 'lifecyclestage', 'hubspot_owner_id', 'hs_parent_company_id', 'hs_merged_object_ids'],
   deals: ['dealname', 'pipeline', 'dealstage', 'amount', 'deal_currency_code', 'closedate', 'description', 'closed_lost_reason', 'hubspot_owner_id', 'hs_merged_object_ids'],
   notes: ['hs_note_body', 'hs_timestamp', 'hubspot_owner_id'],
@@ -153,6 +161,14 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
     v.website = hs(p, 'website').slice(0, 300);
     v.city = hs(p, 'city').slice(0, 120);
     v.country = hs(p, 'country').slice(0, 120);
+    v.mobile_phone = hs(p, 'mobilephone').slice(0, 60);
+    v.street_address = hs(p, 'address').slice(0, 300);
+    v.state = hs(p, 'state').slice(0, 120);
+    v.postal_code = hs(p, 'zip').slice(0, 40);
+    // Zona horaria: HubSpot la manda como "america_slash_new_york"; una que no existe no toca la nuestra.
+    const tz = cleanSourceTimeZone(hs(p, 'hs_timezone'));
+    v.time_zone = tz ?? '';
+    if (tz === null) skip.add('time_zone');
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     const lead = leadStatusFromHubspot(hs(p, 'hs_lead_status'));
     v.lifecycle_stage = lifecycle ?? '';
@@ -194,10 +210,17 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
 }
 
 /** Lo nuestro, normalizado igual que mapRecord. */
+/**
+ * Largo con el que la entrada guarda cada campo nuevo de contacto (mapRecord): lo nuestro se compara y
+ * sale con el mismo largo, así un valor más largo acá no vuelve recortado como un cambio de HubSpot.
+ */
+const CONTACT_PROP_LIMITS: Record<string, number> = { mobile_phone: 60, street_address: 300, state: 120, postal_code: 40 };
+
 export function localValues(object: InboundObject, row: Record<string, unknown>): Values {
   const out: Values = {};
   for (const f of INBOUND_FIELDS[object]) {
-    const raw = text(row[f === 'at' ? 'created_at' : f]);
+    const raw0 = text(row[f === 'at' ? 'created_at' : f]);
+    const raw = object === 'contacts' && CONTACT_PROP_LIMITS[f] ? raw0.slice(0, CONTACT_PROP_LIMITS[f]) : raw0;
     if (f === 'email') out[f] = raw.toLowerCase();
     else if (f === 'domain') out[f] = normalizeCompanyDomain(raw);
     else if (f === 'employees' || f === 'amount') out[f] = numberText(raw);

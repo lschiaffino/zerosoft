@@ -82,14 +82,18 @@ for (const vp of [
         (await sql(`SELECT record_id FROM crm_hubspot_links WHERE user_id = ? AND object = 'contact' AND hubspot_id = '4001'`, [me.id]))[0].record_id,
       );
       const title = `Lead ${vp.name} ${uid()}`;
-      expect((await ctx.request.patch(`/api/crm/contacts/${contactId}`, { data: { jobTitle: title } })).status()).toBe(200);
+      // C9: la provincia o estado también sale (propiedad de fábrica en los dos lados).
+      const region = `Region ${vp.name} ${uid()}`;
+      expect((await ctx.request.patch(`/api/crm/contacts/${contactId}`, { data: { jobTitle: title, state: region } })).status()).toBe(200);
 
       // Vista previa: el objeto, cuántos registros y qué campo; nunca el valor.
       await p.getByTestId('hubspot-sync-outbound-preview-run').click();
       await expect(p.getByTestId('hubspot-sync-outbound-preview')).toBeVisible();
       await expect(p.getByTestId('hubspot-sync-outbound-preview-contacts-records')).toContainText('1 record to update');
       await expect(p.getByTestId('hubspot-sync-outbound-preview-contacts-fields')).toContainText('Job title (1)');
+      await expect(p.getByTestId('hubspot-sync-outbound-preview-contacts-fields')).toContainText('State/Region (1)');
       await expect(card(p)).not.toContainText(title);
+      await expect(card(p)).not.toContainText(region);
       await noSideScroll(p);
       await card(p).screenshot({ path: test.info().outputPath(`hsout-preview-${vp.name}.png`) });
 
@@ -118,6 +122,7 @@ for (const vp of [
       await expect(p.getByTestId('hubspot-sync-outbound-contacts-conflicts')).toHaveText('0');
       const body = await (await ctx.request.get(`${API}/outbound`)).text();
       expect(body).not.toContain(title);
+      expect(body).not.toContain(region);
       expect(body).not.toContain('pat-e2e');
       await noSideScroll(p);
       await p.screenshot({ path: test.info().outputPath(`hsout-on-${vp.name}.png`), fullPage: true });
@@ -127,6 +132,7 @@ for (const vp of [
       await expect.poll(async () => ((await (await ctx.request.post(`${API}/inbound/run`)).json()) as { inbound: { conflicts: number; state: string } }).inbound.state, { timeout: 60_000 }).toBe('live');
       expect(Number((await sql('SELECT COUNT(*) AS n FROM crm_hubspot_sync_conflicts WHERE user_id = ?', [me.id]))[0].n)).toBe(0);
       expect(String((await sql('SELECT job_title FROM crm_contacts WHERE id = ?', [contactId]))[0].job_title)).toBe(title);
+      expect(String((await sql('SELECT state FROM crm_contacts WHERE id = ?', [contactId]))[0].state)).toBe(region);
 
       // Apagar, con el teclado.
       await p.getByTestId('hubspot-sync-outbound-disable').focus();

@@ -21,6 +21,7 @@
  * existe, una propiedad de solo lectura o que no está en esa cuenta) no se
  * manda: se anota un código, nunca el valor.
  */
+import { cleanSourceTimeZone } from '../crm-contact-props';
 import type { InboundPlan, PlanField, Values } from './inbound-map';
 import { same } from './inbound-map';
 import type { SyncObject } from './reader';
@@ -49,6 +50,11 @@ export const OUTBOUND_PROPS: Record<SyncObject, Record<string, string>> = {
     lifecycle_stage: 'lifecyclestage',
     lead_status: 'hs_lead_status',
     owner_id: 'hubspot_owner_id',
+    mobile_phone: 'mobilephone',
+    street_address: 'address',
+    state: 'state',
+    postal_code: 'zip',
+    time_zone: 'hs_timezone',
   },
   companies: {
     name: 'name',
@@ -79,6 +85,21 @@ export function standardProps(object: SyncObject): string[] {
   const out = Object.values(OUTBOUND_PROPS[object]);
   if (object === 'deals') out.push('pipeline');
   return out;
+}
+
+/** Opciones de la zona horaria de HubSpot por zona IANA (una vez por definición: son unas 400). */
+const TZ_OPTIONS = new WeakMap<HsPropDef, Map<string, string>>();
+function timeZoneOptions(def: HsPropDef): Map<string, string> {
+  let map = TZ_OPTIONS.get(def);
+  if (!map) {
+    map = new Map();
+    for (const o of def.options ?? []) {
+      const tz = cleanSourceTimeZone(o.value);
+      if (tz && !map.has(tz)) map.set(tz, o.value);
+    }
+    TZ_OPTIONS.set(def, map);
+  }
+  return map;
 }
 
 /** Lifecycle nuestro → valor interno de HubSpot. */
@@ -221,6 +242,15 @@ export function toHubspot(object: SyncObject, field: string, value: string, ctx:
     if (!def) return { ok: false, code: 'property_missing' };
     if (def.readOnly) return { ok: false, code: 'read_only' };
     return { ok: true, props: { [prop]: raw } };
+  }
+  if (field === 'time_zone') {
+    // Zona horaria: la opción de HubSpot ("america_slash_new_york") que es la misma zona que la nuestra.
+    const def = ctx.defs[prop];
+    if (!def) return { ok: false, code: 'property_missing' };
+    if (def.readOnly) return { ok: false, code: 'read_only' };
+    if (!value) return { ok: true, props: { [prop]: '' } };
+    const hit = timeZoneOptions(def).get(cleanSourceTimeZone(value) ?? value);
+    return hit ? { ok: true, props: { [prop]: hit } } : { ok: false, code: 'value_not_accepted' };
   }
   if (field === 'lifecycle_stage') raw = value ? (LIFECYCLE_OUT[value] ?? ctx.optionLabels?.lifecycle?.[value] ?? value) : '';
   else if (field === 'lead_status') raw = ctx.optionLabels?.leadStatus?.[value] ?? value.toUpperCase();
