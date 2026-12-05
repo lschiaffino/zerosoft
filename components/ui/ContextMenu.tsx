@@ -224,10 +224,13 @@ export function ContextMenu({ anchor, items, onClose }: { anchor: ContextMenuAnc
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('contextmenu', ctx, true);
-    window.addEventListener('scroll', scroll, { capture: true, passive: true });
+    // El scroll de antes de abrir (llevar la fila a la vista justo antes del clic derecho, la inercia del trackpad)
+    // llega recién en el cuadro siguiente: escuchar desde ahí, así no cierra el menú que se acaba de abrir.
+    const frame = requestAnimationFrame(() => window.addEventListener('scroll', scroll, { capture: true, passive: true }));
     window.addEventListener('resize', away);
     window.addEventListener('blur', away);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('contextmenu', ctx, true);
       window.removeEventListener('scroll', scroll, { capture: true });
