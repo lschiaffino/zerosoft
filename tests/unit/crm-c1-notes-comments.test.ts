@@ -130,7 +130,8 @@ describe('formatted notes', () => {
     const out = (await res.json()) as { body_format: string; mentions_not_notified?: Array<{ id: string }> };
     expect(out.body_format).toBe('md');
     expect(out.mentions_not_notified?.map((m) => m.id)).toEqual([w.member.id]);
-    expect((await listNotifications(w.friend.id)).length).toBe(1);
+    // Una mención; la otra nota (la larga) le llega como owner que sigue el contacto (lib/crm-follows.ts).
+    expect((await listNotifications(w.friend.id)).filter((n) => n.type === 'mention').length).toBe(1);
     expect(await listNotifications(w.member.id)).toHaveLength(0);
   });
 
