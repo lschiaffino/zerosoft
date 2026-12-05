@@ -9,7 +9,8 @@ export interface BulkEditField {
   key: string;
   label: string;
   /** multiselect: lista de opciones (reemplaza la selección del registro). */
-  type: 'select' | 'multiselect' | 'text' | 'number' | 'date';
+  /** datetime: se elige en la hora local del navegador y se manda como instante ISO en UTC. */
+  type: 'select' | 'multiselect' | 'text' | 'number' | 'date' | 'datetime';
   options?: Array<{ value: string; label: string }>;
   /** Se puede vaciar (opción "Vacío" en selects; input vacío en el resto). */
   nullable?: boolean;
@@ -33,6 +34,12 @@ function initialValue(field: BulkEditField | undefined): string {
 }
 
 /** Bulk bar: elegir una propiedad (owner incluido) y un valor, y aplicarlo a los seleccionados. */
+/** datetime-local (hora local del navegador) → instante ISO en UTC; null si no es una fecha. */
+function localToIso(v: string): string | null {
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 export default function BulkEditControls({ endpoint, ids, matching, fields, disabled, onDone }: BulkEditControlsProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -60,7 +67,14 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
           ? null
           : field.type === 'number'
             ? Number(value)
-            : value;
+            : field.type === 'datetime'
+              ? localToIso(value)
+              : value;
+    if (field.type === 'datetime' && payload === null && value !== '') {
+      setBusy(false);
+      setError(t('errors.generic'));
+      return;
+    }
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -140,7 +154,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
       ) : (
         <input
           className="bulk-input"
-          type={field.type}
+          type={field.type === 'datetime' ? 'datetime-local' : field.type}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={field.nullable ? t('bulkEdit.empty') : t('bulkEdit.value')}
