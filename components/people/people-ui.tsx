@@ -3,6 +3,7 @@
 import { useMounted } from '@/components/ui/useMounted';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { localTime } from '@/lib/people-local-time';
 
 /** fetch JSON a la API de People: { ok, status, data } (nunca lanza). */
 export async function api<T = Record<string, unknown>>(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; status: number; data: T & { error?: string } }> {
@@ -225,5 +226,38 @@ export function OutBadge({ out }: { out: { until: string; half: '' | 'am' | 'pm'
     <span className="badge badge-info" data-testid="people-out">
       {label}
     </span>
+  );
+}
+
+/**
+ * Hora local de una persona (zona de su ficha), en el idioma de la UI. Se
+ * escribe recién en el cliente (el servidor no sabe el "ahora" de quien mira)
+ * y se actualiza cada minuto. Sin zona, nada.
+ */
+export function LocalTime({ tz, className }: { tz: string | null | undefined; className?: string }) {
+  const mounted = useMounted();
+  const locale = useLocale();
+  const t = useTranslations('people.profile');
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!tz) return;
+    const tick = () => setNow(new Date());
+    // Al cambiar el minuto, y de ahí cada 60 s.
+    let every: ReturnType<typeof setInterval> | undefined;
+    const first = setTimeout(() => {
+      tick();
+      every = setInterval(tick, 60_000);
+    }, 60_000 - (Date.now() % 60_000));
+    return () => {
+      clearTimeout(first);
+      if (every) clearInterval(every);
+    };
+  }, [tz]);
+  if (!tz) return null;
+  const lt = mounted ? localTime(tz, now, locale) : null;
+  return (
+    <time className={className} data-testid="people-local-time" data-tz={tz} title={tz} aria-label={lt ? t('localTimeAria', { time: lt.time, zone: tz }) : undefined}>
+      {lt ? `${lt.time} · ${lt.zone}` : ' '}
+    </time>
   );
 }

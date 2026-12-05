@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import type { CustomField, EmployeeDto } from '@/lib/people';
 import { HOLIDAY_COUNTRIES, type OutStatus } from '@/lib/people-time';
-import { api, Avatar, Dialog, Fact, Field, OutBadge, Tabs, useDay, useErrorText, useToast, useCountry } from './people-ui';
+import { api, Avatar, Dialog, Fact, Field, LocalTime, OutBadge, Tabs, useDay, useErrorText, useToast, useCountry } from './people-ui';
+import { timeZones } from '@/lib/people-local-time';
 import { CompensationSection, DocumentsSection, HistorySection, NotesSection, OnboardingSection, OneOnOneSection, PerformanceSection, TimeOffSection } from './ProfileSections';
 
 type TabKey = 'overview' | 'timeoff' | 'documents' | 'performance' | 'history' | 'compensation' | 'onboarding' | 'notes' | 'hrnotes';
@@ -88,6 +89,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
       body = {
         phone: get('phone'),
         pronouns: get('pronouns'),
+        timezone: get('timezone'),
         bio: get('bio'),
         personal: { personalEmail: get('personalEmail'), address: get('address'), birthDate: get('birthDate') ?? '', nationalId: get('nationalId'), emergencyContacts: contacts },
       };
@@ -196,7 +198,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
         actions={
           <>
             {(hr || e.can.isSelf) && (
-              <button type="button" className="btn btn-secondary" onClick={() => setEditing(hr ? 'job' : 'personal')}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditing(hr ? 'job' : 'personal')} data-testid="people-edit">
                 {t('profile.edit')}
               </button>
             )}
@@ -271,6 +273,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
                 )}
                 <Fact label={t('fields.phone')} value={e.phone} hidden={e.phone === null} />
                 <Fact label={t('fields.location')} value={[e.location, e.country ? countryName(e.country) : ''].filter(Boolean).join(' · ')} hidden={e.location === null} />
+                <Fact label={t('fields.localTime')} value={e.timezone ? <LocalTime tz={e.timezone} className="ppl-localtime" /> : null} hidden={e.timezone === null} />
                 <Fact label={t('fields.startDate')} value={e.startDate ? day(e.startDate) : null} hidden={e.startDate === undefined} />
                 <Fact label={t('fields.employmentType')} value={e.employmentType ? t(`types.${e.employmentType}`) : null} hidden={e.employmentType === null} />
                 {e.birthday && <Fact label={t('fields.birthday')} value={day(`2000-${e.birthday}`, { month: 'long', day: 'numeric' })} />}
@@ -439,6 +442,7 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
                 <Field label={t('fields.pronouns')} htmlFor="pp-pron">
                   <input id="pp-pron" name="pronouns" className="input" defaultValue={e.pronouns} maxLength={40} />
                 </Field>
+                {e.timezone !== null && <TimeZoneField value={e.timezone} />}
                 {pf && (
                   <>
                     <Field label={t('fields.personalEmail')} htmlFor="pp-pemail">
@@ -558,5 +562,39 @@ export default function Profile({ employee: e, fields, people, hr, myEmployeeId,
         </form>
       </Dialog>
     </div>
+  );
+}
+
+/** Zona horaria de la ficha: la lista del navegador, con la del dispositivo como atajo si falta. */
+function TimeZoneField({ value }: { value: string }) {
+  const t = useTranslations('people');
+  const [zones, setZones] = useState<string[]>([]);
+  const [tz, setTz] = useState(value);
+  const [device, setDevice] = useState('');
+  useEffect(() => {
+    setZones(timeZones());
+    try {
+      setDevice(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
+    } catch {
+      /* sin Intl */
+    }
+  }, []);
+  const options = zones.includes(tz) || !tz ? zones : [tz, ...zones];
+  return (
+    <Field label={t('fields.timezone')} htmlFor="pp-tz" hint={t('profile.timezoneHint')}>
+      <select id="pp-tz" name="timezone" className="select" value={tz} onChange={(ev) => setTz(ev.target.value)} data-testid="people-timezone">
+        <option value="">{t('profile.notSet')}</option>
+        {options.map((z) => (
+          <option key={z} value={z}>
+            {z.replace(/_/g, ' ')}
+          </option>
+        ))}
+      </select>
+      {device && device !== tz && (
+        <button type="button" className="btn btn-sm btn-ghost ppl-tz-device" onClick={() => setTz(device)} data-testid="people-timezone-device">
+          {t('profile.useDeviceTimezone', { zone: device.replace(/_/g, ' ') })}
+        </button>
+      )}
+    </Field>
   );
 }

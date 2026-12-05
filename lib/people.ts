@@ -30,6 +30,7 @@ import {
 } from './people-access';
 import { addDays, isIsoDate, tenureYears, type PayPeriod } from './people-time';
 import { seedLocale, type SeedLocale } from './seed-locale';
+import { isValidTimeZone } from './user-tz';
 
 // ---------- Errores y utilidades ----------
 
@@ -456,6 +457,8 @@ export interface EmployeeRow {
   photo_url: string;
   pronouns: string;
   bio: string;
+  /** Zona horaria IANA ('' = sin cargar). Columna agregada después: puede faltar en filas viejas de tests. */
+  timezone?: string;
   personal: string;
   custom: string;
   created_at: string;
@@ -504,6 +507,8 @@ export interface EmployeeSummary {
   startDate: string | null | undefined;
   employmentType: string | null;
   country: string;
+  /** Zona horaria IANA para la hora local ('' = sin cargar; null = no la puede ver, como la ubicación). */
+  timezone: string | null;
 }
 
 export interface EmployeeDto extends EmployeeSummary {
@@ -567,6 +572,7 @@ export function summarize(ctx: PeopleCtx, r: EmployeeRow): EmployeeSummary {
     startDate: see('startDate') ? r.start_date : undefined,
     employmentType: see('employmentType') ? r.employment_type : null,
     country: see('location') ? r.country : '',
+    timezone: see('location') ? r.timezone ?? '' : null,
   };
 }
 
@@ -691,6 +697,7 @@ export interface EmployeeInput {
   status?: string;
   pronouns?: string;
   bio?: string;
+  timezone?: string;
   custom?: Record<string, unknown>;
   personal?: Partial<PersonalData>;
 }
@@ -730,6 +737,11 @@ function normalizeValue(key: string, value: unknown): string | null {
       return String(value);
     case 'country':
       return str(value, 2).toUpperCase();
+    case 'timezone': {
+      const tz = str(value, 64);
+      if (tz && !isValidTimeZone(tz)) throw new PeopleError('invalid_timezone');
+      return tz;
+    }
     case 'workEmail': {
       const e = str(value, 200).toLowerCase();
       if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new PeopleError('invalid_email');
@@ -918,7 +930,7 @@ export async function updateEmployee(ctx: PeopleCtx, id: string, rawInput: Emplo
     if (value === undefined || key === 'custom' || key === 'personal' || key === 'confirmLinkedAccount') continue;
     if (key === 'payPeriod') await assertLinkedAccountConfirmed(r);
     if (!canEditField(ctx.viewer, id, key)) throw new PeopleError('forbidden', 403);
-    const col = JOB_COLUMNS[key] ?? ({ phone: 'phone', pronouns: 'pronouns', bio: 'bio' } as Record<string, keyof EmployeeRow>)[key];
+    const col = JOB_COLUMNS[key] ?? ({ phone: 'phone', pronouns: 'pronouns', bio: 'bio', timezone: 'timezone' } as Record<string, keyof EmployeeRow>)[key];
     if (!col) continue;
     const v = normalizeValue(key, value);
     // El período de pago va con el sueldo: quien no lo lee, tampoco lo cambia.

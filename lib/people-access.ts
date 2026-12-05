@@ -98,7 +98,7 @@ export function canEditJob(viewer: PeopleViewer): boolean {
 }
 
 /** Campos que cada persona edita de su propia ficha (autoservicio). */
-export const SELF_EDITABLE = ['phone', 'personalEmail', 'address', 'birthDate', 'emergencyContacts', 'pronouns', 'bio', 'photo'] as const;
+export const SELF_EDITABLE = ['phone', 'personalEmail', 'address', 'birthDate', 'emergencyContacts', 'pronouns', 'bio', 'photo', 'timezone'] as const;
 export type SelfEditable = (typeof SELF_EDITABLE)[number];
 
 export function canEditField(viewer: PeopleViewer, employeeId: string, field: string): boolean {

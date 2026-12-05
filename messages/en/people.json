@@ -49,7 +49,9 @@
     "address": "Home address",
     "birthDate": "Date of birth",
     "nationalId": "ID number",
-    "emergencyContacts": "Emergency contacts"
+    "emergencyContacts": "Emergency contacts",
+    "localTime": "Local time",
+    "timezone": "Time zone"
   },
   "types": {
     "full_time": "Full time",
@@ -136,7 +138,10 @@
     "exitOverdue": "Exit date passed: confirm it.",
     "finishExit": "Finish exit",
     "cancelExit": "Cancel exit",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "timezoneHint": "Shown as the local time in the directory and on the profile.",
+    "useDeviceTimezone": "Use {zone}",
+    "localTimeAria": "Local time {time}, {zone}"
   },
   "offboard": {
     "action": "Offboard",
@@ -573,6 +578,7 @@
     "title_required": "Write a title.",
     "options_required": "A list needs at least one option.",
     "invalid_date": "Use dates as YYYY-MM-DD.",
+    "invalid_timezone": "Pick a time zone from the list.",
     "invalid_dates": "Check the dates: the end cannot be before the start.",
     "invalid_manager": "No profile has that manager email.",
     "manager_cycle": "That would make someone their own manager up the chain.",
