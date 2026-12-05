@@ -58,7 +58,7 @@ async function noSideScroll(page: Page) {
 async function connectGmail(page: Page) {
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   await page.getByTestId('inbox-gmail-card').getByRole('link', { name: /Connect (another )?Gmail/ }).click();
-  await expect(page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Gmail is connected.', { exact: false })).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
   await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible({ timeout: 30_000 });
 }
