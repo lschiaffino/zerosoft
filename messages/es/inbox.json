@@ -415,7 +415,8 @@
     "deleteTitle": "Borrar carpeta",
     "deleteConfirmTree": "¿Borrar la carpeta {name}? Los chats siguen en tu bandeja y sus subcarpetas suben un nivel.",
     "moveTitle": "Mover {name}",
-    "moveFilter": "Filtrar carpetas"
+    "moveFilter": "Filtrar carpetas",
+    "ai": {"title": "Ordenar el correo con IA", "help": "Opcional. Describí qué correos van acá y la IA pone los nuevos apenas llegan. Si sacás un correo de esta carpeta a mano, la IA no lo vuelve a poner.", "placeholder": "Facturas y recibos de proveedores", "skipInbox": "Saltear la bandeja (archivar)", "markRead": "Marcar como leído", "backfill": "Ordenar también los últimos 50 correos de la bandeja", "mark": "IA", "markSkip": "IA, saltea la bandeja"}
   },
   "settings": {
     "push": {

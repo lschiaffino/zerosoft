@@ -26,6 +26,9 @@ html[data-look='liquid'] .gr-inbox .wa-emoji {
   backdrop-filter: var(--pop-blur);
 }
 html[data-look='liquid'] .gr-inbox .wa-emoji-title { background: transparent; }
+/* Los buscadores de la lista (y la lista de vistas de Inbox en el teléfono) son campos sin borde: con el vidrio blanco
+   de los campos de Líquido (styles/looks.css) desaparecían sobre el panel blanco en claro. El fondo del buscador. */
+html[data-look='liquid'] .gr-inbox :is(.gr-search, .ib-search .input, .ib-mobile-views .select):not(:disabled) { background-color: var(--wa-search-bg); }
 
 /* ---------- Retro: tokens de la bandeja ---------- */
 
@@ -118,6 +121,8 @@ html[data-look='retro'] .gr-inbox :is(.gr-search, .wa-input, .ib-search .input) 
   box-shadow: var(--rt-sunken);
 }
 html[data-look='retro'] .gr-inbox :is(.gr-search, .wa-input, .ib-search .input):focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+/* La lista de vistas de Inbox en el teléfono (styles/inbox-wa.css), hundida como el buscador. Solo el color: la flecha es su imagen de fondo. */
+html[data-look='retro'] .gr-inbox .ib-mobile-views .select { background-color: var(--rt-field); border: 0; border-radius: 0; box-shadow: var(--rt-sunken); }
 html[data-look='retro'] .wa-composer.is-note .wa-input { background: var(--wa-note); }
 
 /* Pestañas de filtro y listas guardadas: botones en relieve; la elegida, hundida y en negrita. */

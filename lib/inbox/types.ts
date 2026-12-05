@@ -297,6 +297,17 @@ export interface FolderRule {
   from?: string;
 }
 
+/**
+ * Etiqueta por IA de una carpeta (como las de Superhuman, Shortwave o Gmail): la IA lee cada correo que entra y, si
+ * encaja con `prompt` (lenguaje natural: "Facturas y recibos de proveedores"), lo pone en la carpeta. Con `skipInbox`
+ * además lo archiva (saltea la bandeja) y con `markRead` lo marca leído. Solo correo.
+ */
+export interface FolderAi {
+  prompt: string;
+  skipInbox: boolean;
+  markRead: boolean;
+}
+
 export interface FolderDto {
   id: string;
   name: string;
@@ -305,6 +316,8 @@ export interface FolderDto {
   position: number;
   parentId: string | null;
   rule: FolderRule | null;
+  /** Etiqueta por IA (lib/inbox/ai-labels.ts): los correos que entran y encajan con la descripción caen acá solos. */
+  ai: FolderAi | null;
   /** Chats sin leer de la carpeta y sus subcarpetas (sin repetir). */
   count: number;
   /** Chats sin leer de la carpeta sola. */
@@ -353,6 +366,8 @@ export const FOLDER_COLORS = ['#3d5a80', '#0e9f6e', '#7b4dff', '#e23d7f', '#c270
 
 export const LIMITS = {
   folderName: 60,
+  /** Descripción de una etiqueta por IA. */
+  folderAiPrompt: 400,
   snippetTitle: 80,
   snippetShortcut: 24,
   snippetBody: 5000,
@@ -415,6 +430,15 @@ export function parseRule(raw: unknown): FolderRule | null {
   if (r.kind === 'dm' || r.kind === 'group' || r.kind === 'email') out.kind = r.kind;
   if (typeof r.from === 'string' && r.from.trim()) out.from = r.from.trim().slice(0, 80);
   return Object.keys(out).length ? out : null;
+}
+
+/** La etiqueta por IA guardada o pedida (sin descripción no hay etiqueta). */
+export function parseFolderAi(raw: unknown): FolderAi | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const prompt = typeof r.prompt === 'string' ? r.prompt.replace(/\s+/g, ' ').trim().slice(0, LIMITS.folderAiPrompt) : '';
+  if (!prompt) return null;
+  return { prompt, skipInbox: r.skipInbox === true, markRead: r.markRead === true };
 }
 
 /** Atajo de un snippet: letras, números y guiones, sin espacios ("gracias", "cbu"). */

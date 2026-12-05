@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 
 /**
  * Favoritos, como la lista de WhatsApp, en Inbox y en Lines (WhatsApp falso),
@@ -23,9 +24,11 @@ async function sql(statement: string, args: Array<string | number> = []): Promis
 const uid = () => Math.random().toString(36).slice(2, 8);
 const phone = () => `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 
-function watchErrors(page: Page): string[] {
+async function watchErrors(page: Page): Promise<string[]> {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  // Un #418 suelto al entrar a Favoritos (CI, 2026-12-04): con la ruta y lo que React rehízo, para saber dónde.
+  await recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror en ${new URL(page.url()).pathname}: ${err.message}`)));
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
   });
@@ -55,7 +58,7 @@ for (const width of [1280, 390]) {
     });
 
     test('Inbox: sumar a Favoritos desde el chat, la pestaña los muestra y el clic derecho los saca', async ({ page, request }) => {
-      const errors = watchErrors(page);
+      const errors = await watchErrors(page);
       await request.post('/api/inbox/whatsapp', waLinkIp());
       await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 10_000 }).toBe('connected');
       const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = 'demo@zerosoft.ai'");
@@ -98,7 +101,7 @@ for (const width of [1280, 390]) {
     });
 
     test('Lines: sumar a Favoritos desde el chat, la pestaña los muestra y el menú de la fila los saca', async ({ page, request }) => {
-      const errors = watchErrors(page);
+      const errors = await watchErrors(page);
       const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Favoritos ${uid()}` } });
       const id = ((await created.json()) as { id: string }).id;
       await request.post(`/api/groups/numbers/${id}/connect`, { data: { action: 'connect' } });

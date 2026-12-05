@@ -12,6 +12,9 @@ const dbFile = path.join(os.tmpdir(), `zerosoft-test-${process.pid}-${Date.now()
 
 export default defineConfig({
   resolve: { alias: { '@': path.dirname(fileURLToPath(import.meta.url)) } },
+  // tsconfig deja el JSX a Next (preserve): los tests que renderizan componentes (.tsx) con
+  // react-dom/server lo necesitan transformado.
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     include: ['tests/unit/**/*.test.ts'],
     environment: 'node',

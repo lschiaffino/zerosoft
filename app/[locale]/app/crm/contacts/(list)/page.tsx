@@ -1,4 +1,5 @@
 import { listSequences } from '@/lib/crm-sequences';
+import { CONTACT_EXTRA_KEYS, CONTACT_PROP_SORTS } from '@/lib/crm-contact-props';
 import { fieldAccessFor, redactRow, scoreSqlRules, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
@@ -46,7 +47,7 @@ import { crmTranslations } from '@/lib/crm-property-labels';
 export const dynamic = 'force-dynamic';
 
 const SORTS: readonly ContactSort[] = [
-  'newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS,
+  'newest', 'oldest', 'name', 'name_desc', 'email', 'email_desc', 'score', 'score_asc', ...ACTIVITY_DATE_SORTS, ...CONTACT_PROP_SORTS,
 ];
 
 interface ContactsPageProps {
@@ -226,6 +227,12 @@ export default async function ContactsPage(props: ContactsPageProps) {
     lifecycle: c.lifecycle_stage,
     leadStatus: c.lead_status,
     source: c.source,
+    mobilePhone: c.mobile_phone ?? '',
+    streetAddress: c.street_address ?? '',
+    state: c.state ?? '',
+    postalCode: c.postal_code ?? '',
+    timeZone: c.time_zone ?? '',
+    linkedinUrl: c.linkedin_url ?? '',
     score: c.score ?? 0,
     scoreTier: primaryScore ? scoreTier(c.score ?? 0, primaryScore.thresholds) ?? undefined : undefined,
     created: formatDate(c.created_at, locale),
@@ -367,12 +374,19 @@ export default async function ContactsPage(props: ContactsPageProps) {
         owners={owners}
         customFields={customFields}
         keep={keep}
-        extraSorts={extraSortOptions(customFieldDefs, {
+        extraSorts={[
+          // Las propiedades de contacto (las mismas que ordenan desde la cabecera; en el teléfono, solo desde acá).
+          ...CONTACT_EXTRA_KEYS.flatMap((k) => [
+            { value: k, label: t('listSort.fieldAsc', { label: t(`contacts.form.${k}`) }) },
+            { value: `${k}_desc`, label: t('listSort.fieldDesc', { label: t(`contacts.form.${k}`) }) },
+          ]),
+          ...extraSortOptions(customFieldDefs, {
             ownerAsc: t('listSort.ownerAsc'),
             ownerDesc: t('listSort.ownerDesc'),
             asc: (label) => t('listSort.fieldAsc', { label }),
             desc: (label) => t('listSort.fieldDesc', { label }),
-          })}
+          }),
+        ]}
       >
         <AdvancedFilters fields={filterFields} model={filterModel} baseQuery={query} />
       </ContactsFilters>

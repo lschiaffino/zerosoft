@@ -24,9 +24,11 @@ import {
   LIMITS,
   WAITING_AFTER_MS,
   cleanShortcut,
+  parseFolderAi,
   parseRule,
   previewOf,
   type AccountStatus,
+  type FolderAi,
   type FolderDto,
   type FolderRule,
   type InboxAccountDto,
@@ -724,8 +726,18 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
     args.push(...ids, ...rules.flatMap((r) => r.args));
     smallSet = rules.length === 0;
     if (!q) {
-      where.push(active);
-      args.push(nowS);
+      // Una etiqueta por IA que saltea la bandeja muestra también lo que archivó (como una etiqueta de Gmail): sin
+      // esto, lo que se archivó solo no se vería en ningún lado salvo Archivados.
+      const skipping = all.filter((f) => ids.includes(f.id) && parseFolderAiText(f.ai)?.skipInbox).map((f) => f.id);
+      if (skipping.length) {
+        where.push(
+          `(${active} OR ((t.snoozed_until IS NULL OR t.snoozed_until <= ?) AND t.id IN (SELECT thread_id FROM inbox_thread_folders WHERE folder_id IN (${skipping.map(() => '?').join(', ')}))))`,
+        );
+        args.push(nowS, nowS, ...skipping);
+      } else {
+        where.push(active);
+        args.push(nowS);
+      }
     }
   } else if (!q) {
     // "Por responder" y "Esperando" son de clientes: lo interno no espera respuesta (lib/internal-contacts.ts).
@@ -1447,7 +1459,7 @@ const SNOOZE_ARCHIVED = '(snoozed_until IS NOT NULL AND snooze_archived = 1)';
 export async function applyThreadAction(owner: string, ids: string[], a: ThreadAction, now = new Date()): Promise<string[]> {
   const db = getDb();
   const nowS = nowIso(now);
-  if (a.action === 'addFolder' || a.action === 'removeFolder') await getFolderRow(owner, a.folderId);
+  const folderRow = a.action === 'addFolder' || a.action === 'removeFolder' ? await getFolderRow(owner, a.folderId) : null;
   const asked = [...new Set(ids)].slice(0, 500);
   if (!asked.length) return [];
   // Solo los chats de la persona: los ids ajenos se ignoran en silencio.
@@ -1536,6 +1548,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
         await db
           .prepare('INSERT OR IGNORE INTO inbox_thread_folders (thread_id, folder_id) SELECT id, ? FROM inbox_threads WHERE id = ? AND owner_id = ?')
           .run(a.folderId, id, owner);
+        // Ponerlo a mano levanta la corrección anterior (lib/inbox/ai-labels.ts).
+        await db.prepare('DELETE FROM inbox_ai_label_blocks WHERE thread_id = ? AND folder_id = ?').run(id, a.folderId);
       }
       return unique;
     }
@@ -1544,6 +1558,8 @@ export async function applyThreadAction(owner: string, ids: string[], a: ThreadA
         await db
           .prepare('DELETE FROM inbox_thread_folders WHERE folder_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE id = ? AND owner_id = ?)')
           .run(a.folderId, id, owner);
+        // Sacarlo a mano es una corrección: la etiqueta por IA no lo vuelve a poner en esta carpeta.
+        if (folderRow?.ai) await db.prepare('INSERT OR IGNORE INTO inbox_ai_label_blocks (thread_id, folder_id, created_at) VALUES (?, ?, ?)').run(id, a.folderId, nowS);
       }
       return unique;
     }
@@ -1653,6 +1669,17 @@ interface FolderRow {
   position: number;
   parent_id: string | null;
   rule: string;
+  /** Etiqueta por IA (JSON de FolderAi); '' en una carpeta común. */
+  ai?: string;
+}
+
+export function parseFolderAiText(raw: string | null | undefined): FolderAi | null {
+  if (!raw) return null;
+  try {
+    return parseFolderAi(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
 
 function parseRuleText(raw: string): FolderRule | null {
@@ -1761,6 +1788,7 @@ export async function folderOverview(owner: string, now = new Date()): Promise<{
     position: f.position,
     parentId: f.parent_id,
     rule: parseRuleText(f.rule),
+    ai: parseFolderAiText(f.ai),
     count: total.get(f.id) ?? 0,
     ownCount: own.get(f.id)?.size ?? 0,
   }));
@@ -1778,6 +1806,8 @@ export interface FolderInput {
   icon?: string;
   parentId?: string | null;
   rule?: FolderRule | null;
+  /** Etiqueta por IA (null la apaga). */
+  ai?: FolderAi | null;
 }
 
 function cleanColor(c: string | undefined): string {
@@ -1797,8 +1827,8 @@ export async function createFolder(owner: string, input: FolderInput): Promise<F
   const id = newId('ibf');
   const now = nowIso();
   await db
-    .prepare('INSERT INTO inbox_folders (id, owner_id, name, color, icon, position, parent_id, rule, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, owner, name, cleanColor(input.color), (input.icon ?? '').slice(0, 8), Number(count.maxp) + 1, input.parentId ?? null, input.rule ? JSON.stringify(input.rule) : '', now, now);
+    .prepare('INSERT INTO inbox_folders (id, owner_id, name, color, icon, position, parent_id, rule, ai, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, owner, name, cleanColor(input.color), (input.icon ?? '').slice(0, 8), Number(count.maxp) + 1, input.parentId ?? null, input.rule ? JSON.stringify(input.rule) : '', input.ai ? JSON.stringify(input.ai) : '', now, now);
   return (await listFolders(owner)).find((f) => f.id === id)!;
 }
 
@@ -1824,6 +1854,10 @@ export async function updateFolder(owner: string, id: string, input: FolderInput
   if (input.rule !== undefined) {
     sets.push('rule = ?');
     args.push(input.rule ? JSON.stringify(input.rule) : '');
+  }
+  if (input.ai !== undefined) {
+    sets.push('ai = ?');
+    args.push(input.ai ? JSON.stringify(input.ai) : '');
   }
   if (input.position !== undefined) {
     sets.push('position = ?');

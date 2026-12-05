@@ -120,11 +120,14 @@ export async function runInboxCron(now = new Date(), budgetMs = 40_000): Promise
   const purged = await purgeExpiredRemoved(now).catch(() => 0);
   const scheduled = await sendDueScheduled(now, deadline);
   const gmail = await syncStaleGmail(now, deadline).catch(() => 0);
+  // Etiquetas por IA de los correos que entraron (lib/inbox/ai-labels.ts): en tanda, con tope y falla cerrado.
+  const { processAiLabelQueue } = await import('./ai-labels');
+  const aiLabels = await processAiLabelQueue(now, Math.min(deadline, Date.now() + 15_000)).catch(() => ({ labeled: 0, none: 0, failed: 0 }));
   const backfill = await backfillWhatsapp(now, deadline).catch(() => 0);
   const imports = await runInboxImports(now, deadline).catch(() => 0);
   // Asunto y foto de los grupos, "info" y foto de los contactos (en tandas, los que faltan primero).
   const chatInfo = await refreshAllStaleInfo(now, Math.min(deadline, Date.now() + 15_000)).catch(() => 0);
   // Repaso diario de cada cuenta de WhatsApp: contactos, nombres, info, asuntos y fotos (despacio, retoma donde quedó).
   const daily = await refreshInboxDaily(now, Math.min(deadline, Date.now() + 10_000)).catch(() => 0);
-  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, backfill, imports, chatInfo, daily };
+  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, aiLabeled: aiLabels.labeled, aiLabelFailed: aiLabels.failed, backfill, imports, chatInfo, daily };
 }
