@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getDb } from '@/lib/db';
-import { setUpdatesEmail } from '@/lib/track-updates-email';
+import { unsubscribeUpdatesEmail } from '@/lib/track-updates-email';
 import { parseUpdatesUnsubscribeToken } from '@/lib/track-updates-email-unsub';
 import { limitByIp } from '@/lib/rate-limit';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
  * Baja del resumen de updates de Track con el token firmado del email (sin sesión;
  * lib/track-updates-email-unsub.ts). Es un POST: abrir el link (la página de confirmación) no cambia nada. El clic
  * único de los clientes de correo (List-Unsubscribe-Post, RFC 8058) trae el token en la URL; la página lo manda en
- * el cuerpo. Solo apaga este email.
+ * el cuerpo. Solo apaga este email: si el resumen también llega a la bandeja de Track, ahí sigue.
  */
 export async function POST(req: NextRequest) {
   let token: unknown = req.nextUrl.searchParams.get('t');
@@ -26,6 +26,6 @@ export async function POST(req: NextRequest) {
   if (!parsed) return invalid();
   const user = await getDb().prepare('SELECT id FROM users WHERE id = ?').get(parsed.userId);
   if (!user) return invalid();
-  await setUpdatesEmail(parsed.userId, 'off');
+  await unsubscribeUpdatesEmail(parsed.userId);
   return NextResponse.json({ ok: true });
 }

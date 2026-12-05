@@ -432,7 +432,8 @@
       "sla_breach": "SLA vencido",
       "agent": "{agent} publicou uma atualização",
       "project": "{actor} publicou uma atualização do projeto",
-      "approval": "Aguarda sua aprovação"
+      "approval": "Aguarda sua aprovação",
+      "pulse": "Resumo das atualizações do que você segue"
     },
     "unsubscribeIssue": "Deixar de seguir o issue",
     "subscribeIssue": "Seguir o issue",
@@ -2400,5 +2401,17 @@
       "refTitle": "Pedido de {name}",
       "untitled": "Pedido do Slack"
     }
+  },
+  "pulseDefault": {
+    "title": "Resumo de updates do workspace",
+    "help": "Com que frequência quem não escolheu o seu recebe o resumo de updates novos do que segue, como um aviso na Inbox do Track. Cada pessoa pode mudar.",
+    "label": "Resumo padrão",
+    "off": "Desligado",
+    "daily": "Toda manhã",
+    "weekly": "Às segundas de manhã",
+    "own": "O seu, e o e-mail, estão em",
+    "ownLink": "Ajustes › Avisos",
+    "adminOnly": "Só os admins do workspace podem mudar o padrão.",
+    "error": "Não foi possível salvar. Tente de novo."
   }
 }

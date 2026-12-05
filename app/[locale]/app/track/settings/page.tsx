@@ -5,6 +5,7 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import { GithubSettings, LabelsSettings } from '@/components/track/TrackSettingsClient';
 import NotifySettings from '@/components/track/NotifySettings';
+import PulseDefaultSettings from '@/components/track/PulseDefaultSettings';
 import TrackImportPanel from '@/components/track/TrackImportPanel';
 import AutomationSettings from '@/components/track/planning/AutomationSettings';
 import { PlanTemplatesSettings } from '@/components/track/planning/PlanTemplates';
@@ -76,6 +77,8 @@ export default async function TrackSettingsPage(props: {
           <>
             {otherWorkspace && <SlackOtherWorkspaceNotice teamId={otherWorkspace.teamId} workspace={otherWorkspace.name} />}
             <NotifySettings locale={locale} />
+            {/* La frecuencia por defecto del resumen de updates (Pulse) del workspace: la cambia un admin. */}
+            <PulseDefaultSettings />
           </>
         ) : tab === 'import' ? (
           <TrackImportPanel isAdmin={admin} />

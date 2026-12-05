@@ -10,7 +10,7 @@ import EmailPreferences from '@/components/settings/EmailPreferences';
 import DailyBriefEmail from '@/components/settings/DailyBriefEmail';
 import { briefEmailOn } from '@/lib/daily-brief';
 import TrackUpdatesEmail from '@/components/settings/TrackUpdatesEmail';
-import { updatesEmailFrequency } from '@/lib/track-updates-email';
+import { pulseDefault, updatesPrefs, workspaceKey } from '@/lib/track-updates-email';
 import { userCanUseApp } from '@/lib/workspace';
 
 export const dynamic = 'force-dynamic';
@@ -27,14 +27,19 @@ export default async function NotificationsSettingsPage(props: { params: Promise
   const t = await getTranslations({ locale, namespace: 'settings.emailPrefs' });
   const prefs = await getEmailPrefs(realUserId(user)).catch(() => ({ ...DEFAULT_PREFS, optedOut: [] }));
   const brief = await briefEmailOn(realUserId(user)).catch(() => false);
-  const updates = await updatesEmailFrequency(realUserId(user)).catch(() => 'off' as const);
+  const saved = await updatesPrefs(realUserId(user)).catch(() => ({ frequency: 'off' as const, inbox: true, email: true }));
+  const updates = { frequency: saved.frequency, inbox: saved.inbox, email: saved.email };
+  // La frecuencia por defecto del workspace en el que está (la elige un admin en los ajustes de Track).
+  const updatesDefault = await pulseDefault(workspaceKey({ teamId: user.team?.id ?? null, ownerId: user.id })).catch(() => 'off' as const);
   return (
     <div className="st-stack">
       <EmailPreferences initial={prefs} />
       {/* El resumen del día de Lines e Inbox por email (lib/daily-brief.ts). */}
       <DailyBriefEmail initial={brief} />
-      {/* El resumen de updates de Track por email (lib/track-updates-email.ts): con Track, o si quedó prendido (para apagarlo). */}
-      {(userCanUseApp(user, 'track') || updates !== 'off') && <TrackUpdatesEmail initial={updates} />}
+      {/* El resumen de updates de Track, en la bandeja y por email (lib/track-updates-email.ts): con Track, o si quedó prendido (para apagarlo). */}
+      {(userCanUseApp(user, 'track') || (updates.frequency !== 'off' && updates.frequency !== 'default')) && (
+        <TrackUpdatesEmail initial={updates} workspaceDefault={updatesDefault} />
+      )}
       <FormSection setting="notifications-apps" title={t('appsTitle')} description={t('appsDesc')}>
         <ul className="st-links">
           <li>

@@ -18,6 +18,8 @@ const KIND_OF_TYPE: Record<string, InboxKind> = {
   comment: 'comment',
   track_reminder: 'reminder',
   project_update: 'project',
+  // El resumen de updates (Pulse): de projects e iniciativas.
+  track_pulse: 'project',
 };
 
 export function inboxKind(type: string): InboxKind {
@@ -177,6 +179,7 @@ export type InboxReason =
   | 'agent'
   | 'project'
   | 'approval'
+  | 'pulse'
   | 'other';
 
 /** Tipos que siempre son Priority, de cualquier app. */
@@ -234,6 +237,8 @@ export function inboxReason(n: ReasonInput): InboxReason {
       return 'reminder';
     case 'project_update':
       return 'project';
+    case 'track_pulse':
+      return 'pulse';
     default:
       return n.source_type === 'track_plan' ? 'project' : 'other';
   }

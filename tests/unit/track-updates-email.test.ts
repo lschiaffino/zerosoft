@@ -15,12 +15,20 @@ import { initiativeCreateSchema } from '@/lib/track-planning-schema';
 import { briefUnsubscribeToken } from '@/lib/daily-brief-unsub';
 import {
   buildUpdatesEmail,
+  pulseDefault,
   sendTrackUpdatesEmails,
+  setPulseDefault,
   setUpdatesEmail,
   updateExcerpt,
+  unsubscribeUpdatesEmail,
   updatesEmailDue,
   updatesEmailFrequency,
+  updatesPrefs,
 } from '@/lib/track-updates-email';
+import { listVisibleNotifications } from '@/lib/notification-access';
+import { listInboxNotifications } from '@/lib/notification-inbox';
+import { parseInboxFilter } from '@/lib/notification-inbox-filter';
+import { inboxPanelTarget } from '@/lib/track-inbox-panel';
 import { parseUpdatesUnsubscribeToken, updatesUnsubscribeToken } from '@/lib/track-updates-email-unsub';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
@@ -52,6 +60,7 @@ vi.mock('@/lib/email', async (orig) => ({
 
 const route = await import('@/app/api/track-updates-email/route');
 const unsub = await import('@/app/api/track-updates-email/unsubscribe/route');
+const defaultRoute = await import('@/app/api/track/pulse-default/route');
 
 const PRIVATE = 'texto del update que solo ve el workspace';
 let day = 0;
@@ -466,7 +475,8 @@ describe('Track: resumen de updates por email', () => {
     expect((await patch({ frequency: 'hourly' })).status).toBe(400);
     expect((await patch({ frequency: 'weekly', timeZone: 'America/Argentina/Buenos_Aires' })).status).toBe(200);
     expect(await updatesEmailFrequency(w.member.id)).toBe('weekly');
-    expect(await updatesEmailFrequency(w.owner.id)).toBe('off');
+    // Quien nunca eligió sigue lo del workspace.
+    expect(await updatesEmailFrequency(w.owner.id)).toBe('default');
     expect(((await (await route.GET()).json()) as { frequency: string }).frequency).toBe('weekly');
     // Owner: el suyo aparte.
     session.user = asOwner(w.owner);
@@ -480,8 +490,220 @@ describe('Track: resumen de updates por email', () => {
     expect((await post(`tu1.${Buffer.from(w.member.id).toString('base64url')}.forged`)).status).toBe(400);
     expect(await updatesEmailFrequency(w.member.id)).toBe('weekly');
     expect((await post(updatesUnsubscribeToken(w.member.id)!)).status).toBe(200);
-    expect(await updatesEmailFrequency(w.member.id)).toBe('off');
+    // La baja apaga el email; el aviso en la bandeja sigue.
+    expect(await updatesPrefs(w.member.id)).toEqual({ frequency: 'weekly', inbox: true, email: false, saved: true });
     // Solo la de esa persona.
-    expect(await updatesEmailFrequency(w.owner.id)).toBe('daily');
+    expect(await updatesPrefs(w.owner.id)).toEqual({ frequency: 'daily', inbox: true, email: true, saved: true });
+  });
+
+  it('por dónde llega: se elige con la frecuencia y un valor que no es sí o no se rechaza', async () => {
+    const w = await workspaceWithMember('tue-channels');
+    const patch = (body: unknown) =>
+      route.PATCH(new Request('http://x/api/track-updates-email', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+    session.user = asMember(w.owner, w.member);
+    expect((await patch({ frequency: 'daily', inbox: 'yes' })).status).toBe(400);
+    expect((await patch({ frequency: 'daily', email: 1 })).status).toBe(400);
+    const res = await patch({ frequency: 'daily', inbox: true, email: false });
+    expect(await res.json()).toEqual({ frequency: 'daily', inbox: true, email: false });
+    // Sin los dos, queda lo que tenía.
+    expect(await (await patch({ frequency: 'weekly' })).json()).toEqual({ frequency: 'weekly', inbox: true, email: false });
+    expect(await (await route.GET()).json()).toEqual({ frequency: 'weekly', inbox: true, email: false });
+    session.user = null;
+  });
+});
+
+describe('Track: el resumen como aviso en la bandeja (Pulse)', () => {
+  const notices = async (userId: string) =>
+    (await getDb()
+      .prepare("SELECT type, title, body, href, source_id, read_at FROM notifications WHERE user_id = ? AND source_type = 'track_pulse' ORDER BY created_at")
+      .all(userId)) as Array<{ type: string; title: string; body: string | null; href: string; source_id: string; read_at: string | null }>;
+
+  it('llega a la bandeja con cuántos updates y de qué, abre Track › Updates y no se repite si el email se reintenta', async () => {
+    const at = monday();
+    const s = await setup('tpi-ok', at);
+    await setUpdatesEmail(s.w.member.id, 'daily', 'UTC');
+    // El email falla: el aviso ya está en la bandeja.
+    mail.fail = true;
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
+    expect(await notices(s.w.member.id)).toMatchObject([
+      { type: 'track_pulse', title: 'Pulse: 1 new update on what you follow', body: 'Launch tpi-ok', href: '/app/track/updates', read_at: null },
+    ]);
+    // El reintento manda el email y no repite el aviso.
+    mail.fail = false;
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 3_600_000) })).toBe(1);
+    expect(mail.sent.map((m) => m.to)).toEqual([s.w.member.email]);
+    expect(await notices(s.w.member.id)).toHaveLength(1);
+    // Nunca al que escribió el update ni a quien no lo pidió.
+    expect(await notices(s.w.owner.id)).toEqual([]);
+    expect(await notices(s.w.friend.id)).toEqual([]);
+
+    // En la bandeja: pestaña Other, con su razón, y abre su página (no el panel de al lado).
+    const page = await listInboxNotifications(s.w.member.id, { filter: parseInboxFilter(new URLSearchParams()) });
+    const item = page.rows.find((r) => r.source_type === 'track_pulse');
+    expect(item).toMatchObject({ kind: 'project', reason: 'pulse', tab: 'other' });
+    expect(inboxPanelTarget(item!)).toBeNull();
+  });
+
+  it('semanal, muchos updates y de varios projects: el título dice cuántos y el cuerpo nombra tres y cuántos más', async () => {
+    const at = monday();
+    const s = await setup('tpi-many', at);
+    const scope = { teamId: s.w.team.id, ownerId: s.w.owner.id };
+    for (const name of ['B', 'C', 'D', 'E']) {
+      const p = await createPlan(scope, s.w.owner.id, planCreateSchema.parse({ name: `${name} tpi-many` }));
+      if (!p.ok) throw new Error(p.error);
+      await setPlanFollow(p.plan.id, s.w.member.id, true);
+      const u = await createPlanUpdate(p.plan, s.w.owner.id, { health: 'on_track', body: `Update ${name}` });
+      await getDb().prepare('UPDATE track_plan_updates SET created_at = ? WHERE id = ?').run(new Date(at.getTime() - 7_200_000).toISOString(), u.id);
+    }
+    await setUpdatesEmail(s.w.member.id, 'weekly', 'UTC', undefined, { email: false });
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    const [n] = await notices(s.w.member.id);
+    expect(n.title).toBe('Weekly Pulse: 5 new updates on what you follow');
+    expect(n.body).toMatch(/^[^,]+, [^,]+, [^,]+ and 2 more$/);
+  });
+
+  it('solo en la bandeja no manda email; solo por email no deja aviso; sin ninguno, nada', async () => {
+    const at = monday();
+    const inboxOnly = await setup('tpi-inbox', at);
+    await setUpdatesEmail(inboxOnly.w.member.id, 'daily', 'UTC', undefined, { inbox: true, email: false });
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    expect(mail.sent).toEqual([]);
+    expect(await notices(inboxOnly.w.member.id)).toHaveLength(1);
+
+    const at2 = monday();
+    const emailOnly = await setup('tpi-email', at2);
+    await setUpdatesEmail(emailOnly.w.member.id, 'daily', 'UTC', undefined, { inbox: false, email: true });
+    expect(await sendTrackUpdatesEmails({ now: at2 })).toBe(1);
+    expect(mail.sent.map((m) => m.to)).toEqual([emailOnly.w.member.email]);
+    expect(await notices(emailOnly.w.member.id)).toEqual([]);
+
+    // Con la bandeja apagada, la baja del email apaga el resumen.
+    mail.sent = [];
+    await unsubscribeUpdatesEmail(emailOnly.w.member.id);
+    expect(await updatesPrefs(emailOnly.w.member.id)).toEqual({ frequency: 'off', inbox: false, email: false, saved: true });
+
+    const at3 = monday();
+    const none = await setup('tpi-none', at3);
+    await setUpdatesEmail(none.w.member.id, 'daily', 'UTC', undefined, { inbox: false, email: false });
+    expect(await sendTrackUpdatesEmails({ now: at3 })).toBe(0);
+    expect(mail.sent).toEqual([]);
+    expect(await notices(none.w.member.id)).toEqual([]);
+  });
+
+  it('quien ya no tiene Track en ese workspace (se fue, invitado, la app apagada) no ve el aviso guardado', async () => {
+    const hiddenAfter = async (label: string, restrict: (s: Awaited<ReturnType<typeof setup>>) => Promise<unknown>) => {
+      const at = monday();
+      const s = await setup(label, at);
+      await setUpdatesEmail(s.w.member.id, 'daily', 'UTC', undefined, { email: false });
+      expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+      const shown = async () => (await listVisibleNotifications(s.w.member.id)).filter((n) => n.source_type === 'track_pulse');
+      expect(await shown()).toHaveLength(1);
+      await restrict(s);
+      expect(await shown()).toEqual([]);
+    };
+    await hiddenAfter('tpi-gone', (s) => getDb().prepare('DELETE FROM team_members WHERE team_id = ? AND user_id = ?').run(s.w.team.id, s.w.member.id));
+    await hiddenAfter('tpi-guest', (s) => getDb().prepare("UPDATE team_members SET role = 'guest' WHERE team_id = ? AND user_id = ?").run(s.w.team.id, s.w.member.id));
+    await hiddenAfter('tpi-app', (s) => saveWorkspaceAppRule(s.w.owner.id, 'track', { mode: 'some', people: [s.w.friend.id], teams: [], denied: [] }, s.w.owner.id));
+  });
+});
+
+describe('Track: frecuencia por defecto del resumen para el workspace', () => {
+  const notices = async (userId: string) =>
+    (await getDb().prepare("SELECT title FROM notifications WHERE user_id = ? AND source_type = 'track_pulse' ORDER BY created_at").all(userId)) as Array<{ title: string }>;
+  /** Nadie del workspace eligió la suya (sin fila). */
+  const forget = (...ids: string[]) => getDb().prepare(`DELETE FROM track_updates_email_prefs WHERE user_id IN (${ids.map(() => '?').join(', ')})`).run(...ids);
+
+  it('quien no eligió recibe el aviso en la bandeja (sin email) con la frecuencia del workspace; quien eligió, la suya', async () => {
+    const at = monday();
+    const s = await setup('tpd-ws', at);
+    const scope = { teamId: s.w.team.id, ownerId: s.w.owner.id };
+    await forget(s.w.member.id, s.w.friend.id, s.w.owner.id);
+    // Sin frecuencia por defecto: nada.
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(0);
+    expect(await notices(s.w.member.id)).toEqual([]);
+
+    await setPulseDefault(scope, 'daily', s.w.owner.id, at);
+    expect(await pulseDefault(`${s.w.team.id}:${s.w.owner.id}`)).toBe('daily');
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 60_000) })).toBe(1);
+    expect(await notices(s.w.member.id)).toEqual([{ title: 'Pulse: 1 new update on what you follow' }]);
+    // Nadie recibe un email que no pidió.
+    expect(mail.sent).toEqual([]);
+    expect(await updatesPrefs(s.w.member.id)).toEqual({ frequency: 'default', inbox: true, email: false, saved: true });
+    // Una vez por día.
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() + 3_600_000) })).toBe(0);
+
+    // Quien la apagó para sí no la recibe aunque el workspace la tenga prendida.
+    const at2 = monday();
+    const off = await setup('tpd-off', at2);
+    await forget(off.w.friend.id, off.w.owner.id);
+    await setUpdatesEmail(off.w.member.id, 'off', 'UTC');
+    await setPulseDefault({ teamId: off.w.team.id, ownerId: off.w.owner.id }, 'daily', off.w.owner.id, at2);
+    expect(await sendTrackUpdatesEmails({ now: at2 })).toBe(0);
+    expect(await notices(off.w.member.id)).toEqual([]);
+
+    // Quien eligió la suya (semanal, con email) sigue la suya: el martes nada, el lunes el email y el aviso.
+    const at3 = monday();
+    const own = await setup('tpd-own', at3);
+    await forget(own.w.friend.id, own.w.owner.id);
+    await setUpdatesEmail(own.w.member.id, 'weekly', 'UTC');
+    await setPulseDefault({ teamId: own.w.team.id, ownerId: own.w.owner.id }, 'daily', own.w.owner.id, at3);
+    expect(await sendTrackUpdatesEmails({ now: new Date(at3.getTime() - 6 * 86_400_000) })).toBe(0);
+    expect(await sendTrackUpdatesEmails({ now: at3 })).toBe(1);
+    expect(mail.sent.map((m) => m.to)).toEqual([own.w.member.email]);
+    expect(await notices(own.w.member.id)).toEqual([{ title: 'Weekly Pulse: 1 new update on what you follow' }]);
+
+    for (const w of [s.w, off.w, own.w]) await setPulseDefault({ teamId: w.team.id, ownerId: w.owner.id }, 'off', w.owner.id, at3);
+  });
+
+  it('semanal por defecto: los lunes; y al prenderla no llega de golpe lo de antes', async () => {
+    const at = monday();
+    const s = await setup('tpd-week', at);
+    const scope = { teamId: s.w.team.id, ownerId: s.w.owner.id };
+    await forget(s.w.member.id, s.w.friend.id, s.w.owner.id);
+    // Lo eligió antes "lo del workspace" y le quedó una ventana vieja de ese workspace.
+    await setUpdatesEmail(s.w.member.id, 'default', 'UTC', undefined, { inbox: true, email: false });
+    const key = `${s.w.team.id}:${s.w.owner.id}`;
+    await getDb()
+      .prepare('INSERT INTO track_updates_email_windows (user_id, workspace_key, last_sent_at) VALUES (?, ?, ?)')
+      .run(s.w.member.id, key, new Date(at.getTime() - 90 * 86_400_000).toISOString());
+    const old = 'Update from two months ago';
+    await s.post(s.w.friend.id, old);
+    await dateUpdate(old, new Date(at.getTime() - 60 * 86_400_000));
+
+    await setPulseDefault(scope, 'weekly', s.w.owner.id, at);
+    const win = (await getDb().prepare('SELECT last_sent_at FROM track_updates_email_windows WHERE user_id = ? AND workspace_key = ?').get(s.w.member.id, key)) as {
+      last_sent_at: string;
+    };
+    expect(Date.parse(win.last_sent_at)).toBe(at.getTime() - 7 * 86_400_000);
+    // Martes: nada; lunes: el aviso, sin lo de hace dos meses (cuenta solo el update de la semana).
+    expect(await sendTrackUpdatesEmails({ now: new Date(at.getTime() - 6 * 86_400_000) })).toBe(0);
+    expect(await sendTrackUpdatesEmails({ now: at })).toBe(1);
+    expect(await notices(s.w.member.id)).toEqual([{ title: 'Weekly Pulse: 1 new update on what you follow' }]);
+    await setPulseDefault(scope, 'off', s.w.owner.id, at);
+  });
+
+  it('la ruta: la ve quien es del workspace, la cambia solo un admin', async () => {
+    const w = await workspaceWithMember('tpd-api');
+    const put = (body: unknown) =>
+      defaultRoute.PUT(new Request('http://x/api/track/pulse-default', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+    session.user = null;
+    expect((await defaultRoute.GET()).status).toBe(401);
+    expect((await put({ frequency: 'daily' })).status).toBe(401);
+    session.user = { ...asMember(w.owner, w.member), team: w.team } as SessionUser;
+    expect(await (await defaultRoute.GET()).json()).toEqual({ frequency: 'off', admin: false });
+    expect((await put({ frequency: 'daily' })).status).toBe(403);
+    session.user = { ...asOwner(w.owner), team: w.team } as SessionUser;
+    expect((await put({ frequency: 'hourly' })).status).toBe(400);
+    expect((await put({ frequency: 'weekly' })).status).toBe(200);
+    expect(await (await defaultRoute.GET()).json()).toEqual({ frequency: 'weekly', admin: true });
+    // Es del workspace del equipo: el propio del owner sigue sin una.
+    expect(await pulseDefault(`${w.team.id}:${w.owner.id}`)).toBe('weekly');
+    expect(await pulseDefault(`:${w.owner.id}`)).toBe('off');
+    session.user = { ...asMember(w.owner, w.member), team: w.team } as SessionUser;
+    expect(await (await defaultRoute.GET()).json()).toEqual({ frequency: 'weekly', admin: false });
+    // Quien no eligió ve "lo del workspace" en sus ajustes; elegir una propia sigue andando.
+    expect(await (await route.GET()).json()).toEqual({ frequency: 'default', inbox: true, email: false });
+    session.user = null;
+    await setPulseDefault({ teamId: w.team.id, ownerId: w.owner.id }, 'off', w.owner.id);
   });
 });

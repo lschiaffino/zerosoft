@@ -1,11 +1,17 @@
 {
   "trackUpdatesEmail": {
     "title": "Track updates summary",
-    "desc": "New updates on projects and initiatives you follow in the workspace you're in, by email in the morning. Only sent when there is something new.",
+    "desc": "New updates on projects and initiatives you follow in the workspace you're in, in the morning. Only sent when there is something new.",
     "label": "Send me the summary",
+    "workspaceDefault": "Workspace default ({value})",
     "off": "Off",
     "daily": "Every morning",
     "weekly": "Monday mornings",
+    "channels": "Where it arrives",
+    "inbox": "Track Inbox",
+    "inboxHelp": "A summary item in your Inbox that opens Track › Updates.",
+    "email": "Email",
+    "emailHelp": "The same summary by email, with the updates and links.",
     "saveError": "Could not save. Try again."
   },
   "title": "Settings",

@@ -17,6 +17,8 @@
  * - chat de Lines (o un ticket o una tarea de ese chat): la persona sigue en el
  *   workspace del chat, con Lines abierta, y ve esa línea y ese chat (líneas,
  *   etiquetas; lib/groups-access).
+ * - resumen de updates de Track (Pulse, source_type 'track_pulse'): la persona
+ *   sigue teniendo Track en ese workspace y no es invitada.
  * Un aviso de algo que ya no existe se deja como está.
  */
 import { getDb } from './db';
@@ -82,6 +84,29 @@ export function linesChatIdOf(n: Source): string | null {
 /** Id del ticket de Lines del aviso (el chat sale del ticket). */
 function linesTicketIdOf(n: Source): string | null {
   return n.source_type === 'groups_ticket' && n.source_id ? n.source_id : null;
+}
+
+/**
+ * El workspace (id de quien lo creó) de un aviso del resumen de updates de Track. Su source_id es
+ * `<team>:<dueño>@<hasta>` (lib/track-updates-email pulseNoticeSource).
+ */
+export function pulseOwnerOf(n: Source): string | null {
+  if (n.source_type !== 'track_pulse' || !n.source_id) return null;
+  const key = n.source_id.split('@')[0];
+  const at = key.indexOf(':');
+  return at >= 0 && key.slice(at + 1) ? key.slice(at + 1) : null;
+}
+
+/** Workspaces (por id de dueño) de `owners` donde la persona hoy no tiene Track o es invitada. */
+async function hiddenPulseWorkspaces(userId: string, owners: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!owners.length) return out;
+  const { personCanUseApp } = await import('./workspace-apps');
+  for (const owner of new Set(owners)) {
+    const access = await personCanUseApp(owner, userId, 'track').catch(() => null);
+    if (!access || access.role === 'guest') out.add(owner);
+  }
+  return out;
 }
 
 export function chunks<T>(items: T[], size: number): T[][] {
@@ -283,11 +308,13 @@ export async function notificationAccess(userId: string, rows: readonly AccessRo
   const ticketIds = rows.map((n, i) => (tracked(i) ? null : linesTicketIdOf(n)));
   const tickets = await ticketChats(userId, present(ticketIds), cache);
   const chatIds = rows.map((n, i) => (tracked(i) ? null : ticketIds[i] ? (tickets.chats.get(ticketIds[i]!) ?? null) : linesChatIdOf(n)));
-  const [issues, hiddenPlans, hiddenInitiatives, chatsHidden] = await Promise.all([
+  const pulseOwners = rows.map(pulseOwnerOf);
+  const [issues, hiddenPlans, hiddenInitiatives, chatsHidden, pulseHidden] = await Promise.all([
     issuesFor(userId, present(issueIds), cache),
     hiddenEntities(userId, 'track_plans', present(planIds), cache),
     hiddenEntities(userId, 'track_initiatives', present(initiativeIds), cache),
     hiddenChats(userId, present(chatIds), cache),
+    hiddenPulseWorkspaces(userId, present(pulseOwners)),
   ]);
   const hidden = new Set<string>();
   rows.forEach((n, i) => {
@@ -300,6 +327,9 @@ export async function notificationAccess(userId: string, rows: readonly AccessRo
       (planId && hiddenPlans.has(planId)) ||
       (initiativeId && hiddenInitiatives.has(initiativeId)) ||
       (chatId && chatsHidden.has(chatId)) ||
+      (pulseOwners[i] && pulseHidden.has(pulseOwners[i]!)) ||
+      // Un resumen sin workspace que se pueda leer no se muestra.
+      (n.source_type === 'track_pulse' && !pulseOwners[i]) ||
       (ticketIds[i] && tickets.hidden.has(ticketIds[i]!))
     ) {
       hidden.add(n.id);
