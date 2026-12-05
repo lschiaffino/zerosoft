@@ -81,10 +81,9 @@ async function linesFlow(page: Page, request: APIRequestContext) {
     status: 'sent',
     media_type: 'application/octet-stream',
   });
-  // Bajarlo: siempre descarga, nunca en línea.
-  const href = await doc.getByTestId('wa-doc').getAttribute('href');
-  expect(href).toBeTruthy();
-  const res = await page.request.get(href!);
+  // Bajarlo por la ruta del chat (la burbuja recién mandada todavía apunta a la copia local blob:): siempre descarga.
+  const [{ id }] = await sql('SELECT id FROM groups_messages WHERE media_name = ?', [file]);
+  const res = await page.request.get(`/api/groups/media/${String(id)}`);
   expect(res.status()).toBe(200);
   expect(res.headers()['content-type']).toBe('application/octet-stream');
   expect(res.headers()['content-disposition']).toMatch(/^attachment;/);
