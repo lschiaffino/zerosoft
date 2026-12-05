@@ -420,7 +420,7 @@ function Comments({ updateId, count }: { updateId: string; count: number }) {
  * Reacciones (como en los comentarios de issues): las puestas con su cuenta y
  * un botón con la grilla de emojis. Clic en una propia la saca.
  */
-function Reactions({
+export function Reactions({
   updateId,
   targetId,
   reactions,

@@ -6,12 +6,18 @@ import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
-import type { PulseItem, PulseTab } from '@/lib/track-pulse';
+import { PULSE_TABS, parsePulseTab, type PulseItem, type PulseTab } from '@/lib/track-pulse';
 import { MarkdownView } from '../MarkdownView';
 import { HealthDot, LoadingRows, fmtWhen, initialsOf } from './shared';
-import { updateAuthor } from './PlanUpdates';
+import { Reactions, updateAuthor } from './PlanUpdates';
 
-const TABS: PulseTab[] = ['for_me', 'all'];
+const TABS = PULSE_TABS;
+
+const EMPTY: Record<PulseTab, { title: string; body: string }> = {
+  for_me: { title: 'pulse.emptyMine', body: 'pulse.emptyMineBody' },
+  popular: { title: 'pulse.emptyPopular', body: 'pulse.emptyPopularBody' },
+  all: { title: 'pulse.emptyAll', body: 'pulse.emptyAllBody' },
+};
 
 function previousProgress(meta: string): number | null {
   try {
@@ -24,13 +30,16 @@ function previousProgress(meta: string): number | null {
 
 /**
  * Updates (Pulse de Linear): los updates de projects e initiatives del
- * workspace en un solo feed, "Para mí" o "Todos", con "Cargar más".
+ * workspace en un solo feed: "Para mí", "Populares" (con reacciones o
+ * comentarios en los últimos 30 días) o "Recientes", con "Cargar más". Las
+ * reacciones de los updates de projects se ponen desde el feed.
  */
 export default function UpdatesFeed() {
   const t = useTranslations('trackPlanning');
   const locale = useLocale();
   const sp = useSearchParams();
-  const [tab, setTab] = useState<PulseTab>(() => (sp.get('tab') === 'all' ? 'all' : 'for_me'));
+  const [tab, setTab] = useState<PulseTab>(() => parsePulseTab(sp.get('tab')));
+  const [me, setMe] = useState('');
   const [items, setItems] = useState<PulseItem[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -49,9 +58,10 @@ export default function UpdatesFeed() {
         setError(true);
         return;
       }
-      const data = (await res.json()) as { items: PulseItem[]; nextBefore: string | null };
+      const data = (await res.json()) as { items: PulseItem[]; nextBefore: string | null; me?: string };
       if (mine !== seq.current) return;
       setError(false);
+      if (data.me) setMe(data.me);
       setItems((cur) => (before ? [...(cur ?? []), ...data.items] : data.items));
       setNext(data.nextBefore);
     },
@@ -128,10 +138,10 @@ export default function UpdatesFeed() {
         ) : items.length === 0 ? (
           <EmptyState
             quiet
-            title={t(tab === 'for_me' ? 'pulse.emptyMine' : 'pulse.emptyAll')}
-            body={t(tab === 'for_me' ? 'pulse.emptyMineBody' : 'pulse.emptyAllBody')}
+            title={t(EMPTY[tab].title)}
+            body={t(EMPTY[tab].body)}
             action={
-              tab === 'for_me' ? (
+              tab !== 'all' ? (
                 <button type="button" className="btn btn-sm" onClick={() => select('all')}>
                   {t('pulse.seeAll')}
                 </button>
@@ -171,6 +181,23 @@ export default function UpdatesFeed() {
                       </time>
                     </div>
                     {u.body && <MarkdownView source={u.body} className="tp-update-body tp-pulse-body" />}
+                    {u.kind === 'project' && me && (
+                      <Reactions
+                        updateId={u.id}
+                        targetId={u.id}
+                        reactions={u.reactions ?? []}
+                        me={me}
+                        onChange={(all) =>
+                          setItems((cur) =>
+                            (cur ?? []).map((x) =>
+                              x.kind === 'project' && x.id === u.id
+                                ? { ...x, reactions: all.filter((r) => r.target_id === u.id), reaction_count: all.length }
+                                : x,
+                            ),
+                          )
+                        }
+                      />
+                    )}
                     {(u.progress !== null || u.comment_count > 0) && (
                       <p className="ui-help tp-pulse-foot">
                         {u.progress !== null &&
