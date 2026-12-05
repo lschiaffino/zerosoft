@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-11-20',
+  lastReviewed: '2026-12-05',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -374,7 +374,13 @@ const parity: ProductParity = {
     row('file-sharing', 'documents', ['Share a file or make it private', 'Compartir o hacer privado un archivo', 'Compartilhar arquivo ou torná-lo privado'], 'partial', {
       detail: ['Share a document with the person or keep it HR only. Built; not yet walked end to end in a browser for each role', 'Compartir un documento con la persona o dejarlo solo para HR. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Compartilhar um documento com a pessoa ou deixar só para o RH. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('employee-document-upload', 'documents', ['Document upload by the employee', 'Subida de documentos por el empleado', 'Envio de documentos pelo colaborador'], 'missing'),
+    row('employee-document-upload', 'documents', ['Document upload by the employee', 'Subida de documentos por el empleado', 'Envio de documentos pelo colaborador'], 'have', {
+      detail: [
+        'Each person uploads to the Documents tab of their own profile (PDF, images or DOCX, up to 15 MB, 20 a day). Only they and HR can open it; HR gets a notification and sees who uploaded it. The person can delete what they uploaded. No separate uploads folder',
+        'Cada persona sube a la pestaña Documentos de su propia ficha (PDF, imágenes o DOCX, hasta 15 MB, 20 por día). Solo la persona y HR lo abren; HR recibe un aviso y ve quién lo subió. La persona puede borrar lo que subió. Sin carpeta aparte de subidas',
+        'Cada pessoa envia para a aba Documentos do próprio perfil (PDF, imagens ou DOCX, até 15 MB, 20 por dia). Só a pessoa e o RH abrem; o RH recebe um aviso e vê quem enviou. A pessoa pode excluir o que enviou. Sem pasta separada de envios',
+      ],
+    }),
     row('esign-templates', 'documents', ['Signature templates', 'Plantillas de firma', 'Modelos de assinatura'], 'missing'),
     row('esign-reminders', 'documents', ['Signature report and reminders', 'Reporte y recordatorios de firmas', 'Relatório e lembretes de assinatura'], 'missing'),
     row('document-status-report', 'documents', ['Onboarding document status report', 'Estado de documentos de ingreso', 'Relatório de status de documentos'], 'missing'),

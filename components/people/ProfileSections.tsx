@@ -308,56 +308,92 @@ export function DocumentList({ docs, hr, onChange }: { docs: PeopleDocument[]; h
     if (!res.ok) return onChange(errText(res.data.error), 'bad');
     onChange(t('documents.acked'));
   };
-  const remove = async (id: string) => {
-    const res = await api(`/api/people/documents/${id}`, { method: 'DELETE' });
+  const [removing, setRemoving] = useState<PeopleDocument | null>(null);
+  const [busy, setBusy] = useState(false);
+  const remove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    const res = await api(`/api/people/documents/${removing.id}`, { method: 'DELETE' });
+    setBusy(false);
+    setRemoving(null);
     if (!res.ok) return onChange(errText(res.data.error), 'bad');
     onChange(t('documents.deleted'));
   };
   if (!docs.length) return <EmptyState compact quiet body={t('documents.empty')} />;
   return (
-    <ul className="ppl-doclist" data-testid="people-documents">
-      {docs.map((d) => (
-        <li key={d.id} className="ppl-doc">
-          <span className="ppl-doc-main">
-            {d.docsPageId ? (
-              <Link href={`/app/docs/${d.docsPageId}`} className="ppl-rowtitle">
-                {d.title}
-              </Link>
-            ) : d.url ? (
-              <a href={d.url} target="_blank" rel="noopener" className="ppl-rowtitle">
-                {d.title}
-              </a>
-            ) : (
-              <span className="ppl-rowtitle">{d.title}</span>
-            )}
-            <span className="ppl-rowmeta">
-              {t(`documents.kinds.${d.kind}`)} · {day(d.createdAt)}
-              {hr && d.visibility === 'hr' && ` · ${t('documents.hrOnly')}`}
-              {hr && d.requiresAck && d.ackCount != null && ` · ${t('documents.ackCount', { count: d.ackCount })}`}
-            </span>
-          </span>
-          <span className="ppl-actions">
-            {d.requiresAck &&
-              (d.acked ? (
-                <span className="badge badge-ok">{t('documents.read')}</span>
+    <>
+      <ul className="ppl-doclist" data-testid="people-documents">
+        {docs.map((d) => (
+          <li key={d.id} className="ppl-doc">
+            <span className="ppl-doc-main">
+              {d.docsPageId ? (
+                <Link href={`/app/docs/${d.docsPageId}`} className="ppl-rowtitle">
+                  {d.title}
+                </Link>
+              ) : d.url ? (
+                <a href={d.url} target="_blank" rel="noopener" className="ppl-rowtitle">
+                  {d.title}
+                </a>
               ) : (
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => ack(d.id)}>
-                  {t('documents.ack')}
+                <span className="ppl-rowtitle">{d.title}</span>
+              )}
+              <span className="ppl-rowmeta">
+                {t(`documents.kinds.${d.kind}`)} · {day(d.createdAt)}
+                {hr && d.visibility === 'hr' && ` · ${t('documents.hrOnly')}`}
+                {hr && d.byEmployee && ` · ${t('documents.byEmployee')}`}
+                {hr && d.requiresAck && d.ackCount != null && ` · ${t('documents.ackCount', { count: d.ackCount })}`}
+              </span>
+            </span>
+            <span className="ppl-actions">
+              {d.requiresAck &&
+                (d.acked ? (
+                  <span className="badge badge-ok">{t('documents.read')}</span>
+                ) : (
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => ack(d.id)}>
+                    {t('documents.ack')}
+                  </button>
+                ))}
+              {d.canDelete && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRemoving(d)} aria-label={t('documents.delete', { title: d.title })} data-testid="people-doc-delete">
+                  {t('common.delete')}
                 </button>
-              ))}
-            {hr && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => remove(d.id)} aria-label={t('documents.delete', { title: d.title })}>
-                {t('common.delete')}
-              </button>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog
+        open={removing !== null}
+        title={t('documents.deleteTitle', { title: removing?.title ?? '' })}
+        body={t('documents.deleteBody')}
+        confirmLabel={t('common.delete')}
+        cancelLabel={t('common.cancel')}
+        danger
+        busy={busy}
+        onConfirm={() => void remove()}
+        onCancel={() => setRemoving(null)}
+      />
+    </>
   );
 }
 
-export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { open: boolean; onClose: () => void; onDone: () => void; employeeId: string | null }) {
+const ALL_KINDS = ['contract', 'id', 'policy', 'tax', 'other'] as const;
+const SELF_KINDS = ['id', 'tax', 'contract', 'other'] as const;
+
+export function UploadDocumentDialog({
+  open,
+  onClose,
+  onDone,
+  employeeId,
+  self = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDone: () => void;
+  employeeId: string | null;
+  /** La persona sube a su propia ficha: lo ven ella y HR, sin acuse ni políticas. */
+  self?: boolean;
+}) {
   const t = useTranslations('people');
   const errText = useErrorText();
   const [busy, setBusy] = useState(false);
@@ -366,7 +402,7 @@ export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { op
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     if (employeeId) fd.set('employeeId', employeeId);
-    fd.set('requiresAck', fd.get('requiresAck') === 'on' ? '1' : '0');
+    fd.set('requiresAck', !self && fd.get('requiresAck') === 'on' ? '1' : '0');
     setBusy(true);
     setError('');
     const res = await api('/api/people/documents', { method: 'POST', body: fd });
@@ -376,8 +412,9 @@ export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { op
   };
   return (
     <Dialog open={open} title={t('documents.upload')} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} data-testid="people-doc-upload-form">
         <div className="ui-modal-body ui-fields">
+          {self && <p className="ppl-hint">{t('documents.selfHint')}</p>}
           <Field label={t('documents.file')} htmlFor="doc-file" hint={t('documents.fileHint')}>
             <input id="doc-file" name="file" type="file" className="input" required accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" autoFocus />
           </Field>
@@ -385,15 +422,15 @@ export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { op
             <input id="doc-title" name="title" className="input" maxLength={200} />
           </Field>
           <Field label={t('documents.kind')} htmlFor="doc-kind">
-            <select id="doc-kind" name="kind" className="select" defaultValue={employeeId ? 'contract' : 'policy'}>
-              {(['contract', 'id', 'policy', 'tax', 'other'] as const).map((k) => (
+            <select id="doc-kind" name="kind" className="select" defaultValue={self ? 'id' : employeeId ? 'contract' : 'policy'}>
+              {(self ? SELF_KINDS : ALL_KINDS).map((k) => (
                 <option key={k} value={k}>
                   {t(`documents.kinds.${k}`)}
                 </option>
               ))}
             </select>
           </Field>
-          {employeeId && (
+          {employeeId && !self && (
             <Field label={t('documents.visibility')} htmlFor="doc-vis">
               <select id="doc-vis" name="visibility" className="select" defaultValue="employee">
                 <option value="employee">{t('documents.shareWithEmployee')}</option>
@@ -401,10 +438,12 @@ export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { op
               </select>
             </Field>
           )}
-          <label className="ppl-check">
-            <input type="checkbox" name="requiresAck" />
-            <span>{t('documents.requireAck')}</span>
-          </label>
+          {!self && (
+            <label className="ppl-check">
+              <input type="checkbox" name="requiresAck" />
+              <span>{t('documents.requireAck')}</span>
+            </label>
+          )}
           {error && (
             <p className="ppl-error" role="alert">
               {error}
@@ -424,7 +463,7 @@ export function UploadDocumentDialog({ open, onClose, onDone, employeeId }: { op
   );
 }
 
-export function DocumentsSection({ employeeId, hr, signEnabled = false }: { employeeId: string; hr: boolean; isSelf: boolean; signEnabled?: boolean }) {
+export function DocumentsSection({ employeeId, hr, isSelf, signEnabled = false }: { employeeId: string; hr: boolean; isSelf: boolean; signEnabled?: boolean }) {
   const t = useTranslations('people');
   const [toast, push] = useToast();
   const docs = useLoad<{ documents: PeopleDocument[] }>(`/api/people/documents?employeeId=${employeeId}`);
@@ -448,10 +487,15 @@ export function DocumentsSection({ employeeId, hr, signEnabled = false }: { empl
                 {t('documents.upload')}
               </button>
             </>
+          ) : isSelf ? (
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setUploading(true)} data-testid="people-doc-upload">
+              {t('documents.upload')}
+            </button>
           ) : undefined
         }
       >
-        <p className="ppl-hint">{t('documents.signNote')}</p>
+        {/* Con Sign activo, HR manda a firmar desde acá: la nota de "todavía no hay firma" no aplica. */}
+        <p className="ppl-hint">{t(signEnabled ? 'documents.privateNote' : 'documents.signNote')}</p>
         <DocumentList
           docs={docs.data.documents}
           hr={hr}
@@ -465,6 +509,7 @@ export function DocumentsSection({ employeeId, hr, signEnabled = false }: { empl
         <UploadDocumentDialog
           open
           employeeId={employeeId}
+          self={!hr && isSelf}
           onClose={() => setUploading(false)}
           onDone={() => {
             setUploading(false);
