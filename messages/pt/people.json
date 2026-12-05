@@ -248,7 +248,12 @@
     "empty": "Ainda não há documentos.",
     "delete": "Excluir {title}",
     "signNote": "Os arquivos são privados: só o RH e a pessoa com quem são compartilhados podem abrir. A assinatura eletrônica ainda não está disponível; para políticas, use a confirmação de leitura.",
-    "sendForSignature": "Enviar para assinatura"
+    "sendForSignature": "Enviar para assinatura",
+    "byEmployee": "Enviado pela pessoa",
+    "selfHint": "Adicione um documento ao seu perfil, como seu documento de identidade ou um atestado. Só você e o RH podem abrir.",
+    "deleteTitle": "Excluir {title}?",
+    "deleteBody": "O arquivo é excluído para todos que podiam abri-lo. Não dá para desfazer.",
+    "privateNote": "Os arquivos são privados: só o RH e a pessoa com quem são compartilhados podem abri-los."
   },
   "goals": {
     "title": "Metas",
@@ -628,7 +633,8 @@
     "work_email_locked": "Só o owner ou um HR admin marcado podem mudar este email de trabalho.",
     "not_leaving": "Esta pessoa não está saindo.",
     "note_required": "Escreva a nota primeiro.",
-    "note_too_long": "Uma nota pode ter até 5.000 caracteres."
+    "note_too_long": "Uma nota pode ter até 5.000 caracteres.",
+    "upload_limit": "Você enviou muitos documentos hoje. Tente de novo amanhã."
   },
   "home": {
     "inbox": "Aguardando você",

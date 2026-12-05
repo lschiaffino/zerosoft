@@ -10,12 +10,17 @@ import { getDb } from './db';
 import { deleteUploads, saveUpload, UploadError } from './uploads';
 import { canSeeDocument, isSelf } from './people-access';
 import { audit, getEmployeeRow, newId, nowIso, PeopleError, requireHr, type PeopleCtx } from './people';
-import { notifyPeople } from './people-effects';
+import { hrPeople, notifyPeople } from './people-effects';
+import { rateLimit } from './rate-limit';
 
 const db = () => getDb();
 
 export const DOC_KINDS = ['contract', 'id', 'policy', 'tax', 'other'] as const;
 export const MAX_DOC_BYTES = 15 * 1024 * 1024;
+/** Lo que una persona puede subir a su propia ficha (una política la sube HR). */
+export const SELF_DOC_KINDS = ['id', 'tax', 'contract', 'other'] as const;
+/** Tope de subidas propias por persona y por día. */
+export const SELF_UPLOADS_PER_DAY = 20;
 
 export interface PeopleDocument {
   id: string;
@@ -32,6 +37,10 @@ export interface PeopleDocument {
   acked: boolean;
   /** HR: cuántas personas dieron el acuse (políticas generales) o si la persona lo dio. */
   ackCount: number | null;
+  /** Lo subió la persona de la ficha (autoservicio), no HR. */
+  byEmployee: boolean;
+  /** Quien mira lo puede borrar: HR, o la persona si lo subió ella. */
+  canDelete: boolean;
   createdAt: string;
   url: string | null;
 }
@@ -47,11 +56,26 @@ export function sniffDocument(bytes: Uint8Array): { mime: string; ext: string } 
   return null;
 }
 
+/** Subido por la persona de la ficha: lo creó la cuenta enlazada a esa ficha. */
+function isEmployeeUpload(r: Record<string, unknown>): boolean {
+  return Boolean(r.employee_id && r.emp_user && r.created_by && r.created_by === r.emp_user);
+}
+
+/** Borrar un documento: HR siempre; la persona, solo lo que subió a su propia ficha. */
+export function canDeleteDocument(viewer: PeopleCtx['viewer'], doc: { employeeId: string | null; byEmployee: boolean }): boolean {
+  if (viewer.hr) return true;
+  return Boolean(doc.employeeId && doc.byEmployee && isSelf(viewer, doc.employeeId));
+}
+
+const SELECT_DOC = 'SELECT d.*, e.user_id AS emp_user FROM people_documents d LEFT JOIN people_employees e ON e.id = d.employee_id';
+
 function toDoc(ctx: PeopleCtx, r: Record<string, unknown>, acked: Set<string>, counts: Map<string, number>): PeopleDocument {
   const id = String(r.id);
+  const employeeId = (r.employee_id as string | null) ?? null;
+  const byEmployee = isEmployeeUpload(r);
   return {
     id,
-    employeeId: (r.employee_id as string | null) ?? null,
+    employeeId,
     title: String(r.title),
     kind: (DOC_KINDS as readonly string[]).includes(String(r.kind)) ? (r.kind as PeopleDocument['kind']) : 'other',
     fileName: String(r.file_name),
@@ -62,6 +86,8 @@ function toDoc(ctx: PeopleCtx, r: Record<string, unknown>, acked: Set<string>, c
     requiresAck: Number(r.requires_ack) === 1,
     acked: acked.has(id),
     ackCount: ctx.viewer.hr ? counts.get(id) ?? 0 : null,
+    byEmployee,
+    canDelete: canDeleteDocument(ctx.viewer, { employeeId, byEmployee }),
     createdAt: String(r.created_at),
     url: r.url ? `/api/people/documents/${id}` : null,
   };
@@ -70,7 +96,7 @@ function toDoc(ctx: PeopleCtx, r: Record<string, unknown>, acked: Set<string>, c
 /** Documentos de una ficha (o las políticas generales con employeeId null) que quien mira puede ver. */
 export async function listDocuments(ctx: PeopleCtx, employeeId: string | null): Promise<PeopleDocument[]> {
   const rows = (await db()
-    .prepare(`SELECT * FROM people_documents WHERE workspace_id = ? AND ${employeeId ? 'employee_id = ?' : 'employee_id IS NULL'} ORDER BY created_at DESC`)
+    .prepare(`${SELECT_DOC} WHERE d.workspace_id = ? AND ${employeeId ? 'd.employee_id = ?' : 'd.employee_id IS NULL'} ORDER BY d.created_at DESC`)
     .all(...(employeeId ? [ctx.ws, employeeId] : [ctx.ws]))) as Array<Record<string, unknown>>;
   const visible = rows.filter((r) => canSeeDocument(ctx.viewer, { employeeId: (r.employee_id as string | null) ?? null, visibility: r.visibility === 'employee' ? 'employee' : 'hr' }));
   if (employeeId && visible.length && !isSelf(ctx.viewer, employeeId)) await audit(ctx, 'view', 'documents', employeeId);
@@ -94,8 +120,15 @@ export async function uploadDocument(
   file: { name: string; buffer: Buffer },
   meta: { title?: string; kind?: string; visibility?: string; requiresAck?: boolean },
 ): Promise<PeopleDocument> {
-  requireHr(ctx);
-  if (employeeId && !(await getEmployeeRow(ctx.ws, employeeId))) throw new PeopleError('not_found', 404);
+  // HR sube a cualquier ficha y las políticas generales; cada persona, solo a la suya.
+  const self = !ctx.viewer.hr;
+  if (self) {
+    if (!employeeId || !isSelf(ctx.viewer, employeeId)) throw new PeopleError('forbidden', 403);
+    if (!(await rateLimit(`people:selfdoc:${ctx.personId}`, SELF_UPLOADS_PER_DAY, 86_400)).ok) throw new PeopleError('upload_limit', 429);
+  }
+  const employee = employeeId ? await getEmployeeRow(ctx.ws, employeeId) : null;
+  if (employeeId && !employee) throw new PeopleError('not_found', 404);
+  if (self && employee?.status === 'terminated') throw new PeopleError('forbidden', 403);
   if (!file.buffer.length) throw new PeopleError('file_required');
   if (file.buffer.length > MAX_DOC_BYTES) throw new PeopleError('file_too_large', 413);
   // El tipo sale de los bytes, no del nombre ni de lo que mandó el navegador.
@@ -103,12 +136,22 @@ export async function uploadDocument(
   if (!kind) throw new PeopleError('file_type', 415);
   let url: string;
   try {
-    url = await saveUpload('people', `document.${kind.ext}`, kind.mime, file.buffer);
+    url = await saveUpload('people', `document.${kind.ext}`, kind.mime, file.buffer, { workspaceId: ctx.ws, userId: ctx.personId });
   } catch (err) {
     if (err instanceof UploadError) throw new PeopleError(err.code, err.status);
     throw err;
   }
-  return insertDocument(ctx, employeeId, { ...meta, url, fileName: file.name.slice(0, 200) || `document.${kind.ext}`, mime: kind.mime, size: file.buffer.length });
+  const fileName = file.name.slice(0, 200) || `document.${kind.ext}`;
+  if (!self) return insertDocument(ctx, employeeId, { ...meta, url, fileName, mime: kind.mime, size: file.buffer.length });
+  // Lo propio: lo ven la persona y HR, sin acuse, y nunca como política.
+  const docKind = (SELF_DOC_KINDS as readonly string[]).includes(String(meta.kind)) ? String(meta.kind) : 'other';
+  const doc = await insertDocument(ctx, employeeId, { title: meta.title, kind: docKind, visibility: 'employee', requiresAck: false, url, fileName, mime: kind.mime, size: file.buffer.length });
+  // HR se entera de que llegó (el aviso lleva el título, que HR igual puede ver).
+  await notifyPeople(
+    (await hrPeople(ctx.ws)).filter((u) => u !== ctx.personId),
+    { title: localized('peopleDocNew', { title: doc.title }), body: employee?.name ?? undefined, href: `/app/people/${employeeId}?tab=documents`, sourceId: doc.id },
+  );
+  return doc;
 }
 
 /** Política o manual que vive en Docs (link a la página, sin archivo). */
@@ -161,7 +204,7 @@ async function insertDocument(
     );
   }
   const counts = new Map<string, number>();
-  const r = (await db().prepare('SELECT * FROM people_documents WHERE id = ?').get(id)) as Record<string, unknown>;
+  const r = (await db().prepare(`${SELECT_DOC} WHERE d.id = ?`).get(id)) as Record<string, unknown>;
   return toDoc(ctx, r, new Set(), counts);
 }
 
@@ -174,9 +217,17 @@ export async function getDocumentFile(ctx: PeopleCtx, id: string): Promise<{ url
 }
 
 export async function deleteDocument(ctx: PeopleCtx, id: string): Promise<boolean> {
-  requireHr(ctx);
-  const r = (await db().prepare('SELECT employee_id, url FROM people_documents WHERE id = ? AND workspace_id = ?').get(id, ctx.ws)) as { employee_id: string | null; url: string } | undefined;
-  if (!r) return false;
+  const row = (await db().prepare(`${SELECT_DOC} WHERE d.id = ? AND d.workspace_id = ?`).get(id, ctx.ws)) as Record<string, unknown> | undefined;
+  if (!row) {
+    requireHr(ctx);
+    return false;
+  }
+  const r = { employee_id: (row.employee_id as string | null) ?? null, url: String(row.url ?? '') };
+  if (!canDeleteDocument(ctx.viewer, { employeeId: r.employee_id, byEmployee: isEmployeeUpload(row) })) {
+    // Quien no lo puede ver no se entera de que existe.
+    const visible = canSeeDocument(ctx.viewer, { employeeId: r.employee_id, visibility: row.visibility === 'employee' ? 'employee' : 'hr' });
+    throw visible ? new PeopleError('forbidden', 403) : new PeopleError('not_found', 404);
+  }
   await db().prepare('DELETE FROM people_documents WHERE id = ?').run(id);
   if (r.url) await deleteUploads([r.url]).catch((err: unknown) => console.error('[people] delete file', err instanceof Error ? err.message : 'error'));
   if (r.employee_id) await audit(ctx, 'change', 'documents', r.employee_id);

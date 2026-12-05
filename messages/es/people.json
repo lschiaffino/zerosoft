@@ -248,7 +248,12 @@
     "empty": "Todavía no hay documentos.",
     "delete": "Borrar {title}",
     "signNote": "Los archivos son privados: solo los abren HR y la persona con quien se comparten. La firma electrónica todavía no está; para las políticas, usá la confirmación de lectura.",
-    "sendForSignature": "Enviar a firmar"
+    "sendForSignature": "Enviar a firmar",
+    "byEmployee": "Lo subió la persona",
+    "selfHint": "Sumá un documento a tu ficha, como tu documento de identidad o un certificado. Solo vos y HR lo pueden abrir.",
+    "deleteTitle": "¿Borrar {title}?",
+    "deleteBody": "El archivo se borra para todos los que lo podían abrir. No se puede deshacer.",
+    "privateNote": "Los archivos son privados: solo los abren HR y la persona con quien se comparten."
   },
   "goals": {
     "title": "Objetivos",
@@ -628,7 +633,8 @@
     "work_email_locked": "Solo el owner o un HR admin marcado pueden cambiar este email de trabajo.",
     "not_leaving": "Esta persona no está saliendo.",
     "note_required": "Escribí la nota primero.",
-    "note_too_long": "Una nota puede tener hasta 5.000 caracteres."
+    "note_too_long": "Una nota puede tener hasta 5.000 caracteres.",
+    "upload_limit": "Subiste muchos documentos hoy. Probá de nuevo mañana."
   },
   "home": {
     "inbox": "Te esperan",

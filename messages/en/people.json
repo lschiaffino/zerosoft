@@ -248,7 +248,12 @@
     "empty": "No documents yet.",
     "delete": "Delete {title}",
     "signNote": "Files are private: only HR and the person they are shared with can open them. E-signature is not available yet; use the read confirmation for policies.",
-    "sendForSignature": "Send for signature"
+    "sendForSignature": "Send for signature",
+    "byEmployee": "Uploaded by the person",
+    "selfHint": "Add a document to your profile, like your ID or a certificate. Only you and HR can open it.",
+    "deleteTitle": "Delete {title}?",
+    "deleteBody": "The file is deleted for everyone who could open it. This cannot be undone.",
+    "privateNote": "Files are private: only HR and the person they are shared with can open them."
   },
   "goals": {
     "title": "Goals",
@@ -628,7 +633,8 @@
     "work_email_locked": "Only the owner or a named HR admin can change this work email.",
     "not_leaving": "This person is not leaving.",
     "note_required": "Write the note first.",
-    "note_too_long": "Notes can be up to 5,000 characters."
+    "note_too_long": "Notes can be up to 5,000 characters.",
+    "upload_limit": "You uploaded many documents today. Try again tomorrow."
   },
   "home": {
     "inbox": "Waiting for you",
