@@ -87,17 +87,20 @@ export function directMode(): DirectMode {
   return b === 'private' ? 'private' : b === 'sealed-blob' ? 'sealed-blob' : 'server';
 }
 
-/** Carpeta de subidas en curso de una persona: no se puede adivinar de afuera. */
-export function incomingPrefix(personId: string): string {
+/**
+ * Carpeta de subidas en curso de una persona para un propósito: no se puede adivinar de afuera, y ata la subida al
+ * propósito con el que se firmó (finalize la registra solo con ese mismo propósito).
+ */
+export function incomingPrefix(personId: string, purpose: DirectPurpose): string {
   const base = process.env.FILES_KEY?.trim() || process.env.ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET || 'zerosoft-dev-encryption-key';
-  const h = createHmac('sha256', base).update(`incoming:${personId}`).digest('base64url').slice(0, 22).replace(/[^A-Za-z0-9]/g, 'x');
+  const h = createHmac('sha256', base).update(`incoming:${personId}:${purpose}`).digest('base64url').slice(0, 22).replace(/[^A-Za-z0-9]/g, 'x');
   return `incoming/${h}/`;
 }
 
-/** incoming/<persona>/<uuid>-<nombre seguro> (Blob puede agregar un sufijo antes de la extensión). */
-export function isIncomingPathname(pathname: unknown, personId: string): pathname is string {
+/** incoming/<persona y propósito>/<uuid>-<nombre seguro> (Blob puede agregar un sufijo antes de la extensión). */
+export function isIncomingPathname(pathname: unknown, personId: string, purpose: DirectPurpose): pathname is string {
   if (typeof pathname !== 'string' || pathname.length > 400) return false;
-  const prefix = incomingPrefix(personId);
+  const prefix = incomingPrefix(personId, purpose);
   if (!pathname.startsWith(prefix)) return false;
   const rest = pathname.slice(prefix.length);
   return /^[0-9a-f-]{36}-[A-Za-z0-9._-]{1,180}$/.test(rest) && !rest.includes('..');
@@ -142,7 +145,8 @@ export async function finalizeDirectUpload(input: {
   const rule = PURPOSES[input.purpose];
   const mode = directMode();
   if (mode === 'server') throw new DirectUploadError('storage_unavailable', 503);
-  if (!isIncomingPathname(input.pathname, input.personId)) throw new DirectUploadError('forbidden', 403);
+  // La ruta lleva el propósito con el que se firmó la subida: con otro no se registra (otro tope, otros tipos, otra app).
+  if (!isIncomingPathname(input.pathname, input.personId, input.purpose)) throw new DirectUploadError('forbidden', 403);
   const { head, del, get } = await import('@vercel/blob');
   const token = mode === 'private' ? privateFilesToken()! : undefined;
   const meta = await head(input.pathname, token ? { token } : undefined).catch(() => null);

@@ -32,12 +32,17 @@ interface Config {
   prefix: string;
 }
 
-let config: Promise<Config> | null = null;
+// Una por propósito: la carpeta de la subida va atada al propósito con el que se firma (lib/files/direct-upload.ts).
+const configs = new Map<DirectPurpose, Promise<Config>>();
 
-function uploadConfig(): Promise<Config> {
-  config ??= fetch('/api/files/upload', { cache: 'no-store' })
-    .then(async (r) => (r.ok ? ((await r.json()) as Config) : { mode: 'server' as const, access: 'public' as const, prefix: '' }))
-    .catch(() => ({ mode: 'server' as const, access: 'public' as const, prefix: '' }));
+function uploadConfig(purpose: DirectPurpose): Promise<Config> {
+  let config = configs.get(purpose);
+  if (!config) {
+    config = fetch(`/api/files/upload?purpose=${encodeURIComponent(purpose)}`, { cache: 'no-store' })
+      .then(async (r) => (r.ok ? ((await r.json()) as Config) : { mode: 'server' as const, access: 'public' as const, prefix: '' }))
+      .catch(() => ({ mode: 'server' as const, access: 'public' as const, prefix: '' }));
+    configs.set(purpose, config);
+  }
   return config;
 }
 
@@ -56,7 +61,7 @@ export async function directUpload(
   file: Blob & { name?: string },
   opts: { purpose: DirectPurpose; name?: string; contentType?: string; onProgress?: (fraction: number) => void; abortSignal?: AbortSignal },
 ): Promise<DirectUploaded> {
-  const cfg = await uploadConfig();
+  const cfg = await uploadConfig(opts.purpose);
   if (cfg.mode === 'server' || !cfg.prefix) throw new DirectUploadUnavailable();
   const name = opts.name ?? file.name ?? 'file';
   const { upload } = await import('@vercel/blob/client');

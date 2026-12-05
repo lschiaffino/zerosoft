@@ -141,7 +141,7 @@ describe('a WhatsApp: documento con tipo genérico', () => {
 });
 
 describe('subida directa (archivos grandes)', () => {
-  const prefix = incomingPrefix('person-direct-any');
+  const prefix = incomingPrefix('person-direct-any', 'lines-media');
   const path = (name: string) => `${prefix}00000000-0000-4000-8000-000000000000-${name}`;
 
   it('los adjuntos de WhatsApp suben como .bin; Docs, Notes y CRM siguen con la lista', () => {

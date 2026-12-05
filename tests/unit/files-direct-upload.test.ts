@@ -79,15 +79,18 @@ describe('subida directa privada', () => {
   });
 
   it('solo acepta la carpeta de subidas en curso de esa persona', () => {
-    const prefix = du.incomingPrefix(PERSON);
-    expect(du.isIncomingPathname(`${prefix}${crypto.randomUUID()}-foto.jpg`, PERSON)).toBe(true);
-    expect(du.isIncomingPathname(`${du.incomingPrefix('otra')}${crypto.randomUUID()}-foto.jpg`, PERSON)).toBe(false);
-    expect(du.isIncomingPathname(`chat/${crypto.randomUUID()}-foto.jpg`, PERSON)).toBe(false);
-    expect(du.isIncomingPathname(`${prefix}../x`, PERSON)).toBe(false);
+    const prefix = du.incomingPrefix(PERSON, 'docs');
+    expect(du.isIncomingPathname(`${prefix}${crypto.randomUUID()}-foto.jpg`, PERSON, 'docs')).toBe(true);
+    expect(du.isIncomingPathname(`${du.incomingPrefix('otra', 'docs')}${crypto.randomUUID()}-foto.jpg`, PERSON, 'docs')).toBe(false);
+    expect(du.isIncomingPathname(`chat/${crypto.randomUUID()}-foto.jpg`, PERSON, 'docs')).toBe(false);
+    expect(du.isIncomingPathname(`${prefix}../x`, PERSON, 'docs')).toBe(false);
+    // La carpeta es también del propósito: la de otro propósito no vale.
+    expect(du.incomingPrefix(PERSON, 'import-zip')).not.toBe(prefix);
+    expect(du.isIncomingPathname(`${du.incomingPrefix(PERSON, 'import-zip')}${crypto.randomUUID()}-foto.jpg`, PERSON, 'docs')).toBe(false);
   });
 
   it('sin store privado: cifra, registra y borra el original en claro', async () => {
-    const pathname = `${du.incomingPrefix(PERSON)}${crypto.randomUUID()}-video.mp4`;
+    const pathname = `${du.incomingPrefix(PERSON, 'lines-media')}${crypto.randomUUID()}-video.mp4`;
     const data = Buffer.from('video-secreto'.repeat(10_000));
     blob.objects.set(pathname, { data, contentType: 'video/mp4' });
     const res = await finalizeRoute.POST(new Request('http://localhost/api/files/upload/finalize', { method: 'POST', body: JSON.stringify({ pathname, purpose: 'lines-media', name: 'video.mp4' }) }));
@@ -107,7 +110,7 @@ describe('subida directa privada', () => {
 
   it('con store privado: se mueve a files/ sin cifrar ni pasar por la función', async () => {
     process.env.FILES_BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_priv_x';
-    const pathname = `${du.incomingPrefix(PERSON)}${crypto.randomUUID()}-plan.pdf`;
+    const pathname = `${du.incomingPrefix(PERSON, 'docs')}${crypto.randomUUID()}-plan.pdf`;
     blob.objects.set(pathname, { data: Buffer.from('%PDF'), contentType: 'application/pdf' });
     const row = await du.finalizeDirectUpload({ pathname, purpose: 'docs', name: 'plan.pdf', workspaceId: WS, personId: PERSON });
     expect(row.ref).toMatch(/^fsp:files\/docs\//);
@@ -118,14 +121,14 @@ describe('subida directa privada', () => {
   });
 
   it('rechaza la carpeta de otra persona, lo que pasa el tope y tipos ejecutables', async () => {
-    const other = `${du.incomingPrefix('otra')}${crypto.randomUUID()}-x.pdf`;
+    const other = `${du.incomingPrefix('otra', 'docs')}${crypto.randomUUID()}-x.pdf`;
     blob.objects.set(other, { data: Buffer.from('x'), contentType: 'application/pdf' });
     await expect(du.finalizeDirectUpload({ pathname: other, purpose: 'docs', name: 'x.pdf', workspaceId: WS, personId: PERSON })).rejects.toMatchObject({ code: 'forbidden' });
-    const html = `${du.incomingPrefix(PERSON)}${crypto.randomUUID()}-x.png`;
+    const html = `${du.incomingPrefix(PERSON, 'docs')}${crypto.randomUUID()}-x.png`;
     blob.objects.set(html, { data: Buffer.from('<script>'), contentType: 'text/html' });
     await expect(du.finalizeDirectUpload({ pathname: html, purpose: 'docs', name: 'x.png', workspaceId: WS, personId: PERSON })).rejects.toMatchObject({ code: 'file_type_not_allowed' });
     expect(blob.objects.has(html)).toBe(false);
-    const big = `${du.incomingPrefix(PERSON)}${crypto.randomUUID()}-x.mp4`;
+    const big = `${du.incomingPrefix(PERSON, 'inbox-schedule')}${crypto.randomUUID()}-x.mp4`;
     blob.objects.set(big, { data: Buffer.alloc(16 * 1024 * 1024 + 1), contentType: 'video/mp4' });
     await expect(du.finalizeDirectUpload({ pathname: big, purpose: 'inbox-schedule', name: 'x.mp4', workspaceId: WS, personId: PERSON })).rejects.toMatchObject({ code: 'file_too_large' });
   });
@@ -136,7 +139,25 @@ describe('subida directa privada', () => {
     expect((await finalizeRoute.POST(new Request('http://localhost/x', { method: 'POST', body: '{}' }))).status).toBe(401);
     session.user = { id: WS, actingUser: { id: PERSON }, role: 'member' };
     const cfg = (await (await uploadRoute.GET(new Request('http://localhost/api/files/upload?purpose=docs'))).json()) as { mode: string; access: string; prefix: string; max: number };
-    expect(cfg).toMatchObject({ mode: 'sealed-blob', access: 'public', prefix: du.incomingPrefix(PERSON), max: 100 * 1024 * 1024 });
+    expect(cfg).toMatchObject({ mode: 'sealed-blob', access: 'public', prefix: du.incomingPrefix(PERSON, 'docs'), max: 100 * 1024 * 1024 });
+    // Sin un propósito válido no hay carpeta (el navegador sube por la ruta de la app).
+    for (const q of ['', '?purpose=otro']) {
+      const none = (await (await uploadRoute.GET(new Request(`http://localhost/api/files/upload${q}`))).json()) as { prefix: string };
+      expect(none.prefix).toBe('');
+    }
+  });
+
+  it('una subida se registra solo con el propósito con el que se firmó', async () => {
+    // Subida firmada para la importación (tope y tipos amplios) que se intenta registrar como otra cosa.
+    const signedFor = `${du.incomingPrefix(PERSON, 'import-zip')}${crypto.randomUUID()}-x.png`;
+    blob.objects.set(signedFor, { data: Buffer.from('x'), contentType: 'image/png' });
+    for (const purpose of ['docs', 'lines-media', 'crm-media'] as const) {
+      await expect(du.finalizeDirectUpload({ pathname: signedFor, purpose, name: 'x.png', workspaceId: WS, personId: PERSON })).rejects.toMatchObject({ code: 'forbidden', status: 403 });
+    }
+    // Nada quedó registrado y el archivo sigue esperando su propio final (o el barrido).
+    expect(blob.objects.has(signedFor)).toBe(true);
+    const res = await finalizeRoute.POST(new Request('http://localhost/api/files/upload/finalize', { method: 'POST', body: JSON.stringify({ pathname: signedFor, purpose: 'docs', name: 'x.png' }) }));
+    expect(res.status).toBe(403);
   });
 });
 
