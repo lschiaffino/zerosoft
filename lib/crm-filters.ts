@@ -15,6 +15,7 @@
  */
 import { visibleScoreSql, type VisibleScoreRules } from './crm-field-perms';
 import { tagCondition, type TagEntity } from './crm-tags';
+import { followingSql } from './crm-follows-shared';
 import { tzOffsetMinutes } from './user-tz';
 import {
   DATE_PERIOD_OPS,
@@ -321,6 +322,13 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const one = tagCondition(alias, entity);
     const any = values.length === 1 ? one : `(${values.map(() => one).join(' OR ')})`;
     return { sql: op === 'is' ? any : `NOT ${any}`, args: values };
+  }
+  // "Registros que sigo" (lib/crm-follows.ts): de quien mira, así que sin viewerId no se aplica.
+  if (rule.f === 'following') {
+    const entity = ALIAS_ENTITY[alias];
+    if (!entity || !ctx.viewerId || (op !== 'true' && op !== 'false')) return null;
+    const f = followingSql(alias, entity, ctx.viewerId);
+    return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
   // Miembro de una lista estática (solo contactos).
   if (rule.f === 'list') {

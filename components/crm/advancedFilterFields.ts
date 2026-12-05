@@ -53,6 +53,11 @@ function activityFields(t: T): AdvFilterField[] {
   ];
 }
 
+/** "Registros que sigo" (lib/crm-follows.ts): sí o no, para quien mira. */
+function followingField(t: T, group: string): AdvFilterField {
+  return { key: 'following', label: t('follow.filterField'), type: 'boolean', group, ops: ['true', 'false'] };
+}
+
 function tagField(t: T, tags: AdvFilterOption[], group: string): AdvFilterField[] {
   return tags.length ? [{ key: 'tag', label: t('filters.field.tag'), type: 'select', group, options: tags }] : [];
 }
@@ -98,6 +103,7 @@ export function contactFilterFields(
     { key: 'lifecycle', label: t('contacts.form.lifecycle'), type: 'select', group, options: opts.lifecycles },
     { key: 'leadStatus', label: t('contacts.form.leadStatus'), type: 'select', group, options: opts.leadStatuses },
     { key: 'owner', label: t('contacts.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    followingField(t, group),
     { key: 'source', label: t('contacts.form.source'), type: 'select', group, options: opts.sources },
     { key: 'website', label: t('contacts.form.website'), type: 'text', group },
     { key: 'city', label: t('contacts.form.city'), type: 'text', group },
@@ -141,6 +147,7 @@ export function companyFilterFields(
     { key: 'industry', label: t('companies.form.industry'), type: 'select', group, options: opts.industries },
     { key: 'lifecycle', label: t('companies.form.lifecycle'), type: 'select', group, options: opts.lifecycles },
     { key: 'owner', label: t('companies.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    followingField(t, group),
     { key: 'phone', label: t('companies.form.phone'), type: 'text', group },
     { key: 'website', label: t('companies.form.website'), type: 'text', group },
     { key: 'city', label: t('companies.form.city'), type: 'text', group },
@@ -183,6 +190,7 @@ export function dealFilterFields(
       ops: ['is', 'isnot'],
     },
     { key: 'owner', label: t('deals.form.owner'), type: 'select', group, options: ownerOptions(t, opts.owners) },
+    followingField(t, group),
     { key: 'closeDate', label: t('deals.form.closeDate'), type: 'date', group },
     { key: 'priority', label: t('deals.form.priority'), type: 'select', group, options: opts.priorities },
     { key: 'source', label: t('deals.form.source'), type: 'select', group, options: opts.sources },

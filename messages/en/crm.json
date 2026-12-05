@@ -5779,5 +5779,17 @@
       "meeting": "Meeting",
       "whatsapp": "WhatsApp"
     }
+  },
+  "follow": {
+    "follow": "Follow",
+    "following": "Following",
+    "followHint": "Get notified when someone adds a note, logs a call, email or meeting, creates a task, comments or changes the stage of this record.",
+    "followingHint": "You get notified about activity on this record. Click to stop following.",
+    "filterField": "Records I follow",
+    "bulk": "Follow",
+    "bulkFollow": "Follow",
+    "bulkUnfollow": "Unfollow",
+    "followed": "{count, plural, one {Following # record.} other {Following # records.}}",
+    "unfollowed": "{count, plural, one {Stopped following # record.} other {Stopped following # records.}}"
   }
 }

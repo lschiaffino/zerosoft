@@ -11,6 +11,8 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { fieldAccessFor, guardRecordCustomWrite, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 
 import { listMembers } from '@/lib/teams';
+import { notifyFollowers } from '@/lib/crm-follows';
+import { requestLocale } from '@/lib/request-locale';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -132,6 +134,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
       );
     }
     return result.reason === 'not_found' ? notFound() : crmError(400, 'invalid_stage');
+  }
+  // Quienes siguen el deal: aviso del cambio de etapa (no a quien lo movió).
+  if (detail.deal.stage_id !== stageId) {
+    await notifyFollowers({
+      workspaceId: user.id,
+      actor: user.actingUser ?? user,
+      event: { kind: 'stage', record: { entity: 'deal', id: params.id }, stageName: stage.name },
+      locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')),
+    }).catch(() => null);
   }
   return NextResponse.json(redactRow(result.deal, hiddenFields));
 }

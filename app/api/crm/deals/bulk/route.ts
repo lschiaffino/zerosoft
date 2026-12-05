@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { z } from 'zod';
-import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { setFollow, visibleFollowIds } from '@/lib/crm-follows';
+import { sessionScope } from '@/lib/crm-visibility';
 import { bulkDeleteDeals } from '@/lib/crm';
 import { crmError, forbidden, unauthorized } from '@/lib/crm-http';
 import { bulkSetProperty } from '@/lib/crm-bulk';
@@ -14,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const bulkSchema = z.object({
-  action: z.enum(['set_property', 'delete', 'create_tasks', 'count']),
+  action: z.enum(['set_property', 'delete', 'create_tasks', 'count', 'follow', 'unfollow']),
   /** Los elegidos en la página, o `matching`: todos los que coinciden con el listado (el server lo vuelve a evaluar). */
   ...bulkTargetFields,
   ...bulkTaskFields,
@@ -39,6 +41,11 @@ export async function POST(req: NextRequest) {
   const { ids } = target;
   // "Seleccionar todos los que coinciden": cuántos son, para confirmar antes de actuar.
   if (action === 'count') return NextResponse.json({ count: ids.length, total: target.total ?? ids.length });
+  // Seguir o dejar de seguir (para los avisos de cada registro): solo los del workspace que la persona ve.
+  if (action === 'follow' || action === 'unfollow') {
+    const own = await visibleFollowIds(user.id, 'deal', ids, await sessionScope(user));
+    return NextResponse.json({ count: await setFollow(user.id, realUserId(user), 'deal', own, action === 'follow') });
+  }
   if (action === 'create_tasks') {
     if (!parsed.data.task) return crmError(400, 'invalid_input');
     if (ids.length > BULK_TASKS_CAP) return crmError(400, 'too_many_tasks');
