@@ -98,7 +98,7 @@ import {
 // ---------- Constantes ----------
 
 import { assertOptionValues, defaultOptionValue, listOptionSets } from './crm-property-options';
-import { CONTACT_EXTRA_COL_OF, cleanTimeZone } from './crm-contact-props';
+import { CONTACT_EXTRA_COL_OF, cleanTimeZone, contactPropOrders, type ContactPropSort } from './crm-contact-props';
 
 import {
   ACTIVITY_TYPES,
@@ -445,7 +445,7 @@ export interface ContactFilter {
    * usan el total que esa persona ve, no el guardado.
    */
   scoreRules?: VisibleScoreRules;
-  sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | 'email' | 'email_desc' | 'score' | 'score_asc' | ActivityDateSort | ExtraSort;
+  sort?: 'newest' | 'oldest' | 'name' | 'name_desc' | 'email' | 'email_desc' | 'score' | 'score_asc' | ActivityDateSort | ContactPropSort | ExtraSort;
   page?: number;
   pageSize?: number;
 }
@@ -647,6 +647,8 @@ const CONTACT_ORDER: Record<Exclude<NonNullable<ContactFilter['sort']>, ExtraSor
   score: 'c.score DESC, c.created_at DESC, c.id',
   score_asc: 'c.score ASC, c.created_at DESC, c.id',
   ...activityDateOrders('c'),
+  // Celular, dirección, provincia, código postal, zona horaria y LinkedIn (columnas de la tabla).
+  ...contactPropOrders('c'),
 };
 
 /** ORDER BY del listado de contactos: el score, el que ve quien pide (ContactFilter.scoreRules). */
