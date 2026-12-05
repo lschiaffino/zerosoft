@@ -35,7 +35,8 @@ export async function POST(req: Request) {
     const config = body.config && typeof body.config === 'object' ? (body.config as Record<string, unknown>) : {};
     const own = s.isAdmin ? {} : { ownerId: s.me, visibility: 'restricted' as const };
     const number = await createNumber(s.ws, s.me, { name: str(body.name, 80), provider: str(body.provider, 20) ?? '', config, ...own });
-    return NextResponse.json({ ...number, canManage: true }, { status: 201 });
+    // Una línea nueva es de quien la agrega: control completo.
+    return NextResponse.json({ ...number, canManage: true, fullControl: true }, { status: 201 });
   } catch (err) {
     return handleGroupsError(err);
   }

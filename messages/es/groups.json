@@ -704,6 +704,9 @@
     }
   },
   "numbers": {
+    "rename": "Cambiar nombre",
+    "renameTitle": "Cambiar el nombre de la línea",
+    "ownerOnlyControls": "Conectar, compartir y borrar esta línea lo hace su dueño o un admin del workspace.",
     "colLine": "Línea",
     "colStatus": "Estado",
     "colLastMessage": "Último mensaje",

@@ -181,4 +181,33 @@ describe('líneas con lines.admin', () => {
     expect((await number.DELETE(req(`${G}/numbers/${open}`, 'DELETE'), params({ id: open }))).status).toBe(403);
     expect((await linesAdminLog(c.team.id)).map((a) => a.after.what)).toEqual(expect.arrayContaining(['number.update', 'number.sync']));
   });
+
+  it('la pantalla sabe qué mostrar: fullControl igual a lo que el servidor deja, para cada quien', async () => {
+    const c = await cast();
+    await actAs(c.owner, c.owner);
+    const open = String((await create(`Abierta ${Math.random()}`)).body.id);
+    await getDb().prepare("UPDATE groups_numbers SET visibility = 'all' WHERE id = ?").run(open);
+    const flags = async (id: string) => {
+      const { numbers: list } = (await (await numbers.GET(req(`${G}/numbers`, 'GET'))).json()) as { numbers: Array<{ id: string; canManage?: boolean; fullControl?: boolean }> };
+      const one = (await (await number.GET(req(`${G}/numbers/${id}`, 'GET'), params({ id }))).json()) as { canManage?: boolean; fullControl?: boolean };
+      const row = list.find((n) => n.id === id);
+      expect(row?.fullControl, 'lista y ficha dicen lo mismo').toBe(one.fullControl);
+      return { canManage: row?.canManage, fullControl: row?.fullControl };
+    };
+    // El owner del workspace: todo.
+    expect(await flags(open)).toEqual({ canManage: true, fullControl: true });
+    // Una member sin permisos: ni administrar.
+    await actAs(c.owner, c.max);
+    expect(await flags(open)).toEqual({ canManage: false, fullControl: false });
+    // La admin de Lines: administra la ajena sin control completo; la suya, con todo (también lo que devuelve crearla).
+    await actAs(c.owner, c.lea);
+    expect(await flags(open)).toEqual({ canManage: true, fullControl: false });
+    const mine = await create('De Lea');
+    expect(mine.body).toMatchObject({ canManage: true, fullControl: true });
+    expect(await flags(String(mine.body.id))).toEqual({ canManage: true, fullControl: true });
+    // Cambiarle el nombre a la ajena devuelve la línea igual de limitada (la pantalla no muestra de más después).
+    const renamed = await number.PATCH(req(`${G}/numbers/${open}`, 'PATCH', { name: 'Norte' }), params({ id: open }));
+    expect(renamed.status).toBe(200);
+    expect(((await renamed.json()) as { fullControl?: boolean }).fullControl).toBe(false);
+  });
 });

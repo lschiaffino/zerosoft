@@ -61,7 +61,10 @@ export function fullNumberControl(m: NumberManager, row: { owner_id?: string | n
   return m.canAdd && Boolean(row.owner_id) && row.owner_id === m.me;
 }
 
-/** La lista con `canManage` por línea, para la pantalla. */
-export function withManage<T extends { ownerId: string | null }>(m: NumberManager, list: T[]): Array<T & { canManage: boolean }> {
-  return list.map((n) => ({ ...n, canManage: canManageNumber(m, n) }));
+/** La lista con `canManage` y `fullControl` por línea, para la pantalla (que muestra solo lo que el servidor deja). */
+export function withManage<T extends { ownerId: string | null }>(m: NumberManager, list: T[]): Array<T & { canManage: boolean; fullControl: boolean }> {
+  return list.map((n) => {
+    const canManage = canManageNumber(m, n);
+    return { ...n, canManage, fullControl: canManage && fullNumberControl(m, { owner_id: n.ownerId }) };
+  });
 }

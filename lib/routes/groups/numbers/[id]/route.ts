@@ -18,8 +18,9 @@ export async function GET(req: Request, ctx: Ctx) {
   const row = await getNumberRow(s.ws, id);
   if (!row || !(await canSeeNumber(await sessionViewer(s), id))) return groupsError(404, 'not_found');
   const manage = canManageNumber(s.manager, row);
+  const full = manage && fullNumberControl(s.manager, row);
   // El webhook lleva el secreto de la línea: solo con control completo (no un admin de Lines en una ajena).
-  return NextResponse.json({ ...toNumberDto(row), canManage: manage, webhookUrl: fullNumberControl(s.manager, row) ? webhookUrlFor(row, new URL(req.url).origin) : null });
+  return NextResponse.json({ ...toNumberDto(row), canManage: manage, fullControl: full, webhookUrl: full ? webhookUrlFor(row, new URL(req.url).origin) : null });
 }
 
 /**
@@ -64,9 +65,13 @@ export async function PATCH(req: Request, ctx: Ctx) {
         ...('teamIds' in body ? { teamIds: strArr(body.teamIds, 100) } : {}),
       });
       const after = (await listNumbers(s.ws, await sessionViewer(s))).find((n) => n.id === id);
-      return NextResponse.json(after ? { ...after, canManage: canManageNumber(s.manager, after) } : res);
+      if (after) {
+        const manage = canManageNumber(s.manager, after);
+        return NextResponse.json({ ...after, canManage: manage, fullControl: manage && fullNumberControl(s.manager, { owner_id: after.ownerId }) });
+      }
+      return NextResponse.json(res);
     }
-    return NextResponse.json({ ...res, canManage: true });
+    return NextResponse.json({ ...res, canManage: true, fullControl: fullNumberControl(s.manager, row) });
   } catch (err) {
     return handleGroupsError(err);
   }
