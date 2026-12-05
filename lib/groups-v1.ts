@@ -27,6 +27,8 @@ const MESSAGES: Record<string, string> = {
   groups_unsupported: 'This number cannot manage groups (Meta Cloud API). Use a WAHA or Evolution number.',
   polls_unsupported: 'Polls need a WAHA or Evolution number; the Meta Cloud API has no polls.',
   invalid_name: 'Invalid name.',
+  group_left: 'This number already left the group: its name and description cannot be changed.',
+  not_group_admin: 'Only group admins can change this, and this number is not an admin of the group.',
   invalid_assignee: 'The assignee is not part of the workspace.',
   empty_message: 'The message is empty.',
   no_recipients: 'No valid recipients.',
