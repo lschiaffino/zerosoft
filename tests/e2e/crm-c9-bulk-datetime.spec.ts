@@ -59,6 +59,10 @@ test('CRM C9: fecha y hora en la edición en masa, y la barra en los cinco aspec
   const ids: string[] = [];
   for (const name of ['One', 'Two']) ids.push((await ok<{ id: string }>(setup.request.post('/api/crm/contacts', { data: { firstName: `${name} ${tag}` } }))).id);
 
+  // Las rutas que usa la prueba ya compiladas (en `next dev` la primera llamada tarda): la masiva responde 400 a un cuerpo vacío.
+  expect((await setup.request.post('/api/crm/contacts/bulk', { data: {} })).status()).toBe(400);
+  await ok(setup.request.get(`/api/crm/contacts/${ids[0]}`));
+
   // A 1280: 09:30 en Nueva York se guarda como 14:30 UTC en los dos.
   const page = await setup.newPage();
   const input = await openBulkEdit(page, tag, false);
@@ -66,7 +70,7 @@ test('CRM C9: fecha y hora en la edición en masa, y la barra en los cinco aspec
   await page.locator('.bk-form').getByRole('button', { name: 'Apply' }).click();
   for (const id of ids) {
     await expect
-      .poll(async () => (JSON.parse(((await (await setup.request.get(`/api/crm/contacts/${id}`)).json()) as { contact: { custom: string } }).contact.custom) as { kickoff_at?: string }).kickoff_at)
+      .poll(async () => (JSON.parse(((await (await setup.request.get(`/api/crm/contacts/${id}`)).json()) as { contact: { custom: string } }).contact.custom) as { kickoff_at?: string }).kickoff_at, { timeout: 60_000 })
       .toBe('2026-12-01T14:30:00.000Z');
   }
   // Fecha sin la hora: el campo queda a medio escribir y "Aplicar" avisa en vez de borrar el valor en los dos.
