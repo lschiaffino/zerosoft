@@ -34,7 +34,9 @@ async function contextFor(browser: Browser, baseURL: string, email: string, phon
 async function openBulkEdit(page: Page, tag: string, phone: boolean) {
   await page.goto(`/en/app/crm/contacts?q=${tag}`, { waitUntil: 'networkidle' });
   if (phone) {
-    for (const row of await page.locator('tbody tr').filter({ hasText: tag }).all()) await row.locator('input.row-check').check();
+    const rows = page.locator('tbody tr').filter({ hasText: tag });
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all()) await row.locator('input.row-check').check();
   } else {
     await page.locator('thead input.row-check').check();
   }
@@ -66,6 +68,17 @@ test('CRM C9: fecha y hora en la edición en masa, y la barra en los cinco aspec
     await expect
       .poll(async () => (JSON.parse(((await (await setup.request.get(`/api/crm/contacts/${id}`)).json()) as { contact: { custom: string } }).contact.custom) as { kickoff_at?: string }).kickoff_at)
       .toBe('2026-12-01T14:30:00.000Z');
+  }
+  // Fecha sin la hora: el campo queda a medio escribir y "Aplicar" avisa en vez de borrar el valor en los dos.
+  const again = await openBulkEdit(page, tag, false);
+  await again.focus();
+  await page.keyboard.type('12022026');
+  await expect.poll(() => again.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true);
+  await page.locator('.bk-form').getByRole('button', { name: 'Apply' }).click();
+  await expect(page.locator('.bk-form [role="alert"]')).toBeVisible();
+  for (const id of ids) {
+    const custom = ((await (await setup.request.get(`/api/crm/contacts/${id}`)).json()) as { contact: { custom: string } }).contact.custom;
+    expect((JSON.parse(custom) as { kickoff_at?: string }).kickoff_at).toBe('2026-12-01T14:30:00.000Z');
   }
   await setup.close();
 
