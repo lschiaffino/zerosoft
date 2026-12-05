@@ -151,6 +151,7 @@
   "lib/routes/docs/pages/[id]/files/blob/route.ts": "retired client upload: always 501, no data",
   "lib/routes/hiring/public/[handle]/feed/route.ts": "public page by design",
   "lib/routes/hiring/public/[handle]/sitemap/route.ts": "public page by design",
+  "lib/routes/inbox/o/[file]/route.ts": "email read receipt pixel: unguessable token, always the same 1x1 GIF, no data",
   "lib/routes/notes/[id]/files/blob/route.ts": "retired client upload: always 501, no data",
   "lib/routes/rec/v/[share]/comments/[cid]/route.ts": "share link: unguessable token",
   "lib/routes/rec/v/[share]/comments/route.ts": "share link: unguessable token",

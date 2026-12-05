@@ -506,7 +506,12 @@ async function sendGmail(
   const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
   // Formato liviano (negrita, cursiva, links, listas) y la firma de la cuenta (lib/inbox/email-format.ts).
   const { emailParts } = await import('./email-format');
-  const parts = emailParts(input.text, account.signature ?? '');
+  // Confirmación de lectura (lib/inbox/read-receipts.ts): con la opción de la cuenta prendida, el correo sale siempre
+  // con HTML y lleva el pixel al final. El token se guarda cuando el correo ya salió.
+  const receipts = account.email_receipts === 1 ? await import('./read-receipts') : null;
+  const openToken = receipts ? receipts.newOpenToken() : '';
+  const parts = emailParts(input.text, account.signature ?? '', !!receipts);
+  if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
   const mime = buildMime({
     from: account.address,
     to: input.to,
@@ -536,6 +541,10 @@ async function sendGmail(
   const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  if (receipts && parts.html) {
+    const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
+    if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);
+  }
   // Ya salió: la copia subida no se guarda (el archivo queda en Gmail).
   if (input.uploads?.length) {
     const { deleteOwnedUploads } = await import('../uploads');

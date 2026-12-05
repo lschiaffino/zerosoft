@@ -390,6 +390,7 @@ function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDt
                 </button>
               </span>
               <SignatureField account={a} onSaved={onChange} />
+              <ReadReceiptsField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -698,6 +699,49 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           <Link href="/app/voice/settings">{th('dictation')}</Link>
         </p>
       </section>
+    </div>
+  );
+}
+
+/**
+ * Confirmación de lectura de una cuenta de Gmail (lib/inbox/read-receipts.ts): apagada por defecto. Prendida, lo que
+ * se manda desde Inbox lleva un pixel y el hilo muestra si se abrió.
+ */
+function ReadReceiptsField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const [on, setOn] = useState(!!account.readReceipts);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setOn(!!account.readReceipts), [account.readReceipts]);
+  const toggle = async (next: boolean) => {
+    setOn(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, readReceipts: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setOn(!next);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-rr-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="ib-row" htmlFor={id}>
+        <span className="ui-switch">
+          <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => void toggle(e.target.checked)} data-testid="gmail-read-receipts" />
+        </span>
+        <span>{t('readReceipts')}</span>
+      </label>
+      <p className="ib-help">{t('readReceiptsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
     </div>
   );
 }

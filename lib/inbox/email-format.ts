@@ -123,9 +123,12 @@ export function withSignature(text: string, signature: string): string {
   return sig ? `${text.trimEnd()}\n\n-- \n${sig}` : text;
 }
 
-/** Las dos partes del correo: texto plano y, si hace falta, HTML. */
-export function emailParts(text: string, signature = ''): { text: string; html?: string } {
+/**
+ * Las dos partes del correo: texto plano y, si hace falta, HTML. `html`: con HTML aunque no tenga formato (la
+ * confirmación de lectura necesita la parte HTML para el pixel).
+ */
+export function emailParts(text: string, signature = '', html = false): { text: string; html?: string } {
   const full = withSignature(text, signature);
-  if (!hasFormatting(full) && !cleanSignature(signature)) return { text: full };
+  if (!html && !hasFormatting(full) && !cleanSignature(signature)) return { text: full };
   return { text: emailPlain(full), html: emailHtml(full) };
 }

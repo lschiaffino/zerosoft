@@ -7,6 +7,7 @@
  */
 import sanitizeHtml from 'sanitize-html';
 import { getDb } from '../db';
+import { OWN_PIXEL_RE } from './read-receipts';
 
 /** Más que esto no se guarda (un boletín enorme se ve en texto). */
 export const EMAIL_HTML_MAX = 500_000;
@@ -149,6 +150,13 @@ export function emailHtmlDocument(html: string, inline: Map<string, string> = ne
   let budget = INLINE_DOCUMENT_CHARS;
   const img = (tagName: string, attribs: Record<string, string>) => {
     const src = attribs.src ?? '';
+    // Nuestro pixel de confirmación de lectura (un correo mío citado en una respuesta): sin src, así verlo acá no cuenta
+    // como que lo abrió quien lo recibió (lib/inbox/read-receipts.ts).
+    if (OWN_PIXEL_RE.test(src)) {
+      const { src: _own, ...rest } = attribs;
+      void _own;
+      return { tagName, attribs: rest };
+    }
     if (!/^\s*cid:/i.test(src)) return { tagName, attribs };
     const data = inline.get(cidKey(src.replace(/^\s*cid:/i, '')));
     const { src: _drop, ...rest } = attribs;

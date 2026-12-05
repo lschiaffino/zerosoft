@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-04',
+  lastReviewed: '2026-12-05',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -166,7 +166,13 @@ const parity: ProductParity = {
         'Desligado por padrão; escolha 5, 10, 20 ou 30 segundos em Configurações › Exibição (por pessoa, o mesmo no Lines). Um texto de WhatsApp aparece na conversa na hora e espera; uma resposta ou um e-mail esperam com o texto no campo. Uma barra acima do campo conta os segundos com Desfazer (o texto volta para o campo e nada é enviado), Enviar agora, e Ctrl ou ⌘+Z com o campo vazio. Arquivos, notas de voz e figurinhas saem na hora. Esc na barra envia na hora. Fechar a aba com algo esperando pede confirmação; se você sair mesmo assim, um e-mail não sai e o texto fica como rascunho da conversa',
       ],
     }),
-    row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'missing'),
+    row('read-receipts', 'writing', ['Email read receipts', 'Confirmación de lectura en correos', 'Confirmação de leitura em e-mails'], 'partial', {
+      detail: [
+        'Off by default; turn it on per Gmail account in Settings › Accounts, next to the signature. Replies, new emails and scheduled emails then carry a 1x1 image from zerosoft (a random token, nothing about you or your workspace in the link). The email in the thread shows Opened with the time since the first open (how many times and the last one on hover) or Not opened yet. Scanners, the first seconds after sending, a webmail image proxy right after sending, repeats within a minute and opens from the IP you sent from do not count. Known false opens: Apple Mail Privacy Protection loads images on arrival, and looking at your own Sent folder in Gmail after a few minutes counts. Blocked images never show an open. No alert when it is opened and no per-email switch yet. Tested with the fake Gmail',
+        'Apagado por defecto; se prende por cuenta de Gmail en Ajustes › Cuentas, al lado de la firma. Las respuestas, los correos nuevos y los programados llevan entonces una imagen de 1x1 de zerosoft (un token al azar, nada tuyo ni de tu workspace en el link). El correo en el hilo muestra Abierto con el tiempo desde la primera apertura (cuántas veces y la última al pasar el mouse) o Sin abrir todavía. No cuentan los scanners, los primeros segundos después de mandarlo, el proxy de imágenes de un webmail justo después de mandarlo, las repeticiones dentro de un minuto ni las aperturas desde la IP desde la que lo mandaste. Aperturas falsas conocidas: la Protección de privacidad de Apple Mail carga las imágenes al recibir el correo, y mirar tu carpeta de Enviados en Gmail pasados unos minutos cuenta. Con las imágenes bloqueadas no se ve la apertura. Todavía sin aviso cuando se abre ni interruptor por correo. Probado con el Gmail falso',
+        'Desligado por padrão; liga-se por conta do Gmail em Configurações › Contas, ao lado da assinatura. As respostas, os e-mails novos e os agendados passam a levar uma imagem de 1x1 do zerosoft (um token aleatório, nada seu nem do seu workspace no link). O e-mail na conversa mostra Aberto com o tempo desde a primeira abertura (quantas vezes e a última ao passar o mouse) ou Ainda não aberto. Não contam scanners, os primeiros segundos depois do envio, o proxy de imagens de um webmail logo depois do envio, repetições dentro de um minuto nem aberturas do IP de onde você enviou. Aberturas falsas conhecidas: a Proteção de Privacidade do Apple Mail carrega as imagens ao receber o e-mail, e olhar sua pasta de Enviados no Gmail depois de alguns minutos conta. Com as imagens bloqueadas a abertura não aparece. Ainda sem aviso quando é aberto nem chave por e-mail. Testado com o Gmail falso',
+      ],
+    }),
     row('rich-email', 'writing', ['Formatting, signatures and attachments', 'Formato, firmas y adjuntos', 'Formatação, assinaturas e anexos'], 'partial', {
       detail: [
         'Bold, italic, links and lists from buttons or ⌘B / ⌘I, sent as a formatted email with a plain-text copy. A signature per Gmail account, added at the end of replies and new emails. Attachments: see and download the ones you receive, and send files with a reply or a new email. Received emails show with their own formatting in an isolated frame (no scripts, outside images only after Load images; images that come inside the email, like a signature logo, show right away), or as text',

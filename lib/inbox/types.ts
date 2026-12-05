@@ -48,6 +48,8 @@ export interface InboxAccountDto {
   archiveSyncBroken?: boolean;
   /** Gmail: la firma que va al final de lo que se manda. */
   signature?: string;
+  /** Gmail: lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
+  readReceipts?: boolean;
 }
 
 export interface ThreadDto {
@@ -267,6 +269,8 @@ export interface MessageDto {
   hasMedia: boolean;
   /** Correo recibido con HTML: se ve en un marco aislado (/api/inbox/media/<id>?html=1). */
   hasHtml?: boolean;
+  /** Correo que mandé con confirmación de lectura: cuántas veces se abrió, la primera y la última (lib/inbox/read-receipts.ts). */
+  receipt?: { opens: number; firstOpenAt: string | null; lastOpenAt: string | null };
   status: string;
   edited: boolean;
   revoked: boolean;
