@@ -57,7 +57,8 @@ export default function InboxAgenda({ variant }: { variant: 'pane' | 'pop' }) {
           ? t('yesterday')
           : day.from.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const dateLine = day.from.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
-  const hm = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  // Hora sin cero adelante ("3:45 PM", "15:45"), como en el resto de la bandeja.
+  const hm = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
   const calHref = `/app/calendar/bookings?${new URLSearchParams({ from: day.iso, to: day.iso }).toString()}`;
   const data = load.state === 'ok' ? load.data : null;
   const noCalendar = !!data && !data.connected.google && !data.connected.outlook;
@@ -161,8 +162,14 @@ function AgendaItem({ e, now, hm, calHref }: { e: AgendaEvent; now: number; hm: 
         )}
         <span className="ib-dim ib-agenda-sub">
           {live && <span className="ib-tag ib-tag-strong">{t('now')}</span>}
-          {t(`provider.${e.provider}`)}
-          {e.guests > 0 && ` · ${t('guests', { n: e.guests })}`}
+          {/* Cada dato entero en su renglón: "1 guest" no se parte en dos. */}
+          <span className="ib-agenda-meta">{t(`provider.${e.provider}`)}</span>
+          {e.guests > 0 && (
+            <span className="ib-agenda-meta" data-testid="inbox-agenda-guests">
+              <span aria-hidden="true">· </span>
+              {t('guests', { n: e.guests })}
+            </span>
+          )}
         </span>
       </span>
       {e.meetingUrl && !past && (
