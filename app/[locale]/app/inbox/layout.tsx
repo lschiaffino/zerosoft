@@ -15,6 +15,7 @@ import '@/styles/groups-hubspot.css';
 import '@/styles/wa-newchat.css';
 import '@/styles/inbox-wa.css';
 import '@/styles/inbox-tools.css';
+import '@/styles/inbox-agenda.css';
 import '@/styles/chat-gestures.css';
 import '@/styles/fleet.css';
 import '@/styles/wa-touch.css';

@@ -334,3 +334,72 @@ export async function listGoogleEvents(userId: string, from: Date, to: Date): Pr
   }
   return out;
 }
+
+// ---------- Invitaciones recibidas por correo (Inbox) ----------
+
+export type InviteResponse = 'accepted' | 'tentative' | 'declined';
+
+export interface CalendarInvite {
+  /** Id del evento en el calendario principal. */
+  id: string;
+  /** La respuesta de la persona en su calendario (needsAction si todavía no respondió). */
+  myStatus: 'accepted' | 'tentative' | 'declined' | 'needsAction';
+  /** La persona organiza el evento: no tiene a quién responder. */
+  organizer: boolean;
+}
+
+interface GoogleInviteItem {
+  id: string;
+  status?: string;
+  organizer?: { self?: boolean };
+  attendees?: Array<{ email?: string; self?: boolean; responseStatus?: string } & Record<string, unknown>>;
+}
+
+async function googleInviteItem(token: string, iCalUID: string): Promise<GoogleInviteItem | null> {
+  const qs = new URLSearchParams({ iCalUID, maxResults: '5' });
+  const res = await gfetch(`${API}/calendars/primary/events?${qs.toString()}`, { headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as { items?: GoogleInviteItem[] } | null;
+  return data?.items?.find((e) => e.status !== 'cancelled') ?? null;
+}
+
+function myGoogleStatus(e: GoogleInviteItem): CalendarInvite['myStatus'] {
+  const s = e.attendees?.find((a) => a.self)?.responseStatus;
+  return s === 'accepted' || s === 'tentative' || s === 'declined' ? s : 'needsAction';
+}
+
+/**
+ * La invitación (por su UID del .ics) en el calendario principal de Google de
+ * la persona: Gmail la agrega sola cuando llega. null si no hay Google
+ * conectado, no está o la persona no figura como invitada.
+ */
+export async function findGoogleInvite(userId: string, iCalUID: string): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await googleInviteItem(token, iCalUID);
+  if (!e) return null;
+  const organizer = e.organizer?.self === true;
+  if (!organizer && !e.attendees?.some((a) => a.self)) return null;
+  return { id: e.id, myStatus: myGoogleStatus(e), organizer };
+}
+
+/**
+ * Responde la invitación en Google como la persona (sendUpdates=all: quien
+ * organiza recibe la respuesta, como al responder desde Gmail). Usa el scope
+ * calendar.events que ya pide Cal. Devuelve el estado nuevo o null si no se pudo.
+ */
+export async function respondGoogleInvite(userId: string, iCalUID: string, response: InviteResponse): Promise<CalendarInvite | null> {
+  const token = await tokenFor(userId);
+  if (!token) return null;
+  const e = await googleInviteItem(token, iCalUID);
+  if (!e?.attendees || e.organizer?.self || !e.attendees.some((a) => a.self)) return null;
+  invalidateBusyCache(userId);
+  const res = await gfetch(`${API}/calendars/primary/events/${encodeURIComponent(e.id)}?sendUpdates=all`, {
+    method: 'PATCH',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ attendees: e.attendees.map((a) => (a.self ? { ...a, responseStatus: response } : a)) }),
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  const updated = (await res.json().catch(() => null)) as GoogleInviteItem | null;
+  return { id: e.id, myStatus: updated?.attendees ? myGoogleStatus(updated) : response, organizer: false };
+}

@@ -173,6 +173,62 @@
     "loadError": "No se pudo cargar esta persona.",
     "retry": "Reintentar"
   },
+  "agenda": {
+    "button": "Agenda",
+    "dialog": "Tu agenda",
+    "today": "Hoy",
+    "tomorrow": "Mañana",
+    "yesterday": "Ayer",
+    "todayButton": "Hoy",
+    "prev": "Día anterior",
+    "next": "Día siguiente",
+    "error": "No se pudo cargar tu calendario.",
+    "retry": "Reintentar",
+    "empty": "Nada en tu calendario este día.",
+    "connect": "Conectá tu calendario para ver tus reuniones al lado de la bandeja. Solo lo ves vos.",
+    "connectGoogle": "Conectar Google Calendar",
+    "connectOther": "Outlook en Ajustes de Cal",
+    "openInCal": "Abrir en Cal",
+    "private": "Solo vos ves tu agenda",
+    "join": "Entrar",
+    "now": "Ahora",
+    "untitled": "(sin título)",
+    "guests": "{n, plural, one {# invitado} other {# invitados}}",
+    "provider": {
+      "cal": "Reserva de Cal",
+      "google": "Google Calendar",
+      "outlook": "Outlook"
+    }
+  },
+  "invite": {
+    "label": "Invitación de calendario",
+    "untitled": "(sin título)",
+    "cancelled": "Cancelado",
+    "allDay": "{day} · todo el día",
+    "organizer": "Organiza {name}",
+    "guests": "{n, plural, one {# invitado} other {# invitados}}",
+    "conflicts": "{n, plural, one {Se pisa con un evento de tu calendario} other {Se pisa con # eventos de tu calendario}}",
+    "free": "Estás libre a esa hora",
+    "answer": "Tu respuesta",
+    "join": "Entrar",
+    "answers": {
+      "accepted": "Sí",
+      "tentative": "Quizás",
+      "declined": "No"
+    },
+    "saved": {
+      "accepted": "Dijiste que sí. Le llega tu respuesta a quien organiza.",
+      "tentative": "Dijiste que quizás. Le llega tu respuesta a quien organiza.",
+      "declined": "Dijiste que no. Le llega tu respuesta a quien organiza."
+    },
+    "failed": "Tu respuesta no salió. Probá de nuevo.",
+    "connect": "Conectalo en Cal",
+    "reason": {
+      "no_calendar": "Para responder desde acá y ver qué se pisa, conectá Google Calendar u Outlook.",
+      "not_in_calendar": "Esta invitación todavía no está en tu calendario. Respondela desde el archivo de la invitación o desde tu calendario.",
+      "organizer": "Organizás este evento."
+    }
+  },
   "scheduled": {
     "title": "Mensajes programados",
     "at": "Sale {when}",

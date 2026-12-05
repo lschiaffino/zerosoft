@@ -218,7 +218,13 @@ const parity: ProductParity = {
         'Contatos mostra cada pessoa das suas contas de WhatsApp uma vez (telefone e id do WhatsApp unidos), com contas, grupos e última mensagem, filtros por conta e por chat, e o contato e a empresa no HubSpot da conexão do workspace. Uma conversa 1:1 mostra o contato do HubSpot, a empresa e o negócio dele com as propriedades que você escolher para cada um, cria o contato com um clique ou sozinha para conversas novas (opcional) e abre o painel do HubSpot, que pode ficar fixo ao lado da conversa. Testado com o provedor falso e um HubSpot simulado',
       ],
     }),
-    row('calendar', 'navigation', ['Calendar in the inbox', 'Calendario en la bandeja', 'Calendário na caixa'], 'missing'),
+    row('calendar', 'navigation', ['Calendar in the inbox', 'Calendario en la bandeja', 'Calendário na caixa'], 'partial', {
+      detail: [
+        'An Agenda button next to the search shows your day, day by day: the Google Calendar or Outlook you connected in Cal and the Cal bookings you host, with the video call link. With nothing open, the agenda sits in the right pane. An email with an invitation shows a card with when and where, the events it overlaps and Yes, Maybe and No, which answer in that calendar. Only you see yours. No all-day events and no availability to paste while writing yet. Tested with a simulated Google Calendar; answering in Outlook is untested',
+        'Un botón Agenda al lado de la búsqueda muestra tu día, día por día: el Google Calendar o el Outlook que conectaste en Cal y las reservas de Cal que atendés, con el link de la videollamada. Sin nada abierto, la agenda está en el panel de la derecha. Un correo con una invitación muestra una tarjeta con cuándo y dónde, los eventos con los que se pisa y Sí, Quizás y No, que responden en ese calendario. Solo vos ves la tuya. Todavía sin eventos de todo el día y sin pegar tu disponibilidad al escribir. Probado con un Google Calendar simulado; responder en Outlook no está probado',
+        'Um botão Agenda ao lado da busca mostra o seu dia, dia a dia: o Google Agenda ou o Outlook que você conectou no Cal e as reservas do Cal que você atende, com o link da videochamada. Sem nada aberto, a agenda fica no painel da direita. Um e-mail com convite mostra um cartão com quando e onde, os eventos com que coincide e Sim, Talvez e Não, que respondem nessa agenda. Só você vê a sua. Ainda sem eventos de dia inteiro e sem colar sua disponibilidade ao escrever. Testado com um Google Agenda simulado; responder no Outlook não foi testado',
+      ],
+    }),
 
     // Plataforma
     row('mobile', 'platform', ['Mobile apps', 'Apps móviles', 'Apps móveis'], 'partial', {

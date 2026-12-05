@@ -1,0 +1,215 @@
+import fs from 'fs';
+import path from 'path';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+
+/**
+ * Inbox, la agenda del día (components/inbox/InboxAgenda.tsx): el botón Agenda abre los eventos de los calendarios
+ * que la persona conectó en Cal (acá el Google Calendar falso, lib/google-calendar-fake.ts) y cierra con Esc o
+ * tocando afuera; sin calendario ofrece conectarlo; sin nada abierto, la agenda va en el panel de la derecha. Cada
+ * persona ve solo la suya. 1280 y 390, los cinco aspectos en claro y oscuro, sin scroll lateral. Con
+ * INBOX_AGENDA_SHOTS=<carpeta> guarda capturas. Datos inventados; el navegador en UTC, como el servidor de CI.
+ */
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+/** El evento de ejemplo del Google falso (FAKE_GOOGLE_VOICE_EVENT_ID): otros eventos del mismo calendario falso pueden venir de otras pruebas. */
+const DEMO_EVENT = '[data-testid="inbox-agenda-event"][data-key="google:fake-gcal-voice-1"]';
+
+async function person(browser: Browser, width: number, opts: { email?: string; theme?: 'light' | 'dark' } = {}): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
+  const email = opts.email ?? `agenda-${uid()}@${uid()}.mail-e2e.test`;
+  const baseURL = test.info().project.use.baseURL as string;
+  const ctx = await browser.newContext({ baseURL, timezoneId: 'UTC', viewport: { width, height: width < 500 ? 844 : 900 } });
+  await ctx.addCookies([
+    { name: 'zs_e2e_as', value: email, url: baseURL },
+    ...(opts.theme ? [{ name: 'zs_theme', value: opts.theme, url: baseURL }] : []),
+  ]);
+  if (!opts.email) {
+    const onb = await ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'Agenda', locale: 'en' } });
+    expect(onb.ok(), await onb.text()).toBe(true);
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  }
+  return { ctx, page: await ctx.newPage(), email };
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('response', (res) => {
+    if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
+  });
+  return errors;
+}
+
+async function shot(target: Page | Locator, name: string) {
+  const body = await target.screenshot();
+  await test.info().attach(name, { body, contentType: 'image/png' });
+  const dir = process.env.INBOX_AGENDA_SHOTS;
+  if (dir) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${name}.png`), body);
+  }
+}
+
+async function noSideScroll(page: Page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over, 'scroll lateral').toBeLessThanOrEqual(0);
+}
+
+/** Conecta el Google Calendar falso de la persona y vuelve a la bandeja. */
+async function connectGoogleCalendar(page: Page) {
+  await page.goto('/api/integrations/google-calendar/start?return=/en/app/inbox', { waitUntil: 'networkidle' });
+  await expect(page).toHaveURL(/\/en\/app\/inbox\?.*result=connected/);
+}
+
+/**
+ * El evento de ejemplo del Google falso empieza 4 minutos después de cada pedido. Cerca de la medianoche (UTC) cae
+ * mañana: la prueba espera a que pase el borde para no depender de la hora.
+ */
+async function awayFromMidnight() {
+  const now = new Date();
+  const toMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
+  if (toMidnight < 8 * 60_000) await new Promise((r) => setTimeout(r, toMidnight + 5_000));
+}
+
+async function openAgenda(page: Page): Promise<Locator> {
+  await page.getByTestId('inbox-agenda-button').click();
+  await expect(page.getByTestId('inbox-agenda-button')).toHaveAttribute('aria-expanded', 'true');
+  const agenda = page.getByTestId('inbox-agenda');
+  await expect(agenda).toBeVisible();
+  await expect(agenda.getByTestId('inbox-agenda-loading')).toHaveCount(0, { timeout: 30_000 });
+  return agenda;
+}
+
+test('sin calendario: la agenda ofrece conectarlo y cierra con Esc y tocando afuera', async ({ browser }) => {
+  test.slow(process.env.E2E_DEV === '1');
+  const { ctx, page } = await person(browser, 1280);
+  const errors = watchErrors(page);
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  const agenda = await openAgenda(page);
+  await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '0');
+  await expect(agenda.getByTestId('inbox-agenda-empty')).toBeVisible();
+  await expect(agenda.getByTestId('inbox-agenda-connect')).toBeVisible();
+  await expect(agenda.getByTestId('inbox-agenda-connect-google')).toHaveAttribute('href', /google-calendar\/start\?return=/);
+  await expect(agenda.getByTestId('inbox-agenda-open-cal')).toHaveAttribute('href', /\/app\/calendar\/bookings\?from=\d{4}-\d\d-\d\d&to=/);
+
+  // Esc cierra y el foco vuelve al botón.
+  await page.keyboard.press('Escape');
+  await expect(agenda).toHaveCount(0);
+  await expect(page.getByTestId('inbox-agenda-button')).toBeFocused();
+  await expect(page.getByTestId('inbox-agenda-button')).toHaveAttribute('aria-expanded', 'false');
+
+  // Tocar afuera también.
+  await openAgenda(page);
+  await page.locator('.ib-list-head').click({ position: { x: 4, y: 4 } });
+  await expect(page.getByTestId('inbox-agenda')).toHaveCount(0);
+
+  // Sin nada abierto, la agenda también está en el panel de la derecha.
+  await expect(page.getByTestId('inbox-agenda-pane')).toBeVisible();
+  expect(errors, errors.join('\n')).toEqual([]);
+  await ctx.close();
+});
+
+for (const width of [1280, 390]) {
+  test(`con Google Calendar: los eventos del día, navegar días y entrar a la reunión (${width})`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    test.slow(process.env.E2E_DEV === '1');
+    await awayFromMidnight();
+    const { ctx, page } = await person(browser, width);
+    const errors = watchErrors(page);
+    await connectGoogleCalendar(page);
+    const agenda = await openAgenda(page);
+    const google = agenda.locator(DEMO_EVENT);
+    await expect(google).toBeVisible({ timeout: 30_000 });
+    await expect(google).toHaveAttribute('data-provider', 'google');
+    await expect(google.getByTestId('inbox-agenda-join')).toHaveAttribute('href', /^https:\/\/meet\.google\.com\//);
+    await expect(agenda.getByTestId('inbox-agenda-connect')).toHaveCount(0);
+    await noSideScroll(page);
+    await shot(page, `agenda-today-${width}`);
+
+    // Al día siguiente y de vuelta a hoy.
+    await agenda.getByTestId('inbox-agenda-next').click();
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '1');
+    await expect(agenda.getByTestId('inbox-agenda-loading')).toHaveCount(0, { timeout: 30_000 });
+    await expect(google).toHaveCount(0);
+    await agenda.getByTestId('inbox-agenda-prev').click();
+    await agenda.getByTestId('inbox-agenda-prev').click();
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '-1');
+    await agenda.getByTestId('inbox-agenda-today').click();
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '0');
+    await expect(google).toHaveCount(1, { timeout: 30_000 });
+    await expect(agenda.getByTestId('inbox-agenda-today')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('inbox-agenda')).toHaveCount(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+    await ctx.close();
+  });
+}
+
+test('la agenda es de cada persona: otra no la ve y sin sesión no hay nada', async ({ browser }) => {
+  test.slow(process.env.E2E_DEV === '1');
+  await awayFromMidnight();
+  const a = await person(browser, 1280);
+  await connectGoogleCalendar(a.page);
+  const b = await person(browser, 1280);
+  const day = { from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date(Date.now() + 6 * 3_600_000).toISOString() };
+  const qs = new URLSearchParams(day).toString();
+
+  const mine = await a.ctx.request.get(`/api/inbox/agenda?${qs}`);
+  expect(mine.ok()).toBe(true);
+  const mineBody = (await mine.json()) as { connected: { google: boolean }; events: Array<{ key: string }> };
+  expect(mineBody.connected.google).toBe(true);
+  expect(mineBody.events.some((e) => e.key === 'google:fake-gcal-voice-1')).toBe(true);
+
+  const theirs = await b.ctx.request.get(`/api/inbox/agenda?${qs}`);
+  expect(theirs.ok()).toBe(true);
+  const theirsBody = (await theirs.json()) as { connected: { google: boolean }; events: unknown[] };
+  expect(theirsBody.connected.google).toBe(false);
+  expect(theirsBody.events).toEqual([]);
+
+  // Más de un día y medio no: no sirve para leer el calendario entero.
+  const wide = new URLSearchParams({ from: day.from, to: new Date(Date.now() + 3 * 86_400_000).toISOString() }).toString();
+  expect((await a.ctx.request.get(`/api/inbox/agenda?${wide}`)).status()).toBe(400);
+
+  const baseURL = test.info().project.use.baseURL as string;
+  const anon = await browser.newContext({ baseURL });
+  // DEMO_MODE: sin cookies todo pedido es el usuario demo; zs_e2e_as=session es "sin sesión de verdad".
+  await anon.addCookies([{ name: 'zs_e2e_as', value: 'session', url: baseURL }]);
+  expect((await anon.request.get(`/api/inbox/agenda?${qs}`)).status()).toBe(401);
+  await anon.close();
+  await a.ctx.close();
+  await b.ctx.close();
+});
+
+test('la agenda en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ browser }) => {
+  test.setTimeout(420_000);
+  test.slow(process.env.E2E_DEV === '1');
+  await awayFromMidnight();
+  const owner = await person(browser, 1280);
+  await connectGoogleCalendar(owner.page);
+  try {
+    for (const look of LOOKS) {
+      const set = await owner.ctx.request.put('/api/profile/look', { data: { look } });
+      expect(set.ok(), await set.text()).toBe(true);
+      for (const theme of ['light', 'dark'] as const) {
+        for (const width of [1280, 390]) {
+          const { ctx, page } = await person(browser, width, { email: owner.email, theme });
+          const errors = watchErrors(page);
+          await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+          await expect(page.locator('html')).toHaveAttribute('data-look', look);
+          const agenda = await openAgenda(page);
+          await expect(agenda.locator(DEMO_EVENT)).toBeVisible({ timeout: 30_000 });
+          // El panel entra entero en la pantalla.
+          const box = await agenda.boundingBox();
+          const vw = page.viewportSize()?.width ?? width;
+          expect(box && box.x >= 0 && box.x + box.width <= vw + 0.5, 'la agenda entra en el ancho').toBe(true);
+          await noSideScroll(page);
+          await shot(page, `agenda-${look}-${theme}-${width}`);
+          expect(errors, errors.join('\n')).toEqual([]);
+          await ctx.close();
+        }
+      }
+    }
+  } finally {
+    await owner.ctx.close();
+  }
+});
