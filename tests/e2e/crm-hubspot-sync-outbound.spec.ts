@@ -120,6 +120,8 @@ for (const vp of [
       await expect(p.getByTestId('hubspot-sync-outbound-contacts-updated')).toHaveText('1', { timeout: 60_000 });
       await expect(p.getByTestId('hubspot-sync-outbound-queued')).toContainText('0 changes waiting');
       await expect(p.getByTestId('hubspot-sync-outbound-contacts-conflicts')).toHaveText('0');
+      // Las tareas también se escriben: tienen su fila en los conteos, sin fallas.
+      await expect(p.getByTestId('hubspot-sync-outbound-tasks-failed')).toHaveText('0');
       const body = await (await ctx.request.get(`${API}/outbound`)).text();
       expect(body).not.toContain(title);
       expect(body).not.toContain(region);

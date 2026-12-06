@@ -4533,7 +4533,12 @@
       "currency": "Moeda",
       "close_date": "Data de fechamento",
       "description": "Descrição",
-      "lost_reason": "Motivo da perda"
+      "lost_reason": "Motivo da perda",
+      "subject": "Título",
+      "body": "Notas",
+      "due_at": "Vencimento",
+      "status": "Status da tarefa",
+      "task_status": "Status da tarefa"
     },
     "localFields": {
       "source": "Origem",
@@ -4715,7 +4720,8 @@
       "objects": {
         "companies": "Empresas",
         "contacts": "Contatos",
-        "deals": "Negócios"
+        "deals": "Negócios",
+        "tasks": "Tarefas"
       },
       "failedItems": "{n, plural, one {O HubSpot recusou # mudança várias vezes. Fica anotada nos últimos problemas e sai de novo quando o registro for editado.} other {O HubSpot recusou # mudanças várias vezes. Ficam anotadas nos últimos problemas e saem de novo quando o registro for editado.}}",
       "preview": {
@@ -4784,6 +4790,7 @@
         "echo": "O que a sincronização trouxe do HubSpot não volta a sair, e o que enviamos não volta como conflito.",
         "create": "Um registro criado aqui é criado no HubSpot. Um contato com um email ou uma empresa com um domínio que o HubSpot já tem é vinculado a esse.",
         "associations": "As associações adicionadas aqui são adicionadas no HubSpot. Remover uma aqui não a remove lá.",
+        "tasks": "As tarefas também saem: título, notas, vencimento, status e responsável. Uma tarefa nova de um contato, uma empresa ou um negócio que está no HubSpot é criada lá com suas associações. Mudar as associações de uma tarefa aqui não as muda lá.",
         "deletes": "Apagar um registro aqui nunca o apaga no HubSpot: só o vínculo é marcado.",
         "pause": "Pausar a sincronização acima pausa as duas direções."
       },

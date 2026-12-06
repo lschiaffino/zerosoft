@@ -6,6 +6,12 @@
  * crea acá y agrega las asociaciones que se agregan acá. Nunca borra en
  * HubSpot: borrar o archivar acá solo marca el vínculo.
  *
+ * Las tareas salen igual (pushTasks, outbound-tasks-map.ts): título, notas,
+ * vencimiento, estado (hs_task_status) y responsable de las vinculadas, y las
+ * nuevas de un registro vinculado se crean allá con sus asociaciones. Van en
+ * la misma cola (object = 'task', migración 20261206_0556) y con el vínculo de
+ * actividad que deja la entrada ('activity', hubspot_id 'tasks:<id>').
+ *
  * Apagado por defecto, aparte de la entrada: un admin lo prende en Ajustes ›
  * Integraciones ("Escribir en HubSpot") después de mirar la vista previa (qué
  * campos y cuántos registros saldrían). Necesita la entrada (S2) al día: se
@@ -41,11 +47,23 @@ import { getSyncSettings, getSyncStatus, isBlockingConnectionError, markConnecti
 import { LINK_OBJECT } from './fields';
 import { customOptionLabels } from '../crm-property-options';
 import { BACKOFF_MAX_MS, DAILY_WAIT_MS, LIVE_INTERVAL_MS, PLAN_TTL_MS, backoffMs } from './inbound';
-import { INBOUND_PROPS, emptyPlan, localCustom, localValues, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
+import { INBOUND_PROPS, emptyPlan, localCustom, localValues, mapActivity, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
 import { UNKNOWN_REMOTE, changedHere, ownersOut, planPush, standardProps, toHubspot, type OutboundCtx, type PropDefs, type PushPlan } from './outbound-map';
 import {
+  TASK_ASSOC,
+  TASK_OUT_FIELDS,
+  localTaskValues,
+  remoteTaskValues,
+  shadowTaskValues,
+  taskConflictField,
+  taskShadowPatch,
+  taskToHubspot,
+} from './outbound-tasks-map';
+import {
+  OUTBOUND_COUNT_NAMES,
   OUTBOUND_OBJECT_NAMES,
   emptyOutboundCounts,
+  type OutboundCountName,
   type OutboundCounts,
   type OutboundErrorEntry,
   type OutboundObjectName,
@@ -75,7 +93,13 @@ const MAX_ERRORS = 20;
 const TABLE: Record<SyncObject, string> = { contacts: 'crm_contacts', companies: 'crm_companies', deals: 'crm_deals' };
 const OBJECT_OF: Record<string, SyncObject> = { contact: 'contacts', company: 'companies', deal: 'deals' };
 
+/** Las tareas en la cola (crm_hubspot_outbox.object) y su vínculo (crm_hubspot_links.object, el de toda actividad). */
+const TASK_OUTBOX = 'task';
+const ACTIVITY_LINK = 'activity';
+
 const iso = (d = new Date()) => d.toISOString();
+/** Ahora en el formato de las fechas de la base ('YYYY-MM-DD HH:MM:SS', UTC). */
+const nowDb = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -133,8 +157,8 @@ interface LinkRow {
   state: string;
 }
 
-type Counts = Partial<Record<OutboundObjectName, OutboundCounts>>;
-type Toggles = Record<OutboundObjectName, boolean>;
+type Counts = Partial<Record<OutboundCountName, OutboundCounts>>;
+type Toggles = Record<OutboundCountName, boolean>;
 
 async function rowOf(ws: string, db: Db = getDb()): Promise<OutboundRow | null> {
   return ((await db.prepare('SELECT * FROM crm_hubspot_outbound WHERE user_id = ?').get(ws)) as OutboundRow | undefined) ?? null;
@@ -144,10 +168,10 @@ async function inboundOf(ws: string): Promise<InboundInfo | null> {
   return ((await getDb().prepare('SELECT portal_id, objects, plan, initial_done_at FROM crm_hubspot_inbound WHERE user_id = ?').get(ws)) as InboundInfo | undefined) ?? null;
 }
 
-/** Los objetos que trae la entrada son los que escribe la salida. */
+/** Los objetos que trae la entrada son los que escribe la salida (las tareas, con el interruptor de tareas de la entrada). */
 function togglesOf(inbound: InboundInfo | null): Toggles {
   const saved = parseJson<Partial<Toggles>>(inbound?.objects, {});
-  return Object.fromEntries(OUTBOUND_OBJECT_NAMES.map((o) => [o, saved[o] !== false])) as Toggles;
+  return Object.fromEntries(OUTBOUND_COUNT_NAMES.map((o) => [o, saved[o] !== false])) as Toggles;
 }
 
 // ---------- Vista ----------
@@ -234,6 +258,39 @@ async function scanChanged(ws: string, portalId: string, object: SyncObject, pla
   }
 }
 
+/** Como scanChanged, para las tareas vinculadas (los campos de outbound-tasks-map.ts). */
+async function scanChangedTasks(ws: string, portalId: string, cap: number, each: (id: string, fields: string[]) => void): Promise<{ truncated: boolean }> {
+  const db = getDb();
+  let after = '';
+  let seen = 0;
+  for (;;) {
+    const rows = (await db
+      .prepare(
+        `SELECT l.record_id AS link_record_id, l.shadow AS link_shadow, a.* FROM crm_hubspot_links l JOIN crm_activities a ON a.id = l.record_id AND a.user_id = l.user_id
+         WHERE l.user_id = ? AND l.portal_id = ? AND l.object = '${ACTIVITY_LINK}' AND l.state = 'linked' AND a.type = 'task' AND l.record_id > ? ORDER BY l.record_id LIMIT 500`,
+      )
+      .all(ws, portalId, after)) as Array<Record<string, unknown> & { link_record_id: string; link_shadow: string }>;
+    if (!rows.length) return { truncated: false };
+    for (const r of rows) {
+      const fields = changedHere(localTaskValues(r), shadowTaskValues(parseJson<Values>(r.link_shadow, {})));
+      if (fields.length) each(r.link_record_id, fields);
+      if (++seen >= cap) return { truncated: true };
+    }
+    after = rows[rows.length - 1].link_record_id;
+  }
+}
+
+/** Tareas en la cola sin vínculo: se crearían en HubSpot. */
+async function queuedTaskCreates(ws: string, portalId: string): Promise<number> {
+  const row = (await getDb()
+    .prepare(
+      `SELECT COUNT(*) AS n FROM crm_hubspot_outbox q WHERE q.user_id = ? AND q.object = '${TASK_OUTBOX}' AND q.to_object = '' AND q.state = 'pending'
+         AND NOT EXISTS (SELECT 1 FROM crm_hubspot_links l WHERE l.user_id = q.user_id AND l.object = '${ACTIVITY_LINK}' AND l.record_id = q.record_id AND l.portal_id = ?)`,
+    )
+    .get(ws, portalId)) as { n: number } | undefined;
+  return Number(row?.n ?? 0);
+}
+
 async function queuedCounts(ws: string, object: SyncObject, portalId: string): Promise<{ create: number; associations: number }> {
   const link = LINK_OBJECT[object];
   const row = (await getDb()
@@ -271,6 +328,16 @@ export async function previewOutbound(ws: string): Promise<OutboundActionResult>
     if (res.truncated) out.truncated = true;
     Object.assign(out, await queuedCounts(ws, o, b.portalId));
     objects[o] = out;
+  }
+  if (toggled.tasks) {
+    const out: OutboundPreviewObject = { records: 0, fields: {}, create: 0, associations: 0 };
+    const res = await scanChangedTasks(ws, b.portalId, PREVIEW_CAP, (_id, fields) => {
+      out.records++;
+      for (const f of fields) out.fields[f] = (out.fields[f] ?? 0) + 1;
+    });
+    if (res.truncated) out.truncated = true;
+    out.create = await queuedTaskCreates(ws, b.portalId);
+    objects.tasks = out;
   }
   const at = iso();
   const preview: OutboundPreview = { at, objects };
@@ -313,10 +380,7 @@ export async function setOutboundMode(ws: string, actor: string, on: boolean): P
     .run(b.portalId, now, actor, now, now, ws);
   const plan = parseJson<InboundPlan>(b.inbound?.plan, emptyPlan());
   const toggled = togglesOf(b.inbound);
-  for (const o of OUTBOUND_OBJECT_NAMES) {
-    if (!toggled[o]) continue;
-    const ids: string[] = [];
-    await scanChanged(ws, b.portalId, o, plan, Number.MAX_SAFE_INTEGER, (id) => ids.push(id));
+  const enqueue = async (object: string, ids: string[]) => {
     for (let i = 0; i < ids.length; i += 200) {
       const part = ids.slice(i, i + 200);
       await db
@@ -324,8 +388,19 @@ export async function setOutboundMode(ws: string, actor: string, on: boolean): P
           `INSERT OR IGNORE INTO crm_hubspot_outbox (user_id, object, record_id, to_object, to_id, version, queued_at)
            VALUES ${part.map(() => `(?, ?, ?, '', '', lower(hex(randomblob(8))), datetime('now'))`).join(', ')}`,
         )
-        .run(...part.flatMap((id) => [ws, LINK_OBJECT[o], id]));
+        .run(...part.flatMap((id) => [ws, object, id]));
     }
+  };
+  for (const o of OUTBOUND_OBJECT_NAMES) {
+    if (!toggled[o]) continue;
+    const ids: string[] = [];
+    await scanChanged(ws, b.portalId, o, plan, Number.MAX_SAFE_INTEGER, (id) => ids.push(id));
+    await enqueue(LINK_OBJECT[o], ids);
+  }
+  if (toggled.tasks) {
+    const ids: string[] = [];
+    await scanChangedTasks(ws, b.portalId, Number.MAX_SAFE_INTEGER, (id) => ids.push(id));
+    await enqueue(TASK_OUTBOX, ids);
   }
   return { ok: true, outbound: await getOutbound(ws) };
 }
@@ -409,7 +484,7 @@ function note(ctx: StepCtx, object: string, code: string, n = 1): void {
   ctx.codes.set(key, (ctx.codes.get(key) ?? 0) + n);
 }
 
-function bump(ctx: StepCtx, object: SyncObject, k: keyof OutboundCounts, n = 1): void {
+function bump(ctx: StepCtx, object: OutboundCountName, k: keyof OutboundCounts, n = 1): void {
   (ctx.counts[object] ??= emptyOutboundCounts())[k] += n;
 }
 
@@ -478,13 +553,20 @@ type WriteResult = { ok: true; id: string; sent: Record<string, string> } | { ok
  * Un 400 por propiedades que HubSpot no acepta se reintenta una vez sin
  * ellas; un 409 de email repetido en un contacto, sin el email.
  */
-async function writeProps(ctx: StepCtx, object: SyncObject, hubspotId: string | null, props: Record<string, string>): Promise<WriteResult> {
+async function writeProps(
+  ctx: StepCtx,
+  object: SyncObject | 'tasks',
+  hubspotId: string | null,
+  props: Record<string, string>,
+  /** Lo que acompaña un alta (las asociaciones de una tarea). */
+  extra: Record<string, unknown> = {},
+): Promise<WriteResult> {
   let sent = { ...props };
   for (let round = 0; round < 3; round++) {
     const res = hubspotId
       ? await ctx.client.send(`/crm/v3/objects/${object}/${encodeURIComponent(hubspotId)}`, { method: 'PATCH', body: { properties: sent }, retries: 2, retry5xx: true, maxWaitMs: 4_000 })
       : // Un alta no se reintenta a ciegas ante un 5xx o un corte: podría haberse creado.
-        await ctx.client.send(`/crm/v3/objects/${object}`, { method: 'POST', body: { properties: sent }, retries: 2, retry5xx: false, retryNetwork: false, maxWaitMs: 4_000 });
+        await ctx.client.send(`/crm/v3/objects/${object}`, { method: 'POST', body: { ...extra, properties: sent }, retries: 2, retry5xx: false, retryNetwork: false, maxWaitMs: 4_000 });
     if (res.ok) return { ok: true, id: hubspotId ?? String((res.json() as { id?: unknown }).id ?? ''), sent };
     if (res.status === 404 && hubspotId) return { ok: false, code: 'not_found' };
     if (res.status === 409 && object === 'contacts') {
@@ -912,6 +994,299 @@ async function pushAssociations(ctx: StepCtx, items: OutboxItem[]): Promise<void
   }
 }
 
+// ---------- Tareas ----------
+
+/** Corre el shadow del vínculo de una tarea y anota sus conflictos, con sacar el cambio de la cola, en una transacción. */
+async function settleTask(ctx: StepCtx, item: OutboxItem, hubspotKey: string, settled: Values, conflicts: string[]): Promise<void> {
+  const tx = await getClient().transaction('write');
+  const db = txDb(tx);
+  try {
+    const link = (await db
+      .prepare(`SELECT shadow FROM crm_hubspot_links WHERE user_id = ? AND object = '${ACTIVITY_LINK}' AND record_id = ? AND portal_id = ?`)
+      .get(ctx.ws, item.record_id, ctx.portalId)) as { shadow: string } | undefined;
+    const patch = taskShadowPatch(settled);
+    if (link && Object.keys(patch).length) {
+      await db
+        .prepare(`UPDATE crm_hubspot_links SET shadow = ?, updated_at = ? WHERE user_id = ? AND object = '${ACTIVITY_LINK}' AND record_id = ? AND portal_id = ?`)
+        .run(JSON.stringify({ ...parseJson<Values>(link.shadow, {}), ...patch }), iso(), ctx.ws, item.record_id, ctx.portalId);
+    }
+    await mergeConflicts(db, ctx.ws, ACTIVITY_LINK, item.record_id, hubspotKey, conflicts.map(taskConflictField), Object.keys(settled).map(taskConflictField));
+    await done(db, ctx.ws, item);
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback().catch(() => {});
+    throw e;
+  }
+}
+
+/** Pasa campos de una tarea a propiedades de HubSpot; lo que no se puede queda con su código. */
+function convertTask(ctx: StepCtx, local: Values, fields: readonly string[]): { props: Record<string, string>; byField: Map<string, string[]> } {
+  const props: Record<string, string> = {};
+  const byField = new Map<string, string[]>();
+  for (const f of fields) {
+    const c = taskToHubspot(f, local[f] ?? '', ctx.owners);
+    if (!c.ok) {
+      note(ctx, 'tasks', c.code);
+      continue;
+    }
+    Object.assign(props, c.props);
+    byField.set(f, Object.keys(c.props));
+  }
+  return { props, byField };
+}
+
+type RemoteTask = { id: string; properties: Record<string, string | null> };
+
+function remoteTasksOf(res: { json(): Record<string, unknown> }): RemoteTask[] {
+  return ((res.json() as { results?: Array<{ id: string | number; properties?: Record<string, string | null> }> }).results ?? []).map((r) => ({ id: String(r.id), properties: r.properties ?? {} }));
+}
+
+/** Lee tareas de HubSpot por id; las que no están (borradas allá) no vuelven. */
+async function readRemoteTasks(ctx: StepCtx, ids: string[]): Promise<Map<string, Record<string, string | null>>> {
+  const out = new Map<string, Record<string, string | null>>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const res = await ctx.client.send('/crm/v3/objects/tasks/batch/read', {
+      method: 'POST',
+      body: { inputs: ids.slice(i, i + 100).map((id) => ({ id })), properties: [...INBOUND_PROPS.tasks] },
+      retries: 2,
+      retry5xx: true,
+      maxWaitMs: 4_000,
+    });
+    if (!res.ok && res.status !== 207) throw hubspotStatusError(res.status, res.path);
+    for (const r of remoteTasksOf(res)) out.set(r.id, r.properties);
+  }
+  return out;
+}
+
+/**
+ * Tareas cambiadas acá: las vinculadas se comparan con su shadow y HubSpot y
+ * se mandan los campos que cambiaron solo acá (el estado incluido); las
+ * nuevas se crean allá con sus asociaciones. Las asociaciones de una tarea ya
+ * vinculada no se cambian allá.
+ */
+async function pushTasks(ctx: StepCtx, items: OutboxItem[]): Promise<void> {
+  const ids = items.map((i) => i.record_id);
+  const ph = ids.map(() => '?').join(',');
+  const rows = (await ctx.db.prepare(`SELECT * FROM crm_activities WHERE user_id = ? AND type = 'task' AND id IN (${ph})`).all(ctx.ws, ...ids)) as Array<Record<string, unknown>>;
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  const links = (await ctx.db
+    .prepare(`SELECT record_id, hubspot_id, shadow, state FROM crm_hubspot_links WHERE user_id = ? AND object = '${ACTIVITY_LINK}' AND portal_id = ? AND record_id IN (${ph})`)
+    .all(ctx.ws, ctx.portalId, ...ids)) as LinkRow[];
+  const linkOf = new Map(links.map((l) => [l.record_id, l]));
+
+  const toCompare: Array<{ item: OutboxItem; link: LinkRow; hubspotId: string; local: Values; shadow: Values }> = [];
+  for (const item of items) {
+    const row = byId.get(item.record_id);
+    const link = linkOf.get(item.record_id);
+    if (!row) {
+      // Borrada acá (o ya no es una tarea): en HubSpot no se borra nada.
+      await done(ctx.db, ctx.ws, item);
+      continue;
+    }
+    if (link && (link.state !== 'linked' || !link.hubspot_id.startsWith('tasks:'))) {
+      bump(ctx, 'tasks', 'skipped');
+      await done(ctx.db, ctx.ws, item);
+      continue;
+    }
+    const local = localTaskValues(row);
+    if (!link) {
+      await createTask(ctx, item, row, local);
+      continue;
+    }
+    const shadow = shadowTaskValues(parseJson<Values>(link.shadow, {}));
+    // Sin cambios contra el shadow: lo escribió la entrada (o ya salió). Ni se le pregunta a HubSpot.
+    if (!changedHere(local, shadow).length) {
+      bump(ctx, 'tasks', 'skipped');
+      await done(ctx.db, ctx.ws, item);
+      continue;
+    }
+    toCompare.push({ item, link, hubspotId: link.hubspot_id.slice('tasks:'.length), local, shadow });
+  }
+  if (!toCompare.length) return;
+
+  const remote = await readRemoteTasks(ctx, toCompare.map((x) => x.hubspotId));
+  for (const { item, link, hubspotId, local, shadow } of toCompare) {
+    const props = remote.get(hubspotId);
+    if (!props) {
+      // HubSpot ya no la tiene: no se escribe.
+      note(ctx, 'tasks', 'not_found');
+      await done(ctx.db, ctx.ws, item);
+      continue;
+    }
+    const plan = planPush(local, shadow, remoteTaskValues(mapActivity('tasks', props, ctx.plan, nowDb(ctx.clock()))));
+    const settled: Values = {};
+    for (const f of plan.agree) settled[f] = local[f];
+    const { props: out, byField } = convertTask(ctx, local, plan.push);
+    if (plan.conflicts.length) bump(ctx, 'tasks', 'conflicts');
+    if (!Object.keys(out).length) {
+      if (!plan.conflicts.length) bump(ctx, 'tasks', 'skipped');
+      await settleTask(ctx, item, link.hubspot_id, settled, plan.conflicts);
+      continue;
+    }
+    const res = await writeProps(ctx, 'tasks', hubspotId, out);
+    if (!res.ok) {
+      if (res.code === 'not_found') {
+        note(ctx, 'tasks', 'not_found');
+        await done(ctx.db, ctx.ws, item);
+        continue;
+      }
+      bump(ctx, 'tasks', 'failed');
+      note(ctx, 'tasks', res.code);
+      await retryLater(ctx, item, res.code);
+      continue;
+    }
+    for (const [f, keys] of byField) if (keys.every((k) => k in res.sent)) settled[f] = local[f];
+    bump(ctx, 'tasks', 'updated');
+    await settleTask(ctx, item, link.hubspot_id, settled, plan.conflicts);
+  }
+}
+
+/**
+ * Vincula una tarea con la suya de HubSpot (el shadow es lo que quedó igual de
+ * los dos lados). Sin `keepQueued` saca el cambio de la cola; con él lo deja
+ * para la vuelta siguiente, que compara y manda lo distinto.
+ */
+async function linkTask(ctx: StepCtx, item: OutboxItem, hubspotId: string, shadow: Values, keepQueued = false): Promise<void> {
+  const now = iso();
+  const tx = await getClient().transaction('write');
+  const db = txDb(tx);
+  try {
+    const put = await db
+      .prepare(
+        `INSERT INTO crm_hubspot_links (user_id, object, record_id, portal_id, hubspot_id, hubspot_modified_at, shadow, state, created_at, updated_at)
+         VALUES (?, '${ACTIVITY_LINK}', ?, ?, ?, NULL, ?, 'linked', ?, ?) ON CONFLICT DO NOTHING`,
+      )
+      .run(ctx.ws, item.record_id, ctx.portalId, `tasks:${hubspotId}`, JSON.stringify(shadow), now, now);
+    if (!put.changes) note(ctx, 'tasks', 'linked_meanwhile');
+    if (keepQueued) {
+      await db
+        .prepare(`UPDATE crm_hubspot_outbox SET creating_at = NULL, next_at = '' WHERE user_id = ? AND object = ? AND record_id = ? AND to_object = ? AND to_id = ?`)
+        .run(ctx.ws, item.object, item.record_id, item.to_object, item.to_id);
+    } else await done(db, ctx.ws, item);
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback().catch(() => {});
+    throw e;
+  }
+}
+
+/**
+ * Una tarea nueva acá: se crea en HubSpot con sus asociaciones. Solo una tarea
+ * de un contacto, una empresa o un deal vinculados (una tarea personal o de
+ * otra app no sale), y nunca una que trajo el importador de HubSpot (la
+ * vincula la entrada). Si su registro está en la cola para crearse allá, espera.
+ */
+async function createTask(ctx: StepCtx, item: OutboxItem, row: Record<string, unknown>, local: Values): Promise<void> {
+  const imported = await ctx.db
+    .prepare(`SELECT 1 AS one FROM crm_external_ids WHERE user_id = ? AND provider = 'hubspot' AND object = '${ACTIVITY_LINK}' AND record_id = ?`)
+    .get(ctx.ws, item.record_id);
+  if (imported) {
+    bump(ctx, 'tasks', 'skipped');
+    await done(ctx.db, ctx.ws, item);
+    return;
+  }
+  const associations: Array<{ to: { id: string }; types: Array<{ associationCategory: string; associationTypeId: number }> }> = [];
+  const assocShadow: Values = { contact_id: '', company_id: '', deal_id: '' };
+  for (const a of TASK_ASSOC) {
+    const id = row[a.field] ? String(row[a.field]) : '';
+    if (!id || !ctx.toggled[a.object]) continue;
+    const hs = (await ctx.db
+      .prepare(`SELECT hubspot_id FROM crm_hubspot_links WHERE user_id = ? AND portal_id = ? AND object = ? AND record_id = ? AND state = 'linked'`)
+      .get(ctx.ws, ctx.portalId, a.link, id)) as { hubspot_id: string } | undefined;
+    if (hs) {
+      associations.push({ to: { id: hs.hubspot_id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: a.typeId }] });
+      assocShadow[a.field] = id;
+      continue;
+    }
+    const waiting = await ctx.db
+      .prepare(`SELECT 1 AS one FROM crm_hubspot_outbox WHERE user_id = ? AND object = ? AND record_id = ? AND to_object = '' AND state = 'pending'`)
+      .get(ctx.ws, a.link, id);
+    if (waiting) {
+      // Su registro todavía no está en HubSpot pero va a estar: la tarea espera para salir asociada.
+      await retryLater(ctx, item, 'waiting_link', MAX_ASSOC_WAITS);
+      return;
+    }
+  }
+  if (!associations.length) {
+    // Sin un registro vinculado en HubSpot donde mostrarla.
+    bump(ctx, 'tasks', 'skipped');
+    await done(ctx.db, ctx.ws, item);
+    return;
+  }
+  const { props, byField } = convertTask(ctx, local, TASK_OUT_FIELDS);
+  if (!props.hs_timestamp) {
+    // HubSpot pide la fecha de la tarea.
+    bump(ctx, 'tasks', 'failed');
+    await retryLater(ctx, item, 'value_not_accepted', 1);
+    return;
+  }
+  if (item.creating_at) {
+    // Un alta anterior pudo haberse hecho sin llegar a guardar el vínculo: se busca por título y fecha.
+    if (!local.subject) {
+      note(ctx, 'tasks', 'create_uncertain');
+      bump(ctx, 'tasks', 'failed');
+      await retryLater(ctx, item, 'create_uncertain', 1);
+      return;
+    }
+    const res = await ctx.client.send('/crm/v3/objects/tasks/search', {
+      method: 'POST',
+      body: {
+        filterGroups: [
+          {
+            filters: [
+              { propertyName: 'hs_task_subject', operator: 'EQ', value: local.subject },
+              { propertyName: 'hs_timestamp', operator: 'EQ', value: props.hs_timestamp },
+            ],
+          },
+        ],
+        properties: [...INBOUND_PROPS.tasks],
+        limit: 10,
+      },
+      retries: 2,
+      retry5xx: true,
+      maxWaitMs: 4_000,
+    });
+    if (!res.ok) throw hubspotStatusError(res.status, res.path);
+    const free: RemoteTask[] = [];
+    for (const r of remoteTasksOf(res)) {
+      const taken = await ctx.db
+        .prepare(`SELECT 1 AS one FROM crm_hubspot_links WHERE user_id = ? AND portal_id = ? AND object = '${ACTIVITY_LINK}' AND hubspot_id = ?`)
+        .get(ctx.ws, ctx.portalId, `tasks:${r.id}`);
+      if (!taken) free.push(r);
+    }
+    if (free.length > 1) {
+      note(ctx, 'tasks', 'ambiguous_match');
+      bump(ctx, 'tasks', 'failed');
+      await retryLater(ctx, item, 'ambiguous_match', 1);
+      return;
+    }
+    if (free.length === 1) {
+      // Es la que se creó: queda vinculada con lo que tiene allá, y lo distinto sale en la vuelta siguiente.
+      const remote = remoteTaskValues(mapActivity('tasks', free[0].properties, ctx.plan, nowDb(ctx.clock())));
+      const known: Values = {};
+      for (const [f, v] of Object.entries(remote)) if (v !== UNKNOWN_REMOTE) known[f] = v;
+      bump(ctx, 'tasks', 'matched');
+      await linkTask(ctx, item, free[0].id, { ...assocShadow, direction: '', outcome: '', duration_min: '', ...taskShadowPatch(known) }, true);
+      return;
+    }
+  }
+  await ctx.db
+    .prepare('UPDATE crm_hubspot_outbox SET creating_at = ? WHERE user_id = ? AND object = ? AND record_id = ? AND to_object = ? AND to_id = ?')
+    .run(iso(new Date(ctx.clock())), ctx.ws, item.object, item.record_id, item.to_object, item.to_id);
+  const res = await writeProps(ctx, 'tasks', null, props, { associations });
+  if (!res.ok) {
+    bump(ctx, 'tasks', 'failed');
+    note(ctx, 'tasks', res.code);
+    await retryLater(ctx, item, res.code);
+    return;
+  }
+  // El shadow: lo que salió entero (como lo vuelve a leer la entrada) y las asociaciones que se crearon.
+  const sent: Values = {};
+  for (const [f, keys] of byField) if (keys.every((k) => k in res.sent)) sent[f] = local[f];
+  bump(ctx, 'tasks', 'created');
+  await linkTask(ctx, item, res.id, { ...assocShadow, direction: '', outcome: '', duration_min: '', ...taskShadowPatch(sent) });
+}
+
 async function claim(ws: string, lockMs: number, now: number): Promise<OutboundRow | null> {
   const at = iso(new Date(now));
   const res = await getDb()
@@ -1017,6 +1392,12 @@ export async function runOutboundStep(ws: string, opts: OutboundStepOptions = {}
           continue;
         }
         await pushRecords(ctx, o, mineItems);
+      }
+      // Las tareas, después de los registros: una tarea nueva se asocia a un contacto creado en esta misma tanda.
+      const tasks = items.filter((i) => i.to_object === '' && i.object === TASK_OUTBOX);
+      if (tasks.length) {
+        if (toggled.tasks) await pushTasks(ctx, tasks);
+        else for (const i of tasks) await done(db, ws, i);
       }
       const assoc = items.filter((i) => i.to_object !== '');
       if (assoc.length) await pushAssociations(ctx, assoc);
