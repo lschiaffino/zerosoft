@@ -141,7 +141,13 @@
     "delete": "Delete job",
     "docsSearch": "Search Docs pages",
     "deleteTitle": "Delete this job?",
-    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications."
+    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications.",
+    "duplicate": "Duplicate",
+    "duplicateTitle": "Duplicate this job",
+    "duplicateBody": "The copy starts as a draft with the same details, application form, pipeline stages and hiring team. Candidates stay on this job.",
+    "duplicateName": "Title of the copy",
+    "duplicateCopyTitle": "{title} (copy)",
+    "duplicated": "Job duplicated. You are editing the copy."
   },
   "common": {
     "saved": "Saved.",

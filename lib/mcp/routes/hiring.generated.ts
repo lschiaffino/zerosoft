@@ -19,6 +19,7 @@ import * as r_hiring_export_a3dca7 from "@/app/api/hiring/export/route";
 import * as r_hiring_jobs_cde092 from "@/app/api/hiring/jobs/route";
 import * as r_hiring_jobs_id_94aa4e from "@/lib/routes/hiring/jobs/[id]/route";
 import * as r_hiring_jobs_id_approval_576de5 from "@/lib/routes/hiring/jobs/[id]/approval/route";
+import * as r_hiring_jobs_id_duplicate_995d3a from "@/lib/routes/hiring/jobs/[id]/duplicate/route";
 import * as r_hiring_jobs_id_import_21f2a2 from "@/lib/routes/hiring/jobs/[id]/import/route";
 import * as r_hiring_jobs_id_share_link_34f966 from "@/lib/routes/hiring/jobs/[id]/share-link/route";
 import * as r_hiring_jobs_id_stages_4f3926 from "@/lib/routes/hiring/jobs/[id]/stages/route";
@@ -51,6 +52,7 @@ export const routes: Record<string, unknown> = {
   "/api/hiring/jobs": r_hiring_jobs_cde092,
   "/api/hiring/jobs/[id]": r_hiring_jobs_id_94aa4e,
   "/api/hiring/jobs/[id]/approval": r_hiring_jobs_id_approval_576de5,
+  "/api/hiring/jobs/[id]/duplicate": r_hiring_jobs_id_duplicate_995d3a,
   "/api/hiring/jobs/[id]/import": r_hiring_jobs_id_import_21f2a2,
   "/api/hiring/jobs/[id]/share-link": r_hiring_jobs_id_share_link_34f966,
   "/api/hiring/jobs/[id]/stages": r_hiring_jobs_id_stages_4f3926,

@@ -246,7 +246,13 @@ const parity: ProductParity = {
     row('custom-roles', 'platform', ['Custom hiring roles', 'Roles de contratación a medida', 'Papéis de contratação personalizados'], 'missing'),
     row('hiring-audit-log', 'platform', ['Audit log', 'Registro de auditoría', 'Registro de auditoria'], 'missing'),
     // Del benchmark completo: docs/benchmark/hiring.md
-    row('job-duplicate', 'jobs', ['Duplicate a job', 'Duplicar vacante', 'Duplicar vaga'], 'missing'),
+    row('job-duplicate', 'jobs', ['Duplicate a job', 'Duplicar vacante', 'Duplicar vaga'], 'have', {
+      detail: [
+        'From the job editor: a new draft with the same details, form, stages, scorecards, interview kits and hiring team, under a title you pick. Candidates stay on the original',
+        'Desde el editor del puesto: un borrador nuevo con los mismos detalles, formulario, etapas, scorecards, kits de entrevista y equipo, con el título que elijas. Los candidatos se quedan en el original',
+        'No editor da vaga: um rascunho novo com os mesmos detalhes, formulário, etapas, scorecards, kits de entrevista e time, com o título que você escolher. Os candidatos ficam na original',
+      ],
+    }),
     row('departments', 'jobs', ['Department hierarchy', 'Jerarquía de departamentos', 'Hierarquia de departamentos'], 'partial', {
       detail: ['A free text department, no hierarchy. Built; not yet walked end to end in a browser for each role', 'Un área de texto libre, sin jerarquía. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Um departamento de texto livre, sem hierarquia. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
@@ -270,7 +276,13 @@ const parity: ProductParity = {
     row('inclusive-job-tools', 'jobs', ['Inclusive job descriptions', 'Descripciones inclusivas', 'Descrições inclusivas'], 'missing'),
     row('careers-editors', 'careers', ['Invite careers page editors', 'Editores invitados', 'Convidar editores da página de carreiras'], 'missing'),
     row('careers-custom-domain', 'careers', ['Careers page on a custom domain', 'Dominio propio', 'Página de carreiras em domínio próprio'], 'missing'),
-    row('careers-api', 'careers', ['Careers page through the API', 'Página de empleos por API', 'Página de carreiras via API'], 'missing'),
+    row('careers-api', 'careers', ['Careers page through the API', 'Página de empleos por API', 'Página de carreiras via API'], 'partial', {
+      detail: [
+        'A public XML feed of the published jobs, with title, location, type, salary when shown and the full description, that your own site can read. No public JSON API and no way to apply through the API',
+        'Un feed XML público con los puestos publicados, con título, ubicación, tipo, salario si está visible y la descripción completa, que tu sitio puede leer. Sin API JSON pública ni postulación por API',
+        'Um feed XML público com as vagas publicadas, com título, local, tipo, salário quando visível e a descrição completa, que o seu site pode ler. Sem API JSON pública nem candidatura por API',
+      ],
+    }),
     row('careers-pixel', 'careers', ['Conversion tracking pixel', 'Píxel de conversión', 'Pixel de conversão'], 'missing'),
     row('careers-analytics', 'careers', ['Google Analytics', 'Google Analytics', 'Google Analytics'], 'missing'),
     row('application-reorder', 'careers', ['Reorder form fields', 'Reordenar campos del formulario', 'Reordenar campos do formulário'], 'missing'),

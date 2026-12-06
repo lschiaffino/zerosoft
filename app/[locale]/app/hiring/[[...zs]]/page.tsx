@@ -104,7 +104,7 @@ export default async function HiringPage(props: Props) {
       if (!detail) notFound();
       if (sub === 'edit') {
         if (!detail.canManage) notFound();
-        return <JobEditor detail={detail} people={await hiringPeople(actor.ws)} careersUrl={careersUrl} tab={sp.tab ?? 'details'} me={actor.person} />;
+        return <JobEditor key={detail.job.id} detail={detail} people={await hiringPeople(actor.ws)} careersUrl={careersUrl} tab={sp.tab ?? 'details'} me={actor.person} canCreate={canCreateJobs(actor, settings)} />;
       }
       if (sub) notFound();
       const apps = detail.canManage ? await listApplications(actor, { jobId: id, status: sp.status ?? 'active' }) : [];

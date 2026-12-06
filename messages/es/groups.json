@@ -2182,6 +2182,20 @@
         "groupMentions": "{n, plural, one {mención en un grupo} other {menciones en grupos}}"
       },
       "emailOn": "Te llega por email cada mañana. Cambiar",
+      "clear": "Nada te espera por ahora.",
+      "digest": {
+        "run": "Resumir con IA {n, plural, one {el chat de hoy} other {los # chats de hoy}}",
+        "show": "Ver el resumen del día",
+        "title": "Resumen del día",
+        "hide": "Ocultar",
+        "working": "Leyendo los chats de hoy…",
+        "noMessages": "Hoy todavía no hay mensajes en tus chats.",
+        "partial": "Con los {n} chats de actividad más reciente, de {total} de hoy.",
+        "pending": "Pendiente: {text}",
+        "privacy": "Hecho con IA solo con los mensajes de hoy que ves. No se guarda nada.",
+        "again": "Resumir de nuevo",
+        "retry": "Probar de nuevo"
+      },
       "emailOff": "Recibirlo por email cada mañana",
       "email": {
         "subject": "Tu día en zerosoft",
