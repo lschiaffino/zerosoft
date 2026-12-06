@@ -2199,6 +2199,9 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-ai-proposal .input { width: 100%; min-width: 0; }
 .wa-ai-prow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .wa-ai-kind { width: auto; min-width: 0; max-width: 100%; }
+/* El team de Track de un issue propuesto: etiqueta arriba y el selector a lo ancho (nombres largos no empujan nada). */
+.wa-ai-team { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.wa-ai-team .select { width: 100%; text-overflow: ellipsis; }
 .wa-ai-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .wa-ai-done { margin: 0; font-size: var(--wa-fs-ui); line-height: 1.4; color: var(--wa-text); overflow-wrap: anywhere; }
 .wa-ai-done a { color: var(--wa-primary); }

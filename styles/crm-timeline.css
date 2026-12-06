@@ -118,9 +118,10 @@
 .atl-field .tl-duration { width: 110px; }
 
 /* Grupos y tarjetas. */
-.atl-list { gap: 16px; }
-.atl-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.atl-list { gap: 8px; }
 .atl-group-title { margin: 0; font-family: var(--font-data); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--brand-gray-2); }
+/* Los títulos van en la misma lista que las tarjetas: el aire de más separa un grupo del anterior. */
+.atl-group-title:not(:first-child) { margin-top: 8px; }
 
 .tl-item.atl-card {
   padding: 10px 12px;
