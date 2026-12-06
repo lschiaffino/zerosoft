@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { getAccessibleIssue, listIssueComments } from '@/lib/track-data';
-import { deleteExternalRef, listIssueRefs, refView } from '@/lib/track-integrations';
+import { listIssueRefs, refView } from '@/lib/track-integrations';
+import { addIssueLink, removeIssueLink } from '@/lib/track-issue-links';
 import { descriptionToText } from '@/lib/track-api';
-import { figmaEmbedUrl, linkSupportUrls, parseSupportUrl } from '@/lib/track-support';
+import { figmaEmbedUrl, parseSupportUrl } from '@/lib/track-support';
 import { projectWorkspaceId } from '@/lib/track-labels';
 import { recordAudit } from '@/lib/track-audit';
 import { notFound, trackError, unauthorized } from '@/lib/track-http';
@@ -28,7 +29,7 @@ function figmaLinks(texts: string[]): string[] {
   return out.slice(0, 5);
 }
 
-/** Vínculos externos del issue (hilo de Slack, Sentry, GitHub Issues, Zendesk, Intercom, Figma). */
+/** Vínculos externos del issue (links comunes, hilo de Slack, Sentry, GitHub Issues, Zendesk, Intercom, Figma). */
 export async function GET(_req: NextRequest, props: Props) {
   const { id } = await props.params;
   const user = await getCurrentUser();
@@ -45,7 +46,7 @@ export async function GET(_req: NextRequest, props: Props) {
 
 const schema = z.object({ url: z.string().trim().url().max(2000) });
 
-/** Vincula un link de Sentry, Zendesk, Intercom o Figma. */
+/** Vincula un link http(s) al issue; los de Sentry, Zendesk, Intercom y Figma se reconocen. */
 export async function POST(req: NextRequest, props: Props) {
   const { id } = await props.params;
   const user = await getCurrentUser();
@@ -53,20 +54,23 @@ export async function POST(req: NextRequest, props: Props) {
   const found = await getAccessibleIssue(id, user.team?.id ?? null, user.id);
   if (!found) return notFound();
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success || !parseSupportUrl(parsed.data.url)) return trackError(400, 'unsupported_link');
+  if (!parsed.success) return trackError(400, 'unsupported_link');
   const ws = projectWorkspaceId(found.project);
   if (!ws) return notFound();
-  await linkSupportUrls(found.issue.id, ws, [parsed.data.url]);
-  await recordAudit({
-    workspaceId: ws,
-    actorId: realUserId(user),
-    action: 'issue.updated',
-    entityType: 'issue',
-    entityId: found.issue.id,
-    entityLabel: `${found.issue.identifier} ${found.issue.title}`,
-    projectId: found.project.id,
-    data: { linked: parsed.data.url },
-  });
+  const linked = await addIssueLink({ issueId: found.issue.id, workspaceId: ws, url: parsed.data.url, actorId: realUserId(user) });
+  if (!linked) return trackError(400, 'unsupported_link');
+  if (linked.created) {
+    await recordAudit({
+      workspaceId: ws,
+      actorId: realUserId(user),
+      action: 'issue.updated',
+      entityType: 'issue',
+      entityId: found.issue.id,
+      entityLabel: `${found.issue.identifier} ${found.issue.title}`,
+      projectId: found.project.id,
+      data: { linked: parsed.data.url },
+    });
+  }
   return GET(req, props);
 }
 
@@ -76,7 +80,20 @@ export async function DELETE(req: NextRequest, props: Props) {
   if (!user) return unauthorized();
   const found = await getAccessibleIssue(id, user.team?.id ?? null, user.id);
   if (!found) return notFound();
+  const ws = projectWorkspaceId(found.project);
+  if (!ws) return notFound();
   const refId = new URL(req.url).searchParams.get('refId') ?? '';
-  if (!(await deleteExternalRef(found.issue.id, refId))) return notFound();
+  const removed = await removeIssueLink({ issueId: found.issue.id, workspaceId: ws, refId, actorId: realUserId(user) });
+  if (!removed) return notFound();
+  await recordAudit({
+    workspaceId: ws,
+    actorId: realUserId(user),
+    action: 'issue.updated',
+    entityType: 'issue',
+    entityId: found.issue.id,
+    entityLabel: `${found.issue.identifier} ${found.issue.title}`,
+    projectId: found.project.id,
+    data: { unlinked: removed.url ?? removed.title },
+  });
   return GET(req, props);
 }

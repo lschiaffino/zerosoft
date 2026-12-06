@@ -1464,7 +1464,9 @@
         "push_comment_delete": "Comentário excluído para o Linear",
         "push_relation": "Relação para o Linear",
         "push_relation_delete": "Relação removida para o Linear",
-        "pull_relation": "Relação do Linear"
+        "pull_relation": "Relação do Linear",
+        "push_link": "Link para o Linear",
+        "push_link_delete": "Link removido para o Linear"
       },
       "events": {
         "relation_created": "Relação adicionada",
@@ -1483,7 +1485,9 @@
         "disconnected": "Desconectado",
         "issue_deleted": "Excluído",
         "comment_deleted": "Comentário excluído",
-        "comment_updated": "Comentário editado"
+        "comment_updated": "Comentário editado",
+        "link_created": "Link adicionado",
+        "link_deleted": "Link removido"
       },
       "callback": {
         "connected": "O Linear está conectado. Escolha os times para sincronizar.",
@@ -1640,12 +1644,12 @@
   "issueLinks": {
     "title": "Vínculos",
     "add": "Vincular",
-    "urlLabel": "Link do Sentry, Zendesk, Intercom ou Figma",
-    "placeholder": "https://… Sentry, Zendesk, Intercom ou Figma",
+    "urlLabel": "Link para adicionar",
+    "placeholder": "https://… qualquer página, ou um link do Sentry, Zendesk, Intercom ou Figma",
     "save": "Adicionar",
     "cancel": "Cancelar",
-    "empty": "Não há threads do Slack, erros do Sentry, tickets nem designs vinculados.",
-    "unsupported": "Cole um link para um issue do Sentry, um ticket do Zendesk, uma conversa do Intercom ou um arquivo do Figma.",
+    "empty": "Ainda não há links.",
+    "unsupported": "Cole um endereço web que comece com https:// ou http://.",
     "remove": "Desvincular {name}",
     "showPreview": "Prévia",
     "hidePreview": "Ocultar prévia",

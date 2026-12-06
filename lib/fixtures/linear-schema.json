@@ -107,6 +107,20 @@
    "type": "PageInfo"
   }
  },
+ "AttachmentPayload": {
+  "attachment": {
+   "args": [],
+   "type": "Attachment"
+  },
+  "lastSyncId": {
+   "args": [],
+   "type": "Float"
+  },
+  "success": {
+   "args": [],
+   "type": "Boolean"
+  }
+ },
  "Comment": {
   "agentSession": {
    "args": [],
@@ -1924,6 +1938,18 @@
   }
  },
  "Mutation": {
+  "attachmentCreate": {
+   "args": [
+    "input"
+   ],
+   "type": "AttachmentPayload"
+  },
+  "attachmentDelete": {
+   "args": [
+    "id"
+   ],
+   "type": "DeletePayload"
+  },
   "commentCreate": {
    "args": [
     "input"
