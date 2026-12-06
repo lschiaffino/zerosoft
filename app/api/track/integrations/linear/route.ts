@@ -27,7 +27,8 @@ export const maxDuration = 60;
 /**
  * Track › Ajustes › Integraciones › Linear. GET: estado (sin tokens);
  * ?teams=1 suma los teams de Linear para elegir. POST: conectar con una API
- * key o una acción (start, sync, retry). PATCH: teams, sentido y pausa.
+ * key o una acción (start, sync, retry). PATCH: teams, sentido, pausa y
+ * si se copian los borrados.
  * DELETE: desconectar (lo importado queda). Todo menos GET pide admin.
  */
 
@@ -138,6 +139,7 @@ const patchSchema = z.object({
   teams: z.array(z.string().min(1).max(64)).max(50).optional(),
   direction: z.enum(LINEAR_DIRECTIONS as [string, ...string[]]).optional(),
   paused: z.boolean().optional(),
+  deletes: z.boolean().optional(),
 });
 
 export async function PATCH(req: NextRequest) {
@@ -161,6 +163,7 @@ export async function PATCH(req: NextRequest) {
   }
   if (parsed.data.direction) patch.direction = parsed.data.direction as typeof conn.config.direction;
   if (parsed.data.paused !== undefined) patch.paused = parsed.data.paused;
+  if (parsed.data.deletes !== undefined) patch.deletes = parsed.data.deletes;
   await updateLinearConfig(ws, patch);
   await recordAudit({ workspaceId: ws, actorId: realUserId(user), action: 'integration.updated', entityType: 'integration', entityLabel: 'Linear', data: { changes: Object.keys(patch) } });
   return NextResponse.json(await adminView(ws));

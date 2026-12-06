@@ -1442,13 +1442,15 @@
       "log": "Registro da sincronização",
       "fromLinear": "Do Linear",
       "toLinear": "Para o Linear",
-      "deleteNote": "Excluir um issue não é copiado para o outro lado: aparece aqui para você decidir.",
+      "deleteNote": "As exclusões não são copiadas para o outro lado: o que é excluído no Linear aparece aqui para você decidir.",
       "kinds": {
         "push_issue": "Issue para o Linear",
         "push_comment": "Comentário para o Linear",
         "pull_issue": "Issue do Linear",
         "pull_comment": "Comentário do Linear",
-        "pull_attachment": "Link do Linear"
+        "pull_attachment": "Link do Linear",
+        "push_delete": "Exclusão para o Linear",
+        "push_comment_delete": "Comentário excluído para o Linear"
       },
       "events": {
         "issue_created": "Criado",
@@ -1462,7 +1464,9 @@
         "import_failed": "A importação falhou",
         "reconcile": "A verificação com o Linear falhou",
         "connected": "Conectado",
-        "disconnected": "Desconectado"
+        "disconnected": "Desconectado",
+        "issue_deleted": "Excluído",
+        "comment_deleted": "Comentário excluído"
       },
       "callback": {
         "connected": "O Linear está conectado. Escolha os times para sincronizar.",
@@ -1489,7 +1493,9 @@
         "import_failed": "A importação parou. Tente de novo.",
         "unauthorized": "O Linear recusou a key. Conecte de novo.",
         "internal_error": "Algo deu errado. Tente de novo."
-      }
+      },
+      "deletes": "Copiar as exclusões nos dois sentidos",
+      "deletesHelp": "Um issue excluído no Track vai para a lixeira do Linear, de onde pode ser restaurado. Um issue na lixeira do Linear é excluído no Track. Comentários excluídos também são excluídos do outro lado."
     }
   },
   "apiSettings": {

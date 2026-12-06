@@ -1442,13 +1442,15 @@
       "log": "Sync log",
       "fromLinear": "From Linear",
       "toLinear": "To Linear",
-      "deleteNote": "Deleting an issue is not copied to the other side: it shows up here so you can decide.",
+      "deleteNote": "Deletions are not copied to the other side: deleting in Linear shows up here so you can decide.",
       "kinds": {
         "push_issue": "Issue to Linear",
         "push_comment": "Comment to Linear",
         "pull_issue": "Issue from Linear",
         "pull_comment": "Comment from Linear",
-        "pull_attachment": "Link from Linear"
+        "pull_attachment": "Link from Linear",
+        "push_delete": "Deletion to Linear",
+        "push_comment_delete": "Comment deletion to Linear"
       },
       "events": {
         "issue_created": "Created",
@@ -1462,7 +1464,9 @@
         "import_failed": "Import failed",
         "reconcile": "Check with Linear failed",
         "connected": "Connected",
-        "disconnected": "Disconnected"
+        "disconnected": "Disconnected",
+        "issue_deleted": "Deleted",
+        "comment_deleted": "Comment deleted"
       },
       "callback": {
         "connected": "Linear is connected. Choose the teams to sync.",
@@ -1489,7 +1493,9 @@
         "import_failed": "The import stopped. Try again.",
         "unauthorized": "Linear rejected the key. Connect again.",
         "internal_error": "Something went wrong. Try again."
-      }
+      },
+      "deletes": "Copy deletions both ways",
+      "deletesHelp": "An issue deleted in Track goes to the Linear trash, where it can be restored. An issue in the Linear trash is deleted in Track. Deleted comments are deleted on the other side too."
     }
   },
   "apiSettings": {
