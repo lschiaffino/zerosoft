@@ -20,7 +20,11 @@
     "noPending": "Nada para evaluar por ahora.",
     "recent": "Último movimiento",
     "noRecent": "Todavía no hay candidatos.",
-    "aiNote": "La IA de Hiring solo ayuda: lee CVs y escribe resúmenes. Nunca decide sobre un candidato; deciden las personas."
+    "aiNote": "La IA de Hiring solo ayuda: lee CVs y escribe resúmenes. Nunca decide sobre un candidato; deciden las personas.",
+    "upcoming": "Próximas entrevistas",
+    "noUpcoming": "No hay entrevistas reservadas. Cuando un candidato elige un horario desde un link de agenda, aparece acá.",
+    "join": "Unirse",
+    "withHost": "con {name}"
   },
   "jobs": {
     "new": "Nuevo puesto",

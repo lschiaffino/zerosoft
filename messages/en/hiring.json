@@ -20,7 +20,11 @@
     "noPending": "Nothing to evaluate right now.",
     "recent": "Latest movement",
     "noRecent": "No candidates yet.",
-    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do."
+    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do.",
+    "upcoming": "Upcoming interviews",
+    "noUpcoming": "No interviews booked. When a candidate picks a time from a scheduling link, it shows up here.",
+    "join": "Join",
+    "withHost": "with {name}"
   },
   "jobs": {
     "new": "New job",
