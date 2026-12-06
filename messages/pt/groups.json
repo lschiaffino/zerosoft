@@ -2182,6 +2182,20 @@
         "groupMentions": "{n, plural, one {menção em um grupo} other {menções em grupos}}"
       },
       "emailOn": "Chega por e-mail toda manhã. Mudar",
+      "clear": "Nada esperando por você agora.",
+      "digest": {
+        "run": "Resumir com IA {n, plural, one {a conversa de hoje} other {as # conversas de hoje}}",
+        "show": "Ver o resumo do dia",
+        "title": "Resumo do dia",
+        "hide": "Ocultar",
+        "working": "Lendo as conversas de hoje…",
+        "noMessages": "Ainda não há mensagens nas suas conversas hoje.",
+        "partial": "Com as {n} conversas de atividade mais recente, de {total} hoje.",
+        "pending": "Pendente: {text}",
+        "privacy": "Feito com IA só com as mensagens de hoje que você vê. Nada é salvo.",
+        "again": "Resumir de novo",
+        "retry": "Tentar de novo"
+      },
       "emailOff": "Receber por e-mail toda manhã",
       "email": {
         "subject": "Seu dia no zerosoft",

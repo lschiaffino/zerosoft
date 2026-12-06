@@ -3633,5 +3633,35 @@
     "description": "Notion fills a table when you paste tab-separated cells from Google Sheets or Excel (https://www.notion.com/help/tables). In Docs, pasting into a table cell input in components/docs/DocsTableBlock.tsx inserts the whole clipboard text into that one cell, joining tabs and lines. A small team copying a range from a spreadsheet would expect a grid. First scope: onPaste in a cell parses TSV and writes it from the active cell, growing rows and columns up to the 200 by 20 limits.\n\nPriority: medium. Effort: S. Compared with Notion.",
     "product": "docs",
     "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show review state on each pull request",
+    "description": "GitHub marks every pull request as approved, changes requested or review required (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/reviewing-changes-in-pull-requests/about-pull-request-reviews) and lists who was asked to review. Fleet's pull request query in lib/fleet/github.ts reads checks, auto-merge and mergeable state but not reviewDecision or reviewRequests, so a PR that is green and waiting for a reviewer looks the same as one ready to merge. A small team with one or two reviewers needs to see at a glance which PRs wait on a person. First scope: add reviewDecision and the requested reviewers to the GraphQL query and PullDto, show a small label on the row in components/fleet/FleetPrs.tsx and a filter for 'needs review'.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Name the failing checks of a pull request",
+    "description": "GitHub lists each check of a pull request with its name and result (https://docs.github.com/en/rest/checks/runs), so you see that 'lint' failed and 'e2e' passed. Fleet reduces the last commit to one state through statusCheckRollup in lib/fleet/github.ts and shows a single red mark, as the parity table notes. Someone looking at a red PR has to open GitHub to learn which check broke. First scope: read the contexts of the rollup, keep up to five failing names in PullDto and show them under the PR title in components/fleet/FleetPrs.tsx, each linking to its details URL.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Receive GitHub and Vercel webhooks for instant updates",
+    "description": "GitHub and Vercel both send webhooks on pull request, check and deployment events (https://docs.github.com/en/webhooks, https://vercel.com/docs/webhooks), so their own dashboards change the moment something happens. Fleet syncs every 5 minutes and on Refresh through app/api/fleet/sync/route.ts, and the parity table lists instant updates as partial. A deploy that fails or a PR whose checks turn red can sit unseen for minutes. First scope: a signed public route per provider that verifies the secret, runs a targeted sync of the affected repo or project and publishes the existing live board event, plus the secret field in Fleet settings.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: Show the build log of a failed Vercel deploy",
+    "description": "Vercel shows the build output of every deployment and the error line that stopped it (https://vercel.com/docs/rest-api/reference/endpoints/deployments/get-deployment-events). Fleet lists deploys with their state in components/fleet/FleetDeploys.tsx and links to the Vercel inspector, but never fetches events, so an error deploy gives no hint of why. A small team would want the last lines of the log next to the failed deploy before deciding what to do. First scope: on demand, fetch the events of one deploy through a guarded route in app/api/fleet, keep the last 40 lines with secrets removed using the existing redactSecrets, and show them in an expandable row.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
+  },
+  {
+    "title": "Fleet: List the jobs of a failed workflow run",
+    "description": "GitHub shows each workflow run as jobs and steps and marks the step that failed (https://docs.github.com/en/rest/actions/workflow-jobs). Fleet shows the last 10 runs per repository as one line each in components/fleet/FleetPrs.tsx, with no jobs, so a red run says nothing about which job failed. First scope: for runs with a failure conclusion, fetch the jobs when the row is expanded, show the failed job and step names and link each to its GitHub page. Keep it read only like the rest of the app.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
+    "product": "fleet",
+    "kind": "idea"
   }
 ]

@@ -31,8 +31,10 @@ export type TrackEventInput =
       /** Cambio automático (hoy GitHub): pisa el camino del request. */
       via?: TrackVia;
     }
-  | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number }
+  | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number; /** El issue y sus sub-issues borrados. */ ids?: string[] }
   | { type: 'comment.created'; issueId: string; commentId: string; actorId: string; body: string }
+  /** Un comentario borrado (con sus respuestas, `commentIds`): hoy solo lo usa la sincronización con Linear. */
+  | { type: 'comment.deleted'; issueId: string; projectId: string; commentIds: string[]; actorId: string }
   | { type: 'project.created' | 'project.updated' | 'project.deleted'; project: TrackProjectRow; actorId?: string | null; changes?: string[] };
 
 export interface TrackEventContext {
@@ -134,6 +136,27 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
         issue: { id: event.issue.id, identifier: event.issue.identifier, title: event.issue.title },
         project: { id: project.id, name: project.name },
       }, trackEventAudience(project));
+    }
+    // Linear: los que tenían par van a su papelera.
+    try {
+      const { linearOnTrackDelete } = await import('./track-linear-sync');
+      if ((await linearOnTrackDelete(ws, event.ids?.length ? event.ids : [event.issue.id], ctx)) > 0) await drainNewOutbox(ws);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear delete', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'comment.deleted') {
+    const project = await getProject(event.projectId);
+    if (!project) return;
+    try {
+      const { linearOnCommentDelete } = await import('./track-linear-sync');
+      if ((await linearOnCommentDelete(workspaceOf(project), event.issueId, event.commentIds, ctx)) > 0) await drainNewOutbox(workspaceOf(project));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear comment delete', err instanceof Error ? err.name : 'error');
     }
     return;
   }

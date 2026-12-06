@@ -1659,6 +1659,20 @@
    "type": "String"
   }
  },
+ "IssueArchivePayload": {
+  "entity": {
+   "args": [],
+   "type": "Issue"
+  },
+  "lastSyncId": {
+   "args": [],
+   "type": "Float"
+  },
+  "success": {
+   "args": [],
+   "type": "Boolean"
+  }
+ },
  "IssueConnection": {
   "edges": {
    "args": [],
@@ -1902,11 +1916,24 @@
    ],
    "type": "CommentPayload"
   },
+  "commentDelete": {
+   "args": [
+    "id"
+   ],
+   "type": "DeletePayload"
+  },
   "issueCreate": {
    "args": [
     "input"
    ],
    "type": "IssuePayload"
+  },
+  "issueDelete": {
+   "args": [
+    "id",
+    "permanentlyDelete"
+   ],
+   "type": "IssueArchivePayload"
   },
   "issueUpdate": {
    "args": [

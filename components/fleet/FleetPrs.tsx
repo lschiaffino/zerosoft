@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import type { RealtimeMode } from '@/lib/realtime-client';
 import type { BoardData } from '@/lib/fleet/board';
-import type { ChecksState, PullDto } from '@/lib/fleet/types';
+import { matchesQuery, type ChecksState, type PullDto } from '@/lib/fleet/types';
 import { Ago, ChecksMark, Ext } from './ui';
 import { useBoard } from './useBoard';
 import SyncButton from './SyncButton';
@@ -17,8 +17,9 @@ export default function FleetPrs({ initial, realtimeMode, initialChecks = '' }: 
   const { board, sync, syncing, error } = useBoard(initial, realtimeMode);
   const [checks, setChecks] = useState<ChecksState | 'all'>((['success', 'failure', 'pending'].includes(initialChecks) ? initialChecks : 'all') as ChecksState | 'all');
   const [repo, setRepo] = useState('');
+  const [q, setQ] = useState('');
   const repos = useMemo(() => [...new Set(board.pulls.map((p) => p.repo))].sort(), [board.pulls]);
-  const list = board.pulls.filter((p) => (checks === 'all' || p.checks === checks) && (!repo || p.repo === repo));
+  const list = board.pulls.filter((p) => (checks === 'all' || p.checks === checks) && (!repo || p.repo === repo) && matchesQuery(q, [p.title, p.number, p.author, p.branch, p.repo]));
   const byRepo = useMemo(() => {
     const m = new Map<string, PullDto[]>();
     for (const p of list) m.set(p.repo, [...(m.get(p.repo) ?? []), p]);
@@ -34,6 +35,15 @@ export default function FleetPrs({ initial, realtimeMode, initialChecks = '' }: 
       ) : (
         <>
           <div className="flt-filters flt-filters-bar">
+            <input
+              type="search"
+              className="input flt-search"
+              placeholder={t('filters.searchPrs')}
+              aria-label={t('filters.searchPrs')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              data-testid="fleet-filter-q"
+            />
             <select className="select" aria-label={t('filters.checks')} value={checks} onChange={(e) => setChecks(e.target.value as ChecksState | 'all')} data-testid="fleet-filter-checks">
               <option value="all">{t('filters.allChecks')}</option>
               <option value="failure">{t('checks.failure')}</option>

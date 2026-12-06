@@ -23,6 +23,7 @@ import {
 import {
   changedSyncFields,
   connectLinear,
+  getLinearConnection,
   getSyncState,
   handleLinearWebhook,
   LINEAR_SYNC_MUTATIONS,
@@ -32,7 +33,7 @@ import {
   syncLinearNow,
   updateLinearConfig,
 } from '@/lib/track-linear-sync';
-import { getIssue, updateIssue, type TrackIssueWithStatus } from '@/lib/track-data';
+import { deleteIssue, getIssue, updateIssue, type TrackIssueWithStatus } from '@/lib/track-data';
 import { runOutboxItem } from '@/lib/track-integrations';
 import { makeUser } from './helpers';
 
@@ -370,6 +371,102 @@ describe('linear sync: de punta a punta contra el fake', () => {
     const dupes = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_issues WHERE project_id = ? AND title = 'Born in Track'").get(eng.project_id)) as { n: number };
     expect(Number(dupes.n)).toBe(1);
     expect((await outbox('push.issue')).length).toBe(pushes);
+  });
+
+  describe('borrados', () => {
+    const trashed = (id: string) =>
+      (fakeLinearGraphql(token, `query { issue(id: "${id}") { id trashed archivedAt } }`, {}).body as { data?: { issue: { trashed: boolean | null } } }).data?.issue.trashed ?? null;
+    const exists = async (id: string) => Boolean(await getDb().prepare('SELECT 1 FROM track_issues WHERE id = ?').get(id));
+    /** Re-firma un webhook como lo haría Linear (para simular un "remove" de archivar). */
+    const resign = async (body: string) => {
+      const conn = await getLinearConnection(ws);
+      return createHmac('sha256', conn!.secrets.webhookSecret!).update(body).digest('hex');
+    };
+
+    it('borrar en Track manda el issue a la papelera de Linear y no vuelve a entrar', async () => {
+      const id = await issueIdOf('i-9');
+      await deleteIssue(id);
+      await until(async () => (await outbox('push.delete')).some((r) => r.status === 'sent'));
+      expect(trashed('i-9')).toBe(true);
+      // El "remove" que manda Linear no recrea nada ni rebota.
+      await deliverAll();
+      expect(await getExternalId(ws, 'linear', 'issue_uuid', 'i-9')).toBeNull();
+      const again = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_issues WHERE identifier = 'ENG-9' AND project_id = ?").get((await getIssue(await issueIdOf('i-1')))!.project_id)) as { n: number };
+      expect(Number(again.n)).toBe(0);
+      expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'issue.deleted' && e.direction === 'out')).toBe(true);
+    });
+
+    it('un issue en la papelera de Linear se borra en Track y no vuelve a salir', async () => {
+      const id = await issueIdOf('i-5');
+      const res = fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.issueDelete, { id: 'i-5' });
+      expect(res.status).toBe(200);
+      const deletes = (await outbox('push.delete')).length;
+      await deliverAll();
+      expect(await exists(id)).toBe(false);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.delete')).length).toBe(deletes);
+      const audit = (await getDb().prepare("SELECT via FROM track_audit_log WHERE entity_id = ? AND action = 'issue.deleted'").get(id)) as { via: string } | undefined;
+      if (audit) expect(audit.via).toBe('linear');
+    });
+
+    it('un "remove" de Linear sin papelera (archivar) no borra nada en Track', async () => {
+      const id = await issueIdOf('i-7');
+      fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.issueUpdate, { id: 'i-7', input: { title: 'Invoice PDF (archived)' } });
+      await new Promise((r) => setTimeout(r, 10));
+      const d = deliveries.splice(0).find((x) => x.body.includes('"i-7"'))!;
+      const body = d.body.replace('"action":"update"', '"action":"remove"');
+      const res = await handleLinearWebhook(body, await resign(body));
+      expect(res.status).toBe(200);
+      for (const q of res.queued) if (q.outboxId) await runOutboxItem(q.outboxId);
+      expect(await exists(id)).toBe(true);
+    });
+
+    it('comentarios borrados en los dos sentidos', async () => {
+      const id = await issueIdOf('i-1');
+      const { createIssueComment, deleteIssueComment, listIssueComments } = await import('@/lib/track-data');
+      const author = (await getIssue(id))!.creator_id;
+      const mine = await createIssueComment(id, author, { body: 'Track comment to delete' });
+      await until(async () => (await outbox('push.comment')).filter((r) => r.status === 'sent').length >= 2);
+      await deliverAll();
+      const commentId = mine.id;
+      const ext = (await getDb().prepare("SELECT external_id FROM import_external_ids WHERE workspace_id = ? AND kind = 'comment' AND local_id = ?").get(ws, commentId)) as { external_id: string };
+      const linearCommentId = ext.external_id.split(':')[1];
+      const inLinear = () =>
+        ((fakeLinearGraphql(token, LINEAR_SYNC_QUERIES.COMMENTS_QUERY, { after: null, filter: { id: { eq: linearCommentId } } }).body as { data: { comments: { nodes: unknown[] } } }).data.comments.nodes.length);
+      expect(inLinear()).toBe(1);
+      expect((await deleteIssueComment(id, commentId, author)).ok).toBe(true);
+      await until(async () => (await outbox('push.comment_delete')).some((r) => r.status === 'sent'));
+      expect(inLinear()).toBe(0);
+      await deliverAll();
+
+      fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.commentCreate, { input: { id: 'c-from-linear-del', issueId: 'i-1', body: 'Linear comment to delete' } });
+      await deliverAll();
+      expect((await listIssueComments(id)).some((c) => c.body.includes('Linear comment to delete'))).toBe(true);
+      fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.commentDelete, { id: 'c-from-linear-del' });
+      await deliverAll();
+      expect((await listIssueComments(id)).some((c) => c.body.includes('Linear comment to delete'))).toBe(false);
+    });
+
+    it('en pausa el borrado queda anotado y sale al reanudar', async () => {
+      const id = await issueIdOf('i-6');
+      await updateLinearConfig(ws, { paused: true });
+      await deleteIssue(id);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(trashed('i-6')).not.toBe(true);
+      await updateLinearConfig(ws, { paused: false });
+      await until(async () => trashed('i-6') === true);
+      await deliverAll();
+    });
+
+    it('con los borrados apagados, la papelera de Linear no borra en Track', async () => {
+      await updateLinearConfig(ws, { deletes: false });
+      expect((await linearSyncView(ws, true)).connection?.deletes).toBe(false);
+      const id = await issueIdOf('i-3');
+      fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.issueDelete, { id: 'i-3' });
+      await deliverAll();
+      expect(await exists(id)).toBe(true);
+      await updateLinearConfig(ws, { deletes: true });
+    });
   });
 
   it('aislamiento: el webhook de esta organización no toca otro workspace', async () => {
