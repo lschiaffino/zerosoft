@@ -145,6 +145,8 @@ function uniqueRowError(rowNo: number, e: CrmUniqueValueError): string {
 // ---------- Tipos ----------
 
 export interface MappedContactRow {
+  /** Record ID de un contacto de este workspace: la fila actualiza ese contacto (como el Record ID de HubSpot). */
+  recordId?: string;
   firstName?: string;
   lastName?: string;
   email?: string;
@@ -169,6 +171,8 @@ export interface MappedContactRow {
 }
 
 export interface MappedCompanyRow {
+  /** Record ID de una empresa de este workspace: la fila actualiza esa empresa. */
+  recordId?: string;
   name?: string;
   domain?: string;
   industry?: string;
@@ -185,6 +189,8 @@ export interface MappedCompanyRow {
 }
 
 export interface MappedDealRow {
+  /** Record ID de un deal de este workspace: la fila actualiza ese deal. */
+  recordId?: string;
   name?: string;
   pipeline?: string;
   stage?: string;
@@ -532,6 +538,27 @@ function inScope(table: 'crm_companies' | 'crm_contacts' | 'crm_deals', scope: O
  * existe una con ese dominio o nombre que la persona no ve, no se crea otra ni
  * se vincula: queda sin empresa.
  */
+/**
+ * Registro por Record ID, del workspace y (con `scope`) solo uno que quien
+ * importa ve. Un id que no existe y uno que la persona no ve dan lo mismo:
+ * la fila sale con "not found".
+ */
+async function findByRecordId<T extends { id: string }>(
+  db: Db,
+  table: 'crm_companies' | 'crm_contacts' | 'crm_deals',
+  userId: string,
+  recordId: string,
+  scope: OwnerScope | undefined,
+  cols = 'id',
+): Promise<T | undefined> {
+  const c = inScope(table, scope);
+  return (await db.prepare(`SELECT ${cols} FROM ${table} WHERE user_id = ? AND id = ?${c.sql}`).get(userId, recordId, ...c.args)) as T | undefined;
+}
+
+function recordIdNotFound(rowNo: number, recordId: string): string {
+  return `Row ${rowNo}: record ID "${recordId}" not found, skipped`;
+}
+
 async function findCompany(
   userId: string,
   q: { name?: string; domain?: string },
@@ -609,15 +636,23 @@ export async function importContacts(
     );
     for (const [i, raw] of rows.entries()) {
       const rowNo = i + 1;
-      const { ownerEmail, companyName, companyDomain, custom: rawCustom, ...row } = raw;
+      const { ownerEmail, companyName, companyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
+      const recordId = (rawRecordId ?? '').trim();
       const email = (row.email ?? '').trim();
       if (email && !EMAIL_RE.test(email)) {
         result.errors.push(`Row ${rowNo}: invalid email "${email}"`);
         continue;
       }
-      const existing = email
-        ? ((await findByEmail.get(userId, email, ...contactScope.args)) as { id: string } | undefined)
-        : undefined;
+      // Con Record ID la fila va a ese contacto (aunque traiga otro email); sin él, por email.
+      const existing = recordId
+        ? await findByRecordId<{ id: string }>(tdb, 'crm_contacts', userId, recordId, opts.linkScope)
+        : email
+          ? ((await findByEmail.get(userId, email, ...contactScope.args)) as { id: string } | undefined)
+          : undefined;
+      if (recordId && !existing) {
+        result.errors.push(recordIdNotFound(rowNo, recordId));
+        continue;
+      }
       if (existing && mode === 'skip') {
         result.skipped++;
         continue;
@@ -642,15 +677,21 @@ export async function importContacts(
           : null;
       const data = {
         ...row,
-        email,
+        // Una fila por Record ID sin email no borra el del contacto.
+        ...(email || !existing ? { email } : {}),
         ...(ownerId ? { ownerId } : {}),
         ...(company ? { companyId: company.id } : {}),
       };
       if (existing) {
         const custom = await mergedCustom(tdb, 'crm_contacts', existing.id, customVals);
-        const updated = await catchUnique(updateContact(userId, existing.id, { ...data, ...(custom ? { custom } : {}) }, tdb, '', opts));
+        const updated = await catchUnique(catchEmailTaken(updateContact(userId, existing.id, { ...data, ...(custom ? { custom } : {}) }, tdb, '', opts)));
         if (updated instanceof CrmUniqueValueError) {
           result.errors.push(uniqueRowError(rowNo, updated));
+          continue;
+        }
+        // El email nuevo ya es de otro contacto: la fila no cambia nada (como un alta repetida).
+        if (updated instanceof ContactEmailTakenError) {
+          result.skipped++;
           continue;
         }
         result.updated++;
@@ -709,15 +750,23 @@ export async function importCompanies(
     );
     for (const [i, raw] of rows.entries()) {
       const rowNo = i + 1;
-      const { ownerEmail, parentCompanyName, parentCompanyDomain, custom: rawCustom, ...row } = raw;
-      if (!(row.name ?? '').trim() && !(row.domain ?? '').trim()) {
+      const { ownerEmail, parentCompanyName, parentCompanyDomain, custom: rawCustom, recordId: rawRecordId, ...row } = raw;
+      const recordId = (rawRecordId ?? '').trim();
+      if (!recordId && !(row.name ?? '').trim() && !(row.domain ?? '').trim()) {
         result.errors.push(`Row ${rowNo}: missing name and domain`);
         continue;
       }
       const domain = cleanDomain(row.domain);
-      const existing = domain
-        ? ((await findByDomain.get(userId, domain, ...companyScope.args)) as { id: string } | undefined)
-        : undefined;
+      // Con Record ID la fila va a esa empresa; sin él, por dominio.
+      const existing = recordId
+        ? await findByRecordId<{ id: string }>(tdb, 'crm_companies', userId, recordId, opts.linkScope)
+        : domain
+          ? ((await findByDomain.get(userId, domain, ...companyScope.args)) as { id: string } | undefined)
+          : undefined;
+      if (recordId && !existing) {
+        result.errors.push(recordIdNotFound(rowNo, recordId));
+        continue;
+      }
       if (existing && mode === 'skip') {
         result.skipped++;
         continue;
@@ -725,7 +774,8 @@ export async function importCompanies(
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
       const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
-      const data = { ...row, domain, ...(ownerId ? { ownerId } : {}) };
+      // Una fila por Record ID sin dominio no borra el de la empresa.
+      const data = { ...row, ...(domain || !existing ? { domain } : {}), ...(ownerId ? { ownerId } : {}) };
       let id: string;
       if (existing) {
         const custom = await mergedCustom(tdb, 'crm_companies', existing.id, customVals);
@@ -795,12 +845,26 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         result.errors.push(`Row ${rowNo}: no pipeline in this workspace`);
         continue;
       }
+      const recordId = (raw.recordId ?? '').trim();
+      const byId = recordId
+        ? await findByRecordId<{ id: string; stage_id: string; pipeline_id: string }>(db, 'crm_deals', userId, recordId, opts.linkScope, 'id, stage_id, pipeline_id')
+        : undefined;
+      if (recordId && !byId) {
+        result.errors.push(recordIdNotFound(rowNo, recordId));
+        continue;
+      }
+      // "Saltear duplicados": un deal que ya existe por su Record ID no se toca.
+      if (byId && mode === 'skip') {
+        result.skipped++;
+        continue;
+      }
       const name = (raw.name ?? '').trim();
-      if (!name) {
+      if (!name && !byId) {
         result.errors.push(`Row ${rowNo}: missing deal name`);
         continue;
       }
-      let pipeline = pipelines[0];
+      // Por Record ID, sin columna de pipeline, el deal se queda en el suyo.
+      let pipeline = (byId && pipelines.find((p) => p.id === byId.pipeline_id)) || pipelines[0];
       if (raw.pipeline?.trim()) {
         const hit = pipelines.find((p) => p.name.toLowerCase() === raw.pipeline!.trim().toLowerCase());
         if (hit) pipeline = hit;
@@ -834,8 +898,9 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
 
       const dealScope = inScope('crm_deals', opts.linkScope);
-      const existing =
-        mode === 'update'
+      const existing = byId
+        ? byId
+        : mode === 'update'
           ? ((await db
               .prepare(
                 `SELECT id, stage_id FROM crm_deals WHERE user_id = ? AND pipeline_id = ? AND lower(name) = lower(?)${dealScope.sql} LIMIT 1`,
@@ -892,7 +957,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       for (const email of notLinked) result.errors.push(`Row ${rowNo}: contact "${email}" not linked`);
 
       const fields = {
-        name,
+        ...(name ? { name } : {}),
         ...(amount !== null ? { amount: Math.max(amount, 0) } : {}),
         ...(currency ? { currency } : {}),
         ...(closeDate ? { closeDate } : {}),

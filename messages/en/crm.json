@@ -1451,7 +1451,8 @@
       "fullName": "Full name",
       "dealType": "Deal type",
       "nextStep": "Next step",
-      "wonReason": "Closed won reason"
+      "wonReason": "Closed won reason",
+      "recordId": "Record ID (this CRM)"
     },
     "preset": "Mapping preset",
     "presetAuto": "Auto-detect",
@@ -5807,5 +5808,8 @@
     "bulkUnfollow": "Unfollow",
     "followed": "{count, plural, one {Following # record.} other {Following # records.}}",
     "unfollowed": "{count, plural, one {Stopped following # record.} other {Stopped following # records.}}"
+  },
+  "recordId": {
+    "label": "Record ID"
   }
 }

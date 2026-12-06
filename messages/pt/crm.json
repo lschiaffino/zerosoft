@@ -1451,7 +1451,8 @@
       "fullName": "Nome completo",
       "dealType": "Tipo de negócio",
       "nextStep": "Próximo passo",
-      "wonReason": "Motivo de ganho"
+      "wonReason": "Motivo de ganho",
+      "recordId": "Record ID (deste CRM)"
     },
     "preset": "Mapeamento salvo",
     "presetAuto": "Detecção automática",
@@ -5807,5 +5808,8 @@
     "bulkUnfollow": "Deixar de seguir",
     "followed": "{count, plural, one {Seguindo # registro.} other {Seguindo # registros.}}",
     "unfollowed": "{count, plural, one {Você deixou de seguir # registro.} other {Você deixou de seguir # registros.}}"
+  },
+  "recordId": {
+    "label": "Record ID"
   }
 }
