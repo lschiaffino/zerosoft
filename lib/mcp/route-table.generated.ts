@@ -759,6 +759,7 @@ const PATHS: string[] = [
   "/api/hiring/jobs",
   "/api/hiring/jobs/[id]",
   "/api/hiring/jobs/[id]/approval",
+  "/api/hiring/jobs/[id]/duplicate",
   "/api/hiring/jobs/[id]/import",
   "/api/hiring/jobs/[id]/share-link",
   "/api/hiring/jobs/[id]/stages",

@@ -137,7 +137,13 @@
     "delete": "Borrar puesto",
     "docsSearch": "Buscar páginas de Docs",
     "deleteTitle": "¿Borrar este puesto?",
-    "deleteBody": "Se borran el puesto y sus postulaciones. Los candidatos conservan sus otras postulaciones."
+    "deleteBody": "Se borran el puesto y sus postulaciones. Los candidatos conservan sus otras postulaciones.",
+    "duplicate": "Duplicar",
+    "duplicateTitle": "Duplicar este puesto",
+    "duplicateBody": "La copia arranca como borrador con los mismos detalles, formulario, etapas del pipeline y equipo. Los candidatos se quedan en este puesto.",
+    "duplicateName": "Título de la copia",
+    "duplicateCopyTitle": "{title} (copia)",
+    "duplicated": "Puesto duplicado. Estás editando la copia."
   },
   "common": {
     "saved": "Guardado.",

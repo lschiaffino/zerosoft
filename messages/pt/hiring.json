@@ -137,7 +137,13 @@
     "delete": "Excluir vaga",
     "docsSearch": "Buscar páginas do Docs",
     "deleteTitle": "Excluir esta vaga?",
-    "deleteBody": "A vaga e suas candidaturas são excluídas. Os candidatos mantêm suas outras candidaturas."
+    "deleteBody": "A vaga e suas candidaturas são excluídas. Os candidatos mantêm suas outras candidaturas.",
+    "duplicate": "Duplicar",
+    "duplicateTitle": "Duplicar esta vaga",
+    "duplicateBody": "A cópia começa como rascunho com os mesmos detalhes, formulário, etapas do pipeline e time. Os candidatos ficam nesta vaga.",
+    "duplicateName": "Título da cópia",
+    "duplicateCopyTitle": "{title} (cópia)",
+    "duplicated": "Vaga duplicada. Você está editando a cópia."
   },
   "common": {
     "saved": "Salvo.",
