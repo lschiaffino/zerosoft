@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 import { setTheme } from './responsive-audit';
 
@@ -49,8 +49,20 @@ async function seed(request: APIRequestContext, tag: string) {
 const row = (page: Page, subject: string) =>
   page.getByTestId('crm-task-row').filter({ has: page.getByRole('link', { name: subject, exact: true }) });
 
-const patched = (page: Page) =>
-  page.waitForResponse((r) => /\/api\/crm\/activities\/[^/?]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH');
+const isPatch = (r: Response) => /\/api\/crm\/activities\/[^/?]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH';
+
+/**
+ * Elige el estado y espera el PATCH que lo guarda. Si el select se tocó antes
+ * de que React hidratara la página (pasa en el CI lento, sobre todo a 390),
+ * React vuelve al valor del servidor y no hay PATCH: se vuelve a elegir.
+ */
+async function chooseAndSave(page: Page, select: Locator, value: string) {
+  await expect(async () => {
+    const saved = page.waitForResponse(isPatch, { timeout: 8_000 });
+    await select.selectOption(value);
+    expect((await saved).ok()).toBe(true);
+  }).toPass(NAV);
+}
 
 for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
   test.describe(`estado de la tarea a ${name}px`, () => {
@@ -68,9 +80,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await expect(alpha.getByTestId('task-status')).toHaveValue('in_progress', NAV);
       await expect(bravo.getByTestId('task-status')).toHaveValue('not_started');
       await noHorizontalScroll(page);
-      const saved = patched(page);
-      await bravo.getByTestId('task-status').selectOption('waiting');
-      expect((await saved).ok()).toBe(true);
+      await chooseAndSave(page, bravo.getByTestId('task-status'), 'waiting');
       await expect(bravo.getByTestId('task-status')).toHaveValue('waiting', NAV);
 
       // Filtro por estado (queda en la URL) y limpiar.
@@ -86,9 +96,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       const prop = page.locator('.prop-row[data-prop="status"]');
       await expect(prop).toBeVisible(NAV);
       await prop.getByRole('button').first().click();
-      const fromDetail = patched(page);
-      await prop.getByRole('combobox').selectOption('deferred');
-      expect((await fromDetail).ok()).toBe(true);
+      await chooseAndSave(page, prop.getByRole('combobox'), 'deferred');
       await expect(page.getByTestId('task-status-label')).toHaveAttribute('data-status', 'deferred', NAV);
       await noHorizontalScroll(page);
 
@@ -97,9 +105,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       const item = page.getByTestId('record-panel-activity').getByTestId('crm-timeline-item').filter({ hasText: `Alpha ${tag}` });
       const tlStatus = item.getByTestId('timeline-task-status');
       await expect(tlStatus).toHaveValue('in_progress', NAV);
-      const fromTimeline = patched(page);
-      await tlStatus.selectOption('waiting');
-      expect((await fromTimeline).ok()).toBe(true);
+      await chooseAndSave(page, tlStatus, 'waiting');
       await expect(tlStatus).toHaveValue('waiting', NAV);
       await noHorizontalScroll(page);
 
@@ -111,9 +117,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await expect(queueStatus).toBeVisible();
       const before = await queueStatus.inputValue();
       const next = before === 'in_progress' ? 'not_started' : 'in_progress';
-      const fromQueue = patched(page);
-      await queueStatus.selectOption(next);
-      expect((await fromQueue).ok()).toBe(true);
+      await chooseAndSave(page, queueStatus, next);
       // La misma tarea sigue en pantalla: cambiar el estado no la da por hecha.
       await expect(queueStatus).toHaveValue(next);
       await expect(queueStatus).toBeEnabled();
@@ -127,9 +131,7 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await page.goto('/en/app/crm/tasks?sv=done');
       await expect(row(page, `Alpha ${tag}`).getByTestId('task-status')).toHaveValue('completed', NAV);
       // Elegir otro estado sobre una hecha la reabre.
-      const reopen = patched(page);
-      await row(page, `Alpha ${tag}`).getByTestId('task-status').selectOption('in_progress');
-      expect((await reopen).ok()).toBe(true);
+      await chooseAndSave(page, row(page, `Alpha ${tag}`).getByTestId('task-status'), 'in_progress');
       await expect(row(page, `Alpha ${tag}`)).toHaveCount(0, NAV);
     });
   });
