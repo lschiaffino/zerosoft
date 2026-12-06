@@ -184,6 +184,9 @@ export default defineConfig({
       CHAT_AI_FAKE: '1',
       CHAT_INBOUND_FAKE: '1',
       CHAT_INBOUND_DOMAIN: 'inbound.zerosoft.test',
+      // Track: dominio propio para responder desde la dirección del equipo, con proveedor y DNS simulados
+      // (lib/track-email-domains.ts: un dominio que empieza con "dns-ok." tiene los registros cargados).
+      TRACK_EMAIL_DOMAINS_FAKE: '1',
       // Link: Safe Browsing marca solo las URLs de prueba de Google (lib/link-safety.ts),
       // Rebrandly/Short.io devuelven links de prueba, Segment no sale a internet y la IA
       // de analytics usa el modelo falso (cookie link_ai_fake=off → ai_disabled).

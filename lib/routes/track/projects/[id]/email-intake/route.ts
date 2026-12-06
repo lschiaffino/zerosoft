@@ -10,6 +10,7 @@ import {
   TRACK_EMAIL_DAILY,
   updateIntakeAddress,
 } from '@/lib/track-email-intake';
+import { checkEmailDomain, EmailDomainError, emailDomainOf, emailDomainsAvailable, listWorkspaceDomains, setupEmailDomain } from '@/lib/track-email-domains';
 import { invalidBody, notFound, trackError } from '@/lib/track-http';
 import { projectWorkspaceId } from '@/lib/track-labels';
 import { isTeamGuest } from '@/lib/track-team-roles';
@@ -26,8 +27,14 @@ const patchSchema = z
     enabled: z.boolean().optional(),
     rotate: z.literal(true).optional(),
     templateId: id.nullable().optional(),
+    /** La dirección propia del equipo que reenvía a esta (null o '' la quita). */
+    customEmail: z.string().trim().max(254).nullable().optional(),
+    /** Respuestas desde la dirección propia: `setup` da de alta su dominio (con los registros DNS), `check` mira el DNS. */
+    replyDomain: z.enum(['setup', 'check']).optional(),
   })
-  .refine((b) => b.enabled !== undefined || b.rotate || b.templateId !== undefined, { message: 'empty_patch' });
+  .refine((b) => b.enabled !== undefined || b.rotate || b.templateId !== undefined || b.customEmail !== undefined || b.replyDomain !== undefined, {
+    message: 'empty_patch',
+  });
 
 type Access = Extract<Awaited<ReturnType<typeof projectAccess>>, { ok: true }>;
 
@@ -54,20 +61,32 @@ function audit(a: Access, change: string): Promise<void> {
 }
 
 function intakeError(err: unknown): NextResponse {
-  if (err instanceof IntakeError) return trackError(err.status, err.code);
+  if (err instanceof IntakeError || err instanceof EmailDomainError) return trackError(err.status, err.code);
   throw err;
+}
+
+/** Los dominios de las direcciones propias del team, con su estado de verificación para mandar las respuestas. */
+async function domainsFor(a: Access, rows: Array<{ customEmail: string | null }>) {
+  const ws = projectWorkspaceId(a.project);
+  if (!ws) return [];
+  return listWorkspaceDomains(ws, rows.map((r) => emailDomainOf(r.customEmail)).filter((d): d is string => Boolean(d)));
 }
 
 /** Direcciones de entrada por email del team (lib/track-email-intake.ts). */
 export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const a = await access(props.params, false);
   if (a instanceof NextResponse) return a;
+  const all = await listIntakeAddresses(a.project.id);
+  // El código de confirmación de Gmail solo lo ve quien administra las direcciones.
+  const rows = a.teamOwner ? all : all.map((r) => ({ ...r, gmailCode: null }));
   return NextResponse.json({
     available: inboundDomain() !== null,
     canManage: a.teamOwner,
     dailyLimit: TRACK_EMAIL_DAILY,
     maxAddresses: MAX_INTAKE_ADDRESSES,
-    rows: await listIntakeAddresses(a.project.id),
+    domainsAvailable: emailDomainsAvailable(),
+    domains: await domainsFor(a, rows),
+    rows,
   });
 }
 
@@ -93,13 +112,31 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (a instanceof NextResponse) return a;
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
-  const { addressId, ...patch } = parsed.data;
+  const { addressId, replyDomain, ...patch } = parsed.data;
   try {
     const row = await updateIntakeAddress(a.project, addressId, patch);
     if (!row) return notFound();
-    const change = patch.rotate ? 'rotated' : patch.templateId !== undefined ? 'template' : patch.enabled ? 'enabled' : 'disabled';
+    let domain = null;
+    if (replyDomain) {
+      const ws = projectWorkspaceId(a.project);
+      const name = emailDomainOf(row.customEmail);
+      if (!ws || !name) return trackError(400, 'no_custom_email');
+      domain = replyDomain === 'setup' ? await setupEmailDomain(ws, name, a.actorId) : await checkEmailDomain(ws, name);
+      if (!domain) return notFound();
+    }
+    const change = replyDomain
+      ? `domain_${replyDomain}`
+      : patch.customEmail !== undefined
+        ? 'custom_email'
+        : patch.rotate
+          ? 'rotated'
+          : patch.templateId !== undefined
+            ? 'template'
+            : patch.enabled
+              ? 'enabled'
+              : 'disabled';
     await audit(a, change);
-    return NextResponse.json(row);
+    return NextResponse.json({ ...row, ...(domain ? { domain } : {}) });
   } catch (err) {
     return intakeError(err);
   }

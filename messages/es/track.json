@@ -2316,6 +2316,53 @@
       "footer": "Respondé este email y tu respuesta se suma al pedido.",
       "emailed": "**Enviado por email a {email}:**",
       "via": "vía"
+    },
+    "custom": {
+      "label": "Tu dirección",
+      "placeholder": "soporte@tuempresa.com",
+      "help": "Opcional. Reenviá esta dirección a la de arriba y la gente puede seguir escribiéndole a la tuya. El team lo sigue decidiendo la de arriba.",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "change": "Cambiar",
+      "remove": "Quitar",
+      "saved": "Dirección guardada.",
+      "removed": "Dirección quitada.",
+      "waiting": "Esperando el primer email reenviado.",
+      "receiving": "El reenvío anda. Primer email recibido el {date}.",
+      "gmailCode": "Código de confirmación de Gmail:",
+      "guideTitle": "Cómo configurar el reenvío",
+      "guideWorkspace": "Google Workspace: en la Consola del administrador, Apps › Gmail › Enrutamiento, agregá una regla que también entregue esta casilla a la dirección de arriba. No uses un Grupo de Google: cambia los encabezados.",
+      "guideMicrosoft": "Microsoft 365: el reenvío externo viene bloqueado. Un admin lo permite en la directiva de correo no deseado saliente y después configura el reenvío de la casilla a la dirección de arriba.",
+      "guideGmail": "Una cuenta de Gmail sola: Configuración › Reenvío › Agregar una dirección de reenvío, con la de arriba. Gmail manda un código de confirmación acá y aparece en esta página.",
+      "guideCheck": "Mandá un email a tu dirección para probar: cuando llega, esta página dice que el reenvío anda.",
+      "repliesTitle": "Respuestas a quien escribe",
+      "repliesFromApp": "Las respuestas desde el issue salen desde la dirección de la app, con el nombre de la persona.",
+      "repliesFromCustom": "Las respuestas desde el issue salen desde {email}.",
+      "repliesPending": "Cargá estos registros en tu DNS. Hasta que el dominio quede verificado, las respuestas salen desde la dirección de la app.",
+      "setup": "Responder desde {email}",
+      "noDomains": "Responder desde tu dirección necesita una key del proveedor de email que pueda administrar dominios en este servidor.",
+      "dnsName": "Nombre",
+      "dnsValue": "Valor",
+      "check": "Revisar DNS",
+      "verifiedNotice": "Dominio verificado. Las respuestas salen desde tu dirección.",
+      "notYet": "Todavía no está verificado. Los cambios de DNS pueden tardar unas horas.",
+      "dmarc": "Si el dominio tiene un registro DMARC, dejá la alineación relajada (aspf=r y adkim=r).",
+      "reasons": {
+        "txt_missing": "Falta el registro TXT de propiedad o tiene otro valor.",
+        "dns_pending": "El proveedor de email todavía no ve los otros registros.",
+        "domain_taken": "Otro workspace ya manda desde este dominio.",
+        "send_rejected": "El proveedor de email rechazó una respuesta desde este dominio. Revisá los registros y probá de nuevo.",
+        "unavailable": "La key del proveedor de email de este servidor no puede administrar dominios.",
+        "provider_error": "No se pudo llegar al proveedor de email. Probá de nuevo."
+      },
+      "errors": {
+        "invalid_email": "Escribí una dirección de email válida que no sea nuestra.",
+        "custom_taken": "Otra dirección de este workspace ya la usa.",
+        "unavailable": "La key del proveedor de email de este servidor no puede administrar dominios.",
+        "domain_taken": "Otro workspace ya manda desde este dominio.",
+        "provider_error": "No se pudo llegar al proveedor de email. Probá de nuevo.",
+        "generic": "No se pudo guardar el cambio."
+      }
     }
   },
   "emailReply": {

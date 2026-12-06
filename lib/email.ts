@@ -227,7 +227,7 @@ function captureEmail(opts: SendOptions): void {
   const file = process.env.EMAIL_CAPTURE_FILE;
   if (!file || process.env.VERCEL) return;
   try {
-    const line = { to: opts.to, subject: opts.subject, text: opts.text, attachments: (opts.attachments ?? []).map((a) => a.filename), at: new Date().toISOString() };
+    const line = { to: opts.to, from: opts.from ?? fromEmail(), replyTo: opts.replyTo ?? null, subject: opts.subject, text: opts.text, attachments: (opts.attachments ?? []).map((a) => a.filename), at: new Date().toISOString() };
     appendFileSync(file, `${JSON.stringify(line)}\n`);
   } catch {
     /* best effort */

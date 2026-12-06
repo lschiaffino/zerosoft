@@ -58,7 +58,7 @@ const TOKEN_RE = /^track\+([a-z0-9]{32})@([a-z0-9.-]+)$/;
 
 export class IntakeError extends Error {
   constructor(
-    public code: 'invalid_template' | 'not_found' | 'limit_reached' | 'unavailable',
+    public code: 'invalid_template' | 'not_found' | 'limit_reached' | 'unavailable' | 'invalid_email' | 'custom_taken',
     public status: number,
   ) {
     super(code);
@@ -77,6 +77,13 @@ export interface IntakeAddressRow {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  /** La dirección propia del equipo que reenvía a esta (soporte@empresa.com). */
+  custom_email?: string | null;
+  /** Cuándo llegó el primer email reenviado desde la dirección propia. */
+  custom_seen_at?: string | null;
+  /** Último código de confirmación de reenvío de Gmail que llegó a esta dirección. */
+  gmail_code?: string | null;
+  gmail_code_at?: string | null;
 }
 
 /** Lo que ve el cliente (miembros del team): la dirección completa, para copiarla. */
@@ -87,6 +94,12 @@ export interface IntakeAddressDto {
   address: string | null;
   enabled: boolean;
   createdAt: string;
+  /** La dirección propia que reenvía a esta, si se cargó. */
+  customEmail: string | null;
+  /** Cuándo llegó el primer email reenviado desde ella (null: todavía ninguno). */
+  customSeenAt: string | null;
+  /** Código de confirmación de Gmail (solo para quien administra las direcciones). */
+  gmailCode: string | null;
 }
 
 /** 32 caracteres hex (128 bits), en minúscula: hay casillas que pasan todo a minúscula. */
@@ -117,6 +130,9 @@ function toDto(row: IntakeAddressRow & { template_name?: string | null }): Intak
     address: trackIntakeAddress(row.token),
     enabled: Number(row.enabled) === 1,
     createdAt: row.created_at,
+    customEmail: row.custom_email ?? null,
+    customSeenAt: row.custom_email ? (row.custom_seen_at ?? null) : null,
+    gmailCode: row.gmail_code ?? null,
   };
 }
 
@@ -162,6 +178,22 @@ export interface IntakeAddressPatch {
   enabled?: boolean;
   rotate?: boolean;
   templateId?: string | null;
+  /** La dirección propia que reenvía a esta (null la quita). */
+  customEmail?: string | null;
+}
+
+const CUSTOM_EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/**
+ * Una dirección propia válida: un email común, en minúscula, que no sea de nuestro dominio de entrada (reenviaría a
+ * sí mismo) ni la de la app.
+ */
+export function normalizeCustomEmail(raw: string, domain = inboundDomain()): string | null {
+  const email = raw.trim().toLowerCase();
+  if (email.length > 254 || !CUSTOM_EMAIL_RE.test(email)) return null;
+  const host = email.split('@')[1];
+  if (domain && (host === domain.toLowerCase() || host.endsWith(`.${domain.toLowerCase()}`))) return null;
+  return email;
 }
 
 /** Cambia una dirección del team (la de otro team, o que no existe: null). */
@@ -170,6 +202,16 @@ export async function updateIntakeAddress(project: TrackProjectRow, addressId: s
   const row = (await db.prepare('SELECT * FROM track_email_intake_addresses WHERE id = ? AND project_id = ?').get(addressId, project.id)) as IntakeAddressRow | undefined;
   if (!row) return null;
   if (patch.templateId !== undefined) await checkTemplate(project, patch.templateId);
+  let customEmail: string | null | undefined;
+  if (patch.customEmail !== undefined) {
+    customEmail = patch.customEmail === null || patch.customEmail.trim() === '' ? null : normalizeCustomEmail(patch.customEmail);
+    if (customEmail === null && patch.customEmail && patch.customEmail.trim() !== '') throw new IntakeError('invalid_email', 400);
+    if (customEmail) {
+      // Una dirección propia apunta a una sola dirección de entrada del workspace.
+      const other = await db.prepare('SELECT 1 AS x FROM track_email_intake_addresses WHERE workspace_id = ? AND custom_email = ? AND id <> ?').get(row.workspace_id, customEmail, row.id);
+      if (other) throw new IntakeError('custom_taken', 409);
+    }
+  }
   const sets: string[] = [];
   const args: Array<string | number | null> = [];
   if (patch.enabled !== undefined) {
@@ -183,6 +225,11 @@ export async function updateIntakeAddress(project: TrackProjectRow, addressId: s
   if (patch.templateId !== undefined) {
     sets.push('template_id = ?');
     args.push(patch.templateId || null);
+  }
+  if (customEmail !== undefined && customEmail !== (row.custom_email ?? null)) {
+    // Otra dirección propia: el reenvío se vuelve a confirmar con el próximo email.
+    sets.push('custom_email = ?', 'custom_seen_at = NULL');
+    args.push(customEmail);
   }
   if (sets.length) {
     sets.push('updated_at = ?');
@@ -308,6 +355,8 @@ export async function saveIntakeFiles(issueId: string, files: InboundAttachment[
 export interface TrackInboundEmail {
   emailId: string;
   from: string;
+  /** Destinatarios (to, cc y received_for): un email reenviado trae acá la dirección propia del equipo. */
+  to?: string[];
   subject: string;
   text: string;
   /** Message-ID del email (de Resend o de los headers). */
@@ -351,6 +400,23 @@ async function setClaim(emailId: string, status: string, issueId: string | null 
   await getDb().prepare('UPDATE track_email_intake_received SET status = ?, issue_id = ? WHERE email_id = ?').run(status, issueId, emailId);
 }
 
+/** ¿Alguno de los destinatarios es esa dirección? */
+export function recipientsInclude(recipients: string[] | undefined, email: string): boolean {
+  const want = email.trim().toLowerCase();
+  return (recipients ?? []).some((raw) => (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim().toLowerCase() === want);
+}
+
+/**
+ * El email de confirmación que manda Gmail al prender el reenvío a una dirección ("(#123456789) Gmail Forwarding
+ * Confirmation"): su código, o null si no es uno. Solo de forwarding-noreply@google.com con DMARC aprobado.
+ */
+export function gmailForwardingCode(email: Pick<TrackInboundEmail, 'from' | 'subject' | 'text' | 'authentication'>): string | null {
+  if (parseFrom(email.from).email?.toLowerCase() !== 'forwarding-noreply@google.com') return null;
+  if (email.authentication?.dmarc !== 'pass') return null;
+  const m = email.subject.match(/\(#(\d{6,12})\)/) ?? email.text.match(/(?:code|c[oó]digo)\s*:?\s*(\d{6,12})/i);
+  return m ? m[1] : null;
+}
+
 export async function processTrackInbound(token: string, email: TrackInboundEmail): Promise<TrackInboundResult> {
   const db = getDb();
   const emailKey = email.emailId.slice(0, 128);
@@ -366,6 +432,18 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
   const ws = project ? projectWorkspaceId(project) : null;
   // El team se borró, se archivó o pasó a otro workspace: la dirección deja de valer.
   if (!project || !ws || ws !== address.workspace_id || project.status === 'archived') return { status: 'skipped', reason: 'no_team' };
+
+  // Gmail pide confirmar el reenvío con un código que manda a esta dirección: se guarda para el dueño del team y no
+  // crea un issue.
+  const gmailCode = gmailForwardingCode(email);
+  if (gmailCode) {
+    await db.prepare('UPDATE track_email_intake_addresses SET gmail_code = ?, gmail_code_at = ? WHERE id = ?').run(gmailCode, new Date().toISOString(), address.id);
+    return { status: 'skipped', reason: 'forwarding_confirmation' };
+  }
+  // Llegó reenviado desde la dirección propia: el reenvío anda.
+  if (address.custom_email && !address.custom_seen_at && recipientsInclude(email.to, address.custom_email)) {
+    await db.prepare('UPDATE track_email_intake_addresses SET custom_seen_at = ? WHERE id = ? AND custom_seen_at IS NULL').run(new Date().toISOString(), address.id);
+  }
 
   const reject = rejectReason({ emailId: email.emailId, from: email.from, to: [], subject: email.subject, text: email.text, messageId: null, headers: email.headers, authentication: email.authentication });
   if (reject) return { status: 'skipped', reason: reject };

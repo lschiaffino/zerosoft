@@ -105,7 +105,7 @@ export async function POST(req: Request) {
   // (lib/track-email-reply.ts). Al remitente no se le contesta solo.
   const trackToken = parseTrackAddress(recipients);
   if (trackToken) {
-    const track = await processTrackInbound(trackToken, { emailId, from, subject: typeof d.subject === 'string' ? d.subject : '', text, messageId, headers, attachments, authentication, skippedCount: skippedAttachments.length });
+    const track = await processTrackInbound(trackToken, { emailId, from, to: recipients, subject: typeof d.subject === 'string' ? d.subject : '', text, messageId, headers, attachments, authentication, skippedCount: skippedAttachments.length });
     return NextResponse.json({ ok: true, track: track.status, ...(track.status === 'skipped' ? { reason: track.reason } : {}) });
   }
 

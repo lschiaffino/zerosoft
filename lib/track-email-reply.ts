@@ -36,7 +36,8 @@ import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
 import pt from '@/messages/pt/track.json';
 import { parseFrom, rejectReason, stripQuotedReply } from './chat-email';
-import { emailAccepted, emailContentKey, namedSender, sendEmail } from './email';
+import { cleanDisplayName, emailAccepted, emailContentKey, namedSender, sendEmail } from './email';
+import { emailDomainOf, markEmailDomainRejected, verifiedSenderFor } from './track-email-domains';
 import { rateLimit } from './rate-limit';
 import { runAsTrackViewer } from './track-access';
 import { projectWorkspaceId } from './track-labels';
@@ -213,8 +214,13 @@ export async function sendRequesterReply(input: {
   const locale = await ownerLocale(ws);
   const strings = replyStrings(locale);
   const text = input.body.replace(/\r\n?/g, '\n').trim().slice(0, REPLY_MAX);
+  // Con la dirección propia del equipo y su dominio verificado, la respuesta sale desde ella (como Linear con DNS de
+  // salida); si no, con el remitente de la app.
+  const custom = (await db.prepare('SELECT custom_email FROM track_email_intake_addresses WHERE id = ?').get(row.address_id)) as { custom_email: string | null } | undefined;
+  const customFrom = await verifiedSenderFor(ws, custom?.custom_email);
+  const displayName = cleanDisplayName(input.author.name || input.project.name);
   const mail = {
-    from: namedSender(input.author.name || input.project.name, strings.via),
+    from: customFrom ? (displayName ? `"${displayName}" <${customFrom}>` : customFrom) : namedSender(input.author.name || input.project.name, strings.via),
     to: row.email,
     subject: replySubject(row.subject, strings.noSubject),
     text: `${text}\n\n-- \n${strings.footer}`,
@@ -261,6 +267,13 @@ export async function sendRequesterReply(input: {
   if (!emailAccepted(sent)) {
     // No salió: sin rastro, se puede volver a intentar con la misma clave.
     await db.prepare("DELETE FROM track_email_reply_sends WHERE idem_key = ? AND status = 'sending'").run(key);
+    // El proveedor no acepta mandar desde el dominio propio (se cayó el DNS): vuelve a pendiente y sale con el
+    // remitente de la app.
+    const domain = emailDomainOf(customFrom);
+    if (customFrom && domain && sent.code === 'rejected') {
+      await markEmailDomainRejected(ws, domain);
+      return sendRequesterReply(input);
+    }
     return { ok: false, reason: 'send_failed' };
   }
   await db.prepare("UPDATE track_email_reply_sends SET status = 'sent' WHERE idem_key = ?").run(key);
