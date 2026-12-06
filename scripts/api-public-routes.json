@@ -110,6 +110,7 @@
   "app/api/track/slack/commands/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/events/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/interactions/route.ts": "webhook: verified signature or secret",
+  "app/api/track/intercom/canvas/route.ts": "webhook: Intercom Canvas Kit request signed with the app client secret (X-Body-Signature)",
   "app/api/uploads/[...path]/route.ts": "public-by-URL uploads (file storage, reviewed separately)",
   "app/api/v1/links/track/open/route.ts": "Links: workspace publishable key",
   "app/api/v1/openapi.json/route.ts": "public by design",

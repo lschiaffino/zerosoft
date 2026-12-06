@@ -4292,7 +4292,18 @@
     "mcpCta": "Connect Claude and the CLI",
     "scope_send_read": "Read the documents the person can see, with their links and visits.",
     "scope_calls_read": "Read the calls the person can see, with transcripts and analysis.",
-    "scope_calls_write": "Create and edit calls, comments and clips, and send the notetaker to a meeting."
+    "scope_calls_write": "Create and edit calls, comments and clips, and send the notetaker to a meeting.",
+    "trackTicketsListTitle": "Issues of a support ticket",
+    "trackTicketsListDesc": "Issues the key sees that are linked to a Zendesk ticket or an Intercom conversation. The Zendesk sidebar app uses it.",
+    "trackTicketsLinkTitle": "Link a support ticket",
+    "trackTicketsLinkDesc": "Links the ticket to an existing issue (issue) or to a new one (create, with projectId, title, description and priority). A ticket can have several issues. Returns the issue and the ticket’s list.",
+    "trackTicketsUnlinkTitle": "Unlink a support ticket",
+    "trackTicketsUnlinkDesc": "Removes the link between the ticket and one issue. Returns the ticket’s list.",
+    "paramTrackTicketProvider": "zendesk or intercom.",
+    "paramTrackTicket": "Ticket or conversation number.",
+    "paramTrackTicketAccount": "Zendesk subdomain or Intercom workspace id: builds the ticket link and keeps accounts apart.",
+    "paramTrackTicketIssue": "Issue id, identifier (WEB-12) or its link.",
+    "paramTrackTicketCreate": "New issue: projectId, title, description and priority."
   },
   "parityOverview": {
     "title": "Feature parity, app by app.",

@@ -89,7 +89,7 @@ interface IntegrationsData {
   };
   sentry: (IntegrationView & { webhookUrl: string; log: IntegrationEvent[] }) | null;
   zendesk: (IntegrationView & { log: IntegrationEvent[] }) | null;
-  intercom: (IntegrationView & { log: IntegrationEvent[] }) | null;
+  intercom: (IntegrationView & { log: IntegrationEvent[]; canvasUrl: string | null; hasSecret: boolean }) | null;
 }
 
 const SLACK_EVENTS = ['issue_created', 'status_changed', 'issue_done', 'comment_created'] as const;
@@ -523,7 +523,7 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
     const body =
       provider === 'zendesk'
         ? { subdomain: String(form.get('subdomain') ?? '').trim(), email: String(form.get('email') ?? '').trim(), token }
-        : { adminId: String(form.get('adminId') ?? '').trim(), token };
+        : { adminId: String(form.get('adminId') ?? '').trim(), token, secret: String(form.get('secret') ?? '').trim() || undefined };
     const res = await send<{ error?: string }>(`/api/track/integrations/${provider}`, 'PUT', body).catch(() => null);
     if (!res?.ok) return res?.data.error === 'missing_token' ? t('integrations.missingToken') : t('integrations.error');
     await reload();
@@ -593,7 +593,23 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
           </label>
           <input id={`${provider}-token`} name="token" type="password" className="input data" autoComplete="off" placeholder={row?.hasToken ? t('integrations.keepSecret') : ''} />
         </div>
+        {provider === 'intercom' ? (
+          <div className="ui-field">
+            <label className="label" htmlFor="intercom-secret">
+              {t('integrations.intercom.secret')}
+            </label>
+            <input
+              id="intercom-secret"
+              name="secret"
+              type="password"
+              className="input data"
+              autoComplete="off"
+              placeholder={data.intercom?.hasSecret ? t('integrations.keepSecret') : ''}
+            />
+          </div>
+        ) : null}
         <p className="ui-help">{t(`integrations.${provider}.steps`)}</p>
+        {row && data.isAdmin ? (provider === 'zendesk' ? <ZendeskAppBlock /> : <IntercomAppBlock data={data} />) : null}
         {row ? (
           <>
             <h3 className="track-int-subtitle">{t('integrations.log')}</h3>
@@ -607,6 +623,68 @@ function SupportSection({ provider, data, reload, locale }: { provider: 'zendesk
         ) : null}
       </div>
     </FormSection>
+  );
+}
+
+/** App del sidebar de Zendesk: key de la app (se muestra una vez) y el zip para subir como app privada. */
+function ZendeskAppBlock() {
+  const t = useTranslations('track');
+  const [key, setKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const createKey = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await send<{ key?: string }>('/api/keys', 'POST', { name: t('integrations.zendesk.appTitle'), scopes: ['track:read', 'track:write'] }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok || !res.data.key) {
+      setError(t('integrations.zendesk.keyError'));
+      return;
+    }
+    setKey(res.data.key);
+  };
+  return (
+    <div className="track-support-app" data-testid="track-zendesk-app">
+      <h3 className="track-int-subtitle">{t('integrations.zendesk.appTitle')}</h3>
+      <p className="ui-help">{t('integrations.zendesk.appSteps')}</p>
+      {key ? <CopyField id="zendesk-app-key" label={t('integrations.zendesk.keyLabel')} value={key} testId="track-zendesk-app-key" /> : null}
+      {error ? (
+        <p className="ui-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="track-support-app-actions">
+        {key ? null : (
+          <button type="button" className="btn" onClick={() => void createKey()} disabled={busy} data-testid="track-zendesk-app-create-key">
+            {t('integrations.zendesk.createKey')}
+          </button>
+        )}
+        <a className="btn" href="/api/track/zendesk/app" download data-testid="track-zendesk-app-download">
+          {t('integrations.zendesk.download')}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** App del Inbox de Intercom: la URL del canvas, cuando ya hay client secret. */
+function IntercomAppBlock({ data }: { data: IntegrationsData }) {
+  const t = useTranslations('track');
+  const row = data.intercom;
+  return (
+    <div className="track-support-app" data-testid="track-intercom-app">
+      <h3 className="track-int-subtitle">{t('integrations.intercom.appTitle')}</h3>
+      {row?.hasSecret && row.canvasUrl ? (
+        <>
+          <CopyField id="intercom-canvas-url" label={t('integrations.intercom.canvasUrl')} value={row.canvasUrl} testId="track-intercom-canvas-url" />
+          <p className="ui-help">{t('integrations.intercom.appSteps')}</p>
+        </>
+      ) : (
+        <p className="ui-help" data-testid="track-intercom-app-needs-secret">
+          {t('integrations.intercom.needsSecret')}
+        </p>
+      )}
+    </div>
   );
 }
 
