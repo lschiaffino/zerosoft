@@ -130,7 +130,7 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await shot(page, 'owner-picker-open-390');
     // Sin dueño otra vez.
-    await panel.getByRole('option', { name: 'No owner' }).click();
+    await panel.getByRole('option', { name: 'No owner', exact: true }).click();
     await expect(picker).toHaveAccessibleName(`Owner of Linea Dueño ${tag}: No owner`);
     await request.delete(`/api/groups/numbers/${id}`);
   } finally {
