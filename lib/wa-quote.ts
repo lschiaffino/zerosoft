@@ -41,3 +41,17 @@ export function quoteName(q: QuoteSource): string {
 
 /** Fotos, videos, GIF y stickers llevan miniatura a la derecha de la cita. */
 export const quoteHasThumb = (k: QuoteKind) => k === 'image' || k === 'video' || k === 'gif' || k === 'sticker';
+
+/** Hasta cuántos caracteres del texto citado se guardan o se dibujan; lo que entra en la cita lo recorta el CSS (3 líneas). */
+export const QUOTE_MAX = 300;
+
+/**
+ * El texto de la cita, cortado en `max` caracteres con "…" si era más largo (como WhatsApp Web, que siempre marca
+ * que sigue). Sin el "…", un corte que justo entraba en las 3 líneas de la cita se leía como el mensaje entero.
+ * Corta por caracteres completos (un emoji no queda partido) y sin espacio antes del "…".
+ */
+export function quoteSnippet(text: string, max = QUOTE_MAX): string {
+  const chars = Array.from(text);
+  if (chars.length <= max) return text;
+  return `${chars.slice(0, max).join('').trimEnd()}…`;
+}

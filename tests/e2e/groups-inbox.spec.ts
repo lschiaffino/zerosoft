@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectQuoteEllipsis, QUOTE_LONG, QUOTE_SHORT } from './helpers/quote-ellipsis';
 
 /**
  * Bandeja de Groups (tanda G1) de punta a punta contra el proveedor falso
@@ -114,6 +115,22 @@ test('mensajes: editar, fijar, reenviar y borrar para todos', async ({ page, req
   await openChat(page, b);
   await expect(page.locator('.gr-msg-out', { hasText: 'before 5 pm' }).getByText('Forwarded')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('cita de un mensaje largo: termina en "…" como WhatsApp Web; una corta queda entera', async ({ page, request }) => {
+  const n = await fakeNumber(request);
+  const tag = uid();
+  const chatId = `1203630${Date.now().toString().slice(-8)}7@g.us`;
+  const base = { type: 'message', chatId, isGroup: true, chatName: `Citas ${tag}`, senderPhone: '15550003001', senderName: 'Caro Test' };
+  await events(request, n, [
+    { ...base, fromMe: false, providerMessageId: `ql-${tag}`, body: QUOTE_LONG },
+    { ...base, fromMe: false, providerMessageId: `qs-${tag}`, body: QUOTE_SHORT },
+    { ...base, fromMe: true, senderPhone: '', senderName: '', providerMessageId: `r1-${tag}`, body: 'Respuesta uno', replyToProviderId: `ql-${tag}` },
+    { ...base, fromMe: true, senderPhone: '', senderName: '', providerMessageId: `r2-${tag}`, body: 'Respuesta dos', replyToProviderId: `qs-${tag}` },
+  ]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openChat(page, `Citas ${tag}`);
+  await expectQuoteEllipsis(page.getByTestId('wa-quote'));
 });
 
 test('notas con @mención, editar y borrar; asignar deja historial', async ({ page, request }) => {
