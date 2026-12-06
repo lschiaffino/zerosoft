@@ -1467,6 +1467,7 @@ export default function InboxShell({
           else if (kind === 'tasks') router.push('/app/lines/tasks');
           else if (chats[0]) router.push(`/app/lines/inbox/${chats[0].id}${listSuffix}`);
         }}
+        onOpenChat={(id) => router.push(`/app/lines/inbox/${id}${listSuffix}`)}
       />
     ) : null;
 

@@ -20,8 +20,8 @@
  * - lin_api_fake_sync: el workspace de lin_api_fake para la sincronización en
  *   vivo (lib/track-linear-sync.ts), con su propio estado.
  *
- * Mutations (issueCreate, issueUpdate, commentCreate, webhookCreate,
- * webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
+ * Mutations (issueCreate, issueUpdate, issueDelete, commentCreate,
+ * commentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
  * limpia) y, como Linear, mandan un webhook firmado a cada webhook creado con
  * webhookCreate, después de responder (también por los cambios que hace la
  * sincronización: así se prueba que no rebota). Los tests pueden recibirlos en
@@ -355,6 +355,8 @@ interface FakeStore {
   patches: Map<string, Node>;
   created: Node[];
   comments: Node[];
+  /** Comentarios borrados (commentDelete): ya no se devuelven. */
+  deletedComments: Set<string>;
   webhooks: Array<{ id: string; url: string; secret: string; resourceTypes: string[] }>;
   seq: number;
 }
@@ -367,7 +369,7 @@ const stores = (g.__zsLinearFake ??= new Map<string, FakeStore>());
 function store(token: string): FakeStore {
   let s = stores.get(token);
   if (!s) {
-    s = { patches: new Map(), created: [], comments: [], webhooks: [], seq: 0 };
+    s = { patches: new Map(), created: [], comments: [], deletedComments: new Set(), webhooks: [], seq: 0 };
     stores.set(token, s);
   }
   return s;
@@ -390,7 +392,7 @@ function currentWorkspace(token: string): Record<string, Node[] | Node> {
   const st = stores.get(token);
   if (!st) return ws;
   ws.issues = [...(ws.issues as Node[]).map((i) => (st.patches.has(i.id as string) ? { ...i, ...st.patches.get(i.id as string) } : i)), ...st.created];
-  ws.comments = [...(ws.comments as Node[]), ...st.comments];
+  ws.comments = [...(ws.comments as Node[]), ...st.comments].filter((c) => !st.deletedComments.has(c.id as string));
   return ws;
 }
 
@@ -451,7 +453,7 @@ function webhookData(node: Node): Node {
   };
 }
 
-function deliver(token: string, type: 'Issue' | 'Comment', action: 'create' | 'update', node: Node, updatedFrom?: Node): void {
+function deliver(token: string, type: 'Issue' | 'Comment', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
   const st = stores.get(token);
   if (!st?.webhooks.length) return;
   for (const hook of st.webhooks) {
@@ -508,6 +510,26 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       else st.patches.set(current.id as string, { ...(st.patches.get(current.id as string) ?? {}), ...fields, updatedAt: updated.updatedAt });
       if (Object.keys(updatedFrom).length) deliver(token, 'Issue', 'update', updated, { ...updatedFrom, updatedAt: current.updatedAt });
       return { ok: true, value: { success: true, lastSyncId: st.seq, issue: updated } };
+    }
+    case 'issueDelete': {
+      // Como Linear: el issue va a la papelera (archivado y trashed), sigue respondiendo a issue(id) y avisa con "remove".
+      const current = (ws.issues as Node[]).find((i) => i.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Issue') };
+      const at = stamp(st);
+      const fields = { trashed: true, archivedAt: at, updatedAt: at };
+      const updated = { ...current, ...fields };
+      if (st.created.some((c) => c.id === current.id)) st.created = st.created.map((c) => (c.id === current.id ? updated : c));
+      else st.patches.set(current.id as string, { ...(st.patches.get(current.id as string) ?? {}), ...fields });
+      deliver(token, 'Issue', 'remove', updated);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entity: updated } };
+    }
+    case 'commentDelete': {
+      const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
+      st.deletedComments.add(current.id as string);
+      stamp(st);
+      deliver(token, 'Comment', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
     }
     case 'issueCreate': {
       const team = (ws.teams as Node[]).find((t) => t.id === input.teamId);

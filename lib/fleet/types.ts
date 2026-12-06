@@ -382,3 +382,12 @@ export function groupKey(s: Pick<SessionDto, 'project' | 'branch'>): string {
 export function sessionRank(status: SessionStatus): number {
   return { waiting: 0, failed: 1, working: 2, done: 3, idle: 4 }[status];
 }
+
+/** Búsqueda de texto de las listas de PRs y deploys: todas las palabras tienen que aparecer en alguno de los campos (sin mayúsculas ni tildes). */
+export function matchesQuery(query: string, fields: ReadonlyArray<string | number | null | undefined>): boolean {
+  const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = norm(fields.filter((f) => f !== null && f !== undefined).join(' '));
+  return words.every((w) => hay.includes(w.replace(/^#/, '')));
+}

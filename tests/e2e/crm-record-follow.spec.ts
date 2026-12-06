@@ -185,3 +185,33 @@ test('el botón Seguir de la ficha en los cinco aspectos, claro y oscuro, 1280 y
   }
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('Líquido a 390: la cabecera de las listas en tarjetas no deja un bloque opaco junto a la casilla', async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const w = await workspace(browser, baseURL!, 'liquid');
+  const setup = await contextFor(browser, baseURL!, w.owner, false);
+  await ok(setup.request.post('/api/crm/activities', { data: { type: 'task', subject: `Liquid task ${w.tag}`, contactId: w.contact.id } }));
+  await setup.close();
+  for (const theme of ['light', 'dark'] as const) {
+    const ctx = await contextFor(browser, baseURL!, w.owner, true, theme);
+    try {
+      await ok(ctx.request.put('/api/profile/look', { data: { look: 'liquid' } }));
+      const page = await ctx.newPage();
+      for (const path of [`/en/app/crm/contacts?q=${w.tag}`, '/en/app/crm/tasks']) {
+        await page.goto(path, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', 'liquid');
+        const head = page.getByRole('table').getByRole('columnheader').first();
+        await expect(head.getByRole('checkbox')).toBeVisible();
+        // Sin fondo propio: se ve el vidrio de la tabla, como en el resto de la cabecera.
+        expect(await head.evaluate((el) => getComputedStyle(el).backgroundColor), `${path} ${theme}`).toBe('rgba(0, 0, 0, 0)');
+        // Y detrás de la casilla de cada fila.
+        const cell = page.getByRole('table').getByRole('row').nth(1).getByRole('cell').first();
+        await expect(cell.getByRole('checkbox')).toBeVisible();
+        expect(await cell.evaluate((el) => getComputedStyle(el).backgroundColor), `${path} ${theme} row`).toBe('rgba(0, 0, 0, 0)');
+      }
+    } finally {
+      await ctx.close();
+    }
+  }
+});

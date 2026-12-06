@@ -1474,6 +1474,7 @@ export default function InboxApp(props: {
           if (kind === 'reply') go({ view: 'reply', folderId: null });
           else if (chats[0]) open(chats[0].id);
         }}
+        onOpenChat={(id) => open(id)}
       />
     ) : null;
 

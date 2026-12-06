@@ -4533,7 +4533,12 @@
       "currency": "Currency",
       "close_date": "Close date",
       "description": "Description",
-      "lost_reason": "Lost reason"
+      "lost_reason": "Lost reason",
+      "subject": "Title",
+      "body": "Notes",
+      "due_at": "Due date",
+      "status": "Task status",
+      "task_status": "Task status"
     },
     "localFields": {
       "source": "Source",
@@ -4715,7 +4720,8 @@
       "objects": {
         "companies": "Companies",
         "contacts": "Contacts",
-        "deals": "Deals"
+        "deals": "Deals",
+        "tasks": "Tasks"
       },
       "failedItems": "{n, plural, one {# change was rejected by HubSpot several times. It stays noted under recent problems and goes again when the record is edited.} other {# changes were rejected by HubSpot several times. They stay noted under recent problems and go again when the record is edited.}}",
       "preview": {
@@ -4784,6 +4790,7 @@
         "echo": "What the sync brought from HubSpot is not sent back, and what we send does not come back as a conflict.",
         "create": "A record created here is created in HubSpot. A contact with an email or a company with a domain that HubSpot already has is linked to that one instead.",
         "associations": "Associations added here are added in HubSpot. Removing one here does not remove it there.",
+        "tasks": "Tasks go too: title, notes, due date, status and owner. A new task on a contact, company or deal that is in HubSpot is created there with its associations. Changing the associations of a task here does not change them there.",
         "deletes": "Deleting a record here never deletes it in HubSpot: the link is only marked.",
         "pause": "Pausing the sync above pauses both directions."
       },

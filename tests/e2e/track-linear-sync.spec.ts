@@ -111,6 +111,27 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   await expect(page.getByTestId('track-linear-status')).toHaveText('Paused. Changes wait until you resume.');
   await page.getByTestId('track-linear-pause').click();
   await expect(page.getByTestId('track-linear-status')).toHaveText('Sync on (Two-way).');
+
+  // Borrados: prendidos por defecto. Borrar en Track manda el issue a la papelera de Linear...
+  const deletes = page.getByTestId('track-linear-deletes');
+  await expect(deletes).toBeChecked();
+  // (En un reintento ya pueden estar borrados: se mira el resultado igual.)
+  const eng9 = await findIssue(request, 'Drop the legacy sync endpoint');
+  if (eng9) expect((await request.delete(`/api/track/issues/${eng9.id}`)).ok()).toBeTruthy();
+  await expect.poll(async () => (await linear<{ issue: { trashed: boolean | null } }>(request, 'query { issue(id: "i-9") { trashed } }')).issue.trashed, { timeout: 30_000 }).toBe(true);
+  // ...y uno que va a la papelera de Linear se borra en Track.
+  if (await findIssue(request, 'Invoice PDF layout')) await linear(request, 'mutation D($id: String!) { issueDelete(id: $id) { success } }', { id: 'i-7' });
+  await expect.poll(async () => await findIssue(request, 'Invoice PDF layout'), { timeout: 30_000 }).toBeNull();
+
+  // Apagarlos queda guardado.
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/track/integrations/linear') && r.request().method() === 'PATCH');
+  await deletes.uncheck();
+  await expect(deletes).not.toBeChecked();
+  expect((await saved).ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.getByTestId('track-linear-deletes')).not.toBeChecked({ timeout: 30_000 });
+  await page.getByTestId('track-linear-deletes').check();
+  await expect(page.getByTestId('track-linear-deletes')).toBeChecked();
 });
 
 test('Linear: se ve bien a 390 px y desconectar deja lo importado', async ({ page }) => {
