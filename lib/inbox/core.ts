@@ -18,7 +18,7 @@ import { publicLink } from '../wa-link-thumb';
 import { cleanWaMentionPicks } from '../wa-compose-mentions';
 import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalSet } from '../internal-contacts';
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
-import { quoteKind } from '../wa-quote';
+import { quoteKind, quoteSnippet } from '../wa-quote';
 import {
   InboxError,
   LIMITS,
@@ -1387,7 +1387,7 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
       fromMe: q.from_me === 1,
       senderName: q.sender_name,
       senderHandle: q.sender_handle,
-      body: q.revoked_at ? '' : q.body.slice(0, 300),
+      body: q.revoked_at ? '' : quoteSnippet(q.body),
       mediaType: q.media_type,
       ...quoteMedia(q),
     });
@@ -1409,7 +1409,7 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
         fromMe: q.from_me === 1,
         senderName: q.sender_name,
         senderHandle: q.sender_handle,
-        body: q.revoked_at ? '' : q.body.slice(0, 300),
+        body: q.revoked_at ? '' : quoteSnippet(q.body),
         mediaType: q.media_type,
         ...quoteMedia(q),
         chat: { id: q.chat_id, title: q.chat_title },

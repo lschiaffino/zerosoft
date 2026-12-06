@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quoteHasThumb, quoteKind, quoteName } from '@/lib/wa-quote';
+import { QUOTE_MAX, quoteHasThumb, quoteKind, quoteName, quoteSnippet } from '@/lib/wa-quote';
 
 describe('cita de WhatsApp (lib/wa-quote.ts)', () => {
   it('dice qué es el mensaje citado en el orden de su burbuja', () => {
@@ -32,5 +32,19 @@ describe('cita de WhatsApp (lib/wa-quote.ts)', () => {
   it('solo fotos, videos, GIF y stickers llevan miniatura', () => {
     expect(['image', 'video', 'gif', 'sticker'].every((k) => quoteHasThumb(k as never))).toBe(true);
     expect(['voice', 'audio', 'document', 'location', 'contact', 'poll', ''].some((k) => quoteHasThumb(k as never))).toBe(false);
+  });
+
+  it('corta el texto citado largo con "…" (sin partir un emoji) y deja el corto como está', () => {
+    expect(quoteSnippet('hola')).toBe('hola');
+    const exact = 'a'.repeat(QUOTE_MAX);
+    expect(quoteSnippet(exact)).toBe(exact);
+    const long = `${'palabra '.repeat(60)}fin`;
+    const cut = quoteSnippet(long);
+    expect(cut.endsWith('…')).toBe(true);
+    expect(cut).not.toMatch(/ …$/);
+    expect(Array.from(cut).length).toBeLessThanOrEqual(QUOTE_MAX + 1);
+    expect(long.startsWith(cut.slice(0, -1))).toBe(true);
+    const emojis = '😀'.repeat(12);
+    expect(quoteSnippet(emojis, 10)).toBe(`${'😀'.repeat(10)}…`);
   });
 });

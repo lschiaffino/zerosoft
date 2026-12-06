@@ -1016,7 +1016,7 @@ const WaConversation = forwardRef<
               type="button"
               className={`gr-quote ${m.reply.fromMe ? 'wa-q-me' : group ? `wa-q${colorIndex(m.reply.senderHandle || m.reply.senderName)}` : 'wa-q-them'}`}
               onClick={() => (m.reply!.chat ? props.onOpenThread?.(m.reply!.chat.id) : jumpTo(m.reply!.id))}
-              data-testid={m.reply.chat ? 'wa-private-quote' : undefined}
+              data-testid={m.reply.chat ? 'wa-private-quote' : 'wa-quote'}
             >
               <strong>
                 {quoteAuthor(m.reply)}
