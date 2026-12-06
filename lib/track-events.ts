@@ -230,6 +230,16 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     // eslint-disable-next-line no-console
     console.error('[track-events] support', err);
   }
+  // Entrada por email: al completar o cancelar el issue, la respuesta automática a quien lo pidió (si corresponde).
+  if (event.type === 'issue.updated' && event.before.status_id !== event.after.status_id) {
+    try {
+      const { autoReplyOnStatusChange } = await import('./track-email-reply');
+      await autoReplyOnStatusChange(issue.id, event.before.status_category, event.after.status_category);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] email auto reply', err instanceof Error ? err.name : 'error');
+    }
+  }
   // Linear (sincronización en vivo): lo que no vino de Linear se encola para mandarlo.
   try {
     const { linearOnTrackEvent } = await import('./track-linear-sync');

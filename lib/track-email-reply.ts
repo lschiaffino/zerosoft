@@ -29,7 +29,7 @@
  *
  * Server-only.
  */
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { getDb } from './db';
 import type { TrackProjectRow } from './db';
 import en from '@/messages/en/track.json';
@@ -53,6 +53,9 @@ import {
   stringsFor,
   trackIntakeAddress,
   withinIntakeCaps,
+  AUTO_REPLY_KINDS,
+  type AutoReplyKind,
+  type IntakeAddressRow,
   type TrackInboundEmail,
   type TrackInboundResult,
 } from './track-email-intake';
@@ -76,6 +79,9 @@ export interface RequesterRow {
   replies_sent: number;
   last_sent_at: string | null;
   created_at: string;
+  auto_created_at?: string | null;
+  auto_done_at?: string | null;
+  auto_canceled_at?: string | null;
 }
 
 function parseThread(raw: string | null | undefined): string[] {
@@ -149,10 +155,18 @@ export interface RequesterView {
   /** El email que creó el issue pasó DMARC; si no, el remitente puede no ser quien dice. */
   verified: boolean;
   repliesSent: number;
+  /** Las respuestas automáticas que ya le salieron (al crear, completar o cancelar). */
+  autoSent: AutoReplyKind[];
 }
 
 export function requesterView(row: RequesterRow): RequesterView {
-  return { email: row.email, name: row.name, verified: Number(row.verified) === 1, repliesSent: Number(row.replies_sent) || 0 };
+  return {
+    email: row.email,
+    name: row.name,
+    verified: Number(row.verified) === 1,
+    repliesSent: Number(row.replies_sent) || 0,
+    autoSent: AUTO_REPLY_KINDS.filter((k) => Boolean(row[`auto_${k}_at`])),
+  };
 }
 
 async function ownerLocale(workspaceId: string): Promise<string | null> {
@@ -216,11 +230,10 @@ export async function sendRequesterReply(input: {
   const text = input.body.replace(/\r\n?/g, '\n').trim().slice(0, REPLY_MAX);
   // Con la dirección propia del equipo y su dominio verificado, la respuesta sale desde ella (como Linear con DNS de
   // salida); si no, con el remitente de la app.
-  const custom = (await db.prepare('SELECT custom_email FROM track_email_intake_addresses WHERE id = ?').get(row.address_id)) as { custom_email: string | null } | undefined;
-  const customFrom = await verifiedSenderFor(ws, custom?.custom_email);
-  const displayName = cleanDisplayName(input.author.name || input.project.name);
+  const sender = await requesterSender(ws, row.address_id, input.author.name || input.project.name, strings.via);
+  const customFrom = sender.custom;
   const mail = {
-    from: customFrom ? (displayName ? `"${displayName}" <${customFrom}>` : customFrom) : namedSender(input.author.name || input.project.name, strings.via),
+    from: sender.from,
     to: row.email,
     subject: replySubject(row.subject, strings.noSubject),
     text: `${text}\n\n-- \n${strings.footer}`,
@@ -281,6 +294,98 @@ export async function sendRequesterReply(input: {
     .prepare('UPDATE track_email_requesters SET replies_sent = replies_sent + 1, last_sent_at = ? WHERE issue_id = ?')
     .run(new Date().toISOString(), input.issueId);
   return addComment();
+}
+
+/** Respuestas automáticas por remitente y día (todas las de sus issues del workspace). */
+export const AUTO_REPLIES_PER_SENDER_DAY = 20;
+
+/** El remitente de lo que sale a quien pidió: la dirección propia con su dominio verificado, o el de la app. */
+async function requesterSender(workspaceId: string, addressId: string, name: string, via: string): Promise<{ from: string; custom: string | null }> {
+  const custom = (await getDb().prepare('SELECT custom_email FROM track_email_intake_addresses WHERE id = ?').get(addressId)) as { custom_email: string | null } | undefined;
+  const customFrom = await verifiedSenderFor(workspaceId, custom?.custom_email);
+  const displayName = cleanDisplayName(name);
+  if (customFrom) return { from: displayName ? `"${displayName}" <${customFrom}>` : customFrom, custom: customFrom };
+  return { from: namedSender(name, via), custom: null };
+}
+
+/** El texto de una respuesta automática: el propio de la dirección o el de siempre, con {id} y {title}. */
+export function autoReplyText(template: string, issue: { identifier: string; title: string }): string {
+  return template.replace(/\{(id|title)\}/g, (_m, key: string) => (key === 'id' ? issue.identifier : oneLine(issue.title, 250)));
+}
+
+export type AutoReplyResult = { sent: true } | { sent: false; reason: 'no_requester' | 'off' | 'unverified' | 'already_sent' | 'rate_limited' | 'send_failed' | 'unavailable' };
+
+/**
+ * Manda una respuesta automática a quien creó el issue por email (como Linear Asks): al crearlo, al completarlo o
+ * al cancelarlo. Sale una sola vez por issue y tipo, solo si la dirección de entrada sigue prendida y la tiene
+ * prendida, y solo a un remitente cuyo email pasó DMARC (a una dirección falsificada no le llega nada). Va en el
+ * hilo, con Reply-To a la dirección del issue y Auto-Submitted, desde la dirección propia verificada o la de la app.
+ */
+export async function sendAutoReply(issueId: string, kind: AutoReplyKind): Promise<AutoReplyResult> {
+  const db = getDb();
+  const row = await getRequester(issueId);
+  if (!row) return { sent: false, reason: 'no_requester' };
+  if (row[`auto_${kind}_at`]) return { sent: false, reason: 'already_sent' };
+  const live = await liveIntakeAddress(row.address_id, row.workspace_id);
+  if (!live.address) return { sent: false, reason: 'off' };
+  const address = live.address as IntakeAddressRow;
+  if (Number(address[`auto_${kind}`]) !== 1) return { sent: false, reason: 'off' };
+  if (Number(row.verified) !== 1) return { sent: false, reason: 'unverified' };
+  const { getIssue, getProject } = await import('./track-data');
+  const issue = await getIssue(issueId);
+  const project = issue ? await getProject(issue.project_id) : undefined;
+  if (!issue || !project || projectWorkspaceId(project) !== row.workspace_id) return { sent: false, reason: 'no_requester' };
+  const replyTo = trackIntakeAddress(row.reply_token);
+  if (!replyTo) return { sent: false, reason: 'unavailable' };
+
+  // Se reclama antes de mandar: dos eventos a la vez mandan uno solo.
+  const now = new Date().toISOString();
+  const claim = await db.prepare(`UPDATE track_email_requesters SET auto_${kind}_at = ? WHERE issue_id = ? AND auto_${kind}_at IS NULL`).run(now, issueId);
+  if (claim.changes === 0) return { sent: false, reason: 'already_sent' };
+  const release = () => db.prepare(`UPDATE track_email_requesters SET auto_${kind}_at = NULL WHERE issue_id = ? AND auto_${kind}_at = ?`).run(issueId, now);
+  const limits = [
+    [`track-email-auto-from:${row.workspace_id}:${createHash('sha256').update(row.email).digest('hex').slice(0, 24)}`, AUTO_REPLIES_PER_SENDER_DAY, 86_400],
+    [`track-email-reply-ws:${row.workspace_id}`, REPLIES_PER_WORKSPACE_DAY, 86_400],
+  ] as const;
+  for (const [bucket, max, window] of limits) {
+    if (!(await rateLimit(bucket, max, window)).ok) {
+      await release();
+      return { sent: false, reason: 'rate_limited' };
+    }
+  }
+
+  const strings = replyStrings(await ownerLocale(row.workspace_id));
+  const custom = address[`auto_${kind}_text`];
+  const text = autoReplyText(custom?.trim() ? custom : strings.auto[kind], issue);
+  const sender = await requesterSender(row.workspace_id, row.address_id, project.name, strings.via);
+  const thread = parseThread(row.thread);
+  const headers: Record<string, string> = { 'Auto-Submitted': 'auto-replied' };
+  if (thread.length) {
+    headers['In-Reply-To'] = thread[thread.length - 1];
+    headers.References = thread.join(' ');
+  }
+  const mail = { from: sender.from, to: row.email, subject: replySubject(row.subject, strings.noSubject), text: `${text}\n\n-- \n${strings.footer}` };
+  let sent = await sendEmail({ ...mail, replyTo, headers, idempotencyKey: emailContentKey('track-auto', [issueId, kind], mail) });
+  const domain = emailDomainOf(sender.custom);
+  if (!emailAccepted(sent) && sender.custom && domain && sent.code === 'rejected') {
+    // El dominio propio dejó de valer: vuelve a pendiente y sale con el remitente de la app.
+    await markEmailDomainRejected(row.workspace_id, domain);
+    const fallback = { ...mail, from: namedSender(project.name, strings.via) };
+    sent = await sendEmail({ ...fallback, replyTo, headers, idempotencyKey: emailContentKey('track-auto', [issueId, kind], fallback) });
+  }
+  if (!emailAccepted(sent)) {
+    await release();
+    return { sent: false, reason: 'send_failed' };
+  }
+  return { sent: true };
+}
+
+/** Al completar o cancelar un issue que vino por email, su respuesta automática (lo llama lib/track-events.ts). */
+export async function autoReplyOnStatusChange(issueId: string, before: string | null | undefined, after: string | null | undefined): Promise<void> {
+  if (before === after) return;
+  const kind: AutoReplyKind | null = after === 'done' ? 'done' : after === 'cancelled' ? 'canceled' : null;
+  if (!kind) return;
+  await sendAutoReply(issueId, kind);
 }
 
 /**

@@ -31,6 +31,7 @@ import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
 import pt from '@/messages/pt/track.json';
 import { getDb } from './db';
+import { AUTO_REPLY_KINDS, AUTO_TEXT_MAX, type AutoReplyKind } from './track-email-auto';
 import type { TrackProjectRow } from './db';
 import { inboundDomain, parseFrom, rejectReason, stripQuotedReply, type InboundAttachment, type InboundAuth } from './chat-email';
 import { rateLimit } from './rate-limit';
@@ -84,7 +85,16 @@ export interface IntakeAddressRow {
   /** Último código de confirmación de reenvío de Gmail que llegó a esta dirección. */
   gmail_code?: string | null;
   gmail_code_at?: string | null;
+  /** Respuestas automáticas prendidas (al crear, completar y cancelar) y su texto propio (null: el de siempre). */
+  auto_created?: number;
+  auto_done?: number;
+  auto_canceled?: number;
+  auto_created_text?: string | null;
+  auto_done_text?: string | null;
+  auto_canceled_text?: string | null;
 }
+
+export { AUTO_REPLY_KINDS, AUTO_TEXT_MAX, type AutoReplyKind } from './track-email-auto';
 
 /** Lo que ve el cliente (miembros del team): la dirección completa, para copiarla. */
 export interface IntakeAddressDto {
@@ -100,6 +110,8 @@ export interface IntakeAddressDto {
   customSeenAt: string | null;
   /** Código de confirmación de Gmail (solo para quien administra las direcciones). */
   gmailCode: string | null;
+  autoReplies: Record<AutoReplyKind, boolean>;
+  autoTexts: Record<AutoReplyKind, string | null>;
 }
 
 /** 32 caracteres hex (128 bits), en minúscula: hay casillas que pasan todo a minúscula. */
@@ -133,6 +145,8 @@ function toDto(row: IntakeAddressRow & { template_name?: string | null }): Intak
     customEmail: row.custom_email ?? null,
     customSeenAt: row.custom_email ? (row.custom_seen_at ?? null) : null,
     gmailCode: row.gmail_code ?? null,
+    autoReplies: { created: Number(row.auto_created) === 1, done: Number(row.auto_done) === 1, canceled: Number(row.auto_canceled) === 1 },
+    autoTexts: { created: row.auto_created_text ?? null, done: row.auto_done_text ?? null, canceled: row.auto_canceled_text ?? null },
   };
 }
 
@@ -168,7 +182,8 @@ export async function createIntakeAddress(project: TrackProjectRow, actorId: str
   const now = new Date().toISOString();
   await db
     .prepare(
-      'INSERT INTO track_email_intake_addresses (id, workspace_id, project_id, template_id, token, enabled, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)',
+      // Las direcciones nuevas nacen con las respuestas automáticas prendidas, como en Linear.
+      'INSERT INTO track_email_intake_addresses (id, workspace_id, project_id, template_id, token, enabled, created_by, created_at, updated_at, auto_created, auto_done, auto_canceled) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 1, 1, 1)',
     )
     .run(id, ws, project.id, templateId || null, newToken(), actorId, now, now);
   return (await getAddressDto(id))!;
@@ -180,6 +195,10 @@ export interface IntakeAddressPatch {
   templateId?: string | null;
   /** La dirección propia que reenvía a esta (null la quita). */
   customEmail?: string | null;
+  /** Qué respuestas automáticas manda. */
+  autoReplies?: Partial<Record<AutoReplyKind, boolean>>;
+  /** Texto propio de cada respuesta automática (null o vacío: el de siempre). */
+  autoTexts?: Partial<Record<AutoReplyKind, string | null>>;
 }
 
 const CUSTOM_EMAIL_RE = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -225,6 +244,19 @@ export async function updateIntakeAddress(project: TrackProjectRow, addressId: s
   if (patch.templateId !== undefined) {
     sets.push('template_id = ?');
     args.push(patch.templateId || null);
+  }
+  for (const kind of AUTO_REPLY_KINDS) {
+    const on = patch.autoReplies?.[kind];
+    if (on !== undefined) {
+      sets.push(`auto_${kind} = ?`);
+      args.push(on ? 1 : 0);
+    }
+    const text = patch.autoTexts?.[kind];
+    if (text !== undefined) {
+      const clean = (text ?? '').replace(/\r\n?/g, '\n').trim().slice(0, AUTO_TEXT_MAX);
+      sets.push(`auto_${kind}_text = ?`);
+      args.push(clean || null);
+    }
   }
   if (customEmail !== undefined && customEmail !== (row.custom_email ?? null)) {
     // Otra dirección propia: el reenvío se vuelve a confirmar con el próximo email.
@@ -526,6 +558,12 @@ export async function processTrackInbound(token: string, email: TrackInboundEmai
     });
   } catch (err) {
     console.error('[track-email] requester not saved', (err as Error)?.name ?? 'Error');
+  }
+  // La respuesta automática de "recibido" (si la dirección la tiene prendida y el remitente pasó DMARC).
+  try {
+    await (await import('./track-email-reply')).sendAutoReply(issue.id, 'created');
+  } catch (err) {
+    console.error('[track-email] auto reply not sent', (err as Error)?.name ?? 'Error');
   }
   const failed = await saveIntakeFiles(issue.id, files, { ownerId, creatorId });
   if (failed.length) {

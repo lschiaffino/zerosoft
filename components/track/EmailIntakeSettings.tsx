@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
 import type { EmailDomainDto } from '@/lib/track-email-domains';
 import type { IntakeAddressDto } from '@/lib/track-email-intake';
+import EmailIntakeAuto from './EmailIntakeAuto';
 import EmailIntakeCustom, { type PatchResult } from './EmailIntakeCustom';
 import { pushNotice } from './trackUndo';
 
@@ -219,6 +220,7 @@ export default function EmailIntakeSettings({ projectId, templates }: { projectI
                       domainsAvailable={data.domainsAvailable}
                       onPatch={(body) => patchCustom(row, body)}
                     />
+                    <EmailIntakeAuto row={row} canManage={data.canManage} busy={busy === row.id} onPatch={(body) => patchCustom(row, body)} />
                   </li>
                 );
               })}
