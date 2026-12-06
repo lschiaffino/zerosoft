@@ -32,13 +32,14 @@ export default function TrackOfflineSync() {
         if (!res.ok) writeTrackOffline(store, owner, { at: null });
       });
     };
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    // Safari no tiene requestIdleCallback: ahí, un rato después de abrir.
+    const idle = typeof window.requestIdleCallback === 'function';
     const timer = idle ? null : window.setTimeout(start, 5_000);
-    const handle = idle ? idle(start, { timeout: 15_000 }) : null;
+    const handle = idle ? window.requestIdleCallback(start, { timeout: 15_000 }) : null;
     return () => {
       ctrl.abort();
       if (timer) window.clearTimeout(timer);
-      if (handle != null) (window as Window & { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback?.(handle);
+      if (handle != null) window.cancelIdleCallback(handle);
     };
   }, [locale]);
   return null;
