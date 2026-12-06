@@ -4533,7 +4533,12 @@
       "currency": "Moneda",
       "close_date": "Fecha de cierre",
       "description": "Descripción",
-      "lost_reason": "Motivo de pérdida"
+      "lost_reason": "Motivo de pérdida",
+      "subject": "Título",
+      "body": "Notas",
+      "due_at": "Vencimiento",
+      "status": "Estado de la tarea",
+      "task_status": "Estado de la tarea"
     },
     "localFields": {
       "source": "Fuente",
@@ -4715,7 +4720,8 @@
       "objects": {
         "companies": "Empresas",
         "contacts": "Contactos",
-        "deals": "Deals"
+        "deals": "Deals",
+        "tasks": "Tareas"
       },
       "failedItems": "{n, plural, one {HubSpot rechazó # cambio varias veces. Queda anotado en los últimos problemas y vuelve a salir cuando se edite el registro.} other {HubSpot rechazó # cambios varias veces. Quedan anotados en los últimos problemas y vuelven a salir cuando se edite el registro.}}",
       "preview": {
@@ -4784,6 +4790,7 @@
         "echo": "Lo que el sync trajo de HubSpot no vuelve a salir, y lo que mandamos no vuelve como conflicto.",
         "create": "Un registro creado acá se crea en HubSpot. Un contacto con un email o una empresa con un dominio que HubSpot ya tiene se vincula a ese.",
         "associations": "Las asociaciones que se agregan acá se agregan en HubSpot. Quitar una acá no la quita allá.",
+        "tasks": "Las tareas también salen: título, notas, vencimiento, estado y responsable. Una tarea nueva de un contacto, una empresa o un deal que está en HubSpot se crea allá con sus asociaciones. Cambiar las asociaciones de una tarea acá no las cambia allá.",
         "deletes": "Borrar un registro acá nunca lo borra en HubSpot: solo se marca el vínculo.",
         "pause": "Pausar el sync de arriba pausa las dos direcciones."
       },
