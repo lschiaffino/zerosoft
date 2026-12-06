@@ -2346,7 +2346,8 @@
         "kindLabel": "Criar como",
         "kind": {
           "task": "Tarefa",
-          "ticket": "Ticket"
+          "ticket": "Ticket",
+          "issue": "Issue do Track"
         },
         "priorityLabel": "Prioridade",
         "priority": {
@@ -2359,10 +2360,19 @@
         "dismiss": "Descartar",
         "createdTask": "Tarefa criada:",
         "createdTicket": "Ticket criado:",
+        "createdIssue": "Issue criado:",
         "createError": "Não foi possível criar. Tente de novo.",
-        "whereLines": "Nada é criado até você tocar em Criar. As tarefas vão para a aba Tarefas desta conversa e para CRM › Tarefas; os tickets, para Tickets.",
-        "whereInbox": "Nada é criado até você tocar em Criar. As tarefas vão para CRM › Tarefas, atribuídas a você; quem pode ver as suas tarefas do CRM também as vê.",
-        "crmOff": "O app CRM está desligado para você: estas não podem ser criadas como tarefas aqui."
+        "whereLines": "Nada é criado até você tocar em Criar. As tarefas vão para a aba Tarefas desta conversa e para CRM › Tarefas; os tickets, para Tickets; os issues, para o time do Track que você escolher, com um link para esta conversa.",
+        "whereInbox": "Nada é criado até você tocar em Criar. As tarefas vão para CRM › Tarefas, atribuídas a você; quem pode ver as suas tarefas do CRM também as vê. Os issues vão para o time do Track que você escolher, com um link para esta conversa.",
+        "crmOff": "O app CRM está desligado para você: estas não podem ser criadas como tarefas aqui.",
+        "issueStill": "Ainda dá para criá-los como issues do Track.",
+        "issueFrom": "De uma conversa do WhatsApp:",
+        "issueChatLink": "abrir a conversa",
+        "teamLabel": "Time do Track",
+        "teamsLoading": "Carregando os times do Track…",
+        "teamsError": "Não foi possível carregar seus times do Track.",
+        "retry": "Tentar de novo",
+        "noTeams": "Você não tem um time do Track para criar issues. Crie um no Track primeiro."
       }
     },
     "contactSheet": {

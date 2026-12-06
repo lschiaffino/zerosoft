@@ -45,9 +45,9 @@ export default function CreateFormPanel({ initial, customFields, canEdit }: Crea
   const router = useRouter();
   const [entity, setEntity] = useState<CreateFormEntity>('contacts');
   // Otro admin lo cambia con esta pestaña abierta: llega por el sondeo de Ajustes › Datos (CrmDataSettingsLive).
-  const [forms, setForms] = useSyncedState(initial);
-  const [adding, setAdding] = useState('');
   const [busy, setBusy] = useState(false);
+  const [forms, setForms] = useSyncedState(initial, busy);
+  const [adding, setAdding] = useState('');
   const [status, setStatus] = useState<{ kind: 'saved' | 'error'; text: string } | null>(null);
   const label = useFieldLabel(entity);
 

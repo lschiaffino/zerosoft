@@ -2346,7 +2346,8 @@
         "kindLabel": "Create as",
         "kind": {
           "task": "Task",
-          "ticket": "Ticket"
+          "ticket": "Ticket",
+          "issue": "Track issue"
         },
         "priorityLabel": "Priority",
         "priority": {
@@ -2359,10 +2360,19 @@
         "dismiss": "Dismiss",
         "createdTask": "Task created:",
         "createdTicket": "Ticket created:",
+        "createdIssue": "Issue created:",
         "createError": "Couldn't create it. Try again.",
-        "whereLines": "Nothing is created until you press Create. Tasks go to this chat's Tasks tab and to CRM › Tasks; tickets go to Tickets.",
-        "whereInbox": "Nothing is created until you press Create. Tasks go to CRM › Tasks, assigned to you; anyone who can see your CRM tasks will see them.",
-        "crmOff": "The CRM app is off for you, so these can't be created as tasks here."
+        "whereLines": "Nothing is created until you press Create. Tasks go to this chat's Tasks tab and to CRM › Tasks; tickets go to Tickets; issues go to the Track team you pick, with a link back to this chat.",
+        "whereInbox": "Nothing is created until you press Create. Tasks go to CRM › Tasks, assigned to you; anyone who can see your CRM tasks will see them. Issues go to the Track team you pick, with a link back to this chat.",
+        "crmOff": "The CRM app is off for you, so these can't be created as tasks here.",
+        "issueStill": "You can still create them as Track issues.",
+        "issueFrom": "From a WhatsApp chat:",
+        "issueChatLink": "open the chat",
+        "teamLabel": "Track team",
+        "teamsLoading": "Loading Track teams…",
+        "teamsError": "Couldn't load your Track teams.",
+        "retry": "Try again",
+        "noTeams": "You have no Track team to create issues in. Create one in Track first."
       }
     },
     "contactSheet": {

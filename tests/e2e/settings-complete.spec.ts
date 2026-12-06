@@ -76,9 +76,9 @@ test('Sin conexión: prendido por defecto, apps, tamaño y días se guardan en e
   // Apagado (sin cambios pendientes, sin pedir confirmar): las opciones quedan deshabilitadas.
   await sw.uncheck();
   await expect(page.getByText('Offline mode is off. Saved pages were deleted.')).toBeVisible();
-  await expect(page.getByLabel('Track')).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: /^Track/ })).toBeDisabled();
   await sw.check();
-  await expect(page.getByLabel('Track')).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: /^Track/ })).toBeEnabled();
 });
 
 test('Sin conexión: con cambios esperando, apagar pide confirmar', async ({ page }) => {

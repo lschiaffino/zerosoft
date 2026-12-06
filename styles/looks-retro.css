@@ -151,6 +151,9 @@
 :root[data-look='retro'] :is(.side-link, .side-stop).active,
 :root[data-look='retro'] :is(.side-link, .side-stop).active:hover { color: var(--rt-select-fg); background: var(--rt-select); }
 :root[data-look='retro'] :is(.side-link, .side-stop).active :is(svg, span) { color: inherit; }
+/* El contador del ítem elegido, invertido sobre la barra de selección: con el texto heredado (blanco) sobre el fondo
+   de tinta, en oscuro quedaba un cuadrado blanco sin número. */
+:root[data-look='retro'] :is(.side-link, .side-stop).active .side-badge { color: var(--rt-select); background: var(--rt-select-fg); }
 :root[data-look='retro'] .ui-page-header { border-bottom: 0; box-shadow: 0 1px var(--rt-shadow), 0 2px var(--rt-light); }
 
 /* ---------- Botones: relieve; apretados, hundidos ---------- */
