@@ -457,6 +457,12 @@
    quedaba un recuadro blanco con el texto pegado al borde). */
 :root[data-look='liquid'] :is(.ui-empty-compact, .ui-empty-quiet) { background: transparent; }
 :root[data-look='liquid'] .table th { background: transparent; }
+/* Teléfono: las listas del CRM que pasan a tarjetas no scrollean de costado, así que su primera celda (la casilla)
+   no necesita el fondo opaco de la columna fija (ui.css): sobre el vidrio quedaba un bloque de otro color (blanco
+   en claro, negro en oscuro) al lado de la casilla de "todas" y detrás de la de cada fila. */
+@media (max-width: 640px) {
+  :root[data-look='liquid'] .table-wrap > .crm-cards :is(thead th, tbody td):first-child { background: transparent; }
+}
 :root[data-look='liquid'] .ui-section-foot { background: transparent; }
 
 /* ---------- Shell ---------- */
