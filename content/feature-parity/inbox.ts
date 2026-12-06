@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-05',
+  lastReviewed: '2026-12-06',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -120,9 +120,9 @@ const parity: ProductParity = {
     row('daily-brief', 'triage', ['Daily brief', 'Resumen del día', 'Resumo do dia'], 'have', {
       competitorHas: false,
       detail: [
-        'A card at the top of the inbox with your chats to reply (internal contacts excluded), reminders due, groups with unread messages and mentions of you in groups, from your own Inbox only. Hide it until tomorrow, or get it by email every morning together with Lines (Settings › Notifications)',
-        'Una tarjeta arriba de la bandeja con tus chats por responder (sin los contactos internos), recordatorios vencidos, grupos con mensajes sin leer y menciones a vos en grupos, solo de tu Inbox. Se oculta hasta mañana, o te llega por email cada mañana junto con Lines (Ajustes › Avisos)',
-        'Um cartão no topo da caixa com suas conversas para responder (sem os contatos internos), lembretes vencidos, grupos com mensagens não lidas e menções a você em grupos, só do seu Inbox. Dá para ocultar até amanhã, ou receber por e-mail toda manhã junto com o Lines (Ajustes › Avisos)',
+        'A card at the top of the inbox with your chats to reply (internal contacts excluded), reminders due, groups with unread messages and mentions of you in groups, from your own Inbox only. Hide it until tomorrow, or get it by email every morning together with Lines (Settings › Notifications). On request, the card summarizes your WhatsApp chats of today with AI: an overview and, per chat, what happened, what is pending and the mood of the contact (up to the 12 most recent chats, not saved and not in the email; email threads stay out). Tested with the fake model',
+        'Una tarjeta arriba de la bandeja con tus chats por responder (sin los contactos internos), recordatorios vencidos, grupos con mensajes sin leer y menciones a vos en grupos, solo de tu Inbox. Se oculta hasta mañana, o te llega por email cada mañana junto con Lines (Ajustes › Avisos). A pedido, la tarjeta resume con IA tus chats de WhatsApp de hoy: un panorama y, por chat, qué pasó, qué quedó pendiente y el ánimo del contacto (hasta los 12 chats más recientes, sin guardarlo y sin mandarlo por email; los hilos de correo quedan afuera). Probado con el modelo falso',
+        'Um cartão no topo da caixa com suas conversas para responder (sem os contatos internos), lembretes vencidos, grupos com mensagens não lidas e menções a você em grupos, só do seu Inbox. Dá para ocultar até amanhã, ou receber por e-mail toda manhã junto com o Lines (Ajustes › Avisos). Sob demanda, o cartão resume com IA as suas conversas de WhatsApp de hoje: um panorama e, por conversa, o que aconteceu, o que ficou pendente e o ânimo do contato (até as 12 conversas mais recentes, sem salvar e sem enviar por e-mail; os fios de e-mail ficam de fora). Testado com o modelo falso',
       ],
     }),
     row('internal-contacts', 'triage', ['Internal contacts out of To reply', 'Contactos internos fuera de Por responder', 'Contatos internos fora de Por responder'], 'have', {

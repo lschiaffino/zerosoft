@@ -2182,6 +2182,20 @@
         "groupMentions": "{n, plural, one {mention in a group} other {mentions in groups}}"
       },
       "emailOn": "Emailed to you every morning. Change",
+      "clear": "Nothing is waiting on you right now.",
+      "digest": {
+        "run": "Summarize {n, plural, one {today's chat} other {today's # chats}} with AI",
+        "show": "Show the summary of the day",
+        "title": "Summary of the day",
+        "hide": "Hide",
+        "working": "Reading today's chats…",
+        "noMessages": "There are no messages in your chats today yet.",
+        "partial": "From the {n} most recently active chats, out of {total} today.",
+        "pending": "Pending: {text}",
+        "privacy": "Made with AI from only the messages you can see today. Nothing is saved.",
+        "again": "Summarize again",
+        "retry": "Try again"
+      },
       "emailOff": "Get this by email every morning",
       "email": {
         "subject": "Your day in zerosoft",
