@@ -1466,7 +1466,8 @@
         "connected": "Conectado",
         "disconnected": "Desconectado",
         "issue_deleted": "Borrado",
-        "comment_deleted": "Comentario borrado"
+        "comment_deleted": "Comentario borrado",
+        "comment_updated": "Comentario editado"
       },
       "callback": {
         "connected": "Linear quedó conectado. Elegí los teams a sincronizar.",

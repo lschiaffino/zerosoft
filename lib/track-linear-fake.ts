@@ -21,7 +21,7 @@
  *   vivo (lib/track-linear-sync.ts), con su propio estado.
  *
  * Mutations (issueCreate, issueUpdate, issueDelete, commentCreate,
- * commentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
+ * commentUpdate, commentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
  * limpia) y, como Linear, mandan un webhook firmado a cada webhook creado con
  * webhookCreate, después de responder (también por los cambios que hace la
  * sincronización: así se prueba que no rebota). Los tests pueden recibirlos en
@@ -355,6 +355,8 @@ interface FakeStore {
   patches: Map<string, Node>;
   created: Node[];
   comments: Node[];
+  /** Comentarios editados (commentUpdate), por id. */
+  commentPatches: Map<string, Node>;
   /** Comentarios borrados (commentDelete): ya no se devuelven. */
   deletedComments: Set<string>;
   webhooks: Array<{ id: string; url: string; secret: string; resourceTypes: string[] }>;
@@ -369,7 +371,7 @@ const stores = (g.__zsLinearFake ??= new Map<string, FakeStore>());
 function store(token: string): FakeStore {
   let s = stores.get(token);
   if (!s) {
-    s = { patches: new Map(), created: [], comments: [], deletedComments: new Set(), webhooks: [], seq: 0 };
+    s = { patches: new Map(), created: [], comments: [], commentPatches: new Map(), deletedComments: new Set(), webhooks: [], seq: 0 };
     stores.set(token, s);
   }
   return s;
@@ -392,7 +394,9 @@ function currentWorkspace(token: string): Record<string, Node[] | Node> {
   const st = stores.get(token);
   if (!st) return ws;
   ws.issues = [...(ws.issues as Node[]).map((i) => (st.patches.has(i.id as string) ? { ...i, ...st.patches.get(i.id as string) } : i)), ...st.created];
-  ws.comments = [...(ws.comments as Node[]), ...st.comments].filter((c) => !st.deletedComments.has(c.id as string));
+  ws.comments = [...(ws.comments as Node[]), ...st.comments]
+    .filter((c) => !st.deletedComments.has(c.id as string))
+    .map((c) => (st.commentPatches.has(c.id as string) ? { ...c, ...st.commentPatches.get(c.id as string) } : c));
   return ws;
 }
 
@@ -411,7 +415,7 @@ function issueRef(ws: Record<string, Node[] | Node>, id: unknown): Node | null {
   return i ? { id: i.id, identifier: i.identifier, team: i.team } : null;
 }
 
-const FLAT: Record<string, string> = { state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
+const FLAT: Record<string, string> = { cycle: 'cycleId', state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
 
 /** IssueCreateInput / IssueUpdateInput → campos del nodo. */
 function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): Node {
@@ -426,6 +430,7 @@ function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): N
     const ids = (input.labelIds as string[] | null) ?? [];
     out.labels = { nodes: (ws.issueLabels as Node[]).filter((l) => ids.includes(l.id as string)) };
   }
+  if ('cycleId' in input) out.cycle = (ws.cycles as Node[]).find((c) => c.id === input.cycleId) ?? null;
   if ('parentId' in input) out.parent = input.parentId ? issueRef(ws, input.parentId) : null;
   if ('projectId' in input) {
     const p = (ws.projects as Node[]).find((x) => x.id === input.projectId);
@@ -522,6 +527,16 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       else st.patches.set(current.id as string, { ...(st.patches.get(current.id as string) ?? {}), ...fields });
       deliver(token, 'Issue', 'remove', updated);
       return { ok: true, value: { success: true, lastSyncId: st.seq, entity: updated } };
+    }
+    case 'commentUpdate': {
+      const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
+      if (typeof input.body !== 'string') return { ok: false, res: gqlError('body must be a string') };
+      const fields = { body: input.body, updatedAt: stamp(st), editedAt: new Date().toISOString() };
+      st.commentPatches.set(current.id as string, { ...(st.commentPatches.get(current.id as string) ?? {}), ...fields });
+      const updated = { ...current, ...fields };
+      deliver(token, 'Comment', 'update', updated, { body: current.body, updatedAt: current.updatedAt });
+      return { ok: true, value: { success: true, lastSyncId: st.seq, comment: updated } };
     }
     case 'commentDelete': {
       const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);

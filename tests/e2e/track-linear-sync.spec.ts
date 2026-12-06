@@ -100,6 +100,35 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   // Lo que mandamos no vuelve: Linear sigue con el título de Track.
   expect((await linear<{ issue: { title: string } }>(request, 'query { issue(id: "i-3") { title } }')).issue.title).toBe('Resolve conflicts on reconnect (edited in Track)');
 
+  // Cycles: mover el issue a otro cycle que vino de Linear lo mueve allá.
+  const cycle43 = await (async () => {
+    const db = e2eDb();
+    try {
+      const project = (await db.execute({ sql: 'SELECT project_id FROM track_issues WHERE id = ?', args: [eng3.id] })).rows[0]?.project_id as string;
+      const row = (await db.execute({ sql: "SELECT local_id FROM import_external_ids WHERE source = 'linear' AND kind = 'cycle' AND external_id = ?", args: [`${project}:Engineering:43`] })).rows[0];
+      return (row?.local_id as string | undefined) ?? null;
+    } finally {
+      db.close();
+    }
+  })();
+  expect(cycle43).toBeTruthy();
+  expect((await request.patch(`/api/track/issues/${eng3.id}`, { data: { cycleId: cycle43 } })).ok()).toBeTruthy();
+  await expect.poll(async () => (await linear<{ issue: { cycle: { id: string } | null } }>(request, 'query { issue(id: "i-3") { cycle { id } } }')).issue.cycle?.id ?? null, { timeout: 30_000 }).toBe('c-43');
+
+  // Comentarios: uno escrito en Track sale, y editarlo lo edita en Linear.
+  // (Un texto propio de esta corrida: en un reintento el fake ya tiene los de la anterior.)
+  const run = crypto.randomUUID().slice(0, 8);
+  const bodiesInLinear = async () =>
+    (await linear<{ comments: { nodes: Array<{ body: string; issue: { id: string } }> } }>(request, 'query { comments(first: 100) { nodes { body issue { id } } } }')).comments.nodes
+      .filter((c) => c.issue.id === 'i-3' && c.body.includes(run))
+      .map((c) => c.body);
+  const posted = await request.post(`/api/track/issues/${eng3.id}/comments`, { data: { body: `Written in Track ${run}` } });
+  expect(posted.ok(), await posted.text()).toBeTruthy();
+  const commentId = ((await posted.json()) as { id: string }).id;
+  await expect.poll(bodiesInLinear, { timeout: 30_000 }).toEqual([`Written in Track ${run}`]);
+  expect((await request.patch(`/api/track/issues/${eng3.id}/comments/${commentId}`, { data: { body: `Edited in Track ${run}` } })).ok()).toBeTruthy();
+  await expect.poll(bodiesInLinear, { timeout: 30_000 }).toEqual([`Edited in Track ${run}`]);
+
   // El registro muestra los dos sentidos.
   await openIntegrations(page);
   const log = page.getByTestId('track-linear-log');

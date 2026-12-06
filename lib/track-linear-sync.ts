@@ -64,13 +64,16 @@ import {
   canonFromLinear,
   canonFromTrack,
   fieldHash,
+  isTrackOnlyCycle,
   linearCycleKey,
+  matchLinearCycle,
   linearStateFor,
   priorityFromLinear,
   priorityToLinear,
   PUSH_FIELDS,
   resolveField,
   SYNC_FIELDS,
+  TRACK_ONLY_CYCLE,
   verifyLinearSignature,
   webhookIsFresh,
   type Canon,
@@ -443,12 +446,16 @@ const COMMENTS_QUERY = `query SyncComments($after: String, $filter: CommentFilte
 const ATTACHMENTS_QUERY = `query SyncAttachments($after: String, $filter: AttachmentFilter) {
   attachments(first: 100, after: $after, filter: $filter) { pageInfo { hasNextPage endCursor } nodes { id title subtitle url sourceType createdAt issue { id identifier team { id } } } }
 }`;
-export const LINEAR_SYNC_QUERIES = { VIEWER_QUERY, TEAMS_QUERY, USERS_QUERY, LABELS_QUERY, ISSUE_QUERY, ISSUES_SINCE_QUERY, COMMENTS_QUERY, ATTACHMENTS_QUERY };
+const CYCLES_QUERY = `query SyncCycles($after: String, $filter: CycleFilter) {
+  cycles(first: 100, after: $after, filter: $filter, includeArchived: true) { pageInfo { hasNextPage endCursor } nodes { id number name startsAt endsAt team { id key name } } }
+}`;
+export const LINEAR_SYNC_QUERIES = { VIEWER_QUERY, TEAMS_QUERY, USERS_QUERY, LABELS_QUERY, ISSUE_QUERY, ISSUES_SINCE_QUERY, COMMENTS_QUERY, ATTACHMENTS_QUERY, CYCLES_QUERY };
 
 export const LINEAR_SYNC_MUTATIONS = {
   issueCreate: `mutation SyncIssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier updatedAt } } }`,
   issueUpdate: `mutation SyncIssueUpdate($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success issue { id identifier updatedAt } } }`,
   commentCreate: `mutation SyncCommentCreate($input: CommentCreateInput!) { commentCreate(input: $input) { success comment { id } } }`,
+  commentUpdate: `mutation SyncCommentUpdate($id: String!, $input: CommentUpdateInput!) { commentUpdate(id: $id, input: $input) { success comment { id } } }`,
   // Sin permanentlyDelete: va a la papelera de Linear, como borrar desde su app.
   issueDelete: `mutation SyncIssueDelete($id: String!) { issueDelete(id: $id) { success } }`,
   commentDelete: `mutation SyncCommentDelete($id: String!) { commentDelete(id: $id) { success } }`,
@@ -631,6 +638,56 @@ async function linearContext(conn: LinearConnection, fresh = false): Promise<Lin
   return ctx;
 }
 
+interface LinearCycleRef {
+  id: string;
+  number: number | null;
+  name: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+const cycleCache = new Map<string, { at: number; cycles: LinearCycleRef[] }>();
+
+/** Cycles de un team de Linear (cache de 5 minutos, como el contexto). */
+async function teamCycles(conn: LinearConnection, teamId: string, fresh = false): Promise<LinearCycleRef[]> {
+  const key = `${conn.workspaceId}:${teamId}`;
+  const cached = cycleCache.get(key);
+  if (cached && !fresh && Date.now() - cached.at < 5 * 60_000) return cached.cycles;
+  type CycleNode = LinearCycleRef & { team: { id: string } | null };
+  const nodes = await paged<CycleNode>(async (after) => (await linearCall<{ cycles: Page<CycleNode> }>(conn, CYCLES_QUERY, { after, filter: { team: { id: { in: [teamId] } } } })).cycles);
+  const cycles = nodes.filter((c) => !c.team || c.team.id === teamId).map((c) => ({ id: c.id, number: c.number ?? null, name: c.name ?? null, startsAt: c.startsAt ?? null, endsAt: c.endsAt ?? null }));
+  cycleCache.set(key, { at: Date.now(), cycles });
+  return cycles;
+}
+
+/**
+ * Un cycle creado en Track y sin par: si el team de Linear tiene uno con las
+ * mismas fechas, quedan unidos (el id map que usa el import), así el issue
+ * puede salir con su cycle. Si no hay, el cycle sigue siendo solo de Track.
+ */
+async function ensureCycleMapped(conn: LinearConnection, team: LinearTeamRef, issue: TrackIssueWithStatus): Promise<void> {
+  const ws = conn.workspaceId;
+  if (!issue.cycle_id || (await externalFor(ws, 'cycle', issue.cycle_id))) return;
+  const row = (await getDb().prepare('SELECT start_at, end_at FROM track_cycles WHERE id = ? AND project_id = ?').get(issue.cycle_id, issue.project_id)) as
+    | { start_at: string; end_at: string }
+    | undefined;
+  if (!row) return;
+  const match = matchLinearCycle(row, await teamCycles(conn, team.id));
+  const key = match ? linearCycleKey(team.name || team.key, match) : null;
+  if (!key) return;
+  const ext = `${issue.project_id}:${key}`;
+  // Ese cycle de Linear ya está unido a otro de Track: no se pisa.
+  if (await getExternalId(ws, SOURCE, 'cycle', ext)) return;
+  await setExternalId(ws, SOURCE, 'cycle', ext, issue.cycle_id);
+}
+
+/** Id de Linear del cycle con esta clave ("<team>:<nombre o número>") en el team. */
+async function linearCycleIdFor(conn: LinearConnection, team: LinearTeamRef, key: string): Promise<string | null> {
+  const teamName = team.name || team.key;
+  const find = (list: LinearCycleRef[]) => list.find((c) => linearCycleKey(teamName, c) === key)?.id ?? null;
+  return find(await teamCycles(conn, team.id)) ?? find(await teamCycles(conn, team.id, true));
+}
+
 async function trackEmails(conn: LinearConnection): Promise<Set<string>> {
   const { listMembers } = await import('./track-import');
   const members = await listMembers({ team_id: conn.config.jobTeamId, workspace_id: conn.config.jobWorkspaceId });
@@ -738,8 +795,8 @@ async function trackSide(ws: string, issue: TrackIssueWithStatus): Promise<Track
     parentLinearId: await externalFor(ws, 'issue_uuid', issue.parent_id),
     projectLinearId: await externalFor(ws, 'plan', issue.plan_id),
     milestoneLinearId: await externalFor(ws, 'plan_milestone', issue.plan_milestone_id),
-    // El id externo del cycle es "<team de Track>:<team de Linear>:<cycle>".
-    cycleKey: cycleExt ? cycleExt.slice(cycleExt.indexOf(':') + 1) : null,
+    // El id externo del cycle es "<team de Track>:<team de Linear>:<cycle>"; sin par, "track:<id>".
+    cycleKey: cycleExt ? cycleExt.slice(cycleExt.indexOf(':') + 1) : issue.cycle_id ? `${TRACK_ONLY_CYCLE}${issue.cycle_id}` : null,
   };
 }
 
@@ -923,7 +980,8 @@ async function applyLinearIssue(conn: LinearConnection, node: LinearIssueNode, l
     const decision = resolveField({ trackHash: th, linearHash: lh, base: row?.base_hash ?? null, localAt: row?.local_at ?? null, remoteAt: node.updatedAt ?? null, direction: conn.config.direction });
     if (decision === 'same') continue;
     if (decision === 'push') {
-      if (f !== 'cycle') pushPending = true;
+      // Un cycle solo de Track no tiene qué mandar.
+      if (!(f === 'cycle' && isTrackOnlyCycle(track.cycle))) pushPending = true;
       continue;
     }
     const value = await pullValue(ws, issue, f, node);
@@ -1001,8 +1059,11 @@ async function pushIssue(conn: LinearConnection, issueId: string): Promise<void>
   const lc = await linearContext(conn);
   const emails = await trackEmails(conn);
   const ctx = canonContext(lc, team.id, emails);
+  await ensureCycleMapped(conn, team, issue);
   const side = await trackSide(ws, issue);
   const track = canonFromTrack(side, ctx);
+  // undefined: el cycle no tiene par en Linear y no se manda.
+  const cycleId = track.cycle == null ? null : isTrackOnlyCycle(track.cycle) ? undefined : ((await linearCycleIdFor(conn, team, String(track.cycle))) ?? undefined);
   const linearId = await externalFor(ws, 'issue_uuid', issueId);
 
   let node: Record<string, unknown> | null = null;
@@ -1020,13 +1081,14 @@ async function pushIssue(conn: LinearConnection, issueId: string): Promise<void>
     const id = linearId ?? crypto.randomUUID();
     if (!linearId) await setExternalId(ws, SOURCE, 'issue_uuid', id, issueId);
     // Al crear, solo lo que tiene valor (lo vacío es el default de Linear).
-    const fields = Object.entries(pushInput(PUSH_FIELDS, track, side, lc, ctx)).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
+    const fields = Object.entries(pushInput(PUSH_FIELDS, track, side, lc, ctx, cycleId)).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
     const input: Record<string, unknown> = { id, teamId: team.id, ...Object.fromEntries(fields) };
     if (!input.title) input.title = issue.identifier;
     const res = await linearCall<{ issueCreate: { success: boolean; issue: { id: string; identifier: string } | null } }>(conn, LINEAR_SYNC_MUTATIONS.issueCreate, { input: stripUndefined(input) });
     if (!res.issueCreate.success || !res.issueCreate.issue) throw new Error('linear_rejected');
     await setExternalId(ws, SOURCE, 'issue', res.issueCreate.issue.identifier, issueId);
-    for (const f of SYNC_FIELDS) await agree(ws, issueId, f, fieldHash(track[f]));
+    // Un cycle que no salió: en Linear quedó sin cycle (si no, el aviso de "creado" lo borraría en Track).
+    for (const f of SYNC_FIELDS) await agree(ws, issueId, f, fieldHash(f === 'cycle' && !input.cycleId ? null : track[f]));
     await logIntegrationEvent(ws, 'linear', 'out', 'issue.created', `${issue.identifier} → ${res.issueCreate.issue.identifier} ${issue.title}`.slice(0, 300));
     return;
   }
@@ -1045,7 +1107,7 @@ async function pushIssue(conn: LinearConnection, issueId: string): Promise<void>
     }
     const decision = resolveField({ trackHash: th, linearHash: lh, base: row?.base_hash ?? null, localAt: row?.local_at ?? null, remoteAt: (node.updatedAt as string) ?? null, direction: conn.config.direction });
     if (decision === 'same') continue;
-    else if (decision === 'push' && f !== 'cycle') pushFields.push(f);
+    else if (decision === 'push' && !(f === 'cycle' && cycleId === undefined)) pushFields.push(f);
     else if (decision === 'pull') pullNeeded = true;
   }
   // Linear ganó algún campo (cambió después): se trae antes de mandar (con el nodo de Linear de antes del envío,
@@ -1055,7 +1117,7 @@ async function pushIssue(conn: LinearConnection, issueId: string): Promise<void>
     if (res.pulled.length) await logIntegrationEvent(ws, 'linear', 'in', 'issue.updated', `${issue.identifier}: ${res.pulled.join(', ')}`);
   }
   if (pushFields.length) {
-    const input = stripUndefined(pushInput(pushFields, track, side, lc, ctx));
+    const input = stripUndefined(pushInput(pushFields, track, side, lc, ctx, cycleId));
     if (Object.keys(input).length) {
       const res = await linearCall<{ issueUpdate: { success: boolean } }>(conn, LINEAR_SYNC_MUTATIONS.issueUpdate, { id: node.id, input });
       if (!res.issueUpdate.success) throw new Error('linear_rejected');
@@ -1070,7 +1132,7 @@ function stripUndefined(o: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** Campos de Track → IssueCreateInput / IssueUpdateInput de Linear. */
-function pushInput(fields: SyncField[], track: Canon, side: TrackSide, lc: LinearContext, ctx: CanonContext): Record<string, unknown> {
+function pushInput(fields: SyncField[], track: Canon, side: TrackSide, lc: LinearContext, ctx: CanonContext, cycleId?: string | null): Record<string, unknown> {
   const input: Record<string, unknown> = {};
   for (const f of fields) {
     switch (f) {
@@ -1112,6 +1174,9 @@ function pushInput(fields: SyncField[], track: Canon, side: TrackSide, lc: Linea
       case 'milestone':
         input.projectMilestoneId = track.milestone;
         break;
+      case 'cycle':
+        if (cycleId !== undefined) input.cycleId = cycleId;
+        break;
       default:
         break;
     }
@@ -1132,7 +1197,19 @@ async function pushComment(conn: LinearConnection, commentId: string): Promise<v
     | { id: string; issue_id: string; body: string; parent_id: string | null; author_name: string | null; author_image: string | null; team_id: string | null; owner_id: string | null }
     | undefined;
   if (!c || (c.team_id ?? c.owner_id) !== ws) throw new IntegrationSkip('comment_not_found');
-  if (await externalFor(ws, 'comment', c.id)) return;
+  const existing = await externalFor(ws, 'comment', c.id);
+  if (existing) {
+    // Ya está en Linear: si el texto cambió en Track (una edición), se actualiza allá.
+    const linearCommentId = existing.slice(existing.indexOf(':') + 1);
+    type C = { id: string; body: string };
+    const n = (await linearCall<{ comments: Page<C> }>(conn, COMMENTS_QUERY, { after: null, filter: { id: { eq: linearCommentId } } })).comments.nodes[0];
+    if (!n) throw new IntegrationSkip('comment_not_found');
+    if (String(n.body ?? '').trim() === c.body.trim()) return;
+    const res = await linearCall<{ commentUpdate: { success: boolean } }>(conn, LINEAR_SYNC_MUTATIONS.commentUpdate, { id: linearCommentId, input: { body: c.body } });
+    if (!res.commentUpdate.success) throw new Error('linear_rejected');
+    await logIntegrationEvent(ws, 'linear', 'out', 'comment.updated', c.body.slice(0, 140));
+    return;
+  }
   const linearIssue = await externalFor(ws, 'issue_uuid', c.issue_id);
   // El issue todavía no está en Linear: se manda primero y el comentario reintenta.
   if (!linearIssue) {
@@ -1303,7 +1380,7 @@ export function changedSyncFields(before: TrackIssueWithStatus, after: TrackIssu
  */
 export async function linearOnTrackEvent(ws: string, event: TrackEventInput, ctx: TrackEventContext, issue: TrackIssueWithStatus): Promise<number> {
   if (ctx.via === 'linear' || ctx.via === 'import') return 0;
-  if (event.type !== 'issue.created' && event.type !== 'issue.updated' && event.type !== 'comment.created') return 0;
+  if (event.type !== 'issue.created' && event.type !== 'issue.updated' && event.type !== 'comment.created' && event.type !== 'comment.updated') return 0;
   const conn = await getLinearConnection(ws);
   if (!conn || conn.config.direction === 'import') return 0;
   const state = await getSyncState(ws);
@@ -1319,7 +1396,7 @@ export async function linearOnTrackEvent(ws: string, event: TrackEventInput, ctx
   }
   // En pausa queda marcado: sale al reanudar.
   if (conn.config.paused) return 0;
-  if (event.type === 'comment.created') return (await enqueuePush(ws, 'push.comment', { commentId: event.commentId, issueId: issue.id })) ? 1 : 0;
+  if (event.type === 'comment.created' || event.type === 'comment.updated') return (await enqueuePush(ws, 'push.comment', { commentId: event.commentId, issueId: issue.id })) ? 1 : 0;
   return (await enqueuePush(ws, 'push.issue', { issueId: issue.id })) ? 1 : 0;
 }
 

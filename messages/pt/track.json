@@ -1466,7 +1466,8 @@
         "connected": "Conectado",
         "disconnected": "Desconectado",
         "issue_deleted": "Excluído",
-        "comment_deleted": "Comentário excluído"
+        "comment_deleted": "Comentário excluído",
+        "comment_updated": "Comentário editado"
       },
       "callback": {
         "connected": "O Linear está conectado. Escolha os times para sincronizar.",

@@ -11,7 +11,9 @@ import {
   canonFromLinear,
   canonFromTrack,
   fieldHash,
+  isTrackOnlyCycle,
   linearStateFor,
+  matchLinearCycle,
   priorityFromLinear,
   priorityToLinear,
   resolveField,
@@ -215,6 +217,25 @@ describe('linear sync: queries y mutations contra el schema de Linear', () => {
   });
 });
 
+describe('linear sync: cycles de Track contra los de Linear', () => {
+  const cycles = [
+    { id: 'c-1', startsAt: '2026-11-30T03:00:00.000Z', endsAt: '2026-12-14T03:00:00.000Z' },
+    { id: 'c-2', startsAt: '2026-12-14T03:00:00.000Z', endsAt: '2026-12-28T03:00:00.000Z' },
+  ];
+  it('une por fechas con un día de margen y si no hay par no inventa uno', () => {
+    expect(matchLinearCycle({ start_at: '2026-12-14', end_at: '2026-12-28' }, cycles)?.id).toBe('c-2');
+    expect(matchLinearCycle({ start_at: '2026-11-29', end_at: '2026-12-13' }, cycles)?.id).toBe('c-1');
+    expect(matchLinearCycle({ start_at: '2026-12-01', end_at: '2026-12-21' }, cycles)).toBeNull();
+    expect(matchLinearCycle({ start_at: 'nope', end_at: '2026-12-21' }, cycles)).toBeNull();
+  });
+  it('un cycle sin par en Linear queda marcado como solo de Track', () => {
+    const track = canonFromTrack(side({ cycleKey: 'track:abc' }), ctx);
+    expect(isTrackOnlyCycle(track.cycle)).toBe(true);
+    expect(isTrackOnlyCycle('Engineering:42')).toBe(false);
+    expect(isTrackOnlyCycle(null)).toBe(false);
+  });
+});
+
 describe('linear sync: de punta a punta contra el fake', () => {
   const token = 'lin_api_fake_sync';
   const deliveries: Array<{ body: string; headers: Record<string, string> }> = [];
@@ -371,6 +392,73 @@ describe('linear sync: de punta a punta contra el fake', () => {
     const dupes = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_issues WHERE project_id = ? AND title = 'Born in Track'").get(eng.project_id)) as { n: number };
     expect(Number(dupes.n)).toBe(1);
     expect((await outbox('push.issue')).length).toBe(pushes);
+  });
+
+  describe('cycles hacia Linear', () => {
+    const linearCycle = (id: string) =>
+      (fakeLinearGraphql(token, `query { issue(id: "${id}") { id title cycle { id } } }`, {}).body as { data: { issue: { title: string; cycle: { id: string } | null } } }).data.issue;
+
+    it('mover un issue a un cycle que vino de Linear lo mueve allá, sin rebote', async () => {
+      const id = await issueIdOf('i-2');
+      const issue = (await getIssue(id))!;
+      const target = await getExternalId(ws, 'linear', 'cycle', `${issue.project_id}:Engineering:43`);
+      expect(target).toBeTruthy();
+      const sent = (await outbox('push.issue')).filter((r) => r.status === 'sent').length;
+      await updateIssue(id, { cycleId: target });
+      await until(async () => (await outbox('push.issue')).filter((r) => r.status === 'sent').length > sent);
+      expect(linearCycle('i-2').cycle?.id).toBe('c-43');
+      const pushes = (await outbox('push.issue')).length;
+      await deliverAll();
+      expect((await getIssue(id))?.cycle_id).toBe(target);
+      expect((await outbox('push.issue')).length).toBe(pushes);
+      // Sacarlo del cycle también sale.
+      await updateIssue(id, { cycleId: null });
+      await until(async () => linearCycle('i-2').cycle === null);
+      await deliverAll();
+    });
+
+    it('un cycle que solo existe en Track no se manda ni se pierde cuando Linear cambia otra cosa', async () => {
+      const { createCycle } = await import('@/lib/track-data');
+      const id = await issueIdOf('i-4');
+      const issue = (await getIssue(id))!;
+      const local = await createCycle(issue.project_id, { name: 'Track only', startAt: '2031-01-06', endAt: '2031-01-20' });
+      const before = linearCycle('i-4').cycle?.id ?? null;
+      const sent = (await outbox('push.issue')).filter((r) => r.status === 'sent').length;
+      await updateIssue(id, { cycleId: local.id });
+      await until(async () => (await outbox('push.issue')).filter((r) => r.status === 'sent').length > sent);
+      expect(linearCycle('i-4').cycle?.id ?? null).toBe(before);
+      expect(await getDb().prepare("SELECT 1 FROM import_external_ids WHERE workspace_id = ? AND kind = 'cycle' AND local_id = ?").get(ws, local.id)).toBeUndefined();
+      fakeLinearGraphql(token, LINEAR_SYNC_MUTATIONS.issueUpdate, { id: 'i-4', input: { title: 'Crash when opening a deleted issue (cycle kept)' } });
+      const pushes = (await outbox('push.issue')).length;
+      await deliverAll();
+      const after = await getIssue(id);
+      expect(after?.title).toBe('Crash when opening a deleted issue (cycle kept)');
+      expect(after?.cycle_id).toBe(local.id);
+      expect((await outbox('push.issue')).length).toBe(pushes);
+    });
+  });
+
+  it('editar un comentario en Track lo edita en Linear, sin rebote', async () => {
+    const id = await issueIdOf('i-1');
+    const { createIssueComment, updateIssueComment, listIssueComments } = await import('@/lib/track-data');
+    const author = (await getIssue(id))!.creator_id;
+    const mine = await createIssueComment(id, author, { body: 'Track comment before edit' });
+    await until(async () => Boolean(await getDb().prepare("SELECT 1 FROM import_external_ids WHERE workspace_id = ? AND kind = 'comment' AND local_id = ?").get(ws, mine.id)));
+    await deliverAll();
+    const ext = (await getDb().prepare("SELECT external_id FROM import_external_ids WHERE workspace_id = ? AND kind = 'comment' AND local_id = ?").get(ws, mine.id)) as { external_id: string };
+    const linearCommentId = ext.external_id.split(':')[1];
+    const linearBody = () =>
+      (fakeLinearGraphql(token, LINEAR_SYNC_QUERIES.COMMENTS_QUERY, { after: null, filter: { id: { eq: linearCommentId } } }).body as { data: { comments: { nodes: Array<{ body: string }> } } }).data.comments.nodes[0]?.body;
+    expect(linearBody()).toBe('Track comment before edit');
+    expect((await updateIssueComment(id, mine.id, author, { body: 'Track comment after edit' })).ok).toBe(true);
+    await until(async () => linearBody() === 'Track comment after edit');
+    const pushes = (await outbox('push.comment')).length;
+    await deliverAll();
+    const bodies = (await listIssueComments(id)).map((c) => c.body);
+    expect(bodies.filter((b) => b === 'Track comment after edit')).toHaveLength(1);
+    expect(bodies).not.toContain('Track comment before edit');
+    expect((await outbox('push.comment')).length).toBe(pushes);
+    expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'comment.updated' && e.direction === 'out')).toBe(true);
   });
 
   describe('borrados', () => {

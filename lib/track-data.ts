@@ -2497,9 +2497,11 @@ export async function updateIssueComment(
   if (!own.ok) return own;
   const db = getDb();
   const body = payload.body.trim();
-  await db
+  const edited = await db
     .prepare('UPDATE track_issue_comments SET body = ?, updated_at = ? WHERE id = ? AND body != ?')
     .run(body, nowIso(), commentId, body);
+  // La sincronización con Linear manda la edición.
+  if (edited.changes > 0) notifyTrackEvent({ type: 'comment.updated', issueId, commentId, actorId: userId });
   // Filas viejas guardaban el cuerpo en meta: se limpian para no conservar la versión anterior.
   await db
     .prepare(

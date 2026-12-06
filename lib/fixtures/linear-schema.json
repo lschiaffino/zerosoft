@@ -1922,6 +1922,14 @@
    ],
    "type": "DeletePayload"
   },
+  "commentUpdate": {
+   "args": [
+    "id",
+    "input",
+    "skipEditedAt"
+   ],
+   "type": "CommentPayload"
+  },
   "issueCreate": {
    "args": [
     "input"

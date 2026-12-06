@@ -33,6 +33,8 @@ export type TrackEventInput =
     }
   | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number; /** El issue y sus sub-issues borrados. */ ids?: string[] }
   | { type: 'comment.created'; issueId: string; commentId: string; actorId: string; body: string }
+  /** El autor editó el texto de un comentario: hoy solo lo usa la sincronización con Linear. */
+  | { type: 'comment.updated'; issueId: string; commentId: string; actorId: string }
   /** Un comentario borrado (con sus respuestas, `commentIds`): hoy solo lo usa la sincronización con Linear. */
   | { type: 'comment.deleted'; issueId: string; projectId: string; commentIds: string[]; actorId: string }
   | { type: 'project.created' | 'project.updated' | 'project.deleted'; project: TrackProjectRow; actorId?: string | null; changes?: string[] };
@@ -157,6 +159,20 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[track-events] linear comment delete', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'comment.updated') {
+    const edited = await getIssue(event.issueId);
+    const editedProject = edited ? await getProject(edited.project_id) : null;
+    if (!edited || !editedProject) return;
+    try {
+      const { linearOnTrackEvent } = await import('./track-linear-sync');
+      if ((await linearOnTrackEvent(workspaceOf(editedProject), event, ctx, edited)) > 0) await drainNewOutbox(workspaceOf(editedProject));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear comment edit', err instanceof Error ? err.name : 'error');
     }
     return;
   }

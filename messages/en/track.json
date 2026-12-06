@@ -1466,7 +1466,8 @@
         "connected": "Connected",
         "disconnected": "Disconnected",
         "issue_deleted": "Deleted",
-        "comment_deleted": "Comment deleted"
+        "comment_deleted": "Comment deleted",
+        "comment_updated": "Comment edited"
       },
       "callback": {
         "connected": "Linear is connected. Choose the teams to sync.",
