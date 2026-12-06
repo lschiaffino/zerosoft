@@ -383,8 +383,12 @@ const parity: ProductParity = {
       id: 'other-integrations',
       area: 'integrations',
       label: { en: 'Intercom, Zendesk, Sentry and Figma integrations', es: 'Integraciones con Intercom, Zendesk, Sentry y Figma', pt: 'Integrações com Intercom, Zendesk, Sentry e Figma' },
-      detail: { en: 'Sentry creates issues and is resolved on completion, Figma links show a live preview, Zendesk and Intercom tickets get a note on close and can create issues by API; no app inside the Zendesk or Intercom sidebar', es: 'Sentry crea issues y se resuelve al completarlos, los links de Figma muestran vista previa en vivo, los tickets de Zendesk e Intercom reciben una nota al cerrar y pueden crear issues por API; sin app en el sidebar de Zendesk o Intercom', pt: 'O Sentry cria issues e é resolvido ao concluí-los, os links do Figma mostram prévia ao vivo, os tickets do Zendesk e Intercom recebem uma nota ao fechar e podem criar issues pela API; sem app na barra lateral do Zendesk ou Intercom' },
-      status: 'partial',
+      detail: {
+        en: 'Sentry creates issues and is resolved on completion; Figma links show a live preview. In the Zendesk ticket sidebar (a private app downloaded from Track settings) and the Intercom Inbox sidebar (Canvas Kit app), agents see the ticket\'s issues with their status and create, link or unlink issues as themselves; a ticket can have several issues and gets an internal note when one is completed or cancelled. Neither app is in the Zendesk or Intercom marketplace: each workspace installs its own, and both were built against the documented APIs without a live account in CI',
+        es: 'Sentry crea issues y se resuelve al completarlos; los links de Figma muestran vista previa en vivo. En el sidebar de tickets de Zendesk (una app privada que se descarga desde los ajustes de Track) y en el del Inbox de Intercom (app de Canvas Kit), el equipo de soporte ve los issues del ticket con su estado y crea, vincula o desvincula issues como sí mismo; un ticket puede tener varios issues y recibe una nota interna cuando uno se completa o se cancela. Ninguna de las dos apps está en el marketplace de Zendesk o Intercom: cada workspace instala la suya, y se armaron sobre las APIs documentadas sin una cuenta real en el CI',
+        pt: 'O Sentry cria issues e é resolvido ao concluí-los; os links do Figma mostram prévia ao vivo. Na barra lateral de tickets do Zendesk (um app privado baixado nas configurações do Track) e na do Inbox do Intercom (app de Canvas Kit), a equipe de suporte vê os issues do ticket com o status e cria, vincula ou desvincula issues como ela mesma; um ticket pode ter vários issues e recebe uma nota interna quando um é concluído ou cancelado. Nenhum dos dois apps está no marketplace do Zendesk ou do Intercom: cada workspace instala o seu, e foram feitos sobre as APIs documentadas sem uma conta real no CI',
+      },
+      status: 'have',
       competitorHas: true,
     },
     {
