@@ -54,7 +54,7 @@ import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-un
 import { trashRecords } from './crm-trash';
 import { changedFields } from './crm-workflow-rules';
 import { nextRepeatDue, type TaskRepeat } from './crm-task-repeat';
-import { cleanPriority, type TaskPriority } from './tasks-shared';
+import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type TaskStatus } from './tasks-shared';
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
 import { extraSortOrder, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
@@ -2482,6 +2482,11 @@ export interface ActivityInput {
   taskKind?: TaskKind;
   /** Solo tareas: '' (sin prioridad), 'low', 'medium' o 'high' (lib/tasks.ts). */
   priority?: TaskPriority;
+  /**
+   * Solo tareas: estado como en HubSpot (lib/tasks-shared.ts). 'completed' la completa (igual que `done: true`);
+   * cualquier otro la deja abierta con ese estado.
+   */
+  status?: TaskStatus;
   /** Solo tareas: cola con nombre (lib/crm-task-queues.ts). La ruta comprueba que quien edita la ve. */
   queueId?: string | null;
   /** Solo tareas: recordatorio a quien la tiene, en UTC (lib/crm-task-reminders.ts). */
@@ -2617,6 +2622,7 @@ export function taskEventPayload(task: CrmActivityRow) {
       body: task.body,
       dueAt: task.due_at,
       priority: task.priority ?? '',
+      status: taskStatusOf(task),
       done: task.done === 1,
       doneAt: task.done_at ?? null,
       ownerId: task.owner_id,
@@ -2644,13 +2650,15 @@ export async function createActivity(
   const stored = bodyToStore(data.type ?? 'note', data.body ?? '', data.bodyFormat);
   const id = crypto.randomUUID();
   const ts = now();
+  // Estado de la tarea: una que nace hecha queda completada con la hora de alta.
+  const status = (data.type ?? 'note') === 'task' && data.status ? storeTaskStatus(data.status) : { done: false, stored: '' as const };
   await db
     .prepare(
       `INSERT INTO crm_activities
        (id, user_id, owner_id, type, subject, body, body_format, due_at, direction, outcome, channel, duration_min,
         contact_id, company_id, deal_id, lead_id, object_record_id, project_id, repeat, task_kind, priority, queue_id, reminder_at,
-        created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        task_status, done, done_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -2676,6 +2684,9 @@ export async function createActivity(
       (data.type ?? 'note') === 'task' ? cleanPriority(data.priority) : '',
       (data.type ?? 'note') === 'task' ? (data.queueId ?? null) : null,
       (data.type ?? 'note') === 'task' ? (data.reminderAt ?? null) : null,
+      status.stored,
+      status.done ? 1 : 0,
+      status.done ? ts : null,
       ts,
       ts,
     );
@@ -2697,14 +2708,15 @@ export async function createActivity(
 export async function updateActivity(
   userId: string,
   id: string,
-  data: ActivityInput & { done?: boolean; pinned?: boolean },
+  input: ActivityInput & { done?: boolean; pinned?: boolean },
 ): Promise<CrmActivityRow | null> {
   const db = getDb();
   const existing = (await db
     .prepare('SELECT * FROM crm_activities WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmActivityRow | undefined;
   if (!existing) return null;
-  await assertActivityRefs(userId, data, db);
+  await assertActivityRefs(userId, input, db);
+  const data = withTaskStatus(input, (input.type ?? existing.type) === 'task');
 
   const sets: Array<[string, string | number | null]> = [];
   if (data.type !== undefined) sets.push(['type', data.type]);
@@ -2743,6 +2755,9 @@ export async function updateActivity(
     // done → done_at=now; undone → done_at NULL.
     sets.push(['done_at', data.done ? now() : null]);
   }
+  // Hecha o reabierta con el check: el estado abierto vuelve a "no empezada" (como en HubSpot).
+  if (data.taskStatus !== undefined) sets.push(['task_status', data.taskStatus]);
+  else if (data.done === true || (data.done === false && existing.done === 1)) sets.push(['task_status', '']);
   if (data.pinned !== undefined) sets.push(['pinned', data.pinned ? 1 : 0]);
   if (data.repeat !== undefined) sets.push(['repeat', data.repeat]);
   if (data.taskKind !== undefined) sets.push(['task_kind', (data.type ?? existing.type) === 'task' ? data.taskKind : '']);
@@ -2774,6 +2789,21 @@ export async function updateActivity(
     return (await db.prepare('SELECT * FROM crm_activities WHERE id = ?').get(id)) as CrmActivityRow;
   }
   return updated;
+}
+
+/**
+ * El estado de la tarea (`status`) en lo que guarda la fila: 'completed' es
+ * `done: true`; otro estado la deja abierta (`done: false`) con ese estado.
+ * Si llegan los dos, manda el estado. Fuera de una tarea el estado no cuenta.
+ */
+export function withTaskStatus<T extends ActivityInput & { done?: boolean }>(
+  data: T,
+  isTask: boolean,
+): Omit<T, 'status'> & { taskStatus?: '' | 'in_progress' | 'waiting' | 'deferred' } {
+  const { status, ...rest } = data;
+  if (!status || !isTask) return rest;
+  const s = storeTaskStatus(status);
+  return { ...rest, done: s.done, taskStatus: s.stored };
 }
 
 /**

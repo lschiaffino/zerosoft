@@ -589,6 +589,7 @@
       "owner": "Owner",
       "repeat": "Repeat",
       "priority": "Priority",
+      "status": "Status",
       "reminder": "Reminder"
     },
     "detail": {
@@ -635,6 +636,13 @@
       "medium": "Medium",
       "high": "High"
     },
+    "status": {
+      "not_started": "Not started",
+      "in_progress": "In progress",
+      "waiting": "Waiting",
+      "deferred": "Deferred",
+      "completed": "Completed"
+    },
     "links": {
       "title": "Linked to",
       "empty": "Not linked to other apps.",
@@ -659,6 +667,7 @@
     "searchPlaceholder": "Search tasks",
     "filterType": "Task type",
     "filterPriority": "Priority",
+    "filterStatus": "Status",
     "ownerMe": "Me",
     "ownerUnassigned": "Unassigned",
     "kind": {

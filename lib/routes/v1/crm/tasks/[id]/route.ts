@@ -6,6 +6,7 @@ import { activityUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, cleanRow, CrmRefError, zodErrorCode } from '@/lib/crm-http';
 import { apiScope, canSeeActivity, assertVisibleRefs } from '@/lib/crm-visibility';
 import { apiChatReader, isChatHidden, redactChatTask, unmaskChatTaskEdit } from '@/lib/crm-chat-privacy';
+import { taskStatusOf } from '@/lib/tasks-shared';
 import { apiQueueViewer, canChangeTaskQueue, getQueue, maskQueueRefs } from '@/lib/crm-task-queues';
 
 export const runtime = 'nodejs';
@@ -52,5 +53,5 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (task instanceof CrmRefError) return apiError(400, task.code, 'A referenced record does not exist.');
   if (!task) return apiError(404, 'not_found', 'Task not found.');
   const [shown] = await maskQueueRefs(apiQueueViewer(auth), [(await redactChatTask(auth.user.id, task, reader)) ?? task]);
-  return NextResponse.json(cleanRow(shown));
+  return NextResponse.json({ ...cleanRow(shown), status: taskStatusOf(shown) });
 }

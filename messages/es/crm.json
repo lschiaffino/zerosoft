@@ -589,6 +589,7 @@
       "owner": "Responsable",
       "repeat": "Repetir",
       "priority": "Prioridad",
+      "status": "Estado",
       "reminder": "Recordatorio"
     },
     "detail": {
@@ -635,6 +636,13 @@
       "medium": "Media",
       "high": "Alta"
     },
+    "status": {
+      "not_started": "No empezada",
+      "in_progress": "En curso",
+      "waiting": "Esperando",
+      "deferred": "Postergada",
+      "completed": "Hecha"
+    },
     "links": {
       "title": "Vinculada a",
       "empty": "Sin vínculos con otras apps.",
@@ -659,6 +667,7 @@
     "searchPlaceholder": "Buscar tareas",
     "filterType": "Tipo de tarea",
     "filterPriority": "Prioridad",
+    "filterStatus": "Estado",
     "ownerMe": "Yo",
     "ownerUnassigned": "Sin asignar",
     "kind": {

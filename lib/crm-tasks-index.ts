@@ -1,6 +1,6 @@
 /**
  * CRM, listado de tareas como tabla (bloque A3, el índice de Tareas de
- * HubSpot): vistas por vencimiento, filtros por tipo, prioridad, owner, cola,
+ * HubSpot): vistas por vencimiento, filtros por tipo, prioridad, estado, owner, cola,
  * proyecto y texto, orden por columna y páginas. Server-only.
  *
  * Privacidad, igual que el resto del CRM:
@@ -81,6 +81,12 @@ export async function taskFilterWhere(
     where.push('a.priority = ?');
     args.push(f.priority);
   }
+  if (f.status === 'completed') where.push('a.done = 1');
+  else if (f.status === 'not_started') where.push("a.done = 0 AND COALESCE(a.task_status, '') NOT IN ('in_progress', 'waiting', 'deferred')");
+  else if (f.status) {
+    where.push('a.done = 0 AND a.task_status = ?');
+    args.push(f.status);
+  }
   if (f.owner === 'unassigned') where.push('a.owner_id IS NULL');
   else if (f.owner) {
     const person = f.owner === 'me' ? ctx.viewer.personId : f.owner;
@@ -116,6 +122,9 @@ export async function taskFilterWhere(
   return { where, args };
 }
 
+const STATUS_RANK =
+  "CASE WHEN a.done = 1 THEN 4 WHEN a.task_status = 'in_progress' THEN 1 WHEN a.task_status = 'waiting' THEN 2 WHEN a.task_status = 'deferred' THEN 3 ELSE 0 END";
+
 const ORDER: Record<TaskIndexFilter['sort'], string> = {
   due: 'a.due_at IS NULL, a.due_at ASC, a.created_at DESC',
   '-due': 'a.due_at IS NULL, a.due_at DESC, a.created_at DESC',
@@ -123,6 +132,9 @@ const ORDER: Record<TaskIndexFilter['sort'], string> = {
     "CASE a.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END ASC, a.due_at IS NULL, a.due_at ASC",
   '-priority':
     "CASE a.priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END DESC, a.due_at IS NULL, a.due_at ASC",
+  // Como el orden de HubSpot: no empezada, en curso, esperando, postergada, hecha.
+  status: `${STATUS_RANK} ASC, a.due_at IS NULL, a.due_at ASC`,
+  '-status': `${STATUS_RANK} DESC, a.due_at IS NULL, a.due_at ASC`,
   created: 'a.created_at ASC',
   '-created': 'a.created_at DESC',
   subject: 'a.subject COLLATE NOCASE ASC',

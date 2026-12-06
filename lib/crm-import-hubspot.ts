@@ -42,6 +42,7 @@ import {
 import type { CrmCustomFieldType } from './schema/types';
 import { HubspotApiError, createHubspotClient, hubspotBudget, type HubspotBudgetLike } from './hubspot/client';
 import { inspectHubspotToken } from './hubspot/token';
+import { storeTaskStatus, taskStatusFromHubspot } from './tasks-shared';
 
 export const HUBSPOT_BASE = 'https://api.hubapi.com';
 
@@ -415,7 +416,11 @@ export function createHubspotSource(token: string, opts: HubspotOptions = {}): C
           subject: val(o, 'hs_task_subject'),
           body: htmlToText(val(o, 'hs_task_body')),
           dueAt: at,
-          done: val(o, 'hs_task_status').toUpperCase() === 'COMPLETED',
+          ...(() => {
+            // hs_task_status: hecha o el estado de la abierta (en curso, esperando, postergada).
+            const st = storeTaskStatus(taskStatusFromHubspot(val(o, 'hs_task_status')));
+            return { done: st.done, taskStatus: st.stored };
+          })(),
         };
       default: {
         const dir = val(o, 'hs_email_direction').toUpperCase();

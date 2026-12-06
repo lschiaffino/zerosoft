@@ -19,7 +19,7 @@ import { TASK_REPEATS } from './crm-task-repeat';
 import { MAX_OPTION_LABEL, OPTION_PROPERTIES, OPTION_VALUE_RE } from './crm-property-options-shared';
 import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared';
 import { cleanTimeZone } from './crm-contact-props';
-import { TASK_PRIORITIES } from './tasks-shared';
+import { TASK_PRIORITIES, TASK_STATUSES } from './tasks-shared';
 
 // ---------- Primitivas compartidas ----------
 
@@ -275,6 +275,8 @@ export const activityCreateSchema = z.object({
   taskKind: z.enum(TASK_KINDS).optional(),
   /** Solo tareas: '' (sin prioridad), low, medium o high. */
   priority: z.enum(TASK_PRIORITIES).optional(),
+  /** Solo tareas: estado como en HubSpot; 'completed' la completa (lib/tasks-shared.ts). */
+  status: z.enum(TASK_STATUSES).optional(),
   /** Solo tareas: la cola con nombre (lib/crm-task-queues.ts). */
   queueId: id.nullish(),
   /** Solo tareas: cuándo recordarle a quien la tiene (UTC). */
@@ -307,7 +309,7 @@ export const taskBulkSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('set_property'),
     ids: z.array(id).min(1).max(500),
-    field: z.enum(['ownerId', 'priority', 'queueId', 'projectId', 'taskKind', 'dueDate']),
+    field: z.enum(['ownerId', 'priority', 'status', 'queueId', 'projectId', 'taskKind', 'dueDate']),
     value: z.union([z.string().max(100), z.null()]),
   }),
 ]);

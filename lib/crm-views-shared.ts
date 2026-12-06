@@ -44,8 +44,8 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   contacts: ['q', 'lifecycle', 'leadStatus', 'source', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   companies: ['q', 'industry', 'lifecycle', 'owner', 'tag', 'createdFrom', 'createdTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
-  // Tareas (A3): vencimiento, tipo, prioridad, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
-  tasks: ['bucket', 'type', 'priority', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
+  // Tareas (A3): vencimiento, tipo, prioridad, estado, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
+  tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;

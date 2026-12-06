@@ -1027,11 +1027,11 @@ async function applyActivity(ctx: PageCtx, object: ActivityObject, rec: HsRecord
     const fired = mapped.type === 'task' && !done && due && due <= nowDb() ? nowDb() : null;
     await db
       .prepare(
-        `INSERT INTO crm_activities (id, user_id, owner_id, type, subject, body, due_at, done, done_at, direction, outcome, duration_min, contact_id, company_id, deal_id, due_fired_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO crm_activities (id, user_id, owner_id, type, subject, body, due_at, done, done_at, task_status, direction, outcome, duration_min, contact_id, company_id, deal_id, due_fired_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
-        id, ws, remote.owner_id || null, mapped.type, remote.subject, remote.body, due, done ? 1 : 0, done ? remote.at : null, remote.direction, remote.outcome,
+        id, ws, remote.owner_id || null, mapped.type, remote.subject, remote.body, due, done ? 1 : 0, done ? remote.at : null, remote.task_status ?? '', remote.direction, remote.outcome,
         columnValue('duration_min', remote.duration_min), remote.contact_id || null, remote.company_id || null, remote.deal_id || null, fired, remote.at, remote.at,
       );
     await putLink(ctx, 'activity', id, key, rec.modifiedMs, remote);
