@@ -1371,15 +1371,26 @@
       "webhookUrl": "URL do webhook"
     },
     "zendesk": {
-      "help": "Vincule tickets do Zendesk a issues (cole a URL do ticket no issue, ou envie links ao criar pela API). Quando o issue é concluído ou cancelado, o ticket recebe uma nota interna com o link.",
+      "help": "Os agentes veem os issues do Track de cada ticket na barra lateral do Zendesk e criam ou vinculam um ali mesmo. Você também pode colar o link de um ticket em um issue. Quando o issue é concluído ou cancelado, o ticket recebe uma nota interna com o link.",
       "subdomain": "Subdomínio do Zendesk",
       "email": "Email do agente",
-      "steps": "No Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. Para criar issues a partir do Zendesk, adicione um trigger com um webhook para POST /api/v1/track/issues e a URL do ticket em links."
+      "steps": "No Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. O Track usa o token para deixar as notas de fechamento.",
+      "appTitle": "App da barra lateral do Zendesk",
+      "appSteps": "Crie a chave do app, baixe o app e no Zendesk vá em Admin Center › Apps and integrations › Zendesk Support apps › Upload private app. Escolha o arquivo, instale e cole a chave. O app age como a pessoa que criou a chave e vê as equipes que essa pessoa vê.",
+      "createKey": "Criar chave do app",
+      "keyLabel": "Chave do app (copie agora, aparece uma vez só)",
+      "keyError": "Não foi possível criar a chave. Tente de novo.",
+      "download": "Baixar o app"
     },
     "intercom": {
-      "help": "Vincule conversas do Intercom a issues. Quando o issue é concluído ou cancelado, a conversa recebe uma nota interna com o link. As conversas do Chat do zerosoft já criam issues sozinhas.",
+      "help": "A equipe vê os issues do Track de cada conversa na barra lateral do Inbox do Intercom e cria ou vincula um ali mesmo. Você também pode colar o link de uma conversa em um issue. Quando o issue é concluído ou cancelado, a conversa recebe uma nota interna com o link. As conversas do Chat do zerosoft já criam issues sozinhas.",
       "adminId": "Id do admin que assina as notas",
-      "steps": "No Intercom: Settings › Integrations › Developer Hub › seu app › Authentication, copie o access token. O id do admin está na URL do seu perfil de teammate."
+      "steps": "No Intercom: Settings › Integrations › Developer Hub › seu app › Authentication, copie o access token. O id do admin está na URL do seu perfil de teammate.",
+      "secret": "Client secret do app do Intercom",
+      "appTitle": "App do Inbox do Intercom",
+      "canvasUrl": "URL de initialize e submit",
+      "appSteps": "No Developer Hub do Intercom, abra seu app › Canvas Kit › For teammates e cole esta URL como initialize URL e como submit URL. Salve acima o client secret do app, instale o app no seu workspace e adicione-o à barra lateral do Inbox. Cada pessoa age como o membro do zerosoft com o mesmo email.",
+      "needsSecret": "Salve acima o client secret do seu app do Intercom para ativar o app do Inbox."
     },
     "figma": {
       "help": "Cole um link de um arquivo ou design do Figma na descrição ou num comentário e o issue mostra com prévia ao vivo. Os arquivos privados aparecem para quem estiver logado no Figma."
@@ -1609,7 +1620,9 @@
       "triage": "Triage",
       "agent": "Agente",
       "linear": "Linear",
-      "email": "e-mail"
+      "email": "e-mail",
+      "zendesk": "Zendesk",
+      "intercom": "Intercom"
     }
   },
   "issueLinks": {
@@ -2484,5 +2497,35 @@
     "ownLink": "Ajustes › Avisos",
     "adminOnly": "Só os admins do workspace podem mudar o padrão.",
     "error": "Não foi possível salvar. Tente de novo."
+  },
+  "supportApp": {
+    "linked": "Issues do Track",
+    "none": "Ainda não há issues do Track vinculados.",
+    "create": "Criar issue",
+    "link": "Vincular um issue existente",
+    "unlink": "Desvincular um issue",
+    "unlinkOne": "Desvincular",
+    "team": "Equipe",
+    "title": "Título",
+    "description": "Descrição",
+    "priority": "Prioridade",
+    "submitCreate": "Criar",
+    "submitLink": "Vincular",
+    "cancel": "Cancelar",
+    "issue": "Issue",
+    "issuePlaceholder": "ENG-12 ou o link do issue",
+    "created": "{id} criado.",
+    "linkedOk": "{id} vinculado.",
+    "unlinkedOk": "{id} desvinculado.",
+    "notMember": "{email} não é membro do workspace do zerosoft. Peça a um admin para convidar você e abra a conversa de novo.",
+    "noTeams": "Você ainda não vê nenhuma equipe do Track.",
+    "notFound": "Não há issue com esse ID ou link.",
+    "titleRequired": "Escreva um título.",
+    "error": "Algo deu errado. Tente de novo.",
+    "loading": "Carregando…",
+    "noKey": "Cole a chave do app nas configurações do app no Zendesk.",
+    "badKey": "A chave do app não funciona mais. Crie uma nova em Track › Configurações › Integrações › Zendesk.",
+    "noTicket": "Abra um ticket para ver os issues do Track.",
+    "open": "Abrir"
   }
 }

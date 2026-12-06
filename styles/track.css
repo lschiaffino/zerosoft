@@ -3435,6 +3435,11 @@ a.track-board-card-title:hover {
   font-weight: 600;
 }
 
+/* Apps del sidebar de Zendesk e Intercom: key, descarga y URL del canvas. */
+.track-support-app { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.track-support-app .track-int-subtitle { margin-bottom: 0; }
+.track-support-app-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .track-int-log {
   list-style: none;
   margin: 0;

@@ -209,7 +209,9 @@ export interface ExternalRefView {
 }
 
 export function refView(r: ExternalRef): ExternalRefView {
-  return { id: r.id, provider: r.provider, externalId: r.external_id, url: r.url, title: r.title, state: r.state, meta: parseObj(r.meta), createdAt: r.created_at };
+  // Un ticket con varios issues guarda `<ticket>~<issue>` (lib/track-support.ts linkTicket): se muestra el número.
+  const externalId = r.provider === 'zendesk' || r.provider === 'intercom' ? r.external_id.split('~')[0] : r.external_id;
+  return { id: r.id, provider: r.provider, externalId, url: r.url, title: r.title, state: r.state, meta: parseObj(r.meta), createdAt: r.created_at };
 }
 
 export async function upsertExternalRef(input: {
