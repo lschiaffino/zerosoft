@@ -1,5 +1,6 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectSenderRows, ROW_LONG_BODY, ROW_LONG_NAME } from './helpers/row-sender';
 
 /**
  * Groups, arreglos de la QA de int-4 (contra el proveedor falso): desconectar
@@ -197,4 +198,23 @@ test('ajustes en lote ofrecen mensajes temporales; la zona del recurrente tiene 
   await page.goto('/en/app/lines/broadcasts/new?repeat=1', { waitUntil: 'networkidle' });
   await expect(page.getByRole('combobox', { name: 'Time zone', exact: true })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Mon' })).not.toBeChecked();
+});
+
+test('fila de un grupo: el nombre de quien mandó se ve entero aunque el mensaje sea largo', async ({ page, request }) => {
+  const n = await fakeNumber(request);
+  const tag = uid();
+  const group = (k: number) => `1203630${Date.now().toString().slice(-8)}${k}@g.us`;
+  const msg = (chatId: string, chatName: string, senderName: string, senderPhone: string) => ({
+    type: 'message', chatId, isGroup: true, chatName, fromMe: false, senderPhone, senderName, providerMessageId: `ps-${uid()}`, body: ROW_LONG_BODY,
+  });
+  const res = await request.post(n.webhookPath, {
+    data: { events: [msg(group(1), `Corto ${tag}`, 'Caro Test', '15550002001'), msg(group(2), `Largo ${tag}`, ROW_LONG_NAME, '15550002002')] },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+  // Los dos chats ya están guardados antes de abrir la lista.
+  await expect
+    .poll(async () => ((await (await request.get(`/api/groups/chats?q=${tag}`)).json()) as { rows?: unknown[] }).rows?.length ?? 0, { timeout: 30_000 })
+    .toBe(2);
+  await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
+  await expectSenderRows(page, page.getByRole('link', { name: new RegExp(`Corto ${tag}`) }), page.getByRole('link', { name: new RegExp(`Largo ${tag}`) }));
 });
