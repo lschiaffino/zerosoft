@@ -48,6 +48,8 @@
     "seeAll": "Ver tudo"
   },
   "filters": {
+    "searchPrs": "Buscar pull requests",
+    "searchDeploys": "Buscar deploys",
     "search": "Buscar agentes",
     "status": "Status",
     "allStatuses": "Todos os status",
