@@ -1450,9 +1450,14 @@
         "pull_comment": "Comentario desde Linear",
         "pull_attachment": "Link desde Linear",
         "push_delete": "Borrado a Linear",
-        "push_comment_delete": "Comentario borrado a Linear"
+        "push_comment_delete": "Comentario borrado a Linear",
+        "push_relation": "Relación a Linear",
+        "push_relation_delete": "Relación quitada a Linear",
+        "pull_relation": "Relación desde Linear"
       },
       "events": {
+        "relation_created": "Relación agregada",
+        "relation_deleted": "Relación quitada",
         "issue_created": "Creado",
         "issue_updated": "Actualizado",
         "issue_removed": "Borrado en Linear (queda en Track)",

@@ -129,6 +129,26 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   expect((await request.patch(`/api/track/issues/${eng3.id}/comments/${commentId}`, { data: { body: `Edited in Track ${run}` } })).ok()).toBeTruthy();
   await expect.poll(bodiesInLinear, { timeout: 30_000 }).toEqual([`Edited in Track ${run}`]);
 
+  // Relaciones: una creada en Track sale; una creada en Linear entra, y quitarla allá la quita acá.
+  const eng4 = (await findIssue(request, 'Crash when opening a deleted issue (edited in Linear)'))!;
+  const linearRelations = async (id: string) =>
+    (await linear<{ issue: { relations: { nodes: Array<{ id: string; type: string; relatedIssue: { id: string } }> } } }>(
+      request,
+      `query { issue(id: "${id}") { relations(first: 100) { nodes { id type relatedIssue { id } } } } }`,
+    )).issue.relations.nodes;
+  const blocks = await request.post(`/api/track/issues/${eng3.id}/relations`, { data: { relatedIssueId: eng4.id, type: 'blocks' } });
+  // (409 en un reintento: ya estaba.)
+  expect([200, 409], await blocks.text()).toContain(blocks.status());
+  await expect.poll(async () => (await linearRelations('i-3')).filter((r) => r.relatedIssue.id === 'i-4').map((r) => r.type), { timeout: 30_000 }).toEqual(['blocks']);
+  const trackRelations = async () => ((await (await request.get(`/api/track/issues/${eng4.id}/relations`)).json()) as { rows: Array<{ identifier: string; type: string }> }).rows;
+  const fromLinear = `r-e2e-${run}`;
+  await linear(request, 'mutation R($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success } }', {
+    input: { id: fromLinear, issueId: 'i-1', relatedIssueId: 'i-4', type: 'related' },
+  });
+  await expect.poll(async () => (await trackRelations()).some((r) => r.identifier === 'ENG-1' && r.type === 'related'), { timeout: 30_000 }).toBe(true);
+  await linear(request, 'mutation D($id: String!) { issueRelationDelete(id: $id) { success } }', { id: fromLinear });
+  await expect.poll(async () => (await trackRelations()).some((r) => r.identifier === 'ENG-1'), { timeout: 30_000 }).toBe(false);
+
   // El registro muestra los dos sentidos.
   await openIntegrations(page);
   const log = page.getByTestId('track-linear-log');
