@@ -1442,13 +1442,15 @@
       "log": "Registro de la sincronización",
       "fromLinear": "Desde Linear",
       "toLinear": "Hacia Linear",
-      "deleteNote": "Borrar un issue no se copia al otro lado: aparece acá para que decidas.",
+      "deleteNote": "Los borrados no se copian al otro lado: lo que se borra en Linear aparece acá para que decidas.",
       "kinds": {
         "push_issue": "Issue hacia Linear",
         "push_comment": "Comentario hacia Linear",
         "pull_issue": "Issue desde Linear",
         "pull_comment": "Comentario desde Linear",
-        "pull_attachment": "Link desde Linear"
+        "pull_attachment": "Link desde Linear",
+        "push_delete": "Borrado a Linear",
+        "push_comment_delete": "Comentario borrado a Linear"
       },
       "events": {
         "issue_created": "Creado",
@@ -1462,7 +1464,9 @@
         "import_failed": "Falló el import",
         "reconcile": "Falló el chequeo con Linear",
         "connected": "Conectado",
-        "disconnected": "Desconectado"
+        "disconnected": "Desconectado",
+        "issue_deleted": "Borrado",
+        "comment_deleted": "Comentario borrado"
       },
       "callback": {
         "connected": "Linear quedó conectado. Elegí los teams a sincronizar.",
@@ -1489,7 +1493,9 @@
         "import_failed": "El import se cortó. Probá de nuevo.",
         "unauthorized": "Linear rechazó la key. Conectá de nuevo.",
         "internal_error": "Algo salió mal. Probá de nuevo."
-      }
+      },
+      "deletes": "Copiar los borrados en los dos sentidos",
+      "deletesHelp": "Un issue borrado en Track va a la papelera de Linear, desde donde se puede restaurar. Un issue en la papelera de Linear se borra en Track. Los comentarios borrados se borran también del otro lado."
     }
   },
   "apiSettings": {

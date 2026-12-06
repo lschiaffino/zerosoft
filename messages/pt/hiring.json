@@ -20,7 +20,11 @@
     "noPending": "Nada para avaliar agora.",
     "recent": "Último movimento",
     "noRecent": "Ainda não há candidatos.",
-    "aiNote": "A IA do Hiring só ajuda: lê currículos e escreve resumos. Nunca decide sobre um candidato; quem decide são as pessoas."
+    "aiNote": "A IA do Hiring só ajuda: lê currículos e escreve resumos. Nunca decide sobre um candidato; quem decide são as pessoas.",
+    "upcoming": "Próximas entrevistas",
+    "noUpcoming": "Nenhuma entrevista marcada. Quando um candidato escolhe um horário pelo link de agendamento, ela aparece aqui.",
+    "join": "Entrar",
+    "withHost": "com {name}"
   },
   "jobs": {
     "new": "Nova vaga",
@@ -137,7 +141,13 @@
     "delete": "Excluir vaga",
     "docsSearch": "Buscar páginas do Docs",
     "deleteTitle": "Excluir esta vaga?",
-    "deleteBody": "A vaga e suas candidaturas são excluídas. Os candidatos mantêm suas outras candidaturas."
+    "deleteBody": "A vaga e suas candidaturas são excluídas. Os candidatos mantêm suas outras candidaturas.",
+    "duplicate": "Duplicar",
+    "duplicateTitle": "Duplicar esta vaga",
+    "duplicateBody": "A cópia começa como rascunho com os mesmos detalhes, formulário, etapas do pipeline e time. Os candidatos ficam nesta vaga.",
+    "duplicateName": "Título da cópia",
+    "duplicateCopyTitle": "{title} (cópia)",
+    "duplicated": "Vaga duplicada. Você está editando a cópia."
   },
   "common": {
     "saved": "Salvo.",
