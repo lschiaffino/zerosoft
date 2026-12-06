@@ -180,7 +180,7 @@ describe('Track: tickets con varios issues', () => {
 
 describe('Track: API v1 de tickets (la usa la app de Zendesk)', () => {
   const call = (method: string, key: string, query = '', body?: unknown) =>
-    (ticketsRoute as Record<string, (r: Request) => Promise<Response>>)[method](
+    (ticketsRoute as unknown as Record<string, (r: Request) => Promise<Response>>)[method](
       new Request(`http://x.test/api/v1/track/tickets${query}`, {
         method,
         body: body === undefined ? undefined : JSON.stringify(body),
