@@ -101,6 +101,9 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await tlStatus.selectOption('waiting');
       expect((await fromTimeline).ok()).toBe(true);
       await expect(tlStatus).toHaveValue('waiting', NAV);
+      // Quedó guardado: elegido al abrir la ficha, antes se perdía al hidratar (el PATCH llevaba el valor anterior).
+      await page.reload();
+      await expect(tlStatus).toHaveValue('waiting', NAV);
       await noHorizontalScroll(page);
 
       // Cola de trabajo: el estado de la tarea abierta, sin avanzar.

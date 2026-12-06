@@ -115,8 +115,8 @@ for (const [name, viewport] of [
       await noteCard.getByTestId('timeline-item-menu').click();
       await page.getByRole('menuitem', { name: 'Pin', exact: true }).click();
       await expect(noteCard.getByTestId('timeline-item-pinned')).toBeVisible();
-      await expect(panel(page).locator('.atl-group').first()).toHaveAttribute('data-group', 'pinned');
-      await expect(panel(page).locator('.atl-group').first().getByTestId('crm-timeline-item')).toContainText(s.note);
+      await expect(panel(page).getByTestId('timeline-group-title').first()).toHaveAttribute('data-group', 'pinned');
+      await expect(items(page).first()).toContainText(s.note);
       // La llamada es de un contacto: desde la empresa no se fija.
       await callCard.getByTestId('timeline-item-menu').click();
       await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toHaveCount(0);
