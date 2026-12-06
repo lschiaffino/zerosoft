@@ -12,6 +12,7 @@ test.describe.configure({ mode: 'serial' });
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 async function sql(statement: string, args: Array<string | number | null> = []) {
@@ -36,8 +37,10 @@ async function bookedInterview(request: APIRequestContext) {
   const [{ workspace_id: ws }] = await sql('SELECT workspace_id FROM hiring_jobs WHERE id = ?', [j.id]);
   const stage = stages.find((s) => s.kind === 'interview') ?? stages[1];
   const etId = `evt_e2e_${uid()}`;
-  const startsAt = new Date(Date.now() + 5 * MIN).toISOString();
-  const endsAt = new Date(Date.now() + 50 * MIN).toISOString();
+  // Tres días adelante: el demo es compartido y una reunión de Cal que empieza en minutos dispara el aviso global de
+  // Voice ("Take notes", components/voice/MeetingReminders.tsx) en las pantallas que auditan otros specs.
+  const startsAt = new Date(Date.now() + 3 * DAY).toISOString();
+  const endsAt = new Date(Date.now() + 3 * DAY + 45 * MIN).toISOString();
   await sql("INSERT INTO calendar_event_types (id, user_id, slug, title, duration_min, kind) VALUES (?, ?, ?, 'Interview', 45, 'hiring')", [etId, String(ws), `hiv-${uid()}`]);
   await sql("INSERT INTO calendar_bookings (id, event_type_id, invitee_email, invitee_name, starts_at, ends_at, status, meeting_url) VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?)", [
     `bk_e2e_${uid()}`,
