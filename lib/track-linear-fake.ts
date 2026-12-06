@@ -20,8 +20,9 @@
  * - lin_api_fake_sync: el workspace de lin_api_fake para la sincronización en
  *   vivo (lib/track-linear-sync.ts), con su propio estado.
  *
- * Mutations (issueCreate, issueUpdate, issueDelete, commentCreate,
- * commentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
+ * Mutations (issueCreate, issueUpdate, issueDelete, issueRelationCreate,
+ * issueRelationDelete, commentCreate, commentUpdate, commentDelete,
+ * webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
  * limpia) y, como Linear, mandan un webhook firmado a cada webhook creado con
  * webhookCreate, después de responder (también por los cambios que hace la
  * sincronización: así se prueba que no rebota). Los tests pueden recibirlos en
@@ -355,8 +356,13 @@ interface FakeStore {
   patches: Map<string, Node>;
   created: Node[];
   comments: Node[];
+  /** Comentarios editados (commentUpdate), por id. */
+  commentPatches: Map<string, Node>;
   /** Comentarios borrados (commentDelete): ya no se devuelven. */
   deletedComments: Set<string>;
+  /** Relaciones creadas y borradas (issueRelationCreate / issueRelationDelete). */
+  relations: Node[];
+  deletedRelations: Set<string>;
   webhooks: Array<{ id: string; url: string; secret: string; resourceTypes: string[] }>;
   seq: number;
 }
@@ -369,7 +375,7 @@ const stores = (g.__zsLinearFake ??= new Map<string, FakeStore>());
 function store(token: string): FakeStore {
   let s = stores.get(token);
   if (!s) {
-    s = { patches: new Map(), created: [], comments: [], deletedComments: new Set(), webhooks: [], seq: 0 };
+    s = { patches: new Map(), created: [], comments: [], commentPatches: new Map(), deletedComments: new Set(), relations: [], deletedRelations: new Set(), webhooks: [], seq: 0 };
     stores.set(token, s);
   }
   return s;
@@ -392,7 +398,10 @@ function currentWorkspace(token: string): Record<string, Node[] | Node> {
   const st = stores.get(token);
   if (!st) return ws;
   ws.issues = [...(ws.issues as Node[]).map((i) => (st.patches.has(i.id as string) ? { ...i, ...st.patches.get(i.id as string) } : i)), ...st.created];
-  ws.comments = [...(ws.comments as Node[]), ...st.comments].filter((c) => !st.deletedComments.has(c.id as string));
+  ws.comments = [...(ws.comments as Node[]), ...st.comments]
+    .filter((c) => !st.deletedComments.has(c.id as string))
+    .map((c) => (st.commentPatches.has(c.id as string) ? { ...c, ...st.commentPatches.get(c.id as string) } : c));
+  ws.issueRelations = [...(ws.issueRelations as Node[]), ...st.relations].filter((r) => !st.deletedRelations.has(r.id as string));
   return ws;
 }
 
@@ -411,7 +420,7 @@ function issueRef(ws: Record<string, Node[] | Node>, id: unknown): Node | null {
   return i ? { id: i.id, identifier: i.identifier, team: i.team } : null;
 }
 
-const FLAT: Record<string, string> = { state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
+const FLAT: Record<string, string> = { cycle: 'cycleId', state: 'stateId', assignee: 'assigneeId', parent: 'parentId', project: 'projectId', projectMilestone: 'projectMilestoneId', labels: 'labelIds' };
 
 /** IssueCreateInput / IssueUpdateInput → campos del nodo. */
 function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): Node {
@@ -426,6 +435,7 @@ function issueFieldsFromInput(ws: Record<string, Node[] | Node>, input: Node): N
     const ids = (input.labelIds as string[] | null) ?? [];
     out.labels = { nodes: (ws.issueLabels as Node[]).filter((l) => ids.includes(l.id as string)) };
   }
+  if ('cycleId' in input) out.cycle = (ws.cycles as Node[]).find((c) => c.id === input.cycleId) ?? null;
   if ('parentId' in input) out.parent = input.parentId ? issueRef(ws, input.parentId) : null;
   if ('projectId' in input) {
     const p = (ws.projects as Node[]).find((x) => x.id === input.projectId);
@@ -449,11 +459,12 @@ function webhookData(node: Node): Node {
     projectId: ref('project'),
     parentId: ref('parent'),
     issueId: ref('issue'),
+    relatedIssueId: ref('relatedIssue'),
     labelIds: ((node.labels as Node | undefined)?.nodes as Node[] | undefined)?.map((l) => l.id) ?? undefined,
   };
 }
 
-function deliver(token: string, type: 'Issue' | 'Comment', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
+function deliver(token: string, type: 'Issue' | 'Comment' | 'IssueRelation', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
   const st = stores.get(token);
   if (!st?.webhooks.length) return;
   for (const hook of st.webhooks) {
@@ -523,6 +534,16 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       deliver(token, 'Issue', 'remove', updated);
       return { ok: true, value: { success: true, lastSyncId: st.seq, entity: updated } };
     }
+    case 'commentUpdate': {
+      const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
+      if (typeof input.body !== 'string') return { ok: false, res: gqlError('body must be a string') };
+      const fields = { body: input.body, updatedAt: stamp(st), editedAt: new Date().toISOString() };
+      st.commentPatches.set(current.id as string, { ...(st.commentPatches.get(current.id as string) ?? {}), ...fields });
+      const updated = { ...current, ...fields };
+      deliver(token, 'Comment', 'update', updated, { body: current.body, updatedAt: current.updatedAt });
+      return { ok: true, value: { success: true, lastSyncId: st.seq, comment: updated } };
+    }
     case 'commentDelete': {
       const current = (ws.comments as Node[]).find((c) => c.id === f.args.id);
       if (!current) return { ok: false, res: gqlError('Entity not found: Comment') };
@@ -581,6 +602,26 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       st.comments.push(node);
       deliver(token, 'Comment', 'create', node);
       return { ok: true, value: { success: true, lastSyncId: st.seq, comment: node } };
+    }
+    case 'issueRelationCreate': {
+      const issue = issueRef(ws, input.issueId);
+      const related = issueRef(ws, input.relatedIssueId);
+      if (!issue || !related) return { ok: false, res: gqlError('Entity not found: Issue') };
+      if (issue.id === related.id) return { ok: false, res: gqlError('An issue cannot relate to itself') };
+      if (!['blocks', 'duplicate', 'related', 'similar'].includes(String(input.type))) return { ok: false, res: gqlError('type must be an IssueRelationType') };
+      const at = stamp(st);
+      const node: Node = { id: typeof input.id === 'string' && input.id ? input.id : crypto.randomUUID(), type: input.type, issue, relatedIssue: related, createdAt: at, updatedAt: at, archivedAt: null };
+      st.relations.push(node);
+      deliver(token, 'IssueRelation', 'create', node);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, issueRelation: node } };
+    }
+    case 'issueRelationDelete': {
+      const current = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: IssueRelation') };
+      st.deletedRelations.add(current.id as string);
+      stamp(st);
+      deliver(token, 'IssueRelation', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
     }
     case 'webhookCreate': {
       if (typeof input.url !== 'string' || !/^https?:\/\//.test(input.url)) return { ok: false, res: gqlError('url must be a URL address') };
@@ -643,7 +684,19 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
     if (f.name === 'issue') {
       const row = (ws.issues as Node[]).find((i) => i.id === f.args.id || i.identifier === f.args.id);
       if (!row) return gqlError('Entity not found: Issue');
-      data.issue = shape(row, f.selection);
+      const rels = ws.issueRelations as Node[];
+      const withRelations = {
+        ...row,
+        relations: { nodes: rels.filter((r) => (r.issue as Node).id === row.id) },
+        inverseRelations: { nodes: rels.filter((r) => (r.relatedIssue as Node).id === row.id) },
+      };
+      data.issue = shape(withRelations, f.selection);
+      continue;
+    }
+    if (f.name === 'issueRelation') {
+      const row = (ws.issueRelations as Node[]).find((r) => r.id === f.args.id);
+      if (!row) return gqlError('Entity not found: IssueRelation');
+      data.issueRelation = shape(row, f.selection);
       continue;
     }
     const src = ws[f.name];

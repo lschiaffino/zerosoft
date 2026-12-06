@@ -1461,9 +1461,14 @@
         "pull_comment": "Comentário do Linear",
         "pull_attachment": "Link do Linear",
         "push_delete": "Exclusão para o Linear",
-        "push_comment_delete": "Comentário excluído para o Linear"
+        "push_comment_delete": "Comentário excluído para o Linear",
+        "push_relation": "Relação para o Linear",
+        "push_relation_delete": "Relação removida para o Linear",
+        "pull_relation": "Relação do Linear"
       },
       "events": {
+        "relation_created": "Relação adicionada",
+        "relation_deleted": "Relação removida",
         "issue_created": "Criado",
         "issue_updated": "Atualizado",
         "issue_removed": "Excluído no Linear (fica no Track)",
@@ -1477,7 +1482,8 @@
         "connected": "Conectado",
         "disconnected": "Desconectado",
         "issue_deleted": "Excluído",
-        "comment_deleted": "Comentário excluído"
+        "comment_deleted": "Comentário excluído",
+        "comment_updated": "Comentário editado"
       },
       "callback": {
         "connected": "O Linear está conectado. Escolha os times para sincronizar.",
