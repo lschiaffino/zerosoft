@@ -2098,7 +2098,7 @@ export async function deleteIssueTree(id: string): Promise<string[]> {
     .run(...ids, ...ids)
     .catch(() => undefined);
   await deleteStoredFiles(trackFiles, files.map((f) => f.url));
-  if (snapshot) notifyTrackEvent({ type: 'issue.deleted', issue: snapshot, count: ids.length });
+  if (snapshot) notifyTrackEvent({ type: 'issue.deleted', issue: snapshot, count: ids.length, ids });
   return ids;
 }
 
@@ -2526,7 +2526,24 @@ export async function deleteIssueComment(
 ): Promise<CommentMutationResult<null>> {
   const own = await ownComment(issueId, commentId, userId);
   if (!own.ok) return own;
+  const ids = await removeIssueComment(issueId, commentId);
+  const projectId = ((await getDb().prepare('SELECT project_id FROM track_issues WHERE id = ?').get(issueId)) as { project_id: string } | undefined)?.project_id;
+  // La sincronización con Linear lo borra también allá.
+  if (projectId && ids.length) notifyTrackEvent({ type: 'comment.deleted', issueId, projectId, commentIds: ids, actorId: userId });
+  return { ok: true, value: null };
+}
+
+/**
+ * Borra un comentario con sus respuestas y sus entradas del timeline, sin
+ * mirar el autor (lo llama quien ya lo validó: el autor o la sincronización
+ * con Linear). Devuelve los ids borrados.
+ */
+export async function removeIssueComment(issueId: string, commentId: string): Promise<string[]> {
   const db = getDb();
+  const ids = ((await db
+    .prepare('SELECT id FROM track_issue_comments WHERE issue_id = ? AND (id = ? OR parent_id = ?)')
+    .all(issueId, commentId, commentId)) as Array<{ id: string }>).map((r) => r.id);
+  if (!ids.length) return [];
   await db
     .prepare(
       `DELETE FROM track_issue_activities
@@ -2543,7 +2560,7 @@ export async function deleteIssueComment(
     .run(issueId, commentId, issueId);
   await db.prepare('DELETE FROM track_issue_comments WHERE parent_id = ? AND issue_id = ?').run(commentId, issueId);
   await db.prepare('DELETE FROM track_issue_comments WHERE id = ? AND issue_id = ?').run(commentId, issueId);
-  return { ok: true, value: null };
+  return ids;
 }
 
 // ---------- Relations ----------

@@ -20,7 +20,11 @@
     "noPending": "Nothing to evaluate right now.",
     "recent": "Latest movement",
     "noRecent": "No candidates yet.",
-    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do."
+    "aiNote": "AI in Hiring only assists: it reads resumes and writes summaries. It never decides on a candidate; people do.",
+    "upcoming": "Upcoming interviews",
+    "noUpcoming": "No interviews booked. When a candidate picks a time from a scheduling link, it shows up here.",
+    "join": "Join",
+    "withHost": "with {name}"
   },
   "jobs": {
     "new": "New job",
@@ -137,7 +141,13 @@
     "delete": "Delete job",
     "docsSearch": "Search Docs pages",
     "deleteTitle": "Delete this job?",
-    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications."
+    "deleteBody": "The job and its applications are deleted. Candidates keep their other applications.",
+    "duplicate": "Duplicate",
+    "duplicateTitle": "Duplicate this job",
+    "duplicateBody": "The copy starts as a draft with the same details, application form, pipeline stages and hiring team. Candidates stay on this job.",
+    "duplicateName": "Title of the copy",
+    "duplicateCopyTitle": "{title} (copy)",
+    "duplicated": "Job duplicated. You are editing the copy."
   },
   "common": {
     "saved": "Saved.",
