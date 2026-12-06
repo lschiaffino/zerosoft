@@ -2497,9 +2497,11 @@ export async function updateIssueComment(
   if (!own.ok) return own;
   const db = getDb();
   const body = payload.body.trim();
-  await db
+  const edited = await db
     .prepare('UPDATE track_issue_comments SET body = ?, updated_at = ? WHERE id = ? AND body != ?')
     .run(body, nowIso(), commentId, body);
+  // La sincronización con Linear manda la edición.
+  if (edited.changes > 0) notifyTrackEvent({ type: 'comment.updated', issueId, commentId, actorId: userId });
   // Filas viejas guardaban el cuerpo en meta: se limpian para no conservar la versión anterior.
   await db
     .prepare(
@@ -2616,6 +2618,8 @@ export async function createIssueRelation(
     identifier: related?.identifier ?? '',
     title: related?.title ?? '',
   });
+  // La sincronización con Linear la crea también allá.
+  notifyTrackEvent({ type: 'relation.created', issueId, relationId: id, actorId: userId });
   return listIssueRelations(issueId);
 }
 
@@ -2657,6 +2661,7 @@ export async function deleteIssueRelation(id: string, issueId: string, userId: s
     identifier: related?.identifier ?? '',
     title: related?.title ?? '',
   });
+  notifyTrackEvent({ type: 'relation.deleted', issueId: row.issue_id, relatedIssueId: row.related_issue_id, relationType: row.type, relationId: id, actorId: userId });
   return res.changes > 0;
 }
 

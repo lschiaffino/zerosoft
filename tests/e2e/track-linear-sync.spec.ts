@@ -100,6 +100,55 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   // Lo que mandamos no vuelve: Linear sigue con el título de Track.
   expect((await linear<{ issue: { title: string } }>(request, 'query { issue(id: "i-3") { title } }')).issue.title).toBe('Resolve conflicts on reconnect (edited in Track)');
 
+  // Cycles: mover el issue a otro cycle que vino de Linear lo mueve allá.
+  const cycle43 = await (async () => {
+    const db = e2eDb();
+    try {
+      const project = (await db.execute({ sql: 'SELECT project_id FROM track_issues WHERE id = ?', args: [eng3.id] })).rows[0]?.project_id as string;
+      const row = (await db.execute({ sql: "SELECT local_id FROM import_external_ids WHERE source = 'linear' AND kind = 'cycle' AND external_id = ?", args: [`${project}:Engineering:43`] })).rows[0];
+      return (row?.local_id as string | undefined) ?? null;
+    } finally {
+      db.close();
+    }
+  })();
+  expect(cycle43).toBeTruthy();
+  expect((await request.patch(`/api/track/issues/${eng3.id}`, { data: { cycleId: cycle43 } })).ok()).toBeTruthy();
+  await expect.poll(async () => (await linear<{ issue: { cycle: { id: string } | null } }>(request, 'query { issue(id: "i-3") { cycle { id } } }')).issue.cycle?.id ?? null, { timeout: 30_000 }).toBe('c-43');
+
+  // Comentarios: uno escrito en Track sale, y editarlo lo edita en Linear.
+  // (Un texto propio de esta corrida: en un reintento el fake ya tiene los de la anterior.)
+  const run = crypto.randomUUID().slice(0, 8);
+  const bodiesInLinear = async () =>
+    (await linear<{ comments: { nodes: Array<{ body: string; issue: { id: string } }> } }>(request, 'query { comments(first: 100) { nodes { body issue { id } } } }')).comments.nodes
+      .filter((c) => c.issue.id === 'i-3' && c.body.includes(run))
+      .map((c) => c.body);
+  const posted = await request.post(`/api/track/issues/${eng3.id}/comments`, { data: { body: `Written in Track ${run}` } });
+  expect(posted.ok(), await posted.text()).toBeTruthy();
+  const commentId = ((await posted.json()) as { id: string }).id;
+  await expect.poll(bodiesInLinear, { timeout: 30_000 }).toEqual([`Written in Track ${run}`]);
+  expect((await request.patch(`/api/track/issues/${eng3.id}/comments/${commentId}`, { data: { body: `Edited in Track ${run}` } })).ok()).toBeTruthy();
+  await expect.poll(bodiesInLinear, { timeout: 30_000 }).toEqual([`Edited in Track ${run}`]);
+
+  // Relaciones: una creada en Track sale; una creada en Linear entra, y quitarla allá la quita acá.
+  const eng4 = (await findIssue(request, 'Crash when opening a deleted issue (edited in Linear)'))!;
+  const linearRelations = async (id: string) =>
+    (await linear<{ issue: { relations: { nodes: Array<{ id: string; type: string; relatedIssue: { id: string } }> } } }>(
+      request,
+      `query { issue(id: "${id}") { relations(first: 100) { nodes { id type relatedIssue { id } } } } }`,
+    )).issue.relations.nodes;
+  const blocks = await request.post(`/api/track/issues/${eng3.id}/relations`, { data: { relatedIssueId: eng4.id, type: 'blocks' } });
+  // (409 en un reintento: ya estaba.)
+  expect([200, 409], await blocks.text()).toContain(blocks.status());
+  await expect.poll(async () => (await linearRelations('i-3')).filter((r) => r.relatedIssue.id === 'i-4').map((r) => r.type), { timeout: 30_000 }).toEqual(['blocks']);
+  const trackRelations = async () => ((await (await request.get(`/api/track/issues/${eng4.id}/relations`)).json()) as { rows: Array<{ identifier: string; type: string }> }).rows;
+  const fromLinear = `r-e2e-${run}`;
+  await linear(request, 'mutation R($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success } }', {
+    input: { id: fromLinear, issueId: 'i-1', relatedIssueId: 'i-4', type: 'related' },
+  });
+  await expect.poll(async () => (await trackRelations()).some((r) => r.identifier === 'ENG-1' && r.type === 'related'), { timeout: 30_000 }).toBe(true);
+  await linear(request, 'mutation D($id: String!) { issueRelationDelete(id: $id) { success } }', { id: fromLinear });
+  await expect.poll(async () => (await trackRelations()).some((r) => r.identifier === 'ENG-1'), { timeout: 30_000 }).toBe(false);
+
   // El registro muestra los dos sentidos.
   await openIntegrations(page);
   const log = page.getByTestId('track-linear-log');

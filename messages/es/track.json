@@ -1371,15 +1371,26 @@
       "webhookUrl": "URL del webhook"
     },
     "zendesk": {
-      "help": "Vinculá tickets de Zendesk a issues (pegá la URL del ticket en el issue, o mandá links al crear por API). Cuando el issue se completa o se cancela, el ticket recibe una nota interna con el link.",
+      "help": "Los agentes ven los issues de Track de cada ticket en el sidebar de Zendesk y crean o vinculan uno desde ahí. También podés pegar el link de un ticket en un issue. Cuando el issue se completa o se cancela, el ticket recibe una nota interna con el link.",
       "subdomain": "Subdominio de Zendesk",
       "email": "Email del agente",
-      "steps": "En Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. Para crear issues desde Zendesk, sumá un trigger con un webhook a POST /api/v1/track/issues y la URL del ticket en links."
+      "steps": "En Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. Track lo usa para dejar las notas de cierre.",
+      "appTitle": "App del sidebar de Zendesk",
+      "appSteps": "Creá la key de la app, descargá la app y en Zendesk andá a Admin Center › Apps and integrations › Zendesk Support apps › Upload private app. Elegí el archivo, instalala y pegá la key. La app actúa como la persona que creó la key y ve los equipos que ve esa persona.",
+      "createKey": "Crear key de la app",
+      "keyLabel": "Key de la app (copiala ahora, se muestra una sola vez)",
+      "keyError": "No se pudo crear la key. Probá de nuevo.",
+      "download": "Descargar la app"
     },
     "intercom": {
-      "help": "Vinculá conversaciones de Intercom a issues. Cuando el issue se completa o se cancela, la conversación recibe una nota interna con el link. Las conversaciones del Chat de zerosoft ya crean issues solas.",
+      "help": "Tu equipo ve los issues de Track de cada conversación en el sidebar del Inbox de Intercom y crea o vincula uno desde ahí. También podés pegar el link de una conversación en un issue. Cuando el issue se completa o se cancela, la conversación recibe una nota interna con el link. Las conversaciones del Chat de zerosoft ya crean issues solas.",
       "adminId": "Id del admin que firma las notas",
-      "steps": "En Intercom: Settings › Integrations › Developer Hub › tu app › Authentication, copiá el access token. El id del admin está en la URL de tu perfil de teammate."
+      "steps": "En Intercom: Settings › Integrations › Developer Hub › tu app › Authentication, copiá el access token. El id del admin está en la URL de tu perfil de teammate.",
+      "secret": "Client secret de la app de Intercom",
+      "appTitle": "App del Inbox de Intercom",
+      "canvasUrl": "URL de initialize y submit",
+      "appSteps": "En el Developer Hub de Intercom, abrí tu app › Canvas Kit › For teammates y pegá esta URL como initialize URL y como submit URL. Guardá arriba el client secret de la app, instalala en tu workspace y sumala al sidebar del Inbox. Cada persona actúa como el miembro de zerosoft con el mismo email.",
+      "needsSecret": "Guardá arriba el client secret de tu app de Intercom para activar la app del Inbox."
     },
     "figma": {
       "help": "Pegá un link de un archivo o diseño de Figma en la descripción o un comentario y el issue lo muestra con vista previa en vivo. Los archivos privados se ven si estás logueado en Figma."
@@ -1450,9 +1461,14 @@
         "pull_comment": "Comentario desde Linear",
         "pull_attachment": "Link desde Linear",
         "push_delete": "Borrado a Linear",
-        "push_comment_delete": "Comentario borrado a Linear"
+        "push_comment_delete": "Comentario borrado a Linear",
+        "push_relation": "Relación a Linear",
+        "push_relation_delete": "Relación quitada a Linear",
+        "pull_relation": "Relación desde Linear"
       },
       "events": {
+        "relation_created": "Relación agregada",
+        "relation_deleted": "Relación quitada",
         "issue_created": "Creado",
         "issue_updated": "Actualizado",
         "issue_removed": "Borrado en Linear (queda en Track)",
@@ -1466,7 +1482,8 @@
         "connected": "Conectado",
         "disconnected": "Desconectado",
         "issue_deleted": "Borrado",
-        "comment_deleted": "Comentario borrado"
+        "comment_deleted": "Comentario borrado",
+        "comment_updated": "Comentario editado"
       },
       "callback": {
         "connected": "Linear quedó conectado. Elegí los teams a sincronizar.",
@@ -1615,7 +1632,9 @@
       "triage": "Triage",
       "agent": "Agente",
       "linear": "Linear",
-      "email": "email"
+      "email": "email",
+      "zendesk": "Zendesk",
+      "intercom": "Intercom"
     }
   },
   "issueLinks": {
@@ -2490,5 +2509,35 @@
     "ownLink": "Ajustes › Avisos",
     "adminOnly": "Solo los admins del workspace pueden cambiar el valor por defecto.",
     "error": "No se pudo guardar. Probá de nuevo."
+  },
+  "supportApp": {
+    "linked": "Issues de Track",
+    "none": "Todavía no hay issues de Track vinculados.",
+    "create": "Crear issue",
+    "link": "Vincular un issue existente",
+    "unlink": "Desvincular un issue",
+    "unlinkOne": "Desvincular",
+    "team": "Equipo",
+    "title": "Título",
+    "description": "Descripción",
+    "priority": "Prioridad",
+    "submitCreate": "Crear",
+    "submitLink": "Vincular",
+    "cancel": "Cancelar",
+    "issue": "Issue",
+    "issuePlaceholder": "ENG-12 o el link del issue",
+    "created": "Se creó {id}.",
+    "linkedOk": "Se vinculó {id}.",
+    "unlinkedOk": "Se desvinculó {id}.",
+    "notMember": "{email} no es miembro del workspace de zerosoft. Pedile a un admin que te invite y volvé a abrir la conversación.",
+    "noTeams": "Todavía no ves ningún equipo de Track.",
+    "notFound": "No hay un issue con ese ID o link.",
+    "titleRequired": "Escribí un título.",
+    "error": "Algo salió mal. Probá de nuevo.",
+    "loading": "Cargando…",
+    "noKey": "Pegá la key de la app en los ajustes de la app en Zendesk.",
+    "badKey": "La key de la app ya no funciona. Creá una nueva en Track › Ajustes › Integraciones › Zendesk.",
+    "noTicket": "Abrí un ticket para ver sus issues de Track.",
+    "open": "Abrir"
   }
 }

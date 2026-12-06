@@ -1161,7 +1161,7 @@ export default function InboxShell({
                 ) : (
                   <>
                     {c.lastDirection === 'out' && c.lastStatus && c.lastStatus !== 'received' && <Ticks status={c.lastStatus} label={t(c.lastStatus === 'read' && c.readHidden ? 'status.readHidden' : `status.${c.lastStatus}`)} />}
-                    {c.kind === 'group' && c.lastDirection === 'in' && c.lastSender && <span className="gr-row-sender">{nameOrPhone(c.lastSender)}:</span>}
+                    {c.kind === 'group' && c.lastDirection === 'in' && c.lastSender && <span className="gr-row-sender" data-testid="row-sender">{nameOrPhone(c.lastSender)}:</span>}
                     {c.lastKind === 'voice' || c.lastMessagePreview === '[voice]' ? (
                       <span className="gr-row-voice">
                         <Mic size={15} /> {c.lastDuration ? duration(c.lastDuration) : t('media.audio')}

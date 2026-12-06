@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { composeErrorKey } from '@/lib/ai-compose';
-import type { ChatInsights, ChatProposal, InsightRange, ProposalKind } from '@/lib/wa-insights';
+import type { ChatInsights, ChatProposal, InsightRange } from '@/lib/wa-insights';
 import ChatAiAsk, { type AskResult } from './ChatAiAsk';
-import ChatAiProposals, { type CreateResult } from './ChatAiProposals';
+import ChatAiProposals, { type CreateResult, type ProposalTarget } from './ChatAiProposals';
 import { requestComposeInsert } from '@/components/ai/compose-insert';
 import { Sparkle } from './icons';
 
@@ -55,6 +55,7 @@ export default function ChatAiTab({
   kinds,
   where,
   createProposal,
+  chatHref,
 }: {
   chatKey: string;
   stateUrl: string;
@@ -62,8 +63,10 @@ export default function ChatAiTab({
   run: (range: InsightRange) => Promise<{ ok: true; insights: ChatInsights; canCreate?: boolean } | { ok: false; code: string }>;
   /** Preguntarle a la IA sobre el chat. */
   askChat: (question: string) => Promise<AskResult>;
-  /** Qué se puede crear de un seguimiento propuesto (tarea, y ticket en Lines). */
-  kinds: readonly ProposalKind[];
+  /** Qué se puede crear de un seguimiento propuesto (tarea, ticket en Lines, issue de Track). */
+  kinds: readonly ProposalTarget[];
+  /** El link al chat que lleva un issue de Track creado desde acá. */
+  chatHref: string;
   /** Dónde van los seguimientos que se crean (una línea de ayuda). */
   where: string;
   /** Crea un seguimiento que la persona aprobó (nada se crea sin esto). */
@@ -292,6 +295,7 @@ export default function ChatAiTab({
             canCreate={result!.canCreate}
             where={where}
             create={createProposal}
+            chatHref={chatHref}
             sectionClass={sectionClass}
             titleClass={titleClass}
           />

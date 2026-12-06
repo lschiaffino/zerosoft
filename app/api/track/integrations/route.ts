@@ -24,6 +24,9 @@ export async function GET(req: Request) {
       ? {
           ...integrationView(row),
           webhookUrl: p === 'sentry' ? `${origin}/api/track/sentry/webhook/${row.id}` : null,
+          // App del Inbox de Intercom (Canvas Kit): la misma URL para initialize y submit.
+          canvasUrl: p === 'intercom' && admin ? `${origin}/api/track/intercom/canvas?i=${row.id}` : null,
+          hasSecret: Boolean(row.secret),
           log: admin ? await listIntegrationEvents(ws, p, 10) : [],
         }
       : null;
