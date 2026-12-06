@@ -483,3 +483,30 @@ dialog.ui-drawer.track-team-settings[open] { display: flex; flex-direction: colu
   .track-intake-template .select { flex: 1 1 auto; max-width: none; }
 }
 .track-intake-label { font-size: 0.8125rem; color: var(--brand-gray-2); white-space: nowrap; }
+/* Entrada por email: dirección propia del equipo, guía de reenvío y DNS para responder desde ella. */
+.track-intake-custom { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 8px; border-top: 1px dashed var(--line); }
+.track-intake-custom-form { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.track-intake-custom-form .ui-help { margin: 0; }
+.track-intake-custom-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.track-intake-custom-email { min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; color: var(--ink); }
+.track-intake-custom-actions { display: inline-flex; gap: 4px; margin-left: auto; }
+.track-intake-status { display: flex; align-items: baseline; gap: 8px; margin: 0; }
+.track-intake-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-gray-2); transform: translateY(-1px); }
+.track-intake-dot.is-ok { background: var(--ok); }
+.track-intake-guide { font-size: 0.8125rem; color: var(--brand-gray-2); }
+.track-intake-guide summary { cursor: pointer; color: var(--ink); min-height: 24px; }
+.track-intake-guide summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.track-intake-guide ol { margin: 8px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.track-intake-guide .ui-help { margin: 0; }
+.track-intake-replies { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.track-intake-replies .ui-help { margin: 0; }
+.track-intake-dns { display: flex; flex-direction: column; align-self: stretch; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 4px; }
+.track-intake-dns-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 12px; align-items: baseline; padding: 8px 10px; border-bottom: 1px solid var(--line); min-width: 0; }
+.track-intake-dns-row:last-child { border-bottom: 0; }
+.track-intake-dns-type { font-size: 0.75rem; font-weight: 600; color: var(--ink); }
+.track-intake-dns-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.track-intake-dns-field code { font-size: 0.75rem; overflow-wrap: anywhere; word-break: break-all; color: var(--ink); user-select: all; }
+@media (max-width: 640px) {
+  .track-intake-dns-row { grid-template-columns: minmax(0, 1fr); }
+  .track-intake-custom-actions { margin-left: 0; }
+}

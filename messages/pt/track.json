@@ -2316,6 +2316,53 @@
       "footer": "Responda a este email e sua resposta entra no pedido.",
       "emailed": "**Enviado por email para {email}:**",
       "via": "via"
+    },
+    "custom": {
+      "label": "Seu endereço",
+      "placeholder": "suporte@suaempresa.com",
+      "help": "Opcional. Encaminhe este endereço para o de cima e as pessoas podem continuar escrevendo para o seu. O team continua sendo decidido pelo de cima.",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "change": "Trocar",
+      "remove": "Remover",
+      "saved": "Endereço salvo.",
+      "removed": "Endereço removido.",
+      "waiting": "Esperando o primeiro e-mail encaminhado.",
+      "receiving": "O encaminhamento funciona. Primeiro e-mail recebido em {date}.",
+      "gmailCode": "Código de confirmação do Gmail:",
+      "guideTitle": "Como configurar o encaminhamento",
+      "guideWorkspace": "Google Workspace: no Console do administrador, Apps › Gmail › Roteamento, adicione uma regra que também entregue esta caixa ao endereço de cima. Não use um Grupo do Google: ele muda os cabeçalhos.",
+      "guideMicrosoft": "Microsoft 365: o encaminhamento externo vem bloqueado. Um admin o permite na política de spam de saída e depois configura o encaminhamento da caixa para o endereço de cima.",
+      "guideGmail": "Uma conta do Gmail só: Configurações › Encaminhamento › Adicionar um endereço de encaminhamento, com o de cima. O Gmail manda um código de confirmação para cá e ele aparece nesta página.",
+      "guideCheck": "Mande um e-mail para o seu endereço para testar: quando ele chega, esta página diz que o encaminhamento funciona.",
+      "repliesTitle": "Respostas a quem escreve",
+      "repliesFromApp": "As respostas pelo issue saem do endereço do app, com o nome da pessoa.",
+      "repliesFromCustom": "As respostas pelo issue saem de {email}.",
+      "repliesPending": "Adicione estes registros no seu DNS. Até o domínio ser verificado, as respostas saem do endereço do app.",
+      "setup": "Responder de {email}",
+      "noDomains": "Responder do seu endereço precisa de uma chave do provedor de e-mail que possa administrar domínios neste servidor.",
+      "dnsName": "Nome",
+      "dnsValue": "Valor",
+      "check": "Verificar DNS",
+      "verifiedNotice": "Domínio verificado. As respostas saem do seu endereço.",
+      "notYet": "Ainda não verificado. Mudanças de DNS podem levar algumas horas.",
+      "dmarc": "Se o domínio tiver um registro DMARC, mantenha o alinhamento relaxado (aspf=r e adkim=r).",
+      "reasons": {
+        "txt_missing": "Falta o registro TXT de propriedade ou ele tem outro valor.",
+        "dns_pending": "O provedor de e-mail ainda não vê os outros registros.",
+        "domain_taken": "Outro workspace já envia deste domínio.",
+        "send_rejected": "O provedor de e-mail recusou uma resposta deste domínio. Confira os registros e tente de novo.",
+        "unavailable": "A chave do provedor de e-mail deste servidor não pode administrar domínios.",
+        "provider_error": "Não foi possível falar com o provedor de e-mail. Tente de novo."
+      },
+      "errors": {
+        "invalid_email": "Digite um endereço de e-mail válido que não seja nosso.",
+        "custom_taken": "Outro endereço deste workspace já o usa.",
+        "unavailable": "A chave do provedor de e-mail deste servidor não pode administrar domínios.",
+        "domain_taken": "Outro workspace já envia deste domínio.",
+        "provider_error": "Não foi possível falar com o provedor de e-mail. Tente de novo.",
+        "generic": "Não foi possível salvar a mudança."
+      }
     }
   },
   "emailReply": {

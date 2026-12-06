@@ -4,7 +4,9 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import EmptyState from '@/components/ui/EmptyState';
+import type { EmailDomainDto } from '@/lib/track-email-domains';
 import type { IntakeAddressDto } from '@/lib/track-email-intake';
+import EmailIntakeCustom, { type PatchResult } from './EmailIntakeCustom';
 import { pushNotice } from './trackUndo';
 
 interface IntakeData {
@@ -12,6 +14,8 @@ interface IntakeData {
   canManage: boolean;
   dailyLimit: number;
   maxAddresses: number;
+  domainsAvailable: boolean;
+  domains: EmailDomainDto[];
   rows: IntakeAddressDto[];
 }
 
@@ -88,6 +92,19 @@ export default function EmailIntakeSettings({ projectId, templates }: { projectI
     }
     replaceRow(r.data);
     return true;
+  };
+
+  /** Dirección propia y dominio de salida: el error lo muestra la fila. */
+  const patchCustom = async (row: IntakeAddressDto, body: Record<string, unknown>): Promise<PatchResult> => {
+    setError(null);
+    setBusy(row.id);
+    const r = await send<IntakeAddressDto & { error?: string; domain?: EmailDomainDto }>(url, 'PATCH', { addressId: row.id, ...body });
+    setBusy(null);
+    if (!r.ok) return { ok: false, status: r.status, error: r.status === 403 ? 'forbidden' : r.data.error };
+    const { domain, ...next } = r.data;
+    replaceRow(next as IntakeAddressDto);
+    if (domain) setData((d) => (d ? { ...d, domains: [...d.domains.filter((x) => x.domain !== domain.domain), domain] } : d));
+    return { ok: true, status: r.status, domain };
   };
 
   const copy = async (address: string) => {
@@ -194,6 +211,14 @@ export default function EmailIntakeSettings({ projectId, templates }: { projectI
                       ) : null}
                     </div>
                     {!row.enabled ? <p className="ui-help">{t('off')}</p> : null}
+                    <EmailIntakeCustom
+                      row={row}
+                      canManage={data.canManage}
+                      busy={busy === row.id}
+                      domain={data.domains.find((d) => row.customEmail && d.domain === row.customEmail.split('@')[1]) ?? null}
+                      domainsAvailable={data.domainsAvailable}
+                      onPatch={(body) => patchCustom(row, body)}
+                    />
                   </li>
                 );
               })}

@@ -2316,6 +2316,53 @@
       "footer": "Reply to this email and your answer is added to the request.",
       "emailed": "**Emailed to {email}:**",
       "via": "via"
+    },
+    "custom": {
+      "label": "Your own address",
+      "placeholder": "support@yourcompany.com",
+      "help": "Optional. Forward this address to the one above and people can keep writing to it. The address above still decides the team.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "change": "Change",
+      "remove": "Remove",
+      "saved": "Address saved.",
+      "removed": "Address removed.",
+      "waiting": "Waiting for the first forwarded email.",
+      "receiving": "Forwarding works. First email received on {date}.",
+      "gmailCode": "Gmail confirmation code:",
+      "guideTitle": "How to set up forwarding",
+      "guideWorkspace": "Google Workspace: in the Admin console, go to Apps › Gmail › Routing and add a rule that also delivers this mailbox to the address above. Don’t use a Google Group: it changes the headers.",
+      "guideMicrosoft": "Microsoft 365: external forwarding is blocked by default. An admin allows it in the outbound anti-spam policy, then sets forwarding on the mailbox to the address above.",
+      "guideGmail": "A single Gmail account: Settings › Forwarding › Add a forwarding address, with the address above. Gmail sends a confirmation code here, and it shows on this page.",
+      "guideCheck": "Send an email to your address to test it: when it arrives, this page says forwarding works.",
+      "repliesTitle": "Replies to senders",
+      "repliesFromApp": "Replies from the issue are sent from the app’s address, with the person’s name.",
+      "repliesFromCustom": "Replies from the issue are sent from {email}.",
+      "repliesPending": "Add these DNS records at your DNS host. Until the domain is verified, replies are sent from the app’s address.",
+      "setup": "Send replies from {email}",
+      "noDomains": "Sending from your address needs an email provider key that can manage domains on this server.",
+      "dnsName": "Name",
+      "dnsValue": "Value",
+      "check": "Check DNS",
+      "verifiedNotice": "Domain verified. Replies are sent from your address.",
+      "notYet": "Not verified yet. DNS changes can take a few hours.",
+      "dmarc": "If the domain has a DMARC record, keep relaxed alignment (aspf=r and adkim=r).",
+      "reasons": {
+        "txt_missing": "The ownership TXT record is missing or has a different value.",
+        "dns_pending": "The email provider doesn’t see the other records yet.",
+        "domain_taken": "Another workspace already sends from this domain.",
+        "send_rejected": "The email provider rejected a reply from this domain. Check the records and try again.",
+        "unavailable": "The email provider key on this server can’t manage domains.",
+        "provider_error": "Could not reach the email provider. Try again."
+      },
+      "errors": {
+        "invalid_email": "Enter a valid email address that isn’t one of ours.",
+        "custom_taken": "Another address in this workspace already uses it.",
+        "unavailable": "The email provider key on this server can’t manage domains.",
+        "domain_taken": "Another workspace already sends from this domain.",
+        "provider_error": "Could not reach the email provider. Try again.",
+        "generic": "Could not save the change."
+      }
     }
   },
   "emailReply": {
