@@ -346,6 +346,9 @@ function CommentField({
         aria-autocomplete="list"
         aria-activedescendant={open ? `${uid}-${active}` : undefined}
         data-testid="inbox-team-input"
+        // El botón de dictar va dentro del campo: afuera caía sobre el último comentario (arriba) o sobre la lista
+        // de @menciones, que se abre en esa misma esquina (components/voice/DictationHost.tsx).
+        data-vc-inset=""
         onChange={(e) => {
           onChange(e.target.value);
           refresh(e.target.value, e.target.selectionStart ?? e.target.value.length);
