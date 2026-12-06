@@ -450,6 +450,8 @@ export const crmSettingsSchema = z.object({
   whatsappOutcomes: z.array(z.string().max(200)).max(MAX_CALL_OUTCOMES).nullable().optional(),
   /** Lifecycle automático con los deals (Opportunity al crear, Customer al ganar). */
   lifecycleAuto: z.boolean().optional(),
+  /** Crear y asociar la empresa desde el dominio del email de un contacto. */
+  autoCreateCompany: z.boolean().optional(),
 });
 
 export const exchangeRateSchema = z.object({

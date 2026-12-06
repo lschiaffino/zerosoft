@@ -5807,5 +5807,10 @@
     "bulkUnfollow": "Unfollow",
     "followed": "{count, plural, one {Following # record.} other {Following # records.}}",
     "unfollowed": "{count, plural, one {Stopped following # record.} other {Stopped following # records.}}"
+  },
+  "autoCompany": {
+    "title": "Companies from contact emails",
+    "desc": "Like HubSpot: when a contact is created with a work email, or its email changes, and no company has that domain yet, a company is created with the domain and a name taken from it, owned by the contact owner, and the contact is associated with it. Personal mail domains (Gmail, Outlook and similar) are skipped. A contact whose domain already has a company is always associated with it.",
+    "label": "Create and associate companies with contacts"
   }
 }

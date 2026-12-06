@@ -3122,7 +3122,9 @@
     "description": "HubSpot: With the setting on, HubSpot creates a company from the contact email domain and associates it automatically. Today: lib/crm.ts:816-837 findCompanyByDomain links only; no create. HubSpot teams rely on companies appearing on their own. First scope: a workspace setting (off by default) that creates the company from a business domain on contact create, using the existing enrichment to name it.",
     "product": "crm",
     "kind": "idea",
-    "parity": "auto-create-company"
+    "parity": "auto-create-company",
+    "status": "done",
+    "changelog": "2026-12-06-crm-auto-create-company"
   },
   {
     "title": "CRM: Add the HubSpot default properties that are missing on contacts, companies and deals",

@@ -802,6 +802,8 @@ export interface CrmSettingsRow {
   call_outcomes?: string | null;
   /** 1 = el lifecycle de contactos y empresas avanza solo con sus deals (C2). */
   lifecycle_auto?: number;
+  /** 1 = un contacto con un dominio sin empresa crea la empresa y queda asociado. */
+  auto_create_company?: number;
   updated_at: string;
 }
 
