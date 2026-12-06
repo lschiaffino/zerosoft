@@ -64,6 +64,7 @@ import * as r_track_list_views_6a9fe7 from "@/app/api/track/list-views/route";
 import * as r_track_live_4bc7b1 from "@/app/api/track/live/route";
 import * as r_track_milestones_id_f51005 from "@/lib/routes/track/milestones/[id]/route";
 import * as r_track_notify_prefs_908131 from "@/app/api/track/notify-prefs/route";
+import * as r_track_offline_f06928 from "@/app/api/track/offline/route";
 import * as r_track_plan_milestones_id_12f4f6 from "@/lib/routes/track/plan-milestones/[id]/route";
 import * as r_track_plan_templates_d2a2fe from "@/app/api/track/plan-templates/route";
 import * as r_track_plan_templates_id_97ce02 from "@/lib/routes/track/plan-templates/[id]/route";
@@ -179,6 +180,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/live": r_track_live_4bc7b1,
   "/api/track/milestones/[id]": r_track_milestones_id_f51005,
   "/api/track/notify-prefs": r_track_notify_prefs_908131,
+  "/api/track/offline": r_track_offline_f06928,
   "/api/track/plan-milestones/[id]": r_track_plan_milestones_id_12f4f6,
   "/api/track/plan-templates": r_track_plan_templates_d2a2fe,
   "/api/track/plan-templates/[id]": r_track_plan_templates_id_97ce02,
