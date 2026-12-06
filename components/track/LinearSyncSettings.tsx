@@ -85,6 +85,7 @@ export default function LinearSyncSettings({ locale }: { locale: string }) {
   const [apiKey, setApiKey] = useState('');
   const [teams, setTeams] = useState<string[]>([]);
   const [direction, setDirection] = useState<Direction>('two_way');
+  const [deletesDraft, setDeletesDraft] = useState<boolean | null>(null);
 
   const errorText = useCallback(
     (code: string | undefined | null) => {
@@ -382,11 +383,13 @@ export default function LinearSyncSettings({ locale }: { locale: string }) {
               <label className="ui-check track-int-check">
                 <input
                   type="checkbox"
-                  checked={conn.deletes}
+                  checked={deletesDraft ?? conn.deletes}
                   disabled={busy === 'deletes'}
                   onChange={(e) => {
+                    // Cambia al momento; si no se pudo guardar, vuelve a lo guardado.
                     const deletes = e.target.checked;
-                    void act('deletes', () => send<View>('/api/track/integrations/linear', 'PATCH', { deletes }));
+                    setDeletesDraft(deletes);
+                    void act('deletes', () => send<View>('/api/track/integrations/linear', 'PATCH', { deletes })).then(() => setDeletesDraft(null));
                   }}
                   data-testid="track-linear-deletes"
                 />

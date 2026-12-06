@@ -124,8 +124,10 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   await expect.poll(async () => await findIssue(request, 'Invoice PDF layout'), { timeout: 30_000 }).toBeNull();
 
   // Apagarlos queda guardado.
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/track/integrations/linear') && r.request().method() === 'PATCH');
   await deletes.uncheck();
   await expect(deletes).not.toBeChecked();
+  expect((await saved).ok()).toBeTruthy();
   await page.reload();
   await expect(page.getByTestId('track-linear-deletes')).not.toBeChecked({ timeout: 30_000 });
   await page.getByTestId('track-linear-deletes').check();
