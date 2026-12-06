@@ -120,6 +120,7 @@ import * as r_v1_track_teams_76c22a from "@/app/api/v1/track/teams/route";
 import * as r_v1_track_teams_id_9f7af1 from "@/lib/routes/v1/track/teams/[id]/route";
 import * as r_v1_track_teams_id_cycles_bb7f7c from "@/lib/routes/v1/track/teams/[id]/cycles/route";
 import * as r_v1_track_teams_id_statuses_a6ceed from "@/lib/routes/v1/track/teams/[id]/statuses/route";
+import * as r_v1_track_tickets_7362c7 from "@/app/api/v1/track/tickets/route";
 import * as r_v1_track_users_6f79d2 from "@/app/api/v1/track/users/route";
 import * as r_v1_voice_dictate_953dac from "@/app/api/v1/voice/dictate/route";
 import * as r_v1_voice_dictionary_052a1f from "@/app/api/v1/voice/dictionary/route";
@@ -249,6 +250,7 @@ export const routes: Record<string, unknown> = {
   "/api/v1/track/teams/[id]": r_v1_track_teams_id_9f7af1,
   "/api/v1/track/teams/[id]/cycles": r_v1_track_teams_id_cycles_bb7f7c,
   "/api/v1/track/teams/[id]/statuses": r_v1_track_teams_id_statuses_a6ceed,
+  "/api/v1/track/tickets": r_v1_track_tickets_7362c7,
   "/api/v1/track/users": r_v1_track_users_6f79d2,
   "/api/v1/voice/dictate": r_v1_voice_dictate_953dac,
   "/api/v1/voice/dictionary": r_v1_voice_dictionary_052a1f,

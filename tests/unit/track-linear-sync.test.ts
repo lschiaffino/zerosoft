@@ -28,9 +28,12 @@ import {
   getLinearConnection,
   getSyncState,
   handleLinearWebhook,
+  LINEAR_RELATION_MUTATIONS,
+  LINEAR_RELATION_QUERIES,
   LINEAR_SYNC_MUTATIONS,
   LINEAR_SYNC_QUERIES,
   linearSyncView,
+  relationTypeToLinear,
   startLinearImport,
   syncLinearNow,
   updateLinearConfig,
@@ -192,7 +195,12 @@ describe('linear sync: webhooks', () => {
 
 describe('linear sync: queries y mutations contra el schema de Linear', () => {
   it('son válidas', () => {
-    for (const [name, q] of [...Object.entries(LINEAR_SYNC_QUERIES), ...Object.entries(LINEAR_SYNC_MUTATIONS)]) {
+    for (const [name, q] of [
+      ...Object.entries(LINEAR_SYNC_QUERIES),
+      ...Object.entries(LINEAR_SYNC_MUTATIONS),
+      ...Object.entries(LINEAR_RELATION_QUERIES),
+      ...Object.entries(LINEAR_RELATION_MUTATIONS),
+    ]) {
       expect(validateOperation(parseOperation(q, {}), SCHEMA), name).toEqual([]);
     }
   });
@@ -459,6 +467,100 @@ describe('linear sync: de punta a punta contra el fake', () => {
     expect(bodies).not.toContain('Track comment before edit');
     expect((await outbox('push.comment')).length).toBe(pushes);
     expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'comment.updated' && e.direction === 'out')).toBe(true);
+  });
+
+  describe('relaciones', () => {
+    type Rel = { id: string; type: string; relatedIssue?: { id: string } | null; issue?: { id: string } | null };
+    /** Relaciones de un issue en Linear: [id, tipo, otro issue, sentido]. */
+    const linearRelations = (id: string) => {
+      const issue = (fakeLinearGraphql(token, LINEAR_RELATION_QUERIES.ISSUE_RELATIONS_QUERY, { id }).body as {
+        data: { issue: { relations: { nodes: Rel[] }; inverseRelations: { nodes: Rel[] } } };
+      }).data.issue;
+      return [
+        ...issue.relations.nodes.map((r) => ({ id: r.id, type: r.type, other: r.relatedIssue?.id, out: true })),
+        ...issue.inverseRelations.nodes.map((r) => ({ id: r.id, type: r.type, other: r.issue?.id, out: false })),
+      ];
+    };
+    const trackRelations = async (a: string, b: string) =>
+      (await getDb()
+        .prepare('SELECT id, issue_id, related_issue_id, type FROM track_issue_relations WHERE (issue_id = ? AND related_issue_id = ?) OR (issue_id = ? AND related_issue_id = ?)')
+        .all(a, b, b, a)) as Array<{ id: string; issue_id: string; related_issue_id: string; type: string }>;
+
+    it('el tipo de Track se traduce al de Linear', () => {
+      expect(relationTypeToLinear('blocks')).toBe('blocks');
+      expect(relationTypeToLinear('duplicates')).toBe('duplicate');
+      expect(relationTypeToLinear('related')).toBe('related');
+    });
+
+    it('una relación creada en Track se crea en Linear y su aviso no la duplica; quitarla la quita allá', async () => {
+      const { createIssueRelation, deleteIssueRelation } = await import('@/lib/track-data');
+      const a = await issueIdOf('i-1');
+      const b = await issueIdOf('i-3');
+      const author = (await getIssue(a))!.creator_id;
+      await createIssueRelation(a, author, b, 'blocks');
+      await until(async () => (await outbox('push.relation')).some((r) => r.status === 'sent'));
+      expect(linearRelations('i-1').filter((r) => r.other === 'i-3')).toEqual([expect.objectContaining({ type: 'blocks', out: true })]);
+      const pushes = (await outbox('push.relation')).length;
+      await deliverAll();
+      expect(await trackRelations(a, b)).toHaveLength(1);
+      expect((await outbox('push.relation')).length).toBe(pushes);
+      expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'relation.created' && e.direction === 'out')).toBe(true);
+
+      const row = (await trackRelations(a, b))[0];
+      expect(await deleteIssueRelation(row.id, a, author)).toBe(true);
+      await until(async () => (await outbox('push.relation_delete')).some((r) => r.status === 'sent'));
+      expect(linearRelations('i-1').filter((r) => r.other === 'i-3')).toEqual([]);
+      await deliverAll();
+      expect(await trackRelations(a, b)).toHaveLength(0);
+    });
+
+    it('quitar en Track una relación que vino del import la quita en Linear', async () => {
+      const { deleteIssueRelation } = await import('@/lib/track-data');
+      const a = await issueIdOf('i-2');
+      const b = await issueIdOf('i-3');
+      const [row] = await trackRelations(a, b);
+      expect(row).toMatchObject({ type: 'blocks' });
+      expect(linearRelations('i-2').some((r) => r.id === 'r-1')).toBe(true);
+      const sent = (await outbox('push.relation_delete')).filter((r) => r.status === 'sent').length;
+      expect(await deleteIssueRelation(row.id, a, (await getIssue(a))!.creator_id)).toBe(true);
+      await until(async () => (await outbox('push.relation_delete')).filter((r) => r.status === 'sent').length > sent);
+      expect(linearRelations('i-2').some((r) => r.id === 'r-1')).toBe(false);
+      await deliverAll();
+    });
+
+    it('una relación creada en Linear entra a Track y no vuelve a salir; quitarla allá la quita acá', async () => {
+      const a = await issueIdOf('i-4');
+      const b = await issueIdOf('i-1');
+      const res = fakeLinearGraphql(token, LINEAR_RELATION_MUTATIONS.issueRelationCreate, { input: { id: 'r-from-linear', issueId: 'i-4', relatedIssueId: 'i-1', type: 'related' } });
+      expect(res.status).toBe(200);
+      const pushes = (await outbox('push.relation')).length;
+      expect(await deliverAll()).toBe(1);
+      expect(await trackRelations(a, b)).toEqual([expect.objectContaining({ issue_id: a, related_issue_id: b, type: 'related' })]);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.relation')).length).toBe(pushes);
+      expect(linearRelations('i-4').filter((r) => r.other === 'i-1')).toHaveLength(1);
+
+      fakeLinearGraphql(token, LINEAR_RELATION_MUTATIONS.issueRelationDelete, { id: 'r-from-linear' });
+      const deletes = (await outbox('push.relation_delete')).length;
+      await deliverAll();
+      expect(await trackRelations(a, b)).toHaveLength(0);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.relation_delete')).length).toBe(deletes);
+    });
+
+    it('en pausa la relación queda anotada y sale al reanudar', async () => {
+      const { createIssueRelation } = await import('@/lib/track-data');
+      const a = await issueIdOf('i-3');
+      const b = await issueIdOf('i-4');
+      await updateLinearConfig(ws, { paused: true });
+      await createIssueRelation(a, (await getIssue(a))!.creator_id, b, 'related');
+      await new Promise((r) => setTimeout(r, 100));
+      expect(linearRelations('i-3').some((r) => r.other === 'i-4')).toBe(false);
+      await updateLinearConfig(ws, { paused: false });
+      await until(async () => linearRelations('i-3').some((r) => r.other === 'i-4'));
+      await deliverAll();
+      expect(await trackRelations(a, b)).toHaveLength(1);
+    });
   });
 
   describe('borrados', () => {

@@ -1371,15 +1371,26 @@
       "webhookUrl": "Webhook URL"
     },
     "zendesk": {
-      "help": "Link Zendesk tickets to issues (paste the ticket URL in the issue, or send links when creating by API). When the issue is completed or cancelled, the ticket gets an internal note with the link.",
+      "help": "Agents see the Track issues of each ticket in the Zendesk sidebar and create or link one there. You can also paste a ticket link in an issue. When the issue is completed or cancelled, the ticket gets an internal note with the link.",
       "subdomain": "Zendesk subdomain",
       "email": "Agent email",
-      "steps": "In Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. To create issues from Zendesk, add a trigger with a webhook to POST /api/v1/track/issues and the ticket URL in links."
+      "steps": "In Zendesk: Admin Center › Apps and integrations › Zendesk API › Add API token. Track uses it to leave the closing notes.",
+      "appTitle": "Zendesk sidebar app",
+      "appSteps": "Create the app key, download the app, and in Zendesk go to Admin Center › Apps and integrations › Zendesk Support apps › Upload private app. Pick the file, install it and paste the key. The app acts as the person who created the key and sees the teams that person sees.",
+      "createKey": "Create app key",
+      "keyLabel": "App key (copy it now, it is shown once)",
+      "keyError": "Could not create the key. Try again.",
+      "download": "Download the app"
     },
     "intercom": {
-      "help": "Link Intercom conversations to issues. When the issue is completed or cancelled, the conversation gets an internal note with the link. Conversations of zerosoft Chat already create issues on their own.",
+      "help": "Teammates see the Track issues of each conversation in the Intercom Inbox sidebar and create or link one there. You can also paste a conversation link in an issue. When the issue is completed or cancelled, the conversation gets an internal note with the link. Conversations of zerosoft Chat already create issues on their own.",
       "adminId": "Admin id that signs the notes",
-      "steps": "In Intercom: Settings › Integrations › Developer Hub › your app › Authentication, copy the access token. The admin id is in the URL of your teammate profile."
+      "steps": "In Intercom: Settings › Integrations › Developer Hub › your app › Authentication, copy the access token. The admin id is in the URL of your teammate profile.",
+      "secret": "Client secret of the Intercom app",
+      "appTitle": "Intercom Inbox app",
+      "canvasUrl": "Initialize and submit URL",
+      "appSteps": "In the Intercom Developer Hub, open your app › Canvas Kit › For teammates, and paste this URL as the initialize URL and as the submit URL. Save the app’s client secret above, install the app on your workspace and add it to the Inbox sidebar. Each teammate acts as the zerosoft member with the same email.",
+      "needsSecret": "Save the client secret of your Intercom app above to turn on the Inbox app."
     },
     "figma": {
       "help": "Paste a Figma file or design link in an issue description or comment and the issue shows it with a live preview. Private files open for whoever is signed in to Figma."
@@ -1450,9 +1461,14 @@
         "pull_comment": "Comment from Linear",
         "pull_attachment": "Link from Linear",
         "push_delete": "Deletion to Linear",
-        "push_comment_delete": "Comment deletion to Linear"
+        "push_comment_delete": "Comment deletion to Linear",
+        "push_relation": "Relation to Linear",
+        "push_relation_delete": "Relation removal to Linear",
+        "pull_relation": "Relation from Linear"
       },
       "events": {
+        "relation_created": "Relation added",
+        "relation_deleted": "Relation removed",
         "issue_created": "Created",
         "issue_updated": "Updated",
         "issue_removed": "Deleted in Linear (kept in Track)",
@@ -1616,7 +1632,9 @@
       "triage": "Triage",
       "agent": "Agent",
       "linear": "Linear",
-      "email": "email"
+      "email": "email",
+      "zendesk": "Zendesk",
+      "intercom": "Intercom"
     }
   },
   "issueLinks": {
@@ -2491,5 +2509,35 @@
     "ownLink": "Settings › Notifications",
     "adminOnly": "Only workspace admins can change the default.",
     "error": "Could not save. Try again."
+  },
+  "supportApp": {
+    "linked": "Track issues",
+    "none": "No Track issues linked yet.",
+    "create": "Create issue",
+    "link": "Link existing issue",
+    "unlink": "Unlink an issue",
+    "unlinkOne": "Unlink",
+    "team": "Team",
+    "title": "Title",
+    "description": "Description",
+    "priority": "Priority",
+    "submitCreate": "Create",
+    "submitLink": "Link",
+    "cancel": "Cancel",
+    "issue": "Issue",
+    "issuePlaceholder": "ENG-12 or the issue link",
+    "created": "Created {id}.",
+    "linkedOk": "Linked {id}.",
+    "unlinkedOk": "Unlinked {id}.",
+    "notMember": "{email} is not a member of the zerosoft workspace. Ask an admin to invite you, then reopen the conversation.",
+    "noTeams": "You don’t see any Track team yet.",
+    "notFound": "No issue with that ID or link.",
+    "titleRequired": "Write a title.",
+    "error": "Something went wrong. Try again.",
+    "loading": "Loading…",
+    "noKey": "Paste the app key in the app settings in Zendesk.",
+    "badKey": "The app key doesn’t work any more. Create a new one in Track › Settings › Integrations › Zendesk.",
+    "noTicket": "Open a ticket to see its Track issues.",
+    "open": "Open"
   }
 }

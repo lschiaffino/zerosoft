@@ -142,7 +142,7 @@ import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
-import { quoteHasThumb, quoteKind, quoteName, type QuoteKind } from '@/lib/wa-quote';
+import { quoteHasThumb, quoteKind, quoteName, quoteSnippet, type QuoteKind } from '@/lib/wa-quote';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
 import { useBackLayer } from './wa/backLayer';
 import { swipeAndHold } from '@/components/inbox/wa/gestures';
@@ -2015,7 +2015,7 @@ export default function ChatThread(props: ThreadProps) {
   const QUOTE_WORD: Record<Exclude<QuoteKind, ''>, string> = { image: 'image', video: 'video', gif: 'gif', voice: 'voice', audio: 'audio', document: 'file', sticker: 'sticker', location: 'location', contact: 'contact', poll: 'poll' };
   const quoteLine = (q: MessageDto) => {
     const k = quoteKind(quoteSrc(q));
-    return waText(q).slice(0, 160) || quoteName(quoteSrc(q)) || (q.media?.name && k === 'document' ? q.media.name : '') || (k ? t(`media.${QUOTE_WORD[k]}`) : mediaText({ media: q.media }));
+    return quoteSnippet(waText(q)) || quoteName(quoteSrc(q)) || (q.media?.name && k === 'document' ? q.media.name : '') || (k ? t(`media.${QUOTE_WORD[k]}`) : mediaText({ media: q.media }));
   };
   const quoteThumb = (q: MessageDto) => {
     const k = quoteKind(quoteSrc(q));
@@ -2300,7 +2300,7 @@ export default function ChatThread(props: ThreadProps) {
                 {privateQuote.direction === 'in' ? privateQuote.senderName || phoneLabel(privateQuote.senderPhone) || chat.name : t('wa.you')}
                 <span className="wa-quote-chat"> · {privateQuote.chatName}</span>
               </strong>
-              <span>{privateQuote.deleted ? t('wa.deletedMessage') : privateQuote.body.slice(0, 160) || mediaText({ media: privateQuote.mediaType ? { type: privateQuote.mediaType, name: '' } : null })}</span>
+              <span>{privateQuote.deleted ? t('wa.deletedMessage') : quoteSnippet(privateQuote.body) || mediaText({ media: privateQuote.mediaType ? { type: privateQuote.mediaType, name: '' } : null })}</span>
             </button>
           )}
           {quoted && (
@@ -2308,6 +2308,7 @@ export default function ChatThread(props: ThreadProps) {
               type="button"
               className={`gr-quote ${quoted.direction === 'in' && chat.kind === 'group' ? `wa-q${colorIndex(quoted.senderPhone || quoted.senderName)}` : quoted.direction === 'in' ? 'wa-q-them' : 'wa-q-me'}`}
               onClick={() => jumpTo(quoted)}
+              data-testid="wa-quote"
             >
               <strong>{quoteAuthor(quoted)}</strong>
               {quoteBody(quoted)}

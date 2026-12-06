@@ -2,6 +2,8 @@ import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
 import { detailsTab } from './helpers/details-tab';
+import { expectQuoteEllipsis, QUOTE_LONG, QUOTE_SHORT } from './helpers/quote-ellipsis';
+import { expectSenderRows, ROW_LONG_BODY, ROW_LONG_NAME } from './helpers/row-sender';
 
 /**
  * Inbox con la cara de WhatsApp Web, con el WhatsApp falso (GROUPS_FAKE=1):
@@ -207,6 +209,25 @@ test('conversación como WhatsApp: burbujas, nombres de color, cita, reacciones,
   await expect(thread.locator('.wa-head-sub')).toHaveText('Beto Prueba is typing…');
   await shot(page, 'convo-1280-light');
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('cita de un mensaje largo: termina en "…" como WhatsApp Web; una corta queda entera', async ({ page, request }) => {
+  const acc = await linkWhatsapp(request);
+  const tag = uid();
+  const chatId = `5491149${Date.now().toString().slice(-6)}-14100${Math.floor(10000 + Math.random() * 89999)}@g.us`;
+  const at = (s: number) => new Date(Date.now() - 60_000 + s * 1000).toISOString();
+  const over = { chatName: `Citas ${tag}`, senderName: 'Caro Test' };
+  await events(request, acc, [
+    message(chatId, { ...over, providerMessageId: `ql-${tag}`, body: QUOTE_LONG, timestamp: at(1) }),
+    message(chatId, { ...over, providerMessageId: `qs-${tag}`, body: QUOTE_SHORT, timestamp: at(2) }),
+    message(chatId, { ...over, fromMe: true, providerMessageId: `r1-${tag}`, body: 'Respuesta uno', replyToProviderId: `ql-${tag}`, timestamp: at(3) }),
+    message(chatId, { ...over, fromMe: true, providerMessageId: `r2-${tag}`, body: 'Respuesta dos', replyToProviderId: `qs-${tag}`, timestamp: at(4) }),
+  ]);
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  const row = page.getByTestId('inbox-row').filter({ hasText: `Citas ${tag}` });
+  await expect(row).toBeVisible({ timeout: 90_000 });
+  await row.locator('.ib-row-btn').click();
+  await expectQuoteEllipsis(page.getByTestId('wa-quote'));
 });
 
 test('acciones de mensaje: responder, reaccionar, editar, destacar, borrar y reenviar', async ({ page, request }) => {
@@ -639,4 +660,15 @@ test('Más tarde visible junto a Enviar (también con clic derecho) y los archiv
   await page.getByRole('menuitem', { name: 'Unarchive' }).click();
   await expect(page.locator('.ib-item', { hasText: otherName })).toHaveCount(0);
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('fila de un grupo: el nombre de quien mandó se ve entero aunque el mensaje sea largo', async ({ page, request }) => {
+  const acc = await linkWhatsapp(request);
+  const tag = uid();
+  const group = (k: number) => `5491149${Date.now().toString().slice(-6)}-14100${k}${Math.floor(1000 + Math.random() * 8999)}@g.us`;
+  await events(request, acc, [message(group(1), { chatName: `Corto ${tag}`, senderName: 'Caro Test', body: ROW_LONG_BODY })]);
+  await events(request, acc, [message(group(2), { chatName: `Largo ${tag}`, senderName: ROW_LONG_NAME, body: ROW_LONG_BODY })]);
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  const row = (name: string) => page.getByTestId('inbox-row').filter({ hasText: name });
+  await expectSenderRows(page, row(`Corto ${tag}`), row(`Largo ${tag}`));
 });

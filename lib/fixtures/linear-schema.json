@@ -1881,6 +1881,20 @@
    "type": "PageInfo"
   }
  },
+ "IssueRelationPayload": {
+  "issueRelation": {
+   "args": [],
+   "type": "IssueRelation"
+  },
+  "lastSyncId": {
+   "args": [],
+   "type": "Float"
+  },
+  "success": {
+   "args": [],
+   "type": "Boolean"
+  }
+ },
  "IssueStateSpanConnection": {
   "edges": {
    "args": [],
@@ -1942,6 +1956,19 @@
     "permanentlyDelete"
    ],
    "type": "IssueArchivePayload"
+  },
+  "issueRelationCreate": {
+   "args": [
+    "input",
+    "overrideCreatedAt"
+   ],
+   "type": "IssueRelationPayload"
+  },
+  "issueRelationDelete": {
+   "args": [
+    "id"
+   ],
+   "type": "DeletePayload"
   },
   "issueUpdate": {
    "args": [
@@ -3248,6 +3275,12 @@
     "orderBy"
    ],
    "type": "IssueLabelConnection"
+  },
+  "issueRelation": {
+   "args": [
+    "id"
+   ],
+   "type": "IssueRelation"
   },
   "issueRelations": {
    "args": [

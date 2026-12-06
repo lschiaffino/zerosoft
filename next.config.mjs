@@ -117,6 +117,8 @@ const nextConfig = {
     '/api/send/**': ['./lib/send/render-worker.mjs', './node_modules/pdfjs-dist/package.json', './node_modules/pdfjs-dist/legacy/build/**/*', './node_modules/pdfjs-dist/standard_fonts/**/*', './node_modules/pdfjs-dist/cmaps/**/*', './node_modules/pdfjs-dist/wasm/**/*', './node_modules/@napi-rs/canvas*/**/*'],
     '/api/cron/send-render': ['./lib/send/render-worker.mjs', './node_modules/pdfjs-dist/package.json', './node_modules/pdfjs-dist/legacy/build/**/*', './node_modules/pdfjs-dist/standard_fonts/**/*', './node_modules/pdfjs-dist/cmaps/**/*', './node_modules/pdfjs-dist/wasm/**/*', './node_modules/@napi-rs/canvas*/**/*'],
     '/api/crm/extension/download': ['./extensions/chrome/**/*'],
+    // La app del sidebar de Zendesk (lib/track-zendesk-app.ts) también se arma en runtime.
+    '/api/track/zendesk/app': ['./extensions/zendesk/**/*'],
     // Imágenes OG (lib/og-card.tsx): las fuentes de la marca y los posts del blog, leídos en runtime.
     '/api/og/[...card]': ['./lib/og-fonts/*.ttf', './content/blog/**/*.md'],
   },

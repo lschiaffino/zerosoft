@@ -210,11 +210,24 @@ export async function updateLinearConfig(workspaceId: string, patch: Partial<Pic
       }
       // Solo comentarios borrados de un issue sin otros cambios: no hay issue que mandar.
       const pendingFields = (await getDb()
-        .prepare("SELECT 1 FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND local_at IS NOT NULL AND field NOT LIKE 'deleted%' LIMIT 1")
+        .prepare("SELECT 1 FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND local_at IS NOT NULL AND field NOT LIKE 'deleted%' AND field NOT LIKE 'relation:%' LIMIT 1")
         .get(workspaceId, r.issue_id)) as unknown;
       if (!pendingFields) continue;
       const id = await enqueuePush(workspaceId, 'push.issue', { issueId: r.issue_id });
       if (id) ids.push(id);
+    }
+    // Relaciones creadas y borradas en pausa.
+    const relations = (await getDb()
+      .prepare("SELECT issue_id, field FROM track_linear_sync_fields WHERE workspace_id = ? AND local_at IS NOT NULL AND (field LIKE 'relation:%' OR field LIKE 'deleted_relation:%') LIMIT 500")
+      .all(workspaceId)) as Array<{ issue_id: string; field: string }>;
+    for (const r of relations) {
+      const parts = r.field.split(':');
+      const id =
+        parts[0] === 'relation'
+          ? await enqueuePush(workspaceId, 'push.relation', { id: parts[1] })
+          : await enqueuePush(workspaceId, 'push.relation_delete', { id: parts[1], fromIssueId: r.issue_id, toIssueId: parts[2], type: parts[3] ?? 'related' });
+      if (id) ids.push(id);
+      await clearTombstone(workspaceId, r.issue_id, r.field);
     }
     // Las primeras salen ya; el resto, con el cron de cada minuto.
     const { runOutboxItem } = await import('./track-integrations');
@@ -1287,6 +1300,17 @@ export async function runLinearOutbox(workspaceId: string, kind: string, payload
       case 'pull.attachment':
         await pullAttachment(conn, String(payload.id));
         break;
+      case 'pull.relation':
+        await pullRelation(conn, payload);
+        break;
+      case 'push.relation':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushRelation(conn, String(payload.id));
+        break;
+      case 'push.relation_delete':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushRelationDelete(conn, payload);
+        break;
       default:
         throw new IntegrationSkip('unknown_kind');
     }
@@ -1542,6 +1566,220 @@ export async function linearOnCommentDelete(ws: string, issueId: string, comment
   return queued;
 }
 
+// ---------- Relaciones (bloquea, relacionado, duplicado) ----------
+//
+// Una relación de Track y su par en Linear quedan unidas en el id map con
+// kind 'relation_row' (id de Linear → id de la fila de Track). Las que trajo
+// el import no lo tienen: al borrarlas se busca su par entre las relaciones
+// de los dos issues en Linear. Crear y borrar una relación es un cambio común
+// (no un borrado de contenido): sale siempre, también con los borrados
+// apagados. En pausa queda anotado (field 'relation:<id>' o
+// 'deleted_relation:<id>:<otro issue>:<tipo>') y sale al reanudar.
+
+const RELATION_QUERY = `query SyncRelation($id: String!) { issueRelation(id: $id) { id type archivedAt issue { id identifier } relatedIssue { id identifier } } }`;
+const ISSUE_RELATIONS_QUERY = `query SyncIssueRelations($id: String!) {
+  issue(id: $id) { id relations(first: 100) { nodes { id type relatedIssue { id } } } inverseRelations(first: 100) { nodes { id type issue { id } } } }
+}`;
+export const LINEAR_RELATION_QUERIES = { RELATION_QUERY, ISSUE_RELATIONS_QUERY };
+export const LINEAR_RELATION_MUTATIONS = {
+  issueRelationCreate: `mutation SyncRelationCreate($input: IssueRelationCreateInput!) { issueRelationCreate(input: $input) { success issueRelation { id } } }`,
+  issueRelationDelete: `mutation SyncRelationDelete($id: String!) { issueRelationDelete(id: $id) { success } }`,
+};
+
+/** Tipo de relación de Track → el de Linear ("similar" de Linear entra como related). */
+export function relationTypeToLinear(type: string): 'blocks' | 'duplicate' | 'related' {
+  return type === 'blocks' ? 'blocks' : type === 'duplicates' ? 'duplicate' : 'related';
+}
+
+interface RelationRow {
+  id: string;
+  issue_id: string;
+  related_issue_id: string;
+  type: string;
+}
+
+/** Fila de Track entre dos issues (en cualquier dirección). */
+async function relationBetween(a: string, b: string): Promise<RelationRow | null> {
+  return ((await getDb()
+    .prepare('SELECT id, issue_id, related_issue_id, type FROM track_issue_relations WHERE (issue_id = ? AND related_issue_id = ?) OR (issue_id = ? AND related_issue_id = ?) LIMIT 1')
+    .get(a, b, b, a)) as RelationRow | undefined) ?? null;
+}
+
+/** Proyecto (team) de un issue de este workspace, o null. */
+async function issueProjectIn(ws: string, issueId: string): Promise<string | null> {
+  const row = (await getDb()
+    .prepare('SELECT i.project_id, p.team_id, p.owner_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
+    .get(issueId)) as { project_id: string; team_id: string | null; owner_id: string | null } | undefined;
+  return row && (row.team_id ?? row.owner_id) === ws ? row.project_id : null;
+}
+
+type RelationEvent = Extract<TrackEventInput, { type: 'relation.created' | 'relation.deleted' }>;
+
+/** Una relación creada o borrada en Track: se encola para Linear si los dos issues están en teams sincronizados. */
+export async function linearOnRelationEvent(ws: string, event: RelationEvent, ctx: TrackEventContext): Promise<number> {
+  if (ctx.via === 'linear' || ctx.via === 'import') return 0;
+  const conn = await getLinearConnection(ws);
+  if (!conn || conn.config.direction === 'import') return 0;
+  const state = await getSyncState(ws);
+  if (!state || (state.phase !== 'live' && state.phase !== 'importing')) return 0;
+  const otherId = event.type === 'relation.created' ? ((await getDb().prepare('SELECT related_issue_id FROM track_issue_relations WHERE id = ?').get(event.relationId)) as { related_issue_id: string } | undefined)?.related_issue_id : event.relatedIssueId;
+  if (!otherId) return 0;
+  for (const issueId of [event.issueId, otherId]) {
+    const project = await issueProjectIn(ws, issueId);
+    if (!project || !(await linearTeamForProject(conn, project))) return 0;
+  }
+  const now = new Date().toISOString();
+  if (event.type === 'relation.created') {
+    if (conn.config.paused) {
+      await markLocal(ws, event.issueId, [`relation:${event.relationId}` as SyncField], now);
+      return 0;
+    }
+    return (await enqueuePush(ws, 'push.relation', { id: event.relationId })) ? 1 : 0;
+  }
+  if (conn.config.paused) {
+    // Creada y borrada en la misma pausa: no hay nada que mandar.
+    const pending = (await getDb()
+      .prepare('DELETE FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND field = ?')
+      .run(ws, event.issueId, `relation:${event.relationId}`)) as { changes: number };
+    if (!pending.changes) await markLocal(ws, event.issueId, [`deleted_relation:${event.relationId}:${otherId}:${event.relationType}` as SyncField], now);
+    return 0;
+  }
+  return (await enqueuePush(ws, 'push.relation_delete', { id: event.relationId, fromIssueId: event.issueId, toIssueId: otherId, type: event.relationType })) ? 1 : 0;
+}
+
+/** Id de Linear de un issue para una relación; 'pending' si todavía no salió (se manda primero). */
+async function relationEnd(conn: LinearConnection, issueId: string): Promise<string | null | 'pending'> {
+  const ws = conn.workspaceId;
+  const project = await issueProjectIn(ws, issueId);
+  if (!project || !(await linearTeamForProject(conn, project))) return null;
+  const linearId = await externalFor(ws, 'issue_uuid', issueId);
+  if (linearId) return linearId;
+  await enqueuePush(ws, 'push.issue', { issueId });
+  return 'pending';
+}
+
+async function issueLabel(ws: string, issueId: string): Promise<string> {
+  return (await externalFor(ws, 'issue', issueId)) ?? ((await getDb().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(issueId)) as { identifier: string } | undefined)?.identifier ?? '';
+}
+
+/** Relación nueva en Track → issueRelationCreate (con el id elegido antes, así el webhook encuentra su par). */
+async function pushRelation(conn: LinearConnection, relationId: string): Promise<void> {
+  const ws = conn.workspaceId;
+  const db = getDb();
+  const row = (await db.prepare('SELECT id, issue_id, related_issue_id, type FROM track_issue_relations WHERE id = ?').get(relationId)) as RelationRow | undefined;
+  if (!row) throw new IntegrationSkip('relation_not_found');
+  if (await externalFor(ws, 'relation_row', row.id)) return;
+  const from = await relationEnd(conn, row.issue_id);
+  const to = await relationEnd(conn, row.related_issue_id);
+  if (!from || !to) throw new IntegrationSkip('not_synced');
+  if (from === 'pending' || to === 'pending') throw new Error('issue_not_synced');
+  const id = crypto.randomUUID();
+  await setExternalId(ws, SOURCE, 'relation_row', id, row.id);
+  try {
+    const res = await linearCall<{ issueRelationCreate: { success: boolean } }>(conn, LINEAR_RELATION_MUTATIONS.issueRelationCreate, {
+      input: { id, issueId: from, relatedIssueId: to, type: relationTypeToLinear(row.type) },
+    });
+    if (!res.issueRelationCreate.success) throw new Error('linear_rejected');
+  } catch (err) {
+    // No se creó: el próximo intento elige otro id.
+    await db.prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind = 'relation_row' AND external_id = ?").run(ws, SOURCE, id);
+    throw err;
+  }
+  await logIntegrationEvent(ws, 'linear', 'out', 'relation.created', `${await issueLabel(ws, row.issue_id)} ${row.type} ${await issueLabel(ws, row.related_issue_id)}`.slice(0, 300));
+}
+
+/** Relación borrada en Track → issueRelationDelete. Si Linear ya no la tiene, ya está hecho. */
+async function pushRelationDelete(conn: LinearConnection, payload: Record<string, unknown>): Promise<void> {
+  const ws = conn.workspaceId;
+  const db = getDb();
+  const relationId = String(payload.id ?? '');
+  const fromIssue = String(payload.fromIssueId ?? '');
+  const toIssue = String(payload.toIssueId ?? '');
+  // Volvió a existir entre los dos issues (se creó de nuevo): no se borra en Linear.
+  if (await relationBetween(fromIssue, toIssue)) throw new IntegrationSkip('relation_exists');
+  const fromL = await externalFor(ws, 'issue_uuid', fromIssue);
+  const toL = await externalFor(ws, 'issue_uuid', toIssue);
+  let linearId = await externalFor(ws, 'relation_row', relationId);
+  if (!linearId && fromL && toL) {
+    // Del import: se busca entre las relaciones de los dos issues en Linear.
+    type R = { issue: { id: string; relations?: { nodes: Array<{ id: string; relatedIssue: { id: string } | null }> } | null; inverseRelations?: { nodes: Array<{ id: string; issue: { id: string } | null }> } | null } };
+    try {
+      const node = (await linearCall<R>(conn, ISSUE_RELATIONS_QUERY, { id: fromL })).issue;
+      linearId =
+        node.relations?.nodes.find((r) => r.relatedIssue?.id === toL)?.id ?? node.inverseRelations?.nodes.find((r) => r.issue?.id === toL)?.id ?? null;
+    } catch (err) {
+      if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+    }
+  }
+  if (linearId) {
+    try {
+      const res = await linearCall<{ issueRelationDelete: { success: boolean } }>(conn, LINEAR_RELATION_MUTATIONS.issueRelationDelete, { id: linearId });
+      if (!res.issueRelationDelete.success) throw new Error('linear_rejected');
+    } catch (err) {
+      if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+    }
+    await db.prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind IN ('relation_row', 'relation') AND external_id = ?").run(ws, SOURCE, linearId);
+  }
+  await logIntegrationEvent(ws, 'linear', 'out', 'relation.deleted', `${await issueLabel(ws, fromIssue)} ${String(payload.type ?? '')} ${await issueLabel(ws, toIssue)}`.slice(0, 300));
+}
+
+/**
+ * Relación de Linear → Track. Se vuelve a leer de Linear: si existe, se crea
+ * (si no estaba); si ya no existe y el aviso era "remove", se borra la de
+ * Track entre esos dos issues. Todo bajo via 'linear' (no vuelve a salir).
+ */
+async function pullRelation(conn: LinearConnection, payload: Record<string, unknown>): Promise<void> {
+  if (conn.config.direction === 'push') throw new IntegrationSkip('push_only');
+  const ws = conn.workspaceId;
+  const db = getDb();
+  const id = String(payload.id);
+  type RelNode = { id: string; type: string; archivedAt: string | null; issue: { id: string; identifier: string } | null; relatedIssue: { id: string; identifier: string } | null };
+  let node: RelNode | null = null;
+  try {
+    node = (await linearCall<{ issueRelation: RelNode }>(conn, RELATION_QUERY, { id })).issueRelation;
+  } catch (err) {
+    if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+  }
+  const { runAsTrackViewer } = await import('./track-access');
+  const { createIssueRelation, deleteIssueRelation } = await import('./track-data');
+  const actor = conn.config.connectedBy;
+
+  if (!node || node.archivedAt) {
+    if (payload.removed !== true) throw new IntegrationSkip('not_found');
+    // Su fila en Track: por el id map, o (si vino del import) por los dos issues del aviso.
+    let row: RelationRow | null = null;
+    const mapped = await getExternalId(ws, SOURCE, 'relation_row', id);
+    if (mapped) row = ((await db.prepare('SELECT id, issue_id, related_issue_id, type FROM track_issue_relations WHERE id = ?').get(mapped)) as RelationRow | undefined) ?? null;
+    if (!row && typeof payload.issueId === 'string' && typeof payload.relatedIssueId === 'string') {
+      const a = await localIssueFor(ws, payload.issueId);
+      const b = await localIssueFor(ws, payload.relatedIssueId);
+      if (a && b) row = await relationBetween(a, b);
+    }
+    await db.prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind IN ('relation_row', 'relation') AND external_id = ?").run(ws, SOURCE, id);
+    if (!row) throw new IntegrationSkip('not_synced');
+    const r = row;
+    await runAsTrackViewer(actor, () => deleteIssueRelation(r.id, r.issue_id, actor), 'linear');
+    await logIntegrationEvent(ws, 'linear', 'in', 'relation.deleted', `${await issueLabel(ws, r.issue_id)} ${r.type} ${await issueLabel(ws, r.related_issue_id)}`.slice(0, 300));
+    return;
+  }
+
+  const a = node.issue ? await localIssueFor(ws, node.issue.id) : null;
+  const b = node.relatedIssue ? await localIssueFor(ws, node.relatedIssue.id) : null;
+  if (!a || !b || a === b) throw new IntegrationSkip('not_synced');
+  // Salió de Track (ya tiene par) o ya estaba: solo queda unida.
+  if (await getExternalId(ws, SOURCE, 'relation_row', id)) return;
+  const existing = await relationBetween(a, b);
+  if (existing) {
+    await setExternalId(ws, SOURCE, 'relation_row', id, existing.id);
+    return;
+  }
+  const { linearRelationType } = await import('./track-linear-import');
+  await runAsTrackViewer(actor, () => createIssueRelation(a, actor, b, linearRelationType(node!.type)), 'linear');
+  const created = await relationBetween(a, b);
+  if (created) await setExternalId(ws, SOURCE, 'relation_row', id, created.id);
+  await logIntegrationEvent(ws, 'linear', 'in', 'relation.created', `${node.issue?.identifier ?? ''} ${node.type} ${node.relatedIssue?.identifier ?? ''}`.slice(0, 300));
+}
+
 // ---------- Webhooks de Linear ----------
 
 export interface WebhookOutcome {
@@ -1600,9 +1838,10 @@ export async function handleLinearWebhook(rawBody: string, signature: string | n
       removed = true;
     }
     else if (type === 'Attachment' && action === 'create') kind = 'pull.attachment';
-    else if (type === 'IssueRelation' && action === 'create') {
-      // Se trae el issue: la relación entra con la próxima reconciliación del import.
-      kind = null;
+    else if (type === 'IssueRelation' && (action === 'create' || action === 'remove')) {
+      // Crear y quitar una relación es un cambio común: entra aunque los borrados estén apagados.
+      kind = 'pull.relation';
+      removed = action === 'remove';
     } else if (action === 'remove' && type === 'Issue') {
       // Sin copiar borrados: solo queda en el registro.
       await logIntegrationEvent(ws, 'linear', 'in', 'issue.removed', `${String(data.identifier ?? '')} ${String(data.title ?? '')}`.trim().slice(0, 300));
@@ -1615,7 +1854,10 @@ export async function handleLinearWebhook(rawBody: string, signature: string | n
       )
       .get(ws, kind, data.id, removed ? 1 : 0);
     if (before) continue;
-    queued.push({ workspaceId: ws, outboxId: await enqueueOutbox(ws, 'linear', kind, removed ? { id: data.id, removed: true } : { id: data.id }) });
+    const payload: Record<string, unknown> = removed ? { id: data.id, removed: true } : { id: data.id };
+    // Una relación quitada ya no se puede leer de Linear: los dos issues vienen en el aviso (firmado).
+    if (type === 'IssueRelation') Object.assign(payload, { issueId: typeof data.issueId === 'string' ? data.issueId : null, relatedIssueId: typeof data.relatedIssueId === 'string' ? data.relatedIssueId : null });
+    queued.push({ workspaceId: ws, outboxId: await enqueueOutbox(ws, 'linear', kind, payload) });
   }
   return { status: 200, queued };
 }

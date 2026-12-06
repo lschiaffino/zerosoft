@@ -34,7 +34,8 @@ import {
 import { canCreateWorkspaceLabels, createLabel, listLabels, projectWorkspaceId } from './track-labels';
 import { listTeamOwnerIds, makeCreatorOwner, teamCapabilities } from './track-team-roles';
 import { issueOrderBy, issueSearchClause, ISSUE_SORTS } from './track-views';
-import { linkSupportUrls } from './track-support';
+import { linkSupportUrls, linkTicket, parseSupportUrl, ticketUrl, unlinkTicket, type TicketProvider } from './track-support';
+import { recordAudit } from './track-audit';
 import { TRACK_MARKDOWN_MAX } from './track-markdown';
 import { ReleaseError, syncReleaseFromCi, type TrackRelease } from './track-releases';
 
@@ -632,6 +633,156 @@ export async function apiSyncRelease(ctx: TrackApiCtx, input: z.infer<typeof api
       throw err;
     }
   });
+}
+
+// ---------- Tickets de Zendesk e Intercom (apps del sidebar) ----------
+
+const ticketNumber = z.string().trim().regex(/^\d{1,20}$/, 'A ticket or conversation number.');
+
+export const apiTicketQuerySchema = z.object({
+  provider: z.enum(['zendesk', 'intercom']),
+  ticket: ticketNumber,
+  /** Subdominio de Zendesk o id del workspace de Intercom: arma el link del ticket y separa cuentas. */
+  account: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9-]+$/).optional(),
+});
+
+export const apiTicketLinkSchema = apiTicketQuerySchema
+  .extend({
+    /** Link del ticket (si no, se arma con `account`). */
+    url: z.string().trim().url().max(2000).optional(),
+    ticketTitle: z.string().trim().max(300).optional(),
+    /** Issue existente: id, identificador (ENG-12) o su link. */
+    issue: z.string().trim().min(1).max(2000).optional(),
+    /** Issue nuevo vinculado al ticket. */
+    create: z
+      .object({
+        projectId: idStr,
+        title: z.string().trim().min(1).max(500),
+        description: z.string().max(20_000).optional(),
+        priority: priority.optional(),
+      })
+      .optional(),
+  })
+  .refine((v) => Boolean(v.issue) !== Boolean(v.create), { message: 'Send either issue or create.' });
+
+export const apiTicketUnlinkSchema = apiTicketQuerySchema.extend({ issue: z.string().trim().min(1).max(2000) });
+
+/** Id o identificador de un issue a partir de lo que se pegó (también su link de Track). */
+export function issueRefFromInput(raw: string): string {
+  const s = raw.trim();
+  const m = /\/app\/track\/issues\/([A-Za-z0-9_-]+)/.exec(s);
+  if (m) return m[1];
+  return s.replace(/^#/, '');
+}
+
+const ACCOUNT_META: Record<TicketProvider, string> = { zendesk: 'subdomain', intercom: 'app' };
+
+async function ticketIssueIds(ctx: TrackApiCtx, q: z.infer<typeof apiTicketQuerySchema>): Promise<string[]> {
+  const scope = scopeSql(ctx);
+  const path = `$.${ACCOUNT_META[q.provider]}`;
+  const rows = (await getDb()
+    .prepare(
+      `SELECT r.issue_id AS id, MIN(r.rowid) AS seq FROM track_external_refs r
+       JOIN track_issues i ON i.id = r.issue_id
+       JOIN track_projects p ON p.id = i.project_id
+       WHERE r.provider = ? AND (r.external_id = ? OR substr(r.external_id, 1, ?) = ?)
+         AND (? IS NULL OR json_extract(r.meta, ?) IS NULL OR lower(json_extract(r.meta, ?)) = lower(?))
+         AND ${scope.sql}
+       GROUP BY r.issue_id ORDER BY seq ASC LIMIT 50`,
+    )
+    .all(q.provider, q.ticket, q.ticket.length + 1, `${q.ticket}~`, q.account ?? null, path, path, q.account ?? null, ...scope.args)) as Array<{ id: string }>;
+  return rows.map((r) => r.id);
+}
+
+async function ticketIssues(ctx: TrackApiCtx, q: z.infer<typeof apiTicketQuerySchema>) {
+  const out = [];
+  for (const id of await ticketIssueIds(ctx, q)) {
+    const issue = await getIssue(id);
+    if (issue) out.push(toApiIssue(issue));
+  }
+  return out;
+}
+
+/** Issues vinculados a un ticket de Zendesk o a una conversación de Intercom que la persona ve. */
+export async function apiListTicketIssues(ctx: TrackApiCtx, q: z.infer<typeof apiTicketQuerySchema>) {
+  return run(ctx, async () => ({ data: await ticketIssues(ctx, q) }));
+}
+
+/** Vincula el ticket a un issue existente o a uno nuevo. Devuelve el issue y la lista del ticket. */
+export async function apiLinkTicket(ctx: TrackApiCtx, input: z.infer<typeof apiTicketLinkSchema>) {
+  return run(ctx, async () => {
+    let issue: TrackIssueWithStatus;
+    let project: TrackProjectRow;
+    const parsedUrl = input.url ? parseSupportUrl(input.url) : null;
+    const url = parsedUrl && parsedUrl.provider === input.provider && parsedUrl.externalId === input.ticket ? parsedUrl.url : ticketUrl(input.provider, input.ticket, input.account);
+    if (input.create) {
+      project = await accessibleProject(ctx, input.create.projectId);
+      writable(project);
+      const from = url ? `${input.provider === 'zendesk' ? 'Zendesk' : 'Intercom'}: ${url}` : '';
+      const text = [input.create.description?.trim() ?? '', from].filter(Boolean).join('\n\n');
+      issue = await createIssue(
+        project.id,
+        ctx.auth.personId,
+        { title: input.create.title, description: text ? textToDescription(text) : undefined, priority: input.create.priority },
+        { source: 'support' },
+      );
+    } else {
+      ({ issue, project } = await accessibleIssue(ctx, issueRefFromInput(input.issue ?? '')));
+      writable(project);
+    }
+    const ws = projectWorkspaceId(project);
+    if (!ws) throw new TrackApiError(404, 'not_found', 'Issue not found.');
+    await linkTicket({
+      issueId: issue.id,
+      workspaceId: ws,
+      provider: input.provider,
+      ticketId: input.ticket,
+      url,
+      title: input.ticketTitle ?? '',
+      meta: input.account ? { [ACCOUNT_META[input.provider]]: input.account.toLowerCase() } : (parsedUrl?.meta ?? {}),
+    });
+    await recordAudit({
+      workspaceId: ws,
+      actorId: ctx.auth.personId,
+      action: 'issue.updated',
+      entityType: 'issue',
+      entityId: issue.id,
+      entityLabel: `${issue.identifier} ${issue.title}`,
+      projectId: project.id,
+      data: { linked: url ?? `${input.provider} ${input.ticket}` },
+    });
+    return { issue: toApiIssue((await getIssue(issue.id)) ?? issue), data: await ticketIssues(ctx, input) };
+  });
+}
+
+/** Desvincula un issue del ticket. */
+export async function apiUnlinkTicket(ctx: TrackApiCtx, input: z.infer<typeof apiTicketUnlinkSchema>) {
+  return run(ctx, async () => {
+    const { issue, project } = await accessibleIssue(ctx, issueRefFromInput(input.issue));
+    const ws = projectWorkspaceId(project);
+    if (!ws || !(await unlinkTicket(ws, input.provider, input.ticket, issue.id))) throw new TrackApiError(404, 'not_linked', 'The issue is not linked to this ticket.');
+    await recordAudit({
+      workspaceId: ws,
+      actorId: ctx.auth.personId,
+      action: 'issue.updated',
+      entityType: 'issue',
+      entityId: issue.id,
+      entityLabel: `${issue.identifier} ${issue.title}`,
+      projectId: project.id,
+      data: { unlinked: `${input.provider} ${input.ticket}` },
+    });
+    return { data: await ticketIssues(ctx, input) };
+  });
+}
+
+/** Contexto de la API para una persona del workspace sin API key (la app de Intercom, firmada). Null si ya no es parte. */
+export async function trackCtxForPerson(ownerId: string, personId: string, via: TrackVia): Promise<TrackApiCtx | null> {
+  const user = (await getDb().prepare('SELECT * FROM users WHERE id = ?').get(ownerId)) as ApiKeyAuth['user'] | undefined;
+  if (!user) return null;
+  const { personAppAccess } = await import('./api-auth');
+  const access = await personAppAccess(ownerId, personId);
+  if (!access || (access.apps !== '*' && !access.apps.includes('track'))) return null;
+  return { auth: { user, personId, role: access.role, scopes: ['track:read', 'track:write'] }, via };
 }
 
 // ---------- Respuesta HTTP ----------
