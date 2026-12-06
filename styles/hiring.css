@@ -359,3 +359,24 @@ a.hr-list-row:hover .hr-list-main { text-decoration: underline; }
 .hr-trash-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .hr-trash-name { overflow-wrap: anywhere; }
 .hr-trash-item .btn { flex: 0 0 auto; }
+
+/* Inicio: próximas entrevistas */
+.hr-upcoming-row {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.hr-upcoming-when { font-variant-numeric: tabular-nums; font-size: 0.875rem; }
+.hr-upcoming-main { display: grid; gap: 2px; min-width: 0; }
+.hr-upcoming-name { color: inherit; text-decoration: none; }
+.hr-upcoming-name:hover { text-decoration: underline; }
+.hr-upcoming-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hr-upcoming-meta { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .hr-upcoming-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .hr-upcoming-when { grid-column: 1 / -1; color: var(--muted); }
+}

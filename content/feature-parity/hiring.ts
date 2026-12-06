@@ -349,7 +349,13 @@ const parity: ProductParity = {
     row('video-conferencing', 'interviews', ['Video conferencing', 'Videollamadas', 'Videoconferência'], 'partial', {
       detail: ['Through the Cal event. Built; not yet walked end to end in a browser for each role', 'Con el evento de Cal. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Pelo evento do Cal. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('upcoming-interviews', 'interviews', ['Upcoming interviews view', 'Ver próximas entrevistas', 'Ver próximas entrevistas'], 'missing'),
+    row('upcoming-interviews', 'interviews', ['Upcoming interviews view', 'Ver próximas entrevistas', 'Ver próximas entrevistas'], 'have', {
+      detail: [
+        'On the Hiring home: booked interviews you can see, soonest first, with candidate, job, stage, host and the call link',
+        'En el inicio de Hiring: las entrevistas reservadas que ves, de la más cercana a la más lejana, con candidato, puesto, etapa, anfitrión y link de la llamada',
+        'No início do Hiring: as entrevistas marcadas que você vê, da mais próxima à mais distante, com candidato, vaga, etapa, anfitrião e link da chamada',
+      ],
+    }),
     row('video-interview-stage', 'interviews', ['One-way video per stage', 'Video por etapa', 'Vídeo por etapa'], 'missing'),
     row('bulk-email', 'communication', ['Bulk email', 'Email masivo', 'Email em massa'], 'missing'),
     row('scheduled-send', 'communication', ['Scheduled email or text', 'Envío programado', 'Envio agendado'], 'missing'),
