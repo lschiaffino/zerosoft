@@ -95,6 +95,7 @@ const PLATFORM: SettingDef[] = [
   // Este dispositivo
   { id: 'offline-mode', area: 'platform', page: P('offline'), href: S('offline'), title: 'settings:offline.title', desc: 'settings:offline.desc', kw: { en: 'no internet, airplane, cache', es: 'sin internet, sin conexión, avión, caché', pt: 'sem internet, sem conexão, avião, cache' } },
   { id: 'offline-storage', area: 'platform', page: P('offline'), href: S('offline'), title: 'settings:offline.storageTitle', desc: 'settings:offline.storageDesc', kw: { en: 'disk space, clear data', es: 'espacio, borrar datos', pt: 'espaço, limpar dados' } },
+  { id: 'offline-track', area: 'platform', app: 'track', page: P('offline'), href: S('offline'), title: 'settings:offline.track.title', desc: 'settings:offline.track.desc', kw: { en: 'linear, download, all issues, local copy', es: 'linear, descargar, todos los issues, copia local', pt: 'linear, baixar, todos os issues, cópia local' } },
   { id: 'offline-pending', area: 'platform', page: P('offline'), href: S('offline'), title: 'settings:offline.pendingTitle', desc: 'settings:offline.pendingDesc', kw: { en: 'sync, queue, unsent', es: 'sincronizar, cola, sin enviar', pt: 'sincronizar, fila, não enviados' } },
 ];
 
