@@ -31,6 +31,15 @@ export function atBottom(o: { scrollTop: number; scrollHeight: number; clientHei
   return o.scrollHeight - o.scrollTop - o.clientHeight < slack;
 }
 
+/**
+ * Hay que volver al final porque algo creció (o la lista se achicó) mientras se seguía el último mensaje: se estaba
+ * abajo de todo (`stick`), no se abrió en un mensaje puntual (`#m-<id>`) y el final ya no se ve entero.
+ */
+export function shouldFollowEnd(o: { scrollTop: number; scrollHeight: number; clientHeight: number }, stick: boolean, hash = ''): boolean {
+  if (!stick || hash.startsWith('#m-')) return false;
+  return o.scrollTop + o.clientHeight < o.scrollHeight - 1;
+}
+
 /** El primer mensaje que se ve (aunque sea cortado) y dónde está. `viewTop` es el borde de arriba de la lista. */
 export function pickAnchor(items: readonly ItemBox[], viewTop: number): Anchor | null {
   for (const it of items) {
