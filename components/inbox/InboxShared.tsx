@@ -1,0 +1,202 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import type { SharedItem, SharedMessage, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
+import Avatar from '@/components/groups/wa/Avatar';
+import { ArrowLeft } from '@/components/groups/wa/icons';
+import EmptyState from '@/components/ui/EmptyState';
+import PageHeader from '@/components/ui/PageHeader';
+import { pushUrl } from '@/components/app/shallowNav';
+import { api, shortWhen } from './api';
+import { phoneLabel } from './wa/util';
+import ThreadTeam from './ThreadTeam';
+
+type View = { thread: { id: string; title: string; channel: string; kind: string; handle: string; owner: TeamPerson }; messages: SharedMessage[]; team: Team };
+
+const personName = (p: Pick<TeamPerson, 'name' | 'email'>) => p.name || p.email;
+
+/** Base de la URL (con el prefijo de idioma de la página) de Compartidos conmigo. */
+function sharedUrl(id: string | null): string {
+  const path = window.location.pathname;
+  const at = path.indexOf('/app/inbox');
+  const prefix = at > 0 ? path.slice(0, at) : '';
+  return `${prefix}/app/inbox/shared${id ? `/${encodeURIComponent(id)}` : ''}`;
+}
+
+/**
+ * Inbox › Compartidos conmigo (/app/inbox/shared[/<hilo>]): los hilos de correo y chats de WhatsApp que compañeros
+ * del workspace compartieron con vos (lib/inbox/team.ts). Se leen (en texto) y se comentan con @menciones; no se
+ * responde al cliente desde acá. Dos paneles en escritorio, uno por vez en el teléfono.
+ */
+export default function InboxShared({ initial, openId: firstOpen }: { initial: SharedItem[]; openId: string | null }) {
+  const t = useTranslations('inbox.shared');
+  const te = useTranslations('inbox.errors');
+  const locale = useLocale();
+  const [items, setItems] = useState<SharedItem[]>(initial);
+  const [openId, setOpenId] = useState<string | null>(firstOpen);
+  const [view, setView] = useState<View | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const reloadList = useCallback(async () => {
+    const r = await api<{ shared: SharedItem[] }>('/api/inbox/team');
+    if (r.ok) setItems(r.data.shared);
+  }, []);
+
+  useEffect(() => {
+    if (!openId) {
+      setView(null);
+      return;
+    }
+    let live = true;
+    setErr(null);
+    setView(null);
+    void api<View>(`/api/inbox/team?view=${encodeURIComponent(openId)}`).then((r) => {
+      if (!live) return;
+      if (r.ok) setView(r.data);
+      else setErr(r.data.error || 'generic');
+    });
+    return () => {
+      live = false;
+    };
+  }, [openId]);
+
+  // Atrás y adelante del navegador cambian el hilo abierto.
+  useEffect(() => {
+    const onPop = () => {
+      const m = /\/app\/inbox\/shared\/([^/?#]+)/.exec(window.location.pathname);
+      setOpenId(m ? decodeURIComponent(m[1]) : null);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const open = (id: string | null) => {
+    setOpenId(id);
+    pushUrl(sharedUrl(id));
+  };
+
+  const errText = (code: string) => (te.has(code) ? te(code as 'generic') : te('generic'));
+
+  return (
+    <div className="ui-page ib-shared" data-testid="inbox-shared">
+      <PageHeader title={t('title')} description={t('desc')} />
+      {toast && (
+        <p className="ib-help" role="status">
+          {toast}
+        </p>
+      )}
+      <div className={`ib-shared-split${openId ? ' has-open' : ''}`}>
+        <nav className="ib-shared-list" aria-label={t('title')}>
+          {items.length === 0 ? (
+            <EmptyState product="inbox" compact title={t('emptyTitle')} body={t('emptyBody')} />
+          ) : (
+            <ul data-testid="inbox-shared-list">
+              {items.map((x) => {
+                const label = x.title || (x.channel === 'whatsapp' ? phoneLabel(x.handle) : x.handle);
+                return (
+                  <li key={x.threadId}>
+                    <button
+                      type="button"
+                      className={`ib-shared-row${x.threadId === openId ? ' is-open' : ''}`}
+                      aria-current={x.threadId === openId ? 'true' : undefined}
+                      onClick={() => open(x.threadId)}
+                      data-testid="inbox-shared-row"
+                      data-thread={x.threadId}
+                    >
+                      <Avatar name={label} kind={x.kind === 'group' ? 'group' : 'dm'} seed={x.threadId} size={36} />
+                      <span className="ib-shared-main">
+                        <span className="ib-shared-top">
+                          <span className="ib-shared-title" dir="auto">
+                            {label}
+                          </span>
+                          {x.lastMessageAt && <span className="ib-dim ib-shared-when">{shortWhen(x.lastMessageAt, locale)}</span>}
+                        </span>
+                        <span className="ib-dim ib-shared-sub">
+                          {x.channel === 'gmail' ? t('email') : t('whatsapp')} · {t('from', { name: personName(x.owner) })}
+                          {x.comments > 0 && ` · ${t('comments', { n: x.comments })}`}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </nav>
+        <section className="ib-shared-view" aria-live="polite">
+          {!openId ? (
+            <p className="ib-dim ib-shared-pick">{items.length ? t('pick') : ''}</p>
+          ) : err ? (
+            <div className="ib-convo-msg" role="alert">
+              <p>{errText(err)}</p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => open(null)}>
+                {t('back')}
+              </button>
+            </div>
+          ) : !view ? (
+            <div className="ib-convo-msg" aria-busy="true">
+              <span className="ui-skeleton ui-skeleton-title" />
+              <span className="ui-skeleton ui-skeleton-row" />
+              <span className="ui-skeleton ui-skeleton-row" />
+            </div>
+          ) : (
+            <div className="ib-shared-thread" data-testid="inbox-shared-thread">
+              <header className="ib-shared-head">
+                <button type="button" className="btn btn-ghost btn-sm btn-icon ib-shared-back" onClick={() => open(null)} aria-label={t('back')} data-testid="inbox-shared-back">
+                  <ArrowLeft size={18} />
+                </button>
+                <div className="ib-shared-headtext">
+                  <h2 className="ib-h2" dir="auto">
+                    {view.thread.title || (view.thread.channel === 'whatsapp' ? phoneLabel(view.thread.handle) : view.thread.handle)}
+                  </h2>
+                  <p className="ib-dim ib-shared-sub">
+                    {view.thread.channel === 'gmail' ? t('email') : t('whatsapp')} · {t('from', { name: personName(view.thread.owner) })}
+                  </p>
+                </div>
+              </header>
+              <p className="ib-help ib-shared-note">{t('readOnly')}</p>
+              <ol className="ib-shared-msgs" data-testid="inbox-shared-messages">
+                {view.messages.map((m) => (
+                  <li key={m.id} className={`ib-shared-msg${m.fromMe ? ' is-me' : ''}`} data-testid="inbox-shared-message">
+                    <div className="ib-shared-msg-head">
+                      <span className="ib-team-name">{m.fromMe ? personName(view.thread.owner) : m.senderName || view.thread.title}</span>
+                      <time className="ib-dim" dateTime={m.sentAt}>
+                        {shortWhen(m.sentAt, locale)}
+                      </time>
+                    </div>
+                    {m.subject && view.thread.channel === 'gmail' && <p className="ib-shared-subject">{m.subject}</p>}
+                    {m.revoked ? (
+                      <p className="ib-dim">{t('deleted')}</p>
+                    ) : (
+                      <>
+                        {m.body && (
+                          <p className="ib-shared-body" dir="auto">
+                            {m.body}
+                          </p>
+                        )}
+                        {(m.mediaName || m.mediaType) && <p className="ib-dim">{t('attachment', { name: m.mediaName || m.mediaType })}</p>}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <ThreadTeam
+                key={view.thread.id}
+                threadId={view.thread.id}
+                initial={view.team}
+                onError={(code) => setToast(errText(code))}
+                onLeft={() => {
+                  setItems((xs) => xs.filter((x) => x.threadId !== view.thread.id));
+                  open(null);
+                  void reloadList();
+                }}
+              />
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

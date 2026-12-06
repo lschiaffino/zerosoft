@@ -91,3 +91,73 @@
 /* Mensaje nuevo: la etiqueta del campo y "Ayudame a escribir" en la misma línea. */
 .ib-compose-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .ib-compose-label .label { margin: 0; }
+
+/* Equipo de un hilo (components/inbox/ThreadTeam.tsx): con quién está compartido y los comentarios internos. */
+.ib-team { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ib-team-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ib-team-pick { position: relative; }
+.ib-team-pick > .btn { display: inline-flex; align-items: center; gap: 6px; }
+.ib-team-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-menu, 75); width: min(280px, calc(100vw - 32px)); max-height: 280px; overflow-y: auto; padding: 4px; background: var(--wa-panel, var(--bg)); color: var(--wa-text, var(--ink)); border: 1px solid var(--line); border-radius: var(--radius-1); }
+.ib-team-menu > .ib-help { padding: 8px; }
+.ib-team-menu-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 8px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: var(--radius-1); font: inherit; font-size: 0.875rem; text-align: left; color: inherit; cursor: pointer; }
+.ib-team-menu-item > :first-child { grid-row: span 2; }
+.ib-team-menu-item:hover, .ib-team-menu-item:focus-visible { background: var(--ui-hover); }
+.ib-team-menu-item:disabled { opacity: 0.6; cursor: progress; }
+.ib-team-people { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ib-team-person { display: flex; align-items: center; gap: 10px; min-height: 36px; min-width: 0; }
+.ib-team-person .wa-icon-btn { margin-left: auto; }
+.ib-team-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ib-team-mail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.ib-team-leave { align-self: flex-start; }
+.ib-team-empty { margin: 0; font-size: 0.875rem; }
+.ib-team-comments { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ib-team-comment { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-left: 2px solid var(--c-inbox); background: var(--ui-hover); border-radius: var(--radius-1); min-width: 0; }
+.ib-team-comment-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8125rem; }
+.ib-team-comment-head time { flex: none; font-size: 0.75rem; }
+.ib-team-del { margin-left: auto; width: 24px; height: 24px; }
+.ib-team-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.45; }
+.ib-team-mention { color: var(--c-inbox); font-weight: 600; }
+.ib-team-form { display: flex; flex-direction: column; gap: 6px; }
+.ib-team-field { position: relative; }
+.ib-team-field .textarea { width: 100%; resize: vertical; }
+.ib-team-suggest { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: var(--z-menu, 75); max-height: 220px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--wa-panel, var(--bg)); color: var(--wa-text, var(--ink)); border: 1px solid var(--line); border-radius: var(--radius-1); }
+.ib-team-suggest li { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--radius-1); cursor: pointer; min-width: 0; }
+.ib-team-suggest li.is-active, .ib-team-suggest li:hover { background: var(--ui-hover); }
+
+/* Compartidos conmigo (components/inbox/InboxShared.tsx): lista y hilo; en el teléfono, uno por vez. */
+.ib-shared-split { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 0; min-height: 60vh; border-top: 1px solid var(--line); }
+.ib-shared-list { min-width: 0; border-right: 1px solid var(--line); overflow-y: auto; }
+.ib-shared-list ul { margin: 0; padding: 0; list-style: none; }
+.ib-shared-list .ui-empty { padding: 24px 12px; }
+.ib-shared-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; text-align: left; color: inherit; cursor: pointer; min-width: 0; }
+.ib-shared-row:hover { background: var(--ui-hover); }
+.ib-shared-row.is-open { background: var(--ui-selected); }
+.ib-shared-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ib-shared-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ib-shared-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.ib-shared-when { flex: none; font-size: 0.75rem; }
+.ib-shared-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; margin: 0; }
+.ib-shared-view { min-width: 0; padding: 0 16px 24px; }
+.ib-shared-pick { padding: 24px 0; }
+.ib-shared-thread { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 760px; }
+.ib-shared-head { display: flex; align-items: center; gap: 8px; padding-top: 12px; min-width: 0; }
+.ib-shared-headtext { min-width: 0; }
+.ib-shared-headtext .ib-h2 { margin: 0; overflow-wrap: anywhere; }
+.ib-shared-back { display: none; }
+.ib-shared-msgs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ib-shared-msg { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
+.ib-shared-msg.is-me { background: var(--ui-hover); }
+.ib-shared-msg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; font-size: 0.8125rem; }
+.ib-shared-msg-head time { flex: none; font-size: 0.75rem; }
+.ib-shared-subject { margin: 0; font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
+.ib-shared-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.5; }
+.ib-shared .ib-wa-card { padding: 12px 0; background: none; box-shadow: none; border-top: 1px solid var(--line); }
+.ib-shared .ib-wa-card-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: inherit; }
+@media (max-width: 760px) {
+  .ib-shared-split { grid-template-columns: minmax(0, 1fr); }
+  .ib-shared-list { border-right: 0; }
+  .ib-shared-split.has-open .ib-shared-list { display: none; }
+  .ib-shared-split:not(.has-open) .ib-shared-view { display: none; }
+  .ib-shared-view { padding: 0 0 24px; }
+  .ib-shared-back { display: inline-flex; }
+}

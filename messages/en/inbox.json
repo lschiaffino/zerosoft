@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Resize the chat list", "details": "Resize the contact info", "hint": "Drag to change the width. Double-click to go back to the original." },
   "rowMenu": { "label": "Options for {name}", "newWindow": "Open in new window", "archive": "Archive chat", "unarchive": "Unarchive chat", "snooze": "Snooze…", "unsnooze": "Cancel snooze", "pin": "Pin chat", "unpin": "Unpin chat", "favorite": "Add to Favorites", "unfavorite": "Remove from Favorites", "vip": "Mark as VIP", "unvip": "Remove from VIP", "mute": "Mute notifications", "unmute": "Unmute notifications", "move": "Add to folder", "contactInfo": "Contact info", "keepArchived": "Keep archived", "keepArchivedOff": "Stop keeping archived", "groupInfo": "Group info" },
-  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts" },
+  "nav": { "inbox": "Inbox", "reply": "To reply", "waiting": "Waiting", "internal": "Internal", "snoozed": "Snoozed", "scheduled": "Scheduled", "done": "Archived", "removed": "Removed from Inbox", "compose": "New message", "analytics": "Analytics", "contacts": "Contacts", "shared": "Shared with me" },
   "views": {
     "inbox": "Inbox",
     "unread": "Unread",
@@ -237,6 +237,8 @@
     "cancel": "Cancel"
   },
   "errors": {
+    "not_in_workspace": "That person is not in this workspace.",
+    "empty_comment": "Write something first.",
     "generic": "Something went wrong. Try again.",
     "list": "The chats could not be loaded.",
     "network": "No connection. Check your internet and try again.",
@@ -848,5 +850,50 @@
     "restored": "Chat restored",
     "purged": "Chat deleted",
     "list": "Removed chats"
+  },
+  "team": {
+    "open": "Share with your team",
+    "tab": "Team",
+    "sharedWith": "Who sees this",
+    "share": "Share",
+    "shareWith": "Share with",
+    "noCandidates": "Everyone in this workspace already has it.",
+    "ownerTag": "Owner",
+    "unshare": "Stop sharing with {name}",
+    "privateHelp": "Only you see this conversation. Share it with people from your workspace to discuss it together.",
+    "leave": "Remove me",
+    "comments": "Team comments",
+    "commentsHelp": "Only the people above see them. They never go to the customer and the AI does not use them.",
+    "noComments": "No comments yet.",
+    "shareFirst": "Share the conversation so others can read your comments.",
+    "commentLabel": "Comment",
+    "commentPlaceholder": "Write a comment. Type @ to mention someone.",
+    "send": "Comment",
+    "sendKeys": "⌘Enter",
+    "deleteComment": "Delete comment",
+    "mentionList": "People to mention",
+    "unshareTitle": "Stop sharing with {name}?",
+    "unshareBody": "They will no longer see this conversation or its comments, and their notices about it are removed.",
+    "unshareConfirm": "Stop sharing",
+    "leaveTitle": "Remove this conversation from your list?",
+    "leaveBody": "You will no longer see it or its comments. The owner can share it again.",
+    "cancel": "Cancel",
+    "loadError": "The team details could not be loaded.",
+    "retry": "Retry"
+  },
+  "shared": {
+    "title": "Shared with me",
+    "desc": "Emails and WhatsApp chats your teammates shared with you. Read them and comment; replies to the customer stay with the owner.",
+    "emptyTitle": "Nothing shared with you yet",
+    "emptyBody": "When someone from your workspace shares a conversation with you, it shows up here.",
+    "email": "Email",
+    "whatsapp": "WhatsApp",
+    "from": "from {name}",
+    "comments": "{n, plural, one {# comment} other {# comments}}",
+    "pick": "Pick a conversation to read it and comment.",
+    "back": "Back",
+    "readOnly": "You can read this conversation and comment for the team. Only the owner replies to the customer.",
+    "deleted": "This message was deleted.",
+    "attachment": "Attachment: {name}"
   }
 }

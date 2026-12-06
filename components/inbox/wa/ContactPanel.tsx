@@ -10,6 +10,7 @@ import DetailsTabs from '@/components/groups/wa/DetailsTabs';
 import SharedMedia from '@/components/groups/wa/SharedMedia';
 import type { SheetSharedItem } from '@/components/groups/wa/ContactSheet';
 import ThreadNotes from './ThreadNotes';
+import ThreadTeam, { TEAM_TAB } from '../ThreadTeam';
 import { ArchiveIcon, Ban, BriefcaseIcon, Close, ExitIcon, GroupIcon, InfoIcon, MuteIcon, Note, PhotoIcon, Sparkle } from '@/components/groups/wa/icons';
 import ChatAiTab from '@/components/groups/wa/ChatAiTab';
 import type { ChatInsights, ChatProposal, InsightRange } from '@/lib/wa-insights';
@@ -103,6 +104,7 @@ export default function ContactPanel({
   const w = useTranslations('inboxWa');
   const tedit = useTranslations('inboxWa.groupEdit');
   const tdet = useTranslations('groups.wa.details');
+  const tteam = useTranslations('inbox.team');
   const locale = useLocale();
   const group = thread.kind === 'group';
   const name = chatName(thread, w('group'));
@@ -523,6 +525,7 @@ export default function ContactPanel({
               content: <SharedMedia key={thread.id} load={loadShared} chatName={name} starredKey={starredKey} onJumpToMessage={onJumpToMessage} />,
             },
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ThreadNotes key={thread.id} threadId={thread.id} /> },
+            { id: TEAM_TAB, label: tteam('tab'), icon: <GroupIcon size={18} />, content: <ThreadTeam key={thread.id} threadId={thread.id} onError={onError} /> },
             // CRM: el de zerosoft (contacto, empresa y negocios, como en Lines) y, en un 1:1, HubSpot si está conectado.
             ...(thread.channel === 'whatsapp'
               ? [

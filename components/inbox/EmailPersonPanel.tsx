@@ -6,7 +6,8 @@ import type { ThreadDto } from '@/lib/inbox/types';
 import type { EmailCompanyDto, EmailPersonDto, EmailProfile, ProfileKind } from '@/lib/inbox/email-person';
 import Avatar from '@/components/groups/wa/Avatar';
 import DetailsTabs from '@/components/groups/wa/DetailsTabs';
-import { BriefcaseIcon, ChatIcon, Close, CopyIcon, InfoIcon, LinkIcon, Note } from '@/components/groups/wa/icons';
+import { BriefcaseIcon, ChatIcon, Close, CopyIcon, GroupIcon, InfoIcon, LinkIcon, Note } from '@/components/groups/wa/icons';
+import ThreadTeam, { TEAM_TAB } from './ThreadTeam';
 import { api, longWhen } from './api';
 import { formatPhone } from './wa/util';
 import ThreadNotes from './wa/ThreadNotes';
@@ -74,6 +75,7 @@ export default function EmailPersonPanel({
 }) {
   const t = useTranslations('inbox.person');
   const tdet = useTranslations('groups.wa.details');
+  const tteam = useTranslations('inbox.team');
   const locale = useLocale();
   const [person, setPerson] = useState<EmailPersonDto | null>(null);
   const [failed, setFailed] = useState(false);
@@ -258,6 +260,7 @@ export default function EmailPersonPanel({
           tabs={[
             { id: 'info', label: tdet('tabs.info'), icon: <InfoIcon size={18} />, content: info },
             { id: 'notes', label: tdet('tabs.notes'), icon: <Note size={18} />, content: <ThreadNotes key={thread.id} threadId={thread.id} /> },
+            { id: TEAM_TAB, label: tteam('tab'), icon: <GroupIcon size={18} />, content: <ThreadTeam key={thread.id} threadId={thread.id} onError={onError} /> },
             { id: 'crm', label: tdet('tabs.crm'), icon: <BriefcaseIcon size={18} />, content: <InboxCrm key={thread.id} threadId={thread.id} onError={onError} /> },
           ]}
         />

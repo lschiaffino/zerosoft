@@ -1,7 +1,7 @@
 {
   "panels": { "list": "Cambiar el ancho de la lista de chats", "details": "Cambiar el ancho de la info del contacto", "hint": "Arrastrá para cambiar el ancho. Doble clic para volver al original." },
   "rowMenu": { "label": "Opciones de {name}", "newWindow": "Abrir en otra ventana", "archive": "Archivar chat", "unarchive": "Desarchivar chat", "snooze": "Posponer…", "unsnooze": "Cancelar pospuesto", "pin": "Fijar chat", "unpin": "Dejar de fijar", "favorite": "Agregar a Favoritos", "unfavorite": "Quitar de Favoritos", "vip": "Marcar como VIP", "unvip": "Quitar de VIP", "mute": "Silenciar notificaciones", "unmute": "Activar notificaciones", "move": "Agregar a una carpeta", "contactInfo": "Info del contacto", "keepArchived": "Mantener archivado", "keepArchivedOff": "Dejar de mantener archivado", "groupInfo": "Info del grupo" },
-  "nav": { "inbox": "Bandeja", "reply": "Por responder", "waiting": "Esperando", "internal": "Internos", "snoozed": "Pospuestos", "scheduled": "Programados", "done": "Archivados", "removed": "Sacados de Inbox", "compose": "Mensaje nuevo", "analytics": "Analítica", "contacts": "Contactos" },
+  "nav": { "inbox": "Bandeja", "reply": "Por responder", "waiting": "Esperando", "internal": "Internos", "snoozed": "Pospuestos", "scheduled": "Programados", "done": "Archivados", "removed": "Sacados de Inbox", "compose": "Mensaje nuevo", "analytics": "Analítica", "contacts": "Contactos", "shared": "Compartidos conmigo" },
   "views": {
     "inbox": "Bandeja",
     "unread": "No leídos",
@@ -237,6 +237,8 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "not_in_workspace": "Esa persona no es de este workspace.",
+    "empty_comment": "Escribí algo primero.",
     "generic": "Algo salió mal. Probá de nuevo.",
     "list": "No se pudieron cargar los chats.",
     "network": "Sin conexión. Revisá internet y probá de nuevo.",
@@ -848,5 +850,50 @@
     "restored": "Chat recuperado",
     "purged": "Chat borrado",
     "list": "Chats sacados"
+  },
+  "team": {
+    "open": "Compartir con tu equipo",
+    "tab": "Equipo",
+    "sharedWith": "Quién lo ve",
+    "share": "Compartir",
+    "shareWith": "Compartir con",
+    "noCandidates": "Todas las personas del workspace ya lo tienen.",
+    "ownerTag": "Dueño",
+    "unshare": "Dejar de compartir con {name}",
+    "privateHelp": "Solo vos ves esta conversación. Compartila con personas de tu workspace para comentarla juntos.",
+    "leave": "Sacarme",
+    "comments": "Comentarios del equipo",
+    "commentsHelp": "Solo los ven las personas de arriba. Nunca le llegan al cliente y la IA no los usa.",
+    "noComments": "Todavía no hay comentarios.",
+    "shareFirst": "Compartí la conversación para que otros lean tus comentarios.",
+    "commentLabel": "Comentario",
+    "commentPlaceholder": "Escribí un comentario. Con @ mencionás a alguien.",
+    "send": "Comentar",
+    "sendKeys": "⌘Enter",
+    "deleteComment": "Borrar comentario",
+    "mentionList": "Personas para mencionar",
+    "unshareTitle": "¿Dejar de compartir con {name}?",
+    "unshareBody": "Ya no va a ver esta conversación ni sus comentarios, y se borran sus avisos sobre ella.",
+    "unshareConfirm": "Dejar de compartir",
+    "leaveTitle": "¿Sacar esta conversación de tu lista?",
+    "leaveBody": "Ya no la vas a ver ni sus comentarios. Quien la compartió puede volver a compartirla.",
+    "cancel": "Cancelar",
+    "loadError": "No se pudo cargar lo del equipo.",
+    "retry": "Reintentar"
+  },
+  "shared": {
+    "title": "Compartidos conmigo",
+    "desc": "Correos y chats de WhatsApp que tus compañeros compartieron con vos. Leelos y comentalos; las respuestas al cliente las da quien es dueño.",
+    "emptyTitle": "Todavía no te compartieron nada",
+    "emptyBody": "Cuando alguien de tu workspace comparta una conversación con vos, va a aparecer acá.",
+    "email": "Correo",
+    "whatsapp": "WhatsApp",
+    "from": "de {name}",
+    "comments": "{n, plural, one {# comentario} other {# comentarios}}",
+    "pick": "Elegí una conversación para leerla y comentarla.",
+    "back": "Volver",
+    "readOnly": "Podés leer esta conversación y comentarla para el equipo. Solo quien es dueño le responde al cliente.",
+    "deleted": "Este mensaje se borró.",
+    "attachment": "Adjunto: {name}"
   }
 }

@@ -288,7 +288,7 @@ export interface SidebarLabels {
   /** Send (DocSend): documentos con links y espacios. */
   send: { documents: string; spaces: string; newDocument: string; analytics: string };
   /** Inbox (personal): WhatsApp y Gmail. */
-  inbox: { inbox: string; reply: string; waiting: string; internal?: string; snoozed: string; scheduled: string; done: string; compose: string; analytics: string; contacts: string };
+  inbox: { inbox: string; reply: string; waiting: string; internal?: string; shared?: string; snoozed: string; scheduled: string; done: string; compose: string; analytics: string; contacts: string };
   /** Calls (Gong): biblioteca, próximas, deals, preguntas. */
   calls: { library: string; upcoming: string; deals: string; ask: string; newCall: string; analytics: string };
   /** Time (Harvest): hoja de horas, proyectos y reportes. */
@@ -1123,6 +1123,8 @@ export function buildNav(
             // Sacados de Inbox vive adentro de Archivados (components/inbox/RemovedList.tsx).
             { href: '/app/inbox/v/archived', label: l.done, active: view('done') || view('archived') || view('removed'), icon: 'archive' },
             { href: '/app/inbox/contacts', label: l.contacts, active: at('/app/inbox/contacts'), icon: 'contacts' },
+            // Hilos que compañeros del workspace compartieron con la persona (lib/inbox/team.ts).
+            ...(l.shared ? [{ href: '/app/inbox/shared', label: l.shared, active: at('/app/inbox/shared'), icon: 'groups' as const }] : []),
           ],
         },
         {

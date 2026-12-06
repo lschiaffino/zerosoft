@@ -27,7 +27,8 @@ import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
 import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
-import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash } from '@/components/groups/wa/icons';
+import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
+import { TEAM_TAB } from '../ThreadTeam';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn } from '@/components/groups/wa/ChatSearch';
 import type { MessageHit } from '@/lib/inbox/message-search';
@@ -782,6 +783,11 @@ const WaConversation = forwardRef<
     showDetailsTab('notes');
     if (!props.infoOpen) props.onToggleInfo();
   };
+  // Compartir y comentar con el equipo: la pestaña Equipo del panel (components/inbox/ThreadTeam.tsx).
+  const openTeam = () => {
+    showDetailsTab(TEAM_TAB);
+    if (!props.infoOpen) props.onToggleInfo();
+  };
 
   // Comandos "/" del campo: las mismas acciones de esta cabecera y de su menú.
   const slashCommands = useInboxThreadCommands({
@@ -823,6 +829,7 @@ const WaConversation = forwardRef<
     { key: 'followUp', label: t('actions.followUp'), onSelect: () => onAction('followUp') },
     { key: 'move', label: t('actions.move'), onSelect: () => onAction('move') },
     { key: 'notes', label: t('actions.notes'), onSelect: openNotes },
+    { key: 'team', label: t('team.open'), onSelect: openTeam },
     { key: 'rename', label: t('actions.rename'), onSelect: () => setRenaming(thread.title) },
     { key: 'unread', label: thread.unread ? mo('read') : mo('unread'), divider: true, onSelect: () => onAction('unread') },
     { key: 'pin', label: thread.pinned ? mo('unpin') : mo('pin'), onSelect: () => onAction('pin') },
@@ -1308,6 +1315,9 @@ const WaConversation = forwardRef<
           </button>
           <button type="button" className="wa-icon-btn ib-hide-sm" onClick={openNotes} aria-label={t('actions.notes')} title={t('actions.notes')}>
             <Note size={20} />
+          </button>
+          <button type="button" className="wa-icon-btn ib-hide-sm" onClick={openTeam} aria-label={t('team.open')} title={t('team.open')} data-testid="inbox-team-open">
+            <UserPlus size={20} />
           </button>
           {thread.pinned && <PinIcon size={16} label={t('list.pinned')} />}
           <button
