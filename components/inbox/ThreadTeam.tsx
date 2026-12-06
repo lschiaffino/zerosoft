@@ -282,7 +282,17 @@ function CommentField({
   const suggestions = query && people.length ? mentionSuggestions(query.query, people) : [];
   const open = suggestions.length > 0;
 
-  const refresh = (text: string, caret: number) => {
+  // Al mandar, el comentario nuevo entra arriba y corre el campo hacia abajo: a 390 quedaba cortado por el borde de
+  // la pantalla (y sin el botón de dictar, que solo se muestra con el campo a la vista). Sigue a la vista con el foco.
+  const prevValue = useRef(value);
+  useEffect(() => {
+    const was = prevValue.current;
+    prevValue.current = value;
+    const el = ref.current;
+    if (was && !value && el && document.activeElement === el) el.scrollIntoView({ block: 'nearest' });
+  }, [value]);
+
+  const refresh =(text: string, caret: number) => {
     setQuery(mentionQueryAt(text, caret));
     setActive(0);
   };
@@ -346,6 +356,9 @@ function CommentField({
         aria-autocomplete="list"
         aria-activedescendant={open ? `${uid}-${active}` : undefined}
         data-testid="inbox-team-input"
+        // El botón de dictar va dentro del campo: afuera caía sobre el último comentario (arriba) o sobre la lista
+        // de @menciones, que se abre en esa misma esquina (components/voice/DictationHost.tsx).
+        data-vc-inset=""
         onChange={(e) => {
           onChange(e.target.value);
           refresh(e.target.value, e.target.selectionStart ?? e.target.value.length);

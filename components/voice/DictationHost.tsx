@@ -139,15 +139,30 @@ function useBarPosition(field: HTMLElement | null, barRef: RefObject<HTMLButtonE
         }
         return true;
       };
-      setPos(pickBarPosition({ field: r, vw: window.innerWidth, vh: window.innerHeight, inset, modal, blocked, free }));
+      const next = pickBarPosition({ field: r, vw: window.innerWidth, vh: window.innerHeight, inset, modal, blocked, free });
+      setPos((prev) => (prev && next && prev.top === next.top && prev.left === next.left && prev.inset === next.inset ? prev : next));
     };
     place();
     const ro = new ResizeObserver(place);
     ro.observe(field);
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
+    // Lo que cambia la página sin cambiar el tamaño del campo también cuenta: un comentario nuevo arriba corre el
+    // campo hacia abajo (el botón quedaba flotando sobre el comentario) y un menú que se abre junto al campo (las
+    // @menciones) ocupa la esquina donde estaba el botón. Una medición por cuadro como mucho.
+    let frame = 0;
+    const mo = new MutationObserver(() => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
     return () => {
       ro.disconnect();
+      mo.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
       if (inset) field.removeAttribute('data-vc-bar');
