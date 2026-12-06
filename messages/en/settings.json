@@ -1940,7 +1940,7 @@
     "appsHelp": {
       "crm": "Contacts, companies, deals and the home page",
       "docs": "Pages you opened or marked available offline",
-      "track": "Lists, issues and projects you opened",
+      "track": "Lists, issues and projects you opened, or all of Track if you save it below",
       "notes": "The list of notes",
       "board": "Boards you opened and the list of boards",
       "cal": "Bookings, event types and availability you opened. Editing needs a connection",
@@ -1979,7 +1979,28 @@
     "pendingFailed": "{n, plural, one {# change the server rejected (retry it from the status bar)} other {# changes the server rejected (retry them from the status bar)}}",
     "pendingDocs": "{n, plural, one {# Docs draft} other {# Docs drafts}}",
     "pendingNotes": "{n, plural, one {# change in Notes} other {# changes in Notes}}",
-    "pendingBoard": "{n, plural, one {# board with changes} other {# boards with changes}}"
+    "pendingBoard": "{n, plural, one {# board with changes} other {# boards with changes}}",
+    "track": {
+      "title": "All of Track on this device",
+      "desc": "Save every team, project and issue you can see, so all of Track opens without a connection, not only what you already opened. Open issues go first. How many fit depends on How much to store.",
+      "download": "Save Track now",
+      "stop": "Stop",
+      "progressLabel": "Saving Track on this device",
+      "saving": "Saving {done} of {total} pages…",
+      "done": "Saved {saved, plural, one {# page} other {# pages}}, with {issues} of {totalIssues} issues.",
+      "more": "To keep every issue, choose Maximum in How much to store.",
+      "last": "Last saved",
+      "never": "Not saved on this device yet",
+      "auto": "Keep it up to date",
+      "autoHelp": "When you open Track with a connection, it is saved again if 12 hours have passed.",
+      "errors": {
+        "offline": "You are offline. Connect to save Track.",
+        "disabled": "Turn on offline mode and Track above first.",
+        "no-worker": "This browser cannot keep pages offline (no service worker).",
+        "failed": "Not everything could be saved. Try again.",
+        "aborted": "Stopped. What was already saved stays on this device."
+      }
+    }
   },
   "desktopApp": {
     "title": "Desktop app",
