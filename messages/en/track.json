@@ -2277,7 +2277,7 @@
   },
   "emailIntake": {
     "title": "Email intake",
-    "help": "Anyone can email these addresses, no account needed. Each email becomes an issue in this team: the subject is the title, the message is the description and attachments are added to the issue. With triage on, it waits in Triage. The sender gets no automatic reply; people on the team can answer them from the issue.",
+    "help": "Anyone can email these addresses, no account needed. Each email becomes an issue in this team: the subject is the title, the message is the description and attachments are added to the issue. With triage on, it waits in Triage. People on the team can answer the sender from the issue.",
     "unavailable": "Email intake is not set up on this server: it needs an inbound email domain.",
     "emptyTitle": "No address yet",
     "emptyBody": "Create an address, then forward requests to it or share it with customers.",
@@ -2315,7 +2315,12 @@
       "noSubject": "Your request",
       "footer": "Reply to this email and your answer is added to the request.",
       "emailed": "**Emailed to {email}:**",
-      "via": "via"
+      "via": "via",
+      "auto": {
+        "created": "We received your request ({id}) and will look into it. Reply to this email to add anything.",
+        "done": "Your request ({id}) is resolved. If something is still wrong, reply to this email.",
+        "canceled": "We closed your request ({id}) without changes. If you think we should look again, reply to this email."
+      }
     },
     "custom": {
       "label": "Your own address",
@@ -2363,6 +2368,19 @@
         "provider_error": "Could not reach the email provider. Try again.",
         "generic": "Could not save the change."
       }
+    },
+    "auto": {
+      "title": "Automatic replies",
+      "created": "When the issue is created",
+      "done": "When it’s completed",
+      "canceled": "When it’s canceled",
+      "edit": "Edit messages",
+      "messageLabel": "Message: {kind}",
+      "placeholderHelp": "{id} becomes the issue ID and {title} its title. Empty the message to go back to the default.",
+      "save": "Save messages",
+      "saved": "Messages saved.",
+      "unverified": "Only senders whose email passed DMARC get automatic replies, so a forged address never receives one.",
+      "error": "Could not save the change."
     }
   },
   "emailReply": {
@@ -2383,7 +2401,13 @@
       "generic": "The email wasn’t sent. Try again.",
       "in_progress": "This reply is still being sent."
     },
-    "unverified": "Unverified sender: the email that created this issue didn’t pass the sender check, so it may not be from this address."
+    "unverified": "Unverified sender: the email that created this issue didn’t pass the sender check, so it may not be from this address.",
+    "autoSent": "Automatic replies sent: {list}",
+    "autoKinds": {
+      "created": "received",
+      "done": "completed",
+      "canceled": "canceled"
+    }
   },
   "slackAsks": {
     "title": "Requests from Slack",

@@ -2277,7 +2277,7 @@
   },
   "emailIntake": {
     "title": "Entrada por e-mail",
-    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada email vira um issue deste team: o assunto é o título, a mensagem a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. O remetente não recebe resposta automática; as pessoas do team podem responder pelo issue.",
+    "help": "Qualquer pessoa pode escrever para estes endereços, sem conta. Cada e-mail vira um issue desta equipe: o assunto é o título, a mensagem a descrição e os anexos vão para o issue. Com a triagem ligada, ele espera na Triagem. As pessoas da equipe podem responder ao remetente pelo issue.",
     "unavailable": "A entrada por e-mail não está configurada neste servidor: falta um domínio de entrada de e-mail.",
     "emptyTitle": "Ainda não há endereços",
     "emptyBody": "Crie um endereço e encaminhe os pedidos para ele, ou compartilhe com seus clientes.",
@@ -2315,7 +2315,12 @@
       "noSubject": "Seu pedido",
       "footer": "Responda a este email e sua resposta entra no pedido.",
       "emailed": "**Enviado por email para {email}:**",
-      "via": "via"
+      "via": "via",
+      "auto": {
+        "created": "Recebemos o seu pedido ({id}) e vamos analisá-lo. Responda este e-mail para acrescentar o que quiser.",
+        "done": "O seu pedido ({id}) foi resolvido. Se algo ainda estiver errado, responda este e-mail.",
+        "canceled": "Fechamos o seu pedido ({id}) sem mudanças. Se achar que devemos olhar de novo, responda este e-mail."
+      }
     },
     "custom": {
       "label": "Seu endereço",
@@ -2363,6 +2368,19 @@
         "provider_error": "Não foi possível falar com o provedor de e-mail. Tente de novo.",
         "generic": "Não foi possível salvar a mudança."
       }
+    },
+    "auto": {
+      "title": "Respostas automáticas",
+      "created": "Quando o issue é criado",
+      "done": "Quando é concluído",
+      "canceled": "Quando é cancelado",
+      "edit": "Editar mensagens",
+      "messageLabel": "Mensagem: {kind}",
+      "placeholderHelp": "{id} vira o ID do issue e {title} o título. Esvazie a mensagem para voltar à padrão.",
+      "save": "Salvar mensagens",
+      "saved": "Mensagens salvas.",
+      "unverified": "Só recebem respostas automáticas os remetentes cujo e-mail passou no DMARC: um endereço falsificado nunca recebe uma.",
+      "error": "Não foi possível salvar a mudança."
     }
   },
   "emailReply": {
@@ -2383,7 +2401,13 @@
       "generic": "O email não foi enviado. Tente de novo.",
       "in_progress": "Esta resposta ainda está sendo enviada."
     },
-    "unverified": "Remetente não verificado: o email que criou este issue não passou na verificação do remetente, então pode não ser deste endereço."
+    "unverified": "Remetente não verificado: o email que criou este issue não passou na verificação do remetente, então pode não ser deste endereço.",
+    "autoSent": "Respostas automáticas enviadas: {list}",
+    "autoKinds": {
+      "created": "recebido",
+      "done": "concluído",
+      "canceled": "cancelado"
+    }
   },
   "slackAsks": {
     "title": "Pedidos do Slack",

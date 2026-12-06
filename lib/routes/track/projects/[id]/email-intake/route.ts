@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { inboundDomain } from '@/lib/chat-email';
 import { recordAudit } from '@/lib/track-audit';
 import {
+  AUTO_TEXT_MAX,
   createIntakeAddress,
   IntakeError,
   listIntakeAddresses,
@@ -21,6 +22,7 @@ export const dynamic = 'force-dynamic';
 
 const id = z.string().trim().min(1).max(64);
 const createSchema = z.object({ templateId: id.nullish() });
+const autoText = z.string().max(AUTO_TEXT_MAX).nullable().optional();
 const patchSchema = z
   .object({
     addressId: id,
@@ -31,8 +33,15 @@ const patchSchema = z
     customEmail: z.string().trim().max(254).nullable().optional(),
     /** Respuestas desde la dirección propia: `setup` da de alta su dominio (con los registros DNS), `check` mira el DNS. */
     replyDomain: z.enum(['setup', 'check']).optional(),
+    /** Qué respuestas automáticas manda (al crear, completar y cancelar el issue). */
+    autoReplies: z.object({ created: z.boolean().optional(), done: z.boolean().optional(), canceled: z.boolean().optional() }).strict().optional(),
+    /** Texto propio de cada respuesta automática (null o vacío: el de siempre). */
+    autoTexts: z
+      .object({ created: autoText, done: autoText, canceled: autoText })
+      .strict()
+      .optional(),
   })
-  .refine((b) => b.enabled !== undefined || b.rotate || b.templateId !== undefined || b.customEmail !== undefined || b.replyDomain !== undefined, {
+  .refine((b) => b.enabled !== undefined || b.rotate || b.templateId !== undefined || b.customEmail !== undefined || b.replyDomain !== undefined || b.autoReplies !== undefined || b.autoTexts !== undefined, {
     message: 'empty_patch',
   });
 
@@ -126,15 +135,17 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     }
     const change = replyDomain
       ? `domain_${replyDomain}`
-      : patch.customEmail !== undefined
-        ? 'custom_email'
-        : patch.rotate
-          ? 'rotated'
-          : patch.templateId !== undefined
-            ? 'template'
-            : patch.enabled
-              ? 'enabled'
-              : 'disabled';
+      : patch.autoReplies !== undefined || patch.autoTexts !== undefined
+        ? 'auto_replies'
+        : patch.customEmail !== undefined
+          ? 'custom_email'
+          : patch.rotate
+            ? 'rotated'
+            : patch.templateId !== undefined
+              ? 'template'
+              : patch.enabled
+                ? 'enabled'
+                : 'disabled';
     await audit(a, change);
     return NextResponse.json({ ...row, ...(domain ? { domain } : {}) });
   } catch (err) {

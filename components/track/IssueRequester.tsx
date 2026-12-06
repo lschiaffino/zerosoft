@@ -9,7 +9,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 interface Data {
-  requester: { email: string; name: string | null; verified: boolean; repliesSent: number } | null;
+  requester: { email: string; name: string | null; verified: boolean; repliesSent: number; autoSent?: Array<'created' | 'done' | 'canceled'> } | null;
   canReply: boolean;
 }
 
@@ -99,6 +99,11 @@ export function IssueRequesterPanel({ issueId, onSent }: { issueId: string; onSe
         </p>
       )}
       <p className="ui-help">{t('emailReply.replies', { count: requester.repliesSent })}</p>
+      {requester.autoSent?.length ? (
+        <p className="ui-help" data-testid="track-issue-requester-auto" data-kinds={requester.autoSent.join(' ')}>
+          {t('emailReply.autoSent', { list: requester.autoSent.map((k) => t(`emailReply.autoKinds.${k}`)).join(', ') })}
+        </p>
+      ) : null}
       {notice ? (
         <p className="ui-help" role="status">
           {notice}

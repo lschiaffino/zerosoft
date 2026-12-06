@@ -510,3 +510,10 @@ dialog.ui-drawer.track-team-settings[open] { display: flex; flex-direction: colu
   .track-intake-dns-row { grid-template-columns: minmax(0, 1fr); }
   .track-intake-custom-actions { margin-left: 0; }
 }
+/* Entrada por email: respuestas automáticas (al crear, completar y cancelar). */
+.track-intake-auto { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 8px; border-top: 1px dashed var(--line); }
+.track-intake-auto .ui-help { margin: 0; }
+.track-intake-auto-switches { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.track-intake-auto-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.track-intake-auto-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.track-intake-auto-field textarea { resize: vertical; min-height: 64px; }
