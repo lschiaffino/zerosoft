@@ -1165,7 +1165,8 @@ export default function Timeline({
               value={taskStatusOf(item)}
               data-status={taskStatusOf(item)}
               onChange={(e) => void setTaskStatus(item, e.target.value as TaskStatus)}
-              disabled={busyId === item.id}
+              // Hasta hidratar no se puede elegir: React vuelve a poner el valor del servidor y lo elegido no se guardaba.
+              disabled={!mounted || busyId === item.id}
               aria-label={t('tasks.form.status')}
               data-testid="timeline-task-status"
             >
@@ -1600,13 +1601,19 @@ export default function Timeline({
           )}
         </div>
       ) : (
+        // Una sola lista: títulos de grupo y tarjetas son hermanos, cada tarjeta con la key de su actividad. Del
+        // servidor llega sin agrupar (los grupos dependen de la hora y la zona del navegador); al montar se suman
+        // los títulos y React conserva las tarjetas. Con una sección por grupo las rehacía todas al hidratar, y se
+        // perdía lo que la persona ya había tocado (el estado de una tarea elegido en ese momento no se guardaba).
         <div className="timeline atl-list">
-          {groups.map((g) => (
-            <section key={g.key} className="atl-group" data-group={g.kind} aria-label={mounted ? groupLabel(g) : undefined}>
-              {mounted && g.key !== 'all' && <h3 className="atl-group-title">{groupLabel(g)}</h3>}
-              {g.items.map((item) => renderItem(item))}
-            </section>
-          ))}
+          {groups.flatMap((g) => [
+            mounted && g.key !== 'all' ? (
+              <h3 key={`group:${g.key}`} className="atl-group-title" data-group={g.kind} data-testid="timeline-group-title">
+                {groupLabel(g)}
+              </h3>
+            ) : null,
+            ...g.items.map((item) => renderItem(item)),
+          ])}
         </div>
       )}
 

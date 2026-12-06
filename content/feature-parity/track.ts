@@ -468,11 +468,11 @@ const parity: ProductParity = {
       area: 'mobile',
       label: { en: 'Offline mode', es: 'Modo offline', pt: 'Modo offline' },
       detail: {
-        en: 'Lists, issues and projects already opened on the device are readable offline; status, priority, assignee, dates, title, description, new issues and comments are saved on the device and sent when back online, with an "edited elsewhere" notice. No full local copy of the workspace like Linear, and attachments and AI need a connection',
-        es: 'Las listas, issues y proyectos ya abiertos en el dispositivo se leen sin red; estado, prioridad, asignado, fechas, título, descripción, issues nuevos y comentarios se guardan en el dispositivo y se mandan al volver la red, con aviso de "editado en otro lado". No hay copia local completa del workspace como en Linear, y adjuntos e IA necesitan conexión',
-        pt: 'As listas, issues e projetos já abertos no dispositivo podem ser lidos sem rede; status, prioridade, responsável, datas, título, descrição, issues novos e comentários ficam salvos no dispositivo e são enviados quando a rede volta, com aviso de "editado em outro lugar". Não há cópia local completa do workspace como no Linear, e anexos e IA precisam de conexão',
+        en: 'Settings › Offline › All of Track saves every team, project and issue you can see on the device (open issues first, up to 1,000 views with the largest size), and can keep it up to date every 12 hours; what you open is saved too. Status, priority, assignee, dates, title, description, new issues and comments are saved on the device and sent when back online, with an "edited elsewhere" notice. Attachments and AI need a connection',
+        es: 'Ajustes › Sin conexión › Todo Track guarda en el dispositivo todos los teams, proyectos e issues que ves (primero los abiertos, hasta 1.000 vistas con el tamaño más grande) y puede mantenerlo al día cada 12 horas; lo que abrís también se guarda. Estado, prioridad, asignado, fechas, título, descripción, issues nuevos y comentarios se guardan en el dispositivo y se mandan al volver la red, con aviso de "editado en otro lado". Adjuntos e IA necesitan conexión',
+        pt: 'Configurações › Sem conexão › Todo o Track salva no dispositivo todos os times, projetos e issues que você vê (primeiro os abertos, até 1.000 telas com o maior tamanho) e pode mantê-lo atualizado a cada 12 horas; o que você abre também fica salvo. Status, prioridade, responsável, datas, título, descrição, issues novos e comentários ficam salvos no dispositivo e são enviados quando a rede volta, com aviso de "editado em outro lugar". Anexos e IA precisam de conexão',
       },
-      status: 'partial',
+      status: 'have',
       competitorHas: true,
     },
     {

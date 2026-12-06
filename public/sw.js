@@ -40,6 +40,9 @@
  *   API de OPT_IN_PREFIXES: si falla la red se encolan igual que las del CRM,
  *   con su clave de idempotencia, la versión sobre la que se editó (x-zs-base)
  *   y un nombre para la lista de pendientes (x-zs-label).
+ * - Track entero (Ajustes › Sin conexión, lib/track-offline-client.ts): la
+ *   página manda lotes de vistas con zs-warm y un `id`; al terminar cada lote
+ *   se avisa {type:'zs-warm-done', id, saved, total, reason}.
  *
  * Cola (replayQueue, igual que lib/offline-queue.ts):
  * - En orden; solo lo de la persona de la sesión (owner) y su workspace.
@@ -1110,11 +1113,16 @@ self.addEventListener('message', (event) => {
       (async () => {
         // La página manda quién es junto con lo que hay que guardar.
         if ('user' in data) await setUser(data.user, data.who);
+        // Con `id` (Track entero, lib/track-offline.ts) se avisa al terminar cuántas vistas quedaron guardadas.
+        let saved = 0;
+        const done = (reason) =>
+          data.id ? broadcast({ type: 'zs-warm-done', id: String(data.id), saved, total: Math.min(data.urls.length, 200), reason: reason || null }) : undefined;
         const prefs = await getPrefs();
-        if (!prefs.enabled) return;
+        if (!prefs.enabled) return done('disabled');
         const statics = await caches.open(STATIC);
         const pages = await pagesCache();
         const meta = await getMeta();
+        if (data.id && (!pages || !meta)) return done('no-user');
         for (const raw of data.urls.slice(0, 200)) {
           try {
             const u = new URL(raw, self.location.origin);
@@ -1144,7 +1152,10 @@ self.addEventListener('message', (event) => {
                     if (sr.ok) await store(statics, STATIC, su, sr, 'static');
                   }
                 }
-                if (complete) await store(pages, `${PAGES}-${encodeURIComponent(meta.id)}`, u.href, res, offlineAppOf(u.pathname));
+                if (complete) {
+                  await store(pages, `${PAGES}-${encodeURIComponent(meta.id)}`, u.href, res, offlineAppOf(u.pathname));
+                  saved += 1;
+                }
               }
             }
           } catch {
@@ -1152,6 +1163,7 @@ self.addEventListener('message', (event) => {
           }
         }
         await trim();
+        await done(null);
       })(),
     );
   }

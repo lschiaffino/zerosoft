@@ -1940,7 +1940,7 @@
     "appsHelp": {
       "crm": "Contatos, empresas, negócios e a página inicial",
       "docs": "As páginas que você abriu ou marcou como disponíveis sem conexão",
-      "track": "As listas, issues e projetos que você abriu",
+      "track": "Listas, issues e projetos que você abriu, ou todo o Track se você salvar abaixo",
       "notes": "A lista de notas",
       "board": "Os quadros que você abriu e a lista de quadros",
       "cal": "As reservas, tipos de evento e disponibilidade que você abriu. Para editar é preciso conexão",
@@ -1979,7 +1979,28 @@
     "pendingFailed": "{n, plural, one {# alteração que o servidor recusou (tente de novo pela barra de status)} other {# alterações que o servidor recusou (tente de novo pela barra de status)}}",
     "pendingDocs": "{n, plural, one {# rascunho do Docs} other {# rascunhos do Docs}}",
     "pendingNotes": "{n, plural, one {# alteração no Notes} other {# alterações no Notes}}",
-    "pendingBoard": "{n, plural, one {# quadro com alterações} other {# quadros com alterações}}"
+    "pendingBoard": "{n, plural, one {# quadro com alterações} other {# quadros com alterações}}",
+    "track": {
+      "title": "Todo o Track neste dispositivo",
+      "desc": "Salva todos os times, projetos e issues que você vê, assim todo o Track abre sem conexão e não só o que você já abriu. Os issues abertos vêm primeiro. Quantos cabem depende de Quanto guardar.",
+      "download": "Salvar o Track agora",
+      "stop": "Parar",
+      "progressLabel": "Salvando o Track neste dispositivo",
+      "saving": "Salvando {done} de {total} páginas…",
+      "done": "{saved, plural, one {# página salva} other {# páginas salvas}}, com {issues} de {totalIssues} issues.",
+      "more": "Para guardar todos os issues, escolha Máximo em Quanto guardar.",
+      "last": "Salvo pela última vez",
+      "never": "Ainda não foi salvo neste dispositivo",
+      "auto": "Manter atualizado",
+      "autoHelp": "Quando você abre o Track com conexão, ele é salvo de novo se passaram 12 horas.",
+      "errors": {
+        "offline": "Você está sem conexão. Conecte-se para salvar o Track.",
+        "disabled": "Primeiro ligue o modo sem conexão e o Track acima.",
+        "no-worker": "Este navegador não consegue guardar páginas sem conexão (não tem service worker).",
+        "failed": "Não foi possível salvar tudo. Tente de novo.",
+        "aborted": "Parado. O que já foi salvo fica neste dispositivo."
+      }
+    }
   },
   "desktopApp": {
     "title": "App de desktop",
