@@ -3566,6 +3566,7 @@
     "paramCompanyId": "Linked company id.",
     "paramDealId": "Linked deal id.",
     "paramTaskDone": "Mark as done.",
+    "paramTaskStatus": "Task status like HubSpot: not_started, in_progress, waiting, deferred or completed. completed marks it done.",
     "paramPipelineName": "Pipeline name.",
     "paramStageName": "Stage name.",
     "paramStageProbability": "Win probability (0-100).",

@@ -14,6 +14,9 @@ type ItemStatus = 'open' | 'done' | 'skipped' | 'snoozed' | 'deleted';
 
 const SNOOZES: SnoozeOption[] = ['1h', '3h', 'tomorrow', 'two_days', 'next_week'];
 
+type OpenStatus = QueueTask['status'];
+const OPEN_STATUSES: OpenStatus[] = ['not_started', 'in_progress', 'waiting', 'deferred'];
+
 interface WorkQueueProps {
   tasks: QueueTask[];
   locale: string;
@@ -41,6 +44,8 @@ export default function WorkQueue({ tasks, locale, timeZone, owners = [] }: Work
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<Record<string, ItemStatus>>({});
+  // Estado elegido en la cola (No empezada, En curso, Esperando, Postergada), por tarea.
+  const [openStatus, setOpenStatus] = useState<Record<string, OpenStatus>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -100,6 +105,28 @@ export default function WorkQueue({ tasks, locale, timeZone, owners = [] }: Work
     const next = { ...status, [id]: s };
     setStatus(next);
     return next;
+  }
+
+  /** Cambia el estado de la tarea abierta sin salir de la cola (no avanza: sigue siendo la misma tarea). */
+  async function changeStatus(id: string, next: OpenStatus) {
+    if (busy) return;
+    const prev = openStatus[id];
+    setOpenStatus((m) => ({ ...m, [id]: next }));
+    setError(null);
+    const res = await fetch(`/api/crm/activities/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: next }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setOpenStatus((m) => {
+        const copy = { ...m };
+        if (prev === undefined) delete copy[id];
+        else copy[id] = prev;
+        return copy;
+      });
+      setError(t('queue.errorSave'));
+    }
   }
 
   async function complete() {
@@ -285,6 +312,23 @@ export default function WorkQueue({ tasks, locale, timeZone, owners = [] }: Work
             {task.subject || t('queue.untitled')}
           </h2>
           {task.due_at && <p className="muted wq-due">{t('queue.due', { date: fmtDue(task.due_at) })}</p>}
+          {/* Estado de la tarea abierta (como HubSpot). Hecha es el botón Completar. */}
+          <label className="wq-status">
+            <span className="muted">{t('tasks.form.status')}</span>
+            <select
+              className="select"
+              value={openStatus[task.id] ?? task.status}
+              onChange={(e) => void changeStatus(task.id, e.target.value as OpenStatus)}
+              disabled={busy || st === 'done' || st === 'deleted'}
+              data-testid="queue-status"
+            >
+              {OPEN_STATUSES.map((v) => (
+                <option key={v} value={v}>
+                  {t(`tasks.status.${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
         </header>
         {task.body && <p className="wq-body">{task.body}</p>}
 

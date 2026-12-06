@@ -1142,6 +1142,7 @@ async function writeActivity(
     ['due_at', due],
     ['done', done],
     ['done_at', done ? at : null],
+    ['task_status', src.type === 'task' && !done ? (src.taskStatus ?? '') : ''],
     ['direction', src.direction],
     ['outcome', src.outcome.slice(0, 60)],
     ['duration_min', src.durationMin],

@@ -965,6 +965,12 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .task-title-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 0 32px; font-size: 0.8125rem; }
 .task-table td.cell-task-card { display: none; }
 .task-card-meta { color: var(--brand-gray-1); }
+/* Estado de la tarea (como hs_task_status de HubSpot): el select del sistema, compacto en la fila,
+   así cada aspecto lo dibuja como sus campos. Hecha y postergada, en gris: ya no piden nada hoy. */
+.task-table .task-status-select { width: auto; min-width: 0; max-width: 18ch; min-height: 30px; padding-block: 2px; font-size: 0.8125rem; }
+.task-status-select[data-status='completed'],
+.task-status-select[data-status='deferred'] { color: var(--brand-gray-2); }
+.task-status-select[data-status='in_progress'] { font-weight: 500; }
 @media (min-width: 641px) {
   /* La fila de tarea vieja era una grilla: en la tabla vuelve a ser una fila. */
   .task-table tr.task-row { display: table-row; min-height: 0; padding: 0; }
@@ -986,6 +992,9 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
   .task-toolbar .task-filters .select { flex: 1 1 calc(50% - 4px); min-width: 0; }
   .task-start-view { width: 100%; margin-left: 0; justify-content: center; }
   .task-title-sub { margin-left: 0; }
+  /* El estado en la tarjeta: su propia línea bajo el título, con área táctil de 40px. */
+  .crm-cards tbody td[data-card='status'] { grid-column: 2 / -1; }
+  .task-table .task-status-select { min-height: 40px; max-width: 100%; }
   /* Los links bajo el título (de dónde viene la tarea) con área táctil propia, lejos del check. */
   .task-title-sub a { display: inline-flex; align-items: center; min-height: 40px; }
   /* El check y el título de la fila, con su propia área táctil de 40px: el link de origen de

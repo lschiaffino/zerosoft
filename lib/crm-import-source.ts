@@ -143,6 +143,8 @@ export interface SrcActivity {
   /** Tareas y reuniones: vencimiento o inicio (ISO) o ''. */
   dueAt: string;
   done: boolean;
+  /** Tareas: estado de la tarea abierta como lo guarda crm_activities.task_status ('' = no empezada). */
+  taskStatus?: '' | 'in_progress' | 'waiting' | 'deferred';
   ownerId: string;
   direction: '' | 'inbound' | 'outbound';
   durationMin: number | null;

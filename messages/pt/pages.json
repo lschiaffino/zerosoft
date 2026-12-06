@@ -3566,6 +3566,7 @@
     "paramCompanyId": "Id da empresa vinculada.",
     "paramDealId": "Id do deal vinculado.",
     "paramTaskDone": "Marcar como concluída.",
+    "paramTaskStatus": "Status da tarefa como no HubSpot: not_started, in_progress, waiting, deferred ou completed. completed a marca como concluída.",
     "paramPipelineName": "Nome do pipeline.",
     "paramStageName": "Nome da etapa.",
     "paramStageProbability": "Probabilidade de ganhar (0-100).",

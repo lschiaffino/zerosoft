@@ -37,6 +37,7 @@ import {
 } from './timelineModel';
 import { parseDbUtc } from '@/lib/utils';
 import { formatMoney } from '@/lib/crm-money';
+import { TASK_STATUSES, taskStatusOf, type TaskStatus } from '@/lib/tasks-shared';
 
 /** Lo que suma la respuesta al guardar una nota o tarea con @menciones (lib/crm-mention-notify.ts). */
 interface MentionsReply {
@@ -60,6 +61,8 @@ export interface TimelineItem {
   comment_activity_id?: string;
   due_at: string | null;
   done: 0 | 1;
+  /** Tareas: estado de la abierta (lib/tasks-shared.ts); '' = no empezada. */
+  task_status?: string;
   pinned: 0 | 1;
   direction: string;
   outcome: string;
@@ -735,6 +738,12 @@ export default function Timeline({
     refresh();
   }
 
+  /** Estado de la tarea como en HubSpot: Hecha la completa, otro la deja abierta. */
+  async function setTaskStatus(item: TimelineItem, status: TaskStatus) {
+    await patch(item.id, { status });
+    refresh();
+  }
+
   async function togglePin(item: TimelineItem) {
     if (recordKind) {
       setBusyId(item.id);
@@ -1150,6 +1159,23 @@ export default function Timeline({
         {item.body && <RichNoteBody body={item.body} format={item.body_format} people={mentionables} testId="timeline-item-body" />}
         {item.voice && <CallDetails voice={item.voice} />}
         <div className="tl-meta">
+          {item.type === 'task' && !item.external && (
+            <select
+              className="select tl-task-status"
+              value={taskStatusOf(item)}
+              data-status={taskStatusOf(item)}
+              onChange={(e) => void setTaskStatus(item, e.target.value as TaskStatus)}
+              disabled={busyId === item.id}
+              aria-label={t('tasks.form.status')}
+              data-testid="timeline-task-status"
+            >
+              {TASK_STATUSES.map((v) => (
+                <option key={v} value={v}>
+                  {t(`tasks.status.${v}`)}
+                </option>
+              ))}
+            </select>
+          )}
           {item.type === 'task' && item.due_at && (
             <span>
               {t('tasks.dueLabel')} <LocalText>{formatDay(item.due_at, locale)}</LocalText>

@@ -915,6 +915,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     descKey: 'tasksListDesc',
     params: [
       { name: 'bucket', type: 'overdue | today | upcoming | done', descriptionKey: 'paramTaskBucket' },
+      { name: 'status', type: 'not_started | in_progress | waiting | deferred | completed', descriptionKey: 'paramTaskStatus' },
       { name: 'page', type: 'integer', descriptionKey: 'paramPage' },
       { name: 'pageSize', type: 'integer', descriptionKey: 'paramPageSize' },
     ],
@@ -933,6 +934,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       { name: 'contactId', type: 'string', descriptionKey: 'paramContactId' },
       { name: 'companyId', type: 'string', descriptionKey: 'paramCompanyId' },
       { name: 'dealId', type: 'string', descriptionKey: 'paramDealId' },
+      { name: 'status', type: 'not_started | in_progress | waiting | deferred | completed', descriptionKey: 'paramTaskStatus' },
     ],
     request: { subject: 'Follow-up call', dueAt: '2026-07-25T15:00:00Z', dealId: '{deal_id}' },
     responseStatus: 201,
@@ -948,6 +950,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       { name: 'id', type: 'string', required: true, descriptionKey: 'paramId' },
       { name: 'subject', type: 'string', descriptionKey: 'paramTaskSubject' },
       { name: 'done', type: 'boolean', descriptionKey: 'paramTaskDone' },
+      { name: 'status', type: 'not_started | in_progress | waiting | deferred | completed', descriptionKey: 'paramTaskStatus' },
     ],
     request: { done: true },
     responseStatus: 200,

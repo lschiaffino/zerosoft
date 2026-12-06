@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-05',
+  lastReviewed: '2026-12-06',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -820,8 +820,8 @@ const parity: ProductParity = {
       id: 'task-status',
       area: 'sales',
       label: { en: 'Task status between open and done (in progress, waiting, deferred)', es: 'Estado de la tarea entre abierta y hecha (en curso, esperando, postergada)', pt: 'Status da tarefa entre aberta e concluída (em andamento, aguardando, adiada)' },
-      detail: { en: 'A task is open or done. There is no in progress, waiting or deferred status to filter or group by; a HubSpot import keeps only whether it was completed', es: 'Una tarea está abierta o hecha. No hay estado en curso, esperando o postergada para filtrar o agrupar; una importación de HubSpot solo conserva si estaba completada', pt: 'Uma tarefa está aberta ou concluída. Não há status em andamento, aguardando ou adiada para filtrar ou agrupar; uma importação do HubSpot só mantém se estava concluída' },
-      status: 'missing',
+      detail: { en: 'Not started, In progress, Waiting, Deferred or Completed, the same values as HubSpot. Chosen from the task list (per row and in bulk), the task page, the record timeline and the work queue; the list filters and sorts by status and saved views keep the filter. The check still completes in one click. The HubSpot import and sync bring each task with its status, and the v1 API reads, filters and sets it', es: 'No empezada, En curso, Esperando, Postergada o Hecha, los mismos valores que HubSpot. Se elige desde la lista de tareas (por fila y en masa), la ficha de la tarea, el timeline del registro y la cola de trabajo; la lista filtra y ordena por estado y las vistas guardadas conservan el filtro. El check sigue completando en un clic. La importación y la sincronización de HubSpot traen cada tarea con su estado, y la API v1 lo lee, lo filtra y lo cambia', pt: 'Não iniciada, Em andamento, Aguardando, Adiada ou Concluída, os mesmos valores do HubSpot. Escolhido na lista de tarefas (por linha e em massa), na página da tarefa, na linha do tempo do registro e na fila de trabalho; a lista filtra e ordena por status e as visualizações salvas mantêm o filtro. O check continua concluindo em um clique. A importação e a sincronização do HubSpot trazem cada tarefa com seu status, e a API v1 lê, filtra e altera o status' },
+      status: 'have',
       competitorHas: true,
     },
     {

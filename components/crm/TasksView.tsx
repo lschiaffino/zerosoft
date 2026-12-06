@@ -16,11 +16,13 @@ import {
   REMINDER_OFFSETS,
   TASK_INDEX_KINDS,
   TASK_INDEX_PRIORITIES,
+  TASK_INDEX_STATUSES,
   reminderFromDue,
   type ReminderOffset,
   type TaskIndexFilter,
   type TaskIndexSort,
 } from '@/lib/crm-tasks-shared';
+import type { TaskStatus } from '@/lib/tasks-shared';
 
 export interface TaskRow {
   id: string;
@@ -48,6 +50,8 @@ export interface TaskRow {
   /** Repetición de una tarea abierta (lib/crm-task-repeat.ts). */
   repeat?: TaskRepeat;
   priority?: 'low' | 'medium' | 'high';
+  /** Estado como en HubSpot (lib/tasks-shared.ts): hecha es lo mismo que el check. */
+  status: TaskStatus;
   /** Origen fuera del CRM (lib/tasks.ts): el chat de WhatsApp, la página, el issue. */
   source?: { href: string; app: 'groups' | 'chat' | 'docs' | 'track'; label: string };
   /** De un chat de Lines que quien mira no ve: `subject` es el marcador (lib/crm-chat-privacy.ts). */
@@ -84,7 +88,7 @@ interface ContactOption {
   name: string;
 }
 
-type SortColumn = 'subject' | 'due' | 'priority';
+type SortColumn = 'subject' | 'due' | 'priority' | 'status';
 
 /** datetime-local (hora local) → 'YYYY-MM-DD HH:MM' UTC (formato de la DB). */
 function localToUtc(local: string): string | null {
@@ -209,6 +213,18 @@ export default function TasksView({
     router.refresh();
   }
 
+  /** Estado elegido en la fila: hecha la completa; otro la deja abierta con ese estado. */
+  async function setStatus(id: string, status: TaskStatus) {
+    setBusyId(id);
+    await fetch(`/api/crm/activities/${id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }).catch(() => null);
+    setBusyId(null);
+    router.refresh();
+  }
+
   async function remove(id: string) {
     setBusyId(id);
     await fetch(`/api/crm/activities/${id}`, { method: 'DELETE' }).catch(() => null);
@@ -297,6 +313,7 @@ export default function TasksView({
     { id: 'subject', label: t('tasks.table.title') },
     { id: 'type', label: t('tasks.table.type') },
     { id: 'priority', label: t('tasks.table.priority') },
+    { id: 'status', label: t('tasks.table.status') },
     { id: 'associated', label: t('tasks.table.associated') },
     { id: 'due', label: t('tasks.table.due') },
     { id: 'queue', label: t('tasks.queues.label') },
@@ -323,6 +340,12 @@ export default function TasksView({
       options: (['low', 'medium', 'high'] as const).map((v) => ({ value: v, label: t(`tasks.priority.${v}`) })),
       nullable: true,
     },
+    {
+      key: 'status',
+      label: t('tasks.form.status'),
+      type: 'select',
+      options: TASK_INDEX_STATUSES.map((v) => ({ value: v, label: t(`tasks.status.${v}`) })),
+    },
     { key: 'dueDate', label: t('tasks.form.dueAt'), type: 'date', nullable: true },
     { key: 'taskKind', label: t('tasks.table.type'), type: 'select', options: TASK_INDEX_KINDS.map((k) => ({ value: k, label: kindLabel(k) })) },
     ...(queues.length ? [{ key: 'queueId', label: t('tasks.queues.label'), type: 'select' as const, options: queues, nullable: true }] : []),
@@ -332,7 +355,7 @@ export default function TasksView({
   ];
 
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
-  const hasFilters = !!(filter.kind || filter.priority || filter.owner || filter.queueId || filter.projectId || filter.q);
+  const hasFilters = !!(filter.kind || filter.priority || filter.status || filter.owner || filter.queueId || filter.projectId || filter.q);
   const canStartView = total > 0 && filter.bucket !== 'done';
 
   const sortHead = (column: SortColumn, label: string, card?: string) => {
@@ -419,6 +442,27 @@ export default function TasksView({
             ) : (
               empty
             )}
+          </td>
+        );
+      case 'status':
+        return (
+          <td data-card="status" className="cell-task-status">
+            <select
+              className="select task-status-select"
+              value={row.status}
+              data-status={row.status}
+              onChange={(e) => void setStatus(row.id, e.target.value as TaskStatus)}
+              disabled={busyId === row.id}
+              // Sin el título en el nombre: es texto libre (y puede ser de un chat que no se ve).
+              aria-label={t('tasks.form.status')}
+              data-testid="task-status"
+            >
+              {TASK_INDEX_STATUSES.map((v) => (
+                <option key={v} value={v}>
+                  {t(`tasks.status.${v}`)}
+                </option>
+              ))}
+            </select>
           </td>
         );
       case 'associated':
@@ -555,6 +599,20 @@ export default function TasksView({
           </select>
           <select
             className="select filter-select"
+            value={filter.status ?? ''}
+            onChange={(e) => go({ status: e.target.value || undefined })}
+            aria-label={t('tasks.filterStatus')}
+            data-testid="task-filter-status"
+          >
+            <option value="">{t('tasks.filterStatus')}</option>
+            {TASK_INDEX_STATUSES.map((v) => (
+              <option key={v} value={v}>
+                {t(`tasks.status.${v}`)}
+              </option>
+            ))}
+          </select>
+          <select
+            className="select filter-select"
             value={filter.owner ?? ''}
             onChange={(e) => go({ owner: e.target.value || undefined })}
             aria-label={t('tasks.filterOwner')}
@@ -604,7 +662,7 @@ export default function TasksView({
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => go({ type: undefined, priority: undefined, owner: undefined, queue: undefined, project: undefined, q: undefined })}
+              onClick={() => go({ type: undefined, priority: undefined, status: undefined, owner: undefined, queue: undefined, project: undefined, q: undefined })}
               data-testid="task-filters-clear"
             >
               {t('common.clear')}
@@ -766,9 +824,11 @@ export default function TasksView({
                         ? sortHead('subject', t('tasks.table.title'), 'main')
                         : id === 'priority'
                           ? sortHead('priority', t('tasks.table.priority'))
-                          : id === 'due'
-                            ? sortHead('due', t('tasks.table.due'))
-                            : <th>{columnDefs.find((c) => c.id === id)?.label}</th>}
+                          : id === 'status'
+                            ? sortHead('status', t('tasks.table.status'))
+                            : id === 'due'
+                              ? sortHead('due', t('tasks.table.due'))
+                              : <th>{columnDefs.find((c) => c.id === id)?.label}</th>}
                     </Fragment>
                   ))}
                   <th className="cell-actions-head">
@@ -829,6 +889,8 @@ export default function TasksView({
                           taskTypeLabel(row.type),
                           row.due ?? t('tasks.noDue'),
                           row.priority ? t(`tasks.priority.${row.priority}`) : '',
+                          // Sin la columna de estado (oculta con Editar columnas): el estado abierto en la línea.
+                          !cols.visible.has('status') && row.status !== 'not_started' && row.status !== 'completed' ? t(`tasks.status.${row.status}`) : '',
                           row.record?.name ?? '',
                           row.queueName ?? '',
                           row.ownerName ?? '',

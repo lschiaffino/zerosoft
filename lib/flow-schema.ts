@@ -332,13 +332,13 @@ export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
     note: 'Wrong price.',
   },
   'task.created': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '2026-01-02T15:00:00Z', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '2026-01-02T15:00:00Z', status: 'not_started', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'task.completed': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', done: true, doneAt: '', ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', status: 'completed', done: true, doneAt: '', ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'task.due': {
-    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
+    task: { id: 't_1', subject: 'Follow up with Ada', body: '', dueAt: '', status: 'not_started', done: false, doneAt: null, ownerId: null, contactId: 'c_1', companyId: null, dealId: null },
   },
   'groups.message.received': {
     message: { id: 'gm_1', body: 'Hi team, the invoice did not arrive', senderPhone: '5491155550000', senderName: 'Ada', createdAt: '2026-01-01T15:00:00Z' },

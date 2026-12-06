@@ -26,6 +26,7 @@ import { cleanSourceTimeZone } from '../crm-contact-props';
 import { coerceCustom } from '../crm-import';
 import { dbTimestamp, htmlToText } from '../crm-import-source';
 import { normalizeCompanyDomain } from '../crm-domain';
+import { storeTaskStatus, taskStatusFromHubspot } from '../tasks-shared';
 import type { CrmCustomFieldType } from '../schema/types';
 import { additionalEmails, hubspotCompanyDomain, leadStatusFromHubspot, lifecycleFromHubspot, type HsProps } from './fields';
 import type { ActivityObject, SyncObject } from './reader';
@@ -77,7 +78,8 @@ export const INBOUND_FIELDS: Record<InboundObject, readonly string[]> = {
   notes: ACTIVITY_FIELDS(),
   calls: ACTIVITY_FIELDS(),
   meetings: ACTIVITY_FIELDS(),
-  tasks: ACTIVITY_FIELDS(),
+  // El estado de una tarea abierta (en curso, esperando, postergada) viene de hs_task_status.
+  tasks: [...ACTIVITY_FIELDS(), 'task_status'],
   emails: ACTIVITY_FIELDS(),
 };
 
@@ -309,7 +311,9 @@ export function mapActivity(object: ActivityObject, p: HsProps, plan: InboundPla
     v.subject = hs(p, 'hs_task_subject');
     v.body = htmlToText(hs(p, 'hs_task_body'));
     v.due_at = at;
-    v.done = hs(p, 'hs_task_status').toUpperCase() === 'COMPLETED' ? '1' : '0';
+    const st = storeTaskStatus(taskStatusFromHubspot(hs(p, 'hs_task_status')));
+    v.done = st.done ? '1' : '0';
+    v.task_status = st.stored;
   } else {
     type = 'email';
     const dir = hs(p, 'hs_email_direction').toUpperCase();
