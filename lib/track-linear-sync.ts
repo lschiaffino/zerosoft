@@ -25,6 +25,17 @@
  * issueCreate y commentCreate), así el webhook de lo que acabamos de crear ya
  * encuentra su par y no se duplica.
  *
+ * Borrados (config.deletes, prendido salvo que se apague): un issue borrado
+ * en Track va a la papelera de Linear (issueDelete, se puede restaurar ahí)
+ * junto con sus sub-issues, y un comentario borrado se borra en Linear. Al
+ * revés, el webhook "remove" de Linear (que puede llegar también al archivar)
+ * no se cree: se vuelve a leer el issue y solo si está en la papelera
+ * (trashed) o ya no existe se borra en Track; sus sub-issues quedan sueltos
+ * (si Linear también los borró, llegan sus propios avisos). Un issue borrado
+ * en Track con par en Linear nunca se vuelve a crear desde Linear. En pausa,
+ * el borrado queda anotado (field 'deleted' o 'deleted_comment:<id>' en
+ * track_linear_sync_fields) y sale al reanudar.
+ *
  * Id map: import_external_ids (source 'linear'), el mismo del import:
  * issue_uuid, issue (ENG-12), comment, project (team), plan (project de
  * Linear), plan_milestone, cycle. Nada cruza workspaces: cada búsqueda va con
@@ -93,6 +104,8 @@ export interface LinearSyncConfig {
   teams: LinearTeamRef[];
   direction: LinearDirection;
   paused: boolean;
+  /** Copiar los borrados de issues y comentarios a los dos lados (sin el campo: sí). */
+  deletes?: boolean;
   webhook: { mode: 'app' | 'own' | 'none'; id?: string | null; error?: string | null };
   tokenExpiresAt?: string | null;
   /** Quien conectó: escribe los cambios que llegan de Linear y es el dueño de los imports. */
@@ -154,7 +167,12 @@ async function saveConnection(workspaceId: string, config: LinearSyncConfig, opt
   });
 }
 
-export async function updateLinearConfig(workspaceId: string, patch: Partial<Pick<LinearSyncConfig, 'teams' | 'direction' | 'paused'>>): Promise<LinearConnection | null> {
+/** ¿Se copian los borrados? (las conexiones de antes no tienen el campo: sí). */
+export function copiesDeletes(config: Pick<LinearSyncConfig, 'deletes'>): boolean {
+  return config.deletes !== false;
+}
+
+export async function updateLinearConfig(workspaceId: string, patch: Partial<Pick<LinearSyncConfig, 'teams' | 'direction' | 'paused' | 'deletes'>>): Promise<LinearConnection | null> {
   const conn = await getLinearConnection(workspaceId);
   if (!conn) return null;
   const config = { ...conn.config, ...patch };
@@ -163,10 +181,35 @@ export async function updateLinearConfig(workspaceId: string, patch: Partial<Pic
   // Al reanudar: lo que se cambió en Track mientras estaba en pausa sale ahora.
   if (conn.config.paused && patch.paused === false && config.direction !== 'import') {
     const rows = (await getDb()
-      .prepare('SELECT DISTINCT issue_id FROM track_linear_sync_fields WHERE workspace_id = ? AND local_at IS NOT NULL LIMIT 500')
-      .all(workspaceId)) as Array<{ issue_id: string }>;
+      .prepare(
+        `SELECT issue_id, MAX(CASE WHEN field = 'deleted' THEN 1 ELSE 0 END) AS deleted,
+                GROUP_CONCAT(CASE WHEN field LIKE 'deleted_comment:%' THEN substr(field, 17) END) AS comments
+         FROM track_linear_sync_fields WHERE workspace_id = ? AND local_at IS NOT NULL GROUP BY issue_id LIMIT 500`,
+      )
+      .all(workspaceId)) as Array<{ issue_id: string; deleted: number; comments: string | null }>;
     const ids: string[] = [];
     for (const r of rows) {
+      // Lo borrado en pausa: se borra en Linear (o se olvida, si ya no se copian los borrados).
+      for (const commentId of (r.comments ?? '').split(',').filter(Boolean)) {
+        if (copiesDeletes(config)) {
+          const id = await enqueueCommentDelete(workspaceId, r.issue_id, commentId);
+          if (id) ids.push(id);
+        }
+        await clearTombstone(workspaceId, r.issue_id, `deleted_comment:${commentId}`);
+      }
+      if (Number(r.deleted)) {
+        if (copiesDeletes(config)) {
+          const id = await enqueueIssueDelete(workspaceId, r.issue_id);
+          if (id) ids.push(id);
+        }
+        await clearTombstone(workspaceId, r.issue_id, 'deleted');
+        continue;
+      }
+      // Solo comentarios borrados de un issue sin otros cambios: no hay issue que mandar.
+      const pendingFields = (await getDb()
+        .prepare("SELECT 1 FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND local_at IS NOT NULL AND field NOT LIKE 'deleted%' LIMIT 1")
+        .get(workspaceId, r.issue_id)) as unknown;
+      if (!pendingFields) continue;
       const id = await enqueuePush(workspaceId, 'push.issue', { issueId: r.issue_id });
       if (id) ids.push(id);
     }
@@ -377,7 +420,7 @@ const USERS_QUERY = `query SyncUsers($after: String) {
 const LABELS_QUERY = `query SyncLabels($after: String) {
   issueLabels(first: 250, after: $after) { pageInfo { hasNextPage endCursor } nodes { id name color team { id } } }
 }`;
-const ISSUE_FIELDS = `id identifier title description priority estimate createdAt updatedAt dueDate archivedAt
+const ISSUE_FIELDS = `id identifier title description priority estimate createdAt updatedAt dueDate archivedAt trashed
       state { id name type color position }
       team { id key name }
       project { id name }
@@ -406,6 +449,9 @@ export const LINEAR_SYNC_MUTATIONS = {
   issueCreate: `mutation SyncIssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier updatedAt } } }`,
   issueUpdate: `mutation SyncIssueUpdate($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success issue { id identifier updatedAt } } }`,
   commentCreate: `mutation SyncCommentCreate($input: CommentCreateInput!) { commentCreate(input: $input) { success comment { id } } }`,
+  // Sin permanentlyDelete: va a la papelera de Linear, como borrar desde su app.
+  issueDelete: `mutation SyncIssueDelete($id: String!) { issueDelete(id: $id) { success } }`,
+  commentDelete: `mutation SyncCommentDelete($id: String!) { commentDelete(id: $id) { success } }`,
   webhookCreate: `mutation SyncWebhookCreate($input: WebhookCreateInput!) { webhookCreate(input: $input) { success webhook { id } } }`,
   webhookDelete: `mutation SyncWebhookDelete($id: String!) { webhookDelete(id: $id) { success } }`,
 };
@@ -837,8 +883,16 @@ async function applyLinearIssue(conn: LinearConnection, node: LinearIssueNode, l
   let local = await localIssueFor(ws, node.id);
   const { getIssue, updateIssue } = await import('./track-data');
 
+  // En la papelera de Linear: se borra en Track (si se copian los borrados).
+  if (node.trashed === true) {
+    if (local && copiesDeletes(conn.config) && conn.config.direction !== 'push') await removeLocalIssue(conn, local, node.identifier ?? null);
+    return none;
+  }
+
   if (!local) {
     if (node.archivedAt || conn.config.direction === 'push') return none;
+    // Tiene par pero el issue ya no está: se borró en Track. No se vuelve a crear.
+    if (await getExternalId(ws, SOURCE, 'issue_uuid', node.id)) return none;
     await writeItems(conn, [{ kind: 'issue', data: linearIssueToItem(node) }]);
     local = await localIssueFor(ws, node.id);
     if (!local) return none;
@@ -1139,11 +1193,19 @@ export async function runLinearOutbox(workspaceId: string, kind: string, payload
         if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
         await pushComment(conn, String(payload.commentId));
         break;
+      case 'push.delete':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushIssueDelete(conn, String(payload.issueId), String(payload.id));
+        break;
+      case 'push.comment_delete':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushCommentDelete(conn, String(payload.commentId), String(payload.id));
+        break;
       case 'pull.issue':
-        await pullIssue(conn, String(payload.id));
+        await pullIssue(conn, String(payload.id), payload.removed === true);
         break;
       case 'pull.comment':
-        await pullComment(conn, String(payload.id));
+        await pullComment(conn, String(payload.id), payload.removed === true);
         break;
       case 'pull.attachment':
         await pullAttachment(conn, String(payload.id));
@@ -1164,13 +1226,21 @@ export async function runLinearOutbox(workspaceId: string, kind: string, payload
   }
 }
 
-async function pullIssue(conn: LinearConnection, id: string): Promise<void> {
+async function pullIssue(conn: LinearConnection, id: string, removed = false): Promise<void> {
   if (conn.config.direction === 'push') throw new IntegrationSkip('push_only');
   let node;
   try {
     node = (await linearCall<{ issue: Record<string, unknown> }>(conn, ISSUE_QUERY, { id })).issue;
   } catch (err) {
-    if (err instanceof LinearApiError && err.code === 'not_found') throw new IntegrationSkip('not_found');
+    if (err instanceof LinearApiError && err.code === 'not_found') {
+      // Linear avisó que lo borró y ya no existe (borrado para siempre): se borra en Track.
+      const local = removed && copiesDeletes(conn.config) ? await localIssueFor(conn.workspaceId, id) : null;
+      if (local) {
+        await removeLocalIssue(conn, local, null);
+        return;
+      }
+      throw new IntegrationSkip('not_found');
+    }
     throw err;
   }
   const res = await applyLinearIssue(conn, node, await linearContext(conn), await trackEmails(conn));
@@ -1182,11 +1252,16 @@ async function pullIssue(conn: LinearConnection, id: string): Promise<void> {
   }
 }
 
-async function pullComment(conn: LinearConnection, id: string): Promise<void> {
+async function pullComment(conn: LinearConnection, id: string, removed = false): Promise<void> {
   if (conn.config.direction === 'push') throw new IntegrationSkip('push_only');
   type C = { id: string; body: string; issue: { id: string; identifier: string; team: { id: string } | null } | null };
   const page = (await linearCall<{ comments: Page<C> }>(conn, COMMENTS_QUERY, { after: null, filter: { id: { eq: id } } })).comments;
   const n = page.nodes[0];
+  // Borrado en Linear (ya no aparece): se borra en Track.
+  if (!n && removed && copiesDeletes(conn.config)) {
+    if (await removeLocalComment(conn, id)) return;
+    throw new IntegrationSkip('not_synced');
+  }
   if (!n || !conn.config.teams.some((t) => t.id === n.issue?.team?.id)) throw new IntegrationSkip('not_synced');
   if (await applyLinearComment(conn, n)) await logIntegrationEvent(conn.workspaceId, 'linear', 'in', 'comment.created', `${n.issue?.identifier ?? ''}: ${String(n.body).slice(0, 120)}`);
 }
@@ -1248,6 +1323,148 @@ export async function linearOnTrackEvent(ws: string, event: TrackEventInput, ctx
   return (await enqueuePush(ws, 'push.issue', { issueId: issue.id })) ? 1 : 0;
 }
 
+// ---------- Borrados ----------
+
+async function clearTombstone(ws: string, issueId: string, field: string): Promise<void> {
+  await getDb().prepare('DELETE FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND field = ?').run(ws, issueId, field);
+}
+
+async function enqueueIssueDelete(ws: string, issueId: string): Promise<string | null> {
+  const linearId = await externalFor(ws, 'issue_uuid', issueId);
+  return linearId ? enqueuePush(ws, 'push.delete', { issueId, id: linearId }) : null;
+}
+
+async function enqueueCommentDelete(ws: string, issueId: string, commentId: string): Promise<string | null> {
+  const ext = await externalFor(ws, 'comment', commentId);
+  return ext ? enqueuePush(ws, 'push.comment_delete', { commentId, issueId, id: ext.slice(ext.indexOf(':') + 1) }) : null;
+}
+
+/** Olvida el par de un issue (y su base por campo): ya no existe en ninguno de los dos lados. */
+async function forgetIssue(ws: string, issueId: string): Promise<void> {
+  const db = getDb();
+  await db.prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind IN ('issue_uuid', 'issue') AND local_id = ?").run(ws, SOURCE, issueId);
+  await db.prepare('DELETE FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ?').run(ws, issueId);
+}
+
+/** Issue borrado en Track → papelera de Linear. Si ya no está en Linear, ya está hecho. */
+async function pushIssueDelete(conn: LinearConnection, issueId: string, linearId: string): Promise<void> {
+  const ws = conn.workspaceId;
+  if (!copiesDeletes(conn.config)) throw new IntegrationSkip('deletes_off');
+  // Sigue en Track (no debería pasar): no se borra en Linear.
+  if (await getDb().prepare('SELECT 1 FROM track_issues WHERE id = ?').get(issueId)) throw new IntegrationSkip('issue_exists');
+  if ((await externalFor(ws, 'issue_uuid', issueId)) !== linearId) throw new IntegrationSkip('not_synced');
+  const identifier = await externalFor(ws, 'issue', issueId);
+  try {
+    const res = await linearCall<{ issueDelete: { success: boolean } }>(conn, LINEAR_SYNC_MUTATIONS.issueDelete, { id: linearId });
+    if (!res.issueDelete.success) throw new Error('linear_rejected');
+  } catch (err) {
+    if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+  }
+  await forgetIssue(ws, issueId);
+  await logIntegrationEvent(ws, 'linear', 'out', 'issue.deleted', identifier ?? '');
+}
+
+/** Comentario borrado en Track → se borra en Linear. */
+async function pushCommentDelete(conn: LinearConnection, commentId: string, linearId: string): Promise<void> {
+  const ws = conn.workspaceId;
+  if (!copiesDeletes(conn.config)) throw new IntegrationSkip('deletes_off');
+  if (await getDb().prepare('SELECT 1 FROM track_issue_comments WHERE id = ?').get(commentId)) throw new IntegrationSkip('comment_exists');
+  try {
+    const res = await linearCall<{ commentDelete: { success: boolean } }>(conn, LINEAR_SYNC_MUTATIONS.commentDelete, { id: linearId });
+    if (!res.commentDelete.success) throw new Error('linear_rejected');
+  } catch (err) {
+    if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+  }
+  await getDb().prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind = 'comment' AND local_id = ?").run(ws, SOURCE, commentId);
+  await logIntegrationEvent(ws, 'linear', 'out', 'comment.deleted', '');
+}
+
+/**
+ * Borrado en Linear → Track: el issue solo (sus sub-issues quedan sueltos; si
+ * Linear también los borró, llegan sus propios avisos), bajo via 'linear'
+ * para que no vuelva a salir. Queda en el registro y en el audit log.
+ */
+async function removeLocalIssue(conn: LinearConnection, localId: string, identifier: string | null): Promise<void> {
+  const ws = conn.workspaceId;
+  const db = getDb();
+  const row = (await db.prepare('SELECT identifier, title FROM track_issues WHERE id = ?').get(localId)) as { identifier: string; title: string } | undefined;
+  if (!row) return;
+  await db.prepare('UPDATE track_issues SET parent_id = NULL WHERE parent_id = ?').run(localId);
+  const { deleteIssueTree } = await import('./track-data');
+  const { runAsTrackViewer } = await import('./track-access');
+  await runAsTrackViewer(conn.config.connectedBy, () => deleteIssueTree(localId), 'linear');
+  await forgetIssue(ws, localId);
+  await logIntegrationEvent(ws, 'linear', 'in', 'issue.deleted', `${identifier ? `${identifier} → ` : ''}${row.identifier} ${row.title}`.slice(0, 300));
+}
+
+/** Comentario borrado en Linear → Track (con sus respuestas). false si no tenía par acá. */
+async function removeLocalComment(conn: LinearConnection, linearId: string): Promise<boolean> {
+  const ws = conn.workspaceId;
+  const db = getDb();
+  // El par es "<issue de Track>:<id de Linear>".
+  const rows = (await db
+    .prepare("SELECT external_id, local_id FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind = 'comment' AND external_id LIKE ?")
+    .all(ws, SOURCE, `%:${linearId.replace(/[%_]/g, '')}`)) as Array<{ external_id: string; local_id: string }>;
+  const { removeIssueComment } = await import('./track-data');
+  let done = false;
+  for (const r of rows) {
+    const issueId = r.external_id.slice(0, r.external_id.indexOf(':'));
+    if (r.external_id.slice(issueId.length + 1) !== linearId) continue;
+    // Solo un issue de este workspace.
+    const owner = (await db
+      .prepare('SELECT p.team_id, p.owner_id FROM track_issues i JOIN track_projects p ON p.id = i.project_id WHERE i.id = ?')
+      .get(issueId)) as { team_id: string | null; owner_id: string | null } | undefined;
+    if (owner && (owner.team_id ?? owner.owner_id) === ws) {
+      await removeIssueComment(issueId, r.local_id);
+      done = true;
+    }
+    await db.prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind = 'comment' AND external_id = ?").run(ws, SOURCE, r.external_id);
+  }
+  if (done) await logIntegrationEvent(ws, 'linear', 'in', 'comment.deleted', '');
+  return done;
+}
+
+/** La conexión, si un borrado en Track tiene que llegar a Linear; null si no corresponde. */
+async function deleteTarget(ws: string, via: TrackEventContext['via']): Promise<LinearConnection | null> {
+  if (via === 'linear' || via === 'import') return null;
+  const conn = await getLinearConnection(ws);
+  if (!conn || conn.config.direction === 'import' || !copiesDeletes(conn.config)) return null;
+  const state = await getSyncState(ws);
+  if (!state || (state.phase !== 'live' && state.phase !== 'importing')) return null;
+  return conn;
+}
+
+/**
+ * Issues borrados en Track (el issue y sus sub-issues): los que tienen par en
+ * Linear van a su papelera. En pausa queda anotado y sale al reanudar.
+ */
+export async function linearOnTrackDelete(ws: string, issueIds: string[], ctx: TrackEventContext): Promise<number> {
+  const conn = await deleteTarget(ws, ctx.via);
+  if (!conn) return 0;
+  let queued = 0;
+  for (const issueId of issueIds) {
+    if (!(await externalFor(ws, 'issue_uuid', issueId))) continue;
+    // La base por campo ya no sirve: solo queda la marca de borrado (en pausa).
+    await getDb().prepare('DELETE FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ?').run(ws, issueId);
+    if (conn.config.paused) await markLocal(ws, issueId, ['deleted' as SyncField], new Date().toISOString());
+    else if (await enqueueIssueDelete(ws, issueId)) queued += 1;
+  }
+  return queued;
+}
+
+/** Comentarios borrados en Track (el comentario y sus respuestas): se borran en Linear. */
+export async function linearOnCommentDelete(ws: string, issueId: string, commentIds: string[], ctx: TrackEventContext): Promise<number> {
+  const conn = await deleteTarget(ws, ctx.via);
+  if (!conn) return 0;
+  let queued = 0;
+  for (const commentId of commentIds) {
+    if (!(await externalFor(ws, 'comment', commentId))) continue;
+    if (conn.config.paused) await markLocal(ws, issueId, [`deleted_comment:${commentId}` as SyncField], new Date().toISOString());
+    else if (await enqueueCommentDelete(ws, issueId, commentId)) queued += 1;
+  }
+  return queued;
+}
+
 // ---------- Webhooks de Linear ----------
 
 export interface WebhookOutcome {
@@ -1297,22 +1514,31 @@ export async function handleLinearWebhook(rawBody: string, signature: string | n
     const teamId = (data.teamId as string | undefined) ?? ((data.issue as Record<string, unknown> | undefined)?.teamId as string | undefined);
     if (teamId && !conn.config.teams.some((t) => t.id === teamId)) continue;
     let kind: string | null = null;
+    let removed = false;
     if (type === 'Issue' && (action === 'create' || action === 'update')) kind = 'pull.issue';
     else if (type === 'Comment' && (action === 'create' || action === 'update')) kind = 'pull.comment';
+    else if ((type === 'Issue' || type === 'Comment') && action === 'remove' && copiesDeletes(conn.config)) {
+      // El handler vuelve a leer de Linear antes de borrar nada ("remove" no alcanza para saber si se borró).
+      kind = type === 'Issue' ? 'pull.issue' : 'pull.comment';
+      removed = true;
+    }
     else if (type === 'Attachment' && action === 'create') kind = 'pull.attachment';
     else if (type === 'IssueRelation' && action === 'create') {
       // Se trae el issue: la relación entra con la próxima reconciliación del import.
       kind = null;
     } else if (action === 'remove' && type === 'Issue') {
+      // Sin copiar borrados: solo queda en el registro.
       await logIntegrationEvent(ws, 'linear', 'in', 'issue.removed', `${String(data.identifier ?? '')} ${String(data.title ?? '')}`.trim().slice(0, 300));
     }
     if (!kind || typeof data.id !== 'string') continue;
     await touchIntegration(conn.row.id);
     const before = await getDb()
-      .prepare("SELECT id FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'linear' AND kind = ? AND status = 'pending' AND attempts = 0 AND json_extract(payload, '$.id') = ? LIMIT 1")
-      .get(ws, kind, data.id);
+      .prepare(
+        "SELECT id FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'linear' AND kind = ? AND status = 'pending' AND attempts = 0 AND json_extract(payload, '$.id') = ? AND COALESCE(json_extract(payload, '$.removed'), 0) = ? LIMIT 1",
+      )
+      .get(ws, kind, data.id, removed ? 1 : 0);
     if (before) continue;
-    queued.push({ workspaceId: ws, outboxId: await enqueueOutbox(ws, 'linear', kind, { id: data.id }) });
+    queued.push({ workspaceId: ws, outboxId: await enqueueOutbox(ws, 'linear', kind, removed ? { id: data.id, removed: true } : { id: data.id }) });
   }
   return { status: 200, queued };
 }
@@ -1535,6 +1761,7 @@ export interface LinearSyncView {
     teams: LinearTeamRef[];
     direction: LinearDirection;
     paused: boolean;
+    deletes: boolean;
     webhookMode: LinearSyncConfig['webhook']['mode'];
     webhookError: string | null;
     connectedAt: string;
@@ -1579,6 +1806,7 @@ export async function linearSyncView(workspaceId: string, withLog: boolean): Pro
           teams: conn.config.teams,
           direction: conn.config.direction,
           paused: conn.config.paused,
+          deletes: copiesDeletes(conn.config),
           webhookMode: conn.config.webhook.mode,
           webhookError: conn.config.webhook.error ?? null,
           connectedAt: conn.row.created_at,

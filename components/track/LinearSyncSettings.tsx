@@ -378,6 +378,22 @@ export default function LinearSyncSettings({ locale }: { locale: string }) {
               </select>
               <p className="ui-help">{tl('conflicts')}</p>
             </div>
+            <div className="ui-field">
+              <label className="ui-check track-int-check">
+                <input
+                  type="checkbox"
+                  checked={conn.deletes}
+                  disabled={busy === 'deletes'}
+                  onChange={(e) => {
+                    const deletes = e.target.checked;
+                    void act('deletes', () => send<View>('/api/track/integrations/linear', 'PATCH', { deletes }));
+                  }}
+                  data-testid="track-linear-deletes"
+                />
+                <span>{tl('deletes')}</span>
+              </label>
+              <p className="ui-help">{tl('deletesHelp')}</p>
+            </div>
             <div className="track-linear-actions">
               {live ? (
                 <>
@@ -463,7 +479,7 @@ export default function LinearSyncSettings({ locale }: { locale: string }) {
                 ))}
               </ul>
             )}
-            <p className="ui-help">{tl('deleteNote')}</p>
+            {conn.deletes ? null : <p className="ui-help">{tl('deleteNote')}</p>}
           </>
         ) : null}
       </div>
