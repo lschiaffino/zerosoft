@@ -558,9 +558,10 @@ export default function ContactPanel({
                   titleClass="ib-wa-card-title"
                   before={summaryCard}
                   askChat={askChat}
-                  kinds={['task']}
+                  kinds={['task', 'issue']}
                   where={tdet('ai.whereInbox')}
                   createProposal={createProposal}
+                  chatHref={`/app/inbox?t=${thread.id}`}
                   // Hasta 1365px la info se apoya sobre la conversación (styles/inbox-wa.css) y tapa el campo y su
                   // Deshacer: se cierra para verlos. Con tres columnas queda abierta.
                   onInserted={() => window.matchMedia('(max-width: 1365px)').matches && onClose()}

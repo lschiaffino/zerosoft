@@ -208,15 +208,16 @@ for (const app of ['lines', 'inbox'] as const) {
       const second = rows.nth(1);
       await expect(first.getByTestId('details-ai-proposal-title')).toHaveValue(/precio del plan anual/);
       await expect(second.getByTestId('details-ai-proposal-title')).toHaveValue(/Mañana les confirmo/);
-      // En Lines se elige tarea o ticket (el pedido viene como ticket, sin notas); en Inbox es siempre una tarea del CRM.
+      // En Lines se elige tarea, ticket o issue (el pedido viene como ticket, sin notas); en Inbox, tarea del CRM o issue.
       if (app === 'lines') {
         await expect(first.getByTestId('details-ai-proposal-kind')).toHaveValue('ticket');
         await expect(first.getByTestId('details-ai-proposal-notes')).toHaveCount(0);
         await expect(second.getByTestId('details-ai-proposal-kind')).toHaveValue('task');
       } else {
-        await expect(first.getByTestId('details-ai-proposal-kind')).toHaveCount(0);
+        await expect(first.getByTestId('details-ai-proposal-kind')).toHaveValue('task');
         await expect(first.getByTestId('details-ai-proposal-notes')).toHaveValue(/precio del plan anual/);
       }
+      await expect(first.getByTestId('details-ai-proposal-kind').locator('option')).toHaveCount(app === 'lines' ? 3 : 2);
       await expect(second.getByTestId('details-ai-proposal-notes')).toBeVisible();
       // Analizar no creó nada.
       expect(await created(app, id, tag)).toEqual([]);
@@ -276,6 +277,75 @@ for (const app of ['lines', 'inbox'] as const) {
         const r = (await (await request.get(`/api/inbox/threads/${id}`)).json()) as { messages: Array<{ fromMe: boolean }> };
         expect(r.messages.filter((m) => m.fromMe)).toEqual([]);
       }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const width of [1280, 390]) {
+    test(`${app}: un seguimiento propuesto como issue de Track, en el team elegido y con link al chat (${width})`, async ({ page, request }) => {
+      const errors = watchErrors(page);
+      await page.setViewportSize({ width, height: 844 });
+      const tag = uid();
+      // Dos teams: el issue va al que se elige, no al primero.
+      const teams: Array<{ id: string; name: string }> = [];
+      for (const n of ['A', 'B']) {
+        const res = await request.post('/api/track/projects', { data: { name: `Soporte ${n} ${tag}` } });
+        expect(res.ok(), await res.text()).toBe(true);
+        teams.push((await res.json()) as { id: string; name: string });
+      }
+      const id = app === 'lines' ? await linesChat(request, tag) : await inboxChat(request, tag);
+      const tab = await openAiTab(page, app, id);
+      await tab.getByTestId('details-ai-range').locator('[data-range="7"]').click();
+      await tab.getByTestId('details-ai-run').click();
+      const rows = tab.getByTestId('details-ai-proposals').getByTestId('details-ai-proposal');
+      await expect(rows).toHaveCount(2);
+      const first = rows.nth(0);
+      // Elegir issue: aparece el team (cargado de Track) y las notas, que van a la descripción.
+      await first.getByTestId('details-ai-proposal-kind').selectOption('issue');
+      await expect(first).toHaveAttribute('data-kind', 'issue');
+      const team = first.getByTestId('details-ai-proposal-team');
+      await expect(team).toBeVisible();
+      await expect(team.locator(`option[value="${teams[1].id}"]`)).toHaveCount(1);
+      await team.selectOption(teams[1].id);
+      await expect(first.getByTestId('details-ai-proposal-notes')).toBeVisible();
+      await first.getByTestId('details-ai-proposal-title').fill(`Precio anual ${tag}`);
+      await first.getByTestId('details-ai-proposal-notes').fill(`Notas del issue ${tag}`);
+      expect(await noSideScroll(page)).toBeLessThanOrEqual(1);
+      // Los selectores son campos de una línea (28px con el mouse, 40px con el dedo, ui.css): se mide el botón.
+      if (width === 390) expect((await first.getByTestId('details-ai-create').boundingBox())!.height).toBeGreaterThanOrEqual(40);
+      if (process.env.L2_SHOTS) {
+        await first.scrollIntoViewIfNeeded();
+        await shots(page, `${app}-ai-issue-${width}`);
+      }
+      // Nada en Track hasta aprobarlo.
+      const issues = async () => {
+        const db = e2eDb();
+        try {
+          const res = await db.execute({ sql: 'SELECT project_id, title, description FROM track_issues WHERE title LIKE ?', args: [`% ${tag}`] });
+          return res.rows.map((r) => ({ team: String(r.project_id), title: String(r.title), description: String(r.description) }));
+        } finally {
+          db.close();
+        }
+      };
+      expect(await issues()).toEqual([]);
+      // Dos clics seguidos crean uno solo; queda el link al issue.
+      await first.getByTestId('details-ai-create').dblclick();
+      const link = first.getByTestId('details-ai-created-link');
+      await expect(link).toContainText(`Precio anual ${tag}`);
+      await expect(link).toHaveAttribute('href', /\/app\/track\/issue\/[A-Z0-9]+-\d+$/);
+      await expect.poll(async () => (await issues()).length).toBe(1);
+      const [issue] = await issues();
+      expect(issue.team).toBe(teams[1].id);
+      expect(issue.description).toContain(`Notas del issue ${tag}`);
+      expect(issue.description).toContain(app === 'lines' ? `/app/lines/inbox/${id}` : `/app/inbox?t=${id}`);
+      // Otra pasada: lo creado se muestra creado.
+      await tab.getByTestId('details-ai-run').click();
+      await expect(rows.nth(0)).toHaveAttribute('data-state', 'created');
+      await expect(rows.nth(0).getByTestId('details-ai-created-link')).toContainText(`Precio anual ${tag}`);
+      // El link abre el issue en Track.
+      await rows.nth(0).getByTestId('details-ai-created-link').click();
+      await expect(page).toHaveURL(/\/app\/track\/issue\//);
+      expect(await issues()).toHaveLength(1);
       expect(errors).toEqual([]);
     });
   }

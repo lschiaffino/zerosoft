@@ -720,9 +720,10 @@ export default function ChatDetails({
                   sectionClass="gr-detail-section"
                   titleClass="gr-detail-title"
                   askChat={askChat}
-                  kinds={['task', 'ticket']}
+                  kinds={['task', 'ticket', 'issue']}
                   where={tdet('ai.whereLines')}
                   createProposal={createProposal}
+                  chatHref={`/app/lines/inbox/${chat.id}`}
                 />
               ),
             },
