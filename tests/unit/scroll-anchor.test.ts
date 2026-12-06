@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorShift, atBottom, BOTTOM_SLACK, pickAnchor, type ItemBox } from '@/lib/scroll-anchor';
+import { anchorShift, atBottom, BOTTOM_SLACK, pickAnchor, shouldFollowEnd, type ItemBox } from '@/lib/scroll-anchor';
 
 /** Una lista de mensajes de alturas dadas, con la lista corrida `scroll` px y su borde de arriba en `top`. */
 function layout(heights: number[], scroll: number, top = 100): ItemBox[] {
@@ -59,5 +59,15 @@ describe('Anclar el scroll de la conversación', () => {
     const after = layout([100, 100, 400], 120);
     expect(anchorShift(a, after.find((x) => x.id === a.id)!.top - 100)).toBe(0);
     expect(anchorShift({ id: 'x', offset: 10 }, 10.6)).toBe(0);
+  });
+
+  it('vuelve al final solo si se lo seguía, no se abrió en un mensaje y el final quedó cortado', () => {
+    const grew = { scrollTop: 1000, scrollHeight: 1552, clientHeight: 500 };
+    expect(shouldFollowEnd(grew, true)).toBe(true);
+    expect(shouldFollowEnd(grew, false)).toBe(false);
+    expect(shouldFollowEnd(grew, true, '#m-abc')).toBe(false);
+    expect(shouldFollowEnd(grew, true, '#details')).toBe(true);
+    expect(shouldFollowEnd({ scrollTop: 1000, scrollHeight: 1500, clientHeight: 500 }, true)).toBe(false);
+    expect(shouldFollowEnd({ scrollTop: 999.5, scrollHeight: 1500, clientHeight: 500 }, true)).toBe(false);
   });
 });

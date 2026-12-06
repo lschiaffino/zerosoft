@@ -81,6 +81,7 @@ import * as r_crm_export_033fd1 from "@/app/api/crm/export/route";
 import * as r_crm_extension_download_4f308d from "@/app/api/crm/extension/download/route";
 import * as r_crm_field_permissions_63866b from "@/app/api/crm/field-permissions/route";
 import * as r_crm_field_permissions_fieldId_8841b4 from "@/lib/routes/crm/field-permissions/[fieldId]/route";
+import * as r_crm_follows_9ff514 from "@/app/api/crm/follows/route";
 import * as r_crm_forecast_3072d7 from "@/app/api/crm/forecast/route";
 import * as r_crm_forecast_deals_id_a6ea4a from "@/lib/routes/crm/forecast/deals/[id]/route";
 import * as r_crm_forecast_submissions_6a177e from "@/app/api/crm/forecast/submissions/route";
@@ -273,6 +274,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/extension/download": r_crm_extension_download_4f308d,
   "/api/crm/field-permissions": r_crm_field_permissions_63866b,
   "/api/crm/field-permissions/[fieldId]": r_crm_field_permissions_fieldId_8841b4,
+  "/api/crm/follows": r_crm_follows_9ff514,
   "/api/crm/forecast": r_crm_forecast_3072d7,
   "/api/crm/forecast/deals/[id]": r_crm_forecast_deals_id_a6ea4a,
   "/api/crm/forecast/submissions": r_crm_forecast_submissions_6a177e,

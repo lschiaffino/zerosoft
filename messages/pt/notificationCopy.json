@@ -110,5 +110,13 @@
   "trackPulseDailyOne": "Pulse: 1 update novo do que você segue",
   "trackPulseWeekly": "Pulse da semana: {count} updates novos do que você segue",
   "trackPulseWeeklyOne": "Pulse da semana: 1 update novo do que você segue",
-  "trackPulseBodyMore": "{names} e mais {count}"
+  "trackPulseBodyMore": "{names} e mais {count}",
+  "crmFollowNote": "{actor} adicionou uma nota em {record}",
+  "crmFollowCall": "{actor} registrou uma ligação em {record}",
+  "crmFollowEmail": "{actor} registrou um e-mail em {record}",
+  "crmFollowMeeting": "{actor} registrou uma reunião em {record}",
+  "crmFollowTask": "{actor} criou uma tarefa em {record}",
+  "crmFollowActivity": "{actor} registrou uma atividade em {record}",
+  "crmFollowComment": "{actor} comentou uma atividade de {record}",
+  "crmFollowStage": "{actor} moveu {record} para {stage}"
 }

@@ -159,8 +159,11 @@ test('Track › Ajustes › Avisos: un admin elige el resumen por defecto del wo
     await expect(page.getByTestId('track-pulse-default-frequency')).toHaveValue('weekly');
     await section.scrollIntoViewIfNeeded();
     await shot(page, 'track-pulse-default-1280');
-    // El link lleva a los ajustes propios, que siguen lo del workspace y dejan elegir dónde llega.
-    await page.getByTestId('track-pulse-default-own-link').click();
+    // El link lleva a los ajustes propios, que siguen lo del workspace y dejan elegir dónde llega. Se ve como link
+    // (subrayado) dentro de la ayuda gris.
+    const own = page.getByTestId('track-pulse-default-own-link');
+    await expect(own).toHaveCSS('text-decoration-line', 'underline');
+    await own.click();
     await expect(page).toHaveURL(/\/en\/app\/settings\/notifications/);
     await expect(page.getByTestId('track-updates-email')).toHaveValue('default');
     await expect(page.getByTestId('track-updates-channels').getByTestId('track-updates-inbox')).toBeEnabled();

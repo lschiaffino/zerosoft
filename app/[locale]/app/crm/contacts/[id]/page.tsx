@@ -59,6 +59,8 @@ import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import RecordTags from '@/components/crm/RecordTags';
 import CrmGroupsBlock from '@/components/groups/CrmGroupsBlock';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
+import RecordFollowButton from '@/components/crm/RecordFollowButton';
+import { isFollowing } from '@/lib/crm-follows';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import PropertySearch from '@/components/crm/PropertySearch';
 import RecordCard from '@/components/crm/RecordCard';
@@ -157,8 +159,11 @@ export default async function ContactDetailPage(props: {
   // Los valores para las condiciones del playbook llegan al cliente: sin los campos ocultos.
   const playbookCustom = parseCustom(redactCustomJson(contact.custom, await hiddenFieldsFor(sessionFieldViewer(user), 'contacts')));
 
+  // Seguir el registro (avisos de su actividad): el owner lo sigue por defecto.
+  const followed = await isFollowing(user.id, realUserId(user), { entity: 'contact', id: contact.id });
   const actions = (
     <>
+      <RecordFollowButton entity="contact" id={contact.id} initial={followed} />
       {contact.phone && <PhoneTouch phone={contact.phone} contactId={contact.id} name={name} />}
       <PlaybookLauncher
         entity="contact"

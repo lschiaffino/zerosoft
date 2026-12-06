@@ -55,6 +55,8 @@ import { convertAmount, formatMoney } from '@/lib/crm-money';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import RecordTags from '@/components/crm/RecordTags';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
+import RecordFollowButton from '@/components/crm/RecordFollowButton';
+import { isFollowing } from '@/lib/crm-follows';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
 import RecordWorkflows from '@/components/crm/RecordWorkflows';
@@ -224,8 +226,11 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
 
+  // Seguir el registro (avisos de su actividad): el owner lo sigue por defecto.
+  const followed = await isFollowing(user.id, realUserId(user), { entity: 'deal', id: deal.id });
   const actions = (
     <>
+      <RecordFollowButton entity="deal" id={deal.id} initial={followed} />
       <PlaybookLauncher
         entity="deal"
         entityId={deal.id}

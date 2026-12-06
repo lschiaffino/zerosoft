@@ -440,6 +440,7 @@ const PATHS: string[] = [
   "/api/crm/extension/download",
   "/api/crm/field-permissions",
   "/api/crm/field-permissions/[fieldId]",
+  "/api/crm/follows",
   "/api/crm/forecast",
   "/api/crm/forecast/deals/[id]",
   "/api/crm/forecast/submissions",

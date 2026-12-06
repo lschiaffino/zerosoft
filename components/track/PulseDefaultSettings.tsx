@@ -78,9 +78,10 @@ export default function PulseDefaultSettings() {
           </select>
           <p className="ui-help" id="track-pulse-default-own">
             {t('own')}{' '}
-            <Link href="/app/settings/notifications#track-updates-email" prefetch={false} data-testid="track-pulse-default-own-link">
+            <Link href="/app/settings/notifications#track-updates-email" prefetch={false} className="track-help-link" data-testid="track-pulse-default-own-link">
               {t('ownLink')}
             </Link>
+            .
           </p>
         </div>
       </FormSection>

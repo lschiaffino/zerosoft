@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
-import { requireUser } from '@/lib/session';
+import { realUserId, requireUser } from '@/lib/session';
 import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb } from '@/lib/db';
@@ -18,6 +18,8 @@ import { DATE_SLOT, TextAroundDate } from '@/components/ui/TextAroundDate';
 import PageHeader from '@/components/ui/PageHeader';
 import RecordTabs from '@/components/crm/RecordTabs';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
+import RecordFollowButton from '@/components/crm/RecordFollowButton';
+import { isFollowing } from '@/lib/crm-follows';
 import RecordTitle from '@/components/crm/RecordTitle';
 import DangerDelete from '@/components/crm/DangerDelete';
 import Timeline from '@/components/crm/Timeline';
@@ -55,9 +57,14 @@ export default async function LeadPage(props: {
 
   let actions: React.ReactNode;
   {
-    const [pipelines, settings] = await Promise.all([listPipelinesWithStages(user.id), getCrmSettings(user.id)]);
+    const [pipelines, settings, followed] = await Promise.all([
+      listPipelinesWithStages(user.id),
+      getCrmSettings(user.id),
+      isFollowing(user.id, realUserId(user), { entity: 'lead', id: lead.id }),
+    ]);
     actions = (
       <>
+        <RecordFollowButton entity="lead" id={lead.id} initial={followed} />
         <LeadActions
           leadId={lead.id}
           leadName={lead.name}

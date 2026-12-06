@@ -5,6 +5,8 @@ import { deleteLead, getLead, maskLeadRefs, updateLead } from '@/lib/crm-leads';
 import { leadUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
+import { notifyFollowers } from '@/lib/crm-follows';
+import { requestLocale } from '@/lib/request-locale';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +44,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const updated = await catchRef(updateLead(user.id, id, { ...parsed.data, custom: guard.custom }));
   if (updated instanceof CrmRefError) return crmError(400, updated.code);
   if (!updated) return notFound();
+  // Quienes siguen el lead: aviso del cambio de etapa (no a quien lo movió).
+  if (updated.stage_id !== lead.stage_id) {
+    const stage = (await getLead(user.id, id))?.stage_name ?? '';
+    await notifyFollowers({
+      workspaceId: user.id,
+      actor: user.actingUser ?? user,
+      event: { kind: 'stage', record: { entity: 'lead', id }, stageName: stage },
+      locale: requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')),
+    }).catch(() => null);
+  }
   return NextResponse.json(redactRow(await maskLeadRefs(user.id, updated, scope), await hiddenFieldsFor(viewer, 'leads')));
 }
 

@@ -45,6 +45,8 @@ import HistoryPanel from '@/components/crm/HistoryPanel';
 import { listMembers } from '@/lib/teams';
 import CrmGroupsBlock from '@/components/groups/CrmGroupsBlock';
 import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
+import RecordFollowButton from '@/components/crm/RecordFollowButton';
+import { isFollowing } from '@/lib/crm-follows';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import PropertySearch from '@/components/crm/PropertySearch';
 import RecordCard from '@/components/crm/RecordCard';
@@ -180,8 +182,11 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   // Los valores para las condiciones del playbook llegan al cliente: sin los campos ocultos.
   const playbookCustom = parseCustom(redactCustomJson(company.custom, await hiddenFieldsFor(sessionFieldViewer(user), 'companies')));
 
+  // Seguir el registro (avisos de su actividad): el owner lo sigue por defecto.
+  const followed = await isFollowing(user.id, realUserId(user), { entity: 'company', id: company.id });
   const actions = (
     <>
+      <RecordFollowButton entity="company" id={company.id} initial={followed} />
       {siteDomain && <CompanyEnrichButton companyId={company.id} domain={siteDomain} enriched={!!company.enriched_at} />}
       {company.phone && <PhoneTouch phone={company.phone} companyId={company.id} name={company.name} />}
       <PlaybookLauncher
