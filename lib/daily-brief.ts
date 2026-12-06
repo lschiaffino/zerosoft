@@ -158,7 +158,7 @@ export async function linesBrief(viewer: GroupsViewer, now = new Date(), opts: {
   const myTickets = ['t.user_id = ?', "t.status IN ('open', 'in_progress')", '(t.assignee_id = ? OR t.assignee_id IS NULL)'];
   const risk =
     '(t.breached_at IS NOT NULL OR (t.due_at IS NOT NULL AND t.due_at <= ?) OR (t.first_response_at IS NULL AND t.first_response_due_at IS NOT NULL AND t.first_response_due_at <= ?))';
-  const [waiting, groups, sla, fresh, tasks, mentions, active] = await Promise.all([
+  const [waiting, groups, sla, fresh, tasks, mentions, todayChats] = await Promise.all([
     // Chats asignados a mí que esperan respuesta (los más viejos primero).
     linesPart(viewer, 'waiting', chats, [...live, 'c.assigned_to = ?'], [ws, me], 'MIN(c.awaiting_since) ASC'),
     // Grupos sin asignar que esperan respuesta: los puede tomar cualquiera.
@@ -188,7 +188,7 @@ export async function linesBrief(viewer: GroupsViewer, now = new Date(), opts: {
     // Chats con mensajes de hoy (solo la cuenta): la tarjeta ofrece resumirlos con IA.
     linesActiveChats(viewer, opts.dayStart ?? new Date(now.getTime() - BRIEF_RECENT_MS), 0),
   ]);
-  return { app: 'lines', items: [waiting, sla, groups, fresh, tasks, mentions], today: active.total };
+  return { app: 'lines', items: [waiting, sla, groups, fresh, tasks, mentions], today: todayChats.total };
 }
 
 type ThreadLite = { id: string; title: string; handle: string; kind: string };
@@ -233,7 +233,7 @@ export async function inboxBrief(owner: string, now = new Date(), internal?: Int
       : '0',
   ];
   const skip = internal && (internal.handles.size || internal.domains.length) ? internalThreadSql(internal) : null;
-  const [reply, reminders, groups, mentions, active] = await Promise.all([
+  const [reply, reminders, groups, mentions, todayChats] = await Promise.all([
     inboxPart(
       'reply',
       threads,
@@ -247,7 +247,7 @@ export async function inboxBrief(owner: string, now = new Date(), internal?: Int
     // Chats de WhatsApp con mensajes de hoy (solo la cuenta): la tarjeta ofrece resumirlos con IA.
     inboxActiveChats(owner, dayStart ?? new Date(now.getTime() - BRIEF_RECENT_MS), 0),
   ]);
-  return { app: 'inbox', items: [reply, reminders, groups, mentions], today: active.total };
+  return { app: 'inbox', items: [reply, reminders, groups, mentions], today: todayChats.total };
 }
 
 // ---------------------------------------------------------------------------
