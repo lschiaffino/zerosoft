@@ -317,7 +317,7 @@
     },
     "trigger_schedule": {
       "title": "Agendado",
-      "desc": "Roda a cada N minutos ou horas, todo dia em um horário ou com uma expressão cron, no seu fuso horário."
+      "desc": "Roda a cada N minutos ou horas, em um horário (todo dia, de segunda a sexta ou fins de semana) ou com uma expressão cron, no seu fuso horário."
     },
     "trigger_manual": {
       "title": "Manual",
@@ -624,6 +624,7 @@
     "mode": "Repetir",
     "every": "A cada",
     "unit": "Unidade",
+    "days": "Dias",
     "time": "Horário (HH:MM)",
     "timezone": "Fuso horário",
     "sample": "Dados de teste (JSON)",
@@ -713,6 +714,9 @@
     "any": "Qualquer condição",
     "interval": "A cada N minutos / horas",
     "daily": "Todo dia",
+    "everyday": "Todos os dias",
+    "weekdays": "De segunda a sexta",
+    "weekends": "Sábado e domingo",
     "seconds": "segundos",
     "minutes": "minutos",
     "hours": "horas",

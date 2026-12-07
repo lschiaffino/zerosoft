@@ -317,7 +317,7 @@
     },
     "trigger_schedule": {
       "title": "Schedule",
-      "desc": "Runs every N minutes or hours, daily at a time, or on a cron expression, in your time zone."
+      "desc": "Runs every N minutes or hours, daily at a time (every day, weekdays or weekends), or on a cron expression, in your time zone."
     },
     "trigger_manual": {
       "title": "Manual",
@@ -624,6 +624,7 @@
     "mode": "Repeat",
     "every": "Every",
     "unit": "Unit",
+    "days": "Days",
     "time": "Time (HH:MM)",
     "timezone": "Time zone",
     "sample": "Test data (JSON)",
@@ -713,6 +714,9 @@
     "any": "Any condition",
     "interval": "Every N minutes / hours",
     "daily": "Daily",
+    "everyday": "Every day",
+    "weekdays": "Monday to Friday",
+    "weekends": "Saturday and Sunday",
     "seconds": "seconds",
     "minutes": "minutes",
     "hours": "hours",

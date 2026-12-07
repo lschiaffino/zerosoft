@@ -317,7 +317,7 @@
     },
     "trigger_schedule": {
       "title": "Programado",
-      "desc": "Corre cada N minutos u horas, todos los días a una hora o con una expresión cron, en tu zona horaria."
+      "desc": "Corre cada N minutos u horas, a una hora (todos los días, de lunes a viernes o fines de semana) o con una expresión cron, en tu zona horaria."
     },
     "trigger_manual": {
       "title": "Manual",
@@ -624,6 +624,7 @@
     "mode": "Repetir",
     "every": "Cada",
     "unit": "Unidad",
+    "days": "Días",
     "time": "Hora (HH:MM)",
     "timezone": "Zona horaria",
     "sample": "Datos de prueba (JSON)",
@@ -713,6 +714,9 @@
     "any": "Alguna condición",
     "interval": "Cada N minutos / horas",
     "daily": "Todos los días",
+    "everyday": "Todos los días",
+    "weekdays": "De lunes a viernes",
+    "weekends": "Sábado y domingo",
     "seconds": "segundos",
     "minutes": "minutos",
     "hours": "horas",
