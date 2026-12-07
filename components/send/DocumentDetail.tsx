@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import TitleInput from '@/components/ui/TitleInput';
 import type { LinkDto, VersionDto } from '@/lib/send/core';
 import type { DocumentAnalytics } from '@/lib/send/analytics';
+import { MAX_NOTES_CHARS } from '@/lib/send/types';
 import AnalyticsPanels from './AnalyticsPanels';
 import LinksPanel from './LinksPanel';
 import { api, formatBytes, formatSeconds, pumpVersion, uploadFile, useDate, useErrorText, useToast, type UploadedVersion } from './ui';
@@ -14,7 +15,7 @@ import { api, formatBytes, formatSeconds, pumpVersion, uploadFile, useDate, useE
 type Tab = 'links' | 'activity' | 'pages' | 'versions' | 'preview';
 
 export interface DocumentDetailProps {
-  document: { id: string; title: string; sharing: string; canEdit: boolean; currentVersionId: string | null };
+  document: { id: string; title: string; sharing: string; notes: string; canEdit: boolean; currentVersionId: string | null };
   versions: VersionDto[];
   links: LinkDto[];
   templates: Array<{ id: string; name: string }>;
@@ -244,6 +245,8 @@ export default function DocumentDetail({ document: initial, versions: initialVer
         </p>
       )}
 
+      <DocumentNotes documentId={doc.id} initial={initial.notes} canEdit={doc.canEdit} />
+
       <div className="ui-tabs sd-tabs" role="tablist" aria-label={t('detail.tabs')}>
         {tabs.map((x) => (
           <button key={x} type="button" role="tab" className="ui-tab" aria-selected={tab === x} onClick={() => setTab(x)} data-testid={`send-tab-${x}`} data-tour={x === 'activity' ? 'send-activity' : undefined}>
@@ -344,6 +347,87 @@ function Preview({ current }: { current: VersionDto | null }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img key={i} loading="lazy" src={`/api/send/versions/${current.id}/pages/${i + 1}?w=480`} alt={t('viewer.pageAlt', { page: i + 1 })} />
       ))}
+    </section>
+  );
+}
+
+/** Nota interna del documento: la ve el equipo, nunca quien abre un link. Se guarda al salir del campo. */
+function DocumentNotes({ documentId, initial, canEdit }: { documentId: string; initial: string; canEdit: boolean }) {
+  const t = useTranslations('send.detail');
+  const errorText = useErrorText();
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [error, setError] = useState('');
+  // Esc descarta: el blur que sigue no guarda lo que se estaba escribiendo.
+  const discarding = useRef(false);
+
+  const save = async () => {
+    if (discarding.current) {
+      discarding.current = false;
+      return;
+    }
+    if (value.trim() === saved.trim()) return;
+    setState('saving');
+    const r = await api<{ document: { notes: string } }>(`/api/send/documents/${documentId}`, { method: 'PATCH', json: { notes: value } });
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return setState('error');
+    }
+    setSaved(r.data.document.notes);
+    setValue(r.data.document.notes);
+    setState('saved');
+  };
+
+  if (!canEdit) {
+    if (!initial) return null;
+    return (
+      <section className="sd-notes" aria-labelledby="sd-notes-label">
+        <h2 id="sd-notes-label" className="sd-notes-label">
+          {t('notes')}
+        </h2>
+        <p className="sd-notes-text" data-testid="send-doc-notes-text">
+          {initial}
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="sd-notes">
+      <label htmlFor="sd-notes" className="sd-notes-label">
+        {t('notes')}
+      </label>
+      <textarea
+        id="sd-notes"
+        className="input"
+        rows={2}
+        maxLength={MAX_NOTES_CHARS}
+        value={value}
+        placeholder={t('notesPlaceholder')}
+        onChange={(e) => {
+          setValue(e.target.value);
+          if (state !== 'saving') setState('idle');
+        }}
+        onBlur={save}
+        onKeyDown={(e) => {
+          // Esc descarta lo que no se guardó; Cmd/Ctrl+Enter guarda.
+          if (e.key === 'Escape') {
+            discarding.current = true;
+            setValue(saved);
+            setState('idle');
+            e.currentTarget.blur();
+          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+        aria-describedby="sd-notes-help"
+        data-testid="send-doc-notes"
+      />
+      <p id="sd-notes-help" className="sd-help" aria-live="polite">
+        {state === 'saving' ? t('notesSaving') : state === 'saved' ? <span data-testid="send-doc-notes-saved">{t('notesSaved')}</span> : state === 'error' ? <span className="sd-error" role="alert">{error}</span> : t('notesHelp')}
+      </p>
     </section>
   );
 }

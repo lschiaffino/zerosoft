@@ -310,6 +310,32 @@ export function safeHttpUrl(v: unknown): string {
   }
 }
 
+// ---------- Nota interna ----------
+
+/** Tope de la nota interna de un documento. */
+export const MAX_NOTES_CHARS = 2000;
+
+/** Nota interna como se guarda: saltos de línea parejos y sin espacios al final. Vacía, sin nota. */
+export function cleanNotes(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const text = raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length > MAX_NOTES_CHARS) throw new SendError('notes_too_long', 400);
+  return text;
+}
+
+/** Primera línea de la nota, para la lista: corta y sin saltos. */
+export function notesPreview(notes: string, max = 120): string {
+  const first = notes.split('\n').find((l) => l.trim()) ?? '';
+  const line = first.replace(/\s+/g, ' ').trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+
 // ---------- Botón del visor ----------
 
 export const MAX_BUTTON_LABEL = 40;

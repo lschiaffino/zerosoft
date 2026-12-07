@@ -18,6 +18,8 @@ import { assertOfficeSize, pptxToImages } from './office';
 import {
   cleanAccessList,
   cleanPageLinks,
+  cleanNotes,
+  notesPreview,
   MAX_ACCESS_ENTRIES,
   type PageLink,
   hashToken,
@@ -49,6 +51,8 @@ export interface DocumentRow {
   title: string;
   sharing: string;
   current_version_id: string | null;
+  /** Nota interna del equipo; nunca llega al visor. */
+  notes: string;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -145,6 +149,8 @@ export async function requireEditDocument(actor: SendActor, id: string): Promise
 export interface DocumentListItem {
   id: string;
   title: string;
+  /** Primera línea de la nota interna, o vacío. */
+  notesPreview: string;
   sharing: string;
   mine: boolean;
   kind: VersionKind | null;
@@ -162,7 +168,7 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
   const q = (opts.q ?? '').trim().slice(0, 100);
   const rows = (await getDb()
     .prepare(
-      `SELECT d.id, d.title, d.sharing, d.owner_id, d.updated_at,
+      `SELECT d.id, d.title, d.notes, d.sharing, d.owner_id, d.updated_at,
          COALESCE(v.kind, lv.kind) AS kind, COALESCE(v.status, lv.status) AS status, COALESCE(v.page_count, lv.page_count, 0) AS page_count,
          (SELECT COUNT(*) FROM send_links l WHERE l.document_id = d.id AND l.deleted_at IS NULL) AS links,
          (SELECT COUNT(*) FROM send_visits s WHERE s.document_id = d.id) AS visits,
@@ -172,12 +178,13 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
        LEFT JOIN send_versions v ON v.id = d.current_version_id
        LEFT JOIN send_versions lv ON lv.document_id = d.id AND lv.n = (SELECT MAX(x.n) FROM send_versions x WHERE x.document_id = d.id)
        WHERE d.workspace_id = ? AND d.deleted_at IS NULL AND ${visibleSql}
-         AND (? = '' OR d.title LIKE ? ESCAPE '\\')
+         AND (? = '' OR d.title LIKE ? ESCAPE '\\' OR d.notes LIKE ? ESCAPE '\\')
        ORDER BY d.updated_at DESC LIMIT ?`,
     )
-    .all(liveSince, actor.ws, actor.admin ? 1 : 0, actor.person, q, `%${q.replace(/[\\%_]/g, '\\$&')}%`, opts.limit ?? 200)) as Array<{
+    .all(liveSince, actor.ws, actor.admin ? 1 : 0, actor.person, q, `%${q.replace(/[\\%_]/g, '\\$&')}%`, `%${q.replace(/[\\%_]/g, '\\$&')}%`, opts.limit ?? 200)) as Array<{
     id: string;
     title: string;
+    notes: string | null;
     sharing: string;
     owner_id: string;
     updated_at: string;
@@ -192,6 +199,7 @@ export async function listDocuments(actor: SendActor, opts: { q?: string; limit?
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
+    notesPreview: notesPreview(r.notes ?? ''),
     sharing: r.sharing,
     mine: r.owner_id === actor.person,
     kind: r.kind,
@@ -216,12 +224,13 @@ export async function createDocument(actor: SendActor, title: string): Promise<D
   return (await getDb().prepare('SELECT * FROM send_documents WHERE id = ?').get(id)) as DocumentRow;
 }
 
-export async function updateDocument(actor: SendActor, id: string, patch: { title?: string; sharing?: 'private' | 'workspace' }): Promise<DocumentRow> {
+export async function updateDocument(actor: SendActor, id: string, patch: { title?: string; sharing?: 'private' | 'workspace'; notes?: string }): Promise<DocumentRow> {
   const row = await requireEditDocument(actor, id);
   const title = patch.title !== undefined ? patch.title.trim().slice(0, 200) || row.title : row.title;
   const sharing = patch.sharing ?? row.sharing;
-  await getDb().prepare('UPDATE send_documents SET title = ?, sharing = ?, updated_at = ? WHERE id = ?').run(title, sharing, nowIso(), id);
-  return { ...row, title, sharing };
+  const notes = patch.notes !== undefined ? cleanNotes(patch.notes) : (row.notes ?? '');
+  await getDb().prepare('UPDATE send_documents SET title = ?, sharing = ?, notes = ?, updated_at = ? WHERE id = ?').run(title, sharing, notes, nowIso(), id);
+  return { ...row, title, sharing, notes };
 }
 
 /** Borra el documento, sus archivos y sus números: el link deja de abrir en el pedido siguiente. */

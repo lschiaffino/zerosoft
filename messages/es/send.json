@@ -83,7 +83,12 @@
     "simplified_word": "Convertido con un diseño simplificado: texto, títulos, listas, tablas e imágenes, en páginas simples. Mirá la vista previa. Para una copia exacta, exportá a PDF y reemplazá el archivo.",
     "simplified_slides": "Convertido con un dibujo simplificado: gráficos, SmartArt, degradados y efectos no aparecen, y todo el texto usa una sola familia de letra. Mirá la vista previa. Para una copia exacta, exportá a PDF y reemplazá el archivo.",
     "deleteTitle": "¿Borrar este documento?",
-    "deleteBody": "Sus links dejan de andar ya, y se borran sus archivos, versiones y números. No se puede deshacer."
+    "deleteBody": "Sus links dejan de andar ya, y se borran sus archivos, versiones y números. No se puede deshacer.",
+    "notes": "Nota interna",
+    "notesPlaceholder": "Contexto para el equipo: para quién es, qué cambió, qué mandar después.",
+    "notesHelp": "La leen solo las personas del workspace que ven este documento. Quien abre un link nunca la ve.",
+    "notesSaving": "Guardando…",
+    "notesSaved": "Guardada"
   },
   "versions": {
     "title": "Versiones",
@@ -405,6 +410,7 @@
     "logo_https": "El logo necesita una dirección https://: el visor solo carga imágenes seguras.",
     "page_too_complex": "Una página de este archivo es demasiado pesada para prepararla. Imprimilo a un PDF nuevo, o bajale el detalle, y subí ese.",
     "csv_too_large": "Ese archivo pasa de 1 MB. Una lista de emails es mucho más chica.",
+    "notes_too_long": "La nota es muy larga. Tiene que tener menos de 2.000 caracteres.",
     "too_many_entries": "La lista tiene más de 500 entradas.",
     "invalid_button_label": "Escribí el texto del botón, hasta 40 caracteres.",
     "invalid_button_url": "El botón necesita una dirección web, como https://acme.com/demo."

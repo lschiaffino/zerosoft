@@ -83,7 +83,12 @@
     "simplified_word": "Converted with a simplified layout: text, headings, lists, tables and images, on plain pages. Check the preview. For an exact copy, export to PDF and replace the file.",
     "simplified_slides": "Converted with a simplified renderer: charts, SmartArt, gradients and effects don't appear, and every font is drawn in one family. Check the preview. For an exact copy, export to PDF and replace the file.",
     "deleteTitle": "Delete this document?",
-    "deleteBody": "Its links stop working now, and its files, versions and numbers are deleted. This can't be undone."
+    "deleteBody": "Its links stop working now, and its files, versions and numbers are deleted. This can't be undone.",
+    "notes": "Internal note",
+    "notesPlaceholder": "Context for the team: who this is for, what changed, what to send next.",
+    "notesHelp": "Only people in your workspace who can see this document read it. People who open a link never do.",
+    "notesSaving": "Saving…",
+    "notesSaved": "Saved"
   },
   "versions": {
     "title": "Versions",
@@ -405,6 +410,7 @@
     "logo_https": "The logo needs an https:// address: the viewer only loads secure images.",
     "page_too_complex": "A page in this file is too heavy to prepare. Print it to a new PDF, or lower its detail, and upload that.",
     "csv_too_large": "That file is over 1 MB. A list of emails is much smaller.",
+    "notes_too_long": "The note is too long. Keep it under 2,000 characters.",
     "too_many_entries": "The list has more than 500 entries.",
     "invalid_button_label": "Write the button text, up to 40 characters.",
     "invalid_button_url": "The button needs a web address, like https://acme.com/demo."
