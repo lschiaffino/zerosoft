@@ -1,5 +1,5 @@
 import { accountDto, deleteAccountRow, getAccount, listAccounts, setAccountReadReceipts, setAccountSignature } from '@/lib/inbox/core';
-import { disconnectGmail } from '@/lib/inbox/gmail';
+import { emailProvider } from '@/lib/inbox/email-provider';
 import { iJson, withOwner } from '@/lib/inbox/http';
 import { disconnectWhatsapp } from '@/lib/inbox/whatsapp';
 
@@ -16,7 +16,7 @@ export async function DELETE(req: Request) {
     const id = new URL(req.url).searchParams.get('id') ?? '';
     const account = await getAccount(owner, id);
     if (account.kind === 'whatsapp') await disconnectWhatsapp(account);
-    else await disconnectGmail(account);
+    else await emailProvider(account).disconnect(account);
     await deleteAccountRow(owner, id);
     return iJson({ accounts: (await listAccounts(owner)).map(accountDto) });
   });

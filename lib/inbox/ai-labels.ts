@@ -33,7 +33,8 @@ import { fence } from '../ai-compose';
 import { getDb } from '../db';
 import { inboxAiModels, inboxAiState, logFailure, stripQuoted } from './ai';
 import { nowIso, parseFolderAiText, type AccountRow, type ThreadRow } from './core';
-import { inboxFakeAllowed, pushGmailLabels } from './gmail';
+import { inboxFakeAllowed } from './gmail';
+import { emailProvider } from './email-provider';
 import { foldText, InboxError, type FolderAi } from './types';
 
 export const AI_LABEL_LIMITS = {
@@ -248,7 +249,7 @@ export async function classifyThread(owner: string, threadId: string, classify: 
     const sets = [skip ? 'done_at = COALESCE(done_at, ?)' : '', read ? 'unread = 0' : ''].filter(Boolean).join(', ');
     await db.prepare(`UPDATE inbox_threads SET ${sets}, updated_at = ? WHERE id = ? AND owner_id = ?`).run(...(skip ? [nowS] : []), nowS, threadId, owner);
     const account = (await db.prepare('SELECT * FROM inbox_accounts WHERE id = ? AND owner_id = ?').get(t.account_id, owner)) as unknown as AccountRow | undefined;
-    if (account) await pushGmailLabels(account, t.external_id, { remove: [...(skip ? ['INBOX'] : []), ...(read ? ['UNREAD'] : [])] }).catch(() => null);
+    if (account) await emailProvider(account).pushLabels(account, t.external_id, { remove: [...(skip ? ['INBOX'] : []), ...(read ? ['UNREAD'] : [])] }).catch(() => null);
   }
   return 'labeled';
 }

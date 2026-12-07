@@ -121,7 +121,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
-    ...(r.kind === 'gmail' ? { signature: r.signature ?? '', readReceipts: r.email_receipts === 1 } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1 } : {}),
   };
 }
 

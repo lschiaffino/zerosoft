@@ -266,7 +266,7 @@ export default function LineItemsPanel({
           ))}
         </select>
         {!adding ? (
-          <button type="button" className="link-btn" onClick={() => setAdding(true)}>
+          <button type="button" className="link-btn" onClick={() => setAdding(true)} data-testid="li-add-custom">
             {t('lineItems.addCustom')}
           </button>
         ) : (
@@ -283,6 +283,7 @@ export default function LineItemsPanel({
               value={custom.name}
               placeholder={t('lineItems.customName')}
               aria-label={t('lineItems.customName')}
+              data-testid="li-custom-name"
               maxLength={500}
               onChange={(e) => setCustom((c) => ({ ...c, name: e.target.value }))}
             />
@@ -305,7 +306,7 @@ export default function LineItemsPanel({
               aria-label={t('lineItems.unitPrice')}
               onChange={(e) => setCustom((c) => ({ ...c, price: e.target.value }))}
             />
-            <button type="submit" className="btn btn-solid btn-small" disabled={busy || !custom.name.trim()}>
+            <button type="submit" className="btn btn-solid btn-small" disabled={busy || !custom.name.trim()} data-testid="li-custom-add">
               {t('common.add')}
             </button>
             <button type="button" className="link-btn" onClick={() => setAdding(false)}>
@@ -342,7 +343,11 @@ export default function LineItemsPanel({
         </fieldset>
       )}
 
-      {error && <p className="form-error">{error}</p>}
+      {error && (
+        <p className="form-error" role="alert" data-testid="li-error">
+          {error}
+        </p>
+      )}
 
       <dialog
         ref={confirmRef}

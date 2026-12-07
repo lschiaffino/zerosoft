@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import QuickModal from '@/components/app/QuickModal';
 import { creatableStages } from './formPayload';
+import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 
 interface Stage {
   id: string;
@@ -20,48 +21,85 @@ interface Pipeline {
   createStageIds?: string[] | null;
 }
 
-async function patchLead(id: string, body: Record<string, unknown>): Promise<boolean> {
+/** PATCH del lead: null si salió bien; si no, el código de error (o 'generic'). */
+async function patchLead(id: string, body: Record<string, unknown>): Promise<string | null> {
   const res = await fetch(`/api/crm/leads/${id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   }).catch(() => null);
-  return !!res?.ok;
+  if (res?.ok) return null;
+  return ((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'generic';
 }
 
-/** Camino de etapas del lead (como el de HubSpot): un clic mueve el lead a esa etapa. */
-export function LeadStagePath({ leadId, stages, current }: { leadId: string; stages: Stage[]; current: string }) {
+/** Texto de un error del lead: las reglas del pipeline de leads tienen el suyo en crm.errors. */
+function useLeadError() {
   const t = useTranslations('crm');
+  return (code: string) => (RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic'));
+}
+
+/**
+ * Camino de etapas del lead (como el de HubSpot): un clic mueve el lead a esa
+ * etapa. Con reglas del pipeline de leads (personas sin rol de admin):
+ * `allowed` son las etapas a las que puede ir (las otras quedan atenuadas) y
+ * `locked` dice que la persona no edita leads en la etapa actual.
+ */
+export function LeadStagePath({
+  leadId,
+  stages,
+  current,
+  allowed = null,
+  locked = false,
+}: {
+  leadId: string;
+  stages: Stage[];
+  current: string;
+  allowed?: string[] | null;
+  locked?: boolean;
+}) {
+  const t = useTranslations('crm');
+  const errorText = useLeadError();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <div className="lead-path-wrap">
       <ol className="lead-path" aria-label={t('leads.stagePath')}>
-        {stages.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              className={`lead-path-step kind-${s.kind}${s.id === current ? ' current' : ''}`}
-              aria-current={s.id === current ? 'step' : undefined}
-              disabled={busy !== null || s.id === current}
-              onClick={async () => {
-                setBusy(s.id);
-                setError(false);
-                const ok = await patchLead(leadId, { stageId: s.id });
-                setBusy(null);
-                if (ok) router.refresh();
-                else setError(true);
-              }}
-            >
-              {s.name}
-            </button>
-          </li>
-        ))}
+        {stages.map((s) => {
+          const blocked = s.id !== current && (locked || (allowed !== null && !allowed.includes(s.id)));
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                className={`lead-path-step kind-${s.kind}${s.id === current ? ' current' : ''}`}
+                aria-current={s.id === current ? 'step' : undefined}
+                disabled={busy !== null || s.id === current || blocked}
+                title={blocked && !locked ? t('pipelineRules.notAllowed') : undefined}
+                data-testid="lead-path-step"
+                data-stage-id={s.id}
+                onClick={async () => {
+                  setBusy(s.id);
+                  setError(null);
+                  const code = await patchLead(leadId, { stageId: s.id });
+                  setBusy(null);
+                  if (!code) router.refresh();
+                  else setError(errorText(code));
+                }}
+              >
+                {s.name}
+              </button>
+            </li>
+          );
+        })}
       </ol>
+      {locked && (
+        <p className="ui-help" data-testid="lead-stage-locked">
+          {t('errors.lead_stage_locked')}
+        </p>
+      )}
       {error && (
-        <p className="ui-error" role="alert">
-          {t('errors.generic')}
+        <p className="ui-error" role="alert" data-testid="lead-path-error">
+          {error}
         </p>
       )}
     </div>
@@ -97,6 +135,7 @@ export default function LeadActions({
   onChanged,
 }: LeadActionsProps) {
   const t = useTranslations('crm');
+  const errorText = useLeadError();
   const router = useRouter();
   const [dialog, setDialog] = useState<'convert' | 'disqualify' | null>(null);
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '');
@@ -147,21 +186,23 @@ export default function LeadActions({
   async function disqualify() {
     if (!disqualifiedStageId || busy) return;
     setBusy(true);
-    const ok = await patchLead(leadId, { stageId: disqualifiedStageId, disqualifyReason: reason.trim() });
+    const code = await patchLead(leadId, { stageId: disqualifiedStageId, disqualifyReason: reason.trim() });
     setBusy(false);
-    if (ok) {
+    if (!code) {
       close();
       onChanged?.();
       router.refresh();
-    } else setError(t('errors.generic'));
+    } else setError(errorText(code));
   }
 
   async function reopen() {
     if (!firstOpenStageId) return;
-    if (await patchLead(leadId, { stageId: firstOpenStageId, disqualifyReason: '' })) {
+    const code = await patchLead(leadId, { stageId: firstOpenStageId, disqualifyReason: '' });
+    if (!code) {
+      setError(null);
       onChanged?.();
       router.refresh();
-    }
+    } else setError(errorText(code));
   }
 
   if (dealPrivate) return null;
@@ -193,6 +234,11 @@ export default function LeadActions({
         <button type="button" className="btn btn-primary btn-sm" onClick={() => setDialog('convert')} data-testid="lead-convert">
           {t('leads.convert.cta')}
         </button>
+      )}
+      {error && !dialog && (
+        <p className="ui-error" role="alert" data-testid="lead-actions-error">
+          {error}
+        </p>
       )}
 
       <QuickModal

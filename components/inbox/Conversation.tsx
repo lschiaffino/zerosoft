@@ -116,7 +116,7 @@ function ReadReceipt({ receipt }: { receipt: NonNullable<MessageDto['receipt']> 
   );
 }
 
-function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boolean }) {
+function Bubble({ m, group, email, outlook = false }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean }) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
@@ -178,8 +178,8 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
         {!!m.meta?.attachments?.length && (
           <ul className="ib-mail-atts" aria-label={t('attachments')} data-testid="mail-attachments">
             {m.meta.attachments.map((a, i) => {
-              // Uno grande se abre en Gmail (zerosoft no lo baja): pestaña nueva. Sin tamaño conocido, también en otra
-              // pestaña: si resulta grande, el servidor lleva a Gmail en vez de bajar su página como archivo.
+              // Uno grande se abre en Gmail o en Outlook en la web (zerosoft no lo baja): pestaña nueva. Sin tamaño conocido,
+              // también en otra pestaña: si resulta grande, el servidor lleva allá en vez de bajar su página como archivo.
               const big = a.size > EMAIL_ATTACHMENT_MAX_BYTES;
               const newTab = big || !a.size;
               const size = fileSize(a.size, locale);
@@ -189,7 +189,7 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
                     className="ib-mail-att"
                     href={`/api/inbox/media/${encodeURIComponent(m.id)}?att=${i}`}
                     {...(newTab ? { target: '_blank', rel: 'noopener noreferrer' } : { download: a.name })}
-                    aria-label={big ? t('attachmentOpen', { name: a.name, size }) : t('attachmentDownload', { name: a.name, size })}
+                    aria-label={big ? t(outlook ? 'attachmentOpenOutlook' : 'attachmentOpen', { name: a.name, size }) : t('attachmentDownload', { name: a.name, size })}
                   >
                     <span className="ib-mail-att-icon" aria-hidden="true">
                       {attachmentLabel(a.name, a.type)}
@@ -197,7 +197,7 @@ function Bubble({ m, group, email }: { m: MessageDto; group: boolean; email: boo
                     <span className="ib-mail-att-name" title={a.name}>
                       {a.name}
                     </span>
-                    <span className="ib-dim ib-mail-att-size">{big ? t('attachmentInGmail', { size }) : size}</span>
+                    <span className="ib-dim ib-mail-att-size">{big ? t(outlook ? 'attachmentInOutlook' : 'attachmentInGmail', { size }) : size}</span>
                   </a>
                 </li>
               );
@@ -260,8 +260,10 @@ const Conversation = forwardRef<
     /** Correo: el panel de la persona (components/inbox/EmailPersonPanel.tsx) está abierto. */
     infoOpen?: boolean;
     onToggleInfo?: () => void;
+    /** Correo: la cuenta es de Gmail o de Outlook (el nombre que se muestra y dónde se abre un adjunto grande). */
+    mailProvider?: 'gmail' | 'outlook';
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -387,7 +389,7 @@ const Conversation = forwardRef<
             </button>
           )}
           <p className="ib-sub">
-            <span className="ib-chan">{thread.channel === 'gmail' ? 'Gmail' : group ? t('list.group') : 'WhatsApp'}</span>
+            <span className="ib-chan" data-testid="inbox-thread-channel">{thread.channel === 'gmail' ? (mailProvider === 'outlook' ? 'Outlook' : 'Gmail') : group ? t('list.group') : 'WhatsApp'}</span>
             {thread.handle && !(thread.channel === 'whatsapp' && group) && <span className="ib-dim"> {thread.channel === 'whatsapp' ? phoneLabel(thread.handle) : thread.handle}</span>}
             {folderNames.map((n) => (
               <span key={n} className="ib-tag" data-testid="inbox-thread-folder">
@@ -399,7 +401,7 @@ const Conversation = forwardRef<
           </p>
         </div>
         <div className="ib-convo-actions" data-tour="inbox-triage">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction(thread.done ? 'undone' : 'done')} title={thread.done ? '⇧E' : 'E'}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction(thread.done ? 'undone' : 'done')} title={thread.done ? '⇧E' : 'E'} data-testid="inbox-convo-done" data-done={thread.done ? '1' : '0'}>
             {thread.done ? t('actions.undone') : t('actions.done')}
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onAction('snooze')} title="H">
@@ -486,7 +488,7 @@ const Conversation = forwardRef<
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
                 </div>
               )}
-              <Bubble m={m} group={group} email={email} />
+              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} />
             </div>
           );
         })}

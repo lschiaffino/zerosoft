@@ -46,6 +46,8 @@ export interface InboxAccountDto {
   backfilling: boolean;
   /** WhatsApp: archivar no llega al teléfono y viceversa; hay que volver a vincular. */
   archiveSyncBroken?: boolean;
+  /** Cuenta de correo: con quién habla ('gmail' o 'outlook'; lib/inbox/email-provider.ts). */
+  mail?: 'gmail' | 'outlook';
   /** Gmail: la firma que va al final de lo que se manda. */
   signature?: string;
   /** Gmail: lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */

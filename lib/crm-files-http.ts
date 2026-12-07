@@ -1,12 +1,14 @@
 /**
  * CRM — rutas de adjuntos de contactos, empresas y deals
  * (/api/crm/<entidad>/[id]/files). Las tres comparten estos handlers.
+ * En un deal, subir y borrar respetan el candado por etapa (lib/crm-stage-lock.ts).
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from './session';
 import { sessionScope } from './crm-visibility';
 import { crmError, guardRecord, notFound, unauthorized } from './crm-http';
 import { getDb } from './db';
+import { guardDealStageLock } from './crm-stage-lock';
 import {
   createRecordFile,
   deleteRecordFile,
@@ -33,6 +35,14 @@ async function access(entity: FileEntity, ctx: Ctx) {
   return { user, id } as const;
 }
 
+/** Subir o borrar adjuntos de un deal cuenta como editarlo ("limitar quién edita deals en estas etapas"). */
+async function writeAccess(entity: FileEntity, ctx: Ctx) {
+  const a = await access(entity, ctx);
+  if ('res' in a || entity !== 'deal') return a;
+  const locked = await guardDealStageLock(a.user, a.id);
+  return locked ? ({ res: locked } as const) : a;
+}
+
 export function recordFilesHandlers(entity: FileEntity) {
   return {
     async GET(_req: NextRequest, ctx: Ctx) {
@@ -42,7 +52,7 @@ export function recordFilesHandlers(entity: FileEntity) {
     },
 
     async POST(req: NextRequest, ctx: Ctx) {
-      const a = await access(entity, ctx);
+      const a = await writeAccess(entity, ctx);
       if ('res' in a) return a.res;
       try {
         const stored = await storeUploadedFile(await req.formData().catch(() => null));
@@ -58,7 +68,7 @@ export function recordFilesHandlers(entity: FileEntity) {
     },
 
     async DELETE(req: NextRequest, ctx: Ctx) {
-      const a = await access(entity, ctx);
+      const a = await writeAccess(entity, ctx);
       if ('res' in a) return a.res;
       const fileId = req.nextUrl.searchParams.get('fileId');
       if (!fileId) return crmError(400, 'invalid_input');

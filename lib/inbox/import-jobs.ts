@@ -188,7 +188,8 @@ interface GmailCursor {
 
 /** Empieza (o retoma, si ya hay una) la importación de todo el correo de una cuenta de Gmail (la primera conectada si no se dice cuál). */
 export async function startGmailImport(owner: string, accountId?: string, now = new Date()): Promise<ImportJobDto> {
-  const accounts = (await listAccounts(owner)).filter((a) => a.kind === 'gmail');
+  // Solo Gmail: traer todo el correo de una cuenta de Outlook todavía no está (lib/inbox/outlook.ts trae los últimos 60 días).
+  const accounts = (await listAccounts(owner)).filter((a) => a.kind === 'gmail' && a.provider !== 'microsoft');
   const account = accountId ? accounts.find((a) => a.id === accountId) : accounts.find((a) => a.status === 'connected');
   if (!account) throw new InboxError(accountId ? 'not_found' : 'not_connected', accountId ? 404 : 409);
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
@@ -430,7 +431,7 @@ async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<v
 
 /** Un paso de la importación de todo el correo de Gmail: lista una página de hilos y los trae de a uno. */
 async function stepGmail(job: JobRow, deadline: number, now: Date): Promise<void> {
-  const account = (await listAccounts(job.owner_id)).find((a) => a.id === job.account_id && a.kind === 'gmail');
+  const account = (await listAccounts(job.owner_id)).find((a) => a.id === job.account_id && a.kind === 'gmail' && a.provider !== 'microsoft');
   if (!account || account.status !== 'connected') {
     await save(job, { status: 'waiting', error: account?.error === 'gmail_reconnect' ? 'gmail_reconnect' : 'not_connected' }, now);
     return;

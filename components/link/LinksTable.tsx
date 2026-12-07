@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { isTypingTarget } from './LinkListShortcuts';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { LinkStatus } from '@/lib/links';
+import { splitShortLink } from '@/lib/utils';
 import CopyButton from './CopyButton';
 import LinkIcon from './LinkIcon';
 import StatusBadge from './StatusBadge';
@@ -344,6 +345,8 @@ export default function LinksTable({
           <tbody>
             {rows.map((row, index) => {
               const shortText = row.short.replace(/^https?:\/\//, '');
+              // Si no entra, se corta el dominio (se repite en todas las filas) y el slug queda a la vista.
+              const [host, path] = splitShortLink(shortText);
               return (
                 <tr
                   key={row.id}
@@ -370,8 +373,9 @@ export default function LinksTable({
                   </td>
                   <td className="lk-col-link">
                     <div className="lk-cell-link">
-                      <Link href={`/app/links/${row.id}`} className="cell-link data" title={row.short}>
-                        {shortText}
+                      <Link href={`/app/links/${row.id}`} className="cell-link data lk-short" title={row.short} data-testid="link-row-short">
+                        <span className="lk-short-host">{host}</span>
+                        <span className="lk-short-slug">{path}</span>
                       </Link>
                       <CopyButton text={row.short} className="btn btn-sm btn-ghost" iconOnly />
                     </div>

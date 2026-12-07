@@ -93,7 +93,9 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
     const failed = data?.failed ?? 0;
     const blocked = data?.blocked ?? 0;
     const base = failed ? t('bulkEdit.partial', { count, failed }) : t('bulkEdit.done', { count });
-    onDone?.(blocked ? `${base} ${t('stageRules.bulkBlocked', { count: blocked })}` : base);
+    // Deals: etapa, aprobación o reglas del pipeline; contactos y empresas: reglas del lifecycle.
+    const blockedKey = endpoint.includes('/deals/') ? 'stageRules.bulkBlocked' : 'pipelineRules.lifecycleBulkBlocked';
+    onDone?.(blocked ? `${base} ${t(blockedKey, { count: blocked })}` : base);
     router.refresh();
   }
 

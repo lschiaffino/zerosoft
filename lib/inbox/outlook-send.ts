@@ -1,0 +1,137 @@
+/**
+ * Inbox: responder y escribir correos nuevos desde una cuenta de Outlook (Microsoft Graph). Igual que Gmail: el
+ * formato liviano y la firma de la cuenta (lib/inbox/email-format.ts), la confirmación de lectura si está prendida
+ * (lib/inbox/read-receipts.ts) y hasta 10 adjuntos y 17 MB.
+ *
+ * En Graph: un borrador (createReply para responder en la conversación, o uno nuevo), los adjuntos (hasta 3 MB en
+ * el mismo pedido; los más grandes por sesión de subida, en pedazos) y send. Con ids inmutables, el id del borrador
+ * es el del mensaje en Enviados: la próxima sincronización lo reconoce y no lo duplica. Server-only.
+ */
+import { parseAddressList, type GmailAttachmentRef } from '../gmail';
+import { getDb } from '../db';
+import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from '../microsoft';
+import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
+import { loadUploads, splitAddress, type EmailUpload } from './gmail';
+import { outlookAccessToken } from './outlook';
+import { InboxError } from './types';
+
+/** Hasta este tamaño un adjunto va en el mismo pedido (Graph acepta hasta 3 MB así; el base64 suma un tercio). */
+export const OUTLOOK_INLINE_ATTACHMENT_MAX = 3 * 1024 * 1024 - 64 * 1024;
+/** Pedazos de la sesión de subida: múltiplo de 320 KiB, como pide Graph (y por debajo de sus 4 MB por pedido). */
+export const OUTLOOK_UPLOAD_CHUNK = 320 * 1024 * 10;
+
+type OutFile = { filename: string; mimetype: string; data: Buffer };
+
+function recipients(to: string): Array<{ emailAddress: { address: string } }> {
+  return parseAddressList(to).map((address) => ({ emailAddress: { address } }));
+}
+
+async function attach(token: string, draftId: string, f: OutFile): Promise<void> {
+  const base = `/me/messages/${encodeURIComponent(draftId)}/attachments`;
+  if (f.data.length <= OUTLOOK_INLINE_ATTACHMENT_MAX) {
+    await graphRequest(token, base, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: f.filename, contentType: f.mimetype, contentBytes: f.data.toString('base64') }),
+    });
+    return;
+  }
+  const session = await graphRequest<{ uploadUrl?: string }>(token, `${base}/createUploadSession`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name: f.filename, size: f.data.length, contentType: f.mimetype } }),
+  });
+  if (!session.uploadUrl) throw new GraphApiError(0, 'upload_session_failed');
+  for (let start = 0; start < f.data.length; start += OUTLOOK_UPLOAD_CHUNK) {
+    await graphUploadChunk(session.uploadUrl, f.data.subarray(start, Math.min(start + OUTLOOK_UPLOAD_CHUNK, f.data.length)), start, f.data.length);
+  }
+}
+
+/** Arma el borrador en Graph, le pone los adjuntos y lo manda. Si algo falla, el borrador se borra (mejor esfuerzo). */
+async function graphSend(token: string, input: { to: string; subject: string; body: { contentType: 'HTML' | 'Text'; content: string }; replyToId: string; files: OutFile[] }): Promise<{ id: string; conversationId: string }> {
+  const json = (body: unknown) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  let draft: GraphMessage;
+  if (input.replyToId) {
+    draft = await graphRequest<GraphMessage>(token, `/me/messages/${encodeURIComponent(input.replyToId)}/createReply`, { method: 'POST', ...json({}) });
+    if (draft.id) await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}`, { method: 'PATCH', ...json({ body: input.body, toRecipients: recipients(input.to) }) });
+  } else {
+    draft = await graphRequest<GraphMessage>(token, '/me/messages', { method: 'POST', ...json({ subject: input.subject, body: input.body, toRecipients: recipients(input.to) }) });
+  }
+  if (!draft.id) throw new GraphApiError(0, 'draft_failed');
+  try {
+    for (const f of input.files) await attach(token, draft.id, f);
+    await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}/send`, { method: 'POST' });
+  } catch (err) {
+    await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}`, { method: 'DELETE' }).catch(() => null);
+    throw err;
+  }
+  return { id: draft.id, conversationId: draft.conversationId ?? '' };
+}
+
+async function sendOutlook(account: AccountRow, input: { to: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[] }, thread: ThreadRow | null): Promise<ThreadRow> {
+  if (account.status !== 'connected') throw new InboxError('not_connected', 409);
+  const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
+  const { emailParts } = await import('./email-format');
+  const receipts = account.email_receipts === 1 ? await import('./read-receipts') : null;
+  const openToken = receipts ? receipts.newOpenToken() : '';
+  const parts = emailParts(input.text, account.signature ?? '', !!receipts);
+  if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
+  const token = await outlookAccessToken(account);
+  let sent: { id: string; conversationId: string };
+  try {
+    sent = await graphSend(token, {
+      to: input.to,
+      subject: input.subject,
+      body: parts.html ? { contentType: 'HTML', content: parts.html } : { contentType: 'Text', content: parts.text },
+      replyToId: input.replyToId,
+      files,
+    });
+  } catch (err) {
+    if (err instanceof InboxError) throw err;
+    throw new InboxError('send_failed', 502);
+  }
+  const conversationId = sent.conversationId || thread?.external_id || `outlook-${sent.id}`;
+  const t = thread ?? (await findThread(account.id, conversationId)) ?? (await upsertThread(account, { externalId: conversationId, kind: 'email', title: splitAddress(input.to).name, handle: splitAddress(input.to).email }));
+  // Los adjuntos con su id en Graph (el del mensaje enviado), así se bajan igual que uno recibido.
+  let meta: GmailAttachmentRef[] = [];
+  if (files.length) {
+    const list = await graphRequest<{ value?: Array<{ id?: string; name?: string; contentType?: string; size?: number }> }>(
+      token,
+      `/me/messages/${encodeURIComponent(sent.id)}/attachments?$select=id,name,contentType,size,isInline`,
+    ).catch(() => ({ value: [] }));
+    meta = files.map((f) => {
+      const hit = (list.value ?? []).find((a) => a.name === f.filename && Number(a.size) === f.data.length) ?? (list.value ?? []).find((a) => a.name === f.filename);
+      return { part: String(hit?.id ?? ''), name: f.filename, type: f.mimetype, size: f.data.length };
+    });
+  }
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  if (receipts && parts.html) {
+    const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
+    if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);
+  }
+  // Ya salió: la copia subida no se guarda (el archivo queda en Outlook).
+  if (input.uploads?.length) {
+    const { deleteOwnedUploads } = await import('../uploads');
+    await deleteOwnedUploads({ userId: account.owner_id }, input.uploads.map((u) => u.url), { folder: 'inbox' }).catch(() => null);
+  }
+  return t;
+}
+
+/** Responde en la conversación: a quien escribió último; si el último fui yo, a los mismos destinatarios. */
+export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = []): Promise<string> {
+  const last = (await getDb()
+    .prepare("SELECT from_me, sender_handle, subject, email_to, external_id FROM inbox_messages WHERE thread_id = ? AND external_id IS NOT NULL AND external_id <> '' ORDER BY sent_at DESC LIMIT 1")
+    .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; external_id: string } | undefined;
+  const to = last ? (last.from_me ? last.email_to : last.sender_handle) : thread.handle;
+  if (!to || !parseAddressList(to).length) throw new InboxError('invalid_input', 400);
+  const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
+  await sendOutlook(account, { to, subject, text, replyToId: last?.external_id ?? '', uploads }, thread);
+  return thread.external_id;
+}
+
+/** Correo nuevo: crea la conversación con lo que devuelve Graph. */
+export async function composeOutlook(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] }): Promise<ThreadRow> {
+  const to = parseAddressList(input.to);
+  if (!to.length) throw new InboxError('invalid_email', 400);
+  return sendOutlook(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [] }, null);
+}

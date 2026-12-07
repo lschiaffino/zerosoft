@@ -22,6 +22,7 @@ import {
 import { getDb, type CrmCustomFieldRow } from './db';
 import { coerceCustomFieldValue } from './crm-custom-fields';
 import { CrmUniqueValueError } from './crm-unique';
+import { lifecycleChangeBlock } from './crm-object-rules';
 
 const TABLE: Record<BulkEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
 const FIELD_ENTITY: Record<BulkEntity, string> = { contact: 'contacts', company: 'companies', deal: 'deals' };
@@ -89,6 +90,8 @@ export async function bulkSetProperty(
    * pipelineRules=true: cada deal cumple las reglas del pipeline (personas sin
    * rol de admin). lockedFor: esa persona no toca deals en etapas donde no
    * edita ("limitar quién edita deals en estas etapas"); cuentan como bloqueados.
+   * En contactos y empresas, pipelineRules=true aplica las reglas del lifecycle
+   * (lib/crm-object-rules.ts) y los que no pueden cambiar cuentan como bloqueados.
    */
   opts: { pipelineRules?: boolean; lockedFor?: string } = {},
 ): Promise<BulkSetResult> {
@@ -102,6 +105,17 @@ export async function bulkSetProperty(
     try {
       let done: unknown = null;
       if (entity === 'deal' && opts.lockedFor && (await dealIdStageLocked(userId, id, opts.lockedFor, patch.kind === 'stage' ? patch.stageId : null))) {
+        blocked++;
+        continue;
+      }
+      // Reglas del lifecycle (no saltear etapas, no volver atrás): cuentan como bloqueados.
+      if (
+        opts.pipelineRules &&
+        entity !== 'deal' &&
+        patch.kind === 'field' &&
+        typeof patch.patch.lifecycleStage === 'string' &&
+        (await lifecycleChangeBlock(userId, entity, id, patch.patch.lifecycleStage))
+      ) {
         blocked++;
         continue;
       }

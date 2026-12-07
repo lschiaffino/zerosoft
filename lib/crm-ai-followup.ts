@@ -728,7 +728,7 @@ async function setStatus(id: string, from: FollowupStatus, to: FollowupStatus): 
 
 export class FollowupError extends Error {
   constructor(
-    public code: 'not_found' | 'already_done' | 'invalid_input' | 'field_readonly',
+    public code: 'not_found' | 'already_done' | 'invalid_input' | 'field_readonly' | 'stage_locked' | 'lifecycle_rule_skip' | 'lifecycle_rule_backward',
     public status = 400,
   ) {
     super(code);
@@ -759,6 +759,12 @@ export async function applyFieldFollowup(opts: {
   value?: unknown;
   actorEmail: string;
   locale: string;
+  /**
+   * Personas sin rol de admin desde la app: un deal en una etapa que no pueden
+   * editar (lib/crm-stage-lock.ts) no recibe la propiedad (403 'stage_locked'),
+   * y un lifecycle cumple sus reglas (409 'lifecycle_rule_*').
+   */
+  stageLock?: boolean;
 }): Promise<{ value: string | number | boolean }> {
   const { workspaceId, viewer, scope } = opts;
   const row = await ownRow(workspaceId, viewer.personId, opts.id);
@@ -767,10 +773,18 @@ export async function applyFieldFollowup(opts: {
   if (row.status !== 'pending') throw new FollowupError('already_done', 409);
   const records = await visibleRecords(workspaceId, [{ entity: p.entity, id: p.recordId }], scope);
   if (!records.length) throw new FollowupError('not_found', 404);
+  if (opts.stageLock && p.entity === 'deal' && (await (await import('./crm')).dealIdStageLocked(workspaceId, p.recordId, viewer.personId))) {
+    throw new FollowupError('stage_locked', 403);
+  }
   const opt = (await fieldCatalog(viewer, records, opts.locale)).find((o) => o.key === p.key);
   if (!opt) throw new FollowupError('field_readonly', 403);
   const value = coerceProposalValue(opt, opts.value === undefined ? p.value : opts.value);
   if (value === null) throw new FollowupError('invalid_input');
+  // Reglas del lifecycle (lib/crm-object-rules.ts), para las mismas personas que el candado por etapa.
+  if (opts.stageLock && p.key === 'lifecycleStage' && p.entity !== 'deal' && typeof value === 'string') {
+    const block = await (await import('./crm-object-rules')).lifecycleChangeBlock(workspaceId, p.entity, p.recordId, value);
+    if (block) throw new FollowupError(block, 409);
+  }
 
   let data: Record<string, unknown>;
   if (p.key.startsWith('custom:')) {

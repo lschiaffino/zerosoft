@@ -1,5 +1,5 @@
 import { getThread, listAccounts } from '@/lib/inbox/core';
-import { composeGmail } from '@/lib/inbox/gmail';
+import { emailProvider } from '@/lib/inbox/email-provider';
 import { iJson, parseBody, withOwner } from '@/lib/inbox/http';
 import { limitByIp } from '@/lib/rate-limit';
 import { composeSchema } from '@/lib/inbox/schemas';
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const account = body.accountId ? gmail.find((a) => a.id === body.accountId) : gmail[0];
     if (!account) throw new InboxError('not_connected', 409);
     if (!body.body.trim() && !body.attachments?.length) throw new InboxError('invalid_input', 400);
-    const t = await composeGmail(account, { to: body.to, subject: body.subject, text: body.body, uploads: body.attachments ?? [] });
+    const t = await emailProvider(account).compose(account, { to: body.to, subject: body.subject, text: body.body, uploads: body.attachments ?? [] });
     return iJson({ thread: await getThread(owner, t.id) }, 201);
   });
 }

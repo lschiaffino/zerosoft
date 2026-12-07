@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import type { FollowupView } from '@/lib/crm-ai-followup';
 import { formatMoney } from '@/lib/crm-money';
+import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { aiErrorKey, dayFromToday } from './aiShared';
 import { useCrmAdmin, useCrmOptions } from './CrmViewer';
 import ApprovalDialog, { readApproval, type ApprovalInfo } from './ApprovalDialog';
@@ -198,8 +199,8 @@ function FollowupCard({
   const failWith = async (res: Response | null) => {
     const body = (await res?.json().catch(() => null)) as { error?: string } | null;
     const code = body?.error;
-    // Las reglas del pipeline (no saltear etapas, no volver atrás) tienen su texto en crm.errors.
-    if (code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward') return setError(tc(`errors.${code}`));
+    // Las reglas del pipeline (no saltear etapas, no volver atrás, quién edita en cada etapa) tienen su texto en crm.errors.
+    if (code && RULE_ERRORS.has(code)) return setError(tc(`errors.${code}` as 'errors.stage_locked'));
     setError(code && OWN_ERRORS.has(code) ? t(`followup.errors.${code}` as 'followup.errors.already_done') : t(aiErrorKey(code)));
   };
 

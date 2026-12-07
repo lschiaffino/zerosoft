@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { leadChangeBlock } from '@/lib/crm-object-rules';
+import { getDb } from '@/lib/db';
 import { canSeeOwner, sessionScope } from '@/lib/crm-visibility';
 import { convertLead, getLead } from '@/lib/crm-leads';
 import { leadConvertSchema } from '@/lib/crm-schema';
@@ -17,6 +19,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   if (!lead || !canSeeOwner(await sessionScope(user), lead.owner_id, user.id)) return notFound();
   const parsed = leadConvertSchema.safeParse((await req.json().catch(() => ({}))) ?? {});
   if (!parsed.success) return invalidBody(parsed.error);
+  // "Limitar quién edita leads en estas etapas": convertir cambia el lead (pasa a calificado).
+  if (!isWorkspaceAdmin(user)) {
+    const qualified = (await getDb()
+      .prepare("SELECT id FROM crm_lead_stages WHERE user_id = ? AND kind = 'qualified' ORDER BY position ASC LIMIT 1")
+      .get(user.id)) as { id: string } | undefined;
+    if ((await leadChangeBlock(user.id, lead.stage_id, qualified?.id ?? null, realUserId(user))) === 'lead_stage_locked') {
+      return crmError(403, 'lead_stage_locked');
+    }
+  }
   // "Crear deals solo en estas etapas": la cumplen las personas sin rol de admin.
   const res = await catchRef(convertLead(user.id, id, parsed.data, undefined, { createRule: !isWorkspaceAdmin(user) }));
   if (res instanceof CrmRefError) return crmError(400, res.code);
