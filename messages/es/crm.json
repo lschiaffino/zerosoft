@@ -5809,6 +5809,11 @@
     "followed": "{count, plural, one {Seguís # registro.} other {Seguís # registros.}}",
     "unfollowed": "{count, plural, one {Dejaste de seguir # registro.} other {Dejaste de seguir # registros.}}"
   },
+  "autoCompany": {
+    "title": "Empresas desde el email de los contactos",
+    "desc": "Como en HubSpot: cuando se crea un contacto con un email de trabajo, o le cambia el email, y ninguna empresa tiene ese dominio todavía, se crea una empresa con el dominio y un nombre sacado de él, con el owner del contacto, y el contacto queda asociado. Los dominios de correo personal (Gmail, Outlook y parecidos) no cuentan. Un contacto cuyo dominio ya tiene empresa se asocia a ella siempre.",
+    "label": "Crear y asociar empresas con los contactos"
+  },
   "recordId": {
     "label": "Record ID"
   }

@@ -254,6 +254,7 @@ export async function dataSettingsSignature(viewer: FieldViewer, db: Db = getDb(
   const ruleKeys = rules.map((r) => [r.field_id, r.subject, r.access]).sort((a, b) => `${a[0]}\u0000${a[1]}`.localeCompare(`${b[0]}\u0000${b[1]}`));
   return hash([
     settings.lifecycleAuto,
+    settings.autoCreateCompany,
     forms,
     previews,
     assoc.map((l) => [l.id, l.pair, l.name]),
