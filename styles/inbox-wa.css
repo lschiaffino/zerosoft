@@ -94,9 +94,10 @@
 .wa-row-typing { color: var(--wa-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-row-draft { flex: none; color: var(--wa-primary-ink); font-weight: 500; margin-right: 2px; }
 .wa-row-icons { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--wa-text-2); }
+/* Redondo como en WhatsApp y en Lines (.gr-unread); el estilo de chat zerosoft y el aspecto Retro lo vuelven cuadrado. */
 .wa-unread {
   min-width: 18px; height: 18px; padding: 0 5px; font-size: var(--wa-fs-meta); font-weight: 500; line-height: 18px; text-align: center;
-  color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: var(--radius-1); font-variant-numeric: tabular-nums;
+  color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: 9px; font-variant-numeric: tabular-nums;
 }
 .wa-unread.is-muted { color: var(--wa-panel); background: var(--wa-text-2); }
 .wa-row-preview .ib-tag { flex: none; margin-right: 2px; border-color: var(--wa-border-strong); color: var(--wa-text-2); }
