@@ -56,6 +56,8 @@ async function connectOutlook(page: Page) {
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   const card = page.getByTestId('inbox-outlook-card');
   await card.getByTestId('inbox-outlook-connect').click();
+  // Ida a "Microsoft" (simulado) y vuelta por el callback: la página de ajustes vuelve con el resultado.
+  await page.waitForURL(/[?&]outlook=connected/, { timeout: 60_000 });
   await expect(page.getByTestId('inbox-outlook-result')).toHaveAttribute('data-result', 'connected', { timeout: 30_000 });
   await expect(card.getByTestId('inbox-email-account')).toHaveCount(1);
   const synced = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/api/inbox/gmail'));
@@ -81,7 +83,8 @@ test('Outlook: conectar, ver la lista, abrir un hilo, responder con adjunto, arc
 
   // El hilo: los tres correos de la conversación, y el canal dice Outlook.
   await row.locator('.ib-row-btn').click();
-  await expect(page.getByTestId('inbox-thread-channel')).toHaveText('Outlook');
+  // La primera vez que se abre un hilo, next dev compila la ruta: más margen.
+  await expect(page.getByTestId('inbox-thread-channel')).toHaveText('Outlook', { timeout: 60_000 });
   await expect(page.locator('.ib-mail')).toHaveCount(3, { timeout: 30_000 });
   const field = page.getByRole('textbox', { name: 'Reply' });
   await expect(field).toBeVisible();
@@ -112,8 +115,10 @@ test('Outlook: conectar, ver la lista, abrir un hilo, responder con adjunto, arc
   await page.goto('/en/app/inbox/v/done', { waitUntil: 'networkidle' });
   await outlookRow(page, 'Bruno Demo').locator('.ib-row-btn').click();
   await expect(page.getByTestId('inbox-convo-done')).toHaveAttribute('data-done', '1');
+  // Volver a la bandeja (en Outlook, sale de Archivo); el hilo deja la vista de Archivados.
+  const restored = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/api/inbox/threads') && r.ok());
   await page.getByTestId('inbox-convo-done').click();
-  await expect(page.getByTestId('inbox-convo-done')).toHaveAttribute('data-done', '0');
+  await restored;
   await page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
   await expect(outlookRow(page, 'Bruno Demo')).toBeVisible();
 
@@ -216,6 +221,8 @@ test('Outlook en los cinco aspectos, claro y oscuro, en 1280 y 390: ajustes, lis
         await shot(page, `list-${look}-${theme}-${width}`);
         await row.locator('.ib-row-btn').click();
         await expect(page.getByTestId('inbox-thread-channel')).toHaveText('Outlook');
+        // El HTML del correo, con la imagen inline (cid) ya resuelta adentro del documento aislado.
+        await expect(page.frameLocator('[data-testid="mail-html"]').locator('img[src^="data:image/png"]')).toHaveCount(1, { timeout: 30_000 });
         await noSideScroll(page);
         await shot(page, `thread-${look}-${theme}-${width}`);
       });

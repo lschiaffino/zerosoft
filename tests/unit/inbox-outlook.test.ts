@@ -156,6 +156,20 @@ describe('adjuntos recibidos', () => {
     expect(imgs.get('fake-att-logo')?.subarray(1, 4).toString()).toBe('PNG');
     expect(await p.webUrl(a, 'fake-ol-conv-2', 'fake-ol-in-2')).toMatch(/^https:\/\/outlook\.office365\.com\/owa\//);
   });
+
+  it('el HTML del correo sale como documento aislado, con la imagen inline (cid) adentro', async () => {
+    vi.stubEnv('MS_GRAPH_FAKE', '1');
+    const { GET } = await import('@/lib/routes/inbox/media/[id]/route');
+    const news = (await threadOf('fake-ol-conv-3'))!;
+    const { id } = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(news.id, 'fake-ol-in-3')) as { id: string };
+    session.user = asMember(w.owner, w.member);
+    const res = await GET(new Request(`http://localhost/api/inbox/media/${id}?html=1`), { params: Promise.resolve({ id }) });
+    expect(res.status).toBe(200);
+    const doc = await res.text();
+    expect(doc).toContain('<b>torneo</b>');
+    expect(doc).toContain('data:image/png;base64,');
+    expect(doc).not.toContain('cid:logo');
+  });
 });
 
 describe('responder y escribir', () => {
