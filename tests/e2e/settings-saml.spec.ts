@@ -85,8 +85,10 @@ test('SSO SAML: probar el dominio, conectar el IdP, prenderlo y entrar por SSO',
 
     const enabled = page.getByTestId('saml-enabled');
     await expect(enabled).toBeEnabled();
-    await enabled.check();
+    // Controlado: queda prendido cuando el servidor guarda, no en el click.
+    await enabled.click();
     await expect(enabled).toBeChecked();
+    await expect(page.getByTestId('saml-error')).toHaveCount(0);
     await expect(page.getByTestId('saml-enforce')).toBeEnabled();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
 
