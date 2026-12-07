@@ -17,8 +17,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!parsed.success) return invalidBody(parsed.error);
 
   const { name, skipRule, backRule } = parsed.data;
-  // Las reglas de etapas (no saltear, no volver atrás) las cambian solo owners y admins, como en HubSpot.
-  if ((skipRule || backRule) && !isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  // Renombrar el pipeline y cambiar sus reglas es configuración compartida: solo owners y admins, como en HubSpot.
+  if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   let pipeline = name !== undefined ? await renamePipeline(user.id, params.id, name) : null;
   if (name !== undefined && !pipeline) return notFound();
   if (skipRule || backRule) {

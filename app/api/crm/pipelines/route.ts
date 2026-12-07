@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { createPipeline, listPipelinesWithStages } from '@/lib/crm';
 import { pipelineCreateSchema } from '@/lib/crm-schema';
-import { invalidBody, unauthorized } from '@/lib/crm-http';
+import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { hiddenFieldsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 
@@ -21,6 +21,8 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
+  // Crear pipelines es configuración del workspace: solo owners y admins, como en HubSpot.
+  if (!isWorkspaceAdmin(user)) return forbidden();
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = pipelineCreateSchema.safeParse(body);

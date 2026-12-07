@@ -60,6 +60,8 @@ interface DealsBoardProps {
   cardKeys?: readonly string[];
   /** Definiciones de las personalizadas configuradas que la persona ve. */
   cardCustomDefs?: readonly CardCustomDef[];
+  /** Owners y admins: la columna "Agregar etapa" al final (la API también lo limita). */
+  canEditStages?: boolean;
 }
 
 interface DragState {
@@ -134,6 +136,7 @@ export default function DealsBoard({
   owners = [],
   cardKeys = DEFAULT_CARD_PROPERTIES,
   cardCustomDefs = [],
+  canEditStages = true,
 }: DealsBoardProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -823,7 +826,7 @@ export default function DealsBoard({
             </div>
           );
         })}
-        <AddStageColumn pipelineId={pipelineId} />
+        {canEditStages && <AddStageColumn pipelineId={pipelineId} />}
       </div>
 
       {pendingMove?.kind === 'lost' && (

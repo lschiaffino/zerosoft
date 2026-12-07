@@ -15,6 +15,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
+  // Nombre, probabilidad, ganado/perdido, días para estancarse y propiedades obligatorias de la
+  // etapa: configuración del pipeline, solo owners y admins (como en HubSpot).
+  if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
   const body: unknown = await req.json().catch(() => null);
   const parsed = stageUpdateSchema.safeParse(body);
