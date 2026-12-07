@@ -32,9 +32,11 @@
 .ib-app.gr-inbox .ib-list-head { gap: 8px; padding: 12px var(--wa-pad-x) 8px; border-bottom: 0; }
 .ib-app.gr-inbox .ib-h1 { font-size: var(--wa-fs-title); font-weight: 700; color: var(--wa-text); }
 .ib-app.gr-inbox .ib-search .input {
-  height: var(--wa-search-h); padding-left: 12px; font-size: var(--wa-fs-ui); color: var(--wa-text);
+  height: var(--wa-search-h); padding-left: 40px; font-size: var(--wa-fs-ui); color: var(--wa-text);
   background: var(--wa-search-bg); border: 0; border-radius: 8px;
 }
+/* La lupa dentro del campo, en el mismo lugar que en Lines (.wa-search > svg). */
+.ib-app.gr-inbox .ib-search > svg { position: absolute; left: 11px; top: 50%; z-index: 1; color: var(--wa-icon); transform: translateY(-50%); pointer-events: none; }
 .ib-app.gr-inbox .ib-search .input::placeholder { color: var(--wa-text-2); }
 /* En el teléfono las pestañas son una lista (#ib-view-select), justo debajo del buscador: tenía el fondo de los
    campos de la app (negro en oscuro) dentro del panel de WhatsApp. Con la cara del buscador (solo el color de fondo:
