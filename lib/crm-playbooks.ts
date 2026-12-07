@@ -126,13 +126,16 @@ export async function deletePlaybook(workspaceId: string, id: string, db: Db = g
 
 export type RunResult =
   | { ok: true; run: CrmPlaybookRunRow; activityId: string; updated: string[] }
-  | { ok: false; reason: 'not_found' | 'wrong_entity' };
+  | { ok: false; reason: 'not_found' | 'wrong_entity' | 'stage_locked' };
 
 const TABLE: Record<PlaybookEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
 
 /**
  * Guarda un uso: escribe las respuestas mapeadas en el registro, crea la nota
  * o la llamada en su timeline y deja el uso en crm_playbook_runs.
+ * `recordLocked` (un deal en una etapa que la persona no puede editar,
+ * lib/crm-stage-lock.ts): si alguna respuesta escribiría una propiedad, no se
+ * guarda nada ('stage_locked'); sin propiedades, el uso queda en el timeline.
  */
 export async function runPlaybook(
   workspaceId: string,
@@ -141,6 +144,7 @@ export async function runPlaybook(
   actor: { id: string; email: string },
   db: Db = getDb(),
   viewer?: FieldViewer,
+  opts: { recordLocked?: boolean } = {},
 ): Promise<RunResult> {
   const playbook = await getPlaybook(workspaceId, playbookId, db);
   if (!playbook) return { ok: false, reason: 'not_found' };
@@ -170,6 +174,7 @@ export async function runPlaybook(
     }
   }
   const patch = { ...standard, ...(mergedCustom ? { custom: mergedCustom } : {}) };
+  if (opts.recordLocked && Object.keys(patch).length) return { ok: false, reason: 'stage_locked' };
   if (Object.keys(patch).length) {
     if (input.entity === 'contact') await updateContact(workspaceId, input.entityId, patch, db, actor.email);
     else if (input.entity === 'company') await updateCompany(workspaceId, input.entityId, patch, db, actor.email);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { crmError, invalidBody, unauthorized } from '@/lib/crm-http';
@@ -36,6 +36,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
         value: parsed.data.value,
         actorEmail: user.actingUser?.email ?? user.email,
         locale: aiLocale(req),
+        stageLock: !isWorkspaceAdmin(user),
       });
       return NextResponse.json({ ok: true, value: res.value });
     }

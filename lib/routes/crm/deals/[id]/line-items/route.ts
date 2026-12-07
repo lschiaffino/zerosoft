@@ -4,6 +4,7 @@ import { addLineItem, listLineItems } from '@/lib/crm-products';
 import { lineItemCreateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized, guardRecord } from '@/lib/crm-http';
 import { sessionScope } from '@/lib/crm-visibility';
+import { guardDealStageLock } from '@/lib/crm-stage-lock';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,9 @@ export async function POST(req: NextRequest, props: Ctx) {
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'deal', id, scope);
   if (hidden) return hidden;
+  // "Limitar quién edita deals en estas etapas": los line items son parte del deal.
+  const locked = await guardDealStageLock(user, id);
+  if (locked) return locked;
   const body: unknown = await req.json().catch(() => null);
   const parsed = lineItemCreateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);

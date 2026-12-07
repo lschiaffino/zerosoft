@@ -4,6 +4,7 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { listPlaybookRuns, runPlaybook, runsForViewer } from '@/lib/crm-playbooks';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { playbookRunSchema } from '@/lib/crm-playbooks-schema';
+import { sessionDealLocked } from '@/lib/crm-stage-lock';
 import { catchRef, crmError, CrmRefError, guardRecord, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
@@ -30,8 +31,15 @@ export async function POST(req: NextRequest, props: Ctx) {
   const hidden = await guardRecord(user.id, parsed.data.entity, parsed.data.entityId, await sessionScope(user));
   if (hidden) return hidden;
   const actor = user.actingUser ?? user;
-  const result = await catchRef(runPlaybook(user.id, id, parsed.data, { id: realUserId(user), email: actor.email }, undefined, sessionFieldViewer(user)));
+  // Un deal en una etapa que la persona no puede editar: las respuestas no escriben sus propiedades.
+  const recordLocked = parsed.data.entity === 'deal' && (await sessionDealLocked(user, parsed.data.entityId));
+  const result = await catchRef(
+    runPlaybook(user.id, id, parsed.data, { id: realUserId(user), email: actor.email }, undefined, sessionFieldViewer(user), { recordLocked }),
+  );
   if (result instanceof CrmRefError) return crmError(400, result.code);
-  if (!result.ok) return result.reason === 'wrong_entity' ? crmError(400, 'wrong_entity') : notFound();
+  if (!result.ok) {
+    if (result.reason === 'stage_locked') return crmError(403, 'stage_locked');
+    return result.reason === 'wrong_entity' ? crmError(400, 'wrong_entity') : notFound();
+  }
   return NextResponse.json({ run: result.run, activityId: result.activityId, updated: result.updated }, { status: 201 });
 }
