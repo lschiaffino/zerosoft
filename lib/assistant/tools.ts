@@ -13,7 +13,8 @@ import { appFromPath, ensureWorkspace, listTeamPeople, userCanUseApp } from '../
 import { canManage } from '../teams-http';
 import { getMemberRole, removeMember } from '../teams';
 import { inviteMany } from '../workspace-invites';
-import { createContact, createDeal, createPipeline, createStage, deleteContact, listPipelinesWithStages, listTasks, searchAll } from '../crm';
+import { createContact, createDeal, createPipeline, createStage, dealCreateStageAllowed, deleteContact, listPipelinesWithStages, listTasks, searchAll } from '../crm';
+import { createRuleOf, creatableStageIds } from '../crm-pipeline-rules';
 import { canSeeEntity, ownerScopeSql, scopeAnd, sessionScope } from '../crm-visibility';
 import { catchEmailTaken, ContactEmailTakenError, emailTakenInfo, findContactByEmail } from '../crm-contact-email';
 import { listImportJobs as listCrmImportJobs } from '../crm-import-jobs';
@@ -508,8 +509,13 @@ const crm: AssistantTool[] = [
       const pipelines = await listPipelinesWithStages(ctx.workspaceId);
       const p = input.pipeline ? byName(pipelines, input.pipeline, (x) => x.name) : pipelines[0];
       if (!p) return { error: 'pipeline_not_found', hint: pipelines.map((x) => x.name) };
-      const s = input.stage ? byName(p.stages, input.stage, (x) => x.name) : p.stages[0];
+      // "Crear solo en estas etapas": sin etapa pedida, la primera permitida; los no admins no crean en otra.
+      const allowed = creatableStageIds(p.stages, createRuleOf(p));
+      const s = input.stage ? byName(p.stages, input.stage, (x) => x.name) : (p.stages.find((x) => !allowed || allowed.has(x.id)) ?? p.stages[0]);
       if (!s) return { error: 'stage_not_found', hint: p.stages.map((x) => x.name) };
+      if (!ctx.isAdmin && allowed && !allowed.has(s.id)) {
+        return { error: 'pipeline_rule_create', hint: p.stages.filter((x) => allowed.has(x.id)).map((x) => x.name) };
+      }
       return {
         summary: `Create deal "${input.name}" in ${p.name} / ${s.name}`,
         details: [
@@ -522,6 +528,9 @@ const crm: AssistantTool[] = [
       };
     },
     execute: async (ctx, input) => {
+      if (!ctx.isAdmin && !(await dealCreateStageAllowed(ctx.workspaceId, String(input.pipelineId), String(input.stageId)))) {
+        return { ok: false, error: 'pipeline_rule_create' };
+      }
       const res = await createDeal(ctx.workspaceId, {
         name: String(input.name),
         amount: typeof input.amount === 'number' ? input.amount : undefined,

@@ -2,7 +2,8 @@ import { getTranslations } from 'next-intl/server';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
-import { realUserId, requireUser } from '@/lib/session';
+import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb } from '@/lib/db';
@@ -77,6 +78,7 @@ export default async function LeadPage(props: {
             id: p.id,
             name: p.name,
             stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
+            createStageIds: createStageIdsFor(p, isWorkspaceAdmin(user)),
           }))}
           currency={settings.baseCurrency}
         />

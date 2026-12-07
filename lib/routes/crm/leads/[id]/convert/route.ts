@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { canSeeOwner, sessionScope } from '@/lib/crm-visibility';
 import { convertLead, getLead } from '@/lib/crm-leads';
 import { leadConvertSchema } from '@/lib/crm-schema';
@@ -17,8 +17,13 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   if (!lead || !canSeeOwner(await sessionScope(user), lead.owner_id, user.id)) return notFound();
   const parsed = leadConvertSchema.safeParse((await req.json().catch(() => ({}))) ?? {});
   if (!parsed.success) return invalidBody(parsed.error);
-  const res = await catchRef(convertLead(user.id, id, parsed.data));
+  // "Crear deals solo en estas etapas": la cumplen las personas sin rol de admin.
+  const res = await catchRef(convertLead(user.id, id, parsed.data, undefined, { createRule: !isWorkspaceAdmin(user) }));
   if (res instanceof CrmRefError) return crmError(400, res.code);
-  if (!res.ok) return res.reason === 'not_found' ? notFound() : crmError(res.reason === 'already_converted' || res.reason === 'lead_disqualified' ? 409 : 400, res.reason);
+  if (!res.ok) {
+    if (res.reason === 'not_found') return notFound();
+    const conflict = res.reason === 'already_converted' || res.reason === 'lead_disqualified' || res.reason === 'pipeline_rule_create';
+    return crmError(conflict ? 409 : 400, res.reason);
+  }
   return NextResponse.json({ dealId: res.dealId }, { status: 201 });
 }

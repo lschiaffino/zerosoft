@@ -223,6 +223,8 @@ export interface CrmPipelineRow {
   skip_rule?: string;
   /** Regla "no volver atrás": '' (sin regla), 'all' o JSON de ids de etapas. */
   back_rule?: string;
+  /** Etapas donde se crean deals: '' (cualquiera) o JSON de ids de etapas (lib/crm-pipeline-rules.ts). */
+  create_rule?: string;
 }
 
 export interface CrmStageRow {

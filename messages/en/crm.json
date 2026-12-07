@@ -1488,6 +1488,7 @@
     "missing_lost_reason": "Pick a lost reason.",
     "pipeline_rule_skip": "This pipeline doesn't let deals skip stages. Move the deal one stage at a time, or ask an admin.",
     "pipeline_rule_backward": "This pipeline doesn't let deals move back from a stage they reached. Ask an admin if it has to move.",
+    "pipeline_rule_create": "This pipeline only takes new deals in some stages. Pick one of those stages.",
     "invalid_stage": "That stage doesn't belong to this pipeline.",
     "import_failed": "The import failed. Check the file and try again.",
     "invalid_input": "Some fields are invalid. Check them and try again.",
@@ -2673,13 +2674,18 @@
     "skipHint": "A deal can't jump over these stages: it has to go through each one.",
     "back": "Restrict deals from moving backwards",
     "backHint": "Once a deal reaches one of these stages, it can't go back to an earlier one.",
+    "create": "Create deals only in these stages",
+    "createHint": "Members create new deals only in the chosen stages: from the board, the create form, when converting a lead and with the assistant.",
     "mode": {
       "off": "Off",
       "all": "All stages",
-      "some": "Chosen stages"
+      "some": "Chosen stages",
+      "anyStage": "In any stage"
     },
     "stages": "Stages",
     "pickStages": "Choose at least one stage, or the rule stays off.",
+    "pickCreateStages": "Choose at least one stage, or deals can be created in any of them.",
+    "noStages": "This pipeline has no stages yet.",
     "readOnly": "Only owners and admins can change pipeline rules.",
     "noOpenStages": "This pipeline has no open stages yet.",
     "notAllowed": "Not allowed by the pipeline rules"

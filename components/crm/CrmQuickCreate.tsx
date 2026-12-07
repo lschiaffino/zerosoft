@@ -8,7 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import QuickModal, { useKeyShortcut } from '@/components/app/QuickModal';
 import { EmailTakenText, emailTakenFrom, type EmailTakenExisting } from './EmailTakenNotice';
 import CreateFormFields, { missingFromResponse, useCreateForm, useMissingMessage, type CreateFormOption } from './CreateFormFields';
-import { createFormBody, deriveDomain } from './formPayload';
+import { createFormBody, creatableStages, deriveDomain } from './formPayload';
 import { configuredFields, isRequired, missingRequired, type CreateFormEntity } from '@/lib/crm-create-form-shared';
 
 export type QuickCreateKind = 'contact' | 'company' | 'deal';
@@ -20,6 +20,8 @@ interface Option {
 
 interface PipelineOption extends Option {
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
+  /** Etapas donde quien mira puede crear deals (null: en cualquiera; GET /api/crm/pipelines). */
+  createStageIds?: string[] | null;
 }
 
 interface CrmQuickCreateProps {
@@ -47,6 +49,7 @@ const KNOWN_ERRORS = new Set([
   'field_readonly',
   'value_taken',
   'rate_limited',
+  'pipeline_rule_create',
 ]);
 
 const LIST_PATH: Record<QuickCreateKind, string> = {
@@ -192,7 +195,7 @@ function QuickCreateForm({
           const p = d.rows.find((x) => x.id === defaultPipelineId) ?? d.rows[0];
           if (p) {
             setPipelineId(p.id);
-            setStageId(p.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? p.stages[0]?.id ?? '');
+            setStageId(creatableStages(p)[0]?.id ?? '');
           }
         })
         .catch(() => null);
@@ -245,7 +248,7 @@ function QuickCreateForm({
   const changePipeline = (id: string) => {
     setPipelineId(id);
     const p = pipelines.find((x) => x.id === id);
-    setStageId(p?.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? p?.stages[0]?.id ?? '');
+    setStageId(creatableStages(p)[0]?.id ?? '');
   };
 
   const canSubmit =
@@ -518,9 +521,10 @@ function QuickCreateForm({
             )}
             <label className="qm-field">
               <span>{t('deals.form.stage')}</span>
-              <select value={stageId} onChange={(e) => setStageId(e.target.value)}>
+              <select value={stageId} onChange={(e) => setStageId(e.target.value)} data-testid="quick-create-stage">
                 {(pipeline?.stages ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
+                  // "Crear solo en estas etapas" del pipeline: las otras salen deshabilitadas.
+                  <option key={s.id} value={s.id} disabled={!!pipeline?.createStageIds && !pipeline.createStageIds.includes(s.id)}>
                     {s.name}
                   </option>
                 ))}

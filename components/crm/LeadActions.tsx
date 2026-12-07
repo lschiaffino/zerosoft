@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import QuickModal from '@/components/app/QuickModal';
+import { creatableStages } from './formPayload';
 
 interface Stage {
   id: string;
@@ -15,6 +16,8 @@ interface Pipeline {
   id: string;
   name: string;
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
+  /** "Crear solo en estas etapas" del pipeline para quien mira (null: en cualquiera). */
+  createStageIds?: string[] | null;
 }
 
 async function patchLead(id: string, body: Record<string, unknown>): Promise<boolean> {
@@ -98,7 +101,8 @@ export default function LeadActions({
   const [dialog, setDialog] = useState<'convert' | 'disqualify' | null>(null);
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '');
   const pipeline = pipelines.find((p) => p.id === pipelineId);
-  const openStages = (pipeline?.stages ?? []).filter((s) => !s.is_won && !s.is_lost);
+  // Las abiertas donde el pipeline deja crear deals (lib/crm-pipeline-rules.ts).
+  const openStages = creatableStages(pipeline);
   const [stageId, setStageId] = useState(openStages[0]?.id ?? '');
   const [dealName, setDealName] = useState(leadName);
   const [amount, setAmount] = useState('');
@@ -225,7 +229,7 @@ export default function LeadActions({
                   onChange={(e) => {
                     setPipelineId(e.target.value);
                     const p = pipelines.find((x) => x.id === e.target.value);
-                    setStageId(p?.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? '');
+                    setStageId(creatableStages(p)[0]?.id ?? '');
                   }}
                 >
                   {pipelines.map((p) => (

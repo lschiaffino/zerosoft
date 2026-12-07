@@ -48,6 +48,7 @@ import { customCells, customColumns, customFilterTypes, extraSortOptions } from 
 import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import { redactStagesFor } from '@/lib/crm-stage-move';
+import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { resolveCardLayout } from '@/lib/crm-layouts';
 import { crmTranslations } from '@/lib/crm-property-labels';
 
@@ -648,6 +649,7 @@ export default async function DealsPage(props: DealsPageProps) {
             cardKeys={cardLayout?.properties}
             cardCustomDefs={cardCustomDefs}
             canEditStages={isWorkspaceAdmin(user)}
+            createStageIds={createStageIdsFor(pipeline, isWorkspaceAdmin(user))}
           />
         </>
       ) : (

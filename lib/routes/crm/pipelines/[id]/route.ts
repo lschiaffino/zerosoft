@@ -16,15 +16,16 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = pipelineRenameSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
 
-  const { name, skipRule, backRule } = parsed.data;
+  const { name, skipRule, backRule, createRule } = parsed.data;
   // Renombrar el pipeline y cambiar sus reglas es configuración compartida: solo owners y admins, como en HubSpot.
   if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   let pipeline = name !== undefined ? await renamePipeline(user.id, params.id, name) : null;
   if (name !== undefined && !pipeline) return notFound();
-  if (skipRule || backRule) {
+  if (skipRule || backRule || createRule) {
     pipeline = await setPipelineRules(user.id, params.id, {
       ...(skipRule ? { skip: skipRule } : {}),
       ...(backRule ? { back: backRule } : {}),
+      ...(createRule ? { create: createRule } : {}),
     });
   }
   if (!pipeline) return notFound();

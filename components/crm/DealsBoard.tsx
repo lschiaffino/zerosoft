@@ -62,6 +62,8 @@ interface DealsBoardProps {
   cardCustomDefs?: readonly CardCustomDef[];
   /** Owners y admins: la columna "Agregar etapa" al final (la API también lo limita). */
   canEditStages?: boolean;
+  /** "Crear solo en estas etapas" para quien mira: las otras columnas no ofrecen "Agregar deal" (null: todas). */
+  createStageIds?: string[] | null;
 }
 
 interface DragState {
@@ -137,6 +139,7 @@ export default function DealsBoard({
   cardKeys = DEFAULT_CARD_PROPERTIES,
   cardCustomDefs = [],
   canEditStages = true,
+  createStageIds = null,
 }: DealsBoardProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -818,11 +821,11 @@ export default function DealsBoard({
                   }}
                   onCancel={() => setAddStageId(null)}
                 />
-              ) : (
-                <button type="button" className="kb-add" onClick={() => setAddStageId(col.stage.id)}>
+              ) : !createStageIds || createStageIds.includes(col.stage.id) ? (
+                <button type="button" className="kb-add" data-testid="kb-add-deal" onClick={() => setAddStageId(col.stage.id)}>
                   {t('deals.addDeal')}
                 </button>
-              )}
+              ) : null}
             </div>
           );
         })}

@@ -17,6 +17,7 @@ const KNOWN_ERRORS = new Set([
   'invalid_owner',
   'field_readonly',
   'value_taken',
+  'pipeline_rule_create',
   'generic',
 ]);
 
@@ -31,6 +32,8 @@ interface PipelineOption {
   id: string;
   name: string;
   stages: StageOption[];
+  /** Etapas donde quien mira puede crear deals (null: en cualquiera). */
+  createStageIds?: string[] | null;
 }
 
 interface DealFullFormProps {

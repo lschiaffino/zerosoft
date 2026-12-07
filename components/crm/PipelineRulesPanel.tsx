@@ -3,13 +3,14 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import { pipelineRulesOf, type PipelineRules, type StageRule, type StageRuleMode } from '@/lib/crm-pipeline-rules';
+import { createRuleOf, pipelineRulesOf, type StageRule, type StageRuleMode } from '@/lib/crm-pipeline-rules';
 
 interface RulesPipeline {
   id: string;
   name: string;
   skip_rule?: string | null;
   back_rule?: string | null;
+  create_rule?: string | null;
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
 }
 
@@ -18,19 +19,25 @@ interface PipelineRulesPanelProps {
   canEdit: boolean;
 }
 
-const MODES: StageRuleMode[] = ['off', 'all', 'some'];
+type RuleKind = 'skip' | 'back' | 'create';
+type Rules = Record<RuleKind, StageRule>;
+
+/** Crear "en todas las etapas" es lo mismo que sin regla: solo apagada o elegidas. */
+const MODES: Record<RuleKind, StageRuleMode[]> = { skip: ['off', 'all', 'some'], back: ['off', 'all', 'some'], create: ['off', 'some'] };
+const FIELD: Record<RuleKind, string> = { skip: 'skipRule', back: 'backRule', create: 'createRule' };
+
+const rulesOf = (p: RulesPipeline): Rules => ({ ...pipelineRulesOf(p), create: createRuleOf(p) });
 
 /**
  * Reglas de pipeline (como Pipeline rules de HubSpot): no saltear etapas y no
- * volver atrás, en todas las etapas o en las elegidas. Se guardan al cambiar.
+ * volver atrás, en todas las etapas o en las elegidas, y crear deals solo en
+ * las etapas elegidas. Se guardan al cambiar.
  */
 export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRulesPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '');
-  const [rules, setRules] = useState<Record<string, PipelineRules>>(() =>
-    Object.fromEntries(pipelines.map((p) => [p.id, pipelineRulesOf(p)])),
-  );
+  const [rules, setRules] = useState<Record<string, Rules>>(() => Object.fromEntries(pipelines.map((p) => [p.id, rulesOf(p)])));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,19 +45,19 @@ export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRules
 
   const pipeline = pipelines.find((p) => p.id === pipelineId);
   if (!pipeline) return null;
-  const current = rules[pipeline.id] ?? pipelineRulesOf(null);
+  const current = rules[pipeline.id] ?? rulesOf(pipeline);
   const openStages = pipeline.stages.filter((s) => !s.is_won && !s.is_lost);
 
-  async function save(kind: 'skip' | 'back', rule: StageRule) {
+  async function save(kind: RuleKind, rule: StageRule) {
     if (!pipeline || busy) return;
     const before = rules[pipeline.id];
-    setRules((prev) => ({ ...prev, [pipeline.id]: { ...prev[pipeline.id], [kind]: rule } }));
+    setRules((prev) => ({ ...prev, [pipeline.id]: { ...(prev[pipeline.id] ?? rulesOf(pipeline)), [kind]: rule } }));
     setError(null);
     setBusy(true);
     const res = await fetch(`/api/crm/pipelines/${pipeline.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ [kind === 'skip' ? 'skipRule' : 'backRule']: rule }),
+      body: JSON.stringify({ [FIELD[kind]]: rule }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
@@ -64,9 +71,11 @@ export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRules
     router.refresh();
   }
 
-  function ruleBlock(kind: 'skip' | 'back') {
+  function ruleBlock(kind: RuleKind) {
     const rule = current[kind];
     const label = t(`pipelineRules.${kind}`);
+    // Saltear y volver atrás miran las etapas abiertas; crear, cualquiera (también ganado o perdido).
+    const choices = kind === 'create' ? pipeline!.stages : openStages;
     return (
       <fieldset className="stage-rules pl-rule" data-testid={`pipeline-rule-${kind}`}>
         <legend className="prop-label">{label}</legend>
@@ -82,17 +91,17 @@ export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRules
             void save(kind, { mode, stageIds: mode === 'some' ? rule.stageIds : [] });
           }}
         >
-          {MODES.map((m) => (
+          {MODES[kind].map((m) => (
             <option key={m} value={m}>
-              {t(`pipelineRules.mode.${m}`)}
+              {t(kind === 'create' && m === 'off' ? 'pipelineRules.mode.anyStage' : `pipelineRules.mode.${m}`)}
             </option>
           ))}
         </select>
         {rule.mode === 'some' &&
-          (openStages.length ? (
+          (choices.length ? (
             <>
               <div className="stage-rules-grid" role="group" aria-label={`${label}: ${t('pipelineRules.stages')}`}>
-                {openStages.map((s) => (
+                {choices.map((s) => (
                   <label key={s.id} className="ui-check">
                     <input
                       type="checkbox"
@@ -111,12 +120,14 @@ export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRules
                   </label>
                 ))}
               </div>
-              {!rule.stageIds.some((id) => openStages.some((s) => s.id === id)) && (
-                <p className="ui-help">{t('pipelineRules.pickStages')}</p>
+              {!rule.stageIds.some((id) => choices.some((s) => s.id === id)) && (
+                <p className="ui-help" data-testid={`pipeline-rule-${kind}-pick`}>
+                  {t(kind === 'create' ? 'pipelineRules.pickCreateStages' : 'pipelineRules.pickStages')}
+                </p>
               )}
             </>
           ) : (
-            <p className="ui-help">{t('pipelineRules.noOpenStages')}</p>
+            <p className="ui-help">{t(kind === 'create' ? 'pipelineRules.noStages' : 'pipelineRules.noOpenStages')}</p>
           ))}
       </fieldset>
     );
@@ -146,6 +157,7 @@ export default function PipelineRulesPanel({ pipelines, canEdit }: PipelineRules
       </div>
       {ruleBlock('skip')}
       {ruleBlock('back')}
+      {ruleBlock('create')}
       {error && <p className="form-error" role="alert">{error}</p>}
       {!canEdit && <p className="muted">{t('pipelineRules.readOnly')}</p>}
     </div>

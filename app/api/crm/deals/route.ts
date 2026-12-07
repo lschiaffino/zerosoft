@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardRecordCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { getCurrentUser, realUserId } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { sessionScope, assertVisibleRefs } from '@/lib/crm-visibility';
 import { requestFilter } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
-import { createDeal, listDeals, listDealsForBoard } from '@/lib/crm';
+import { createDeal, dealCreateStageAllowed, listDeals, listDealsForBoard } from '@/lib/crm';
 import { dealSessionCreateSchema } from '@/lib/crm-schema';
 import { createFormMissing } from '@/lib/crm-create-form';
 import { isCreateFormRequest } from '@/lib/crm-create-form-shared';
@@ -66,6 +66,10 @@ export async function POST(req: NextRequest) {
   if (isCreateFormRequest(body)) {
     const missing = await createFormMissing(sessionFieldViewer(user), 'deals', data);
     if (missing.fields.length) return NextResponse.json({ error: 'missing_required', ...missing }, { status: 400 });
+  }
+  // "Crear solo en estas etapas" del pipeline: la cumplen las personas sin rol de admin (como las otras reglas).
+  if (!isWorkspaceAdmin(user) && !(await dealCreateStageAllowed(user.id, data.pipelineId, data.stageId))) {
+    return crmError(409, 'pipeline_rule_create');
   }
   // No se vincula un registro que la persona no ve (mismo error que un id que no existe).
   const refsHidden = await catchRef(assertVisibleRefs(user.id, parsed.data, await sessionScope(user)));

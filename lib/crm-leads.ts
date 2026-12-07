@@ -10,7 +10,8 @@
  * status del contacto siguen como estaban: son otra cosa.
  */
 import { getDb, type CrmLeadRow, type CrmLeadStageRow, type Db } from './db';
-import { createDeal, listPipelinesWithStages } from './crm';
+import { createDeal, dealCreateStageAllowed, listPipelinesWithStages } from './crm';
+import { createRuleOf, creatableStageIds } from './crm-pipeline-rules';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
@@ -426,17 +427,21 @@ export interface ConvertLeadInput {
 
 export type ConvertLeadResult =
   | { ok: true; dealId: string }
-  | { ok: false; reason: 'not_found' | 'already_converted' | 'lead_disqualified' | 'invalid_pipeline' | 'invalid_stage' };
+  | { ok: false; reason: 'not_found' | 'already_converted' | 'lead_disqualified' | 'invalid_pipeline' | 'invalid_stage' | 'pipeline_rule_create' };
 
 /**
  * Convierte el lead en deal: el deal lleva contacto, empresa, owner y fuente
- * del lead, y el lead queda calificado con el link al deal.
+ * del lead, y el lead queda calificado con el link al deal. Sin etapa elegida,
+ * el deal entra en la primera abierta donde el pipeline deja crear deals.
+ * createRule=true (personas sin rol de admin): una etapa elegida tiene que ser
+ * una de esas.
  */
 export async function convertLead(
   workspaceId: string,
   id: string,
   data: ConvertLeadInput = {},
   db: Db = getDb(),
+  opts: { createRule?: boolean } = {},
 ): Promise<ConvertLeadResult> {
   const lead = (await db.prepare('SELECT * FROM crm_leads WHERE id = ? AND user_id = ?').get(id, workspaceId)) as
     | CrmLeadRow
@@ -455,7 +460,12 @@ export async function convertLead(
     const p = pipelines.find((x) => x.id === pipelineId) ?? pipelines[0];
     if (!p) return { ok: false, reason: 'invalid_pipeline' };
     pipelineId = p.id;
-    stageId ??= p.stages.find((s) => !s.is_won && !s.is_lost)?.id ?? p.stages[0]?.id;
+    const allowed = creatableStageIds(p.stages, createRuleOf(p));
+    const candidates = allowed ? p.stages.filter((s) => allowed.has(s.id)) : p.stages;
+    stageId ??= candidates.find((s) => !s.is_won && !s.is_lost)?.id ?? candidates[0]?.id;
+  }
+  if (opts.createRule && stageId && !(await dealCreateStageAllowed(workspaceId, pipelineId, stageId, db))) {
+    return { ok: false, reason: 'pipeline_rule_create' };
   }
   // El origen viaja al deal si sigue valiendo (uno de fábrica, o uno propio activo); si no, el deal nace sin origen.
   const sourceSets = lead.source && !isBuiltinValue('source', lead.source) ? await listOptionSets(workspaceId, db) : null;

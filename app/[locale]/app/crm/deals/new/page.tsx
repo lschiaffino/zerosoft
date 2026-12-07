@@ -2,8 +2,9 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
-import { requireUser } from '@/lib/session';
+import { isWorkspaceAdmin, requireUser } from '@/lib/session';
 import { listPipelinesWithStages } from '@/lib/crm';
+import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { createFormData } from '@/lib/crm-create-form';
 import DealFullForm from '@/components/crm/DealFullForm';
 
@@ -32,6 +33,8 @@ export default async function NewDealPage(props: NewDealPageProps) {
     id: p.id,
     name: p.name,
     stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
+    // "Crear solo en estas etapas" del pipeline (null: en cualquiera; owners y admins no la cumplen).
+    createStageIds: createStageIdsFor(p, isWorkspaceAdmin(user)),
   }));
 
   const contactId = typeof searchParams.contactId === 'string' ? searchParams.contactId : undefined;
