@@ -3,7 +3,9 @@
  * - "no saltear etapas": un deal no puede pasar por encima de una etapa
  *   elegida (o de ninguna, con 'all') al avanzar;
  * - "no volver atrás": una vez que el deal llegó a una etapa elegida, no puede
- *   volver a una anterior.
+ *   volver a una anterior;
+ * - "crear solo en estas etapas": los deals nuevos entran solo en las etapas
+ *   elegidas (createRuleOf / canCreateInStage).
  * Como en HubSpot, mover a una etapa cerrada (ganado o perdido) siempre se
  * puede, y un deal cerrado se puede reabrir en cualquier etapa. Las etapas
  * cerradas del medio no cuentan como salteadas.
@@ -101,6 +103,46 @@ export function pipelineRuleViolation(
   const passed = stages.slice(to + 1, from + 1).filter((s) => !closed(s));
   if (passed.some((s) => covers(rules.back, s.id))) return 'pipeline_rule_backward';
   return null;
+}
+
+/**
+ * "Limitar la creación de deals a etapas elegidas" (como en HubSpot): guardada
+ * en crm_pipelines.create_rule con el mismo formato ('' = cualquier etapa, o
+ * JSON de ids). 'all' no tiene sentido acá y cuenta como sin regla.
+ */
+export function createRuleOf(p: { create_rule?: string | null } | null | undefined): StageRule {
+  const rule = parseStageRule(p?.create_rule);
+  return rule.mode === 'some' ? rule : OFF_RULE;
+}
+
+/**
+ * Etapas del pipeline donde se puede crear un deal, o null si en todas. Solo
+ * cuentan las elegidas que siguen en el pipeline: si ya no queda ninguna (las
+ * borraron), la regla no deja al pipeline sin dónde crear y vale como apagada.
+ */
+export function creatableStageIds(stages: Array<{ id: string }>, rule: StageRule): Set<string> | null {
+  if (rule.mode !== 'some') return null;
+  const ids = stages.filter((s) => rule.stageIds.includes(s.id)).map((s) => s.id);
+  return ids.length ? new Set(ids) : null;
+}
+
+/**
+ * Para la UI: ids de las etapas donde quien mira puede crear deals en este
+ * pipeline, o null si en todas (owners y admins no cumplen la regla).
+ */
+export function createStageIdsFor(
+  p: { create_rule?: string | null; stages: Array<{ id: string }> },
+  admin: boolean,
+): string[] | null {
+  if (admin) return null;
+  const ids = creatableStageIds(p.stages, createRuleOf(p));
+  return ids ? p.stages.filter((s) => ids.has(s.id)).map((s) => s.id) : null;
+}
+
+/** ¿Se puede crear un deal en `stageId`? Mismo criterio que creatableStageIds. */
+export function canCreateInStage(stages: Array<{ id: string }>, rule: StageRule, stageId: string): boolean {
+  const allowed = creatableStageIds(stages, rule);
+  return !allowed || allowed.has(stageId);
 }
 
 /** Etapas a las que la persona puede mover el deal desde `fromId` (para atenuar las otras en la UI). */

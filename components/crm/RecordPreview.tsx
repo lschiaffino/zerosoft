@@ -139,6 +139,8 @@ interface LeadConvertPipeline {
   id: string;
   name: string;
   stages: Array<{ id: string; name: string; is_won: number; is_lost: number }>;
+  /** Etapas donde quien mira puede crear deals (null: en cualquiera). */
+  createStageIds?: string[] | null;
 }
 
 type PreviewPayload = ContactPayload | CompanyPayload | DealPayload | PreviewLead;
@@ -343,6 +345,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
           id: x.id,
           name: x.name,
           stages: x.stages.map((st) => ({ id: st.id, name: st.name, is_won: st.is_won, is_lost: st.is_lost })),
+          createStageIds: x.createStageIds ?? null,
         })),
         currency: currency || 'USD',
       });

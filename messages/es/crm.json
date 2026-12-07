@@ -1488,6 +1488,7 @@
     "missing_lost_reason": "Elegí un motivo de pérdida.",
     "pipeline_rule_skip": "Este pipeline no deja saltear etapas. Mové el deal de a una etapa, o pedíselo a un admin.",
     "pipeline_rule_backward": "Este pipeline no deja que un deal vuelva a una etapa anterior a la que ya llegó. Si tiene que moverse, pedíselo a un admin.",
+    "pipeline_rule_create": "Este pipeline solo acepta deals nuevos en algunas etapas. Elegí una de esas etapas.",
     "invalid_stage": "Esa etapa no pertenece a este pipeline.",
     "import_failed": "Falló la importación. Revisá el archivo y probá de nuevo.",
     "invalid_input": "Hay campos inválidos. Revisalos y probá de nuevo.",
@@ -2673,13 +2674,18 @@
     "skipHint": "Un deal no puede saltar por encima de estas etapas: tiene que pasar por cada una.",
     "back": "No dejar que los deals vuelvan atrás",
     "backHint": "Cuando un deal llega a una de estas etapas, no puede volver a una anterior.",
+    "create": "Crear deals solo en estas etapas",
+    "createHint": "Los miembros crean deals nuevos solo en las etapas elegidas: desde el board, el formulario de alta, al convertir un lead y con el asistente.",
     "mode": {
       "off": "Apagada",
       "all": "Todas las etapas",
-      "some": "Etapas elegidas"
+      "some": "Etapas elegidas",
+      "anyStage": "En cualquier etapa"
     },
     "stages": "Etapas",
     "pickStages": "Elegí al menos una etapa; si no, la regla queda apagada.",
+    "pickCreateStages": "Elegí al menos una etapa; si no, los deals se crean en cualquiera.",
+    "noStages": "Este pipeline todavía no tiene etapas.",
     "readOnly": "Solo owners y admins pueden cambiar las reglas de pipeline.",
     "noOpenStages": "Este pipeline todavía no tiene etapas abiertas.",
     "notAllowed": "Las reglas del pipeline no lo permiten"

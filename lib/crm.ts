@@ -58,7 +58,17 @@ import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type T
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
 import { extraSortOrder, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
-import { hasPipelineRules, pipelineRulesOf, pipelineRuleViolation, serializeStageRule, type PipelineRuleViolation, type PipelineRules } from './crm-pipeline-rules';
+import {
+  canCreateInStage,
+  createRuleOf,
+  hasPipelineRules,
+  pipelineRulesOf,
+  pipelineRuleViolation,
+  serializeStageRule,
+  type PipelineRuleViolation,
+  type PipelineRules,
+  type StageRule,
+} from './crm-pipeline-rules';
 
 export { ACTIVITY_DATE_SORTS, type ActivityDateSort };
 import { activityScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
@@ -1675,7 +1685,7 @@ export async function renamePipeline(
 export async function setPipelineRules(
   userId: string,
   id: string,
-  rules: Partial<PipelineRules>,
+  rules: Partial<PipelineRules> & { create?: StageRule },
 ): Promise<CrmPipelineRow | null> {
   const db = getDb();
   if (!(await getOwnedPipeline(userId, id))) return null;
@@ -1684,11 +1694,13 @@ export async function setPipelineRules(
   );
   const sets: string[] = [];
   const args: string[] = [];
-  for (const [key, col] of [['skip', 'skip_rule'], ['back', 'back_rule']] as const) {
+  for (const [key, col] of [['skip', 'skip_rule'], ['back', 'back_rule'], ['create', 'create_rule']] as const) {
     const rule = rules[key];
     if (!rule) continue;
+    // Crear "en todas las etapas" es lo mismo que sin regla.
+    const mode = key === 'create' && rule.mode === 'all' ? 'off' : rule.mode;
     sets.push(`${col} = ?`);
-    args.push(serializeStageRule({ mode: rule.mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
+    args.push(serializeStageRule({ mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
@@ -2386,6 +2398,21 @@ export type MoveDealResult =
   | { ok: false; reason: 'approval_required'; approverIds: string[]; pendingId: string | null }
   /** El pipeline no deja saltear etapas o volver atrás (lib/crm-pipeline-rules.ts). */
   | { ok: false; reason: 'pipeline_rule'; violation: PipelineRuleViolation };
+
+/**
+ * ¿Se puede crear un deal en `stageId` de `pipelineId`? Mira "crear solo en
+ * estas etapas". Solo para quien la cumple (personas sin rol de admin desde la
+ * app); un pipeline o etapa desconocidos responden true y los valida createDeal.
+ */
+export async function dealCreateStageAllowed(userId: string, pipelineId: string, stageId: string, db: Db = getDb()): Promise<boolean> {
+  const pipeline = (await db.prepare('SELECT create_rule FROM crm_pipelines WHERE id = ? AND user_id = ?').get(pipelineId, userId)) as
+    | Pick<CrmPipelineRow, 'create_rule'>
+    | undefined;
+  const rule = createRuleOf(pipeline);
+  if (rule.mode === 'off') return true;
+  const stages = (await db.prepare('SELECT id FROM crm_stages WHERE pipeline_id = ?').all(pipelineId)) as Array<{ id: string }>;
+  return canCreateInStage(stages, rule, stageId);
+}
 
 /**
  * Qué regla del pipeline rompe mover `deal` a `stageId` (null si ninguna).

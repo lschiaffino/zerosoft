@@ -14,6 +14,7 @@ const KNOWN_ERRORS = new Set([
   'invalid_owner',
   'field_readonly',
   'value_taken',
+  'pipeline_rule_create',
   'generic',
 ]);
 

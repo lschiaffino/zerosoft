@@ -166,10 +166,12 @@ const stageRule = z.object({
   stageIds: z.array(id).max(100).default([]),
 });
 
-/** PATCH de un pipeline: nombre y, solo admins, reglas de etapas. */
+/** PATCH de un pipeline (solo admins): nombre, reglas de etapas y etapas donde se crean deals. */
 export const pipelineRenameSchema = z
-  .object({ name: name.optional(), skipRule: stageRule.optional(), backRule: stageRule.optional() })
-  .refine((v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined, { message: 'empty' });
+  .object({ name: name.optional(), skipRule: stageRule.optional(), backRule: stageRule.optional(), createRule: stageRule.optional() })
+  .refine((v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined || v.createRule !== undefined, {
+    message: 'empty',
+  });
 
 export const stageCreateSchema = z.object({
   pipelineId: id,
