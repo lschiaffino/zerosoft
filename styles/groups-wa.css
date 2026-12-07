@@ -218,7 +218,6 @@
   font-family: var(--wa-font); font-size: 12px; font-weight: 600; line-height: 1;
   color: var(--wa-badge-ink); background: var(--wa-badge); border-radius: 9px;
 }
-.wa-row-icons .wa-mention-badge { border-radius: var(--radius-1); }
 .gr-inbox .gr-row-meta { margin-top: 2px; }
 .gr-inbox .gr-row-meta .badge { height: 20px; padding: 0 6px; font-size: var(--wa-fs-meta); }
 .gr-inbox .gr-row-assignee { color: var(--wa-text-2); }
