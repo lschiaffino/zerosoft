@@ -42,7 +42,8 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
       for (const s of [...expected, ...CORE]) expect(p.specs).toContain(s);
       expect(p.specs.some((s) => s.startsWith('track-'))).toBe(false);
       expect(p.shards).toBeGreaterThanOrEqual(2);
-      expect(p.shards).toBeLessThanOrEqual(3);
+      // Inbox y Lines juntos ya pasan los 75 minutos de e2e: una cuarta parte de seis, nunca la suite entera.
+      expect(p.shards).toBeLessThanOrEqual(4);
     }
   });
 
