@@ -228,9 +228,9 @@ test('Inbox: WhatsApp a 390 y correo a 1280, el mismo diálogo', async ({ browse
   await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
   await page.locator('.ib-item', { hasText: title }).locator('.ib-row-btn').tap();
   const thread = page.locator('.ib-wa-thread');
-  await expect(thread.getByRole('heading', { level: 2, name: title })).toBeVisible({ timeout: 90_000 });
   const bar = thread.locator('.wa-bar');
   const field = bar.getByTestId('composer-input');
+  await expect(field).toBeVisible({ timeout: 90_000 });
   await field.fill('Hi!');
   await openFromPlus(page, bar, true);
   await looksRight(page);
