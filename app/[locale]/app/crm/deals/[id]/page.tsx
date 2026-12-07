@@ -30,7 +30,7 @@ import {
 } from '@/components/crm/associationActions';
 import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
-import { pipelineRulesOf } from '@/lib/crm-pipeline-rules';
+import { editRuleOf, pipelineRulesOf } from '@/lib/crm-pipeline-rules';
 import LineItemsPanel from '@/components/crm/LineItemsPanel';
 import DealQuotesPanel from '@/components/crm/DealQuotesPanel';
 import { listLineItems, listProducts, listQuotes } from '@/lib/crm-products';
@@ -326,6 +326,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         stages={stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost }))}
         currentStageId={deal.stage_id}
         rules={isWorkspaceAdmin(user) ? null : pipelineRulesOf(pipeline)}
+        editRule={isWorkspaceAdmin(user) ? null : editRuleOf(pipeline)}
+        me={realUserId(user)}
       />
       {approvalItem && <ApprovalBanner approval={approvalItem} me={realUserId(user)} />}
       {(deal.closed_at || deal.lost_reason) && (

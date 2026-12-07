@@ -11,6 +11,7 @@ import { companyUpdateSchema, contactUpdateSchema, dealUpdateSchema } from './cr
 import { CrmRefError } from './crm-refs';
 import { BUILTIN_OPTIONS, optionPropertyOf } from './crm-property-options-shared';
 import {
+  dealIdStageLocked,
   listCustomFields,
   moveDeal,
   parseCustom,
@@ -84,8 +85,12 @@ export async function bulkSetProperty(
   value: unknown,
   actorEmail = '',
   actorId: string | null = null,
-  /** pipelineRules=true: cada deal cumple las reglas del pipeline (personas sin rol de admin). */
-  opts: { pipelineRules?: boolean } = {},
+  /**
+   * pipelineRules=true: cada deal cumple las reglas del pipeline (personas sin
+   * rol de admin). lockedFor: esa persona no toca deals en etapas donde no
+   * edita ("limitar quién edita deals en estas etapas"); cuentan como bloqueados.
+   */
+  opts: { pipelineRules?: boolean; lockedFor?: string } = {},
 ): Promise<BulkSetResult> {
   const defs = field.startsWith('custom:') ? await listCustomFields(userId, FIELD_ENTITY[entity]) : [];
   const patch = buildBulkPatch(entity, field, value, defs);
@@ -96,6 +101,10 @@ export async function bulkSetProperty(
   for (const id of ids) {
     try {
       let done: unknown = null;
+      if (entity === 'deal' && opts.lockedFor && (await dealIdStageLocked(userId, id, opts.lockedFor, patch.kind === 'stage' ? patch.stageId : null))) {
+        blocked++;
+        continue;
+      }
       if (patch.kind === 'stage') {
         const moved = await moveDeal(userId, id, patch.stageId, null, undefined, actorEmail, { actorId, pipelineRules: opts.pipelineRules });
         if (!moved.ok && (moved.reason === 'missing_required' || moved.reason === 'approval_required' || moved.reason === 'pipeline_rule')) blocked++;

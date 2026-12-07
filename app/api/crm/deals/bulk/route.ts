@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
     // Cambiar la etapa en masa cumple las reglas del pipeline (salvo owners y admins).
     const res = await bulkSetProperty(user.id, 'deal', ids, field, value, actor, user.actingUser?.id ?? user.id, {
       pipelineRules: !isWorkspaceAdmin(user),
+      ...(isWorkspaceAdmin(user) ? {} : { lockedFor: realUserId(user) }),
     });
     if (!res.ok) return crmError(400, res.code);
     return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });

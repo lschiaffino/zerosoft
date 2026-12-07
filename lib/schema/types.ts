@@ -225,6 +225,8 @@ export interface CrmPipelineRow {
   back_rule?: string;
   /** Etapas donde se crean deals: '' (cualquiera) o JSON de ids de etapas (lib/crm-pipeline-rules.ts). */
   create_rule?: string;
+  /** Quién edita deals en ciertas etapas: '' (sin regla) o JSON {stageIds, people} (lib/crm-pipeline-rules.ts). */
+  edit_rule?: string;
 }
 
 export interface CrmStageRow {
