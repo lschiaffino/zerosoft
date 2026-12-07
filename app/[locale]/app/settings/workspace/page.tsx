@@ -4,6 +4,7 @@ import { isWorkspaceAdmin, requireUser } from '@/lib/session';
 import { settingsSectionMetadata } from '@/lib/settings-meta';
 import { emailDomain, ensureWorkspace, joinSettings, parseDomains, workspaceModeOf } from '@/lib/workspace';
 import WorkspacePanel from '@/components/settings/WorkspacePanel';
+import ScimPanel from '@/components/settings/ScimPanel';
 import { pendingErasure } from '@/lib/privacy';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export default async function WorkspaceSettingsPage(props: { params: Promise<{ l
   return (
     <WorkspacePanel
       canEdit={isWorkspaceAdmin(user)}
+      scim={user.role === 'owner' || user.role === 'admin' ? <ScimPanel domains={parseDomains(team.allowed_domains)} /> : null}
       initial={{
         id: team.id,
         name: team.name,

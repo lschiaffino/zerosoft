@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Dub',
   alsoCompared: ['Bitly'],
-  lastReviewed: '2026-10-27',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'links', label: { en: 'Link management', es: 'Gestión de links', pt: 'Gestão de links' } },
     { id: 'routing', label: { en: 'Targeting and redirects', es: 'Targeting y redirecciones', pt: 'Segmentação e redirecionamentos' } },
@@ -219,7 +219,8 @@ const parity: ProductParity = {
       id: 'scim',
       area: 'collaboration',
       label: { en: 'SCIM provisioning', es: 'Aprovisionamiento SCIM', pt: 'Provisionamento SCIM' },
-      status: 'missing',
+      detail: { en: 'SCIM 2.0 for the workspace (Okta, Entra) with an Enterprise license: add, deactivate, reactivate and email change; no group push yet', es: 'SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise: alta, baja, reactivar y cambio de email; todavía sin grupos', pt: 'SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise: entrada, desativação, reativação e troca de e-mail; ainda sem grupos' },
+      status: 'have',
       competitorHas: true,
     },
     {

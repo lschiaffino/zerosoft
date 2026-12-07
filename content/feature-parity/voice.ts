@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Wispr Flow + Granola',
-  lastReviewed: '2026-11-17',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'dictation', label: loc(['Dictation in any app', 'Dictado en cualquier app', 'Ditado em qualquer app']) },
     { id: 'cleanup', label: loc(['AI cleanup and formatting', 'Limpieza y formato con IA', 'Limpeza e formatação com IA']) },
@@ -397,11 +397,11 @@ const parity: ProductParity = {
         'O áudio nunca é guardado. As transcrições das reuniões e a transcrição bruta dos ditados são apagadas sozinhas depois dos dias que cada pessoa escolhe, com um limite que o admin pode definir para o workspace; as notas da reunião e o texto final de cada ditado ficam',
       ],
     }),
-    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'missing', {
+    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'partial', {
       detail: [
-        'Wispr Flow Growth (SSO) and Enterprise (SCIM); Granola Enterprise',
-        'Wispr Flow Growth (SSO) y Enterprise (SCIM); Granola Enterprise',
-        'Wispr Flow Growth (SSO) e Enterprise (SCIM); Granola Enterprise',
+        'SCIM 2.0 user provisioning for the workspace (Okta, Entra) with an Enterprise license; sign-in is Google only, no SAML yet. Wispr Flow Growth (SSO) and Enterprise (SCIM); Granola Enterprise',
+        'Aprovisionamiento SCIM 2.0 de usuarios del workspace (Okta, Entra) con licencia Enterprise; el login es solo con Google, todavía sin SAML. Wispr Flow Growth (SSO) y Enterprise (SCIM); Granola Enterprise',
+        'Provisionamento SCIM 2.0 de usuários do workspace (Okta, Entra) com licença Enterprise; o login é só com Google, ainda sem SAML. Wispr Flow Growth (SSO) e Enterprise (SCIM); Granola Enterprise',
       ],
     }),
   ],

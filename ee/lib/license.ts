@@ -55,3 +55,13 @@ export function isEnterprise(): boolean {
 export function hasFeature(feature: EnterpriseFeature): boolean {
   return currentLicense()?.features.includes(feature) ?? false;
 }
+
+/**
+ * Puerta del core a SCIM (ee/scim): el core solo importa este archivo. null
+ * sin una licencia que incluya `scim`; el core responde que hace falta
+ * Enterprise y todo lo demás sigue igual.
+ */
+export async function scimModule(): Promise<typeof import('../scim/http') | null> {
+  if (!hasFeature('scim')) return null;
+  return import('../scim/http');
+}

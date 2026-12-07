@@ -34,7 +34,12 @@ export type AuditAction =
   | 'permset.delete'
   | 'permset.assign'
   | 'request.deny'
-  | 'lines.admin';
+  | 'lines.admin'
+  /** SCIM (ee/scim): alta de una persona desde el IdP, cambio de email, y tokens creados o revocados. */
+  | 'scim.add'
+  | 'scim.update'
+  | 'scim.token.create'
+  | 'scim.token.revoke';
 
 export interface AuditEntry {
   id: string;

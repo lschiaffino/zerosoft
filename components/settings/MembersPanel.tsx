@@ -690,7 +690,17 @@ export default function MembersPanel({
   function logLine(a: AuditEntry): string {
     const actorName = a.actorName || tp('someone');
     const target = a.targetLabel || tp('someone');
+    // Lo que hizo el IdP por SCIM queda a nombre de quien creó el token, pero se cuenta como SCIM.
+    const bySCIM = a.after.via === 'scim';
     switch (a.action) {
+      case 'scim.add':
+        return tp('log.scimAdd', { target });
+      case 'scim.update':
+        return tp('log.scimUpdate', { target });
+      case 'scim.token.create':
+        return tp('log.scimTokenCreate', { actor: actorName, target });
+      case 'scim.token.revoke':
+        return tp('log.scimTokenRevoke', { actor: actorName, target });
       case 'member.role':
         return tp('log.role', { actor: actorName, target, from: roleName(String(a.before.role ?? '')), to: roleName(String(a.after.role ?? '')) });
       case 'member.apps':
@@ -712,9 +722,10 @@ export default function MembersPanel({
         return tp('log.caps', { actor: actorName, target });
       }
       case 'member.remove':
+        if (bySCIM) return tp('log.scimRemove', { target });
         return a.after.left ? tp('log.left', { target }) : tp('log.remove', { actor: actorName, target });
       case 'member.reactivate':
-        return tp('log.reactivate', { actor: actorName, target });
+        return bySCIM ? tp('log.scimReactivate', { target }) : tp('log.reactivate', { actor: actorName, target });
       case 'member.transfer':
         return tp('log.transfer', { actor: actorName, target, to: String(a.after.toLabel ?? tp('someone')) });
       case 'invite.create':

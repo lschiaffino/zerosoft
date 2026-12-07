@@ -97,6 +97,7 @@
   "app/api/rec/oembed/route.ts": "public by design",
   "app/api/roadmap/[id]/vote/route.ts": "forwards to board vote (session)",
   "app/api/roadmap/ingest/route.ts": "research ingest: ROADMAP_INGEST_TOKEN",
+  "app/api/scim/v2/[...path]/route.ts": "SCIM for identity providers: workspace SCIM bearer token (ee/scim/tokens.ts)",
   "app/api/social/oauth/callback/route.ts": "auth / OAuth endpoint",
   "app/api/social/webhooks/meta/route.ts": "webhook: verified signature or secret",
   "app/api/status/incidents/[id]/notes/route.ts": "status agent: STATUS_AGENT_TOKEN",
