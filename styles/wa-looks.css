@@ -99,6 +99,11 @@ html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .i
   color: var(--rt-select-fg);
 }
 html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn) :is(.gr-line-badge, .badge) { color: var(--ink); background: var(--rt-face); }
+/* La hora de un chat sin leer iba en el color de selección: en oscuro, verde azulado sobre negro (4,4:1) y sobre la
+   fila gris (2,8:1) casi no se leía, y en la fila abierta o marcada quedaba del mismo color que el fondo. */
+html[data-look='retro'] .gr-inbox :is(.gr-row-time, .wa-row-time).is-unread { color: var(--rt-select-ink); }
+html[data-look='retro'] .gr-inbox .gr-row-item.is-muted .gr-row-time.is-unread { color: var(--wa-text-2); }
+html[data-look='retro'] .gr-inbox :is(.gr-row.is-active, li.ib-item.is-open > .ib-row-btn, li.ib-item.is-selected > .ib-row-btn) :is(.gr-row-time, .wa-row-time).is-unread { color: var(--rt-select-fg); }
 
 /* ---------- Retro: paneles ---------- */
 
