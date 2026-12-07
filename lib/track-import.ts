@@ -984,6 +984,13 @@ async function insertRelation(ctx: WriteCtx, r: LinearRelationItem): Promise<voi
     if (res.changes) ctx.report.relations += 1;
   }
   await setExternalId(ctx.ws, ctx.src, 'relation', r.extId, from);
+  // Linear: la fila queda unida a su relación, así la sincronización en vivo nota si se quita allá.
+  if (ctx.src === 'linear') {
+    const row = (await db
+      .prepare('SELECT id FROM track_issue_relations WHERE (issue_id = ? AND related_issue_id = ?) OR (issue_id = ? AND related_issue_id = ?) LIMIT 1')
+      .get(from, to, to, from)) as { id: string } | undefined;
+    if (row) await setExternalId(ctx.ws, ctx.src, 'relation_row', r.extId, row.id);
+  }
 }
 
 /** Initiative de Linear → initiative de Track con sus projects (por id externo o por nombre). */

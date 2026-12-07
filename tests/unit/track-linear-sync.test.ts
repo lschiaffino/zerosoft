@@ -34,6 +34,8 @@ import {
   LINEAR_SYNC_MUTATIONS,
   LINEAR_SYNC_QUERIES,
   linearSyncView,
+  LINEAR_RECONCILE_QUERIES,
+  reconcileLinear,
   relationTypeToLinear,
   startLinearImport,
   syncLinearNow,
@@ -203,6 +205,7 @@ describe('linear sync: queries y mutations contra el schema de Linear', () => {
       ...Object.entries(LINEAR_RELATION_QUERIES),
       ...Object.entries(LINEAR_RELATION_MUTATIONS),
       ...Object.entries(LINEAR_ATTACHMENT_MUTATIONS),
+      ...Object.entries(LINEAR_RECONCILE_QUERIES),
     ]) {
       expect(validateOperation(parseOperation(q, {}), SCHEMA), name).toEqual([]);
     }
@@ -662,6 +665,112 @@ describe('linear sync: de punta a punta contra el fake', () => {
       expect(await trackLinks(id, 'https://example.org/mine')).toHaveLength(1);
       await until(async () => linearLinks('i-1').some((a) => a.url === 'https://example.org/mine'));
       await deliverAll();
+    });
+  });
+
+  describe('sin webhook: la reconciliación trae relaciones y lo quitado en Linear', () => {
+    const trackRelations = async (a: string, b: string) =>
+      (await getDb()
+        .prepare('SELECT id, issue_id, related_issue_id, type FROM track_issue_relations WHERE (issue_id = ? AND related_issue_id = ?) OR (issue_id = ? AND related_issue_id = ?)')
+        .all(a, b, b, a)) as Array<{ id: string; issue_id: string; related_issue_id: string; type: string }>;
+    const trackLinks = async (issueId: string, url: string) =>
+      (await getDb().prepare('SELECT id, external_id FROM track_external_refs WHERE issue_id = ? AND url = ?').all(issueId, url)) as Array<{ id: string; external_id: string }>;
+    /** El webhook se perdió: lo que mandó el fake no llega. */
+    const dropWebhooks = async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      deliveries.splice(0);
+    };
+    const reconcile = async () => {
+      for (let i = 0; i < 20; i++) if ((await reconcileLinear(ws)).done) return;
+      throw new Error('reconcile did not finish');
+    };
+    /** Lo unido a Linear deja de ser reciente (el barrido no toca lo de los últimos 2 minutos). */
+    const ageLinks = async () => {
+      await getDb().prepare("UPDATE import_external_ids SET created_at = datetime('now', '-10 minutes') WHERE workspace_id = ? AND source = 'linear'").run(ws);
+    };
+
+    it('una relación creada en Linear entra en la reconciliación, sin volver a salir', async () => {
+      const a = await issueIdOf('i-6');
+      const b = await issueIdOf('i-2');
+      fakeLinearGraphql(token, LINEAR_RELATION_MUTATIONS.issueRelationCreate, { input: { id: 'r-polled', issueId: 'i-6', relatedIssueId: 'i-2', type: 'blocks' } });
+      await dropWebhooks();
+      expect(await trackRelations(a, b)).toHaveLength(0);
+      const pushes = (await outbox('push.relation')).length;
+      await reconcile();
+      expect(await trackRelations(a, b)).toEqual([expect.objectContaining({ issue_id: a, related_issue_id: b, type: 'blocks' })]);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.relation')).length).toBe(pushes);
+      // Otra pasada no la duplica.
+      await reconcile();
+      expect(await trackRelations(a, b)).toHaveLength(1);
+    });
+
+    it('una relación quitada en Linear se quita en Track en el barrido', async () => {
+      const a = await issueIdOf('i-6');
+      const b = await issueIdOf('i-2');
+      expect(await trackRelations(a, b)).toHaveLength(1);
+      fakeLinearGraphql(token, LINEAR_RELATION_MUTATIONS.issueRelationDelete, { id: 'r-polled' });
+      await dropWebhooks();
+      await ageLinks();
+      const deletes = (await outbox('push.relation_delete')).length;
+      await reconcile();
+      expect(await trackRelations(a, b)).toHaveLength(0);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.relation_delete')).length).toBe(deletes);
+      expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'relation.deleted' && e.direction === 'in')).toBe(true);
+    });
+
+    it('una relación del import quitada en Linear se quita en Track', async () => {
+      const a = await issueIdOf('i-5');
+      const b = await issueIdOf('i-4');
+      expect(await trackRelations(a, b)).toHaveLength(1);
+      fakeLinearGraphql(token, LINEAR_RELATION_MUTATIONS.issueRelationDelete, { id: 'r-2' });
+      await dropWebhooks();
+      await ageLinks();
+      await reconcile();
+      expect(await trackRelations(a, b)).toHaveLength(0);
+    });
+
+    it('un link quitado en Linear se quita en Track en el barrido', async () => {
+      const id = await issueIdOf('i-1');
+      const url = 'https://acme.slack.com/archives/C123/p1700000000000100';
+      expect(await trackLinks(id, url)).toEqual([expect.objectContaining({ external_id: 'linear:at-2' })]);
+      fakeLinearGraphql(token, LINEAR_ATTACHMENT_MUTATIONS.attachmentDelete, { id: 'at-2' });
+      await dropWebhooks();
+      await reconcile();
+      expect(await trackLinks(id, url)).toHaveLength(0);
+      expect((await linearSyncView(ws, true)).log.some((e) => e.kind === 'link.deleted' && e.direction === 'in')).toBe(true);
+    });
+
+    it('lo que acaba de salir de Track no se toma por quitado; pasado el margen, sí', async () => {
+      const id = await issueIdOf('i-6');
+      const author = (await getIssue(id))!.creator_id;
+      const url = 'https://example.org/sweep-grace';
+      const added = await addIssueLink({ issueId: id, workspaceId: ws, url, actorId: author });
+      await until(async () => !!(await getDb().prepare("SELECT 1 FROM import_external_ids WHERE workspace_id = ? AND kind = 'attachment_ref' AND local_id = ?").get(ws, added!.refId)));
+      const mapped = (await getDb().prepare("SELECT external_id FROM import_external_ids WHERE workspace_id = ? AND kind = 'attachment_ref' AND local_id = ?").get(ws, added!.refId)) as { external_id: string };
+      await dropWebhooks();
+      // Quitado en Linear sin aviso, recién unido: todavía no se quita.
+      fakeLinearGraphql(token, LINEAR_ATTACHMENT_MUTATIONS.attachmentDelete, { id: mapped.external_id });
+      await dropWebhooks();
+      await reconcile();
+      expect(await trackLinks(id, url)).toHaveLength(1);
+      await ageLinks();
+      await reconcile();
+      expect(await trackLinks(id, url)).toHaveLength(0);
+    });
+
+    it('lo que sigue en Linear no se quita', async () => {
+      const a = await issueIdOf('i-4');
+      const b = await issueIdOf('i-6');
+      const id = await issueIdOf('i-1');
+      // Del import (r-4) y un link que salió de Track en un test anterior.
+      expect(await trackRelations(a, b)).toHaveLength(1);
+      expect(await trackLinks(id, 'https://example.org/mine')).toHaveLength(1);
+      await ageLinks();
+      await reconcile();
+      expect(await trackRelations(a, b)).toHaveLength(1);
+      expect(await trackLinks(id, 'https://example.org/mine')).toHaveLength(1);
     });
   });
 

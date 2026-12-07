@@ -1766,7 +1766,7 @@ async function pullRelation(conn: LinearConnection, payload: Record<string, unkn
     if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
   }
   const { runAsTrackViewer } = await import('./track-access');
-  const { createIssueRelation, deleteIssueRelation } = await import('./track-data');
+  const { deleteIssueRelation } = await import('./track-data');
   const actor = conn.config.connectedBy;
 
   if (!node || node.archivedAt) {
@@ -1788,21 +1788,37 @@ async function pullRelation(conn: LinearConnection, payload: Record<string, unkn
     return;
   }
 
+  if ((await applyLinearRelation(conn, node)) === 'not_synced') throw new IntegrationSkip('not_synced');
+}
+
+type LinearRelationNode = { id: string; type: string; issue: { id: string; identifier?: string } | null; relatedIssue: { id: string; identifier?: string } | null };
+
+/**
+ * Relación viva de Linear → Track: la crea si falta o la une a la que ya
+ * estaba entre esos dos issues. 'not_synced' si alguno de sus issues no está
+ * en Track. Bajo via 'linear' (no vuelve a salir).
+ */
+async function applyLinearRelation(conn: LinearConnection, node: LinearRelationNode): Promise<'created' | 'linked' | 'known' | 'not_synced'> {
+  const ws = conn.workspaceId;
   const a = node.issue ? await localIssueFor(ws, node.issue.id) : null;
   const b = node.relatedIssue ? await localIssueFor(ws, node.relatedIssue.id) : null;
-  if (!a || !b || a === b) throw new IntegrationSkip('not_synced');
+  if (!a || !b || a === b) return 'not_synced';
   // Salió de Track (ya tiene par) o ya estaba: solo queda unida.
-  if (await getExternalId(ws, SOURCE, 'relation_row', id)) return;
+  if (await getExternalId(ws, SOURCE, 'relation_row', node.id)) return 'known';
   const existing = await relationBetween(a, b);
   if (existing) {
-    await setExternalId(ws, SOURCE, 'relation_row', id, existing.id);
-    return;
+    await setExternalId(ws, SOURCE, 'relation_row', node.id, existing.id);
+    return 'linked';
   }
+  const { runAsTrackViewer } = await import('./track-access');
+  const { createIssueRelation } = await import('./track-data');
   const { linearRelationType } = await import('./track-linear-import');
-  await runAsTrackViewer(actor, () => createIssueRelation(a, actor, b, linearRelationType(node!.type)), 'linear');
+  const actor = conn.config.connectedBy;
+  await runAsTrackViewer(actor, () => createIssueRelation(a, actor, b, linearRelationType(node.type)), 'linear');
   const created = await relationBetween(a, b);
-  if (created) await setExternalId(ws, SOURCE, 'relation_row', id, created.id);
+  if (created) await setExternalId(ws, SOURCE, 'relation_row', node.id, created.id);
   await logIntegrationEvent(ws, 'linear', 'in', 'relation.created', `${node.issue?.identifier ?? ''} ${node.type} ${node.relatedIssue?.identifier ?? ''}`.slice(0, 300));
+  return 'created';
 }
 
 // ---------- Links (track_external_refs ↔ attachments de Linear) ----------
@@ -2080,16 +2096,182 @@ async function advanceImportPhase(ws: string, state: LinearSyncState): Promise<L
 // ---------- Reconciliación ----------
 
 interface ReconcileCursor {
-  phase: 'issues' | 'comments' | 'attachments';
+  phase: 'issues' | 'comments' | 'attachments' | 'relations' | 'sweep';
   after: string | null;
 }
 
+// Relaciones y links sin webhook. Linear no deja filtrar las relaciones por
+// fecha: se leen por updatedAt (lo más nuevo primero) hasta llegar a lo ya
+// visto. Lo que se quitó en Linear no aparece en ninguna lista: el barrido
+// lee, de a 25, los issues de Linear que tienen relaciones o links unidos a
+// Track y, si uno ya no está, lo vuelve a leer por id antes de quitarlo acá
+// (pullRelation y pullAttachment, igual que con un aviso "remove").
+const RELATIONS_SINCE_QUERY = `query SyncRelations($after: String) {
+  issueRelations(first: 100, after: $after, orderBy: updatedAt) { pageInfo { hasNextPage endCursor } nodes { id type updatedAt archivedAt issue { id identifier } relatedIssue { id identifier } } }
+}`;
+const ISSUES_LINKS_QUERY = `query SyncIssueLinks($filter: IssueFilter) {
+  issues(first: 25, filter: $filter) {
+    nodes {
+      id
+      relations(first: 50) { pageInfo { hasNextPage } nodes { id relatedIssue { id } } }
+      inverseRelations(first: 50) { pageInfo { hasNextPage } nodes { id issue { id } } }
+      attachments(first: 50) { pageInfo { hasNextPage } nodes { id } }
+    }
+  }
+}`;
+export const LINEAR_RECONCILE_QUERIES = { RELATIONS_SINCE_QUERY, ISSUES_LINKS_QUERY };
+const SWEEP_BATCH = 25;
+
+interface SweepTargets {
+  /** Issues de Linear a leer, ordenados (el cursor del barrido es una posición en esta lista). */
+  issues: string[];
+  /** Relación de Linear unida a una fila de Track → los issues de Linear de sus dos lados. */
+  relations: Map<string, string[]>;
+  /** Relaciones del import todavía sin fila unida: al verlas en Linear quedan unidas. */
+  importedRelations: Set<string>;
+  /** Attachment de Linear → su issue de Linear. */
+  attachments: Map<string, string>;
+}
+
+/**
+ * Lo que Track tiene unido a Linear y podría haberse quitado allá. Deja
+ * afuera lo que acaba de salir de Track (unido hace menos de 2 minutos o con
+ * su envío todavía en la cola): Linear puede no tenerlo todavía y no es un
+ * borrado.
+ */
+async function sweepTargets(ws: string): Promise<SweepTargets> {
+  const db = getDb();
+  const issueMap = new Map(
+    ((await db.prepare("SELECT external_id, local_id FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind = 'issue_uuid'").all(ws, SOURCE)) as Array<{
+      external_id: string;
+      local_id: string;
+    }>).map((r) => [r.local_id, r.external_id]),
+  );
+  const pending = new Set(
+    ((await db
+      .prepare(
+        "SELECT json_extract(payload, '$.id') AS id FROM track_integration_outbox WHERE workspace_id = ? AND provider = 'linear' AND kind IN ('push.relation', 'push.link') AND status IN ('pending', 'failed')",
+      )
+      .all(ws)) as Array<{ id: string | null }>).map((r) => String(r.id ?? '')),
+  );
+  const issues = new Set<string>();
+  const relations = new Map<string, string[]>();
+  const rels = (await db
+    .prepare(
+      `SELECT m.external_id, r.id AS row_id, r.issue_id, r.related_issue_id FROM import_external_ids m JOIN track_issue_relations r ON r.id = m.local_id
+       WHERE m.workspace_id = ? AND m.source = ? AND m.kind = 'relation_row' AND m.created_at <= datetime('now', '-2 minutes')`,
+    )
+    .all(ws, SOURCE)) as Array<{ external_id: string; row_id: string; issue_id: string; related_issue_id: string }>;
+  for (const r of rels) {
+    if (pending.has(r.row_id)) continue;
+    const ends = [issueMap.get(r.issue_id), issueMap.get(r.related_issue_id)].filter((x): x is string => !!x);
+    if (!ends.length) continue;
+    relations.set(r.external_id, ends);
+    issues.add(ends[0]);
+  }
+  const importedRelations = new Set<string>();
+  const imported = (await db
+    .prepare(
+      `SELECT m.external_id, m.local_id FROM import_external_ids m WHERE m.workspace_id = ? AND m.source = ? AND m.kind = 'relation'
+       AND NOT EXISTS (SELECT 1 FROM import_external_ids x WHERE x.workspace_id = m.workspace_id AND x.source = m.source AND x.kind = 'relation_row' AND x.external_id = m.external_id)`,
+    )
+    .all(ws, SOURCE)) as Array<{ external_id: string; local_id: string }>;
+  for (const r of imported) {
+    const end = issueMap.get(r.local_id);
+    if (!end) continue;
+    importedRelations.add(r.external_id);
+    issues.add(end);
+  }
+  const attachments = new Map<string, string>();
+  const refs = (await db
+    .prepare(
+      `SELECT m.external_id, f.id AS ref_id, f.issue_id FROM import_external_ids m JOIN track_external_refs f ON f.id = m.local_id
+       WHERE m.workspace_id = ? AND m.source = ? AND m.kind = 'attachment_ref' AND m.created_at <= datetime('now', '-2 minutes') AND f.workspace_id = ?
+       UNION
+       SELECT substr(f.external_id, 8) AS external_id, f.id AS ref_id, f.issue_id FROM track_external_refs f
+       WHERE f.workspace_id = ? AND f.provider IN ('link', 'figma') AND f.external_id LIKE 'linear:%'`,
+    )
+    .all(ws, SOURCE, ws, ws)) as Array<{ external_id: string; ref_id: string; issue_id: string }>;
+  for (const r of refs) {
+    if (pending.has(r.ref_id)) continue;
+    const issue = issueMap.get(r.issue_id);
+    if (!issue) continue;
+    attachments.set(r.external_id, issue);
+    issues.add(issue);
+  }
+  return { issues: [...issues].sort(), relations, importedRelations, attachments };
+}
+
+type SweepConn<N> = { pageInfo: { hasNextPage: boolean }; nodes: N[] } | null;
+type SweepIssue = {
+  id: string;
+  relations: SweepConn<{ id: string; relatedIssue: { id: string } | null }>;
+  inverseRelations: SweepConn<{ id: string; issue: { id: string } | null }>;
+  attachments: SweepConn<{ id: string }>;
+};
+
+/** Un lote del barrido: lo que Linear ya no tiene en estos issues se vuelve a leer y, si no está, se quita en Track. */
+async function sweepBatch(conn: LinearConnection, targets: SweepTargets, batch: string[]): Promise<{ relations: number; links: number }> {
+  const ws = conn.workspaceId;
+  const out = { relations: 0, links: 0 };
+  if (!batch.length) return out;
+  const nodes = (await linearCall<{ issues: { nodes: SweepIssue[] } }>(conn, ISSUES_LINKS_QUERY, { filter: { id: { in: batch } } })).issues.nodes;
+  // Solo cuenta un issue que Linear devolvió con sus listas completas (uno en la papelera o archivado no dice nada).
+  const relChecked = new Set<string>();
+  const attChecked = new Set<string>();
+  const relSeen = new Set<string>();
+  const attSeen = new Set<string>();
+  for (const n of nodes) {
+    if (n.relations && n.inverseRelations && !n.relations.pageInfo.hasNextPage && !n.inverseRelations.pageInfo.hasNextPage) relChecked.add(n.id);
+    if (n.attachments && !n.attachments.pageInfo.hasNextPage) attChecked.add(n.id);
+    for (const r of n.relations?.nodes ?? []) {
+      relSeen.add(r.id);
+      if (targets.importedRelations.has(r.id) && r.relatedIssue) await linkImportedRelation(ws, r.id, n.id, r.relatedIssue.id);
+    }
+    for (const r of n.inverseRelations?.nodes ?? []) {
+      relSeen.add(r.id);
+      if (targets.importedRelations.has(r.id) && r.issue) await linkImportedRelation(ws, r.id, r.issue.id, n.id);
+    }
+    for (const a of n.attachments?.nodes ?? []) attSeen.add(a.id);
+  }
+  const inBatch = new Set(batch);
+  for (const [id, ends] of targets.relations) {
+    if (relSeen.has(id) || !inBatch.has(ends[0]) || !ends.some((e) => relChecked.has(e))) continue;
+    if (await sweepOne(() => pullRelation(conn, { id, removed: true }))) out.relations += 1;
+  }
+  for (const [id, issue] of targets.attachments) {
+    if (attSeen.has(id) || !inBatch.has(issue) || !attChecked.has(issue)) continue;
+    if (await sweepOne(() => pullAttachment(conn, id, true))) out.links += 1;
+  }
+  return out;
+}
+
+/** Relación del import vista en Linear: queda unida a su fila de Track (así un borrado posterior se encuentra). */
+async function linkImportedRelation(ws: string, linearId: string, fromLinear: string, toLinear: string): Promise<void> {
+  const a = await localIssueFor(ws, fromLinear);
+  const b = await localIssueFor(ws, toLinear);
+  if (!a || !b) return;
+  const row = await relationBetween(a, b);
+  if (row) await setExternalId(ws, SOURCE, 'relation_row', linearId, row.id);
+}
+
+/** Un paso del barrido: lo que no aplica (ya no estaba, no sincronizado) no corta el pase. */
+async function sweepOne(fn: () => Promise<void>): Promise<boolean> {
+  try {
+    await fn();
+    return true;
+  } catch (err) {
+    if (err instanceof IntegrationSkip) return false;
+    throw err;
+  }
+}
+
 /** Trae de Linear lo que cambió desde el último pase (por si se perdió un webhook). Reanudable. */
-export async function reconcileLinear(workspaceId: string, budgetMs = 20_000): Promise<{ done: boolean; issues: number; comments: number }> {
+export async function reconcileLinear(workspaceId: string, budgetMs = 20_000): Promise<{ done: boolean; issues: number; comments: number; relations: number; removed: number }> {
   const start = Date.now();
   const conn = await getLinearConnection(workspaceId);
   const state = await getSyncState(workspaceId);
-  const out = { done: true, issues: 0, comments: 0 };
+  const out = { done: true, issues: 0, comments: 0, relations: 0, removed: 0 };
   if (!conn || !state || state.phase !== 'live' || conn.config.paused || conn.config.direction === 'push' || !conn.config.teams.length) return out;
   const runStart = new Date(Date.now() - 60_000).toISOString();
   const since = state.since ?? '1970-01-01T00:00:00.000Z';
@@ -2128,11 +2310,29 @@ export async function reconcileLinear(workspaceId: string, budgetMs = 20_000): P
         if (await applyLinearComment(conn, n)) out.comments += 1;
       }
       cursor = page.pageInfo.hasNextPage && page.pageInfo.endCursor ? { phase: 'comments', after: page.pageInfo.endCursor } : { phase: 'attachments', after: null };
-    } else {
+    } else if (cursor.phase === 'attachments') {
       type A = { id: string; url: string; issue: { id: string; identifier: string; team: { id: string } | null } | null };
       const page = (await linearCall<{ attachments: Page<A> }>(conn, ATTACHMENTS_QUERY, { after: cursor.after, filter: { updatedAt: { gt: since } } })).attachments;
       for (const n of page.nodes) if (teamIds.includes(n.issue?.team?.id ?? '')) await applyLinearAttachment(conn, n);
-      if (page.pageInfo.hasNextPage && page.pageInfo.endCursor) cursor = { phase: 'attachments', after: page.pageInfo.endCursor };
+      cursor = page.pageInfo.hasNextPage && page.pageInfo.endCursor ? { phase: 'attachments', after: page.pageInfo.endCursor } : { phase: 'relations', after: null };
+    } else if (cursor.phase === 'relations') {
+      type R = LinearRelationNode & { updatedAt?: string | null; archivedAt?: string | null };
+      const page = (await linearCall<{ issueRelations: Page<R> }>(conn, RELATIONS_SINCE_QUERY, { after: cursor.after })).issueRelations;
+      for (const n of page.nodes) {
+        if (!n.updatedAt || n.updatedAt <= since || n.archivedAt) continue;
+        if ((await applyLinearRelation(conn, n)) === 'created') out.relations += 1;
+      }
+      // Lo más nuevo primero: una página que ya llega a lo visto termina la fase (si el orden fuera otro, se leen todas).
+      const first = page.nodes[0]?.updatedAt ?? '';
+      const last = page.nodes[page.nodes.length - 1]?.updatedAt ?? '';
+      const reachedSeen = !!last && first >= last && last <= since;
+      cursor = page.pageInfo.hasNextPage && page.pageInfo.endCursor && !reachedSeen ? { phase: 'relations', after: page.pageInfo.endCursor } : { phase: 'sweep', after: null };
+    } else {
+      const targets = await sweepTargets(workspaceId);
+      const offset = Math.max(0, Number(cursor.after) || 0);
+      const res = await sweepBatch(conn, targets, targets.issues.slice(offset, offset + SWEEP_BATCH));
+      out.removed += res.relations + res.links;
+      if (offset + SWEEP_BATCH < targets.issues.length) cursor = { phase: 'sweep', after: String(offset + SWEEP_BATCH) };
       else {
         await setSyncState(workspaceId, { since: runStart, reconcile_cursor: null, last_sync_at: new Date().toISOString(), last_error: null });
         if (out.comments) await logIntegrationEvent(workspaceId, 'linear', 'in', 'comments', String(out.comments));
