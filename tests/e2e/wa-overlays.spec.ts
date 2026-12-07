@@ -189,11 +189,17 @@ async function checkAll(page: Page, thread: Locator, text: string, touch: boolea
     let y = 5;
     if (o.name !== 'contact sheet') {
       const over = await o.el().first().boundingBox();
-      const spots = [thread.locator('.wa-day').first(), thread.locator('.gr-msg', { hasText: 'segundo' }).locator('.gr-bubble').first()];
+      // El borde derecho de la fila del mensaje, por si el menú (alto a 390) tapa la fecha y la burbuja.
+      const msg = thread.locator('.gr-msg', { hasText: 'segundo' });
+      const spots = [
+        { l: thread.locator('.wa-day').first(), right: false },
+        { l: msg.locator('.gr-bubble').first(), right: false },
+        { l: msg.first(), right: true },
+      ];
       for (const s of spots) {
-        const b = await s.boundingBox();
+        const b = await s.l.boundingBox();
         if (!b) continue;
-        const px = b.x + b.width / 2;
+        const px = s.right ? b.x + b.width - 12 : b.x + b.width / 2;
         const py = b.y + b.height / 2;
         if (over && px >= over.x && px <= over.x + over.width && py >= over.y && py <= over.y + over.height) continue;
         x = px;

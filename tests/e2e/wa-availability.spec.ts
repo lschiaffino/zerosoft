@@ -273,14 +273,16 @@ test('Inbox: WhatsApp a 390 y correo a 1280, el mismo diálogo', async ({ browse
   await desk.ctx.close();
 });
 
+// Un test por aspecto y ancho (claro y oscuro adentro): los diez juntos pasaban el tiempo a 390.
 for (const width of [1280, 390]) {
-  test(`en los cinco aspectos, claro y oscuro, nada se corta (${width})`, async ({ browser }) => {
-    test.setTimeout(420_000);
+  for (const look of LOOKS) {
+  test(`aspecto ${look}, claro y oscuro: nada se corta (${width})`, async ({ browser }) => {
+    test.setTimeout(240_000);
     test.slow(process.env.E2E_DEV === '1');
     const owner = await person(browser, width);
     const url = await linesChat(owner.ctx);
     const touch = width < 500;
-    for (const look of LOOKS) {
+    {
       const set = await owner.ctx.request.put('/api/profile/look', { data: { look } });
       expect(set.ok(), await set.text()).toBe(true);
       for (const theme of ['light', 'dark'] as const) {
@@ -308,4 +310,5 @@ for (const width of [1280, 390]) {
     }
     await owner.ctx.close();
   });
+  }
 }
