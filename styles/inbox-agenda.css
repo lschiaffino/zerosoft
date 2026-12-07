@@ -40,6 +40,10 @@
 .ib-agenda-ev + .ib-agenda-ev { margin-top: 4px; }
 .ib-agenda-ev.is-now { border-left-color: var(--c-inbox, var(--ink)); background: var(--ui-hover); }
 .ib-agenda-ev.is-past { opacity: 0.6; }
+/* Todo el día: arriba de los de hora, sobre un fondo suave (como la franja de Google Calendar). */
+.ib-agenda-ev.is-allday { padding-block: 6px; border-left-color: var(--dim); background: var(--bg-soft); }
+.ib-agenda-ev.is-allday .ib-agenda-when { font-weight: 500; color: var(--dim); font-size: 0.75rem; }
+.ib-agenda-allday + .ib-agenda-list { margin-top: 4px; }
 .ib-agenda-when { grid-column: 1; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
 .ib-agenda-what { grid-column: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ib-agenda-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 500; }

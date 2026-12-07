@@ -25,6 +25,15 @@ export const FAKE_GOOGLE_INVITE_UID = 'fake-invite-1@example.test';
 export const FAKE_GOOGLE_INVITE_EVENT_ID = 'fake-gcal-invite-1';
 const FAKE_INVITE_ORGANIZER = 'lucia@example.test';
 export const FAKE_GOOGLE_VOICE_GUEST = 'ana@fake-guest.test';
+/**
+ * Para la agenda de Inbox: eventos de todo el día en el principal, en fechas fijas lejos de hoy (las pruebas fijan
+ * el reloj del navegador ahí): "Offsite" del 14 al 15 de enero de 2030 (dos días) y "Holiday" el 15. Como en
+ * Google, son "disponible" (transparent): no están en freeBusy, no cambian los horarios de Cal.
+ */
+export const FAKE_GOOGLE_ALLDAY = {
+  offsite: { id: 'fake-gcal-allday-1', start: '2030-01-14', end: '2030-01-16' },
+  holiday: { id: 'fake-gcal-allday-2', start: '2030-01-15', end: '2030-01-16' },
+} as const;
 
 export const FAKE_GOOGLE_EMAIL = 'demo.google@fake-google.test';
 export const FAKE_GOOGLE_TEAM_CALENDAR = 'team@group.fake-google.test';
@@ -39,8 +48,10 @@ export function fakeGoogleCalendarAllowed(): boolean {
 interface FakeEvent {
   id: string;
   calendarId: string;
+  /** ISO con hora; en uno de todo el día, la fecha (YYYY-MM-DD, `end` exclusivo). */
   start: string;
   end: string;
+  allDay?: boolean;
   summary: string;
   hangoutLink?: string;
   attendees?: Array<{ email: string; displayName?: string; self?: boolean; responseStatus?: string }>;
@@ -101,7 +112,14 @@ function inviteItem(token: string) {
   };
 }
 
-/** Eventos del Google falso: los fijos más los que creó Cal (para tests). */
+function allDayEvents(): FakeEvent[] {
+  return [
+    { ...FAKE_GOOGLE_ALLDAY.offsite, calendarId: FAKE_GOOGLE_EMAIL, allDay: true, summary: 'Offsite' },
+    { ...FAKE_GOOGLE_ALLDAY.holiday, calendarId: FAKE_GOOGLE_EMAIL, allDay: true, summary: 'Holiday' },
+  ];
+}
+
+/** Eventos del Google falso: los fijos más los que creó Cal (para tests). Sin los de todo el día (no ocupan). */
 export function fakeGoogleEvents(): FakeEvent[] {
   return [teamSyncEvent(), ...state().events];
 }
@@ -163,7 +181,8 @@ export async function fakeGoogleFetch(input: string | URL | Request, init: Reque
     const calendarId = decodeURIComponent(create[1]) === 'primary' ? FAKE_GOOGLE_EMAIL : decodeURIComponent(create[1]);
     const from = Date.parse(url.searchParams.get('timeMin') ?? '');
     const to = Date.parse(url.searchParams.get('timeMax') ?? '');
-    const list = [...fakeGoogleEvents(), ...(calendarId === FAKE_GOOGLE_EMAIL ? [voiceDemoEvent()] : [])]
+    // Los de todo el día, como en Google: en la zona del calendario (acá UTC).
+    const list = [...fakeGoogleEvents(), ...(calendarId === FAKE_GOOGLE_EMAIL ? [voiceDemoEvent(), ...allDayEvents()] : [])]
       .filter((e) => e.calendarId === calendarId && Date.parse(e.start) < to && Date.parse(e.end) > from)
       .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
     return json({
@@ -171,8 +190,9 @@ export async function fakeGoogleFetch(input: string | URL | Request, init: Reque
         id: e.id,
         status: 'confirmed',
         summary: e.summary,
-        start: { dateTime: e.start },
-        end: { dateTime: e.end },
+        start: e.allDay ? { date: e.start } : { dateTime: e.start },
+        end: e.allDay ? { date: e.end } : { dateTime: e.end },
+        ...(e.allDay ? { transparency: 'transparent' } : {}),
         ...(e.hangoutLink ? { hangoutLink: e.hangoutLink } : {}),
         ...(e.attendees ? { attendees: e.attendees } : {}),
       })),

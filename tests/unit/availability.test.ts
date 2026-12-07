@@ -1,7 +1,7 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { availabilityText, dayKey, daysWindow, freeSlots, insertBlock, mergeSlots, workDays, zoneLabel } from '@/lib/availability';
 import { busyFor, busyWindow } from '@/lib/inbox/agenda';
-import { createBlockedSlot } from '@/lib/calendar';
+import { EXTERNAL_BUSY_DEADLINE_MS, createBlockedSlot, registerBusyProvider, withDeadline } from '@/lib/calendar';
 import { upsertIntegration } from '@/lib/integrations';
 import { GOOGLE_CALENDAR_PROVIDER } from '@/lib/google-calendar';
 import { makeUser } from './helpers';
@@ -36,9 +36,42 @@ describe('availability: lo ocupado de la persona (lib/inbox/agenda.ts busyFor)',
         expiresAt: Date.now() + 3_600_000,
         scope: 'calendar.events calendar.freebusy',
       });
-      expect((await busyFor(a.id, window)).connected).toBe(true);
+      const connected = await busyFor(a.id, window);
+      expect(connected.connected).toBe(true);
+      expect(connected.incomplete).toBe(false);
     } finally {
       delete process.env.CAL_GOOGLE_FAKE;
+    }
+  });
+});
+
+describe('availability: un calendario externo que no contesta', () => {
+  it('withDeadline: el resultado si llega, el de respaldo si no', async () => {
+    await expect(withDeadline(Promise.resolve(1), 50, () => 2)).resolves.toBe(1);
+    await expect(withDeadline(new Promise<number>(() => {}), 20, () => 2)).resolves.toBe(2);
+  });
+
+  it('colgado: lo ocupado vuelve igual al rato, marcado como incompleto (antes esperaba sin fin)', async () => {
+    const a = await makeUser();
+    let calls = 0;
+    // Como un Google o un Outlook que no responde: nunca termina. Solo para esta persona.
+    registerBusyProvider((userId) => {
+      if (userId !== a.id) return Promise.resolve([]);
+      calls += 1;
+      return new Promise(() => {});
+    });
+    const from = new Date(Date.now() + 86_400_000);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pending = busyFor(a.id, { from, to: new Date(from.getTime() + 86_400_000) });
+      // Hasta que se le pregunta al calendario colgado (antes van las consultas a la base).
+      while (calls === 0) await new Promise((r) => setImmediate(r));
+      vi.advanceTimersByTime(EXTERNAL_BUSY_DEADLINE_MS);
+      const res = await pending;
+      expect(res.incomplete).toBe(true);
+      expect(res.busy).toEqual([]);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

@@ -129,9 +129,9 @@ async function looksRight(page: Page) {
   expect(box, 'el modal').not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width + 1);
-  // Ningún horario ni día cortado (el texto entra en su botón, en un renglón).
+  // Ningún horario ni día cortado (el texto entra en su botón, en un renglón), ni un rango partido en la vista previa.
   const cut = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.wa-av-slot, .wa-av-dnum, .wa-av-range')]
+    [...document.querySelectorAll<HTMLElement>('.wa-av-slot, .wa-av-dnum, .wa-av-range, .wa-av-nw')]
       .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.getClientRects().length > 1)
       .map((el) => el.textContent),
   );

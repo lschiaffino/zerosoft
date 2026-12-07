@@ -1819,6 +1819,7 @@
       "empty": "Nenhum horário livre entre {from} e {to} neste dia.",
       "error": "Não foi possível ler sua agenda.",
       "retry": "Tentar de novo",
+      "incomplete": "Uma agenda conectada não respondeu a tempo: pode faltar algum horário ocupado.",
       "noCalendar": "Nenhuma agenda conectada no Cal: só suas reservas do Cal contam como ocupado.",
       "connect": "Conectar uma agenda",
       "preview": "Vai para a mensagem",

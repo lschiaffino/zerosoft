@@ -1819,6 +1819,7 @@
       "empty": "No hay horarios libres entre {from} y {to} este día.",
       "error": "No se pudo leer tu calendario.",
       "retry": "Reintentar",
+      "incomplete": "Un calendario conectado no respondió a tiempo: puede faltar algo ocupado.",
       "noCalendar": "No hay calendario conectado en Cal: solo tus reservas de Cal cuentan como ocupado.",
       "connect": "Conectar un calendario",
       "preview": "Va al mensaje",

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Modal, api } from '../dialog-kit';
 import {
@@ -16,7 +16,7 @@ import {
 } from '@/lib/availability';
 import '@/styles/wa-availability.css';
 
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; connected: boolean; busy: TimeSlot[] };
+type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; connected: boolean; incomplete: boolean; busy: TimeSlot[] };
 
 /**
  * "Compartir disponibilidad" del campo, en Lines y en Inbox (como Share
@@ -44,11 +44,11 @@ export default function AvailabilityDialog({ open, onClose, onInsert }: { open: 
     setLoad({ state: 'loading' });
     const { from, to } = daysWindow(list);
     // Sin respuesta en 20 s: el error con Reintentar, nunca una carga eterna.
-    const r = await api<{ connected: boolean; busy: TimeSlot[] }>(`/api/inbox/availability?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() }).toString()}`, {
+    const r = await api<{ connected: boolean; incomplete?: boolean; busy: TimeSlot[] }>(`/api/inbox/availability?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() }).toString()}`, {
       signal: AbortSignal.timeout(20_000),
     });
     if (n !== seq.current) return;
-    setLoad(r.data && Array.isArray(r.data.busy) ? { state: 'ok', connected: !!r.data.connected, busy: r.data.busy } : { state: 'error' });
+    setLoad(r.data && Array.isArray(r.data.busy) ? { state: 'ok', connected: !!r.data.connected, incomplete: !!r.data.incomplete, busy: r.data.busy } : { state: 'error' });
   }, []);
 
   // Al abrir: de cero (hoy, nada elegido).
@@ -232,11 +232,25 @@ export default function AvailabilityDialog({ open, onClose, onInsert }: { open: 
             </a>
           </p>
         )}
+        {load.state === 'ok' && load.connected && load.incomplete && (
+          <p className="wa-av-dim wa-av-note" role="status" data-testid="availability-incomplete">
+            {t('incomplete')}{' '}
+            <button type="button" className="wa-av-link wa-av-retry" onClick={() => void fetchPage(days)}>
+              {t('retry')}
+            </button>
+          </p>
+        )}
         <div className="wa-av-preview">
           <span className="wa-av-label">{t('preview')}</span>
           {preview ? (
             <pre className="wa-av-text" data-testid="availability-preview">
-              {preview}
+              {/* El mismo texto que se inserta; en pantalla, un rango no se parte entre renglones ("12:30 / PM"). */}
+              {preview.split('\n').map((line, i) => (
+                <Fragment key={i}>
+                  {i > 0 && '\n'}
+                  {i === 0 || line.indexOf(': ') < 0 ? line : <PreviewDay line={line} />}
+                </Fragment>
+              ))}
             </pre>
           ) : (
             <p className="wa-av-dim" data-testid="availability-hint">
@@ -246,5 +260,24 @@ export default function AvailabilityDialog({ open, onClose, onInsert }: { open: 
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Un renglón del día ("Tue, Dec 8: 10:00 AM – 11:00 AM, 12:00 PM – 12:30 PM"): corta solo entre el día y los rangos. */
+function PreviewDay({ line }: { line: string }) {
+  const k = line.indexOf(': ');
+  return (
+    <>
+      <span className="wa-av-nw">{line.slice(0, k + 1)}</span>{' '}
+      {line
+        .slice(k + 2)
+        .split(', ')
+        .map((part, j) => (
+          <Fragment key={j}>
+            {j > 0 && ', '}
+            <span className="wa-av-nw">{part}</span>
+          </Fragment>
+        ))}
+    </>
   );
 }
