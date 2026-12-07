@@ -4675,7 +4675,7 @@
     },
     "outbound": {
       "title": "Do CRM para o HubSpot",
-      "desc": "Envia ao HubSpot o que muda aqui em empresas, contatos e negócios sincronizados: propriedades, proprietário, pipeline e etapa, registros novos e associações novas. Começa desligado, é separado de trazer dados e nunca apaga nada no HubSpot.",
+      "desc": "Envia ao HubSpot o que muda aqui em empresas, contatos e negócios sincronizados, e nas suas tarefas: propriedades, proprietário, pipeline e etapa, registros novos e associações novas. Começa desligado, é separado de trazer dados e nunca apaga nada no HubSpot.",
       "loading": "Carregando a escrita no HubSpot…",
       "loadError": "Não conseguimos carregar o estado da escrita no HubSpot.",
       "retry": "Tentar de novo",

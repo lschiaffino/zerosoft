@@ -4675,7 +4675,7 @@
     },
     "outbound": {
       "title": "From the CRM to HubSpot",
-      "desc": "Sends what changes here in synced companies, contacts and deals to HubSpot: properties, owner, pipeline and stage, new records and new associations. It is off by default, separate from bringing data in, and never deletes anything in HubSpot.",
+      "desc": "Sends what changes here in synced companies, contacts, deals and their tasks to HubSpot: properties, owner, pipeline and stage, new records and new associations. It is off by default, separate from bringing data in, and never deletes anything in HubSpot.",
       "loading": "Loading writing to HubSpot…",
       "loadError": "We could not load the status of writing to HubSpot.",
       "retry": "Try again",
