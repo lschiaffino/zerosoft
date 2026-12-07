@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
-import { deletePipeline, renamePipeline } from '@/lib/crm';
+import { deletePipeline, renamePipeline, setPipelineRules } from '@/lib/crm';
 import { pipelineRenameSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
@@ -16,7 +16,17 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = pipelineRenameSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
 
-  const pipeline = await renamePipeline(user.id, params.id, parsed.data.name);
+  const { name, skipRule, backRule } = parsed.data;
+  // Las reglas de etapas (no saltear, no volver atrás) las cambian solo owners y admins, como en HubSpot.
+  if ((skipRule || backRule) && !isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  let pipeline = name !== undefined ? await renamePipeline(user.id, params.id, name) : null;
+  if (name !== undefined && !pipeline) return notFound();
+  if (skipRule || backRule) {
+    pipeline = await setPipelineRules(user.id, params.id, {
+      ...(skipRule ? { skip: skipRule } : {}),
+      ...(backRule ? { back: backRule } : {}),
+    });
+  }
   if (!pipeline) return notFound();
   return NextResponse.json(pipeline);
 }

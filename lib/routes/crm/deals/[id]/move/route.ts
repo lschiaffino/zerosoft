@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { dealMissingForStage, getDeal } from '@/lib/crm';
+import { dealMissingForStage, dealPipelineRuleViolation, getDeal } from '@/lib/crm';
 import { describeMissing, moveDealWithFields, splitMissingForViewer } from '@/lib/crm-stage-move';
 import { checkApproval, getApproval } from '@/lib/crm-approvals';
 import { dealMoveSchema } from '@/lib/crm-schema';
@@ -61,9 +61,14 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     .get(stageId, detail.deal.pipeline_id)) as CrmStageRow | undefined;
   if (!stage) return crmError(400, 'invalid_stage');
 
+  // Reglas del pipeline (no saltear etapas, no volver atrás): las cumplen las personas sin rol de admin.
+  const pipelineRules = !isWorkspaceAdmin(user);
+  const ruleBlock = pipelineRules ? await dealPipelineRuleViolation(detail.deal, stageId) : null;
+
   // Pregunta previa de la UI (p. ej. antes del diálogo de ganado): qué pediría
   // la etapa, sin mover. Responde 200 para que el caso esperado no sea un error.
   if (parsed.data.dryRun) {
+    if (ruleBlock) return NextResponse.json({ stage: stage.name, closeDate: detail.deal.close_date ?? null, approval: null, adminRequired: false, missing: [], blocked: ruleBlock });
     const { fillable: missing, adminRequired } =
       detail.deal.stage_id === stageId ? { fillable: [], adminRequired: false } : forViewer(await dealMissingForStage(user.id, detail.deal, stage));
     const check = detail.deal.stage_id === stageId ? null : await checkApproval(user.id, detail.deal, stageId, user.actingUser?.id ?? user.id);
@@ -92,13 +97,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     });
   }
 
+  if (ruleBlock) return crmError(409, ruleBlock);
+
   // Cerrar como perdido exige motivo (en el payload o ya cargado en el deal).
   if (stage.is_lost && lostReason === undefined && !detail.deal.lost_reason) {
     return crmError(400, 'missing_lost_reason');
   }
 
   const result = await catchRef(
-    moveDealWithFields(user.id, params.id, payload, user.actingUser?.email ?? user.email, user.actingUser?.id ?? user.id),
+    moveDealWithFields(user.id, params.id, payload, user.actingUser?.email ?? user.email, user.actingUser?.id ?? user.id, { pipelineRules }),
   );
   if (result instanceof CrmRefError) return crmError(400, result.code);
   if (!result.ok) {
@@ -133,6 +140,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
         { status: 409 },
       );
     }
+    if (result.reason === 'pipeline_rule') return crmError(409, result.violation);
     return result.reason === 'not_found' ? notFound() : crmError(400, 'invalid_stage');
   }
   // Quienes siguen el deal: aviso del cambio de etapa (no a quien lo movió).

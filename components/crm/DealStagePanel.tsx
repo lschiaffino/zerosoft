@@ -11,8 +11,9 @@ import StageRequirementsDialog, {
   wonRequirements,
   type StageRequirements,
 } from './StageRequirementsDialog';
+import { allowedTargets, hasPipelineRules, type PipelineRules } from '@/lib/crm-pipeline-rules';
 
-const KNOWN_ERRORS = new Set(['missing_lost_reason', 'invalid_stage', 'not_found', 'generic']);
+const KNOWN_ERRORS = new Set(['missing_lost_reason', 'invalid_stage', 'not_found', 'pipeline_rule_skip', 'pipeline_rule_backward', 'generic']);
 const LOST_REASON_KEYS = ['price', 'timing', 'competitor', 'no budget', 'went silent', 'other'] as const;
 
 export interface StageOption {
@@ -30,10 +31,16 @@ interface DealStagePanelProps {
   variant?: 'progress' | 'select';
   /** Después de mover (la vista previa vuelve a leer el deal). */
   onMoved?: () => void;
+  /**
+   * Reglas del pipeline que cumple quien mira (null para owners y admins): las
+   * etapas a las que no puede mover el deal salen deshabilitadas. El server
+   * las vuelve a mirar igual.
+   */
+  rules?: PipelineRules | null;
 }
 
 /** Select de stage del pipeline del deal → POST /move (lost pide motivo, won confirma). */
-export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved }: DealStagePanelProps) {
+export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved, rules = null }: DealStagePanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [pending, setPending] = useState<StageOption | null>(null);
@@ -138,6 +145,8 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
   const wonStage = stages.find((s) => s.is_won);
   const lostStage = stages.find((s) => s.is_lost);
   const currentIdx = openStages.findIndex((s) => s.id === currentStageId);
+  const allowed = rules && hasPipelineRules(rules) ? allowedTargets(stages, currentStageId, rules) : null;
+  const blocked = (id: string) => (allowed ? !allowed.has(id) : false);
   const closedWon = wonStage?.id === currentStageId;
   const closedLost = lostStage?.id === currentStageId;
 
@@ -153,7 +162,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
           onChange={(e) => onSelect(e.target.value)}
         >
           {stages.map((s) => (
-            <option key={s.id} value={s.id}>
+            <option key={s.id} value={s.id} disabled={blocked(s.id)}>
               {s.name}
             </option>
           ))}
@@ -170,9 +179,11 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
                   type="button"
                   className="stage-step-btn"
                   aria-current={s.id === currentStageId ? 'step' : undefined}
-                  disabled={busy}
+                  disabled={busy || blocked(s.id)}
                   onClick={() => onSelect(s.id)}
-                  title={s.name}
+                  title={blocked(s.id) ? `${s.name}: ${t('pipelineRules.notAllowed')}` : s.name}
+                  data-blocked={blocked(s.id) || undefined}
+                  data-stage-id={s.id}
                 >
                   <span className="stage-seg" aria-hidden="true" />
                   <span className="stage-name">{s.name}</span>

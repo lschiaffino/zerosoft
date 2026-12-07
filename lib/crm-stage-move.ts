@@ -3,7 +3,7 @@
  * mismo paso las propiedades que pide la etapa. Server-only.
  */
 import { getDb, type CrmDealRow } from './db';
-import { listCustomFields, moveDeal, parseCustom, updateDeal, type MoveDealResult } from './crm';
+import { dealPipelineRuleViolation, listCustomFields, moveDeal, parseCustom, updateDeal, type MoveDealResult } from './crm';
 import { coerceCustomFieldValue, fieldOptions } from './crm-custom-fields';
 import type { CrmCustomFieldType } from './schema/types';
 import type { DealMovePayload } from './crm-schema';
@@ -97,7 +97,8 @@ export async function describeMissing(
 
 /**
  * Guarda `fields` (si vinieron) y mueve el deal. Los custom fields se suman a
- * los del deal: el PATCH normal reemplaza el JSON entero.
+ * los del deal: el PATCH normal reemplaza el JSON entero. pipelineRules=true:
+ * las reglas del pipeline se miran antes de guardar nada.
  */
 export async function moveDealWithFields(
   userId: string,
@@ -105,7 +106,16 @@ export async function moveDealWithFields(
   payload: Pick<DealMovePayload, 'stageId' | 'beforeId' | 'lostReason' | 'fields'>,
   actorEmail: string,
   actorId: string | null = null,
+  opts: { pipelineRules?: boolean } = {},
 ): Promise<MoveDealResult> {
+  if (opts.pipelineRules) {
+    const row = (await getDb().prepare('SELECT * FROM crm_deals WHERE id = ? AND user_id = ?').get(dealId, userId)) as
+      | CrmDealRow
+      | undefined;
+    if (!row) return { ok: false, reason: 'not_found' };
+    const violation = await dealPipelineRuleViolation(row, payload.stageId);
+    if (violation) return { ok: false, reason: 'pipeline_rule', violation };
+  }
   const f = payload.fields;
   if (f && Object.keys(f).length) {
     const row = (await getDb().prepare('SELECT * FROM crm_deals WHERE id = ? AND user_id = ?').get(dealId, userId)) as
@@ -126,5 +136,8 @@ export async function moveDealWithFields(
     }
     await updateDeal(userId, dealId, { ...rest, ...(merged ? { custom: merged } : {}) }, actorEmail);
   }
-  return moveDeal(userId, dealId, payload.stageId, payload.beforeId ?? null, payload.lostReason, actorEmail, { actorId });
+  return moveDeal(userId, dealId, payload.stageId, payload.beforeId ?? null, payload.lostReason, actorEmail, {
+    actorId,
+    pipelineRules: opts.pipelineRules,
+  });
 }
