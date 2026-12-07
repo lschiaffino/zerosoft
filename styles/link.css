@@ -421,6 +421,10 @@ section.lk-block { padding-bottom: 0; }
 .lk-cell-link { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .lk-cell-link .cell-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; }
 .lk-cell-link .lk-copy { flex-shrink: 0; }
+/* Link corto: si no entra, se corta primero el dominio (igual en todas las filas) y el slug queda a la vista. */
+.lk-cell-link .lk-short { display: flex; min-width: 0; }
+.lk-short-host { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lk-short-slug { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .lk-cell-sub { font-size: 0.8125rem; color: var(--brand-gray-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
 .lk-col-dest { max-width: 200px; }
 .lk-dest { display: block; font-size: 0.8125rem; color: var(--brand-gray-1); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
