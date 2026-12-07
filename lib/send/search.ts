@@ -1,4 +1,4 @@
-/** Send en Cmd+K: documentos y espacios por título, solo los que la persona ve. */
+/** Send en Cmd+K: documentos (por título o nota interna) y espacios por título, solo los que la persona ve. */
 import { getDb } from '../db';
 import type { SendActor } from './types';
 
@@ -16,8 +16,8 @@ export async function searchSend(actor: SendActor, q: string, limit = 8): Promis
   const db = getDb();
   const vis = `(? = 1 OR x.owner_id = ? OR x.sharing = 'workspace')`;
   const docs = (await db
-    .prepare(`SELECT x.id, x.title FROM send_documents x WHERE x.workspace_id = ? AND x.deleted_at IS NULL AND ${vis} AND x.title LIKE ? ESCAPE '\\' ORDER BY x.updated_at DESC LIMIT ?`)
-    .all(actor.ws, actor.admin ? 1 : 0, actor.person, like, limit)) as Array<{ id: string; title: string }>;
+    .prepare(`SELECT x.id, x.title FROM send_documents x WHERE x.workspace_id = ? AND x.deleted_at IS NULL AND ${vis} AND (x.title LIKE ? ESCAPE '\\' OR x.notes LIKE ? ESCAPE '\\') ORDER BY (x.title LIKE ? ESCAPE '\\') DESC, x.updated_at DESC LIMIT ?`)
+    .all(actor.ws, actor.admin ? 1 : 0, actor.person, like, like, like, limit)) as Array<{ id: string; title: string }>;
   const spaces = (await db
     .prepare(`SELECT x.id, x.title FROM send_spaces x WHERE x.workspace_id = ? AND x.deleted_at IS NULL AND ${vis} AND x.title LIKE ? ESCAPE '\\' ORDER BY x.updated_at DESC LIMIT ?`)
     .all(actor.ws, actor.admin ? 1 : 0, actor.person, like, limit)) as Array<{ id: string; title: string }>;

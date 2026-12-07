@@ -62,7 +62,7 @@ export default async function SendPage(props: Props) {
       const versions = await listVersions(d.id);
       return (
         <DocumentDetail
-          document={{ id: d.id, title: d.title, sharing: d.sharing, canEdit: canEditDocument(actor, d), currentVersionId: d.current_version_id }}
+          document={{ id: d.id, title: d.title, sharing: d.sharing, notes: d.notes ?? '', canEdit: canEditDocument(actor, d), currentVersionId: d.current_version_id }}
           versions={versions.map((v) => versionDto(v, d.current_version_id))}
           links={await listLinks(actor, { documentId: d.id })}
           templates={await templates()}

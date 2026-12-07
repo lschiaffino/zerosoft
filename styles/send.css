@@ -65,6 +65,11 @@
 .sd-crumb { margin: 0 0 8px; font-size: 0.875rem; }
 .sd-crumb a { color: var(--brand-gray-2); text-decoration: none; }
 .sd-crumb a:hover { color: var(--ink); text-decoration: underline; }
+.sd-notes { display: grid; gap: 6px; margin: 0 0 16px; max-width: 720px; }
+.sd-notes-label { margin: 0; font-size: 0.8125rem; font-weight: 600; }
+.sd-notes textarea { width: 100%; resize: vertical; field-sizing: content; min-height: 2.5rem; max-height: 14rem; }
+.sd-notes-preview { overflow-wrap: anywhere; }
+.sd-notes-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.5; border-left: 2px solid var(--line); padding-left: 10px; }
 .sd-doc-head { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-start; margin: 0 0 16px; }
 .sd-doc-title { flex: 1 1 320px; min-width: 0; }
 textarea.sd-title-input { font-family: var(--font-signage); font-weight: var(--signage-weight); font-size: 1.625rem; padding: 2px 4px; margin: -2px -4px 2px; border: 1px solid transparent; background: transparent; width: calc(100% + 8px); }

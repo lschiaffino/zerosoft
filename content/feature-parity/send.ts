@@ -74,7 +74,13 @@ const parity: ProductParity = {
       detail: ['Links in a PDF, Word or Docs page click through: web and email open in a new tab. Links to another page jump there in PDFs only', 'Los links de un PDF, un Word o una página de Docs se pueden tocar: web y email abren en otra pestaña. Un link a otra página salta ahí solo en un PDF', 'Os links de um PDF, um Word ou uma página do Docs podem ser clicados: web e email abrem em outra aba. Um link para outra página pula para ela só em PDF'],
     }),
     row('in-doc-media', 'content', ['Videos and GIFs inside a document', 'Videos y GIF dentro de un documento', 'Vídeos e GIFs dentro de um documento'], 'missing'),
-    row('internal-notes', 'content', ['Internal notes on a document', 'Notas internas en un documento', 'Notas internas em um documento'], 'missing'),
+    row('internal-notes', 'content', ['Internal notes on a document', 'Notas internas en un documento', 'Notas internas em um documento'], 'have', {
+      detail: [
+        'One note per document, up to 2,000 characters, for whoever in the workspace sees the document. Its first line shows in the list, search finds it, and it never reaches the viewer',
+        'Una nota por documento, de hasta 2.000 caracteres, para quien ve el documento en el workspace. Su primera línea aparece en la lista, la búsqueda la encuentra y nunca llega al visor',
+        'Uma nota por documento, de até 2.000 caracteres, para quem vê o documento no workspace. A primeira linha aparece na lista, a busca a encontra e ela nunca chega ao visor',
+      ],
+    }),
     row('in-doc-feedback', 'content', ['Feedback inside a document', 'Comentarios dentro de un documento', 'Comentários dentro de um documento'], 'missing'),
     row('recommendations', 'content', ['Content recommendations', 'Recomendaciones de contenido', 'Recomendações de conteúdo'], 'missing'),
     row('docs-source', 'content', ['Share a Docs page', 'Compartir una página de Docs', 'Compartilhar uma página do Docs'], 'have', {

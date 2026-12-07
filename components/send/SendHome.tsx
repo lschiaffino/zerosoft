@@ -71,6 +71,11 @@ export default function SendHome({ items, q }: { items: DocumentListItem[]; q: s
                         {d.status === 'failed' ? ` · ${t('status.failed')}` : ''}
                         {d.sharing === 'workspace' ? ` · ${t('home.shared')}` : ''}
                       </span>
+                      {d.notesPreview && (
+                        <span className="sd-rowmeta sd-notes-preview" data-testid="send-doc-notes-preview">
+                          {d.notesPreview}
+                        </span>
+                      )}
                     </Link>
                     {d.live > 0 && (
                       <span className="sd-live" data-testid="send-doc-live">
