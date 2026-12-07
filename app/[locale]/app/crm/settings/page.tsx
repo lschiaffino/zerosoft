@@ -25,6 +25,7 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import FormSection from '@/components/ui/FormSection';
 import PipelinesEditor from '@/components/crm/PipelinesEditor';
+import { redactStagesFor } from '@/lib/crm-stage-move';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import ImportPanel from '@/components/crm/ImportPanel';
@@ -127,13 +128,13 @@ export default async function CrmSettingsPage(props: {
   } else if (tab === 'sales') {
     const people = await workspacePeople(user);
     const scope = await sessionScope(user);
-    const [pipelines, crmSettings, rates, missing, quotas, dealFields, leadStages, approvalRules, leadFields, leadCardLayout] = await Promise.all([
+    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout] = await Promise.all([
       listPipelinesWithStages(user.id),
       getCrmSettings(user.id),
       listExchangeRates(user.id),
       missingRates(user.id),
       quotaProgress(user.id, { ownerIds: scope, people: people.map((p) => ({ id: p.id, name: p.label })) }),
-      fieldAccessFor(sessionFieldViewer(user), 'deals').then((a) => a.visible),
+      fieldAccessFor(sessionFieldViewer(user), 'deals'),
       ensureLeadStages(user.id, {
         new: t('leads.defaultStages.new'),
         attempting: t('leads.defaultStages.attempting'),
@@ -145,6 +146,7 @@ export default async function CrmSettingsPage(props: {
       fieldAccessFor(sessionFieldViewer(user), 'leads').then((a) => a.visible),
       resolveLeadCardLayout(sessionFieldViewer(user)),
     ]);
+    const dealFields = dealAccess.visible;
     // Tarjetas del board por pipeline (sin las personalizadas ocultas para quien mira).
     const cardLayouts = Object.fromEntries(
       await Promise.all(pipelines.map(async (p) => [p.id, await resolveCardLayout(sessionFieldViewer(user), p.id)] as const)),
@@ -159,7 +161,7 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection setting="crm-pipelines" title={t('settings.pipelines')} description={t('settings.pipelinesDesc')}>
           <PipelinesEditor
-            initialPipelines={pipelines}
+            initialPipelines={pipelines.map((p) => ({ ...p, stages: redactStagesFor(p.stages, dealAccess.hidden) }))}
             customFields={dealFields.map((f) => ({ name: f.name, label: f.label }))}
           />
         </FormSection>
