@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-06',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -752,7 +752,8 @@ const parity: ProductParity = {
       id: 'pipeline-rules',
       area: 'pipeline',
       label: { en: 'Pipeline rules: no skipping stages, no moving backwards', es: 'Reglas de pipeline: no saltear etapas ni volver atrás', pt: 'Regras de pipeline: não pular etapas nem voltar' },
-      status: 'missing',
+      detail: { en: 'Deal pipelines take both rules in Settings › Sales, for all stages or chosen ones, with the HubSpot exceptions: won and lost are always reachable, closed deals reopen anywhere, and owners, admins, workflows, the API and imports are not limited. Members get them on the board, the deal page, the table, the preview and bulk edits. Missing: the same rules for the lead pipeline and lifecycle stages, limiting the stages where deals are created, and limiting who edits deals in some stages', es: 'Los pipelines de deals tienen las dos reglas en Ajustes › Ventas, en todas las etapas o en las elegidas, con las excepciones de HubSpot: ganado y perdido siempre se pueden, un deal cerrado se reabre donde sea, y owners, admins, workflows, la API y las importaciones no las cumplen. Los miembros las cumplen en el board, la ficha, la tabla, la vista previa y la edición en masa. Falta: las mismas reglas para el pipeline de leads y el lifecycle, limitar en qué etapas se crean deals y limitar quién edita deals en ciertas etapas', pt: 'Os pipelines de negócios têm as duas regras em Configurações › Vendas, em todas as etapas ou nas escolhidas, com as exceções do HubSpot: ganho e perdido sempre são permitidos, um negócio fechado reabre em qualquer etapa, e owners, admins, workflows, a API e as importações não as cumprem. Os membros as cumprem no quadro, na página do negócio, na tabela, na prévia e na edição em massa. Falta: as mesmas regras para o pipeline de leads e o lifecycle, limitar em quais etapas os negócios são criados e limitar quem edita negócios em certas etapas' },
+      status: 'partial',
       competitorHas: true,
     },
     {

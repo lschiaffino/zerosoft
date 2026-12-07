@@ -385,6 +385,9 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   cursor: pointer;
 }
 .stage-step-btn:disabled { cursor: progress; }
+/* Etapa a la que las reglas del pipeline no dejan ir: el nombre en gris (el segmento conserva el progreso). */
+.stage-step-btn[data-blocked] { cursor: not-allowed; }
+.stage-step[data-state='done'] .stage-step-btn[data-blocked] { color: var(--dim); }
 /* Cada etapa es un segmento: hechas y la actual en el color del CRM. */
 .stage-seg {
   display: block;
@@ -552,6 +555,8 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .stage-rules legend { padding: 0 4px; }
 .stage-rules-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; margin-top: 8px; }
 .stage-rules-btn { white-space: nowrap; }
+/* Error de la celda de etapa en la tabla (p. ej. las reglas del pipeline): en su propia línea, sin ensanchar la columna. */
+.cell-inline-error { display: block; white-space: normal; min-width: 18ch; max-width: 32ch; margin-top: 4px; }
 .stage-req-multi { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .trash-merged { font-weight: 400; }
 

@@ -1,0 +1,109 @@
+/**
+ * CRM — reglas de pipeline de deals, como las de HubSpot (Pipeline rules):
+ * - "no saltear etapas": un deal no puede pasar por encima de una etapa
+ *   elegida (o de ninguna, con 'all') al avanzar;
+ * - "no volver atrás": una vez que el deal llegó a una etapa elegida, no puede
+ *   volver a una anterior.
+ * Como en HubSpot, mover a una etapa cerrada (ganado o perdido) siempre se
+ * puede, y un deal cerrado se puede reabrir en cualquier etapa. Las etapas
+ * cerradas del medio no cuentan como salteadas.
+ *
+ * Quién las cumple: las personas sin rol de admin, al mover desde la app (el
+ * board, la ficha, la tabla, la vista previa, el asistente) y en la edición en
+ * masa. Owners y admins, los workflows, la API, las importaciones y los
+ * presupuestos aceptados no las cumplen (HubSpot exime a super admins,
+ * workflows y API). Puro: sirve en el cliente y en el servidor.
+ */
+
+export type StageRuleMode = 'off' | 'all' | 'some';
+
+export interface StageRule {
+  mode: StageRuleMode;
+  /** Solo con mode 'some': ids de las etapas elegidas. */
+  stageIds: string[];
+}
+
+export const OFF_RULE: StageRule = { mode: 'off', stageIds: [] };
+
+/** Valor guardado en crm_pipelines.skip_rule / back_rule → regla. Tolera basura. */
+export function parseStageRule(raw: string | null | undefined): StageRule {
+  if (!raw) return OFF_RULE;
+  if (raw === 'all') return { mode: 'all', stageIds: [] };
+  try {
+    const ids = JSON.parse(raw) as unknown;
+    if (!Array.isArray(ids)) return OFF_RULE;
+    const clean = [...new Set(ids.filter((x): x is string => typeof x === 'string' && x.length > 0))];
+    return clean.length ? { mode: 'some', stageIds: clean } : OFF_RULE;
+  } catch {
+    return OFF_RULE;
+  }
+}
+
+/** Regla → valor guardado. 'some' sin etapas es lo mismo que sin regla. */
+export function serializeStageRule(rule: StageRule): string {
+  if (rule.mode === 'all') return 'all';
+  if (rule.mode === 'some') {
+    const ids = [...new Set(rule.stageIds.filter(Boolean))];
+    return ids.length ? JSON.stringify(ids) : '';
+  }
+  return '';
+}
+
+export interface PipelineRules {
+  skip: StageRule;
+  back: StageRule;
+}
+
+export function pipelineRulesOf(p: { skip_rule?: string | null; back_rule?: string | null } | null | undefined): PipelineRules {
+  return { skip: parseStageRule(p?.skip_rule), back: parseStageRule(p?.back_rule) };
+}
+
+export function hasPipelineRules(rules: PipelineRules): boolean {
+  return rules.skip.mode !== 'off' || rules.back.mode !== 'off';
+}
+
+export interface RuleStage {
+  id: string;
+  is_won?: number | boolean | null;
+  is_lost?: number | boolean | null;
+}
+
+export type PipelineRuleViolation = 'pipeline_rule_skip' | 'pipeline_rule_backward';
+
+const closed = (s: RuleStage) => Boolean(s.is_won) || Boolean(s.is_lost);
+const covers = (rule: StageRule, stageId: string) =>
+  rule.mode === 'all' || (rule.mode === 'some' && rule.stageIds.includes(stageId));
+
+/**
+ * Qué regla rompe mover un deal de `fromId` a `toId`, o null si se puede.
+ * `stages` en el orden del pipeline. Etapas que no están en `stages` (un deal
+ * sin etapa, una etapa borrada) no se bloquean.
+ */
+export function pipelineRuleViolation(
+  stages: RuleStage[],
+  fromId: string | null | undefined,
+  toId: string,
+  rules: PipelineRules,
+): PipelineRuleViolation | null {
+  if (!fromId || fromId === toId || !hasPipelineRules(rules)) return null;
+  const from = stages.findIndex((s) => s.id === fromId);
+  const to = stages.findIndex((s) => s.id === toId);
+  if (from < 0 || to < 0) return null;
+  // Cerrar siempre se puede; un deal cerrado se reabre donde sea.
+  if (closed(stages[to]) || closed(stages[from])) return null;
+  if (to > from) {
+    // Avanza: las etapas abiertas del medio son las que saltea.
+    const skipped = stages.slice(from + 1, to).filter((s) => !closed(s));
+    if (skipped.some((s) => covers(rules.skip, s.id))) return 'pipeline_rule_skip';
+    return null;
+  }
+  // Vuelve: no puede quedar antes de una etapa elegida a la que ya llegó (la actual incluida).
+  const passed = stages.slice(to + 1, from + 1).filter((s) => !closed(s));
+  if (passed.some((s) => covers(rules.back, s.id))) return 'pipeline_rule_backward';
+  return null;
+}
+
+/** Etapas a las que la persona puede mover el deal desde `fromId` (para atenuar las otras en la UI). */
+export function allowedTargets(stages: RuleStage[], fromId: string | null | undefined, rules: PipelineRules): Set<string> {
+  return new Set(stages.filter((s) => !pipelineRuleViolation(stages, fromId, s.id, rules)).map((s) => s.id));
+}

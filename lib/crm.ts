@@ -58,6 +58,7 @@ import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type T
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
 import { extraSortOrder, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
+import { hasPipelineRules, pipelineRulesOf, pipelineRuleViolation, serializeStageRule, type PipelineRuleViolation, type PipelineRules } from './crm-pipeline-rules';
 
 export { ACTIVITY_DATE_SORTS, type ActivityDateSort };
 import { activityScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
@@ -1670,6 +1671,29 @@ export async function renamePipeline(
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
 }
 
+/** Guarda las reglas del pipeline (solo admins: lo chequea la ruta). Las etapas elegidas tienen que ser del pipeline. */
+export async function setPipelineRules(
+  userId: string,
+  id: string,
+  rules: Partial<PipelineRules>,
+): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  const own = new Set(
+    ((await db.prepare('SELECT id FROM crm_stages WHERE pipeline_id = ?').all(id)) as Array<{ id: string }>).map((r) => r.id),
+  );
+  const sets: string[] = [];
+  const args: string[] = [];
+  for (const [key, col] of [['skip', 'skip_rule'], ['back', 'back_rule']] as const) {
+    const rule = rules[key];
+    if (!rule) continue;
+    sets.push(`${col} = ?`);
+    args.push(serializeStageRule({ mode: rule.mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
+  }
+  if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
 export type DeletePipelineResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_empty' };
 
 /** Solo borra pipelines sin deals (las stages caen en cascada). */
@@ -2359,7 +2383,30 @@ export type MoveDealResult =
   /** La etapa pide propiedades que el deal no tiene (claves de lib/crm-stage-rules.ts). */
   | { ok: false; reason: 'missing_required'; missing: string[] }
   /** La etapa pide aprobación (lib/crm-approvals.ts): `pendingId` si ya hay un pedido abierto. */
-  | { ok: false; reason: 'approval_required'; approverIds: string[]; pendingId: string | null };
+  | { ok: false; reason: 'approval_required'; approverIds: string[]; pendingId: string | null }
+  /** El pipeline no deja saltear etapas o volver atrás (lib/crm-pipeline-rules.ts). */
+  | { ok: false; reason: 'pipeline_rule'; violation: PipelineRuleViolation };
+
+/**
+ * Qué regla del pipeline rompe mover `deal` a `stageId` (null si ninguna).
+ * Solo para quien las cumple: la app y la edición en masa de personas sin rol de admin.
+ */
+export async function dealPipelineRuleViolation(
+  deal: Pick<CrmDealRow, 'pipeline_id' | 'stage_id'>,
+  stageId: string,
+  db: Db = getDb(),
+): Promise<PipelineRuleViolation | null> {
+  if (!deal.stage_id || deal.stage_id === stageId) return null;
+  const pipeline = (await db.prepare('SELECT skip_rule, back_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+    | Pick<CrmPipelineRow, 'skip_rule' | 'back_rule'>
+    | undefined;
+  const rules = pipelineRulesOf(pipeline);
+  if (!hasPipelineRules(rules)) return null;
+  const stages = (await db
+    .prepare('SELECT id, is_won, is_lost FROM crm_stages WHERE pipeline_id = ? ORDER BY position ASC')
+    .all(deal.pipeline_id)) as Array<Pick<CrmStageRow, 'id' | 'is_won' | 'is_lost'>>;
+  return pipelineRuleViolation(stages, deal.stage_id, stageId, rules);
+}
 
 /**
  * Propiedades obligatorias de `stage` que le faltan al deal. Los custom
@@ -2399,9 +2446,11 @@ export async function moveDeal(
   /**
    * enforceRequired=false: import y presupuestos aceptados no exigen las
    * propiedades de la etapa ni la aprobación. actorId: quien mueve (los
-   * aprobadores de la etapa no necesitan pedir).
+   * aprobadores de la etapa no necesitan pedir). pipelineRules=true: el
+   * movimiento cumple las reglas del pipeline (personas sin rol de admin desde
+   * la app; workflows, API, import y admins no).
    */
-  opts: { enforceRequired?: boolean; actorId?: string | null } = {},
+  opts: { enforceRequired?: boolean; actorId?: string | null; pipelineRules?: boolean } = {},
 ): Promise<MoveDealResult> {
   const db = getDb();
   const deal = (await db
@@ -2410,6 +2459,10 @@ export async function moveDeal(
   if (!deal) return { ok: false, reason: 'not_found' };
   const stage = await stageInPipeline(stageId, deal.pipeline_id);
   if (!stage) return { ok: false, reason: 'invalid_stage' };
+  if (opts.pipelineRules && deal.stage_id !== stageId) {
+    const violation = await dealPipelineRuleViolation(deal, stageId, db);
+    if (violation) return { ok: false, reason: 'pipeline_rule', violation };
+  }
   let approvedId: string | undefined;
   if (opts.enforceRequired !== false && deal.stage_id !== stageId) {
     const { checkApproval } = await import('./crm-approvals');

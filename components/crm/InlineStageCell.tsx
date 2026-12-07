@@ -33,11 +33,14 @@ export default function InlineStageCell({ dealId, stageId, stages, className = '
   const [busy, setBusy] = useState(false);
   const [req, setReq] = useState<{ body: { stageId: string; lostReason?: string }; requirements: StageRequirements; won?: boolean } | null>(null);
   const [approval, setApproval] = useState<ApprovalInfo | null>(null);
+  /** Lo que la API no dejó hacer (p. ej. las reglas del pipeline). */
+  const [error, setError] = useState<string | null>(null);
   const current = stages.find((s) => s.id === stageId);
 
   async function save(nextId: string) {
     if (nextId === stageId || busy) return;
     setBusy(true);
+    setError(null);
     const body: { stageId: string; lostReason?: string } = { stageId: nextId };
     const target = stages.find((s) => s.id === nextId);
     if (target?.is_lost) body.lostReason = '';
@@ -79,7 +82,12 @@ export default function InlineStageCell({ dealId, stageId, stages, className = '
       return;
     }
     const requirements = await readRequirements(res);
-    if (requirements) setReq({ body, requirements });
+    if (requirements) {
+      setReq({ body, requirements });
+      return;
+    }
+    const code = res ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
+    setError(code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward' ? t(`errors.${code}`) : t('errors.generic'));
   }
 
   const dialog = req && (
@@ -137,6 +145,11 @@ export default function InlineStageCell({ dealId, stageId, stages, className = '
       >
         {current?.name ?? '—'}
       </button>
+      {error && (
+        <span className="ui-error cell-inline-error" role="alert" data-testid="inline-stage-error">
+          {error}
+        </span>
+      )}
       {dialog}
       {approval && <ApprovalDialog dealId={dealId} info={approval} onClose={() => setApproval(null)} />}
     </>

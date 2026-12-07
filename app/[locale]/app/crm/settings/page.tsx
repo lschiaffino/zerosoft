@@ -25,6 +25,7 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import FormSection from '@/components/ui/FormSection';
 import PipelinesEditor from '@/components/crm/PipelinesEditor';
+import PipelineRulesPanel from '@/components/crm/PipelineRulesPanel';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import ImportPanel from '@/components/crm/ImportPanel';
@@ -161,6 +162,18 @@ export default async function CrmSettingsPage(props: {
           <PipelinesEditor
             initialPipelines={pipelines}
             customFields={dealFields.map((f) => ({ name: f.name, label: f.label }))}
+          />
+        </FormSection>
+        <FormSection id="pipeline-rules" setting="crm-pipeline-rules" title={t('pipelineRules.title')} description={t('pipelineRules.desc')}>
+          <PipelineRulesPanel
+            pipelines={pipelines.map((p) => ({
+              id: p.id,
+              name: p.name,
+              skip_rule: p.skip_rule ?? '',
+              back_rule: p.back_rule ?? '',
+              stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
+            }))}
+            canEdit={admin}
           />
         </FormSection>
         <FormSection id="board-cards" setting="crm-board-cards" title={t('layouts.cardSettingsTitle')} description={t('layouts.cardSettingsDesc')}>

@@ -1486,6 +1486,8 @@
     "stage_has_deals": "Esa etapa tiene deals. Movelos primero.",
     "pipeline_not_empty": "Ese pipeline tiene deals. Movelos o eliminalos primero.",
     "missing_lost_reason": "Elegí un motivo de pérdida.",
+    "pipeline_rule_skip": "Este pipeline no deja saltear etapas. Mové el deal de a una etapa, o pedíselo a un admin.",
+    "pipeline_rule_backward": "Este pipeline no deja que un deal vuelva a una etapa anterior a la que ya llegó. Si tiene que moverse, pedíselo a un admin.",
     "invalid_stage": "Esa etapa no pertenece a este pipeline.",
     "import_failed": "Falló la importación. Revisá el archivo y probá de nuevo.",
     "invalid_input": "Hay campos inválidos. Revisalos y probá de nuevo.",
@@ -2663,6 +2665,25 @@
     "placeholder": "Notas. Escribí @ para mencionar a alguien del equipo",
     "notNotified": "{count, plural, one {{names} no puede ver este registro, así que no recibió el aviso.} other {{names} no pueden ver este registro, así que no recibieron el aviso.}}"
   },
+  "pipelineRules": {
+    "title": "Reglas de pipeline",
+    "desc": "Que los deals avancen por las etapas en orden. Owners y admins, los workflows, la API y las importaciones pueden mover un deal a cualquier etapa. Pasar a ganado o perdido siempre se puede, y un deal cerrado se puede reabrir en cualquier etapa.",
+    "pipeline": "Pipeline",
+    "skip": "No dejar que los deals salteen etapas",
+    "skipHint": "Un deal no puede saltar por encima de estas etapas: tiene que pasar por cada una.",
+    "back": "No dejar que los deals vuelvan atrás",
+    "backHint": "Cuando un deal llega a una de estas etapas, no puede volver a una anterior.",
+    "mode": {
+      "off": "Apagada",
+      "all": "Todas las etapas",
+      "some": "Etapas elegidas"
+    },
+    "stages": "Etapas",
+    "pickStages": "Elegí al menos una etapa; si no, la regla queda apagada.",
+    "readOnly": "Solo owners y admins pueden cambiar las reglas de pipeline.",
+    "noOpenStages": "Este pipeline todavía no tiene etapas abiertas.",
+    "notAllowed": "Las reglas del pipeline no lo permiten"
+  },
   "stageRules": {
     "fields": {
       "amount": "Monto",
@@ -2684,7 +2705,7 @@
     "needContacts": "Asociá al menos un contacto al deal.",
     "openDeal": "Abrir el deal",
     "saveAndMove": "Guardar y mover",
-    "bulkBlocked": "{count, plural, one {# deal quedó donde estaba porque la etapa pide propiedades que no tiene.} other {# deals quedaron donde estaban porque la etapa pide propiedades que no tienen.}}",
+    "bulkBlocked": "{count, plural, one {# deal quedó donde estaba: la etapa pide propiedades o una aprobación, o el pipeline no permite ese movimiento.} other {# deals quedaron donde estaban: la etapa pide propiedades o una aprobación, o el pipeline no permite ese movimiento.}}",
     "adminRequired": "Esta etapa pide una propiedad que solo un admin puede completar. Pedile a un admin que la complete y después mové el deal."
   },
   "calls": {

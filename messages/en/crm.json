@@ -1486,6 +1486,8 @@
     "stage_has_deals": "That stage has deals. Move them first.",
     "pipeline_not_empty": "That pipeline has deals. Move or delete them first.",
     "missing_lost_reason": "Pick a lost reason.",
+    "pipeline_rule_skip": "This pipeline doesn't let deals skip stages. Move the deal one stage at a time, or ask an admin.",
+    "pipeline_rule_backward": "This pipeline doesn't let deals move back from a stage they reached. Ask an admin if it has to move.",
     "invalid_stage": "That stage doesn't belong to this pipeline.",
     "import_failed": "The import failed. Check the file and try again.",
     "invalid_input": "Some fields are invalid. Check them and try again.",
@@ -2663,6 +2665,25 @@
     "placeholder": "Notes. Type @ to mention a teammate",
     "notNotified": "{count, plural, one {{names} can't see this record, so they weren't notified.} other {{names} can't see this record, so they weren't notified.}}"
   },
+  "pipelineRules": {
+    "title": "Pipeline rules",
+    "desc": "Keep deals moving through the stages in order. Owners and admins, workflows, the API and imports can still move a deal to any stage. Moving to won or lost is always allowed, and a closed deal can reopen in any stage.",
+    "pipeline": "Pipeline",
+    "skip": "Restrict deals from skipping stages",
+    "skipHint": "A deal can't jump over these stages: it has to go through each one.",
+    "back": "Restrict deals from moving backwards",
+    "backHint": "Once a deal reaches one of these stages, it can't go back to an earlier one.",
+    "mode": {
+      "off": "Off",
+      "all": "All stages",
+      "some": "Chosen stages"
+    },
+    "stages": "Stages",
+    "pickStages": "Choose at least one stage, or the rule stays off.",
+    "readOnly": "Only owners and admins can change pipeline rules.",
+    "noOpenStages": "This pipeline has no open stages yet.",
+    "notAllowed": "Not allowed by the pipeline rules"
+  },
   "stageRules": {
     "fields": {
       "amount": "Amount",
@@ -2684,7 +2705,7 @@
     "needContacts": "Associate at least one contact with the deal.",
     "openDeal": "Open the deal",
     "saveAndMove": "Save and move",
-    "bulkBlocked": "{count, plural, one {# deal stayed put because the stage needs properties it doesn't have.} other {# deals stayed put because the stage needs properties they don't have.}}",
+    "bulkBlocked": "{count, plural, one {# deal stayed put: the stage needs properties or an approval, or the pipeline doesn't allow that move.} other {# deals stayed put: the stage needs properties or an approval, or the pipeline doesn't allow that move.}}",
     "adminRequired": "This stage needs a property that only an admin can fill in. Ask an admin to complete it, then move the deal."
   },
   "calls": {

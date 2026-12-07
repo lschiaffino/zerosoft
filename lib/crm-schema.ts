@@ -160,7 +160,16 @@ export const companyUpdateSchema = companyCreateSchema.partial();
 // ---------- Pipelines & stages ----------
 
 export const pipelineCreateSchema = z.object({ name });
-export const pipelineRenameSchema = z.object({ name });
+/** Regla de pipeline (lib/crm-pipeline-rules.ts): sin regla, todas las etapas o las elegidas. */
+const stageRule = z.object({
+  mode: z.enum(['off', 'all', 'some']),
+  stageIds: z.array(id).max(100).default([]),
+});
+
+/** PATCH de un pipeline: nombre y, solo admins, reglas de etapas. */
+export const pipelineRenameSchema = z
+  .object({ name: name.optional(), skipRule: stageRule.optional(), backRule: stageRule.optional() })
+  .refine((v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined, { message: 'empty' });
 
 export const stageCreateSchema = z.object({
   pipelineId: id,

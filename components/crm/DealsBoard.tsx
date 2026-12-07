@@ -31,6 +31,8 @@ const KNOWN_ERRORS = new Set([
   'invalid_stage',
   'not_found',
   'invalid_input',
+  'pipeline_rule_skip',
+  'pipeline_rule_backward',
   'generic',
 ]);
 
@@ -632,7 +634,7 @@ export default function DealsBoard({
 
   return (
     <div className="kb-wrap">
-      {boardError && <p className="form-error">{boardError}</p>}
+      {boardError && <p className="form-error" role="alert" data-testid="board-error">{boardError}</p>}
       <p className="sr-only" role="status" aria-live="polite" data-testid="board-announce">
         {announce}
       </p>
