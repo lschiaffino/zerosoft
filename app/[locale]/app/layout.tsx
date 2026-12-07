@@ -132,8 +132,10 @@ export default async function AppLayout(
       settingsNavGroups(user, locale, { desktop: true }),
       getThemePref(),
     ]);
+    // assistant.access: Ajustes › Cuenta muestra el acceso del asistente a los chats (ChatAccessSettings); sin el
+    // chrome de la app no llega el namespace assistant de abajo (MISSING_MESSAGE en la ventana del escritorio).
     return (
-      <ClientMessages locale={locale} namespaces={['settings.switcher', 'settings.sections', 'settings.search', 'link.common', 'common.theme']}>
+      <ClientMessages locale={locale} namespaces={['settings.switcher', 'settings.sections', 'settings.search', 'link.common', 'common.theme', 'assistant.access']}>
         <ThemeProvider initial={embedTheme}>
           <LookProvider initial={lookOf(real)}>
           <div className="st-embed">
