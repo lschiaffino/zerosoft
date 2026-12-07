@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ rows: board.map((col) => ({ ...col, deals: col.deals.map((d) => redactRow(d, hidden)) })) });
   }
 
-  const pipelineId = sp.get('pipelineId') ?? (await defaultPipelineId(user.id));
+  const scope = await sessionScope(user);
+  const pipelineId = sp.get('pipelineId') ?? (await defaultPipelineId(user.id, scope));
   if (!pipelineId) return NextResponse.json({ rows: [], total: 0, page, pageSize });
 
   const filter = await requestFilter(sp, 'deals', { viewer: sessionFieldViewer(user), viewerId: realUserId(user), timeZone: await getUserTimeZone() });

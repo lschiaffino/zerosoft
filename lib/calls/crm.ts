@@ -9,7 +9,7 @@
  */
 import { getDb } from '../db';
 import { createActivity, updateActivity } from '../crm';
-import { canSeeOwner, type OwnerScope } from '../crm-visibility';
+import { canSeeDeal, type OwnerScope } from '../crm-visibility';
 import { appBaseUrl } from '../calendar-notify';
 import { getSettings } from './settings';
 import { parseJson, type Attendee, type CallAnalysis, type CallsActor } from './types';
@@ -40,10 +40,10 @@ export async function openDealFor(ws: string, contactIds: string[], companyIds: 
     args.push(...companyIds);
   }
   const rows = (await db()
-    .prepare(`SELECT d.id, d.owner_id FROM crm_deals d WHERE d.user_id = ? AND d.closed_at IS NULL AND (${parts.join(' OR ')}) ORDER BY d.updated_at DESC LIMIT 20`)
-    .all(...args)) as Array<{ id: string; owner_id: string | null }>;
+    .prepare(`SELECT d.id, d.owner_id, d.pipeline_id FROM crm_deals d WHERE d.user_id = ? AND d.closed_at IS NULL AND (${parts.join(' OR ')}) ORDER BY d.updated_at DESC LIMIT 20`)
+    .all(...args)) as Array<{ id: string; owner_id: string | null; pipeline_id: string }>;
   // Solo un deal que quien grabó ve en el CRM.
-  return rows.find((r) => canSeeOwner(scope, r.owner_id, ws))?.id ?? null;
+  return rows.find((r) => canSeeDeal(scope, r, ws))?.id ?? null;
 }
 
 /** Alcance del CRM de quien grabó (no de quien procesa). */
@@ -140,14 +140,14 @@ export async function dealsOverview(actor: CallsActor, scope: OwnerScope, now = 
   const vis = `(? = 1 OR c.owner_id = ? OR ? = 'team')`;
   const deals = (await db()
     .prepare(
-      `SELECT d.id, d.name, d.amount, d.currency, d.close_date, d.owner_id, COALESCE(s.name, '') AS stage
+      `SELECT d.id, d.name, d.amount, d.currency, d.close_date, d.owner_id, d.pipeline_id, COALESCE(s.name, '') AS stage
        FROM crm_deals d LEFT JOIN crm_stages s ON s.id = d.stage_id
        WHERE d.user_id = ? AND d.closed_at IS NULL
          AND EXISTS (SELECT 1 FROM calls c WHERE c.deal_id = d.id AND c.workspace_id = d.user_id AND c.deleted_at IS NULL AND c.status = 'ready' AND ${vis})
        ORDER BY d.updated_at DESC LIMIT 200`,
     )
-    .all(actor.ws, actor.admin ? 1 : 0, actor.person, settings.visibility)) as Array<{ id: string; name: string; amount: number; currency: string; close_date: string | null; owner_id: string | null; stage: string }>;
-  const visible = deals.filter((d) => canSeeOwner(scope, d.owner_id, actor.ws));
+    .all(actor.ws, actor.admin ? 1 : 0, actor.person, settings.visibility)) as Array<{ id: string; name: string; amount: number; currency: string; close_date: string | null; owner_id: string | null; pipeline_id: string; stage: string }>;
+  const visible = deals.filter((d) => canSeeDeal(scope, d, actor.ws));
   if (!visible.length) return [];
   const calls = (await db()
     .prepare(
@@ -196,7 +196,7 @@ export async function searchDeals(actor: CallsActor, scope: OwnerScope, q: strin
   const term = q.trim();
   const like = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
   const rows = (await db()
-    .prepare(`SELECT id, name, owner_id FROM crm_deals WHERE user_id = ? AND closed_at IS NULL ${term ? "AND name LIKE ? ESCAPE '\\'" : ''} ORDER BY updated_at DESC LIMIT 40`)
-    .all(...(term ? [actor.ws, like] : [actor.ws]))) as Array<{ id: string; name: string; owner_id: string | null }>;
-  return rows.filter((r) => canSeeOwner(scope, r.owner_id, actor.ws)).slice(0, 20).map((r) => ({ id: r.id, name: r.name }));
+    .prepare(`SELECT id, name, owner_id, pipeline_id FROM crm_deals WHERE user_id = ? AND closed_at IS NULL ${term ? "AND name LIKE ? ESCAPE '\\'" : ''} ORDER BY updated_at DESC LIMIT 40`)
+    .all(...(term ? [actor.ws, like] : [actor.ws]))) as Array<{ id: string; name: string; owner_id: string | null; pipeline_id: string }>;
+  return rows.filter((r) => canSeeDeal(scope, r, actor.ws)).slice(0, 20).map((r) => ({ id: r.id, name: r.name }));
 }

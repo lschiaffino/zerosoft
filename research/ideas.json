@@ -3549,7 +3549,9 @@
     "description": "HubSpot lets an admin restrict each pipeline to selected users and teams (see https://knowledge.hubspot.com/object-settings/set-up-and-customize-pipelines). Our crm_pipelines table has only id, name and position (lib/schema/baseline.ts), so a hiring or partner pipeline is visible to every member. First scope: an allowed teams and people list on the pipeline settings, filtering the pipeline picker, board, list and search for everyone else, and a check in the API so ids from other pipelines return not found.",
     "product": "crm",
     "kind": "idea",
-    "parity": "pipeline-access"
+    "parity": "pipeline-access",
+    "status": "done",
+    "changelog": "2026-12-07-crm-pipeline-access"
   },
   {
     "title": "CRM: Organize lists in folders",

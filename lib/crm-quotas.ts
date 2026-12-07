@@ -7,6 +7,7 @@ import { getDb, type CrmQuotaRow, type Db } from './db';
 import { baseAmountSql } from './crm-currency';
 import { splitShareArgs, splitShareSql } from './crm-splits';
 import { isWorkspacePerson } from './crm-refs';
+import { hiddenPipelinesOf, scopeHasOwner } from './crm-visibility';
 
 export const QUOTA_METRICS = ['won_value', 'won_count', 'meetings'] as const;
 export type QuotaMetric = (typeof QUOTA_METRICS)[number];
@@ -109,6 +110,8 @@ export async function quotaActual(
   metric: QuotaMetric,
   range: Pick<PeriodRange, 'start' | 'end'>,
   db: Db = getDb(),
+  /** Pipelines que quien mira no ve (lib/crm-visibility.ts): sus deals no suman. */
+  hiddenPipelines: readonly string[] = [],
 ): Promise<number> {
   if (metric === 'meetings') {
     const row = (await db
@@ -126,10 +129,10 @@ export async function quotaActual(
       `SELECT COUNT(*) AS c, COALESCE(SUM(${baseAmountSql('d')} * d.sh), 0) AS a FROM (
          SELECT d.*, ${splitShareSql('d', 1)} AS sh
          FROM crm_deals d JOIN crm_stages s ON s.id = d.stage_id
-         WHERE d.user_id = ? AND s.is_won = 1 AND d.closed_at >= ? AND d.closed_at < ?
+         WHERE d.user_id = ? AND s.is_won = 1 AND d.closed_at >= ? AND d.closed_at < ?${hiddenPipelines.length ? ` AND d.pipeline_id NOT IN (${hiddenPipelines.map(() => '?').join(',')})` : ''}
        ) d WHERE d.sh > 0`,
     )
-    .get(...splitShareArgs([personId]), workspaceId, range.start, range.end)) as { c: number; a: number };
+    .get(...splitShareArgs([personId]), workspaceId, range.start, range.end, ...hiddenPipelines)) as { c: number; a: number };
   return metric === 'won_count' ? Number(row.c) : Math.round(Number(row.a) * 100) / 100;
 }
 
@@ -146,7 +149,8 @@ export interface QuotaProgress extends QuotaProgressMath {
 
 /**
  * Progreso de las cuotas del período actual. `ownerIds` limita a esas
- * personas (visibilidad por owner); `people` da los nombres.
+ * personas (o es el alcance de quien mira: entonces tampoco suman los deals
+ * de los pipelines que no ve); `people` da los nombres.
  */
 export async function quotaProgress(
   workspaceId: string,
@@ -155,11 +159,12 @@ export async function quotaProgress(
 ): Promise<QuotaProgress[]> {
   const now = opts.now ?? new Date();
   const names = new Map((opts.people ?? []).map((p) => [p.id, p.name]));
-  const quotas = (await listQuotas(workspaceId, db)).filter((q) => !opts.ownerIds || opts.ownerIds.includes(q.person_id));
+  const quotas = (await listQuotas(workspaceId, db)).filter((q) => scopeHasOwner(opts.ownerIds, q.person_id));
+  const hidden = hiddenPipelinesOf(opts.ownerIds);
   const out: QuotaProgress[] = [];
   for (const q of quotas) {
     const range = periodRange(q.period, now);
-    const actual = await quotaActual(workspaceId, q.person_id, q.metric, range, db);
+    const actual = await quotaActual(workspaceId, q.person_id, q.metric, range, db, hidden);
     out.push({
       id: q.id,
       personId: q.person_id,

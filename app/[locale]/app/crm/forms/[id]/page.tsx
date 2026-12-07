@@ -49,7 +49,7 @@ export default async function FormDetailPage(props: {
       sessionScope(user).then((scope) => listLists(user.id, scope)),
       listTags(user.id),
       listSequences(user.id),
-      listPipelinesWithStages(user.id),
+      sessionScope(user).then((scope) => listPipelinesWithStages(user.id, scope)),
     ]);
     // Destinos que se ofrecen: los campos que la persona puede editar, más los que el form ya tenía.
     const targeted = new Set(form.fields.map((f) => f.property ?? ''));

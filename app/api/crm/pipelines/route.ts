@@ -6,6 +6,7 @@ import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { hiddenFieldsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
+import { sessionScope } from '@/lib/crm-visibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ export async function GET() {
   // Lo que pide cada etapa, sin nombrar campos que la persona tiene ocultos.
   const hidden = await hiddenFieldsFor(sessionFieldViewer(user), 'deals');
   const admin = isWorkspaceAdmin(user);
-  const rows = (await listPipelinesWithStages(user.id)).map((p) => ({
+  const rows = (await listPipelinesWithStages(user.id, await sessionScope(user))).map((p) => ({
     ...p,
     stages: redactStagesFor(p.stages, hidden),
     // Dónde puede crear deals quien mira (null: en cualquier etapa).

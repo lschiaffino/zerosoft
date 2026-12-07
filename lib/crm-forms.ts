@@ -34,7 +34,7 @@ import { isAllowedOption, isBuiltinValue, listOptionSets, optionRank, type Optio
 import { isWorkspacePerson } from './crm-refs';
 import { emitEvent } from './events';
 import { csvCell, looksLikeSpam } from './form-engine';
-import type { OwnerScope } from './crm-visibility';
+import { ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { fieldAccessFor, hiddenFieldSets, isUnrestricted, type FieldViewer } from './crm-field-perms';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 
@@ -351,13 +351,9 @@ export async function listSubmissions(
   const args: Array<string | number> = [workspaceId, formId];
   if (opts.ownerScope) {
     // Visibilidad por owner: envíos sin contacto o de contactos visibles.
-    if (!opts.ownerScope.length) where.push('s.contact_id IS NULL');
-    else {
-      where.push(
-        `(s.contact_id IS NULL OR COALESCE(c.owner_id, c.user_id) IN (${opts.ownerScope.map(() => '?').join(',')}))`,
-      );
-      args.push(...opts.ownerScope);
-    }
+    const c = ownerScopeSql('c', opts.ownerScope);
+    where.push(`(s.contact_id IS NULL OR ${c.sql})`);
+    args.push(...c.args);
   }
   const whereSql = where.join(' AND ');
   const total = (

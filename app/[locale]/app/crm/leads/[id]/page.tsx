@@ -71,7 +71,7 @@ export default async function LeadPage(props: {
   let actions: React.ReactNode;
   {
     const [pipelines, settings, followed] = await Promise.all([
-      listPipelinesWithStages(user.id),
+      listPipelinesWithStages(user.id, scope),
       getCrmSettings(user.id),
       isFollowing(user.id, realUserId(user), { entity: 'lead', id: lead.id }),
     ]);

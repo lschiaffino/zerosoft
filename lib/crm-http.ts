@@ -7,7 +7,7 @@ import type { ZodError } from 'zod';
 import { getDb } from './db';
 import { CrmRefError } from './crm-refs';
 import { rateLimit } from './rate-limit';
-import { canSeeEntity, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, hiddenPipelinesOf, type OwnerScope } from './crm-visibility';
 import { CONTACT_EMAIL_TAKEN, ContactEmailTakenError, emailTakenInfo } from './crm-contact-email';
 
 export { CrmRefError };
@@ -60,13 +60,15 @@ export function sortParam<T extends string>(
   return allowed.includes(v as T) ? (v as T) : undefined;
 }
 
-/** Primer pipeline del usuario (position ASC) — default para listados de deals. */
-export async function defaultPipelineId(userId: string): Promise<string | null> {
+/** Primer pipeline del usuario (position ASC) que quien mira ve — default para listados de deals. */
+export async function defaultPipelineId(userId: string, scope?: OwnerScope): Promise<string | null> {
+  const hp = hiddenPipelinesOf(scope);
   const row = (await getDb()
     .prepare(
-      'SELECT id FROM crm_pipelines WHERE user_id = ? ORDER BY position ASC, created_at ASC LIMIT 1',
+      `SELECT id FROM crm_pipelines WHERE user_id = ?${hp.length ? ` AND id NOT IN (${hp.map(() => '?').join(',')})` : ''}
+       ORDER BY position ASC, created_at ASC LIMIT 1`,
     )
-    .get(userId)) as { id: string } | undefined;
+    .get(userId, ...hp)) as { id: string } | undefined;
   return row?.id ?? null;
 }
 
@@ -84,6 +86,9 @@ export function cleanRow<T extends { user_id: string }>(row: T): Omit<T, 'user_i
 export function refErrorMessage(code: string): string {
   if (code === 'value_taken') return 'Another record already has this value, and the property only allows unique values.';
   if (code === 'invalid_option') return 'The value is not an active option of this property.';
+  // Los mismos textos que un pipeline o una etapa que no existen (uno limitado a otras personas no se delata).
+  if (code === 'invalid_pipeline') return 'The pipeline does not exist.';
+  if (code === 'invalid_stage') return 'The stage does not belong to that pipeline.';
   return 'A referenced record does not exist.';
 }
 

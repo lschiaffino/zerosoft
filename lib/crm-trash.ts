@@ -24,7 +24,7 @@
 import { getDb, type Db } from './db';
 import { syncContactPrimary, syncDealPrimary } from './crm-assoc';
 import { activityDatesUpdateSql, type ActivityDateTable } from './crm-activity-dates';
-import { ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { hiddenPipelinesOf, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { privateChatMarker } from './crm-chat-privacy';
 import { emailFreeSql, findContactByEmail } from './crm-contact-email';
 import type { CrmContactRow } from './db';
@@ -280,8 +280,23 @@ export type RestoreResult =
   /** El email del contacto en la papelera ya es de un contacto vivo (lib/crm-contact-email.ts). */
   | { ok: false; reason: 'email_taken'; existing: CrmContactRow };
 
+/**
+ * Entradas de la papelera que quien mira ve: su owner y, si hay pipelines
+ * limitados a otras personas, sin los deals borrados de esos pipelines (el
+ * pipeline está en la fila del deal guardada en el snapshot).
+ */
+function trashScopeSql(scope: OwnerScope | undefined): { sql: string; args: string[] } {
+  const owner = ownerScopeSql('t', scope);
+  const hp = hiddenPipelinesOf(scope);
+  if (!hp.length) return owner;
+  const hidden = `NOT (t.entity = 'deal' AND EXISTS (
+    SELECT 1 FROM json_each(t.snapshot, '$.tables') zt, json_each(zt.value, '$.rows') zr
+    WHERE json_extract(zt.value, '$.table') = 'crm_deals' AND json_extract(zr.value, '$.pipeline_id') IN (${hp.map(() => '?').join(',')})))`;
+  return { sql: owner.sql ? `(${owner.sql} AND ${hidden})` : hidden, args: [...owner.args, ...hp] };
+}
+
 async function getTrashRow(userId: string, id: string, scope: OwnerScope | undefined, db: Db) {
-  const cond = ownerScopeSql('t', scope);
+  const cond = trashScopeSql(scope);
   return (await db
     .prepare(`SELECT t.* FROM crm_trash t WHERE t.id = ? AND t.user_id = ?${cond.sql ? ` AND ${cond.sql}` : ''}`)
     .get(id, userId, ...cond.args)) as (TrashRow & { snapshot: string }) | undefined;
@@ -399,7 +414,7 @@ export async function listTrash(userId: string, f: TrashFilter = {}, db: Db = ge
     where.push(`${label} LIKE ? ESCAPE '\\'`);
     args.push(`%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
   }
-  const cond = ownerScopeSql('t', f.ownerScope);
+  const cond = trashScopeSql(f.ownerScope);
   if (cond.sql) {
     where.push(cond.sql);
     args.push(...cond.args);

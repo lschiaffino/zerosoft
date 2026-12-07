@@ -16,7 +16,7 @@
 import { getDb, type Db } from './db';
 import { baseAmountSql } from './crm-currency';
 import { periodRange, type PeriodRange, type QuotaPeriod } from './crm-quotas';
-import { listSalesTeams, type OwnerScope } from './crm-visibility';
+import { hiddenPipelinesOf, listSalesTeams, scopeHasOwner, type OwnerScope } from './crm-visibility';
 import { isWorkspacePerson } from './crm-refs';
 
 export const FORECAST_CATEGORIES = ['pipeline', 'best_case', 'commit', 'omit'] as const;
@@ -180,7 +180,7 @@ export async function getForecast(
   const offset = Math.max(-24, Math.min(24, Math.trunc(opts.offset ?? 0)));
   const range = forecastPeriod(opts.period, offset, opts.now);
   const teams = await listSalesTeams(workspaceId, db);
-  let people = opts.people.filter((p) => !opts.scope || opts.scope.includes(p.id));
+  let people = opts.people.filter((p) => scopeHasOwner(opts.scope, p.id));
   const team = opts.teamId ? teams.find((t) => t.id === opts.teamId) : null;
   if (team) people = people.filter((p) => team.members.includes(p.id));
   const ids = people.map((p) => p.id);
@@ -189,8 +189,11 @@ export async function getForecast(
   const endDay = range.end.slice(0, 10);
   const amt = baseAmountSql('d');
   const ph = ids.map(() => '?').join(',');
-  const pipeSql = opts.pipelineId ? ' AND d.pipeline_id = ?' : '';
-  const pipeArgs = opts.pipelineId ? [opts.pipelineId] : [];
+  // Los deals de los pipelines limitados a otras personas no cuentan (lib/crm-visibility.ts).
+  const hidden = hiddenPipelinesOf(opts.scope);
+  const pipeSql =
+    (opts.pipelineId ? ' AND d.pipeline_id = ?' : '') + (hidden.length ? ` AND d.pipeline_id NOT IN (${hidden.map(() => '?').join(',')})` : '');
+  const pipeArgs = [...(opts.pipelineId ? [opts.pipelineId] : []), ...hidden];
 
   const deals = ids.length
     ? ((await db

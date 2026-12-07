@@ -227,6 +227,8 @@ export interface CrmPipelineRow {
   create_rule?: string;
   /** Quién edita deals en ciertas etapas: '' (sin regla) o JSON {stageIds, people} (lib/crm-pipeline-rules.ts). */
   edit_rule?: string;
+  /** Quién ve el pipeline: '' (todos) o JSON {people, teams} (lib/crm-pipeline-rules.ts → accessRuleOf). */
+  access_rule?: string;
 }
 
 export interface CrmStageRow {

@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
-import { sessionScope } from '@/lib/crm-visibility';
+import { scopeHasOwner, sessionScope } from '@/lib/crm-visibility';
 import { quotaProgress } from '@/lib/crm-quotas';
 import QuotaProgressList from '@/components/crm/QuotaProgressList';
 import { getCrmReports, listPipelinesWithStages } from '@/lib/crm';
@@ -85,7 +85,7 @@ export default async function CrmReportsPage(
     : 'overview';
 
   const reports = await getCrmReports(user.id, scope);
-  const pipelines = await listPipelinesWithStages(user.id);
+  const pipelines = await listPipelinesWithStages(user.id, scope);
 
   const defaultId = pipelines[0]?.id ?? null;
   const selectedPipelineId = pipelines.some((p) => p.id === filters.pipelineId)
@@ -106,7 +106,7 @@ export default async function CrmReportsPage(
     ? await listMembers(workspaceTeamId(user)!)
     : [{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner', created_at: '' }];
   const owners = teamMembers
-    .filter((m) => !scope || scope.includes(m.user_id))
+    .filter((m) => scopeHasOwner(scope, m.user_id))
     .map((m) => ({ id: m.user_id, email: m.email, name: m.name }));
 
   const [kpis, timeseries, byOwner] = await Promise.all([

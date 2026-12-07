@@ -277,7 +277,7 @@ export default async function ContactDetailPage(props: {
       .all(user.id, ...dealScope.args) as Promise<Array<{ id: string; name: string }>>,
     listEnrollments(user.id, { contactId: id, limit: 20 }),
     listSequences(user.id),
-    listPipelinesWithStages(user.id),
+    listPipelinesWithStages(user.id, scope),
     crmAiAvailable(),
     getRecordSummary(user.id, 'contact', contact.id, scope),
     listRecordFiles(user.id, 'contact', contact.id),

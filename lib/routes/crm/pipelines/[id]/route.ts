@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
-import { deletePipeline, renamePipeline, setPipelineRules } from '@/lib/crm';
+import { deletePipeline, renamePipeline, setPipelineAccess, setPipelineRules } from '@/lib/crm';
 import { pipelineRenameSchema } from '@/lib/crm-schema';
 import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const parsed = pipelineRenameSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
 
-  const { name, skipRule, backRule, createRule, editRule } = parsed.data;
+  const { name, skipRule, backRule, createRule, editRule, accessRule } = parsed.data;
   // Renombrar el pipeline y cambiar sus reglas es configuración compartida: solo owners y admins, como en HubSpot.
   if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   let pipeline = name !== undefined ? await renamePipeline(user.id, params.id, name) : null;
@@ -29,6 +29,8 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
       ...(editRule ? { edit: editRule } : {}),
     });
   }
+  // Quién ve el pipeline (null = todos): personas y equipos de venta del workspace.
+  if (accessRule !== undefined) pipeline = await setPipelineAccess(user.id, params.id, accessRule);
   if (!pipeline) return notFound();
   return NextResponse.json(pipeline);
 }

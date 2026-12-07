@@ -29,7 +29,7 @@ export default async function CrmDashboardsPage(props: {
   await ensureStarterDashboard(tv.viewer, t('dashboards.salesName'));
   const [dashboards, pipelines, teams, reports, crmSettings, missing] = await Promise.all([
     listVisibleDashboards(tv.viewer),
-    listPipelinesWithStages(user.id),
+    listPipelinesWithStages(user.id, tv.scope),
     listSalesTeams(user.id),
     listCustomReports(user.id),
     getCrmSettings(user.id),

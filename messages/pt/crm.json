@@ -2726,7 +2726,17 @@
       "skipHint": "Um contato ou uma empresa não pode pular estas etapas: tem que passar por cada uma.",
       "back": "Não deixar os registros voltarem",
       "backHint": "Quando um contato ou uma empresa chega a uma destas etapas, não pode voltar para uma anterior."
-    }
+    },
+    "access": "Quem vê este pipeline",
+    "accessHint": "Limite o pipeline a algumas pessoas ou equipes de vendas. Os demais não o veem nem veem seus deals em lugar nenhum (board, listas, relatórios, busca, a API), e não podem criar nem mover deals para ele. Owners e admins sempre veem todos os pipelines. Os deals que já estão nele continuam como estão.",
+    "accessMode": {
+      "everyone": "Todos",
+      "some": "Só pessoas e equipes escolhidas"
+    },
+    "accessPeople": "Pessoas que o veem",
+    "accessTeams": "Equipes de vendas que o veem",
+    "accessNoTeams": "Ainda não há equipes de vendas. Crie-as em Configurações › Acesso.",
+    "accessAdminsOnly": "Ninguém escolhido: só owners e admins veem este pipeline."
   },
   "stageRules": {
     "fields": {

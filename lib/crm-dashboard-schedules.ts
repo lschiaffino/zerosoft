@@ -26,7 +26,7 @@ import { appSender, escapeHtml, sendEmail } from './email';
 import { siteUrl } from './board-urls';
 import { parseScheduleUnsubscribeToken, scheduleUnsubscribeHeaders, scheduleUnsubscribeLinks } from './crm-dashboard-unsub';
 import { isValidTimeZone } from './user-tz';
-import { ownerScopeFor, type Viewer } from './crm-visibility';
+import { ownerScopeFor, scopeHasOwner, type Viewer } from './crm-visibility';
 import { personCanUseApp } from './workspace-apps';
 import { bucketLabel, bucketsSpanYears } from './crm-buckets';
 import { getCrmSettings } from './crm-currency';
@@ -508,7 +508,7 @@ export async function buildDashboardEmail(
     viewer,
     scope,
     fieldViewer: viewer,
-    owners: people.filter((p) => !scope || scope.includes(p.id)),
+    owners: people.filter((p) => scopeHasOwner(scope, p.id)),
     locale,
     now: opts.now,
   };

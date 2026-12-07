@@ -130,10 +130,12 @@ export default async function DealsPage(props: DealsPageProps) {
   const tagsCurrencyP = Promise.all([listTags(user.id), getCurrencyContext(user.id)]);
   const optionSetsP = listOptionSets(user.id);
   for (const p of [membersP, fieldAccessP, tagsCurrencyP, optionSetsP]) p?.catch(() => {});
+  const scopeP = sessionScope(user);
   const [pendingApprovals, scope, pipelines] = await Promise.all([
     countPendingFor(user.id, realUserId(user)),
-    sessionScope(user),
-    listPipelinesWithStages(user.id),
+    scopeP,
+    // Sin los pipelines limitados a otras personas o equipos.
+    scopeP.then((s) => listPipelinesWithStages(user.id, s)),
   ]);
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);

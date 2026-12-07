@@ -130,8 +130,9 @@ export default async function CrmSettingsPage(props: {
   } else if (tab === 'sales') {
     const people = await workspacePeople(user);
     const scope = await sessionScope(user);
-    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout] = await Promise.all([
-      listPipelinesWithStages(user.id),
+    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout, salesTeams] = await Promise.all([
+      // Quien no es admin no ve los pipelines limitados a otras personas o equipos (ni acá).
+      listPipelinesWithStages(user.id, scope),
       getCrmSettings(user.id),
       listExchangeRates(user.id),
       missingRates(user.id),
@@ -147,6 +148,7 @@ export default async function CrmSettingsPage(props: {
       listApprovalRules(user.id),
       fieldAccessFor(sessionFieldViewer(user), 'leads').then((a) => a.visible),
       resolveLeadCardLayout(sessionFieldViewer(user)),
+      admin ? listSalesTeams(user.id) : Promise.resolve([]),
     ]);
     const dealFields = dealAccess.visible;
     // Las mismas reglas para el pipeline de leads y el lifecycle (lib/crm-object-rules.ts).
@@ -199,10 +201,12 @@ export default async function CrmSettingsPage(props: {
               back_rule: p.back_rule ?? '',
               create_rule: p.create_rule ?? '',
               edit_rule: p.edit_rule ?? '',
+              access_rule: p.access_rule ?? '',
               stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
             }))}
             objects={ruleObjects}
             people={people}
+            teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
             canEdit={admin}
           />
         </FormSection>
