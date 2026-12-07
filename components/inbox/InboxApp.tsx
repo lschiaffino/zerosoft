@@ -21,7 +21,7 @@ import ContactPanel from './wa/ContactPanel';
 import EmailPersonPanel from './EmailPersonPanel';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import HubspotDock from '@/components/groups/HubspotDock';
-import { ArchiveIcon, ArrowLeft, Trash } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowLeft, Search, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
@@ -1523,6 +1523,8 @@ export default function InboxApp(props: {
               <label className="sr-only" htmlFor="ib-search">
                 {t('list.search')}
               </label>
+              {/* La lupa a la izquierda del campo, como en WhatsApp Web y en Lines. */}
+              <Search size={18} />
               <DebouncedInput
                 id="ib-search"
                 ref={searchRef}
