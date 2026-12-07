@@ -67,8 +67,7 @@ export default function AvailabilityDialog({ open, onClose, onInsert }: { open: 
     if (open) void fetchPage(days);
   }, [open, days, fetchPage]);
 
-  const busy = load.state === 'ok' ? load.busy : [];
-  const slotsByDay = useMemo(() => days.map((d) => (load.state === 'ok' ? freeSlots(d, busy, now) : [])), [days, busy, load.state, now]);
+  const slotsByDay = useMemo(() => days.map((d) => (load.state === 'ok' ? freeSlots(d, load.busy, now) : [])), [days, load, now]);
   const daySlots = slotsByDay[active] ?? [];
   const selected = useMemo(() => [...picked.values()].sort((a, b) => a.start - b.start), [picked]);
   const intro = t('intro', { zone: zoneLabel(locale, new Date(now)) || t('localTime') });
