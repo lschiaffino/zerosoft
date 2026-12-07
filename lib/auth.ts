@@ -90,6 +90,38 @@ providers.push(
   }),
 );
 
+// SSO SAML (ee/saml): el ACS valida la respuesta del IdP y deja un ticket de un solo uso en una
+// cookie httpOnly (Path=/api/auth); /auth/sso/done lo canjea acá. Sin licencia con `sso`, nunca entra.
+providers.push(
+  CredentialsProvider({
+    id: 'saml',
+    name: 'SSO',
+    credentials: {},
+    async authorize(_credentials, req) {
+      const { samlModule } = await import('@/ee/lib/license');
+      const saml = await samlModule();
+      if (!saml) return null;
+      const headers = (req?.headers ?? {}) as Record<string, unknown>;
+      const ticket = saml.readCookie(typeof headers.cookie === 'string' ? headers.cookie : null, saml.TICKET_COOKIE);
+      const res = ticket ? await saml.redeemLoginTicket(ticket) : null;
+      if (!res) return null;
+      return { id: res.email, email: res.email, name: null, ssoTeamId: res.teamId } as { id: string; email: string; name: null };
+    },
+  }),
+);
+
+/**
+ * Login con Google o código de una persona de un workspace que exige SSO para su dominio: no
+ * entra así (va al IdP). El owner del workspace guarda este acceso de emergencia.
+ */
+async function ssoRequiredRedirect(email: string): Promise<string | null> {
+  const { samlModule } = await import('@/ee/lib/license');
+  const saml = await samlModule();
+  if (!saml) return null;
+  const blocked = await saml.ssoRequiredForLogin(email);
+  return blocked ? `/en/auth/sso?error=sso_required&email=${encodeURIComponent(email)}` : null;
+}
+
 export const authOptions: NextAuthOptions = {
   providers,
   session: { strategy: 'jwt' },
@@ -117,6 +149,10 @@ export const authOptions: NextAuthOptions = {
       if (!user.email) return false;
       // Google: solo con el email verificado por Google (si no, cualquiera podría declarar uno ajeno).
       if (account?.provider === 'google' && (profile as { email_verified?: unknown } | undefined)?.email_verified !== true) return false;
+      if (account?.provider !== 'saml') {
+        const sso = await ssoRequiredRedirect(user.email);
+        if (sso) return sso;
+      }
       // Los datos de ejemplo ya no se siembran solos: se ofrecen en el onboarding (/app/welcome).
       await upsertUser({ email: user.email, name: user.name, image: user.image });
       return true;
@@ -129,9 +165,16 @@ export const authOptions: NextAuthOptions = {
           // Cada login es una sesión del servidor (lib/account-security.ts): se lista en
           // Ajustes › Seguridad y se puede cerrar. Con dos pasos queda pendiente hasta el código.
           const { createSession, recordSecurityEvent } = await import('./account-security');
-          const method = account?.provider === 'google' ? 'google' : 'email';
-          token.sid = await createSession(dbUser.id, { method });
-          await recordSecurityEvent({ userId: dbUser.id, action: 'login', meta: { method, mfa: Boolean(dbUser.mfa_enabled_at) } });
+          const method = account?.provider === 'google' ? 'google' : account?.provider === 'saml' ? 'saml' : 'email';
+          // SAML: el IdP ya hizo el segundo paso (como en Linear o Slack); la sesión queda atada a ese workspace.
+          const ssoTeamId = method === 'saml' ? ((user as { ssoTeamId?: unknown }).ssoTeamId as string | undefined) : undefined;
+          token.sid = await createSession(dbUser.id, { method, mfaVerified: method === 'saml', ssoTeamId: ssoTeamId ?? null });
+          await recordSecurityEvent({
+            userId: dbUser.id,
+            action: 'login',
+            teamId: ssoTeamId ?? null,
+            meta: { method, mfa: Boolean(dbUser.mfa_enabled_at) },
+          });
         }
       }
       return token;

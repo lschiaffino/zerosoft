@@ -45,6 +45,11 @@ export default async function SignInPage(props: {
         <GoogleButton label={t('google')} locale={locale} callbackUrl={callbackUrl} desktopHint={t('desktopHint')} />
         {emailLoginEnabled() && <EmailCodeForm locale={locale} callbackUrl={callbackUrl} />}
         <p className="auth-legal">
+          <a href={`/${locale}/auth/sso${callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''}`} data-testid="signin-sso-link">
+            {t('ssoLink')}
+          </a>
+        </p>
+        <p className="auth-legal">
           {t.rich('legal', {
             terms: (chunks) => <a href={`/${locale}/terms`}>{chunks}</a>,
             privacy: (chunks) => <a href={`/${locale}/privacy`}>{chunks}</a>,

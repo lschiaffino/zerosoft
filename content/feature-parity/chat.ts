@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Intercom',
   alsoCompared: ['Crisp'],
-  lastReviewed: '2026-11-18',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'core', label: { en: 'Inbox and conversations', es: 'Bandeja y conversaciones', pt: 'Caixa de entrada e conversas' } },
     { id: 'collaboration', label: { en: 'Collaboration', es: 'Colaboración', pt: 'Colaboração' } },
@@ -416,7 +416,7 @@ const parity: ProductParity = {
       id: 'sso',
       area: 'admin',
       label: { en: 'SSO', es: 'SSO', pt: 'SSO' },
-      detail: { en: 'Comes from the suite login; Chat has no settings of its own', es: 'Viene del login de la suite; Chat no tiene ajustes propios', pt: 'Vem do login da suíte; o Chat não tem ajustes próprios' },
+      detail: { en: 'Comes from the suite login, which adds SAML 2.0 SSO for the workspace (Okta, Entra or another SAML 2.0 identity provider) with an Enterprise license: domains proved by DNS, sign-in from the work email, JIT members and optional required SSO with owner emergency access; not yet tried against a live Okta or Entra tenant', es: 'Viene del login de la suite, que suma SSO SAML 2.0 del workspace (Okta, Entra u otro proveedor SAML 2.0) con licencia Enterprise: dominios probados por DNS, entrar desde el email de trabajo, altas JIT y SSO exigible con acceso de emergencia del owner; todavía sin probar contra un tenant real de Okta o Entra', pt: 'Vem do login da suíte, que inclui SSO SAML 2.0 do workspace (Okta, Entra ou outro provedor SAML 2.0) com licença Enterprise: domínios comprovados por DNS, entrada pelo e-mail de trabalho, membros no primeiro login e SSO obrigatório com acesso de emergência do owner; ainda não testado em um tenant real de Okta ou Entra' },
       status: 'partial',
       competitorHas: true,
     },

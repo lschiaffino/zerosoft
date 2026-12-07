@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Workable',
-  lastReviewed: '2026-12-06',
+  lastReviewed: '2026-12-07',
   percentHidden: { note: loc(['This table lists everything Workable documents, feature by feature, including its AI agent, sourcing and integrations, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que Workable documenta, función por función, con su agente de IA, búsqueda de candidatos e integraciones, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o Workable documenta, função por função, com seu agente de IA, busca de candidatos e integrações, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'jobs', label: loc(['Jobs', 'Puestos', 'Vagas']) },
@@ -416,7 +416,7 @@ const parity: ProductParity = {
       detail: ['Recruiter, hiring manager and interviewer. Built; not yet walked end to end in a browser for each role', 'Recruiter, hiring manager e interviewer. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Recruiter, hiring manager e interviewer. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
     row('sso', 'platform', ['Single sign-on', 'SSO', 'Login único'], 'partial', {
-      detail: ['Google sign-in across the app; no SAML', 'Entrar con Google en toda la app; sin SAML', 'Entrar com Google em todo o app; sem SAML'],
+      detail: ['Google sign-in across the app, and SAML 2.0 SSO for the workspace (Okta, Entra or another SAML 2.0 identity provider) with an Enterprise license: domains proved by DNS, sign-in from the work email, JIT members and optional required SSO with owner emergency access; not yet tried against a live Okta or Entra tenant', 'Entrar con Google en toda la app, y SSO SAML 2.0 del workspace (Okta, Entra u otro proveedor SAML 2.0) con licencia Enterprise: dominios probados por DNS, entrar desde el email de trabajo, altas JIT y SSO exigible con acceso de emergencia del owner; todavía sin probar contra un tenant real de Okta o Entra', 'Entrar com Google em todo o app, e SSO SAML 2.0 do workspace (Okta, Entra ou outro provedor SAML 2.0) com licença Enterprise: domínios comprovados por DNS, entrada pelo e-mail de trabalho, membros no primeiro login e SSO obrigatório com acesso de emergência do owner; ainda não testado em um tenant real de Okta ou Entra'],
     }),
     row('mfa', 'platform', ['Multi-factor sign-in', 'MFA o 2FA', 'Login com vários fatores'], 'partial', {
       detail: ['Two-step login exists across the app. Built; not yet walked end to end in a browser for each role', 'El login en dos pasos existe en toda la app. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'O login em duas etapas existe em todo o app. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],

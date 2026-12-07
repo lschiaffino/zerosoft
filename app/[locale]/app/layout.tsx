@@ -124,6 +124,8 @@ export default async function AppLayout(
   if (user.mfaRequiredBy && !/^\/(?:en|es|pt)\/app\/settings\/security(?:[/?]|$)/.test(path)) {
     redirect(`/${locale}/app/settings/security?required=1`);
   }
+  // El workspace exige entrar por SSO: al IdP (o elegir otro workspace) desde /auth/sso.
+  if (user.ssoRequiredBy) redirect(`/${locale}/auth/sso?team=${encodeURIComponent(user.ssoRequiredBy.id)}&error=sso_required`);
   // Ventana de Ajustes del escritorio (user agent zerosoft-settings/): solo la nav de Ajustes
   // (con las secciones nativas de la app) y la sección, sin el chrome de la app.
   if (isSettingsEmbed((await headers()).get('user-agent'))) {

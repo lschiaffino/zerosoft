@@ -25,6 +25,8 @@ export default function EmailCodeForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // El dominio del email entra por SSO (ee/saml): se ofrece ir al proveedor de identidad.
+  const [ssoUrl, setSsoUrl] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
   // Al mandar (o reenviar) el código, el foco va al campo del código.
@@ -34,12 +36,23 @@ export default function EmailCodeForm({
     return () => window.clearTimeout(id);
   }, [sentTo, notice]);
 
-  async function requestCode(e?: FormEvent) {
+  async function requestCode(e?: FormEvent, skipSso = false) {
     e?.preventDefault();
     if (busy || !email.trim()) return;
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (!skipSso && sentTo === null) {
+      const q = new URLSearchParams({ email: email.trim(), locale, ...(callbackUrl ? { callbackUrl } : {}) });
+      const sso = await fetch(`/api/sso/saml/discover?${q.toString()}`).catch(() => null);
+      const found = sso?.ok ? ((await sso.json().catch(() => ({}))) as { url?: string | null }).url : null;
+      if (found) {
+        setSsoUrl(found);
+        setBusy(false);
+        return;
+      }
+    }
+    setSsoUrl(null);
     const res = await fetch('/api/auth/email-code', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -72,11 +85,34 @@ export default function EmailCodeForm({
           ? t('errors.daily_limit')
           : res?.error === 'rate_limited'
             ? t('errors.verify_rate_limited')
-            : t('errors.bad_code'),
+            : res?.error === 'sso_required'
+              ? t('errors.sso_required')
+              : t('errors.bad_code'),
       );
       return;
     }
     window.location.assign(target);
+  }
+
+  if (!sentTo && ssoUrl) {
+    return (
+      <div className="auth-email" data-testid="email-sso">
+        <p className="auth-email-sent" role="status">
+          {t('ssoFound')}
+        </p>
+        <a className="btn btn-primary btn-block" href={ssoUrl} data-testid="email-sso-continue">
+          {t('ssoContinue')}
+        </a>
+        <div className="auth-email-actions">
+          <button type="button" className="auth-link-btn" onClick={() => void requestCode(undefined, true)} disabled={busy}>
+            {t('ssoUseCode')}
+          </button>
+          <button type="button" className="auth-link-btn" onClick={() => setSsoUrl(null)} disabled={busy}>
+            {t('changeEmail')}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (!sentTo) {

@@ -99,6 +99,7 @@
   "app/api/roadmap/ingest/route.ts": "research ingest: ROADMAP_INGEST_TOKEN",
   "app/api/scim/v2/[...path]/route.ts": "SCIM for identity providers: workspace SCIM bearer token (ee/scim/tokens.ts)",
   "app/api/social/oauth/callback/route.ts": "auth / OAuth endpoint",
+  "app/api/sso/saml/[...path]/route.ts": "SAML SSO for identity providers: sign-in start, ACS (signed IdP response bound to our request and the browser) and SP metadata (ee/saml)",
   "app/api/social/webhooks/meta/route.ts": "webhook: verified signature or secret",
   "app/api/status/incidents/[id]/notes/route.ts": "status agent: STATUS_AGENT_TOKEN",
   "app/api/status/incidents/route.ts": "status agent: STATUS_AGENT_TOKEN",

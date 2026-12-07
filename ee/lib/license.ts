@@ -65,3 +65,40 @@ export async function scimModule(): Promise<typeof import('../scim/http') | null
   if (!hasFeature('scim')) return null;
   return import('../scim/http');
 }
+
+/**
+ * Puerta del core a SAML SSO (ee/saml): null sin una licencia que incluya `sso`. Sin ella el
+ * panel lo dice, las rutas de SAML responden 403 y el login sigue con Google y código.
+ */
+export async function samlModule(): Promise<typeof import('../saml/http') | null> {
+  if (!hasFeature('sso')) return null;
+  return import('../saml/http');
+}
+
+function domainList(raw: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(raw ?? '[]') as unknown;
+    return Array.isArray(v) ? v.filter((d): d is string => typeof d === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * ¿Esta persona necesita una sesión SAML de este workspace para entrar a él? Lo llama
+ * lib/session.ts en cada pedido, sin consultas: `sso_required_domains` (ee/saml/config.ts) son los
+ * dominios a los que el workspace exige SSO (y siguen en Dominios). El owner queda afuera (acceso de
+ * emergencia, como en Linear o Slack); sin licencia tampoco se exige (no habría cómo entrar).
+ * `ssoTeamId`: el workspace del SAML con que entró la sesión.
+ */
+export function ssoRequiredFor(
+  team: { id: string; owner_id: string; allowed_domains?: string | null; sso_required_domains?: string | null },
+  person: { id: string; email: string },
+  ssoTeamId: string | null | undefined,
+): boolean {
+  if (!team.sso_required_domains || person.id === team.owner_id || ssoTeamId === team.id) return false;
+  if (!hasFeature('sso')) return false;
+  const at = person.email.lastIndexOf('@');
+  const domain = at > 0 ? person.email.slice(at + 1).trim().toLowerCase() : '';
+  return Boolean(domain) && domainList(team.sso_required_domains).includes(domain) && domainList(team.allowed_domains).includes(domain);
+}

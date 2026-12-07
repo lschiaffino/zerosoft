@@ -928,6 +928,8 @@ export interface TeamRow {
   updated_at?: string | null;
   /** 1 = cada miembro (no guest) necesita la verificación en dos pasos para entrar (297_account_security). */
   require_mfa?: number | null;
+  /** Dominios (JSON) a los que el workspace exige entrar por SAML (ee/saml); null = no exige (20261207_1652_saml_sso). */
+  sso_required_domains?: string | null;
 }
 
 export interface TeamMemberRow {

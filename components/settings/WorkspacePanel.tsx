@@ -42,7 +42,7 @@ function initial(name: string): string {
  * tamaño y dominios que se suman sin invitación. Cada bloque se guarda solo;
  * el nombre y el logo nuevos se ven en el switcher sin recargar.
  */
-/** `scim`: la sección SCIM (solo owner y admins), debajo de Dominios porque depende de ellos. */
+/** `scim`: las secciones SSO SAML y SCIM (solo owner y admins), debajo de Dominios porque dependen de ellos. */
 export default function WorkspacePanel({ initial: init, canEdit, scim }: { initial: WorkspaceFormDto; canEdit: boolean; scim?: ReactNode }) {
   const t = useTranslations('settings.workspaceForm');
   const router = useRouter();
