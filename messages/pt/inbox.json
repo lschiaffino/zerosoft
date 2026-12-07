@@ -74,7 +74,9 @@
     "attachments": "Anexos",
     "attachmentDownload": "Baixar {name}, {size}",
     "attachmentOpen": "Abrir {name} no Gmail, {size}",
-    "attachmentInGmail": "{size} · abrir no Gmail"
+    "attachmentInGmail": "{size} · abrir no Gmail",
+    "attachmentOpenOutlook": "Abrir {name} no Outlook, {size}",
+    "attachmentInOutlook": "{size} · abrir no Outlook"
   },
   "actions": {
     "back": "Voltar para a lista",
@@ -256,6 +258,8 @@
     "whatsapp_error": "O WhatsApp não aceitou a vinculação. Tente de novo.",
     "gmail_reconnect": "O Google pediu para conectar o Gmail de novo.",
     "gmail_unavailable": "O Gmail não está configurado neste servidor.",
+    "outlook_reconnect": "A Microsoft pediu para conectar o Outlook de novo.",
+    "outlook_unavailable": "O Outlook não está configurado neste servidor.",
     "invalid_input": "Revise os campos e tente de novo.",
     "invalid_phone": "Escreva o número com o código do país, como +55 11 95555 0000.",
     "invalid_email": "Escreva um e-mail válido.",
@@ -291,11 +295,11 @@
     "poll_vote_unsupported": "Este WhatsApp não pode votar daqui. Vote pelo celular."
   },
   "empty": {
-    "connectTitle": "Conecte o WhatsApp ou o Gmail",
-    "connectBody": "Vincule seu WhatsApp com um QR pelo celular, conecte o Gmail com o Google e organize tudo em uma lista só, pelo teclado.",
+    "connectTitle": "Conecte WhatsApp, Gmail ou Outlook",
+    "connectBody": "Vincule seu WhatsApp com um código QR pelo celular, conecte o Gmail ou o Outlook, e organize tudo em uma única lista pelo teclado.",
     "connectAction": "Conectar uma conta",
     "qrAction": "Vincular WhatsApp com QR",
-    "otherAccounts": "Conectar Gmail",
+    "otherAccounts": "Conectar Gmail ou Outlook",
     "importLink": "ou importe do inbox-zero",
     "searchTitle": "Nada encontrado",
     "searchBody": "A busca olha nomes, números, e-mails, o texto das mensagens, áudios transcritos e nomes de arquivos, inclusive em Arquivados. Filtros: from:ana, from:me, in:\"Família\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
@@ -424,7 +428,9 @@
   },
   "compose": {
     "title": "Nova mensagem",
-    "noAccounts": "Primeiro conecte o WhatsApp ou o Gmail nas configurações do Inbox.",
+    "noAccounts": "Primeiro conecte WhatsApp, Gmail ou Outlook nas configurações do Inbox.",
+    "email": "E-mail",
+    "fromEmail": "De",
     "channel": "Enviar por",
     "from": "Do número",
     "phone": "Número de telefone",
@@ -511,6 +517,13 @@
       "unavailable": "O Gmail não está configurado neste servidor.",
       "error": "Não foi possível conectar o Gmail. Tente de novo."
     },
+    "outlookResult": {
+      "connected": "O Outlook está conectado. A primeira sincronização traz os últimos 60 dias da sua caixa de entrada.",
+      "denied": "O Outlook não foi conectado: a permissão foi recusada.",
+      "scope": "O Outlook não foi conectado: o Inbox precisa de permissão para ler, organizar e enviar seu e-mail.",
+      "unavailable": "O Outlook não está configurado neste servidor.",
+      "error": "Não foi possível conectar o Outlook. Tente de novo."
+    },
     "dismiss": "Fechar",
     "accounts": "Contas",
     "voiceSettings": "Configurações do Voice",
@@ -575,6 +588,14 @@
       "removeBody": "O Inbox se desconecta do Google e apaga as conversas que salvou. Seu e-mail continua no Gmail.",
       "cancel": "Cancelar",
       "removeYes": "Remover"
+    },
+    "outlook": {
+      "intro": "Conecte o Outlook ou o Microsoft 365 com sua conta da Microsoft. Arquivar move o e-mail para a pasta Arquivo do Outlook, e lido ou não lido fica igual nos dois lados.",
+      "connect": "Conectar Outlook",
+      "connectAnother": "Conectar outro Outlook",
+      "unavailable": "O Outlook não está configurado neste servidor. Falta um app da Microsoft (MS_CLIENT_ID e MS_CLIENT_SECRET).",
+      "removeTitle": "Remover esta conta do Outlook",
+      "removeBody": "O Inbox se desconecta da Microsoft e apaga as conversas que guardou. Seu e-mail continua no Outlook."
     },
     "snippets": {
       "title": "Snippets",

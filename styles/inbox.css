@@ -108,6 +108,7 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-pin { display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: middle; background: var(--ib-ink); transform: rotate(45deg); }
 .ib-chan-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; vertical-align: middle; border-radius: 50%; background: #25a35a; }
 .ib-chan-dot[data-ch='gmail'] { background: #d93025; }
+.ib-chan-dot[data-ch='outlook'] { background: #0f6cbd; }
 .ib-keys-hint { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--brand-gray-2); }
 .ib-keys-hint .ib-link-btn { padding: 0; font-weight: 500; }
 

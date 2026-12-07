@@ -159,6 +159,41 @@ export async function graphRequest<T>(token: string, pathOrUrl: string, init: Re
   return (await res.json().catch(() => ({}))) as T;
 }
 
+/** Los bytes de un recurso de Graph (el `$value` de un adjunto). null si no existe (404). */
+export async function graphBytes(token: string, path: string): Promise<Buffer | null> {
+  const url = `${GRAPH}${path}`;
+  const doFetch = fakeMicrosoftAllowed() ? fakeGraphFetch : fetch;
+  const res = await doFetch(url, { headers: { authorization: `Bearer ${token}`, prefer: 'IdType="ImmutableId"' } }).catch(() => null);
+  if (!res) throw new GraphApiError(0, 'network_error');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new GraphApiError(res.status, `graph_${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * Un pedazo de una sesión de subida de adjuntos (createUploadSession). La URL ya autoriza: va sin el token, y solo a
+ * los hosts de Microsoft que la devuelven (outlook.office.com y parecidos), nunca a otro.
+ */
+export async function graphUploadChunk(uploadUrl: string, chunk: Buffer, start: number, total: number): Promise<number> {
+  let host = '';
+  try {
+    const u = new URL(uploadUrl);
+    host = u.protocol === 'https:' ? u.hostname.toLowerCase() : '';
+  } catch {
+    host = '';
+  }
+  if (!/(^|\.)(office\.com|office365\.com|outlook\.com|microsoft\.com)$/.test(host)) throw new GraphApiError(0, 'invalid_upload_url');
+  const doFetch = fakeMicrosoftAllowed() ? fakeGraphFetch : fetch;
+  const res = await doFetch(uploadUrl, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/octet-stream', 'content-length': String(chunk.length), 'content-range': `bytes ${start}-${start + chunk.length - 1}/${total}` },
+    body: new Uint8Array(chunk),
+  }).catch(() => null);
+  if (!res) throw new GraphApiError(0, 'network_error');
+  if (!res.ok) throw new GraphApiError(res.status, `graph_upload_${res.status}`);
+  return res.status;
+}
+
 export async function graphMe(token: string): Promise<{ email: string; name: string }> {
   const me = await graphRequest<{ mail?: string | null; userPrincipalName?: string; displayName?: string }>(
     token,
@@ -185,6 +220,10 @@ export interface GraphMessage {
   receivedDateTime?: string;
   sentDateTime?: string;
   isDraft?: boolean;
+  /** Inbox (lib/inbox/outlook.ts): leído, carpeta y si tiene adjuntos (sin contar las imágenes inline). */
+  isRead?: boolean;
+  parentFolderId?: string;
+  hasAttachments?: boolean;
   '@removed'?: { reason: string };
 }
 

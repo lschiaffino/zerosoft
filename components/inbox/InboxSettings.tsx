@@ -338,8 +338,15 @@ function HubspotCard() {
   );
 }
 
-function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDto[]; available: boolean; onChange: () => void }) {
+/**
+ * Las cuentas de correo de un proveedor (Gmail u Outlook): sincronizar, firma, confirmación de lectura, quitar y
+ * conectar otra. Lo que cambia entre los dos es el nombre, la ruta de conectar y los textos de inbox.settings.outlook.
+ */
+function EmailCard({ provider, accounts, available, onChange }: { provider: 'gmail' | 'outlook'; accounts: InboxAccountDto[]; available: boolean; onChange: () => void }) {
   const t = useTranslations('inbox.settings.gmail');
+  const tOutlook = useTranslations('inbox.settings.outlook');
+  const outlook = provider === 'outlook';
+  const tp = (key: 'intro' | 'connect' | 'connectAnother' | 'unavailable' | 'removeTitle' | 'removeBody') => (outlook ? tOutlook(key) : t(key));
   const te = useTranslations('inbox.errors');
   const locale = useLocale();
   const [busy, setBusy] = useState('');
@@ -364,17 +371,17 @@ function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDt
     notifyInboxChanged();
   };
   return (
-    <div className="ib-card" data-testid="inbox-gmail-card">
+    <div className="ib-card" data-testid={`inbox-${provider}-card`}>
       <div className="ib-card-head">
         <div>
-          <h3 className="ib-h3">Gmail</h3>
-          <p className="ib-help">{t('intro')}</p>
+          <h3 className="ib-h3">{outlook ? 'Outlook' : 'Gmail'}</h3>
+          <p className="ib-help">{tp('intro')}</p>
         </div>
       </div>
       {accounts.length > 0 && (
         <ul className="ib-accounts">
           {accounts.map((a) => (
-            <li key={a.id} className="ib-account">
+            <li key={a.id} className="ib-account" data-testid="inbox-email-account">
               <span className="ib-account-main">
                 <strong>{a.address}</strong>
                 <span className="ib-help">
@@ -382,10 +389,10 @@ function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDt
                 </span>
               </span>
               <span className="ib-row">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void sync(a.id)} disabled={busy === a.id || a.status !== 'connected'}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void sync(a.id)} disabled={busy === a.id || a.status !== 'connected'} data-testid="inbox-email-sync">
                   {busy === a.id ? t('syncing') : t('sync')}
                 </button>
-                <button type="button" className="btn btn-ghost btn-sm ib-danger" onClick={() => setRemoveId(a.id)}>
+                <button type="button" className="btn btn-ghost btn-sm ib-danger" onClick={() => setRemoveId(a.id)} data-testid="inbox-email-remove">
                   {t('remove')}
                 </button>
               </span>
@@ -399,27 +406,29 @@ function GmailCard({ accounts, available, onChange }: { accounts: InboxAccountDt
         <div className="ib-row">
           {/* Redirección de OAuth (ruta de API): navegación completa, no del router. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a className="btn btn-primary btn-sm" href="/api/inbox/gmail">
-            {accounts.length ? t('connectAnother') : t('connect')}
+          <a className="btn btn-primary btn-sm" href={outlook ? '/api/inbox/outlook' : '/api/inbox/gmail'} data-testid={`inbox-${provider}-connect`}>
+            {accounts.length ? tp('connectAnother') : tp('connect')}
           </a>
         </div>
       ) : (
-        <p className="ib-help">{t('unavailable')}</p>
+        <p className="ib-help" data-testid={`inbox-${provider}-unavailable`}>
+          {tp('unavailable')}
+        </p>
       )}
       {err && (
         <p className="ui-error" role="alert">
           {err}
         </p>
       )}
-      <Modal open={!!removeId} title={t('removeTitle')} onClose={() => setRemoveId(null)}>
+      <Modal open={!!removeId} title={tp('removeTitle')} onClose={() => setRemoveId(null)}>
         <div className="ui-modal-body">
-          <p>{t('removeBody')}</p>
+          <p>{tp('removeBody')}</p>
         </div>
         <div className="ui-modal-foot">
           <button type="button" className="btn btn-secondary btn-sm" autoFocus onClick={() => setRemoveId(null)}>
             {t('cancel')}
           </button>
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => void remove()}>
+          <button type="button" className="btn btn-danger btn-sm" onClick={() => void remove()} data-testid="inbox-email-remove-confirm">
             {t('removeYes')}
           </button>
         </div>
@@ -608,7 +617,17 @@ function FoldersSection({ folders, onChange }: { folders: FolderDto[]; onChange:
 }
 
 /** Ajustes de Inbox: cuentas, carpetas, snippets, importar y atajos. */
-export default function InboxSettings({ initial, gmailResult, canManageInternal = false }: { initial: InboxStateDto; gmailResult: string | null; canManageInternal?: boolean }) {
+export default function InboxSettings({
+  initial,
+  gmailResult,
+  outlookResult = null,
+  canManageInternal = false,
+}: {
+  initial: InboxStateDto;
+  gmailResult: string | null;
+  outlookResult?: string | null;
+  canManageInternal?: boolean;
+}) {
   const t = useTranslations('inbox.settings');
   const ti = useTranslations('groups.wa.internal');
   const th = useTranslations('inbox.help');
@@ -625,7 +644,8 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
   // El último número vinculado ofrece agregar otro (las cuentas sin vincular no cuentan: se reusan al agregar).
   const lastLinked = [...was].reverse().find((a) => a.status === 'connected');
   const canAddWa = was.filter((a) => a.status === 'connected' || a.address).length < MAX_WHATSAPP_ACCOUNTS;
-  const gmail = state.accounts.filter((a) => a.kind === 'gmail');
+  const gmail = state.accounts.filter((a) => a.kind === 'gmail' && a.mail !== 'outlook');
+  const outlookAccounts = state.accounts.filter((a) => a.kind === 'gmail' && a.mail === 'outlook');
   return (
     <div className="app-page ui-page ib-settings">
       <div className="ui-page-header">
@@ -645,6 +665,14 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           </button>
         </p>
       )}
+      {outlookResult && (
+        <p className={outlookResult === 'connected' ? 'ib-ok' : 'ui-error'} role="status" data-testid="inbox-outlook-result" data-result={outlookResult}>
+          {t(`outlookResult.${['connected', 'denied', 'scope', 'unavailable'].includes(outlookResult) ? outlookResult : 'error'}`)}
+          <button type="button" className="ib-link-btn" onClick={() => router.replace('/app/inbox/settings')}>
+            {t('dismiss')}
+          </button>
+        </p>
+      )}
       <section className="ib-section" id="accounts" aria-labelledby="ib-accounts-h" data-setting="inbox-accounts">
         <h2 className="ib-h2" id="ib-accounts-h">
           {t('accounts')}
@@ -654,7 +682,8 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
           {was.map((a) => (
             <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} onChange={() => void reload()} />
           ))}
-          <GmailCard accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
+          <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
+          <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />
           <HubspotCard />
         </div>
       </section>
@@ -665,7 +694,7 @@ export default function InboxSettings({ initial, gmailResult, canManageInternal 
       <SnippetsSection snippets={state.snippets} onChange={() => void reload()} />
       <ImportPanel
         whatsappConnected={state.accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
-        gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.status === 'connected')}
+        gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail !== 'outlook' && a.status === 'connected')}
         onDone={reloadQuiet}
       />
       {/* Contactos internos del workspace (lib/internal-contacts.ts): los mismos que en Lines; los cambian los admins. */}

@@ -6,7 +6,8 @@ import { getDb } from '../db';
 import { ProviderError } from '../groups-provider';
 import { deleteOwnedUploads } from '../uploads';
 import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
-import { pushGmailLabels, sendGmailReply, type EmailUpload } from './gmail';
+import type { EmailUpload } from './gmail';
+import { emailProvider } from './email-provider';
 import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
 import { sendWhatsappText, waProviderFor } from './whatsapp';
 import { InboxError, LIMITS, type WaMessageMeta } from './types';
@@ -18,7 +19,7 @@ import { wireMimetype, type MediaKind } from '../groups-media';
 
 async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = []): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
-  else await sendGmailReply(account, thread, text, uploads);
+  else await emailProvider(account).sendReply(account, thread, text, uploads);
 }
 
 /**
@@ -258,7 +259,7 @@ export async function threadAction(owner: string, ids: string[], action: ThreadA
     .prepare(`SELECT t.external_id, a.* FROM inbox_threads t JOIN inbox_accounts a ON a.id = t.account_id WHERE t.owner_id = ? AND t.channel = 'gmail' AND t.id IN (${marks})`)
     .all(owner, ...changed)) as Array<AccountRow & { external_id: string }>;
   for (const r of rows.slice(0, 50)) {
-    await pushGmailLabels(r, r.external_id, labels).catch(() => null);
+    await emailProvider(r).pushLabels(r, r.external_id, labels).catch(() => null);
   }
   return changed;
 }

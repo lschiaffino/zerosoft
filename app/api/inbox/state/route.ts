@@ -1,5 +1,6 @@
 import { accountDto, inboxCounts, listAccounts, listFolders, listSnippets } from '@/lib/inbox/core';
 import { gmailAvailable } from '@/lib/inbox/gmail';
+import { outlookAvailable } from '@/lib/inbox/outlook';
 import { withOwnerWs } from '@/lib/inbox/http';
 import { internalVersion, loadInternalSet } from '@/lib/internal-contacts';
 import { ownerRev, versionTag, versioned } from '@/lib/inbox/revisions';
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
         folders,
         counts,
         snippets,
-        available: { whatsapp: whatsappAvailable(), gmail: gmailAvailable() },
+        available: { whatsapp: whatsappAvailable(), gmail: gmailAvailable(), outlook: outlookAvailable() },
       };
     });
   });
