@@ -74,7 +74,9 @@
     "attachments": "Adjuntos",
     "attachmentDownload": "Bajar {name}, {size}",
     "attachmentOpen": "Abrir {name} en Gmail, {size}",
-    "attachmentInGmail": "{size} · abrir en Gmail"
+    "attachmentInGmail": "{size} · abrir en Gmail",
+    "attachmentOpenOutlook": "Abrir {name} en Outlook, {size}",
+    "attachmentInOutlook": "{size} · abrir en Outlook"
   },
   "actions": {
     "back": "Volver a la lista",
@@ -256,6 +258,8 @@
     "whatsapp_error": "WhatsApp no aceptó la vinculación. Probá de nuevo.",
     "gmail_reconnect": "Google pidió conectar Gmail de nuevo.",
     "gmail_unavailable": "Gmail no está configurado en este servidor.",
+    "outlook_reconnect": "Microsoft pidió conectar Outlook de nuevo.",
+    "outlook_unavailable": "Outlook no está configurado en este servidor.",
     "invalid_input": "Revisá los campos y probá de nuevo.",
     "invalid_phone": "Escribí el número con código de país, como +54 9 11 5555 0000.",
     "invalid_email": "Escribí un email válido.",
@@ -291,11 +295,11 @@
     "poll_vote_unsupported": "Este WhatsApp no puede votar desde acá. Votá desde el teléfono."
   },
   "empty": {
-    "connectTitle": "Conectá WhatsApp o Gmail",
-    "connectBody": "Vinculá tu WhatsApp con un QR desde el teléfono, conectá Gmail con Google y ordená todo desde una sola lista con el teclado.",
+    "connectTitle": "Conectá WhatsApp, Gmail u Outlook",
+    "connectBody": "Vinculá tu WhatsApp con un QR desde el teléfono, conectá Gmail u Outlook y ordená todo desde una sola lista con el teclado.",
     "connectAction": "Conectar una cuenta",
     "qrAction": "Vincular WhatsApp con QR",
-    "otherAccounts": "Conectar Gmail",
+    "otherAccounts": "Conectar Gmail u Outlook",
     "importLink": "o importá desde inbox-zero",
     "searchTitle": "No se encontró nada",
     "searchBody": "La búsqueda mira nombres, números, emails, el texto de los mensajes, audios transcriptos y nombres de archivos, también en Archivados. Filtros: from:ana, from:me, in:\"Familia\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
@@ -424,7 +428,9 @@
   },
   "compose": {
     "title": "Mensaje nuevo",
-    "noAccounts": "Primero conectá WhatsApp o Gmail en Ajustes de Inbox.",
+    "noAccounts": "Primero conectá WhatsApp, Gmail u Outlook en los ajustes de Inbox.",
+    "email": "Correo",
+    "fromEmail": "Desde",
     "channel": "Enviar por",
     "from": "Desde el número",
     "phone": "Número de teléfono",
@@ -511,6 +517,13 @@
       "unavailable": "Gmail no está configurado en este servidor.",
       "error": "No se pudo conectar Gmail. Probá de nuevo."
     },
+    "outlookResult": {
+      "connected": "Outlook quedó conectado. La primera sincronización trae los últimos 60 días de tu bandeja.",
+      "denied": "Outlook no se conectó: no se dio el permiso.",
+      "scope": "Outlook no se conectó: Inbox necesita permiso para leer, ordenar y mandar tu correo.",
+      "unavailable": "Outlook no está configurado en este servidor.",
+      "error": "No se pudo conectar Outlook. Probá de nuevo."
+    },
     "dismiss": "Cerrar",
     "accounts": "Cuentas",
     "voiceSettings": "Ajustes de Voice",
@@ -575,6 +588,14 @@
       "removeBody": "Inbox se desconecta de Google y borra los hilos que guardó. Tu correo sigue en Gmail.",
       "cancel": "Cancelar",
       "removeYes": "Quitar"
+    },
+    "outlook": {
+      "intro": "Conectá Outlook o Microsoft 365 con tu cuenta de Microsoft. Archivar mueve el correo a la carpeta Archivo de Outlook, y leído o no leído queda igual en los dos lados.",
+      "connect": "Conectar Outlook",
+      "connectAnother": "Conectar otro Outlook",
+      "unavailable": "Outlook no está configurado en este servidor. Hace falta una app de Microsoft (MS_CLIENT_ID y MS_CLIENT_SECRET).",
+      "removeTitle": "Quitar esta cuenta de Outlook",
+      "removeBody": "Inbox se desconecta de Microsoft y borra los hilos que guardó. Tu correo sigue en Outlook."
     },
     "snippets": {
       "title": "Snippets",

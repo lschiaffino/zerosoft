@@ -15,7 +15,8 @@
  * filtra por dueña) y el calendario también.
  */
 import { getAccount, getMessageRow, getThreadRow } from './core';
-import { emailAttachmentBytes, emailAttachmentOf } from './gmail';
+import { emailAttachmentOf } from './gmail';
+import { emailProvider } from './email-provider';
 import { InboxError } from './types';
 import { overlapping, parseInvite, type ParsedInvite, type PartStat } from './invite-ics';
 import { findGoogleInvite, googleCalendarConnected, respondGoogleInvite, type CalendarInvite, type InviteResponse } from '../google-calendar';
@@ -79,7 +80,7 @@ async function loadInvite(owner: string, messageId: string): Promise<{ invite: P
   const ref = idx >= 0 ? emailAttachmentOf(msg.meta, idx) : null;
   if (!ref || ref.size > ICS_MAX_BYTES) throw new InboxError('not_found', 404);
   const account = await getAccount(owner, thread.account_id);
-  const bytes = await emailAttachmentBytes(account, msg.external_id, ref);
+  const bytes = await emailProvider(account).attachmentBytes(account, msg.external_id, ref);
   if (bytes.length > ICS_MAX_BYTES) throw new InboxError('not_found', 404);
   const invite = parseInvite(bytes.toString('utf8'));
   if (!invite) throw new InboxError('not_found', 404);

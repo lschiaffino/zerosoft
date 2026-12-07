@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { realUserId, requireUser } from '@/lib/session';
 import { accountDto, inboxCounts, listAccounts, listFolders, listSnippets, listThreadsPage } from '@/lib/inbox/core';
 import { gmailAvailable } from '@/lib/inbox/gmail';
+import { outlookAvailable } from '@/lib/inbox/outlook';
 import { isInboxView, type InboxView } from '@/lib/inbox/types';
 import { whatsappAvailable } from '@/lib/inbox/whatsapp';
 import InboxApp from '@/components/inbox/InboxApp';
@@ -81,7 +82,7 @@ export default async function InboxPage(props: Props) {
     mirrorSummary(user, 'inbox'),
     getTranslations({ locale, namespace: 'fleet' }),
   ]);
-  const state = { accounts: accounts.map(accountDto), folders, counts, snippets, available: { whatsapp: whatsappAvailable(), gmail: gmailAvailable() } };
+  const state = { accounts: accounts.map(accountDto), folders, counts, snippets, available: { whatsapp: whatsappAvailable(), gmail: gmailAvailable(), outlook: outlookAvailable() } };
 
   let view: InboxView = 'inbox';
   let folder: (typeof folders)[number] | null = null;
@@ -89,7 +90,7 @@ export default async function InboxPage(props: Props) {
     case undefined:
       break;
     case 'settings':
-      return <InboxSettings initial={state} gmailResult={sp.gmail ?? null} canManageInternal={roleAtLeast(user.role, 'admin')} />;
+      return <InboxSettings initial={state} gmailResult={sp.gmail ?? null} outlookResult={sp.outlook ?? null} canManageInternal={roleAtLeast(user.role, 'admin')} />;
     case 'v':
       if (!isInboxView(id)) notFound();
       view = id;

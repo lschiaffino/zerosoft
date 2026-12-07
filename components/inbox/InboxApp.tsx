@@ -63,7 +63,7 @@ export interface InboxStateDto {
   folders: FolderDto[];
   counts: Record<string, number>;
   snippets: SnippetDto[];
-  available: { whatsapp: boolean; gmail: boolean };
+  available: { whatsapp: boolean; gmail: boolean; outlook?: boolean };
 }
 
 const TABS: InboxView[] = ['inbox', 'whatsapp', 'email', 'groups', 'unread', 'favorites', 'vip'];
@@ -1225,6 +1225,8 @@ export default function InboxApp(props: {
   const accounts = state.accounts;
   const noAccounts = accounts.length === 0;
   const detailAccount = detail ? accounts.find((a) => a.id === detail.thread.accountId) : null;
+  // Las cuentas de correo de Outlook: su punto en la lista es azul y dice Outlook (las demás de correo son Gmail).
+  const outlookIds = new Set(accounts.filter((a) => a.mail === 'outlook').map((a) => a.id));
   // Calendario (los correos con una invitación) solo con una cuenta de Gmail.
   const hasGmail = accounts.some((a) => a.kind === 'gmail');
   const tabs: InboxView[] = hasGmail || view === 'calendar' ? [...TABS, 'calendar'] : TABS;
@@ -1438,7 +1440,7 @@ export default function InboxApp(props: {
             archivedTag={!!q && view !== 'archived' && view !== 'done' && (th.archived || th.done)}
             extra={
               <>
-                {th.channel === 'gmail' && <span className="ib-chan-dot" data-ch="gmail" role="img" aria-label="Gmail" />}
+                {th.channel === 'gmail' && (outlookIds.has(th.accountId) ? <span className="ib-chan-dot" data-ch="outlook" role="img" aria-label="Outlook" /> : <span className="ib-chan-dot" data-ch="gmail" role="img" aria-label="Gmail" />)}
                 {th.channel === 'gmail' && <EmailLabels ids={th.folderIds} folders={folderById} skip={folderId} />}
                 {th.channel === 'whatsapp' && waNumbers.length > 1 && !waNumber && (
                   <span className="ib-tag ib-number-tag" data-testid="inbox-row-number" title={t('list.fromNumber')}>
@@ -1875,6 +1877,7 @@ export default function InboxApp(props: {
             loadOlder={loadOlder}
             infoOpen={infoOpen}
             onToggleInfo={() => setInfoOpen((v) => !v)}
+            mailProvider={detailAccount?.mail}
           />
         ) : (
           <div className="ib-convo-blank">

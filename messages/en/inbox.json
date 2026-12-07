@@ -74,7 +74,9 @@
     "attachments": "Attachments",
     "attachmentDownload": "Download {name}, {size}",
     "attachmentOpen": "Open {name} in Gmail, {size}",
-    "attachmentInGmail": "{size} · open in Gmail"
+    "attachmentInGmail": "{size} · open in Gmail",
+    "attachmentOpenOutlook": "Open {name} in Outlook, {size}",
+    "attachmentInOutlook": "{size} · open in Outlook"
   },
   "actions": {
     "back": "Back to the list",
@@ -256,6 +258,8 @@
     "whatsapp_error": "WhatsApp did not accept the link. Try again.",
     "gmail_reconnect": "Google asked to connect Gmail again.",
     "gmail_unavailable": "Gmail is not set up on this server.",
+    "outlook_reconnect": "Microsoft asked to connect Outlook again.",
+    "outlook_unavailable": "Outlook is not set up on this server.",
     "invalid_input": "Check the fields and try again.",
     "invalid_phone": "Write the number with its country code, like +54 9 11 5555 0000.",
     "invalid_email": "Write a valid email address.",
@@ -291,11 +295,11 @@
     "poll_vote_unsupported": "This WhatsApp can’t vote from here. Vote from the phone."
   },
   "empty": {
-    "connectTitle": "Connect WhatsApp or Gmail",
-    "connectBody": "Link your WhatsApp with a QR code from your phone, connect Gmail with Google, and triage everything from one list with the keyboard.",
+    "connectTitle": "Connect WhatsApp, Gmail or Outlook",
+    "connectBody": "Link your WhatsApp with a QR code from your phone, connect Gmail or Outlook, and triage everything from one list with the keyboard.",
     "connectAction": "Connect an account",
     "qrAction": "Link WhatsApp with QR",
-    "otherAccounts": "Connect Gmail",
+    "otherAccounts": "Connect Gmail or Outlook",
     "importLink": "or import from inbox-zero",
     "searchTitle": "Nothing found",
     "searchBody": "Search looks in names, numbers, emails, message text, transcribed audio and file names, including Archived. Filters: from:ana, from:me, in:\"Family\", has:media, has:link, before:2026-01-31, after:2025-12-01.",
@@ -424,7 +428,9 @@
   },
   "compose": {
     "title": "New message",
-    "noAccounts": "Connect WhatsApp or Gmail in Inbox settings first.",
+    "noAccounts": "Connect WhatsApp, Gmail or Outlook in Inbox settings first.",
+    "email": "Email",
+    "fromEmail": "From",
     "channel": "Send with",
     "from": "From number",
     "phone": "Phone number",
@@ -511,6 +517,13 @@
       "unavailable": "Gmail is not set up on this server.",
       "error": "Gmail could not be connected. Try again."
     },
+    "outlookResult": {
+      "connected": "Outlook is connected. The first sync brings the last 60 days of your inbox.",
+      "denied": "Outlook was not connected: the permission was declined.",
+      "scope": "Outlook was not connected: Inbox needs permission to read, organize and send your mail.",
+      "unavailable": "Outlook is not set up on this server.",
+      "error": "Outlook could not be connected. Try again."
+    },
     "dismiss": "Dismiss",
     "accounts": "Accounts",
     "voiceSettings": "Voice settings",
@@ -575,6 +588,14 @@
       "removeBody": "Inbox disconnects from Google and deletes the threads it saved. Your mail stays in Gmail.",
       "cancel": "Cancel",
       "removeYes": "Remove"
+    },
+    "outlook": {
+      "intro": "Connect Outlook or Microsoft 365 with your Microsoft account. Archive moves the email to the Archive folder in Outlook, and read state stays in sync.",
+      "connect": "Connect Outlook",
+      "connectAnother": "Connect another Outlook",
+      "unavailable": "Outlook is not set up on this server. It needs a Microsoft app (MS_CLIENT_ID and MS_CLIENT_SECRET).",
+      "removeTitle": "Remove this Outlook account",
+      "removeBody": "Inbox disconnects from Microsoft and deletes the threads it saved. Your mail stays in Outlook."
     },
     "snippets": {
       "title": "Snippets",

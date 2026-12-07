@@ -6,7 +6,7 @@
  */
 import { getDb } from '../db';
 import type { AccountRow } from './core';
-import { syncGmail } from './gmail';
+import { emailProvider } from './email-provider';
 import { runInboxImports } from './import-jobs';
 import { sendDueScheduled } from './send';
 import { runWhatsappBackfill } from './whatsapp';
@@ -71,7 +71,7 @@ export async function fireFollowUps(now = new Date()): Promise<number> {
   return r.changes;
 }
 
-/** Cuentas de Gmail sin sincronizar hace más de 2 minutos (reclamadas por fila). */
+/** Cuentas de correo (Gmail y Outlook) sin sincronizar hace más de 2 minutos (reclamadas por fila). */
 async function syncStaleGmail(now: Date, deadline: number): Promise<number> {
   const db = getDb();
   const nowS = now.toISOString();
@@ -89,7 +89,7 @@ async function syncStaleGmail(now: Date, deadline: number): Promise<number> {
       .run(new Date(now.getTime() + 5 * 60_000).toISOString(), a.id, nowS);
     if (claim.changes === 0) continue;
     try {
-      await syncGmail(a);
+      await emailProvider(a).sync(a);
       n++;
     } catch {
       await db.prepare('UPDATE inbox_accounts SET last_sync_at = ? WHERE id = ?').run(nowS, a.id);

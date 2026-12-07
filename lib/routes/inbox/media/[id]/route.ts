@@ -69,11 +69,12 @@ export async function GET(req: Request, ctx: Ctx) {
       if (cids.length && msg.external_id) {
         const gmailId = msg.external_id;
         const load = async () => {
-          const { emailCidRefsOf, emailInlineImages } = await import('@/lib/inbox/gmail');
+          const { emailCidRefsOf } = await import('@/lib/inbox/gmail');
+          const { emailProvider } = await import('@/lib/inbox/email-provider');
           const refs = emailCidRefsOf(msg.meta);
           if (!refs.length) return new Map<string, string>();
           const account = await getAccount(owner, thread.account_id);
-          return inlineCidImages(cids, refs, (wanted) => emailInlineImages(account, gmailId, wanted));
+          return inlineCidImages(cids, refs, (wanted) => emailProvider(account).inlineImages(account, gmailId, wanted));
         };
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<Map<string, string>>((resolve) => (timer = setTimeout(() => resolve(new Map()), INLINE_IMAGES_DEADLINE_MS)));
@@ -96,13 +97,17 @@ export async function GET(req: Request, ctx: Ctx) {
     const att = new URL(req.url).searchParams.get('att');
     if (att !== null) {
       if (thread.channel !== 'gmail' || !/^\d{1,2}$/.test(att) || !msg.external_id) throw new InboxError('not_found', 404);
-      const { emailAttachmentOf, emailAttachmentBytes, gmailThreadUrl, EMAIL_ATTACHMENT_MAX_BYTES } = await import('@/lib/inbox/gmail');
+      const { emailAttachmentOf, EMAIL_ATTACHMENT_MAX_BYTES } = await import('@/lib/inbox/gmail');
+      const { emailProvider } = await import('@/lib/inbox/email-provider');
       const ref = emailAttachmentOf(msg.meta, Number(att));
       if (!ref) throw new InboxError('not_found', 404);
       const account = await getAccount(owner, thread.account_id);
-      if (ref.size > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(gmailThreadUrl(account, thread.external_id), 302);
-      const bytes = await emailAttachmentBytes(account, msg.external_id, ref);
-      if (bytes.length > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(gmailThreadUrl(account, thread.external_id), 302);
+      // Uno grande se abre en Gmail o en Outlook en la web, con la cuenta del correo.
+      const provider = emailProvider(account);
+      const webUrl = () => provider.webUrl(account, thread.external_id, msg.external_id!);
+      if (ref.size > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(await webUrl(), 302);
+      const bytes = await provider.attachmentBytes(account, msg.external_id, ref);
+      if (bytes.length > EMAIL_ATTACHMENT_MAX_BYTES) return NextResponse.redirect(await webUrl(), 302);
       const filename = ref.name.replace(/[^\w.-]+/g, '_').slice(0, 120) || 'file';
       return new NextResponse(new Uint8Array(bytes), {
         headers: {

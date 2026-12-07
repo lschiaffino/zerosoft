@@ -460,7 +460,7 @@ export interface EmailUpload {
  * de ahora, con dueño): una URL vieja (/uploads, Blob público) no se acepta, porque esas no dicen de quién son. Uno
  * ajeno o que ya no está: attachment_gone (410). Más de 17 MB en total: attachments_too_large (413).
  */
-async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
+export async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
   const { readInboxMedia } = await import('./schedule');
   const { isFileUrlPath } = await import('../files/url');
   if (uploads.some((u) => !isFileUrlPath(u.url))) throw new InboxError('invalid_input', 400);

@@ -19,11 +19,11 @@ export async function searchInbox(owner: string, q: string, limit = 8): Promise<
   const byName = chatNameHit('title', 'handle', term);
   const rows = (await getDb()
     .prepare(
-      `SELECT id, title, handle, channel FROM inbox_threads WHERE owner_id = ? AND removed_at IS NULL
+      `SELECT id, title, handle, channel, (SELECT a.provider FROM inbox_accounts a WHERE a.id = inbox_threads.account_id) AS provider FROM inbox_threads WHERE owner_id = ? AND removed_at IS NULL
          AND (${byName.sql} OR preview LIKE ? ESCAPE '\\')
        ORDER BY ${rank.sql} DESC, COALESCE(last_message_at, created_at) DESC LIMIT ?`,
     )
-    .all(owner, ...byName.args, like, ...rank.args, limit)) as Array<{ id: string; title: string; handle: string; channel: string }>;
+    .all(owner, ...byName.args, like, ...rank.args, limit)) as Array<{ id: string; title: string; handle: string; channel: string; provider: string | null }>;
   const folders = (await getDb()
     .prepare(`SELECT id, name FROM inbox_folders WHERE owner_id = ? AND name LIKE ? ESCAPE '\\' ORDER BY position LIMIT ?`)
     .all(owner, like, limit)) as Array<{ id: string; name: string }>;
@@ -35,7 +35,7 @@ export async function searchInbox(owner: string, q: string, limit = 8): Promise<
     ...rows.map((r) => ({
       id: r.id,
       label: r.title || r.handle,
-      meta: r.channel === 'gmail' ? 'Gmail' : 'WhatsApp',
+      meta: r.channel === 'gmail' ? (r.provider === 'microsoft' ? 'Outlook' : 'Gmail') : 'WhatsApp',
       href: `/app/inbox?t=${encodeURIComponent(r.id)}`,
     })),
     ...msgs.hits.map((h) => ({

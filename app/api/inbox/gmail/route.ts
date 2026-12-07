@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { delegatedIdentity } from '@/lib/mcp/identity';
 import { accountDto, getAccount } from '@/lib/inbox/core';
-import { connectFakeGmail, gmailAvailable, inboxFakeAllowed, inboxGmailAuthUrl, INBOX_STATE_COOKIE, INBOX_STATE_PREFIX, syncGmail } from '@/lib/inbox/gmail';
+import { connectFakeGmail, gmailAvailable, inboxFakeAllowed, inboxGmailAuthUrl, INBOX_STATE_COOKIE, INBOX_STATE_PREFIX } from '@/lib/inbox/gmail';
+import { emailProvider } from '@/lib/inbox/email-provider';
 import { iJson, parseBody, withOwner } from '@/lib/inbox/http';
 import { InboxError } from '@/lib/inbox/types';
 import { z } from 'zod';
@@ -38,13 +39,13 @@ export async function GET(req: Request) {
   return res;
 }
 
-/** Sincronizar ahora una cuenta de Gmail. */
+/** Sincronizar ahora una cuenta de correo (Gmail u Outlook: la ruta quedó con el nombre de Gmail). */
 export async function POST(req: Request) {
   return withOwner(async (owner) => {
     const { accountId } = await parseBody(req, z.object({ accountId: z.string().max(60) }));
     const account = await getAccount(owner, accountId);
     if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
-    const threads = await syncGmail(account, { maxThreads: 40 });
+    const threads = await emailProvider(account).sync(account, { maxThreads: 40 });
     return iJson({ threads, account: accountDto(await getAccount(owner, accountId)) });
   });
 }

@@ -187,7 +187,12 @@ export function ComposeDialog({
   const was = accounts.filter((a) => a.kind === 'whatsapp' && a.status === 'connected');
   const [waId, setWaId] = useState('');
   const wa = was.find((a) => a.id === waId) ?? was[0];
+  // Las cuentas de correo conectadas (Gmail y Outlook): con más de una se elige desde cuál se escribe.
   const gmail = accounts.filter((a) => a.kind === 'gmail' && a.status === 'connected');
+  const [mailId, setMailId] = useState('');
+  const mail = gmail.find((a) => a.id === mailId) ?? gmail[0];
+  // El nombre de la pestaña de correo: el del proveedor si todas son del mismo, si no "Correo".
+  const mailTab = gmail.every((a) => a.mail === 'outlook') ? 'Outlook' : gmail.every((a) => a.mail !== 'outlook') ? 'Gmail' : t('email');
   const [channel, setChannel] = useState<'whatsapp' | 'gmail'>(wa ? 'whatsapp' : 'gmail');
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
@@ -241,7 +246,7 @@ export function ComposeDialog({
       json:
         channel === 'whatsapp'
           ? { channel, to, body: body || undefined, ...(wa ? { accountId: wa.id } : {}) }
-          : { channel, to, subject, body, accountId: gmail[0]?.id, ...(att.payload.length ? { attachments: att.payload } : {}) },
+          : { channel, to, subject, body, accountId: mail?.id, ...(att.payload.length ? { attachments: att.payload } : {}) },
     });
     setBusy(false);
     if (!r.ok) {
@@ -273,7 +278,7 @@ export function ComposeDialog({
               <div className="ui-tabs ib-tabs" role="tablist" aria-label={t('channel')}>
                 {(['whatsapp', 'gmail'] as const).map((c) => (
                   <button key={c} type="button" role="tab" aria-selected={channel === c} className={`ui-tab${channel === c ? ' is-active' : ''}`} onClick={() => setChannel(c)}>
-                    {c === 'whatsapp' ? 'WhatsApp' : 'Gmail'}
+                    {c === 'whatsapp' ? 'WhatsApp' : mailTab}
                   </button>
                 ))}
               </div>
@@ -287,6 +292,20 @@ export function ComposeDialog({
                   {was.map((a) => (
                     <option key={a.id} value={a.id}>
                       {waNumberLabel(a)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {channel === 'gmail' && gmail.length > 1 && (
+              <div className="ui-field">
+                <label className="label" htmlFor="ib-from-mail">
+                  {t('fromEmail')}
+                </label>
+                <select id="ib-from-mail" className="select" value={mail?.id ?? ''} onChange={(e) => setMailId(e.target.value)} data-testid="inbox-compose-mail-account">
+                  {gmail.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {`${a.address} (${a.mail === 'outlook' ? 'Outlook' : 'Gmail'})`}
                     </option>
                   ))}
                 </select>
@@ -413,6 +432,7 @@ export function FolderDialog({
 }) {
   const t = useTranslations('inbox.folders');
   const te = useTranslations('inbox.errors');
+  const tTabs = useTranslations('inbox.tabs');
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(FOLDER_COLORS[0]);
   const [rule, setRule] = useState<FolderRule>({});
@@ -525,7 +545,8 @@ export function FolderDialog({
               <select id="ib-rule-ch" className="select" value={rule.channel ?? ''} onChange={(e) => setRule({ ...rule, channel: (e.target.value || undefined) as FolderRule['channel'] })}>
                 <option value="">{t('anyChannel')}</option>
                 <option value="whatsapp">WhatsApp</option>
-                <option value="gmail">Gmail</option>
+                {/* El canal de correo: Gmail y Outlook. */}
+                <option value="gmail">{tTabs('email')}</option>
               </select>
               <label className="sr-only" htmlFor="ib-rule-kind">
                 {t('ruleKind')}
