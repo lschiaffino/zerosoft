@@ -175,6 +175,26 @@ export function validHttpsUrl(raw: string): string | null {
 }
 
 /**
+ * URL de SSO del IdP (adonde va el navegador): https. Con SAML_DOMAIN_FAKE=1 (tests y e2e, nunca
+ * en un deploy de Vercel) también http://localhost, el IdP simulado del servidor de e2e: así el
+ * e2e no depende de un host que no existe. La metadata por URL (que pide el servidor) sigue en https.
+ */
+export function validIdpSsoUrl(raw: string): string | null {
+  const https = validHttpsUrl(raw);
+  if (https) return https;
+  if (process.env.SAML_DOMAIN_FAKE !== '1' || process.env.VERCEL) return null;
+  const v = raw.trim();
+  if (!v || v.length > 2000) return null;
+  try {
+    const u = new URL(v);
+    if (u.protocol !== 'http:' || u.username || u.password) return null;
+    return u.hostname === 'localhost' || u.hostname === '127.0.0.1' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Lee la metadata de un IdP (Okta, Entra): entityID, la URL de SSO (HTTP-Redirect, o
  * HTTP-POST si no hay) y los certificados de firma.
  */
@@ -192,7 +212,7 @@ export function parseIdpMetadata(xml: string): IdpMetadata {
   if (!entityId || !idp) throw new SamlConfigError('invalid_metadata');
   const services = children(idp, MD_NS, 'SingleSignOnService');
   const pick = services.find((s) => s.getAttribute('Binding') === BINDING_REDIRECT) ?? services.find((s) => s.getAttribute('Binding') === BINDING_POST);
-  const ssoUrl = validHttpsUrl(pick?.getAttribute('Location') ?? '');
+  const ssoUrl = validIdpSsoUrl(pick?.getAttribute('Location') ?? '');
   if (!ssoUrl) throw new SamlConfigError('invalid_sso_url');
   const certs: string[] = [];
   for (const kd of children(idp, MD_NS, 'KeyDescriptor')) {
@@ -225,7 +245,7 @@ export interface ConnectionInput {
 export async function saveConnection(team: TeamRow, input: ConnectionInput, actorId: string): Promise<SamlConnection> {
   const entityId = input.idpEntityId.trim();
   if (!entityId || entityId.length > 1000) throw new SamlConfigError('invalid_entity_id');
-  const ssoUrl = validHttpsUrl(input.idpSsoUrl);
+  const ssoUrl = validIdpSsoUrl(input.idpSsoUrl);
   if (!ssoUrl) throw new SamlConfigError('invalid_sso_url');
   if (input.idpCerts.length === 0) throw new SamlConfigError('no_cert');
   const certs = input.idpCerts.slice(0, 3).map((c) => normalizeCert(c));

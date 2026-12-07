@@ -255,6 +255,23 @@ describe('SAML: configuración en Ajustes', () => {
     expect((await settings('PUT', { idpEntityId: IDP_ENTITY, idpSsoUrl: IDP_SSO, idpCert: idp.certPem })).status).toBe(200);
   });
 
+  it('http solo para el IdP simulado en localhost, y solo con SAML_DOMAIN_FAKE fuera de Vercel', async () => {
+    const ws = await workspace();
+    await actAs(ws.owner, ws.owner, 'owner', ws.team);
+    const put = async (idpSsoUrl: string) => (await settings('PUT', { idpEntityId: IDP_ENTITY, idpSsoUrl, idpCert: idp.certPem })).status;
+    expect(await put('http://localhost:3210/api/e2e-idp/sso')).toBe(200);
+    expect(await put('http://127.0.0.1/sso')).toBe(200);
+    expect(await put('http://user:pw@localhost/sso')).toBe(400);
+    expect((await settings('PUT', { metadataUrl: 'http://localhost/metadata' })).body.error).toBe('invalid_metadata_url');
+    vi.stubEnv('VERCEL', '1');
+    expect(await put('http://localhost/sso')).toBe(400);
+    vi.unstubAllEnvs();
+    vi.stubEnv('SAML_DOMAIN_FAKE', '');
+    expect(await put('http://localhost/sso')).toBe(400);
+    expect(await put(IDP_SSO)).toBe(200);
+    vi.unstubAllEnvs();
+  });
+
   it('un dominio probado es de un solo workspace', async () => {
     const a = await workspace();
     const b = await workspace();

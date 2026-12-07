@@ -7,15 +7,18 @@ import { authnRequestOf, b64, idpMetadata, makeIdpKeys, responseXml, signRespons
  * Ajustes › Workspace › SSO SAML (ee/saml, con la licencia de prueba de playwright.config.ts y
  * SAML_DOMAIN_FAKE): el owner de un workspace con un dominio propio (.test) prueba el dominio,
  * conecta un IdP simulado por metadata y prende SSO; después alguien de ese dominio entra desde
- * /auth/sso: el "IdP" (rutas interceptadas) contesta con una respuesta firmada con una clave
- * efímera, el ACS la valida y la persona queda adentro como member. En 1280 claro y 390 oscuro,
- * sin scroll lateral.
+ * /auth/sso. El "IdP" vive en el propio servidor de e2e (una URL http://localhost, que
+ * SAML_DOMAIN_FAKE acepta; ningún host externo ni intercepción de redirects): el navegador llega
+ * ahí con el AuthnRequest, el test firma la respuesta con una clave efímera y la postea al ACS
+ * desde esa página, como el formulario autosubmit de un IdP. El ACS la valida y la persona queda
+ * adentro como member. En 1280 claro y 390 oscuro, sin scroll lateral.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const IDP_ENTITY = 'http://www.okta.com/exk-e2e';
-const IDP_SSO = 'https://idp.e2e-saml.example/app/sso/saml';
+// Sin ruta en la app: el navegador llega, ve un 404 y el test hace de IdP desde ahí.
+const IDP_PATH = '/api/e2e-idp/sso';
 
 async function sql(statement: string, args: Array<string | number | null> = []) {
   const db = e2eDb();
@@ -54,6 +57,7 @@ test.beforeAll(async ({ browser }) => {
 
 test('SSO SAML: probar el dominio, conectar el IdP, prenderlo y entrar por SSO', async ({ browser }) => {
   test.setTimeout(120_000);
+  const baseURL = test.info().project.use.baseURL as string;
   const ctx = await context(browser, ownerEmail, { viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   let acs = '';
@@ -78,7 +82,7 @@ test('SSO SAML: probar el dominio, conectar el IdP, prenderlo y entrar por SSO',
     await expect(row).toHaveAttribute('data-verified', '1');
 
     await page.getByTestId('saml-source').selectOption('xml');
-    await page.getByTestId('saml-metadata-xml').fill(idpMetadata(IDP_ENTITY, IDP_SSO, idp.certPem));
+    await page.getByTestId('saml-metadata-xml').fill(idpMetadata(IDP_ENTITY, `${baseURL}${IDP_PATH}`, idp.certPem));
     await page.getByTestId('saml-save').click();
     await expect(page.getByTestId('saml-idp-summary')).toBeVisible();
     await expect(page.getByTestId('saml-error')).toHaveCount(0);
@@ -102,22 +106,33 @@ test('SSO SAML: probar el dominio, conectar el IdP, prenderlo y entrar por SSO',
 
   // Alguien del dominio entra por SSO con el IdP simulado.
   const person = `ada-${uid()}@${domain}`;
-  const baseURL = test.info().project.use.baseURL as string;
   const guest = await context(browser, 'session', { viewport: { width: 1280, height: 900 } });
   const p2 = await guest.newPage();
   try {
-    // El IdP: recibe el AuthnRequest y vuelve (por una página del mismo sitio, como haría el
-    // formulario autosubmit del IdP) con la respuesta firmada al ACS.
-    await guest.route(`${IDP_SSO}**`, async (route) => {
-      const { id } = authnRequestOf(route.request().url());
-      const signed = b64(signResponse(responseXml({ issuer: IDP_ENTITY, audience: entity, acsUrl: acs, inResponseTo: id, email: person }), idp));
-      const html = `<!doctype html><form id="f" method="post" action="${acs}"><input type="hidden" name="SAMLResponse" value="${signed}"></form><script>document.getElementById('f').submit()</script>`;
-      await guest.route(`${baseURL}/__e2e-idp-post`, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
-      await route.fulfill({ status: 302, headers: { location: `${baseURL}/__e2e-idp-post` } });
-    });
     await p2.goto('/en/auth/sso', { waitUntil: 'networkidle' });
     await p2.getByTestId('sso-email').fill(person);
     await p2.getByTestId('sso-submit').click();
+    // El login redirige al IdP con el AuthnRequest (binding HTTP-Redirect).
+    await p2.waitForURL((u) => u.pathname === IDP_PATH && u.searchParams.has('SAMLRequest'), { timeout: 30_000 });
+    const { id } = authnRequestOf(p2.url());
+    expect(id).not.toBe('');
+    const signed = b64(signResponse(responseXml({ issuer: IDP_ENTITY, audience: entity, acsUrl: acs, inResponseTo: id, email: person }), idp));
+    // El formulario autosubmit del IdP: POST al ACS desde el navegador, con la cookie del nonce.
+    await p2.evaluate(
+      ({ action, value }) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = action;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'SAMLResponse';
+        input.value = value;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+      },
+      { action: acs, value: signed },
+    );
     await p2.waitForURL(/\/en\/app\//, { timeout: 60_000 });
     const rows = await sql(
       `SELECT m.role FROM team_members m JOIN users u ON u.id = m.user_id
