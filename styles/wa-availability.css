@@ -1,0 +1,90 @@
+/*
+ * "Compartir disponibilidad" del campo de Lines e Inbox (components/groups/wa/AvailabilityDialog.tsx):
+ * la semana con sus flechas, cinco días como pestañas, los horarios libres del día en una grilla de
+ * botones que se marcan y la vista previa del texto. Va dentro del modal de la app (fuera de .gr-inbox):
+ * solo los tokens comunes (--ink, --line, --dim, --ui-*), así cada aspecto y el oscuro lo pintan solos.
+ */
+.wa-av { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.wa-av-week { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wa-av-range { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.wa-av-nav { display: inline-flex; gap: 4px; flex-shrink: 0; }
+
+.wa-av-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wa-av-day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 2px 6px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  font: inherit;
+  cursor: pointer;
+}
+.wa-av-day:hover { background: var(--ui-hover); }
+.wa-av-day.is-on { border-color: var(--ink); background: var(--ui-selected); }
+.wa-av-day:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.wa-av-dow { font-size: 0.75rem; color: var(--dim); text-transform: capitalize; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.wa-av-dnum { font-size: 1.0625rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+/* Cuántos horarios hay elegidos ese día; vacío deja el mismo alto para que las pestañas no salten. */
+.wa-av-dcount { min-height: 1em; font-size: 0.6875rem; line-height: 1; font-weight: 600; color: var(--accent-ink, var(--ink)); font-variant-numeric: tabular-nums; }
+
+.wa-av-panel { min-height: 140px; }
+.wa-av-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.25rem, 1fr)); gap: 6px; }
+.wa-av-slot {
+  min-height: 34px;
+  padding: 0 6px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wa-av-slot:hover { background: var(--ui-hover); }
+.wa-av-slot[aria-pressed='true'] { color: var(--bg); background: var(--ink); border-color: var(--ink); font-weight: 600; }
+.wa-av-slot:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.wa-av-skel { height: 34px; border-radius: var(--radius-1); }
+.wa-av-all {
+  margin-top: 10px;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.wa-av-dim { margin: 0; color: var(--dim); font-size: 0.875rem; }
+.wa-av-empty { padding: 12px 0; }
+.wa-av-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 8px 0; }
+.wa-av-note { font-size: 0.8125rem; }
+.wa-av-link { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+.wa-av-preview { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wa-av-label { font-size: 0.75rem; font-weight: 600; color: var(--dim); }
+.wa-av-text {
+  margin: 0;
+  max-height: 9.5em;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--bg-soft, var(--ui-hover));
+  border-radius: var(--radius-1);
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .wa-av-days { gap: 4px; }
+  .wa-av-slots { grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); }
+}

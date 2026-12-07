@@ -171,6 +171,13 @@ export const ClockIcon = (p: P) => (
     <path d="M12 7.5V12l3 2" />
   </Svg>
 );
+/** Calendario con un tilde: "Compartir disponibilidad". */
+export const CalendarCheck = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4M9 15l2 2 4-4" />
+  </Svg>
+);
 export const Play = (p: P) => (
   <svg width={p.size ?? 22} height={p.size ?? 22} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M8 5.5v13l10.5-6.5z" />

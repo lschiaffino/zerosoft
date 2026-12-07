@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-06',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -149,6 +149,14 @@ const parity: ProductParity = {
         'Chats you opened open without a connection. A text, photo, video, document or voice note sent offline shows in the chat with the clock, survives a reload (files stay saved in this browser until they go out), can be deleted before it goes, and sends in order and once when the connection is back (also with two tabs open); if the server rejects it, it stays as not sent with retry. Tested with the fake provider',
         'Los chats que abriste se abren sin conexión. Un texto, una foto, un video, un documento o una nota de voz mandados sin red aparecen en el chat con el reloj, sobreviven a recargar (los archivos quedan guardados en este navegador hasta que salen), se pueden borrar antes de que salgan y salen en orden y una sola vez al volver la conexión (también con dos pestañas abiertas); si el servidor lo rechaza, queda como no enviado con reintentar. Probado con el proveedor falso',
         'As conversas que você abriu abrem sem conexão. Um texto, uma foto, um vídeo, um documento ou uma nota de voz enviados sem conexão aparecem na conversa com o relógio, sobrevivem a recarregar (os arquivos ficam salvos neste navegador até saírem), podem ser apagados antes de sair e saem em ordem e uma única vez quando a conexão volta (também com duas abas abertas); se o servidor recusar, fica como não enviado com tentar de novo. Testado com o provedor falso',
+      ],
+    }),
+    row('share-availability', 'inbox', ['Share your availability in a message', 'Compartir tu disponibilidad en un mensaje', 'Compartilhar sua disponibilidade numa mensagem'], 'better', {
+      competitorHas: false,
+      detail: [
+        'Share availability in the + menu of a chat or with /availability: the free times of your next working days, from 9:00 to 18:00 without what is busy in the calendars you connected in Cal and your Cal bookings. Pick some, see the text, and Insert puts it in the field with your time zone; nothing is sent on its own. The same in Inbox. Tested with Cal blocks and a simulated Google Calendar',
+        'Compartir disponibilidad en el menú + de un chat o con /disponibilidad: los horarios libres de tus próximos días hábiles, de 9 a 18 sin lo ocupado en los calendarios que conectaste en Cal ni tus reservas de Cal. Elegís algunos, mirás el texto e Insertar lo pone en el campo con tu zona horaria; no sale nada solo. Lo mismo en Inbox. Probado con bloqueos de Cal y un Google Calendar simulado',
+        'Compartilhar disponibilidade no menu + de uma conversa ou com /disponibilidade: os horários livres dos seus próximos dias úteis, das 9 às 18 sem o que está ocupado nas agendas que você conectou no Cal nem suas reservas do Cal. Você escolhe alguns, vê o texto e Inserir coloca no campo com o seu fuso horário; nada sai sozinho. O mesmo no Inbox. Testado com bloqueios do Cal e um Google Agenda simulado',
       ],
     }),
     row('undo-send', 'inbox', ['Undo send', 'Deshacer envío', 'Desfazer envio'], 'better', {
