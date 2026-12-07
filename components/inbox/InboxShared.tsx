@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SharedItem, SharedMessage, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
 import Avatar from '@/components/groups/wa/Avatar';
@@ -10,7 +10,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import { pushUrl } from '@/components/app/shallowNav';
 import { api, shortWhen } from './api';
 import { phoneLabel } from './wa/util';
-import ThreadTeam from './ThreadTeam';
+import ThreadTeam, { LIVE_MS } from './ThreadTeam';
+import { useVisiblePoll } from '@/lib/use-visible-poll';
 
 type View = { thread: { id: string; title: string; channel: string; kind: string; handle: string; owner: TeamPerson }; messages: SharedMessage[]; team: Team };
 
@@ -37,7 +38,9 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
   const [openId, setOpenId] = useState<string | null>(firstOpen);
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; revoked?: boolean } | null>(null);
+  const openRef = useRef(openId);
+  openRef.current = openId;
 
   const reloadList = useCallback(async () => {
     const r = await api<{ shared: SharedItem[] }>('/api/inbox/team');
@@ -62,6 +65,26 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
     };
   }, [openId]);
 
+  // En vivo, como la pestaña Equipo: los mensajes nuevos del hilo abierto y la lista (comentarios, hilos que llegan o
+  // se van) se releen cada 10 s con la pestaña a la vista. La primera vuelta ya la hizo la carga.
+  const polled = useRef(false);
+  useVisiblePoll(
+    async () => {
+      if (!polled.current) {
+        polled.current = true;
+        return;
+      }
+      void reloadList();
+      const id = openId;
+      if (!id) return;
+      const r = await api<View>(`/api/inbox/team?view=${encodeURIComponent(id)}`);
+      // Otro hilo abierto mientras tanto, o ya no se puede ver (lo resuelve la pestaña Equipo): se deja lo que hay.
+      if (r.ok && openRef.current === id) setView((v) => (v && v.thread.id === id ? { ...v, thread: r.data.thread, messages: r.data.messages } : v));
+    },
+    LIVE_MS,
+    { unfocusedMs: 60_000 },
+  );
+
   // Atrás y adelante del navegador cambian el hilo abierto.
   useEffect(() => {
     const onPop = () => {
@@ -73,6 +96,7 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
   }, []);
 
   const open = (id: string | null) => {
+    if (id) setToast(null);
     setOpenId(id);
     pushUrl(sharedUrl(id));
   };
@@ -83,8 +107,8 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
     <div className="ui-page ib-shared" data-testid="inbox-shared">
       <PageHeader title={t('title')} description={t('desc')} />
       {toast && (
-        <p className="ib-help" role="status">
-          {toast}
+        <p className="ib-help" role="status" data-testid={toast.revoked ? 'inbox-shared-revoked' : undefined}>
+          {toast.text}
         </p>
       )}
       <div className={`ib-shared-split${openId ? ' has-open' : ''}`}>
@@ -186,8 +210,9 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                 key={view.thread.id}
                 threadId={view.thread.id}
                 initial={view.team}
-                onError={(code) => setToast(errText(code))}
-                onLeft={() => {
+                onError={(code) => setToast({ text: errText(code) })}
+                onLeft={(why) => {
+                  if (why === 'revoked') setToast({ text: t('revoked', { name: personName(view.thread.owner) }), revoked: true });
                   setItems((xs) => xs.filter((x) => x.threadId !== view.thread.id));
                   open(null);
                   void reloadList();
