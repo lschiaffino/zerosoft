@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { availabilityText, dayKey, daysWindow, freeSlots, insertBlock, mergeSlots, workDays, zoneLabel } from '@/lib/availability';
 import { busyFor, busyWindow } from '@/lib/inbox/agenda';
 import { createBlockedSlot } from '@/lib/calendar';
@@ -45,10 +45,9 @@ describe('availability: lo ocupado de la persona (lib/inbox/agenda.ts busyFor)',
 
 /** "Compartir disponibilidad" (lib/availability.ts): días hábiles, horarios libres y el texto que va al campo. */
 describe('availability', () => {
+  // La zona va antes de armar las fechas de abajo (se arman al recolectar los tests, antes de beforeAll).
   const tz = process.env.TZ;
-  beforeAll(() => {
-    process.env.TZ = 'America/Argentina/Buenos_Aires';
-  });
+  process.env.TZ = 'America/Argentina/Buenos_Aires';
   afterAll(() => {
     if (tz === undefined) delete process.env.TZ;
     else process.env.TZ = tz;
