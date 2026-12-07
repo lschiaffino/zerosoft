@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { ThreadDto } from '@/lib/inbox/types';
 import type { SlashCommand } from '@/lib/slash-commands';
-import { Bell, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, Person, PinIcon, Retry, Smiley } from '@/components/groups/wa/icons';
+import { Bell, CalendarCheck, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, Person, PinIcon, Retry, Smiley } from '@/components/groups/wa/icons';
 
 /** Palabras sueltas de una cadena de mensajes ("terminar listo resolver"). */
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
@@ -69,12 +69,13 @@ export function useInboxThreadCommands(ctx: {
   return out;
 }
 
-/** Comandos "/" del campo de Inbox: enviar más tarde, emojis y dictar (los botones del propio campo). */
-export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void }): SlashCommand[] {
+/** Comandos "/" del campo de Inbox: enviar más tarde, emojis, dictar y compartir disponibilidad (los botones del propio campo). */
+export function useInboxComposerCommands(ctx: { onLater?: () => void; openEmoji?: () => void; dictate: () => void; availability?: () => void }): SlashCommand[] {
   const { make } = useAdd();
   const out: SlashCommand[] = [];
   if (ctx.onLater) out.push(make('later', ctx.onLater, { shortcut: '⌘⇧Enter', aliases: ['schedule'], icon: <ClockIcon size={18} /> }));
   if (ctx.openEmoji) out.push(make('emoji', ctx.openEmoji, { icon: <Smiley size={18} /> }));
   out.push(make('dictate', ctx.dictate, { aliases: ['voice'], icon: <Mic size={18} /> }));
+  if (ctx.availability) out.push(make('availability', ctx.availability, { aliases: ['free', 'times', 'slots'], icon: <CalendarCheck size={18} /> }));
   return out;
 }

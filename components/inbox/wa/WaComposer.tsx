@@ -17,7 +17,9 @@ import { deleteMentionToken, mentionAlreadyDone, serializeWaMentions, waMentionI
 import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
-import { ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
+import { CalendarCheck, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
+import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
+import { insertBlock } from '@/lib/availability';
 import { api } from '../api';
 import AiComposeBar, { AiComposeButton, AiComposeChip, PencilSparkle } from '@/components/ai/AiComposeBar';
 import { useComposeInsert } from '@/components/ai/compose-insert';
@@ -90,6 +92,7 @@ const WaComposer = forwardRef<
 >(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
+  const tav = useTranslations('groups.wa.availability');
   // Un composer por chat (WaConversation lo monta con key): abre con el borrador más nuevo, el local o el del servidor.
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
   const [caret, setCaret] = useState(0);
@@ -97,6 +100,7 @@ const WaComposer = forwardRef<
   const ts = useTranslations('common.slash');
   const [busy, setBusy] = useState<'' | 'send'>('');
   const [emoji, setEmoji] = useState(false);
+  const [availOpen, setAvailOpen] = useState(false);
   const [snipQ, setSnipQ] = useState<string | null>(null);
   const [snipIdx, setSnipIdx] = useState(0);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -397,7 +401,7 @@ const WaComposer = forwardRef<
 
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   // Con el menú abierto no se muestran las menciones, los snippets de ";" ni los emojis de ":".
-  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate });
+  const fieldCommands = useInboxComposerCommands({ onLater: () => busy === '' && later(), openEmoji: () => setEmoji(true), dictate, availability: () => setAvailOpen(true) });
   const aiCommands = useAiSlashCommands(ai);
   const slash = useSlashMenu({
     text,
@@ -486,6 +490,7 @@ const WaComposer = forwardRef<
     ...(editing ? [] : [{ key: 'ai', label: tc('open'), icon: <PencilSparkle size={16} />, divider: true, onSelect: ai.openBar }]),
     { key: 'dictate', label: t('dictate'), icon: <Mic size={16} />, divider: !!editing, onSelect: dictate },
     ...(snippets.length ? [{ key: 'snippets', label: t('snippets'), icon: <SnippetIcon />, onSelect: openSnippets }] : []),
+    ...(editing ? [] : [{ key: 'availability', label: tav('menu'), icon: <CalendarCheck size={16} />, onSelect: () => setAvailOpen(true) }]),
     ...(editing ? [] : [{ key: 'commands', label: ts('menuItem'), icon: <SlashIcon />, onSelect: slash.openFromButton }]),
   ];
 
@@ -708,6 +713,26 @@ const WaComposer = forwardRef<
           </button>
         )}
       </div>
+      <AvailabilityDialog
+        open={availOpen}
+        onClose={() => {
+          setAvailOpen(false);
+          // Después de que el <dialog> cierra (devuelve el foco al botón que lo abrió).
+          requestAnimationFrame(() => area.current?.focus());
+        }}
+        onInsert={(block) => {
+          // Donde estaba el cursor, en renglones propios; queda en el campo para revisarlo (nada sale solo).
+          const el = area.current;
+          const next = insertBlock(text, block, el?.selectionStart ?? text.length, el?.selectionEnd ?? text.length);
+          setAvailOpen(false);
+          setText(next.text);
+          setCaret(next.caret);
+          requestAnimationFrame(() => {
+            el?.focus();
+            el?.setSelectionRange(next.caret, next.caret);
+          });
+        }}
+      />
     </div>
   );
 });

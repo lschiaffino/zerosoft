@@ -685,6 +685,11 @@
     "count": "{n, plural, one {# message} other {# messages}}"
   },
   "slash": {
+    "availability": {
+      "name": "availability",
+      "desc": "Share the times you are free",
+      "keys": "calendar free times slots meeting schedule"
+    },
     "done": {
       "name": "done",
       "desc": "Mark this chat as done",

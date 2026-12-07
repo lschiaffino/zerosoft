@@ -2599,6 +2599,7 @@ export const CATALOG_EXCLUDED: string[] = [
   "{\"path\":\"/api/inbox/agenda\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/ai\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/ai\",\"method\":\"POST\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
+  "{\"path\":\"/api/inbox/availability\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/avatar/[id]\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/brief\",\"method\":\"GET\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",
   "{\"path\":\"/api/inbox/brief\",\"method\":\"POST\",\"reason\":\"personal inbox (WhatsApp and Gmail of one person): private messages stay out of reach of tokens and agents; the API also refuses delegated calls\"}",

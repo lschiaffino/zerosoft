@@ -10,6 +10,8 @@
  */
 import { googleCalendarConnected } from '../google-calendar';
 import { outlookCalendarConnected } from '../outlook-calendar';
+import { icloudCalendarConnected } from '../icloud-calendar';
+import { listBusyRanges } from '../calendar';
 import { dayWindow, listCalendarEvents } from '../voice-calendar';
 import type { VoiceCalendarEvent } from '../voice-types';
 
@@ -48,6 +50,46 @@ export function toAgendaEvent(e: VoiceCalendarEvent): AgendaEvent {
 /** El día que pide la pantalla (su día local, hasta 36 h); null si la ventana no vale. */
 export function agendaWindow(from: string | null, to: string | null): { from: Date; to: Date } | null {
   return dayWindow(from, to);
+}
+
+export interface BusyDto {
+  /** ¿Tiene algún calendario externo conectado en Cal? Sin ninguno, solo cuentan sus reservas de Cal. */
+  connected: boolean;
+  /** Lo ocupado, sin títulos ni invitados (epoch ms). */
+  busy: Array<{ start: number; end: number }>;
+}
+
+/** Hasta 9 días: alcanza para cinco días hábiles con un fin de semana en el medio, no para leer el calendario entero. */
+const BUSY_MAX_MS = 9 * 86_400_000;
+
+/** La ventana que pide "Compartir disponibilidad"; null si no vale. */
+export function busyWindow(fromRaw: string | null, toRaw: string | null): { from: Date; to: Date } | null {
+  const from = fromRaw ? new Date(fromRaw) : null;
+  const to = toRaw ? new Date(toRaw) : null;
+  if (!from || !to || Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null;
+  if (to <= from || to.getTime() - from.getTime() > BUSY_MAX_MS) return null;
+  return { from, to };
+}
+
+/**
+ * Lo ocupado de la persona en la ventana, para "Compartir disponibilidad" en
+ * el campo de Lines y de Inbox: lo mismo que mira Cal para ofrecer horarios
+ * (sus reservas, bloqueos y calendarios conectados, lib/calendar.ts).
+ */
+export async function busyFor(personId: string, window: { from: Date; to: Date }): Promise<BusyDto> {
+  const [google, outlook, icloud, ranges] = await Promise.all([
+    googleCalendarConnected(personId).catch(() => false),
+    outlookCalendarConnected(personId).catch(() => false),
+    icloudCalendarConnected(personId).catch(() => false),
+    listBusyRanges(personId, window.from, window.to),
+  ]);
+  return {
+    connected: google || outlook || icloud,
+    busy: ranges
+      .map((r) => ({ start: r.start.getTime(), end: r.end.getTime() }))
+      .filter((r) => r.end > window.from.getTime() && r.start < window.to.getTime())
+      .sort((a, b) => a.start - b.start),
+  };
 }
 
 /**

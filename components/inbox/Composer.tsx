@@ -18,6 +18,9 @@ import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
+import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
+import { CalendarCheck } from '@/components/groups/wa/icons';
+import { insertBlock } from '@/lib/availability';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -54,6 +57,8 @@ const Composer = forwardRef<
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
   const tc = useTranslations('common.aiCompose');
   const ts = useTranslations('common.slash');
+  const tav = useTranslations('groups.wa.availability');
+  const [availOpen, setAvailOpen] = useState(false);
   const [busy, setBusy] = useState<'' | 'send'>('');
   const [snipQ, setSnipQ] = useState<string | null>(null);
   const [snipIdx, setSnipIdx] = useState(0);
@@ -163,6 +168,7 @@ const Composer = forwardRef<
       area.current?.focus();
       window.dispatchEvent(new Event('zs:voice-dictate'));
     },
+    availability: () => setAvailOpen(true),
   });
   const aiCommands = useAiSlashCommands(ai);
   const slash = useSlashMenu({
@@ -291,6 +297,17 @@ const Composer = forwardRef<
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
             </svg>
           </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm btn-icon"
+            aria-label={tav('menu')}
+            title={tav('menu')}
+            disabled={disabled}
+            onClick={() => setAvailOpen(true)}
+            data-testid="ib-availability"
+          >
+            <CalendarCheck size={16} />
+          </button>
           {snippets.length > 0 && (
             <button
               type="button"
@@ -327,6 +344,26 @@ const Composer = forwardRef<
       <p className="ib-composer-hint" aria-hidden>
         {email ? t('hintEmail') : t('hint')}
       </p>
+      <AvailabilityDialog
+        open={availOpen}
+        onClose={() => {
+          setAvailOpen(false);
+          // Después de que el <dialog> cierra (devuelve el foco al botón que lo abrió).
+          requestAnimationFrame(() => area.current?.focus());
+        }}
+        onInsert={(block) => {
+          // Donde estaba el cursor, en renglones propios; queda en el campo para revisarlo (nada sale solo).
+          const el = area.current;
+          const next = insertBlock(text, block, el?.selectionStart ?? text.length, el?.selectionEnd ?? text.length);
+          setAvailOpen(false);
+          setText(next.text);
+          setCaret(next.caret);
+          requestAnimationFrame(() => {
+            el?.focus();
+            el?.setSelectionRange(next.caret, next.caret);
+          });
+        }}
+      />
     </div>
   );
 });

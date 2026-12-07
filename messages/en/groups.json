@@ -1806,6 +1806,28 @@
     "action": "Go to inbox"
   },
   "wa": {
+    "availability": {
+      "menu": "Share availability",
+      "title": "Share availability",
+      "prev": "Previous days",
+      "next": "Next days",
+      "days": "Days",
+      "slots": "Free times",
+      "picked": "{n, plural, one {# time picked} other {# times picked}}",
+      "wholeDay": "Pick the whole day",
+      "clearDay": "Clear this day",
+      "empty": "No free time between {from} and {to} this day.",
+      "error": "Your calendar could not be read.",
+      "retry": "Try again",
+      "noCalendar": "No calendar connected in Cal, so only your Cal bookings count as busy.",
+      "connect": "Connect a calendar",
+      "preview": "Goes into the message",
+      "hint": "Pick the times that work for you. Busy times from your calendars are left out.",
+      "intro": "Here are some times that work for me ({zone}):",
+      "localTime": "my local time",
+      "insert": "Insert",
+      "cancel": "Cancel"
+    },
     "groupName": {"edit": "Edit group name", "field": "Group name", "save": "Save", "cancel": "Cancel", "saved": "Group name changed"},
     "shortcuts": {
       "title": "Same as WhatsApp Web",
@@ -2955,6 +2977,11 @@
     }
   },
   "slash": {
+    "availability": {
+      "name": "availability",
+      "desc": "Share the times you are free",
+      "keys": "calendar free times slots meeting schedule"
+    },
     "assign": {
       "name": "assign",
       "desc": "Assign this chat to someone",

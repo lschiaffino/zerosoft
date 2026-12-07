@@ -1806,6 +1806,28 @@
     "action": "Ir para a caixa"
   },
   "wa": {
+    "availability": {
+      "menu": "Compartilhar disponibilidade",
+      "title": "Compartilhar disponibilidade",
+      "prev": "Dias anteriores",
+      "next": "Próximos dias",
+      "days": "Dias",
+      "slots": "Horários livres",
+      "picked": "{n, plural, one {# horário escolhido} other {# horários escolhidos}}",
+      "wholeDay": "Escolher o dia inteiro",
+      "clearDay": "Limpar este dia",
+      "empty": "Nenhum horário livre entre {from} e {to} neste dia.",
+      "error": "Não foi possível ler sua agenda.",
+      "retry": "Tentar de novo",
+      "noCalendar": "Nenhuma agenda conectada no Cal: só suas reservas do Cal contam como ocupado.",
+      "connect": "Conectar uma agenda",
+      "preview": "Vai para a mensagem",
+      "hint": "Escolha os horários que funcionam para você. O que está ocupado nas suas agendas fica de fora.",
+      "intro": "Estes horários funcionam para mim ({zone}):",
+      "localTime": "meu horário local",
+      "insert": "Inserir",
+      "cancel": "Cancelar"
+    },
     "groupName": {"edit": "Alterar o nome do grupo", "field": "Nome do grupo", "save": "Salvar", "cancel": "Cancelar", "saved": "Nome do grupo alterado"},
     "shortcuts": {
       "title": "Os mesmos do WhatsApp Web",
@@ -2955,6 +2977,11 @@
     }
   },
   "slash": {
+    "availability": {
+      "name": "disponibilidade",
+      "desc": "Compartilhar os horários em que você está livre",
+      "keys": "agenda livre horários reunião calendário"
+    },
     "assign": {
       "name": "atribuir",
       "desc": "Atribuir esta conversa a alguém",

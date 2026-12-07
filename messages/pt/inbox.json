@@ -685,6 +685,11 @@
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "availability": {
+      "name": "disponibilidade",
+      "desc": "Compartilhar os horários em que você está livre",
+      "keys": "agenda livre horários reunião calendário"
+    },
     "done": {
       "name": "concluir",
       "desc": "Marcar esta conversa como concluída",

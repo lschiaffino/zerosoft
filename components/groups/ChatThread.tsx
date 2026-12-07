@@ -97,6 +97,7 @@ import { groupAlbums } from '@/lib/wa-albums';
 import {
   ArrowDown,
   Ban,
+  CalendarCheck,
   Chevron,
   ClockIcon,
   Close,
@@ -152,6 +153,8 @@ import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
+import AvailabilityDialog from './wa/AvailabilityDialog';
+import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
 import { createSticker } from './wa/StickerPanel';
 import LiveWaveform from './wa/LiveWaveform';
@@ -365,6 +368,7 @@ export default function ChatThread(props: ThreadProps) {
   const [later, setLater] = useState(false);
   const whenLabels = useWhenLabels();
   const [pollOpen, setPollOpen] = useState(false);
+  const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [presence, setPresence] = useState<ChatPresence | null>(props.chat.presence ?? null);
   // "Escribiendo…" no queda pegado si la otra persona deja de escribir sin más avisos.
@@ -924,6 +928,7 @@ export default function ChatThread(props: ThreadProps) {
     openLater: () => openLater(),
     attach: () => attachRef.current?.pickFiles(),
     openPoll: () => setPollOpen(true),
+    openAvailability: () => setAvailOpen(true),
     openContact: () => setContactOpen(true),
     openEmoji: () => setEmojiOpen(true),
     toggleMute: () => void toggleMute(),
@@ -3111,6 +3116,7 @@ export default function ChatThread(props: ThreadProps) {
                     ...(aiAllowed ? [{ key: 'ai', glyph: <PencilSparkle size={18} />, label: tc('open'), onSelect: ai.openBar }] : []),
                     { key: 'dictate', glyph: <Mic size={18} />, label: t('wa.dictate'), onSelect: dictate },
                     { key: 'schedule', glyph: <ClockIcon size={18} />, label: t('later.title'), onSelect: () => openLater() },
+                    { key: 'availability', glyph: <CalendarCheck size={18} />, label: t('wa.availability.menu'), onSelect: () => setAvailOpen(true) },
                     { key: 'commands', glyph: <SlashIcon size={18} />, label: ts('menuItem'), onSelect: slash.openFromButton },
                   ]}
                 />
@@ -3509,6 +3515,26 @@ export default function ChatThread(props: ThreadProps) {
       />
 
       <PollDialog open={pollOpen} supported={props.caps.polls} onClose={() => setPollOpen(false)} onSend={sendPoll} />
+      <AvailabilityDialog
+        open={availOpen}
+        onClose={() => {
+          setAvailOpen(false);
+          // Después de que el <dialog> cierra (devuelve el foco al botón que lo abrió).
+          requestAnimationFrame(() => inputRef.current?.focus());
+        }}
+        onInsert={(block) => {
+          // Donde estaba el cursor, en renglones propios; el texto queda para revisarlo (nada sale solo).
+          const el = inputRef.current;
+          const next = insertBlock(text, block, el?.selectionStart ?? text.length, el?.selectionEnd ?? text.length);
+          setAvailOpen(false);
+          setMode('reply');
+          setText(next.text);
+          requestAnimationFrame(() => {
+            inputRef.current?.focus();
+            inputRef.current?.setSelectionRange(next.caret, next.caret);
+          });
+        }}
+      />
       {infoFor && (
         <MessageInfo
           anchor={infoFor.anchor}

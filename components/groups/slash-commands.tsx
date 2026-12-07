@@ -7,7 +7,7 @@ import type { ProviderCaps } from '@/lib/groups-provider';
 import type { SlashCommand, SlashOption } from '@/lib/slash-commands';
 import type { AiCompose } from '@/components/ai/useAiCompose';
 import { useAiSlashCommands } from '@/components/ai/slash-commands';
-import { ArchiveIcon, CheckCircle, ClockIcon, DocIcon, GroupIcon, Lock, MuteIcon, Note, Panel, Person, PinIcon, PollIcon, Retry, SendIcon, Smiley, Sparkle, Ticket, UserPlus } from './wa/icons';
+import { ArchiveIcon, CalendarCheck, CheckCircle, ClockIcon, DocIcon, GroupIcon, Lock, MuteIcon, Note, Panel, Person, PinIcon, PollIcon, Retry, SendIcon, Smiley, Sparkle, Ticket, UserPlus } from './wa/icons';
 
 /**
  * Lo que el hilo de Lines ya sabe hacer, para armar sus comandos con "/".
@@ -34,6 +34,8 @@ export interface LinesSlashContext {
   openLater: () => void;
   attach: () => void;
   openPoll: () => void;
+  /** Compartir disponibilidad (components/groups/wa/AvailabilityDialog.tsx). */
+  openAvailability: () => void;
   openContact: () => void;
   openEmoji: () => void;
   toggleMute: () => void;
@@ -139,6 +141,7 @@ export function useLinesSlashCommands(ctx: LinesSlashContext): SlashCommand[] {
     add('later', ctx.openLater, { aliases: ['schedule'], ...icon(<ClockIcon size={18} />) });
     add('attach', ctx.attach, { aliases: ['file', 'document'], ...icon(<DocIcon size={18} />) });
     add('poll', ctx.openPoll, icon(<PollIcon size={18} />));
+    add('availability', ctx.openAvailability, { aliases: ['free', 'times', 'slots'], ...icon(<CalendarCheck size={18} />) });
     if (ctx.caps.contacts) add('contact', ctx.openContact, icon(<Person size={18} />));
   }
   add('emoji', ctx.openEmoji, icon(<Smiley size={18} />));

@@ -189,12 +189,20 @@ async function checkAll(page: Page, thread: Locator, text: string, touch: boolea
     let y = 5;
     if (o.name !== 'contact sheet') {
       const over = await o.el().first().boundingBox();
-      const spots = [thread.locator('.wa-day').first(), thread.locator('.gr-msg', { hasText: 'segundo' }).locator('.gr-bubble').first()];
+      // El borde derecho de la fila del mensaje, por si el menú (alto a 390) tapa la fecha y la burbuja; y si
+      // también tapa eso (con dos mensajes todo queda abajo, junto al campo), el hueco vacío arriba de la lista.
+      const msg = thread.locator('.gr-msg', { hasText: 'segundo' });
+      const spots = [
+        { l: thread.locator('.wa-day').first(), at: 'center' },
+        { l: msg.locator('.gr-bubble').first(), at: 'center' },
+        { l: msg.first(), at: 'right' },
+        { l: thread.locator('.wa-messages').first(), at: 'top' },
+      ];
       for (const s of spots) {
-        const b = await s.boundingBox();
+        const b = await s.l.boundingBox();
         if (!b) continue;
-        const px = b.x + b.width / 2;
-        const py = b.y + b.height / 2;
+        const px = s.at === 'right' ? b.x + b.width - 12 : s.at === 'top' ? b.x + 24 : b.x + b.width / 2;
+        const py = s.at === 'top' ? b.y + 24 : b.y + b.height / 2;
         if (over && px >= over.x && px <= over.x + over.width && py >= over.y && py <= over.y + over.height) continue;
         x = px;
         y = py;
