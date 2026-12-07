@@ -40,6 +40,9 @@ export type TrackEventInput =
   /** Una relación entre issues creada o borrada: hoy solo la usa la sincronización con Linear. */
   | { type: 'relation.created'; issueId: string; relationId: string; actorId: string }
   | { type: 'relation.deleted'; issueId: string; relatedIssueId: string; relationType: string; relationId: string; actorId: string }
+  /** Un link (track_external_refs) agregado o quitado desde el panel del issue: hoy solo lo usa la sincronización con Linear. */
+  | { type: 'link.added'; issueId: string; refId: string; actorId: string }
+  | { type: 'link.removed'; issueId: string; refId: string; externalId: string; actorId: string }
   | { type: 'project.created' | 'project.updated' | 'project.deleted'; project: TrackProjectRow; actorId?: string | null; changes?: string[] };
 
 export interface TrackEventContext {
@@ -163,6 +166,20 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[track-events] linear relation', err instanceof Error ? err.name : 'error');
+    }
+    return;
+  }
+
+  if (event.type === 'link.added' || event.type === 'link.removed') {
+    const linked = await getIssue(event.issueId);
+    const linkedProject = linked ? await getProject(linked.project_id) : null;
+    if (!linkedProject) return;
+    try {
+      const { linearOnLinkEvent } = await import('./track-linear-sync');
+      if ((await linearOnLinkEvent(workspaceOf(linkedProject), event, ctx)) > 0) await drainNewOutbox(workspaceOf(linkedProject));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] linear link', err instanceof Error ? err.name : 'error');
     }
     return;
   }

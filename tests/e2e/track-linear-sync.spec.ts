@@ -149,6 +149,37 @@ test('Linear: conectar con API key, importar un team y editar de ida y vuelta', 
   await linear(request, 'mutation D($id: String!) { issueRelationDelete(id: $id) { success } }', { id: fromLinear });
   await expect.poll(async () => (await trackRelations()).some((r) => r.identifier === 'ENG-1'), { timeout: 30_000 }).toBe(false);
 
+  // Links: uno agregado en el issue sale como attachment de Linear, y quitarlo lo quita allá;
+  // uno agregado en Linear entra, y quitarlo allá lo quita acá.
+  const eng1 = (await findIssue(request, 'Offline sync for the mobile app'))!;
+  const linearLinks = async (id: string) =>
+    (await linear<{ attachments: { nodes: Array<{ id: string; url: string; issue: { id: string } }> } }>(request, 'query { attachments(first: 250) { nodes { id url issue { id } } } }')).attachments.nodes
+      .filter((a) => a.issue.id === id)
+      .map((a) => a.url);
+  const trackLinks = async () =>
+    ((await (await request.get(`/api/track/issues/${eng1.id}/links`)).json()) as { refs: Array<{ url: string | null }> }).refs.map((r) => r.url);
+  const mine = `https://example.org/track-${run}`;
+  await page.goto(`/en/app/track/issues/${eng1.id}`);
+  const linksPanel = page.getByTestId('track-issue-links');
+  await expect(linksPanel).toBeVisible({ timeout: 60_000 });
+  await linksPanel.getByTestId('track-issue-link-add').click();
+  await linksPanel.getByTestId('track-issue-link-url').fill(mine);
+  await linksPanel.getByTestId('track-issue-link-url').press('Enter');
+  const myRow = linksPanel.getByTestId('track-issue-link').filter({ has: page.locator(`a[href="${mine}"]`) });
+  await expect(myRow).toHaveCount(1);
+  await expect.poll(async () => (await linearLinks('i-1')).includes(mine), { timeout: 30_000 }).toBe(true);
+  await myRow.getByRole('button').click();
+  await expect(myRow).toHaveCount(0);
+  await expect.poll(async () => (await linearLinks('i-1')).includes(mine), { timeout: 30_000 }).toBe(false);
+
+  const theirs = `https://example.org/linear-${run}`;
+  await linear(request, 'mutation A($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success } }', {
+    input: { id: `at-e2e-${run}`, issueId: 'i-1', url: theirs, title: 'From Linear' },
+  });
+  await expect.poll(async () => (await trackLinks()).includes(theirs), { timeout: 30_000 }).toBe(true);
+  await linear(request, 'mutation D($id: String!) { attachmentDelete(id: $id) { success } }', { id: `at-e2e-${run}` });
+  await expect.poll(async () => (await trackLinks()).includes(theirs), { timeout: 30_000 }).toBe(false);
+
   // El registro muestra los dos sentidos.
   await openIntegrations(page);
   const log = page.getByTestId('track-linear-log');

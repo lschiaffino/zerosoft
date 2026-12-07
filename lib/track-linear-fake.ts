@@ -22,7 +22,7 @@
  *
  * Mutations (issueCreate, issueUpdate, issueDelete, issueRelationCreate,
  * issueRelationDelete, commentCreate, commentUpdate, commentDelete,
- * webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
+ * attachmentCreate, attachmentDelete, webhookCreate, webhookDelete): cambian un estado en memoria por key (resetLinearFake lo
  * limpia) y, como Linear, mandan un webhook firmado a cada webhook creado con
  * webhookCreate, después de responder (también por los cambios que hace la
  * sincronización: así se prueba que no rebota). Los tests pueden recibirlos en
@@ -363,6 +363,9 @@ interface FakeStore {
   /** Relaciones creadas y borradas (issueRelationCreate / issueRelationDelete). */
   relations: Node[];
   deletedRelations: Set<string>;
+  /** Attachments creados y borrados (attachmentCreate / attachmentDelete). */
+  attachments: Node[];
+  deletedAttachments: Set<string>;
   webhooks: Array<{ id: string; url: string; secret: string; resourceTypes: string[] }>;
   seq: number;
 }
@@ -375,7 +378,7 @@ const stores = (g.__zsLinearFake ??= new Map<string, FakeStore>());
 function store(token: string): FakeStore {
   let s = stores.get(token);
   if (!s) {
-    s = { patches: new Map(), created: [], comments: [], commentPatches: new Map(), deletedComments: new Set(), relations: [], deletedRelations: new Set(), webhooks: [], seq: 0 };
+    s = { patches: new Map(), created: [], comments: [], commentPatches: new Map(), deletedComments: new Set(), relations: [], deletedRelations: new Set(), attachments: [], deletedAttachments: new Set(), webhooks: [], seq: 0 };
     stores.set(token, s);
   }
   return s;
@@ -402,6 +405,7 @@ function currentWorkspace(token: string): Record<string, Node[] | Node> {
     .filter((c) => !st.deletedComments.has(c.id as string))
     .map((c) => (st.commentPatches.has(c.id as string) ? { ...c, ...st.commentPatches.get(c.id as string) } : c));
   ws.issueRelations = [...(ws.issueRelations as Node[]), ...st.relations].filter((r) => !st.deletedRelations.has(r.id as string));
+  ws.attachments = [...(ws.attachments as Node[]), ...st.attachments].filter((a) => !st.deletedAttachments.has(a.id as string));
   return ws;
 }
 
@@ -464,7 +468,7 @@ function webhookData(node: Node): Node {
   };
 }
 
-function deliver(token: string, type: 'Issue' | 'Comment' | 'IssueRelation', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
+function deliver(token: string, type: 'Issue' | 'Comment' | 'IssueRelation' | 'Attachment', action: 'create' | 'update' | 'remove', node: Node, updatedFrom?: Node): void {
   const st = stores.get(token);
   if (!st?.webhooks.length) return;
   for (const hook of st.webhooks) {
@@ -621,6 +625,38 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
       st.deletedRelations.add(current.id as string);
       stamp(st);
       deliver(token, 'IssueRelation', 'remove', current);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
+    }
+    case 'attachmentCreate': {
+      const issue = issueRef(ws, input.issueId);
+      if (!issue) return { ok: false, res: gqlError('Entity not found: Issue') };
+      if (typeof input.url !== 'string' || !/^https?:\/\//.test(input.url)) return { ok: false, res: gqlError('url must be a URL address') };
+      if (typeof input.title !== 'string' || !input.title) return { ok: false, res: gqlError('title must be a string') };
+      // Como Linear: un attachment por URL en cada issue; si ya está, se devuelve ese.
+      const same = (ws.attachments as Node[]).find((a) => (a.issue as Node | null)?.id === issue.id && a.url === input.url);
+      if (same) return { ok: true, value: { success: true, lastSyncId: st.seq, attachment: same } };
+      const at = stamp(st);
+      const node: Node = {
+        id: typeof input.id === 'string' && input.id ? input.id : crypto.randomUUID(),
+        title: input.title,
+        subtitle: typeof input.subtitle === 'string' ? input.subtitle : null,
+        url: input.url,
+        sourceType: null,
+        createdAt: at,
+        updatedAt: at,
+        archivedAt: null,
+        issue,
+      };
+      st.attachments.push(node);
+      deliver(token, 'Attachment', 'create', node);
+      return { ok: true, value: { success: true, lastSyncId: st.seq, attachment: node } };
+    }
+    case 'attachmentDelete': {
+      const current = (ws.attachments as Node[]).find((a) => a.id === f.args.id);
+      if (!current) return { ok: false, res: gqlError('Entity not found: Attachment') };
+      st.deletedAttachments.add(current.id as string);
+      stamp(st);
+      deliver(token, 'Attachment', 'remove', current);
       return { ok: true, value: { success: true, lastSyncId: st.seq, entityId: current.id } };
     }
     case 'webhookCreate': {
