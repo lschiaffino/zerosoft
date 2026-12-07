@@ -184,7 +184,12 @@
     "buttonLabel": "Texto do botão",
     "buttonLabelPlaceholder": "Agendar uma conversa",
     "buttonUrl": "Link do botão",
-    "buttonHelp": "Mostra um botão no visor que abre este endereço em outra aba, por exemplo sua página de agendamento. Os cliques aparecem nos números. Deixe os dois vazios para não mostrar botão."
+    "buttonHelp": "Mostra um botão no visor que abre este endereço em outra aba, por exemplo sua página de agendamento. Os cliques aparecem nos números. Deixe os dois vazios para não mostrar botão.",
+    "agreement": "Acordo de um clique antes de ver",
+    "agreementHelp": "A pessoa lê este texto e toca em \"Aceito\" antes de ver qualquer coisa. O email dela e a hora em que aceitou aparecem nas visitas. Deixe vazio para não pedir.",
+    "agreementPlaceholder": "Ao tocar em \"Aceito\" você se compromete a manter este material confidencial e a não compartilhá-lo com ninguém fora da sua empresa.",
+    "agreementCount": "{count} de {max} caracteres",
+    "tagAgreement": "Acordo"
   },
   "visits": {
     "loadError": "Os números não carregaram.",
@@ -234,7 +239,9 @@
     "closedDisabled": "Link desativado",
     "closedExpired": "Link expirado",
     "buttonClick": "Botão: {label}",
-    "clickedButton": "Clicou no botão: {label}"
+    "clickedButton": "Clicou no botão: {label}",
+    "agreed": "Aceitou",
+    "agreedAt": "Aceitou em {date}"
   },
   "spaces": {
     "title": "Espaços",
@@ -353,7 +360,11 @@
     "linkTo": "Abrir {url}",
     "linkToPage": "Ir para a página {page}",
     "buttonTitle": "Abre {host} em outra aba",
-    "downloadIndex": "Baixar índice"
+    "downloadIndex": "Baixar índice",
+    "agreeTitle": "Aceite o acordo para continuar",
+    "agreeBody": "Leia antes de ver. Seu email e a hora em que você aceita ficam registrados.",
+    "agreeAs": "Aceitando como {email}",
+    "agreeCta": "Aceito"
   },
   "errors": {
     "generic": "Algo deu errado. Tente de novo.",
@@ -407,7 +418,8 @@
     "csv_too_large": "Esse arquivo passa de 1 MB. Uma lista de emails é bem menor.",
     "too_many_entries": "A lista tem mais de 500 entradas.",
     "invalid_button_label": "Escreva o texto do botão, até 40 caracteres.",
-    "invalid_button_url": "O botão precisa de um endereço web, como https://acme.com/demo."
+    "invalid_button_url": "O botão precisa de um endereço web, como https://acme.com/demo.",
+    "agreement_too_long": "O acordo é longo demais. Ele precisa ter menos de 5.000 caracteres."
   },
   "analytics": {
     "title": "Análises",

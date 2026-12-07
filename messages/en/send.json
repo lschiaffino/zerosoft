@@ -184,7 +184,12 @@
     "buttonLabel": "Button text",
     "buttonLabelPlaceholder": "Book a call",
     "buttonUrl": "Button link",
-    "buttonHelp": "Shows a button in the viewer that opens this address in a new tab, for example your booking page. Clicks show up in the numbers. Leave both empty for no button."
+    "buttonHelp": "Shows a button in the viewer that opens this address in a new tab, for example your booking page. Clicks show up in the numbers. Leave both empty for no button.",
+    "agreement": "One-click agreement before viewing",
+    "agreementHelp": "People read this text and click \"I agree\" before they see anything. Their email and the time they agreed show in the visits. Leave it empty to not ask.",
+    "agreementPlaceholder": "By clicking \"I agree\" you agree to keep this material confidential and not share it with anyone outside your company.",
+    "agreementCount": "{count} of {max} characters",
+    "tagAgreement": "Agreement"
   },
   "visits": {
     "loadError": "The numbers didn't load.",
@@ -234,7 +239,9 @@
     "closedDisabled": "Disabled link",
     "closedExpired": "Expired link",
     "buttonClick": "Button: {label}",
-    "clickedButton": "Clicked the button: {label}"
+    "clickedButton": "Clicked the button: {label}",
+    "agreed": "Agreed",
+    "agreedAt": "Agreed on {date}"
   },
   "spaces": {
     "title": "Spaces",
@@ -353,7 +360,11 @@
     "linkTo": "Open {url}",
     "linkToPage": "Go to page {page}",
     "buttonTitle": "Opens {host} in a new tab",
-    "downloadIndex": "Download index"
+    "downloadIndex": "Download index",
+    "agreeTitle": "Accept the agreement to continue",
+    "agreeBody": "Read this before viewing. Your email and the time you accept are recorded.",
+    "agreeAs": "Accepting as {email}",
+    "agreeCta": "I agree"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -407,7 +418,8 @@
     "csv_too_large": "That file is over 1 MB. A list of emails is much smaller.",
     "too_many_entries": "The list has more than 500 entries.",
     "invalid_button_label": "Write the button text, up to 40 characters.",
-    "invalid_button_url": "The button needs a web address, like https://acme.com/demo."
+    "invalid_button_url": "The button needs a web address, like https://acme.com/demo.",
+    "agreement_too_long": "The agreement is too long. Keep it under 5,000 characters."
   },
   "analytics": {
     "title": "Analytics",

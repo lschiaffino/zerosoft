@@ -29,6 +29,7 @@ import {
   newId,
   newToken,
   normalizeEmail,
+  cleanAgreement,
   cleanLinkButton,
   nowIso,
   parseAccessList,
@@ -99,6 +100,7 @@ export interface LinkRow {
   access_list: string;
   watermark: number;
   nda_template_id: string | null;
+  agreement_text: string;
   message: string;
   notify: number;
   use_branding: number;
@@ -735,6 +737,8 @@ export interface LinkInput {
   accessList?: string[];
   watermark?: boolean;
   ndaTemplateId?: string | null;
+  /** Texto del acuerdo de un clic; vacío lo saca. */
+  agreement?: string;
   message?: string;
   /** Botón propio del visor: van juntos; los dos vacíos lo sacan. */
   buttonLabel?: string;
@@ -758,6 +762,7 @@ export interface LinkDto {
   accessList: string[];
   watermark: boolean;
   ndaTemplateId: string | null;
+  agreement: string;
   message: string;
   buttonLabel: string;
   buttonUrl: string;
@@ -790,6 +795,7 @@ export function linkDto(l: LinkRow, actor: SendActor, counts: { visits: number; 
     accessList: parseAccessList(l.access_list),
     watermark: !!l.watermark,
     ndaTemplateId: l.nda_template_id,
+    agreement: l.agreement_text ?? '',
     message: l.message,
     buttonLabel: l.button_label ?? '',
     buttonUrl: l.button_url ?? '',
@@ -852,6 +858,7 @@ function cleanLinkFields(input: LinkInput) {
   }
   if (input.watermark !== undefined) out.watermark = input.watermark ? 1 : 0;
   if (input.ndaTemplateId !== undefined) out.nda_template_id = input.ndaTemplateId || null;
+  if (input.agreement !== undefined) out.agreement_text = cleanAgreement(input.agreement);
   if (input.message !== undefined) out.message = input.message.slice(0, 1000);
   if (input.buttonLabel !== undefined || input.buttonUrl !== undefined) {
     const b = cleanLinkButton(input.buttonLabel ?? '', input.buttonUrl ?? '');
@@ -880,8 +887,8 @@ export async function createLink(actor: SendActor, target: { documentId?: string
   await getDb()
     .prepare(
       `INSERT INTO send_links (id, workspace_id, document_id, space_id, created_by, name, recipient_email, token_hash, token_sealed, require_email, verify_email,
-         passcode_hash, expires_at, allow_download, access_mode, access_list, watermark, nda_template_id, message, notify, use_branding, button_label, button_url, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         passcode_hash, expires_at, allow_download, access_mode, access_list, watermark, nda_template_id, agreement_text, message, notify, use_branding, button_label, button_url, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -902,6 +909,7 @@ export async function createLink(actor: SendActor, target: { documentId?: string
       (fields.access_list as string) ?? '[]',
       (fields.watermark as number) ?? 0,
       (fields.nda_template_id as string | null) ?? null,
+      (fields.agreement_text as string) ?? '',
       (fields.message as string) ?? '',
       (fields.notify as number) ?? 1,
       (fields.use_branding as number) ?? 1,
@@ -936,7 +944,7 @@ export async function requireEditLink(actor: SendActor, id: string): Promise<Lin
 }
 
 /** Cambios que obligan a pasar de nuevo por los pasos del link a quien ya entró. */
-const GATE_FIELDS = ['require_email', 'verify_email', 'access_mode', 'access_list', 'nda_template_id', 'watermark'];
+const GATE_FIELDS = ['require_email', 'verify_email', 'access_mode', 'access_list', 'nda_template_id', 'agreement_text', 'watermark'];
 
 export async function updateLink(actor: SendActor, id: string, input: LinkInput): Promise<LinkRow> {
   const cur = await requireEditLink(actor, id);

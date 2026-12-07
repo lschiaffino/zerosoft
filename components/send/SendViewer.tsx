@@ -196,6 +196,10 @@ function Gate({ api, state, onState }: { api: string; state: Extract<ViewerState
     );
   }
 
+  if (state.step === 'agree') {
+    return <AgreeGate api={api} state={state} onState={onState} back={back} />;
+  }
+
   if (state.step === 'nda') {
     return <NdaGate api={api} state={state} onState={onState} back={back} />;
   }
@@ -246,6 +250,53 @@ function Gate({ api, state, onState }: { api: string; state: Extract<ViewerState
           </div>
         )}
         <p className="sv-fine">{t('trackingNotice')}</p>
+      </form>
+    </main>
+  );
+}
+
+/** Acuerdo de un clic: el texto del link y un botón. El servidor guarda el email y la hora. */
+function AgreeGate({ api, state, onState, back }: { api: string; state: Extract<ViewerState, { state: 'gate' }>; onState: (s: ViewerState) => void; back: () => void }) {
+  const t = useTranslations('send.viewer');
+  const te = useTranslations('send.errors');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const agree = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    const r = await postJson(api, { agree: true });
+    setBusy(false);
+    if (!r.ok) {
+      const k = String(r.data.error ?? 'generic');
+      return setError(te.has(k) ? te(k) : te('generic'));
+    }
+    onState(r.data as unknown as ViewerState);
+  };
+
+  return (
+    <main className="sv-gate" data-testid="sv-gate-agree">
+      <form className="sv-card" onSubmit={agree} aria-labelledby="sv-agree-title">
+        <Brand state={state} />
+        <h1 id="sv-agree-title">{t('agreeTitle')}</h1>
+        <p>{t('agreeBody')}</p>
+        <div className="sv-agreement" tabIndex={0} role="document" aria-label={t('agreeTitle')} data-testid="sv-agreement-text">
+          {state.agreement}
+        </div>
+        {state.email && <p className="sv-fine">{t('agreeAs', { email: state.email })}</p>}
+        {error && (
+          <p className="sd-error" role="alert" data-testid="sv-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn-primary sv-submit" disabled={busy} data-testid="sv-agree" autoFocus>
+          {t('agreeCta')}
+        </button>
+        <button type="button" className="sv-link" onClick={back} data-testid="sv-other-email">
+          {t('otherEmail')}
+        </button>
       </form>
     </main>
   );
