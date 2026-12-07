@@ -1058,7 +1058,7 @@
       "desc": "Dejá que Okta, Microsoft Entra u otro proveedor de identidad sume y desactive personas en este workspace.",
       "loading": "Cargando…",
       "loadError": "No se pudieron cargar los tokens SCIM. Recargá la página para reintentar.",
-      "notLicensed": "SCIM necesita una licencia Zerosoft Enterprise que incluya SCIM. El resto del workspace funciona igual sin ella.",
+      "notLicensed": "SCIM necesita una licencia zerosoft Enterprise que incluya SCIM. El resto del workspace funciona igual sin ella.",
       "baseUrl": "URL base de SCIM",
       "domainsOk": "El proveedor de identidad suma como members a las personas con email en {domains}, con las apps elegidas en Dominios. Desactivarlas allá les corta el acceso acá y conserva su trabajo.",
       "domainsNeeded": "Primero agregá un dominio en Dominios: SCIM solo suma personas con email en los dominios del workspace.",

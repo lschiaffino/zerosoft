@@ -17,7 +17,7 @@ async function handle(req: Request, props: Ctx): Promise<Response> {
     const body = {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
       status: '403',
-      detail: 'SCIM needs a Zerosoft Enterprise license that includes scim.',
+      detail: 'SCIM needs a zerosoft Enterprise license that includes scim.',
     };
     return new Response(JSON.stringify(body), { status: 403, headers: { 'content-type': 'application/scim+json' } });
   }
