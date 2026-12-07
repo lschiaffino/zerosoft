@@ -180,7 +180,7 @@ export function validHttpsUrl(raw: string): string | null {
  */
 export function parseIdpMetadata(xml: string): IdpMetadata {
   const doc = parseUntrustedXml(xml, MAX_METADATA_BYTES);
-  let entity = doc.documentElement;
+  let entity: Element = doc.documentElement;
   if (entity.namespaceURI === MD_NS && entity.localName === 'EntitiesDescriptor') {
     const list = children(entity, MD_NS, 'EntityDescriptor').filter((e) => children(e, MD_NS, 'IDPSSODescriptor').length > 0);
     if (list.length !== 1) throw new SamlConfigError('invalid_metadata');
