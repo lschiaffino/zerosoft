@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getDb, type CrmStageRow } from '@/lib/db';
-import { dealMissingForStage, dealPipelineRuleViolation, getDeal } from '@/lib/crm';
+import { dealMissingForStage, dealPipelineRuleViolation, dealStageLocked, getDeal } from '@/lib/crm';
 import { describeMissing, moveDealWithFields, splitMissingForViewer } from '@/lib/crm-stage-move';
 import { checkApproval, getApproval } from '@/lib/crm-approvals';
 import { dealMoveSchema } from '@/lib/crm-schema';
@@ -63,7 +63,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   // Reglas del pipeline (no saltear etapas, no volver atrás): las cumplen las personas sin rol de admin.
   const pipelineRules = !isWorkspaceAdmin(user);
-  const ruleBlock = pipelineRules ? await dealPipelineRuleViolation(detail.deal, stageId) : null;
+  // "Limitar quién edita deals en estas etapas": ni sacar el deal de una etapa cerrada para la persona ni llevarlo a una.
+  const locked = pipelineRules && (await dealStageLocked(detail.deal, user.actingUser?.id ?? user.id, stageId));
+  const ruleBlock = locked ? 'stage_locked' : pipelineRules ? await dealPipelineRuleViolation(detail.deal, stageId) : null;
 
   // Pregunta previa de la UI (p. ej. antes del diálogo de ganado): qué pediría
   // la etapa, sin mover. Responde 200 para que el caso esperado no sea un error.
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     });
   }
 
-  if (ruleBlock) return crmError(409, ruleBlock);
+  if (ruleBlock) return crmError(ruleBlock === 'stage_locked' ? 403 : 409, ruleBlock);
 
   // Cerrar como perdido exige motivo (en el payload o ya cargado en el deal).
   if (stage.is_lost && lostReason === undefined && !detail.deal.lost_reason) {

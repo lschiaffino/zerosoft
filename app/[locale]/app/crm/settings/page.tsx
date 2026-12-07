@@ -175,8 +175,10 @@ export default async function CrmSettingsPage(props: {
               skip_rule: p.skip_rule ?? '',
               back_rule: p.back_rule ?? '',
               create_rule: p.create_rule ?? '',
+              edit_rule: p.edit_rule ?? '',
               stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
             }))}
+            people={people}
             canEdit={admin}
           />
         </FormSection>

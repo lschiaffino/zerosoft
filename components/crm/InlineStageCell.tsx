@@ -87,7 +87,7 @@ export default function InlineStageCell({ dealId, stageId, stages, className = '
       return;
     }
     const code = res ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
-    setError(code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward' ? t(`errors.${code}`) : t('errors.generic'));
+    setError(code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward' || code === 'stage_locked' ? t(`errors.${code}`) : t('errors.generic'));
   }
 
   const dialog = req && (

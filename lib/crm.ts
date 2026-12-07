@@ -5,7 +5,7 @@
  */
 import { shiftReminder } from './crm-tasks-shared';
 import { recordStageEntry } from './crm-stage-history';
-import { assertRefs, CrmRefError, ownedContactIds } from './crm-refs';
+import { assertRefs, CrmRefError, isWorkspacePerson, ownedContactIds } from './crm-refs';
 import { activityBodyText, plainToMarkdown, sanitizeNoteMarkdown, type NoteFormat } from './crm-note-format';
 import { deleteUploads } from './uploads';
 import { dayRangeUtc, getUserTimeZone } from './user-tz';
@@ -61,12 +61,16 @@ import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } f
 import {
   canCreateInStage,
   createRuleOf,
+  editRuleOf,
   hasPipelineRules,
   pipelineRulesOf,
   pipelineRuleViolation,
+  serializeEditRule,
   serializeStageRule,
+  stageLockedFor,
   type PipelineRuleViolation,
   type PipelineRules,
+  type StageEditRule,
   type StageRule,
 } from './crm-pipeline-rules';
 
@@ -1685,7 +1689,7 @@ export async function renamePipeline(
 export async function setPipelineRules(
   userId: string,
   id: string,
-  rules: Partial<PipelineRules> & { create?: StageRule },
+  rules: Partial<PipelineRules> & { create?: StageRule; edit?: StageEditRule },
 ): Promise<CrmPipelineRow | null> {
   const db = getDb();
   if (!(await getOwnedPipeline(userId, id))) return null;
@@ -1701,6 +1705,13 @@ export async function setPipelineRules(
     const mode = key === 'create' && rule.mode === 'all' ? 'off' : rule.mode;
     sets.push(`${col} = ?`);
     args.push(serializeStageRule({ mode, stageIds: rule.stageIds.filter((sid) => own.has(sid)) }));
+  }
+  if (rules.edit) {
+    // Quién edita deals en ciertas etapas: solo personas del workspace (las demás se descartan).
+    const people: string[] = [];
+    for (const pid of rules.edit.people.slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
+    sets.push('edit_rule = ?');
+    args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people }));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
@@ -2412,6 +2423,33 @@ export async function dealCreateStageAllowed(userId: string, pipelineId: string,
   if (rule.mode === 'off') return true;
   const stages = (await db.prepare('SELECT id FROM crm_stages WHERE pipeline_id = ?').all(pipelineId)) as Array<{ id: string }>;
   return canCreateInStage(stages, rule, stageId);
+}
+
+/**
+ * "Limitar quién edita deals en estas etapas": ¿`personId` no puede tocar el
+ * deal (está en una etapa cerrada para esa persona) o llevarlo a `toStageId`?
+ * Solo para quien la cumple (personas sin rol de admin desde la app).
+ */
+export async function dealStageLocked(
+  deal: Pick<CrmDealRow, 'pipeline_id' | 'stage_id'>,
+  personId: string,
+  toStageId?: string | null,
+  db: Db = getDb(),
+): Promise<boolean> {
+  const pipeline = (await db.prepare('SELECT edit_rule FROM crm_pipelines WHERE id = ?').get(deal.pipeline_id)) as
+    | Pick<CrmPipelineRow, 'edit_rule'>
+    | undefined;
+  const rule = editRuleOf(pipeline);
+  if (!rule) return false;
+  return stageLockedFor(rule, deal.stage_id, personId) || (!!toStageId && toStageId !== deal.stage_id && stageLockedFor(rule, toStageId, personId));
+}
+
+/** Lo mismo por id de deal del workspace (false si no existe: lo resuelve quien llama). */
+export async function dealIdStageLocked(userId: string, dealId: string, personId: string, toStageId?: string | null, db: Db = getDb()): Promise<boolean> {
+  const deal = (await db.prepare('SELECT pipeline_id, stage_id FROM crm_deals WHERE id = ? AND user_id = ?').get(dealId, userId)) as
+    | Pick<CrmDealRow, 'pipeline_id' | 'stage_id'>
+    | undefined;
+  return deal ? dealStageLocked(deal, personId, toStageId, db) : false;
 }
 
 /**

@@ -33,6 +33,7 @@ const KNOWN_ERRORS = new Set([
   'invalid_input',
   'pipeline_rule_skip',
   'pipeline_rule_backward',
+  'stage_locked',
   'generic',
 ]);
 

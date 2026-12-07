@@ -11,9 +11,9 @@ import StageRequirementsDialog, {
   wonRequirements,
   type StageRequirements,
 } from './StageRequirementsDialog';
-import { allowedTargets, hasPipelineRules, type PipelineRules } from '@/lib/crm-pipeline-rules';
+import { allowedTargets, hasPipelineRules, stageLockedFor, type PipelineRules, type StageEditRule } from '@/lib/crm-pipeline-rules';
 
-const KNOWN_ERRORS = new Set(['missing_lost_reason', 'invalid_stage', 'not_found', 'pipeline_rule_skip', 'pipeline_rule_backward', 'generic']);
+const KNOWN_ERRORS = new Set(['missing_lost_reason', 'invalid_stage', 'not_found', 'pipeline_rule_skip', 'pipeline_rule_backward', 'stage_locked', 'generic']);
 const LOST_REASON_KEYS = ['price', 'timing', 'competitor', 'no budget', 'went silent', 'other'] as const;
 
 export interface StageOption {
@@ -37,10 +37,17 @@ interface DealStagePanelProps {
    * las vuelve a mirar igual.
    */
   rules?: PipelineRules | null;
+  /**
+   * "Limitar quién edita deals en estas etapas" para quien mira (null para
+   * owners y admins) y su id: con el deal en una etapa cerrada para esa
+   * persona no se mueve; las etapas cerradas para ella salen deshabilitadas.
+   */
+  editRule?: StageEditRule | null;
+  me?: string;
 }
 
 /** Select de stage del pipeline del deal → POST /move (lost pide motivo, won confirma). */
-export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved, rules = null }: DealStagePanelProps) {
+export default function DealStagePanel({ dealId, stages, currentStageId, variant = 'progress', onMoved, rules = null, editRule = null, me = '' }: DealStagePanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [pending, setPending] = useState<StageOption | null>(null);
@@ -146,7 +153,8 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
   const lostStage = stages.find((s) => s.is_lost);
   const currentIdx = openStages.findIndex((s) => s.id === currentStageId);
   const allowed = rules && hasPipelineRules(rules) ? allowedTargets(stages, currentStageId, rules) : null;
-  const blocked = (id: string) => (allowed ? !allowed.has(id) : false);
+  const currentLocked = stageLockedFor(editRule, currentStageId, me);
+  const blocked = (id: string) => currentLocked || stageLockedFor(editRule, id, me) || (allowed ? !allowed.has(id) : false);
   const closedWon = wonStage?.id === currentStageId;
   const closedLost = lostStage?.id === currentStageId;
 
@@ -156,7 +164,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
         <select
           className="select deal-stage-select"
           value={pending?.id ?? currentStageId}
-          disabled={busy}
+          disabled={busy || currentLocked}
           aria-label={t('deals.form.stage')}
           data-testid="preview-stage"
           onChange={(e) => onSelect(e.target.value)}
@@ -198,7 +206,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
               type="button"
               className={`btn btn-sm ${closedWon ? 'btn-primary' : 'btn-secondary'}`}
               aria-pressed={closedWon}
-              disabled={busy || closedWon}
+              disabled={busy || closedWon || blocked(wonStage.id)}
               onClick={() => onSelect(wonStage.id)}
             >
               {t('deals.won')}
@@ -209,7 +217,7 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
               type="button"
               className={`btn btn-sm btn-danger ${closedLost ? 'btn-primary' : 'btn-secondary'}`}
               aria-pressed={closedLost}
-              disabled={busy || closedLost}
+              disabled={busy || closedLost || blocked(lostStage.id)}
               onClick={() => onSelect(lostStage.id)}
             >
               {t('deals.lost')}
@@ -217,6 +225,11 @@ export default function DealStagePanel({ dealId, stages, currentStageId, variant
           )}
         </div>
       </div>
+      )}
+      {currentLocked && (
+        <p className="ui-help" data-testid="deal-stage-locked">
+          {t('pipelineRules.locked')}
+        </p>
       )}
       {pending?.is_lost ? (
         <div

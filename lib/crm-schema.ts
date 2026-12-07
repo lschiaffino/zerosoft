@@ -166,12 +166,25 @@ const stageRule = z.object({
   stageIds: z.array(id).max(100).default([]),
 });
 
-/** PATCH de un pipeline (solo admins): nombre, reglas de etapas y etapas donde se crean deals. */
+/** Quién edita deals en ciertas etapas (lib/crm-pipeline-rules.ts): sin etapas no hay regla. */
+const stageEditRule = z.object({
+  stageIds: z.array(id).max(100).default([]),
+  people: z.array(id).max(200).default([]),
+});
+
+/** PATCH de un pipeline (solo admins): nombre, reglas de etapas, etapas donde se crean deals y quién edita en cuáles. */
 export const pipelineRenameSchema = z
-  .object({ name: name.optional(), skipRule: stageRule.optional(), backRule: stageRule.optional(), createRule: stageRule.optional() })
-  .refine((v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined || v.createRule !== undefined, {
-    message: 'empty',
-  });
+  .object({
+    name: name.optional(),
+    skipRule: stageRule.optional(),
+    backRule: stageRule.optional(),
+    createRule: stageRule.optional(),
+    editRule: stageEditRule.optional(),
+  })
+  .refine(
+    (v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined || v.createRule !== undefined || v.editRule !== undefined,
+    { message: 'empty' },
+  );
 
 export const stageCreateSchema = z.object({
   pipelineId: id,

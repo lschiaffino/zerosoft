@@ -145,6 +145,44 @@ export function canCreateInStage(stages: Array<{ id: string }>, rule: StageRule,
   return !allowed || allowed.has(stageId);
 }
 
+/**
+ * "Limitar quién edita deals en estas etapas" (como los permisos de edición
+ * por etapa de HubSpot): en las etapas elegidas, solo las personas elegidas
+ * (y owners y admins, que no cumplen las reglas) editan, mueven o borran los
+ * deals; los demás los ven. Guardada en crm_pipelines.edit_rule como JSON
+ * {stageIds, people}; '' = sin regla. Sin etapas elegidas no hay regla; sin
+ * personas, solo owners y admins.
+ */
+export interface StageEditRule {
+  stageIds: string[];
+  people: string[];
+}
+
+const cleanIds = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 64))] : [];
+
+export function editRuleOf(p: { edit_rule?: string | null } | null | undefined): StageEditRule | null {
+  if (!p?.edit_rule) return null;
+  try {
+    const raw = JSON.parse(p.edit_rule) as { stageIds?: unknown; people?: unknown } | null;
+    const stageIds = cleanIds(raw?.stageIds);
+    return stageIds.length ? { stageIds, people: cleanIds(raw?.people) } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeEditRule(rule: StageEditRule | null): string {
+  const stageIds = cleanIds(rule?.stageIds);
+  return stageIds.length ? JSON.stringify({ stageIds, people: cleanIds(rule?.people) }) : '';
+}
+
+/** ¿`personId` (sin rol de admin) no puede editar deals que están en `stageId` (o entrar a ella)? */
+export function stageLockedFor(rule: StageEditRule | null, stageId: string | null | undefined, personId: string): boolean {
+  if (!rule || !stageId || !rule.stageIds.includes(stageId)) return false;
+  return !rule.people.includes(personId);
+}
+
 /** Etapas a las que la persona puede mover el deal desde `fromId` (para atenuar las otras en la UI). */
 export function allowedTargets(stages: RuleStage[], fromId: string | null | undefined, rules: PipelineRules): Set<string> {
   return new Set(stages.filter((s) => !pipelineRuleViolation(stages, fromId, s.id, rules)).map((s) => s.id));

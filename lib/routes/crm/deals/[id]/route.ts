@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardRecordCustomWrite, hiddenFieldsFor, redactRecordDetail, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { getCurrentUser } from '@/lib/session';
-import { deleteDeal, getDeal, updateDeal } from '@/lib/crm';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { dealIdStageLocked, deleteDeal, getDeal, updateDeal } from '@/lib/crm';
 import { dealUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized, guardRecord } from '@/lib/crm-http';
 import { sessionScope, scopeDealDetail, assertVisibleRefs } from '@/lib/crm-visibility';
@@ -32,6 +32,9 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
 
+  // "Limitar quién edita deals en estas etapas": los demás ven el deal, no lo cambian.
+  if (!isWorkspaceAdmin(user) && (await dealIdStageLocked(user.id, params.id, realUserId(user)))) return crmError(403, 'stage_locked');
+
   const body: unknown = await req.json().catch(() => null);
   const parsed = dealUpdateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
@@ -55,6 +58,7 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const scope = await sessionScope(user);
   const hidden = await guardRecord(user.id, 'deal', params.id, scope);
   if (hidden) return hidden;
+  if (!isWorkspaceAdmin(user) && (await dealIdStageLocked(user.id, params.id, realUserId(user)))) return crmError(403, 'stage_locked');
   if (!(await deleteDeal(user.id, params.id, user.actingUser?.email ?? user.email))) return notFound();
   return new NextResponse(null, { status: 204 });
 }
