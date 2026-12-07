@@ -1451,7 +1451,8 @@
       "fullName": "Nome completo",
       "dealType": "Tipo de negócio",
       "nextStep": "Próximo passo",
-      "wonReason": "Motivo de ganho"
+      "wonReason": "Motivo de ganho",
+      "recordId": "Record ID (deste CRM)"
     },
     "preset": "Mapeamento salvo",
     "presetAuto": "Detecção automática",
@@ -4675,7 +4676,7 @@
     },
     "outbound": {
       "title": "Do CRM para o HubSpot",
-      "desc": "Envia ao HubSpot o que muda aqui em empresas, contatos e negócios sincronizados: propriedades, proprietário, pipeline e etapa, registros novos e associações novas. Começa desligado, é separado de trazer dados e nunca apaga nada no HubSpot.",
+      "desc": "Envia ao HubSpot o que muda aqui em empresas, contatos e negócios sincronizados, e nas suas tarefas: propriedades, proprietário, pipeline e etapa, registros novos e associações novas. Começa desligado, é separado de trazer dados e nunca apaga nada no HubSpot.",
       "loading": "Carregando a escrita no HubSpot…",
       "loadError": "Não conseguimos carregar o estado da escrita no HubSpot.",
       "retry": "Tentar de novo",
@@ -5812,5 +5813,8 @@
     "title": "Empresas a partir do email dos contatos",
     "desc": "Como no HubSpot: quando um contato é criado com um email de trabalho, ou o email dele muda, e nenhuma empresa tem esse domínio ainda, uma empresa é criada com o domínio e um nome tirado dele, com o responsável do contato, e o contato fica associado. Domínios de email pessoal (Gmail, Outlook e parecidos) não contam. Um contato cujo domínio já tem empresa é sempre associado a ela.",
     "label": "Criar e associar empresas aos contatos"
+  },
+  "recordId": {
+    "label": "Record ID"
   }
 }

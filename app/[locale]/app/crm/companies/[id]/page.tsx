@@ -361,6 +361,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       value: company.owner_id ?? user.id,
       options: ownerOptions,
     },
+    // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
+    { key: 'recordId', label: t('recordId.label'), type: 'text', value: company.id, readOnly: true },
     ...customFields,
   ];
   const sections: Array<PropSection & { id: string }> = [
@@ -371,7 +373,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     },
     { id: 'socials', title: t('companiesEnrich.socials'), keys: ['linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl'] },
     { id: 'lifecycle', title: t('companies.detail.lifecycleSection'), keys: ['lifecycleStage'] },
-    { id: 'ownership', title: t('companies.detail.ownershipSection'), keys: ['ownerId'] },
+    { id: 'ownership', title: t('companies.detail.ownershipSection'), keys: ['ownerId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('companies.detail.customFieldsSection')),
   ];

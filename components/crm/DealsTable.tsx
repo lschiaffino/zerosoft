@@ -167,6 +167,7 @@ export default function DealsTable({
     lastActivity: H('lastActivity', t('activityDates.lastActivity'), { asc: 'last_activity_asc', desc: 'last_activity', className: 'num cell-date' }),
     lastContacted: H('lastContacted', t('activityDates.lastContacted'), { asc: 'last_contacted_asc', desc: 'last_contacted', className: 'num cell-date' }),
     nextActivity: H('nextActivity', t('activityDates.nextActivity'), { asc: 'next_activity', desc: 'next_activity_desc', className: 'num cell-date' }),
+    recordId: H('recordId', t('recordId.label')),
   };
   for (const c of customColumns) {
     const name = c.id.startsWith('custom:') ? c.id.slice(7) : c.id;
@@ -267,6 +268,8 @@ export default function DealsTable({
         return <td className="num muted cell-date">{row.lastContacted || '—'}</td>;
       case 'nextActivity':
         return <td className="num muted cell-date">{row.nextActivity || '—'}</td>;
+      case 'recordId':
+        return <td className="num muted cell-sub" data-testid="record-id-cell">{row.id}</td>;
       default: {
         const c = customById.get(id);
         if (!c) return null;

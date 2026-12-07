@@ -1451,7 +1451,8 @@
       "fullName": "Full name",
       "dealType": "Deal type",
       "nextStep": "Next step",
-      "wonReason": "Closed won reason"
+      "wonReason": "Closed won reason",
+      "recordId": "Record ID (this CRM)"
     },
     "preset": "Mapping preset",
     "presetAuto": "Auto-detect",
@@ -4675,7 +4676,7 @@
     },
     "outbound": {
       "title": "From the CRM to HubSpot",
-      "desc": "Sends what changes here in synced companies, contacts and deals to HubSpot: properties, owner, pipeline and stage, new records and new associations. It is off by default, separate from bringing data in, and never deletes anything in HubSpot.",
+      "desc": "Sends what changes here in synced companies, contacts, deals and their tasks to HubSpot: properties, owner, pipeline and stage, new records and new associations. It is off by default, separate from bringing data in, and never deletes anything in HubSpot.",
       "loading": "Loading writing to HubSpot…",
       "loadError": "We could not load the status of writing to HubSpot.",
       "retry": "Try again",
@@ -5812,5 +5813,8 @@
     "title": "Companies from contact emails",
     "desc": "Like HubSpot: when a contact is created with a work email, or its email changes, and no company has that domain yet, a company is created with the domain and a name taken from it, owned by the contact owner, and the contact is associated with it. Personal mail domains (Gmail, Outlook and similar) are skipped. A contact whose domain already has a company is always associated with it.",
     "label": "Create and associate companies with contacts"
+  },
+  "recordId": {
+    "label": "Record ID"
   }
 }
