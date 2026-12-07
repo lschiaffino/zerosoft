@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Loom',
-  lastReviewed: '2026-11-30',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'capture', label: loc(['Recording', 'Grabación', 'Gravação']) },
     { id: 'recorder', label: loc(['Recording tools', 'Herramientas al grabar', 'Ferramentas de gravação']) },
@@ -357,7 +357,9 @@ const parity: ProductParity = {
         'Membros e funções do workspace: Meus vídeos são só de quem gravou (os admins também não veem, como no Loom); no espaço do workspace edita o autor ou um admin',
       ],
     }),
-    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'missing'),
+    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'partial', {
+      detail: ['SCIM 2.0 user provisioning for the workspace (Okta, Entra) with an Enterprise license; sign-in is Google only, no SAML yet', 'Aprovisionamiento SCIM 2.0 de usuarios del workspace (Okta, Entra) con licencia Enterprise; el login es solo con Google, todavía sin SAML', 'Provisionamento SCIM 2.0 de usuários do workspace (Okta, Entra) com licença Enterprise; o login é só com Google, ainda sem SAML'],
+    }),
     row('data-retention', 'admin', ['Data retention and content transfer', 'Retención de datos y traspaso de contenido', 'Retenção de dados e transferência de conteúdo'], 'have', {
       detail: [
         'Per workspace and off by default: deletes videos older than 30 to 730 days, after a confirmation with the count and 7 days of notice. Authors get an in-app notice (a video that ages in later, only when it goes to the trash) when those days start and when videos go to the trash. Videos wait in a trash until their term ends and the author or an admin can restore them. Admins can transfer the videos and folders of someone who left to another person',

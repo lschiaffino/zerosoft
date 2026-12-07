@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Slack',
-  lastReviewed: '2026-11-22',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'channels', label: loc(['Channels', 'Canales', 'Canais']) },
     { id: 'dms', label: loc(['Direct messages', 'Mensajes directos', 'Mensagens diretas']) },
@@ -269,8 +269,8 @@ const parity: ProductParity = {
         'O plano grátis mostra 90 dias e apaga o que tem mais de um ano',
       ],
     }),
-    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'missing', {
-      detail: ['Google OAuth on Pro, SAML on Business+', 'OAuth de Google en Pro, SAML en Business+', 'OAuth do Google no Pro, SAML no Business+'],
+    row('sso-scim', 'admin', ['SSO and SCIM', 'SSO y SCIM', 'SSO e SCIM'], 'partial', {
+      detail: ['SCIM 2.0 user provisioning for the workspace (Okta, Entra) with an Enterprise license; sign-in is Google only, no SAML yet (Slack: Google OAuth on Pro, SAML on Business+)', 'Aprovisionamiento SCIM 2.0 de usuarios del workspace (Okta, Entra) con licencia Enterprise; el login es solo con Google, todavía sin SAML (Slack: OAuth de Google en Pro, SAML en Business+)', 'Provisionamento SCIM 2.0 de usuários do workspace (Okta, Entra) com licença Enterprise; o login é só com Google, ainda sem SAML (Slack: OAuth do Google no Pro, SAML no Business+)'],
     }),
 
     // Apps

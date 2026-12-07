@@ -419,7 +419,7 @@ const parity: ProductParity = {
       id: 'sso-audit',
       area: 'admin',
       label: { en: 'SSO, SAML, SCIM and audit log', es: 'SSO, SAML, SCIM y audit log', pt: 'SSO, SAML, SCIM e audit log' },
-      detail: { en: 'Track audit log with actor, before and after, source and IP, filters and CSV export; sign-in is Google only, no SAML or SCIM', es: 'Audit log de Track con actor, antes y después, origen e IP, filtros y export CSV; el login es solo con Google, sin SAML ni SCIM', pt: 'Audit log do Track com ator, antes e depois, origem e IP, filtros e export CSV; o login é só com Google, sem SAML nem SCIM' },
+      detail: { en: 'Track audit log with actor, before and after, source and IP, filters and CSV export; SCIM 2.0 user provisioning for Okta and Entra with an Enterprise license (add, deactivate, reactivate, email change; no group push); sign-in is Google only, no SAML yet', es: 'Audit log de Track con actor, antes y después, origen e IP, filtros y export CSV; aprovisionamiento SCIM 2.0 de usuarios para Okta y Entra con licencia Enterprise (alta, baja, reactivar, cambio de email; sin grupos); el login es solo con Google, todavía sin SAML', pt: 'Audit log do Track com ator, antes e depois, origem e IP, filtros e export CSV; provisionamento SCIM 2.0 de usuários para Okta e Entra com licença Enterprise (entrada, desativação, reativação, troca de e-mail; sem grupos); o login é só com Google, ainda sem SAML' },
       status: 'partial',
       competitorHas: true,
     },

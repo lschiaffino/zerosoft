@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DeleteWorkspaceBlock, type PendingErasure } from './PrivacyPanel';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -42,7 +42,8 @@ function initial(name: string): string {
  * tamaño y dominios que se suman sin invitación. Cada bloque se guarda solo;
  * el nombre y el logo nuevos se ven en el switcher sin recargar.
  */
-export default function WorkspacePanel({ initial: init, canEdit }: { initial: WorkspaceFormDto; canEdit: boolean }) {
+/** `scim`: la sección SCIM (solo owner y admins), debajo de Dominios porque depende de ellos. */
+export default function WorkspacePanel({ initial: init, canEdit, scim }: { initial: WorkspaceFormDto; canEdit: boolean; scim?: ReactNode }) {
   const t = useTranslations('settings.workspaceForm');
   const router = useRouter();
   const [ws, setWs] = useState(init);
@@ -241,6 +242,8 @@ export default function WorkspacePanel({ initial: init, canEdit }: { initial: Wo
         <p className="ui-help">{t('joinRole')}</p>
         <AppsPicker value={joinApps} onChange={setJoinApps} idPrefix="ws-join-app" limit={ws.viewerApps} />
       </FormSection>
+
+      {scim}
 
       {ws.viewerIsOwner ? (
         <FormSection setting="workspace-danger" title={t('dangerTitle')} description={t('dangerDesc')} id="danger">

@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Calendly',
   alsoCompared: ['Cal.com'],
-  lastReviewed: '2026-11-15',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'event-types', label: { en: 'Event types and availability', es: 'Tipos de evento y disponibilidad', pt: 'Tipos de evento e disponibilidade' } },
     { id: 'booking', label: { en: 'Booking page and payments', es: 'Página de reserva y cobros', pt: 'Página de reserva e cobranças' } },
@@ -396,7 +396,8 @@ const parity: ProductParity = {
       id: 'sso-scim',
       area: 'admin',
       label: { en: 'SAML SSO and SCIM', es: 'SSO SAML y SCIM', pt: 'SSO SAML e SCIM' },
-      status: 'missing',
+      detail: { en: 'SCIM 2.0 user provisioning for the workspace (Okta, Entra) with an Enterprise license; sign-in is Google only, no SAML yet', es: 'Aprovisionamiento SCIM 2.0 de usuarios del workspace (Okta, Entra) con licencia Enterprise; el login es solo con Google, todavía sin SAML', pt: 'Provisionamento SCIM 2.0 de usuários do workspace (Okta, Entra) com licença Enterprise; o login é só com Google, ainda sem SAML' },
+      status: 'partial',
       competitorHas: true,
     },
     {

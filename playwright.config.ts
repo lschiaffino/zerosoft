@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { generateKeyPairSync, sign } from 'crypto';
 import os from 'os';
 import path from 'path';
 import { quarantineFilter } from './tests/e2e/quarantine';
@@ -10,6 +11,11 @@ const PORT = Number(process.env.E2E_PORT) || 3210;
 // Los tests que tocan la base directo (p. ej. simular DNS verificado) la leen de acá.
 process.env.E2E_DB_FILE ??= path.join(os.tmpdir(), `zerosoft-e2e-${Date.now()}.db`);
 const dbFile = process.env.E2E_DB_FILE;
+// Licencia Enterprise de prueba (ee/lib/license.ts) para los e2e de SCIM: un par Ed25519 nuevo por
+// corrida, que solo conoce este servidor. Ninguna clave real pasa por acá.
+const eeKeys = generateKeyPairSync('ed25519');
+const eeBody = Buffer.from(JSON.stringify({ customer: 'e2e', expiresAt: '2099-12-31', features: ['scim'] })).toString('base64url');
+const eeLicense = `${eeBody}.${sign(null, Buffer.from(eeBody), eeKeys.privateKey).toString('base64url')}`;
 // Emails "enviados" sin Resend (lib/email.ts): una línea JSON por email, para leer códigos y links.
 process.env.E2E_MAIL_FILE ??= path.join(os.tmpdir(), `zerosoft-e2e-mail-${Date.now()}.jsonl`);
 const mailFile = process.env.E2E_MAIL_FILE;
@@ -45,6 +51,8 @@ export default defineConfig({
       // Solo vale con next dev (NODE_ENV=development): un build de producción la ignora (lib/e2e-env.ts).
       ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: '--max-old-space-size=3072' } : {}),
       DEMO_MODE: 'true',
+      ZEROSOFT_LICENSE_PUBLIC_KEY: eeKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
+      ZEROSOFT_LICENSE_KEY: eeLicense,
       DEMO_MODE_ALLOW_PRODUCTION: 'true',
       // Otra sesión para los e2e de invitaciones (lib/session.ts): la cookie zs_e2e_as=<email>. Solo acá.
       E2E_IDENTITY_COOKIE: '1',

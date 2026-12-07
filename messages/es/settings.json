@@ -764,7 +764,13 @@
         "setDelete": "{actor} borró el conjunto de permisos {set}",
         "setAssign": "{actor} cambió a quién se aplica el conjunto {set}",
         "requestDenied": "{actor} rechazó el pedido de {target}: {apps}",
-        "linesAdmin": "{actor} cambió ajustes de Lines ({what})"
+        "linesAdmin": "{actor} cambió ajustes de Lines ({what})",
+        "scimAdd": "SCIM sumó a {target}",
+        "scimUpdate": "SCIM cambió el email de {target}",
+        "scimTokenCreate": "{actor} creó el token SCIM {target}",
+        "scimTokenRevoke": "{actor} revocó el token SCIM {target}",
+        "scimRemove": "SCIM desactivó a {target}",
+        "scimReactivate": "SCIM volvió a sumar a {target}"
       },
       "someone": "alguien",
       "undo": "Deshacer",
@@ -1046,7 +1052,37 @@
     "closeBody": "Todavía no se puede cerrar un workspace desde el producto. Para pedirlo, escribí a hola@zerosoft.ai desde {email} y te respondemos a mano.",
     "leaveTitle": "Salir de {workspace}",
     "leaveBody": "Perdés el acceso a sus apps al instante. Lo que creaste queda en el workspace.",
-    "leaveCta": "Salir desde Miembros"
+    "leaveCta": "Salir desde Miembros",
+    "scim": {
+      "title": "Aprovisionamiento SCIM",
+      "desc": "Dejá que Okta, Microsoft Entra u otro proveedor de identidad sume y desactive personas en este workspace.",
+      "loading": "Cargando…",
+      "loadError": "No se pudieron cargar los tokens SCIM. Recargá la página para reintentar.",
+      "notLicensed": "SCIM necesita una licencia Zerosoft Enterprise que incluya SCIM. El resto del workspace funciona igual sin ella.",
+      "baseUrl": "URL base de SCIM",
+      "domainsOk": "El proveedor de identidad suma como members a las personas con email en {domains}, con las apps elegidas en Dominios. Desactivarlas allá les corta el acceso acá y conserva su trabajo.",
+      "domainsNeeded": "Primero agregá un dominio en Dominios: SCIM solo suma personas con email en los dominios del workspace.",
+      "tokenName": "Nombre del token",
+      "tokenNamePlaceholder": "Okta",
+      "create": "Crear token",
+      "createdTitle": "Copiá este token ahora",
+      "createdWarning": "No lo vas a volver a ver. Pegalo en tu proveedor de identidad como bearer token, junto con la URL base de arriba.",
+      "tooMany": "Un workspace puede tener hasta 5 tokens SCIM. Revocá uno primero.",
+      "error": "No se pudo crear el token. Probá de nuevo.",
+      "revokeError": "No se pudo revocar el token. Probá de nuevo.",
+      "revoke": "Revocar",
+      "revokeOf": "Revocar {name}",
+      "revokeConfirm": "¿Revocar {name}? El proveedor de identidad deja de sincronizar hasta que le des un token nuevo.",
+      "colName": "Nombre",
+      "colToken": "Token",
+      "colCreated": "Creado",
+      "colLastUsed": "Último uso",
+      "colActions": "Acciones",
+      "never": "Nunca",
+      "emptyTitle": "Sin tokens SCIM",
+      "emptyBody": "Creá uno para conectar tu proveedor de identidad.",
+      "note": "Solo lo ven el owner y los admins. Un token deja de funcionar si quien lo creó ya no es admin."
+    }
   },
   "switcher": {
     "label": "Workspace: {name}. Cambiar de workspace",
@@ -1793,7 +1829,11 @@
         "invite_revoke": "Revocó una invitación",
         "workspace_delete_requested": "Pidió borrar el workspace",
         "login_mfa": "Pasó el segundo paso",
-        "workspace_delete_cancelled": "Canceló el borrado del workspace"
+        "workspace_delete_cancelled": "Canceló el borrado del workspace",
+        "scim_add": "Alta por SCIM",
+        "scim_update": "Email cambiado por SCIM",
+        "scim_token_create": "Token SCIM creado",
+        "scim_token_revoke": "Token SCIM revocado"
       }
     },
     "errors": {
