@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import type { LinkDto } from '@/lib/send/core';
 import { cleanAccessList, entriesFromCsv, MAX_ACCESS_CSV_BYTES, MAX_ACCESS_ENTRIES } from '@/lib/send/access-list';
-import { MAX_BUTTON_LABEL } from '@/lib/send/types';
+import { MAX_AGREEMENT_CHARS, MAX_BUTTON_LABEL } from '@/lib/send/types';
 import { api, SendDialog, useErrorText } from './ui';
 
 function toLocalInput(iso: string | null): string {
@@ -55,6 +55,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
   const [accessText, setAccessText] = useState((link?.accessList ?? []).join('\n'));
   const [watermark, setWatermark] = useState(link?.watermark ?? false);
   const [nda, setNda] = useState(link?.ndaTemplateId ?? '');
+  const [agreement, setAgreement] = useState(link?.agreement ?? '');
   const [message, setMessage] = useState(link?.message ?? '');
   const [buttonLabel, setButtonLabel] = useState(link?.buttonLabel ?? '');
   const [buttonUrl, setButtonUrl] = useState(link?.buttonUrl ?? '');
@@ -81,7 +82,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
   const accessCount = cleanAccessList([accessText]).entries.length;
 
   // Lo que estas reglas piden aunque no se tilde: se muestra y queda tildado.
-  const emailForced = watermark || !!nda || accessMode !== 'none' || verifyEmail;
+  const emailForced = watermark || !!nda || !!agreement.trim() || accessMode !== 'none' || verifyEmail;
   const verifyForced = accessMode === 'allow' || !!nda;
   const emailOn = requireEmail || emailForced;
   const verifyOn = verifyEmail || verifyForced;
@@ -107,6 +108,7 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
       accessList: accessMode === 'none' ? [] : accessText.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean),
       watermark,
       ndaTemplateId: nda || null,
+      agreement: agreement.trim(),
       message,
       buttonLabel: buttonLabel.trim(),
       buttonUrl: buttonUrl.trim(),
@@ -222,6 +224,24 @@ function LinkForm({ link, createUrl, templates, onClose, onSaved }: { link: Link
               <small>{t('watermarkHelp')}</small>
             </span>
           </label>
+          <div className="sd-field">
+            <label htmlFor="sl-agreement">{t('agreement')}</label>
+            <textarea
+              id="sl-agreement"
+              className="input"
+              rows={3}
+              maxLength={MAX_AGREEMENT_CHARS}
+              value={agreement}
+              onChange={(e) => setAgreement(e.target.value)}
+              placeholder={t('agreementPlaceholder')}
+              aria-describedby="sl-agreement-help"
+              data-testid="link-agreement"
+            />
+            <p className="sd-help" id="sl-agreement-help">
+              {t('agreementHelp')}
+              {agreement.length > MAX_AGREEMENT_CHARS * 0.8 && <> {t('agreementCount', { count: agreement.length, max: MAX_AGREEMENT_CHARS })}</>}
+            </p>
+          </div>
           {templates.length > 0 ? (
             <div className="sd-field">
               <label htmlFor="sl-nda">{t('nda')}</label>

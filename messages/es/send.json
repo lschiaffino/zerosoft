@@ -184,7 +184,12 @@
     "buttonLabel": "Texto del botón",
     "buttonLabelPlaceholder": "Agendar una llamada",
     "buttonUrl": "Link del botón",
-    "buttonHelp": "Muestra un botón en el visor que abre esta dirección en otra pestaña, por ejemplo tu página de reservas. Los clics aparecen en los números. Dejá los dos vacíos para no mostrar botón."
+    "buttonHelp": "Muestra un botón en el visor que abre esta dirección en otra pestaña, por ejemplo tu página de reservas. Los clics aparecen en los números. Dejá los dos vacíos para no mostrar botón.",
+    "agreement": "Acuerdo de un clic antes de ver",
+    "agreementHelp": "La persona lee este texto y toca \"Acepto\" antes de ver nada. Su email y la hora en que aceptó aparecen en las visitas. Dejalo vacío para no pedirlo.",
+    "agreementPlaceholder": "Al tocar \"Acepto\" te comprometés a mantener este material confidencial y a no compartirlo con nadie fuera de tu empresa.",
+    "agreementCount": "{count} de {max} caracteres",
+    "tagAgreement": "Acuerdo"
   },
   "visits": {
     "loadError": "Los números no cargaron.",
@@ -234,7 +239,9 @@
     "closedDisabled": "Link deshabilitado",
     "closedExpired": "Link vencido",
     "buttonClick": "Botón: {label}",
-    "clickedButton": "Tocó el botón: {label}"
+    "clickedButton": "Tocó el botón: {label}",
+    "agreed": "Aceptó",
+    "agreedAt": "Aceptó el {date}"
   },
   "spaces": {
     "title": "Espacios",
@@ -353,7 +360,11 @@
     "linkTo": "Abrir {url}",
     "linkToPage": "Ir a la página {page}",
     "buttonTitle": "Abre {host} en otra pestaña",
-    "downloadIndex": "Bajar índice"
+    "downloadIndex": "Bajar índice",
+    "agreeTitle": "Aceptá el acuerdo para seguir",
+    "agreeBody": "Leelo antes de ver. Se guardan tu email y la hora en que aceptás.",
+    "agreeAs": "Aceptás como {email}",
+    "agreeCta": "Acepto"
   },
   "errors": {
     "generic": "Algo salió mal. Probá de nuevo.",
@@ -407,7 +418,8 @@
     "csv_too_large": "Ese archivo pasa de 1 MB. Una lista de emails es mucho más chica.",
     "too_many_entries": "La lista tiene más de 500 entradas.",
     "invalid_button_label": "Escribí el texto del botón, hasta 40 caracteres.",
-    "invalid_button_url": "El botón necesita una dirección web, como https://acme.com/demo."
+    "invalid_button_url": "El botón necesita una dirección web, como https://acme.com/demo.",
+    "agreement_too_long": "El acuerdo es muy largo. Tiene que tener menos de 5.000 caracteres."
   },
   "analytics": {
     "title": "Analítica",

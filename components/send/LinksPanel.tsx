@@ -63,6 +63,7 @@ export default function LinksPanel({
       l.accessMode === 'allow' && t('tagAllow'),
       l.accessMode === 'block' && t('tagBlock'),
       l.watermark && t('tagWatermark'),
+      l.agreement && t('tagAgreement'),
       l.ndaTemplateId && t('tagNda'),
       l.allowDownload ? t('tagDownload') : t('tagNoDownload'),
       l.expiresAt && t('tagExpires', { date: date(l.expiresAt, false) }),

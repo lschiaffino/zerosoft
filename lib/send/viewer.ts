@@ -73,6 +73,7 @@ export interface SessionRow {
   email_verified: number;
   nda_envelope_id: string | null;
   nda_signed_at: string | null;
+  agreed_at: string | null;
   created_at: string;
   expires_at: string;
 }
@@ -109,9 +110,9 @@ export async function loadSession(link: LinkRow, cookie: string | undefined | nu
   // El dueño cambió las reglas del link: quien ya entró vuelve a pasar los pasos.
   if (Number(s.epoch) !== Number(link.access_epoch)) {
     await db
-      .prepare('UPDATE send_sessions SET epoch = ?, passcode_ok = 0, email = NULL, email_verified = 0, nda_envelope_id = NULL, nda_signed_at = NULL, visitor_id = NULL WHERE id = ?')
+      .prepare('UPDATE send_sessions SET epoch = ?, passcode_ok = 0, email = NULL, email_verified = 0, nda_envelope_id = NULL, nda_signed_at = NULL, agreed_at = NULL, visitor_id = NULL WHERE id = ?')
       .run(link.access_epoch, s.id);
-    return { ...s, epoch: link.access_epoch, passcode_ok: 0, email: null, email_verified: 0, nda_envelope_id: null, nda_signed_at: null, visitor_id: null };
+    return { ...s, epoch: link.access_epoch, passcode_ok: 0, email: null, email_verified: 0, nda_envelope_id: null, nda_signed_at: null, agreed_at: null, visitor_id: null };
   }
   return s;
 }
@@ -172,6 +173,8 @@ export type ViewerState =
       needsEmail: boolean;
       needsPasscode: boolean;
       needsVerify: boolean;
+      /** Texto del acuerdo de un clic, solo en ese paso. */
+      agreement: string;
     }
   | {
       state: 'open';
@@ -258,6 +261,7 @@ export async function viewerState(link: LinkRow, session: SessionRow | null): Pr
       needsEmail: linkNeedsEmail(link),
       needsPasscode: !!link.passcode_hash,
       needsVerify: linkNeedsVerify(link),
+      agreement: step === 'agree' ? (link.agreement_text ?? '') : '',
     };
   }
   if (!session) return { state: 'start', brand };
@@ -364,12 +368,23 @@ export async function submitEmail(link: LinkRow, session: SessionRow, raw: strin
   if (email === session.email) return;
   const visitorId = await upsertVisitor(link.workspace_id, email);
   await getDb()
-    .prepare('UPDATE send_sessions SET email = ?, email_verified = 0, visitor_id = ?, nda_envelope_id = NULL, nda_signed_at = NULL WHERE id = ?')
+    .prepare('UPDATE send_sessions SET email = ?, email_verified = 0, visitor_id = ?, nda_envelope_id = NULL, nda_signed_at = NULL, agreed_at = NULL WHERE id = ?')
     .run(email, visitorId, session.id);
 }
 
 export async function clearEmail(session: SessionRow): Promise<void> {
-  await getDb().prepare('UPDATE send_sessions SET email = NULL, email_verified = 0, visitor_id = NULL, nda_envelope_id = NULL, nda_signed_at = NULL WHERE id = ?').run(session.id);
+  await getDb().prepare('UPDATE send_sessions SET email = NULL, email_verified = 0, visitor_id = NULL, nda_envelope_id = NULL, nda_signed_at = NULL, agreed_at = NULL WHERE id = ?').run(session.id);
+}
+
+/**
+ * Acuerdo de un clic: la persona aceptó el texto del link con su email. Queda la
+ * hora en la sesión (la copian las visitas) y un evento con el email. Solo en ese
+ * paso: antes faltan el código o el email, y después ya aceptó.
+ */
+export async function acceptAgreement(link: LinkRow, session: SessionRow): Promise<void> {
+  if (nextGate(link, session) !== 'agree' || !session.email) throw new SendError('not_on_this_step', 409);
+  const res = await getDb().prepare('UPDATE send_sessions SET agreed_at = ? WHERE id = ? AND agreed_at IS NULL AND email = ?').run(nowIso(), session.id, session.email);
+  if (res.changes > 0) await logEvent(link, 'agreed', session.email);
 }
 
 export async function sendEmailCode(link: LinkRow, session: SessionRow, locale: SendLocale, ipKey: string): Promise<void> {
@@ -580,8 +595,8 @@ export async function recordPing(link: LinkRow, session: SessionRow, input: Ping
     const ts = nowIso();
     const res = await db
       .prepare(
-        `INSERT OR IGNORE INTO send_visits (id, workspace_id, link_id, session_id, visitor_id, document_id, version_id, email, email_verified, forwarded, started_at, last_ping_at, page_total, base_seconds, device, os, browser, country, city)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO send_visits (id, workspace_id, link_id, session_id, visitor_id, document_id, version_id, email, email_verified, forwarded, agreed_at, started_at, last_ping_at, page_total, base_seconds, device, os, browser, country, city)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         visitId,
@@ -594,6 +609,7 @@ export async function recordPing(link: LinkRow, session: SessionRow, input: Ping
         session.email,
         session.email_verified ? 1 : 0,
         isForwarded(link.recipient_email, session.email) ? 1 : 0,
+        session.agreed_at ?? null,
         ts,
         ts,
         total,

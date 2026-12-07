@@ -28,7 +28,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'DocSend',
-  lastReviewed: '2026-11-21',
+  lastReviewed: '2026-12-07',
   areas: [
     { id: 'content', label: loc(['Content', 'Contenido', 'Conteúdo']) },
     { id: 'links', label: loc(['Links', 'Links', 'Links']) },
@@ -135,7 +135,7 @@ const parity: ProductParity = {
       detail: ['500 entries per link. An allow list needs verification by code, which DocSend only recommends', '500 entradas por link. Una lista de permitidos exige verificación por código, que DocSend solo recomienda', '500 entradas por link. Uma lista de permitidos exige verificação por código, que o DocSend só recomenda'],
     }),
     row('allow-block-csv', 'access', ['Import the list from a CSV', 'Importar la lista de un CSV', 'Importar a lista de um CSV'], 'have', {
-      detail: ['Emails and domains from any cell, added to the list, up to 500', 'Emails y dominios de cualquier celda, sumados a la lista, hasta 500', 'Emails e domínios de qualquer célula, somados à lista, até 500'],
+      detail: ['Emails and domains from any cell of a file up to 1 MB, added to the list, up to 500', 'Emails y dominios de cualquier celda de un archivo de hasta 1 MB, sumados a la lista, hasta 500', 'Emails e domínios de qualquer célula de um arquivo de até 1 MB, somados à lista, até 500'],
     }),
     row('download-toggle', 'access', ['Allow or block download', 'Permitir o bloquear descarga', 'Permitir ou bloquear download'], 'partial', {
       weight: 2,
@@ -274,16 +274,28 @@ const parity: ProductParity = {
     // Acuerdos
     row('nda-gate', 'agreements', ['Signed NDA before viewing', 'NDA firmado antes de ver', 'NDA assinado antes de ver'], 'partial', {
       weight: 2,
-      detail: ["Through a Sign template with one signer and a verified email: each person signs a copy. Not per folder, and no one-click agreement", "Con una plantilla de Sign con un firmante y el email verificado: cada persona firma su copia. Sin acuerdo por carpeta ni de un clic", "Com um modelo do Sign com um signatário e o email verificado: cada pessoa assina sua cópia. Sem acordo por pasta nem de um clique"],
+      detail: ["Through a Sign template with one signer and a verified email: each person signs a copy. Not per folder", "Con una plantilla de Sign con un firmante y el email verificado: cada persona firma su copia. Sin acuerdo por carpeta", "Com um modelo do Sign com um signatário e o email verificado: cada pessoa assina sua cópia. Sem acordo por pasta"],
     }),
-    row('one-click-nda', 'agreements', ['One-click agreement', 'Acuerdo de un clic', 'Acordo de um clique'], 'missing'),
+    row('one-click-nda', 'agreements', ['One-click agreement', 'Acuerdo de un clic', 'Acordo de um clique'], 'partial', {
+      detail: [
+        'Text up to 5,000 characters per link, accepted with "I agree" after the email. The time and the email stay on each visit and in the CSV; changing the text or the email asks again. Typed text, not an uploaded file. No name and no signed copy, which DocSend adds',
+        'Texto de hasta 5.000 caracteres por link, aceptado con "Acepto" después del email. La hora y el email quedan en cada visita y en el CSV; cambiar el texto o el email lo vuelve a pedir. Texto escrito, no un archivo subido. Sin nombre ni copia firmada, que DocSend sí suma',
+        'Texto de até 5.000 caracteres por link, aceito com "Aceito" depois do email. A hora e o email ficam em cada visita e no CSV; mudar o texto ou o email pede de novo. Texto digitado, não um arquivo enviado. Sem nome nem cópia assinada, que o DocSend inclui',
+      ],
+    }),
     row('certificate', 'agreements', ['Certificate and audit trail', 'Certificado y auditoría', 'Certificado e auditoria'], 'have', {
       detail: ['Sign\'s certificate of completion', 'El certificado de finalización de Sign', 'O certificado de conclusão do Sign'],
     }),
     row('signable-docs', 'agreements', ['Signable documents', 'Documentos firmables', 'Documentos assináveis'], 'have', {
       detail: ['In the Sign app, with more field types and several signers', 'En la app Sign, con más tipos de campo y varios firmantes', 'No app Sign, com mais tipos de campo e vários signatários'],
     }),
-    row('nda-badge', 'agreements', ['See who signed from the visit', 'Ver quién firmó desde la visita', 'Ver quem assinou a partir da visita'], 'missing'),
+    row('nda-badge', 'agreements', ['See who signed from the visit', 'Ver quién firmó desde la visita', 'Ver quem assinou a partir da visita'], 'partial', {
+      detail: [
+        'A one-click agreement shows as "Agreed" on the visitor, with the time. An NDA signed in Sign does not show on the visit yet',
+        'Un acuerdo de un clic aparece como "Aceptó" en la persona, con la hora. Un NDA firmado en Sign todavía no aparece en la visita',
+        'Um acordo de um clique aparece como "Aceitou" na pessoa, com a hora. Um NDA assinado no Sign ainda não aparece na visita',
+      ],
+    }),
 
     // Marca
     row('brand-logo-color', 'branding', ['Logo, color and website link', 'Logo, color y link al sitio', 'Logo, cor e link para o site'], 'partial', {
@@ -303,7 +315,7 @@ const parity: ProductParity = {
     row('zapier', 'platform', ['Zapier and IFTTT', 'Zapier e IFTTT', 'Zapier e IFTTT'], 'missing'),
     row('browser-email-addins', 'platform', ['Chrome, Gmail and Outlook add-ins', 'Complementos de Chrome, Gmail y Outlook', 'Complementos de Chrome, Gmail e Outlook'], 'missing'),
     row('mcp', 'platform', ['MCP server', 'Servidor MCP', 'Servidor MCP'], 'partial', {
-      detail: ['Reads documents, spaces, links and numbers (CSV too), shares a Docs page, creates a space, renames documents, and deletes documents, links and spaces. Making, renaming or changing a link, editing a space, replacing a file and the brand stay on the web', 'Lee documentos, espacios, links y números (también en CSV), comparte una página de Docs, crea un espacio, renombra documentos, y borra documentos, links y espacios. Crear, renombrar o cambiar un link, editar un espacio, reemplazar un archivo y la marca quedan en la web', 'Lê documentos, espaços, links e números (também em CSV), compartilha uma página do Docs, cria um espaço, renomeia documentos, e apaga documentos, links e espaços. Criar, renomear ou mudar um link, editar um espaço, substituir um arquivo e a marca ficam na web'],
+      detail: ['Reads documents, spaces, links and numbers (CSV too), shares a Docs page, creates or duplicates a space, renames documents and changes who sees them, and deletes documents, links and spaces. Making, renaming or changing a link, editing a space, replacing a file and the brand stay on the web', 'Lee documentos, espacios, links y números (también en CSV), comparte una página de Docs, crea o duplica un espacio, renombra documentos y cambia quién los ve, y borra documentos, links y espacios. Crear, renombrar o cambiar un link, editar un espacio, reemplazar un archivo y la marca quedan en la web', 'Lê documentos, espaços, links e números (também em CSV), compartilha uma página do Docs, cria ou duplica um espaço, renomeia documentos e muda quem os vê, e apaga documentos, links e espaços. Criar, renomear ou mudar um link, editar um espaço, substituir um arquivo e a marca ficam na web'],
     }),
     row('subteams', 'platform', ['Sub-teams and folder access', 'Subequipos y acceso por carpeta', 'Subequipes e acesso por pasta'], 'missing'),
     row('transfer', 'platform', ['Transfer someone\'s content', 'Transferir el contenido de alguien', 'Transferir o conteúdo de alguém'], 'partial', {

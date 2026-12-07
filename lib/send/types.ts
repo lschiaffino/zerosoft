@@ -16,7 +16,7 @@ import { createHash, randomBytes } from 'crypto';
 export type VersionKind = 'pdf' | 'word' | 'slides' | 'video' | 'docs';
 export type VersionStatus = 'uploading' | 'processing' | 'ready' | 'failed';
 export type AccessMode = 'none' | 'allow' | 'block';
-export type GateStep = 'passcode' | 'email' | 'verify' | 'denied' | 'nda';
+export type GateStep = 'passcode' | 'email' | 'verify' | 'denied' | 'agree' | 'nda';
 
 /** Parte de subida y de lectura: entra en una función de Vercel (corta el cuerpo en 4,5 MB). */
 export const PART_BYTES = 4 * 1024 * 1024;
@@ -109,6 +109,8 @@ export interface LinkRules {
   access_list: string;
   watermark: number | boolean;
   nda_template_id: string | null;
+  /** Texto del acuerdo de un clic; vacío o ausente, el link no lo pide. */
+  agreement_text?: string | null;
   /** Espacio con acceso por persona: los emails de la lista. Sin lista, undefined. */
   space_emails?: readonly string[];
 }
@@ -118,6 +120,7 @@ export interface SessionState {
   email: string | null;
   email_verified: number | boolean;
   nda_signed_at: string | null;
+  agreed_at?: string | null;
 }
 
 export function parseAccessList(raw: string | null | undefined): string[] {
@@ -129,9 +132,35 @@ export function parseAccessList(raw: string | null | undefined): string[] {
   }
 }
 
-/** Un watermark con el email, la lista y el acuerdo necesitan un email: se pide aunque el link no lo marque. */
+/** Un watermark con el email, la lista y los acuerdos necesitan un email: se pide aunque el link no lo marque. */
 export function linkNeedsEmail(l: LinkRules): boolean {
-  return Boolean(l.require_email || l.verify_email || l.watermark || l.nda_template_id || l.access_mode !== 'none' || l.space_emails);
+  return Boolean(l.require_email || l.verify_email || l.watermark || l.nda_template_id || hasAgreement(l) || l.access_mode !== 'none' || l.space_emails);
+}
+
+// ---------- Acuerdo de un clic ----------
+
+/** Tope del texto del acuerdo: una cláusula de confidencialidad entra holgada. */
+export const MAX_AGREEMENT_CHARS = 5000;
+
+export function hasAgreement(l: Pick<LinkRules, 'agreement_text'>): boolean {
+  return Boolean(l.agreement_text && l.agreement_text.trim());
+}
+
+/**
+ * Texto del acuerdo como se guarda: saltos de línea parejos, sin espacios de más
+ * al final de cada línea ni líneas vacías de más. Vacío, el link no lo pide.
+ */
+export function cleanAgreement(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const text = raw
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/\s+$/, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (text.length > MAX_AGREEMENT_CHARS) throw new SendError('agreement_too_long', 400);
+  return text;
 }
 
 /**
@@ -152,6 +181,8 @@ export function nextGate(l: LinkRules, s: SessionState | null): GateStep | null 
   if (mode !== 'none' && !accessAllowed(mode, parseAccessList(l.access_list), s?.email ?? null)) return 'denied';
   // Con acceso por persona, quien no está en la lista no entra.
   if (l.space_emails && !(s?.email && l.space_emails.includes(s.email))) return 'denied';
+  // El acuerdo de un clic va antes que el de Sign: es el más liviano de los dos.
+  if (hasAgreement(l) && !s?.agreed_at) return 'agree';
   if (l.nda_template_id && !s?.nda_signed_at) return 'nda';
   return null;
 }
