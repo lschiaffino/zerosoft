@@ -396,6 +396,8 @@ export default async function ContactDetailPage(props: {
       value: contact.owner_id ?? user.id,
       options: ownerOptions,
     },
+    // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
+    { key: 'recordId', label: t('recordId.label'), type: 'text', value: contact.id, readOnly: true },
     ...customFields,
   ];
   const sections: Array<PropSection & { id: string }> = [
@@ -406,7 +408,7 @@ export default async function ContactDetailPage(props: {
     },
     { id: 'address', title: t('contacts.detail.addressSection'), keys: ['streetAddress', 'city', 'state', 'postalCode', 'country'] },
     { id: 'lifecycle', title: t('contacts.detail.lifecycleSection'), keys: ['lifecycleStage', 'leadStatus', 'source'] },
-    { id: 'ownership', title: t('contacts.detail.ownershipSection'), keys: ['ownerId', 'companyId'] },
+    { id: 'ownership', title: t('contacts.detail.ownershipSection'), keys: ['ownerId', 'companyId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('contacts.detail.customFieldsSection')),
   ];
