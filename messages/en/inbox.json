@@ -193,6 +193,8 @@
     "join": "Join",
     "now": "Now",
     "untitled": "(no title)",
+    "allDay": "All day",
+    "until": "Until {date}",
     "guests": "{n, plural, one {# guest} other {# guests}}",
     "provider": {
       "cal": "Cal booking",

@@ -11,7 +11,7 @@
 import { getDb } from './db';
 import { googleCalendarConnected, listGoogleEvents, type ExternalMeetingEvent } from './google-calendar';
 import { listOutlookEvents, outlookCalendarConnected } from './outlook-calendar';
-import { listUserBookings } from './calendar';
+import { listUserBookings, withDeadline } from './calendar';
 import type { VoiceOwner } from './voice';
 import type { VoiceCalendarEvent } from './voice-types';
 
@@ -57,8 +57,12 @@ function fromExternal(provider: 'google' | 'outlook', e: ExternalMeetingEvent): 
     attendees: e.attendees,
     meetingUrl: e.meetingUrl,
     sessionId: null,
+    ...(e.allDay ? { allDay: e.allDay } : {}),
   };
 }
+
+/** Lo más que se espera a Google u Outlook: uno colgado no deja la lista (ni la agenda) cargando. */
+const PROVIDER_DEADLINE_MS = 10_000;
 
 /**
  * Eventos de la persona en la ventana, ordenados por inicio. Un proveedor que
@@ -66,13 +70,13 @@ function fromExternal(provider: 'google' | 'outlook', e: ExternalMeetingEvent): 
  */
 export async function listCalendarEvents(
   owner: VoiceOwner,
-  opts: { now?: Date; fresh?: boolean; window?: { from: Date; to: Date } } = {},
+  opts: { now?: Date; fresh?: boolean; window?: { from: Date; to: Date }; allDay?: boolean } = {},
 ): Promise<VoiceCalendarEvent[]> {
   const now = opts.now ?? new Date();
   const win = opts.window ?? defaultWindow(now);
   // Conectar o desconectar un calendario cambia la clave: la lista se vuelve a pedir enseguida.
   const [g, o] = await Promise.all([googleCalendarConnected(owner.personId).catch(() => false), outlookCalendarConnected(owner.personId).catch(() => false)]);
-  const key = `${owner.workspaceId}:${owner.personId}:${g ? 'g' : ''}${o ? 'o' : ''}${opts.window ? `:${win.from.toISOString()}` : ''}`;
+  const key = `${owner.workspaceId}:${owner.personId}:${g ? 'g' : ''}${o ? 'o' : ''}${opts.window ? `:${win.from.toISOString()}` : ''}${opts.allDay ? ':d' : ''}`;
   const hit = cache.get(key);
   let events = !opts.fresh && hit && Date.now() - hit.at < TTL_MS ? hit.events : null;
   if (!events) {
@@ -83,8 +87,8 @@ export async function listCalendarEvents(
       listUserBookings(owner.workspaceId, { status: 'confirmed', from, to, limit: 200, order: 'asc' })
         .then((rows) => rows.filter((b) => attendsBooking(b, owner)))
         .catch(() => []),
-      g ? listGoogleEvents(owner.personId, from, to).catch(() => []) : Promise.resolve([]),
-      o ? listOutlookEvents(owner.personId, from, to).catch(() => []) : Promise.resolve([]),
+      g ? withDeadline(listGoogleEvents(owner.personId, from, to, { allDay: opts.allDay }).catch(() => []), PROVIDER_DEADLINE_MS, () => []) : Promise.resolve([]),
+      o ? withDeadline(listOutlookEvents(owner.personId, from, to, { allDay: opts.allDay }).catch(() => []), PROVIDER_DEADLINE_MS, () => []) : Promise.resolve([]),
     ]);
     // Eventos que Cal creó en Google u Outlook por una reserva: ya están como reserva.
     const copied = new Set<string>();

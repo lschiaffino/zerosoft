@@ -193,6 +193,8 @@
     "join": "Entrar",
     "now": "Ahora",
     "untitled": "(sin título)",
+    "allDay": "Todo el día",
+    "until": "Hasta el {date}",
     "guests": "{n, plural, one {# invitado} other {# invitados}}",
     "provider": {
       "cal": "Reserva de Cal",

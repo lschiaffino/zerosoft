@@ -24,6 +24,11 @@ export interface AgendaEvent {
   meetingUrl: string | null;
   /** Cuántas personas más van (sin la persona). */
   guests: number;
+  /**
+   * Evento de todo el día: sus fechas (YYYY-MM-DD, `end` es el día siguiente al último), sin hora ni zona. La
+   * pantalla lo muestra en los días locales que cubre (components/inbox/agenda-day.ts); null si tiene hora.
+   */
+  allDay: { start: string; end: string } | null;
 }
 
 export interface AgendaDto {
@@ -44,7 +49,20 @@ export function toAgendaEvent(e: VoiceCalendarEvent): AgendaEvent {
     endsAt: e.endsAt,
     meetingUrl: e.meetingUrl && /^https:\/\//.test(e.meetingUrl) ? e.meetingUrl : null,
     guests: e.attendees.length,
+    allDay: e.allDay ?? null,
   };
+}
+
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * ¿El evento cae en la ventana (el día local que pidió la pantalla)? Uno con hora, si se pisa con ella. Uno de
+ * todo el día no tiene zona: alcanza con que alguna de sus fechas toque la ventana leída en UTC (con un día de
+ * margen para cualquier zona); la pantalla se queda con los de su día local.
+ */
+export function inAgendaWindow(e: Pick<AgendaEvent, 'startsAt' | 'endsAt' | 'allDay'>, window: { from: Date; to: Date }): boolean {
+  if (e.allDay) return e.allDay.start <= utcDay(window.to.getTime() + 86_400_000) && e.allDay.end > utcDay(window.from.getTime() - 86_400_000);
+  return Date.parse(e.endsAt) > window.from.getTime() && Date.parse(e.startsAt) < window.to.getTime();
 }
 
 /** El día que pide la pantalla (su día local, hasta 36 h); null si la ventana no vale. */
@@ -55,6 +73,8 @@ export function agendaWindow(from: string | null, to: string | null): { from: Da
 export interface BusyDto {
   /** ¿Tiene algún calendario externo conectado en Cal? Sin ninguno, solo cuentan sus reservas de Cal. */
   connected: boolean;
+  /** Algún calendario conectado no contestó (o no a tiempo): puede haber ocupado que no está. */
+  incomplete: boolean;
   /** Lo ocupado, sin títulos ni invitados (epoch ms). */
   busy: Array<{ start: number; end: number }>;
 }
@@ -77,14 +97,16 @@ export function busyWindow(fromRaw: string | null, toRaw: string | null): { from
  * (sus reservas, bloqueos y calendarios conectados, lib/calendar.ts).
  */
 export async function busyFor(personId: string, window: { from: Date; to: Date }): Promise<BusyDto> {
+  let incomplete = false;
   const [google, outlook, icloud, ranges] = await Promise.all([
     googleCalendarConnected(personId).catch(() => false),
     outlookCalendarConnected(personId).catch(() => false),
     icloudCalendarConnected(personId).catch(() => false),
-    listBusyRanges(personId, window.from, window.to),
+    listBusyRanges(personId, window.from, window.to, { onExternalError: () => (incomplete = true) }),
   ]);
   return {
     connected: google || outlook || icloud,
+    incomplete,
     busy: ranges
       .map((r) => ({ start: r.start.getTime(), end: r.end.getTime() }))
       .filter((r) => r.end > window.from.getTime() && r.start < window.to.getTime())
@@ -102,9 +124,9 @@ export async function agendaFor(workspaceId: string, personId: string, window: {
     googleCalendarConnected(personId).catch(() => false),
     outlookCalendarConnected(personId).catch(() => false),
   ]);
-  const events = await listCalendarEvents({ workspaceId, personId, bookingScope: personId }, { window }).catch(() => []);
+  const events = await listCalendarEvents({ workspaceId, personId, bookingScope: personId }, { window, allDay: true }).catch(() => []);
   return {
     connected: { google, outlook },
-    events: events.filter((e) => Date.parse(e.endsAt) > window.from.getTime() && Date.parse(e.startsAt) < window.to.getTime()).map(toAgendaEvent),
+    events: events.map(toAgendaEvent).filter((e) => inAgendaWindow(e, window)),
   };
 }

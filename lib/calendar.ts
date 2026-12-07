@@ -2334,6 +2334,22 @@ export function registerBusyProvider(provider: ExternalBusyProvider): void {
 }
 
 /**
+ * Lo más que se espera a un calendario externo. Google y Outlook no tienen
+ * timeout propio (un fetch colgado esperaba minutos) y se consultaban uno
+ * detrás del otro: "Compartir disponibilidad" quedaba cargando hasta cortar.
+ */
+export const EXTERNAL_BUSY_DEADLINE_MS = 8_000;
+
+/** La promesa, o `fallback` si no termina en `ms` (la consulta sigue de fondo y su resultado se descarta). */
+export function withDeadline<T>(p: Promise<T>, ms: number, fallback: () => T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback()), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Horarios ocupados de una PERSONA (no de un event type): todas sus reservas
  * confirmadas en cualquier event type, sus bloqueos y calendarios externos.
  * `buffer`: los buffers del slot que se va a comparar (estirado con
@@ -2355,6 +2371,8 @@ export async function listBusyRanges(
      * calendario externo, donde cada lugar tiene su evento.
      */
     seatEventTypeId?: string;
+    /** Un calendario externo falló o no contestó a tiempo: lo ocupado puede estar incompleto. */
+    onExternalError?: () => void;
   } = {},
 ): Promise<TimeRange[]> {
   const db = getDb();
@@ -2403,13 +2421,24 @@ export async function listBusyRanges(
         .get(opts.excludeBookingId, userId)) as { starts_at: string; ends_at: string } | undefined)
     : undefined;
   const cuts = [...(own ? [{ start: new Date(own.starts_at), end: new Date(own.ends_at) }] : []), ...ownSeats];
-  for (const provider of externalBusyProviders) {
-    try {
-      const external = await provider(userId, from, to);
-      ranges.push(...external.flatMap((r) => cuts.reduce<TimeRange[]>((acc, cut) => acc.flatMap((x) => subtractRange(x, cut)), [r])));
-    } catch {
-      // Un calendario externo caído no puede dejar la agenda sin slots.
+  // Todos a la vez y con un tope cada uno: un calendario externo caído o colgado no deja la agenda sin slots
+  // ni hace esperar al resto.
+  const FAILED = Symbol('failed');
+  const external = await Promise.all(
+    externalBusyProviders.map((provider) =>
+      withDeadline<TimeRange[] | typeof FAILED>(
+        provider(userId, from, to).catch(() => FAILED),
+        EXTERNAL_BUSY_DEADLINE_MS,
+        () => FAILED,
+      ),
+    ),
+  );
+  for (const list of external) {
+    if (list === FAILED) {
+      opts.onExternalError?.();
+      continue;
     }
+    ranges.push(...list.flatMap((r) => cuts.reduce<TimeRange[]>((acc, cut) => acc.flatMap((x) => subtractRange(x, cut)), [r])));
   }
   return ranges;
 }

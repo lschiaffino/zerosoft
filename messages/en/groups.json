@@ -1819,6 +1819,7 @@
       "empty": "No free time between {from} and {to} this day.",
       "error": "Your calendar could not be read.",
       "retry": "Try again",
+      "incomplete": "A connected calendar did not answer in time, so some busy times may be missing.",
       "noCalendar": "No calendar connected in Cal, so only your Cal bookings count as busy.",
       "connect": "Connect a calendar",
       "preview": "Goes into the message",

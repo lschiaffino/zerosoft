@@ -19,7 +19,7 @@ import { getIntegration } from './integrations';
 import { seal } from './secret-box';
 import { graphDate, graphRequest, microsoftAppBase, microsoftTokenRequest } from './microsoft';
 import { checkedCalendars, getPersonCalendars } from './calendar-calendars';
-import { guestEmails, type CalendarInvite, type ExternalCalendar, type ExternalMeetingEvent, type InviteResponse } from './google-calendar';
+import { allDayDates, guestEmails, type CalendarInvite, type ExternalCalendar, type ExternalMeetingEvent, type InviteResponse } from './google-calendar';
 
 export const OUTLOOK_CALENDAR_PROVIDER = 'outlook_calendar';
 export const OUTLOOK_CALENDAR_SCOPES = ['openid', 'email', 'offline_access', 'User.Read', 'Calendars.ReadWrite'];
@@ -292,11 +292,24 @@ export async function deleteOutlookEventForBooking(booking: CalendarBookingRow, 
 // ---------- Eventos para Voice (reuniones con sus asistentes) ----------
 
 /**
- * Próximos eventos de los calendarios elegidos (los mismos que revisa Cal),
- * con asistentes y el link de Teams. Sin eventos de todo el día ni
- * cancelados. [] si no hay Outlook conectado o Microsoft no responde.
+ * La fecha de un evento de todo el día de Graph. Se pide en UTC (outlook.timezone), así que la medianoche de la
+ * zona del evento llega corrida: 03:00 para UTC-3 (mismo día), 15:00 del día anterior para UTC+9. Antes del
+ * mediodía es ese día; desde el mediodía, el siguiente.
  */
-export async function listOutlookEvents(userId: string, from: Date, to: Date): Promise<ExternalMeetingEvent[]> {
+export function outlookAllDayDate(t: { dateTime?: string } | undefined): string | undefined {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2})/.exec(t?.dateTime ?? '');
+  if (!m) return undefined;
+  if (Number(m[2]) < 12) return m[1];
+  return new Date(Date.parse(`${m[1]}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Próximos eventos de los calendarios elegidos (los mismos que revisa Cal),
+ * con asistentes y el link de Teams. Sin cancelados ni rechazados, y sin los
+ * de todo el día salvo con `allDay` (la agenda de Inbox). [] si no hay
+ * Outlook conectado o Microsoft no responde.
+ */
+export async function listOutlookEvents(userId: string, from: Date, to: Date, opts: { allDay?: boolean } = {}): Promise<ExternalMeetingEvent[]> {
   const token = await tokenFor(userId);
   if (!token) return [];
   const calendars = checkedCalendars(await getPersonCalendars(userId), 'outlook');
@@ -323,7 +336,12 @@ export async function listOutlookEvents(userId: string, from: Date, to: Date): P
       }>;
     }>(token, path).catch(() => null);
     for (const e of data?.value ?? []) {
-      if (e.isCancelled || e.isAllDay || e.responseStatus?.response === 'declined') continue;
+      if (e.isCancelled || e.responseStatus?.response === 'declined') continue;
+      if (e.isAllDay) {
+        const day = opts.allDay ? allDayDates(outlookAllDayDate(e.start), outlookAllDayDate(e.end)) : null;
+        if (day) out.push({ id: e.id, title: e.subject ?? '', startsAt: `${day.start}T00:00:00.000Z`, endsAt: `${day.end}T00:00:00.000Z`, attendees: [], meetingUrl: null, allDay: day });
+        continue;
+      }
       const start = graphDate(e.start);
       const end = graphDate(e.end);
       if (!start || !end) continue;

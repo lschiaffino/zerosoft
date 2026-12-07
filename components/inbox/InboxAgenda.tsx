@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { AgendaDto, AgendaEvent } from '@/lib/inbox/agenda';
 import { api } from './api';
-import { localDay } from './agenda-day';
+import { allDayLast, allDayOn, localDay } from './agenda-day';
 import { useMounted } from '@/components/ui/useMounted';
 
 type Load = { state: 'loading' } | { state: 'error' } | { state: 'ok'; data: AgendaDto };
@@ -62,6 +62,10 @@ export default function InboxAgenda({ variant }: { variant: 'pane' | 'pop' }) {
   const calHref = `/app/calendar/bookings?${new URLSearchParams({ from: day.iso, to: day.iso }).toString()}`;
   const data = load.state === 'ok' ? load.data : null;
   const noCalendar = !!data && !data.connected.google && !data.connected.outlook;
+  // Los de todo el día arriba (los que cubren este día local), como en Google Calendar; después, los de hora.
+  const allDay = (data?.events ?? []).filter((e) => e.allDay && allDayOn(e.allDay, day.iso));
+  const timed = (data?.events ?? []).filter((e) => !e.allDay);
+  const dateOf = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
 
   return (
     <section className={`ib-agenda is-${variant}`} aria-labelledby={headingId} data-testid={variant === 'pop' ? 'inbox-agenda' : 'inbox-agenda-pane'}>
@@ -98,14 +102,42 @@ export default function InboxAgenda({ variant }: { variant: 'pane' | 'pop' }) {
         </div>
       ) : (
         <div className="ib-agenda-body">
-          {data && data.events.length === 0 && (
+          {data && allDay.length + timed.length === 0 && (
             <p className="ib-dim ib-agenda-empty" data-testid="inbox-agenda-empty">
               {t('empty')}
             </p>
           )}
-          {data && data.events.length > 0 && (
+          {allDay.length > 0 && (
+            <ul className="ib-agenda-list ib-agenda-allday" aria-label={t('allDay')} data-testid="inbox-agenda-allday">
+              {allDay.map((e) => {
+                // Varios días: hasta cuándo sigue (en su último día ya no hace falta decirlo).
+                const lastDay = e.allDay ? allDayLast(e.allDay) : null;
+                const last = lastDay && lastDay > day.iso ? lastDay : null;
+                return (
+                  <li key={e.key} className="ib-agenda-ev is-allday" data-testid="inbox-agenda-allday-event" data-provider={e.provider} data-key={e.key}>
+                    <span className="ib-agenda-when">{t('allDay')}</span>
+                    <span className="ib-agenda-what">
+                      <span className="ib-agenda-name" title={e.title}>
+                        {e.title || t('untitled')}
+                      </span>
+                      <span className="ib-dim ib-agenda-sub">
+                        <span className="ib-agenda-meta">{t(`provider.${e.provider}`)}</span>
+                        {last && (
+                          <span className="ib-agenda-meta" data-testid="inbox-agenda-until">
+                            <span aria-hidden="true">· </span>
+                            {t('until', { date: dateOf(last) })}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {timed.length > 0 && (
             <ol className="ib-agenda-list" data-testid="inbox-agenda-list">
-              {data.events.map((e) => (
+              {timed.map((e) => (
                 <AgendaItem key={e.key} e={e} now={now} hm={hm} calHref={calHref} />
               ))}
             </ol>

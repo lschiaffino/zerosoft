@@ -15,10 +15,14 @@ const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
 /** El evento de ejemplo del Google falso (FAKE_GOOGLE_VOICE_EVENT_ID): otros eventos del mismo calendario falso pueden venir de otras pruebas. */
 const DEMO_EVENT = '[data-testid="inbox-agenda-event"][data-key="google:fake-gcal-voice-1"]';
 
-async function person(browser: Browser, width: number, opts: { email?: string; theme?: 'light' | 'dark' } = {}): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
+async function person(
+  browser: Browser,
+  width: number,
+  opts: { email?: string; theme?: 'light' | 'dark'; timezoneId?: string } = {},
+): Promise<{ ctx: BrowserContext; page: Page; email: string }> {
   const email = opts.email ?? `agenda-${uid()}@${uid()}.mail-e2e.test`;
   const baseURL = test.info().project.use.baseURL as string;
-  const ctx = await browser.newContext({ baseURL, timezoneId: 'UTC', viewport: { width, height: width < 500 ? 844 : 900 } });
+  const ctx = await browser.newContext({ baseURL, timezoneId: opts.timezoneId ?? 'UTC', viewport: { width, height: width < 500 ? 844 : 900 } });
   await ctx.addCookies([
     { name: 'zs_e2e_as', value: email, url: baseURL },
     ...(opts.theme ? [{ name: 'zs_theme', value: opts.theme, url: baseURL }] : []),
@@ -150,6 +154,59 @@ for (const width of [1280, 390]) {
     await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '0');
     await expect(google).toHaveCount(1, { timeout: 30_000 });
     await expect(agenda.getByTestId('inbox-agenda-today')).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('inbox-agenda')).toHaveCount(0);
+    expect(errors, errors.join('\n')).toEqual([]);
+    await ctx.close();
+  });
+}
+
+/**
+ * Los de todo el día del Google falso están en fechas fijas (FAKE_GOOGLE_ALLDAY): "Offsite" el 14 y el 15 de enero
+ * de 2030 y "Holiday" el 15. El reloj del navegador se fija en el 15, así la prueba no depende de la fecha de hoy.
+ * Un ancho en UTC y el otro en Buenos Aires (UTC-3): la fecha es la misma en cualquier zona.
+ */
+const OFFSITE = '[data-testid="inbox-agenda-allday-event"][data-key="google:fake-gcal-allday-1"]';
+const HOLIDAY = '[data-testid="inbox-agenda-allday-event"][data-key="google:fake-gcal-allday-2"]';
+for (const [width, timezoneId] of [
+  [1280, 'UTC'],
+  [390, 'America/Argentina/Buenos_Aires'],
+] as const) {
+  test(`eventos de todo el día: arriba, en cada día que cubren y hasta cuándo (${width}, ${timezoneId})`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    test.slow(process.env.E2E_DEV === '1');
+    const { ctx, page } = await person(browser, width, { timezoneId });
+    const errors = watchErrors(page);
+    await page.clock.setFixedTime(new Date(timezoneId === 'UTC' ? '2030-01-15T10:00:00Z' : '2030-01-15T13:00:00Z'));
+    await connectGoogleCalendar(page);
+    const agenda = await openAgenda(page);
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '0');
+    const allDay = agenda.getByTestId('inbox-agenda-allday');
+    await expect(allDay.locator(OFFSITE)).toBeVisible({ timeout: 30_000 });
+    await expect(allDay.locator(HOLIDAY)).toBeVisible();
+    // El 15 es el último día del Offsite y el único del Holiday: ninguno dice "hasta".
+    await expect(allDay.getByTestId('inbox-agenda-until')).toHaveCount(0);
+    // Van antes que los de hora (sin eventos con hora ese día, la lista no aparece) y sin "Unirse".
+    await expect(agenda.getByTestId('inbox-agenda-empty')).toHaveCount(0);
+    await expect(allDay.getByTestId('inbox-agenda-join')).toHaveCount(0);
+    expect(await lines(allDay.locator(OFFSITE).locator('.ib-agenda-when'))).toBe(1);
+    await noSideScroll(page);
+    await shot(page, `agenda-allday-${width}`);
+
+    // El 16 ya no hay ninguno; el 14, solo el Offsite.
+    await agenda.getByTestId('inbox-agenda-next').click();
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '1');
+    await expect(agenda.getByTestId('inbox-agenda-loading')).toHaveCount(0, { timeout: 30_000 });
+    await expect(agenda.getByTestId('inbox-agenda-allday')).toHaveCount(0);
+    await expect(agenda.getByTestId('inbox-agenda-empty')).toBeVisible();
+    await agenda.getByTestId('inbox-agenda-prev').click();
+    await agenda.getByTestId('inbox-agenda-prev').click();
+    await expect(agenda.getByTestId('inbox-agenda-day')).toHaveAttribute('data-offset', '-1');
+    await expect(agenda.getByTestId('inbox-agenda-loading')).toHaveCount(0, { timeout: 30_000 });
+    await expect(allDay.locator(OFFSITE)).toBeVisible();
+    await expect(allDay.locator(HOLIDAY)).toHaveCount(0);
+    // El 14 sigue al día siguiente: dice hasta cuándo.
+    await expect(allDay.locator(OFFSITE).getByTestId('inbox-agenda-until')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('inbox-agenda')).toHaveCount(0);
     expect(errors, errors.join('\n')).toEqual([]);

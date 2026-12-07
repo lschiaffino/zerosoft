@@ -320,6 +320,8 @@ export interface VoiceCalendarEvent {
   meetingUrl: string | null;
   /** Reunión de Voice ya creada para este evento. */
   sessionId: string | null;
+  /** Solo si se pidieron (la agenda de Inbox): las fechas de un evento de todo el día, `end` exclusivo. */
+  allDay?: { start: string; end: string };
 }
 
 export interface VoiceDictionaryEntry {
