@@ -716,6 +716,7 @@ export const NODE_DEFS = {
       { key: 'every', kind: 'number', default: 1, showIf: { key: 'mode', values: ['interval'] } },
       { key: 'unit', kind: 'select', options: ['minutes', 'hours'], default: 'hours', showIf: { key: 'mode', values: ['interval'] } },
       { key: 'time', kind: 'text', placeholder: '09:00', default: '09:00', showIf: { key: 'mode', values: ['daily'] } },
+      { key: 'days', kind: 'select', options: ['everyday', 'weekdays', 'weekends'], default: 'everyday', showIf: { key: 'mode', values: ['daily'] } },
       { key: 'cron', kind: 'cron', placeholder: '0 9 * * 1-5', default: '0 9 * * 1-5', showIf: { key: 'mode', values: ['cron'] } },
       { key: 'timezone', kind: 'text', placeholder: 'UTC', default: 'UTC', showIf: { key: 'mode', values: ['daily', 'cron'] } },
     ],

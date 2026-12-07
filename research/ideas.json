@@ -3665,5 +3665,43 @@
     "description": "GitHub shows each workflow run as jobs and steps and marks the step that failed (https://docs.github.com/en/rest/actions/workflow-jobs). Fleet shows the last 10 runs per repository as one line each in components/fleet/FleetPrs.tsx, with no jobs, so a red run says nothing about which job failed. First scope: for runs with a failure conclusion, fetch the jobs when the row is expanded, show the failed job and step names and link each to its GitHub page. Keep it read only like the rest of the app.\n\nPriority: medium. Effort: S. Compared with GitHub and Vercel.",
     "product": "fleet",
     "kind": "idea"
+  },
+  {
+    "title": "Flow: Disable a step without deleting it so the run passes through",
+    "description": "n8n lets you deactivate a node and the data flows past it (https://docs.n8n.io/workflows/components/nodes/). Zapier lets you turn a step off too (https://help.zapier.com/hc/en-us/articles/8496288690317). Flow has no per-step switch: lib/flow-engine.ts always runs every reachable node, so testing a flow without an email or Slack step means deleting and rebuilding it. A small team wants to mute a noisy step while debugging. First scope: a config flag the engine honors by copying input to output, a dimmed card in components/flow/FlowNodeCard.tsx and a toggle in the node panel.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Add undo and redo to the flow editor canvas",
+    "description": "n8n and Zapier's canvas support Ctrl+Z and Ctrl+Shift+Z for moves, connections, deletions and config edits (https://docs.n8n.io/keyboard-shortcuts/). Flow's components/flow/FlowEditor.tsx handles Cmd+S, copy, paste and duplicate but has no history, so a deleted node or a mis-dragged edge is gone until you reload and lose unsaved work. First scope: a bounded stack of graph snapshots pushed on each change and Cmd+Z / Cmd+Shift+Z, with Undo and Redo buttons for touch.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Tidy up the canvas with one action that lays nodes out left to right",
+    "description": "n8n has a Tidy up action (Shift+Alt+T) that arranges nodes in a clean layout (https://docs.n8n.io/keyboard-shortcuts/). In Flow, imported, pasted and AI-built graphs keep whatever positions they came with, and components/flow/FlowEditor.tsx offers no layout action, so long flows end up with crossing edges. First scope: a Tidy up item in the More menu that assigns positions by depth from the trigger, keeps notes in place and marks the flow as changed.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Run a published flow from a chosen step with its earlier outputs",
+    "description": "n8n can execute a workflow up to a selected node, and Zapier can retest from any step (https://docs.n8n.io/workflows/executions/). Flow can test one step with pinned data (components/flow/StepTest.tsx) and replay a run from a failed step (lib/flow-engine.ts), but you cannot start a fresh test run from the middle of a flow using the last run's outputs. First scope: a Run from here button in the node panel that seeds earlier node outputs from the latest run and runs the rest in test mode.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Pause a flow's schedule for a date range such as a holiday",
+    "description": "Zapier Schedule and n8n Schedule Trigger run on a fixed cadence, and both teams work around holidays with a Filter step on the date (https://help.zapier.com/hc/en-us/articles/8496288690317). Flow's trigger.schedule (lib/flow-schema.ts) has interval, daily and cron modes with no way to skip a period, so a weekly report keeps firing while the team is away. First scope: optional skip from and to dates on the schedule trigger, shown in the node card, with the next run moving to the first time after the range.",
+    "product": "flow",
+    "kind": "idea"
+  },
+  {
+    "title": "Flow: Run a daily schedule on weekdays or weekends only",
+    "description": "Zapier's Schedule trigger offers every day, every weekday or chosen days of the week (https://help.zapier.com/hc/en-us/articles/8496288690317), and n8n's Schedule Trigger has day-of-week rules (https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.scheduletrigger/). Flow's daily mode in lib/flow.ts (computeNextRun) fired every day, so a Monday to Friday report needed a hand-written cron. A small team wants a stand-up digest that skips weekends without learning cron. First scope: a Days select (every day, weekdays, weekends) on the daily schedule, evaluated in the flow's time zone.",
+    "product": "flow",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-07-flow-schedule-days"
   }
 ]

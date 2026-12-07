@@ -249,6 +249,18 @@ export function computeNextRun(config: Record<string, unknown>, from: Date = new
   // Corrección por cambio de horario entre hoy y el candidato.
   const drift = tzOffsetMinutes(tz, new Date(candidate)) - offset;
   if (drift) candidate -= drift * 60_000;
+  // Solo lunes a viernes o solo fin de semana: salta los días que no valen (día de la semana en la zona del flow).
+  const days = config.days === 'weekdays' || config.days === 'weekends' ? config.days : 'everyday';
+  if (days !== 'everyday') {
+    for (let i = 0; i < 7; i++) {
+      const wd = new Date(candidate + tzOffsetMinutes(tz, new Date(candidate)) * 60_000).getUTCDay();
+      const weekend = wd === 0 || wd === 6;
+      if (days === 'weekdays' ? !weekend : weekend) break;
+      candidate += 86_400_000;
+      const d2 = tzOffsetMinutes(tz, new Date(candidate)) - offset;
+      if (d2) candidate -= d2 * 60_000;
+    }
+  }
   return new Date(candidate);
 }
 
