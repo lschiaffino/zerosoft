@@ -111,7 +111,9 @@ export default function PlaybookRunner({ playbook, entity, entityId, values = {}
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      setError(t('playbooks.runError'));
+      // Un deal en una etapa que la persona no puede editar: las respuestas no se guardan.
+      const code = ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
+      setError(code === 'stage_locked' ? t('errors.stage_locked') : t('playbooks.runError'));
       return;
     }
     onSaved?.();

@@ -62,7 +62,9 @@ export default function DealSplitsPanel({ dealId, ownerId, amount, currency, loc
     setBusy(false);
     if (!res?.ok) {
       const body = (await res?.json().catch(() => null)) as { error?: string } | null;
-      setError(t(body?.error && ERRORS.has(body.error) ? `splits.errors.${body.error}` : 'errors.generic'));
+      // Un deal en una etapa que la persona no puede editar: el texto de crm.errors.
+      if (body?.error === 'stage_locked') setError(t('errors.stage_locked'));
+      else setError(t(body?.error && ERRORS.has(body.error) ? `splits.errors.${body.error}` : 'errors.generic'));
       return;
     }
     setEditing(false);

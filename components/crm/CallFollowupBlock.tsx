@@ -198,8 +198,8 @@ function FollowupCard({
   const failWith = async (res: Response | null) => {
     const body = (await res?.json().catch(() => null)) as { error?: string } | null;
     const code = body?.error;
-    // Las reglas del pipeline (no saltear etapas, no volver atrás) tienen su texto en crm.errors.
-    if (code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward') return setError(tc(`errors.${code}`));
+    // Las reglas del pipeline (no saltear etapas, no volver atrás, quién edita en cada etapa) tienen su texto en crm.errors.
+    if (code === 'pipeline_rule_skip' || code === 'pipeline_rule_backward' || code === 'stage_locked') return setError(tc(`errors.${code}`));
     setError(code && OWN_ERRORS.has(code) ? t(`followup.errors.${code}` as 'followup.errors.already_done') : t(aiErrorKey(code)));
   };
 
