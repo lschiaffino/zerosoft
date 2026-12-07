@@ -186,6 +186,22 @@ export const pipelineRenameSchema = z
     { message: 'empty' },
   );
 
+/**
+ * PATCH /api/crm/stage-rules (solo admins): las mismas reglas para el pipeline
+ * de leads y el lifecycle (lib/crm-object-rules.ts). El lifecycle ignora crear y editar.
+ */
+export const objectRulesSchema = z
+  .object({
+    object: z.enum(['lead', 'lifecycle']),
+    skipRule: stageRule.optional(),
+    backRule: stageRule.optional(),
+    createRule: stageRule.optional(),
+    editRule: stageEditRule.optional(),
+  })
+  .refine((v) => v.skipRule !== undefined || v.backRule !== undefined || v.createRule !== undefined || v.editRule !== undefined, {
+    message: 'empty',
+  });
+
 export const stageCreateSchema = z.object({
   pipelineId: id,
   name,

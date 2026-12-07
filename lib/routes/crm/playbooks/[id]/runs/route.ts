@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, realUserId } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { listPlaybookRuns, runPlaybook, runsForViewer } from '@/lib/crm-playbooks';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -34,11 +34,16 @@ export async function POST(req: NextRequest, props: Ctx) {
   // Un deal en una etapa que la persona no puede editar: las respuestas no escriben sus propiedades.
   const recordLocked = parsed.data.entity === 'deal' && (await sessionDealLocked(user, parsed.data.entityId));
   const result = await catchRef(
-    runPlaybook(user.id, id, parsed.data, { id: realUserId(user), email: actor.email }, undefined, sessionFieldViewer(user), { recordLocked }),
+    runPlaybook(user.id, id, parsed.data, { id: realUserId(user), email: actor.email }, undefined, sessionFieldViewer(user), {
+      recordLocked,
+      // Una respuesta que cambia el lifecycle cumple sus reglas (lib/crm-object-rules.ts).
+      lifecycleRules: !isWorkspaceAdmin(user),
+    }),
   );
   if (result instanceof CrmRefError) return crmError(400, result.code);
   if (!result.ok) {
     if (result.reason === 'stage_locked') return crmError(403, 'stage_locked');
+    if (result.reason === 'lifecycle_rule_skip' || result.reason === 'lifecycle_rule_backward') return crmError(409, result.reason);
     return result.reason === 'wrong_entity' ? crmError(400, 'wrong_entity') : notFound();
   }
   return NextResponse.json({ run: result.run, activityId: result.activityId, updated: result.updated }, { status: 201 });

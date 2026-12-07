@@ -57,7 +57,8 @@ import AssociationLabelsPanel from '@/components/crm/AssociationLabelsPanel';
 import { LifecycleAutoSetting, PropertyOptionsPanel } from '@/components/crm/PropertyOptionsPanel';
 import { PropertyLabelsPanel } from '@/components/crm/PropertyLabelsPanel';
 import { LABEL_ENTITIES, LABEL_PROPERTIES, listPropertyLabels, type LabelEntity } from '@/lib/crm-property-labels';
-import { listOptionSets, optionUsage } from '@/lib/crm-property-options';
+import { listOptionSets, optionHelpersFor, optionUsage } from '@/lib/crm-property-options';
+import { getObjectRules } from '@/lib/crm-object-rules';
 import CreateFormPanel from '@/components/crm/CreateFormPanel';
 import AutoCreateCompanySetting from '@/components/crm/AutoCreateCompanySetting';
 import { resolveCreateForm } from '@/lib/crm-create-form';
@@ -148,6 +149,28 @@ export default async function CrmSettingsPage(props: {
       resolveLeadCardLayout(sessionFieldViewer(user)),
     ]);
     const dealFields = dealAccess.visible;
+    // Las mismas reglas para el pipeline de leads y el lifecycle (lib/crm-object-rules.ts).
+    const [leadRules, lifecycleRules, crmOpts] = await Promise.all([
+      getObjectRules(user.id, 'lead'),
+      getObjectRules(user.id, 'lifecycle'),
+      optionHelpersFor(user.id, t),
+    ]);
+    const ruleObjects = [
+      {
+        id: 'object:lead',
+        object: 'lead' as const,
+        name: t('pipelineRules.lead.name'),
+        ...leadRules,
+        stages: leadStages.map((s) => ({ id: s.id, name: s.name, is_won: s.kind === 'qualified' ? 1 : 0, is_lost: s.kind === 'disqualified' ? 1 : 0 })),
+      },
+      {
+        id: 'object:lifecycle',
+        object: 'lifecycle' as const,
+        name: t('pipelineRules.lifecycle.name'),
+        ...lifecycleRules,
+        stages: crmOpts.choices('lifecycle').map((o) => ({ id: o.value, name: o.label, is_won: 0, is_lost: 0 })),
+      },
+    ];
     // Tarjetas del board por pipeline (sin las personalizadas ocultas para quien mira).
     const cardLayouts = Object.fromEntries(
       await Promise.all(pipelines.map(async (p) => [p.id, await resolveCardLayout(sessionFieldViewer(user), p.id)] as const)),
@@ -178,6 +201,7 @@ export default async function CrmSettingsPage(props: {
               edit_rule: p.edit_rule ?? '',
               stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),
             }))}
+            objects={ruleObjects}
             people={people}
             canEdit={admin}
           />

@@ -3,7 +3,7 @@ import { getUserTimeZone } from '@/lib/user-tz';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
-import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
+import { allowedLeadTargets, createStageIdsFor, editRuleOf, pipelineRulesOf, stageLockedFor } from '@/lib/crm-pipeline-rules';
 import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb } from '@/lib/db';
@@ -28,6 +28,7 @@ import NextTaskBanner from '@/components/crm/NextTaskBanner';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import AssociationPanel from '@/components/crm/AssociationPanel';
 import LeadActions, { LeadStagePath } from '@/components/crm/LeadActions';
+import { getObjectRules } from '@/lib/crm-object-rules';
 import { customPropFields } from '@/components/crm/customPropFields';
 import { parseRecordTab, recordTabHref } from '@/components/crm/recordTab';
 import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } from '@/components/crm/leadServerActions';
@@ -55,6 +56,17 @@ export default async function LeadPage(props: {
   const ownerLabel = owners.find((o) => o.value === (lead.owner_id ?? user.id))?.label ?? '—';
   const stage = stages.find((s) => s.id === lead.stage_id);
   const kind = stage?.kind ?? 'open';
+  // Reglas del pipeline de leads (lib/crm-object-rules.ts): las cumplen las personas sin rol de admin.
+  let pathAllowed: string[] | null = null;
+  let pathLocked = false;
+  if (!isWorkspaceAdmin(user)) {
+    const leadRules = await getObjectRules(user.id, 'lead');
+    const edit = editRuleOf(leadRules);
+    const me = realUserId(user);
+    pathLocked = stageLockedFor(edit, lead.stage_id, me);
+    const targets = allowedLeadTargets(stages, lead.stage_id, pipelineRulesOf(leadRules));
+    pathAllowed = stages.filter((s) => targets.has(s.id) && !stageLockedFor(edit, s.id, me)).map((s) => s.id);
+  }
 
   let actions: React.ReactNode;
   {
@@ -130,7 +142,13 @@ export default async function LeadPage(props: {
         }
         actions={actions}
       />
-      <LeadStagePath leadId={lead.id} stages={stages.map((s) => ({ id: s.id, name: s.name, kind: s.kind }))} current={lead.stage_id} />
+      <LeadStagePath
+        leadId={lead.id}
+        stages={stages.map((s) => ({ id: s.id, name: s.name, kind: s.kind }))}
+        current={lead.stage_id}
+        allowed={pathAllowed}
+        locked={pathLocked}
+      />
     </>
   );
 

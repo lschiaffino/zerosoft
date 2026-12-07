@@ -1555,7 +1555,13 @@
     "invalid_queue": "Essa fila não existe ou você não pode vê-la.",
     "too_many": "Este workspace atingiu o limite.",
     "too_many_tasks": "Dá para criar tarefas para até 200 registros por vez. Restrinja a visualização e tente de novo.",
-    "invalid_option": "Esse valor não é uma opção ativa desta propriedade. Recarregue a página para ver as opções atuais."
+    "invalid_option": "Esse valor não é uma opção ativa desta propriedade. Recarregue a página para ver as opções atuais.",
+    "lead_rule_skip": "O pipeline de leads não deixa pular etapas. Mova o lead uma etapa por vez, ou peça a um admin.",
+    "lead_rule_backward": "O pipeline de leads não deixa um lead voltar de uma etapa que já alcançou. Se precisar mudar, peça a um admin.",
+    "lead_rule_create": "Os leads novos entram só em algumas etapas. Escolha uma dessas etapas.",
+    "lead_stage_locked": "Só algumas pessoas podem editar leads nesta etapa. Se precisar mudar, peça a um admin.",
+    "lifecycle_rule_skip": "As regras do ciclo de vida não deixam pular etapas. Mude uma etapa por vez, ou peça a um admin.",
+    "lifecycle_rule_backward": "As regras do ciclo de vida não deixam voltar de uma etapa já alcançada. Se precisar mudar, peça a um admin."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -2694,7 +2700,33 @@
     "noStages": "Este pipeline ainda não tem etapas.",
     "readOnly": "Só owners e admins podem mudar as regras de pipeline.",
     "noOpenStages": "Este pipeline ainda não tem etapas abertas.",
-    "notAllowed": "As regras do pipeline não permitem"
+    "notAllowed": "As regras do pipeline não permitem",
+    "dealPipelines": "Pipelines de negócios",
+    "otherPipelines": "Leads e lifecycle",
+    "lifecycleBulkBlocked": "{count, plural, one {# registro manteve sua etapa do ciclo de vida: as regras do lifecycle não permitem essa mudança.} other {# registros mantiveram sua etapa do ciclo de vida: as regras do lifecycle não permitem essa mudança.}}",
+    "lead": {
+      "name": "Pipeline de leads",
+      "desc": "As mesmas regras para os leads. Owners e admins, os workflows, a API e as importações não as cumprem. Qualificado e desqualificado sempre são permitidos, e um lead em uma delas reabre em qualquer etapa.",
+      "skip": "Não deixar os leads pularem etapas",
+      "skipHint": "Um lead não pode pular estas etapas: tem que passar por cada uma.",
+      "back": "Não deixar os leads voltarem",
+      "backHint": "Quando um lead chega a uma destas etapas, não pode voltar para uma anterior.",
+      "create": "Criar leads só nestas etapas",
+      "createHint": "Os membros criam leads novos só nas etapas escolhidas, pelo quadro e pelo formulário de criação.",
+      "pickCreateStages": "Escolha pelo menos uma etapa; se não, os leads são criados em qualquer uma.",
+      "edit": "Limitar quem edita leads nestas etapas",
+      "editHint": "Nas etapas que você escolher, só as pessoas escolhidas (além de owners e admins) podem editar, mover, converter ou apagar leads. Os demais continuam vendo.",
+      "editPeople": "Pessoas que podem editar leads nessas etapas",
+      "editAdminsOnly": "Ninguém escolhido: só owners e admins editam leads nessas etapas."
+    },
+    "lifecycle": {
+      "name": "Etapa do ciclo de vida",
+      "desc": "Regras para a etapa do ciclo de vida de contatos e empresas, na ordem de Configurações › Dados. Owners e admins, os workflows, a API, as importações e o lifecycle automático não as cumprem. Esvaziar a etapa conta como voltar ao início.",
+      "skip": "Não deixar os registros pularem etapas do ciclo de vida",
+      "skipHint": "Um contato ou uma empresa não pode pular estas etapas: tem que passar por cada uma.",
+      "back": "Não deixar os registros voltarem",
+      "backHint": "Quando um contato ou uma empresa chega a uma destas etapas, não pode voltar para uma anterior."
+    }
   },
   "stageRules": {
     "fields": {

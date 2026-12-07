@@ -1555,7 +1555,13 @@
     "invalid_queue": "Esa cola no existe o no la podés ver.",
     "too_many": "Este workspace llegó al límite.",
     "too_many_tasks": "Se pueden crear tareas para hasta 200 registros a la vez. Achicá la vista y probá de nuevo.",
-    "invalid_option": "Ese valor no es una opción activa de esta propiedad. Recargá la página para ver las opciones actuales."
+    "invalid_option": "Ese valor no es una opción activa de esta propiedad. Recargá la página para ver las opciones actuales.",
+    "lead_rule_skip": "El pipeline de leads no deja saltear etapas. Mové el lead de a una etapa, o pedíselo a un admin.",
+    "lead_rule_backward": "El pipeline de leads no deja que un lead vuelva a una etapa anterior a la que ya llegó. Si tiene que moverse, pedíselo a un admin.",
+    "lead_rule_create": "Los leads nuevos van solo en algunas etapas. Elegí una de esas etapas.",
+    "lead_stage_locked": "Solo algunas personas pueden editar leads en esta etapa. Si hay que cambiarlo, pedíselo a un admin.",
+    "lifecycle_rule_skip": "Las reglas del ciclo de vida no dejan saltear etapas. Cambialo de a una etapa, o pedíselo a un admin.",
+    "lifecycle_rule_backward": "Las reglas del ciclo de vida no dejan volver a una etapa anterior a la que ya llegó. Si tiene que cambiar, pedíselo a un admin."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -2694,7 +2700,33 @@
     "noStages": "Este pipeline todavía no tiene etapas.",
     "readOnly": "Solo owners y admins pueden cambiar las reglas de pipeline.",
     "noOpenStages": "Este pipeline todavía no tiene etapas abiertas.",
-    "notAllowed": "Las reglas del pipeline no lo permiten"
+    "notAllowed": "Las reglas del pipeline no lo permiten",
+    "dealPipelines": "Pipelines de deals",
+    "otherPipelines": "Leads y lifecycle",
+    "lifecycleBulkBlocked": "{count, plural, one {# registro quedó con su etapa del ciclo de vida: las reglas del lifecycle no permiten ese cambio.} other {# registros quedaron con su etapa del ciclo de vida: las reglas del lifecycle no permiten ese cambio.}}",
+    "lead": {
+      "name": "Pipeline de leads",
+      "desc": "Las mismas reglas para los leads. Owners y admins, los workflows, la API y las importaciones no las cumplen. Calificado y descalificado siempre se pueden, y un lead en una de ellas se reabre en cualquier etapa.",
+      "skip": "No dejar que los leads salteen etapas",
+      "skipHint": "Un lead no puede saltar por encima de estas etapas: tiene que pasar por cada una.",
+      "back": "No dejar que los leads vuelvan atrás",
+      "backHint": "Cuando un lead llega a una de estas etapas, no puede volver a una anterior.",
+      "create": "Crear leads solo en estas etapas",
+      "createHint": "Los miembros crean leads nuevos solo en las etapas elegidas, desde el board y el formulario de alta.",
+      "pickCreateStages": "Elegí al menos una etapa; si no, los leads se crean en cualquiera.",
+      "edit": "Limitar quién edita leads en estas etapas",
+      "editHint": "En las etapas que elijas, solo las personas que elijas (además de owners y admins) pueden editar, mover, convertir o borrar leads. Los demás los siguen viendo.",
+      "editPeople": "Personas que pueden editar leads en esas etapas",
+      "editAdminsOnly": "Sin nadie elegido: solo owners y admins editan leads en esas etapas."
+    },
+    "lifecycle": {
+      "name": "Etapa del ciclo de vida",
+      "desc": "Reglas para la etapa del ciclo de vida de contactos y empresas, en el orden de Ajustes › Datos. Owners y admins, los workflows, la API, las importaciones y el lifecycle automático no las cumplen. Vaciar la etapa cuenta como volver al principio.",
+      "skip": "No dejar que los registros salteen etapas del ciclo de vida",
+      "skipHint": "Un contacto o una empresa no puede saltar por encima de estas etapas: tiene que pasar por cada una.",
+      "back": "No dejar que los registros vuelvan atrás",
+      "backHint": "Cuando un contacto o una empresa llega a una de estas etapas, no puede volver a una anterior."
+    }
   },
   "stageRules": {
     "fields": {

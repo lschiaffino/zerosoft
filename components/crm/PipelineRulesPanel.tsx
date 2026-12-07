@@ -3,11 +3,23 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
-import { createRuleOf, editRuleOf, pipelineRulesOf, type StageEditRule, type StageRule, type StageRuleMode } from '@/lib/crm-pipeline-rules';
+import {
+  createRuleOf,
+  editRuleOf,
+  OBJECT_RULE_KINDS,
+  pipelineRulesOf,
+  type ObjectRuleKind,
+  type RuleObject,
+  type StageEditRule,
+  type StageRule,
+  type StageRuleMode,
+} from '@/lib/crm-pipeline-rules';
 
 interface RulesPipeline {
   id: string;
   name: string;
+  /** El pipeline de leads o el lifecycle (lib/crm-object-rules.ts); sin esto, un pipeline de deals. */
+  object?: RuleObject;
   skip_rule?: string | null;
   back_rule?: string | null;
   create_rule?: string | null;
@@ -17,6 +29,8 @@ interface RulesPipeline {
 
 interface PipelineRulesPanelProps {
   pipelines: RulesPipeline[];
+  /** El pipeline de leads y el lifecycle, con las mismas reglas (id 'object:lead' y 'object:lifecycle'). */
+  objects?: RulesPipeline[];
   /** Personas del workspace, para "quién edita deals en estas etapas". */
   people?: Array<{ id: string; label: string }>;
   canEdit: boolean;
@@ -28,17 +42,21 @@ type Rules = Record<RuleKind, StageRule>;
 /** Crear "en todas las etapas" es lo mismo que sin regla: solo apagada o elegidas. */
 const MODES: Record<RuleKind, StageRuleMode[]> = { skip: ['off', 'all', 'some'], back: ['off', 'all', 'some'], create: ['off', 'some'] };
 const FIELD: Record<RuleKind, string> = { skip: 'skipRule', back: 'backRule', create: 'createRule' };
+const DEAL_KINDS: readonly ObjectRuleKind[] = ['skip', 'back', 'create', 'edit'];
 
 const rulesOf = (p: RulesPipeline): Rules => ({ ...pipelineRulesOf(p), create: createRuleOf(p) });
 
 /**
  * Reglas de pipeline (como Pipeline rules de HubSpot): no saltear etapas y no
- * volver atrás, en todas las etapas o en las elegidas, y crear deals solo en
- * las etapas elegidas. Se guardan al cambiar.
+ * volver atrás, en todas las etapas o en las elegidas, crear solo en las
+ * etapas elegidas y limitar quién edita en ellas. Para cada pipeline de deals,
+ * el pipeline de leads y el lifecycle (este, solo saltear y volver atrás). Se
+ * guardan al cambiar.
  */
-export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: PipelineRulesPanelProps) {
+export default function PipelineRulesPanel({ pipelines: dealPipelines, objects = [], people = [], canEdit }: PipelineRulesPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
+  const pipelines = [...dealPipelines, ...objects];
   const [pipelineId, setPipelineId] = useState(pipelines[0]?.id ?? '');
   const [rules, setRules] = useState<Record<string, Rules>>(() => Object.fromEntries(pipelines.map((p) => [p.id, rulesOf(p)])));
   const [editRules, setEditRules] = useState<Record<string, StageEditRule>>(() =>
@@ -53,6 +71,9 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
   if (!pipeline) return null;
   const current = rules[pipeline.id] ?? rulesOf(pipeline);
   const openStages = pipeline.stages.filter((s) => !s.is_won && !s.is_lost);
+  const kinds = pipeline.object ? OBJECT_RULE_KINDS[pipeline.object] : DEAL_KINDS;
+  /** Textos: los de deals, o los propios del pipeline de leads o el lifecycle. */
+  const text = (key: string) => t((pipeline.object ? `pipelineRules.${pipeline.object}.${key}` : `pipelineRules.${key}`) as 'pipelineRules.skip');
 
   async function save(kind: RuleKind | 'edit', rule: StageRule | StageEditRule) {
     if (!pipeline || busy) return;
@@ -62,10 +83,11 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
     else setRules((prev) => ({ ...prev, [pipeline.id]: { ...(prev[pipeline.id] ?? rulesOf(pipeline)), [kind]: rule as StageRule } }));
     setError(null);
     setBusy(true);
-    const res = await fetch(`/api/crm/pipelines/${pipeline.id}`, {
+    const field = kind === 'edit' ? 'editRule' : FIELD[kind];
+    const res = await fetch(pipeline.object ? '/api/crm/stage-rules' : `/api/crm/pipelines/${pipeline.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ [kind === 'edit' ? 'editRule' : FIELD[kind]]: rule }),
+      body: JSON.stringify(pipeline.object ? { object: pipeline.object, [field]: rule } : { [field]: rule }),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
@@ -82,13 +104,13 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
 
   function ruleBlock(kind: RuleKind) {
     const rule = current[kind];
-    const label = t(`pipelineRules.${kind}`);
+    const label = text(kind);
     // Saltear y volver atrás miran las etapas abiertas; crear, cualquiera (también ganado o perdido).
     const choices = kind === 'create' ? pipeline!.stages : openStages;
     return (
       <fieldset className="stage-rules pl-rule" data-testid={`pipeline-rule-${kind}`}>
         <legend className="prop-label">{label}</legend>
-        <p className="ui-help">{t(`pipelineRules.${kind}Hint`)}</p>
+        <p className="ui-help">{text(`${kind}Hint`)}</p>
         <select
           className="filter-select"
           value={rule.mode}
@@ -131,7 +153,7 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
               </div>
               {!rule.stageIds.some((id) => choices.some((s) => s.id === id)) && (
                 <p className="ui-help" data-testid={`pipeline-rule-${kind}-pick`}>
-                  {t(kind === 'create' ? 'pipelineRules.pickCreateStages' : 'pipelineRules.pickStages')}
+                  {kind === 'create' ? text('pickCreateStages') : t('pipelineRules.pickStages')}
                 </p>
               )}
             </>
@@ -142,15 +164,15 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
     );
   }
 
-  /** Quién edita deals en las etapas elegidas: dos listas de casillas (etapas y personas). */
+  /** Quién edita en las etapas elegidas: dos listas de casillas (etapas y personas). */
   function editBlock() {
     const rule = editRules[pipeline!.id] ?? { stageIds: [], people: [] };
-    const label = t('pipelineRules.edit');
+    const label = text('edit');
     const toggle = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((x) => x !== id));
     return (
       <fieldset className="stage-rules pl-rule" data-testid="pipeline-rule-edit">
         <legend className="prop-label">{label}</legend>
-        <p className="ui-help">{t('pipelineRules.editHint')}</p>
+        <p className="ui-help">{text('editHint')}</p>
         <div className="stage-rules-grid" role="group" aria-label={`${label}: ${t('pipelineRules.stages')}`}>
           {pipeline!.stages.map((s) => (
             <label key={s.id} className="ui-check">
@@ -168,8 +190,8 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
         </div>
         {rule.stageIds.length > 0 && (
           <>
-            <p className="prop-label">{t('pipelineRules.editPeople')}</p>
-            <div className="stage-rules-grid" role="group" aria-label={t('pipelineRules.editPeople')}>
+            <p className="prop-label">{text('editPeople')}</p>
+            <div className="stage-rules-grid" role="group" aria-label={text('editPeople')}>
               {people.map((p) => (
                 <label key={p.id} className="ui-check">
                   <input
@@ -184,7 +206,7 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
                 </label>
               ))}
             </div>
-            {rule.people.length === 0 && <p className="ui-help">{t('pipelineRules.editAdminsOnly')}</p>}
+            {rule.people.length === 0 && <p className="ui-help">{text('editAdminsOnly')}</p>}
           </>
         )}
       </fieldset>
@@ -205,18 +227,38 @@ export default function PipelineRulesPanel({ pipelines, people = [], canEdit }: 
             setError(null);
           }}
         >
-          {pipelines.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+          {objects.length > 0 ? (
+            <>
+              <optgroup label={t('pipelineRules.dealPipelines')}>
+                {dealPipelines.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={t('pipelineRules.otherPipelines')}>
+                {objects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          ) : (
+            dealPipelines.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))
+          )}
         </select>
         {saved && <span className="saved-note" role="status">{t('common.saved')}</span>}
       </div>
-      {ruleBlock('skip')}
-      {ruleBlock('back')}
-      {ruleBlock('create')}
-      {editBlock()}
+      {pipeline.object && <p className="ui-help" data-testid="pipeline-rules-object-desc">{text('desc')}</p>}
+      {kinds.includes('skip') && ruleBlock('skip')}
+      {kinds.includes('back') && ruleBlock('back')}
+      {kinds.includes('create') && ruleBlock('create')}
+      {kinds.includes('edit') && editBlock()}
       {error && <p className="form-error" role="alert">{error}</p>}
       {!canEdit && <p className="muted">{t('pipelineRules.readOnly')}</p>}
     </div>

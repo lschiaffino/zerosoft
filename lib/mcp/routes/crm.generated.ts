@@ -151,6 +151,7 @@ import * as r_crm_sequences_id_957b1c from "@/lib/routes/crm/sequences/[id]/rout
 import * as r_crm_sequences_id_enroll_e58062 from "@/lib/routes/crm/sequences/[id]/enroll/route";
 import * as r_crm_sequences_enrollments_id_d3d354 from "@/lib/routes/crm/sequences/enrollments/[id]/route";
 import * as r_crm_settings_c337c2 from "@/app/api/crm/settings/route";
+import * as r_crm_stage_rules_23345e from "@/app/api/crm/stage-rules/route";
 import * as r_crm_stages_id_e5b803 from "@/lib/routes/crm/stages/[id]/route";
 import * as r_crm_tags_e28e54 from "@/app/api/crm/tags/route";
 import * as r_crm_tags_id_86211d from "@/lib/routes/crm/tags/[id]/route";
@@ -344,6 +345,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/sequences/[id]/enroll": r_crm_sequences_id_enroll_e58062,
   "/api/crm/sequences/enrollments/[id]": r_crm_sequences_enrollments_id_d3d354,
   "/api/crm/settings": r_crm_settings_c337c2,
+  "/api/crm/stage-rules": r_crm_stage_rules_23345e,
   "/api/crm/stages/[id]": r_crm_stages_id_e5b803,
   "/api/crm/tags": r_crm_tags_e28e54,
   "/api/crm/tags/[id]": r_crm_tags_id_86211d,

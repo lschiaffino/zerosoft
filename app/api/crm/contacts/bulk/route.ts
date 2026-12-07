@@ -7,6 +7,7 @@ import { bulkDeleteContacts, bulkUpdateContacts } from '@/lib/crm';
 import { catchRef, CrmRefError, crmError, forbidden, unauthorized } from '@/lib/crm-http';
 import { assertVisibleRefs, sessionScope } from '@/lib/crm-visibility';
 import { bulkSetProperty } from '@/lib/crm-bulk';
+import { lifecycleAllowedIds } from '@/lib/crm-object-rules';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
 
@@ -64,16 +65,19 @@ export async function POST(req: NextRequest) {
       const hidden = await catchRef(assertVisibleRefs(user.id, { companyId: value }, await sessionScope(user)));
       if (hidden instanceof CrmRefError) return crmError(400, hidden.code);
     }
-    const res = await bulkSetProperty(user.id, 'contact', ids, field, value, user.actingUser?.email ?? user.email);
+    // Las reglas del lifecycle las cumplen las personas sin rol de admin (los que no pueden cambiar cuentan como bloqueados).
+    const res = await bulkSetProperty(user.id, 'contact', ids, field, value, user.actingUser?.email ?? user.email, null, { pipelineRules: !isWorkspaceAdmin(user) });
     if (!res.ok) return crmError(400, res.code);
-    return NextResponse.json({ count: res.count, failed: res.failed });
+    return NextResponse.json({ count: res.count, failed: res.failed, blocked: res.blocked });
   }
   if (action === 'set_lifecycle') {
     if (typeof value !== 'string' || !value) return crmError(400, 'invalid_input');
     // Una opción activa del workspace (lib/crm-property-options.ts): si no, 400 invalid_option.
-    const count = await catchRef(bulkUpdateContacts(user.id, ids, { lifecycleStage: value }));
+    // Reglas del lifecycle (personas sin rol de admin): los que no pueden pasar a ese valor quedan como estaban.
+    const allowed = isWorkspaceAdmin(user) ? ids : await lifecycleAllowedIds(user.id, 'contact', ids, value);
+    const count = await catchRef(bulkUpdateContacts(user.id, allowed, { lifecycleStage: value }));
     if (count instanceof CrmRefError) return crmError(400, count.code);
-    return NextResponse.json({ count });
+    return NextResponse.json({ count, blocked: ids.length - allowed.length });
   }
   // Borrar en masa es solo para admins.
   if (!isWorkspaceAdmin(user)) return forbidden();
