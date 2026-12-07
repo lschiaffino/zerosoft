@@ -22,6 +22,8 @@
   --rt-title-off: linear-gradient(90deg, #808080, #b5b5b5);
   --rt-select: #000080;
   --rt-select-fg: #ffffff;
+  /* El color de selección como texto (la hora de un chat sin leer): en claro el mismo azul. */
+  --rt-select-ink: var(--rt-select);
   --rt-desk: #008080;
   --rt-raised: inset -1px -1px var(--rt-dark), inset 1px 1px var(--rt-light), inset -2px -2px var(--rt-shadow), inset 2px 2px var(--rt-hi);
   --rt-pressed: inset -1px -1px var(--rt-light), inset 1px 1px var(--rt-dark), inset -2px -2px var(--rt-hi), inset 2px 2px var(--rt-shadow);
@@ -82,6 +84,7 @@
     --rt-title: linear-gradient(90deg, #003c3c, #008080);
     --rt-title-off: linear-gradient(90deg, #333333, #4d4d4d);
     --rt-select: #008080;
+    --rt-select-ink: #73b9b9; /* el verde azulado como texto: 9:1 sobre el negro, 5,9:1 sobre la fila gris */
     --rt-desk: #001f1f;
     --brand-enamel: #303030;
     --brand-ink: #ffffff;
@@ -115,6 +118,7 @@
   --rt-title: linear-gradient(90deg, #003c3c, #008080);
   --rt-title-off: linear-gradient(90deg, #333333, #4d4d4d);
   --rt-select: #008080;
+  --rt-select-ink: #73b9b9; /* el verde azulado como texto: 9:1 sobre el negro, 5,9:1 sobre la fila gris */
   --rt-desk: #001f1f;
   --brand-enamel: #303030;
   --brand-ink: #ffffff;
