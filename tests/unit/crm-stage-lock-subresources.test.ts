@@ -102,8 +102,8 @@ async function writes(s: Setup, user: SessionUser, dealId: string) {
     addItem: (await lineItemsRoute.POST(req(`${base}/line-items`, 'POST', { name: 'Extra', quantity: 1, unitPrice: 5 }), ctx({ id: dealId }))).status,
     editItem: (await lineItemRoute.PATCH(req(`${base}/line-items/${item.id}`, 'PATCH', { quantity: 3 }), ctx({ id: dealId, itemId: item.id }))).status,
     deleteItem: (await lineItemRoute.DELETE(req(`${base}/line-items/${item.id}`, 'DELETE'), ctx({ id: dealId, itemId: item.id }))).status,
-    upload: (await filesRoute.POST!(new NextRequest(`${base}/files`, { method: 'POST', body: fd }) as never, ctx({ id: dealId }))).status,
-    deleteFile: (await filesRoute.DELETE!(req(`${base}/files?fileId=${file.id}`, 'DELETE'), ctx({ id: dealId }))).status,
+    upload: ((await filesRoute.POST!(new NextRequest(`${base}/files`, { method: 'POST', body: fd }) as never, ctx({ id: dealId }))) as Response).status,
+    deleteFile: ((await filesRoute.DELETE!(req(`${base}/files?fileId=${file.id}`, 'DELETE'), ctx({ id: dealId }))) as Response).status,
     splits: (
       await splitsRoute.PUT(
         req(`${base}/splits`, 'PUT', { splits: [{ ownerId: s.w.member.id, percent: 50 }, { ownerId: s.w.friend.id, percent: 50 }] }),
@@ -197,7 +197,7 @@ describe('candado por etapa en lo que cuelga del deal', () => {
       session.user = user;
       expect((await lineItemsRoute.POST(req(`http://t/api/crm/deals/${deal.id}/line-items`, 'POST', { name: 'X' }), ctx({ id: deal.id }))).status).toBe(code);
       expect((await splitsRoute.PUT(req(`http://t/api/crm/deals/${deal.id}/splits`, 'PUT', { splits: [] }), ctx({ id: deal.id }))).status).toBe(code);
-      expect((await filesRoute.DELETE!(req(`http://t/api/crm/deals/${deal.id}/files?fileId=x`, 'DELETE'), ctx({ id: deal.id }))).status).toBe(code);
+      expect(((await filesRoute.DELETE!(req(`http://t/api/crm/deals/${deal.id}/files?fileId=x`, 'DELETE'), ctx({ id: deal.id }))) as Response).status).toBe(code);
     }
   });
 });
