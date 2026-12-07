@@ -121,6 +121,8 @@ export default async function LinkDetailPage(props: DetailPageProps) {
     app: (os) => t('labels.app', { os }),
   });
   const noData = t('detail.noData');
+  // Un dato que el clic no trajo (sin ciudad, sin país): lo mismo que dicen los desgloses de arriba, no "Ninguno".
+  const unknown = t('labels.unknown');
 
   const rangeSwitch = (tabFor: LinkTab) => (
     <div className="btn-group lk-range" role="group" aria-label={t('detail.rangeLabel')}>
@@ -401,7 +403,7 @@ export default async function LinkDetailPage(props: DetailPageProps) {
           ) : (
             <>
               <div className="table-wrap">
-                <table className="table table-compact lk-log">
+                <table className="table table-compact lk-log" data-testid="link-click-log">
                   <caption className="sr-only">{t('detail.clickLogTitle')}</caption>
                   <thead>
                     <tr>
@@ -418,16 +420,16 @@ export default async function LinkDetailPage(props: DetailPageProps) {
                     {clickResult.clicks.map((c) => (
                       <tr key={c.id}>
                         <td className="data">{formatDateTime(c.ts, locale)}</td>
-                        <td title={c.country ?? undefined}>{c.country ? labels.country(c.country) : t('detail.none')}</td>
+                        <td title={c.country ?? undefined}>{c.country ? labels.country(c.country) : unknown}</td>
                         <td title={c.region ? `${c.country ?? ''}-${c.region}` : undefined}>
-                          {c.city ?? (c.region ? labels.region(`${c.country ?? ''}-${c.region}`) : t('detail.none'))}
+                          {c.city ?? (c.region ? labels.region(`${c.country ?? ''}-${c.region}`) : unknown)}
                         </td>
                         <td className="data lk-cell-trunc" title={c.referrer_url ?? undefined}>
-                          {c.referrer ? labels.plain(c.referrer) : t('detail.none')}
+                          {c.referrer ? labels.plain(c.referrer) : t('common.direct')}
                         </td>
-                        <td>{c.device ? labels.device(c.device) : t('detail.none')}</td>
-                        <td>{c.browser ? labels.plain(c.browser) : t('detail.none')}</td>
-                        <td>{c.os ? labels.plain(c.os) : t('detail.none')}</td>
+                        <td>{c.device ? labels.device(c.device) : unknown}</td>
+                        <td>{c.browser ? labels.plain(c.browser) : unknown}</td>
+                        <td>{c.os ? labels.plain(c.os) : unknown}</td>
                       </tr>
                     ))}
                   </tbody>
