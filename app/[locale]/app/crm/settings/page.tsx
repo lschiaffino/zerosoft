@@ -164,6 +164,7 @@ export default async function CrmSettingsPage(props: {
           <PipelinesEditor
             initialPipelines={pipelines.map((p) => ({ ...p, stages: redactStagesFor(p.stages, dealAccess.hidden) }))}
             customFields={dealFields.map((f) => ({ name: f.name, label: f.label }))}
+            canEdit={admin}
           />
         </FormSection>
         <FormSection id="pipeline-rules" setting="crm-pipeline-rules" title={t('pipelineRules.title')} description={t('pipelineRules.desc')}>

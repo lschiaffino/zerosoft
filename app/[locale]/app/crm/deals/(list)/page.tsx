@@ -307,6 +307,7 @@ export default async function DealsPage(props: DealsPageProps) {
       <PipelineMenu
         current={pipeline.name}
         currentId={pipeline.id}
+        canAddPipeline={isWorkspaceAdmin(user)}
         pipelines={pipelines.map((p) => ({
           id: p.id,
           name: p.name,
@@ -646,6 +647,7 @@ export default async function DealsPage(props: DealsPageProps) {
             owners={owners}
             cardKeys={cardLayout?.properties}
             cardCustomDefs={cardCustomDefs}
+            canEditStages={isWorkspaceAdmin(user)}
           />
         </>
       ) : (

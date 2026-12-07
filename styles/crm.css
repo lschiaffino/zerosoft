@@ -1092,6 +1092,8 @@ tr:hover .cell-quick { opacity: 0.8; }
 /* ---------- Settings: pipelines editor ---------- */
 
 .pl-editor { display: flex; flex-direction: column; gap: 18px; }
+/* Sin permiso para editar: el fieldset deshabilitado no ocupa caja propia. */
+.pl-readonly { display: contents; }
 
 .pl-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .pl-create { display: flex; gap: 10px; flex: 1; }

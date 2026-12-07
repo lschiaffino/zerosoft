@@ -10,13 +10,15 @@ interface PipelineMenuProps {
   /** Pipelines con su link (conserva vista y pestaña activas). */
   pipelines: Array<{ id: string; name: string; href: { pathname: string; query: Record<string, string> } }>;
   currentId: string;
+  /** Owners y admins: "Agregar pipeline" al pie del menú (la API también lo limita). */
+  canAddPipeline?: boolean;
 }
 
 /**
  * Selector de pipeline del listado de deals (como en HubSpot, al lado del
  * cambio tabla/board). Esc y el click afuera lo cierran.
  */
-export default function PipelineMenu({ current, pipelines, currentId }: PipelineMenuProps) {
+export default function PipelineMenu({ current, pipelines, currentId, canAddPipeline = true }: PipelineMenuProps) {
   const t = useTranslations('crm');
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -103,9 +105,11 @@ export default function PipelineMenu({ current, pipelines, currentId }: Pipeline
             </Link>
           ))}
           </div>
-          <div className="pipe-menu-add">
-            <AddPipelineChip />
-          </div>
+          {canAddPipeline && (
+            <div className="pipe-menu-add">
+              <AddPipelineChip />
+            </div>
+          )}
         </div>
       )}
     </div>

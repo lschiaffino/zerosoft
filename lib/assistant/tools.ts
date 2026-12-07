@@ -428,6 +428,8 @@ const crm: AssistantTool[] = [
       stages: z.array(z.string().trim().min(1).max(100)).min(1).max(20),
     }),
     prepare: async (ctx, { name, stages }) => {
+      // Crear pipelines es configuración del workspace: solo owners y admins (como la API).
+      if (!ctx.isAdmin) return { error: 'forbidden' };
       const existing = await listPipelinesWithStages(ctx.workspaceId);
       if (existing.some((p) => norm(p.name) === norm(name))) return { error: 'pipeline_name_taken' };
       return {
@@ -437,6 +439,7 @@ const crm: AssistantTool[] = [
       };
     },
     execute: async (ctx, input) => {
+      if (!ctx.isAdmin) return { ok: false, error: 'forbidden' };
       const stages = (input.stages as string[]) ?? [];
       const p = await createPipeline(ctx.workspaceId, String(input.name));
       // createPipeline arma etapas por defecto: se reemplazan por las pedidas si las hay.

@@ -180,9 +180,12 @@ describe('PATCH /api/crm/pipelines/[id]: reglas', () => {
     expect(row).toEqual({ skip_rule: 'all', back_rule: '' });
   });
 
-  it('un miembro sigue pudiendo renombrar; un body vacío es inválido', async () => {
+  it('renombrar: miembro 403, admin 200; un body vacío es inválido', async () => {
     const s = await setup('plr-rename');
     session.user = s.member;
+    const no = await pipelineRoute.PATCH(json(`http://t/api/crm/pipelines/${s.p.id}`, 'PATCH', { name: 'Renamed' }), ctx(s.p.id));
+    expect(no.status).toBe(403);
+    session.user = s.admin;
     const ok = await pipelineRoute.PATCH(json(`http://t/api/crm/pipelines/${s.p.id}`, 'PATCH', { name: 'Renamed' }), ctx(s.p.id));
     expect(ok.status).toBe(200);
     const bad = await pipelineRoute.PATCH(json(`http://t/api/crm/pipelines/${s.p.id}`, 'PATCH', {}), ctx(s.p.id));
