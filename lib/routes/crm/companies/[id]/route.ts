@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardRecordCustomWrite, hiddenFieldsFor, redactRecordDetail, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
+import { lifecycleChangeBlock } from '@/lib/crm-object-rules';
 import { deleteCompany, getCompany, updateCompany } from '@/lib/crm';
 import { companyUpdateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, unauthorized, guardRecord } from '@/lib/crm-http';
@@ -35,6 +36,12 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const body: unknown = await req.json().catch(() => null);
   const parsed = companyUpdateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
+
+  // Reglas del lifecycle (no saltear etapas, no volver atrás): las cumplen las personas sin rol de admin.
+  if (parsed.data.lifecycleStage !== undefined && !isWorkspaceAdmin(user)) {
+    const block = await lifecycleChangeBlock(user.id, 'company', params.id, parsed.data.lifecycleStage);
+    if (block) return crmError(409, block);
+  }
 
   const fieldViewer = sessionFieldViewer(user);
   const fp = await guardRecordCustomWrite(fieldViewer, 'company', params.id, parsed.data.custom);

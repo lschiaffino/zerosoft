@@ -1555,7 +1555,13 @@
     "invalid_queue": "That queue does not exist or you cannot see it.",
     "too_many": "This workspace reached the limit.",
     "too_many_tasks": "Create tasks for up to 200 records at a time. Narrow the view and try again.",
-    "invalid_option": "That value is not an active option of this property. Reload the page to see the current options."
+    "invalid_option": "That value is not an active option of this property. Reload the page to see the current options.",
+    "lead_rule_skip": "The lead pipeline doesn't let leads skip stages. Move the lead one stage at a time, or ask an admin.",
+    "lead_rule_backward": "The lead pipeline doesn't let leads move back from a stage they reached. Ask an admin if it has to move.",
+    "lead_rule_create": "New leads go only in some stages. Pick one of those stages.",
+    "lead_stage_locked": "Only some people can edit leads in this stage. Ask an admin if it has to change.",
+    "lifecycle_rule_skip": "The lifecycle rules don't let records skip stages. Move it one stage at a time, or ask an admin.",
+    "lifecycle_rule_backward": "The lifecycle rules don't let records move back from a stage they reached. Ask an admin if it has to change."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -2694,7 +2700,33 @@
     "noStages": "This pipeline has no stages yet.",
     "readOnly": "Only owners and admins can change pipeline rules.",
     "noOpenStages": "This pipeline has no open stages yet.",
-    "notAllowed": "Not allowed by the pipeline rules"
+    "notAllowed": "Not allowed by the pipeline rules",
+    "dealPipelines": "Deal pipelines",
+    "otherPipelines": "Leads and lifecycle",
+    "lifecycleBulkBlocked": "{count, plural, one {# record kept its lifecycle stage: the lifecycle rules don't allow that change.} other {# records kept their lifecycle stage: the lifecycle rules don't allow that change.}}",
+    "lead": {
+      "name": "Lead pipeline",
+      "desc": "The same rules for leads. Owners and admins, workflows, the API and imports are not limited. Qualified and disqualified are always reachable, and a lead in one of them can reopen in any stage.",
+      "skip": "Restrict leads from skipping stages",
+      "skipHint": "A lead can't jump over these stages: it has to go through each one.",
+      "back": "Restrict leads from moving backwards",
+      "backHint": "Once a lead reaches one of these stages, it can't go back to an earlier one.",
+      "create": "Create leads only in these stages",
+      "createHint": "Members create new leads only in the chosen stages, from the board and the create form.",
+      "pickCreateStages": "Choose at least one stage, or leads can be created in any of them.",
+      "edit": "Limit who edits leads in these stages",
+      "editHint": "In the stages you choose, only the people you choose (plus owners and admins) can edit, move, convert or delete leads. Everyone else can still see them.",
+      "editPeople": "People who can edit leads in those stages",
+      "editAdminsOnly": "Nobody chosen: only owners and admins can edit leads in those stages."
+    },
+    "lifecycle": {
+      "name": "Lifecycle stage",
+      "desc": "Rules for the lifecycle stage of contacts and companies, in the order set in Settings › Data. Owners and admins, workflows, the API, imports and the automatic lifecycle are not limited. Clearing the lifecycle stage counts as moving back to the start.",
+      "skip": "Restrict records from skipping lifecycle stages",
+      "skipHint": "A contact or company can't jump over these stages: it has to go through each one.",
+      "back": "Restrict records from moving backwards",
+      "backHint": "Once a contact or company reaches one of these stages, it can't go back to an earlier one."
+    }
   },
   "stageRules": {
     "fields": {

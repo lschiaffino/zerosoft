@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, realUserId } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { leadCreatableStageIds } from '@/lib/crm-object-rules';
 import { canSeeEntity, sessionScope } from '@/lib/crm-visibility';
-import { createLead, listLeads } from '@/lib/crm-leads';
+import { createLead, ensureLeadStages, listLeads } from '@/lib/crm-leads';
 import { leadCreateSchema } from '@/lib/crm-schema';
 import { catchRef, crmError, CrmRefError, invalidBody, notFound, pageParams, unauthorized } from '@/lib/crm-http';
 import { guardCustomWrite, hiddenFieldsFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -53,7 +54,17 @@ export async function POST(req: NextRequest) {
   if (parsed.data.companyId && !(await canSeeEntity(user.id, 'company', parsed.data.companyId, scope))) return notFound();
   const guard = await guardCustomWrite(sessionFieldViewer(user), 'leads', '{}', parsed.data.custom);
   if (!guard.ok) return crmError(403, 'field_readonly');
-  const lead = await catchRef(createLead(user.id, { ...parsed.data, custom: guard.custom, ownerId: parsed.data.ownerId ?? realUserId(user) }));
+  // "Crear leads solo en estas etapas": la cumplen las personas sin rol de admin. Sin etapa pedida, la primera abierta de las permitidas.
+  let stageId = parsed.data.stageId;
+  const allowed = isWorkspaceAdmin(user) ? null : await leadCreatableStageIds(user.id);
+  if (allowed) {
+    if (stageId && !allowed.has(stageId)) return crmError(409, 'lead_rule_create');
+    if (!stageId) {
+      const stages = (await ensureLeadStages(user.id)).filter((s) => allowed.has(s.id));
+      stageId = (stages.find((s) => s.kind === 'open') ?? stages[0])?.id;
+    }
+  }
+  const lead = await catchRef(createLead(user.id, { ...parsed.data, stageId, custom: guard.custom, ownerId: parsed.data.ownerId ?? realUserId(user) }));
   if (lead instanceof CrmRefError) return crmError(400, lead.code);
   return NextResponse.json(redactRow(lead, await hiddenFieldsFor(sessionFieldViewer(user), 'leads')), { status: 201 });
 }

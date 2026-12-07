@@ -187,3 +187,83 @@ export function stageLockedFor(rule: StageEditRule | null, stageId: string | nul
 export function allowedTargets(stages: RuleStage[], fromId: string | null | undefined, rules: PipelineRules): Set<string> {
   return new Set(stages.filter((s) => !pipelineRuleViolation(stages, fromId, s.id, rules)).map((s) => s.id));
 }
+
+/** Códigos de error de las reglas de etapas (deals, leads y lifecycle), con su texto en crm.errors. */
+export const RULE_ERRORS: ReadonlySet<string> = new Set([
+  'pipeline_rule_skip',
+  'pipeline_rule_backward',
+  'pipeline_rule_create',
+  'stage_locked',
+  'lead_rule_skip',
+  'lead_rule_backward',
+  'lead_rule_create',
+  'lead_stage_locked',
+  'lifecycle_rule_skip',
+  'lifecycle_rule_backward',
+]);
+
+// ---------- Pipeline de leads y lifecycle ----------
+
+/**
+ * Las mismas reglas para el pipeline de leads y para el lifecycle de
+ * contactos y empresas (lib/crm-object-rules.ts guarda una fila por objeto con
+ * el mismo formato que crm_pipelines). Lo que cambia es qué cuenta como etapa:
+ * - leads: calificado y descalificado son las etapas cerradas (como ganado y
+ *   perdido): siempre se puede llegar a ellas y desde ellas se reabre donde sea;
+ * - lifecycle: las opciones activas del workspace, en su orden. No hay
+ *   cerradas. Vaciar el lifecycle cuenta como volver al principio (si no, la
+ *   regla de no volver atrás se esquivaría vaciando y eligiendo otra), y
+ *   ponerlo desde vacío no saltea nada (como al crear un contacto).
+ */
+export type RuleObject = 'lead' | 'lifecycle';
+export const RULE_OBJECTS: readonly RuleObject[] = ['lead', 'lifecycle'];
+
+export type ObjectRuleKind = 'skip' | 'back' | 'create' | 'edit';
+
+/** Qué reglas tiene cada objeto: crear y editar no tienen sentido en el lifecycle (es una propiedad, no un registro que vive en una etapa). */
+export const OBJECT_RULE_KINDS: Record<RuleObject, readonly ObjectRuleKind[]> = {
+  lead: ['skip', 'back', 'create', 'edit'],
+  lifecycle: ['skip', 'back'],
+};
+
+export function leadRuleStages(stages: Array<{ id: string; kind: string }>): RuleStage[] {
+  return stages.map((s) => ({ id: s.id, is_won: s.kind === 'qualified', is_lost: s.kind === 'disqualified' }));
+}
+
+export type LeadRuleViolation = 'lead_rule_skip' | 'lead_rule_backward';
+
+/** Qué regla rompe mover un lead de `fromId` a `toId` (etapas en el orden del pipeline de leads). */
+export function leadRuleViolation(
+  stages: Array<{ id: string; kind: string }>,
+  fromId: string | null | undefined,
+  toId: string,
+  rules: PipelineRules,
+): LeadRuleViolation | null {
+  const v = pipelineRuleViolation(leadRuleStages(stages), fromId, toId, rules);
+  return v === 'pipeline_rule_skip' ? 'lead_rule_skip' : v === 'pipeline_rule_backward' ? 'lead_rule_backward' : null;
+}
+
+/** Etapas del pipeline de leads a las que la persona puede mover el lead desde `fromId`. */
+export function allowedLeadTargets(stages: Array<{ id: string; kind: string }>, fromId: string | null | undefined, rules: PipelineRules): Set<string> {
+  return new Set(stages.filter((s) => !leadRuleViolation(stages, fromId, s.id, rules)).map((s) => s.id));
+}
+
+export type LifecycleRuleViolation = 'lifecycle_rule_skip' | 'lifecycle_rule_backward';
+
+/**
+ * Qué regla rompe cambiar el lifecycle de `from` a `to` ('' = vacío).
+ * `options` en el orden del workspace; las archivadas no cuentan (nadie puede
+ * elegirlas, así que no se saltean).
+ */
+export function lifecycleRuleViolation(
+  options: Array<{ value: string; archived?: boolean }>,
+  from: string | null | undefined,
+  to: string,
+  rules: PipelineRules,
+): LifecycleRuleViolation | null {
+  if (!from || from === to || !hasPipelineRules(rules)) return null;
+  // Vacío = una etapa virtual antes de la primera.
+  const stages: RuleStage[] = [{ id: '' }, ...options.filter((o) => !o.archived && o.value).map((o) => ({ id: o.value }))];
+  const v = pipelineRuleViolation(stages, from, to, rules);
+  return v === 'pipeline_rule_skip' ? 'lifecycle_rule_skip' : v === 'pipeline_rule_backward' ? 'lifecycle_rule_backward' : null;
+}

@@ -8,6 +8,7 @@ import { renderPlaybookMarkdown } from '@/lib/crm-playbook-markdown';
 import { ENUM_PROPERTIES, type Playbook, type PlaybookEntity, type PlaybookQuestion } from '@/lib/crm-playbooks-schema';
 import { isDefaultOutcome } from '@/lib/crm-calls';
 import { optionPropertyOf } from '@/lib/crm-property-options-shared';
+import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { useCrmOptions } from './CrmViewer';
 
 export interface PlaybookCallDraft {
@@ -111,9 +112,9 @@ export default function PlaybookRunner({ playbook, entity, entityId, values = {}
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      // Un deal en una etapa que la persona no puede editar: las respuestas no se guardan.
+      // Una regla de etapas (deal en una etapa cerrada para la persona, lifecycle que no puede cambiar así): no se guarda nada.
       const code = ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
-      setError(code === 'stage_locked' ? t('errors.stage_locked') : t('playbooks.runError'));
+      setError(code && RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.stage_locked') : t('playbooks.runError'));
       return;
     }
     onSaved?.();

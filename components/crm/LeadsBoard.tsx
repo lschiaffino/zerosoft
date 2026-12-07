@@ -7,6 +7,7 @@ import { useCrmLive } from './useCrmLive';
 import LeadCardFields, { type CardLead } from './LeadCardFields';
 import type { CardCustomDef } from './DealCardFields';
 import { DEFAULT_LEAD_CARD_PROPERTIES } from '@/lib/crm-layouts-shared';
+import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 import { useLeadPreview } from './LeadsPreview';
 import QuickModal from '@/components/app/QuickModal';
 
@@ -114,7 +115,9 @@ export default function LeadsBoard({
     }).catch(() => null);
     if (!res?.ok) {
       setColumns(prev);
-      setError(t('errors.generic'));
+      // Reglas del pipeline de leads (no saltear, no volver atrás, quién edita): su texto en crm.errors.
+      const code = ((await res?.json().catch(() => null)) as { error?: string } | null)?.error;
+      setError(code && RULE_ERRORS.has(code) ? t(`errors.${code}` as 'errors.generic') : t('errors.generic'));
       return false;
     }
     router.refresh();
@@ -131,7 +134,7 @@ export default function LeadsBoard({
         {t('leads.touchHint')}
       </p>
       {error && (
-        <p className="ui-error" role="alert">
+        <p className="ui-error" role="alert" data-testid="leads-board-error">
           {error}
         </p>
       )}

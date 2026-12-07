@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, type SessionUser } from '@/lib/session';
+import { getCurrentUser, isWorkspaceAdmin, realUserId, type SessionUser } from '@/lib/session';
+import { leadChangeBlock } from '@/lib/crm-object-rules';
 import { canSeeEntity, canSeeOwner, sessionScope } from '@/lib/crm-visibility';
 import { deleteLead, getLead, maskLeadRefs, updateLead } from '@/lib/crm-leads';
 import { leadUpdateSchema } from '@/lib/crm-schema';
@@ -35,6 +36,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!lead) return notFound();
   const parsed = leadUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
+  // Reglas del pipeline de leads (lib/crm-object-rules.ts): las cumplen las personas sin rol de admin.
+  if (!isWorkspaceAdmin(user)) {
+    const block = await leadChangeBlock(user.id, lead.stage_id, parsed.data.stageId, realUserId(user));
+    if (block) return crmError(block === 'lead_stage_locked' ? 403 : 409, block);
+  }
   const scope = await sessionScope(user);
   if (parsed.data.contactId && !(await canSeeEntity(user.id, 'contact', parsed.data.contactId, scope))) return notFound();
   if (parsed.data.companyId && !(await canSeeEntity(user.id, 'company', parsed.data.companyId, scope))) return notFound();
@@ -61,7 +67,10 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const { id } = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  if (!(await visibleLead(user, id))) return notFound();
+  const lead = await visibleLead(user, id);
+  if (!lead) return notFound();
+  // "Limitar quién edita leads en estas etapas": tampoco los borra.
+  if (!isWorkspaceAdmin(user) && (await leadChangeBlock(user.id, lead.stage_id, null, realUserId(user)))) return crmError(403, 'lead_stage_locked');
   await deleteLead(user.id, id);
   return new NextResponse(null, { status: 204 });
 }

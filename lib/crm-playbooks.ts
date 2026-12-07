@@ -126,7 +126,7 @@ export async function deletePlaybook(workspaceId: string, id: string, db: Db = g
 
 export type RunResult =
   | { ok: true; run: CrmPlaybookRunRow; activityId: string; updated: string[] }
-  | { ok: false; reason: 'not_found' | 'wrong_entity' | 'stage_locked' };
+  | { ok: false; reason: 'not_found' | 'wrong_entity' | 'stage_locked' | 'lifecycle_rule_skip' | 'lifecycle_rule_backward' };
 
 const TABLE: Record<PlaybookEntity, string> = { contact: 'crm_contacts', company: 'crm_companies', deal: 'crm_deals' };
 
@@ -144,7 +144,8 @@ export async function runPlaybook(
   actor: { id: string; email: string },
   db: Db = getDb(),
   viewer?: FieldViewer,
-  opts: { recordLocked?: boolean } = {},
+  /** lifecycleRules: una respuesta que cambia el lifecycle cumple sus reglas (personas sin rol de admin); si no, no se guarda nada. */
+  opts: { recordLocked?: boolean; lifecycleRules?: boolean } = {},
 ): Promise<RunResult> {
   const playbook = await getPlaybook(workspaceId, playbookId, db);
   if (!playbook) return { ok: false, reason: 'not_found' };
@@ -175,6 +176,11 @@ export async function runPlaybook(
   }
   const patch = { ...standard, ...(mergedCustom ? { custom: mergedCustom } : {}) };
   if (opts.recordLocked && Object.keys(patch).length) return { ok: false, reason: 'stage_locked' };
+  if (opts.lifecycleRules && input.entity !== 'deal' && typeof standard.lifecycleStage === 'string') {
+    const { lifecycleChangeBlock } = await import('./crm-object-rules');
+    const block = await lifecycleChangeBlock(workspaceId, input.entity, input.entityId, standard.lifecycleStage, db);
+    if (block) return { ok: false, reason: block };
+  }
   if (Object.keys(patch).length) {
     if (input.entity === 'contact') await updateContact(workspaceId, input.entityId, patch, db, actor.email);
     else if (input.entity === 'company') await updateCompany(workspaceId, input.entityId, patch, db, actor.email);
