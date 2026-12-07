@@ -680,7 +680,7 @@ function runMutation(token: string, ws: Record<string, Node[] | Node>, f: GqlFie
   }
 }
 
-/** filter de Linear, lo que usa la sincronización: updatedAt.gt, team.id.in, id.eq. */
+/** filter de Linear, lo que usa la sincronización: updatedAt.gt, team.id.in, id.eq, id.in. */
 function matchesFilter(row: Node, filter: unknown): boolean {
   if (!filter || typeof filter !== 'object') return true;
   const fl = filter as Node;
@@ -690,6 +690,8 @@ function matchesFilter(row: Node, filter: unknown): boolean {
   if (Array.isArray(teamIn) && !teamIn.includes((row.team as Node | undefined)?.id)) return false;
   const idEq = (fl.id as Node | undefined)?.eq;
   if (typeof idEq === 'string' && row.id !== idEq) return false;
+  const idIn = (fl.id as Node | undefined)?.in;
+  if (Array.isArray(idIn) && !idIn.includes(row.id)) return false;
   return true;
 }
 
@@ -744,6 +746,21 @@ export function fakeLinearGraphql(token: string, query: string, variables: Recor
     if (first > 250) return { status: 400, body: { errors: [{ message: 'first must be <= 250', extensions: { code: 'INVALID_INPUT' } }] } };
     let rows = src;
     if (f.name === 'issues' && f.args.includeArchived !== true) rows = rows.filter((r) => !(r as Node).archivedAt);
+    // Cada issue de la lista con sus relaciones y attachments (lo que lee el barrido de la sincronización).
+    if (f.name === 'issues') {
+      const rels = ws.issueRelations as Node[];
+      const atts = ws.attachments as Node[];
+      const conn = (nodes: Node[]) => ({ nodes, pageInfo: { hasNextPage: false, endCursor: null } });
+      rows = rows.map((r) => {
+        const row = r as Node;
+        return {
+          ...row,
+          relations: conn(rels.filter((x) => (x.issue as Node).id === row.id)),
+          inverseRelations: conn(rels.filter((x) => (x.relatedIssue as Node).id === row.id)),
+          attachments: conn(atts.filter((x) => (x.issue as Node | null)?.id === row.id)),
+        };
+      });
+    }
     if (f.args.filter) rows = rows.filter((r) => matchesFilter(r as Node, f.args.filter));
     const start = decode(f.args.after);
     const nodes = rows.slice(start, start + first);

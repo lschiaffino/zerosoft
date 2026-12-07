@@ -328,3 +328,11 @@
 
 /* En la barra de título todo el texto va en blanco; los botones conservan su relieve. */
 :root[data-look='retro'] :is(.ui-modal-head, .ui-drawer-head, .qm-head) :is(a, span, h2, h3, p, div):not(.btn):not(.btn *) { color: inherit; }
+
+/*
+ * Courier New a 12px es de trazo muy fino: los atajos ([j] [k], con la opacidad de .kbd) se perdían sobre el
+ * verde azulado del chat de Lines e Inbox, y los identificadores de Track (ENG-4) sobre el gris. En negrita y
+ * sin transparencia se leen, como el monoespaciado de Windows 98.
+ */
+:root[data-look='retro'] .kbd { opacity: 1; font-weight: 700; }
+:root[data-look='retro'] .track-identifier { font-weight: 700; }
