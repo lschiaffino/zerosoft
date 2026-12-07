@@ -44,3 +44,25 @@ for (const width of [1280, 1024]) {
     await expect(row).toHaveCount(0);
   });
 }
+
+// Con la columna angosta (1280 con el sidebar abierto) el link corto se cortaba al final: "localhost:3000/ze…"
+// escondía el slug, que es lo que distingue una fila de otra. Ahora se corta el dominio y el slug queda entero.
+for (const width of [1280, 1024]) {
+  test(`Link: el slug se ve entero en la lista a ${width}px`, async ({ request, page }) => {
+    // Largo típico de un slug (los generados tienen 6 o 7 caracteres).
+    const slug = `sv${uid()}`;
+    const res = await request.post('/api/links', { data: { url: 'https://example.com/slug-visible', slug } });
+    expect(res.status(), await res.text()).toBe(201);
+
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/en/app/links?q=${slug}`, { waitUntil: 'networkidle' });
+    const short = page.getByTestId('link-row-short');
+    await expect(short).toHaveCount(1);
+    await expect(short).toHaveAccessibleName(new RegExp(`/${slug}$`));
+    const slugPart = short.locator('.lk-short-slug');
+    await expect(slugPart).toHaveText(`/${slug}`);
+    // Sin recorte: el ancho visible alcanza para todo el texto.
+    const clipped = await slugPart.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(clipped).toBe(false);
+  });
+}
