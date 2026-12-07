@@ -1451,7 +1451,8 @@
       "fullName": "Nombre completo",
       "dealType": "Tipo de deal",
       "nextStep": "Próximo paso",
-      "wonReason": "Motivo de ganado"
+      "wonReason": "Motivo de ganado",
+      "recordId": "Record ID (de este CRM)"
     },
     "preset": "Mapeo guardado",
     "presetAuto": "Detección automática",
@@ -4675,7 +4676,7 @@
     },
     "outbound": {
       "title": "Del CRM a HubSpot",
-      "desc": "Manda a HubSpot lo que cambia acá en empresas, contactos y deals sincronizados: propiedades, dueño, pipeline y etapa, registros nuevos y asociaciones nuevas. Arranca apagado, va aparte de traer datos y nunca borra nada en HubSpot.",
+      "desc": "Manda a HubSpot lo que cambia acá en empresas, contactos y deals sincronizados, y en sus tareas: propiedades, dueño, pipeline y etapa, registros nuevos y asociaciones nuevas. Arranca apagado, va aparte de traer datos y nunca borra nada en HubSpot.",
       "loading": "Cargando la escritura en HubSpot…",
       "loadError": "No pudimos cargar el estado de la escritura en HubSpot.",
       "retry": "Probar de nuevo",
@@ -5807,5 +5808,13 @@
     "bulkUnfollow": "Dejar de seguir",
     "followed": "{count, plural, one {Seguís # registro.} other {Seguís # registros.}}",
     "unfollowed": "{count, plural, one {Dejaste de seguir # registro.} other {Dejaste de seguir # registros.}}"
+  },
+  "autoCompany": {
+    "title": "Empresas desde el email de los contactos",
+    "desc": "Como en HubSpot: cuando se crea un contacto con un email de trabajo, o le cambia el email, y ninguna empresa tiene ese dominio todavía, se crea una empresa con el dominio y un nombre sacado de él, con el owner del contacto, y el contacto queda asociado. Los dominios de correo personal (Gmail, Outlook y parecidos) no cuentan. Un contacto cuyo dominio ya tiene empresa se asocia a ella siempre.",
+    "label": "Crear y asociar empresas con los contactos"
+  },
+  "recordId": {
+    "label": "Record ID"
   }
 }

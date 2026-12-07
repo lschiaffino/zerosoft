@@ -38,7 +38,8 @@
  *
  * Id map: import_external_ids (source 'linear'), el mismo del import:
  * issue_uuid, issue (ENG-12), comment, project (team), plan (project de
- * Linear), plan_milestone, cycle. Nada cruza workspaces: cada búsqueda va con
+ * Linear), plan_milestone, cycle, attachment (→ issue) y attachment_ref
+ * (→ link de Track que salió de acá). Nada cruza workspaces: cada búsqueda va con
  * el workspace de la conexión.
  */
 import { randomBytes } from 'crypto';
@@ -53,6 +54,7 @@ import {
   saveIntegration,
   touchIntegration,
   workspacePersonByEmail,
+  type ExternalRef,
   type IntegrationEvent,
   type IntegrationRow,
   listIntegrationEvents,
@@ -210,7 +212,7 @@ export async function updateLinearConfig(workspaceId: string, patch: Partial<Pic
       }
       // Solo comentarios borrados de un issue sin otros cambios: no hay issue que mandar.
       const pendingFields = (await getDb()
-        .prepare("SELECT 1 FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND local_at IS NOT NULL AND field NOT LIKE 'deleted%' AND field NOT LIKE 'relation:%' LIMIT 1")
+        .prepare("SELECT 1 FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND local_at IS NOT NULL AND field NOT LIKE 'deleted%' AND field NOT LIKE 'relation:%' AND field NOT LIKE 'link:%' LIMIT 1")
         .get(workspaceId, r.issue_id)) as unknown;
       if (!pendingFields) continue;
       const id = await enqueuePush(workspaceId, 'push.issue', { issueId: r.issue_id });
@@ -226,6 +228,16 @@ export async function updateLinearConfig(workspaceId: string, patch: Partial<Pic
         parts[0] === 'relation'
           ? await enqueuePush(workspaceId, 'push.relation', { id: parts[1] })
           : await enqueuePush(workspaceId, 'push.relation_delete', { id: parts[1], fromIssueId: r.issue_id, toIssueId: parts[2], type: parts[3] ?? 'related' });
+      if (id) ids.push(id);
+      await clearTombstone(workspaceId, r.issue_id, r.field);
+    }
+    // Links agregados y quitados en pausa.
+    const links = (await getDb()
+      .prepare("SELECT issue_id, field FROM track_linear_sync_fields WHERE workspace_id = ? AND local_at IS NOT NULL AND (field LIKE 'link:%' OR field LIKE 'deleted_link:%') LIMIT 500")
+      .all(workspaceId)) as Array<{ issue_id: string; field: string }>;
+    for (const r of links) {
+      const [prefix, ref] = [r.field.slice(0, r.field.indexOf(':')), r.field.slice(r.field.indexOf(':') + 1)];
+      const id = await enqueuePush(workspaceId, prefix === 'link' ? 'push.link' : 'push.link_delete', { id: ref, onIssue: r.issue_id });
       if (id) ids.push(id);
       await clearTombstone(workspaceId, r.issue_id, r.field);
     }
@@ -1298,7 +1310,15 @@ export async function runLinearOutbox(workspaceId: string, kind: string, payload
         await pullComment(conn, String(payload.id), payload.removed === true);
         break;
       case 'pull.attachment':
-        await pullAttachment(conn, String(payload.id));
+        await pullAttachment(conn, String(payload.id), payload.removed === true);
+        break;
+      case 'push.link':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushLink(conn, String(payload.id));
+        break;
+      case 'push.link_delete':
+        if (conn.config.direction === 'import') throw new IntegrationSkip('import_only');
+        await pushLinkDelete(conn, payload);
         break;
       case 'pull.relation':
         await pullRelation(conn, payload);
@@ -1367,11 +1387,16 @@ async function pullComment(conn: LinearConnection, id: string, removed = false):
   if (await applyLinearComment(conn, n)) await logIntegrationEvent(conn.workspaceId, 'linear', 'in', 'comment.created', `${n.issue?.identifier ?? ''}: ${String(n.body).slice(0, 120)}`);
 }
 
-async function pullAttachment(conn: LinearConnection, id: string): Promise<void> {
+async function pullAttachment(conn: LinearConnection, id: string, removed = false): Promise<void> {
   if (conn.config.direction === 'push') throw new IntegrationSkip('push_only');
   type A = { id: string; url: string; title: string; issue: { id: string; identifier: string; team: { id: string } | null } | null };
   const page = (await linearCall<{ attachments: Page<A> }>(conn, ATTACHMENTS_QUERY, { after: null, filter: { id: { eq: id } } })).attachments;
   const n = page.nodes[0];
+  // Quitado en Linear (ya no aparece): se quita el link en Track.
+  if (!n && removed) {
+    if (await removeLocalLink(conn, id)) return;
+    throw new IntegrationSkip('not_synced');
+  }
   if (!n || !conn.config.teams.some((t) => t.id === n.issue?.team?.id)) throw new IntegrationSkip('not_synced');
   if (await applyLinearAttachment(conn, n)) await logIntegrationEvent(conn.workspaceId, 'linear', 'in', 'attachment.created', `${n.issue?.identifier ?? ''}: ${n.title || n.url}`.slice(0, 300));
 }
@@ -1780,6 +1805,141 @@ async function pullRelation(conn: LinearConnection, payload: Record<string, unkn
   await logIntegrationEvent(ws, 'linear', 'in', 'relation.created', `${node.issue?.identifier ?? ''} ${node.type} ${node.relatedIssue?.identifier ?? ''}`.slice(0, 300));
 }
 
+// ---------- Links (track_external_refs ↔ attachments de Linear) ----------
+//
+// Un link agregado en el panel del issue sale como attachment de Linear
+// (attachmentCreate, con el id elegido antes y anotado como 'attachment' →
+// issue y 'attachment_ref' → link, así el webhook que vuelve no lo duplica).
+// Quitar el link lo quita allá (attachmentDelete), y un attachment quitado en
+// Linear se quita en Track. Como las relaciones, va aunque los borrados de
+// issues y comentarios estén apagados: es parte del contenido del issue.
+// En pausa queda anotado ('link:<ref>' o 'deleted_link:<attachment>') y sale al reanudar.
+
+export const LINEAR_ATTACHMENT_MUTATIONS = {
+  attachmentCreate: `mutation SyncAttachmentCreate($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success attachment { id } } }`,
+  attachmentDelete: `mutation SyncAttachmentDelete($id: String!) { attachmentDelete(id: $id) { success } }`,
+};
+
+/** Id del attachment de Linear de un link de Track (salió de Track o vino del import / de Linear). */
+async function linearAttachmentIdOf(ws: string, refId: string, externalId: string): Promise<string | null> {
+  const mapped = await externalFor(ws, 'attachment_ref', refId);
+  if (mapped) return mapped;
+  return externalId.startsWith('linear:') ? externalId.slice('linear:'.length) : null;
+}
+
+type LinkEvent = Extract<TrackEventInput, { type: 'link.added' | 'link.removed' }>;
+
+/** Un link agregado o quitado en Track: se encola para Linear si el issue está en un team sincronizado. */
+export async function linearOnLinkEvent(ws: string, event: LinkEvent, ctx: TrackEventContext): Promise<number> {
+  if (ctx.via === 'linear' || ctx.via === 'import') return 0;
+  const conn = await getLinearConnection(ws);
+  if (!conn || conn.config.direction === 'import') return 0;
+  const state = await getSyncState(ws);
+  if (!state || (state.phase !== 'live' && state.phase !== 'importing')) return 0;
+  const project = await issueProjectIn(ws, event.issueId);
+  if (!project || !(await linearTeamForProject(conn, project))) return 0;
+  const now = new Date().toISOString();
+  if (event.type === 'link.added') {
+    if (conn.config.paused) {
+      await markLocal(ws, event.issueId, [`link:${event.refId}` as SyncField], now);
+      return 0;
+    }
+    return (await enqueuePush(ws, 'push.link', { id: event.refId, onIssue: event.issueId })) ? 1 : 0;
+  }
+  const linearId = await linearAttachmentIdOf(ws, event.refId, event.externalId);
+  if (conn.config.paused) {
+    // Agregado y quitado en la misma pausa: no hay nada que mandar.
+    const pending = (await getDb()
+      .prepare('DELETE FROM track_linear_sync_fields WHERE workspace_id = ? AND issue_id = ? AND field = ?')
+      .run(ws, event.issueId, `link:${event.refId}`)) as { changes: number };
+    if (!pending.changes && linearId) await markLocal(ws, event.issueId, [`deleted_link:${linearId}` as SyncField], now);
+    return 0;
+  }
+  // Nunca llegó a Linear (o su envío sigue en la cola y va a encontrar que ya no está).
+  if (!linearId) return 0;
+  return (await enqueuePush(ws, 'push.link_delete', { id: linearId, onIssue: event.issueId })) ? 1 : 0;
+}
+
+async function forgetAttachment(ws: string, linearId: string): Promise<void> {
+  await getDb()
+    .prepare("DELETE FROM import_external_ids WHERE workspace_id = ? AND source = ? AND kind IN ('attachment', 'attachment_ref') AND external_id = ?")
+    .run(ws, SOURCE, linearId);
+}
+
+/** Link nuevo en Track → attachmentCreate en el issue de Linear. */
+async function pushLink(conn: LinearConnection, refId: string): Promise<void> {
+  const ws = conn.workspaceId;
+  const ref = (await getDb().prepare('SELECT * FROM track_external_refs WHERE id = ? AND workspace_id = ?').get(refId, ws)) as ExternalRef | undefined;
+  if (!ref || !ref.url || !/^https?:\/\//i.test(ref.url)) throw new IntegrationSkip('link_not_found');
+  if (await linearAttachmentIdOf(ws, ref.id, ref.external_id)) return;
+  const project = await issueProjectIn(ws, ref.issue_id);
+  if (!project || !(await linearTeamForProject(conn, project))) throw new IntegrationSkip('team_not_synced');
+  const linearIssue = await externalFor(ws, 'issue_uuid', ref.issue_id);
+  // El issue todavía no está en Linear: se manda primero y el link reintenta.
+  if (!linearIssue) {
+    await enqueuePush(ws, 'push.issue', { issueId: ref.issue_id });
+    throw new Error('issue_not_synced');
+  }
+  const id = crypto.randomUUID();
+  // Anotado antes de crearlo: el webhook de este attachment ya encuentra su par.
+  await setExternalId(ws, SOURCE, 'attachment', id, ref.issue_id);
+  await setExternalId(ws, SOURCE, 'attachment_ref', id, ref.id);
+  let createdId = id;
+  try {
+    const res = await linearCall<{ attachmentCreate: { success: boolean; attachment: { id: string } | null } }>(conn, LINEAR_ATTACHMENT_MUTATIONS.attachmentCreate, {
+      input: { id, issueId: linearIssue, url: ref.url, title: (ref.title || ref.url).slice(0, 250) },
+    });
+    if (!res.attachmentCreate.success) throw new Error('linear_rejected');
+    createdId = res.attachmentCreate.attachment?.id || id;
+  } catch (err) {
+    // No se creó: el próximo intento elige otro id.
+    await forgetAttachment(ws, id);
+    throw err;
+  }
+  // Linear tiene un attachment por URL en cada issue: si ya estaba, devuelve ese.
+  if (createdId !== id) {
+    await forgetAttachment(ws, id);
+    await setExternalId(ws, SOURCE, 'attachment', createdId, ref.issue_id);
+    await setExternalId(ws, SOURCE, 'attachment_ref', createdId, ref.id);
+  }
+  await logIntegrationEvent(ws, 'linear', 'out', 'link.created', `${await issueLabel(ws, ref.issue_id)}: ${ref.title || ref.url}`.slice(0, 300));
+}
+
+/** Link quitado en Track → attachmentDelete. Si Linear ya no lo tiene, ya está hecho. */
+async function pushLinkDelete(conn: LinearConnection, payload: Record<string, unknown>): Promise<void> {
+  const ws = conn.workspaceId;
+  const linearId = String(payload.id ?? '');
+  if (!linearId) throw new IntegrationSkip('link_not_found');
+  // Se volvió a agregar el mismo attachment (otra fila de Track apunta a él): no se quita.
+  const again = await getExternalId(ws, SOURCE, 'attachment_ref', linearId);
+  if (again && (await getDb().prepare('SELECT 1 FROM track_external_refs WHERE id = ?').get(again))) throw new IntegrationSkip('link_exists');
+  try {
+    const res = await linearCall<{ attachmentDelete: { success: boolean } }>(conn, LINEAR_ATTACHMENT_MUTATIONS.attachmentDelete, { id: linearId });
+    if (!res.attachmentDelete.success) throw new Error('linear_rejected');
+  } catch (err) {
+    if (!(err instanceof LinearApiError && err.code === 'not_found')) throw err;
+  }
+  await forgetAttachment(ws, linearId);
+  const issueId = typeof payload.onIssue === 'string' ? payload.onIssue : '';
+  await logIntegrationEvent(ws, 'linear', 'out', 'link.deleted', issueId ? await issueLabel(ws, issueId) : '');
+}
+
+/** Attachment quitado en Linear (ya no se puede leer): se quita su link en Track. */
+async function removeLocalLink(conn: LinearConnection, linearId: string): Promise<boolean> {
+  const ws = conn.workspaceId;
+  const db = getDb();
+  const mapped = await getExternalId(ws, SOURCE, 'attachment_ref', linearId);
+  const ref = ((mapped ? await db.prepare('SELECT * FROM track_external_refs WHERE id = ? AND workspace_id = ?').get(mapped, ws) : undefined) ??
+    (await db.prepare("SELECT * FROM track_external_refs WHERE workspace_id = ? AND provider IN ('link', 'figma') AND external_id = ?").get(ws, `linear:${linearId}`))) as
+    | ExternalRef
+    | undefined;
+  await forgetAttachment(ws, linearId);
+  if (!ref) return false;
+  await db.prepare('DELETE FROM track_external_refs WHERE id = ?').run(ref.id);
+  await logIntegrationEvent(ws, 'linear', 'in', 'link.deleted', `${await issueLabel(ws, ref.issue_id)}: ${ref.title || ref.url || ''}`.slice(0, 300));
+  return true;
+}
+
 // ---------- Webhooks de Linear ----------
 
 export interface WebhookOutcome {
@@ -1837,7 +1997,11 @@ export async function handleLinearWebhook(rawBody: string, signature: string | n
       kind = type === 'Issue' ? 'pull.issue' : 'pull.comment';
       removed = true;
     }
-    else if (type === 'Attachment' && action === 'create') kind = 'pull.attachment';
+    else if (type === 'Attachment' && (action === 'create' || action === 'remove')) {
+      // Como las relaciones: quitar un link entra aunque los borrados estén apagados (se vuelve a leer antes).
+      kind = 'pull.attachment';
+      removed = action === 'remove';
+    }
     else if (type === 'IssueRelation' && (action === 'create' || action === 'remove')) {
       // Crear y quitar una relación es un cambio común: entra aunque los borrados estén apagados.
       kind = 'pull.relation';

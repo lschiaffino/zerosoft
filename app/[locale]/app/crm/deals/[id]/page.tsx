@@ -465,6 +465,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       value: deal.owner_id ?? user.id,
       options: ownerOptions,
     },
+    // Record ID (como HubSpot): solo lectura; sirve para actualizar el registro desde un CSV.
+    { key: 'recordId', label: t('recordId.label'), type: 'text', value: deal.id, readOnly: true },
     ...customFields,
   ];
   const sections: Array<PropSection & { id: string }> = [
@@ -473,7 +475,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       title: t('deals.detail.aboutSection'),
       keys: ['name', 'amount', 'currency', 'closeDate', 'priority', 'dealType', 'source', 'nextStep', 'description', 'wonReason'],
     },
-    { id: 'ownership', title: t('deals.detail.ownershipSection'), keys: ['ownerId'] },
+    { id: 'ownership', title: t('deals.detail.ownershipSection'), keys: ['ownerId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('deals.detail.customFieldsSection')),
   ];

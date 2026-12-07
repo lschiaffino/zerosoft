@@ -1464,7 +1464,9 @@
         "push_comment_delete": "Comment deletion to Linear",
         "push_relation": "Relation to Linear",
         "push_relation_delete": "Relation removal to Linear",
-        "pull_relation": "Relation from Linear"
+        "pull_relation": "Relation from Linear",
+        "push_link": "Link to Linear",
+        "push_link_delete": "Link removal to Linear"
       },
       "events": {
         "relation_created": "Relation added",
@@ -1483,7 +1485,9 @@
         "disconnected": "Disconnected",
         "issue_deleted": "Deleted",
         "comment_deleted": "Comment deleted",
-        "comment_updated": "Comment edited"
+        "comment_updated": "Comment edited",
+        "link_created": "Link added",
+        "link_deleted": "Link removed"
       },
       "callback": {
         "connected": "Linear is connected. Choose the teams to sync.",
@@ -1640,12 +1644,12 @@
   "issueLinks": {
     "title": "Links",
     "add": "Link",
-    "urlLabel": "Sentry, Zendesk, Intercom or Figma link",
-    "placeholder": "https://… Sentry, Zendesk, Intercom or Figma",
+    "urlLabel": "Link to add",
+    "placeholder": "https://… any page, or a Sentry, Zendesk, Intercom or Figma link",
     "save": "Add",
     "cancel": "Cancel",
-    "empty": "No Slack threads, Sentry errors, tickets or designs linked.",
-    "unsupported": "Paste a link to a Sentry issue, a Zendesk ticket, an Intercom conversation or a Figma file.",
+    "empty": "No links yet.",
+    "unsupported": "Paste a web address that starts with https:// or http://.",
     "remove": "Unlink {name}",
     "showPreview": "Preview",
     "hidePreview": "Hide preview",

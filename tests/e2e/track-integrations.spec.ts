@@ -208,9 +208,14 @@ test('Sentry (fake) crea el issue y el issue muestra sus vínculos y el embed de
   await expect(embed).toBeVisible();
   await embed.getByRole('button', { name: 'Preview' }).click();
   await expect(embed.locator('iframe')).toHaveAttribute('src', /figma\.com\/embed/);
-  // Un link que no es de ningún servicio: error claro.
+  // Cualquier otra página queda como link común (como en Linear).
   await links.getByTestId('track-issue-link-add').click();
   await links.getByTestId('track-issue-link-url').fill('https://example.com/x');
+  await links.getByTestId('track-issue-link-url').press('Enter');
+  await expect(links.getByTestId('track-issue-link').filter({ has: page.locator('a[href="https://example.com/x"]') })).toHaveCount(1);
+  // Lo que no es una dirección web http(s): error claro.
+  await links.getByTestId('track-issue-link-add').click();
+  await links.getByTestId('track-issue-link-url').fill('ftp://example.com/x');
   await links.getByTestId('track-issue-link-url').press('Enter');
   await expect(links.getByRole('alert')).toBeVisible();
   await links.getByTestId('track-issue-link-url').press('Escape');

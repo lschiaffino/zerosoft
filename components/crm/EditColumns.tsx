@@ -461,6 +461,7 @@ export default function EditColumns({ columns, first, order, freeze, onApply, on
                         checked={draft.includes(c.id)}
                         disabled={c.id === first}
                         onChange={() => toggle(c.id)}
+                        data-testid={`edit-columns-option-${c.id}`}
                       />
                       <span>{c.label}</span>
                     </label>

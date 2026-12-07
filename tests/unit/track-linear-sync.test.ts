@@ -28,6 +28,7 @@ import {
   getLinearConnection,
   getSyncState,
   handleLinearWebhook,
+  LINEAR_ATTACHMENT_MUTATIONS,
   LINEAR_RELATION_MUTATIONS,
   LINEAR_RELATION_QUERIES,
   LINEAR_SYNC_MUTATIONS,
@@ -40,6 +41,7 @@ import {
 } from '@/lib/track-linear-sync';
 import { deleteIssue, getIssue, updateIssue, type TrackIssueWithStatus } from '@/lib/track-data';
 import { runOutboxItem } from '@/lib/track-integrations';
+import { addIssueLink, removeIssueLink } from '@/lib/track-issue-links';
 import { makeUser } from './helpers';
 
 /**
@@ -200,6 +202,7 @@ describe('linear sync: queries y mutations contra el schema de Linear', () => {
       ...Object.entries(LINEAR_SYNC_MUTATIONS),
       ...Object.entries(LINEAR_RELATION_QUERIES),
       ...Object.entries(LINEAR_RELATION_MUTATIONS),
+      ...Object.entries(LINEAR_ATTACHMENT_MUTATIONS),
     ]) {
       expect(validateOperation(parseOperation(q, {}), SCHEMA), name).toEqual([]);
     }
@@ -560,6 +563,105 @@ describe('linear sync: de punta a punta contra el fake', () => {
       await until(async () => linearRelations('i-3').some((r) => r.other === 'i-4'));
       await deliverAll();
       expect(await trackRelations(a, b)).toHaveLength(1);
+    });
+  });
+
+  describe('links', () => {
+    type Att = { id: string; url: string; title: string; issue: { id: string } | null };
+    /** Attachments de un issue en Linear. */
+    const linearLinks = (id: string) =>
+      (fakeLinearGraphql(token, `query { attachments(first: 250) { nodes { id url title issue { id } } } }`, {}).body as { data: { attachments: { nodes: Att[] } } }).data.attachments.nodes.filter(
+        (a) => a.issue?.id === id,
+      );
+    const trackLinks = async (issueId: string, url: string) =>
+      (await getDb().prepare('SELECT id, provider, external_id FROM track_external_refs WHERE issue_id = ? AND url = ?').all(issueId, url)) as Array<{ id: string; provider: string; external_id: string }>;
+
+    it('un link agregado en Track sale como attachment y su aviso no lo duplica; quitarlo lo quita allá', async () => {
+      const id = await issueIdOf('i-3');
+      const author = (await getIssue(id))!.creator_id;
+      const url = 'https://docs.example.com/reconnect-plan';
+      const added = await addIssueLink({ issueId: id, workspaceId: ws, url, actorId: author });
+      expect(added?.created).toBe(true);
+      await until(async () => (await outbox('push.link')).some((r) => r.status === 'sent'));
+      expect(linearLinks('i-3').filter((a) => a.url === url)).toEqual([expect.objectContaining({ url, title: url })]);
+      const pushes = (await outbox('push.link')).length;
+      // El webhook del attachment que creamos: no crea otro link en Track ni vuelve a salir.
+      expect(await deliverAll()).toBe(1);
+      expect(await trackLinks(id, url)).toHaveLength(1);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.link')).length).toBe(pushes);
+      // El mismo link otra vez: no se duplica de ningún lado.
+      expect((await addIssueLink({ issueId: id, workspaceId: ws, url, actorId: author }))?.created).toBe(false);
+
+      expect(await removeIssueLink({ issueId: id, workspaceId: ws, refId: added!.refId, actorId: author })).toBeTruthy();
+      await until(async () => linearLinks('i-3').every((a) => a.url !== url));
+      const deletes = (await outbox('push.link_delete')).length;
+      await deliverAll();
+      expect(await trackLinks(id, url)).toHaveLength(0);
+      expect((await outbox('push.link_delete')).length).toBe(deletes);
+      const log = (await linearSyncView(ws, true)).log;
+      expect(log.some((e) => e.kind === 'link.created' && e.direction === 'out')).toBe(true);
+      expect(log.some((e) => e.kind === 'link.deleted' && e.direction === 'out')).toBe(true);
+    });
+
+    it('un link agregado en Linear entra sin volver a salir; quitarlo allá lo quita acá', async () => {
+      const id = await issueIdOf('i-3');
+      const url = 'https://example.org/from-linear';
+      const res = fakeLinearGraphql(token, LINEAR_ATTACHMENT_MUTATIONS.attachmentCreate, { input: { id: 'at-from-linear', issueId: 'i-3', url, title: 'From Linear' } });
+      expect(res.status).toBe(200);
+      const pushes = (await outbox('push.link')).length;
+      expect(await deliverAll()).toBe(1);
+      expect(await trackLinks(id, url)).toEqual([expect.objectContaining({ provider: 'link', external_id: 'linear:at-from-linear' })]);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.link')).length).toBe(pushes);
+
+      fakeLinearGraphql(token, LINEAR_ATTACHMENT_MUTATIONS.attachmentDelete, { id: 'at-from-linear' });
+      const deletes = (await outbox('push.link_delete')).length;
+      await deliverAll();
+      expect(await trackLinks(id, url)).toHaveLength(0);
+      await new Promise((r) => setTimeout(r, 100));
+      expect((await outbox('push.link_delete')).length).toBe(deletes);
+    });
+
+    it('quitar en Track un link que vino del import lo quita en Linear', async () => {
+      const id = await issueIdOf('i-1');
+      const url = 'https://docs.example.com/offline-spec';
+      const [ref] = await trackLinks(id, url);
+      expect(ref).toMatchObject({ external_id: 'linear:at-3' });
+      expect(linearLinks('i-1').some((a) => a.id === 'at-3')).toBe(true);
+      await removeIssueLink({ issueId: id, workspaceId: ws, refId: ref.id, actorId: (await getIssue(id))!.creator_id });
+      await until(async () => !linearLinks('i-1').some((a) => a.id === 'at-3'));
+      await deliverAll();
+      expect(await trackLinks(id, url)).toHaveLength(0);
+    });
+
+    it('en pausa el link queda anotado y sale al reanudar; agregado y quitado en la pausa no sale', async () => {
+      const id = await issueIdOf('i-4');
+      const author = (await getIssue(id))!.creator_id;
+      const kept = 'https://example.org/paused-kept';
+      const gone = 'https://example.org/paused-gone';
+      await updateLinearConfig(ws, { paused: true });
+      await addIssueLink({ issueId: id, workspaceId: ws, url: kept, actorId: author });
+      const tmp = await addIssueLink({ issueId: id, workspaceId: ws, url: gone, actorId: author });
+      await new Promise((r) => setTimeout(r, 100));
+      await removeIssueLink({ issueId: id, workspaceId: ws, refId: tmp!.refId, actorId: author });
+      await new Promise((r) => setTimeout(r, 100));
+      expect(linearLinks('i-4').some((a) => a.url === kept)).toBe(false);
+      await updateLinearConfig(ws, { paused: false });
+      await until(async () => linearLinks('i-4').some((a) => a.url === kept));
+      expect(linearLinks('i-4').some((a) => a.url === gone)).toBe(false);
+      await deliverAll();
+      expect(await trackLinks(id, kept)).toHaveLength(1);
+    });
+
+    it('un link de otro workspace no se puede quitar', async () => {
+      const id = await issueIdOf('i-1');
+      const other = await makeUser('linsync-links-other');
+      const added = await addIssueLink({ issueId: id, workspaceId: ws, url: 'https://example.org/mine', actorId: (await getIssue(id))!.creator_id });
+      expect(await removeIssueLink({ issueId: id, workspaceId: other.id, refId: added!.refId, actorId: other.id })).toBeNull();
+      expect(await trackLinks(id, 'https://example.org/mine')).toHaveLength(1);
+      await until(async () => linearLinks('i-1').some((a) => a.url === 'https://example.org/mine'));
+      await deliverAll();
     });
   });
 

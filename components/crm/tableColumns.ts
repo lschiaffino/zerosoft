@@ -36,6 +36,7 @@ export const CONTACT_COLUMNS: readonly ColumnSpec[] = [
   { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },
+  { id: 'recordId', labelKey: 'recordId.label', defaultVisible: false },
 ];
 
 export const COMPANY_COLUMNS: readonly ColumnSpec[] = [
@@ -54,6 +55,7 @@ export const COMPANY_COLUMNS: readonly ColumnSpec[] = [
   { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },
+  { id: 'recordId', labelKey: 'recordId.label', defaultVisible: false },
 ];
 
 export const DEAL_COLUMNS: readonly ColumnSpec[] = [
@@ -72,6 +74,7 @@ export const DEAL_COLUMNS: readonly ColumnSpec[] = [
   { id: 'lastActivity', labelKey: 'activityDates.lastActivity', defaultVisible: false },
   { id: 'lastContacted', labelKey: 'activityDates.lastContacted', defaultVisible: false },
   { id: 'nextActivity', labelKey: 'activityDates.nextActivity', defaultVisible: false },
+  { id: 'recordId', labelKey: 'recordId.label', defaultVisible: false },
 ];
 
 /** Columnas, clave de este navegador y si la primera va fija sin que nadie elija (contactos y empresas, como HubSpot). */

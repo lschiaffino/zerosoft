@@ -25,6 +25,8 @@ export interface CrmSettings {
   whatsappOutcomesCustom: boolean;
   /** Lifecycle automático: Opportunity al crear un deal, Customer al ganarlo (lib/crm-lifecycle-auto.ts). */
   lifecycleAuto: boolean;
+  /** Crear y asociar la empresa desde el dominio del email del contacto (lib/crm.ts). Apagado por defecto. */
+  autoCreateCompany: boolean;
 }
 
 export async function getCrmSettings(userId: string, db: Db = getDb()): Promise<CrmSettings> {
@@ -40,12 +42,13 @@ export async function getCrmSettings(userId: string, db: Db = getDb()): Promise<
     whatsappOutcomesCustom: parseOutcomeConfig(row?.call_outcomes).whatsapp.length > 0,
     // Sin fila o sin la columna todavía: prendido, como HubSpot.
     lifecycleAuto: row?.lifecycle_auto === undefined || row?.lifecycle_auto === null ? true : !!row.lifecycle_auto,
+    autoCreateCompany: !!row?.auto_create_company,
   };
 }
 
 export async function updateCrmSettings(
   userId: string,
-  patch: Partial<Pick<CrmSettings, 'baseCurrency' | 'quoteAcceptMovesDeal' | 'lifecycleAuto'>> & {
+  patch: Partial<Pick<CrmSettings, 'baseCurrency' | 'quoteAcceptMovesDeal' | 'lifecycleAuto' | 'autoCreateCompany'>> & {
     callOutcomes?: string[] | null;
     whatsappOutcomes?: string[] | null;
   },
@@ -55,6 +58,7 @@ export async function updateCrmSettings(
   const baseCurrency = patch.baseCurrency ? patch.baseCurrency.toUpperCase() : current.baseCurrency;
   const quoteAcceptMovesDeal = patch.quoteAcceptMovesDeal ?? current.quoteAcceptMovesDeal;
   const lifecycleAuto = patch.lifecycleAuto ?? current.lifecycleAuto;
+  const autoCreateCompany = patch.autoCreateCompany ?? current.autoCreateCompany;
   if (!CURRENCY_RE.test(baseCurrency)) throw new Error('invalid_currency');
   // Resultados por canal: undefined = sin cambios; null o lista vacía = los de siempre.
   const outcomes = serializeOutcomeConfig({
@@ -68,13 +72,14 @@ export async function updateCrmSettings(
   });
   await db
     .prepare(
-      `INSERT INTO crm_settings (user_id, base_currency, quote_accept_moves_deal, call_outcomes, lifecycle_auto, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO crm_settings (user_id, base_currency, quote_accept_moves_deal, call_outcomes, lifecycle_auto, auto_create_company, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id) DO UPDATE SET base_currency = excluded.base_currency,
          quote_accept_moves_deal = excluded.quote_accept_moves_deal, call_outcomes = excluded.call_outcomes,
-         lifecycle_auto = excluded.lifecycle_auto, updated_at = excluded.updated_at`,
+         lifecycle_auto = excluded.lifecycle_auto, auto_create_company = excluded.auto_create_company,
+         updated_at = excluded.updated_at`,
     )
-    .run(userId, baseCurrency, quoteAcceptMovesDeal ? 1 : 0, outcomes, lifecycleAuto ? 1 : 0, nowDb());
+    .run(userId, baseCurrency, quoteAcceptMovesDeal ? 1 : 0, outcomes, lifecycleAuto ? 1 : 0, autoCreateCompany ? 1 : 0, nowDb());
   const next = await getCrmSettings(userId, db);
   // La base vale 1 por definición: un rate guardado para ella no aplica.
   await db.prepare('DELETE FROM crm_exchange_rates WHERE user_id = ? AND currency = ?').run(userId, next.baseCurrency);

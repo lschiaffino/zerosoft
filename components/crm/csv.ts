@@ -7,6 +7,7 @@ export type ImportEntity = 'contacts' | 'companies' | 'deals';
 
 export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
   contacts: [
+    'recordId',
     'fullName',
     'firstName',
     'lastName',
@@ -30,6 +31,7 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'companyDomain',
   ],
   companies: [
+    'recordId',
     'name',
     'domain',
     'industry',
@@ -44,6 +46,7 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'parentCompanyDomain',
   ],
   deals: [
+    'recordId',
     'name',
     'pipeline',
     'stage',
