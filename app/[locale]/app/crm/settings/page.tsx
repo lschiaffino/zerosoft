@@ -57,6 +57,7 @@ import { PropertyLabelsPanel } from '@/components/crm/PropertyLabelsPanel';
 import { LABEL_ENTITIES, LABEL_PROPERTIES, listPropertyLabels, type LabelEntity } from '@/lib/crm-property-labels';
 import { listOptionSets, optionUsage } from '@/lib/crm-property-options';
 import CreateFormPanel from '@/components/crm/CreateFormPanel';
+import AutoCreateCompanySetting from '@/components/crm/AutoCreateCompanySetting';
 import { resolveCreateForm } from '@/lib/crm-create-form';
 import { listAssociationLabels } from '@/lib/crm-assoc-labels';
 import HubspotSyncPanel from '@/components/crm/HubspotSyncPanel';
@@ -254,6 +255,7 @@ export default async function CrmSettingsPage(props: {
           <PropertyOptionsPanel initial={optionSets} usage={optionUsageMap} canEdit={admin} />
         </FormSection>
         <LifecycleAutoSetting initial={crmSettingsData.lifecycleAuto} canEdit={admin} />
+        <AutoCreateCompanySetting initial={crmSettingsData.autoCreateCompany} canEdit={admin} />
         <FormSection setting="crm-property-labels" title={t('propertyLabels.title')} description={t('propertyLabels.desc')}>
           <PropertyLabelsPanel
             initial={propertyLabels}
