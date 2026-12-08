@@ -4600,6 +4600,7 @@
       "first_name": "Nome",
       "last_name": "Sobrenome",
       "email": "Email",
+      "additional_emails": "E-mails adicionais",
       "phone": "Telefone",
       "job_title": "Cargo",
       "website": "Site",

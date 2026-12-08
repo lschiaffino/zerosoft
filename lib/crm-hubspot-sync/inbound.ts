@@ -54,7 +54,7 @@ import { getClient, getDb, txDb, type CrmCustomFieldRow, type Db } from '../db';
 import { listCustomFields, listPipelinesWithStages, createPipeline, parseCustom } from '../crm';
 import { syncContactPrimary, syncDealPrimary, setParentCompany } from '../crm-assoc';
 import { getCrmSettings } from '../crm-currency';
-import { findContactByEmail, emailFreeSql } from '../crm-contact-email';
+import { cleanAdditionalEmails, dropAdditionalEmail, emailFreeSql, findContactByEmail, setAdditionalEmails } from '../crm-contact-email';
 import { normalizeCompanyDomain } from '../crm-domain';
 import { workspacePeople } from '../crm-import';
 import { hubspotFieldType } from '../crm-import-hubspot';
@@ -72,6 +72,9 @@ import {
   contactEmails,
   isActivityObject,
   localCustom,
+  additionalEmailsList,
+  additionalEmailsText,
+  localExtraSql,
   localValues,
   mapActivity,
   mapCustom,
@@ -788,7 +791,9 @@ async function applyRecord(ctx: PageCtx, object: SyncObject, rec: HsRecord, asso
     }
   }
 
-  const row = recordId ? ((await db.prepare(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`).get(recordId, ws)) as Record<string, unknown> | undefined) : undefined;
+  const row = recordId
+    ? ((await db.prepare(`SELECT *${localExtraSql(object, table)} FROM ${table} WHERE id = ? AND user_id = ?`).get(recordId, ws)) as Record<string, unknown> | undefined)
+    : undefined;
   if (link && !row) {
     // Se borró acá: no se vuelve a crear.
     await db.prepare(`UPDATE crm_hubspot_links SET state = 'deleted_here', updated_at = ? WHERE user_id = ? AND object = ? AND record_id = ?`).run(iso(), ws, linkObject, link.record_id);
@@ -815,6 +820,8 @@ async function applyRecord(ctx: PageCtx, object: SyncObject, rec: HsRecord, asso
       else res.shadow.email = prev;
     }
     await updateRecord(ctx, object, recordId, row, remote, res.apply);
+    // Emails adicionales: el shadow es lo que quedó acá (uno que ya era de otro contacto no entró).
+    if (res.apply.includes('additional_emails')) res.shadow.additional_emails = remote.additional_emails ?? '';
     shadow = res.shadow;
     outcome = res.apply.length ? 'updated' : 'unchanged';
     if (res.conflicts.length) {
@@ -841,7 +848,7 @@ async function insertRecord(ctx: PageCtx, object: SyncObject, hubspotId: string,
     shadow[field] = v;
     if (field.startsWith('custom.')) {
       if (v) custom[field.slice(7)] = JSON.parse(v) as unknown;
-    } else if (field !== 'stage_id' && field !== 'lost_reason') cols.push([field, columnValue(field, v)]);
+    } else if (field !== 'stage_id' && field !== 'lost_reason' && field !== 'additional_emails') cols.push([field, columnValue(field, v)]);
   }
   cols.push(['custom', JSON.stringify(custom)]);
   if (object === 'deals') {
@@ -873,7 +880,10 @@ async function insertRecord(ctx: PageCtx, object: SyncObject, hubspotId: string,
     // Como createContact: el chequeo del email va en la misma sentencia.
     const guard = emailFreeSql(ws, remote.email);
     const res = await db.prepare(`INSERT INTO crm_contacts (${names}) SELECT ${marks} WHERE ${guard.sql}`).run(...cols.map(([, v]) => v), ...guard.args);
-    if (res.changes) return { id, shadow };
+    if (res.changes) {
+      await writeAdditionalEmails(ctx, id, remote, shadow, skip);
+      return { id, shadow };
+    }
     // El email ya es de otro contacto (vinculado a otro registro de HubSpot): se crea sin email y se anota.
     const withoutEmail = cols.map(([c, v]): [string, string | number | null] => [c, c === 'email' ? '' : v]);
     await db.prepare(`INSERT INTO crm_contacts (${names}) VALUES (${marks})`).run(...withoutEmail.map(([, v]) => v));
@@ -881,10 +891,26 @@ async function insertRecord(ctx: PageCtx, object: SyncObject, hubspotId: string,
     note(ctx, 'email_taken');
     ctx.counts.conflicts++;
     await noteConflict(ctx, 'contact', id, hubspotId, 'fields', ['email']);
+    await writeAdditionalEmails(ctx, id, remote, shadow, skip);
     return { id, shadow };
   }
   await db.prepare(`INSERT INTO ${TABLE[object]} (${names}) VALUES (${marks})`).run(...cols.map(([, v]) => v));
+  if (object === 'contacts') await writeAdditionalEmails(ctx, id, remote, shadow, skip);
   return { id, shadow };
+}
+
+/**
+ * Emails adicionales de HubSpot en un contacto nuestro (crm_contact_emails),
+ * con la regla de identidad: uno que ya es de otro contacto no se agrega (ni se
+ * le saca al otro). El shadow queda con lo que de verdad quedó acá: así un
+ * email salteado no vuelve a HubSpot como "lo borraron acá".
+ */
+async function writeAdditionalEmails(ctx: Pick<PageCtx, 'db' | 'ws'>, id: string, remote: Values, shadow: Values, skip: Set<string>): Promise<void> {
+  if (skip.has('additional_emails') || remote.additional_emails === undefined) return;
+  const primary = ((await ctx.db.prepare('SELECT email FROM crm_contacts WHERE id = ? AND user_id = ?').get(id, ctx.ws)) as { email: string } | undefined)?.email ?? '';
+  const want = cleanAdditionalEmails(additionalEmailsList(remote.additional_emails), primary);
+  const { after } = await setAdditionalEmails(ctx.ws, id, want, ctx.db, { skipTaken: true });
+  if (shadow.additional_emails !== undefined) shadow.additional_emails = additionalEmailsText(after, primary);
 }
 
 /** Escribe acá los valores de HubSpot de `apply` (también lo usa la resolución de conflictos, conflicts.ts). */
@@ -899,6 +925,9 @@ export async function updateRecord(ctx: Pick<PageCtx, 'db' | 'ws' | 'plan'>, obj
       const name = field.slice(7);
       if (v) custom[name] = JSON.parse(v) as unknown;
       else delete custom[name];
+    } else if (field === 'additional_emails') {
+      // No es una columna: se escribe después, con el principal que quede.
+      continue;
     } else if (field === 'stage_id') {
       const stage = Object.values(ctx.plan.stages).find((s) => s.id === v);
       if (!stage) continue;
@@ -907,10 +936,20 @@ export async function updateRecord(ctx: Pick<PageCtx, 'db' | 'ws' | 'plan'>, obj
     } else cols.push([field, columnValue(field, v)]);
   }
   if (custom) cols.push(['custom', JSON.stringify(custom)]);
-  if (!cols.length) return;
-  await ctx.db
-    .prepare(`UPDATE ${TABLE[object]} SET ${cols.map(([c]) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND user_id = ?`)
-    .run(...cols.map(([, v]) => v), nowDb(), id, ctx.ws);
+  if (cols.length) {
+    await ctx.db
+      .prepare(`UPDATE ${TABLE[object]} SET ${cols.map(([c]) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND user_id = ?`)
+      .run(...cols.map(([, v]) => v), nowDb(), id, ctx.ws);
+  }
+  if (object !== 'contacts') return;
+  // Un adicional nuestro que en HubSpot pasó a principal deja de estar en la lista.
+  if (apply.includes('email') && remote.email) await dropAdditionalEmail(ctx.ws, id, remote.email, ctx.db);
+  if (apply.includes('additional_emails')) {
+    const shadow: Values = { additional_emails: remote.additional_emails ?? '' };
+    await writeAdditionalEmails(ctx, id, remote, shadow, new Set());
+    // Lo que de verdad quedó (sin los que ya eran de otro contacto) vuelve en `remote` para el shadow.
+    remote.additional_emails = shadow.additional_emails;
+  }
 }
 
 /** Asociaciones de HubSpot: solo se suman (nunca se quita una que exista acá). */
