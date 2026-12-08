@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Zerosoft. Licensed under the Zerosoft Enterprise License (ee/LICENSE).
 
 import { generateServiceProviderMetadata, SAML, ValidateInResponseTo, type CacheProvider, type Profile } from '@node-saml/node-saml';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { normalizeEmail } from '@/lib/db';
 import { parseUntrustedXml, SamlConfigError, type SamlConnection } from './config';
 import { SAML_REQUEST_TTL_MS } from './store';
@@ -57,12 +58,21 @@ export class SamlRejected extends Error {
 export interface SpUrls {
   entityId: string;
   acsUrl: string;
+  /** Single logout del SP (recibe LogoutRequest y LogoutResponse del IdP, Redirect y POST). */
+  sloUrl?: string;
 }
 
-export function samlClient(conn: SamlConnection, sp: SpUrls, cache: CacheProvider, requestId?: string): SAML {
+/**
+ * Cliente de node-saml para un workspace. Con `signingKeyPem` (solo para single logout) firma los
+ * mensajes que manda por HTTP-Redirect; el login no se firma, como hasta ahora.
+ */
+export function samlClient(conn: SamlConnection, sp: SpUrls, cache: CacheProvider, requestId?: string, signingKeyPem?: string): SAML {
   return new SAML({
     callbackUrl: sp.acsUrl,
     entryPoint: conn.idpSsoUrl,
+    ...(conn.idpSloUrl ? { logoutUrl: conn.idpSloUrl } : {}),
+    ...(sp.sloUrl ? { logoutCallbackUrl: sp.sloUrl } : {}),
+    ...(signingKeyPem ? { privateKey: signingKeyPem } : {}),
     issuer: sp.entityId,
     audience: sp.entityId,
     idpCert: conn.idpCerts,
@@ -86,13 +96,48 @@ export function samlClient(conn: SamlConnection, sp: SpUrls, cache: CacheProvide
   });
 }
 
-export function spMetadataXml(sp: SpUrls): string {
-  return generateServiceProviderMetadata({
+const MD_NS = 'urn:oasis:names:tc:SAML:2.0:metadata';
+export const BINDING_REDIRECT = 'urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect';
+
+/**
+ * Metadata del SP: ACS, y si hay `sloUrl` el SingleLogoutService (Redirect y POST, misma URL). Con
+ * el certificado del SP, un KeyDescriptor de firma (para que el IdP verifique nuestros mensajes de
+ * logout). AuthnRequestsSigned sigue en false: el login no se firma.
+ */
+export function spMetadataXml(sp: SpUrls, signingCertPem?: string | null): string {
+  const xml = generateServiceProviderMetadata({
     issuer: sp.entityId,
     callbackUrl: sp.acsUrl,
+    ...(sp.sloUrl ? { logoutCallbackUrl: sp.sloUrl } : {}),
     identifierFormat: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
     wantAssertionsSigned: true,
   });
+  if (!sp.sloUrl && !signingCertPem) return xml;
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const spsso = doc.getElementsByTagNameNS(MD_NS, 'SPSSODescriptor')[0] as unknown as Element | undefined;
+  if (!spsso) return xml;
+  const prefix = spsso.prefix ? `${spsso.prefix}:` : '';
+  if (sp.sloUrl) {
+    const post = doc.getElementsByTagNameNS(MD_NS, 'SingleLogoutService')[0] as unknown as Element | undefined;
+    const redirect = doc.createElementNS(MD_NS, `${prefix}SingleLogoutService`);
+    redirect.setAttribute('Binding', BINDING_REDIRECT);
+    redirect.setAttribute('Location', sp.sloUrl);
+    spsso.insertBefore(redirect as unknown as Node, (post ?? spsso.firstChild) as unknown as Node);
+  }
+  if (signingCertPem) {
+    const body = signingCertPem.replace(/-----(BEGIN|END) CERTIFICATE-----/g, '').replace(/\s+/g, '');
+    const kd = doc.createElementNS(MD_NS, `${prefix}KeyDescriptor`);
+    kd.setAttribute('use', 'signing');
+    const ki = doc.createElementNS(DS_NS, 'ds:KeyInfo');
+    const xd = doc.createElementNS(DS_NS, 'ds:X509Data');
+    const xc = doc.createElementNS(DS_NS, 'ds:X509Certificate');
+    xc.appendChild(doc.createTextNode(body) as unknown as Node);
+    xd.appendChild(xc as unknown as Node);
+    ki.appendChild(xd as unknown as Node);
+    kd.appendChild(ki as unknown as Node);
+    spsso.insertBefore(kd as unknown as Node, spsso.firstChild as unknown as Node);
+  }
+  return new XMLSerializer().serializeToString(doc as unknown as Node);
 }
 
 function decodeResponse(b64: unknown): string {
@@ -186,6 +231,9 @@ export interface ValidatedLogin {
   email: string;
   requestId: string;
   nameId: string;
+  nameIdFormat: string | null;
+  /** SessionIndex del AuthnStatement: el LogoutRequest lo devuelve para cerrar esa sesión del IdP. */
+  sessionIndex: string | null;
   givenName: string | null;
   familyName: string | null;
 }
@@ -237,6 +285,8 @@ export async function validateResponse(conn: SamlConnection, sp: SpUrls, cache: 
     email,
     requestId: pre.inResponseTo,
     nameId: String(profile.nameID ?? ''),
+    nameIdFormat: typeof profile.nameIDFormat === 'string' && profile.nameIDFormat ? profile.nameIDFormat : null,
+    sessionIndex: typeof profile.sessionIndex === 'string' && profile.sessionIndex ? profile.sessionIndex : null,
     givenName: attr(profile, ['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname', 'firstName', 'givenName']),
     familyName: attr(profile, ['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname', 'lastName', 'surname', 'sn']),
   };

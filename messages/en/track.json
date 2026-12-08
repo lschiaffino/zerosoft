@@ -1638,7 +1638,8 @@
       "linear": "Linear",
       "email": "email",
       "zendesk": "Zendesk",
-      "intercom": "Intercom"
+      "intercom": "Intercom",
+      "scim": "SCIM"
     }
   },
   "issueLinks": {

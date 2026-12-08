@@ -15,6 +15,7 @@ interface CertDto {
 interface ConnectionDto {
   idpEntityId: string;
   idpSsoUrl: string;
+  idpSloUrl: string | null;
   metadataUrl: string | null;
   certs: CertDto[];
   enabled: boolean;
@@ -31,7 +32,7 @@ interface DomainDto {
 
 interface SettingsDto {
   licensed: boolean;
-  sp?: { entityId: string; acsUrl: string; metadataUrl: string; loginUrl: string };
+  sp?: { entityId: string; acsUrl: string; sloUrl: string; metadataUrl: string; loginUrl: string; certUrl: string; cert: CertDto | null };
   connection?: ConnectionDto | null;
   domains?: DomainDto[];
 }
@@ -45,6 +46,7 @@ const ERROR_KEYS = new Set([
   'invalid_xml',
   'invalid_metadata',
   'invalid_sso_url',
+  'invalid_slo_url',
   'no_cert',
   'too_large',
   'invalid_entity_id',
@@ -62,9 +64,10 @@ function formatDate(iso: string, locale: string): string {
 }
 
 /**
- * Ajustes › Workspace › SSO SAML (ee/saml): los datos del SP para el IdP (ACS, entityID,
- * metadata), los dominios probados por DNS, el IdP (metadata por URL o XML, o a mano), prender
- * SSO y exigirlo. Solo owner y admins. Sin licencia Enterprise con `sso`, solo lo dice.
+ * Ajustes › Workspace › SSO SAML (ee/saml): los datos del SP para el IdP (ACS, entityID, SLO,
+ * metadata y certificado de firma), los dominios probados por DNS, el IdP (metadata por URL o XML,
+ * o a mano, y la URL de single logout), prender SSO y exigirlo. Solo owner y admins. Sin licencia
+ * Enterprise con `sso`, solo lo dice.
  */
 export default function SamlPanel() {
   const t = useTranslations('settings.workspaceForm.saml');
@@ -77,6 +80,8 @@ export default function SamlPanel() {
   const [entityId, setEntityId] = useState('');
   const [ssoUrl, setSsoUrl] = useState('');
   const [cert, setCert] = useState('');
+  const [sloUrl, setSloUrl] = useState('');
+  const [sloSaved, setSloSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -90,6 +95,7 @@ export default function SamlPanel() {
         if (!alive) return;
         setData(body);
         setMetadataUrl(body.connection?.metadataUrl ?? '');
+        setSloUrl(body.connection?.idpSloUrl ?? '');
         setState(body.licensed ? 'ready' : 'unlicensed');
       })
       .catch(() => alive && setState('error'));
@@ -111,6 +117,7 @@ export default function SamlPanel() {
     setBusy(false);
     if (res?.ok && out?.licensed) {
       setData(out);
+      setSloUrl(out.connection?.idpSloUrl ?? '');
       return true;
     }
     setError(out?.error && ERROR_KEYS.has(out.error) ? t(`errors.${out.error}`) : t('errors.generic'));
@@ -131,6 +138,13 @@ export default function SamlPanel() {
       setMetadataXml('');
       setCert('');
     }
+  }
+
+  async function onSaveSlo(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setSloSaved(false);
+    if (await send('PUT', { idpSloUrl: sloUrl.trim() })) setSloSaved(true);
   }
 
   async function onToggle(next: { enabled?: boolean; enforce?: boolean }) {
@@ -178,6 +192,7 @@ export default function SamlPanel() {
               [
                 ['acs', t('acsUrl'), data.sp.acsUrl],
                 ['entity', t('entityId'), data.sp.entityId],
+                ['slo', t('sloUrl'), data.sp.sloUrl],
                 ['login', t('loginUrl'), data.sp.loginUrl],
               ] as const
             ).map(([key, label, value]) => (
@@ -194,8 +209,18 @@ export default function SamlPanel() {
             <p>
               <a className="btn btn-secondary btn-sm" href={`${data.sp.metadataUrl}?download=1`} data-testid="saml-sp-metadata" download>
                 {t('downloadMetadata')}
-              </a>
+              </a>{' '}
+              {data.sp.cert && (
+                <a className="btn btn-secondary btn-sm" href={data.sp.certUrl} data-testid="saml-sp-cert" download>
+                  {t('downloadCert')}
+                </a>
+              )}
             </p>
+            {data.sp.cert && (
+              <p className="ui-help" data-testid="saml-sp-cert-info">
+                {t('certHelp')} {t('expires')} <LocalText>{formatDate(data.sp.cert.notAfter, locale)}</LocalText>
+              </p>
+            )}
 
             <h3 className="label">{t('domainsTitle')}</h3>
             {domains.length === 0 ? (
@@ -244,6 +269,14 @@ export default function SamlPanel() {
                 <dd className="data">{conn.idpEntityId}</dd>
                 <dt>{t('idpSsoUrl')}</dt>
                 <dd className="data">{conn.idpSsoUrl}</dd>
+                {conn.idpSloUrl && (
+                  <>
+                    <dt>{t('idpSloUrl')}</dt>
+                    <dd className="data" data-testid="saml-idp-slo-summary">
+                      {conn.idpSloUrl}
+                    </dd>
+                  </>
+                )}
                 {conn.certs.map((c) => (
                   <div key={c.fingerprint}>
                     <dt>{t('cert')}</dt>
@@ -361,6 +394,42 @@ export default function SamlPanel() {
               <p className="ui-error" role="alert" data-testid="saml-error">
                 {error}
               </p>
+            )}
+
+            {conn && (
+              <form onSubmit={onSaveSlo} data-testid="saml-slo-form">
+                <div className="ui-field">
+                  <label className="label" htmlFor="saml-idp-slo">
+                    {t('idpSloUrl')}
+                  </label>
+                  <input
+                    id="saml-idp-slo"
+                    className="input"
+                    type="url"
+                    value={sloUrl}
+                    onChange={(e) => {
+                      setSloUrl(e.target.value);
+                      setSloSaved(false);
+                    }}
+                    placeholder="https://"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby="saml-idp-slo-help"
+                    data-testid="saml-idp-slo"
+                  />
+                  <p className="ui-help" id="saml-idp-slo-help">
+                    {t('idpSloHelp')}
+                  </p>
+                </div>
+                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy} aria-busy={busy || undefined} data-testid="saml-slo-save">
+                  {t('sloSave')}
+                </button>
+                {sloSaved && (
+                  <p className="ui-help" role="status" data-testid="saml-slo-saved">
+                    {t('saved')}
+                  </p>
+                )}
+              </form>
             )}
 
             {conn && (

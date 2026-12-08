@@ -573,7 +573,7 @@
       "signatureSaving": "Guardando…",
       "signatureSaved": "Firma guardada",
       "readReceipts": "Confirmación de lectura",
-      "readReceiptsHelp": "Los correos que mandás desde Inbox con esta cuenta llevan una imagen diminuta. Cuando la app de correo de quien lo recibe la carga, el hilo muestra cuándo se abrió. Algunas apps cargan las imágenes al recibir el correo (Protección de privacidad de Apple Mail), y con las imágenes bloqueadas no se ve la apertura.",
+      "readReceiptsHelp": "Los correos que mandás desde Inbox con esta cuenta llevan una imagen diminuta. Cuando la app de correo de quien lo recibe la carga, el hilo muestra cuándo se abrió, y la primera apertura te llega como aviso. Algunas apps cargan las imágenes al recibir el correo (Protección de privacidad de Apple Mail), y con las imágenes bloqueadas no se ve la apertura.",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",

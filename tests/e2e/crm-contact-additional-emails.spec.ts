@@ -36,7 +36,8 @@ for (const width of [1280, 390] as const) {
     const other = await contact(request, { firstName: 'Otro', lastName: tag, email: `other-${tag}@extra-e2e.io` });
 
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`/en/app/crm/contacts/${c.id}`, { waitUntil: 'networkidle' });
+    // A 390 las propiedades viven en su pestaña.
+    await page.goto(`/en/app/crm/contacts/${c.id}?tab=properties`, { waitUntil: 'networkidle' });
     const row = page.locator('[data-prop="email"]').first();
     const toggle = row.getByTestId('contact-emails-toggle');
     await expect(toggle).toHaveText('+1');

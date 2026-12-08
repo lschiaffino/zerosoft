@@ -30,6 +30,7 @@ import { AuditLog } from './PlatformPanels';
 import AssignmentHistory from './AssignmentHistory';
 import { parseDbUtc } from '@/lib/utils';
 import { phoneLabel } from '@/components/inbox/wa/util';
+import { chatLabel } from './wa/format';
 
 interface CrmRef {
   id: string;
@@ -140,6 +141,8 @@ export default function ChatDetails({
   const [name, setName] = useState(chat.name);
   const [description, setDescription] = useState(chat.description);
   const isGroup = chat.kind === 'group';
+  // Para mostrar: un 1:1 sin nombre, con el número con formato (como en la lista y el encabezado).
+  const shownName = chatLabel(chat);
   const tdet = useTranslations('groups.wa.details');
   // Lo compartido, los destacados y las notas del chat, para sus pestañas (Archivos, Notas).
   const loadShared = useCallback(
@@ -291,7 +294,7 @@ export default function ChatDetails({
       return;
     }
     onChange({ ...chat, blocked: !!res.data.blocked });
-    showToast(on ? tsheet('blockedToast', { name: chat.name }) : tsheet('unblockedToast', { name: chat.name }));
+    showToast(on ? tsheet('blockedToast', { name: shownName }) : tsheet('unblockedToast', { name: shownName }));
   }
 
   const toggleLabel = (id: string) => {
@@ -663,10 +666,10 @@ export default function ChatDetails({
             className="btn btn-ghost btn-sm gr-danger"
             data-testid="chat-block"
             data-blocked={chat.blocked ? 'true' : undefined}
-            title={chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}
+            title={chat.blocked ? tsheet('unblockName', { name: shownName }) : tsheet('blockName', { name: shownName })}
             onClick={() => (chat.blocked ? void setBlocked(false) : setConfirmBlock(true))}
           >
-            <span>{chat.blocked ? tsheet('unblockName', { name: chat.name }) : tsheet('blockName', { name: chat.name })}</span>
+            <span>{chat.blocked ? tsheet('unblockName', { name: shownName }) : tsheet('blockName', { name: shownName })}</span>
           </button>
         </section>
       )}
@@ -750,7 +753,7 @@ export default function ChatDetails({
       />
       <ConfirmDialog
         open={confirmBlock}
-        title={tsheet('blockTitle', { name: chat.name })}
+        title={tsheet('blockTitle', { name: shownName })}
         body={tsheet('blockBody', { name: chat.name })}
         confirmLabel={tsheet('block')}
         cancelLabel={tsheet('cancel')}
