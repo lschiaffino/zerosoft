@@ -262,6 +262,20 @@
     "host": "Host",
     "channelsTitle": "Canales",
     "channel": "Canal",
+    "utm": {
+      "title": "Parámetros UTM",
+      "utmSources": "Source",
+      "utmMediums": "Medium",
+      "utmCampaigns": "Campaign",
+      "utmContents": "Content",
+      "utmTerms": "Term",
+      "utmSourcesTitle": "Fuentes UTM",
+      "utmMediumsTitle": "Medios UTM",
+      "utmCampaignsTitle": "Campañas UTM",
+      "utmContentsTitle": "Contenido UTM",
+      "utmTermsTitle": "Términos UTM",
+      "empty": "No hay visitas con este parámetro UTM en el período. Cuentan las visitas que entran por un link con ?utm_source=…, utm_medium, utm_campaign, utm_content o utm_term."
+    },
     "channels": {
       "direct": "Directo",
       "organic_search": "Búsqueda orgánica",
@@ -279,6 +293,10 @@
       "channel": "Canal",
       "referrer": "Referencia",
       "utm": "Fuente UTM",
+      "utm_medium": "UTM medium",
+      "utm_campaign": "UTM campaign",
+      "utm_content": "UTM content",
+      "utm_term": "UTM term",
       "browser": "Navegador",
       "os": "Sistema"
     },

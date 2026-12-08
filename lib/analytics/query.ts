@@ -32,7 +32,8 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { channelSql, referrerSql, webFiltersSql } from './web-core';
+import { channelSql, referrerSql, webColumnSql, webFiltersSql } from './web-core';
+import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
 import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS, TREND_DRILL_BLOCKED } from './types';
@@ -1103,7 +1104,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
   const interval = range.to - range.from <= 2 * DAY ? 'hour' : 'day';
   const buckets = bucketList(range.from, range.to, interval, tz);
   // Los filtros de fuente valen por visita: la fuente siempre es la de su primera página, aunque esté antes del rango.
-  const isSource = (f: { key: string }) => f.key === 'referrer' || f.key === 'utm' || f.key === 'channel';
+  const isSource = (f: WebFilter) => WEB_SOURCE_FILTER_KEYS.includes(f.key);
   const filter = webFiltersSql((q.filters ?? []).filter((f) => !isSource(f)));
   const sources = (q.filters ?? []).filter(isSource);
   const srcE = webFiltersSql(sources, 'e');
@@ -1177,7 +1178,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
-  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels] = await Promise.all([
+  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1199,7 +1200,12 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     top('e.os'),
     top('e.host'),
     topEntry(channelSql('e')),
+    topEntry(webColumnSql('utm_medium')),
+    topEntry(webColumnSql('utm_campaign')),
+    topEntry(webColumnSql('utm_content')),
+    topEntry(webColumnSql('utm_term')),
   ]);
+  const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
   const hasPageviews =
     cur.pageviews > 0 ||
@@ -1220,13 +1226,17 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     pages,
     entries,
     referrers,
-    utmSources: utmSources.filter((u) => u.key !== '(none)'),
+    utmSources: withUtm(utmSources),
     countries,
     devices,
     browsers,
     os,
     hosts,
     channels,
+    utmMediums: withUtm(utmMediums),
+    utmCampaigns: withUtm(utmCampaigns),
+    utmContents: withUtm(utmContents),
+    utmTerms: withUtm(utmTerms),
     hasPageviews,
   };
 }

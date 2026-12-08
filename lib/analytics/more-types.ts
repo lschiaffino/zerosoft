@@ -263,7 +263,9 @@ export interface LlmGenerationDetail extends LlmGeneration {
 
 // ---------- Web ----------
 
-export const WEB_FILTER_KEYS = ['path', 'host', 'device', 'country', 'channel', 'referrer', 'utm', 'browser', 'os'] as const;
+export const WEB_FILTER_KEYS = ['path', 'host', 'device', 'country', 'channel', 'referrer', 'utm', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'browser', 'os'] as const;
+/** Filtros que valen por visita: la fuente es la del primer pageview de la sesión. `utm` es utm_source. */
+export const WEB_SOURCE_FILTER_KEYS: readonly WebFilterKey[] = ['referrer', 'channel', 'utm', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 export type WebFilterKey = (typeof WEB_FILTER_KEYS)[number];
 
 export const webFilterSchema = z.object({
