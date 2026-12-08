@@ -14,7 +14,7 @@ import { getDb } from '../db';
 import { userCanUseApp } from '../workspace';
 import type { SessionUser } from '../session';
 import { getContact, getDeal } from '../crm';
-import { canSeeOwner, sessionScope } from '../crm-visibility';
+import { canSeeOwner, sessionScope, canSeeDeal } from '../crm-visibility';
 import { createRecordFile } from '../crm-files';
 import { docsActorFor } from '../docs-platform-access';
 import { getPage } from '../docs-platform';
@@ -43,7 +43,7 @@ export async function crmPrefill(user: SessionUser, ref: string): Promise<CrmPre
   const scope = await sessionScope(user);
   if (m[1] === 'deal') {
     const d = await getDeal(user.id, m[2]);
-    if (!d || !canSeeOwner(scope, d.deal.owner_id, user.id)) return null;
+    if (!d || !canSeeDeal(scope, d.deal, user.id)) return null;
     const c = d.contacts.find((x) => x.email) ?? null;
     return {
       link: { app: 'crm', kind: 'deal', id: d.deal.id, label: d.deal.name },

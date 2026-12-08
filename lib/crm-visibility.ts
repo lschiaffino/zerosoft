@@ -15,12 +15,57 @@
 import { getDb, type CrmSalesTeamRow, type Db } from './db';
 import { CrmRefError, isWorkspacePerson } from './crm-refs';
 import { roleAtLeast, type TeamRole } from './teams';
+import { accessRuleOf, canAccessPipeline } from './crm-pipeline-rules';
 
 export const MEMBER_VISIBILITIES = ['all', 'mine', 'team'] as const;
 export type MemberVisibility = (typeof MEMBER_VISIBILITIES)[number];
 
-/** null = ve todo; si no, ids de owners visibles. */
+/**
+ * null = ve todo; si no, ids de owners visibles. El array puede llevar dos
+ * extras (no enumerables, los arma makeScope):
+ * - allOwners: ve los registros de todos los owners (el setting 'all') y el
+ *   alcance existe solo por los pipelines ocultos (abajo);
+ * - hiddenPipelines: pipelines de deals limitados a otras personas o equipos
+ *   (crm_pipelines.access_rule, lib/crm-pipeline-rules.ts → accessRuleOf).
+ *   Sus deals no se ven en ningún lado: ownerScopeSql los descarta para
+ *   cualquier tabla (por id, contra crm_deals), canSeeRecord/filterByScope
+ *   por pipeline_id.
+ * Para preguntar por un owner usar canSeeOwner/scopeHasOwner, no includes().
+ */
 export type OwnerScope = string[] | null;
+
+type ScopeList = string[] & { allOwners?: boolean; hiddenPipelines?: readonly string[] };
+
+/** Arma un alcance. 'all' sin pipelines ocultos = null (ve todo). */
+export function makeScope(owners: readonly string[] | 'all', hiddenPipelines: readonly string[] = []): OwnerScope {
+  if (owners === 'all' && !hiddenPipelines.length) return null;
+  const list = (owners === 'all' ? [] : [...owners]) as ScopeList;
+  if (owners === 'all') Object.defineProperty(list, 'allOwners', { value: true, enumerable: false });
+  if (hiddenPipelines.length) {
+    Object.defineProperty(list, 'hiddenPipelines', { value: Object.freeze([...new Set(hiddenPipelines)]), enumerable: false });
+  }
+  return list;
+}
+
+/** ¿El alcance limita por owner? (false si ve todo o si solo oculta pipelines). */
+export function ownersRestricted(scope: OwnerScope | undefined): scope is string[] {
+  return !!scope && !(scope as ScopeList).allOwners;
+}
+
+/** Pipelines de deals que quien mira no ve. */
+export function hiddenPipelinesOf(scope: OwnerScope | undefined): readonly string[] {
+  return (scope as ScopeList | null | undefined)?.hiddenPipelines ?? [];
+}
+
+/** ¿Quien mira ve este pipeline de deals? */
+export function canSeePipeline(scope: OwnerScope | undefined, pipelineId: string | null | undefined): boolean {
+  return !pipelineId || !hiddenPipelinesOf(scope).includes(pipelineId);
+}
+
+/** ¿Ve los registros de esta persona? (en vez de scope.includes(id)). */
+export function scopeHasOwner(scope: OwnerScope | undefined, personId: string): boolean {
+  return !ownersRestricted(scope) || scope.includes(personId);
+}
 
 export interface Viewer {
   /** Workspace (dueño). */
@@ -68,13 +113,37 @@ export async function teammatesOf(workspaceId: string, personId: string, db: Db 
   return [...new Set([personId, ...rows.map((r) => r.person_id)])];
 }
 
-/** Scope de un viewer. Admins/owner y el setting 'all' → null (todo). */
+/** Equipos de venta de la persona. */
+export async function salesTeamIdsOf(workspaceId: string, personId: string, db: Db = getDb()): Promise<string[]> {
+  const rows = (await db
+    .prepare('SELECT team_id FROM crm_sales_team_members WHERE user_id = ? AND person_id = ?')
+    .all(workspaceId, personId)) as Array<{ team_id: string }>;
+  return rows.map((r) => r.team_id);
+}
+
+/** Owners y admins ven todo: no cumplen la visibilidad ni el acceso a pipelines. */
+export function seesEverything(viewer: Viewer): boolean {
+  return roleAtLeast(viewer.role, 'admin') || viewer.personId === viewer.workspaceId;
+}
+
+/** Pipelines de deals limitados a otras personas o equipos (vacío para owners y admins). */
+export async function hiddenPipelineIds(viewer: Viewer, db: Db = getDb()): Promise<string[]> {
+  if (seesEverything(viewer)) return [];
+  const rows = (await db
+    .prepare("SELECT id, access_rule FROM crm_pipelines WHERE user_id = ? AND access_rule != ''")
+    .all(viewer.workspaceId)) as Array<{ id: string; access_rule: string }>;
+  if (!rows.length) return [];
+  const teams = await salesTeamIdsOf(viewer.workspaceId, viewer.personId, db);
+  return rows.filter((r) => !canAccessPipeline(accessRuleOf(r), viewer.personId, teams)).map((r) => r.id);
+}
+
+/** Scope de un viewer. Admins/owner → null (todo); el setting 'all' → null salvo pipelines ocultos. */
 export async function ownerScopeFor(viewer: Viewer, db: Db = getDb()): Promise<OwnerScope> {
-  if (roleAtLeast(viewer.role, 'admin') || viewer.personId === viewer.workspaceId) return null;
-  const visibility = await getMemberVisibility(viewer.workspaceId, db);
-  if (visibility === 'all') return null;
-  if (visibility === 'mine') return [viewer.personId];
-  return teammatesOf(viewer.workspaceId, viewer.personId, db);
+  if (seesEverything(viewer)) return null;
+  const [visibility, hidden] = await Promise.all([getMemberVisibility(viewer.workspaceId, db), hiddenPipelineIds(viewer, db)]);
+  if (visibility === 'all') return makeScope('all', hidden);
+  if (visibility === 'mine') return makeScope([viewer.personId], hidden);
+  return makeScope(await teammatesOf(viewer.workspaceId, viewer.personId, db), hidden);
 }
 
 /** Scope de la sesión (usuario de lib/session.ts). */
@@ -91,14 +160,43 @@ export async function apiScope(auth: { user: { id: string }; personId: string; r
   return ownerScopeFor({ workspaceId: auth.user.id, personId: auth.personId, role: auth.role });
 }
 
-/** Condición SQL (sin AND inicial) para `alias.owner_id` dentro del scope. '' si no restringe. */
+const marks = (n: number) => Array.from({ length: n }, () => '?').join(',');
+
+/** `alias` (de cualquier tabla con id) no es un deal de un pipeline oculto. '' si no oculta ninguno. */
+function hiddenPipelineSql(alias: string, scope: OwnerScope | undefined): { sql: string; args: string[] } {
+  const hp = hiddenPipelinesOf(scope);
+  if (!hp.length) return { sql: '', args: [] };
+  return {
+    sql: `${alias}.id NOT IN (SELECT hpd.id FROM crm_deals hpd WHERE hpd.pipeline_id IN (${marks(hp.length)}))`,
+    args: [...hp],
+  };
+}
+
+/** Solo el owner: '' si no limita por owner, '0' si no ve a nadie. */
+function ownerOnlySql(alias: string, scope: OwnerScope | undefined): { sql: string; args: string[] } {
+  if (!ownersRestricted(scope)) return { sql: '', args: [] };
+  if (!scope.length) return { sql: '0', args: [] };
+  return { sql: `COALESCE(${alias}.owner_id, ${alias}.user_id) IN (${marks(scope.length)})`, args: [...scope] };
+}
+
+function andAll(...conds: Array<{ sql: string; args: string[] }>): { sql: string; args: string[] } {
+  const use = conds.filter((c) => c.sql);
+  if (!use.length) return { sql: '', args: [] };
+  if (use.length === 1) return use[0];
+  return { sql: `(${use.map((c) => c.sql).join(' AND ')})`, args: use.flatMap((c) => c.args) };
+}
+
+/**
+ * Condición SQL (sin AND inicial) para la fila `alias` dentro del scope: su
+ * owner (`alias.owner_id`) y, si hay pipelines ocultos, que no sea un deal de
+ * ellos (sirve con cualquier tabla con id: en las que no son deals no
+ * descarta nada). '' si no restringe (null); '1' si el alcance existe pero no
+ * limita nada de esto.
+ */
 export function ownerScopeSql(alias: string, scope: OwnerScope | undefined): { sql: string; args: string[] } {
   if (!scope) return { sql: '', args: [] };
-  if (!scope.length) return { sql: '0', args: [] };
-  return {
-    sql: `COALESCE(${alias}.owner_id, ${alias}.user_id) IN (${scope.map(() => '?').join(',')})`,
-    args: [...scope],
-  };
+  const c = andAll(ownerOnlySql(alias, scope), hiddenPipelineSql(alias, scope));
+  return c.sql ? c : { sql: '1', args: [] };
 }
 
 /** ' AND <cond>' para agregar a un WHERE sobre `alias` (o una tabla sin alias); '' si no restringe. */
@@ -107,19 +205,54 @@ export function scopeAnd(alias: string, scope: OwnerScope | undefined): { sql: s
   return c.sql ? { sql: ` AND ${c.sql}`, args: c.args } : { sql: '', args: [] };
 }
 
-/** ¿Se ve un registro con ese owner? (owner null = dueño del workspace). */
-export function canSeeOwner(scope: OwnerScope | undefined, ownerId: string | null, workspaceId: string): boolean {
-  if (!scope) return true;
-  return scope.includes(ownerId ?? workspaceId);
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
+/**
+ * ownerScopeSql con los valores escritos en el SQL, para expresiones de
+ * filtros que no llevan argumentos. '1' si no restringe. Un id raro (no
+ * debería haber) deja la fila fuera.
+ */
+export function inlineScopeSql(alias: string, scope: OwnerScope | undefined): string {
+  if (!scope) return '1';
+  const quoted = (ids: readonly string[]) => (ids.every((id) => SAFE_ID.test(id)) ? ids.map((id) => `'${id}'`) : null);
+  const parts: string[] = [];
+  if (ownersRestricted(scope)) {
+    const ids = quoted(scope.filter((id) => SAFE_ID.test(id)));
+    parts.push(ids?.length ? `COALESCE(${alias}.owner_id, ${alias}.user_id) IN (${ids.join(',')})` : '0');
+  }
+  const hp = hiddenPipelinesOf(scope);
+  if (hp.length) {
+    const ids = quoted(hp);
+    if (!ids) return '0';
+    parts.push(`${alias}.id NOT IN (SELECT hpd.id FROM crm_deals hpd WHERE hpd.pipeline_id IN (${ids.join(',')}))`);
+  }
+  return parts.length ? `(${parts.join(' AND ')})` : '1';
 }
 
-/** Filtra filas con owner_id por scope. */
+/** ¿Se ve un registro con ese owner? (owner null = dueño del workspace). Para un deal, canSeeDeal. */
+export function canSeeOwner(scope: OwnerScope | undefined, ownerId: string | null, workspaceId: string): boolean {
+  return scopeHasOwner(scope, ownerId ?? workspaceId);
+}
+
+/** ¿Se ve este deal? Su owner y su pipeline. */
+export function canSeeDeal(
+  scope: OwnerScope | undefined,
+  deal: { owner_id: string | null; pipeline_id?: string | null },
+  workspaceId: string,
+): boolean {
+  return canSeeOwner(scope, deal.owner_id, workspaceId) && canSeePipeline(scope, deal.pipeline_id);
+}
+
+/** Filtra filas con owner_id por scope (y las que traen pipeline_id, los deals, por pipeline). */
 export function filterByScope<T extends { owner_id: string | null; user_id: string }>(
   rows: T[],
   scope: OwnerScope | undefined,
 ): T[] {
   if (!scope) return rows;
-  return rows.filter((r) => canSeeOwner(scope, r.owner_id, r.user_id));
+  return rows.filter((r) => {
+    const pipelineId = (r as { pipeline_id?: unknown }).pipeline_id;
+    return canSeeOwner(scope, r.owner_id, r.user_id) && (typeof pipelineId !== 'string' || canSeePipeline(scope, pipelineId));
+  });
 }
 
 /** Columnas de una actividad que la vinculan a un registro. */
@@ -135,20 +268,36 @@ const ACTIVITY_REF_COLUMNS = ['contact_id', 'company_id', 'deal_id', 'lead_id', 
  */
 export function activityScopeSql(alias: string, scope: OwnerScope | undefined): { sql: string; args: string[] } {
   if (!scope) return { sql: '', args: [] };
-  if (!scope.length) return { sql: '0', args: [] };
-  const inList = `(${scope.map(() => '?').join(',')})`;
-  const linked = (col: string, table: string, a: string) =>
-    `(${alias}.${col} IS NULL OR EXISTS (SELECT 1 FROM ${table} ${a} WHERE ${a}.id = ${alias}.${col} AND ${a}.user_id = ${alias}.user_id AND COALESCE(${a}.owner_id, ${a}.user_id) IN ${inList}))`;
+  if (ownersRestricted(scope) && !scope.length) return { sql: '0', args: [] };
+  const args: string[] = [];
+  // Owner de `a` dentro del alcance ('1' si no limita por owner).
+  const ownerIn = (a: string) => {
+    const c = ownerOnlySql(a, scope);
+    args.push(...c.args);
+    return c.sql || '1';
+  };
+  const linked = (col: string, table: string, a: string) => {
+    let cond = `${a}.id = ${alias}.${col} AND ${a}.user_id = ${alias}.user_id AND ${ownerIn(a)}`;
+    if (table === 'crm_deals') {
+      const hp = hiddenPipelineSql(a, scope);
+      if (hp.sql) {
+        cond += ` AND ${hp.sql}`;
+        args.push(...hp.args);
+      }
+    }
+    return `(${alias}.${col} IS NULL OR EXISTS (SELECT 1 FROM ${table} ${a} WHERE ${cond}))`;
+  };
+  const own = `(${ACTIVITY_REF_COLUMNS.map((c) => `${alias}.${c} IS NOT NULL`).join(' OR ')}
+      OR ${ownerIn(alias)})`;
   const sql = `(
-    (${ACTIVITY_REF_COLUMNS.map((c) => `${alias}.${c} IS NOT NULL`).join(' OR ')}
-      OR COALESCE(${alias}.owner_id, ${alias}.user_id) IN ${inList})
+    ${own}
     AND ${linked('contact_id', 'crm_contacts', 'vsc')}
     AND ${linked('company_id', 'crm_companies', 'vsco')}
     AND ${linked('deal_id', 'crm_deals', 'vsd')}
     AND ${linked('lead_id', 'crm_leads', 'vsl')}
     AND ${linked('object_record_id', 'crm_object_records', 'vsor')}
   )`;
-  return { sql, args: [...scope, ...scope, ...scope, ...scope, ...scope, ...scope] };
+  return { sql, args };
 }
 
 /** Registros a los que apunta una actividad (los que falten cuentan como sin vínculo). */
@@ -171,11 +320,12 @@ export async function canSeeRecord(
   scope: OwnerScope | undefined,
   db: Db = getDb(),
 ): Promise<boolean> {
-  const row = (await db.prepare(`SELECT owner_id FROM ${table} WHERE id = ? AND user_id = ?`).get(id, workspaceId)) as
-    | { owner_id: string | null }
+  const cols = table === 'crm_deals' ? 'owner_id, pipeline_id' : 'owner_id';
+  const row = (await db.prepare(`SELECT ${cols} FROM ${table} WHERE id = ? AND user_id = ?`).get(id, workspaceId)) as
+    | { owner_id: string | null; pipeline_id?: string | null }
     | undefined;
   if (!row) return false;
-  return canSeeOwner(scope, row.owner_id, workspaceId);
+  return canSeeDeal(scope, row, workspaceId);
 }
 
 /** Igual que canSeeRecord pero con el tipo de entidad ('contact' | 'company' | 'deal'). */
@@ -306,10 +456,10 @@ export async function canSeeQuote(
 /** Condición SQL: el deal `dealExpr` (columna) está dentro del scope. '' si no restringe. */
 export function dealScopeSql(dealExpr: string, scope: OwnerScope | undefined): { sql: string; args: string[] } {
   if (!scope) return { sql: '', args: [] };
-  if (!scope.length) return { sql: '0', args: [] };
+  const c = ownerScopeSql('vdq', scope);
   return {
-    sql: `EXISTS (SELECT 1 FROM crm_deals vdq WHERE vdq.id = ${dealExpr} AND COALESCE(vdq.owner_id, vdq.user_id) IN (${scope.map(() => '?').join(',')}))`,
-    args: [...scope],
+    sql: `EXISTS (SELECT 1 FROM crm_deals vdq WHERE vdq.id = ${dealExpr} AND ${c.sql})`,
+    args: c.args,
   };
 }
 
@@ -476,6 +626,30 @@ export interface WriteRefs {
   dealId?: string | null;
   leadId?: string | null;
   objectRecordId?: string | null;
+  /** Pipeline / etapa de un deal: uno limitado a otras personas no se puede usar. */
+  pipelineId?: string | null;
+  stageId?: string | null;
+}
+
+/**
+ * El pipeline (o la etapa) que nombra una escritura de deal no puede ser uno
+ * oculto para quien escribe: lanza el mismo CrmRefError que un id que no
+ * existe ('invalid_pipeline' / 'invalid_stage'), para no confirmar que está.
+ */
+export async function assertPipelineUsable(
+  refs: Pick<WriteRefs, 'pipelineId' | 'stageId'>,
+  scope: OwnerScope | undefined,
+  db: Db = getDb(),
+): Promise<void> {
+  const hp = hiddenPipelinesOf(scope);
+  if (!hp.length) return;
+  if (refs.pipelineId && hp.includes(refs.pipelineId)) throw new CrmRefError('invalid_pipeline');
+  if (refs.stageId) {
+    const row = (await db.prepare('SELECT pipeline_id FROM crm_stages WHERE id = ?').get(refs.stageId)) as
+      | { pipeline_id: string }
+      | undefined;
+    if (row && hp.includes(row.pipeline_id)) throw new CrmRefError('invalid_stage');
+  }
 }
 
 /**
@@ -494,6 +668,8 @@ export async function assertVisibleRefs(
   db: Db = getDb(),
 ): Promise<void> {
   if (!scope) return;
+  // Un pipeline limitado a otras personas (o una etapa suya) cuenta como inexistente: no se crean ni mueven deals ahí.
+  await assertPipelineUsable(refs, scope, db);
   const all = async (table: RecordTable, ids: Array<string | null | undefined>, code: string) => {
     const list = ids.filter((v): v is string => typeof v === 'string' && v !== '');
     if (!list.length) return;

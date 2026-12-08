@@ -24,7 +24,7 @@
 import { getDb, type CrmActivityRow, type Db } from './db';
 import { createNotification, createNotificationUnlessUnread } from './notifications';
 import { localized, type NotificationCopyKey } from './notification-copy';
-import { canSeeOwnedRow, canSeeRecord, ownerScopeFor, type OwnerScope } from './crm-visibility';
+import { canSeeDeal, canSeeOwnedRow, canSeeRecord, ownerScopeFor, type OwnerScope } from './crm-visibility';
 import { personSeesActivity, type MentionablePerson } from './crm-mention-notify';
 import type { TeamRole } from './teams';
 import { FOLLOW_ENTITIES, FOLLOW_MAX_IDS, followingSql, isFollowEntity, recordHref, type FollowEntity, type RecordRef } from './crm-follows-shared';
@@ -53,10 +53,11 @@ export async function visibleFollowIds(
   for (let i = 0; i < unique.length; i += 200) {
     const chunk = unique.slice(i, i + 200);
     const rows = (await db
-      .prepare(`SELECT id, owner_id FROM ${TABLE[entity]} WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
-      .all(workspaceId, ...chunk)) as Array<{ id: string; owner_id: string | null }>;
+      .prepare(`SELECT id, owner_id${entity === 'deal' ? ', pipeline_id' : ''} FROM ${TABLE[entity]} WHERE user_id = ? AND id IN (${chunk.map(() => '?').join(',')})`)
+      .all(workspaceId, ...chunk)) as Array<{ id: string; owner_id: string | null; pipeline_id?: string }>;
     for (const r of rows) {
-      if (!scope || scope.includes(r.owner_id ?? workspaceId)) ok.add(r.id);
+      // Owner y, en un deal, su pipeline (los limitados a otros no se ven).
+      if (canSeeDeal(scope, r, workspaceId)) ok.add(r.id);
     }
   }
   return unique.filter((id) => ok.has(id));

@@ -3,7 +3,7 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { listQuotas, quotaProgress, QuotaError, upsertQuota } from '@/lib/crm-quotas';
 import { quotaUpsertSchema } from '@/lib/crm-schema';
 import { crmError, forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
-import { sessionScope } from '@/lib/crm-visibility';
+import { scopeHasOwner, sessionScope } from '@/lib/crm-visibility';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function GET() {
     listQuotas(user.id),
     quotaProgress(user.id, { ownerIds: scope }),
   ]);
-  return NextResponse.json({ quotas: quotas.filter((q) => !scope || scope.includes(q.person_id)), progress });
+  return NextResponse.json({ quotas: quotas.filter((q) => scopeHasOwner(scope, q.person_id)), progress });
 }
 
 export async function PUT(req: NextRequest) {

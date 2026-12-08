@@ -760,7 +760,12 @@ const parity: ProductParity = {
       id: 'pipeline-access',
       area: 'pipeline',
       label: { en: 'Limit a pipeline to some people or teams', es: 'Limitar un pipeline a algunas personas o equipos', pt: 'Limitar um pipeline a algumas pessoas ou equipes' },
-      status: 'missing',
+      status: 'have',
+      detail: {
+        en: 'Each deal pipeline is visible to everyone or only to chosen people and sales teams (owners and admins always). The rest do not see it or its deals in the board, lists, search, reports, dashboards or the API, and cannot create or move deals into it. The lead pipeline is a single pipeline and is not limited',
+        es: 'Cada pipeline de deals lo ven todos o solo las personas y equipos de venta elegidos (owners y admins siempre). Los demás no lo ven ni ven sus deals en el board, las listas, la búsqueda, los reportes, los dashboards ni la API, y no pueden crear ni mover deals ahí. El pipeline de leads es uno solo y no se limita',
+        pt: 'Cada pipeline de negócios é visto por todos ou só pelas pessoas e equipes de vendas escolhidas (owners e admins sempre). Os demais não o veem nem veem seus negócios no quadro, nas listas, na busca, nos relatórios, nos dashboards nem na API, e não podem criar nem mover negócios para ele. O pipeline de leads é um só e não é limitado',
+      },
       competitorHas: true,
     },
     {

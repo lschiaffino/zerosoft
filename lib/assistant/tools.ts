@@ -15,7 +15,7 @@ import { getMemberRole, removeMember } from '../teams';
 import { inviteMany } from '../workspace-invites';
 import { createContact, createDeal, createPipeline, createStage, dealCreateStageAllowed, deleteContact, listPipelinesWithStages, listTasks, searchAll } from '../crm';
 import { createRuleOf, creatableStageIds } from '../crm-pipeline-rules';
-import { canSeeEntity, ownerScopeSql, scopeAnd, sessionScope } from '../crm-visibility';
+import { canSeeEntity, canSeePipeline, ownerScopeSql, scopeAnd, sessionScope } from '../crm-visibility';
 import { catchEmailTaken, ContactEmailTakenError, emailTakenInfo, findContactByEmail } from '../crm-contact-email';
 import { listImportJobs as listCrmImportJobs } from '../crm-import-jobs';
 import { listWorkspaceImportJobs } from '../import-jobs';
@@ -389,8 +389,10 @@ const crm: AssistantTool[] = [
     description: 'CRM pipelines with their stages and the open deals in each stage (count and amount).',
     input: z.object({}),
     run: async (ctx) => {
-      const pipelines = await listPipelinesWithStages(ctx.workspaceId);
-      const scope = scopeAnd('d', await crmScope(ctx));
+      const visibility = await crmScope(ctx);
+      // Sin los pipelines limitados a otras personas o equipos.
+      const pipelines = await listPipelinesWithStages(ctx.workspaceId, visibility);
+      const scope = scopeAnd('d', visibility);
       const counts = (await getDb()
         .prepare(`SELECT d.stage_id, COUNT(*) AS n, COALESCE(SUM(d.amount), 0) AS amount FROM crm_deals d WHERE d.user_id = ?${scope.sql} GROUP BY d.stage_id`)
         .all(ctx.workspaceId, ...scope.args)) as Array<{ stage_id: string; n: number; amount: number }>;
@@ -506,7 +508,8 @@ const crm: AssistantTool[] = [
       closeDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }),
     prepare: async (ctx, input) => {
-      const pipelines = await listPipelinesWithStages(ctx.workspaceId);
+      // Solo los pipelines que la persona ve (los limitados a otras no existen para ella).
+      const pipelines = await listPipelinesWithStages(ctx.workspaceId, await crmScope(ctx));
       const p = input.pipeline ? byName(pipelines, input.pipeline, (x) => x.name) : pipelines[0];
       if (!p) return { error: 'pipeline_not_found', hint: pipelines.map((x) => x.name) };
       // "Crear solo en estas etapas": sin etapa pedida, la primera permitida; los no admins no crean en otra.
@@ -528,6 +531,7 @@ const crm: AssistantTool[] = [
       };
     },
     execute: async (ctx, input) => {
+      if (!canSeePipeline(await crmScope(ctx), String(input.pipelineId))) return { ok: false, error: 'pipeline_not_found' };
       if (!ctx.isAdmin && !(await dealCreateStageAllowed(ctx.workspaceId, String(input.pipelineId), String(input.stageId)))) {
         return { ok: false, error: 'pipeline_rule_create' };
       }

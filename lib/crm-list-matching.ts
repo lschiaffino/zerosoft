@@ -139,7 +139,7 @@ export async function resolveMatching(user: MatchingUser, entity: MatchingEntity
     return listCompanyIds(user.id, f, cap);
   }
   // Deals: la tabla de un pipeline (el del param, o el primero, como la página).
-  const pipelines = await listPipelinesWithStages(user.id);
+  const pipelines = await listPipelinesWithStages(user.id, await sessionScope(user));
   const pipeline = pipelines.find((p) => p.id === params.pipeline) ?? pipelines[0];
   if (!pipeline) return { ids: [], total: 0 };
   const stageId = state.stageId && pipeline.stages.some((s) => s.id === state.stageId) ? state.stageId : undefined;

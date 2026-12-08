@@ -7,6 +7,7 @@ import { listPipelinesWithStages } from '@/lib/crm';
 import { createStageIdsFor } from '@/lib/crm-pipeline-rules';
 import { createFormData } from '@/lib/crm-create-form';
 import DealFullForm from '@/components/crm/DealFullForm';
+import { sessionScope } from '@/lib/crm-visibility';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export default async function NewDealPage(props: NewDealPageProps) {
   if (Object.keys(searchParams).length === 0) redirect(`/${locale}/app/crm/deals?new=1`);
   const t = await getTranslations({ locale, namespace: 'crm' });
 
-  const pipelines = (await listPipelinesWithStages(user.id)).map((p) => ({
+  const pipelines = (await listPipelinesWithStages(user.id, await sessionScope(user))).map((p) => ({
     id: p.id,
     name: p.name,
     stages: p.stages.map((s) => ({ id: s.id, name: s.name, is_won: s.is_won, is_lost: s.is_lost })),

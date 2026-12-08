@@ -28,7 +28,7 @@ export default async function ReportBuilderPage({
     builderCustomFields(sessionFieldViewer(user)),
     listEditableDashboards(sessionViewer(user)),
     listReportOwners(user, scope),
-    listPipelinesWithStages(user.id),
+    listPipelinesWithStages(user.id, scope),
     getCrmSettings(user.id),
   ]);
   return (

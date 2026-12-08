@@ -2726,7 +2726,17 @@
       "skipHint": "A contact or company can't jump over these stages: it has to go through each one.",
       "back": "Restrict records from moving backwards",
       "backHint": "Once a contact or company reaches one of these stages, it can't go back to an earlier one."
-    }
+    },
+    "access": "Who can see this pipeline",
+    "accessHint": "Limit the pipeline to some people or sales teams. Everyone else won't see it or its deals anywhere (board, lists, reports, search, the API), and can't create or move deals into it. Owners and admins always see every pipeline. Deals already in it stay as they are.",
+    "accessMode": {
+      "everyone": "Everyone",
+      "some": "Only chosen people and teams"
+    },
+    "accessPeople": "People who can see it",
+    "accessTeams": "Sales teams who can see it",
+    "accessNoTeams": "No sales teams yet. Create them in Settings › Access.",
+    "accessAdminsOnly": "Nobody chosen: only owners and admins see this pipeline."
   },
   "stageRules": {
     "fields": {

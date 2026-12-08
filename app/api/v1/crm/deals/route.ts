@@ -16,12 +16,13 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const { page, pageSize } = pageParams(sp);
-  const pipelineId = sp.get('pipelineId') ?? (await defaultPipelineId(auth.user.id));
+  const scope = await apiScope(auth);
+  const pipelineId = sp.get('pipelineId') ?? (await defaultPipelineId(auth.user.id, scope));
   if (!pipelineId) return NextResponse.json({ deals: [], total: 0, page, pageSize });
 
   const filter = await requestFilter(sp, 'deals', { viewer: apiFieldViewer(auth), viewerId: auth.personId, timeZone: sp.get('tz') });
   if ('error' in filter) return apiError(400, 'invalid_filter', 'The filters parameter is not valid: unknown property or operator, a missing value, or too many groups.');
-  const { rows, total } = await listDeals(auth.user.id, { pipelineId, page, pageSize, ownerScope: await apiScope(auth), ...filter });
+  const { rows, total } = await listDeals(auth.user.id, { pipelineId, page, pageSize, ownerScope: scope, ...filter });
   const hiddenFields = await hiddenFieldsFor(apiFieldViewer(auth), 'deals');
   return NextResponse.json({ deals: rows.map((r) => cleanRow(redactRow(r, hiddenFields))), total, page, pageSize });
 }

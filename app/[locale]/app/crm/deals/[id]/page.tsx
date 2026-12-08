@@ -10,7 +10,7 @@ import { listApprovals } from '@/lib/crm-approvals';
 import { getSplits } from '@/lib/crm-splits';
 import ApprovalBanner, { type ApprovalBannerItem } from '@/components/crm/ApprovalBanner';
 import DealSplitsPanel from '@/components/crm/DealSplitsPanel';
-import { canSeeActivity, canSeeOwner, scopeDealDetail, sessionScope, scopeAnd } from '@/lib/crm-visibility';
+import { canSeeActivity, scopeDealDetail, sessionScope, scopeAnd, canSeeDeal } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb, type CrmStageRow } from '@/lib/db';
 import { getDeal, nextTaskFor, parseCustom, SOURCES } from '@/lib/crm';
@@ -90,7 +90,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const crmOpts = optionHelpersWith(await optionSetsP, t);
 
   const rawDetail = await getDeal(user.id, id);
-  if (!rawDetail || !canSeeOwner(scope, rawDetail.deal.owner_id, user.id)) notFound();
+  if (!rawDetail || !canSeeDeal(scope, rawDetail.deal, user.id)) notFound();
   const detail = await maskDetailRefs(user.id, 'deal', scopeDealDetail(rawDetail, scope), scope);
   const { deal, pipeline, contacts, company, companies: dealCompanies } = detail;
   const base = `/app/crm/deals/${deal.id}`;

@@ -28,7 +28,7 @@ import { getDb, type CrmCompanyRow, type CrmContactRow } from './db';
 import { aiStepScope, buildRecordContext, crmGenerateObject, LOCALE_NAME } from './crm-ai';
 import { crmAiFakeActive } from './crm-ai-fake';
 import { safeFetch } from './safe-fetch';
-import { canSeeEntity, canSeeRecord, scopeAnd, sessionScope, type OwnerScope } from './crm-visibility';
+import { canSeeEntity, canSeeRecord, scopeAnd, scopeHasOwner, sessionScope, type OwnerScope } from './crm-visibility';
 import { isUnrestricted, sessionFieldViewer, type VisibleScoreRules } from './crm-field-perms';
 import type { TeamRole } from './teams';
 import { subscriberFor } from './crm-event-privacy';
@@ -230,7 +230,7 @@ async function listTargets(
   // recuentos de deals o contactos asociados cuentan solo los que ve) y, por score, con el total que ve.
   const list = await getList(ws, listId, scope, scoreRules);
   if (!list) throw new AiRunError('not_found', 404);
-  const members = list.members.filter((m) => !scope || scope.includes(m.owner_id ?? m.user_id));
+  const members = list.members.filter((m) => scopeHasOwner(scope, m.owner_id ?? m.user_id));
   return members.slice(0, MAX_RUN_ITEMS).map((m) => ({ id: m.id, label: contactLabel(m) }));
 }
 

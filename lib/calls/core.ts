@@ -12,7 +12,7 @@
  */
 import { getDb } from '../db';
 import { listOwnerSpacePeople } from '../workspace';
-import { canSeeOwner, type OwnerScope } from '../crm-visibility';
+import { canSeeDeal, type OwnerScope } from '../crm-visibility';
 import { createNotification } from '../notifications';
 import { localized } from '../notification-copy';
 import { deleteCallFiles, readCallFile, storeCallFile } from './files';
@@ -243,7 +243,7 @@ export async function listCalls(actor: CallsActor, f: ListFilters = {}, scope: O
   const rows = (await db()
     .prepare(
       `SELECT c.id, c.title, c.status, c.platform, c.source, c.owner_id, c.duration_ms, c.deal_id, c.speakers, c.metrics, c.analysis, c.error, c.workspace_id,
-              ${at} AS at, u.name AS owner_name, u.email AS owner_email, d.name AS deal_name, d.owner_id AS deal_owner
+              ${at} AS at, u.name AS owner_name, u.email AS owner_email, d.name AS deal_name, d.owner_id AS deal_owner, d.pipeline_id AS deal_pipeline
        FROM calls c LEFT JOIN users u ON u.id = c.owner_id LEFT JOIN crm_deals d ON d.id = c.deal_id AND d.user_id = c.workspace_id
        WHERE ${where.join(' AND ')}
        ORDER BY ${at} DESC LIMIT ?`,
@@ -267,6 +267,7 @@ export async function listCalls(actor: CallsActor, f: ListFilters = {}, scope: O
     owner_email: string | null;
     deal_name: string | null;
     deal_owner: string | null;
+    deal_pipeline: string | null;
   }>;
   return rows.map((r) => ({
     id: r.id,
@@ -278,7 +279,7 @@ export async function listCalls(actor: CallsActor, f: ListFilters = {}, scope: O
     ownerName: r.owner_name || r.owner_email || '',
     at: r.at,
     durationMs: Number(r.duration_ms) || 0,
-    deal: r.deal_id && r.deal_name !== null && canSeeOwner(scope, r.deal_owner, r.workspace_id) ? { id: r.deal_id, name: r.deal_name } : null,
+    deal: r.deal_id && r.deal_name !== null && canSeeDeal(scope, { owner_id: r.deal_owner, pipeline_id: r.deal_pipeline }, r.workspace_id) ? { id: r.deal_id, name: r.deal_name } : null,
     speakers: parseJson<Speaker[]>(r.speakers, []).length,
     talkRatio: parseJson<CallMetrics | null>(r.metrics, null)?.talkRatio ?? null,
     summary: (parseJson<CallAnalysis | null>(r.analysis, null)?.summary ?? '').slice(0, 280),
@@ -294,10 +295,10 @@ export async function listReps(actor: CallsActor): Promise<Array<{ id: string; n
 
 async function dealOf(row: CallRow, scope: OwnerScope): Promise<{ id: string; name: string } | null> {
   if (!row.deal_id) return null;
-  const d = (await db().prepare('SELECT id, name, owner_id FROM crm_deals WHERE id = ? AND user_id = ?').get(row.deal_id, row.workspace_id)) as
-    | { id: string; name: string; owner_id: string | null }
+  const d = (await db().prepare('SELECT id, name, owner_id, pipeline_id FROM crm_deals WHERE id = ? AND user_id = ?').get(row.deal_id, row.workspace_id)) as
+    | { id: string; name: string; owner_id: string | null; pipeline_id: string }
     | undefined;
-  if (!d || !canSeeOwner(scope, d.owner_id, row.workspace_id)) return null;
+  if (!d || !canSeeDeal(scope, d, row.workspace_id)) return null;
   return { id: d.id, name: d.name };
 }
 
@@ -366,8 +367,8 @@ export async function updateCall(actor: CallsActor, id: string, patch: CallPatch
   }
   if (patch.dealId !== undefined) {
     if (patch.dealId) {
-      const d = (await db().prepare('SELECT owner_id FROM crm_deals WHERE id = ? AND user_id = ?').get(patch.dealId, actor.ws)) as { owner_id: string | null } | undefined;
-      if (!d || !canSeeOwner(scope, d.owner_id, actor.ws)) throw new CallsError('deal_not_found', 404);
+      const d = (await db().prepare('SELECT owner_id, pipeline_id FROM crm_deals WHERE id = ? AND user_id = ?').get(patch.dealId, actor.ws)) as { owner_id: string | null; pipeline_id: string } | undefined;
+      if (!d || !canSeeDeal(scope, d, actor.ws)) throw new CallsError('deal_not_found', 404);
     }
     sets.push('deal_id = ?');
     args.push(patch.dealId || null);

@@ -65,9 +65,11 @@ import {
   hasPipelineRules,
   pipelineRulesOf,
   pipelineRuleViolation,
+  serializeAccessRule,
   serializeEditRule,
   serializeStageRule,
   stageLockedFor,
+  type PipelineAccessRule,
   type PipelineRuleViolation,
   type PipelineRules,
   type StageEditRule,
@@ -75,7 +77,7 @@ import {
 } from './crm-pipeline-rules';
 
 export { ACTIVITY_DATE_SORTS, type ActivityDateSort };
-import { activityScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeePipeline, inlineScopeSql, ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { visibleScoreSql, type VisibleScoreRules } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import type { ChatReader } from './crm-chat-privacy';
@@ -503,17 +505,13 @@ export const CONTACT_ACTIVITY_FIELDS: Record<string, AdvancedFieldDef> = {
   daysSinceActivity: { expr: daysSince('c.last_activity_at'), type: 'number' },
 };
 
-/** Ids seguros para escribir en SQL (los owners son ids de usuario). */
-const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
-
 /**
  * Los filtros por empresa (nombre e id) con el alcance de la persona: una
  * empresa que no ve no matchea (si no, filtrar por ella delataría la asociación).
  */
 function scopedCompanyNameFields(fields: Record<string, AdvancedFieldDef>, scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
   if (!scope || !fields.companyName) return fields;
-  const ids = scope.filter((id) => SAFE_ID.test(id));
-  const inScope = (alias: string) => (ids.length ? `COALESCE(${alias}.owner_id, ${alias}.user_id) IN (${ids.map((id) => `'${id}'`).join(',')})` : '0');
+  const inScope = (alias: string) => inlineScopeSql(alias, scope);
   const expr = fields.companyName.expr.replace(/\)\s*$/, ` AND ${inScope('xco')})`);
   const out: Record<string, AdvancedFieldDef> = { ...fields, companyName: { ...fields.companyName, expr } };
   // Por id de empresa, igual: una que no ve cuenta como sin empresa (filtrar por su id no dice quién está ahí).
@@ -531,8 +529,8 @@ function scopedCompanyNameFields(fields: Record<string, AdvancedFieldDef>, scope
  */
 function scopedAssocCountFields(fields: Record<string, AdvancedFieldDef>, scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
   if (!scope || !(fields.contactCount || fields.dealCount || fields.hasOpenDeal)) return fields;
-  const ids = scope.filter((id) => SAFE_ID.test(id));
-  const inScope = (a: string) => (ids.length ? `COALESCE(${a}.owner_id, ${a}.user_id) IN (${ids.map((id) => `'${id}'`).join(',')})` : '0');
+  // Con pipelines ocultos, los deals de esos pipelines tampoco cuentan.
+  const inScope = (a: string) => inlineScopeSql(a, scope);
   const out = { ...fields };
   if (out.contactCount) {
     out.contactCount = {
@@ -1624,11 +1622,17 @@ export interface PipelineWithStages extends CrmPipelineRow {
   stages: CrmStageRow[];
 }
 
-export async function listPipelinesWithStages(userId: string): Promise<PipelineWithStages[]> {
+/**
+ * Pipelines del workspace con sus etapas. Con `scope` (quien mira), sin los
+ * limitados a otras personas o equipos (crm_pipelines.access_rule): para el
+ * selector, el board, los filtros y los reportes. Sin scope, todos (admins,
+ * importaciones, workflows).
+ */
+export async function listPipelinesWithStages(userId: string, scope?: OwnerScope): Promise<PipelineWithStages[]> {
   const db = getDb();
-  const pipelines = (await db
+  const pipelines = ((await db
     .prepare('SELECT * FROM crm_pipelines WHERE user_id = ? ORDER BY position ASC, created_at ASC')
-    .all(userId)) as CrmPipelineRow[];
+    .all(userId)) as CrmPipelineRow[]).filter((p) => canSeePipeline(scope, p.id));
   const stageStmt = db.prepare(
     'SELECT * FROM crm_stages WHERE pipeline_id = ? ORDER BY position ASC',
   );
@@ -1714,6 +1718,35 @@ export async function setPipelineRules(
     args.push(serializeEditRule({ stageIds: rules.edit.stageIds.filter((sid) => own.has(sid)), people }));
   }
   if (sets.length) await db.prepare(`UPDATE crm_pipelines SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
+  return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
+}
+
+/**
+ * Quién ve el pipeline (solo admins: lo chequea la ruta). null = todos; si
+ * no, solo las personas y los equipos de venta elegidos (los ajenos al
+ * workspace se descartan). Los deals que ya están en el pipeline no cambian.
+ */
+export async function setPipelineAccess(
+  userId: string,
+  id: string,
+  rule: PipelineAccessRule | null,
+): Promise<CrmPipelineRow | null> {
+  const db = getDb();
+  if (!(await getOwnedPipeline(userId, id))) return null;
+  let clean: PipelineAccessRule | null = null;
+  if (rule) {
+    const people: string[] = [];
+    for (const pid of [...new Set(rule.people)].slice(0, 200)) if (await isWorkspacePerson(userId, pid, db)) people.push(pid);
+    const teamIds = rule.teams.length
+      ? new Set(
+          ((await db
+            .prepare(`SELECT id FROM crm_sales_teams WHERE user_id = ? AND id IN (${rule.teams.map(() => '?').join(',')})`)
+            .all(userId, ...rule.teams)) as Array<{ id: string }>).map((r) => r.id),
+        )
+      : new Set<string>();
+    clean = { people, teams: rule.teams.filter((t) => teamIds.has(t)) };
+  }
+  await db.prepare('UPDATE crm_pipelines SET access_rule = ? WHERE id = ? AND user_id = ?').run(serializeAccessRule(clean), id, userId);
   return (await db.prepare('SELECT * FROM crm_pipelines WHERE id = ?').get(id)) as CrmPipelineRow;
 }
 
@@ -2074,6 +2107,8 @@ export async function listDealsForBoard(
   filter?: Omit<DealFilter, 'pipelineId' | 'stageId' | 'sort' | 'page' | 'pageSize' | 'ownerScope' | 'companyId'>,
 ): Promise<BoardStage[]> {
   const db = getDb();
+  // Un pipeline limitado a otras personas no existe para quien mira: ni sus etapas.
+  if (!canSeePipeline(ownerScope, pipelineId)) return [];
   const scope = ownerScopeSql('d', ownerScope);
   // El pipeline tiene que ser del workspace (sus etapas no salen para otro).
   const fWhere: string[] = [];
@@ -3896,11 +3931,12 @@ export interface CrmOverview {
   closingThisMonth: ClosingDealRow[];
 }
 
-async function defaultPipelineId(userId: string): Promise<string | null> {
-  const row = (await getDb()
-    .prepare('SELECT id FROM crm_pipelines WHERE user_id = ? ORDER BY position ASC LIMIT 1')
-    .get(userId)) as { id: string } | undefined;
-  return row?.id ?? null;
+/** Primer pipeline que quien mira ve (los limitados a otras personas no cuentan). */
+async function defaultPipelineId(userId: string, scope?: OwnerScope): Promise<string | null> {
+  const rows = (await getDb()
+    .prepare('SELECT id FROM crm_pipelines WHERE user_id = ? ORDER BY position ASC')
+    .all(userId)) as Array<{ id: string }>;
+  return rows.find((r) => canSeePipeline(scope, r.id))?.id ?? null;
 }
 
 /** ' AND <cond>' de visibilidad por owner para el alias (o '' si no restringe). */
@@ -4043,7 +4079,7 @@ export async function getCrmOverview(userId: string, ownerScope?: OwnerScope, re
       recentActivitiesP,
       upcomingTasksP,
       closingThisMonthP,
-      defaultPipelineId(userId).then((id) => funnelForPipeline(userId, id, ownerScope)),
+      defaultPipelineId(userId, ownerScope).then((id) => funnelForPipeline(userId, id, ownerScope)),
       wonLostByMonth(userId, ownerScope),
     ]);
 
@@ -4084,7 +4120,7 @@ export interface CrmReports {
 
 export async function getCrmReports(userId: string, ownerScope?: OwnerScope): Promise<CrmReports> {
   const db = getDb();
-  const pipelineId = await defaultPipelineId(userId);
+  const pipelineId = await defaultPipelineId(userId, ownerScope);
   const ds = scopeAnd('d', ownerScope);
   const cs = scopeAnd('c', ownerScope);
   const as = activityScopeAnd('a', ownerScope);

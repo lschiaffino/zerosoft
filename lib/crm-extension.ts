@@ -22,7 +22,7 @@ import { createActivity, createContact } from './crm';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow, emailVisibleSql, newTrackingToken, pixelUrl, threadHasHiddenEmail } from './crm-email';
 import { parseAddressList } from './gmail';
-import { activityScopeSql, canSeeOwner, scopeAnd, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeeDeal, canSeeOwner, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
 
 export interface ExtensionActor {
@@ -104,7 +104,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
     : null;
   const deals = (await db
     .prepare(
-      `SELECT d.id, d.name, d.amount, d.currency, d.closed_at, d.owner_id, d.user_id, s.name AS stage_name
+      `SELECT d.id, d.name, d.amount, d.currency, d.closed_at, d.owner_id, d.user_id, d.pipeline_id, s.name AS stage_name
        FROM crm_deals d
        JOIN crm_deal_contacts dc ON dc.deal_id = d.id
        LEFT JOIN crm_stages s ON s.id = d.stage_id
@@ -118,6 +118,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
     currency: string;
     closed_at: string | null;
     owner_id: string | null;
+    pipeline_id: string;
     user_id: string;
     stage_name: string | null;
   }>;
@@ -150,7 +151,7 @@ export async function extensionSidebar(actor: ExtensionActor, email: string): Pr
         ? { id: company.id, name: company.name, domain: company.domain ?? '', url: `/app/crm/companies/${company.id}` }
         : null,
     deals: deals
-      .filter((d) => canSeeOwner(actor.scope, d.owner_id, d.user_id))
+      .filter((d) => canSeeDeal(actor.scope, d, d.user_id))
       .map((d) => ({
         id: d.id,
         name: d.name,

@@ -267,3 +267,43 @@ export function lifecycleRuleViolation(
   const v = pipelineRuleViolation(stages, from, to, rules);
   return v === 'pipeline_rule_skip' ? 'lifecycle_rule_skip' : v === 'pipeline_rule_backward' ? 'lifecycle_rule_backward' : null;
 }
+
+// ---------- Quién ve el pipeline ----------
+
+/**
+ * "Limitar el pipeline a algunas personas o equipos" (como el acceso a
+ * pipelines de HubSpot): sin regla lo ve todo el workspace; con regla, solo
+ * las personas elegidas y los miembros de los equipos de venta elegidos
+ * (crm_sales_teams). Owners y admins siempre lo ven. Quien no tiene acceso no
+ * ve el pipeline ni sus deals en ningún lado (lib/crm-visibility.ts lo suma al
+ * alcance) y no crea ni mueve deals ahí. Guardada en crm_pipelines.access_rule
+ * como JSON {people, teams}; '' = todos. Una regla sin personas ni equipos
+ * deja el pipeline solo para owners y admins.
+ */
+export interface PipelineAccessRule {
+  people: string[];
+  teams: string[];
+}
+
+export function accessRuleOf(p: { access_rule?: string | null } | null | undefined): PipelineAccessRule | null {
+  if (!p?.access_rule) return null;
+  try {
+    const raw = JSON.parse(p.access_rule) as { people?: unknown; teams?: unknown } | null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return { people: cleanIds(raw.people), teams: cleanIds(raw.teams) };
+  } catch {
+    return null;
+  }
+}
+
+/** null = todos lo ven (''). */
+export function serializeAccessRule(rule: PipelineAccessRule | null): string {
+  if (!rule) return '';
+  return JSON.stringify({ people: cleanIds(rule.people), teams: cleanIds(rule.teams) });
+}
+
+/** ¿Ve el pipeline una persona sin rol de admin, con sus equipos de venta? */
+export function canAccessPipeline(rule: PipelineAccessRule | null, personId: string, teamIds: readonly string[]): boolean {
+  if (!rule) return true;
+  return rule.people.includes(personId) || rule.teams.some((t) => teamIds.includes(t));
+}

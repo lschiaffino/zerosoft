@@ -172,7 +172,15 @@ const stageEditRule = z.object({
   people: z.array(id).max(200).default([]),
 });
 
-/** PATCH de un pipeline (solo admins): nombre, reglas de etapas, etapas donde se crean deals y quién edita en cuáles. */
+/** Quién ve el pipeline (lib/crm-pipeline-rules.ts): null = todos; si no, las personas y equipos de venta elegidos. */
+const pipelineAccessRule = z
+  .object({
+    people: z.array(id).max(200).default([]),
+    teams: z.array(id).max(100).default([]),
+  })
+  .nullable();
+
+/** PATCH de un pipeline (solo admins): nombre, reglas de etapas, etapas donde se crean deals, quién edita en cuáles y quién lo ve. */
 export const pipelineRenameSchema = z
   .object({
     name: name.optional(),
@@ -180,9 +188,16 @@ export const pipelineRenameSchema = z
     backRule: stageRule.optional(),
     createRule: stageRule.optional(),
     editRule: stageEditRule.optional(),
+    accessRule: pipelineAccessRule.optional(),
   })
   .refine(
-    (v) => v.name !== undefined || v.skipRule !== undefined || v.backRule !== undefined || v.createRule !== undefined || v.editRule !== undefined,
+    (v) =>
+      v.name !== undefined ||
+      v.skipRule !== undefined ||
+      v.backRule !== undefined ||
+      v.createRule !== undefined ||
+      v.editRule !== undefined ||
+      v.accessRule !== undefined,
     { message: 'empty' },
   );
 

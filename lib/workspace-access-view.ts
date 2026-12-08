@@ -55,9 +55,10 @@ async function appDetails(ws: string, teamId: string, person: string, role: Work
       out.books = { key: 'books', values: { role: actor.role } };
     })(),
     (async () => {
-      const { ownerScopeFor } = await import('./crm-visibility');
+      const { ownerScopeFor, ownersRestricted } = await import('./crm-visibility');
       const scope = await ownerScopeFor({ workspaceId: ws, personId: person, role });
-      out.crm = { key: scope === null ? 'crmAll' : scope.length <= 1 ? 'crmMine' : 'crmTeam' };
+      // Pipelines limitados a otras personas no cambian qué registros ve por owner.
+      out.crm = { key: !ownersRestricted(scope) ? 'crmAll' : scope.length <= 1 ? 'crmMine' : 'crmTeam' };
     })(),
     (async () => {
       const { groupsViewer } = await import('./groups-access');
