@@ -131,6 +131,8 @@ export interface SidebarLabels {
     newTeam?: string;
     overview: string;
     myTasks: string;
+    /** Borradores de issues (lib/track-drafts); opcional para los tests que arman labels a mano. */
+    drafts?: string;
     projects: string;
     issues: string;
     cycles: string;
@@ -731,6 +733,7 @@ export function buildNav(
               tour: 'track-inbox',
             },
             { href: '/app/track/my-tasks', label: labels.track.myTasks, active: at('/app/track/my-tasks'), icon: 'myTasks', tour: 'track-my-issues' },
+            ...(labels.track.drafts ? [{ href: '/app/track/drafts', label: labels.track.drafts, active: at('/app/track/drafts'), icon: 'notes' as const }] : []),
           ],
         },
         {

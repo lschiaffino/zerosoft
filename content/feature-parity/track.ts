@@ -699,8 +699,8 @@ const parity: ProductParity = {
       id: 'issue-drafts',
       area: 'issues',
       label: { en: 'Issue drafts', es: 'Borradores de issues', pt: 'Rascunhos de issues' },
-      detail: { en: 'Closing the composer keeps one draft in that browser tab until it is sent or discarded. Linear keeps a list of drafts across devices and can save a copy of an issue as a draft', es: 'Cerrar el alta guarda un borrador en esa pestaña del navegador hasta mandarlo o descartarlo. Linear guarda una lista de borradores entre dispositivos y puede guardar la copia de un issue como borrador', pt: 'Fechar a criação guarda um rascunho naquela aba do navegador até enviar ou descartar. O Linear guarda uma lista de rascunhos entre dispositivos e pode salvar a cópia de um issue como rascunho' },
-      status: 'partial',
+      detail: { en: 'Closing the new issue form with something written saves a draft on the server, in a Drafts list per person and workspace that you see on any device; opening one puts it back in the form, and creating or discarding it removes it. Cmd+K on an issue saves a copy of it as a draft, like Linear', es: 'Cerrar el alta de un issue con algo escrito guarda un borrador en el servidor, en una lista de Borradores por persona y workspace que se ve desde cualquier dispositivo; abrir uno lo vuelve a poner en el alta, y crearlo o descartarlo lo saca. Cmd+K sobre un issue guarda una copia como borrador, como Linear', pt: 'Fechar a criação de um issue com algo escrito salva um rascunho no servidor, numa lista de Rascunhos por pessoa e workspace que aparece em qualquer dispositivo; abrir um o devolve à criação, e criar ou descartar o tira da lista. Cmd+K sobre um issue salva uma cópia como rascunho, como no Linear' },
+      status: 'have',
       competitorHas: true,
     },
     {

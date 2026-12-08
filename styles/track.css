@@ -3829,3 +3829,107 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   gap: 8px;
   margin-left: auto;
 }
+
+/* ---------- Borradores de issues (components/track/DraftsPage) ---------- */
+
+.track-drafts-head {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.track-drafts-loading {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.track-drafts-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track-draft-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 110px 32px;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 4px 0 8px;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.track-draft-row:hover {
+  background: var(--ui-hover);
+}
+
+.track-draft-open {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.track-draft-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.track-draft-open svg {
+  flex-shrink: 0;
+  color: var(--ink-3);
+}
+
+.track-draft-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-draft-team,
+.track-draft-date {
+  overflow: hidden;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .track-draft-row {
+    grid-template-columns: minmax(0, 1fr) 40px;
+    grid-template-areas:
+      'open delete'
+      'meta delete';
+    row-gap: 0;
+    padding: 4px 4px 6px 8px;
+  }
+
+  .track-draft-open {
+    grid-area: open;
+    min-height: 32px;
+  }
+
+  .track-draft-team {
+    grid-area: meta;
+  }
+
+  .track-draft-date {
+    display: none;
+  }
+
+  .track-draft-row > .btn {
+    grid-area: delete;
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

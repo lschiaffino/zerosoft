@@ -10,9 +10,11 @@ import { activeRowElement, installCursor, moveActive, resetCursor } from './kbCu
 import { TrackToast, useToday } from './InlineEditors';
 import { buildTrackUiLabels } from './ui-labels';
 import { TRACK_NEW_ISSUE_EVENT, type IssueDraft, type ProjectContext } from './useIssueStore';
+import { TRACK_OPEN_DRAFT_EVENT } from './trackEvents';
 
 // El alta rápida (con el editor visual) se baja aparte y se precarga en reposo.
 const loadQuickIssueModal = () => import('./QuickIssueModal');
+
 const QuickIssueModal = dynamic(loadQuickIssueModal);
 
 // Teclas dentro de un campo de texto o de un menú/diálogo no son atajos. Un
@@ -59,12 +61,15 @@ export default function TrackShortcuts() {
   const [open, setOpen] = useState(false);
   const [projects, setProjects] = useState<ProjectContext[] | null>(null);
   const [contextProjectId, setContextProjectId] = useState<string | undefined>();
+  // Borrador del servidor abierto desde la lista de borradores (lib/track-drafts).
+  const [draft, setDraft] = useState<{ id: string; data: Record<string, unknown> } | undefined>();
   const [error, setError] = useState<string | null>(null);
   const goPending = useRef(0);
 
-  const openModal = useCallback(async () => {
+  const openModal = useCallback(async (fromDraft?: { id: string; data: Record<string, unknown> }) => {
     const ctx = document.querySelector<HTMLElement>('[data-track-project-id]')?.dataset.trackProjectId;
-    setContextProjectId(ctx);
+    setContextProjectId(fromDraft && typeof fromDraft.data.projectId === 'string' ? fromDraft.data.projectId : ctx);
+    setDraft(fromDraft);
     setError(null);
     if (!projects) {
       const res = await fetch('/api/track/projects?meta=1').catch(() => null);
@@ -140,11 +145,17 @@ export default function TrackShortcuts() {
         if (!e.defaultPrevented) void openModal();
       }, 0);
     };
+    const onDraft = (e: Event) => {
+      const detail = (e as CustomEvent<{ id: string; data: Record<string, unknown> } | undefined>).detail;
+      if (detail?.id) void openModal(detail);
+    };
     window.addEventListener('keydown', onKey);
     window.addEventListener(TRACK_NEW_ISSUE_EVENT, onEvent);
+    window.addEventListener(TRACK_OPEN_DRAFT_EVENT, onDraft);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener(TRACK_NEW_ISSUE_EVENT, onEvent);
+      window.removeEventListener(TRACK_OPEN_DRAFT_EVENT, onDraft);
     };
   }, [openModal, router]);
 
@@ -211,9 +222,12 @@ export default function TrackShortcuts() {
       {projects && projects.length > 0 && (
         <QuickIssueModal
           open={open}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            setDraft(undefined);
+          }}
           projects={projects}
-          defaults={contextProjectId ? { projectId: contextProjectId } : undefined}
+          defaults={draft ? { projectId: contextProjectId, draft } : contextProjectId ? { projectId: contextProjectId } : undefined}
           onCreate={(projectId, draft) => create(projectId, draft)}
           labels={ui}
           today={today}

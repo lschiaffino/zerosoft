@@ -32,7 +32,8 @@
     "newIssue": "New issue",
     "newPlan": "New project",
     "newTeam": "New team",
-    "releases": "Releases"
+    "releases": "Releases",
+    "drafts": "Drafts"
   },
   "common": {
     "viewAll": "View all",
@@ -1745,7 +1746,10 @@
       "noRelease": "No release",
       "addToRelease": "Add to release {name}",
       "rename": "Rename",
-      "renameField": "Issue title"
+      "renameField": "Issue title",
+      "saveAsDraft": "Save copy as draft",
+      "savedAsDraft": "Saved a copy of {id} in Drafts",
+      "saveDraftError": "Could not save the draft"
     },
     "editor": {
       "todo": "Checklist",
@@ -2546,5 +2550,17 @@
     "badKey": "The app key doesn’t work any more. Create a new one in Track › Settings › Integrations › Zendesk.",
     "noTicket": "Open a ticket to see its Track issues.",
     "open": "Open"
+  },
+  "drafts": {
+    "title": "Drafts",
+    "emptyTitle": "No drafts",
+    "emptyBody": "Close the new issue form with something written and it is kept here, on any device. You can also save a copy of an issue as a draft with Cmd+K.",
+    "untitled": "Untitled",
+    "delete": "Delete draft",
+    "deleted": "Draft deleted",
+    "deleteError": "Could not delete the draft",
+    "loading": "Loading…",
+    "loadError": "Could not load your drafts.",
+    "retry": "Retry"
   }
 }

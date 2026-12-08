@@ -32,7 +32,8 @@
     "newIssue": "Novo issue",
     "newPlan": "Novo projeto",
     "newTeam": "Nova equipe",
-    "releases": "Releases"
+    "releases": "Releases",
+    "drafts": "Rascunhos"
   },
   "common": {
     "viewAll": "Ver tudo",
@@ -1745,7 +1746,10 @@
       "noRelease": "Sem release",
       "addToRelease": "Adicionar ao release {name}",
       "rename": "Renomear",
-      "renameField": "Título do issue"
+      "renameField": "Título do issue",
+      "saveAsDraft": "Salvar cópia como rascunho",
+      "savedAsDraft": "Uma cópia de {id} foi salva em Rascunhos",
+      "saveDraftError": "Não foi possível salvar o rascunho"
     },
     "editor": {
       "todo": "Lista de tarefas",
@@ -2546,5 +2550,17 @@
     "badKey": "A chave do app não funciona mais. Crie uma nova em Track › Configurações › Integrações › Zendesk.",
     "noTicket": "Abra um ticket para ver os issues do Track.",
     "open": "Abrir"
+  },
+  "drafts": {
+    "title": "Rascunhos",
+    "emptyTitle": "Nenhum rascunho",
+    "emptyBody": "Se você fechar a criação de um issue com algo escrito, ele fica aqui, em qualquer dispositivo. Também dá para salvar a cópia de um issue como rascunho com Cmd+K.",
+    "untitled": "Sem título",
+    "delete": "Apagar rascunho",
+    "deleted": "Rascunho apagado",
+    "deleteError": "Não foi possível apagar o rascunho",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar seus rascunhos.",
+    "retry": "Tentar de novo"
   }
 }

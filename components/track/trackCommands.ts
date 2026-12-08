@@ -10,6 +10,7 @@ import { glyphColor, safeHexColor } from '@/lib/track-color';
 import { addLabelInGroup, labelGroupIds, labelPath } from '@/lib/track-label-groups';
 import { pushNotice } from './trackUndo';
 import { activeRowElement } from './kbCursor';
+import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
 
 /**
@@ -809,6 +810,22 @@ export function buildIssueActions(
     if (handlers.open) {
       const open = handlers.open;
       actions.push({ id: 'open', label: t('open'), meta: '↵', keywords: 'open abrir', icon: { kind: 'glyph', name: 'open' }, run: () => open(one) });
+    }
+    // Copia del issue como borrador (Linear: "Save as draft"); queda en la lista de borradores (lib/track-drafts).
+    if (one.id !== 'draft') {
+      actions.push({
+        id: 'save-draft',
+        label: t('saveAsDraft'),
+        keywords: 'draft borrador rascunho copy copia save guardar',
+        icon: { kind: 'glyph', name: 'duplicate' },
+        run: () =>
+          void fetch('/api/track/drafts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fromIssueId: one.id }) })
+            .then((res) => {
+              pushNotice(res.ok ? t('savedAsDraft', { id: one.identifier }) : t('saveDraftError'));
+              if (res.ok) window.dispatchEvent(new Event(TRACK_DRAFTS_CHANGED));
+            })
+            .catch(() => pushNotice(t('saveDraftError'))),
+      });
     }
   }
   if (handlers.archive && targets.every((i) => !i.archived_at)) {

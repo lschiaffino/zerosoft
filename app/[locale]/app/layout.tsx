@@ -639,6 +639,7 @@ export default async function AppLayout(
               newTeam: tTrack('sidebar.newTeam'),
               overview: tTrack('sidebar.overview'),
               myTasks: tTrack('sidebar.myTasks'),
+              drafts: tTrack('sidebar.drafts'),
               projects: tTrack('sidebar.projects'),
               issues: tTrack('sidebar.issues'),
               cycles: tTrack('sidebar.cycles'),
