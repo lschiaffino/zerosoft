@@ -9583,12 +9583,12 @@
         "es": "Rutas de entrada y de salida",
         "pt": "Caminhos de entrada e de saída"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Entry pages are listed; end pages are not",
-        "es": "Se listan las páginas de entrada; las de salida no",
-        "pt": "As páginas de entrada são listadas; as de saída não"
+        "en": "Entry and end pages in one tile with two tabs, by visitors and visits, from the first and last pageview of each session; a row filters the whole page",
+        "es": "Páginas de entrada y de salida en un bloque con dos pestañas, por visitantes y visitas, desde el primer y el último pageview de cada sesión; una fila filtra toda la página",
+        "pt": "Páginas de entrada e de saída em um bloco com duas abas, por visitantes e visitas, a partir do primeiro e do último pageview de cada sessão; uma linha filtra a página inteira"
       }
     },
     {
@@ -9675,12 +9675,12 @@
         "es": "Bloques de UTM",
         "pt": "Blocos de UTM"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "The UTM source is shown; medium, campaign, content and term are not",
-        "es": "Se muestra la fuente UTM; no medio, campaña, contenido ni término",
-        "pt": "A fonte UTM é mostrada; não meio, campanha, conteúdo nem termo"
+        "en": "A UTM tile with source, medium, campaign, content and term tabs, counted from the first page of each visit; a row filters the whole page",
+        "es": "Un bloque de UTM con pestañas de source, medium, campaign, content y term, contadas por la primera página de cada visita; una fila filtra toda la página",
+        "pt": "Um bloco de UTM com abas de source, medium, campaign, content e term, contadas pela primeira página de cada visita; uma linha filtra a página inteira"
       }
     },
     {

@@ -32,7 +32,8 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { activeHoursGrid, channelSql, referrerSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { activeHoursGrid, channelSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
 import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS, TREND_DRILL_BLOCKED } from './types';
@@ -1103,7 +1104,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
   const interval = range.to - range.from <= 2 * DAY ? 'hour' : 'day';
   const buckets = bucketList(range.from, range.to, interval, tz);
   // Los filtros de fuente valen por visita: la fuente siempre es la de su primera página, aunque esté antes del rango.
-  const isSource = (f: { key: string }) => f.key === 'referrer' || f.key === 'utm' || f.key === 'channel';
+  const isSource = (f: WebFilter) => WEB_SOURCE_FILTER_KEYS.includes(f.key);
   const filter = webFiltersSql((q.filters ?? []).filter((f) => !isSource(f)));
   const sources = (q.filters ?? []).filter(isSource);
   const srcE = webFiltersSql(sources, 'e');
@@ -1159,6 +1160,14 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       pvArgs(range),
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
+  /** Primera o última página de cada visita, de analytics_sessions (como entry y end paths de PostHog). */
+  const sessionPaths = (col: 'entry_path' | 'exit_path'): Promise<Top> =>
+    all(
+      `SELECT COALESCE(${col}, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
+       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC, views DESC LIMIT 10`,
+      [project.id, range.from, range.to, ...sessionFilter(range).args],
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
   /**
    * De dónde vino cada visita: lo dice el primer pageview de la sesión. Lo que se navega adentro
    * del sitio no suma otra fuente. Los pageviews sin sesión (de un servidor) cuentan solos.
@@ -1180,7 +1189,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
   // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
   const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
 
-  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels, hours] = await Promise.all([
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1189,11 +1198,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [off, ...pvArgs(range)],
     ),
     top('e.pathname'),
-    all(
-      `SELECT COALESCE(entry_path, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
-       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC LIMIT 10`,
-      [project.id, range.from, range.to, ...sessionFilter(range).args],
-    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) }))),
+    sessionPaths('entry_path'),
+    sessionPaths('exit_path'),
     topEntry(referrerSql('e')),
     topEntry('e.utm_source'),
     top('e.country'),
@@ -1202,12 +1208,17 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     top('e.os'),
     top('e.host'),
     topEntry(channelSql('e')),
+    topEntry(webColumnSql('utm_medium')),
+    topEntry(webColumnSql('utm_campaign')),
+    topEntry(webColumnSql('utm_content')),
+    topEntry(webColumnSql('utm_term')),
     all(
       `SELECT CAST(strftime('%w', ${local}, 'unixepoch') AS INTEGER) AS dow, CAST(strftime('%H', ${local}, 'unixepoch') AS INTEGER) AS hour,
          COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
       [off, off, ...pvArgs(range)],
     ),
   ]);
+  const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
   const hasPageviews =
     cur.pageviews > 0 ||
@@ -1227,14 +1238,19 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     },
     pages,
     entries,
+    exits,
     referrers,
-    utmSources: utmSources.filter((u) => u.key !== '(none)'),
+    utmSources: withUtm(utmSources),
     countries,
     devices,
     browsers,
     os,
     hosts,
     channels,
+    utmMediums: withUtm(utmMediums),
+    utmCampaigns: withUtm(utmCampaigns),
+    utmContents: withUtm(utmContents),
+    utmTerms: withUtm(utmTerms),
     activeHours: activeHoursGrid(hours as unknown as ActiveHourRow[]),
     hasPageviews,
   };

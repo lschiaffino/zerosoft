@@ -329,8 +329,14 @@ export const webQuerySchema = z.object({
   dateRange: dateRangeSchema.default({ from: '-7d' }),
   compare: z.boolean().default(true),
   filters: z
-    .array(z.object({ key: z.enum(['path', 'host', 'device', 'country', 'channel', 'referrer', 'utm', 'browser', 'os']), value: z.string().min(1).max(500) }))
-    .max(9)
+    // Las mismas claves que WEB_FILTER_KEYS (more-types.ts); un test lo chequea.
+    .array(
+      z.object({
+        key: z.enum(['path', 'host', 'device', 'country', 'channel', 'referrer', 'utm', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'browser', 'os']),
+        value: z.string().min(1).max(500),
+      }),
+    )
+    .max(13)
     .optional(),
 });
 export type WebQuery = z.infer<typeof webQuerySchema>;
@@ -505,6 +511,8 @@ export interface WebResult {
   };
   pages: Array<{ key: string; visitors: number; views: number }>;
   entries: Array<{ key: string; visitors: number; views: number }>;
+  /** Última página de cada visita (end paths de PostHog). */
+  exits: Array<{ key: string; visitors: number; views: number }>;
   referrers: Array<{ key: string; visitors: number; views: number }>;
   utmSources: Array<{ key: string; visitors: number; views: number }>;
   countries: Array<{ key: string; visitors: number; views: number }>;
@@ -513,6 +521,11 @@ export interface WebResult {
   os: Array<{ key: string; visitors: number; views: number }>;
   hosts: Array<{ key: string; visitors: number; views: number }>;
   channels: Array<{ key: string; visitors: number; views: number }>;
+  /** utm_medium, utm_campaign, utm_content y utm_term de la primera página de cada visita (sin la fila "desconocido"). */
+  utmMediums: Array<{ key: string; visitors: number; views: number }>;
+  utmCampaigns: Array<{ key: string; visitors: number; views: number }>;
+  utmContents: Array<{ key: string; visitors: number; views: number }>;
+  utmTerms: Array<{ key: string; visitors: number; views: number }>;
   /** Visitantes y pageviews por día de la semana (lunes primero) y hora, en la zona del proyecto. */
   activeHours: ActiveHours;
   /** ¿El proyecto recibió alguna vez un pageview? (para no pedir el snippet si ya está instalado). */

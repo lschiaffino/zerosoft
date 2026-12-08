@@ -80,16 +80,33 @@ export function channelSql(alias = 'e'): string {
     ELSE 'direct' END)`;
 }
 
-const FILTER_COLUMNS: Record<Exclude<WebFilter['key'], 'channel'>, string> = {
+const FILTER_COLUMNS: Record<Exclude<WebFilter['key'], 'channel' | 'referrer' | 'utm_content' | 'utm_term'>, string> = {
   path: 'pathname',
   host: 'host',
   device: 'device',
   country: 'country',
-  referrer: 'referring_domain',
   utm: 'utm_source',
+  utm_medium: 'utm_medium',
+  utm_campaign: 'utm_campaign',
   browser: 'browser',
   os: 'os',
 };
+
+/**
+ * utm_content y utm_term no tienen columna: el snippet los manda como propiedades del pageview.
+ * Un valor vacío cuenta como que no vino.
+ */
+export function utmPropSql(key: 'utm_content' | 'utm_term', alias = 'e'): string {
+  return `NULLIF(trim(json_extract(${alias}.properties, '$.${key}')), '')`;
+}
+
+/** La expresión SQL de cada filtro (y de cada tabla del tablero web). */
+export function webColumnSql(key: WebFilter['key'], alias = 'e'): string {
+  if (key === 'channel') return channelSql(alias);
+  if (key === 'referrer') return referrerSql(alias);
+  if (key === 'utm_content' || key === 'utm_term') return utmPropSql(key, alias);
+  return `${alias}.${FILTER_COLUMNS[key]}`;
+}
 
 /** El sitio de donde vino: el propio cuenta como directo. */
 export function referrerSql(alias = 'e'): string {
@@ -101,7 +118,7 @@ export function webFiltersSql(filters: readonly WebFilter[], alias = 'e'): Frag 
   const parts: string[] = [];
   const args: Array<string | number | null> = [];
   for (const f of filters) {
-    const col = f.key === 'channel' ? channelSql(alias) : f.key === 'referrer' ? referrerSql(alias) : `${alias}.${FILTER_COLUMNS[f.key]}`;
+    const col = webColumnSql(f.key, alias);
     if (f.value === '(none)') {
       parts.push(`${col} IS NULL`);
     } else {
