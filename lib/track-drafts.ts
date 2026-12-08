@@ -106,6 +106,15 @@ function toDraft(row: DraftRow): TrackIssueDraft {
 }
 
 /** Los borradores de la persona en este workspace, del más reciente. */
+/**
+ * Workspace de los borradores: la ficha activa (user.workspace.id), o el equipo
+ * de antes de 128. No user.team.id solo: es null en los workspaces nuevos y
+ * juntaría los borradores de todos ellos.
+ */
+export function draftScope(user: { workspace?: { id: string } | null; team?: { id: string } | null }): string {
+  return user.workspace?.id ?? user.team?.id ?? '';
+}
+
 export async function listDrafts(userId: string, scopeId: string): Promise<TrackIssueDraft[]> {
   const rows = (await getDb()
     .prepare('SELECT id, title, project_id, data, created_at, updated_at FROM track_issue_drafts WHERE user_id = ? AND scope_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?')

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createIssue, createProject } from '@/lib/track-data';
-import { cleanDraftData, descriptionText, draftDataFromIssue, listDrafts, MAX_DRAFTS, saveDraft } from '@/lib/track-drafts';
+import { cleanDraftData, descriptionText, draftDataFromIssue, draftScope, listDrafts, MAX_DRAFTS, saveDraft } from '@/lib/track-drafts';
 import { setProjectVisibility } from '@/lib/track-access';
 import { addMember, createTeam } from '@/lib/teams';
 import { makeUser } from './helpers';
@@ -44,6 +44,12 @@ describe('Track: datos de un borrador', () => {
     const d = cleanDraftData({ projectId: 'p', title: 'Hola', priority: 'nope', estimate: 'x', labels: [{ id: 'l1', name: 'Bug', color: '#f00' }, { nope: 1 }], hack: 1 });
     expect(d).toMatchObject({ projectId: 'p', title: 'Hola', priority: 'none', estimate: null, labels: [{ id: 'l1', name: 'Bug', color: '#f00' }] });
     expect('hack' in d).toBe(false);
+  });
+
+  it('los borradores son por workspace, también en los nuevos (sin equipo de antes de 128)', () => {
+    expect(draftScope({ team: null, workspace: { id: 'ws_a' } })).toBe('ws_a');
+    expect(draftScope({ team: null, workspace: { id: 'ws_b' } })).not.toBe(draftScope({ team: null, workspace: { id: 'ws_a' } }));
+    expect(draftScope({ team: { id: 't1' }, workspace: { id: 't1' } })).toBe('t1');
   });
 
   it('la descripción de un issue (bloques) pasa a texto', () => {

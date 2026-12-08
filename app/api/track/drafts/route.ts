@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser, realUserId } from '@/lib/session';
 import { canAccessTrackProject, getIssue, getProject } from '@/lib/track-data';
-import { deleteDraft, draftDataFromIssue, draftHasContent, listDrafts, saveDraft } from '@/lib/track-drafts';
+import { deleteDraft, draftDataFromIssue, draftHasContent, draftScope, listDrafts, saveDraft } from '@/lib/track-drafts';
 import { invalidBody, notFound, unauthorized } from '@/lib/track-http';
 
 export const runtime = 'nodejs';
@@ -25,7 +25,7 @@ const schema = z.union([
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  return NextResponse.json({ rows: await listDrafts(realUserId(user), user.team?.id ?? '') });
+  return NextResponse.json({ rows: await listDrafts(realUserId(user), draftScope(user)) });
 }
 
 export async function POST(req: NextRequest) {
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
   const me = realUserId(user);
-  const scope = user.team?.id ?? '';
+  const scope = draftScope(user);
   if ('fromIssueId' in parsed.data) {
     const issue = await getIssue(parsed.data.fromIssueId);
     const project = issue ? await getProject(issue.project_id) : undefined;
