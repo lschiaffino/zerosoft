@@ -1,5 +1,6 @@
 'use client';
 
+import { PreviewLine } from './wa/ChatRow';
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto } from '@/lib/inbox/types';
@@ -73,8 +74,8 @@ export default function RemovedList({
                   {/* Lo último del chat, como en la lista: en un correo, el asunto (si no, varios correos de la misma persona
                       se ven iguales y no se sabe cuál es cuál). */}
                   {th.preview && (
-                    <span className="ib-removed-preview" dir="auto" data-testid="inbox-removed-preview">
-                      {th.preview}
+                    <span className="wa-row-preview ib-removed-preview" dir="auto" data-testid="inbox-removed-preview">
+                      <PreviewLine th={th} thumb={false} />
                     </span>
                   )}
                   <span className="ib-removed-meta">

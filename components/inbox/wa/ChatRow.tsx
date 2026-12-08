@@ -36,6 +36,37 @@ function RowThumb({ id }: { id: string }) {
 }
 
 /**
+ * La vista previa del último mensaje, como en la fila de la lista: un aviso del grupo ("Ana te agregó"), los tildes,
+ * "Ana:" en grupos, la miniatura y el ícono del tipo de media y el texto sin las marcas de formato. También la usa
+ * "Sacados de Inbox" (components/inbox/RemovedList.tsx), así nunca se ve el texto guardado tal cual.
+ */
+export function PreviewLine({ th, thumb = true }: { th: ThreadDto; thumb?: boolean }) {
+  const t = useTranslations('inbox');
+  const w = useTranslations('inboxWa');
+  const kind = previewKind(th.lastKind, th.preview);
+  const text = previewText(th.preview);
+  const Icon = kind ? KIND_ICON[kind] : null;
+  // Lo último del grupo es un aviso ("Creaste el grupo", "Ana te agregó"): esa es la vista previa, como en WhatsApp.
+  const sys = th.lastKind === 'system' ? decodeSysPreview(th.preview) : null;
+  const sysText = useGroupEventText();
+  if (sys) return <span className="wa-row-text wa-row-sys">{sysText(sys)}</span>;
+  return (
+    <>
+      {th.channel === 'whatsapp' && th.lastFromMe && th.lastStatus && <Ticks status={th.lastStatus} label={t(th.lastStatus === 'read' && th.readHidden ? 'message.status.readHidden' : `message.status.${['sent', 'delivered', 'read', 'failed'].includes(th.lastStatus) ? th.lastStatus : 'sent'}`)} />}
+      {th.channel === 'gmail' && th.lastFromMe && <span className="wa-row-sender">{t('list.you')}</span>}
+      {th.kind === 'group' && !th.lastFromMe && th.lastSender && <span className="wa-row-sender" data-testid="row-sender">{nameOrPhone(th.lastSender)}:</span>}
+      {thumb && (kind === 'image' || kind === 'video') && th.lastMediaId && <RowThumb id={th.lastMediaId} />}
+      {Icon && (
+        <span className="wa-row-kind">
+          <Icon size={15} />
+        </span>
+      )}
+      <span className="wa-row-text">{text ? plainWa(text) : kind ? w(`kind.${kind}`) : ''}</span>
+    </>
+  );
+}
+
+/**
  * Lo de adentro de una fila de la lista, como WhatsApp Web: foto, nombre,
  * hora (verde con no leídos), tildes del último propio, "Ana:" en grupos,
  * ícono del tipo de media, "escribiendo…", silenciado, no leídos y fijado.
@@ -47,17 +78,11 @@ export default function ChatRow({ th, extra, timeLabel, archivedTag }: { th: Thr
   const w = useTranslations('inboxWa');
   const locale = useLocale();
   const name = chatName(th, w('group'));
-  const kind = previewKind(th.lastKind, th.preview);
-  const text = previewText(th.preview);
-  const Icon = kind ? KIND_ICON[kind] : null;
   const unread = th.unread > 0;
   const muted = !!th.mutedUntil;
   const typing = th.presence === 'typing' || th.presence === 'recording';
   // Lo que se acaba de escribir en el composer, sin esperar a que se guarde (lib/draft-store.ts).
   const draft = useDraft('inbox', th.id, th.draft);
-  // Lo último del grupo es un aviso ("Creaste el grupo", "Ana te agregó"): esa es la vista previa, como en WhatsApp.
-  const sys = th.lastKind === 'system' ? decodeSysPreview(th.preview) : null;
-  const sysText = useGroupEventText();
   return (
     <>
       <Avatar name={name} kind={th.kind === 'group' ? 'group' : 'dm'} src={th.avatar || undefined} seed={th.id} />
@@ -78,21 +103,8 @@ export default function ChatRow({ th, extra, timeLabel, archivedTag }: { th: Thr
                 <span className="wa-row-draft">{t('list.draft')}</span>
                 <span className="wa-row-text">{draft}</span>
               </>
-            ) : sys ? (
-              <span className="wa-row-text wa-row-sys">{sysText(sys)}</span>
             ) : (
-              <>
-                {th.channel === 'whatsapp' && th.lastFromMe && th.lastStatus && <Ticks status={th.lastStatus} label={t(th.lastStatus === 'read' && th.readHidden ? 'message.status.readHidden' : `message.status.${['sent', 'delivered', 'read', 'failed'].includes(th.lastStatus) ? th.lastStatus : 'sent'}`)} />}
-                {th.channel === 'gmail' && th.lastFromMe && <span className="wa-row-sender">{t('list.you')}</span>}
-                {th.kind === 'group' && !th.lastFromMe && th.lastSender && <span className="wa-row-sender" data-testid="row-sender">{nameOrPhone(th.lastSender)}:</span>}
-                {(kind === 'image' || kind === 'video') && th.lastMediaId && <RowThumb id={th.lastMediaId} />}
-                {Icon && (
-                  <span className="wa-row-kind">
-                    <Icon size={15} />
-                  </span>
-                )}
-                <span className="wa-row-text">{text ? plainWa(text) : kind ? w(`kind.${kind}`) : ''}</span>
-              </>
+              <PreviewLine th={th} />
             )}
           </span>
           <span className="wa-row-icons">

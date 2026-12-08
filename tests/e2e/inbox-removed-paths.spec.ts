@@ -5,8 +5,9 @@ import { waLinkIp } from './helpers/wa-link';
 /**
  * Inbox, "Sacados de Inbox" (/app/inbox/v/removed) por cada camino de la pantalla: el menú de la fila (clic
  * derecho) y el menú del chat a 1280, el menú del chat a 390, un correo de Gmail por su menú ⋯, y una persona del
- * equipo en su propia bandeja. Un mensaje que llega después no lo trae de vuelta, y la vista lo sigue mostrando,
- * también con un número de WhatsApp elegido en la lista. Nombres y números inventados.
+ * equipo en su propia bandeja. Un mensaje que llega después no lo trae de vuelta, y la vista lo sigue mostrando con
+ * su último mensaje como en la lista (un aviso de grupo en palabras, nunca el texto guardado ni teléfonos). Nombres
+ * y números inventados.
  */
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
@@ -92,6 +93,26 @@ test('WhatsApp a 1280: por el menú de la fila y por el menú del chat; un mensa
   await expect(page.locator('.ib-item', { hasText: byRow.name })).toHaveCount(0);
 
   await removedShows(page, [byRow.name, byChat.name]);
+  // Con su último mensaje (el que llegó después de sacarlo), como en la lista.
+  await expect(page.getByTestId('inbox-removed-item').filter({ hasText: byRow.name }).getByTestId('inbox-removed-preview')).toContainText('otro mensaje');
+
+  // Un grupo cuyo último movimiento es un aviso: la vista previa dice el aviso en palabras, sin el texto guardado ni teléfonos.
+  const gid = `1203630${Math.floor(1e9 + Math.random() * 8e9)}@g.us`;
+  const groupName = `Grupo ${uid()}`;
+  const ownerPhone = phone();
+  const made = await request.post(`/api/inbox/webhook/${acc.id}/${acc.secret}`, {
+    data: { events: [{ type: 'group', chatId: gid, event: 'create', subject: groupName, owner: `${ownerPhone}@s.whatsapp.net`, creation: Math.floor(Date.now() / 1000) }] },
+  });
+  expect(made.ok()).toBe(true);
+  const [g] = await sql('SELECT id, preview FROM inbox_threads WHERE account_id = ? AND external_id = ?', [acc.id, gid]);
+  expect((await request.post('/api/inbox/threads', { data: { ids: [String(g.id)], action: 'remove' } })).ok()).toBe(true);
+  await removedShows(page, [groupName]);
+  const groupPreview = page.getByTestId('inbox-removed-item').filter({ hasText: groupName }).getByTestId('inbox-removed-preview');
+  if (String(g.preview).startsWith('[sys]')) {
+    await expect(groupPreview).toBeVisible();
+    await expect(groupPreview).not.toContainText('[sys]');
+    await expect(groupPreview).not.toContainText(ownerPhone);
+  }
   // También desde Archivados (la entrada lleva a la misma vista, sin recargar).
   await page.goto('/en/app/inbox/v/archived', { waitUntil: 'networkidle' });
   await page.getByTestId('inbox-removed-entry').click();
@@ -106,7 +127,8 @@ test('WhatsApp a 390: por el menú del chat; la vista lo muestra con la pantalla
   const errors = watchErrors(page);
   const acc = await linkWhatsapp(request);
   const who = { name: `Movil ${uid()}`, jid: `${phone()}@s.whatsapp.net` };
-  const id = await incoming(request, acc, who.jid, who.name);
+  // Un mensaje largo: la vista previa se corta con puntos suspensivos, sin scroll de costado.
+  const id = await incoming(request, acc, who.jid, who.name, `Te escribo por lo del presupuesto ${'que quedamos en revisar con calma la semana que viene '.repeat(4)}`);
   await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
   await expect(async () => {
     await page.locator('.ib-item', { hasText: who.name }).locator('.ib-row-btn').click();
@@ -116,6 +138,7 @@ test('WhatsApp a 390: por el menú del chat; la vista lo muestra con la pantalla
   await page.getByRole('menuitem', { name: 'Remove from Inbox' }).click();
   await confirmRemove(page, id);
   await removedShows(page, [who.name]);
+  await expect(page.getByTestId('inbox-removed-item').filter({ hasText: who.name }).getByTestId('inbox-removed-preview')).toContainText('Te escribo por lo del presupuesto');
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
   expect(errors, errors.join('\n')).toEqual([]);
 });
@@ -182,10 +205,13 @@ test('una persona del equipo: lo que saca queda en sus Sacados, no en los del ow
     await row.click({ button: 'right' });
     await p.getByTestId('context-menu').getByRole('menuitem', { name: 'Remove from Inbox' }).click();
     await confirmRemove(p, id);
-    expect((await sql('SELECT owner_id, removed_at FROM inbox_threads WHERE id = ?', [id]))[0]).toMatchObject({ owner_id: memberId });
+    const stored = (await sql('SELECT owner_id, removed_at FROM inbox_threads WHERE id = ?', [id]))[0];
+    expect(stored.owner_id).toBe(memberId);
+    expect(stored.removed_at).toBeTruthy();
     await removedShows(p, [who.name]);
     // El owner del workspace no lo ve (Inbox es de cada persona).
     await page.goto('/en/app/inbox/v/removed', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('inbox-removed')).toBeVisible();
     await expect(page.getByTestId('inbox-removed-item').filter({ hasText: who.name })).toHaveCount(0);
     expect(errors, errors.join('\n')).toEqual([]);
   } finally {
