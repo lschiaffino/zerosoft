@@ -130,6 +130,23 @@
 .an-top-bar { position: absolute; inset: 3px auto 3px 0; background: color-mix(in srgb, var(--c-pulse) 12%, transparent); }
 .an-top-text { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ---------- Web: horas activas (día × hora) ---------- */
+.an-hours-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.an-hours-head .an-h3 { margin: 0; }
+.an-hours-desc { margin: 6px 0 12px; }
+/* 24 columnas fijas: entran en 390px sin scroll (las horas se rotulan de a 3). */
+.an-hours-grid { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.an-hours-grid th { font-weight: 400; font-size: 0.6875rem; color: var(--dim); font-variant-numeric: tabular-nums; padding: 0; }
+.an-hours-hour { text-align: left; height: 16px; overflow: visible; white-space: nowrap; }
+.an-hours-day { width: 40px; text-align: left; padding-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.an-hours-grid td {
+  position: relative;
+  height: 20px;
+  padding: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--c-pulse) var(--an-hours-strength, 0%), color-mix(in srgb, var(--ink) 4%, transparent));
+}
+
 /* ---------- Listas ---------- */
 .an-list { width: 100%; }
 .an-row-link { color: var(--ink); font-weight: 500; text-decoration: none; }

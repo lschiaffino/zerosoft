@@ -5,6 +5,7 @@
  */
 import { VITAL_METRICS, VITAL_THRESHOLDS, vitalRating, type ChannelKey, type VitalMetric, type VitalSummary, type VitalsResult, type WebFilter } from './more-types';
 import type { Frag } from './sql-build';
+import type { ActiveHours } from './types';
 
 export const EMAIL_DOMAINS = ['mail.google.com', 'outlook.live.com', 'outlook.office.com', 'outlook.office365.com', 'mail.yahoo.com', 'mail.proton.me', 'mail.aol.com', 'mail.zoho.com'];
 export const SEARCH_DOMAINS = ['bing.com', 'duckduckgo.com', 'yahoo.com', 'yandex.com', 'yandex.ru', 'baidu.com', 'ecosia.org', 'search.brave.com', 'naver.com', 'qwant.com', 'startpage.com', 'kagi.com', 'ask.com', 'aol.com', 'seznam.cz', 'sogou.com'];
@@ -187,4 +188,27 @@ export function computeVitals(rows: readonly VitalRow[], truncated: boolean, max
     samples: [...byPage.values()].reduce((a, p) => a + p.samples, 0),
     truncated,
   };
+}
+
+export interface ActiveHourRow {
+  /** Día de la semana de SQLite (%w): 0 es domingo. */
+  dow: number;
+  hour: number;
+  visitors: number;
+  views: number;
+}
+
+/** Arma la grilla de horas activas; las celdas sin datos quedan en 0 y lo que no es un día u hora válido se ignora. */
+export function activeHoursGrid(rows: readonly ActiveHourRow[]): ActiveHours {
+  const empty = () => Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  const out: ActiveHours = { visitors: empty(), pageviews: empty() };
+  for (const r of rows) {
+    const dow = Number(r.dow);
+    const hour = Number(r.hour);
+    if (!Number.isInteger(dow) || dow < 0 || dow > 6 || !Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+    const day = (dow + 6) % 7;
+    out.visitors[day][hour] += Number(r.visitors) || 0;
+    out.pageviews[day][hour] += Number(r.views) || 0;
+  }
+  return out;
 }

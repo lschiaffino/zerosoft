@@ -9734,8 +9734,13 @@
         "es": "Horas activas",
         "pt": "Horas ativas"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Heatmap of visitors or pageviews by day of the week and hour, in the project's time zone, with the page filters",
+        "es": "Mapa de calor de visitantes o páginas vistas por día de la semana y hora, en la zona horaria del proyecto, con los filtros de la página",
+        "pt": "Mapa de calor de visitantes ou visualizações por dia da semana e hora, no fuso horário do projeto, com os filtros da página"
+      }
     },
     {
       "id": "web-goals-tile",

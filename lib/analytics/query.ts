@@ -32,7 +32,7 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { channelSql, referrerSql, webColumnSql, webFiltersSql } from './web-core';
+import { activeHoursGrid, channelSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
 import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
@@ -1186,7 +1186,10 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
-  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms] = await Promise.all([
+  // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
+  const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
+
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms, hours] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1209,6 +1212,11 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     topEntry(webColumnSql('utm_campaign')),
     topEntry(webColumnSql('utm_content')),
     topEntry(webColumnSql('utm_term')),
+    all(
+      `SELECT CAST(strftime('%w', ${local}, 'unixepoch') AS INTEGER) AS dow, CAST(strftime('%H', ${local}, 'unixepoch') AS INTEGER) AS hour,
+         COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
+      [off, off, ...pvArgs(range)],
+    ),
   ]);
   const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
@@ -1243,6 +1251,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     utmCampaigns: withUtm(utmCampaigns),
     utmContents: withUtm(utmContents),
     utmTerms: withUtm(utmTerms),
+    activeHours: activeHoursGrid(hours as unknown as ActiveHourRow[]),
     hasPageviews,
   };
 }
