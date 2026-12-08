@@ -23,6 +23,7 @@ import {
 } from '@/lib/crm';
 import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
+import ContactEmailsControl from '@/components/crm/ContactEmailsControl';
 import Timeline from '@/components/crm/Timeline';
 import FilesPanel from '@/components/crm/FilesPanel';
 import { listRecordFiles, toView } from '@/lib/crm-files';
@@ -131,6 +132,7 @@ export default async function ContactDetailPage(props: {
     first_name: t('contacts.form.firstName'),
     last_name: t('contacts.form.lastName'),
     email: t('contacts.form.email'),
+    additional_emails: t('contacts.form.additionalEmails'),
     phone: t('contacts.form.phone'),
     job_title: t('contacts.form.jobTitle'),
     website: t('contacts.form.website'),
@@ -309,7 +311,15 @@ export default async function ContactDetailPage(props: {
   const fields: PropField[] = [
     { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: contact.first_name },
     { key: 'lastName', label: t('contacts.form.lastName'), type: 'text', value: contact.last_name },
-    { key: 'email', label: t('contacts.form.email'), type: 'text', value: contact.email, href: contact.email ? `mailto:${contact.email}` : undefined },
+    {
+      key: 'email',
+      label: t('contacts.form.email'),
+      type: 'text',
+      value: contact.email,
+      href: contact.email ? `mailto:${contact.email}` : undefined,
+      // Como en HubSpot: el principal y "+N" con los adicionales (agregar, quitar, pasar a principal).
+      extra: <ContactEmailsControl endpoint={`/api/crm/contacts/${contact.id}`} primary={contact.email} additional={detail.additionalEmails} />,
+    },
     { key: 'phone', label: t('contacts.form.phone'), type: 'text', value: contact.phone, display: formatPhoneDisplay(contact.phone) },
     { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text', value: contact.job_title },
     { key: 'website', label: t('contacts.form.website'), type: 'text', value: contact.website },

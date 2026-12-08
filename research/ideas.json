@@ -3115,7 +3115,9 @@
     "description": "HubSpot: A contact can hold a primary email plus additional emails; all of them match incoming mail, forms and dedupe (https://knowledge.hubspot.com/records/add-multiple-email-addresses-to-a-contact). Today: One email column per contact (lib/schema/baseline.ts:74). People change jobs and write from two addresses; HubSpot keeps them on one contact and matches mail and dedupe on all of them. First scope: a secondary emails list on the contact, used by email sync matching, dedupe, merge (the losing email becomes a secondary one) and search.",
     "product": "crm",
     "kind": "idea",
-    "parity": "contact-multiple-emails"
+    "parity": "contact-multiple-emails",
+    "status": "done",
+    "changelog": "2026-12-08-crm-contact-additional-emails"
   },
   {
     "title": "CRM: Create the company from the contact email domain when it does not exist",

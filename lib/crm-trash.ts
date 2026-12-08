@@ -361,6 +361,11 @@ export async function restoreTrash(
           }
           continue;
         }
+      } else if (t === 'crm_contact_emails') {
+        // Un email adicional vuelve solo si nadie lo tomó mientras tanto (ni de
+        // principal ni de adicional); si no, el contacto vuelve sin ese email.
+        const free = emailFreeSql(userId, String(row.email ?? ''), [String(row.contact_id)]);
+        if (!(await insertSnapshotRow(db, info, t, row, { onlyIf: free }).catch(() => false))) continue;
       } else if (!(await insertRow(db, info, t, row))) continue;
       restored++;
       if (t === 'crm_contacts') contacts.add(String(row.id));

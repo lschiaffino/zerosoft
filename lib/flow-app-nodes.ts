@@ -9,6 +9,7 @@ import { getDb } from './db';
 import { StepError } from './flow-errors';
 import { CRM_UPDATE_FIELDS, type CrmUpdateEntity } from './flow-schema';
 import { renderString, renderValue, stringify, toDate } from './flow-template';
+import { hasEmailSql } from './crm-contact-email';
 
 type Cfg = Record<string, unknown>;
 type Ctx = Record<string, unknown>;
@@ -93,8 +94,8 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     if (email) {
       if (!EMAIL_RE.test(email)) throw new StepError('invalid_email');
       const row = (await db
-        .prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-        .get(ws, email)) as { id: string } | undefined;
+        .prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+        .get(ws, email, email)) as { id: string } | undefined;
       if (!row) throw new StepError('record_not_found');
       id = row.id;
     }
@@ -203,8 +204,8 @@ async function contactRef(ws: string, raw: string): Promise<string | null> {
   if (!raw) return null;
   if (!raw.includes('@')) return raw;
   const row = (await getDb()
-    .prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-    .get(ws, raw.toLowerCase())) as { id: string } | undefined;
+    .prepare(`SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+    .get(ws, raw, raw)) as { id: string } | undefined;
   if (!row) throw new StepError('invalid_contact');
   return row.id;
 }

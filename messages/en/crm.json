@@ -315,7 +315,20 @@
       "source": "Source",
       "company": "Company",
       "owner": "Owner",
-      "noCompany": "No company"
+      "noCompany": "No company",
+      "additionalEmails": "Additional emails"
+    },
+    "emails": {
+      "title": "Emails",
+      "manage": "Manage emails",
+      "more": "{n, plural, one {# more email} other {# more emails}}",
+      "primary": "Primary",
+      "makePrimary": "Make primary",
+      "remove": "Remove {email}",
+      "addLabel": "Add an email",
+      "add": "Add",
+      "invalid": "Enter a valid email address.",
+      "empty": "No email yet."
     }
   },
   "companies": {

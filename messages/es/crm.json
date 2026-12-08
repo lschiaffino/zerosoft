@@ -315,7 +315,20 @@
       "source": "Origen",
       "company": "Empresa",
       "owner": "Responsable",
-      "noCompany": "Sin empresa"
+      "noCompany": "Sin empresa",
+      "additionalEmails": "Emails adicionales"
+    },
+    "emails": {
+      "title": "Emails",
+      "manage": "Administrar emails",
+      "more": "{n, plural, one {# email más} other {# emails más}}",
+      "primary": "Principal",
+      "makePrimary": "Pasar a principal",
+      "remove": "Quitar {email}",
+      "addLabel": "Agregar un email",
+      "add": "Agregar",
+      "invalid": "Escribí un email válido.",
+      "empty": "Todavía no tiene email."
     }
   },
   "companies": {

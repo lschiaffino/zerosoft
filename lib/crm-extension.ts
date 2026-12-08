@@ -19,10 +19,10 @@
 import { personChatReader, redactChatTasks } from './crm-chat-privacy';
 import { getDb, type CrmActivityRow, type CrmCompanyRow, type CrmContactRow } from './db';
 import { createActivity, createContact } from './crm';
-import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
+import { catchEmailTaken, ContactEmailTakenError, contactsByEmails } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow, emailVisibleSql, newTrackingToken, pixelUrl, threadHasHiddenEmail } from './crm-email';
 import { parseAddressList } from './gmail';
-import { activityScopeSql, canSeeDeal, canSeeOwner, scopeAnd, type OwnerScope } from './crm-visibility';
+import { activityScopeSql, canSeeDeal, canSeeOwner, ownerScopeSql, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
 
 export interface ExtensionActor {
@@ -72,23 +72,12 @@ export function extensionGmailId(messageId: string): string {
   return isGmailMessageId(clean) ? clean.toLowerCase() : `ext:${clean}`;
 }
 
-/** Contactos visibles del workspace por email (minúsculas), el más viejo primero. */
+/**
+ * Contactos visibles del workspace por email (minúsculas), principal o
+ * adicional; el que lo tiene de principal y el más viejo primero.
+ */
 async function visibleContactsByEmail(actor: ExtensionActor, emails: string[]): Promise<Map<string, CrmContactRow>> {
-  const out = new Map<string, CrmContactRow>();
-  if (!emails.length) return out;
-  const scope = scopeAnd('c', actor.scope);
-  const rows = (await getDb()
-    .prepare(
-      `SELECT c.* FROM crm_contacts c
-       WHERE c.user_id = ? AND lower(trim(c.email)) IN (${emails.map(() => '?').join(',')})${scope.sql}
-       ORDER BY c.created_at ASC`,
-    )
-    .all(actor.workspaceId, ...emails, ...scope.args)) as CrmContactRow[];
-  for (const r of rows) {
-    const key = r.email.trim().toLowerCase();
-    if (!out.has(key)) out.set(key, r);
-  }
-  return out;
+  return contactsByEmails(actor.workspaceId, emails, { scope: ownerScopeSql('c', actor.scope) });
 }
 
 export async function extensionSidebar(actor: ExtensionActor, email: string): Promise<SidebarResult> {

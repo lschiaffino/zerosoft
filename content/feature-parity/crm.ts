@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-08',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -106,7 +106,8 @@ const parity: ProductParity = {
       id: 'contact-multiple-emails',
       area: 'objects',
       label: { en: 'Additional emails on one contact', es: 'Emails adicionales en un mismo contacto', pt: 'Emails adicionais em um mesmo contato' },
-      status: 'missing',
+      detail: { en: 'A primary email and up to 50 additional ones, unique per workspace. The Email property on the record and the preview shows "+N" to add, remove or make one primary. Creating, importing and merging dedupe by any email, and search, associations and email activity find the contact by any of them. Not yet synced to HubSpot (hs_additional_emails)', es: 'Un email principal y hasta 50 adicionales, únicos por workspace. La propiedad Email en la ficha y la vista previa muestra "+N" para agregar, quitar o pasar uno a principal. Crear, importar y fusionar detectan duplicados por cualquier email, y la búsqueda, las asociaciones y la actividad de email encuentran al contacto por cualquiera. Todavía no se sincroniza con HubSpot (hs_additional_emails)', pt: 'Um e-mail principal e até 50 adicionais, únicos por workspace. A propriedade E-mail no registro e na prévia mostra "+N" para adicionar, remover ou tornar um principal. Criar, importar e mesclar detectam duplicados por qualquer e-mail, e a busca, as associações e a atividade de e-mail encontram o contato por qualquer um. Ainda não sincroniza com o HubSpot (hs_additional_emails)' },
+      status: 'have',
       competitorHas: true,
     },
     {
