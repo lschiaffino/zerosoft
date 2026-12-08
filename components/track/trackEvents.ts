@@ -14,3 +14,9 @@ export const TRACK_RELEASES_CHANGED = 'zs:track-releases-changed';
 
 /** Renombrar un issue en el lugar (R, ⌘K › Rename): la fila o la tarjeta que lo tiene muestra el campo. */
 export const TRACK_RENAME_ISSUE = 'zs:track-rename-issue';
+
+/** Un borrador de issue del servidor se guardó o se borró (lib/track-drafts): la lista de borradores se recarga. */
+export const TRACK_DRAFTS_CHANGED = 'zs:track-drafts-changed';
+
+/** Abrir un borrador del servidor en el composer (lo escucha TrackShortcuts); detail: { id, data }. */
+export const TRACK_OPEN_DRAFT_EVENT = 'zs:track-open-draft';

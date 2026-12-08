@@ -23,6 +23,7 @@ import { isFormTemplate } from '@/lib/track-forms';
 import { useRouter } from '@/i18n/navigation';
 import { buildIssueActions } from './trackCommands';
 import { pushNotice } from './trackUndo';
+import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import type { TrackUiLabels } from './ui-labels';
 
 export interface QuickIssueDefaults {
@@ -44,6 +45,29 @@ export interface QuickIssueDefaults {
   planName?: string;
   /** Milestone del project (alta desde un grupo de milestone). */
   planMilestoneId?: string | null;
+  /** Borrador guardado en el servidor que se abre (lista de borradores, lib/track-drafts). */
+  draft?: { id: string; data: Record<string, unknown> };
+}
+
+/** Guarda el borrador en el servidor (Linear: la lista de borradores entre dispositivos); devuelve su id. */
+async function saveServerDraft(d: DraftState): Promise<string | null> {
+  const { draftId, ...data } = d;
+  const res = await fetch('/api/track/drafts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: draftId ?? null, data }),
+    keepalive: true,
+  }).catch(() => null);
+  if (!res?.ok) return null;
+  window.dispatchEvent(new Event(TRACK_DRAFTS_CHANGED));
+  return ((await res.json().catch(() => null)) as { id?: string } | null)?.id ?? null;
+}
+
+function deleteServerDraft(id: string | undefined): void {
+  if (!id) return;
+  void fetch(`/api/track/drafts?id=${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true })
+    .then(() => window.dispatchEvent(new Event(TRACK_DRAFTS_CHANGED)))
+    .catch(() => undefined);
 }
 
 interface QuickIssueModalProps {
@@ -101,6 +125,8 @@ interface DraftState {
   /** Status "Triage": entra a la cola de triage del team. */
   triage?: boolean;
   parentLabel: string;
+  /** Id del borrador en el servidor (lib/track-drafts), si ya se guardó. */
+  draftId?: string;
 }
 
 const DRAFT_KEY = 'track:composer-draft';
@@ -182,9 +208,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   const [descKey, setDescKey] = useState(0);
 
   // Borrador guardado (Esc lo conserva, como Linear): vuelve si es del mismo contexto.
+  // Un borrador del servidor que se abre desde la lista manda sobre el de la pestaña.
   useEffect(() => {
-    const saved = readDraft();
-    if (!saved || (saved.parentId ?? null) !== fixedParent) return;
+    const server = defaults?.draft;
+    const saved: DraftState | null = server ? { ...fresh(initialProject), ...(server.data as Partial<DraftState>), draftId: server.id } : readDraft();
+    if (!saved || (!server && (saved.parentId ?? null) !== fixedParent)) return;
     if (!projects.some((p) => p.id === saved.projectId)) return;
     if (!saved.title.trim() && !saved.description.trim()) return;
     setD(saved);
@@ -479,15 +507,24 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
   }, [projects, labels, meId, today, tc, tq, lang, applyPatch, fixedParent, changeProject, templates, templateId, applyTemplate, t, triageTeams]);
 
   const close = () => {
-    // Esc o clic afuera: el borrador queda guardado (como Linear).
+    // Esc o clic afuera: el borrador queda guardado en la pestaña y en la lista de borradores del servidor (como Linear).
     const cur = dRef.current;
-    writeDraft(cur.title.trim() || cur.description.trim() ? cur : null);
+    const hasContent = Boolean(cur.title.trim() || cur.description.trim());
+    writeDraft(hasContent ? cur : null);
+    if (hasContent) {
+      void saveServerDraft(cur).then((id) => {
+        // La próxima vez que se cierre, actualiza el mismo borrador (si la pestaña no empezó otro).
+        const now = readDraft();
+        if (id && now && !now.draftId && now.title === cur.title && now.description === cur.description) writeDraft({ ...now, draftId: id });
+      });
+    }
     onClose();
   };
 
   closeRef.current = close;
 
   const discard = () => {
+    deleteServerDraft(dRef.current.draftId);
     writeDraft(null);
     setD(fresh(initialProject));
     setTemplateId('');
@@ -534,8 +571,11 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         }
       });
     }
+    // Creado: el borrador del servidor ya no hace falta.
+    deleteServerDraft(d.draftId);
     writeDraft(null);
     setRestored(false);
+    if (d.draftId) set({ draftId: undefined });
     if (createMore || keep) {
       set({ title: '', description: '' });
       setDescKey((n) => n + 1);
@@ -608,6 +648,7 @@ function QuickIssueModalBody({ onClose, projects, defaults, onCreate, labels, to
         className="track-qc"
         role="dialog"
         aria-modal="true"
+        data-testid="track-qc"
         aria-labelledby="track-qc-title"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}

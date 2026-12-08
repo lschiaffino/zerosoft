@@ -32,7 +32,8 @@
     "newIssue": "Nuevo issue",
     "newPlan": "Nuevo proyecto",
     "newTeam": "Nuevo equipo",
-    "releases": "Releases"
+    "releases": "Releases",
+    "drafts": "Borradores"
   },
   "common": {
     "viewAll": "Ver todo",
@@ -1746,7 +1747,10 @@
       "noRelease": "Sin release",
       "addToRelease": "Sumar al release {name}",
       "rename": "Renombrar",
-      "renameField": "Título del issue"
+      "renameField": "Título del issue",
+      "saveAsDraft": "Guardar copia como borrador",
+      "savedAsDraft": "Se guardó una copia de {id} en Borradores",
+      "saveDraftError": "No se pudo guardar el borrador"
     },
     "editor": {
       "todo": "Lista de tareas",
@@ -2552,5 +2556,17 @@
     "badKey": "La key de la app ya no funciona. Creá una nueva en Track › Ajustes › Integraciones › Zendesk.",
     "noTicket": "Abrí un ticket para ver sus issues de Track.",
     "open": "Abrir"
+  },
+  "drafts": {
+    "title": "Borradores",
+    "emptyTitle": "No hay borradores",
+    "emptyBody": "Si cerrás el alta de un issue con algo escrito, queda acá, en cualquier dispositivo. También podés guardar la copia de un issue como borrador con Cmd+K.",
+    "untitled": "Sin título",
+    "delete": "Borrar borrador",
+    "deleted": "Borrador borrado",
+    "deleteError": "No se pudo borrar el borrador",
+    "loading": "Cargando…",
+    "loadError": "No se pudieron cargar tus borradores.",
+    "retry": "Reintentar"
   }
 }
