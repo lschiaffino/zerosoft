@@ -295,7 +295,13 @@ const parity: ProductParity = {
       ],
     }),
     row('filters', 'inbox', ['Filters: unread, unanswered, mine, label', 'Filtros: sin leer, sin responder, míos, etiqueta', 'Filtros: não lidas, sem resposta, minhas, etiqueta'], 'have'),
-    row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have'),
+    row('message-search', 'inbox', ['Search chats and message text', 'Buscar chats y texto de mensajes', 'Buscar chats e texto das mensagens'], 'have', {
+      detail: [
+        'Search messages inside a chat opens on the side like WhatsApp Web when there is room: the conversation narrows and you can keep reading and typing. On a phone it covers the chat and closes when you pick a result',
+        'Buscar mensajes dentro de un chat se abre al costado como en WhatsApp Web cuando hay lugar: la conversación se angosta y se puede seguir leyendo y escribiendo. En el teléfono tapa el chat y se cierra al elegir un resultado',
+        'Buscar mensagens dentro de uma conversa abre ao lado como no WhatsApp Web quando há espaço: a conversa fica mais estreita e dá para continuar lendo e escrevendo. No celular cobre a conversa e fecha ao escolher um resultado',
+      ],
+    }),
     row('kanban-inbox', 'inbox', ['Kanban view of the inbox', 'Vista kanban de la bandeja', 'Visualização kanban da caixa'], 'better', {
       competitorHas: false,
       detail: [

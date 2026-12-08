@@ -1047,8 +1047,10 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 
 /* Remitente en grupos: nombre en color y teléfono gris, en una línea. */
 .gr-inbox .gr-msg-author { min-width: 0; white-space: nowrap; }
-.gr-inbox .gr-msg-author .wa-author-name { overflow: hidden; text-overflow: ellipsis; }
-.gr-inbox .gr-msg-author .wa-phone { flex: none; margin-left: auto; padding-left: 12px; }
+/* Con poco ancho (burbuja angosta, panel abierto al costado) se achica primero el teléfono y el nombre se lee
+   entero: antes el teléfono no cedía y el nombre quedaba en una letra. */
+.gr-inbox .gr-msg-author .wa-author-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gr-inbox .gr-msg-author .wa-phone { flex: 0 1000 auto; min-width: 0; margin-left: auto; padding-left: 12px; overflow: hidden; text-overflow: ellipsis; }
 /* El menú de la esquina (.wa-chevron, 28px) no tapa el número: el encabezado le deja su lugar, como WhatsApp. */
 .gr-inbox .gr-bubble > .gr-msg-author { padding-right: 22px; }
 @media (max-width: 1023px) {
@@ -2126,6 +2128,14 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 .wa-chat-search-more { margin: 0; padding: 10px; text-align: center; }
 @media (max-width: 720px) {
   .wa-chat-search { top: 0; z-index: 80; width: 100%; border-left: 0; box-shadow: none; }
+}
+/* Con lugar, el panel va al costado y la conversación se angosta, como en WhatsApp Web: los mensajes y el
+   campo de escribir siguen a la vista con la búsqueda abierta, y el mensaje al que se salta no queda debajo.
+   Sin lugar (la conversación quedaría con menos de 420px) sigue encima, como antes. */
+.wa-thread { container: wa-thread / inline-size; }
+@container wa-thread (min-width: 760px) {
+  .wa-thread > .wa-chat-search { width: 340px; box-shadow: none; }
+  .wa-thread:has(> .wa-chat-search) > :not(.wa-chat-search, .wa-head) { margin-right: 340px; }
 }
 
 /* Reportar un mensaje (Lines e Inbox): el texto y la casilla de bloquear o salir, con aire entre los dos. */
