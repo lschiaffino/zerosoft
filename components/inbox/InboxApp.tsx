@@ -21,7 +21,7 @@ import ContactPanel from './wa/ContactPanel';
 import EmailPersonPanel from './EmailPersonPanel';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
 import HubspotDock from '@/components/groups/HubspotDock';
-import { ArchiveIcon, ArrowLeft, Search, Trash } from '@/components/groups/wa/icons';
+import { ArchiveIcon, ArrowLeft, Chevron, Search, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
 import { PRESENCE_EXPIRY_MS, useExpiry, useWaLive, useWaLiveChat } from '@/lib/wa-live-client';
@@ -1458,6 +1458,26 @@ export default function InboxApp(props: {
             }
           />
         </button>
+        {/* La flecha de opciones al pasar el mouse, como WhatsApp Web y Lines: abre el mismo menú que el clic derecho,
+            al lado de la flecha (un clic derecho en su esquina de abajo a la derecha, así el menú, el teclado y el foco son
+            los mismos). Si no entra abajo se abre hacia arriba, sin tapar la flecha: un segundo clic no cae en una opción. */}
+        {selected.size === 0 && (
+          <button
+            type="button"
+            className="ib-row-chevron"
+            data-testid="inbox-row-chevron"
+            data-no-gesture
+            aria-haspopup="menu"
+            aria-label={t('rowMenu.label', { name: chatName(th, w('group')) })}
+            title={t('rowMenu.label', { name: chatName(th, w('group')) })}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.right, clientY: r.bottom + 2 }));
+            }}
+          >
+            <Chevron size={20} />
+          </button>
+        )}
       </li>
     );
   };
