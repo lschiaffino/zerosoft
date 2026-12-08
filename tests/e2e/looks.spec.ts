@@ -137,6 +137,8 @@ test('el vacío compacto y el quieto van sin caja en los cinco aspectos (el file
       });
     });
     expect(shadows.map((s) => s.boxShadow), look).toEqual(['none', 'none']);
+    // El compacto va sobre el fondo de su sección (la lista de Inbox, un panel): sin la placa del fondo de página.
+    expect(shadows[0].backgroundColor, look).toBe('rgba(0, 0, 0, 0)');
     // Sobre el vidrio de Liquid, sin el recuadro de fondo.
     if (look === 'liquid') expect(shadows.map((s) => s.backgroundColor)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
   }
