@@ -175,10 +175,6 @@ li.ib-item:hover .wa-row-icons { margin-right: 24px; }
 .ib-wa-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px 14px; background: var(--wa-panel); box-shadow: 0 1px 2px rgba(11, 20, 26, 0.06); }
 .ib-wa-card-title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--wa-fs-preview); font-weight: 400; color: var(--wa-text-2); }
 .ib-wa-hero { align-items: center; padding: 24px 20px 18px; text-align: center; }
-.ib-wa-hero-photo { padding: 0; background: none; border: 0; border-radius: 50%; cursor: zoom-in; }
-.ib-wa-hero-photo:disabled { cursor: default; }
-.ib-wa-hero-photo:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 3px; }
-.ib-wa-hero-photo .wa-avatar { max-width: min(176px, 50vw); max-height: min(176px, 50vw); }
 .ib-wa-hero-name { margin: 6px 0 0; font-size: 1.3125rem; line-height: 1.25; color: var(--wa-text); overflow-wrap: anywhere; }
 .ib-wa-hero-sub { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 0; font-size: var(--wa-fs-ui); color: var(--wa-text-2); }
 .ib-wa-badge { display: inline-flex; padding: 1px 6px; font-size: 0.6875rem; font-weight: 500; color: var(--wa-primary-ink); background: var(--wa-chip-on-bg); border-radius: var(--radius-1); }
@@ -304,25 +300,6 @@ textarea.ib-wa-edit-input { resize: vertical; min-height: 88px; }
 /* La foto del grupo que se puede cambiar (components/inbox/wa/GroupSettings.tsx): el velo con la cámara está siempre
    en el DOM y aparece con hover o foco, como en WhatsApp Web; sobre una foto va oscuro en los dos modos (como los
    demás velos sobre media de styles/groups-wa.css). */
-.ib-wa-photo-edit { display: flex; justify-content: center; }
-.ib-wa-photo-edit .gr-menu { display: inline-flex; }
-.ib-wa-hero-photo.is-editable { position: relative; display: inline-flex; overflow: hidden; cursor: pointer; }
-.ib-wa-photo-overlay {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px;
-  font-size: 0.75rem; line-height: 1.25; text-transform: uppercase; color: #fff; text-align: center; background: rgba(11, 20, 26, 0.6);
-  border-radius: 50%; opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
-}
-.ib-wa-hero-photo.is-editable:hover .ib-wa-photo-overlay,
-.ib-wa-hero-photo.is-editable:focus-visible .ib-wa-photo-overlay,
-.ib-wa-hero-photo.is-editable[aria-expanded='true'] .ib-wa-photo-overlay { opacity: 1; }
-@media (hover: none) {
-  /* Sin mouse no hay hover: la cámara queda chica abajo, a la vista. */
-  .ib-wa-photo-overlay { inset: auto 0 0; height: 34%; padding: 0 0 10px; justify-content: flex-end; border-radius: 0; opacity: 1; background: linear-gradient(to top, rgba(11, 20, 26, 0.6), transparent); }
-  .ib-wa-photo-overlay > span { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ib-wa-photo-overlay { transition: none; }
-}
 /* Ajustes del grupo: los textos largos bajan de línea (no se cortan) y el selector no empuja el ancho. */
 .ib-wa-row-name.is-wrap { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .ib-wa-group-settings .ib-wa-keep.is-off { cursor: default; }

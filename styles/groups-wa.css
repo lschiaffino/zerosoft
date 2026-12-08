@@ -2256,3 +2256,31 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 @media (max-width: 480px) {
   .wa-shortcuts-list > div { grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
 }
+
+/* La foto del grupo en la info, en Lines e Inbox (components/groups/wa/GroupPhotoEdit.tsx): un clic la ve o la cambia,
+   como WhatsApp Web. */
+.ib-wa-hero-photo { padding: 0; background: none; border: 0; border-radius: 50%; cursor: zoom-in; }
+.ib-wa-hero-photo:disabled { cursor: default; }
+.ib-wa-hero-photo:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 3px; }
+.ib-wa-hero-photo .wa-avatar { max-width: min(176px, 50vw); max-height: min(176px, 50vw); }
+.ib-wa-photo-edit { display: flex; justify-content: center; }
+.ib-wa-photo-edit .gr-menu { display: inline-flex; }
+.ib-wa-hero-photo.is-editable { position: relative; display: inline-flex; overflow: hidden; cursor: pointer; }
+.ib-wa-photo-overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px;
+  font-size: 0.75rem; line-height: 1.25; text-transform: uppercase; color: #fff; text-align: center; background: rgba(11, 20, 26, 0.6);
+  border-radius: 50%; opacity: 0; transition: opacity 0.15s ease; pointer-events: none;
+}
+.ib-wa-hero-photo.is-editable:hover .ib-wa-photo-overlay,
+.ib-wa-hero-photo.is-editable:focus-visible .ib-wa-photo-overlay,
+.ib-wa-hero-photo.is-editable[aria-expanded='true'] .ib-wa-photo-overlay { opacity: 1; }
+@media (hover: none) {
+  /* Sin mouse no hay hover: la cámara queda chica abajo, a la vista. */
+  .ib-wa-photo-overlay { inset: auto 0 0; height: 34%; padding: 0 0 10px; justify-content: flex-end; border-radius: 0; opacity: 1; background: linear-gradient(to top, rgba(11, 20, 26, 0.6), transparent); }
+  .ib-wa-photo-overlay > span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ib-wa-photo-overlay { transition: none; }
+}
+/* En Lines la foto va en la cabecera del panel, que pinta sus textos de gris: el aviso de la foto sigue blanco. */
+.wa-details-head .ib-wa-photo-overlay, .wa-details-head .ib-wa-photo-overlay span { font-size: 0.75rem; color: #fff; }
