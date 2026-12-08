@@ -7,7 +7,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { createContact } from '@/lib/crm';
+import { createContact, createPipeline, createStage } from '@/lib/crm';
+import enCrm from '@/messages/en/crm.json';
+import esCrm from '@/messages/es/crm.json';
 import { importCompanies, importContacts, importDeals, importErrorRows } from '@/lib/crm-import';
 import { errorFileCsv, listImportHistory, undoImport, type ImportHistoryViewer } from '@/lib/crm-import-history';
 import { listTrash } from '@/lib/crm-trash';
@@ -22,6 +24,11 @@ vi.mock('@/lib/session', async (orig) => ({
   getCurrentUser: async () => session.user,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+// getTranslations no corre en vitest: los textos reales del archivo de errores.
+vi.mock('next-intl/server', () => ({
+  getTranslations: async ({ locale }: { locale: string }) => (key: string) =>
+    ((locale === 'es' ? esCrm : enCrm).importHistory.file as Record<string, string>)[key],
+}));
 
 const importRoute = await import('@/app/api/crm/import/route');
 const historyRoute = await import('@/app/api/crm/import/history/route');
@@ -136,6 +143,8 @@ describe('historial y deshacer', () => {
   it('empresas y deals: anota lo creado (también contactos y empresas por asociación)', async () => {
     const w = await workspaceWithMember('imphist-b');
     const ws = w.owner.id;
+    const p = await createPipeline(ws, 'Imphist');
+    await createStage(ws, p.id, { name: 'Open' });
     await importCompanies(ws, [{ name: 'Imphist B Co', domain: 'imphist-b.example' }, {}], 'skip', { linkScope: null });
     const deals = await importDeals(
       ws,
@@ -143,6 +152,7 @@ describe('historial y deshacer', () => {
       'skip',
       { linkScope: null },
     );
+    expect(deals.errors).toEqual([]);
     expect(deals.created).toBe(1);
     const list = await listImportHistory(ownerViewer(ws));
     const byEntity = Object.fromEntries(list.map((i) => [i.entity, i]));
