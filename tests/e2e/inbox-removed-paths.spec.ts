@@ -96,23 +96,25 @@ test('WhatsApp a 1280: por el menú de la fila y por el menú del chat; un mensa
   // Con su último mensaje (el que llegó después de sacarlo), como en la lista.
   await expect(page.getByTestId('inbox-removed-item').filter({ hasText: byRow.name }).getByTestId('inbox-removed-preview')).toContainText('otro mensaje');
 
-  // Un grupo cuyo último movimiento es un aviso: la vista previa dice el aviso en palabras, sin el texto guardado ni teléfonos.
+  // Un grupo cuyo último movimiento es un aviso (como lo guarda Inbox: "[sys]" y el aviso con teléfonos): la vista
+  // previa lo dice en palabras, sin el texto guardado ni los teléfonos.
   const gid = `1203630${Math.floor(1e9 + Math.random() * 8e9)}@g.us`;
   const groupName = `Grupo ${uid()}`;
-  const ownerPhone = phone();
+  const adder = phone();
+  const added = phone();
   const made = await request.post(`/api/inbox/webhook/${acc.id}/${acc.secret}`, {
-    data: { events: [{ type: 'group', chatId: gid, event: 'create', subject: groupName, owner: `${ownerPhone}@s.whatsapp.net`, creation: Math.floor(Date.now() / 1000) }] },
+    data: { events: [{ type: 'message', chatId: gid, isGroup: true, chatName: groupName, fromMe: false, senderPhone: adder, senderName: 'Beto Prueba', providerMessageId: `g-${uid()}`, body: 'hola grupo', timestamp: new Date().toISOString() }] },
   });
   expect(made.ok()).toBe(true);
-  const [g] = await sql('SELECT id, preview FROM inbox_threads WHERE account_id = ? AND external_id = ?', [acc.id, gid]);
+  const [g] = await sql('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?', [acc.id, gid]);
+  const sysPreview = `[sys]${JSON.stringify({ t: 'add', by: { p: adder }, who: [{ p: added }] })}`;
+  await sql("UPDATE inbox_threads SET preview = ?, last_kind = 'system' WHERE id = ?", [sysPreview, String(g.id)]);
   expect((await request.post('/api/inbox/threads', { data: { ids: [String(g.id)], action: 'remove' } })).ok()).toBe(true);
   await removedShows(page, [groupName]);
   const groupPreview = page.getByTestId('inbox-removed-item').filter({ hasText: groupName }).getByTestId('inbox-removed-preview');
-  if (String(g.preview).startsWith('[sys]')) {
-    await expect(groupPreview).toBeVisible();
-    await expect(groupPreview).not.toContainText('[sys]');
-    await expect(groupPreview).not.toContainText(ownerPhone);
-  }
+  await expect(groupPreview).toBeVisible();
+  await expect(groupPreview).not.toContainText('[sys]');
+  await expect(groupPreview).not.toContainText('{');
   // También desde Archivados (la entrada lleva a la misma vista, sin recargar).
   await page.goto('/en/app/inbox/v/archived', { waitUntil: 'networkidle' });
   await page.getByTestId('inbox-removed-entry').click();
