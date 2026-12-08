@@ -287,6 +287,26 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     }
   }
 
+  // Vistas suscriptas (como Linear): aviso en la bandeja cuando el issue entra a la vista.
+  if (event.type === 'issue.created' || event.type === 'issue.updated') {
+    try {
+      const { notifyViewSubscribers } = await import('./track-view-subscriptions');
+      const actorId = event.actorId ?? viewer;
+      const { getUserById } = await import('./db');
+      const actor = actorId ? await getUserById(actorId) : undefined;
+      await notifyViewSubscribers({
+        issue,
+        before: event.type === 'issue.updated' ? event.before : null,
+        project,
+        actorId,
+        actorName: actor ? actor.name || actor.email : null,
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] view subscriptions', err instanceof Error ? err.name : 'error');
+    }
+  }
+
   // Slack y soporte: encolan llamadas (con reintentos) y se intentan ya.
   let queued = 0;
   try {

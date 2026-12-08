@@ -63,7 +63,7 @@ import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
 import { releaseLabel, useReleases } from './useReleases';
 import { useIssuePages } from './useIssuePages';
-import { useListViews, type ListViewsSource } from './useListViews';
+import { useListViews, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
 
@@ -223,6 +223,12 @@ export default function TrackIssueList({
     saved: tx('views.saved'),
     sharedOn: team ? tx('views.sharedOn') : tx('views.workspace.sharedOn'),
     sharedOff: tx('views.sharedOff'),
+  });
+  // Seguir una vista: aviso en el Inbox cuando un issue entra (lib/track-view-subscriptions).
+  const viewSubs = useViewSubscriptions(viewsSource ? (team ? 'team' : 'list') : null, {
+    on: (name) => tx('views.subscribedOn', { name }),
+    off: (name) => tx('views.subscribedOff', { name }),
+    error: tx('views.subscribeError'),
   });
 
   const stateOf = (p: ListPrefs): ViewState => ({
@@ -721,6 +727,23 @@ export default function TrackIssueList({
     },
     t: (k, v) => tc(k, v),
     formatDay: (iso) => formatDay(iso, locale, today),
+    // ⌘K en una vista guardada: seguirla o dejar de seguirla (Linear: "Subscribe to view").
+    viewContext: () => {
+      if (!activeView) return null;
+      const on = viewSubs.isSubscribed(activeView.id);
+      return {
+        title: activeView.name,
+        actions: [
+          {
+            id: 'view-subscription',
+            label: on ? tx('views.unsubscribe') : tx('views.subscribe'),
+            keywords: 'subscribe unsubscribe follow notify view vista suscribirse seguir',
+            icon: { kind: 'glyph', name: 'bell' },
+            run: () => void viewSubs.toggle(activeView.id, !on, activeView.name),
+          },
+        ],
+      };
+    },
   });
 
   // ⌘B alterna lista y tablero, como en Linear.
@@ -795,6 +818,8 @@ export default function TrackIssueList({
       onToggleShared={(id, shared) => viewAction(() => lv.setShared(id, shared))}
       onToggleFavorite={(id, favorite) => viewAction(() => lv.setFavorite(id, favorite))}
       onUpdate={(id) => viewAction(() => lv.update(id, viewPayload(stateOf(prefs))))}
+      isSubscribed={viewSubs.isSubscribed}
+      onToggleSubscribed={(view, on) => void viewSubs.toggle(view.id, on, view.name)}
       onCopyLink={(id) => {
         const url = new URL(`${viewHref}?savedView=${id}`, window.location.origin).toString();
         void navigator.clipboard?.writeText(url).catch(() => undefined);

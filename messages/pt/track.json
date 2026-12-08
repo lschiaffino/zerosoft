@@ -433,7 +433,8 @@
       "agent": "{agent} publicou uma atualização",
       "project": "{actor} publicou uma atualização do projeto",
       "approval": "Aguarda sua aprovação",
-      "pulse": "Resumo das atualizações do que você segue"
+      "pulse": "Resumo das atualizações do que você segue",
+      "view": "Entrou na visualização {view}"
     },
     "unsubscribeIssue": "Deixar de seguir o issue",
     "subscribeIssue": "Seguir o issue",
@@ -1915,7 +1916,12 @@
         "sharedOn": "Todo o workspace já vê esta visualização",
         "shareOnSave": "Compartilhar com o workspace",
         "shareHelp": "Todo o workspace vê aqui as visualizações compartilhadas, com os issues a que tem acesso. Só você as edita."
-      }
+      },
+      "subscribe": "Inscrever-se na visualização",
+      "unsubscribe": "Deixar de seguir a visualização",
+      "subscribedOn": "Você vai receber um aviso na Inbox quando um issue entrar em “{name}”",
+      "subscribedOff": "Você deixou de seguir “{name}”",
+      "subscribeError": "Não foi possível mudar a inscrição"
     },
     "filter": {
       "fields": {

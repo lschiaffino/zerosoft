@@ -433,7 +433,8 @@
       "agent": "{agent} posted an update",
       "project": "{actor} posted a project update",
       "approval": "Waiting for your approval",
-      "pulse": "Summary of updates on what you follow"
+      "pulse": "Summary of updates on what you follow",
+      "view": "Entered the view {view}"
     },
     "unsubscribeIssue": "Unsubscribe from issue",
     "subscribeIssue": "Subscribe to issue",
@@ -1915,7 +1916,12 @@
         "sharedOn": "Everyone in the workspace can see this view now",
         "shareOnSave": "Share with the workspace",
         "shareHelp": "Everyone in the workspace sees shared views here, with the issues they have access to. Only you can edit them."
-      }
+      },
+      "subscribe": "Subscribe to view",
+      "unsubscribe": "Unsubscribe from view",
+      "subscribedOn": "You will get an Inbox notification when an issue enters “{name}”",
+      "subscribedOff": "Unsubscribed from “{name}”",
+      "subscribeError": "Could not change the subscription"
     },
     "filter": {
       "fields": {

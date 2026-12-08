@@ -118,5 +118,6 @@
   "crmFollowTask": "{actor} created a task on {record}",
   "crmFollowActivity": "{actor} logged an activity on {record}",
   "crmFollowComment": "{actor} commented on an activity on {record}",
-  "crmFollowStage": "{actor} moved {record} to {stage}"
+  "crmFollowStage": "{actor} moved {record} to {stage}",
+  "viewEnteredTitle": "{identifier} entered the view {view}"
 }

@@ -118,3 +118,57 @@ export function useListViews(source: ListViewsSource | null, userId: string, ini
 
   return { views, ready, shareable: team || listShareable, create, update, rename, remove, setDefault, setShared, setFavorite };
 }
+
+export type ViewSubscriptionKind = 'team' | 'list';
+
+export interface ViewSubscriptions {
+  isSubscribed: (id: string) => boolean;
+  /** Suscribirse o dejar de seguir (aviso en el Inbox cuando un issue entra a la vista). */
+  toggle: (id: string, subscribed: boolean, name: string) => Promise<void>;
+}
+
+/**
+ * Vistas que la persona sigue (lib/track-view-subscriptions): se piden una vez
+ * y el botón cambia al instante; si el servidor dice que no, vuelve atrás.
+ */
+export function useViewSubscriptions(
+  kind: ViewSubscriptionKind | null,
+  messages: { on: (name: string) => string; off: (name: string) => string; error: string },
+): ViewSubscriptions {
+  const [ids, setIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!kind) return;
+    let alive = true;
+    void api<{ rows: Array<{ kind: string; viewId: string }> }>('/api/track/view-subscriptions')
+      .then((d) => {
+        if (alive) setIds(new Set(d.rows.filter((r) => r.kind === kind).map((r) => r.viewId)));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [kind]);
+
+  const set = (id: string, on: boolean) =>
+    setIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const toggle = async (id: string, subscribed: boolean, name: string) => {
+    if (!kind) return;
+    set(id, subscribed);
+    try {
+      await api('/api/track/view-subscriptions', json('POST', { kind, viewId: id, subscribed }));
+      pushNotice(subscribed ? messages.on(name) : messages.off(name));
+    } catch {
+      set(id, !subscribed);
+      pushNotice(messages.error);
+    }
+  };
+
+  return { isSubscribed: (id) => ids.has(id), toggle };
+}

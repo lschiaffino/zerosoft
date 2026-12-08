@@ -1101,15 +1101,17 @@ export async function listIssues(
   return { rows, total, page, pageSize, statusCounts };
 }
 
-export async function listAllIssues(
+/**
+ * WHERE de la lista de issues del workspace (página Issues, My issues, un team,
+ * un project) para quien mira ahora (projectScope): lo usan listAllIssues y las
+ * suscripciones a vistas (lib/track-view-subscriptions), que preguntan si un
+ * issue cumple la vista.
+ */
+export async function allIssuesWhere(
   teamId: string | null,
   userId: string,
   options: ListAllIssuesOptions = {},
-): Promise<ListIssuesResult> {
-  const db = getDb();
-  const pageSize = Math.min(Math.max(options.pageSize ?? 50, 1), 100);
-  const page = Math.max(options.page ?? 1, 1);
-
+): Promise<{ whereSql: string; args: Array<string | number> }> {
   const scope = await projectScope(teamId, userId, 'tp');
   const projectWhere = scope.where;
 
@@ -1211,7 +1213,18 @@ export async function listAllIssues(
     }
   }
 
-  const whereSql = where.join(' AND ');
+  return { whereSql: where.join(' AND '), args };
+}
+
+export async function listAllIssues(
+  teamId: string | null,
+  userId: string,
+  options: ListAllIssuesOptions = {},
+): Promise<ListIssuesResult> {
+  const db = getDb();
+  const pageSize = Math.min(Math.max(options.pageSize ?? 50, 1), 100);
+  const page = Math.max(options.page ?? 1, 1);
+  const { whereSql, args } = await allIssuesWhere(teamId, userId, options);
   const orderBy = issueOrderBy(options.sort);
 
   const total = (
@@ -2361,6 +2374,8 @@ export async function updateIssueView(
 
 export async function deleteIssueView(id: string): Promise<boolean> {
   const res = await getDb().prepare('DELETE FROM track_issue_views WHERE id = ?').run(id);
+  // Sus suscripciones (lib/track-view-subscriptions) se van con ella.
+  if (res.changes > 0) await getDb().prepare("DELETE FROM track_view_subscriptions WHERE view_kind = 'team' AND view_id = ?").run(id);
   return res.changes > 0;
 }
 

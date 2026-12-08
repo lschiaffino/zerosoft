@@ -141,6 +141,7 @@ const REASON_ICON: Record<InboxReason, TrackIconName> = {
   project: 'plans',
   approval: 'check',
   pulse: 'plans',
+  view: 'views',
   other: 'bell',
 };
 
@@ -443,7 +444,7 @@ export default function InboxClient({ locale, labels, children }: InboxClientPro
     // El resumen de updates: de qué projects e iniciativas son.
     else if (reason === 'pulse') text = n.body || ti('reason.pulse');
     else if (reason === 'status' && meta.newStatus) text = ti('reason.statusTo', { actor, status: meta.newStatus });
-    else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone });
+    else text = ti(`reason.${reason}`, { actor, agent: meta.agentName || labels.someone, view: meta.viewName || '' });
     const aboutIssue = Boolean(n.issue || meta.issueIdentifier);
     return VIA_SUBSCRIPTION.has(reason) && aboutIssue ? `${text} · ${ti('why.subscribed')}` : text;
   };

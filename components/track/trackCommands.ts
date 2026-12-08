@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { CMDK_CLOSED_EVENT, OPEN_SEARCH_EVENT, openCommandMenu, setCommandContext, type CommandAction, type OpenCommandDetail } from '@/lib/cmdk-context';
+import { CMDK_CLOSED_EVENT, OPEN_SEARCH_EVENT, openCommandMenu, setCommandContext, type CommandAction, type CommandContext, type OpenCommandDetail } from '@/lib/cmdk-context';
 import type { TrackIssueWithStatus } from '@/lib/track-data';
 import { branchNameFor } from '@/lib/track-branch';
 import { estimateOptions } from '@/lib/track-estimates';
@@ -992,6 +992,8 @@ interface UseTrackCommandsOptions {
   lookup?: (id: string) => TrackIssueWithStatus | undefined;
   /** Acciones propias de la vista (p. ej. "Agregar sub-issue existente"). */
   extra?: (targets: TrackIssueWithStatus[]) => CommandAction[];
+  /** Acciones de la vista guardada abierta (seguirla), sin issue de por medio. */
+  viewContext?: () => CommandContext | null;
   /** Chip donde anclar el menú de un atajo (S abre el menú bajo el estado del panel, como Linear). */
   anchorFor?: (page: string, targets: TrackIssueWithStatus[]) => Element | null;
   enabled?: boolean;
@@ -1080,9 +1082,12 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
     const build = () => {
       const o = ref.current;
       const targets = current();
-      if (targets.length === 0) return null;
+      const view = o.viewContext?.() ?? null;
+      // Sin issue a la vista: las acciones de la vista abierta (seguirla). Con issue, también, al tipear.
+      if (targets.length === 0) return view && view.actions.length ? view : null;
       const actions = buildIssueActions(targets, o.data, o.handlers, o.t, o.formatDay);
-      return { title: title(targets), actions: [...actions, ...(o.extra?.(targets) ?? [])] };
+      const viewActions = (view?.actions ?? []).map((a) => ({ ...a, searchOnly: true }));
+      return { title: title(targets), actions: [...actions, ...(o.extra?.(targets) ?? []), ...viewActions] };
     };
     const off = setCommandContext(build);
 
