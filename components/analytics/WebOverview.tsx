@@ -11,12 +11,13 @@ import { bucketLabel, delta, fmtNumber, fmtPercent, runWebQuery } from './client
 import RangeSelect, { RANGES } from './RangeSelect';
 import { LiveVisitors, WebVitalsPanel } from './WebExtras';
 
-type TopKey = 'pages' | 'entries' | 'hosts' | 'referrers' | 'utmSources' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels';
+type TopKey = 'pages' | 'entries' | 'exits' | 'hosts' | 'referrers' | 'utmSources' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels';
 
 /** Cada tabla, a qué filtro de la página lleva su fila. */
 const FILTER_OF: Record<TopKey, WebFilterKey> = {
   pages: 'path',
   entries: 'path',
+  exits: 'path',
   hosts: 'host',
   referrers: 'referrer',
   utmSources: 'utm',
@@ -135,7 +136,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
   const [data, setData] = useState<WebResult | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; sources: 'referrers' | 'utmSources'; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', sources: 'referrers', devices: 'devices' });
+  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; paths: 'entries' | 'exits'; sources: 'referrers' | 'utmSources'; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', paths: 'entries', sources: 'referrers', devices: 'devices' });
 
   const setParams = useCallback(
     (change: (sp: URLSearchParams) => void) => {
@@ -274,7 +275,28 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
                 <TopTable title={more('hosts')} rows={data.hosts} keyLabel={more('host')} kind="hosts" {...tableProps} />
               )}
             </div>
-            <TopTable title={t('entries')} rows={data.entries} keyLabel={t('path')} kind="entries" {...tableProps} />
+            <div className="an-top-tabs" data-testid="an-web-paths">
+              <div className="ui-tabs" role="tablist" aria-label={more('pathsLabel')}>
+                {(['entries', 'exits'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={tabs.paths === k}
+                    className="ui-tab"
+                    data-testid={`an-paths-tab-${k}`}
+                    onClick={() => setTabs((x) => ({ ...x, paths: k }))}
+                  >
+                    {k === 'entries' ? t('entries') : more('exits')}
+                  </button>
+                ))}
+              </div>
+              {tabs.paths === 'entries' ? (
+                <TopTable title={t('entries')} rows={data.entries} keyLabel={t('path')} kind="entries" {...tableProps} />
+              ) : (
+                <TopTable title={more('exits')} rows={data.exits ?? []} keyLabel={t('path')} kind="exits" {...tableProps} />
+              )}
+            </div>
             <TopTable title={more('channelsTitle')} rows={data.channels} keyLabel={more('channel')} kind="channels" display={channelLabel} {...tableProps} />
             <div className="an-top-tabs">
               <div className="ui-tabs" role="tablist" aria-label={t('sources')}>

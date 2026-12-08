@@ -499,6 +499,8 @@ export interface WebResult {
   };
   pages: Array<{ key: string; visitors: number; views: number }>;
   entries: Array<{ key: string; visitors: number; views: number }>;
+  /** Última página de cada visita (end paths de PostHog). */
+  exits: Array<{ key: string; visitors: number; views: number }>;
   referrers: Array<{ key: string; visitors: number; views: number }>;
   utmSources: Array<{ key: string; visitors: number; views: number }>;
   countries: Array<{ key: string; visitors: number; views: number }>;

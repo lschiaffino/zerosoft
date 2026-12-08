@@ -260,6 +260,8 @@
     "noDataPeriod": "No hay pageviews en este período. Tu snippet ya mandó pageviews antes: probá con un rango más largo.",
     "hosts": "Hosts",
     "host": "Host",
+    "exits": "Páginas de salida",
+    "pathsLabel": "Páginas de entrada y de salida",
     "channelsTitle": "Canales",
     "channel": "Canal",
     "channels": {
