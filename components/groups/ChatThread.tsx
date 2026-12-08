@@ -53,6 +53,7 @@ import type { RecurrenceRule } from '@/lib/groups-recurrence';
 import { parseDbUtc } from '@/lib/utils';
 import Avatar from './wa/Avatar';
 import GroupNameInline, { type RenameResult } from './wa/GroupNameInline';
+import GroupPhotoEdit from './wa/GroupPhotoEdit';
 import { FloatingReactPicker, ReactionChip, ReactionDetails } from './wa/Reactions';
 import { useDismiss } from './wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
@@ -280,6 +281,8 @@ export default function ChatThread(props: ThreadProps) {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   const [viewerAt, setViewerAt] = useState<string | null>(null);
+  // La foto del chat abierta en grande (desde la info del chat).
+  const [photoOpen, setPhotoOpen] = useState(false);
   // Audios que se volvieron a bajar en esta pantalla (por mensaje): la transcripción se vuelve a pedir.
   const [recoveredAudio, setRecoveredAudio] = useState<Record<string, number>>({});
   const previewOpen = mode === 'reply' && tray.items.length > 0;
@@ -2645,6 +2648,31 @@ export default function ChatThread(props: ThreadProps) {
     });
   const viewerIndex = viewerAt ? viewerItems.findIndex((v) => v.id === viewerAt) : -1;
 
+  // La foto del grupo, como WhatsApp: la cambia un admin, o cualquiera si el grupo deja editar la info a todos
+  // (rol desconocido: se deja probar y decide WhatsApp). Va a WhatsApp con su aviso en el chat.
+  const photoEditable = chat.kind === 'group' && props.caps.groups && !chat.leftAt && !props.sample && !(chat.locked && chat.selfRole === 'member');
+  async function saveGroupPhoto(picture: { url: string; mimetype: string } | null) {
+    const res = await api<ChatDto>(`/api/groups/chats/${chat.id}/group`, { body: { action: 'settings', picture } });
+    if (!res.data) {
+      showToast(errText(res.error), true);
+      return;
+    }
+    setChat(res.data);
+    refresh();
+    showToast(picture ? tw('groupSettings.photoSaved') : tw('groupSettings.photoRemoved'));
+  }
+  async function uploadGroupPhoto(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/groups/upload', { method: 'POST', body: form }).catch(() => null);
+    const data = (await res?.json().catch(() => ({}))) as { url?: string; mimetype?: string; error?: string } | undefined;
+    if (!res?.ok || !data?.url) {
+      showToast(errText(data?.error ?? 'upload_failed'), true);
+      return;
+    }
+    await saveGroupPhoto({ url: data.url, mimetype: data.mimetype ?? file.type });
+  }
+
   return (
     <>
       <section
@@ -3233,7 +3261,27 @@ export default function ChatThread(props: ThreadProps) {
 
       <aside className={`gr-details${detailsOpen ? ' is-open' : ''}`} aria-label={t('thread.details')}>
         <div className="wa-details-head">
-          <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={84} seed={chat.id} />
+          {/* La foto del grupo se ve y se cambia desde acá, como en WhatsApp Web e Inbox (components/groups/wa/GroupPhotoEdit.tsx).
+              Sin permiso para cambiarla (sin grupos en la línea, después de salir, o el grupo solo deja a los admins), un clic la ve. */}
+          {photoEditable ? (
+            <GroupPhotoEdit
+              name={chat.name}
+              hasPhoto={!!chat.pictureUrl}
+              canRemove={!!props.caps.pictureRemove}
+              onView={() => setPhotoOpen(true)}
+              onUpload={uploadGroupPhoto}
+              onRemove={() => saveGroupPhoto(null)}
+              onInvalid={() => showToast(errText('invalid_image'), true)}
+            >
+              <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={84} seed={chat.id} />
+            </GroupPhotoEdit>
+          ) : chat.pictureUrl ? (
+            <button type="button" className="ib-wa-hero-photo" onClick={() => setPhotoOpen(true)} aria-label={tw('viewPhoto')} data-testid="group-photo-view">
+              <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={84} seed={chat.id} />
+            </button>
+          ) : (
+            <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={84} seed={chat.id} />
+          )}
           {/* El nombre del grupo se cambia ahí mismo (clic o lápiz), como en WhatsApp: va a WhatsApp y queda el aviso en el chat.
               Sin grupos en la línea (API oficial), después de salir o si el grupo solo deja editar a los admins y la línea no es admin, solo se lee. */}
           <strong>
@@ -3560,6 +3608,14 @@ export default function ChatThread(props: ThreadProps) {
         }}
       />
       {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
+      {photoOpen && chat.pictureUrl && (
+        <MediaViewer
+          items={[{ id: 'photo', url: chat.pictureUrl, type: 'image/jpeg', name: chat.name, caption: '', author: chat.name, createdAt: new Date().toISOString() }]}
+          index={0}
+          onIndex={() => undefined}
+          onClose={() => setPhotoOpen(false)}
+        />
+      )}
       {toast}
     </>
   );
