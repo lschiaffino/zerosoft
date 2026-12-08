@@ -207,7 +207,12 @@ export function LabelsSettings({
                       type="checkbox"
                       checked={Boolean(l.multi_select)}
                       disabled={!editable(l)}
-                      onChange={(e) => void patch(l.id, { multiSelect: e.target.checked })}
+                      onChange={(e) => {
+                        // Al instante: patch() recarga la lista y la deja como quedó en el servidor.
+                        const on = e.target.checked;
+                        setLabels((cur) => cur?.map((o) => (o.id === l.id ? { ...o, multi_select: on ? 1 : 0 } : o)) ?? cur);
+                        void patch(l.id, { multiSelect: on });
+                      }}
                       data-testid="track-label-multi"
                     />
                     <span>{t('labelsSettings.multi')}</span>
