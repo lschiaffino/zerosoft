@@ -937,7 +937,9 @@ dialog.ui-modal.ui-fp { width: min(420px, calc(100vw - 32px)); }
   background: var(--bg);
 }
 .ui-empty-quiet { border: 0; padding: 24px 0; }
-.ui-empty-compact { gap: 8px; padding: 4px 0 0; border: 0; }
+/* Compacto: va dentro de una sección o un panel que ya tiene su fondo. Sin el fondo de página, que en oscuro (lista
+   de Inbox, paneles) quedaba como una placa más oscura con el texto pegado al borde. */
+.ui-empty-compact { gap: 8px; padding: 4px 0 0; border: 0; background: transparent; }
 .ui-empty-compact .ui-empty-actions { margin-top: 0; }
 .ui-empty-glyph { display: block; margin-bottom: 4px; }
 .ui-empty-title {

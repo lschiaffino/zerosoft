@@ -1499,6 +1499,38 @@
       "close": "Export do Close"
     }
   },
+  "importHistory": {
+    "title": "Histórico de importações",
+    "desc": "As importações CSV anteriores com os totais. Baixe as linhas que falharam com o motivo, ou desfaça uma importação para mandar à lixeira os registros que ela criou.",
+    "loading": "Carregando importações…",
+    "loadError": "Não foi possível carregar as importações anteriores.",
+    "retry": "Tentar de novo",
+    "empty": "Ainda não há importações CSV. Cada importação que você fizer aparece aqui.",
+    "pasted": "Texto colado",
+    "by": "por {name}",
+    "counts": {
+      "created": "Criados",
+      "updated": "Atualizados",
+      "skipped": "Ignorados",
+      "errors": "Erros"
+    },
+    "downloadErrors": "Baixar erros",
+    "undo": "Desfazer importação",
+    "undoing": "Desfazendo…",
+    "undone": "{count, plural, =0 {Desfeita} one {Desfeita, # registro excluído} other {Desfeita, # registros excluídos}}",
+    "confirmTitle": "Desfazer esta importação?",
+    "confirmBody": "{count, plural, one {O registro que esta importação criou vai para a lixeira.} other {Os # registros que esta importação criou vão para a lixeira.}} Os que ela atualizou ficam como estão. Você pode restaurá-los pela lixeira durante 90 dias.",
+    "confirmCta": "{count, plural, one {Excluir # registro} other {Excluir # registros}}",
+    "undoDone": "{count, plural, =0 {Não havia nada para excluir.} one {# registro foi para a lixeira.} other {# registros foram para a lixeira.}}",
+    "undoError": "Não foi possível desfazer a importação. Tente de novo.",
+    "file": {
+      "row": "Linha",
+      "status": "Status",
+      "error": "Motivo",
+      "notImported": "Não importada",
+      "importedWithWarnings": "Importada com avisos"
+    }
+  },
   "errors": {
     "invalid_email": "Esse e-mail não parece válido.",
     "missing_name": "O nome é obrigatório.",

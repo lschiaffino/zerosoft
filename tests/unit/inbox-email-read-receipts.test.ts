@@ -189,4 +189,28 @@ describe('confirmación de lectura de punta a punta (Gmail de prueba)', () => {
     const n = (await getDb().prepare('SELECT COUNT(*) AS n FROM inbox_email_opens WHERE owner_id = ?').get(w.member.id)) as { n: number };
     expect(Number(n.n)).toBe(1);
   });
+
+  it('por correo: receipts prende el pixel con la cuenta apagada y lo apaga con la cuenta prendida, sin tocar la opción', async () => {
+    const { getAccount, getThreadRow } = await import('@/lib/inbox/core');
+    const { wantsReceipts } = await import('@/lib/inbox/email-provider');
+    expect(wantsReceipts({ email_receipts: 0 })).toBe(false);
+    expect(wantsReceipts({ email_receipts: 1 })).toBe(true);
+    expect(wantsReceipts({ email_receipts: 0 }, { receipts: true })).toBe(true);
+    expect(wantsReceipts({ email_receipts: 1 }, { receipts: false })).toBe(false);
+
+    vi.stubEnv('INBOX_FAKE', '1');
+    const send = async (receipts: boolean) =>
+      sendGmailReply(await getAccount(w.member.id, accountId), await getThreadRow(w.member.id, threadId), `Por correo ${receipts}`, [], { receipts });
+    // La cuenta quedó apagada (el caso anterior): este correo la pide igual.
+    await send(true);
+    expect(fakeGmailSent().at(-1)?.html ?? '').toMatch(OWN_PIXEL_RE);
+    expect((await getAccount(w.member.id, accountId)).email_receipts).toBe(0);
+    // La cuenta prendida: este correo sale sin pixel, y la opción sigue prendida.
+    session.user = asMember(w.owner, w.member);
+    expect((await patch({ id: accountId, readReceipts: true })).status).toBe(200);
+    vi.stubEnv('INBOX_FAKE', '1');
+    await send(false);
+    expect(fakeGmailSent().at(-1)?.html ?? '').not.toMatch(OWN_PIXEL_RE);
+    expect((await getAccount(w.member.id, accountId)).email_receipts).toBe(1);
+  });
 });

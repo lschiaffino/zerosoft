@@ -262,8 +262,10 @@ const Conversation = forwardRef<
     onToggleInfo?: () => void;
     /** Correo: la cuenta es de Gmail o de Outlook (el nombre que se muestra y dónde se abre un adjunto grande). */
     mailProvider?: 'gmail' | 'outlook';
+    /** Correo: la confirmación de lectura de la cuenta, el punto de partida del ojo del campo de respuesta. */
+    readReceipts?: boolean;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -494,7 +496,19 @@ const Conversation = forwardRef<
         })}
       </div>
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
-      <Composer key={thread.id} ref={composerRef} thread={thread} snippets={snippets} disabled={!connected} paused={paused} onSent={onSent} onSendLater={onSendLater} onError={onError} commands={slashCommands} />
+      <Composer
+        key={thread.id}
+        ref={composerRef}
+        thread={thread}
+        snippets={snippets}
+        disabled={!connected}
+        paused={paused}
+        onSent={onSent}
+        onSendLater={onSendLater}
+        onError={onError}
+        commands={slashCommands}
+        receiptsDefault={readReceipts}
+      />
     </section>
   );
 });

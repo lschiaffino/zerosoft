@@ -97,6 +97,9 @@ import * as r_crm_hubspot_sync_outbound_58da93 from "@/app/api/crm/hubspot-sync/
 import * as r_crm_hubspot_sync_preview_c90549 from "@/app/api/crm/hubspot-sync/preview/route";
 import * as r_crm_hubspot_sync_preview_run_ed4973 from "@/app/api/crm/hubspot-sync/preview/run/route";
 import * as r_crm_import_9303ad from "@/app/api/crm/import/route";
+import * as r_crm_import_history_0d60e1 from "@/app/api/crm/import/history/route";
+import * as r_crm_import_history_errors_1b9575 from "@/app/api/crm/import/history/errors/route";
+import * as r_crm_import_history_undo_404b6c from "@/app/api/crm/import/history/undo/route";
 import * as r_crm_import_jobs_ef9bbc from "@/app/api/crm/import/jobs/route";
 import * as r_crm_import_jobs_id_6ba5f7 from "@/lib/routes/crm/import/jobs/[id]/route";
 import * as r_crm_import_jobs_id_run_16fa03 from "@/app/api/crm/import/jobs/[id]/run/route";
@@ -291,6 +294,9 @@ export const routes: Record<string, unknown> = {
   "/api/crm/hubspot-sync/preview": r_crm_hubspot_sync_preview_c90549,
   "/api/crm/hubspot-sync/preview/run": r_crm_hubspot_sync_preview_run_ed4973,
   "/api/crm/import": r_crm_import_9303ad,
+  "/api/crm/import/history": r_crm_import_history_0d60e1,
+  "/api/crm/import/history/errors": r_crm_import_history_errors_1b9575,
+  "/api/crm/import/history/undo": r_crm_import_history_undo_404b6c,
   "/api/crm/import/jobs": r_crm_import_jobs_ef9bbc,
   "/api/crm/import/jobs/[id]": r_crm_import_jobs_id_6ba5f7,
   "/api/crm/import/jobs/[id]/run": r_crm_import_jobs_id_run_16fa03,

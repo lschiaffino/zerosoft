@@ -29,6 +29,17 @@ const importSchema = z.object({
   entity: z.enum(['contacts', 'companies', 'deals']),
   mode: z.enum(['skip', 'update']),
   rows: z.array(z.record(z.string(), z.string())).min(1).max(5000),
+  /**
+   * El archivo tal cual (para el historial y su archivo de errores): nombre,
+   * encabezados y las celdas de cada fila, alineadas con `rows`.
+   */
+  source: z
+    .object({
+      fileName: z.string().max(255).optional(),
+      headers: z.array(z.string().max(2000)).max(500),
+      rows: z.array(z.array(z.string().max(20000)).max(500)).max(5000),
+    })
+    .optional(),
 });
 
 type RowSchema = typeof importContactRowSchema | typeof importCompanyRowSchema | typeof importDealRowSchema;
@@ -83,7 +94,14 @@ export async function POST(req: NextRequest) {
   const parsed = importSchema.safeParse(body);
   if (!parsed.success) return crmError(400, 'invalid_input');
 
-  const { entity, mode, rows } = parsed.data;
+  const { entity, mode, rows, source: rawSource } = parsed.data;
+  // Las celdas originales valen solo si vienen alineadas con las filas.
+  const source = {
+    actorId: realUserId(user),
+    fileName: rawSource?.fileName?.trim() ?? '',
+    headers: rawSource?.rows.length === rows.length ? rawSource.headers : [],
+    rows: rawSource?.rows.length === rows.length ? rawSource.rows : undefined,
+  };
   // Permisos por campo: lo que la persona no puede editar no entra por un CSV.
   const { restricted } = await fieldAccessFor(sessionFieldViewer(user), entity);
   const allowed = (list: Array<Record<string, unknown>>): Array<Record<string, unknown>> =>
@@ -98,10 +116,10 @@ export async function POST(req: NextRequest) {
   try {
     const result =
       entity === 'contacts'
-        ? await importContacts(user.id, allowed(sanitizeRows(rows, importContactRowSchema)) as MappedContactRow[], mode, { linkScope })
+        ? await importContacts(user.id, allowed(sanitizeRows(rows, importContactRowSchema)) as MappedContactRow[], mode, { linkScope, source })
         : entity === 'companies'
-          ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope })
-          : await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope });
+          ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope, source })
+          : await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source });
     return NextResponse.json(result);
   } catch {
     return crmError(500, 'import_failed');
