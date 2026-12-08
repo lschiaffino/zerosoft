@@ -3,6 +3,7 @@
 
 import type { TeamRow } from '@/lib/db';
 import { safeCallbackUrl } from '@/lib/hosts';
+import { getCurrentUser, realUserId } from '@/lib/session';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
 import { safeFetch } from '@/lib/safe-fetch';
 import { getTeamById } from '@/lib/teams';
@@ -24,7 +25,9 @@ import {
   type SamlConnection,
 } from './config';
 import { baseUrl, cleanLocale, finishLogin, redeemLoginTicket, spUrls, startLogin, ssoRequiredForLogin } from './login';
+import { handleSlo, readLogoutMessage, startLogout } from './logout';
 import { spMetadataXml } from './protocol';
+import { ensureSpKeys, getSpCert } from './sp-keys';
 
 export { redeemLoginTicket, ssoRequiredForLogin };
 
@@ -76,7 +79,11 @@ export async function discoverSso(email: string, locale: string, callbackUrl?: s
   return `/api/sso/saml/login?${q.toString()}`;
 }
 
-/** `/api/sso/saml/<segments>`: login (GET), acs/<workspace> (POST) y metadata/<workspace> (GET). Públicas. */
+/**
+ * `/api/sso/saml/<segments>`: login (GET), acs/<workspace> (POST), slo/<workspace> (GET y POST:
+ * single logout del IdP), metadata/<workspace> (GET) y logout (POST, con la sesión: cierre de
+ * sesión que avisa al IdP). Públicas salvo logout.
+ */
 export async function handleSamlRequest(req: Request, segments: string[]): Promise<Response> {
   const method = req.method.toUpperCase();
   const url = new URL(req.url);
@@ -136,9 +143,46 @@ export async function handleSamlRequest(req: Request, segments: string[]): Promi
     const team = await getTeamById(teamId);
     if (!team) return json({ error: 'not_found' }, 404);
     const sp = spUrls(team.id, base);
+    // El certificado de firma del SP (público): Okta lo pide como archivo para verificar el SLO.
+    const cert = await getSpCert(team.id);
+    if (url.searchParams.get('cert') === '1') {
+      if (!cert) return json({ error: 'not_found' }, 404);
+      return new Response(cert, {
+        status: 200,
+        headers: { 'content-type': 'application/x-pem-file', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="zerosoft-saml-signing.pem"' },
+      });
+    }
     const headers: Record<string, string> = { 'content-type': 'application/samlmetadata+xml; charset=utf-8', 'cache-control': 'no-store' };
     if (url.searchParams.get('download') === '1') headers['content-disposition'] = 'attachment; filename="zerosoft-saml-metadata.xml"';
-    return new Response(spMetadataXml(sp), { status: 200, headers });
+    return new Response(spMetadataXml(sp, cert), { status: 200, headers });
+  }
+
+  // Single logout que manda el IdP: LogoutRequest (cierra sesiones) o LogoutResponse (a uno nuestro).
+  if (action === 'slo' && teamId && (method === 'GET' || method === 'POST')) {
+    const limited = await rateLimit(`saml-slo:${clientIp(req)}`, 60, 60);
+    if (!limited.ok) return json({ error: 'rate_limited' }, 429);
+    const msg = await readLogoutMessage(req);
+    if (!msg) return json({ error: 'invalid_request' }, 400);
+    const res = await handleSlo(teamId, msg, base).catch((err) => {
+      console.error('[saml] slo', err instanceof Error ? err.message : err);
+      return { kind: 'rejected' as const, reason: 'error' };
+    });
+    if (res.kind === 'redirect') return redirect(res.location);
+    if (res.kind === 'done') return json({ ok: true });
+    console.warn('[saml] slo rejected', res.reason);
+    return json({ error: 'invalid_request' }, 400);
+  }
+
+  // Cerrar sesión desde zerosoft: si la sesión entró por SAML con SLO, la cierra y da la URL del IdP.
+  if (action === 'logout' && teamId === undefined && method === 'POST') {
+    const user = await getCurrentUser().catch(() => null);
+    if (!user) return json({ url: null });
+    const locale = cleanLocale(url.searchParams.get('locale'));
+    const idpUrl = await startLogout(user.sid ?? null, realUserId(user), base, locale).catch((err) => {
+      console.error('[saml] logout', err instanceof Error ? err.message : err);
+      return null;
+    });
+    return json({ url: idpUrl });
   }
 
   return json({ error: 'not_found' }, 404);
@@ -156,6 +200,7 @@ function connectionDto(conn: SamlConnection | null) {
   return {
     idpEntityId: conn.idpEntityId,
     idpSsoUrl: conn.idpSsoUrl,
+    idpSloUrl: conn.idpSloUrl,
     metadataUrl: conn.metadataUrl,
     certs: conn.idpCerts.map((c) => certInfo(c)).filter(Boolean),
     enabled: conn.enabled,
@@ -169,6 +214,7 @@ function summary(conn: SamlConnection | null) {
   return {
     idpEntityId: conn.idpEntityId,
     idpSsoUrl: conn.idpSsoUrl,
+    idpSloUrl: conn.idpSloUrl,
     certs: conn.idpCerts.map((c) => certInfo(c)?.fingerprint ?? ''),
     enabled: conn.enabled,
     enforce: conn.enforce,
@@ -178,9 +224,19 @@ function summary(conn: SamlConnection | null) {
 async function settingsBody(team: TeamRow, base: string) {
   const fresh = (await getTeamById(team.id)) ?? team;
   const sp = spUrls(team.id, base);
+  // La clave de firma del SP nace la primera vez que un admin abre el panel (va en la metadata).
+  const keys = await ensureSpKeys(team.id);
   return {
     licensed: true,
-    sp: { entityId: sp.entityId, acsUrl: sp.acsUrl, metadataUrl: sp.metadataUrl, loginUrl: sp.loginUrl },
+    sp: {
+      entityId: sp.entityId,
+      acsUrl: sp.acsUrl,
+      sloUrl: sp.sloUrl,
+      metadataUrl: sp.metadataUrl,
+      loginUrl: sp.loginUrl,
+      certUrl: `${sp.metadataUrl}?cert=1`,
+      cert: certInfo(keys.certPem),
+    },
     connection: connectionDto(await getConnection(team.id)),
     domains: await domainStatuses(fresh),
   };
@@ -218,6 +274,7 @@ interface PutBody {
   metadataXml?: unknown;
   idpEntityId?: unknown;
   idpSsoUrl?: unknown;
+  idpSloUrl?: unknown;
   idpCert?: unknown;
   enabled?: unknown;
   enforce?: unknown;
@@ -247,13 +304,15 @@ export async function handleSamlSettings(req: Request, ctx: SamlSettingsCtx): Pr
       const entityId = md?.entityId ?? (str(body.idpEntityId) || before?.idpEntityId || '');
       const ssoUrl = md?.ssoUrl ?? (str(body.idpSsoUrl) || before?.idpSsoUrl || '');
       const certs = md?.certs ?? (manualCert ? [manualCert] : (before?.idpCerts ?? []));
+      // SLO: lo que se escribe a mano manda (vacío lo saca); si no, el de la metadata o el que había.
+      const sloUrl = typeof body.idpSloUrl === 'string' ? str(body.idpSloUrl) || null : (md?.sloUrl ?? before?.idpSloUrl ?? null);
       const enabled = body.enabled === undefined ? (before?.enabled ?? false) : body.enabled === true;
       const enforce = body.enforce === undefined ? (before?.enforce ?? false) : body.enforce === true;
       if (enforce && !enabled) throw new SamlConfigError('enforce_needs_enabled');
       if (enabled && (await ssoDomains(team)).length === 0) throw new SamlConfigError('no_verified_domain');
       const after = await saveConnection(
         team,
-        { idpEntityId: entityId, idpSsoUrl: ssoUrl, idpCerts: certs, metadataUrl: md && metadataUrl ? validHttpsUrl(metadataUrl) : md ? null : (before?.metadataUrl ?? null), enabled, enforce },
+        { idpEntityId: entityId, idpSsoUrl: ssoUrl, idpSloUrl: sloUrl, idpCerts: certs, metadataUrl: md && metadataUrl ? validHttpsUrl(metadataUrl) : md ? null : (before?.metadataUrl ?? null), enabled, enforce },
         actorId,
       );
       await audit({ teamId: team.id, actorId, targetLabel: after.idpEntityId, action: 'saml.config', before: summary(before) ?? {}, after: summary(after) ?? {} });

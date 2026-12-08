@@ -8,7 +8,7 @@ import { getDb } from '@/lib/db';
 /**
  * Estado del login SAML en la base (en serverless no hay memoria compartida):
  *
- * - saml_requests: cada AuthnRequest que mandamos, con el hash del nonce de la cookie del navegador
+ * - saml_requests: cada AuthnRequest (kind 'login') o LogoutRequest (kind 'logout') que mandamos, con el hash del nonce de la cookie del navegador
  *   que lo empezó. Una respuesta solo vale una vez (compare-and-set sobre consumed_at_ms), dentro
  *   de SAML_REQUEST_TTL_MS, para el mismo workspace y en el mismo navegador.
  * - saml_assertions: ids de assertions ya aceptadas hasta que vencen (anti-replay; INSERT OR IGNORE).
@@ -30,8 +30,11 @@ export function newRequestId(): string {
   return `_zs${randomBytes(20).toString('hex')}`;
 }
 
+export type RequestKind = 'login' | 'logout';
+
 export interface PendingRequest {
   id: string;
+  kind: RequestKind;
   teamId: string;
   browserHash: string;
   returnTo: string | null;
@@ -46,6 +49,7 @@ export async function getRequest(id: string): Promise<PendingRequest | null> {
   if (!r) return null;
   return {
     id: String(r.id),
+    kind: r.kind === 'logout' ? 'logout' : 'login',
     teamId: String(r.team_id),
     browserHash: String(r.browser_hash),
     returnTo: (r.return_to as string | null) ?? null,
@@ -56,23 +60,28 @@ export async function getRequest(id: string): Promise<PendingRequest | null> {
 }
 
 /**
- * El CacheProvider de node-saml para un workspace y un pedido de login. `saveAsync` guarda el
- * AuthnRequest que se está por mandar (con el navegador y la vuelta); el resto lo usa la
- * validación de la respuesta, siempre dentro del mismo workspace.
+ * El CacheProvider de node-saml para un workspace y un tipo de pedido (login o logout).
+ * `saveAsync` guarda el pedido que se está por mandar (con el navegador y la vuelta); el resto lo
+ * usa la validación de la respuesta, siempre dentro del mismo workspace y del mismo tipo: el id de
+ * un LogoutRequest nunca contesta un login, ni al revés.
  */
-export function dbCacheProvider(teamId: string, pending?: { browserHash: string; returnTo: string | null; locale: string }): CacheProvider {
+export function dbCacheProvider(
+  teamId: string,
+  pending?: { browserHash: string; returnTo: string | null; locale: string },
+  kind: RequestKind = 'login',
+): CacheProvider {
   return {
     async saveAsync(key: string, value: string): Promise<CacheItem | null> {
-      if (!pending) throw new Error('saml: no pending login to save');
+      if (!pending) throw new Error('saml: no pending request to save');
       const createdAt = Date.now();
       await getDb()
-        .prepare('INSERT INTO saml_requests (id, team_id, browser_hash, return_to, locale, created_at_ms) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(key, teamId, pending.browserHash, pending.returnTo, pending.locale, createdAt);
+        .prepare('INSERT INTO saml_requests (id, kind, team_id, browser_hash, return_to, locale, created_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(key, kind, teamId, pending.browserHash, pending.returnTo, pending.locale, createdAt);
       return { value, createdAt };
     },
     async getAsync(key: string): Promise<string | null> {
       const r = await getRequest(key);
-      if (!r || r.teamId !== teamId || r.consumedAtMs !== null || Date.now() - r.createdAtMs > SAML_REQUEST_TTL_MS) return null;
+      if (!r || r.teamId !== teamId || r.kind !== kind || r.consumedAtMs !== null || Date.now() - r.createdAtMs > SAML_REQUEST_TTL_MS) return null;
       return new Date(r.createdAtMs).toISOString();
     },
     async removeAsync(key: string | null): Promise<string | null> {
@@ -80,11 +89,11 @@ export function dbCacheProvider(teamId: string, pending?: { browserHash: string;
     },
     async consumeAsync(key: string): Promise<string | null> {
       const r = await getRequest(key);
-      if (!r || r.teamId !== teamId) return null;
+      if (!r || r.teamId !== teamId || r.kind !== kind) return null;
       const now = Date.now();
       const res = await getDb()
-        .prepare('UPDATE saml_requests SET consumed_at_ms = ? WHERE id = ? AND team_id = ? AND consumed_at_ms IS NULL AND created_at_ms > ?')
-        .run(now, key, teamId, now - SAML_REQUEST_TTL_MS);
+        .prepare('UPDATE saml_requests SET consumed_at_ms = ? WHERE id = ? AND team_id = ? AND kind = ? AND consumed_at_ms IS NULL AND created_at_ms > ?')
+        .run(now, key, teamId, kind, now - SAML_REQUEST_TTL_MS);
       return res.changes > 0 ? new Date(r.createdAtMs).toISOString() : null;
     },
     async saveIfAbsentAsync(key: string, _value: string, expiresAtMs: number): Promise<boolean> {
@@ -106,16 +115,25 @@ export async function purgeExpired(now = Date.now()): Promise<void> {
 
 // ---------- Tickets (ACS → sesión) ----------
 
-export async function createTicket(teamId: string, userId: string): Promise<string> {
+/** Quién es la persona para el IdP: va al LogoutRequest y ubica sus sesiones cuando el IdP cierra. */
+export interface SamlSubject {
+  nameId: string | null;
+  nameIdFormat: string | null;
+  sessionIndex: string | null;
+}
+
+const clip = (v: string | null | undefined, max = 500) => (v ? v.slice(0, max) : null);
+
+export async function createTicket(teamId: string, userId: string, subject: SamlSubject = { nameId: null, nameIdFormat: null, sessionIndex: null }): Promise<string> {
   const raw = randomBytes(32).toString('base64url');
   await getDb()
-    .prepare('INSERT INTO saml_tickets (ticket_hash, team_id, user_id, created_at_ms) VALUES (?, ?, ?, ?)')
-    .run(sha256(raw), teamId, userId, Date.now());
+    .prepare('INSERT INTO saml_tickets (ticket_hash, team_id, user_id, created_at_ms, name_id, name_id_format, session_index) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(sha256(raw), teamId, userId, Date.now(), clip(subject.nameId), clip(subject.nameIdFormat, 200), clip(subject.sessionIndex, 200));
   return raw;
 }
 
 /** Canjea un ticket una sola vez y dentro de SAML_TICKET_TTL_MS. */
-export async function redeemTicket(raw: string): Promise<{ teamId: string; userId: string } | null> {
+export async function redeemTicket(raw: string): Promise<({ teamId: string; userId: string } & SamlSubject) | null> {
   if (!raw || raw.length > 100) return null;
   const hash = sha256(raw);
   const now = Date.now();
@@ -123,6 +141,10 @@ export async function redeemTicket(raw: string): Promise<{ teamId: string; userI
     .prepare('UPDATE saml_tickets SET used_at_ms = ? WHERE ticket_hash = ? AND used_at_ms IS NULL AND created_at_ms > ?')
     .run(now, hash, now - SAML_TICKET_TTL_MS);
   if (res.changes === 0) return null;
-  const row = (await getDb().prepare('SELECT team_id, user_id FROM saml_tickets WHERE ticket_hash = ?').get(hash)) as { team_id: string; user_id: string } | undefined;
-  return row ? { teamId: row.team_id, userId: row.user_id } : null;
+  const row = (await getDb()
+    .prepare('SELECT team_id, user_id, name_id, name_id_format, session_index FROM saml_tickets WHERE ticket_hash = ?')
+    .get(hash)) as { team_id: string; user_id: string; name_id: string | null; name_id_format: string | null; session_index: string | null } | undefined;
+  return row
+    ? { teamId: row.team_id, userId: row.user_id, nameId: row.name_id ?? null, nameIdFormat: row.name_id_format ?? null, sessionIndex: row.session_index ?? null }
+    : null;
 }

@@ -1149,8 +1149,15 @@
         "domain_not_in_workspace": "Ese dominio no está en Dominios.",
         "txt_not_found": "Todavía no encontramos el registro TXT. Los cambios de DNS pueden tardar unos minutos.",
         "rate_limited": "Demasiados cambios seguidos. Esperá unos minutos.",
-        "generic": "No se pudo guardar. Probá de nuevo."
-      }
+        "generic": "No se pudo guardar. Probá de nuevo.",
+        "invalid_slo_url": "La URL de single logout tiene que empezar con https://."
+      },
+      "sloUrl": "URL de single logout",
+      "downloadCert": "Bajar el certificado de firma",
+      "certHelp": "zerosoft firma sus mensajes de cierre de sesión con este certificado. Okta lo pide al prender el single logout.",
+      "idpSloUrl": "URL de single logout del proveedor de identidad (opcional)",
+      "idpSloHelp": "Con ella, cerrar sesión en zerosoft también cierra la sesión del proveedor de identidad. Sale de la metadata si el proveedor la trae; dejala vacía para apagarlo.",
+      "sloSave": "Guardar URL de single logout"
     }
   },
   "switcher": {

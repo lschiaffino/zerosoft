@@ -8,7 +8,7 @@ import { emailDomain, joinSettings, updateWorkspace, workspaceModeOf } from '@/l
 import { audit, getDeactivated } from '@/lib/workspace-admin';
 import { connectionForEmail, getConnection, ssoDomains, type SamlConnection } from './config';
 import { preflight, samlClient, SamlRejected, validateResponse, type SpUrls } from './protocol';
-import { createTicket, dbCacheProvider, getRequest, newNonce, newRequestId, purgeExpired, redeemTicket, sha256, SAML_REQUEST_TTL_MS } from './store';
+import { createTicket, dbCacheProvider, getRequest, newNonce, newRequestId, purgeExpired, redeemTicket, sha256, SAML_REQUEST_TTL_MS, type SamlSubject } from './store';
 
 /**
  * El login SAML de punta a punta:
@@ -30,12 +30,13 @@ export function baseUrl(fallbackOrigin?: string): string {
   return (process.env.NEXTAUTH_URL || fallbackOrigin || 'http://localhost:3000').replace(/\/$/, '');
 }
 
-export function spUrls(teamId: string, base: string): SpUrls & { metadataUrl: string; loginUrl: string } {
+export function spUrls(teamId: string, base: string): SpUrls & { sloUrl: string; metadataUrl: string; loginUrl: string } {
   const id = encodeURIComponent(teamId);
   return {
     entityId: `${base}/api/sso/saml/metadata/${id}`,
     metadataUrl: `${base}/api/sso/saml/metadata/${id}`,
     acsUrl: `${base}/api/sso/saml/acs/${id}`,
+    sloUrl: `${base}/api/sso/saml/slo/${id}`,
     loginUrl: `${base}/api/sso/saml/login?team=${id}`,
   };
 }
@@ -107,7 +108,7 @@ export async function finishLogin(teamId: string, samlResponse: unknown, browser
   const locale = pending?.locale ?? 'en';
   // Lo que no contesta un pedido vigente de este workspace no se registra: cualquiera puede postear
   // al ACS y llenaría el registro. Lo demás (alguien empezó un login acá) sí.
-  if (!pending || pending.teamId !== team.id || Date.now() - pending.createdAtMs > SAML_REQUEST_TTL_MS) {
+  if (!pending || pending.kind !== 'login' || pending.teamId !== team.id || Date.now() - pending.createdAtMs > SAML_REQUEST_TTL_MS) {
     return reject(team, malformed ?? 'unknown_request', locale, { audit: false });
   }
   if (!browserNonce || !sameHash(sha256(browserNonce), pending.browserHash)) return reject(team, 'other_browser', locale);
@@ -129,7 +130,7 @@ export async function finishLogin(teamId: string, samlResponse: unknown, browser
   // Entra a este workspace.
   await getDb().prepare('UPDATE users SET active_team_id = ? WHERE id = ?').run(team.id, user.id);
   await audit({ teamId: team.id, actorId: user.id, targetId: user.id, targetLabel: login.email, action: 'saml.login', after: { via: 'saml', jit: joined === 'added' } });
-  const ticket = await createTicket(team.id, user.id);
+  const ticket = await createTicket(team.id, user.id, { nameId: login.nameId || null, nameIdFormat: login.nameIdFormat, sessionIndex: login.sessionIndex });
   return { kind: 'ok', ticket, returnTo: pending.returnTo, locale };
 }
 
@@ -180,14 +181,14 @@ async function ensureMember(team: TeamRow, userId: string, email: string): Promi
 }
 
 /** Canje del ticket desde lib/auth.ts (CredentialsProvider 'saml'). */
-export async function redeemLoginTicket(raw: string): Promise<{ userId: string; email: string; teamId: string } | null> {
+export async function redeemLoginTicket(raw: string): Promise<({ userId: string; email: string; teamId: string } & SamlSubject) | null> {
   const t = await redeemTicket(raw);
   if (!t) return null;
   const user = await getUserById(t.userId);
   // Sigue siendo parte del workspace (pudieron desactivarla entre el ACS y el canje).
   const role = user ? await getMemberRole(t.teamId, user.id) : null;
   if (!user || !role) return null;
-  return { userId: user.id, email: user.email, teamId: t.teamId };
+  return { userId: user.id, email: user.email, teamId: t.teamId, nameId: t.nameId, nameIdFormat: t.nameIdFormat, sessionIndex: t.sessionIndex };
 }
 
 /**
