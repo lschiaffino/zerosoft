@@ -15,6 +15,8 @@ const KIND_OF_TYPE: Record<string, InboxKind> = {
   issue_update: 'update',
   subtask: 'update',
   relation: 'update',
+  // Un issue entró a una vista que la persona sigue (lib/track-view-subscriptions).
+  track_view: 'update',
   comment: 'comment',
   track_reminder: 'reminder',
   project_update: 'project',
@@ -180,6 +182,7 @@ export type InboxReason =
   | 'project'
   | 'approval'
   | 'pulse'
+  | 'view'
   | 'other';
 
 /** Tipos que siempre son Priority, de cualquier app. */
@@ -237,6 +240,8 @@ export function inboxReason(n: ReasonInput): InboxReason {
       return 'reminder';
     case 'project_update':
       return 'project';
+    case 'track_view':
+      return 'view';
     case 'track_pulse':
       return 'pulse';
     default:

@@ -126,6 +126,17 @@ export async function getListView(id: string, userId: string): Promise<TrackSave
   return row ? toView(row) : undefined;
 }
 
+/** La vista, si la persona la ve en esa lista: suya, o compartida con su workspace (para suscribirse). */
+export async function getVisibleListView(id: string, userId: string, scopeId: string, workspaceId = ''): Promise<TrackSavedView | undefined> {
+  const row = (await getDb()
+    .prepare('SELECT v.*, u.name AS owner_name FROM track_list_views v LEFT JOIN users u ON u.id = v.user_id WHERE v.id = ?')
+    .get(id)) as ListViewRow | undefined;
+  if (!row) return undefined;
+  const mine = row.user_id === userId && row.scope_id === scopeId;
+  const shared = Boolean(row.shared) && Boolean(workspaceId) && row.workspace_id === workspaceId && isShareableListKey(row.list_key, workspaceId);
+  return mine || shared ? toView(row) : undefined;
+}
+
 /**
  * Cambia una vista propia. Compartir una vista de antes (sin workspace) la ata
  * al workspace activo de quien la comparte.
@@ -177,5 +188,7 @@ export async function updateListView(
 
 export async function deleteListView(id: string, userId: string): Promise<boolean> {
   const res = await getDb().prepare('DELETE FROM track_list_views WHERE id = ? AND user_id = ?').run(id, userId);
+  // Sus suscripciones (lib/track-view-subscriptions) se van con ella.
+  if (res.changes > 0) await getDb().prepare("DELETE FROM track_view_subscriptions WHERE view_kind = 'list' AND view_id = ?").run(id);
   return res.changes > 0;
 }

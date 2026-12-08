@@ -20,6 +20,9 @@ interface SavedViewsMenuProps {
   onToggleFavorite: (id: string, favorite: boolean) => void;
   onUpdate: (id: string) => void;
   onCopyLink: (id: string) => void;
+  /** Suscripción a la vista (aviso en el Inbox cuando un issue entra), como Linear. */
+  isSubscribed?: (id: string) => boolean;
+  onToggleSubscribed?: (view: TrackSavedView, subscribed: boolean) => void;
   /** Abre el menú al montar (sidebar › team › Views). */
   defaultOpen?: boolean;
   /** Vistas de listas que no son de un team: sin favoritas ni por defecto; se comparten con el workspace. */
@@ -53,6 +56,8 @@ export default function SavedViewsMenu({
   onToggleFavorite,
   onUpdate,
   onCopyLink,
+  isSubscribed,
+  onToggleSubscribed,
   defaultOpen = false,
   personal = false,
   shareable = !personal,
@@ -87,6 +92,7 @@ export default function SavedViewsMenu({
 
   const item = (view: TrackSavedView) => {
     const own = view.user_id === userId;
+    const subscribed = Boolean(isSubscribed?.(view.id));
     return (
       <li key={view.id} className={`track-saved-view${activeViewId === view.id ? ' is-active' : ''}`} data-testid="track-saved-view">
         {editing === view.id ? (
@@ -135,6 +141,19 @@ export default function SavedViewsMenu({
           >
             <TrackIcon name="star" size={13} />
           </button>
+          )}
+          {onToggleSubscribed && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-icon${subscribed ? ' is-on' : ''}`}
+              onClick={() => onToggleSubscribed(view, !subscribed)}
+              aria-pressed={subscribed}
+              aria-label={`${subscribed ? t('unsubscribe') : t('subscribe')}: ${view.name}`}
+              title={subscribed ? t('unsubscribe') : t('subscribe')}
+              data-testid="track-view-subscribe"
+            >
+              <TrackIcon name="bell" size={13} />
+            </button>
           )}
           <button
             type="button"
