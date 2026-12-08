@@ -30,7 +30,17 @@ async function person(browser: Browser, width: number, opts: { email?: string; t
   const email = opts.email ?? `avail-${uid()}@${uid()}.mail-e2e.test`;
   const baseURL = test.info().project.use.baseURL as string;
   const touch = width < 500;
-  const ctx = await browser.newContext({ baseURL, timezoneId: 'UTC', locale: 'en-US', viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch, isMobile: touch });
+  // Cada persona con su IP (como waLinkIp): /api/inbox/availability tiene tope por IP (60 por minuto) y en CI toda la
+  // suite pega desde 127.0.0.1; las pasadas por aspecto lo agotaban (rate_limited) según qué otras specs cayeran cerca.
+  const ctx = await browser.newContext({
+    baseURL,
+    timezoneId: 'UTC',
+    locale: 'en-US',
+    viewport: { width, height: touch ? 844 : 900 },
+    hasTouch: touch,
+    isMobile: touch,
+    extraHTTPHeaders: waLinkIp().headers,
+  });
   await ctx.addCookies([
     { name: 'zs_e2e_as', value: email, url: baseURL },
     ...(opts.theme ? [{ name: 'zs_theme', value: opts.theme, url: baseURL }] : []),
