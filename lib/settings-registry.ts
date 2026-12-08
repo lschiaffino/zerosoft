@@ -195,6 +195,7 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-extension', 'integrations', 'crm:extension.title', 'crm:extension.desc', { en: 'chrome extension, gmail sidebar', es: 'extensión de chrome', pt: 'extensão do chrome' }),
   crmDef('crm-migrate', 'import', 'crm:settings.migrateTitle', 'crm:settings.migrateDesc', { en: 'hubspot, pipedrive, salesforce, migrate, sync', es: 'hubspot, pipedrive, migrar, sincronizar', pt: 'hubspot, pipedrive, migrar, sincronizar' }),
   crmDef('crm-import', 'import', 'crm:settings.importCta', 'crm:settings.importDesc', { en: 'csv, spreadsheet', es: 'csv, planilla', pt: 'csv, planilha' }),
+  crmDef('crm-import-history', 'import', 'crm:importHistory.title', 'crm:importHistory.desc', { en: 'past imports, undo import, error file', es: 'importaciones anteriores, deshacer importación, archivo de errores', pt: 'importações anteriores, desfazer importação, arquivo de erros' }),
   { ...crmDef('crm-export', 'import', 'crm:settings.exportCta', 'crm:settings.exportTagline', { en: 'csv, download', es: 'csv, descargar', pt: 'csv, baixar' }), access: 'admin' },
 ];
 

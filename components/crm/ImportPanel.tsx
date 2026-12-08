@@ -18,6 +18,7 @@ import {
   type ImportEntity as Entity,
   type MappableCustomField,
 } from './csv';
+import { IMPORT_DONE_EVENT } from './import-events';
 
 interface SavedPreset {
   id: string;
@@ -36,6 +37,7 @@ export default function ImportPanel() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [entity, setEntity] = useState<Entity>('contacts');
   const [raw, setRaw] = useState('');
+  const [fileName, setFileName] = useState('');
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<string[][]>([]);
   const [mapping, setMapping] = useState<string[]>([]);
@@ -127,6 +129,7 @@ export default function ImportPanel() {
   function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    setFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => setRaw(String(reader.result ?? ''));
     reader.readAsText(file);
@@ -146,21 +149,26 @@ export default function ImportPanel() {
     setMapping(mappingFor(preset, hdrs));
   }
 
-  function mappedRows(): Array<Record<string, string>> {
-    return rows
-      .map((r) => {
-        const obj: Record<string, string> = {};
-        mapping.forEach((m, i) => {
-          const v = (r[i] ?? '').trim();
-          if (m && v) obj[m] = v;
-        });
-        return finalizeRow(obj);
-      })
-      .filter((obj) => Object.keys(obj).length > 0);
+  /** Filas mapeadas y, alineadas, sus celdas originales (para el archivo de errores del historial). */
+  function mappedRows(): { payload: Array<Record<string, string>>; original: string[][] } {
+    const payload: Array<Record<string, string>> = [];
+    const original: string[][] = [];
+    for (const r of rows) {
+      const obj: Record<string, string> = {};
+      mapping.forEach((m, i) => {
+        const v = (r[i] ?? '').trim();
+        if (m && v) obj[m] = v;
+      });
+      const row = finalizeRow(obj);
+      if (!Object.keys(row).length) continue;
+      payload.push(row);
+      original.push(r);
+    }
+    return { payload, original };
   }
 
   async function onRun() {
-    const payload = mappedRows();
+    const { payload, original } = mappedRows();
     if (payload.length === 0) {
       setError(t('errors.invalid_input'));
       return;
@@ -170,11 +178,13 @@ export default function ImportPanel() {
     const res = await fetch('/api/crm/import', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ entity, mode, rows: payload }),
+      body: JSON.stringify({ entity, mode, rows: payload, source: { fileName, headers, rows: original } }),
     }).catch(() => null);
     if (res && res.status === 200) {
       setResult((await res.json()) as ImportResult);
       setStep(3);
+      // El historial de importaciones (ImportHistory) se vuelve a cargar.
+      window.dispatchEvent(new Event(IMPORT_DONE_EVENT));
       router.refresh();
     } else {
       const data = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
@@ -190,6 +200,7 @@ export default function ImportPanel() {
   function reset() {
     setStep(1);
     setRaw('');
+    setFileName('');
     setHeaders([]);
     setRows([]);
     setMapping([]);
@@ -239,10 +250,14 @@ export default function ImportPanel() {
 
           <p className="muted">{t('importP.pasteHint')}</p>
           <textarea
+            data-testid="imp-textarea"
             className="input imp-textarea mono"
             rows={8}
             value={raw}
-            onChange={(e) => setRaw(e.target.value)}
+            onChange={(e) => {
+              setRaw(e.target.value);
+              setFileName('');
+            }}
             placeholder={'email,first_name,last_name\nada@zero.ai,Ada,Lovelace'}
             spellCheck={false}
           />
@@ -259,11 +274,12 @@ export default function ImportPanel() {
               className="btn btn-small"
               onClick={onParse}
               disabled={!raw.trim()}
+              data-testid="imp-parse"
             >
               {t('importP.parse')}
             </button>
             {parsed && (
-              <button type="button" className="btn btn-solid btn-small" onClick={() => setStep(2)}>
+              <button type="button" className="btn btn-solid btn-small" onClick={() => setStep(2)} data-testid="imp-next">
                 {t('importP.next')}
               </button>
             )}
@@ -413,6 +429,7 @@ export default function ImportPanel() {
               className="btn btn-solid btn-small"
               onClick={onRun}
               disabled={busy}
+              data-testid="imp-run"
             >
               {busy ? t('importP.running') : t('importP.run', { count: rows.length })}
             </button>
@@ -421,7 +438,7 @@ export default function ImportPanel() {
       )}
 
       {step === 3 && result && (
-        <div className="imp-body">
+        <div className="imp-body" data-testid="imp-result">
           <p className="imp-done">{t('importP.done')}</p>
           <div className="stat-cards imp-result-cards">
             <div className="panel stat-card">

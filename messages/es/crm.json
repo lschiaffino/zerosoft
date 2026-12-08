@@ -1499,6 +1499,38 @@
       "close": "Export de Close"
     }
   },
+  "importHistory": {
+    "title": "Historial de importaciones",
+    "desc": "Las importaciones CSV anteriores con sus totales. Bajá las filas que fallaron con el motivo, o deshacé una importación para mandar a la papelera los registros que creó.",
+    "loading": "Cargando importaciones…",
+    "loadError": "No se pudieron cargar las importaciones anteriores.",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay importaciones CSV. Cada importación que hagas aparece acá.",
+    "pasted": "Texto pegado",
+    "by": "por {name}",
+    "counts": {
+      "created": "Creados",
+      "updated": "Actualizados",
+      "skipped": "Omitidos",
+      "errors": "Errores"
+    },
+    "downloadErrors": "Bajar errores",
+    "undo": "Deshacer importación",
+    "undoing": "Deshaciendo…",
+    "undone": "{count, plural, =0 {Deshecha} one {Deshecha, # registro borrado} other {Deshecha, # registros borrados}}",
+    "confirmTitle": "¿Deshacer esta importación?",
+    "confirmBody": "{count, plural, one {El registro que creó esta importación va a la papelera.} other {Los # registros que creó esta importación van a la papelera.}} Los que actualizó quedan como están. Podés restaurarlos desde la papelera durante 90 días.",
+    "confirmCta": "{count, plural, one {Borrar # registro} other {Borrar # registros}}",
+    "undoDone": "{count, plural, =0 {No quedaba nada para borrar.} one {# registro pasó a la papelera.} other {# registros pasaron a la papelera.}}",
+    "undoError": "No se pudo deshacer la importación. Probá de nuevo.",
+    "file": {
+      "row": "Fila",
+      "status": "Estado",
+      "error": "Motivo",
+      "notImported": "No importada",
+      "importedWithWarnings": "Importada con avisos"
+    }
+  },
   "errors": {
     "invalid_email": "Ese email no parece válido.",
     "missing_name": "Falta el nombre.",

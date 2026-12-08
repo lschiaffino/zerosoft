@@ -30,6 +30,7 @@ import { redactStagesFor } from '@/lib/crm-stage-move';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import ImportPanel from '@/components/crm/ImportPanel';
+import ImportHistory from '@/components/crm/ImportHistory';
 import CrmMigrationPanel from '@/components/crm/CrmMigrationPanel';
 import ExportPanel from '@/components/crm/ExportPanel';
 import GmailPanel from '@/components/crm/GmailPanel';
@@ -489,6 +490,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection setting="crm-import" title={t('settings.importCta')} description={t('settings.importDesc')}>
           <ImportPanel />
+        </FormSection>
+        <FormSection setting="crm-import-history" title={t('importHistory.title')} description={t('importHistory.desc')}>
+          <ImportHistory />
         </FormSection>
         <FormSection setting="crm-export" title={t('settings.exportCta')} description={t('settings.exportTagline')}>
           {admin ? <ExportPanel locale={locale} /> : <p className="ui-help">{t('common.adminOnly')}</p>}
