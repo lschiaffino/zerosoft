@@ -26,6 +26,7 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
+import { wantsReceipts, type EmailSendOpts } from './email-provider';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -478,7 +479,7 @@ export async function loadUploads(owner: string, uploads: EmailUpload[]): Promis
   return out;
 }
 
-export async function sendGmailReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = []): Promise<string> {
+export async function sendGmailReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = [], opts: EmailSendOpts = {}): Promise<string> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const last = (await getDb()
     .prepare('SELECT from_me, sender_handle, subject, email_to, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
@@ -486,30 +487,31 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
   const to = last ? (last.from_me ? last.email_to : last.sender_handle) : thread.handle;
   if (!to) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to, subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads }, thread);
+  return sendGmail(account, { to, subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */
-export async function composeGmail(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] }): Promise<ThreadRow> {
+export async function composeGmail(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] } & EmailSendOpts): Promise<ThreadRow> {
   const to = parseAddressList(input.to);
   if (!to.length) throw new InboxError('invalid_email', 400);
   const id = `pending-${Date.now()}`;
-  const threadExternal = await sendGmail(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [] }, null, id);
+  const threadExternal = await sendGmail(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null, id);
   return (await findThread(account.id, threadExternal))!;
 }
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[] },
+  input: { to: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; receipts: boolean },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
   const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
   // Formato liviano (negrita, cursiva, links, listas) y la firma de la cuenta (lib/inbox/email-format.ts).
   const { emailParts } = await import('./email-format');
-  // Confirmación de lectura (lib/inbox/read-receipts.ts): con la opción de la cuenta prendida, el correo sale siempre
-  // con HTML y lleva el pixel al final. El token se guarda cuando el correo ya salió.
-  const receipts = account.email_receipts === 1 ? await import('./read-receipts') : null;
+  // Confirmación de lectura (lib/inbox/read-receipts.ts): prendida para este correo (la opción de la cuenta, o lo que
+  // eligió la persona al escribirlo), sale siempre con HTML y lleva el pixel al final. El token se guarda cuando el
+  // correo ya salió.
+  const receipts = input.receipts ? await import('./read-receipts') : null;
   const openToken = receipts ? receipts.newOpenToken() : '';
   const parts = emailParts(input.text, account.signature ?? '', !!receipts);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);

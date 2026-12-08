@@ -10,16 +10,29 @@ import type { EmailUpload } from './gmail';
 
 export type EmailProviderId = 'gmail' | 'outlook';
 
+/** Opciones de un correo que sale: `receipts` pisa la confirmación de lectura de la cuenta solo para este correo. */
+export interface EmailSendOpts {
+  receipts?: boolean;
+}
+
+/** ¿Este correo lleva el pixel de confirmación de lectura? La elección del correo, o la de la cuenta. */
+export function wantsReceipts(account: Pick<AccountRow, 'email_receipts'>, opts?: EmailSendOpts): boolean {
+  return typeof opts?.receipts === 'boolean' ? opts.receipts : account.email_receipts === 1;
+}
+
 export interface EmailProvider {
   id: EmailProviderId;
   /** Trae lo nuevo (la primera vez, la bandeja reciente). Devuelve cuántos hilos tocó. */
   sync(account: AccountRow, opts?: { maxThreads?: number }): Promise<number>;
   /** Hecho / bandeja (INBOX) y leído / no leído (UNREAD), con los nombres de Gmail. Mejor esfuerzo. */
   pushLabels(account: AccountRow, threadExternalId: string, change: { add?: string[]; remove?: string[] }): Promise<void>;
-  /** Responde en el hilo, con la firma y los adjuntos. Devuelve el id externo del hilo. */
-  sendReply(account: AccountRow, thread: ThreadRow, text: string, uploads?: EmailUpload[]): Promise<string>;
+  /**
+   * Responde en el hilo, con la firma y los adjuntos. Devuelve el id externo del hilo. `receipts` prende o apaga la
+   * confirmación de lectura de este correo; sin él, la de la cuenta.
+   */
+  sendReply(account: AccountRow, thread: ThreadRow, text: string, uploads?: EmailUpload[], opts?: EmailSendOpts): Promise<string>;
   /** Correo nuevo: devuelve el hilo creado. */
-  compose(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] }): Promise<ThreadRow>;
+  compose(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] } & EmailSendOpts): Promise<ThreadRow>;
   /** Deja la cuenta sin credenciales (y las revoca si el proveedor deja). */
   disconnect(account: AccountRow): Promise<void>;
   attachmentBytes(account: AccountRow, messageExternalId: string, att: GmailAttachmentRef): Promise<Buffer>;
@@ -36,7 +49,7 @@ const gmailProvider: EmailProvider = {
   id: 'gmail',
   sync: async (a, o) => (await import('./gmail')).syncGmail(a, o),
   pushLabels: async (a, id, c) => (await import('./gmail')).pushGmailLabels(a, id, c),
-  sendReply: async (a, t, text, up) => (await import('./gmail')).sendGmailReply(a, t, text, up),
+  sendReply: async (a, t, text, up, o) => (await import('./gmail')).sendGmailReply(a, t, text, up, o),
   compose: async (a, input) => (await import('./gmail')).composeGmail(a, input),
   disconnect: async (a) => (await import('./gmail')).disconnectGmail(a),
   attachmentBytes: async (a, mid, att) => (await import('./gmail')).emailAttachmentBytes(a, mid, att),
@@ -48,7 +61,7 @@ const outlookProvider: EmailProvider = {
   id: 'outlook',
   sync: async (a, o) => (await import('./outlook')).syncOutlook(a, o),
   pushLabels: async (a, id, c) => (await import('./outlook')).pushOutlookLabels(a, id, c),
-  sendReply: async (a, t, text, up) => (await import('./outlook-send')).sendOutlookReply(a, t, text, up),
+  sendReply: async (a, t, text, up, o) => (await import('./outlook-send')).sendOutlookReply(a, t, text, up, o),
   compose: async (a, input) => (await import('./outlook-send')).composeOutlook(a, input),
   disconnect: async (a) => (await import('./outlook')).disconnectOutlook(a),
   attachmentBytes: async (a, mid, att) => (await import('./outlook')).outlookAttachmentBytes(a, mid, att),
