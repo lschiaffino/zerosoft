@@ -68,7 +68,7 @@ function newId(): string {
 }
 
 /** Toda persona del workspace (owner, admins, members) tiene ficha SCIM: así el IdP la encuentra con `userName eq`. */
-async function adoptMembers(team: TeamRow): Promise<void> {
+export async function adoptMembers(team: TeamRow): Promise<void> {
   const ts = now();
   const people = (await getDb()
     .prepare(
