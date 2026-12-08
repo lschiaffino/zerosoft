@@ -67,6 +67,10 @@ describe('lista "Nunca registrar": la regla', () => {
     ).toBeNull();
   });
 
+  it('sin participantes externos no es cosa de la lista', () => {
+    expect(neverLogFilter({ from: 'yo@mio.com', outbound: true, participants: [] }, list)).toEqual([]);
+  });
+
   it('sin lista deja todo como estaba', () => {
     expect(neverLogFilter({ from: 'pedro@cliente.com', outbound: false, participants: ['pedro@cliente.com'] }, [])).toEqual([
       'pedro@cliente.com',

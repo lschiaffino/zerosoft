@@ -72,6 +72,7 @@ export function neverLogFilter(
   if (!entries.length) return [...msg.participants];
   if (!msg.outbound && msg.from && isNeverLogged(msg.from, entries)) return null;
   const keep = msg.participants.filter((p) => !isNeverLogged(p, entries));
-  return keep.length ? keep : null;
+  // Sin participantes externos no es cosa de la lista: quien llama decide (sin contacto).
+  return keep.length || !msg.participants.length ? keep : null;
 }
 

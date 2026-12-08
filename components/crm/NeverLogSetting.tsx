@@ -54,7 +54,6 @@ export default function NeverLogSetting({ initial, canEdit }: { initial: string[
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
-        placeholder={'example.com\nname@example.com'}
         onChange={(e) => {
           setText(e.target.value);
           setSaved(false);
