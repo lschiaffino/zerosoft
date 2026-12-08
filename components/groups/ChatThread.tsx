@@ -2070,7 +2070,8 @@ export default function ChatThread(props: ThreadProps) {
     : '';
   const subtitle =
     chat.kind === 'group'
-      ? memberLine || t('thread.groupMeta', { n: chat.memberCount })
+      ? // Sin nadie a quien nombrar: cuántos son, o lo de WhatsApp Web (nunca "0 miembros").
+        memberLine || (chat.memberCount > 0 ? t('thread.groupMeta', { n: chat.memberCount }) : t('wa.clickGroupInfo'))
       : phoneLabel(chat.phone) || t('wa.whatsappContact');
 
   // "Responder desde": por defecto, la línea del último mensaje que entró o salió (si puede mandar), si no la del chat
