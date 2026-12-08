@@ -150,6 +150,10 @@ describe('confirmación de lectura de punta a punta (Gmail de prueba)', () => {
     const r1 = await receiptOf(id);
     expect(r1?.opens).toBe(1);
     expect(r1?.firstOpenAt).toBeTruthy();
+    // La primera apertura avisa a quien lo mandó, con el link al hilo; nada a nadie más.
+    const notices = async () =>
+      (await getDb().prepare("SELECT user_id, type, href FROM notifications WHERE source_type = 'inbox_email' AND source_id = ?").all(id)) as Array<{ user_id: string; type: string; href: string }>;
+    expect(await notices()).toEqual([{ user_id: w.member.id, type: 'email_activity', href: `/app/inbox?t=${encodeURIComponent(threadId)}` }]);
 
     // La misma apertura otra vez dentro del minuto: no suma.
     await pixel(token, { 'x-forwarded-for': '203.0.113.7' });
@@ -163,6 +167,8 @@ describe('confirmación de lectura de punta a punta (Gmail de prueba)', () => {
     const r2 = await receiptOf(id);
     expect(r2?.opens).toBe(2);
     expect(r2?.firstOpenAt).toBe(r1?.firstOpenAt);
+    // Las aperturas siguientes no vuelven a avisar.
+    expect(await notices()).toHaveLength(1);
   });
 
   it('un token que no existe o mal formado: el mismo GIF, sin decir nada', async () => {
