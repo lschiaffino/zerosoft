@@ -1662,7 +1662,7 @@ export default function InboxApp(props: {
         )}
         {view === 'removed' && !folder ? (
           listErr && threads.length === 0 ? (
-            <div className="ib-list-msg" role="alert">
+            <div className="ib-list-msg" role="alert" data-testid="inbox-list-error">
               <p>{t('errors.list')}</p>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reloadList()}>
                 {t('actions.retry')}
@@ -1694,7 +1694,7 @@ export default function InboxApp(props: {
             </>
           )
         ) : listErr && threads.length === 0 ? (
-          <div className="ib-list-msg" role="alert">
+          <div className="ib-list-msg" role="alert" data-testid="inbox-list-error">
             <p>{t('errors.list')}</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reloadList()}>
               {t('actions.retry')}
@@ -1807,7 +1807,7 @@ export default function InboxApp(props: {
       </div>
       <div className="ib-convo-pane">
         {openId && detailErr ? (
-          <div className="ib-convo-msg" role="alert">
+          <div className="ib-convo-msg" role="alert" data-testid="inbox-convo-error">
             <p>{errText(detailErr)}</p>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadDetail(openId)}>
               {t('actions.retry')}
