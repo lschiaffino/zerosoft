@@ -23,7 +23,8 @@ export async function GET(req: NextRequest, props: { params: Promise<{ id: strin
   if (!detail) return apiError(404, 'not_found', 'Contact not found.');
   // La empresa primaria que la key no ve no sale ni por id.
   const contact = (await maskPrivateRef(auth.user.id, detail.contact, [PRIVATE_REFS.company([])], scope))!;
-  return NextResponse.json(cleanRow(redactRow(contact, await hiddenFieldsFor(apiFieldViewer(auth), 'contacts'))));
+  // Con los emails adicionales (el principal es `email`).
+  return NextResponse.json({ ...cleanRow(redactRow(contact, await hiddenFieldsFor(apiFieldViewer(auth), 'contacts'))), additional_emails: detail.additionalEmails });
 }
 
 export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {

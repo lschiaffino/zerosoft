@@ -82,12 +82,18 @@ import { visibleScoreSql, type VisibleScoreRules } from './crm-field-perms';
 import { maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import type { ChatReader } from './crm-chat-privacy';
 import {
+  additionalEmailLikeSql,
+  assertEmailsFree,
+  cleanAdditionalEmails,
   cleanContactEmail,
   ContactEmailTakenError,
+  dropAdditionalEmail,
   emailFreeSql,
-  emailKeySql,
+  emailKey,
   findContactByEmail,
+  listAdditionalEmails,
   sameContactEmail,
+  setAdditionalEmails,
 } from './crm-contact-email';
 import { baseAmountSql, getCrmSettings } from './crm-currency';
 import {
@@ -599,10 +605,11 @@ function buildContactWhere(
   const args: Array<string | number> = [userId];
   if (f.q) {
     const like = `%${escapeLike(f.q)}%`;
+    // Cualquier email del contacto: el principal o uno adicional.
     where.push(
-      `(${CONTACT_FULL_NAME} LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\')`,
+      `(${CONTACT_FULL_NAME} LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR ${additionalEmailLikeSql('c')})`,
     );
-    args.push(like, like);
+    args.push(like, like, like);
   }
   if (f.lifecycle) {
     where.push('c.lifecycle_stage = ?');
@@ -730,6 +737,8 @@ export interface ContactDetail {
   companies: ContactCompanyRow[];
   deals: ContactDealRow[];
   lists: CrmListRow[];
+  /** Emails adicionales (el principal es contact.email), en el orden en que se agregaron. */
+  additionalEmails: string[];
 }
 
 export async function getContact(userId: string, id: string): Promise<ContactDetail | null> {
@@ -765,7 +774,8 @@ export async function getContact(userId: string, id: string): Promise<ContactDet
     )
     .all(id, userId)) as CrmListRow[];
   const companies = await listContactCompanies(userId, id, db);
-  return { contact, company, companies, deals, lists };
+  const additionalEmails = await listAdditionalEmails(userId, id, db);
+  return { contact, company, companies, deals, lists, additionalEmails };
 }
 
 export interface ContactInput {
@@ -791,6 +801,11 @@ export interface ContactInput {
   companyId?: string | null;
   ownerId?: string | null;
   custom?: Record<string, unknown>;
+  /**
+   * Emails adicionales (lib/crm-contact-email.ts). En un update reemplaza la
+   * lista entera; undefined la deja como está.
+   */
+  additionalEmails?: string[];
 }
 
 const CONTACT_COLS: Record<string, string> = {
@@ -927,7 +942,11 @@ export async function createContact(
   await assertOptionValues(userId, data, null, db, optionSets);
   const timeZone = contactTimeZone(data.timeZone) ?? '';
   const id = crypto.randomUUID();
-  const email = cleanContactEmail(data.email);
+  // Los adicionales también son identidad: si alguno es de otro contacto, no se crea nada.
+  // Sin principal, el primero pasa a principal (como en HubSpot).
+  const additional = data.additionalEmails ? cleanAdditionalEmails(data.additionalEmails, data.email) : [];
+  const email = cleanContactEmail(data.email) || (additional.shift() ?? '');
+  await assertEmailsFree(userId, additional, undefined, db);
   // Auto-link: si no vino empresa explícita, intentamos por dominio del email.
   let companyId =
     data.companyId ?? (await findCompanyByDomain(userId, domainOf(email), db, opts.linkScope));
@@ -940,8 +959,7 @@ export async function createContact(
         mobile_phone, street_address, state, postal_code, time_zone, linkedin_url,
         lifecycle_stage, lead_status, source, company_id, custom)
      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-     WHERE ? = '' OR NOT EXISTS (
-       SELECT 1 FROM crm_contacts WHERE user_id = ? AND ${emailKeySql()} = lower(trim(?)))`,
+     WHERE ? = '' OR (${emailFreeSql(userId, email).sql})`,
     )
     .run(
       id,
@@ -967,8 +985,7 @@ export async function createContact(
       companyId,
       JSON.stringify(data.custom ?? {}),
       email,
-      userId,
-      email,
+      ...emailFreeSql(userId, email).args,
     );
   if (!inserted.changes) {
     const taken = await findContactByEmail(userId, email, db);
@@ -982,6 +999,8 @@ export async function createContact(
     if (companyId) await db.prepare('UPDATE crm_contacts SET company_id = ? WHERE id = ?').run(companyId, id);
   }
   if (companyId) await setContactPrimaryCompany(userId, id, companyId, db);
+  // Ya chequeados arriba: uno que otro contacto tomó recién no frena el alta.
+  if (additional.length) await setAdditionalEmails(userId, id, additional, db, { skipTaken: true });
   const contact = (await db.prepare('SELECT * FROM crm_contacts WHERE id = ?').get(id)) as CrmContactRow;
   await fireEvent(userId, { type: 'contact_created', entity: 'contact', entityId: id });
   return contact;
@@ -1006,9 +1025,30 @@ export async function updateContact(
   const sets = toColumnValues(CONTACT_COLS, (timeZone === undefined ? data : { ...data, timeZone }) as Record<string, unknown>);
   // El email es la identidad del contacto (lib/crm-contact-email.ts). Solo se
   // chequea cuando cambia: un duplicado de antes se puede seguir editando.
-  const emailSet = sets.find(([c]) => c === 'email');
+  let emailSet = sets.find(([c]) => c === 'email');
   if (emailSet) emailSet[1] = cleanContactEmail(String(emailSet[1] ?? ''));
+  // Emails adicionales (lib/crm-contact-email.ts): la lista entera, sin el principal que queda.
+  const currentExtra = await listAdditionalEmails(userId, id, db);
+  let additional = data.additionalEmails ? cleanAdditionalEmails(data.additionalEmails, emailSet ? (emailSet[1] as string) : existing.email) : undefined;
+  // Sin principal y con adicionales (se sacó el principal, o se agregan a un contacto sin email):
+  // el primero pasa a principal, como en HubSpot.
+  if (!cleanContactEmail(emailSet ? (emailSet[1] as string) : existing.email)) {
+    const pool = additional ?? (emailSet ? currentExtra : []);
+    if (pool.length) {
+      if (!emailSet) {
+        emailSet = ['email', ''];
+        sets.push(emailSet);
+      }
+      emailSet[1] = pool[0];
+      additional = pool.slice(1);
+    }
+  }
   const newEmail = emailSet && !sameContactEmail(emailSet[1] as string, existing.email) ? (emailSet[1] as string) : '';
+  // Se chequean antes de escribir nada: si alguno es de otro contacto no cambia ningún campo.
+  if (additional) {
+    const current = new Set(currentExtra.map(emailKey));
+    await assertEmailsFree(userId, additional.filter((e) => !current.has(emailKey(e))), id, db);
+  }
   // Auto-link: si cambia el email, no vino companyId explícito y el contacto
   // no tiene empresa, intentamos vincular por dominio del email nuevo.
   if (data.email !== undefined && data.companyId === undefined && !existing.company_id) {
@@ -1017,16 +1057,25 @@ export async function updateContact(
     if (linked) sets.push(['company_id', linked]);
   }
   const setSql = sets.map(([c]) => `${c} = ?`).join(', ');
-  const free = newEmail
-    ? ` AND NOT EXISTS (SELECT 1 FROM crm_contacts o WHERE o.user_id = ? AND o.id != ? AND ${emailKeySql('o')} = lower(trim(?)))`
-    : '';
+  // Sus propios adicionales no cuentan: pasar uno a principal es válido.
+  const free = newEmail ? emailFreeSql(userId, newEmail, [id]) : null;
   const written = await db
-    .prepare(`UPDATE crm_contacts SET ${setSql ? `${setSql}, ` : ''}updated_at = ? WHERE id = ?${free}`)
-    .run(...sets.map(([, v]) => v), now(), id, ...(newEmail ? [userId, id, newEmail] : []));
+    .prepare(`UPDATE crm_contacts SET ${setSql ? `${setSql}, ` : ''}updated_at = ? WHERE id = ?${free ? ` AND ${free.sql}` : ''}`)
+    .run(...sets.map(([, v]) => v), now(), id, ...(free ? free.args : []));
   if (newEmail && !written.changes) {
     const taken = await findContactByEmail(userId, newEmail, db, id);
     if (taken) throw new ContactEmailTakenError(taken);
     return null;
+  }
+  // Un adicional que pasó a principal deja de estar en la lista.
+  if (newEmail && !additional) await dropAdditionalEmail(userId, id, newEmail, db);
+  if (additional) {
+    const { before, after } = await setAdditionalEmails(userId, id, additional, db);
+    const joined = (l: string[]) => l.join(';');
+    if (joined(before) !== joined(after)) {
+      // Historial y property_changed con el mismo nombre que HubSpot usa en sus exports.
+      await logPropertyEvents(userId, 'contact', id, { additional_emails: joined(before) }, [['additional_emails', joined(after)]], actorEmail, db);
+    }
   }
   // company_id es el espejo de la asociación primaria: la tabla de
   // asociaciones manda (asocia la nueva como primaria o quita la actual).
@@ -1142,6 +1191,23 @@ export async function mergeContacts(
       const free = emailFreeSql(userId, email, [keepId, dropId]);
       await tdb.prepare(`UPDATE crm_contacts SET email = ? WHERE id = ? AND ${free.sql}`).run(email.trim(), keepId, ...free.args);
     }
+    // Emails adicionales (como en HubSpot): los del descartado pasan al que queda
+    // y su principal, si el que queda ya tiene otro, queda como adicional.
+    await tdb.prepare('UPDATE OR IGNORE crm_contact_emails SET contact_id = ? WHERE contact_id = ?').run(keepId, dropId);
+    const dropEmail = cleanContactEmail(drop.email);
+    if (dropEmail && !email) {
+      const free = emailFreeSql(userId, dropEmail, [keepId, dropId]);
+      await tdb
+        .prepare(
+          `INSERT OR IGNORE INTO crm_contact_emails (contact_id, user_id, email, email_key)
+           SELECT ?, ?, ?, ? WHERE lower(trim((SELECT email FROM crm_contacts WHERE id = ?))) != ? AND ${free.sql}`,
+        )
+        .run(keepId, userId, dropEmail, emailKey(dropEmail), keepId, emailKey(dropEmail), ...free.args);
+    }
+    // Ninguno repite el principal que quedó.
+    await tdb
+      .prepare('DELETE FROM crm_contact_emails WHERE contact_id = ? AND email_key = (SELECT lower(trim(email)) FROM crm_contacts WHERE id = ?)')
+      .run(keepId, keepId);
     // Tags del descartado.
     await tdb
       .prepare("UPDATE OR IGNORE crm_record_tags SET record_id = ? WHERE entity = 'contact' AND record_id = ?")
@@ -4246,11 +4312,11 @@ export async function searchAll(userId: string, q: string, ownerScope?: OwnerSco
   const contacts = (await db
     .prepare(
       `SELECT c.* FROM crm_contacts c
-       WHERE c.user_id = ? AND (${CONTACT_FULL_NAME} LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\')${cs.sql}
+       WHERE c.user_id = ? AND (${CONTACT_FULL_NAME} LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR ${additionalEmailLikeSql('c')})${cs.sql}
        ORDER BY c.created_at DESC
        LIMIT 5`,
     )
-    .all(userId, like, like, ...cs.args)) as CrmContactRow[];
+    .all(userId, like, like, like, ...cs.args)) as CrmContactRow[];
   const companies = (await db
     .prepare(
       `SELECT co.* FROM crm_companies co

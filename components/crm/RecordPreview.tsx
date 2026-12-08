@@ -14,6 +14,7 @@ import { clearLeadCompany, clearLeadContact, setLeadCompany, setLeadContact } fr
 import PhoneTouch from './PhoneTouch';
 import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
+import ContactEmailsControl from './ContactEmailsControl';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
 import { customFieldSections, customPropFields } from './customPropFields';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
@@ -86,6 +87,8 @@ interface ContactPayload {
   company: PreviewCompany | null;
   companies?: PreviewCompany[];
   deals: Array<PreviewDeal & { stage_name: string; pipeline_name: string }>;
+  /** Emails adicionales (el principal es contact.email). */
+  additionalEmails?: string[];
 }
 
 interface CompanyPayload {
@@ -424,7 +427,21 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
       return [
         { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: c.first_name },
         { key: 'lastName', label: t('contacts.form.lastName'), type: 'text', value: c.last_name },
-        { key: 'email', label: t('contacts.form.email'), type: 'text', value: c.email },
+        {
+          key: 'email',
+          label: t('contacts.form.email'),
+          type: 'text',
+          value: c.email,
+          // El principal y "+N" con los adicionales, como en la ficha.
+          extra: (
+            <ContactEmailsControl
+              endpoint={endpoint}
+              primary={c.email}
+              additional={(payload as ContactPayload).additionalEmails ?? []}
+              onSaved={() => void reload()}
+            />
+          ),
+        },
         { key: 'phone', label: t('contacts.form.phone'), type: 'text', inputType: 'tel', value: c.phone, display: formatPhoneDisplay(c.phone) },
         { key: 'jobTitle', label: t('contacts.form.jobTitle'), type: 'text', value: c.job_title },
         {

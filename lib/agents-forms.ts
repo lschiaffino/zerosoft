@@ -19,6 +19,7 @@ import type { AgentConversationRow, AgentRow } from './db';
 import type { AgentForm } from './agents-config';
 import { crmContactFromForm, parseUi } from './agents-ui-blocks';
 import { parseProcedureState } from './agents-procedures';
+import { hasEmailSql } from './crm-contact-email';
 
 /** Saca los caracteres que una planilla interpreta como fórmula al principio del valor. */
 export function crmSafe(value: string): string {
@@ -118,8 +119,8 @@ export async function saveFormSubmission(input: {
     } else {
       const { createActivity, updateContact } = await import('./crm');
       const existing = (await getDb()
-        .prepare('SELECT id, first_name, last_name FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1')
-        .get(agent.user_id, lead.email)) as { id: string; first_name: string; last_name: string } | undefined;
+        .prepare(`SELECT id, first_name, last_name FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`)
+        .get(agent.user_id, lead.email, lead.email)) as { id: string; first_name: string; last_name: string } | undefined;
       const verified = (conversation.visitor_email ?? '').trim().toLowerCase() === lead.email;
       if (existing && !verified) {
         // Contacto que ya existía y un email que cualquiera pudo escribir: solo una nota suelta.

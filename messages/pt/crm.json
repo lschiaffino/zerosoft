@@ -315,7 +315,20 @@
       "source": "Origem",
       "company": "Empresa",
       "owner": "Responsável",
-      "noCompany": "Sem empresa"
+      "noCompany": "Sem empresa",
+      "additionalEmails": "E-mails adicionais"
+    },
+    "emails": {
+      "title": "E-mails",
+      "manage": "Gerenciar e-mails",
+      "more": "{n, plural, one {mais # e-mail} other {mais # e-mails}}",
+      "primary": "Principal",
+      "makePrimary": "Tornar principal",
+      "remove": "Remover {email}",
+      "addLabel": "Adicionar um e-mail",
+      "add": "Adicionar",
+      "invalid": "Digite um e-mail válido.",
+      "empty": "Ainda sem e-mail."
     }
   },
   "companies": {
@@ -4587,6 +4600,7 @@
       "first_name": "Nome",
       "last_name": "Sobrenome",
       "email": "Email",
+      "additional_emails": "E-mails adicionais",
       "phone": "Telefone",
       "job_title": "Cargo",
       "website": "Site",

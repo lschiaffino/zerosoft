@@ -315,7 +315,20 @@
       "source": "Source",
       "company": "Company",
       "owner": "Owner",
-      "noCompany": "No company"
+      "noCompany": "No company",
+      "additionalEmails": "Additional emails"
+    },
+    "emails": {
+      "title": "Emails",
+      "manage": "Manage emails",
+      "more": "{n, plural, one {# more email} other {# more emails}}",
+      "primary": "Primary",
+      "makePrimary": "Make primary",
+      "remove": "Remove {email}",
+      "addLabel": "Add an email",
+      "add": "Add",
+      "invalid": "Enter a valid email address.",
+      "empty": "No email yet."
     }
   },
   "companies": {
@@ -4587,6 +4600,7 @@
       "first_name": "First name",
       "last_name": "Last name",
       "email": "Email",
+      "additional_emails": "Additional emails",
       "phone": "Phone",
       "job_title": "Job title",
       "website": "Website",

@@ -72,6 +72,9 @@ export const INBOUND_FIELDS: Record<InboundObject, readonly string[]> = {
     'first_name', 'last_name', 'email', 'phone', 'job_title', 'website', 'city', 'country', 'lifecycle_stage', 'lead_status', 'owner_id',
     // C9: propiedades de fábrica de contacto que también tiene HubSpot (lib/crm-contact-props.ts; LinkedIn no).
     'mobile_phone', 'street_address', 'state', 'postal_code', 'time_zone',
+    // Emails adicionales (crm_contact_emails ↔ hs_additional_emails): la lista, sin el principal, como texto
+    // normalizado (additionalEmailsText). No es una columna: la leen y escriben inbound.ts y conflicts.ts aparte.
+    'additional_emails',
   ],
   companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id'],
   deals: ['name', 'stage_id', 'amount', 'currency', 'close_date', 'description', 'lost_reason', 'owner_id'],
@@ -135,6 +138,37 @@ function ymdText(raw: string): string {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Emails adicionales como texto comparable: en minúsculas, sin el principal,
+ * sin repetidos, ordenados y separados por ';' (el formato de
+ * hs_additional_emails). El orden no cuenta como diferencia.
+ */
+export function additionalEmailsText(list: readonly string[], primary: string): string {
+  const main = primary.trim().toLowerCase();
+  const keys = new Set<string>();
+  for (const raw of list) {
+    const e = raw.trim().toLowerCase();
+    if (e && e !== main && EMAIL_RE.test(e) && e.length <= 254) keys.add(e);
+  }
+  return [...keys].sort().slice(0, 50).join(';');
+}
+
+/**
+ * Columna extra de un contacto para leerlo como lo compara el sync: sus emails
+ * adicionales (separados por ';'). `alias` es la tabla o el alias de
+ * crm_contacts en la consulta. Otros objetos no llevan nada.
+ */
+export function localExtraSql(object: InboundObject, alias: string): string {
+  return object === 'contacts'
+    ? `, (SELECT group_concat(ce.email, ';') FROM crm_contact_emails ce WHERE ce.contact_id = ${alias}.id) AS additional_emails`
+    : '';
+}
+
+/** El texto de additionalEmailsText como lista. */
+export function additionalEmailsList(text: string): string[] {
+  return text.split(';').map((e) => e.trim()).filter(Boolean);
+}
+
 export interface Mapped {
   values: Values;
   /** Campos que esta vez no se tocan (HubSpot manda algo que no tiene equivalente acá). */
@@ -158,6 +192,7 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
     v.last_name = hs(p, 'lastname').slice(0, 120);
     v.email = EMAIL_RE.test(email) ? email.slice(0, 254) : '';
     if (email && !v.email) skip.add('email');
+    v.additional_emails = additionalEmailsText(hs(p, 'hs_additional_emails').split(/[;,\s]+/), v.email);
     v.phone = (hs(p, 'phone') || hs(p, 'mobilephone')).slice(0, 60);
     v.job_title = hs(p, 'jobtitle').slice(0, 200);
     v.website = hs(p, 'website').slice(0, 300);
@@ -221,9 +256,12 @@ const CONTACT_PROP_LIMITS: Record<string, number> = { mobile_phone: 60, street_a
 export function localValues(object: InboundObject, row: Record<string, unknown>): Values {
   const out: Values = {};
   for (const f of INBOUND_FIELDS[object]) {
+    // Los emails adicionales solo cuentan si se leyeron (localExtraSql): si no, que falten no es "se borraron".
+    if (f === 'additional_emails' && !(f in row)) continue;
     const raw0 = text(row[f === 'at' ? 'created_at' : f]);
     const raw = object === 'contacts' && CONTACT_PROP_LIMITS[f] ? raw0.slice(0, CONTACT_PROP_LIMITS[f]) : raw0;
     if (f === 'email') out[f] = raw.toLowerCase();
+    else if (f === 'additional_emails') out[f] = additionalEmailsText(raw0.split(';'), text(row.email));
     else if (f === 'domain') out[f] = normalizeCompanyDomain(raw);
     else if (f === 'employees' || f === 'amount') out[f] = numberText(raw);
     else if (f === 'close_date') out[f] = ymdText(raw);

@@ -55,6 +55,8 @@ export const OUTBOUND_PROPS: Record<SyncObject, Record<string, string>> = {
     state: 'state',
     postal_code: 'zip',
     time_zone: 'hs_timezone',
+    // Emails adicionales, separados por ';'. Si la cuenta la tiene de solo lectura, ese campo no se manda (read_only) y el resto sí.
+    additional_emails: 'hs_additional_emails',
   },
   companies: {
     name: 'name',

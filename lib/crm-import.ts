@@ -16,7 +16,7 @@
 import { coerceCustomFieldValue, customDateTime } from './crm-custom-fields';
 import { CrmRefError } from './crm-refs';
 import { isAllowedOption, isBuiltinValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
-import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
+import { catchEmailTaken, ContactEmailTakenError, hasEmailSql } from './crm-contact-email';
 import { assertUniqueCustom, CrmUniqueValueError } from './crm-unique';
 import { setParentCompany } from './crm-assoc';
 import { getCrmSettings } from './crm-currency';
@@ -631,8 +631,10 @@ export async function importContacts(
   try {
     // Con alcance (quien importa es un miembro): solo contactos que ve; uno que no ve no se actualiza.
     const contactScope = inScope('crm_contacts', opts.linkScope);
+    // Por el email principal o uno adicional (el que lo tiene de principal primero).
     const findByEmail = tdb.prepare(
-      `SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?))${contactScope.sql} ORDER BY created_at ASC, id ASC LIMIT 1`,
+      `SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')}${contactScope.sql}
+       ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
     );
     for (const [i, raw] of rows.entries()) {
       const rowNo = i + 1;
@@ -647,7 +649,7 @@ export async function importContacts(
       const existing = recordId
         ? await findByRecordId<{ id: string }>(tdb, 'crm_contacts', userId, recordId, opts.linkScope)
         : email
-          ? ((await findByEmail.get(userId, email, ...contactScope.args)) as { id: string } | undefined)
+          ? ((await findByEmail.get(userId, email, email, ...contactScope.args, email)) as { id: string } | undefined)
           : undefined;
       if (recordId && !existing) {
         result.errors.push(recordIdNotFound(rowNo, recordId));
@@ -675,10 +677,13 @@ export async function importContacts(
         companyName || companyDomain
           ? await findCompany(userId, { name: companyName, domain: companyDomain }, tdb, true, opts.linkScope)
           : null;
+      const rowFields: Partial<typeof row> = { ...row };
+      delete rowFields.email;
       const data = {
-        ...row,
-        // Una fila por Record ID sin email no borra el del contacto.
-        ...(email || !existing ? { email } : {}),
+        ...rowFields,
+        // Una fila por Record ID sin email no borra el del contacto. Encontrado por email no se
+        // reescribe: puede ser uno adicional y pasaría a principal.
+        ...(!existing || (recordId && email) ? { email } : {}),
         ...(ownerId ? { ownerId } : {}),
         ...(company ? { companyId: company.id } : {}),
       };
@@ -926,9 +931,10 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       for (const { email, name: personName } of emails) {
         const found = (await db
           .prepare(
-            `SELECT id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?))${contactScope.sql} ORDER BY created_at ASC, id ASC LIMIT 1`,
+            `SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')}${contactScope.sql}
+             ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
           )
-          .get(userId, email, ...contactScope.args)) as { id: string } | undefined;
+          .get(userId, email, email, ...contactScope.args, email)) as { id: string } | undefined;
         if (found) {
           contactIds.push(found.id);
           continue;

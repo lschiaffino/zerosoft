@@ -36,6 +36,7 @@ import { extractDocsText, listCannedResponses } from './chat-data';
 import { safeFetch, UnsafeUrlError } from './safe-fetch';
 import { allSecretVariants, redactDeep, redactText } from './agents-secrets';
 import type { DocsPageWriteInput, DocsRowWriteInput } from './agent-docs-tools';
+import { hasEmailSql } from './crm-contact-email';
 
 export interface AgentRunContext {
   agent: AgentDto;
@@ -356,9 +357,9 @@ function hostAllowed(host: string, domains: string[]): boolean {
 async function findContact(workspaceId: string, email: string) {
   return (await getDb()
     .prepare(
-      'SELECT id, first_name, last_name, email, lifecycle_stage, company_id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) = lower(trim(?)) ORDER BY created_at ASC, id ASC LIMIT 1',
+      `SELECT id, first_name, last_name, email, lifecycle_stage, company_id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')} ORDER BY created_at ASC, id ASC LIMIT 1`,
     )
-    .get(workspaceId, email.trim())) as
+    .get(workspaceId, email.trim(), email.trim())) as
     | { id: string; first_name: string; last_name: string; email: string; lifecycle_stage: string; company_id: string | null }
     | undefined;
 }
