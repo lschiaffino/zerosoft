@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
 import type { BioEditorLink, BioSettings } from '@/lib/link-bio';
 import type { LinkStatus } from '@/lib/links';
 import FormSection from '@/components/ui/FormSection';
@@ -45,7 +46,10 @@ function searchStatus(l: SearchLink): LinkStatus {
 /** Editor de la página /@handle: perfil, publicación y links (selección + orden). Un solo Guardar. */
 export default function BioEditor({ initial, handle, links: initialLinks }: Props) {
   const t = useTranslations('link');
+  const router = useRouter();
   const [values, setValues] = useState(initial);
+  // Lo guardado (no el borrador): la descripción dice si /@handle está en línea ahora.
+  const [savedPublished, setSavedPublished] = useState(initial.published);
   const [links, setLinks] = useState(initialLinks);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -129,6 +133,9 @@ export default function BioEditor({ initial, handle, links: initialLinks }: Prop
       body: JSON.stringify({ ...values, avatarUrl: values.avatarUrl?.trim() || null }),
     }).catch(() => null);
     if (!res?.ok) return t('bio.error');
+    setSavedPublished(values.published);
+    // El encabezado (server) muestra "Ver página" solo si está publicada.
+    router.refresh();
   }
 
   const chosen = values.linkIds.length;
@@ -141,7 +148,22 @@ export default function BioEditor({ initial, handle, links: initialLinks }: Prop
     <div className="lk-bio-layout">
     <FormSection
       title={t('bio.formTitle')}
-      description={handle ? t('bio.formDesc', { handle }) : undefined}
+      description={
+        handle ? (
+          <span data-testid="bio-status" data-published={savedPublished ? 'true' : 'false'}>
+            {savedPublished
+              ? t.rich('bio.formDescLive', {
+                  handle,
+                  link: (chunks) => (
+                    <a href={`/@${handle}`} target="_blank" rel="noreferrer">
+                      {chunks}
+                    </a>
+                  ),
+                })
+              : t('bio.formDescDraft', { handle })}
+          </span>
+        ) : undefined
+      }
       onSubmit={save}
       submitLabel={t('bio.save')}
       note={t('bio.chosen', { n: chosen })}
