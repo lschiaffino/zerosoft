@@ -45,7 +45,9 @@ export async function POST(req: NextRequest) {
   const title = typeof data.title === 'string' ? data.title : '';
   const description = typeof data.description === 'string' ? data.description : '';
   if (!draftHasContent({ title, description })) return NextResponse.json({ error: 'empty_draft' }, { status: 400 });
-  return NextResponse.json(await saveDraft(me, scope, data, id ?? null), { status: id ? 200 : 201 });
+  // Con un id ajeno o que ya no existe, saveDraft crea uno nuevo: 201 si se creó, 200 si se actualizó el mismo.
+  const draft = await saveDraft(me, scope, data, id ?? null);
+  return NextResponse.json(draft, { status: id && draft.id === id ? 200 : 201 });
 }
 
 export async function DELETE(req: NextRequest) {
