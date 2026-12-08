@@ -24,6 +24,7 @@ import { BODY_TEXT_MAX, dbNow, emailVisibleSql, newTrackingToken, pixelUrl, thre
 import { parseAddressList } from './gmail';
 import { activityScopeSql, canSeeDeal, canSeeOwner, ownerScopeSql, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
+import { getNeverLog, neverLogFilter } from './crm-email-never-log';
 
 export interface ExtensionActor {
   workspaceId: string;
@@ -195,7 +196,7 @@ export interface LogEmailInput {
 
 export type LogEmailResult =
   | { ok: true; emailId: string; contactIds: string[]; duplicate: boolean }
-  | { ok: false; error: 'no_contact' };
+  | { ok: false; error: 'no_contact' | 'never_log' };
 
 /** Fecha ISO válida y no futura → formato de la base; si no, ahora. */
 function sentAtDb(raw: string | null | undefined, now: Date): string {
@@ -217,7 +218,11 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
   const to = parseAddressList(input.to ?? '');
   const cc = parseAddressList(input.cc ?? '');
   const outbound = Boolean(mine) && from[0] === mine;
-  const participants = [...new Set([...from, ...to, ...cc])].filter((e) => e !== mine);
+  const participants = neverLogFilter(
+    { from: from[0], outbound, participants: [...new Set([...from, ...to, ...cc])].filter((e) => e !== mine) },
+    await getNeverLog(actor.workspaceId),
+  );
+  if (!participants) return { ok: false, error: 'never_log' };
   const contacts = await visibleContactsByEmail(actor, participants);
   if (!contacts.size) return { ok: false, error: 'no_contact' };
   const contactIds = [...new Set([...contacts.values()].map((c) => c.id))];
@@ -314,7 +319,7 @@ export interface TrackEmailInput {
 
 export type TrackEmailResult =
   | { ok: true; emailId: string; pixelUrl: string; contactIds: string[]; createdContact: boolean }
-  | { ok: false; error: 'missing_recipient' | 'no_contact' };
+  | { ok: false; error: 'missing_recipient' | 'no_contact' | 'never_log' };
 
 /**
  * Email que se va a enviar desde Gmail con "Registrar y trackear": se guarda
@@ -325,9 +330,14 @@ export type TrackEmailResult =
 export async function trackExtensionEmail(actor: ExtensionActor, input: TrackEmailInput, now = new Date()): Promise<TrackEmailResult> {
   const db = getDb();
   const mine = (await personEmail(actor.personId)).toLowerCase();
-  const to = parseAddressList(input.to).filter((e) => e !== mine);
-  const cc = parseAddressList(input.cc ?? '').filter((e) => e !== mine);
-  if (!to.length && !cc.length) return { ok: false, error: 'missing_recipient' };
+  const toAll = parseAddressList(input.to).filter((e) => e !== mine);
+  const ccAll = parseAddressList(input.cc ?? '').filter((e) => e !== mine);
+  if (!toAll.length && !ccAll.length) return { ok: false, error: 'missing_recipient' };
+  // Lista "Nunca registrar": esos destinatarios no quedan asociados; si son todos, no se registra.
+  const allowed = neverLogFilter({ from: mine, outbound: true, participants: [...toAll, ...ccAll] }, await getNeverLog(actor.workspaceId));
+  if (!allowed) return { ok: false, error: 'never_log' };
+  const to = toAll.filter((e) => allowed.includes(e));
+  const cc = ccAll.filter((e) => allowed.includes(e));
   const contacts = await visibleContactsByEmail(actor, [...new Set([...to, ...cc])]);
   let createdContact = false;
   if (!contacts.size) {

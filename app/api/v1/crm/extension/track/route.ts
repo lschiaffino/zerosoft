@@ -29,7 +29,13 @@ export async function POST(req: NextRequest) {
     parsed.data,
   );
   if (!res.ok) {
-    return apiError(400, res.error, res.error === 'no_contact' ? 'This email could not be tracked.' : 'Add at least one recipient.');
+    const message =
+      res.error === 'no_contact'
+        ? 'This email could not be tracked.'
+        : res.error === 'never_log'
+          ? "The recipients are on the workspace's never-log list."
+          : 'Add at least one recipient.';
+    return apiError(400, res.error, message);
   }
   return NextResponse.json(res, { status: 201 });
 }

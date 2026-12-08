@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     { workspaceId: auth.user.id, personId: auth.personId, scope: await apiScope(auth) },
     parsed.data,
   );
+  if (!res.ok && res.error === 'never_log') return apiError(422, res.error, "The participants are on the workspace's never-log list.");
   if (!res.ok) return apiError(404, res.error, 'None of the participants is a contact you can see.');
   return NextResponse.json(res, { status: res.duplicate ? 200 : 201 });
 }

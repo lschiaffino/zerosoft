@@ -65,6 +65,9 @@
   "logNoContact": {
     "message": "Create the contact first to log this email."
   },
+  "logNeverLog": {
+    "message": "This address is on your workspace's never-log list."
+  },
   "firstName": {
     "message": "First name"
   },
@@ -147,6 +150,9 @@
   },
   "trackFailed": {
     "message": "Couldn't log this email. It was sent without tracking."
+  },
+  "trackNeverLog": {
+    "message": "Sent without logging: the recipients are on the never-log list."
   },
   "trackHint": {
     "message": "Log this email in the CRM and track opens"

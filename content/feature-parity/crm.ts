@@ -910,7 +910,8 @@ const parity: ProductParity = {
       id: 'email-never-log',
       area: 'sales',
       label: { en: 'Never-log list of addresses and domains', es: 'Lista de direcciones y dominios que nunca se registran', pt: 'Lista de endereços e domínios que nunca são registrados' },
-      status: 'missing',
+      detail: { en: 'Admins keep a workspace list of addresses and domains (up to 500) in CRM settings › Integrations. The Gmail and Outlook sync and the Gmail extension skip them: an email from a listed sender is not logged, and one that also goes to other contacts is logged only for them. There is no personal list per user, and emails sent from the CRM are always logged', es: 'Los admins mantienen una lista del workspace con direcciones y dominios (hasta 500) en Ajustes del CRM › Integraciones. El sync de Gmail y Outlook y la extensión de Gmail los saltean: un email de un remitente de la lista no se registra, y uno que también va a otros contactos se registra solo para ellos. No hay lista personal por persona, y los emails enviados desde el CRM se registran siempre', pt: 'Os admins mantêm uma lista do workspace com endereços e domínios (até 500) em Configurações do CRM › Integrações. A sincronização do Gmail e do Outlook e a extensão do Gmail os pulam: um email de um remetente da lista não é registrado, e um que também vai para outros contatos é registrado só para eles. Não há lista pessoal por usuário, e os emails enviados pelo CRM são sempre registrados' },
+      status: 'partial',
       competitorHas: true,
     },
     {

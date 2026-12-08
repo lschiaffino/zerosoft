@@ -57,9 +57,13 @@ export const enrollmentActionSchema = z.object({
   action: z.enum(['pause', 'resume', 'exit']),
 });
 
-export const emailSettingsSchema = z.object({
-  trackingEnabled: z.boolean(),
-});
+export const emailSettingsSchema = z
+  .object({
+    trackingEnabled: z.boolean().optional(),
+    /** Lista "Nunca registrar": direcciones y dominios (lib/crm-email-never-log.ts). */
+    neverLog: z.array(z.string().max(300)).max(2000).optional(),
+  })
+  .refine((v) => v.trackingEnabled !== undefined || v.neverLog !== undefined, { message: 'empty' });
 
 export const aiDraftSchema = z.object({
   contactId: id,
