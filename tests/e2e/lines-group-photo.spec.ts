@@ -88,7 +88,10 @@ for (const size of [
       await expect(menu).toBeHidden();
 
       // Subir una foto: va a WhatsApp y se ve enseguida.
+      const saved = (r: { url(): string; request(): { method(): string } }) => r.url().endsWith(`/api/groups/chats/${g.chatId}/group`) && r.request().method() === 'POST';
+      const uploaded = page.waitForResponse(saved, { timeout: 180_000 });
       await photo.getByTestId('group-photo-input').setInputFiles({ name: 'grupo.png', mimeType: 'image/png', buffer: PNG });
+      expect((await uploaded).ok()).toBe(true);
       await expect.poll(async () => String((await sql('SELECT picture_url FROM groups_chats WHERE id = ?', [g.chatId]))[0].picture_url ?? ''), { timeout: 60_000 }).not.toBe('');
       await expect(photo.locator('img')).toBeVisible();
       if (process.env.GP_SHOTS) {
@@ -105,7 +108,9 @@ for (const size of [
       await expect(viewer).toBeHidden();
       if (size.width < 720) expect(await sideScroll(page)).toBeLessThanOrEqual(0);
       await trigger.click();
+      const removed = page.waitForResponse(saved, { timeout: 180_000 });
       await menu.getByTestId('menu-remove').click();
+      expect((await removed).ok()).toBe(true);
       await expect.poll(async () => String((await sql('SELECT picture_url FROM groups_chats WHERE id = ?', [g.chatId]))[0].picture_url ?? ''), { timeout: 60_000 }).toBe('');
       await expect(photo.locator('img')).toHaveCount(0);
 

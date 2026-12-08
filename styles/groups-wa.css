@@ -2282,5 +2282,7 @@ button.wa-gm-open:focus-visible { outline: 2px solid var(--wa-primary, var(--ink
 @media (prefers-reduced-motion: reduce) {
   .ib-wa-photo-overlay { transition: none; }
 }
-/* En Lines la foto va en la cabecera del panel, que pinta sus textos de gris: el aviso de la foto sigue blanco. */
-.wa-details-head .ib-wa-photo-overlay, .wa-details-head .ib-wa-photo-overlay span { font-size: 0.75rem; color: #fff; }
+/* En Lines la foto va en la cabecera del panel (84 px, más chica que la de Inbox): solo la cámara, en blanco (la
+   cabecera pinta sus textos de gris); el texto queda en el nombre del botón. */
+.wa-details-head .ib-wa-photo-overlay { padding: 8px; color: #fff; }
+.wa-details-head .ib-wa-photo-overlay > span { display: none; }
