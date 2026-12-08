@@ -1062,7 +1062,7 @@
     "leaveCta": "Leave in Members",
     "scim": {
       "title": "SCIM provisioning",
-      "desc": "Let Okta, Microsoft Entra or another identity provider add and deactivate people in this workspace.",
+      "desc": "Let Okta, Microsoft Entra or another identity provider add and deactivate people in this workspace, and keep Track teams in sync with its groups.",
       "loading": "Loading…",
       "loadError": "Couldn't load the SCIM tokens. Reload the page to try again.",
       "notLicensed": "SCIM needs a zerosoft Enterprise license that includes SCIM. The rest of the workspace works the same without it.",

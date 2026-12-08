@@ -1062,7 +1062,7 @@
     "leaveCta": "Salir desde Miembros",
     "scim": {
       "title": "Aprovisionamiento SCIM",
-      "desc": "Dejá que Okta, Microsoft Entra u otro proveedor de identidad sume y desactive personas en este workspace.",
+      "desc": "Dejá que Okta, Microsoft Entra u otro proveedor de identidad sume y desactive personas en este workspace, y que sus grupos manejen los equipos de Track.",
       "loading": "Cargando…",
       "loadError": "No se pudieron cargar los tokens SCIM. Recargá la página para reintentar.",
       "notLicensed": "SCIM necesita una licencia zerosoft Enterprise que incluya SCIM. El resto del workspace funciona igual sin ella.",

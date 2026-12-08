@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-08',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -419,7 +419,7 @@ const parity: ProductParity = {
       id: 'sso-audit',
       area: 'admin',
       label: { en: 'SSO, SAML, SCIM and audit log', es: 'SSO, SAML, SCIM y audit log', pt: 'SSO, SAML, SCIM e audit log' },
-      detail: { en: 'Track audit log with actor, before and after, source and IP, filters and CSV export; SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra) with an Enterprise license; no SCIM group push or single logout yet, and not yet tried against a live Okta or Entra tenant', es: 'Audit log de Track con actor, antes y después, origen e IP, filtros y export CSV; SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise; todavía sin grupos por SCIM ni single logout, y sin probar contra un tenant real de Okta o Entra', pt: 'Audit log do Track com ator, antes e depois, origem e IP, filtros e export CSV; SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise; ainda sem grupos por SCIM nem single logout, e sem teste em um tenant real de Okta ou Entra' },
+      detail: { en: 'Track audit log with actor, before and after, source and IP, filters and CSV export; SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra), with SCIM groups as Track teams, with an Enterprise license; no single logout yet, and not yet tried against a live Okta or Entra tenant', es: 'Audit log de Track con actor, antes y después, origen e IP, filtros y export CSV; SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra), con los grupos de SCIM como equipos de Track, con licencia Enterprise; todavía sin single logout, y sin probar contra un tenant real de Okta o Entra', pt: 'Audit log do Track com ator, antes e depois, origem e IP, filtros e export CSV; SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra), com os grupos do SCIM como equipes do Track, com licença Enterprise; ainda sem single logout, e sem teste em um tenant real de Okta ou Entra' },
       status: 'partial',
       competitorHas: true,
     },

@@ -8,6 +8,8 @@ import { audit } from '@/lib/workspace-admin';
 import { errorBody, listResponse, ScimError, SCIM_USER_SCHEMA, serviceProviderConfig, userResourceType, userSchema } from './protocol';
 import { authenticateScimToken, countActiveTokens, createScimToken, hashToken, listScimTokens, MAX_ACTIVE_TOKENS, revokeScimToken, type ScimAuth } from './tokens';
 import { createUser, deleteUser, getUser, listUsers, patchUser, replaceUser } from './users';
+import { groupResourceType, groupSchema, SCIM_GROUP_SCHEMA } from './group-protocol';
+import { createGroup, deleteGroup, getGroup, listGroups, patchGroup, replaceGroup } from './groups';
 
 /** Pedidos por minuto de un token: sobra para una sincronización completa de Okta o Entra. */
 export const SCIM_RATE_PER_MINUTE = 300;
@@ -61,7 +63,7 @@ async function authenticate(req: Request): Promise<ScimAuth | Response> {
   return auth;
 }
 
-/** `/api/scim/v2/<segments>`: Users, ServiceProviderConfig, ResourceTypes y Schemas. */
+/** `/api/scim/v2/<segments>`: Users, Groups (teams de Track), ServiceProviderConfig, ResourceTypes y Schemas. */
 export async function handleScimRequest(req: Request, segments: string[]): Promise<Response> {
   const auth = await authenticate(req);
   if (auth instanceof Response) return auth;
@@ -77,13 +79,15 @@ export async function handleScimRequest(req: Request, segments: string[]): Promi
         return method === 'GET' ? scimJson(serviceProviderConfig(base)) : notAllowed();
       case 'ResourceTypes': {
         if (method !== 'GET') return notAllowed();
-        if (id === undefined) return scimJson(listResponse([userResourceType(base)], 1, 100));
-        return id === 'User' ? scimJson(userResourceType(base)) : scimError(404, `Resource type ${id} not found.`);
+        if (id === undefined) return scimJson(listResponse([userResourceType(base), groupResourceType(base)], 1, 100));
+        if (id === 'User') return scimJson(userResourceType(base));
+        return id === 'Group' ? scimJson(groupResourceType(base)) : scimError(404, `Resource type ${id} not found.`);
       }
       case 'Schemas': {
         if (method !== 'GET') return notAllowed();
-        if (id === undefined) return scimJson(listResponse([userSchema(base)], 1, 100));
-        return id === SCIM_USER_SCHEMA ? scimJson(userSchema(base)) : scimError(404, `Schema ${id} not found.`);
+        if (id === undefined) return scimJson(listResponse([userSchema(base), groupSchema(base)], 1, 100));
+        if (id === SCIM_USER_SCHEMA) return scimJson(userSchema(base));
+        return id === SCIM_GROUP_SCHEMA ? scimJson(groupSchema(base)) : scimError(404, `Schema ${id} not found.`);
       }
       case 'Users': {
         if (id === undefined) {
@@ -103,8 +107,25 @@ export async function handleScimRequest(req: Request, segments: string[]): Promi
         }
         return notAllowed();
       }
-      case 'Groups':
-        return scimError(404, 'Groups are not supported yet. Turn off group push in your identity provider.');
+      case 'Groups': {
+        const params = new URL(req.url).searchParams;
+        if (id === undefined) {
+          if (method === 'GET') return scimJson(await listGroups(auth, params, base));
+          if (method === 'POST') {
+            const created = await createGroup(auth, await readJson(req), base);
+            return scimJson(created, 201, { location: created.meta.location });
+          }
+          return notAllowed();
+        }
+        if (method === 'GET') return scimJson(await getGroup(auth, id, params, base));
+        if (method === 'PUT') return scimJson(await replaceGroup(auth, id, await readJson(req), base));
+        if (method === 'PATCH') return scimJson(await patchGroup(auth, id, await readJson(req), base));
+        if (method === 'DELETE') {
+          await deleteGroup(auth, id);
+          return new Response(null, { status: 204 });
+        }
+        return notAllowed();
+      }
       default:
         return scimError(404, 'Not found.');
     }

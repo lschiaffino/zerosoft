@@ -219,7 +219,7 @@ describe('SCIM: autenticación y descubrimiento', () => {
     expect(listB.body.Resources.map((r: { id: string }) => r.id)).not.toContain(created.body.id);
   });
 
-  it('ServiceProviderConfig, ResourceTypes y Schemas; Groups todavía no', async () => {
+  it('ServiceProviderConfig, ResourceTypes y Schemas', async () => {
     const { owner, team } = await workspace();
     const token = await newToken(owner, team);
     const spc = await scim(token, 'GET', 'ServiceProviderConfig');
@@ -234,7 +234,7 @@ describe('SCIM: autenticación y descubrimiento', () => {
     const schemas = await scim(token, 'GET', 'Schemas');
     expect(schemas.body.Resources[0].id).toBe('urn:ietf:params:scim:schemas:core:2.0:User');
     expect((await scim(token, 'GET', 'Schemas/urn:ietf:params:scim:schemas:core:2.0:User')).status).toBe(200);
-    expect((await scim(token, 'GET', 'Groups')).status).toBe(404);
+    expect((await scim(token, 'GET', 'Groups')).status).toBe(200);
     expect((await scim(token, 'POST', 'ServiceProviderConfig', {})).status).toBe(405);
   });
 
