@@ -11,7 +11,10 @@ import { bucketLabel, delta, fmtNumber, fmtPercent, runWebQuery } from './client
 import RangeSelect, { RANGES } from './RangeSelect';
 import { LiveVisitors, WebVitalsPanel } from './WebExtras';
 
-type TopKey = 'pages' | 'entries' | 'exits' | 'hosts' | 'referrers' | 'utmSources' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels';
+type TopKey = 'pages' | 'entries' | 'exits' | 'hosts' | 'referrers' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels' | UtmKey;
+/** Las pestañas del tile UTM, en el orden de PostHog. */
+const UTM_TABS = ['utmSources', 'utmMediums', 'utmCampaigns', 'utmContents', 'utmTerms'] as const;
+type UtmKey = (typeof UTM_TABS)[number];
 
 /** Cada tabla, a qué filtro de la página lleva su fila. */
 const FILTER_OF: Record<TopKey, WebFilterKey> = {
@@ -21,6 +24,10 @@ const FILTER_OF: Record<TopKey, WebFilterKey> = {
   hosts: 'host',
   referrers: 'referrer',
   utmSources: 'utm',
+  utmMediums: 'utm_medium',
+  utmCampaigns: 'utm_campaign',
+  utmContents: 'utm_content',
+  utmTerms: 'utm_term',
   countries: 'country',
   devices: 'device',
   browsers: 'browser',
@@ -136,7 +143,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
   const [data, setData] = useState<WebResult | null>(null);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; paths: 'entries' | 'exits'; sources: 'referrers' | 'utmSources'; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', paths: 'entries', sources: 'referrers', devices: 'devices' });
+  const [tabs, setTabs] = useState<{ pages: 'pages' | 'hosts'; paths: 'entries' | 'exits'; utm: UtmKey; devices: 'devices' | 'browsers' | 'os' }>({ pages: 'pages', paths: 'entries', utm: 'utmSources', devices: 'devices' });
 
   const setParams = useCallback(
     (change: (sp: URLSearchParams) => void) => {
@@ -298,15 +305,31 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
               )}
             </div>
             <TopTable title={more('channelsTitle')} rows={data.channels} keyLabel={more('channel')} kind="channels" display={channelLabel} {...tableProps} />
-            <div className="an-top-tabs">
-              <div className="ui-tabs" role="tablist" aria-label={t('sources')}>
-                {(['referrers', 'utmSources'] as const).map((k) => (
-                  <button key={k} type="button" role="tab" aria-selected={tabs.sources === k} className="ui-tab" onClick={() => setTabs((x) => ({ ...x, sources: k }))}>
-                    {t(k)}
+            <TopTable title={t('referrers')} rows={data.referrers} keyLabel={t('source')} kind="referrers" {...tableProps} />
+            <div className="an-top-tabs" data-testid="an-web-utm">
+              <div className="ui-tabs" role="tablist" aria-label={more('utm.title')}>
+                {UTM_TABS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={tabs.utm === k}
+                    className="ui-tab"
+                    data-testid={`an-utm-tab-${k}`}
+                    onClick={() => setTabs((x) => ({ ...x, utm: k }))}
+                  >
+                    {more(`utm.${k}`)}
                   </button>
                 ))}
               </div>
-              <TopTable title={t(tabs.sources)} rows={data[tabs.sources]} keyLabel={t('source')} kind={tabs.sources} {...tableProps} />
+              <TopTable
+                title={more(`utm.${tabs.utm}Title`)}
+                rows={data[tabs.utm] ?? []}
+                keyLabel={more(`utm.${tabs.utm}`)}
+                kind={tabs.utm}
+                {...tableProps}
+                empty={filters.length ? more('emptyFiltered') : more('utm.empty')}
+              />
             </div>
             <TopTable title={t('countries')} rows={data.countries} keyLabel={t('country')} kind="countries" {...tableProps} />
             <div className="an-top-tabs">
