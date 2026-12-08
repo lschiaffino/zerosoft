@@ -135,3 +135,78 @@ test('read receipts: off by default, turned on in settings, an open shows in the
   expect((await request.put('/api/profile/look', { data: { look: 'current' } })).ok()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+/** ¿El último correo mandado en el hilo salió con pixel? */
+async function lastHasPixel(threadId: string): Promise<boolean> {
+  const rows = await query<{ token: string | null }>(
+    'SELECT o.token FROM inbox_messages m LEFT JOIN inbox_email_opens o ON o.message_id = m.id WHERE m.thread_id = ? AND m.from_me = 1 ORDER BY m.sent_at DESC, m.rowid DESC LIMIT 1',
+    [threadId],
+  );
+  expect(rows.length, 'hay un correo mandado').toBe(1);
+  return !!rows[0].token;
+}
+
+test('read receipt per email: the eye in the reply field and in New message overrides the account setting for one email', async ({ page, request }) => {
+  test.slow(process.env.E2E_DEV === '1');
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  expect((await request.put('/api/chat-style', { data: { display: { undoSend: 'off' } } })).ok()).toBe(true);
+  const threadId = await mailThread(request);
+  const [account] = await query<{ id: string }>('SELECT account_id AS id FROM inbox_threads WHERE id = ?', [threadId]);
+  const setAccount = async (on: boolean) => expect((await request.patch('/api/inbox/accounts', { data: { id: String(account.id), readReceipts: on } })).ok()).toBe(true);
+  const composer = page.locator('.ib-composer');
+  const eye = composer.getByTestId('ib-receipt-toggle');
+  const send = async (text: string) => {
+    const field = page.getByTestId('ib-composer-input');
+    await field.fill(text);
+    const sent = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/inbox/threads/${threadId}/messages`);
+    await field.press('ControlOrMeta+Enter');
+    expect((await sent).ok()).toBe(true);
+    await expect(field).toHaveValue('');
+  };
+
+  // La cuenta con la confirmación apagada: el ojo arranca apagado; prendido, ese correo sale con pixel.
+  await setAccount(false);
+  await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });
+  await expect(eye).toHaveAttribute('aria-pressed', 'false', { timeout: 90_000 });
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-pressed', 'true');
+  await send(`Per email on ${uid()}`);
+  expect(await lastHasPixel(threadId)).toBe(true);
+  // El siguiente vuelve a la opción de la cuenta: sale sin pixel.
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await send(`Account default ${uid()}`);
+  expect(await lastHasPixel(threadId)).toBe(false);
+
+  // La cuenta con la confirmación prendida: el ojo arranca prendido; apagado, ese correo sale sin pixel.
+  await setAccount(true);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(eye).toHaveAttribute('aria-pressed', 'true', { timeout: 90_000 });
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await send(`Per email off ${uid()}`);
+  expect(await lastHasPixel(threadId)).toBe(false);
+
+  // Mensaje nuevo: el mismo ojo, desde la opción de la cuenta; apagado, el correo nuevo sale sin pixel.
+  await page.getByTestId('ib-composer-input').blur();
+  await page.keyboard.press('c');
+  const dialog = page.getByRole('dialog', { name: 'New message' });
+  await expect(dialog).toBeVisible();
+  const dialogEye = dialog.getByTestId('ib-receipt-toggle');
+  await expect(dialogEye).toHaveAttribute('aria-pressed', 'true');
+  await dialogEye.click();
+  await expect(dialogEye).toHaveAttribute('aria-pressed', 'false');
+  await dialog.getByLabel('To').fill('bea@example.test');
+  await dialog.getByLabel('Subject').fill(`No receipt ${uid()}`);
+  await dialog.locator('#ib-body').fill('Hello');
+  const created = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inbox/compose');
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  const res = await created;
+  expect(res.ok()).toBe(true);
+  expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ receipts: false });
+  const newId = ((await res.json()) as { thread: { id: string } }).thread.id;
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  expect(await lastHasPixel(newId)).toBe(false);
+  await setAccount(false);
+  expect(errors).toEqual([]);
+});

@@ -895,6 +895,7 @@ async function companyForContactEmail(
   db: Db,
   scope?: OwnerScope,
   allowCreate = true,
+  onCreated?: (id: string) => void,
 ): Promise<string | null> {
   const raw = domainOf(email);
   const found = await findCompanyByDomain(userId, raw, db, scope);
@@ -913,6 +914,7 @@ async function companyForContactEmail(
     )
     .run(id, userId, ownerId, companyNameFromDomain(domain), domain, defaultOptionValue(optionSets.lifecycle, 'lifecycle'), userId, domain, `www.${domain}`);
   if (!inserted.changes) return findCompanyByDomain(userId, raw, db, scope);
+  onCreated?.(id);
   const company = (await db.prepare('SELECT * FROM crm_companies WHERE id = ?').get(id)) as CrmCompanyRow;
   await emitCompanyHook(userId, 'company.created', company as unknown as Record<string, unknown>);
   await fireEvent(userId, { type: 'company_created', entity: 'company', entityId: id });
@@ -927,6 +929,8 @@ export interface ContactWriteOpts {
    * integraciones, flows): cualquier empresa del workspace.
    */
   linkScope?: OwnerScope;
+  /** La empresa que se creó sola por el dominio del email (el import la anota para poder deshacerlo). */
+  onCompanyCreated?: (id: string) => void;
 }
 
 export async function createContact(
@@ -995,7 +999,7 @@ export async function createContact(
   // Sin empresa con ese dominio: con el ajuste prendido se crea ahora, ya con
   // el contacto guardado (un email repetido no deja una empresa suelta).
   if (!companyId && email) {
-    companyId = await companyForContactEmail(userId, email, data.ownerId ?? userId, db, opts.linkScope);
+    companyId = await companyForContactEmail(userId, email, data.ownerId ?? userId, db, opts.linkScope, true, opts.onCompanyCreated);
     if (companyId) await db.prepare('UPDATE crm_contacts SET company_id = ? WHERE id = ?').run(companyId, id);
   }
   if (companyId) await setContactPrimaryCompany(userId, id, companyId, db);
@@ -1053,7 +1057,7 @@ export async function updateContact(
   // no tiene empresa, intentamos vincular por dominio del email nuevo.
   if (data.email !== undefined && data.companyId === undefined && !existing.company_id) {
     // Crear la empresa solo cuando el email cambia de verdad (como HubSpot), no al volver a guardar el mismo.
-    const linked = await companyForContactEmail(userId, data.email, data.ownerId ?? existing.owner_id, db, opts.linkScope, !!newEmail);
+    const linked = await companyForContactEmail(userId, data.email, data.ownerId ?? existing.owner_id, db, opts.linkScope, !!newEmail, opts.onCompanyCreated);
     if (linked) sets.push(['company_id', linked]);
   }
   const setSql = sets.map(([c]) => `${c} = ?`).join(', ');

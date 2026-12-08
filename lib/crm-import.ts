@@ -228,14 +228,85 @@ function emptyResult(total: number): ImportResult {
   return { total, created: 0, updated: 0, skipped: 0, errors: [] };
 }
 
-async function recordImport(userId: string, entity: string, result: ImportResult, db: Db = getDb()): Promise<void> {
+/** El archivo del que salen las filas: va al historial (lib/crm-import-history.ts). */
+export interface ImportSource {
+  /** Persona que importa (no el owner del workspace). */
+  actorId?: string;
+  fileName?: string;
+  /** Encabezados del CSV original. */
+  headers?: string[];
+  /** Celdas originales de cada fila, alineadas con las filas que se importan. */
+  rows?: string[][];
+}
+
+export interface ImportOpts extends ContactWriteOpts {
+  source?: ImportSource;
+}
+
+/** Fila con errores o avisos, con sus celdas originales (para el archivo de errores). */
+export interface ImportErrorRow {
+  row: number;
+  /** false: la fila no entró (error); true: entró con avisos. */
+  imported: boolean;
+  cells: string[];
+  messages: string[];
+}
+
+export type ImportRecordEntity = 'contact' | 'company' | 'deal';
+
+/** Lo que el import anota mientras corre: filas que entraron y registros que creó. */
+class ImportLog {
+  readonly done = new Set<number>();
+  readonly created: Array<{ entity: ImportRecordEntity; id: string }> = [];
+  add(entity: ImportRecordEntity, id: string): void {
+    this.created.push({ entity, id });
+  }
+}
+
+const ROW_MSG = /^Row (\d+): ([\s\S]*)$/;
+const MAX_CELL = 2000;
+
+/**
+ * Agrupa los mensajes "Row N: ..." por fila, con las celdas originales de esa
+ * fila (si vinieron) y si la fila entró o no. Un mensaje sin número de fila va
+ * en la fila 0, sin celdas. Puro.
+ */
+export function importErrorRows(errors: string[], done: ReadonlySet<number>, sourceRows?: string[][]): ImportErrorRow[] {
+  const byRow = new Map<number, string[]>();
+  for (const e of errors) {
+    const m = ROW_MSG.exec(e);
+    const row = m ? Number(m[1]) : 0;
+    const list = byRow.get(row) ?? [];
+    list.push(m ? m[2] : e);
+    byRow.set(row, list);
+  }
+  return [...byRow.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([row, messages]) => ({
+      row,
+      imported: row > 0 && done.has(row),
+      cells: row > 0 ? (sourceRows?.[row - 1] ?? []).map((c) => String(c ?? '').slice(0, MAX_CELL)) : [],
+      messages,
+    }));
+}
+
+async function recordImport(
+  userId: string,
+  entity: string,
+  mode: ImportMode,
+  result: ImportResult,
+  log: ImportLog,
+  source: ImportSource | undefined,
+  db: Db = getDb(),
+): Promise<void> {
+  const id = crypto.randomUUID();
   await db
     .prepare(
-      `INSERT INTO crm_imports (id, user_id, entity, total, created, updated, skipped, errors)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_imports (id, user_id, entity, total, created, updated, skipped, errors, actor_id, file_name, mode, headers, error_rows)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
-      crypto.randomUUID(),
+      id,
       userId,
       entity,
       result.total,
@@ -243,7 +314,19 @@ async function recordImport(userId: string, entity: string, result: ImportResult
       result.updated,
       result.skipped,
       JSON.stringify(result.errors),
+      source?.actorId ?? userId,
+      (source?.fileName ?? '').slice(0, 255),
+      mode,
+      JSON.stringify((source?.headers ?? []).slice(0, 500).map((h) => String(h).slice(0, 255))),
+      JSON.stringify(importErrorRows(result.errors, log.done, source?.rows)),
     );
+  // Qué creó: deshacer borra esto (y no lo actualizado).
+  for (let i = 0; i < log.created.length; i += 200) {
+    const part = log.created.slice(i, i + 200);
+    await db
+      .prepare(`INSERT OR IGNORE INTO crm_import_records (import_id, entity, record_id) VALUES ${part.map(() => '(?, ?, ?)').join(', ')}`)
+      .run(...part.flatMap((r) => [id, r.entity, r.id]));
+  }
 }
 
 // ---------- Normalización (puro) ----------
@@ -618,9 +701,11 @@ export async function importContacts(
   userId: string,
   rows: MappedContactRow[],
   mode: ImportMode,
-  opts: ContactWriteOpts = {},
+  opts: ImportOpts = {},
 ): Promise<ImportResult> {
   const result = emptyResult(rows.length);
+  const log = new ImportLog();
+  const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'contacts');
   const optionSets = await listOptionSets(userId);
@@ -657,6 +742,7 @@ export async function importContacts(
       }
       if (existing && mode === 'skip') {
         result.skipped++;
+        log.done.add(rowNo);
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
@@ -677,6 +763,7 @@ export async function importContacts(
         companyName || companyDomain
           ? await findCompany(userId, { name: companyName, domain: companyDomain }, tdb, true, opts.linkScope)
           : null;
+      if (company?.created) log.add('company', company.id);
       const rowFields: Partial<typeof row> = { ...row };
       delete rowFields.email;
       const data = {
@@ -689,7 +776,7 @@ export async function importContacts(
       };
       if (existing) {
         const custom = await mergedCustom(tdb, 'crm_contacts', existing.id, customVals);
-        const updated = await catchUnique(catchEmailTaken(updateContact(userId, existing.id, { ...data, ...(custom ? { custom } : {}) }, tdb, '', opts)));
+        const updated = await catchUnique(catchEmailTaken(updateContact(userId, existing.id, { ...data, ...(custom ? { custom } : {}) }, tdb, '', writeOpts)));
         if (updated instanceof CrmUniqueValueError) {
           result.errors.push(uniqueRowError(rowNo, updated));
           continue;
@@ -697,11 +784,13 @@ export async function importContacts(
         // El email nuevo ya es de otro contacto: la fila no cambia nada (como un alta repetida).
         if (updated instanceof ContactEmailTakenError) {
           result.skipped++;
+          log.done.add(rowNo);
           continue;
         }
         result.updated++;
+        log.done.add(rowNo);
       } else {
-        const created = await catchUnique(catchEmailTaken(createContact(userId, { ...data, custom: customVals }, tdb, opts)));
+        const created = await catchUnique(catchEmailTaken(createContact(userId, { ...data, custom: customVals }, tdb, writeOpts)));
         if (created instanceof CrmUniqueValueError) {
           result.errors.push(uniqueRowError(rowNo, created));
           continue;
@@ -710,13 +799,16 @@ export async function importContacts(
         // el import): no se duplica ni se toca. Cuenta como salteado, igual que uno repetido que sí ve.
         if (created instanceof ContactEmailTakenError) {
           result.skipped++;
+          log.done.add(rowNo);
           continue;
         }
         if (!ownerId) unowned.push(created.id);
         result.created++;
+        log.done.add(rowNo);
+        log.add('contact', created.id);
       }
     }
-    await recordImport(userId, 'contacts', result, tdb);
+    await recordImport(userId, 'contacts', mode, result, log, opts.source, tdb);
     await tx.commit();
   } catch (e) {
     await tx.rollback();
@@ -737,9 +829,10 @@ export async function importCompanies(
   userId: string,
   rows: MappedCompanyRow[],
   mode: ImportMode,
-  opts: ContactWriteOpts = {},
+  opts: ImportOpts = {},
 ): Promise<ImportResult> {
   const result = emptyResult(rows.length);
+  const log = new ImportLog();
   const people = await workspacePeople(userId, getDb());
   const defs = await listCustomFields(userId, 'companies');
   const optionSets = await listOptionSets(userId);
@@ -774,6 +867,7 @@ export async function importCompanies(
       }
       if (existing && mode === 'skip') {
         result.skipped++;
+        log.done.add(rowNo);
         continue;
       }
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
@@ -799,7 +893,9 @@ export async function importCompanies(
         }
         id = created.id;
         result.created++;
+        log.add('company', id);
       }
+      log.done.add(rowNo);
       if (parentCompanyName || parentCompanyDomain) {
         parents.push({ id, rowNo, name: parentCompanyName, domain: parentCompanyDomain });
       }
@@ -818,7 +914,7 @@ export async function importCompanies(
         result.errors.push(`Row ${p.rowNo}: parent company "${p.domain || p.name}" would create a cycle, skipped`);
       }
     }
-    await recordImport(userId, 'companies', result, tdb);
+    await recordImport(userId, 'companies', mode, result, log, opts.source, tdb);
     await tx.commit();
   } catch (e) {
     await tx.rollback();
@@ -834,8 +930,10 @@ export async function importCompanies(
  * y etapa por nombre (default: el primer pipeline y su primera etapa). En mode
  * 'update' se actualiza el deal con el mismo nombre en el mismo pipeline.
  */
-export async function importDeals(userId: string, rows: MappedDealRow[], mode: ImportMode, opts: ContactWriteOpts = {}): Promise<ImportResult> {
+export async function importDeals(userId: string, rows: MappedDealRow[], mode: ImportMode, opts: ImportOpts = {}): Promise<ImportResult> {
   const result = emptyResult(rows.length);
+  const log = new ImportLog();
+  const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'deals');
@@ -861,6 +959,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       // "Saltear duplicados": un deal que ya existe por su Record ID no se toca.
       if (byId && mode === 'skip') {
         result.skipped++;
+        log.done.add(rowNo);
         continue;
       }
       const name = (raw.name ?? '').trim();
@@ -924,6 +1023,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
         raw.companyName || raw.companyDomain
           ? await findCompany(userId, { name: raw.companyName, domain: raw.companyDomain }, db, true, opts.linkScope)
           : null;
+      if (company?.created) log.add('company', company.id);
       const contactIds: string[] = [];
       const notLinked: string[] = [];
       const contactScope = inScope('crm_contacts', opts.linkScope);
@@ -946,7 +1046,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
             firstName: firstName ?? '',
             lastName: rest.join(' '),
             ...(company ? { companyId: company.id } : {}),
-          }, undefined, opts),
+          }, undefined, writeOpts),
         );
         // El email es de un contacto que quien importa no ve: no se vincula (ni se crea otro).
         if (contact instanceof ContactEmailTakenError) {
@@ -955,6 +1055,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
           continue;
         }
         contactIds.push(contact.id);
+        log.add('contact', contact.id);
       }
       if (raw.contactEmail?.trim() && !emails.length) {
         result.errors.push(`Row ${rowNo}: no valid email in "${raw.contactEmail}", contact not linked`);
@@ -988,6 +1089,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
           await moveDeal(userId, existing.id, stage.id, null, undefined, '', { enforceRequired: false });
         }
         result.updated++;
+        log.done.add(rowNo);
         continue;
       }
       const created = await createDeal(userId, {
@@ -1012,6 +1114,8 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
           );
       }
       result.created++;
+      log.done.add(rowNo);
+      log.add('deal', created.deal.id);
     } catch (e) {
       if (e instanceof CrmUniqueValueError) {
         result.errors.push(uniqueRowError(rowNo, e));
@@ -1024,7 +1128,7 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
       throw e;
     }
   }
-  await recordImport(userId, 'deals', result, db);
+  await recordImport(userId, 'deals', mode, result, log, opts.source, db);
   return result;
 }
 

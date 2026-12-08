@@ -6,6 +6,7 @@ import { FOLDER_COLORS, LIMITS, SHORTCUTS, type FolderDto, type FolderRule, type
 import { api } from './api';
 import { waNumberLabel } from './wa/util';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
+import ReceiptToggle from './ReceiptToggle';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
@@ -191,6 +192,9 @@ export function ComposeDialog({
   const gmail = accounts.filter((a) => a.kind === 'gmail' && a.status === 'connected');
   const [mailId, setMailId] = useState('');
   const mail = gmail.find((a) => a.id === mailId) ?? gmail[0];
+  // Confirmación de lectura de este correo: null es la de la cuenta elegida (cambiar de cuenta vuelve a esa).
+  const [receipts, setReceipts] = useState<boolean | null>(null);
+  const receiptsOn = receipts ?? !!mail?.readReceipts;
   // El nombre de la pestaña de correo: el del proveedor si todas son del mismo, si no "Correo".
   const mailTab = gmail.every((a) => a.mail === 'outlook') ? 'Outlook' : gmail.every((a) => a.mail !== 'outlook') ? 'Gmail' : t('email');
   const [channel, setChannel] = useState<'whatsapp' | 'gmail'>(wa ? 'whatsapp' : 'gmail');
@@ -209,6 +213,7 @@ export function ComposeDialog({
       setSubject('');
       setBody('');
       setErr('');
+      setReceipts(null);
       setChannel(wa && initialChannel !== 'gmail' ? 'whatsapp' : 'gmail');
     }
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -246,7 +251,7 @@ export function ComposeDialog({
       json:
         channel === 'whatsapp'
           ? { channel, to, body: body || undefined, ...(wa ? { accountId: wa.id } : {}) }
-          : { channel, to, subject, body, accountId: mail?.id, ...(att.payload.length ? { attachments: att.payload } : {}) },
+          : { channel, to, subject, body, accountId: mail?.id, ...(att.payload.length ? { attachments: att.payload } : {}), ...(receipts !== null ? { receipts } : {}) },
     });
     setBusy(false);
     if (!r.ok) {
@@ -302,7 +307,16 @@ export function ComposeDialog({
                 <label className="label" htmlFor="ib-from-mail">
                   {t('fromEmail')}
                 </label>
-                <select id="ib-from-mail" className="select" value={mail?.id ?? ''} onChange={(e) => setMailId(e.target.value)} data-testid="inbox-compose-mail-account">
+                <select
+                  id="ib-from-mail"
+                  className="select"
+                  value={mail?.id ?? ''}
+                  onChange={(e) => {
+                    setMailId(e.target.value);
+                    setReceipts(null);
+                  }}
+                  data-testid="inbox-compose-mail-account"
+                >
                   {gmail.map((a) => (
                     <option key={a.id} value={a.id}>
                       {`${a.address} (${a.mail === 'outlook' ? 'Outlook' : 'Gmail'})`}
@@ -334,6 +348,7 @@ export function ComposeDialog({
                 <span className="ib-row ib-compose-label-tools">
                   {/* Correo: el mismo formato que el campo de respuesta (⌘B, ⌘I; ⌘Z lo deshace). */}
                   {channel === 'gmail' && <EmailFormatBar target={bodyRef} setText={setBody} disabled={busy} />}
+                  {channel === 'gmail' && <ReceiptToggle on={receiptsOn} onChange={setReceipts} disabled={busy} />}
                   <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} />
                 </span>
               </div>

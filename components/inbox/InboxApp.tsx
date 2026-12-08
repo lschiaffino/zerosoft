@@ -1900,6 +1900,7 @@ export default function InboxApp(props: {
             infoOpen={infoOpen}
             onToggleInfo={() => setInfoOpen((v) => !v)}
             mailProvider={detailAccount?.mail}
+            readReceipts={!!detailAccount?.readReceipts}
           />
         ) : (
           <div className="ib-convo-blank">

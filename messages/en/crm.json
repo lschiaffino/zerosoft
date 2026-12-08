@@ -1499,6 +1499,38 @@
       "close": "Close export"
     }
   },
+  "importHistory": {
+    "title": "Import history",
+    "desc": "Past CSV imports with their totals. Download the rows that failed with the reason, or undo an import to move the records it created to the recycle bin.",
+    "loading": "Loading imports…",
+    "loadError": "Past imports couldn't be loaded.",
+    "retry": "Try again",
+    "empty": "No CSV imports yet. Each import you run shows up here.",
+    "pasted": "Pasted text",
+    "by": "by {name}",
+    "counts": {
+      "created": "Created",
+      "updated": "Updated",
+      "skipped": "Skipped",
+      "errors": "Errors"
+    },
+    "downloadErrors": "Download errors",
+    "undo": "Undo import",
+    "undoing": "Undoing…",
+    "undone": "{count, plural, =0 {Undone} one {Undone, # record deleted} other {Undone, # records deleted}}",
+    "confirmTitle": "Undo this import?",
+    "confirmBody": "{count, plural, one {The record this import created goes to the recycle bin.} other {The # records this import created go to the recycle bin.}} Records it updated stay as they are. You can restore them from the recycle bin for 90 days.",
+    "confirmCta": "{count, plural, one {Delete # record} other {Delete # records}}",
+    "undoDone": "{count, plural, =0 {Nothing left to delete.} one {# record moved to the recycle bin.} other {# records moved to the recycle bin.}}",
+    "undoError": "The import couldn't be undone. Try again.",
+    "file": {
+      "row": "Row",
+      "status": "Status",
+      "error": "Reason",
+      "notImported": "Not imported",
+      "importedWithWarnings": "Imported with warnings"
+    }
+  },
   "errors": {
     "invalid_email": "That email doesn't look right.",
     "missing_name": "A name is required.",

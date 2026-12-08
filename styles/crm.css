@@ -1262,6 +1262,40 @@ tr:hover .cell-quick { opacity: 0.8; }
   overflow-y: auto;
 }
 
+/* ---------- Settings: historial de importaciones CSV (ImportHistory) ---------- */
+
+.imp-hist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.imp-hist-list { list-style: none; display: flex; flex-direction: column; }
+.imp-hist-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.imp-hist-row:last-child { border-bottom: none; }
+.imp-hist-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.imp-hist-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.imp-hist-entity { font-size: 13px; font-weight: 500; flex-shrink: 0; }
+.imp-hist-file { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.imp-hist-meta { font-size: 11px; overflow-wrap: anywhere; }
+.imp-hist-counts { display: flex; gap: 14px; margin: 0; font-variant-numeric: tabular-nums; }
+.imp-hist-count { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.imp-hist-count dt { font-size: 10px; }
+.imp-hist-count dd { margin: 0; font-size: 13px; }
+.imp-hist-row[data-undone='true'] .imp-hist-count[data-col='created'] dd { text-decoration: line-through; color: var(--dim); }
+.imp-hist-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.imp-hist-undone { font-size: 11px; }
+
+@media (max-width: 720px) {
+  .imp-hist-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .imp-hist-counts { justify-content: space-between; }
+  .imp-hist-count { align-items: flex-start; }
+  .imp-hist-actions { justify-content: flex-start; }
+}
+
 /* ---------- Settings: export ---------- */
 
 .exp-tagline { margin-bottom: 14px; }

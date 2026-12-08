@@ -32,6 +32,7 @@
     "cancel": "Cancelar"
   },
   "composer": {
+    "receiptToggle": {"label": "Confirmação de leitura", "on": "Confirmação de leitura ligada para este e-mail: você vê quando ele é aberto. Clique para desligar", "off": "Confirmação de leitura desligada para este e-mail. Clique para ligar"},
     "formatting": "Formatação",
     "format": { "bold": "Negrito", "italic": "Itálico", "link": "Link", "list": "Lista", "boldHint": "Negrito (⌘B)", "italicHint": "Itálico (⌘I)", "linkHint": "Link: o texto selecionado leva ao endereço que você escrever", "listHint": "Lista: cada linha selecionada vira um item" },
     "snippets": "Snippets",

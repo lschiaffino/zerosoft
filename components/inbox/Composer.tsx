@@ -21,6 +21,7 @@ import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
+import ReceiptToggle from './ReceiptToggle';
 
 export interface ComposerHandle {
   focus: () => void;
@@ -50,8 +51,10 @@ const Composer = forwardRef<
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
+    /** Correo: la confirmación de lectura de la cuenta (Ajustes › Cuentas). El botón del ojo la cambia para un correo. */
+    receiptsDefault?: boolean;
   }
->(function Composer({ thread, snippets, disabled, paused, onSent, onError, onSendLater, commands }, ref) {
+>(function Composer({ thread, snippets, disabled, paused, onSent, onError, onSendLater, commands, receiptsDefault = false }, ref) {
   const t = useTranslations('inbox.composer');
   // Un composer por chat (Conversation lo monta con key): abre con el borrador más nuevo, el local o el del servidor.
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
@@ -70,8 +73,9 @@ const Composer = forwardRef<
   // Correo: los archivos a adjuntar (components/inbox/EmailAttachments.tsx).
   const att = useEmailAttachments(onError);
   const canSend = (text.trim() !== '' || (email && att.payload.length > 0)) && !att.uploading && !att.failed;
-
-
+  // Correo: confirmación de lectura de este correo. null: la de la cuenta; vuelve a esa después de mandar.
+  const [receipts, setReceipts] = useState<boolean | null>(null);
+  const receiptsOn = receipts ?? receiptsDefault;
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
   const aiAdapter = useMemo<ComposeAdapter>(
@@ -118,7 +122,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}) } });
+    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -128,10 +132,11 @@ const Composer = forwardRef<
     }
     setText('');
     att.clear();
+    setReceipts(null);
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -280,6 +285,7 @@ const Composer = forwardRef<
         <div className="ib-composer-tools">
           {email && <AttachButton state={att} disabled={disabled || busy !== ''} />}
           {email && <EmailFormatBar target={area} setText={setText} disabled={disabled || busy !== ''} />}
+          {email && <ReceiptToggle on={receiptsOn} onChange={setReceipts} disabled={disabled || busy !== ''} />}
           <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} disabled={disabled} />
           <button
             type="button"

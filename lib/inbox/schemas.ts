@@ -39,6 +39,8 @@ export const sendSchema = z.object({
   body: z.string().max(LIMITS.message),
   /** Correo: los archivos a adjuntar. */
   attachments: emailUploads.optional(),
+  /** Correo: confirmación de lectura de este correo (sin el campo, la de la cuenta; lib/inbox/read-receipts.ts). */
+  receipts: z.boolean().optional(),
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -173,6 +175,8 @@ export const composeSchema = z.discriminatedUnion('channel', [
     subject: z.string().max(300).default(''),
     body: z.string().max(LIMITS.message),
     attachments: emailUploads.optional(),
+    /** Confirmación de lectura de este correo (sin el campo, la de la cuenta). */
+    receipts: z.boolean().optional(),
   }),
 ]);
 
