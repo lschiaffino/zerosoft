@@ -1557,6 +1557,8 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .gr-inbox .ib-removed-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px var(--wa-pad-x); border-bottom: 1px solid var(--wa-border); }
 .gr-inbox .ib-removed-main { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
 .gr-inbox .ib-removed-name { font-size: var(--wa-fs-ui); color: var(--wa-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* La vista previa como en la fila de la lista (.wa-row-preview), sin estirarse en la columna. */
+.gr-inbox .ib-removed-preview { flex: none; }
 .gr-inbox .ib-removed-meta { font-size: var(--wa-fs-meta); color: var(--wa-text-2); }
 .gr-inbox .ib-removed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .gr-inbox .ib-removed-actions .ib-danger { color: var(--bad-ink); }

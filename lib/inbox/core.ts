@@ -686,7 +686,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
   const now = opts.now ?? new Date();
   if (opts.view === 'removed' && !opts.folderId) {
     const { listRemoved } = await import('./removed');
-    return { threads: await listRemoved(owner, now), next: null, pinned: 0 };
+    // Como la lista: menciones con nombre, títulos de lid, nombres y fotos (la vista previa se ve en Sacados).
+    return { threads: await withPreviewMentions(owner, await listRemoved(owner, now)), next: null, pinned: 0 };
   }
   const nowS = now.toISOString();
   // Los sacados de Inbox no están en ninguna vista, carpeta ni búsqueda.
