@@ -573,7 +573,7 @@
       "signatureSaving": "Salvando…",
       "signatureSaved": "Assinatura salva",
       "readReceipts": "Confirmação de leitura",
-      "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
+      "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto, e a primeira abertura chega como aviso. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
       "intro": "Conecte o Gmail com o Google. Concluir também arquiva no Gmail e o status de leitura fica sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primeira sincronização em andamento",

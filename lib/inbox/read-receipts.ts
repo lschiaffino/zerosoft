@@ -67,6 +67,8 @@ export type OpenDecision = 'count' | 'bot' | 'prefetch' | 'duplicate' | 'self' |
 
 interface OpenRow {
   token: string;
+  message_id: string;
+  owner_id: string;
   sent_at: string;
   sender_ip: string;
   open_count: number;
@@ -86,7 +88,7 @@ const date = (s: string | null | undefined): Date | null => {
 export async function recordOpen(token: string, opts: { userAgent: string; ipHash: string; now?: Date }): Promise<OpenDecision> {
   if (!isOpenToken(token)) return 'unknown';
   const db = getDb();
-  const row = (await db.prepare('SELECT token, sent_at, sender_ip, open_count, last_open_at FROM inbox_email_opens WHERE token = ?').get(token)) as OpenRow | undefined;
+  const row = (await db.prepare('SELECT token, message_id, owner_id, sent_at, sender_ip, open_count, last_open_at FROM inbox_email_opens WHERE token = ?').get(token)) as OpenRow | undefined;
   if (!row) return 'unknown';
   if (opts.ipHash && row.sender_ip && opts.ipHash === row.sender_ip) return 'self';
   const now = opts.now ?? new Date();
@@ -101,10 +103,33 @@ export async function recordOpen(token: string, opts: { userAgent: string; ipHas
   });
   if (decision !== 'count') return decision;
   const ts = now.toISOString();
-  await db
-    .prepare('UPDATE inbox_email_opens SET open_count = open_count + 1, first_open_at = COALESCE(first_open_at, ?), last_open_at = ? WHERE token = ?')
-    .run(ts, ts, token);
+  // La primera apertura se toma con compare-and-set: si dos llegan a la vez, una sola avisa.
+  const first = await db.prepare('UPDATE inbox_email_opens SET first_open_at = ? WHERE token = ? AND first_open_at IS NULL').run(ts, token);
+  await db.prepare('UPDATE inbox_email_opens SET open_count = open_count + 1, last_open_at = ? WHERE token = ?').run(ts, token);
+  if (first.changes > 0) await notifyFirstOpen(row.owner_id, row.message_id).catch(() => null);
   return 'count';
+}
+
+/**
+ * Avisa a quien mandó el correo la primera vez que se abre (la campana, con el link al hilo), como el aviso de CRM
+ * "abrió el correo". Las aperturas siguientes no avisan: se ven en el hilo.
+ */
+async function notifyFirstOpen(owner: string, messageId: string): Promise<void> {
+  const m = (await getDb()
+    .prepare('SELECT m.thread_id, m.subject, m.email_to, t.title FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE m.id = ? AND m.owner_id = ?')
+    .get(messageId, owner)) as { thread_id: string; subject: string; email_to: string; title: string } | undefined;
+  if (!m) return;
+  const [{ createNotification }, { localized }] = await Promise.all([import('../notifications'), import('../notification-copy')]);
+  const to = String(m.email_to ?? '').split(',')[0].trim();
+  const subject = (m.subject || m.title || '').trim().slice(0, 160) || '(no subject)';
+  await createNotification({
+    userId: owner,
+    type: 'email_activity',
+    title: localized('emailOpened', { to, subject }),
+    href: `/app/inbox?t=${encodeURIComponent(m.thread_id)}`,
+    sourceType: 'inbox_email',
+    sourceId: messageId,
+  });
 }
 
 export interface ReadReceipt {
