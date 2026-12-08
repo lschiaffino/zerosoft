@@ -618,7 +618,9 @@
     "teamSection": "Team labels",
     "workspaceSection": "Workspace labels",
     "teamEmpty": "This team has no labels of its own yet.",
-    "teamOwnerNote": "You can edit and delete this team’s labels. Workspace labels belong to admins."
+    "teamOwnerNote": "You can edit and delete this team’s labels. Workspace labels belong to admins.",
+    "multi": "Several per issue",
+    "multiHelp": "Off: an issue takes one label from this group, and picking another replaces it. On: it can take several."
   },
   "github": {
     "title": "GitHub",

@@ -10,6 +10,7 @@ import { getClient, getDb } from './db';
 import type { TrackProjectRow } from './db';
 import { currentTrackViewer, currentVisibleSql, isGuest } from './track-access';
 import { safeHexColor } from './track-color';
+import { applyLabelGroups, type GroupableLabel } from './track-label-groups';
 import type { IssueLabel } from './track-schema';
 
 export interface TrackLabel {
@@ -23,6 +24,8 @@ export interface TrackLabel {
   parent_id?: string | null;
   /** Label propio de un team (null = de todo el workspace). */
   project_id?: string | null;
+  /** Solo en grupos: 1 = un issue puede llevar varios labels del grupo (lib/track-label-groups). */
+  multi_select?: number;
 }
 
 export function trackWorkspaceId(teamId: string | null, ownerId: string): string {
@@ -192,10 +195,13 @@ function rewriteIssueLabelsStmt(
 export async function updateLabel(
   workspaceId: string,
   id: string,
-  input: { name?: string; color?: string; parentId?: string | null },
+  input: { name?: string; color?: string; parentId?: string | null; multiSelect?: boolean },
 ): Promise<LabelResult> {
   const existing = await getLabel(workspaceId, id);
   if (!existing) return { ok: false, reason: 'not_found' };
+  if (input.multiSelect !== undefined) {
+    await getDb().prepare('UPDATE track_labels SET multi_select = ? WHERE id = ?').run(input.multiSelect ? 1 : 0, id);
+  }
   if (input.parentId !== undefined) {
     const parentId = input.parentId ? await validParent(workspaceId, input.parentId, id) : null;
     if (input.parentId && !parentId) return { ok: false, reason: 'invalid_parent' };
@@ -248,6 +254,7 @@ export async function deleteLabel(workspaceId: string, id: string): Promise<bool
 export async function normalizeIssueLabels(
   workspaceId: string,
   input: Array<{ id?: string; name?: string; color?: string }>,
+  previousIds?: Iterable<string>,
 ): Promise<IssueLabel[]> {
   const out: IssueLabel[] = [];
   // Un invitado de Track nombra labels que ya existen; uno nuevo no se crea (se descarta).
@@ -261,7 +268,29 @@ export async function normalizeIssueLabels(
     }
     if (label && !out.some((l) => l.id === label!.id)) out.push({ id: label.id, name: label.name, color: label.color });
   }
-  return out;
+  return enforceLabelGroups(workspaceId, out, previousIds);
+}
+
+/**
+ * Un solo label por grupo de una opción (lib/track-label-groups): queda el
+ * último. Con `previousIds` solo se tocan los grupos a los que se sumó uno.
+ */
+export async function enforceLabelGroups<T extends { id: string }>(
+  workspaceId: string,
+  labels: T[],
+  previousIds?: Iterable<string>,
+): Promise<T[]> {
+  if (labels.length < 2) return labels;
+  const ids = labels.map((l) => l.id);
+  const ph = ids.map(() => '?').join(', ');
+  // Los labels del issue y sus grupos (con multi_select).
+  const rows = (await getDb()
+    .prepare(
+      `SELECT id, name, parent_id, multi_select FROM track_labels
+       WHERE workspace_id = ? AND (id IN (${ph}) OR id IN (SELECT parent_id FROM track_labels WHERE workspace_id = ? AND id IN (${ph})))`,
+    )
+    .all(workspaceId, ...ids, workspaceId, ...ids)) as GroupableLabel[];
+  return applyLabelGroups(labels, rows, previousIds);
 }
 
 /** Labels del workspace por id (descarta los que no pertenecen). */

@@ -7,6 +7,7 @@ import { branchNameFor } from '@/lib/track-branch';
 import { estimateOptions } from '@/lib/track-estimates';
 import { addDays, type IssuePatch, type IssuePriority } from '@/lib/track-tasks';
 import { glyphColor, safeHexColor } from '@/lib/track-color';
+import { addLabelInGroup, labelGroupIds, labelPath } from '@/lib/track-label-groups';
 import { pushNotice } from './trackUndo';
 import { activeRowElement } from './kbCursor';
 import { fetchAllTrackTeams } from './fetchAllTeams';
@@ -25,7 +26,8 @@ import { fetchAllTrackTeams } from './fetchAllTeams';
 export interface CommandData {
   statuses: Array<{ id: string; name: string; color: string; category: string; position: number; project_id?: string }>;
   members: Array<{ id: string; name: string | null; email: string }>;
-  labels: Array<{ id: string; name: string; color: string; project_id?: string | null }>;
+  /** parent_id: grupo ("Type › Bug"); multi_select: el grupo admite varios. */
+  labels: Array<{ id: string; name: string; color: string; project_id?: string | null; parent_id?: string | null; multi_select?: number }>;
   cycles: Array<{ id: string; name: string; start_at?: string; end_at?: string }>;
   milestones: Array<{ id: string; name: string }>;
   /** Releases (lib/track-releases): solo los del team de los issues aparecen en "Add to release…". */
@@ -135,20 +137,33 @@ let labelCache: CommandData['labels'] | null = null;
 export function rememberLabels(rows: CommandData['labels'] | null): void {
   labelCache = rows;
 }
-function currentLabels(data: CommandData, teamId: string | null): CommandData['labels'] {
+function allLabels(data: CommandData): CommandData['labels'] {
   const byId = new Map(data.labels.map((l) => [l.id, l]));
-  for (const l of labelCache ?? []) byId.set(l.id, l);
+  for (const l of labelCache ?? []) byId.set(l.id, { ...byId.get(l.id), ...l });
+  return [...byId.values()];
+}
+function currentLabels(data: CommandData, teamId: string | null): CommandData['labels'] {
+  const all = allLabels(data);
+  // Los grupos no se aplican: ordenan ("Type › Bug").
+  const groups = labelGroupIds(all);
   // Solo los del workspace y los del team del issue (como Linear).
-  return [...byId.values()]
-    .filter((l) => !l.project_id || (teamId !== null && l.project_id === teamId))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return all
+    .filter((l) => !groups.has(l.id) && (!l.project_id || (teamId !== null && l.project_id === teamId)))
+    .sort((a, b) => labelPath(a, all).localeCompare(labelPath(b, all)));
 }
 
 async function fetchLabels(): Promise<void> {
   const res = await fetch('/api/track/labels').catch(() => null);
   if (!res?.ok) return;
   const rows = ((await res.json()) as { rows: CommandData['labels'] }).rows;
-  labelCache = rows.map((r) => ({ id: r.id, name: r.name, color: r.color, project_id: r.project_id ?? null }));
+  labelCache = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    project_id: r.project_id ?? null,
+    parent_id: r.parent_id ?? null,
+    multi_select: r.multi_select ?? 0,
+  }));
 }
 
 /** Crea un label del workspace (o lo encuentra si ya existe con ese nombre). */
@@ -362,16 +377,19 @@ export function buildIssueActions(
   // abrir y con "Crear label" al tipear uno que no existe.
   const labelOption = (l: CommandData['labels'][number]): CommandAction => {
     const all = targets.every((i) => parseLabelIds(i.labels).includes(l.id));
+    const known = allLabels(data);
     return {
       id: `label:${l.id}`,
-      label: l.name,
+      label: labelPath(l, known),
+      name: l.name,
       icon: { kind: 'swatch', color: safeHexColor(l.color, '#767676') },
       checked: all,
       keepOpen: true,
       run: () =>
         apply((issue) => {
           const cur = parseLabelList(issue.labels).filter((x) => x.id !== l.id);
-          return { labels: all ? cur : [...cur, { id: l.id, name: l.name, color: l.color }] };
+          // En un grupo de una opción reemplaza al hermano (como Linear).
+          return { labels: all ? cur : addLabelInGroup(cur, { id: l.id, name: l.name, color: l.color }, known) };
         }),
     };
   };

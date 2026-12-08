@@ -415,6 +415,7 @@ a.track-request-customer:hover { text-decoration: underline; text-underline-offs
 /* Labels agrupados en ajustes: los hijos van con sangría bajo su grupo. */
 .track-status-item.is-child { padding-left: 24px; }
 .track-label-group-btn { font-size: 0.75rem; }
+.track-label-multi { font-size: 0.75rem; color: var(--brand-gray-2); }
 
 /* ---------- Ajustes del team (drawer): navegación vertical como Linear ---------- */
 .track-team-settings-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 0; flex: 1 1 auto; }

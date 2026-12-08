@@ -618,7 +618,9 @@
     "teamSection": "Labels da equipe",
     "workspaceSection": "Labels do workspace",
     "teamEmpty": "Esta equipe ainda não tem labels próprios.",
-    "teamOwnerNote": "Você pode editar e excluir as etiquetas desta equipe. As do workspace são dos admins."
+    "teamOwnerNote": "Você pode editar e excluir as etiquetas desta equipe. As do workspace são dos admins.",
+    "multi": "Vários por issue",
+    "multiHelp": "Desligado: um issue leva um só label deste grupo e escolher outro o substitui. Ligado: pode levar vários."
   },
   "github": {
     "title": "GitHub",

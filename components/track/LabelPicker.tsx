@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { safeHexColor } from '@/lib/track-color';
+import { addLabelInGroup, applicableLabels, labelPath } from '@/lib/track-label-groups';
 import type { IssueLabel } from '@/lib/track-schema';
 
 export interface WorkspaceLabel {
@@ -11,6 +12,10 @@ export interface WorkspaceLabel {
   color: string;
   /** Label de un team (track_labels.project_id); null = del workspace. */
   project_id?: string | null;
+  /** Grupo ("Type › Bug"): id del label padre. */
+  parent_id?: string | null;
+  /** Solo en grupos: 1 = admite varios labels del grupo en un issue. */
+  multi_select?: number;
 }
 
 /** Labels que valen para un team: los del workspace y los de ese team (como Linear). */
@@ -85,16 +90,23 @@ export default function LabelPicker({ value, onChange }: LabelPickerProps) {
 
   const selected = new Set(value.map((l) => l.id));
   const q = query.trim().toLowerCase();
+  // Sin los grupos (no se aplican), con el nombre del grupo delante: "Type › Bug".
   const options = useMemo(
-    () => all.filter((l) => !value.some((v) => v.id === l.id) && (!q || l.name.toLowerCase().includes(q))).slice(0, 8),
+    () =>
+      applicableLabels(all)
+        .filter((l) => !value.some((v) => v.id === l.id) && (!q || labelPath(l, all).toLowerCase().includes(q)))
+        .slice(0, 8),
     [all, value, q],
   );
   const exact = all.some((l) => l.name.toLowerCase() === q);
 
   const keep = value.map((l) => ({ id: l.id }));
   const add = (id: string) => {
-    if (selected.has(id) || value.length >= 10) return;
-    onChange([...keep, { id }]);
+    if (selected.has(id)) return;
+    // En un grupo de una opción reemplaza al hermano que ya estaba.
+    const next = addLabelInGroup(keep, { id }, all);
+    if (next.length > 10) return;
+    onChange(next);
     setQuery('');
   };
   const create = () => {
@@ -191,7 +203,7 @@ export default function LabelPicker({ value, onChange }: LabelPickerProps) {
                 onClick={() => add(l.id)}
               >
                 <span className="track-label-tag-dot" style={{ background: safeHexColor(l.color, '#767676') }} aria-hidden />
-                {l.name}
+                {labelPath(l, all)}
               </button>
             </li>
           ))}
