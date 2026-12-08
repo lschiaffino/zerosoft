@@ -357,6 +357,7 @@ export default async function AppLayout(
                 { href: '/app/calendar/analytics', label: tCalendar('sidebar.analytics') },
                 { href: '/app/track', label: tTrack('sidebar.overview') },
                 { href: '/app/track/my-tasks', label: tTrack('sidebar.myTasks') },
+                { href: '/app/track/drafts', label: tTrack('sidebar.drafts') },
                 { href: '/app/track/teams', label: tTrack('sidebar.projects') },
                 { href: '/app/track/team', label: tTrack('sidebar.projects') },
                 { href: '/app/track/issues', label: tTrack('sidebar.issues') },
