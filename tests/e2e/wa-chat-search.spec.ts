@@ -8,7 +8,8 @@ import { waLinkIp } from './helpers/wa-link';
  * Inbox, con el WhatsApp falso. El panel busca solo en ese chat, marca lo
  * encontrado y un clic lleva al mensaje aunque sea más viejo que lo cargado.
  * Esc y la X lo cierran. A 390 tapa la conversación y se cierra al elegir un
- * resultado, sin scroll lateral. Con CS_SHOTS=<carpeta> guarda capturas en los
+ * resultado, sin scroll lateral. Con lugar (1920) va al costado como en
+ * WhatsApp Web: la conversación se angosta y el campo de escribir sigue libre. Con CS_SHOTS=<carpeta> guarda capturas en los
  * cinco aspectos, claro y oscuro, a 1280 y 390.
  *
  * Nombres, números y textos inventados.
@@ -78,7 +79,7 @@ async function openSearch(page: Page, thread: Locator, narrow: boolean) {
 }
 
 /** Lo mismo en las dos apps: abrir, buscar, ir al viejo, sin resultados, Esc. */
-async function searchFlow(page: Page, thread: Locator, tag: string, narrow: boolean) {
+async function searchFlow(page: Page, thread: Locator, tag: string, narrow: boolean, side = false) {
   await openSearch(page, thread, narrow);
   const panel = page.getByTestId('chat-search');
   await expect(panel).toBeVisible();
@@ -98,6 +99,17 @@ async function searchFlow(page: Page, thread: Locator, tag: string, narrow: bool
   await expect(old).toBeInViewport({ timeout: 30_000 });
   if (narrow) await expect(panel).toBeHidden();
   else await expect(panel).toBeVisible();
+  if (side) {
+    // Al costado: ni el mensaje al que se saltó ni el campo de escribir quedan debajo del panel, y se puede escribir.
+    const p = (await panel.boundingBox())!;
+    const composer = thread.getByTestId('composer-input');
+    expect((await composer.boundingBox())!.x + (await composer.boundingBox())!.width).toBeLessThanOrEqual(p.x + 1);
+    const bubble = (await old.locator('.gr-bubble').first().boundingBox())!;
+    expect(bubble.x + bubble.width).toBeLessThanOrEqual(p.x + 1);
+    await composer.click();
+    await expect(composer).toBeFocused();
+    await panel.getByTestId('chat-search-input').focus();
+  }
 
   // Sin resultados: lo dice.
   if (narrow) await openSearch(page, thread, narrow);
@@ -135,6 +147,7 @@ async function linesChat(request: APIRequestContext, count: number) {
 for (const size of [
   { name: 'desktop', width: 1280, height: 860 },
   { name: 'phone', width: 390, height: 844 },
+  { name: 'wide', width: 1920, height: 960 },
 ]) {
   test(`Lines: buscar en el chat y llegar a un mensaje viejo (${size.name})`, async ({ page, request, playwright, baseURL }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -160,7 +173,7 @@ for (const size of [
       await page.goto(`/en/app/lines/inbox/${chatId}`, { waitUntil: 'networkidle' });
       const thread = page.locator('.wa-thread');
       await expect(thread.locator('.gr-msg', { hasText: `El presupuesto nuevo ${tag}` })).toBeVisible({ timeout: 45_000 });
-      await searchFlow(page, thread, tag, size.width < 720);
+      await searchFlow(page, thread, tag, size.width < 720, size.width >= 1600);
       expect(errors, errors.join('\n')).toEqual([]);
     } finally {
       await request.delete(`/api/groups/numbers/${numberId}`).catch(() => null);
@@ -171,6 +184,7 @@ for (const size of [
 for (const size of [
   { name: 'desktop', width: 1280, height: 860 },
   { name: 'phone', width: 390, height: 844 },
+  { name: 'wide', width: 1920, height: 960 },
 ]) {
   test(`Inbox: buscar en el chat y llegar a un mensaje viejo (${size.name})`, async ({ page, request }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -196,7 +210,7 @@ for (const size of [
     const thread = page.locator('.ib-wa-thread');
     await expect(thread.getByRole('heading', { level: 2, name })).toBeVisible({ timeout: 45_000 });
     await expect(thread.locator('.gr-msg', { hasText: `El presupuesto nuevo ${tag}` })).toBeVisible({ timeout: 30_000 });
-    await searchFlow(page, thread, tag, size.width < 720);
+    await searchFlow(page, thread, tag, size.width < 720, size.width >= 1600);
     expect(errors, errors.join('\n')).toEqual([]);
   });
 }
