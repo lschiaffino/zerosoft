@@ -22,7 +22,7 @@ import {
   updateIssue,
   type TrackIssueWithStatus,
 } from './track-data';
-import { labelsByIds, parseIssueLabels, projectWorkspaceId } from './track-labels';
+import { enforceLabelGroups, labelsByIds, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { currentTrackViewer, projectVisibleTo } from './track-access';
 import { markIssueDuplicate } from './track-duplicates';
 import type { BulkIssuesPayload, IssueUpdatePayload, TriageActionPayload } from './track-schema';
@@ -195,9 +195,12 @@ export async function bulkEditIssues(payload: BulkIssuesPayload, scope: Scope): 
         continue;
       }
       const remove = new Set(p.removeLabelIds ?? []);
-      const current = parseIssueLabels(issue.labels).filter((l) => !remove.has(l.id));
+      const before = parseIssueLabels(issue.labels);
+      let current = before.filter((l) => !remove.has(l.id));
       const kept = current.length;
       for (const l of add) if (!current.some((c) => c.id === l.id)) current.push(l);
+      // En un grupo de una opción el nuevo reemplaza al que estaba (antes de mirar el tope).
+      if (ws) current = await enforceLabelGroups(ws, current, before.map((l) => l.id));
       // Si el label nuevo no entra (tope de 10) no se recorta en silencio
       // contándolo como actualizado: se informa como salteado.
       if (current.length > 10 && current.length > kept) {

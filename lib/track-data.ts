@@ -47,7 +47,7 @@ import type {
   StatusesReorderPayload,
 } from './track-schema';
 import { safeHexColor, STATUS_CATEGORY_COLORS } from './track-color';
-import { normalizeIssueLabels, projectWorkspaceId } from './track-labels';
+import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { notifyTrackEvent } from './track-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
 import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
@@ -1826,7 +1826,9 @@ export async function updateIssue(
   if (payload.labels !== undefined) {
     const project = await getProject(existing.project_id);
     const ws = project ? projectWorkspaceId(project) : null;
-    const next = ws ? JSON.stringify(await normalizeIssueLabels(ws, payload.labels)) : '[]';
+    // Los que ya tenía: un grupo de una opción solo se ordena si se le sumó un label.
+    const before = parseIssueLabels(existing.labels).map((l) => l.id);
+    const next = ws ? JSON.stringify(await normalizeIssueLabels(ws, payload.labels, before)) : '[]';
     if (next !== existing.labels) {
       fields.push('labels = ?');
       args.push(next);

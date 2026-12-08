@@ -683,8 +683,8 @@ const parity: ProductParity = {
       id: 'label-groups',
       area: 'issues',
       label: { en: 'Label groups with one or several choices', es: 'Grupos de labels con una o varias opciones', pt: 'Grupos de labels com uma ou várias opções' },
-      detail: { en: 'Labels can be grouped ("Type › Bug") in settings, but the pickers list every label flat, the group itself can be applied, and nothing keeps one label per group the way Linear does (or lets a group allow several)', es: 'Los labels se pueden agrupar ("Type › Bug") en ajustes, pero los selectores muestran todos los labels sueltos, el grupo mismo se puede aplicar y nada deja un solo label por grupo como en Linear (ni deja que un grupo admita varios)', pt: 'Os labels podem ser agrupados ("Type › Bug") nos ajustes, mas os seletores mostram todos os labels soltos, o próprio grupo pode ser aplicado e nada mantém um só label por grupo como no Linear (nem deixa um grupo aceitar vários)' },
-      status: 'partial',
+      detail: { en: 'Labels grouped in settings ("Type › Bug") show with their group in the L menu and pickers, and the group itself is not offered as a label. An issue takes one label per group (picking another replaces it), or several when the group allows it; same rule in bulk edits and the API', es: 'Los labels agrupados en ajustes ("Type › Bug") se ven con su grupo en el menú L y los selectores, y el grupo mismo no se ofrece como label. Un issue lleva un label por grupo (elegir otro lo reemplaza), o varios si el grupo lo admite; la misma regla en la edición masiva y la API', pt: 'Os labels agrupados nos ajustes ("Type › Bug") aparecem com o grupo no menu L e nos seletores, e o próprio grupo não é oferecido como label. Um issue leva um label por grupo (escolher outro o substitui), ou vários se o grupo permitir; a mesma regra na edição em massa e na API' },
+      status: 'have',
       competitorHas: true,
     },
     {

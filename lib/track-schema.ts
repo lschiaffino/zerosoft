@@ -162,7 +162,13 @@ export const labelCreateSchema = z.object({
   projectId: z.string().trim().min(1).max(64).nullable().optional(),
 });
 
-export const labelUpdateSchema = labelCreateSchema.omit({ projectId: true }).partial();
+export const labelUpdateSchema = labelCreateSchema
+  .omit({ projectId: true })
+  .partial()
+  .extend({
+    /** Solo en grupos: true = un issue puede llevar varios labels del grupo. */
+    multiSelect: z.boolean().optional(),
+  });
 
 // ---------- Bulk edit ----------
 

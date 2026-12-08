@@ -618,7 +618,9 @@
     "teamSection": "Labels del equipo",
     "workspaceSection": "Labels del workspace",
     "teamEmpty": "Este equipo todavía no tiene labels propios.",
-    "teamOwnerNote": "Podés editar y borrar los labels de este equipo. Los del workspace son de los admins."
+    "teamOwnerNote": "Podés editar y borrar los labels de este equipo. Los del workspace son de los admins.",
+    "multi": "Varios por issue",
+    "multiHelp": "Apagado: un issue lleva un solo label de este grupo y elegir otro lo reemplaza. Prendido: puede llevar varios."
   },
   "github": {
     "title": "GitHub",

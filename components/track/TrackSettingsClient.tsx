@@ -96,7 +96,7 @@ export function LabelsSettings({
     await load();
   };
 
-  const patch = async (id: string, body: { name?: string; color?: string; parentId?: string | null }): Promise<boolean> => {
+  const patch = async (id: string, body: { name?: string; color?: string; parentId?: string | null; multiSelect?: boolean }): Promise<boolean> => {
     setError(null);
     const res = await send<TrackLabel>(`/api/track/labels/${id}`, 'PATCH', body).catch(() => null);
     if (!res?.ok) {
@@ -163,7 +163,7 @@ export function LabelsSettings({
               ) : (
           <ul className="track-status-list">
             {sec.rows.map((l) => (
-              <li key={l.id} className={`track-status-item${l.parent_id ? ' is-child' : ''}`} data-testid="track-label-row">
+              <li key={l.id} className={`track-status-item${l.parent_id ? ' is-child' : ''}`} data-testid="track-label-row" data-label-id={l.id}>
                 <input
                   type="color"
                   className="track-status-color"
@@ -200,7 +200,19 @@ export function LabelsSettings({
                   }}
                 />
                 <span className="track-settings-count">{t('labelsSettings.issues', { count: l.issue_count ?? 0 })}</span>
-                {editable(l) && (
+                {/* Un grupo (con hijos) no va dentro de otro: elige si un issue lleva uno o varios de sus labels. */}
+                {labels.some((o) => o.parent_id === l.id) ? (
+                  <label className="ui-check track-label-multi" title={t('labelsSettings.multiHelp')}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(l.multi_select)}
+                      disabled={!editable(l)}
+                      onChange={(e) => void patch(l.id, { multiSelect: e.target.checked })}
+                      data-testid="track-label-multi"
+                    />
+                    <span>{t('labelsSettings.multi')}</span>
+                  </label>
+                ) : editable(l) && (
                   <KeyPicker
                     ariaLabel={`${t('labelsSettings.group')}: ${l.name}`}
                     placeholder={t('labelsSettings.groupPlaceholder')}
