@@ -190,6 +190,14 @@ export type AnswerError =
   | 'invalid_date'
   | 'invalid_option';
 
+/** Marca o desmarca una opción de una multiple: una exclusiva borra las demás y al revés. */
+export function toggleMultiChoice(q: Question, current: string[], id: string): string[] {
+  if (current.includes(id)) return current.filter((x) => x !== id);
+  const exclusive = (x: string) => !!q.choices?.find((c) => c.id === x)?.exclusive;
+  if (exclusive(id)) return [id];
+  return [...current.filter((x) => !exclusive(x)), id];
+}
+
 export function isEmptyAnswer(v: AnswerValue | undefined | null): boolean {
   if (v === undefined || v === null) return true;
   if (typeof v === 'string') return v.trim() === '';
@@ -259,6 +267,7 @@ export function checkAnswer(q: Question, raw: unknown): { value?: AnswerValue; e
     case 'multi_choice': {
       if (!Array.isArray(raw) || raw.some((x) => typeof x !== 'string' || !q.choices?.some((c) => c.id === x))) return { error: 'invalid_option' };
       const v = [...new Set(raw as string[])];
+      if (v.length > 1 && v.some((x) => q.choices?.find((c) => c.id === x)?.exclusive)) return { error: 'invalid_option' };
       if (q.min !== undefined && v.length < q.min) return { error: 'too_few' };
       if (q.max !== undefined && v.length > q.max) return { error: 'too_many' };
       return { value: v };
@@ -539,12 +548,14 @@ export function shuffleChoices(def: FormDefinition, seed: number): FormDefinitio
     ...def,
     questions: def.questions.map((q) => {
       if (!q.randomize || !q.choices || q.choices.length < 2) return q;
-      const c = [...q.choices];
+      // Las exclusivas ("Ninguna de las anteriores") quedan al final, en su orden.
+      const c = q.choices.filter((x) => !x.exclusive);
+      const tail = q.choices.filter((x) => x.exclusive);
       for (let i = c.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         [c[i], c[j]] = [c[j], c[i]];
       }
-      return { ...q, choices: c };
+      return { ...q, choices: [...c, ...tail] };
     }),
   };
 }

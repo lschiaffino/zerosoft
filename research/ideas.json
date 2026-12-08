@@ -3707,5 +3707,25 @@
     "kind": "idea",
     "status": "done",
     "changelog": "2026-12-07-flow-schedule-days"
+  },
+  {
+    "title": "Forms: Add an exclusive None of the above option to multiple choice",
+    "description": "Typeform's Multiple Choice question offers Other and None of the above options that stay at the bottom when options are randomized (https://help.typeform.com/hc/en-us/articles/360052409312). Forms had no way to make an option exclusive, so a person could tick None next to two real answers (components/forms/QuestionInputs.tsx, lib/forms/engine.ts). A small team running a survey needs clean data from checklist questions. First scope: an Exclusive flag per option that clears the others, validated on the server and kept last when randomized.",
+    "product": "forms",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-08-forms-exclusive-option"
+  },
+  {
+    "title": "Forms: Limit how many people can pick an option, such as event seats",
+    "description": "Typeform community members ask for a cap on how many people can pick one option, for sign-up and booking forms (https://community.typeform.com/build-your-typeform-7/multiple-choice-questions-5343). Forms only limits the whole form (responseLimit in lib/forms/types.ts), so a workshop with two time slots cannot close one slot when it is full. A small team running registrations needs it to avoid double booking. First scope: an optional capacity per option, counted from completed responses, and a full option shown disabled to new respondents.",
+    "product": "forms",
+    "kind": "idea"
+  },
+  {
+    "title": "Forms: Show a character counter on text questions with a maximum",
+    "description": "Typeform's Short and Long Text questions accept a maximum length (https://help.typeform.com/hc/en-us/articles/360052409312). Forms validates min and max length in lib/forms/engine.ts (checkAnswer) but the field in components/forms/QuestionInputs.tsx gives no feedback until the answer is rejected. A person writing a short bio would rather see the count than guess. First scope: a small counter under short and long text when max is set, announced politely to screen readers.",
+    "product": "forms",
+    "kind": "idea"
   }
 ]

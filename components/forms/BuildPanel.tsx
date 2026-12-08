@@ -233,7 +233,7 @@ export function Field({ label, id, help, children }: { label: string; id: string
   );
 }
 
-function ChoiceList({ items, onChange, label, withPoints, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; idPrefix: string }) {
+function ChoiceList({ items, onChange, label, withPoints, withExclusive, idPrefix }: { items: Choice[]; onChange: (c: Choice[]) => void; label: string; withPoints?: boolean; withExclusive?: boolean; idPrefix: string }) {
   const t = useTranslations('forms.builder');
   return (
     <fieldset className="fm-choices-edit">
@@ -254,6 +254,12 @@ function ChoiceList({ items, onChange, label, withPoints, idPrefix }: { items: C
               placeholder="0"
               onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, points: e.target.value === '' ? undefined : Number(e.target.value) } : x)))}
             />
+          )}
+          {withExclusive && (
+            <label className="fm-exclusive" title={t('exclusiveHelp')}>
+              <input type="checkbox" data-testid={`fm-choice-exclusive-${i}`} checked={!!c.exclusive} onChange={(e) => onChange(items.map((x) => (x.id === c.id ? { ...x, exclusive: e.target.checked || undefined } : x)))} />
+              <span>{t('exclusive')}</span>
+            </label>
           )}
           <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label={t('removeOption', { n: i + 1 })} onClick={() => onChange(items.filter((x) => x.id !== c.id))} disabled={items.length <= 1}>
             ×
@@ -356,7 +362,7 @@ function QuestionEditor({ q, index, total, onPatch, onMove, onRemove, onDuplicat
           <span>{t('randomize')}</span>
         </label>
       )}
-      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} idPrefix="c" />}
+      {CHOICE_TYPES.includes(q.type) && <ChoiceList items={q.choices ?? []} onChange={(c) => onPatch({ choices: c })} label={t('options')} withPoints={q.type === 'choice' || q.type === 'multi_choice'} withExclusive={q.type === 'multi_choice'} idPrefix="c" />}
       {q.type === 'matrix' && (
         <div className="ui-fields-2">
           <ChoiceList items={q.rows ?? []} onChange={(c) => onPatch({ rows: c })} label={t('rows')} idPrefix="r" />

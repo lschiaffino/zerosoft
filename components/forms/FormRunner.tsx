@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { checkAnswer, computePath, isEmptyAnswer, pipe, pipeRedirectUrl, shuffleChoices, type AnswerError } from '@/lib/forms/engine';
+import { checkAnswer, computePath, isEmptyAnswer, pipe, pipeRedirectUrl, shuffleChoices, toggleMultiChoice, type AnswerError } from '@/lib/forms/engine';
 import type { AnswerValue, Answers, FileAnswer, FormDefinition, FormSettings, Question } from '@/lib/forms/types';
 import { QuestionInput } from './QuestionInputs';
 
@@ -360,7 +360,7 @@ export default function FormRunner(props: RunnerProps) {
       if (q.type === 'choice') setAnswer(q.id, c.id);
       else {
         const cur = (answers[q.id] as string[] | undefined) ?? [];
-        setAnswer(q.id, cur.includes(c.id) ? cur.filter((x) => x !== c.id) : [...cur, c.id]);
+        setAnswer(q.id, toggleMultiChoice(q, cur, c.id));
       }
       return;
     }

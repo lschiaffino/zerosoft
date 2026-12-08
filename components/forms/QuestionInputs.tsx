@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AnswerValue, FileAnswer, Question } from '@/lib/forms/types';
+import { toggleMultiChoice } from '@/lib/forms/engine';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -94,7 +95,7 @@ export function QuestionInput(p: Props) {
                   name={`fr-${q.id}`}
                   value={c.id}
                   checked={on}
-                  onChange={() => onChange(multi ? (on ? picked.filter((x) => x !== c.id) : [...picked, c.id]) : c.id)}
+                  onChange={() => onChange(multi ? toggleMultiChoice(q, picked, c.id) : c.id)}
                   {...(i === 0 && p.autoFocus ? { 'data-autofocus': true } : {})}
                 />
                 <span className="fr-key" aria-hidden="true">

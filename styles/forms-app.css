@@ -114,6 +114,7 @@
 .fm-choice-row { display: flex; gap: 6px; align-items: center; min-width: 0; }
 .fm-choice-row .input { flex: 1 1 auto; min-width: 0; }
 .fm-choice-key { font-family: var(--font-data); font-size: 0.75rem; min-width: 18px; color: var(--brand-gray-2); }
+.fm-exclusive { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-soft, var(--ink)); white-space: nowrap; flex: 0 0 auto; }
 .fm-points { flex: 0 0 76px !important; width: 76px; }
 
 .fm-logic { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
