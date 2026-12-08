@@ -442,5 +442,6 @@
     "adminsOnly": "Solo los admins del grupo pueden cambiar estos ajustes.",
     "saved": "Cambiaron los ajustes del grupo"
   },
-  "readMore": "Leer más"
+  "readMore": "Leer más",
+  "clickGroupInfo": "tocá acá para ver la info del grupo"
 }

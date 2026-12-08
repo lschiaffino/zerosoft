@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { groupSubtitle, sendersAsMembers } from '@/lib/wa-group-subtitle';
 
 // Nombres y teléfonos inventados.
 const ana = { name: 'Ana', phone: '+1 555 000 0101' };
@@ -36,5 +36,25 @@ describe('groupSubtitle', () => {
 
   it('vacío si no hay a quién nombrar', () => {
     expect(groupSubtitle([], 'Vos')).toBe('');
+  });
+});
+
+describe('sendersAsMembers (antes de que llegue la lista de miembros)', () => {
+  const fmt = (d: string) => `+${d}`;
+  const msg = (senderHandle: string, senderName: string, fromMe = false) => ({ fromMe, senderHandle, senderName });
+
+  it('quienes escribieron, del más reciente al más viejo, sin repetir y con Vos al final', () => {
+    const list = sendersAsMembers([msg('15550000101', 'Ana'), msg('', '', true), msg('15550000202', ''), msg('15550000101', 'Ana')], new Map(), fmt);
+    expect(groupSubtitle(list, 'Vos')).toBe('Ana, +15550000202, Vos');
+  });
+
+  it('usa el nombre conocido y no muestra un lid como teléfono', () => {
+    const names = new Map([['118571178918100', 'Caro']]);
+    const list = sendersAsMembers([msg('118571178918100', ''), msg('2223334445556667', '')], names, fmt);
+    expect(groupSubtitle(list, 'Vos')).toBe('Caro');
+  });
+
+  it('nadie escribió: vacío', () => {
+    expect(sendersAsMembers([], new Map(), fmt)).toEqual([]);
   });
 });

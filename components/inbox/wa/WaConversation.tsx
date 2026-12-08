@@ -45,7 +45,7 @@ import { Modal } from '../InboxDialogs';
 import type { ComposerHandle } from '../Composer';
 import WaComposer, { ComposerBanner } from './WaComposer';
 import { chatName, formatPhone, groupReactions, senderLabel } from './util';
-import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { groupSubtitle, sendersAsMembers } from '@/lib/wa-group-subtitle';
 import { mentionLabels, replaceMentions } from '@/lib/wa-mentions';
 import type { MentionLabels } from '@/components/groups/wa/RichText';
 import { swipeAndHold } from './gestures';
@@ -774,8 +774,11 @@ const WaConversation = forwardRef<
     subtitle = typingLabel(thread, w, names);
   } else if (!group && thread.presence === 'online') subtitle = w('online');
   else if (!group && thread.lastSeenAt) subtitle = lastSeen(thread.lastSeenAt, locale, w);
-  else if (group && wa?.participants.length) {
-    subtitle = groupSubtitle(wa.participants.map((p) => ({ name: p.name, phone: formatPhone(p.phone), me: p.me })), w('you'), wa.size) || w('clickInfo');
+  else if (group) {
+    // Sin la lista de miembros todavía (un grupo recién llegado): quienes escribieron, como Lines, que suma a quien
+    // escribe. Sin nadie, lo de WhatsApp Web para un grupo; nunca "info del contacto".
+    const members = wa?.participants.length ? wa.participants.map((p) => ({ name: p.name, phone: formatPhone(p.phone), me: p.me })) : sendersAsMembers(messages, names, formatPhone);
+    subtitle = groupSubtitle(members, w('you'), wa?.participants.length ? wa.size : 0) || w('clickGroupInfo');
   } else subtitle = w('clickInfo');
 
   // Notas del chat: la pestaña Notas del panel de info (components/inbox/wa/ThreadNotes.tsx).
