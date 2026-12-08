@@ -32,6 +32,7 @@
     "cancel": "Cancel"
   },
   "composer": {
+    "receiptToggle": {"label": "Read receipt", "on": "Read receipt on for this email: you see when it is opened. Click to turn it off", "off": "Read receipt off for this email. Click to turn it on"},
     "formatting": "Formatting",
     "format": { "bold": "Bold", "italic": "Italic", "link": "Link", "list": "List", "boldHint": "Bold (⌘B)", "italicHint": "Italic (⌘I)", "linkHint": "Link: the selected text points to the address you type", "listHint": "List: each selected line becomes an item" },
     "snippets": "Snippets",

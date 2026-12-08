@@ -7,7 +7,7 @@ import { ProviderError } from '../groups-provider';
 import { deleteOwnedUploads } from '../uploads';
 import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
 import type { EmailUpload } from './gmail';
-import { emailProvider } from './email-provider';
+import { emailProvider, type EmailSendOpts } from './email-provider';
 import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
 import { sendWhatsappText, waProviderFor } from './whatsapp';
 import { InboxError, LIMITS, type WaMessageMeta } from './types';
@@ -17,9 +17,9 @@ import { mentionSendOpts } from '../wa-mention-all';
 import { captionMentions } from './wa-media';
 import { wireMimetype, type MediaKind } from '../groups-media';
 
-async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = []): Promise<void> {
+async function deliver(account: AccountRow, thread: ThreadRow, text: string, clientId?: string, mentions: string[] = [], uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
   if (thread.channel === 'whatsapp') await sendWhatsappText(account, thread, text, { ...(clientId ? { clientId } : {}), ...(mentions.length ? { mentions } : {}) });
-  else await emailProvider(account).sendReply(account, thread, text, uploads);
+  else await emailProvider(account).sendReply(account, thread, text, uploads, email);
 }
 
 /**
@@ -42,8 +42,11 @@ export async function threadWithAccount(owner: string, threadId: string, clientI
   return { thread, account, sent: !!sent };
 }
 
-/** Manda ya. Si lo mandado es el borrador guardado, el borrador se limpia. Un reintento con el mismo clientId no sale dos veces. */
-export async function sendToThread(owner: string, threadId: string, body: string, clientId?: string, uploads: EmailUpload[] = []): Promise<void> {
+/**
+ * Manda ya. Si lo mandado es el borrador guardado, el borrador se limpia. Un reintento con el mismo clientId no sale
+ * dos veces. `email.receipts` (correo): confirmación de lectura de este correo, si la persona la cambió al escribirlo.
+ */
+export async function sendToThread(owner: string, threadId: string, body: string, clientId?: string, uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
   const text = body.trim();
   // Un correo puede salir solo con adjuntos; un mensaje de WhatsApp necesita texto (los archivos van por su ruta).
   if (!text && !uploads.length) throw new InboxError('invalid_input', 400);
@@ -55,7 +58,7 @@ export async function sendToThread(owner: string, threadId: string, body: string
   // Dos pedidos iguales casi a la vez (en esta instancia): el segundo espera al primero en vez de mandar otro.
   await onceInFlight(
     clientId ? `inbox:${threadId}:${clientId}` : null,
-    () => deliver(account, thread, text, clientId, [], uploads),
+    () => deliver(account, thread, text, clientId, [], uploads, email),
     async () => undefined,
   );
   if (thread.draft.trim()) await saveDraft(owner, threadId, '');
