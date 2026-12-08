@@ -25,6 +25,8 @@ export interface SamlConnection {
   teamId: string;
   idpEntityId: string;
   idpSsoUrl: string;
+  /** URL de single logout del IdP (HTTP-Redirect); null = el IdP no recibe el aviso de salida. */
+  idpSloUrl: string | null;
   idpCerts: string[];
   metadataUrl: string | null;
   enabled: boolean;
@@ -43,6 +45,7 @@ interface ConnectionRow {
   team_id: string;
   idp_entity_id: string;
   idp_sso_url: string;
+  idp_slo_url?: string | null;
   idp_certs: string;
   metadata_url: string | null;
   enabled: number;
@@ -63,6 +66,7 @@ function fromRow(r: ConnectionRow): SamlConnection {
     teamId: r.team_id,
     idpEntityId: r.idp_entity_id,
     idpSsoUrl: r.idp_sso_url,
+    idpSloUrl: r.idp_slo_url ?? null,
     idpCerts: certs,
     metadataUrl: r.metadata_url,
     enabled: r.enabled === 1,
@@ -136,6 +140,8 @@ export const MAX_METADATA_BYTES = 512 * 1024;
 export interface IdpMetadata {
   entityId: string;
   ssoUrl: string;
+  /** SingleLogoutService con binding HTTP-Redirect, si la metadata lo trae. */
+  sloUrl: string | null;
   certs: string[];
 }
 
@@ -214,6 +220,9 @@ export function parseIdpMetadata(xml: string): IdpMetadata {
   const pick = services.find((s) => s.getAttribute('Binding') === BINDING_REDIRECT) ?? services.find((s) => s.getAttribute('Binding') === BINDING_POST);
   const ssoUrl = validIdpSsoUrl(pick?.getAttribute('Location') ?? '');
   if (!ssoUrl) throw new SamlConfigError('invalid_sso_url');
+  // Single logout: mandamos por HTTP-Redirect, así que solo vale ese binding.
+  const slo = children(idp, MD_NS, 'SingleLogoutService').find((s) => s.getAttribute('Binding') === BINDING_REDIRECT);
+  const sloUrl = slo ? validIdpSsoUrl(slo.getAttribute('Location') ?? '') : null;
   const certs: string[] = [];
   for (const kd of children(idp, MD_NS, 'KeyDescriptor')) {
     const use = kd.getAttribute('use');
@@ -228,7 +237,7 @@ export function parseIdpMetadata(xml: string): IdpMetadata {
     }
   }
   if (certs.length === 0) throw new SamlConfigError('no_cert');
-  return { entityId: entityId.slice(0, 1000), ssoUrl, certs: certs.slice(0, 3) };
+  return { entityId: entityId.slice(0, 1000), ssoUrl, sloUrl, certs: certs.slice(0, 3) };
 }
 
 // ---------- Guardar ----------
@@ -236,6 +245,7 @@ export function parseIdpMetadata(xml: string): IdpMetadata {
 export interface ConnectionInput {
   idpEntityId: string;
   idpSsoUrl: string;
+  idpSloUrl: string | null;
   idpCerts: string[];
   metadataUrl: string | null;
   enabled: boolean;
@@ -247,18 +257,20 @@ export async function saveConnection(team: TeamRow, input: ConnectionInput, acto
   if (!entityId || entityId.length > 1000) throw new SamlConfigError('invalid_entity_id');
   const ssoUrl = validIdpSsoUrl(input.idpSsoUrl);
   if (!ssoUrl) throw new SamlConfigError('invalid_sso_url');
+  const sloUrl = input.idpSloUrl ? validIdpSsoUrl(input.idpSloUrl) : null;
+  if (input.idpSloUrl && !sloUrl) throw new SamlConfigError('invalid_slo_url');
   if (input.idpCerts.length === 0) throw new SamlConfigError('no_cert');
   const certs = input.idpCerts.slice(0, 3).map((c) => normalizeCert(c));
   const now = new Date().toISOString();
   await getDb()
     .prepare(
-      `INSERT INTO saml_connections (team_id, idp_entity_id, idp_sso_url, idp_certs, metadata_url, enabled, enforce, created_at, updated_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(team_id) DO UPDATE SET idp_entity_id = excluded.idp_entity_id, idp_sso_url = excluded.idp_sso_url,
+      `INSERT INTO saml_connections (team_id, idp_entity_id, idp_sso_url, idp_slo_url, idp_certs, metadata_url, enabled, enforce, created_at, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(team_id) DO UPDATE SET idp_entity_id = excluded.idp_entity_id, idp_sso_url = excluded.idp_sso_url, idp_slo_url = excluded.idp_slo_url,
          idp_certs = excluded.idp_certs, metadata_url = excluded.metadata_url, enabled = excluded.enabled,
          enforce = excluded.enforce, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
     )
-    .run(team.id, entityId, ssoUrl, JSON.stringify(certs), input.metadataUrl, input.enabled ? 1 : 0, input.enforce && input.enabled ? 1 : 0, now, now, actorId);
+    .run(team.id, entityId, ssoUrl, sloUrl, JSON.stringify(certs), input.metadataUrl, input.enabled ? 1 : 0, input.enforce && input.enabled ? 1 : 0, now, now, actorId);
   await syncRequiredDomains(team.id);
   return (await getConnection(team.id))!;
 }

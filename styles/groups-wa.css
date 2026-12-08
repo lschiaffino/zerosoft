@@ -1557,6 +1557,8 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .gr-inbox .ib-removed-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px var(--wa-pad-x); border-bottom: 1px solid var(--wa-border); }
 .gr-inbox .ib-removed-main { display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0; }
 .gr-inbox .ib-removed-name { font-size: var(--wa-fs-ui); color: var(--wa-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* La vista previa como en la fila de la lista (.wa-row-preview), sin estirarse en la columna. */
+.gr-inbox .ib-removed-preview { flex: none; }
 .gr-inbox .ib-removed-meta { font-size: var(--wa-fs-meta); color: var(--wa-text-2); }
 .gr-inbox .ib-removed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .gr-inbox .ib-removed-actions .ib-danger { color: var(--bad-ink); }
@@ -1626,6 +1628,10 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 .gr-menu-list.is-portal .gr-menu-item.has-divider { margin-top: 7px; padding-top: 0; border-top: 0; position: relative; border-radius: 8px; }
 .gr-menu-list.is-portal .gr-menu-item.has-divider::before { content: ''; position: absolute; left: 8px; right: 8px; top: -4px; border-top: 1px solid var(--line); }
 .gr-menu-glyph { display: inline-flex; flex: none; width: 20px; justify-content: center; color: var(--dim); }
+/* Un nombre largo ("Mensaje a Maximiliano Bartolomé…") ensanchaba el menú del mensaje hasta ~430 px, como no hace
+   WhatsApp: el menú tiene tope y el texto se corta con "…" (Lines e Inbox, también la hoja del teléfono). */
+.gr-menu-list.is-portal { max-width: min(300px, calc(100vw - 16px)); }
+.gr-menu-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-menu-item.gr-danger .gr-menu-glyph { color: inherit; }
 @keyframes gr-menu-in { from { opacity: 0; transform: translateY(-3px) scale(0.99); } }
 @media (prefers-reduced-motion: reduce) { .gr-menu-list.is-portal { animation: none; } }

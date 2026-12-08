@@ -189,3 +189,14 @@ export function formatWaPhone(phone: string, masked = false): string {
   if (masked) return phone;
   return formatPhone(phone);
 }
+
+/**
+ * El nombre de un chat de Lines para mostrar. Un 1:1 sin nombre llega del servidor como "+<dígitos>"
+ * (chatDisplayName): va con formato, como en Inbox y WhatsApp Web ("+54 9 11 5555-0000"). Un teléfono
+ * enmascarado (quien no ve números) no son solo dígitos y queda como vino; un grupo o un nombre, igual.
+ */
+export function chatLabel(c: { name: string; kind: string; phone?: string | null }): string {
+  const phone = c.phone ?? '';
+  if (c.kind === 'group' || !/^\d{6,15}$/.test(phone) || c.name !== `+${phone}`) return c.name;
+  return formatPhone(phone);
+}

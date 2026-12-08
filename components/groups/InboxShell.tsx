@@ -44,7 +44,7 @@ import { LabelTag, Modal, api, markChatSwitch, useErrorText, useMediaText, useRe
 import Avatar from './wa/Avatar';
 import { useGroupEventText } from './wa/GroupEvent';
 import { decodeSysPreview } from '@/lib/wa-group-events';
-import { duration, listTime } from './wa/format';
+import { chatLabel, duration, listTime } from './wa/format';
 import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
@@ -1118,7 +1118,7 @@ export default function InboxShell({
           <Avatar name={c.name} kind={c.kind} src={c.pictureUrl} seed={c.id} />
           <span className="gr-row-main">
             <span className="gr-row-top">
-              <span className="gr-row-name">{debounced && !opts.snippet ? <Highlight text={c.name} q={debounced} /> : c.name}</span>
+              <span className="gr-row-name">{debounced && !opts.snippet ? <Highlight text={chatLabel(c)} q={debounced} /> : chatLabel(c)}</span>
               {dots.length > 0 && (
                 <span className="gr-line-dots" data-testid="row-line-dots">
                   {dots.slice(0, 4).map((d) => (

@@ -573,7 +573,7 @@
       "signatureSaving": "Saving…",
       "signatureSaved": "Signature saved",
       "readReceipts": "Read receipts",
-      "readReceiptsHelp": "Emails you send from Inbox with this account carry a tiny image. When the recipient's mail app loads it, the thread shows when it was opened. Some apps load images on arrival (Apple Mail Privacy Protection), and blocked images never show an open.",
+      "readReceiptsHelp": "Emails you send from Inbox with this account carry a tiny image. When the recipient's mail app loads it, the thread shows when it was opened, and the first open sends you a notice. Some apps load images on arrival (Apple Mail Privacy Protection), and blocked images never show an open.",
       "intro": "Connect Gmail with Google. Archive also archives in Gmail, and read state stays in sync.",
       "synced": "Synced {when}",
       "syncPending": "First sync in progress",

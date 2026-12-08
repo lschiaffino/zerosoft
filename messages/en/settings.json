@@ -1062,7 +1062,7 @@
     "leaveCta": "Leave in Members",
     "scim": {
       "title": "SCIM provisioning",
-      "desc": "Let Okta, Microsoft Entra or another identity provider add and deactivate people in this workspace.",
+      "desc": "Let Okta, Microsoft Entra or another identity provider add and deactivate people in this workspace, and keep Track teams in sync with its groups.",
       "loading": "Loading…",
       "loadError": "Couldn't load the SCIM tokens. Reload the page to try again.",
       "notLicensed": "SCIM needs a zerosoft Enterprise license that includes SCIM. The rest of the workspace works the same without it.",
@@ -1149,8 +1149,15 @@
         "domain_not_in_workspace": "That domain is not in Domains.",
         "txt_not_found": "We didn’t find the TXT record yet. DNS changes can take a few minutes.",
         "rate_limited": "Too many changes in a row. Wait a few minutes.",
-        "generic": "Couldn’t save. Try again."
-      }
+        "generic": "Couldn’t save. Try again.",
+        "invalid_slo_url": "The single logout URL must start with https://."
+      },
+      "sloUrl": "Single logout URL",
+      "downloadCert": "Download signing certificate",
+      "certHelp": "zerosoft signs its logout messages with this certificate. Okta asks for it when you turn on single logout.",
+      "idpSloUrl": "Identity provider single logout URL (optional)",
+      "idpSloHelp": "With it, signing out of zerosoft also signs out of the identity provider. It comes from the metadata if the provider lists one; leave it empty to turn it off.",
+      "sloSave": "Save single logout URL"
     }
   },
   "switcher": {

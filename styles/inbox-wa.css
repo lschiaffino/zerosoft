@@ -106,6 +106,21 @@
 .wa-row-preview .ib-tag-strong { border-color: var(--wa-primary-ink); color: var(--wa-primary-ink); }
 .wa-row-preview .ib-chan-dot { flex: none; margin-right: 2px; }
 
+/*
+ * La flecha de opciones de la fila al pasar el mouse, como WhatsApp Web y la lista de Lines (.gr-row-menu): abajo a la
+ * derecha; el contador y los íconos le hacen lugar. Con el dedo no está (el toque largo abre el menú).
+ */
+.ib-row-chevron {
+  position: absolute; right: calc(var(--wa-pad-x, 15px) - 5px); bottom: 11px; z-index: 2; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; color: var(--wa-text-2, var(--dim)); background: none; border: 0; border-radius: 4px; cursor: pointer;
+  opacity: 0; transition: opacity 0.1s;
+}
+li.ib-item:hover .ib-row-chevron, .ib-row-chevron:focus-visible { opacity: 1; }
+.ib-row-chevron:focus-visible { outline: 2px solid var(--wa-primary, var(--ink)); }
+li.ib-item:hover .wa-row-icons { margin-right: 24px; }
+@media (hover: none) { .ib-row-chevron { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ib-row-chevron { transition: none; } }
+
 /* Deslizar una fila: las acciones y el corrimiento están en chat-gestures.css. */
 .ib-app.gr-inbox .ib-item { overflow: hidden; }
 .gr-inbox .ib-item > .ib-row-btn { position: relative; background: var(--wa-panel); }

@@ -206,7 +206,7 @@ export default function TouchMessageMenu({
               }}
             >
               {(it.glyph || it.icon) && <span className="gr-menu-glyph">{it.glyph ?? it.icon}</span>}
-              <span>{it.label}</span>
+              <span className="gr-menu-label">{it.label}</span>
             </button>
           ))}
         </div>

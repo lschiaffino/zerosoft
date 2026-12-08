@@ -236,7 +236,7 @@ export interface ScimUserView {
   updatedAt: string;
 }
 
-function isoOf(raw: string): string {
+export function isoOf(raw: string): string {
   const s = raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`;
   const d = new Date(s);
   return Number.isNaN(d.getTime()) ? raw : d.toISOString();

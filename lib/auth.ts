@@ -3,6 +3,7 @@ import GoogleProvider from 'next-auth/providers/google';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import { upsertUser, getUserByEmail } from './db';
 import { isTrustedReturnUrl } from './hosts';
+import type { SsoSubject } from './account-security';
 
 function hostOfUrl(value: string | undefined): string | null {
   if (!value) return null;
@@ -105,7 +106,14 @@ providers.push(
       const ticket = saml.readCookie(typeof headers.cookie === 'string' ? headers.cookie : null, saml.TICKET_COOKIE);
       const res = ticket ? await saml.redeemLoginTicket(ticket) : null;
       if (!res) return null;
-      return { id: res.email, email: res.email, name: null, ssoTeamId: res.teamId } as { id: string; email: string; name: null };
+      // NameID y SessionIndex del IdP quedan en la sesión: el single logout los necesita.
+      return {
+        id: res.email,
+        email: res.email,
+        name: null,
+        ssoTeamId: res.teamId,
+        ssoSubject: { nameId: res.nameId, nameIdFormat: res.nameIdFormat, sessionIndex: res.sessionIndex },
+      } as { id: string; email: string; name: null };
     },
   }),
 );
@@ -168,7 +176,8 @@ export const authOptions: NextAuthOptions = {
           const method = account?.provider === 'google' ? 'google' : account?.provider === 'saml' ? 'saml' : 'email';
           // SAML: el IdP ya hizo el segundo paso (como en Linear o Slack); la sesión queda atada a ese workspace.
           const ssoTeamId = method === 'saml' ? ((user as { ssoTeamId?: unknown }).ssoTeamId as string | undefined) : undefined;
-          token.sid = await createSession(dbUser.id, { method, mfaVerified: method === 'saml', ssoTeamId: ssoTeamId ?? null });
+          const ssoSubject = method === 'saml' ? ((user as { ssoSubject?: unknown }).ssoSubject as SsoSubject | undefined) : undefined;
+          token.sid = await createSession(dbUser.id, { method, mfaVerified: method === 'saml', ssoTeamId: ssoTeamId ?? null, ssoSubject: ssoSubject ?? null });
           await recordSecurityEvent({
             userId: dbUser.id,
             action: 'login',
