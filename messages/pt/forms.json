@@ -194,6 +194,8 @@
       "column": "Coluna"
     },
     "points": "Pontos da opção {n}",
+    "exclusive": "Exclusiva",
+    "exclusiveHelp": "Ao escolher esta opção as outras são desmarcadas, como \"Nenhuma das anteriores\".",
     "pointsHelp": "Pontos somados à pontuação quando esta opção é escolhida (quizzes).",
     "removeOption": "Remover a opção {n}",
     "addOption": "Adicionar opção",

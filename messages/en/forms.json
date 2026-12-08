@@ -194,6 +194,8 @@
       "column": "Column"
     },
     "points": "Points for option {n}",
+    "exclusive": "Exclusive",
+    "exclusiveHelp": "Picking this option clears the others, like \"None of the above\".",
     "pointsHelp": "Points added to the score when this option is picked (quizzes).",
     "removeOption": "Remove option {n}",
     "addOption": "Add option",

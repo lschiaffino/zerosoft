@@ -71,6 +71,8 @@ export const choiceSchema = z.object({
   label: text(300),
   /** Puntos que suma a la variable "score" si se elige (quiz). */
   points: z.number().min(-1000).max(1000).optional(),
+  /** Multi choice: elegirla borra las demás ("Ninguna de las anteriores"). */
+  exclusive: z.boolean().optional(),
 });
 export type Choice = z.infer<typeof choiceSchema>;
 
