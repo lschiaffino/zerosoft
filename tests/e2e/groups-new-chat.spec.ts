@@ -128,7 +128,10 @@ test('chat nuevo: un número que no está en la libreta crea el chat, con el cam
   await search.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/app\/lines\/inbox\/[^/?#]+/);
-  await expect(page.getByRole('heading', { level: 2, name: `+${to}` })).toBeVisible();
+  // Sin nombre, el título es el número con formato, como en Inbox y WhatsApp Web ("+54 9 11 …").
+  const title = page.getByRole('heading', { level: 2, name: /^\+54 9 / });
+  await expect(title).toBeVisible();
+  expect((await title.textContent())?.replace(/\D/g, '')).toBe(to);
   const composer = page.getByLabel('WhatsApp', { exact: true });
   await expect(composer).toBeFocused();
   // Hasta que se escribe, el chat no está en la bandeja (como en WhatsApp).

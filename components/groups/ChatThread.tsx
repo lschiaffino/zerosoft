@@ -71,7 +71,7 @@ import AttachPreview from './wa/AttachPreview';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
-import { colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
+import { chatLabel, colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
 import { LottieSticker } from './wa/LottieSticker';
@@ -2693,7 +2693,7 @@ export default function ChatThread(props: ThreadProps) {
               <Avatar name={chat.name} kind={chat.kind} src={chat.pictureUrl} size={36} seed={chat.id} />
             </button>
             <div className="gr-thread-title" onClick={toggleDetails}>
-              <h2>{chat.name}</h2>
+              <h2>{chatLabel(chat)}</h2>
               <span className={`wa-head-sub${presenceText && presence?.state !== 'available' ? ' is-typing' : ''}`} aria-live="polite" data-testid="wa-head-sub">
                 {presenceText || subtitle}
               </span>
@@ -3239,7 +3239,7 @@ export default function ChatThread(props: ThreadProps) {
           <strong>
             <GroupNameInline
               key={chat.id}
-              value={chat.name}
+              value={chat.kind === 'group' ? chat.name : chatLabel(chat)}
               canEdit={chat.kind === 'group' && props.caps.groups && !chat.leftAt && !props.sample && !(chat.locked && chat.selfRole === 'member')}
               labels={{ edit: t('wa.groupName.edit'), field: t('wa.groupName.field'), save: t('wa.groupName.save'), cancel: t('wa.groupName.cancel') }}
               save={async (name): Promise<RenameResult> => {
