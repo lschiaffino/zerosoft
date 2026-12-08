@@ -44,7 +44,7 @@ test('Track: grupos de labels de una o varias opciones', async ({ page, request 
   await expect(palette).toBeVisible();
   await page.keyboard.type(u);
   await expect(palette.getByRole('option', { name: new RegExp(`Type ${u} › `) })).toHaveCount(2);
-  await palette.getByRole('option', { name: new RegExp(`Feature ${u}`) }).click();
+  await palette.locator(`[data-action="label:${feature.id}"]`).click();
   // Grupo de una opción: Feature reemplaza a Bug.
   await expect.poll(() => labelIds(request, issue.id)).toEqual([feature.id]);
   await page.keyboard.press('Escape');
@@ -75,6 +75,8 @@ test('Track: grupos de labels de una o varias opciones', async ({ page, request 
   await page.keyboard.press('l');
   await expect(palette).toBeVisible();
   await page.keyboard.type(`Bug ${u}`);
-  await palette.getByRole('option', { name: new RegExp(`Bug ${u}`) }).click();
+  // El nombre exacto de un label que existe no ofrece crearlo de nuevo.
+  await expect(palette.getByRole('option')).toHaveCount(1);
+  await palette.locator(`[data-action="label:${bug.id}"]`).click();
   await expect.poll(async () => (await labelIds(request, issue.id)).sort()).toEqual([bug.id, feature.id].sort());
 });

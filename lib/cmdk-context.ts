@@ -57,6 +57,8 @@ export interface CommandAction {
   searchOnly?: boolean;
   /** En una página: opción para crear lo tipeado si no existe. */
   create?: CommandCreate;
+  /** Nombre propio si `label` lleva más (un label con su grupo delante): tipearlo exacto no ofrece "Crear". */
+  name?: string;
 }
 
 export interface CommandContext {
@@ -187,5 +189,5 @@ export function rankPageItems(items: CommandAction[], query: string, fromServer:
 /** ¿Lo tipeado ya es exactamente una de las opciones? (para no ofrecer crearla). */
 export function hasExactOption(items: CommandAction[], query: string): boolean {
   const q = fold(query.trim());
-  return items.some((a) => fold(a.label) === q);
+  return items.some((a) => fold(a.label) === q || (a.name !== undefined && fold(a.name) === q));
 }

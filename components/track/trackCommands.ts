@@ -381,6 +381,7 @@ export function buildIssueActions(
     return {
       id: `label:${l.id}`,
       label: labelPath(l, known),
+      name: l.name,
       icon: { kind: 'swatch', color: safeHexColor(l.color, '#767676') },
       checked: all,
       keepOpen: true,

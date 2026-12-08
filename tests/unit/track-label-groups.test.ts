@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db';
 import { createIssue, createProject, getIssue, updateIssue } from '@/lib/track-data';
 import { createLabel, getLabel, parseIssueLabels } from '@/lib/track-labels';
 import { addLabelInGroup, applicableLabels, applyLabelGroups, labelGroupIds, labelPath, type GroupableLabel } from '@/lib/track-label-groups';
+import { hasExactOption } from '@/lib/cmdk-context';
 import { makeUser } from './helpers';
 
 const session = vi.hoisted(() => ({ user: null as null | Record<string, unknown> }));
@@ -59,6 +60,13 @@ describe('Track: grupos de labels (lógica)', () => {
   it('los grupos no se aplican y los labels muestran su grupo', () => {
     expect([...labelGroupIds(ALL)].sort()).toEqual(['area', 'type']);
     expect(applicableLabels(ALL).map((l) => labelPath(l, ALL))).toEqual(['Area › API', 'Area › Web', 'Customer', 'Type › Bug', 'Type › Feature']);
+  });
+
+  it('tipear el nombre de un label con grupo no ofrece crearlo de nuevo', () => {
+    const opt = { id: 'label:bug', label: 'Type › Bug', name: 'Bug' };
+    expect(hasExactOption([opt], 'bug')).toBe(true);
+    expect(hasExactOption([opt], 'type › bug')).toBe(true);
+    expect(hasExactOption([opt], 'bu')).toBe(false);
   });
 });
 
