@@ -22,6 +22,9 @@ export interface MenuItem {
   hint?: string;
 }
 
+/** Desde cuántas letras un ítem lleva su texto entero en `title` (el menú tiene ancho máximo y lo corta). */
+const LONG_LABEL = 28;
+
 /** Evento con el que se abre un MessageMenu en un punto (ver openMenuAt). */
 const OPEN_AT = 'zs-menu-open-at';
 
@@ -198,7 +201,8 @@ export function MessageMenu({
           data-testid={`menu-${it.key}`}
           className={`gr-menu-item${it.danger ? ' gr-danger' : ''}${it.divider ? ' has-divider' : ''}`}
           disabled={it.disabled}
-          title={it.disabled ? it.hint : undefined}
+          // Un nombre largo ("Mensaje a …") se corta con "…": el nombre entero queda al pasar el mouse.
+          title={it.disabled ? it.hint : it.label.length > LONG_LABEL ? it.label : undefined}
           onClick={() => {
             if (it.disabled) return;
             setOpen(false);
@@ -207,7 +211,7 @@ export function MessageMenu({
         >
           {it.icon && <span className={`gr-menu-icon is-${it.key}`}>{it.icon}</span>}
           {it.glyph && <span className="gr-menu-glyph">{it.glyph}</span>}
-          <span>{it.label}</span>
+          <span className="gr-menu-label">{it.label}</span>
         </button>
       ))}
     </div>
