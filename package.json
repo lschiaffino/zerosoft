@@ -64,7 +64,7 @@
     "@types/sanitize-html": "^2.16.2",
     "@types/ua-parser-js": "^0.7.39",
     "esbuild": "^0.28.1",
-    "eslint": "^8.57.1",
+    "eslint": "^10.16.0",
     "eslint-config-next": "^15.5.27",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
