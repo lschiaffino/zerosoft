@@ -1160,6 +1160,14 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       pvArgs(range),
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
+  /** Primera o última página de cada visita, de analytics_sessions (como entry y end paths de PostHog). */
+  const sessionPaths = (col: 'entry_path' | 'exit_path'): Promise<Top> =>
+    all(
+      `SELECT COALESCE(${col}, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
+       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC, views DESC LIMIT 10`,
+      [project.id, range.from, range.to, ...sessionFilter(range).args],
+    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
+
   /**
    * De dónde vino cada visita: lo dice el primer pageview de la sesión. Lo que se navega adentro
    * del sitio no suma otra fuente. Los pageviews sin sesión (de un servidor) cuentan solos.
@@ -1178,7 +1186,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
-  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms] = await Promise.all([
+  const [cur, before, chart, pages, entries, exits, referrers, utmSources, countries, devices, browsers, os, hosts, channels, utmMediums, utmCampaigns, utmContents, utmTerms] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1187,11 +1195,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [off, ...pvArgs(range)],
     ),
     top('e.pathname'),
-    all(
-      `SELECT COALESCE(entry_path, '(none)') AS key, COUNT(DISTINCT COALESCE((SELECT m.person_id FROM analytics_person_ids m WHERE m.project_id = analytics_sessions.project_id AND m.distinct_id = analytics_sessions.distinct_id), distinct_id)) AS visitors, COUNT(*) AS views FROM analytics_sessions
-       WHERE project_id = ? AND started_at >= ? AND started_at <= ? AND pageviews > 0${sessionFilter(range).sql} GROUP BY 1 ORDER BY visitors DESC LIMIT 10`,
-      [project.id, range.from, range.to, ...sessionFilter(range).args],
-    ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) }))),
+    sessionPaths('entry_path'),
+    sessionPaths('exit_path'),
     topEntry(referrerSql('e')),
     topEntry('e.utm_source'),
     top('e.country'),
@@ -1225,6 +1230,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     },
     pages,
     entries,
+    exits,
     referrers,
     utmSources: withUtm(utmSources),
     countries,
