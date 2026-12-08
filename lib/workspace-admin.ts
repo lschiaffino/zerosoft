@@ -39,7 +39,14 @@ export type AuditAction =
   | 'scim.add'
   | 'scim.update'
   | 'scim.token.create'
-  | 'scim.token.revoke';
+  | 'scim.token.revoke'
+  /** SAML (ee/saml): login por SSO, alta JIT, bloqueo, cambio de configuración y dominios probados por DNS. */
+  | 'saml.login'
+  | 'saml.add'
+  | 'saml.blocked'
+  | 'saml.config'
+  | 'saml.domain.verify'
+  | 'saml.domain.lost';
 
 export interface AuditEntry {
   id: string;

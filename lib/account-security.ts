@@ -39,7 +39,7 @@ export async function requestContext(): Promise<{ ip: string | null; userAgent: 
 export const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
 const TOUCH_EVERY_MS = 5 * 60 * 1000;
 
-export type LoginMethod = 'google' | 'email' | 'desktop' | '';
+export type LoginMethod = 'google' | 'email' | 'desktop' | 'saml' | '';
 
 export interface SessionRow {
   id: string;
@@ -52,19 +52,21 @@ export interface SessionRow {
   expires_at: string;
   mfa_at: string | null;
   revoked_at: string | null;
+  /** La sesión entró por el SAML de este workspace (ee/saml); null en las demás. */
+  sso_team_id?: string | null;
 }
 
 export async function createSession(
   userId: string,
-  opts: { method: LoginMethod; mfaVerified?: boolean; ip?: string | null; userAgent?: string | null; maxAgeSec?: number },
+  opts: { method: LoginMethod; mfaVerified?: boolean; ip?: string | null; userAgent?: string | null; maxAgeSec?: number; ssoTeamId?: string | null },
 ): Promise<string> {
   const ctx = opts.ip === undefined && opts.userAgent === undefined ? await requestContext() : { ip: opts.ip ?? null, userAgent: opts.userAgent ?? null };
   const id = randomBytes(24).toString('base64url');
   const now = new Date();
   await getDb()
     .prepare(
-      `INSERT INTO user_sessions (id, user_id, method, ip, user_agent, created_at, last_seen_at, expires_at, mfa_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO user_sessions (id, user_id, method, ip, user_agent, created_at, last_seen_at, expires_at, mfa_at${opts.ssoTeamId ? ', sso_team_id' : ''})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?${opts.ssoTeamId ? ', ?' : ''})`,
     )
     .run(
       id,
@@ -76,6 +78,7 @@ export async function createSession(
       now.toISOString(),
       new Date(now.getTime() + (opts.maxAgeSec ?? SESSION_MAX_AGE_SEC) * 1000).toISOString(),
       opts.mfaVerified ? now.toISOString() : null,
+      ...(opts.ssoTeamId ? [opts.ssoTeamId] : []),
     );
   return id;
 }

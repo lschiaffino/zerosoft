@@ -17,6 +17,7 @@ import { blockedAppsFor } from './workspace-apps';
 import { isComingSoon } from './products';
 import { getSessionRow, mfaEnabled, sessionState, touchSession, type SessionState } from './account-security';
 import { isE2eTestEnv } from './e2e-env';
+import { ssoRequiredFor } from '@/ee/lib/license';
 
 /**
  * DEMO_MODE convierte a todo visitante en el usuario demo compartido. En
@@ -76,6 +77,11 @@ export interface SessionUser extends UserRow {
    * cae a su workspace propio y el layout la manda a Ajustes › Seguridad a activarla.
    */
   mfaRequiredBy?: string;
+  /**
+   * El workspace activo exige entrar por SSO (SAML) a las personas de su dominio y esta sesión no
+   * entró por ahí: la sesión cae a su workspace propio y el layout la manda a /auth/sso.
+   */
+  ssoRequiredBy?: { id: string; name: string };
   /** Id de la sesión del servidor (user_sessions) de esta request; null en sesiones de antes o demo. */
   sid?: string | null;
 }
@@ -154,6 +160,7 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
   if (delegated) return delegatedUser(delegated);
   let real: UserRow | null;
   let sid: string | null = null;
+  let ssoTeamId: string | null = null;
   // Ficha del workspace propio, pedida junto con el usuario (no después): en Turso cada query es
   // una ida y vuelta, y esta resolución corre en cada página y cada API.
   let ownWorkspace: Promise<TeamRow | null> | null = null;
@@ -167,6 +174,7 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
     if (gate.state !== 'ok' || !gate.user) return null;
     real = gate.user;
     sid = gate.sid;
+    ssoTeamId = gate.ssoTeamId;
     ownWorkspace = gate.ownWorkspace;
   }
   if (!real) return null;
@@ -178,6 +186,12 @@ async function loadCurrentUser(): Promise<SessionUser | null> {
     // La pestaña ya está en su workspace propio (la cayó acá el layout): sus pedidos valen.
     if (expected && expected !== own.id) return null;
     return { ...real, sid, team: null, workspace: own, role: 'owner', apps: '*', mfaRequiredBy: workspace.name };
+  }
+  // El workspace ajeno exige SSO para el dominio de esta persona y la sesión no entró por su SAML.
+  if (owner.id !== real.id && workspace && ssoRequiredFor(workspace, real, ssoTeamId)) {
+    const own = await ensureWorkspace(real.id);
+    if (expected && expected !== own.id) return null;
+    return { ...real, sid, team: null, workspace: own, role: 'owner', apps: '*', ssoRequiredBy: { id: workspace.id, name: workspace.name } };
   }
   const user: SessionUser =
     owner.id === real.id ? { ...real, sid, team, workspace, role, apps, caps } : { ...owner, sid, actingUser: real, team, workspace, role, apps, caps };
@@ -211,6 +225,8 @@ interface SessionGate {
   state: SessionState | 'none';
   user: UserRow | null;
   sid: string | null;
+  /** La sesión entró por el SAML de este workspace (ee/saml). */
+  ssoTeamId: string | null;
   /** Ficha del workspace propio, pedida en paralelo (no se espera acá). */
   ownWorkspace: Promise<TeamRow | null> | null;
 }
@@ -223,17 +239,17 @@ interface SessionGate {
 export const sessionGate = cache(async (): Promise<SessionGate> => {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email;
-  if (!email) return { state: 'none', user: null, sid: null, ownWorkspace: null };
+  if (!email) return { state: 'none', user: null, sid: null, ssoTeamId: null, ownWorkspace: null };
   const rawSid = (session as { sid?: unknown }).sid;
   const sid = typeof rawSid === 'string' && rawSid ? rawSid : null;
   const uid = (session.user as { id?: unknown }).id;
   const ownWorkspace = typeof uid === 'string' && uid ? getWorkspace(uid) : null;
   ownWorkspace?.catch(() => {});
   const [user, row] = await Promise.all([getUserByEmail(email), sid ? getSessionRow(sid) : Promise.resolve(null)]);
-  if (!user) return { state: 'none', user: null, sid, ownWorkspace: null };
+  if (!user) return { state: 'none', user: null, sid, ssoTeamId: null, ownWorkspace: null };
   const state = sessionState(user, sid, row);
   if (state === 'ok' && row) touchSession(row);
-  return { state, user, sid, ownWorkspace: state === 'ok' ? ownWorkspace : null };
+  return { state, user, sid, ssoTeamId: row?.sso_team_id ?? null, ownWorkspace: state === 'ok' ? ownWorkspace : null };
 });
 
 async function delegatedUser(d: NonNullable<ReturnType<typeof delegatedIdentity>>): Promise<SessionUser | null> {

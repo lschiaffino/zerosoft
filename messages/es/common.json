@@ -406,8 +406,12 @@
         "email_login_disabled": "En este servidor no se puede entrar por email. Usá Google.",
         "bad_code": "El código no es correcto o venció. Mirá el último email o pedí otro.",
         "daily_limit": "Demasiados intentos con este email hoy. Entrá con Google o probá de nuevo mañana.",
-        "verify_rate_limited": "Se probaron demasiados códigos desde esta red. Esperá 15 minutos y probá de nuevo."
-      }
+        "verify_rate_limited": "Se probaron demasiados códigos desde esta red. Esperá 15 minutos y probá de nuevo.",
+        "sso_required": "Tu workspace exige entrar con SSO. Usá Seguir con SSO."
+      },
+      "ssoFound": "Tu empresa entra a zerosoft con su proveedor de identidad.",
+      "ssoContinue": "Seguir con SSO",
+      "ssoUseCode": "Mandarme un código igual"
     },
     "subGoogle": "Entrás con tu cuenta de Google. No hay contraseña que crear.",
     "mfa": {
@@ -425,6 +429,30 @@
         "rate_limited": "Demasiados intentos. Esperá unos minutos.",
         "expired": "Este inicio de sesión venció. Volvé a entrar.",
         "network": "Sin conexión. Probá de nuevo."
+      }
+    },
+    "ssoLink": "Entrar con SSO",
+    "sso": {
+      "title": "Entrar con SSO",
+      "sub": "Poné tu email de trabajo y te llevamos al proveedor de identidad de tu empresa (Okta, Microsoft Entra u otro).",
+      "label": "Email de trabajo",
+      "placeholder": "vos@empresa.com",
+      "submit": "Seguir",
+      "continue": "Seguir con SSO",
+      "or": "o",
+      "ownWorkspace": "Ir a mi workspace propio",
+      "notFound": "No hay SSO configurado para este email. Volvé y entrá con Google o con un código.",
+      "back": "Volver a entrar",
+      "finishing": "Entrando…",
+      "retry": "Probar de nuevo",
+      "errors": {
+        "sso_required": "Este workspace exige entrar con SSO para el dominio de tu email.",
+        "sso_failed": "No pudimos hacerte entrar con SSO. Probá de nuevo y, si sigue fallando, avisale al admin de tu workspace.",
+        "sso_domain": "Tu proveedor de identidad mandó un email fuera de los dominios con SSO de este workspace. Avisale al admin de tu workspace.",
+        "sso_deactivated": "Te desactivaron en este workspace. Pedile al admin que te vuelva a sumar.",
+        "sso_unavailable": "El SSO de este workspace no está disponible ahora. Entrá con Google o con un código, o avisale a tu admin.",
+        "rate_limited": "Demasiados intentos. Esperá un minuto y probá de nuevo.",
+        "generic": "Algo salió mal. Probá de nuevo."
       }
     }
   },

@@ -396,7 +396,7 @@ const parity: ProductParity = {
       id: 'sso-scim',
       area: 'admin',
       label: { en: 'SAML SSO and SCIM', es: 'SSO SAML y SCIM', pt: 'SSO SAML e SCIM' },
-      detail: { en: 'SCIM 2.0 user provisioning for the workspace (Okta, Entra) with an Enterprise license; sign-in is Google only, no SAML yet', es: 'Aprovisionamiento SCIM 2.0 de usuarios del workspace (Okta, Entra) con licencia Enterprise; el login es solo con Google, todavía sin SAML', pt: 'Provisionamento SCIM 2.0 de usuários do workspace (Okta, Entra) com licença Enterprise; o login é só com Google, ainda sem SAML' },
+      detail: { en: 'SAML 2.0 SSO (domains proved by DNS, JIT members, optional required SSO) and SCIM 2.0 provisioning for the workspace (Okta, Entra) with an Enterprise license; no SCIM group push or single logout yet, and not yet tried against a live Okta or Entra tenant', es: 'SSO SAML 2.0 (dominios probados por DNS, altas JIT, SSO exigible) y aprovisionamiento SCIM 2.0 del workspace (Okta, Entra) con licencia Enterprise; todavía sin grupos por SCIM ni single logout, y sin probar contra un tenant real de Okta o Entra', pt: 'SSO SAML 2.0 (domínios comprovados por DNS, membros no primeiro login, SSO obrigatório) e provisionamento SCIM 2.0 do workspace (Okta, Entra) com licença Enterprise; ainda sem grupos por SCIM nem single logout, e sem teste em um tenant real de Okta ou Entra' },
       status: 'partial',
       competitorHas: true,
     },

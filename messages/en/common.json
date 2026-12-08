@@ -406,8 +406,12 @@
         "email_login_disabled": "Signing in by email is off on this server. Use Google.",
         "bad_code": "That code is wrong or expired. Check the latest email or ask for another.",
         "daily_limit": "Too many tries for this email today. Use Google or try again tomorrow.",
-        "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again."
-      }
+        "verify_rate_limited": "Too many codes checked from this network. Wait 15 minutes and try again.",
+        "sso_required": "Your workspace requires signing in with SSO. Use Continue with SSO."
+      },
+      "ssoFound": "Your company signs in to zerosoft through its identity provider.",
+      "ssoContinue": "Continue with SSO",
+      "ssoUseCode": "Email me a code instead"
     },
     "subGoogle": "Sign in with your Google account. There is no password to create.",
     "mfa": {
@@ -425,6 +429,30 @@
         "rate_limited": "Too many attempts. Wait a few minutes.",
         "expired": "This sign-in expired. Sign in again.",
         "network": "No connection. Try again."
+      }
+    },
+    "ssoLink": "Sign in with SSO",
+    "sso": {
+      "title": "Sign in with SSO",
+      "sub": "Enter your work email and we send you to your company’s identity provider (Okta, Microsoft Entra or another).",
+      "label": "Work email",
+      "placeholder": "you@company.com",
+      "submit": "Continue",
+      "continue": "Continue with SSO",
+      "or": "or",
+      "ownWorkspace": "Go to my own workspace",
+      "notFound": "There is no SSO set up for this email. Go back and sign in with Google or a code.",
+      "back": "Back to sign in",
+      "finishing": "Signing you in…",
+      "retry": "Try again",
+      "errors": {
+        "sso_required": "This workspace requires signing in with SSO for your email domain.",
+        "sso_failed": "We couldn’t sign you in with SSO. Try again, and if it keeps failing ask your workspace admin.",
+        "sso_domain": "Your identity provider sent an email outside this workspace’s SSO domains. Ask your workspace admin.",
+        "sso_deactivated": "You were deactivated in this workspace. Ask your workspace admin to add you back.",
+        "sso_unavailable": "SSO isn’t available for this workspace right now. Sign in with Google or a code, or ask your admin.",
+        "rate_limited": "Too many attempts. Wait a minute and try again.",
+        "generic": "Something went wrong. Try again."
       }
     }
   },

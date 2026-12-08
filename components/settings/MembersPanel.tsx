@@ -701,6 +701,18 @@ export default function MembersPanel({
         return tp('log.scimTokenCreate', { actor: actorName, target });
       case 'scim.token.revoke':
         return tp('log.scimTokenRevoke', { actor: actorName, target });
+      case 'saml.login':
+        return tp('log.samlLogin', { target });
+      case 'saml.add':
+        return tp('log.samlAdd', { target });
+      case 'saml.blocked':
+        return tp('log.samlBlocked', { target: a.targetLabel || tp('someone'), reason: String(a.after.reason ?? '') });
+      case 'saml.config':
+        return a.after.deleted ? tp('log.samlDeleted', { actor: actorName }) : tp('log.samlConfig', { actor: actorName });
+      case 'saml.domain.verify':
+        return tp('log.samlDomainVerify', { actor: actorName, target });
+      case 'saml.domain.lost':
+        return tp('log.samlDomainLost', { target });
       case 'member.role':
         return tp('log.role', { actor: actorName, target, from: roleName(String(a.before.role ?? '')), to: roleName(String(a.after.role ?? '')) });
       case 'member.apps':

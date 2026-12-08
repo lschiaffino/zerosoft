@@ -182,6 +182,18 @@
 .st-count { font-weight: 400; color: var(--brand-gray-2); }
 .st-checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 
+/* SSO SAML (SamlPanel): dominios con su TXT y el resumen del IdP. Sin anchos fijos: en 390 cada valor largo corta. */
+.st-saml-domains { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.st-saml-domains .ui-help { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.st-saml-domains .ui-help p { margin: 0; }
+.st-saml-idp { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 4px 12px; margin: 0 0 16px; }
+.st-saml-idp > div { display: contents; }
+.st-saml-idp dt { color: var(--brand-gray-1); }
+.st-saml-idp dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .st-saml-idp { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Vacío de una sección de solo lectura: una línea, sin título ni glifo. */
 .st-empty-line { font-size: 0.875rem; color: var(--brand-gray-1); }
 
