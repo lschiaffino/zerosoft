@@ -922,6 +922,7 @@
     "back": "Back",
     "readOnly": "You can read this conversation and comment for the team. Only the owner replies to the customer.",
     "deleted": "This message was deleted.",
-    "attachment": "Attachment: {name}"
+    "attachment": "Attachment: {name}",
+    "revoked": "{name} stopped sharing this conversation with you."
   }
 }

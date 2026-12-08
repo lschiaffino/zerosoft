@@ -199,6 +199,58 @@ test('compartir un hilo, comentarlo con @menciones y dejar de compartir', async 
   }
 });
 
+test('en vivo: los comentarios del resto aparecen sin volver a abrir el hilo, y dejar de compartir lo saca', async ({ browser }) => {
+  test.setTimeout(240_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const a = await owner(browser, 1280);
+  const b = await teammate(browser, a.team, 1280);
+  try {
+    const shared = await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread: a.thread, userIds: [b.id] } });
+    expect(shared.ok(), await shared.text()).toBe(true);
+    const errors = watchErrors(a.page);
+    const team = await openTeamTab(a.page, a.thread);
+    await expect(team.getByTestId('inbox-team-empty')).toBeVisible();
+
+    // La persona abre el hilo compartido.
+    const bp = await b.ctx.newPage();
+    const bErrors = watchErrors(bp);
+    await bp.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
+    const theirs = bp.getByTestId('inbox-shared-thread').getByTestId('inbox-team');
+    await expect(theirs).toHaveAttribute('data-role', 'shared');
+    await expect(theirs.getByTestId('inbox-team-comment')).toHaveCount(0);
+
+    // Comenta la persona: a la dueña le aparece solo, con el hilo abierto y sin recargar.
+    await theirs.getByTestId('inbox-team-input').fill('Looks good to me');
+    await theirs.getByTestId('inbox-team-send').click();
+    await expect(theirs.getByTestId('inbox-team-comment')).toHaveCount(1);
+    await expect(team.getByTestId('inbox-team-comment')).toHaveCount(1, { timeout: 30_000 });
+
+    // Y al revés: lo que comenta la dueña le llega a la persona, y el contador de la lista se pone al día.
+    await team.getByTestId('inbox-team-input').fill('Thanks, sending it');
+    await team.getByTestId('inbox-team-send').click();
+    await expect(team.getByTestId('inbox-team-comment')).toHaveCount(2);
+    await expect(theirs.getByTestId('inbox-team-comment')).toHaveCount(2, { timeout: 30_000 });
+
+    // Lo que se escribe a medias no se pierde con la relectura.
+    await theirs.getByTestId('inbox-team-input').fill('half a thought');
+    await expect(theirs.getByTestId('inbox-team-comment')).toHaveCount(2);
+
+    // La dueña deja de compartir: a la persona se le va el hilo con un aviso, sin recargar.
+    const off = await a.ctx.request.post('/api/inbox/team', { data: { op: 'unshare', thread: a.thread, userId: b.id } });
+    expect(off.ok(), await off.text()).toBe(true);
+    await expect(bp.getByTestId('inbox-shared-thread')).toHaveCount(0, { timeout: 30_000 });
+    await expect(bp.getByTestId('inbox-shared-revoked')).toBeVisible();
+    await expect(bp.getByTestId('inbox-shared-row')).toHaveCount(0);
+    await expect(bp).toHaveURL(/\/app\/inbox\/shared$/);
+
+    expect(errors, errors.join('\n')).toEqual([]);
+    expect(bErrors, bErrors.join('\n')).toEqual([]);
+  } finally {
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+});
+
 test('compartidos conmigo y la pestaña Equipo: 390, cinco aspectos, claro y oscuro', async ({ browser }) => {
   test.setTimeout(480_000);
   test.slow(process.env.E2E_DEV === '1');

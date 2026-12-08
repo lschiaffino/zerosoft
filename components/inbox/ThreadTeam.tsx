@@ -9,10 +9,14 @@ import Avatar from '@/components/groups/wa/Avatar';
 import { Close, UserPlus } from '@/components/groups/wa/icons';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { useVisiblePoll } from '@/lib/use-visible-poll';
 import { api } from './api';
 
 /** Abre la pestaña Equipo del panel del hilo (components/groups/wa/DetailsTabs.tsx). */
 export const TEAM_TAB = 'team';
+
+/** Cada cuánto se releen los comentarios y la gente con la pestaña a la vista. */
+export const LIVE_MS = 10_000;
 
 const name = (p: Pick<TeamPerson, 'name' | 'email'>) => p.name || p.email;
 const asMentionable = (p: TeamPerson): Mentionable => ({ id: p.id, name: p.name || null, email: p.email });
@@ -31,8 +35,8 @@ export default function ThreadTeam({
   threadId: string;
   /** Ya cargado (la vista de un hilo compartido lo trae con los mensajes). */
   initial?: Team | null;
-  /** Quien recibió el hilo dejó de tenerlo (se sacó). */
-  onLeft?: () => void;
+  /** Quien recibió el hilo dejó de tenerlo: se sacó, o la dueña dejó de compartirlo mientras lo miraba ('revoked'). */
+  onLeft?: (why?: 'revoked') => void;
   onError?: (code: string) => void;
 }) {
   const t = useTranslations('inbox.team');
@@ -47,25 +51,60 @@ export default function ThreadTeam({
   const pickBtn = useRef<HTMLButtonElement>(null);
   const pickMenu = useRef<HTMLDivElement>(null);
   const fail = useCallback((code?: string) => onError?.(code || 'generic'), [onError]);
+  // Cada cambio propio (comentar, borrar, compartir) suma uno al salir y otro al volver: una relectura que se cruzó con
+  // él llega vieja y no lo pisa.
+  const edits = useRef(0);
+  const roleRef = useRef<Team['role'] | null>(initial?.role ?? null);
+  roleRef.current = team?.role ?? roleRef.current;
+  const onLeftRef = useRef(onLeft);
+  onLeftRef.current = onLeft;
 
-  const load = useCallback(async () => {
-    const r = await api<{ team: Team }>(`/api/inbox/team?thread=${encodeURIComponent(threadId)}`);
-    if (r.ok) {
-      setTeam(r.data.team);
-      setFailed(false);
-    } else setFailed(true);
-  }, [threadId]);
+  const load = useCallback(
+    async (quiet = false) => {
+      const at = edits.current;
+      const r = await api<{ team: Team }>(`/api/inbox/team?thread=${encodeURIComponent(threadId)}`);
+      if (at !== edits.current) return;
+      if (r.ok) {
+        setTeam(r.data.team);
+        setFailed(false);
+        return;
+      }
+      // Quien lo recibió y la dueña dejó de compartirlo mientras lo miraba: se va, como al sacarlo a mano.
+      if (quiet && r.status === 404 && roleRef.current === 'shared') return onLeftRef.current?.('revoked');
+      // Una relectura de fondo que falla (sin red un momento) deja lo que se ve.
+      if (!quiet) setFailed(true);
+    },
+    [threadId],
+  );
 
   useEffect(() => {
     if (initial && retry === 0) return;
     void load();
   }, [load, initial, retry]);
 
+  // Comentarios en vivo, como Front: mientras la pestaña está a la vista se relee cada 10 s (y al volver a ella), así
+  // lo que comenta el resto aparece sin volver a abrir el hilo. Sin foco, cada minuto.
+  const polled = useRef(false);
+  useVisiblePoll(
+    () => {
+      // La primera vuelta es la carga de arriba.
+      if (!polled.current) {
+        polled.current = true;
+        return;
+      }
+      return load(true);
+    },
+    LIVE_MS,
+    { unfocusedMs: 60_000 },
+  );
+
   useDismiss(pickOpen, () => setPickOpen(false), [pickBtn, pickMenu]);
 
   const share = async (p: TeamPerson) => {
+    edits.current++;
     setBusy(true);
     const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json: { op: 'share', thread: threadId, userIds: [p.id] } });
+    edits.current++;
     setBusy(false);
     if (r.ok) {
       setTeam(r.data.team);
@@ -74,8 +113,10 @@ export default function ThreadTeam({
   };
 
   const unshare = async (p: TeamPerson) => {
+    edits.current++;
     setRemoving(null);
     const r = await api('/api/inbox/team', { method: 'POST', json: { op: 'unshare', thread: threadId, userId: p.id } });
+    edits.current++;
     if (!r.ok) return fail(r.data.error);
     if (team?.role === 'shared') return onLeft?.();
     await load();
@@ -84,8 +125,10 @@ export default function ThreadTeam({
   const send = async () => {
     const body = text.trim();
     if (!body || busy) return;
+    edits.current++;
     setBusy(true);
     const r = await api<{ comment: TeamComment }>('/api/inbox/team', { method: 'POST', json: { op: 'comment', thread: threadId, body } });
+    edits.current++;
     setBusy(false);
     if (!r.ok) return fail(r.data.error);
     setText('');
@@ -93,7 +136,9 @@ export default function ThreadTeam({
   };
 
   const remove = async (c: TeamComment) => {
+    edits.current++;
     const r = await api('/api/inbox/team', { method: 'POST', json: { op: 'deleteComment', id: c.id } });
+    edits.current++;
     if (!r.ok) return fail(r.data.error);
     setTeam((x) => (x ? { ...x, comments: x.comments.filter((y) => y.id !== c.id) } : x));
   };

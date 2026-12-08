@@ -922,6 +922,7 @@
     "back": "Volver",
     "readOnly": "Podés leer esta conversación y comentarla para el equipo. Solo quien es dueño le responde al cliente.",
     "deleted": "Este mensaje se borró.",
-    "attachment": "Adjunto: {name}"
+    "attachment": "Adjunto: {name}",
+    "revoked": "{name} dejó de compartir esta conversación con vos."
   }
 }
