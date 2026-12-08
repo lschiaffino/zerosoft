@@ -38,14 +38,15 @@ export async function POST(req: NextRequest) {
     await unsubscribeFromView(kind, viewId, me);
     return NextResponse.json({ kind, viewId, subscribed: false });
   }
-  const scope = user.team?.id ?? null;
+  // El workspace como lo usa la lista de Track: clave del equipo (null en los nuevos), owner y ficha.
+  const scope = { teamId: user.team?.id ?? null, ownerId: user.id, workspaceId: user.workspace?.id ?? user.team?.id ?? null };
   if (kind === 'team') {
     const view = await getSavedView(viewId, me);
     if (!view || !canSeeView(view, me)) return notFound();
     const project = await getProject(view.project_id);
-    if (!project || !(await canAccessTrackProject(project, scope, user.id))) return notFound();
+    if (!project || !(await canAccessTrackProject(project, scope.teamId, user.id))) return notFound();
   } else {
-    const view = await getVisibleListView(viewId, me, user.team?.id ?? '', user.workspace?.id ?? user.team?.id ?? '');
+    const view = await getVisibleListView(viewId, me, user.team?.id ?? '', scope.workspaceId ?? '');
     if (!view) return notFound();
   }
   await subscribeToView(kind, viewId, me, scope);

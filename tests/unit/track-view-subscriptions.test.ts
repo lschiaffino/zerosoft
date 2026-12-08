@@ -7,6 +7,7 @@ import { setProjectVisibility } from '@/lib/track-access';
 import { listViewSubscriptions, rowMatches, subscribeToView, viewListOptions } from '@/lib/track-view-subscriptions';
 import { inboxReason } from '@/lib/notification-inbox-filter';
 import { addMember, createTeam } from '@/lib/teams';
+import { ensureWorkspace } from '@/lib/workspace';
 import { getDb } from '@/lib/db';
 import { makeUser } from './helpers';
 
@@ -130,7 +131,7 @@ describe('Track: suscribirse a una vista', () => {
   it('sale y vuelve a entrar: avisa de nuevo solo si el aviso anterior ya se leyó', async () => {
     const s = await setup();
     const view = await createIssueView(s.project.id, s.dev.id, { name: 'Urgentes', viewType: 'list', filters: URGENT, sort: 'manual' } as never);
-    await subscribeToView('team', view.id, s.dev.id, s.team.id);
+    await subscribeToView('team', view.id, s.dev.id, { teamId: s.team.id, ownerId: s.owner.id, workspaceId: s.team.id });
     const issue = await createIssue(s.project.id, s.owner.id, { title: 'Ida y vuelta', priority: 'urgent' });
     await flush();
     await updateIssue(issue.id, { priority: 'low' }, s.owner.id);
@@ -148,7 +149,7 @@ describe('Track: suscribirse a una vista', () => {
     const s = await setup();
     const view = await createIssueView(s.project.id, s.owner.id, { name: 'Urgentes', viewType: 'list', filters: URGENT, sort: 'manual' } as never);
     await setViewShared(view.id, true);
-    await subscribeToView('team', view.id, s.dev.id, s.team.id);
+    await subscribeToView('team', view.id, s.dev.id, { teamId: s.team.id, ownerId: s.owner.id, workspaceId: s.team.id });
     await setProjectVisibility(s.project.id, 'private', s.owner.id);
     const issue = await createIssue(s.project.id, s.owner.id, { title: 'Secreto', priority: 'urgent' });
     await flush();
@@ -171,7 +172,7 @@ describe('Track: suscribirse a una vista', () => {
     const s = await setup();
     const view = await createIssueView(s.project.id, s.owner.id, { name: 'Urgentes', viewType: 'list', filters: URGENT, sort: 'manual' } as never);
     await setViewShared(view.id, true);
-    await subscribeToView('team', view.id, s.dev.id, s.team.id);
+    await subscribeToView('team', view.id, s.dev.id, { teamId: s.team.id, ownerId: s.owner.id, workspaceId: s.team.id });
     await setViewShared(view.id, false);
     const a = await createIssue(s.project.id, s.owner.id, { title: 'Uno', priority: 'urgent' });
     await flush();
@@ -192,5 +193,29 @@ describe('Track: suscribirse a una vista', () => {
     const b = await createIssue(s.project.id, s.owner.id, { title: 'Ya no', priority: 'urgent' });
     await flush();
     expect(await viewNotices(s.dev.id, b.id)).toHaveLength(0);
+  });
+
+  it('en un workspace nuevo (Track cuelga del owner, sin equipo de antes de 128) también avisa a quien es parte', async () => {
+    const owner = await makeUser('vsnown');
+    const dev = await makeUser('vsndev');
+    const outsider = await makeUser('vsnout');
+    const ficha = await ensureWorkspace(owner.id);
+    await addMember(ficha.id, dev.id);
+    const project = await createProject(owner.id, null, { name: `VSN ${crypto.randomUUID().slice(0, 6)}` });
+    const view = await createListView(owner.id, '', 'workspace-issues', { name: 'Urgentes', viewType: 'list', filters: URGENT, sort: 'manual', shared: true }, ficha.id);
+    // Dev trabaja en el workspace del owner: la sesión es la del owner, con dev como quien actúa.
+    session.user = { ...owner, actingUser: dev, team: null, workspace: { id: ficha.id }, role: 'member' };
+    expect((await route.POST(post({ kind: 'list', viewId: view.id, subscribed: true }))).status).toBe(200);
+    const a = await createIssue(project.id, owner.id, { title: 'Entra', priority: 'urgent' });
+    await flush();
+    expect(await viewNotices(dev.id, a.id)).toHaveLength(1);
+    expect(JSON.parse((await viewNotices(dev.id, a.id))[0].meta)).toMatchObject({ viewId: view.id });
+
+    // Alguien de afuera con una suscripción armada a mano no recibe nada.
+    await subscribeToView('list', view.id, outsider.id, { teamId: null, ownerId: owner.id, workspaceId: ficha.id });
+    const b = await createIssue(project.id, owner.id, { title: 'Otro', priority: 'urgent' });
+    await flush();
+    expect(await viewNotices(dev.id, b.id)).toHaveLength(1);
+    expect(await viewNotices(outsider.id, b.id)).toHaveLength(0);
   });
 });

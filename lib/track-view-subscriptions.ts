@@ -6,7 +6,9 @@
  * Vistas: las de un team (track_issue_views, kind 'team') y las de las demás
  * listas (track_list_views, kind 'list': Issues, My issues, la pestaña Issues
  * de un project). Cada suscripción guarda el workspace desde el que se hizo
- * (scope_team_id) y la vista se evalúa como la ve esa persona ahí, con el mismo
+ * (scope_team_id: la clave de Track, NULL en los workspaces nuevos; owner_id:
+ * su owner; workspace_id: su ficha, con la que se comparten las vistas de las
+ * listas) y la vista se evalúa como la ve esa persona ahí, con el mismo
  * WHERE que la lista (allIssuesWhere en lib/track-data): sus filtros, su
  * alcance (team, project, mis issues) y solo los teams que esa persona ve (un
  * team privado sin acceso no avisa).
@@ -25,6 +27,7 @@ import { normalizeFilter } from './track-filter';
 import { runAsTrackViewer } from './track-access';
 import { createNotificationUnlessUnread } from './notifications';
 import { localized } from './notification-copy';
+import { ownerSpaceSql } from './workspace';
 
 export type ViewKind = 'team' | 'list';
 export const VIEW_KINDS: readonly ViewKind[] = ['team', 'list'];
@@ -83,13 +86,26 @@ export function viewListOptions(view: ViewDefinition, userId: string): ListAllIs
 
 // ---------- Suscripciones ----------
 
-export async function subscribeToView(kind: ViewKind, viewId: string, userId: string, scopeTeamId: string | null): Promise<void> {
+/**
+ * Workspace desde el que se sigue la vista, como lo usa la lista de Track:
+ * `teamId` es la clave de Track (user.team.id, null en los workspaces nuevos),
+ * `ownerId` el owner del workspace (user.id de la sesión) y `workspaceId` su
+ * ficha (user.workspace.id), con la que se comparten las vistas de las listas.
+ */
+export interface ViewScope {
+  teamId: string | null;
+  ownerId: string;
+  workspaceId: string | null;
+}
+
+export async function subscribeToView(kind: ViewKind, viewId: string, userId: string, scope: ViewScope): Promise<void> {
   await getDb()
     .prepare(
-      `INSERT INTO track_view_subscriptions (view_kind, view_id, user_id, scope_team_id, created_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (view_kind, view_id, user_id) DO UPDATE SET scope_team_id = excluded.scope_team_id`,
+      `INSERT INTO track_view_subscriptions (view_kind, view_id, user_id, scope_team_id, owner_id, workspace_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (view_kind, view_id, user_id) DO UPDATE SET
+         scope_team_id = excluded.scope_team_id, owner_id = excluded.owner_id, workspace_id = excluded.workspace_id`,
     )
-    .run(kind, viewId, userId, scopeTeamId, new Date().toISOString());
+    .run(kind, viewId, userId, scope.teamId, scope.ownerId, scope.workspaceId, new Date().toISOString());
 }
 
 export async function unsubscribeFromView(kind: ViewKind, viewId: string, userId: string): Promise<void> {
@@ -154,6 +170,7 @@ interface SubscriptionRow {
   view_id: string;
   user_id: string;
   scope_team_id: string | null;
+  owner_id: string | null;
   name: string;
   filters: string;
   team_project_id: string | null;
@@ -162,24 +179,25 @@ interface SubscriptionRow {
 
 /**
  * Suscripciones que pueden avisar por un issue de `project`: del mismo
- * workspace, a vistas que siguen existiendo y que la persona todavía ve (suya o
- * compartida), y de un team con quien sigue siendo miembro. Las de un team,
- * solo las del team del issue.
+ * workspace (el equipo de antes de 128, o el owner en los workspaces nuevos),
+ * a vistas que siguen existiendo y que la persona todavía ve (suya o
+ * compartida con la ficha del workspace), de quien sigue siendo parte del
+ * workspace. Las de un team, solo las del team del issue.
  */
 async function candidateSubscriptions(project: Pick<TrackProjectRow, 'id' | 'team_id' | 'owner_id'>): Promise<SubscriptionRow[]> {
   const scope = project.team_id
     ? { sql: 's.scope_team_id = ? AND EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = s.scope_team_id AND m.user_id = s.user_id)', args: [project.team_id] }
-    : { sql: 's.scope_team_id IS NULL AND s.user_id = ?', args: [project.owner_id ?? ''] };
+    : { sql: `s.scope_team_id IS NULL AND s.owner_id = ? AND ${ownerSpaceSql('s.owner_id', 's.user_id')}`, args: [project.owner_id ?? ''] };
   return (await getDb()
     .prepare(
-      `SELECT s.view_kind, s.view_id, s.user_id, s.scope_team_id,
+      `SELECT s.view_kind, s.view_id, s.user_id, s.scope_team_id, s.owner_id,
               COALESCE(tv.name, lv.name) AS name, COALESCE(tv.filters, lv.filters) AS filters,
               tv.project_id AS team_project_id, lv.list_key
        FROM track_view_subscriptions s
        LEFT JOIN track_issue_views tv ON s.view_kind = 'team' AND tv.id = s.view_id AND (tv.user_id = s.user_id OR tv.shared = 1)
        LEFT JOIN track_list_views lv ON s.view_kind = 'list' AND lv.id = s.view_id AND (
          lv.user_id = s.user_id
-         OR (lv.shared = 1 AND lv.workspace_id IS NOT NULL AND lv.workspace_id = s.scope_team_id AND lv.list_key NOT LIKE 'mine:%')
+         OR (lv.shared = 1 AND lv.workspace_id IS NOT NULL AND lv.workspace_id = s.workspace_id AND lv.list_key NOT LIKE 'mine:%')
        )
        WHERE ${scope.sql}
          AND ((s.view_kind = 'team' AND tv.id IS NOT NULL AND tv.project_id = ?) OR (s.view_kind = 'list' AND lv.id IS NOT NULL))
@@ -191,15 +209,17 @@ async function candidateSubscriptions(project: Pick<TrackProjectRow, 'id' | 'tea
 
 /** ¿El issue entró a la vista para esta persona? (la cumple ahora y no la cumplía antes). */
 export async function enteredView(
-  sub: Pick<SubscriptionRow, 'view_kind' | 'user_id' | 'scope_team_id' | 'filters' | 'team_project_id' | 'list_key'>,
+  sub: Pick<SubscriptionRow, 'view_kind' | 'user_id' | 'scope_team_id' | 'owner_id' | 'filters' | 'team_project_id' | 'list_key'>,
   issueId: string,
   before: Record<string, unknown> | null,
   today = new Date().toISOString().slice(0, 10),
 ): Promise<boolean> {
   const opts = viewListOptions({ kind: sub.view_kind, teamProjectId: sub.team_project_id, listKey: sub.list_key, filters: sub.filters }, sub.user_id);
   if (!opts) return false;
-  // projectScope mira quién ve: acá, la persona suscripta (no quien hizo el cambio).
-  const { whereSql, args } = await runAsTrackViewer(sub.user_id, () => allIssuesWhere(sub.scope_team_id, sub.user_id, { ...opts, today }), 'system');
+  // Como la lista (app/api/track/issues): el workspace es (team, owner) y projectScope
+  // mira quién ve: acá, la persona suscripta (no quien hizo el cambio).
+  const owner = sub.owner_id ?? sub.user_id;
+  const { whereSql, args } = await runAsTrackViewer(sub.user_id, () => allIssuesWhere(sub.scope_team_id, owner, { ...opts, today }), 'system');
   if (!(await issueMatches(issueId, whereSql, args))) return false;
   if (before && (await rowMatches(before, whereSql, args))) return false;
   return true;
