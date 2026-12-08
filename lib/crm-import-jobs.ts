@@ -31,7 +31,7 @@ import { LEAD_STATUSES, LIFECYCLE_STAGES, SOURCES } from './crm-constants';
 import { defaultOptionValue, listOptionSets, matchOption, type OptionSets } from './crm-property-options';
 import { coerceCustom, normalizeImportValue, parseImportDate, workspacePeople, type Person } from './crm-import';
 import { createPipeline, listCustomFields, listPipelinesWithStages, mergeFillPatch, parseCustom } from './crm';
-import { emailFreeSql, findContactByEmail, sameContactEmail } from './crm-contact-email';
+import { dropAdditionalEmail, emailFreeSql, findContactByEmail, sameContactEmail } from './crm-contact-email';
 import {
   IMPORT_GROUPS,
   isFatalSourceError,
@@ -957,6 +957,9 @@ async function writeContact(ctx: WriteCtx, src: SrcContact, extMap: Map<string, 
   } else if (existing) {
     const merged = { ...parseCustom(existing.custom), ...custom };
     await updateRow(db, 'crm_contacts', existing.id, [...nonEmpty(cols), ['custom', JSON.stringify(merged)]]);
+    // Si el email nuevo era uno adicional del contacto, deja de estar repetido en la lista.
+    const newPrimary = cols.find(([c]) => c === 'email')?.[1];
+    if (typeof newPrimary === 'string' && newPrimary) await dropAdditionalEmail(userId, existing.id, newPrimary, db);
     id = existing.id;
     ctx.counts.updated++;
   } else {

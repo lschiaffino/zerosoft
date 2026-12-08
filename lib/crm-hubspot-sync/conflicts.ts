@@ -39,7 +39,7 @@ import { workspacePeople } from '../crm-import';
 import { HubspotApiError, hubspotStatusError, type HubspotClient } from '../hubspot/client';
 import { isBlockingConnectionError, openSyncConnection, syncHubspotClient } from './connection';
 import { updateRecord } from './inbound';
-import { INBOUND_PROPS, emptyPlan, localCustom, localValues, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
+import { INBOUND_PROPS, emptyPlan, localCustom, localExtraSql, localValues, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
 import { UNKNOWN_REMOTE } from './outbound-map';
 import type { SyncObject } from './reader';
 import type { ConflictErrorCode, ConflictItem, ConflictKeep, ConflictList, ConflictObject, ConflictValue, DetailResult, ResolveResult, ResolveSummary } from './conflicts-types';
@@ -188,6 +188,7 @@ function display(field: string, v: string, labels: Labels): string {
   if (!v) return '';
   if (field === 'owner_id') return labels.people.get(v) ?? '';
   if (field === 'stage_id') return labels.stages.get(v) ?? '';
+  if (field === 'additional_emails') return v.split(';').join(', ');
   if (field.startsWith('custom.')) {
     const parsed = parseJson<unknown>(v, v);
     if (Array.isArray(parsed)) return parsed.map(String).join(', ');
@@ -237,7 +238,7 @@ export async function conflictDetail(ws: string, object: ConflictObject, recordI
   const so = OBJECT_OF[object];
   const db = getDb();
   const link = await linkOf(db, ws, s.portalId, object, recordId);
-  const local = (await db.prepare(`SELECT * FROM ${TABLE[so]} WHERE id = ? AND user_id = ?`).get(recordId, ws)) as Record<string, unknown> | undefined;
+  const local = (await db.prepare(`SELECT *${localExtraSql(so, TABLE[so])} FROM ${TABLE[so]} WHERE id = ? AND user_id = ?`).get(recordId, ws)) as Record<string, unknown> | undefined;
   if (!link || link.state !== 'linked' || !local) return { ok: false, code: 'not_found' };
   let remote: Map<string, Values>;
   try {
@@ -295,7 +296,7 @@ async function applyChoice(ws: string, s: Session, c: Choice, remote: Values, su
   try {
     const row = await conflictRow(ws, c.object, c.recordId, db);
     const link = await linkOf(db, ws, s.portalId, c.object, c.recordId);
-    const local = (await db.prepare(`SELECT * FROM ${TABLE[so]} WHERE id = ? AND user_id = ?`).get(c.recordId, ws)) as Record<string, unknown> | undefined;
+    const local = (await db.prepare(`SELECT *${localExtraSql(so, TABLE[so])} FROM ${TABLE[so]} WHERE id = ? AND user_id = ?`).get(c.recordId, ws)) as Record<string, unknown> | undefined;
     if (!row || row.kind !== 'fields') {
       await tx.rollback();
       return;
@@ -344,6 +345,8 @@ async function applyChoice(ws: string, s: Session, c: Choice, remote: Values, su
       summary.resolved++;
     }
     if (takeHubspot.length) await updateRecord({ db, ws, plan: s.plan }, so, c.recordId, local, remote, takeHubspot);
+    // Emails adicionales: el shadow es lo que quedó acá (uno que ya era de otro contacto no entró).
+    if (takeHubspot.includes('additional_emails')) shadow.additional_emails = remote.additional_emails ?? '';
     await db
       .prepare('UPDATE crm_hubspot_links SET shadow = ?, updated_at = ? WHERE user_id = ? AND object = ? AND record_id = ? AND portal_id = ?')
       .run(JSON.stringify(shadow), iso(), ws, c.object, c.recordId, s.portalId);

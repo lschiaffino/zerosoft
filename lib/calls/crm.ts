@@ -10,6 +10,7 @@
 import { getDb } from '../db';
 import { createActivity, updateActivity } from '../crm';
 import { canSeeDeal, type OwnerScope } from '../crm-visibility';
+import { contactsByEmails } from '../crm-contact-email';
 import { appBaseUrl } from '../calendar-notify';
 import { getSettings } from './settings';
 import { parseJson, type Attendee, type CallAnalysis, type CallsActor } from './types';
@@ -17,13 +18,12 @@ import type { CallRow } from './core';
 
 const db = () => getDb();
 
-/** Contactos del CRM por email (los primeros 20 asistentes con email). */
+/** Contactos del CRM por email, principal o adicional (los primeros 20 asistentes con email). */
 export async function contactsForEmails(ws: string, emails: string[]): Promise<Array<{ id: string; email: string; company_id: string | null }>> {
   const list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes('@')))].slice(0, 20);
   if (!list.length) return [];
-  return (await db()
-    .prepare(`SELECT id, lower(trim(email)) AS email, company_id FROM crm_contacts WHERE user_id = ? AND lower(trim(email)) IN (${list.map(() => '?').join(',')})`)
-    .all(ws, ...list)) as Array<{ id: string; email: string; company_id: string | null }>;
+  const found = await contactsByEmails(ws, list);
+  return [...found].map(([email, c]) => ({ id: c.id, email, company_id: c.company_id }));
 }
 
 /** El deal abierto más reciente de esos contactos (o de sus empresas). */
@@ -66,7 +66,7 @@ export async function attendeesHaveDeal(ws: string, attendees: Attendee[]): Prom
 export async function linkCallToCrm(row: CallRow): Promise<{ dealId: string | null; contactIds: string[] }> {
   const attendees = parseJson<Attendee[]>(row.attendees, []);
   const contacts = await contactsForEmails(row.workspace_id, attendees.map((a) => a.email));
-  const contactIds = contacts.map((c) => c.id);
+  const contactIds = [...new Set(contacts.map((c) => c.id))];
   let dealId = row.deal_id;
   if (!dealId) {
     const scope = await ownerScope(row.workspace_id, row.owner_id);

@@ -106,7 +106,8 @@ const parity: ProductParity = {
       id: 'contact-multiple-emails',
       area: 'objects',
       label: { en: 'Additional emails on one contact', es: 'Emails adicionales en un mismo contacto', pt: 'Emails adicionais em um mesmo contato' },
-      status: 'missing',
+      detail: { en: 'A primary email and up to 50 additional ones, unique per workspace. The Email property on the record and the preview shows "+N" to add, remove or make one primary. Creating, importing and merging dedupe by any email, and search, associations and email activity find the contact by any of them. The HubSpot two-way sync brings them in from hs_additional_emails; sending them back works only where the HubSpot account lets that property be written (it is often read-only), otherwise they are skipped with a note', es: 'Un email principal y hasta 50 adicionales, únicos por workspace. La propiedad Email en la ficha y la vista previa muestra "+N" para agregar, quitar o pasar uno a principal. Crear, importar y fusionar detectan duplicados por cualquier email, y la búsqueda, las asociaciones y la actividad de email encuentran al contacto por cualquiera. El sync de dos vías con HubSpot los trae de hs_additional_emails; mandarlos de vuelta solo funciona si la cuenta de HubSpot deja escribir esa propiedad (suele ser de solo lectura), si no se saltean con un aviso', pt: 'Um e-mail principal e até 50 adicionais, únicos por workspace. A propriedade E-mail no registro e na prévia mostra "+N" para adicionar, remover ou tornar um principal. Criar, importar e mesclar detectam duplicados por qualquer e-mail, e a busca, as associações e a atividade de e-mail encontram o contato por qualquer um. A sincronização de duas vias com o HubSpot os traz de hs_additional_emails; enviá-los de volta só funciona se a conta do HubSpot deixar escrever essa propriedade (costuma ser somente leitura), senão são pulados com um aviso' },
+      status: 'have',
       competitorHas: true,
     },
     {

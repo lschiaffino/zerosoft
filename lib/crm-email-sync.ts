@@ -24,6 +24,7 @@ import {
 import { BODY_TEXT_MAX, dbNow, htmlToText, sanitizeEmailHtml } from './crm-email';
 import { emitEvent } from './events';
 import { getNeverLog, neverLogFilter } from './crm-email-never-log';
+import { contactsByEmails } from './crm-contact-email';
 
 const LOCK_MS = 10 * 60_000;
 const FULL_SYNC_QUERY = 'newer_than:30d -in:chats -in:spam -in:trash';
@@ -85,18 +86,13 @@ async function releaseMailbox(
     .run(personId);
 }
 
-/** Contactos del workspace por email (minúsculas). Nunca cruza workspaces. */
+/**
+ * Contactos del workspace por email (minúsculas → id), por su email principal
+ * o uno adicional (lib/crm-contact-email.ts). Nunca cruza workspaces.
+ */
 export async function contactsByEmail(userId: string, emails: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (!emails.length) return out;
-  const rows = (await getDb()
-    .prepare(
-      `SELECT id, lower(trim(email)) AS email FROM crm_contacts
-       WHERE user_id = ? AND lower(trim(email)) IN (${emails.map(() => '?').join(',')})
-       ORDER BY created_at ASC`,
-    )
-    .all(userId, ...emails)) as Array<{ id: string; email: string }>;
-  for (const r of rows) if (!out.has(r.email)) out.set(r.email, r.id);
+  for (const [key, c] of await contactsByEmails(userId, emails)) out.set(key, c.id);
   return out;
 }
 

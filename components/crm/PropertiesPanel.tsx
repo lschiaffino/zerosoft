@@ -35,6 +35,8 @@ export interface PropField {
   readOnly?: boolean;
   /** Descripción de la propiedad: ayuda debajo del nombre. */
   help?: string;
+  /** Algo más junto al valor, fuera de edición (el "+N" de los emails adicionales del contacto). */
+  extra?: React.ReactNode;
 }
 
 function parseList(json: string): string[] {
@@ -280,7 +282,7 @@ export default function PropertiesPanel({
             </span>
           )}
         </dt>
-        <dd className="prop-value">
+        <dd className={`prop-value${field.extra ? ' has-extra' : ''}`}>
           {editing ? (
             field.type === 'multiselect' ? (
               <div className="prop-multi">
@@ -407,6 +409,7 @@ export default function PropertiesPanel({
               {display || '—'}
             </button>
           )}
+          {!editing && field.extra}
           {savedKey === field.key && <span className="saved-note" role="status"> {t('common.saved')}</span>}
           {savingKey === field.key && <span className="saved-note" role="status"> {t('common.saving')}</span>}
           {optimistic && error && errorKey === field.key && (

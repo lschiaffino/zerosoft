@@ -113,6 +113,14 @@ export const contactCreateSchema = z.object({
   companyId: id.nullish(),
   ownerId: id.nullish(),
   custom: custom.optional(),
+  /**
+   * Emails adicionales (como hs_additional_emails de HubSpot). Reemplaza la
+   * lista entera; el principal sigue en `email` (lib/crm-contact-email.ts).
+   */
+  additionalEmails: z
+    .array(email.refine((s) => s !== '', { message: 'invalid_email' }))
+    .max(50)
+    .optional(),
 });
 
 export const contactUpdateSchema = contactCreateSchema.partial();

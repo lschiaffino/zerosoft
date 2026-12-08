@@ -47,7 +47,7 @@ import { getSyncSettings, getSyncStatus, isBlockingConnectionError, markConnecti
 import { LINK_OBJECT } from './fields';
 import { customOptionLabels } from '../crm-property-options';
 import { BACKOFF_MAX_MS, DAILY_WAIT_MS, LIVE_INTERVAL_MS, PLAN_TTL_MS, backoffMs } from './inbound';
-import { INBOUND_PROPS, emptyPlan, localCustom, localValues, mapActivity, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
+import { INBOUND_PROPS, emptyPlan, localCustom, localExtraSql, localValues, mapActivity, mapCustom, mapRecord, same, type InboundPlan, type Values } from './inbound-map';
 import { UNKNOWN_REMOTE, changedHere, ownersOut, planPush, standardProps, toHubspot, type OutboundCtx, type PropDefs, type PushPlan } from './outbound-map';
 import {
   TASK_ASSOC,
@@ -244,7 +244,7 @@ async function scanChanged(ws: string, portalId: string, object: SyncObject, pla
   for (;;) {
     const rows = (await db
       .prepare(
-        `SELECT l.record_id AS link_record_id, l.shadow AS link_shadow, r.* FROM crm_hubspot_links l JOIN ${TABLE[object]} r ON r.id = l.record_id AND r.user_id = l.user_id
+        `SELECT l.record_id AS link_record_id, l.shadow AS link_shadow, r.*${localExtraSql(object, 'r')} FROM crm_hubspot_links l JOIN ${TABLE[object]} r ON r.id = l.record_id AND r.user_id = l.user_id
          WHERE l.user_id = ? AND l.portal_id = ? AND l.object = ? AND l.state = 'linked' AND l.record_id > ? ORDER BY l.record_id LIMIT 500`,
       )
       .all(ws, portalId, LINK_OBJECT[object], after)) as Array<Record<string, unknown> & { link_record_id: string; link_shadow: string }>;
@@ -665,7 +665,9 @@ async function settle(ctx: StepCtx, object: SyncObject, recordId: string, item: 
 async function pushRecords(ctx: StepCtx, object: SyncObject, items: OutboxItem[]): Promise<void> {
   const ids = items.map((i) => i.record_id);
   const ph = ids.map(() => '?').join(',');
-  const rows = (await ctx.db.prepare(`SELECT * FROM ${TABLE[object]} WHERE user_id = ? AND id IN (${ph})`).all(ctx.ws, ...ids)) as Array<Record<string, unknown>>;
+  const rows = (await ctx.db
+    .prepare(`SELECT *${localExtraSql(object, TABLE[object])} FROM ${TABLE[object]} WHERE user_id = ? AND id IN (${ph})`)
+    .all(ctx.ws, ...ids)) as Array<Record<string, unknown>>;
   const byId = new Map(rows.map((r) => [String(r.id), r]));
   const links = (await ctx.db
     .prepare(`SELECT record_id, hubspot_id, shadow, state FROM crm_hubspot_links WHERE user_id = ? AND object = ? AND portal_id = ? AND record_id IN (${ph})`)
