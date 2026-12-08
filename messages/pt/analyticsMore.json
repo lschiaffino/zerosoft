@@ -285,6 +285,17 @@
     "liveNow": "{count, plural, one {{formatted} visitante agora} other {{formatted} visitantes agora}}",
     "liveLoading": "Vendo visitantes de agora",
     "liveFailed": "Não conseguimos ver os visitantes de agora",
+    "hours": {
+      "title": "Horas ativas",
+      "metric": "Mostrar",
+      "visitors": "Visitantes",
+      "pageviews": "Visualizações",
+      "description": "Quando o seu site recebe visitas, por dia da semana e hora, no fuso horário do projeto. Mais escuro é mais.",
+      "empty": "Não há visualizações neste período.",
+      "caption": "{metric} por dia da semana e hora",
+      "day": "Dia",
+      "cell": "{day} {hour}: {metric, select, pageviews {{count, plural, one {{formatted} visualização} other {{formatted} visualizações}}} other {{count, plural, one {{formatted} visitante} other {{formatted} visitantes}}}}"
+    },
     "vitalsTitle": "Web vitals",
     "vitalsDesc": "Como suas páginas parecem rápidas para visitantes reais. p75 quer dizer que 3 de cada 4 visitas ficaram neste valor ou melhor.",
     "vitalsOff": "Os web vitals estão desativados neste projeto. Ative em Configurações para começar a medir.",

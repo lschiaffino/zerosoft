@@ -485,6 +485,12 @@ export interface WebStat {
   previous: number | null;
 }
 
+/** Visitantes y pageviews por día y hora: 7 filas (lunes primero) de 24 horas. */
+export interface ActiveHours {
+  visitors: number[][];
+  pageviews: number[][];
+}
+
 export interface WebResult {
   kind: 'web';
   buckets: string[];
@@ -507,6 +513,8 @@ export interface WebResult {
   os: Array<{ key: string; visitors: number; views: number }>;
   hosts: Array<{ key: string; visitors: number; views: number }>;
   channels: Array<{ key: string; visitors: number; views: number }>;
+  /** Visitantes y pageviews por día de la semana (lunes primero) y hora, en la zona del proyecto. */
+  activeHours: ActiveHours;
   /** ¿El proyecto recibió alguna vez un pageview? (para no pedir el snippet si ya está instalado). */
   hasPageviews: boolean;
 }

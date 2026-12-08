@@ -32,7 +32,7 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { channelSql, referrerSql, webFiltersSql } from './web-core';
+import { activeHoursGrid, channelSql, referrerSql, webFiltersSql, type ActiveHourRow } from './web-core';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
 import { ACTION_PREFIX, funnelWindowMs, PROPERTY_MATHS, TREND_DRILL_BLOCKED } from './types';
@@ -1177,7 +1177,10 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
-  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels] = await Promise.all([
+  // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
+  const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
+
+  const [cur, before, chart, pages, entries, referrers, utmSources, countries, devices, browsers, os, hosts, channels, hours] = await Promise.all([
     stats(range),
     q.compare ? stats(prev) : Promise.resolve(null),
     all(
@@ -1199,6 +1202,11 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     top('e.os'),
     top('e.host'),
     topEntry(channelSql('e')),
+    all(
+      `SELECT CAST(strftime('%w', ${local}, 'unixepoch') AS INTEGER) AS dow, CAST(strftime('%H', ${local}, 'unixepoch') AS INTEGER) AS hour,
+         COUNT(DISTINCT ${PERSON_KEY}) AS visitors, COUNT(*) AS views FROM analytics_events e ${join} WHERE ${pv} GROUP BY 1, 2`,
+      [off, off, ...pvArgs(range)],
+    ),
   ]);
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
   const hasPageviews =
@@ -1227,6 +1235,7 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     os,
     hosts,
     channels,
+    activeHours: activeHoursGrid(hours as unknown as ActiveHourRow[]),
     hasPageviews,
   };
 }

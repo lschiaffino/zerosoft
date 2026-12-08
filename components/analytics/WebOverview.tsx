@@ -9,6 +9,7 @@ import type { WebResult } from '@/lib/analytics/types';
 import Chart from './Chart';
 import { bucketLabel, delta, fmtNumber, fmtPercent, runWebQuery } from './client';
 import RangeSelect, { RANGES } from './RangeSelect';
+import WebActiveHours from './WebActiveHours';
 import { LiveVisitors, WebVitalsPanel } from './WebExtras';
 
 type TopKey = 'pages' | 'entries' | 'hosts' | 'referrers' | 'utmSources' | 'countries' | 'devices' | 'browsers' | 'os' | 'channels';
@@ -298,6 +299,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
               <TopTable title={t(tabs.devices)} rows={data[tabs.devices]} keyLabel={t('value')} kind={tabs.devices} {...tableProps} />
             </div>
           </div>
+          {data.activeHours && <WebActiveHours data={data.activeHours} />}
           <WebVitalsPanel projectId={projectId} range={range} filters={filters} enabled={webVitals} canManage={canManage} />
         </>
       )}

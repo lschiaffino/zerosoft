@@ -285,6 +285,17 @@
     "liveNow": "{count, plural, one {{formatted} visitor now} other {{formatted} visitors now}}",
     "liveLoading": "Checking visitors now",
     "liveFailed": "Couldn't check visitors now",
+    "hours": {
+      "title": "Active hours",
+      "metric": "Show",
+      "visitors": "Visitors",
+      "pageviews": "Pageviews",
+      "description": "When your site gets visits, by day of the week and hour, in the project's time zone. Darker means more.",
+      "empty": "No pageviews in this period.",
+      "caption": "{metric} by day of the week and hour",
+      "day": "Day",
+      "cell": "{day} {hour}: {metric, select, pageviews {{count, plural, one {{formatted} pageview} other {{formatted} pageviews}}} other {{count, plural, one {{formatted} visitor} other {{formatted} visitors}}}}"
+    },
     "vitalsTitle": "Web vitals",
     "vitalsDesc": "How fast your pages feel for real visitors. p75 means 3 out of 4 visits were at this value or better.",
     "vitalsOff": "Web vitals are off for this project. Turn them on in Settings to start measuring.",
