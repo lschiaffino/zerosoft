@@ -70,6 +70,13 @@ export default function RemovedList({
                   <span className="ib-removed-name" dir="auto">
                     {name}
                   </span>
+                  {/* Lo último del chat, como en la lista: en un correo, el asunto (si no, varios correos de la misma persona
+                      se ven iguales y no se sabe cuál es cuál). */}
+                  {th.preview && (
+                    <span className="ib-removed-preview" dir="auto" data-testid="inbox-removed-preview">
+                      {th.preview}
+                    </span>
+                  )}
                   <span className="ib-removed-meta">
                     {t('removedAt', { date: day(th.removedAt, locale) })} · {t('purgeAt', { date: day(th.purgeAt, locale) })}
                   </span>

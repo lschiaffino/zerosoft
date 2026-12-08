@@ -148,7 +148,9 @@ test('Gmail: un correo por su menú ⋯ queda en Sacados de Inbox', async ({ bro
   const res = page.waitForResponse((r) => r.request().method() === 'DELETE' && /\/api\/inbox\/threads\/[^/?]+$/.test(new URL(r.url()).pathname));
   await dialog.getByRole('button', { name: 'Remove from Inbox' }).click();
   expect((await res).ok()).toBe(true);
+  // En la lista de sacados el correo se reconoce por su asunto (no solo por la persona).
   await removedShows(page, ['Asado el sábado']);
+  await expect(page.getByTestId('inbox-removed-item').filter({ hasText: 'Martín' }).getByTestId('inbox-removed-preview')).toContainText('Asado el sábado');
   expect(errors, errors.join('\n')).toEqual([]);
   await ctx.close();
 });
