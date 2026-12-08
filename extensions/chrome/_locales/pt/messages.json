@@ -65,6 +65,9 @@
   "logNoContact": {
     "message": "Primeiro crie o contato para registrar este email."
   },
+  "logNeverLog": {
+    "message": "Este endereço está na lista de nunca registrar do workspace."
+  },
   "firstName": {
     "message": "Nome"
   },
@@ -147,6 +150,9 @@
   },
   "trackFailed": {
     "message": "Não foi possível registrar este email. Ele foi enviado sem rastreamento."
+  },
+  "trackNeverLog": {
+    "message": "Enviado sem registrar: os destinatários estão na lista de nunca registrar."
   },
   "trackHint": {
     "message": "Registrar este email no CRM e rastrear aberturas"

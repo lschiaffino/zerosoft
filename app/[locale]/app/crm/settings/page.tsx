@@ -36,6 +36,8 @@ import GmailPanel from '@/components/crm/GmailPanel';
 import OutlookPanel from '@/components/crm/OutlookPanel';
 import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
+import NeverLogSetting from '@/components/crm/NeverLogSetting';
+import { getNeverLog } from '@/lib/crm-email-never-log';
 import ExtensionPanel from '@/components/crm/ExtensionPanel';
 import TagsManager from '@/components/crm/TagsManager';
 import CurrencySettings from '@/components/crm/CurrencySettings';
@@ -404,12 +406,13 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
       outlook ? getOutlookSync(user.id, realUserId(user)) : Promise.resolve(null),
       getVoiceSettings(user.id),
+      getNeverLog(user.id),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -455,6 +458,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection setting="crm-email-tracking" title={t('settings.trackingTitle')} description={t('settings.trackingDesc')}>
           <EmailTrackingSetting enabled={emailSettings.trackingEnabled} canEdit={admin} />
+        </FormSection>
+        <FormSection setting="crm-never-log" title={t('settings.neverLogTitle')} description={t('settings.neverLogDesc')}>
+          <NeverLogSetting initial={neverLog} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-voice" title={t('voice.settings.title')} description={t('voice.settings.desc')}>
           <VoicePanel

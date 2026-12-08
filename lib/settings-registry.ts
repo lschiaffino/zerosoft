@@ -190,6 +190,7 @@ const CRM_DEFS: SettingDef[] = [
   crmDef('crm-gmail', 'integrations', 'crm:settings.gmailTitle', 'crm:settings.gmailDesc', { en: 'google mail, email sync', es: 'correo, sincronizar emails', pt: 'e-mail, sincronizar' }),
   crmDef('crm-outlook', 'integrations', 'crm:outlook.title', 'crm:outlook.desc', { en: 'microsoft, office 365', es: 'microsoft, office 365', pt: 'microsoft, office 365' }),
   crmDef('crm-email-tracking', 'integrations', 'crm:settings.trackingTitle', 'crm:settings.trackingDesc', { en: 'opens, clicks', es: 'aperturas, clics', pt: 'aberturas, cliques' }),
+  crmDef('crm-never-log', 'integrations', 'crm:settings.neverLogTitle', 'crm:settings.neverLogDesc', { en: 'never log, exclude emails, email logging, domains', es: 'nunca registrar, excluir emails, dominios', pt: 'nunca registrar, excluir emails, domínios' }),
   crmDef('crm-voice', 'integrations', 'crm:voice.settings.title', 'crm:voice.settings.desc', { en: 'twilio, phone calls, dialer', es: 'twilio, llamadas, teléfono', pt: 'twilio, chamadas, telefone' }),
   crmDef('crm-extension', 'integrations', 'crm:extension.title', 'crm:extension.desc', { en: 'chrome extension, gmail sidebar', es: 'extensión de chrome', pt: 'extensão do chrome' }),
   crmDef('crm-migrate', 'import', 'crm:settings.migrateTitle', 'crm:settings.migrateDesc', { en: 'hubspot, pipedrive, salesforce, migrate, sync', es: 'hubspot, pipedrive, migrar, sincronizar', pt: 'hubspot, pipedrive, migrar, sincronizar' }),
