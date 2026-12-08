@@ -1,5 +1,5 @@
-import { generateKeyPairSync, randomBytes, sign, X509Certificate, type KeyObject } from 'crypto';
-import { inflateRawSync } from 'zlib';
+import { createVerify, generateKeyPairSync, randomBytes, sign, X509Certificate, type KeyObject } from 'crypto';
+import { deflateRawSync, inflateRawSync } from 'zlib';
 import { SignedXml } from 'xml-crypto';
 
 /**
@@ -69,7 +69,11 @@ export function makeIdpKeys(opts: { bits?: number; days?: number; cn?: string } 
 
 export const certBody = (pem: string) => pem.replace(/-----(BEGIN|END) CERTIFICATE-----/g, '').replace(/\s+/g, '');
 
-export function idpMetadata(entityId: string, ssoUrl: string, certPem: string): string {
+export function idpMetadata(entityId: string, ssoUrl: string, certPem: string, sloUrl?: string): string {
+  const slo = sloUrl
+    ? `<md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${sloUrl}/post"/>` +
+      `<md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="${sloUrl}"/>`
+    : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
   <md:IDPSSODescriptor WantAuthnRequestsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
@@ -78,6 +82,7 @@ export function idpMetadata(entityId: string, ssoUrl: string, certPem: string): 
         <ds:X509Data><ds:X509Certificate>${certBody(certPem)}</ds:X509Certificate></ds:X509Data>
       </ds:KeyInfo>
     </md:KeyDescriptor>
+    ${slo}
     <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
     <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${ssoUrl}"/>
     <md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="${ssoUrl}"/>
@@ -182,3 +187,97 @@ export function signResponse(xml: string, keys: TestIdpKeys, opts: SignOpts = {}
 }
 
 export const b64 = (xml: string) => Buffer.from(xml, 'utf8').toString('base64');
+
+// ---------- Single logout ----------
+
+export interface LogoutRequestOpts {
+  issuer: string;
+  destination?: string | null;
+  nameId: string;
+  sessionIndex?: string | null;
+  id?: string;
+  /** Ancla de IssueInstant (por defecto, ahora). */
+  now?: number;
+}
+
+export function logoutRequestXml(o: LogoutRequestOpts): string {
+  const dest = o.destination ? ` Destination="${esc(o.destination)}"` : '';
+  return (
+    `<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="${o.id ?? `_l${randomBytes(12).toString('hex')}`}" Version="2.0" IssueInstant="${iso(o.now ?? Date.now())}"${dest}>` +
+    `<saml:Issuer>${esc(o.issuer)}</saml:Issuer>` +
+    `<saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${esc(o.nameId)}</saml:NameID>` +
+    (o.sessionIndex ? `<samlp:SessionIndex>${esc(o.sessionIndex)}</samlp:SessionIndex>` : '') +
+    `</samlp:LogoutRequest>`
+  );
+}
+
+export function logoutResponseXml(o: { issuer: string; destination: string; inResponseTo: string; now?: number }): string {
+  return (
+    `<samlp:LogoutResponse xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_lr${randomBytes(12).toString('hex')}" Version="2.0" IssueInstant="${iso(o.now ?? Date.now())}" Destination="${esc(o.destination)}" InResponseTo="${o.inResponseTo}">` +
+    `<saml:Issuer>${esc(o.issuer)}</saml:Issuer>` +
+    `<samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status>` +
+    `</samlp:LogoutResponse>`
+  );
+}
+
+/** Firma enveloped en la raíz (binding HTTP-POST), como Okta y Entra firman sus mensajes de logout. */
+export function signRoot(xml: string, keys: TestIdpKeys, local: 'LogoutRequest' | 'LogoutResponse'): string {
+  const sig = new SignedXml({
+    privateKey: keys.privateKeyPem,
+    publicCert: keys.certPem,
+    signatureAlgorithm: 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
+    canonicalizationAlgorithm: 'http://www.w3.org/2001/10/xml-exc-c14n#',
+  });
+  const target = `/*[local-name(.)='${local}']`;
+  sig.addReference({
+    xpath: target,
+    digestAlgorithm: 'http://www.w3.org/2001/04/xmlenc#sha256',
+    transforms: ['http://www.w3.org/2000/09/xmldsig#enveloped-signature', 'http://www.w3.org/2001/10/xml-exc-c14n#'],
+  });
+  sig.computeSignature(xml, { location: { reference: `${target}/*[local-name(.)='Issuer']`, action: 'after' } });
+  return sig.getSignedXml();
+}
+
+const RSA_SHA256 = 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256';
+const RSA_SHA1 = 'http://www.w3.org/2000/09/xmldsig#rsa-sha1';
+
+/**
+ * Query de HTTP-Redirect (deflate + base64) para un mensaje SAML, firmada como dice SAML bindings
+ * 3.4.4.1 (SAMLRequest/SAMLResponse, RelayState y SigAlg, en ese orden). `keys: null` = sin firma.
+ */
+export function redirectQuery(
+  type: 'SAMLRequest' | 'SAMLResponse',
+  xml: string,
+  keys: TestIdpKeys | null,
+  opts: { relayState?: string; sha1?: boolean } = {},
+): string {
+  const parts = [`${type}=${encodeURIComponent(deflateRawSync(Buffer.from(xml, 'utf8')).toString('base64'))}`];
+  if (opts.relayState) parts.push(`RelayState=${encodeURIComponent(opts.relayState)}`);
+  if (!keys) return parts.join('&');
+  const alg = opts.sha1 ? RSA_SHA1 : RSA_SHA256;
+  parts.push(`SigAlg=${encodeURIComponent(alg)}`);
+  const octets = parts.join('&');
+  const signature = sign(opts.sha1 ? 'sha1' : 'sha256', Buffer.from(octets, 'utf8'), keys.privateKey).toString('base64');
+  return `${octets}&Signature=${encodeURIComponent(signature)}`;
+}
+
+/** Mensaje SAML de una URL de HTTP-Redirect (la que arma el SP hacia el IdP). */
+export function redirectMessage(location: string): { type: 'SAMLRequest' | 'SAMLResponse'; xml: string; params: URLSearchParams } {
+  const params = new URL(location).searchParams;
+  const type = params.has('SAMLRequest') ? 'SAMLRequest' : 'SAMLResponse';
+  const xml = inflateRawSync(Buffer.from(params.get(type) ?? '', 'base64')).toString('utf8');
+  return { type, xml, params };
+}
+
+/** ¿La firma de una URL de HTTP-Redirect cierra con este certificado? */
+export function redirectSignatureValid(location: string, certPem: string): boolean {
+  const query = new URL(location).search.slice(1);
+  const tokens = query.split('&');
+  const pick = (name: string) => tokens.find((t) => t.startsWith(`${name}=`));
+  const covered = ['SAMLRequest', 'SAMLResponse', 'RelayState', 'SigAlg'].map(pick).filter((t): t is string => Boolean(t));
+  const sig = pick('Signature');
+  if (!sig) return false;
+  const verifier = createVerify('sha256');
+  verifier.update(covered.join('&'));
+  return verifier.verify(certPem, decodeURIComponent(sig.slice('Signature='.length)), 'base64');
+}

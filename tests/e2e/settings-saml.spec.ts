@@ -173,3 +173,85 @@ test('SSO SAML en 390 y oscuro: sin scroll lateral en el panel ni en la pantalla
     await anon.close();
   }
 });
+
+test('Single logout: la URL de SLO del IdP en el panel, y cerrar sesión avisa al IdP con un LogoutRequest firmado', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const baseURL = test.info().project.use.baseURL as string;
+  const sloPath = '/api/e2e-idp/slo';
+  const ctx = await context(browser, ownerEmail, { viewport: { width: 1280, height: 900 } });
+  const page = await ctx.newPage();
+  let acs = '';
+  let entity = '';
+  try {
+    await page.goto('/en/app/settings/workspace', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('saml-panel')).toHaveAttribute('data-state', 'ready');
+    acs = await page.getByTestId('saml-acs').inputValue();
+    entity = await page.getByTestId('saml-entity').inputValue();
+    // Lo que se le da al IdP: la URL de SLO del SP y el certificado con el que firmamos.
+    await expect(page.getByTestId('saml-slo')).toHaveValue(/\/api\/sso\/saml\/slo\/[\w-]+$/);
+    const certHref = await page.getByTestId('saml-sp-cert').getAttribute('href');
+    const cert = await page.request.get(certHref ?? '');
+    expect(cert.status()).toBe(200);
+    expect(await cert.text()).toContain('BEGIN CERTIFICATE');
+
+    // Una URL sin https no se guarda; una válida sí, y vacía lo apaga.
+    const input = page.getByTestId('saml-idp-slo');
+    await input.fill('ftp://idp.example/slo');
+    await page.getByTestId('saml-slo-save').click();
+    await expect(page.getByTestId('saml-error')).toBeVisible();
+    await input.fill(`${baseURL}${sloPath}`);
+    await page.getByTestId('saml-slo-save').click();
+    await expect(page.getByTestId('saml-slo-saved')).toBeVisible();
+    await expect(page.getByTestId('saml-error')).toHaveCount(0);
+    await expect(page.getByTestId('saml-idp-slo-summary')).toHaveText(`${baseURL}${sloPath}`);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('saml-idp-slo')).toHaveValue(`${baseURL}${sloPath}`);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+  } finally {
+    await ctx.close();
+  }
+
+  // Alguien entra por SSO y después cierra sesión: va al IdP con un LogoutRequest firmado y su sesión ya no vale.
+  const person = `grace-${uid()}@${domain}`;
+  const guest = await context(browser, 'session', { viewport: { width: 1280, height: 900 } });
+  const p2 = await guest.newPage();
+  try {
+    await p2.goto('/en/auth/sso', { waitUntil: 'networkidle' });
+    await p2.getByTestId('sso-email').fill(person);
+    await p2.getByTestId('sso-submit').click();
+    await p2.waitForURL((u) => u.pathname === IDP_PATH && u.searchParams.has('SAMLRequest'), { timeout: 30_000 });
+    const { id } = authnRequestOf(p2.url());
+    const signed = b64(signResponse(responseXml({ issuer: IDP_ENTITY, audience: entity, acsUrl: acs, inResponseTo: id, email: person }), idp));
+    await p2.evaluate(
+      ({ action, value }) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = action;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = 'SAMLResponse';
+        input.value = value;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+      },
+      { action: acs, value: signed },
+    );
+    await p2.waitForURL(/\/en\/app\//, { timeout: 60_000 });
+    // Lo mismo que hace el botón de salir antes de cerrar la sesión de NextAuth (lib/sso-sign-out).
+    const out = await p2.evaluate(async () => (await (await fetch('/api/sso/saml/logout?locale=en', { method: 'POST' })).json()) as { url: string | null });
+    expect(out.url).toBeTruthy();
+    const target = new URL(out.url!);
+    expect(`${target.origin}${target.pathname}`).toBe(`${baseURL}${sloPath}`);
+    expect(target.searchParams.has('SAMLRequest')).toBe(true);
+    expect(target.searchParams.has('Signature')).toBe(true);
+    const sessions = await sql(
+      `SELECT s.revoked_at FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE u.email = ? AND s.method = 'saml'`,
+      [person],
+    );
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every((r) => r.revoked_at)).toBe(true);
+  } finally {
+    await guest.close();
+  }
+});

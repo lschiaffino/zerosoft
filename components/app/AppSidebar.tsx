@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { signOut } from 'next-auth/react';
+import { signOutWithSso } from '@/lib/sso-sign-out';
 import { clearOfflineData } from '@/lib/offline-queue';
 import RecSignOutDialog from '@/components/rec/RecSignOutDialog';
 import NotesSignOutDialog from '@/components/notes/NotesSignOutDialog';
@@ -212,7 +212,8 @@ export default function AppSidebar({
   const [queueWarn, setQueueWarn] = useState(0);
   const tOffline = useTranslations('common.offline');
   const tTour = useTranslations('common.tour');
-  const doSignOut = () => void clearOfflineData(recOwner ?? undefined).finally(() => signOut({ callbackUrl: '/' }));
+  // Con SSO SAML y single logout, también se sale del IdP (lib/sso-sign-out).
+  const doSignOut = () => void clearOfflineData(recOwner ?? undefined).finally(() => signOutWithSso('/'));
   async function requestSignOut(opts: { skipQueue?: boolean } = {}) {
     if (recOwner && !opts.skipQueue) {
       const queued = await pendingWrites(`${recOwner.userId}:${recOwner.ws}`, () => true, { failed: true }).catch(() => []);
