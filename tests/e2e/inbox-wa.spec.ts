@@ -106,7 +106,8 @@ test('lista como WhatsApp: asunto real del grupo, foto, quién mandó, tipo de m
   const groupRow = page.locator('.ib-item', { hasText: `Grupo ${groupDigits.replace(/\D/g, '').slice(-4)}` });
   await expect(groupRow).toBeVisible({ timeout: 45_000 });
   await expect(groupRow.locator('.wa-row-sender')).toHaveText('Beto Prueba:');
-  await expect(groupRow.locator('.wa-row-text')).toHaveText('Voice message');
+  // Una nota de voz se ve con su duración, como WhatsApp Web y Lines.
+  await expect(groupRow.getByTestId('row-voice-duration')).toHaveText('0:09');
   await expect(groupRow.locator('.wa-unread')).toHaveText('1');
   await shot(page, 'list-1280-light');
   expect(errors, errors.join('\n')).toEqual([]);

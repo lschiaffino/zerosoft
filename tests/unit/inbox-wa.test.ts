@@ -99,7 +99,8 @@ describe('ingesta de WhatsApp', () => {
       msg({ chatId: '120363000000000077@g.us', isGroup: true, chatName: 'Club de lectura', senderName: 'Beto', body: '', media: { url: '', type: 'audio/ogg', name: '', info: { kind: 'voice', ptt: true, duration: 12 } } }),
     ]);
     let [th] = await listThreads(u.id, { view: 'groups' });
-    expect(th).toMatchObject({ title: 'Club de lectura', lastSender: 'Beto', lastKind: 'voice', lastFromMe: false });
+    // La fila muestra la duración de la nota de voz, como WhatsApp Web y Lines ("🎤 0:12").
+    expect(th).toMatchObject({ title: 'Club de lectura', lastSender: 'Beto', lastKind: 'voice', lastFromMe: false, lastDuration: 12 });
     const page = await listMessages(u.id, th.id);
     expect(page.messages[0].meta).toMatchObject({ ptt: true, duration: 12 });
 
@@ -108,6 +109,8 @@ describe('ingesta de WhatsApp', () => {
     await ingestWhatsappEvents(account, [{ type: 'status', providerMessageId: 'out-1', status: 'delivered' }]);
     [th] = await listThreads(u.id, { view: 'groups' });
     expect(th).toMatchObject({ lastFromMe: true, lastStatus: 'read', lastSender: '' });
+    // Con un texto como último mensaje ya no hay duración.
+    expect(th.lastDuration).toBeUndefined();
     const out = (await listMessages(u.id, th.id)).messages.find((m) => m.fromMe)!;
     expect(out.status).toBe('read');
   });

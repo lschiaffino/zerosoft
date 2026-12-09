@@ -111,6 +111,8 @@ export interface ThreadDto {
   lastSeenAt: string | null;
   /** Último mensaje con foto o video (su miniatura en la fila). */
   lastMediaId?: string | null;
+  /** Segundos de la nota de voz, si el último mensaje es una (la fila muestra "🎤 0:07", como WhatsApp Web). */
+  lastDuration?: number;
   /** WhatsApp: le falta un mensaje que no se pudo entregar; al abrirlo se pide el historial (lib/wa-history-gaps.ts). */
   historyGap?: boolean;
   /** WhatsApp, grupos: la cuenta ya no está en el grupo (salió o la sacaron). El chat queda de solo lectura, como en WhatsApp. */
