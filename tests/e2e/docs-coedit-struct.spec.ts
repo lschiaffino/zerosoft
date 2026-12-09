@@ -289,7 +289,10 @@ test('Docs en vivo: componiendo con IME mientras la otra persona parte el bloque
   await cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
   await caretAt(b, 'alpha'.length);
   await b.keyboard.press('Enter');
-  await a.waitForTimeout(600);
+  // El corte de B llega al servidor con el guardado (600 ms después de la tecla, más
+  // la red) mientras A sigue componiendo. Con un plazo fijo, en un CI lento lo de A
+  // llegaba primero y el corte se fusionaba después: otro caso, que este no prueba.
+  await expect.poll(async () => (await blocksOf(request, doc.id)).length, { timeout: 15_000 }).toBe(2);
   await cdp.send('Input.imeSetComposition', { text: 'にほ', selectionStart: 2, selectionEnd: 2 });
   await a.waitForTimeout(300);
   await cdp.send('Input.insertText', { text: '日本' });
