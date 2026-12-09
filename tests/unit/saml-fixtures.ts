@@ -51,9 +51,13 @@ export function makeIdpKeys(opts: { bits?: number; days?: number; cn?: string } 
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: opts.bits ?? 2048 });
   const alg = seq(oid('1.2.840.113549.1.1.11'), Buffer.from([0x05, 0x00]));
   const now = Date.now();
+  // Serie positiva y sin ceros a la izquierda: un 0x00 inicial seguido de un byte < 0x80 es un
+  // INTEGER DER no mínimo y OpenSSL lo rechaza ("illegal padding"), 1 de cada ~512 corridas.
+  const serial = randomBytes(8);
+  serial[0] = (serial[0] & 0x7f) | 0x01;
   const tbs = seq(
     tlv(0xa0, int(Buffer.from([2]))),
-    int(randomBytes(8)),
+    int(serial),
     alg,
     name(opts.cn ?? 'test-idp'),
     seq(utcTime(new Date(now - 86_400_000)), utcTime(new Date(now + (opts.days ?? 365) * 86_400_000))),
