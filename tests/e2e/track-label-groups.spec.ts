@@ -26,6 +26,22 @@ async function hoverRow(page: Page, id: string) {
   await row.hover();
 }
 
+/**
+ * L sobre la fila abre la paleta de labels. Recién llegada la página la fila ya se ve con el HTML del servidor y la
+ * L puede caer antes de que la app escuche el hover y el atajo: se repite hasta que abre, sin volver a apretarla con
+ * la paleta ya abierta (la "l" iría al campo).
+ */
+async function openLabels(page: Page, id: string) {
+  const palette = page.locator('.cmdk');
+  await expect(async () => {
+    if ((await palette.count()) === 0) {
+      await hoverRow(page, id);
+      await page.keyboard.press('l');
+    }
+    await expect(palette).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 test('Track: grupos de labels de una o varias opciones', async ({ page, request }) => {
   const u = uid();
   const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Groups ${u}` } }));
@@ -39,9 +55,7 @@ test('Track: grupos de labels de una o varias opciones', async ({ page, request 
   const palette = page.locator('.cmdk');
 
   // L: los dos labels del grupo con su nombre delante y sin el grupo como opción.
-  await hoverRow(page, issue.id);
-  await page.keyboard.press('l');
-  await expect(palette).toBeVisible();
+  await openLabels(page, issue.id);
   await page.keyboard.type(u);
   await expect(palette.getByRole('option', { name: new RegExp(`Type ${u} › `) })).toHaveCount(2);
   await palette.locator(`[data-action="label:${feature.id}"]`).click();
@@ -71,9 +85,7 @@ test('Track: grupos de labels de una o varias opciones', async ({ page, request 
 
   // Ahora Bug se suma a Feature.
   await page.reload();
-  await hoverRow(page, issue.id);
-  await page.keyboard.press('l');
-  await expect(palette).toBeVisible();
+  await openLabels(page, issue.id);
   await page.keyboard.type(`Bug ${u}`);
   // El nombre exacto de un label que existe no ofrece crearlo de nuevo.
   await expect(palette.getByRole('option')).toHaveCount(1);
