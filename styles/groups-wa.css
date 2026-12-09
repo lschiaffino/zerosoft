@@ -25,6 +25,12 @@
   --wa-tick-blue: #53bdeb;
   --wa-text: #111b21;
   --wa-text-2: #667781;
+  /* La hora de la fila de la lista (leída, sin leer, esperando, vencida): 4,5:1 como mínimo sobre la lista, el hover
+     y la fila abierta o marcada. El gris y el verde de WhatsApp (#667781, #25d366) daban 4,1:1 y 1,8:1 ahí. */
+  --wa-time: #5b6b74;
+  --wa-time-unread: #007a5b;
+  --wa-time-wait: #9a5200;
+  --wa-time-late: #d1003a;
   --wa-meta-out: #667781;
   --wa-icon: #54656f;
   --wa-border: #e9edef;
@@ -94,6 +100,7 @@
   :root:not([data-theme='light']) .ib-wa-react-full.is-floating {
     --wa-panel: #111b21; --wa-panel-header: #202c33; --wa-conv-bg: #0b141a; --wa-doodle: rgba(255, 255, 255, 0.045);
     --wa-bubble-in: #202c33; --wa-bubble-out: #005c4b; --wa-badge-ink: #111b21; --wa-text: #e9edef; --wa-text-2: #8696a0;
+    --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
     --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
     --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
     --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
@@ -111,6 +118,7 @@
 :root[data-theme='dark'] .ib-wa-react-full.is-floating {
   --wa-panel: #111b21; --wa-panel-header: #202c33; --wa-conv-bg: #0b141a; --wa-doodle: rgba(255, 255, 255, 0.045);
   --wa-bubble-in: #202c33; --wa-bubble-out: #005c4b; --wa-badge-ink: #111b21; --wa-text: #e9edef; --wa-text-2: #8696a0;
+    --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
   --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);
@@ -187,8 +195,8 @@
 .gr-inbox .gr-row-top { align-items: baseline; }
 .gr-inbox .gr-row-name { font-size: var(--wa-fs-name); line-height: 20px; font-weight: 400; color: var(--wa-text); }
 .gr-inbox .gr-row.is-unread .gr-row-name { font-weight: 500; }
-.gr-inbox .gr-row-time { margin-left: 6px; font-family: var(--wa-font); font-size: var(--wa-fs-meta); color: var(--wa-text-2); }
-.gr-inbox .gr-row-time.is-unread { color: var(--wa-badge); font-weight: 500; }
+.gr-inbox .gr-row-time { margin-left: 6px; font-family: var(--wa-font); font-size: var(--wa-fs-meta); color: var(--wa-time); }
+.gr-inbox .gr-row-time.is-unread { color: var(--wa-time-unread); font-weight: 500; }
 .gr-row-bottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .gr-inbox .gr-row-preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; font-size: var(--wa-fs-preview); line-height: 18px; color: var(--wa-text-2); }
 .gr-inbox .gr-row-preview > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1096,7 +1104,7 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .gr-row-draft { flex: none; font-weight: 500; color: var(--wa-primary-ink); }
 .gr-inbox .gr-unread.is-dot { min-width: 10px; width: 10px; height: 10px; padding: 0; border-radius: 50%; }
 .gr-row-item.is-muted .gr-unread { background: var(--wa-text-2); color: var(--wa-panel); }
-.gr-row-item.is-muted .gr-row-time.is-unread { color: var(--wa-text-2); }
+.gr-row-item.is-muted .gr-row-time.is-unread { color: var(--wa-time); }
 
 /* Hilo: avatar del remitente en grupos, selección, destacados, borrados, código. */
 .gr-inbox .gr-msg.has-avatar { padding-left: 32px; }
@@ -1486,6 +1494,10 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
   --wa-tick-blue: var(--accent, var(--ink));
   --wa-text: var(--ink);
   --wa-text-2: var(--brand-gray-2);
+  --wa-time: var(--brand-gray-2);
+  --wa-time-unread: var(--wa-badge);
+  --wa-time-wait: var(--warn-ink);
+  --wa-time-late: var(--bad-ink);
   --wa-meta-out: var(--brand-gray-2);
   --wa-icon: var(--ink-2);
   --wa-border: var(--line);
@@ -1644,8 +1656,9 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
 
 /* Vencido y esperando, sin agrandar la fila: reloj chico junto a la hora, en rojo o ámbar (el detalle en el tooltip). */
 .gr-row-time.is-overdue, .gr-row-time.is-waiting { display: inline-flex; align-items: center; gap: 3px; }
-.gr-row-time.is-overdue { color: var(--wa-danger, #e5484d); font-weight: 500; }
-.gr-row-time.is-waiting { color: #b7791f; }
+.gr-row-time.is-overdue { color: var(--wa-time-late, var(--bad-ink)); font-weight: 500; }
+/* El ámbar de antes (#b7791f) daba 3,3:1 en claro y en oscuro: los tokens --wa-time-* llegan a 4,5:1. */
+.gr-row-time.is-waiting { color: var(--wa-time-wait, var(--warn-ink)); }
 /* ---------- Álbum: fotos y videos mandados juntos, en una grilla (components/groups/wa/MediaAlbum.tsx) ----------
    Tamaño en tokens, para que Ajustes > Visualización pueda cambiarlo: --wa-album-w (ancho), --wa-album-gap. */
 .wa-album {
