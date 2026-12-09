@@ -44,6 +44,22 @@ async function connectedNumber(tag: string) {
   return { user, row: (await getNumberRowById(n.id))! };
 }
 
+/**
+ * Una tanda que hace un solo paso, como cuando cada corrida llega justo al tope de tiempo. Con budgetMs: 1
+ * y el reloj real, a veces varios pasos (rápidos en SQLite) caían en el mismo milisegundo y una tanda se
+ * comía una fase entera (las fotos), así que el aviso de esa fase no aparecía. Acá cada lectura del reloj
+ * avanza 2 ms: después del primer paso, el tope siempre venció.
+ */
+async function oneStep(numberId: string): Promise<ImportStatus | null> {
+  let t = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => (t += 2));
+  try {
+    return await runImportChunk(numberId, { budgetMs: 1 });
+  } finally {
+    clock.mockRestore();
+  }
+}
+
 const release = (numberId: string) => getDb().prepare('UPDATE groups_imports SET claimed_until = NULL WHERE number_id = ?').run(numberId);
 
 describe('Lines: qué dice el aviso en cada tramo de una importación real', () => {
@@ -54,7 +70,7 @@ describe('Lines: qué dice el aviso en cada tramo de una importación real', () 
     const trail: Array<{ st: ImportStatus; kind: string; percent: number | null }> = [];
     for (let i = 0; i < 400; i++) {
       // Un paso por tanda, como cuando cada corrida llega justo al tope de tiempo.
-      const st = await runImportChunk(row.id, { budgetMs: 1 });
+      const st = await oneStep(row.id);
       if (!st) break;
       const n = linesImportNotice(st);
       trail.push({ st, kind: n.kind, percent: n.percent });
@@ -79,7 +95,7 @@ describe('Lines: qué dice el aviso en cada tramo de una importación real', () 
     const { user, row } = await connectedNumber('notice-dropped');
     await queueImport(row);
     for (let i = 0; i < 400; i++) {
-      const st = await runImportChunk(row.id, { budgetMs: 1 });
+      const st = await oneStep(row.id);
       if (st?.phase === 'pictures') break;
     }
     await getDb().prepare("UPDATE groups_numbers SET status = 'disconnected' WHERE id = ?").run(row.id);
