@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { PHONE, check, setTheme, settle } from './responsive-audit';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 
 /**
  * Books, las páginas de presupuestos, lotes, bienes de uso, presupuestos
@@ -71,7 +72,9 @@ test('Books: páginas nuevas en los cinco aspectos, claro y oscuro, 1280 y 390',
       const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
       await setTheme(ctx, baseURL!, theme);
       const page = await ctx.newPage();
-      page.on('pageerror', (e) => errors.push(`${page.url()} pageerror ${e.message}`));
+      // Un #418 suelto (CI): con lo que React rehízo y dónde dejó de coincidir (helpers/hydration.ts).
+      await recordHydration(page);
+      page.on('pageerror', (e) => errors.push(withHydrationReport(page, errors, `${page.url()} pageerror ${e.message}`)));
       page.on('response', (r) => {
         if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
       });

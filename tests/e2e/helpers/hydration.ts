@@ -17,11 +17,13 @@ import type { Page } from '@playwright/test';
  */
 export async function recordHydration(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const w = window as unknown as { __zsHydration?: () => unknown };
+    const w = window as unknown as { __zsHydration?: () => unknown; __zsFrontier?: () => string[] };
     if (w.__zsHydration) return;
     const t0 = performance.now();
     type Entry = { at: number; parent: string; removed: string[]; added: string[] };
     const log: Entry[] = [];
+    const frontiers: string[] = [];
+    w.__zsFrontier = () => frontiers.slice(0, 12);
     const label = (el: Element) => {
       const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [];
       const id = el.id ? `#${el.id}` : '';
@@ -40,10 +42,45 @@ export async function recordHydration(page: Page): Promise<void> {
     };
     // Segmentos del streaming (<div hidden id="S:n">) y plantillas: los mueve React al revelar, no son el error.
     const streaming = (el: Element) => el.tagName === 'TEMPLATE' || (el.tagName === 'DIV' && (el as HTMLElement).hidden && /^S:/.test(el.id));
+    // Hasta dónde llegó React antes de rendirse: al hidratar le pone a cada nodo del servidor su
+    // fiber (__reactFiber$…). En lo que saca después del error, el primer nodo sin fiber después
+    // del último que lo tiene es donde el árbol del cliente dejó de coincidir.
+    const keyed = (n: Node) => Object.keys(n).some((k) => k.startsWith('__reactFiber$'));
+    const nodeLabel = (n: Node) =>
+      n.nodeType === 1 ? label(n as Element) : n.nodeType === 3 ? `#text(${JSON.stringify((n.textContent ?? '').slice(0, 30))})` : n.nodeType === 8 ? `<!--${(n as Comment).data.slice(0, 12)}-->` : `#${n.nodeType}`;
+    const frontier = (root: Element): string[] => {
+      const all: Node[] = [];
+      const walk = (x: Node) => {
+        all.push(x);
+        x.childNodes.forEach(walk);
+      };
+      walk(root);
+      let last = -1;
+      all.forEach((x, i) => {
+        if (keyed(x)) last = i;
+      });
+      // Sin fiber (nunca se hidrató) o todo con fiber (React desmontó algo normal): nada que decir.
+      if (last < 0 || last === all.length - 1) return [];
+      const where = (n: Node) => {
+        const parts: string[] = [];
+        for (let x: Node | null = n; x && x !== root.parentNode && parts.length < 8; x = x.parentNode) parts.unshift(nodeLabel(x));
+        return parts.join(' > ');
+      };
+      const out = [`último hidratado: ${where(all[last])}`];
+      for (let i = last + 1; i < Math.min(all.length, last + 5); i++) out.push(`siguiente sin hidratar: ${where(all[i])}`);
+      return out;
+    };
     const observer = new MutationObserver((records) => {
       if (performance.now() - t0 > 15_000 || log.length >= 30) {
         observer.disconnect();
         return;
+      }
+      for (const r of records) {
+        for (const n of Array.from(r.removedNodes)) {
+          if (n.nodeType !== 1 || streaming(n as Element)) continue;
+          const f = frontier(n as Element);
+          if (f.length) frontiers.push(...f.map((l) => `${label(n as Element)}: ${l}`));
+        }
       }
       const byParent = new Map<Node, { removed: Element[]; added: Element[] }>();
       for (const r of records) {
@@ -83,7 +120,8 @@ function core(a: string[], b: string[]): { from: number; removed: string[]; adde
 /** El resumen de las tandas registradas en el documento actual (vacío si no hay nada). */
 export async function hydrationReport(page: Page): Promise<string> {
   const log = (await page.evaluate(() => (window as unknown as { __zsHydration?: () => unknown }).__zsHydration?.() ?? []).catch(() => [])) as Entry[];
-  if (!log.length) return '';
+  const frontier = (await page.evaluate(() => (window as unknown as { __zsFrontier?: () => string[] }).__zsFrontier?.() ?? []).catch(() => [])) as string[];
+  if (!log.length && !frontier.length) return '';
   // Las tandas más grandes primero: el boundary que React rehízo saca bastante.
   const top = [...log].sort((x, y) => y.removed.length - x.removed.length).slice(0, 3);
   const lines = ['', '--- hidratación: nodos que React sacó y puso (instrumento de tests/e2e/helpers/hydration.ts) ---'];
@@ -93,6 +131,7 @@ export async function hydrationReport(page: Page): Promise<string> {
     lines.push(...c.removed.slice(0, 14).map((l) => `  - ${l}`));
     lines.push(...c.added.slice(0, 14).map((l) => `  + ${l}`));
   }
+  if (frontier.length) lines.push('--- dónde dejó de coincidir (nodos del servidor que React alcanzó a hidratar) ---', ...frontier);
   return lines.join('\n');
 }
 
