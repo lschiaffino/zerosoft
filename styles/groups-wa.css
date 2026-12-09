@@ -1495,9 +1495,11 @@ div.wa-transcript-text p + p { margin-top: 0.6em; }
   --wa-text: var(--ink);
   --wa-text-2: var(--brand-gray-2);
   --wa-time: var(--brand-gray-2);
-  --wa-time-unread: var(--wa-badge);
+  /* El color de texto de la app con un poco de tinta: el verde de Lines daba 4:1 sobre la fila marcada en claro. */
+  --wa-time-unread: color-mix(in srgb, var(--accent-ink, var(--ink)) 80%, var(--ink));
   --wa-time-wait: var(--warn-ink);
-  --wa-time-late: var(--bad-ink);
+  /* El rojo de la app con un poco de tinta: solo daba 4,3:1 sobre la fila abierta en oscuro. */
+  --wa-time-late: color-mix(in srgb, var(--bad-ink) 80%, var(--ink));
   --wa-meta-out: var(--brand-gray-2);
   --wa-icon: var(--ink-2);
   --wa-border: var(--line);

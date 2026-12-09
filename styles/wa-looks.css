@@ -49,7 +49,7 @@ html[data-look='retro'] :is(.gr-inbox, .wa-contact-sheet, .wa-rx-pop, .ib-wa-rea
   --wa-time: var(--brand-gray-3);
   --wa-time-unread: var(--rt-select-ink);
   --wa-time-wait: var(--warn-ink);
-  --wa-time-late: var(--bad-ink);
+  --wa-time-late: color-mix(in srgb, var(--bad-ink) 80%, var(--ink));
   --wa-icon: var(--ink);
   --wa-border: transparent;
   --wa-border-strong: var(--rt-shadow);
@@ -83,7 +83,7 @@ html[data-look='retro'] .gr-inbox[data-chat-style='zerosoft'] {
   --wa-time: var(--brand-gray-3);
   --wa-time-unread: var(--rt-select-ink);
   --wa-time-wait: var(--warn-ink);
-  --wa-time-late: var(--bad-ink);
+  --wa-time-late: color-mix(in srgb, var(--bad-ink) 80%, var(--ink));
   --wa-border: transparent;
   --wa-border-strong: var(--rt-shadow);
   --wa-row-hover: var(--brand-enamel);

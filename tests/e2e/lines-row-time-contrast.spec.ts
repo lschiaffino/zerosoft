@@ -167,7 +167,7 @@ test('Lines e Inbox: la hora de la fila se lee en cada aspecto, claro y oscuro, 
 
         await test.step(`Inbox ${tag}`, async () => {
           await page.goto('/en/app/inbox');
-          await expect(page.locator('.ib-app')).toHaveAttribute('data-chat-style', style);
+          await expect(page.locator('.ib-app.gr-inbox')).toHaveAttribute('data-chat-style', style);
           const row = (id: string) => page.locator(`[data-testid="inbox-row"][data-thread-id="${id}"]`);
           const unread = row(iUnreadId).locator('.wa-row-time.is-unread');
           const read = row(iReadId).locator('.wa-row-time:not(.is-unread)');
