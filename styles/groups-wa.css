@@ -273,6 +273,21 @@
 /* Fuera de la lista (lista vacía, tablero): un bloque arriba, sin estirarse a todo el ancho del tablero. */
 .wa-brief-block { min-width: 0; }
 .gr-inbox.is-kanban .wa-brief-block { max-width: 560px; }
+/* En el tablero (compact): en el teléfono, una línea que se abre (lo primero que espera); el tablero queda a la vista. */
+.wa-brief-toggle { display: none; }
+@media (max-width: 719px) {
+  .wa-brief.is-compact { padding-top: 0; padding-bottom: 0; }
+  .wa-brief.is-compact .wa-brief-date { display: none; }
+  .wa-brief.is-compact .wa-brief-toggle { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; gap: 6px; padding: 0 4px; font: inherit; font-size: var(--wa-fs-preview, 0.875rem); text-align: left; color: var(--wa-text-2, var(--ink-2)); background: none; border: 0; border-radius: var(--radius-1, 6px); cursor: pointer; }
+  .wa-brief.is-compact .wa-brief-toggle:hover { color: var(--wa-text, var(--ink)); background: var(--wa-row-hover, var(--ui-hover)); }
+  .wa-brief.is-compact .wa-brief-toggle:focus-visible { outline: 2px solid var(--wa-primary, var(--ink)); outline-offset: -2px; }
+  .wa-brief.is-compact .wa-brief-toggle svg { flex: none; margin-left: auto; transition: transform 150ms ease; }
+  .wa-brief.is-compact.is-expanded .wa-brief-toggle svg { transform: rotate(180deg); }
+  .wa-brief-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wa-brief.is-compact:not(.is-expanded) .wa-brief-body { display: none; }
+  .wa-brief.is-compact.is-expanded .wa-brief-body { padding-bottom: 6px; }
+}
+@media (max-width: 719px) and (prefers-reduced-motion: reduce) { .wa-brief.is-compact .wa-brief-toggle svg { transition: none; } }
 .ib-list-empty .wa-brief-block .wa-brief { margin: 0 0 16px; }
 .wa-brief-list { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; }
 .wa-brief-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 8px 4px 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: var(--radius-1, 6px); cursor: pointer; min-width: 0; }
