@@ -462,26 +462,36 @@ export default function Insights() {
   );
 }
 
-function AddToDashboard({ open, query, onClose, onAdded }: { open: boolean; query: InsightQuery; onClose: () => void; onAdded: (name: string) => void }) {
+/** "Agregar a dashboard": exportado para el test del diálogo. */
+export function AddToDashboard({ open, query, onClose, onAdded }: { open: boolean; query: InsightQuery; onClose: () => void; onAdded: (name: string) => void }) {
   const t = useTranslations('trackPlanning');
   const [rows, setRows] = useState<Array<{ id: string; name: string }> | null>(null);
   const [target, setTarget] = useState('new');
   const [name, setName] = useState('');
-  const [title, setTitle] = useState('');
+  // null = sin editar: el título sigue a la consulta vigente.
+  const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [kind, setKind] = useState<'chart' | 'table' | 'metric'>('chart');
   const [error, setError] = useState<string | null>(null);
+  const title = titleDraft ?? `${t(`insights.measures.${query.measure}`)} · ${t(`insights.slices.${query.slice}`)}`;
+  // Se reinicia solo al abrir. Si la consulta cambia con el diálogo abierto (p. ej. una vuelta atrás del router que
+  // termina tarde), lo que eligió la persona se conserva y al confirmar se agrega la consulta vigente.
   useEffect(() => {
     if (!open) return;
+    let live = true;
     setError(null);
     setTarget('');
-    setTitle(`${t(`insights.measures.${query.measure}`)} · ${t(`insights.slices.${query.slice}`)}`);
+    setTitleDraft(null);
     void api<{ rows: Array<{ id: string; name: string }> }>('/api/track/dashboards').then((r) => {
+      if (!live) return;
       const list = r.ok ? r.data.rows : [];
       setRows(list);
       // Si la persona ya eligió (p. ej. "nuevo") antes de que llegue la lista, se respeta.
       setTarget((cur) => cur || (list[0]?.id ?? 'new'));
     });
-  }, [open, query.measure, query.slice, t]);
+    return () => {
+      live = false;
+    };
+  }, [open]);
   const submit = async () => {
     let id = target || (rows?.[0]?.id ?? 'new');
     let dname = rows?.find((r) => r.id === id)?.name ?? '';
@@ -530,7 +540,7 @@ function AddToDashboard({ open, query, onClose, onAdded }: { open: boolean; quer
           <label className="label" htmlFor="tp-add-target">
             {t('dashboards.title')}
           </label>
-          <select id="tp-add-target" className="select" value={target} onChange={(e) => setTarget(e.target.value)}>
+          <select id="tp-add-target" className="select" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="tp-add-dashboard-target">
             {rows?.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -551,7 +561,7 @@ function AddToDashboard({ open, query, onClose, onAdded }: { open: boolean; quer
           <label className="label" htmlFor="tp-add-title">
             {t('dashboards.widgetTitle')}
           </label>
-          <input id="tp-add-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+          <input id="tp-add-title" className="input" value={title} onChange={(e) => setTitleDraft(e.target.value)} maxLength={200} data-testid="tp-add-dashboard-title" />
         </div>
         <div className="ui-field">
           <label className="label" htmlFor="tp-add-kind">
