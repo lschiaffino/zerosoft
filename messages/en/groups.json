@@ -1192,6 +1192,8 @@
     "unread": "Mark unread",
     "pin": "Pin",
     "unpin": "Unpin",
+    "addLabel": "Add label",
+    "removeLabel": "Remove label",
     "assign": "Assign to",
     "clear": "Clear",
     "select": "Select chat {name}",

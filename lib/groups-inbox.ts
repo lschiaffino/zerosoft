@@ -475,7 +475,7 @@ export function forwardMedia(url: string, msg: Pick<MessageRow, 'media_type' | '
 // Acciones en masa sobre chats
 // ======================================================================
 
-export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign'] as const;
+export const BULK_ACTIONS = ['close', 'reopen', 'read', 'unread', 'pin', 'unpin', 'assign', 'label_add', 'label_remove'] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
 
 export async function bulkChats(
@@ -486,6 +486,12 @@ export async function bulkChats(
   value?: string | null,
 ): Promise<{ updated: number; failed: number }> {
   if (!(BULK_ACTIONS as readonly string[]).includes(action)) throw new GroupsError('invalid_action');
+  const isLabel = action === 'label_add' || action === 'label_remove';
+  if (isLabel) {
+    // `value` es la etiqueta: tiene que ser de este workspace.
+    const known = value ? await getDb().prepare('SELECT 1 AS x FROM groups_labels WHERE id = ? AND user_id = ?').get(value, ws) : null;
+    if (!known) throw new GroupsError('not_found', 404);
+  }
   const patch: ChatPatch =
     action === 'close'
       ? { status: 'closed' }
@@ -500,12 +506,31 @@ export async function bulkChats(
               : action === 'unpin'
                 ? { pinned: false }
                 : { assignedTo: value || null };
+  const MAX_LABELS = 20;
   let updated = 0;
   let failed = 0;
   // Como un cambio de a uno: auditoría, eventos (webhooks, Flow) y push al asignado.
   const { patchChatAs } = await import('./groups-chat-ops');
   for (const id of [...new Set(chatIds)].slice(0, 200)) {
     try {
+      if (isLabel) {
+        // Suma o saca una etiqueta sin tocar las otras del chat.
+        const current = await chatLabelIds(id);
+        const has = current.includes(value as string);
+        if (action === 'label_add' ? has : !has) {
+          updated++;
+          continue;
+        }
+        if (action === 'label_add' && current.length >= MAX_LABELS) {
+          failed++;
+          continue;
+        }
+        await patchChatAs(ws, { id: actor }, id, {
+          labelIds: action === 'label_add' ? [...current, value as string] : current.filter((l) => l !== value),
+        });
+        updated++;
+        continue;
+      }
       await patchChatAs(ws, { id: actor }, id, patch);
       updated++;
     } catch (err) {

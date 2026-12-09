@@ -813,11 +813,11 @@ export default function InboxShell({
     });
   }
 
-  async function bulk(action: string, assignedTo?: string | null) {
+  async function bulk(action: string, assignedTo?: string | null, labelId?: string) {
     if (visibleSelected.length === 0 || bulkBusy) return;
     setBulkBusy(true);
     const res = await api<{ updated: number; failed: number }>('/api/groups/chats/bulk', {
-      body: { ids: visibleSelected, action, ...(action === 'assign' ? { assignedTo: assignedTo || null } : {}) },
+      body: { ids: visibleSelected, action, ...(action === 'assign' ? { assignedTo: assignedTo || null } : {}), ...(labelId ? { labelId } : {}) },
     });
     setBulkBusy(false);
     if (!res.data) {
@@ -1676,6 +1676,44 @@ export default function InboxShell({
                   </option>
                 ))}
               </select>
+              {labels.length > 0 && (
+                <select
+                  className="select"
+                  data-testid="gr-bulk-label-add"
+                  value="none"
+                  onChange={(e) => void bulk('label_add', undefined, e.target.value)}
+                  aria-label={t('bulkInbox.addLabel')}
+                  disabled={bulkBusy}
+                >
+                  <option value="none" disabled>
+                    {t('bulkInbox.addLabel')}
+                  </option>
+                  {labels.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {labels.length > 0 && (
+                <select
+                  className="select"
+                  data-testid="gr-bulk-label-remove"
+                  value="none"
+                  onChange={(e) => void bulk('label_remove', undefined, e.target.value)}
+                  aria-label={t('bulkInbox.removeLabel')}
+                  disabled={bulkBusy}
+                >
+                  <option value="none" disabled>
+                    {t('bulkInbox.removeLabel')}
+                  </option>
+                  {labels.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMoveIds(visibleSelected)} disabled={bulkBusy}>
                 {t('lines.moveToFolder')}
               </button>
