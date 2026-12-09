@@ -118,7 +118,7 @@
 :root[data-theme='dark'] .ib-wa-react-full.is-floating {
   --wa-panel: #111b21; --wa-panel-header: #202c33; --wa-conv-bg: #0b141a; --wa-doodle: rgba(255, 255, 255, 0.045);
   --wa-bubble-in: #202c33; --wa-bubble-out: #005c4b; --wa-badge-ink: #111b21; --wa-text: #e9edef; --wa-text-2: #8696a0;
-    --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
+  --wa-time: #9aa7b0; --wa-time-unread: var(--wa-badge); --wa-time-wait: #e99a40; --wa-time-late: #ff7a85;
   --wa-meta-out: rgba(255, 255, 255, 0.6); --wa-icon: #aebac1; --wa-border: #222d34; --wa-border-strong: #2a3942;
   --wa-row-hover: #202c33; --wa-row-active: #2a3942; --wa-search-bg: #202c33; --wa-chip-bg: #202c33; --wa-chip-on-bg: #0a332c;
   --wa-chip-on-ink: #00a884; --wa-mention-ink: #00a884; --wa-system-chip: #182229; --wa-quote-bg: rgba(0, 0, 0, 0.18); --wa-quote-out: rgba(0, 0, 0, 0.16);

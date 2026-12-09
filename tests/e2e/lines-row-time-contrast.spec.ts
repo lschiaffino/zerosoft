@@ -29,7 +29,11 @@ async function sql(statement: string, args: Array<string | number | null> = []):
 /** Contraste WCAG de la hora contra el fondo que tiene debajo (los fondos de los ancestros compuestos, con su alfa). */
 const contrast = (el: Locator) =>
   el.evaluate((node) => {
-    const nums = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    // rgb()/rgba() en 0-255; color-mix() sale como color(srgb r g b / a), en 0-1.
+    const nums = (c: string) => {
+      const n = (c.replace(/^color\(srgb/, '').match(/[\d.]+/g) ?? []).map(Number);
+      return c.startsWith('color(srgb') ? n.map((v, i) => (i < 3 ? v * 255 : v)) : n;
+    };
     const chain: Element[] = [];
     for (let x: Element | null = node; x; x = x.parentElement) chain.unshift(x);
     let bg = [255, 255, 255];
