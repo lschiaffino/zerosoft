@@ -9,7 +9,7 @@
  * pediría a otra URL se cambian por una transparente: un sticker no hace pedidos a la red.
  */
 
-import { inflateLimited, readZipEntries, type ZipEntry } from './zip-read';
+import { inflateLimited, readZipEntries, type ZipEntry } from './zip-browser';
 
 /** Tope del archivo que se baja (los de WhatsApp pesan decenas de KB). */
 export const LOTTIE_MAX_FILE = 1024 * 1024;

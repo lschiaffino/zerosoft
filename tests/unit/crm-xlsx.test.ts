@@ -121,6 +121,16 @@ describe('topes y archivos que no se leen', () => {
     expect(await openXlsx(u8(zipFiles([{ name: 'hola.txt', data: 'hola' }], { deflate: true })))).toEqual({ ok: false, error: 'invalid' });
   });
 
+  it('una hoja con datos rotos es "no se pudo leer", no "demasiado grande"', async () => {
+    const good = buildXlsx([{ name: 'S', rows: [['Email'], ['a@example.test']] }]);
+    const sheet = zipEntries(u8(good))!.find((e) => e.name === 'xl/worksheets/sheet1.xml')!;
+    // 0xff: un bloque deflate de tipo 3, que no existe.
+    good.fill(0xff, sheet.dataStart, sheet.dataStart + sheet.compressedSize);
+    const opened = await openXlsx(u8(good));
+    expect(opened.ok).toBe(true);
+    if (opened.ok) expect(await opened.book.read(0)).toEqual({ ok: false, error: 'invalid' });
+  });
+
   it('ZIP bomba: corta al pasar el tope aunque el ZIP declare un tamaño chico', async () => {
     const huge = '<row>' + 'A'.repeat(70 * 1024 * 1024) + '</row>';
     const good = buildXlsx([{ name: 'S', rows: [['Email'], ['a@example.test']] }]);

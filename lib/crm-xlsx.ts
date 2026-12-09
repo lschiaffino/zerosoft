@@ -3,7 +3,7 @@
  * como la misma tabla de texto que arma el CSV (primera fila = encabezados), así el mapeo de columnas, el
  * historial, el archivo de errores y deshacer son los mismos (components/crm/ImportPanel.tsx).
  *
- * Sin dependencias: el ZIP se lee con lib/zip-read.ts y el XML con expresiones acotadas a lo que escribe Excel
+ * Sin dependencias: el ZIP se lee con lib/zip-browser.ts y el XML con expresiones acotadas a lo que escribe Excel
  * (filas, celdas, textos compartidos, estilos). Las fórmulas no se evalúan: vale el último resultado que guardó
  * Excel. Las fechas seriales pasan a 'YYYY-MM-DD' (o 'YYYY-MM-DD HH:MM[:SS]') con cuentas en UTC, sin corrimiento
  * por zona horaria; los booleanos a TRUE/FALSE, como los exporta Excel a CSV; los números a su forma corta.
@@ -13,7 +13,7 @@
  * hay que guardarlos como .xlsx o CSV.
  */
 
-import { readZipEntries, readZipEntry, type ZipEntry } from './zip-read';
+import { readZipEntries, readZipEntry, type ZipEntry } from './zip-browser';
 
 /** Tope del archivo elegido. */
 export const XLSX_MAX_FILE = 20 * 1024 * 1024;
@@ -212,17 +212,18 @@ export async function openXlsx(bytes: Uint8Array): Promise<{ ok: true; book: Xls
   for (const e of entries) byName.set(e.name.toLowerCase(), e);
 
   let budget = MAX_TOTAL;
+  /** Por qué no se pudo leer la última parte que faltó: pasó el tope o estaba rota (o no está). */
   let overBudget = false;
   async function part(name: string): Promise<string | null> {
     const entry = byName.get(name.replace(/^\/+/, '').toLowerCase());
     if (!entry) return null;
-    const data = await readZipEntry(bytes, entry, Math.min(MAX_PART, budget));
-    if (!data) {
-      overBudget = true;
+    const res = await readZipEntry(bytes, entry, Math.min(MAX_PART, budget));
+    if (!res.ok) {
+      overBudget = res.error === 'too_big';
       return null;
     }
-    budget -= data.byteLength;
-    return decoder.decode(data);
+    budget -= res.data.byteLength;
+    return decoder.decode(res.data);
   }
   async function rels(owner: string): Promise<Array<Record<string, string>>> {
     const xml = await part(relsPath(owner));
