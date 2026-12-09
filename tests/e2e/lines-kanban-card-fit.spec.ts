@@ -143,7 +143,8 @@ test('Lines: las tarjetas del kanban miden lo que tienen, el hover no corre nada
       const wide = size.width >= 1024;
       await page.setViewportSize(size);
       for (const look of looks) {
-        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        // Con next dev el servidor se puede reiniciar a mitad de la corrida (memoria): se reintenta hasta que responde.
+        await expect(async () => expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true)).toPass({ timeout: 180_000 });
         for (const theme of ['light', 'dark'] as const) {
           await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
           const where = `${look}/${theme}/${size.width}`;
