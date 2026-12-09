@@ -123,7 +123,7 @@
    que espera o que venció. */
 html[data-look='retro'] .gr-kanban-card.is-open .gr-kanban-time { color: var(--ink); }
 .gr-kanban-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); }
-.gr-kanban-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 22px; padding-right: 30px; font-size: 0.75rem; }
+.gr-kanban-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 0.75rem; }
 .gr-kanban-meta .gr-label { font-size: 0.6875rem; }
 .gr-kanban-line { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
 .gr-kanban-line .gr-line-badge { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
@@ -131,8 +131,25 @@ html[data-look='retro'] .gr-kanban-card.is-open .gr-kanban-time { color: var(--i
 .gr-kanban-end { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .gr-kanban-end .gr-unread { position: static; }
 .gr-kanban-assignee { display: inline-flex; }
-.gr-kanban-card-menu { position: absolute; right: 4px; bottom: 4px; }
-.gr-kanban-move { width: 28px; height: 28px; min-width: 28px; }
+/* "Mover a…" no ocupa lugar: va encima del final de la vista previa (relleno 8 + avatar 28 + espacio 4, centrado en
+   su renglón) y aparece con el mouse, el foco o el menú abierto; ahí la vista previa se desvanece debajo. Nada cambia
+   de alto ni de lugar. En pantallas táctiles (sin hover) se ve siempre. */
+.gr-kanban-card-menu { position: absolute; top: 35px; right: 6px; z-index: 1; display: flex; opacity: 0; transition: opacity 120ms ease; }
+.gr-kanban-move { width: 28px; height: 28px; min-width: 28px; min-height: 28px; }
+.gr-kanban-card:hover .gr-kanban-card-menu,
+.gr-kanban-card:focus-within .gr-kanban-card-menu,
+.gr-kanban-card-menu:has([aria-expanded='true']) { opacity: 1; }
+.gr-kanban-card:hover .gr-kanban-preview,
+.gr-kanban-card:focus-within .gr-kanban-preview,
+.gr-kanban-card:has(.gr-kanban-card-menu [aria-expanded='true']) .gr-kanban-preview {
+  -webkit-mask-image: linear-gradient(to left, transparent 30px, #000 46px);
+  mask-image: linear-gradient(to left, transparent 30px, #000 46px);
+}
+@media (hover: none) {
+  .gr-kanban-card-menu { opacity: 1; }
+  .gr-kanban-card:has(.gr-kanban-card-menu) .gr-kanban-preview { -webkit-mask-image: linear-gradient(to left, transparent 30px, #000 46px); mask-image: linear-gradient(to left, transparent 30px, #000 46px); }
+}
+@media (prefers-reduced-motion: reduce) { .gr-kanban-card-menu { transition: none; } }
 
 .gr-kanban-colors { margin: 0; padding: 0; border: 0; }
 .gr-kanban-colors legend { margin-bottom: 6px; }

@@ -291,6 +291,10 @@ export default function InboxKanban({
     const assignee = c.assignedTo ? (peopleById.get(c.assignedTo) ?? '') : '';
     const isOpen = c.id === current;
     const can = movable(c);
+    const showLine = manyLines && !!line;
+    const noCompany = source === 'hs' && unlinked.has(c.id);
+    // La fila de abajo solo si tiene algo: una tarjeta sin etiquetas termina en la vista previa.
+    const hasMeta = showLine || c.labels.length > 0 || noCompany || c.unread > 0 || !!assignee;
     return (
       <li
         key={c.id}
@@ -319,32 +323,34 @@ export default function InboxKanban({
             </span>
           </span>
           <span className="gr-kanban-preview" data-testid="kanban-card-preview">{cardPreview(c)}</span>
-          <span className="gr-kanban-meta">
-            {manyLines && line && (
-              <span className="gr-kanban-line">
-                {line.color && <LineDot color={line.color} label={line.name} />}
-                <LineBadge name={line.name} />
+          {hasMeta && (
+            <span className="gr-kanban-meta">
+              {showLine && line && (
+                <span className="gr-kanban-line">
+                  {line.color && <LineDot color={line.color} label={line.name} />}
+                  <LineBadge name={line.name} />
+                </span>
+              )}
+              {c.labels.slice(0, 2).map((l) => (
+                <LabelTag key={l.id} name={l.name} color={l.color} />
+              ))}
+              {c.labels.length > 2 && <span className="gr-kanban-more">+{c.labels.length - 2}</span>}
+              {noCompany && <span className="gr-kanban-more">{t('noCompany')}</span>}
+              <span className="gr-kanban-end">
+                {c.unread > 0 && (
+                  <span className="gr-unread" aria-label={tc('inbox.unread', { n: c.unread })}>
+                    {c.unread > 999 ? '999+' : c.unread}
+                  </span>
+                )}
+                {assignee && (
+                  <span className="gr-kanban-assignee" title={t('assignedTo', { name: assignee })}>
+                    <Avatar name={assignee} kind="dm" seed={c.assignedTo ?? assignee} size={20} />
+                    <span className="wa-sr">{t('assignedTo', { name: assignee })}</span>
+                  </span>
+                )}
               </span>
-            )}
-            {c.labels.slice(0, 2).map((l) => (
-              <LabelTag key={l.id} name={l.name} color={l.color} />
-            ))}
-            {c.labels.length > 2 && <span className="gr-kanban-more">+{c.labels.length - 2}</span>}
-            {source === 'hs' && unlinked.has(c.id) && <span className="gr-kanban-more">{t('noCompany')}</span>}
-            <span className="gr-kanban-end">
-              {c.unread > 0 && (
-                <span className="gr-unread" aria-label={tc('inbox.unread', { n: c.unread })}>
-                  {c.unread > 999 ? '999+' : c.unread}
-                </span>
-              )}
-              {assignee && (
-                <span className="gr-kanban-assignee" title={t('assignedTo', { name: assignee })}>
-                  <Avatar name={assignee} kind="dm" seed={c.assignedTo ?? assignee} size={20} />
-                  <span className="wa-sr">{t('assignedTo', { name: assignee })}</span>
-                </span>
-              )}
             </span>
-          </span>
+          )}
         </Link>
         {can && (
           <span className="gr-kanban-card-menu" data-no-gesture>
