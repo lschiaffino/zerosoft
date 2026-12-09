@@ -193,7 +193,12 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   await expect(page).toHaveURL(new RegExp(`/app/track/issue/${closed.identifier}(/|$)`));
   await page.goBack({ waitUntil: 'networkidle' });
   await expect(page).toHaveURL(/measure=lead_time/);
+  // La vuelta atrás es del router del cliente: se espera a que Insights esté de nuevo con su gráfico (si no, la vuelta
+  // termina después del cambio de medida y la deja en Lead time, y el dashboard recibía esa medida).
+  await expect(page.getByTestId('tp-scatter-dot')).toHaveCount(1);
   await page.getByTestId('tp-measure').selectOption('count');
+  await expect(page).not.toHaveURL(/measure=/);
+  await expect(page.getByTestId('tp-measure')).toHaveValue('count');
   await expect(page.getByTestId('tp-scatter')).toHaveCount(0);
 
   const dash = `Weekly ${uid()}`;
