@@ -206,13 +206,25 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   const modal = page.getByTestId('tp-add-dashboard-modal');
   await modal.getByLabel('Dashboards').selectOption('new');
   await page.getByTestId('tp-add-dashboard-name').fill(dash);
+  // Si la consulta cambia con el diálogo abierto (una vuelta atrás que termina tarde), lo elegido se conserva y se agrega
+  // la consulta vigente.
+  await page.evaluate(() => {
+    const u = new URL(window.location.href);
+    u.searchParams.set('slice', 'priority');
+    window.history.replaceState(window.history.state, '', u);
+  });
+  await expect(page.getByTestId('tp-slice')).toHaveValue('priority');
+  await expect(page.getByTestId('tp-add-dashboard-target')).toHaveValue('new');
+  await expect(page.getByTestId('tp-add-dashboard-name')).toHaveValue(dash);
   // Crea el dashboard y después el widget: se espera esa respuesta (la señal que espera la persona), no un tiempo fijo.
   const added = page.waitForResponse(
     (r) => /^\/api\/track\/dashboards\/[^/]+\/widgets$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
     { timeout: 30_000 },
   );
   await page.getByTestId('tp-add-dashboard-confirm').click();
-  expect((await added).ok()).toBe(true);
+  const addedRes = await added;
+  expect(addedRes.ok()).toBe(true);
+  expect((addedRes.request().postDataJSON() as { query: { measure: string; slice: string } }).query).toMatchObject({ measure: 'count', slice: 'priority' });
   await expect(page.getByRole('status').filter({ hasText: dash })).toBeVisible();
 
   await page.goto('/en/app/track/dashboards', { waitUntil: 'networkidle' });
