@@ -207,11 +207,11 @@ test('insights → dashboard: medida, CSV y agregar como widget', async ({ page,
   await modal.getByLabel('Dashboards').selectOption('new');
   await page.getByTestId('tp-add-dashboard-name').fill(dash);
   // Si la consulta cambia con el diálogo abierto (una vuelta atrás que termina tarde), lo elegido se conserva y se agrega
-  // la consulta vigente.
+  // la consulta vigente. Estado propio (no el del router): Next ignora el replaceState que lleva su marca __NA.
   await page.evaluate(() => {
     const u = new URL(window.location.href);
     u.searchParams.set('slice', 'priority');
-    window.history.replaceState(window.history.state, '', u);
+    window.history.replaceState({}, '', u.toString());
   });
   await expect(page.getByTestId('tp-slice')).toHaveValue('priority');
   await expect(page.getByTestId('tp-add-dashboard-target')).toHaveValue('new');
