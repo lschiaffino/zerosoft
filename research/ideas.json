@@ -3729,5 +3729,37 @@
     "description": "Typeform's Short and Long Text questions accept a maximum length (https://help.typeform.com/hc/en-us/articles/360052409312). Forms validates min and max length in lib/forms/engine.ts (checkAnswer) but the field in components/forms/QuestionInputs.tsx gives no feedback until the answer is rejected. A person writing a short bio would rather see the count than guess. First scope: a small counter under short and long text when max is set, announced politely to screen readers.",
     "product": "forms",
     "kind": "idea"
+  },
+  {
+    "title": "Lines: Add or remove a label on the selected chats from the inbox",
+    "description": "Periskope's chat bulk actions let you select chats and change their labels in one go (https://docs.periskope.app/features/bulk-actions). In Lines the inbox selection bar (components/groups/InboxShell.tsx) can close, reopen, mark read, pin, assign and move to a folder, but BULK_ACTIONS in lib/groups-inbox.ts has no label action: labels can only be replaced one chat at a time or from the table view. A small team that tags a day of new chats with the same label does it chat by chat today. First scope: a Label menu in the bulk bar with Add and Remove for one label, applied to up to 200 selected chats and kept in each chat's history.",
+    "product": "groups",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-09-1230-lines-bulk-labels"
+  },
+  {
+    "title": "Lines: Update labels and properties of many chats from a CSV",
+    "description": "Periskope has an Upload Labels / Properties action that takes a CSV with chat ids and label names or property values (https://docs.periskope.app/features/custom-properties and https://docs.periskope.app/features/bulk-actions). Lines can create many groups from a CSV (parseGroupsCsv in lib/groups.ts) and import from Periskope (lib/groups-periskope.ts), but there is no way to tag or fill properties on existing chats from a spreadsheet. A team that keeps its client list in a sheet has to copy values chat by chat. First scope: a CSV with chat id or phone, labels separated by commas and one column per property key, with a preview that shows what changes and what is skipped.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Check which phone numbers in a list are on WhatsApp",
+    "description": "Periskope documents an endpoint that checks whether contacts exist on WhatsApp (https://docs.periskope.app/llms.txt, API reference). Lines only checks one number when you start a new chat (checkOnWhatsApp in lib/groups-new-chat.ts, provider.checkNumber in lib/groups-provider.ts). Before a broadcast to a list of customers, a small team wants to know which numbers will not receive anything. First scope: paste or upload up to 200 numbers, pick a line, and get a table of numbers with and without WhatsApp that can be copied or turned into a list of chats.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Add a warm-up checklist for a newly connected number",
+    "description": "Periskope publishes guidance on warming up a number and avoiding bans when messaging at volume (https://docs.periskope.app/ and its blog). Lines has the hourly caps for history requests and some send limits, but nothing in Settings > Numbers (components/groups) tells a person how many broadcast messages a young number can send or warns when a new number is about to send a large broadcast. A team that links a fresh SIM and sends 300 messages on day one risks losing the number. First scope: a note on the numbers table for lines linked in the last 14 days, and a warning in the broadcast composer when recipients exceed a suggested daily amount for that line's age.",
+    "product": "groups",
+    "kind": "idea"
+  },
+  {
+    "title": "Lines: Update a chat through the public API (assign, close, labels)",
+    "description": "Periskope's API has endpoints to update a chat and its labels (https://docs.periskope.app/api-reference/contacts/update-contact-labels). The public API in app/api/v1/groups/chats/route.ts only has GET, so an integration can read chats but not assign, close or label them, even though the same actions exist internally (patchChatAs in lib/groups-chat-ops.ts) and in the MCP tools. A team that routes chats from its own backend needs this. First scope: PATCH /api/v1/groups/chats/{id} with assignedTo, status and labelIds, API key scoped to the workspace, documented in the API reference.",
+    "product": "groups",
+    "kind": "idea"
   }
 ]

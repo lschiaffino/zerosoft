@@ -354,6 +354,35 @@ describe('asignación, historial y acciones en masa', () => {
   });
 });
 
+describe('etiquetas en masa', () => {
+  it('suma y saca una etiqueta sin tocar las otras, y rechaza una de otro workspace', async () => {
+    const { user, row } = await setup('inbox-bulk-label');
+    await ingestEvents(row, [inbound('5491100000021@c.us', 'L-1', 'uno'), inbound('5491100000022@c.us', 'L-2', 'dos')]);
+    const ids = (await listChats(user.id, user.id)).rows.map((r) => r.id);
+    const vip = await createLabel(user.id, { name: 'VIP' });
+    const late = await createLabel(user.id, { name: 'Atrasado' });
+    await updateChat(user.id, ids[0], { labelIds: [late.id] }, user.id);
+
+    expect(await bulkChats(user.id, user.id, ids, 'label_add', vip.id)).toEqual({ updated: 2, failed: 0 });
+    const labelsOf = async (id: string) => ((await listChats(user.id, user.id)).rows.find((r) => r.id === id)!.labels.map((l) => l.name)).sort();
+    expect(await labelsOf(ids[0])).toEqual(['Atrasado', 'VIP']);
+    expect(await labelsOf(ids[1])).toEqual(['VIP']);
+
+    // Sumarla de nuevo no duplica ni falla.
+    expect(await bulkChats(user.id, user.id, ids, 'label_add', vip.id)).toEqual({ updated: 2, failed: 0 });
+    expect(await labelsOf(ids[1])).toEqual(['VIP']);
+
+    expect(await bulkChats(user.id, user.id, ids, 'label_remove', vip.id)).toEqual({ updated: 2, failed: 0 });
+    expect(await labelsOf(ids[0])).toEqual(['Atrasado']);
+    expect(await labelsOf(ids[1])).toEqual([]);
+
+    const other = await makeUser('inbox-bulk-label-other');
+    const foreign = await createLabel(other.id, { name: 'Ajena' });
+    await expect(bulkChats(user.id, user.id, ids, 'label_add', foreign.id)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(bulkChats(user.id, user.id, ids, 'label_add', null)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
 describe('asignación automática round-robin', () => {
   it('reparte por turno entre disponibles, por etiqueta, y espera si no hay nadie', async () => {
     const { user, row } = await setup('inbox-rr');

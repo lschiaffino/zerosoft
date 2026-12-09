@@ -1192,6 +1192,8 @@
     "unread": "Marcar não lida",
     "pin": "Fixar",
     "unpin": "Desafixar",
+    "addLabel": "Adicionar etiqueta",
+    "removeLabel": "Remover etiqueta",
     "assign": "Atribuir a",
     "clear": "Limpar",
     "select": "Selecionar chat {name}",
