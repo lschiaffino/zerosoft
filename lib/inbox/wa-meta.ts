@@ -390,7 +390,12 @@ export async function avatarFor(owner: string, threadId: string): Promise<{ data
 export async function waDetails(owner: string, thread: ThreadRow, account: AccountRow): Promise<WaDetailsDto> {
   const info = parseThreadInfo(thread.info);
   const myPhone = phoneDigits(account.address);
-  const participants = thread.kind === 'group' ? (await groupParticipants(owner, thread, myPhone)).slice(0, 1000) : [];
+  // Lo que no depende entre sí va junto (en Turso cada consulta es una ida y vuelta).
+  const [participants, common, phone] = await Promise.all([
+    thread.kind === 'group' ? groupParticipants(owner, thread, myPhone).then((l) => l.slice(0, 1000)) : Promise.resolve([]),
+    thread.kind === 'dm' && thread.handle ? commonGroups(owner, thread) : Promise.resolve([]),
+    thread.kind === 'dm' ? threadPhone(owner, thread) : Promise.resolve(''),
+  ]);
   // Quienes solo se ven por su lid: se mencionan por su nombre, nunca con un teléfono (lib/wa-lid-members.ts).
   const lidMembers =
     thread.kind === 'group' && info.lids?.length
@@ -406,8 +411,8 @@ export async function waDetails(owner: string, thread: ThreadRow, account: Accou
     ...(lidMembers.length ? { lidMembers } : {}),
     infoAt: thread.info_at ?? null,
     blocked: !!info.blocked,
-    commonGroups: thread.kind === 'dm' && thread.handle ? await commonGroups(owner, thread) : [],
-    phone: thread.kind === 'dm' ? await threadPhone(owner, thread) : '',
+    commonGroups: common,
+    phone,
     ...(thread.kind === 'group' ? { settings: (await import('./wa-group-members')).groupSettingsOf(thread, account) } : {}),
   };
 }
@@ -669,18 +674,27 @@ export async function groupParticipants(owner: string, thread: ThreadRow, myPhon
   if (!phones.length) return [];
   const db = getDb();
   const marks = phones.map(() => '?').join(',');
-  const dms = (await db
-    .prepare(`SELECT id, title, handle, avatar_url FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND kind = 'dm' AND removed_at IS NULL AND handle IN (${marks})`)
-    .all(owner, thread.account_id, ...phones)) as Array<{ id: string; title: string; handle: string; avatar_url: string }>;
+  // Las tres juntas, cada una por su índice (parciales: de ahí el canal y el sender_handle no vacío, que ya se
+  // cumplen): los 1:1 por (owner_id, handle) y los nombres con que escribieron por (owner_id, sender_handle, thread_id). Sin forzarlo, SQLite recorría todos los chats de la persona y todos los
+  // mensajes del grupo.
+  const [dms, senders, rows] = await Promise.all([
+    db
+      .prepare(
+        `SELECT id, title, handle, avatar_url FROM inbox_threads INDEXED BY idx_inbox_threads_same_handle WHERE owner_id = ? AND account_id = ? AND channel = 'whatsapp' AND kind = 'dm' AND removed_at IS NULL AND handle IN (${marks})`,
+      )
+      .all(owner, thread.account_id, ...phones) as Promise<Array<{ id: string; title: string; handle: string; avatar_url: string }>>,
+    // El nombre del mensaje más nuevo de cada uno (MAX: SQLite toma las otras columnas de esa fila).
+    db
+      .prepare(
+        `SELECT sender_handle, sender_name, MAX(sent_at) AS last_at FROM inbox_messages INDEXED BY idx_inbox_messages_sender
+         WHERE owner_id = ? AND sender_handle IN (${marks}) AND thread_id = ? AND from_me = 0 AND sender_handle <> '' AND sender_name <> '' GROUP BY sender_handle`,
+      )
+      .all(owner, ...phones, thread.id) as Promise<Array<{ sender_handle: string; sender_name: string }>>,
+    // La libreta de la cuenta: nombres de contactos y de perfil de toda la cuenta (también de quien nunca escribió acá).
+    lookupContacts(inboxScope({ id: thread.account_id, owner_id: owner }), phones).catch(() => new Map<string, ContactRow>()),
+  ]);
   const byPhone = new Map(dms.map((d) => [d.handle, d]));
-  const senders = (await db
-    .prepare(
-      `SELECT sender_handle, sender_name FROM inbox_messages WHERE thread_id = ? AND from_me = 0 AND sender_handle IN (${marks}) AND sender_name <> '' GROUP BY sender_handle`,
-    )
-    .all(thread.id, ...phones)) as Array<{ sender_handle: string; sender_name: string }>;
   const sent = new Map(senders.map((s) => [s.sender_handle, s.sender_name]));
-  // La libreta de la cuenta: nombres de contactos y de perfil de toda la cuenta (también de quien nunca escribió acá).
-  const rows = await lookupContacts(inboxScope({ id: thread.account_id, owner_id: owner }), phones).catch(() => new Map<string, ContactRow>());
   const rank = { superadmin: 0, admin: 1, member: 2 } as const;
   return info.participants
     .map((p) => {

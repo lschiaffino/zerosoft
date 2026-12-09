@@ -1936,8 +1936,8 @@ export async function listMessages(
   const [beforeAt, beforeSeq] = (opts.before ?? '').split('~');
   const seq = beforeSeq && /^\d{1,15}$/.test(beforeSeq) ? Number(beforeSeq) : null;
   const ids = [chatId, ...(opts.chatIds ?? []).filter((x) => x && x !== chatId)].slice(0, 20);
-  const where = [ids.length > 1 ? `m.chat_id IN (${ids.map(() => '?').join(',')})` : 'm.chat_id = ?', 'm.user_id = ?'];
-  const args: Array<string | number> = [...ids, ws];
+  const where = ['m.user_id = ?'];
+  const args: Array<string | number> = [ws];
   if (opts.after) {
     where.push('m.created_at > ?');
     args.push(opts.after);
@@ -1949,16 +1949,19 @@ export async function listMessages(
     where.push('m.created_at < ?');
     args.push(beforeAt);
   }
-  const rows = (await getDb()
-    .prepare(
-      `SELECT * FROM (
-         SELECT m.*, m.rowid AS rn, (SELECT t.id FROM groups_tickets t WHERE t.message_id = m.id) AS ticket_id,
+  // Cada chat por su índice (idx_groups_messages_chat: chat_id, created_at). Sin forzarlo, SQLite elegía el del
+  // workspace (idx_groups_messages_user) y recorría todos los mensajes del workspace por fecha hasta juntar la página:
+  // en un chat quieto de un workspace con mucho movimiento, cientos de miles de filas. Varias líneas: la página de
+  // cada una y después la de todas (lo mismo que ordenar todo junto).
+  const one = `SELECT m.*, m.rowid AS rn, (SELECT t.id FROM groups_tickets t WHERE t.message_id = m.id) AS ticket_id,
            CASE WHEN m.poll != '' THEN (SELECT json_group_array(json_object('voter', v.voter, 'voter_name', v.voter_name, 'options', v.options, 'pending', v.pending, 'updated_at', v.updated_at)) FROM groups_poll_votes v WHERE v.message_id = m.id) END AS poll_votes
-         FROM groups_messages m WHERE ${where.join(' AND ')}
-         ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?
-       ) ORDER BY created_at ASC, rn ASC`,
-    )
-    .all(...args, limit)) as Array<MessageRow & { ticket_id: string | null; rn: number }>;
+         FROM groups_messages m INDEXED BY idx_groups_messages_chat WHERE m.chat_id = ? AND ${where.join(' AND ')}
+         ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`;
+  const page =
+    ids.length > 1 ? `SELECT * FROM (${ids.map(() => `SELECT * FROM (${one})`).join(' UNION ALL ')}) ORDER BY created_at DESC, rn DESC LIMIT ?` : one;
+  const rows = (await getDb()
+    .prepare(`SELECT * FROM (${page}) ORDER BY created_at ASC, rn ASC`)
+    .all(...ids.flatMap((id) => [id, ...args, limit]), ...(ids.length > 1 ? [limit] : []))) as Array<MessageRow & { ticket_id: string | null; rn: number }>;
   // Varias líneas en el mismo grupo: cada una recibe el mensaje (mismo id de WhatsApp). Queda uno, el propio si hay.
   const kept =
     ids.length > 1
@@ -1969,30 +1972,43 @@ export async function listMessages(
         )
       : rows;
   const out = kept.map(toMessageDto);
+  // Lo que se le suma a la página va junto (en Turso cada consulta es una ida y vuelta): cada paso toca un campo
+  // distinto de los mensajes.
+  const jobs: Array<Promise<unknown>> = [];
   // Quién votó sin nombre de perfil (el agregado de Evolution no lo trae): el nombre de la libreta de la línea.
   if (out.some((m) => m.poll?.votes?.some((v) => !v.name && v.phone))) {
-    const { withLinesVoterNames } = await import('./groups-poll-votes');
-    await withLinesVoterNames(kept, out).catch(() => null);
+    jobs.push(
+      import('./groups-poll-votes')
+        .then(({ withLinesVoterNames }) => withLinesVoterNames(kept, out))
+        .catch(() => null),
+    );
   }
   // Quién escribió es interno (lib/internal-contacts.ts): "Interno" al lado de su nombre.
   if (out.some((m) => m.direction === 'in' && m.senderPhone)) {
-    const internal = await loadInternalSet(ws);
-    for (const m of out) if (m.direction === 'in' && m.senderPhone && isInternalHandle(internal, m.senderPhone)) m.senderInternal = true;
+    jobs.push(
+      loadInternalSet(ws).then((internal) => {
+        for (const m of out) if (m.direction === 'in' && m.senderPhone && isInternalHandle(internal, m.senderPhone)) m.senderInternal = true;
+      }),
+    );
   }
   // "@<dígitos>" → "@Nombre" con la libreta de cada número (los mensajes de un chat son de un solo número).
   for (const cid of ids) {
     const own = kept.filter((r) => r.chat_id === cid);
     if (own.length) {
       const dtos = out.filter((m) => m.chatId === cid);
-      await withLinesMentions(own[0].number_id, dtos, cid).catch(() => null);
+      jobs.push(withLinesMentions(own[0].number_id, dtos, cid).catch(() => null));
     }
   }
-  await withReplyQuotes(ws, out).catch(() => null);
+  jobs.push(withReplyQuotes(ws, out).catch(() => null));
   // Tarjetas de contacto: la foto de cada persona, si está guardada en la libreta del número.
   if (rows.length && out.some((m) => m.contacts?.length)) {
-    const { withCardPictures } = await import('./wa-contact-pictures');
-    await withCardPictures({ app: 'lines', accountId: rows[0].number_id }, out.map((m) => m.contacts)).catch(() => null);
+    jobs.push(
+      import('./wa-contact-pictures')
+        .then(({ withCardPictures }) => withCardPictures({ app: 'lines', accountId: rows[0].number_id }, out.map((m) => m.contacts)))
+        .catch(() => null),
+    );
   }
+  await Promise.all(jobs);
   return out;
 }
 
