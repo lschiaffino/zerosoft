@@ -125,6 +125,19 @@ export interface ViewSubscriptions {
   isSubscribed: (id: string) => boolean;
   /** Suscribirse o dejar de seguir (aviso en el Inbox cuando un issue entra a la vista). */
   toggle: (id: string, subscribed: boolean, name: string) => Promise<void>;
+  /** El aviso de esa vista también por DM de Slack. */
+  isSlack: (id: string) => boolean;
+  toggleSlack: (id: string, slack: boolean, name: string) => Promise<void>;
+}
+
+interface SubscriptionMessages {
+  on: (name: string) => string;
+  off: (name: string) => string;
+  error: string;
+  slackOn: (name: string) => string;
+  slackOff: (name: string) => string;
+  /** Prendido, pero la persona todavía no tiene los DMs de Slack listos: va a Ajustes › Avisos. */
+  slackSetup: string;
 }
 
 /**
@@ -133,16 +146,22 @@ export interface ViewSubscriptions {
  */
 export function useViewSubscriptions(
   kind: ViewSubscriptionKind | null,
-  messages: { on: (name: string) => string; off: (name: string) => string; error: string },
+  messages: SubscriptionMessages,
 ): ViewSubscriptions {
   const [ids, setIds] = useState<Set<string>>(() => new Set());
+  const [slackIds, setSlackIds] = useState<Set<string>>(() => new Set());
+  const [slackReady, setSlackReady] = useState(true);
 
   useEffect(() => {
     if (!kind) return;
     let alive = true;
-    void api<{ rows: Array<{ kind: string; viewId: string }> }>('/api/track/view-subscriptions')
+    void api<{ rows: Array<{ kind: string; viewId: string; slack?: boolean }>; slackReady?: boolean }>('/api/track/view-subscriptions')
       .then((d) => {
-        if (alive) setIds(new Set(d.rows.filter((r) => r.kind === kind).map((r) => r.viewId)));
+        if (!alive) return;
+        const mine = d.rows.filter((r) => r.kind === kind);
+        setIds(new Set(mine.map((r) => r.viewId)));
+        setSlackIds(new Set(mine.filter((r) => r.slack).map((r) => r.viewId)));
+        setSlackReady(d.slackReady !== false);
       })
       .catch(() => undefined);
     return () => {
@@ -150,19 +169,22 @@ export function useViewSubscriptions(
     };
   }, [kind]);
 
-  const set = (id: string, on: boolean) =>
-    setIds((prev) => {
+  const flip = (setter: typeof setIds) => (id: string, on: boolean) =>
+    setter((prev) => {
       const next = new Set(prev);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  const set = flip(setIds);
+  const setSlack = flip(setSlackIds);
 
   const toggle = async (id: string, subscribed: boolean, name: string) => {
     if (!kind) return;
     set(id, subscribed);
     try {
       await api('/api/track/view-subscriptions', json('POST', { kind, viewId: id, subscribed }));
+      if (!subscribed) setSlack(id, false);
       pushNotice(subscribed ? messages.on(name) : messages.off(name));
     } catch {
       set(id, !subscribed);
@@ -170,5 +192,17 @@ export function useViewSubscriptions(
     }
   };
 
-  return { isSubscribed: (id) => ids.has(id), toggle };
+  const toggleSlack = async (id: string, slack: boolean, name: string) => {
+    if (!kind) return;
+    setSlack(id, slack);
+    try {
+      await api('/api/track/view-subscriptions', json('POST', { kind, viewId: id, subscribed: true, slack }));
+      pushNotice(!slack ? messages.slackOff(name) : slackReady ? messages.slackOn(name) : messages.slackSetup);
+    } catch {
+      setSlack(id, !slack);
+      pushNotice(messages.error);
+    }
+  };
+
+  return { isSubscribed: (id) => ids.has(id), toggle, isSlack: (id) => slackIds.has(id), toggleSlack };
 }

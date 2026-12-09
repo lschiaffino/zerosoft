@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-08',
+  lastReviewed: '2026-12-09',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -707,7 +707,7 @@ const parity: ProductParity = {
       id: 'view-subscriptions',
       area: 'collaboration',
       label: { en: 'Subscribe to a view', es: 'Suscribirse a una vista', pt: 'Inscrever-se em uma visualização' },
-      detail: { en: 'Any saved view, of a team or of the Issues, My issues and project lists, can be followed from the views menu or with Cmd+K: when an issue enters it, by being created or changed, followers get an Inbox notification that says which view, once, and only for issues they can see. Linear can also send those events to a Slack channel; here a view\'s events do not go to Slack yet', es: 'Cualquier vista guardada, de un team o de las listas Issues, My issues y de un project, se puede seguir desde el menú de vistas o con Cmd+K: cuando un issue entra, al crearlo o cambiarlo, quien la sigue recibe un aviso en el Inbox que dice qué vista, una vez, y solo de issues que puede ver. Linear también puede mandar esos eventos a un canal de Slack; acá los eventos de una vista todavía no van a Slack', pt: 'Qualquer visualização salva, de um time ou das listas Issues, My issues e de um project, pode ser seguida pelo menu de visualizações ou com Cmd+K: quando um issue entra, ao ser criado ou alterado, quem segue recebe um aviso na Inbox dizendo qual visualização, uma vez, e só de issues que pode ver. O Linear também pode mandar esses eventos para um canal do Slack; aqui os eventos de uma visualização ainda não vão para o Slack' },
+      detail: { en: 'Any saved view, of a team or of the Issues, My issues and project lists, can be followed from the views menu or with Cmd+K: when an issue enters it, by being created or changed, followers get an Inbox notification that says which view, once, and only for issues they can see. Each follower can also get it as a Slack direct message, per view, from the views menu. Linear can also post a view\'s events to a Slack channel; that is still missing here', es: 'Cualquier vista guardada, de un team o de las listas Issues, My issues y de un project, se puede seguir desde el menú de vistas o con Cmd+K: cuando un issue entra, al crearlo o cambiarlo, quien la sigue recibe un aviso en el Inbox que dice qué vista, una vez, y solo de issues que puede ver. Cada persona puede recibirlo también por mensaje directo de Slack, vista por vista, desde el menú de vistas. Linear también puede publicar los eventos de una vista en un canal de Slack; eso todavía falta acá', pt: 'Qualquer visualização salva, de um time ou das listas Issues, My issues e de um project, pode ser seguida pelo menu de visualizações ou com Cmd+K: quando um issue entra, ao ser criado ou alterado, quem segue recebe um aviso na Inbox dizendo qual visualização, uma vez, e só de issues que pode ver. Cada pessoa pode recebê-lo também por mensagem direta no Slack, visualização por visualização, pelo menu de visualizações. O Linear também pode publicar os eventos de uma visualização em um canal do Slack; isso ainda falta aqui' },
       status: 'partial',
       competitorHas: true,
     },

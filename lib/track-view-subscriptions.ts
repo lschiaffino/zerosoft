@@ -19,6 +19,12 @@
  * el cambio no recibe aviso, y un import masivo no avisa (lib/track-events).
  * Lo que cambia solo con el tiempo (una fecha relativa que vence) no avisa:
  * hace falta un cambio del issue, como en Linear.
+ *
+ * Slack: cada suscripción puede pedir el aviso también por DM de Slack
+ * (columna slack, "También en Slack" en el menú de vistas). El aviso es el
+ * mismo de la bandeja; lo manda el cron de DMs (lib/track-slack-dm), que al
+ * mandarlo vuelve a mirar que la suscripción siga pidiendo Slack, el vínculo
+ * confirmado y que la persona todavía vea el issue.
  */
 import { getDb } from './db';
 import type { TrackProjectRow } from './db';
@@ -98,14 +104,21 @@ export interface ViewScope {
   workspaceId: string | null;
 }
 
-export async function subscribeToView(kind: ViewKind, viewId: string, userId: string, scope: ViewScope): Promise<void> {
+/**
+ * Suscribirse (o actualizar el workspace de la suscripción). `slack` prende o
+ * apaga el aviso por Slack de esta vista; sin `slack`, queda como estaba
+ * (apagado en una suscripción nueva).
+ */
+export async function subscribeToView(kind: ViewKind, viewId: string, userId: string, scope: ViewScope, opts: { slack?: boolean } = {}): Promise<void> {
+  const slack = opts.slack === undefined ? null : opts.slack ? 1 : 0;
   await getDb()
     .prepare(
-      `INSERT INTO track_view_subscriptions (view_kind, view_id, user_id, scope_team_id, owner_id, workspace_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO track_view_subscriptions (view_kind, view_id, user_id, scope_team_id, owner_id, workspace_id, created_at, slack) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 0))
        ON CONFLICT (view_kind, view_id, user_id) DO UPDATE SET
-         scope_team_id = excluded.scope_team_id, owner_id = excluded.owner_id, workspace_id = excluded.workspace_id`,
+         scope_team_id = excluded.scope_team_id, owner_id = excluded.owner_id, workspace_id = excluded.workspace_id,
+         slack = COALESCE(?, track_view_subscriptions.slack)`,
     )
-    .run(kind, viewId, userId, scope.teamId, scope.ownerId, scope.workspaceId, new Date().toISOString());
+    .run(kind, viewId, userId, scope.teamId, scope.ownerId, scope.workspaceId, new Date().toISOString(), slack, slack);
 }
 
 export async function unsubscribeFromView(kind: ViewKind, viewId: string, userId: string): Promise<void> {
@@ -117,12 +130,26 @@ export async function deleteViewSubscriptions(kind: ViewKind, viewId: string): P
   await getDb().prepare('DELETE FROM track_view_subscriptions WHERE view_kind = ? AND view_id = ?').run(kind, viewId);
 }
 
-/** Vistas a las que la persona está suscripta (para marcar el botón en el menú de vistas). */
-export async function listViewSubscriptions(userId: string): Promise<Array<{ kind: ViewKind; viewId: string }>> {
+/** Vistas a las que la persona está suscripta (para marcar el botón en el menú de vistas), y si piden Slack. */
+export async function listViewSubscriptions(userId: string): Promise<Array<{ kind: ViewKind; viewId: string; slack: boolean }>> {
   const rows = (await getDb()
-    .prepare('SELECT view_kind, view_id FROM track_view_subscriptions WHERE user_id = ? ORDER BY created_at LIMIT 500')
-    .all(userId)) as Array<{ view_kind: ViewKind; view_id: string }>;
-  return rows.map((r) => ({ kind: r.view_kind, viewId: r.view_id }));
+    .prepare('SELECT view_kind, view_id, slack FROM track_view_subscriptions WHERE user_id = ? ORDER BY created_at LIMIT 500')
+    .all(userId)) as Array<{ view_kind: ViewKind; view_id: string; slack: number | null }>;
+  return rows.map((r) => ({ kind: r.view_kind, viewId: r.view_id, slack: r.slack === 1 }));
+}
+
+/** Clave de una suscripción en los sets de abajo. */
+export const viewSubscriptionKey = (kind: string, viewId: string) => `${kind}:${viewId}`;
+
+/**
+ * Suscripciones de la persona que piden el aviso también por Slack
+ * (viewSubscriptionKey). Lo usa el envío de DMs, al encolar y al mandar.
+ */
+export async function slackViewSubscriptions(userId: string): Promise<Set<string>> {
+  const rows = (await getDb()
+    .prepare('SELECT view_kind, view_id FROM track_view_subscriptions WHERE user_id = ? AND slack = 1 LIMIT 500')
+    .all(userId)) as Array<{ view_kind: string; view_id: string }>;
+  return new Set(rows.map((r) => viewSubscriptionKey(r.view_kind, r.view_id)));
 }
 
 // ---------- Evaluación ----------
@@ -171,6 +198,7 @@ interface SubscriptionRow {
   user_id: string;
   scope_team_id: string | null;
   owner_id: string | null;
+  slack: number | null;
   name: string;
   filters: string;
   team_project_id: string | null;
@@ -190,7 +218,7 @@ async function candidateSubscriptions(project: Pick<TrackProjectRow, 'id' | 'tea
     : { sql: `s.scope_team_id IS NULL AND s.owner_id = ? AND ${ownerSpaceSql('s.owner_id', 's.user_id')}`, args: [project.owner_id ?? ''] };
   return (await getDb()
     .prepare(
-      `SELECT s.view_kind, s.view_id, s.user_id, s.scope_team_id, s.owner_id,
+      `SELECT s.view_kind, s.view_id, s.user_id, s.scope_team_id, s.owner_id, s.slack,
               COALESCE(tv.name, lv.name) AS name, COALESCE(tv.filters, lv.filters) AS filters,
               tv.project_id AS team_project_id, lv.list_key
        FROM track_view_subscriptions s
@@ -201,7 +229,7 @@ async function candidateSubscriptions(project: Pick<TrackProjectRow, 'id' | 'tea
        )
        WHERE ${scope.sql}
          AND ((s.view_kind = 'team' AND tv.id IS NOT NULL AND tv.project_id = ?) OR (s.view_kind = 'list' AND lv.id IS NOT NULL))
-       ORDER BY s.created_at
+       ORDER BY s.slack DESC, s.created_at
        LIMIT 500`,
     )
     .all(...scope.args, project.id)) as SubscriptionRow[];
@@ -242,6 +270,8 @@ export async function notifyViewSubscribers(input: {
   const before = input.before ? (input.before as unknown as Record<string, unknown>) : null;
   const notified = new Set<string>();
   let created = 0;
+  // Un aviso por persona: si el issue entró a varias de sus vistas, primero se mira la que pide Slack
+  // (ORDER BY s.slack DESC), así el aviso que queda es el que también sale por Slack.
   for (const sub of subs) {
     if (notified.has(sub.user_id)) continue;
     let entered = false;
