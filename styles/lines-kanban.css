@@ -111,8 +111,17 @@
 .gr-kanban-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 .gr-kanban-time { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 0.75rem; white-space: nowrap; color: var(--brand-gray-2); }
 .gr-kanban-time.is-unread { color: var(--ink); font-weight: 600; }
-.gr-kanban-time.is-overdue { color: var(--bad-ink, var(--bad)); }
+/* Vencida: el rojo de la app con un poco de tinta, como la hora de la lista (styles/groups-wa.css). Solo daba 4,4:1
+   sobre la tarjeta abierta en oscuro y 3,8:1 en Retro oscuro con el mouse encima. */
+.gr-kanban-time.is-overdue { color: color-mix(in srgb, var(--bad-ink, var(--bad)) 80%, var(--ink)); }
 .gr-kanban-time.is-waiting { color: var(--warn-ink, var(--warn)); }
+/* Silenciado: la hora y el contador sin leer en gris, como en la lista. */
+.gr-kanban-card.is-muted .gr-kanban-time.is-unread { color: var(--brand-gray-2); font-weight: 400; }
+.gr-inbox .gr-kanban-card.is-muted .gr-unread { color: var(--bg); background: var(--brand-gray-2); }
+/* Retro: la tarjeta abierta va en el color de selección (verde azulado en oscuro), donde el ámbar y el rojo daban
+   3,7:1 y 2,9:1. Ahí la hora va en el color del texto, como en la fila abierta de la lista; el reloj sigue diciendo
+   que espera o que venció. */
+html[data-look='retro'] .gr-kanban-card.is-open .gr-kanban-time { color: var(--ink); }
 .gr-kanban-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.35; color: var(--ink-3); }
 .gr-kanban-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-height: 22px; padding-right: 30px; font-size: 0.75rem; }
 .gr-kanban-meta .gr-label { font-size: 0.6875rem; }

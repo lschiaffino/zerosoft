@@ -312,13 +312,13 @@ export default function InboxKanban({
         >
           <span className="gr-kanban-card-top">
             <Avatar name={c.name} kind={c.kind} src={c.pictureUrl} seed={c.id} size={28} />
-            <span className="gr-kanban-name">{c.name}</span>
-            <span className={`gr-kanban-time${c.unread > 0 ? ' is-unread' : ''}${c.flagged ? ' is-overdue' : c.awaitingSince ? ' is-waiting' : ''}`}>
+            <span className="gr-kanban-name" data-testid="kanban-card-name">{c.name}</span>
+            <span className={`gr-kanban-time${c.unread > 0 ? ' is-unread' : ''}${c.flagged ? ' is-overdue' : c.awaitingSince ? ' is-waiting' : ''}`} data-testid="kanban-card-time">
               {(c.flagged || c.awaitingSince) && <ClockIcon size={13} label={c.flagged ? tc('inbox.flagged') : t('waiting')} />}
               {listTime(c.lastMessageAt ?? c.createdAt, locale)}
             </span>
           </span>
-          <span className="gr-kanban-preview">{cardPreview(c)}</span>
+          <span className="gr-kanban-preview" data-testid="kanban-card-preview">{cardPreview(c)}</span>
           <span className="gr-kanban-meta">
             {manyLines && line && (
               <span className="gr-kanban-line">
