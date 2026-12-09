@@ -77,10 +77,16 @@ test.describe('Track como Linear (pulido)', () => {
     await page.goto(`/en/app/track/issues/${issue.id}`);
     await expect(page.getByTestId('track-side-plan')).toContainText('Add to project');
 
-    // ⇧P abre la paleta en Project; elegir uno lo asigna.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await page.keyboard.press('Shift+P');
-    await expect(page.getByTestId('cmdk-crumbs')).toContainText('Project');
+    // ⇧P abre la paleta en Project; elegir uno lo asigna. Recién llegada la página, el atajo puede caer antes de que
+    // la app lo escuche (lo de arriba ya se ve con el HTML del servidor): se repite hasta que abre, sin volver a
+    // apretarlo con la paleta ya abierta (la "P" iría al campo).
+    await expect(async () => {
+      if ((await page.locator('.cmdk').count()) === 0) {
+        await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+        await page.keyboard.press('Shift+P');
+      }
+      await expect(page.getByTestId('cmdk-crumbs')).toContainText('Project', { timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await page.keyboard.type(plan.name);
     await page.locator('.cmdk').getByText(plan.name, { exact: true }).click();
     await expect(page.getByTestId('track-side-plan')).toContainText(plan.name);
