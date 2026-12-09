@@ -63,7 +63,7 @@ import { TRACK_ISSUES_CHANGED } from './trackEvents';
 import { useTrackLive } from './useTrackLive';
 import { releaseLabel, useReleases } from './useReleases';
 import { useIssuePages } from './useIssuePages';
-import { useListViews, useViewSubscriptions, type ListViewsSource } from './useListViews';
+import { useListViews, useViewChannels, useViewSubscriptions, type ListViewsSource } from './useListViews';
 import { buildTrackUiLabels } from './ui-labels';
 import type { QuickIssueDefaults } from './QuickIssueModal';
 
@@ -232,6 +232,13 @@ export default function TrackIssueList({
     slackOn: (name) => tx('views.slackOnDone', { name }),
     slackOff: (name) => tx('views.slackOffDone', { name }),
     slackSetup: tx('views.slackSetup'),
+  });
+  // Canal de Slack de una vista: publica ahí los issues nuevos (lib/track-view-slack-channels).
+  const viewChannels = useViewChannels(viewsSource ? (team ? 'team' : 'list') : null, locale, {
+    set: (view, channel) => tx('views.channelSetDone', { view, channel }),
+    removed: (view) => tx('views.channelRemoved', { view }),
+    error: tx('views.channelError'),
+    privateTeam: tx('views.channelPrivate'),
   });
 
   const stateOf = (p: ListPrefs): ViewState => ({
@@ -825,6 +832,7 @@ export default function TrackIssueList({
       onToggleSubscribed={(view, on) => void viewSubs.toggle(view.id, on, view.name)}
       isSlack={viewSubs.isSlack}
       onToggleSlack={(view, on) => void viewSubs.toggleSlack(view.id, on, view.name)}
+      channels={viewChannels}
       onCopyLink={(id) => {
         const url = new URL(`${viewHref}?savedView=${id}`, window.location.origin).toString();
         void navigator.clipboard?.writeText(url).catch(() => undefined);

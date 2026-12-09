@@ -110,6 +110,7 @@ import * as r_track_templates_id_56404b from "@/lib/routes/track/templates/[id]/
 import * as r_track_templates_id_submit_e802a3 from "@/lib/routes/track/templates/[id]/submit/route";
 import * as r_track_triage_rules_id_722bed from "@/lib/routes/track/triage-rules/[id]/route";
 import * as r_track_updates_03ec39 from "@/app/api/track/updates/route";
+import * as r_track_view_channels_b3d132 from "@/app/api/track/view-channels/route";
 import * as r_track_view_subscriptions_f6e1a8 from "@/app/api/track/view-subscriptions/route";
 import * as r_track_views_id_f37821 from "@/lib/routes/track/views/[id]/route";
 import * as r_track_views_id_default_dffdba from "@/lib/routes/track/views/[id]/default/route";
@@ -228,6 +229,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/templates/[id]/submit": r_track_templates_id_submit_e802a3,
   "/api/track/triage-rules/[id]": r_track_triage_rules_id_722bed,
   "/api/track/updates": r_track_updates_03ec39,
+  "/api/track/view-channels": r_track_view_channels_b3d132,
   "/api/track/view-subscriptions": r_track_view_subscriptions_f6e1a8,
   "/api/track/views/[id]": r_track_views_id_f37821,
   "/api/track/views/[id]/default": r_track_views_id_default_dffdba,

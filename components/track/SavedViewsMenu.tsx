@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TrackSavedView } from '@/lib/track-ux';
+import { Link } from '@/i18n/navigation';
 import TrackIcon from './TrackIcon';
+import type { ViewChannels } from './useListViews';
+
+/** Donde un admin conecta Slack al workspace. */
+const CONNECT_SLACK_HREF = '/app/track/settings?tab=integrations';
 
 interface SavedViewsMenuProps {
   views: TrackSavedView[];
@@ -26,6 +31,11 @@ interface SavedViewsMenuProps {
   /** El aviso de una vista suscripta también por DM de Slack (solo se ofrece con la vista suscripta). */
   isSlack?: (id: string) => boolean;
   onToggleSlack?: (view: TrackSavedView, slack: boolean) => void;
+  /**
+   * Canal de Slack de la vista (como Linear): publica ahí los issues nuevos de la vista. Lo elige su dueño o un
+   * admin; sin Slack conectado, la opción va deshabilitada con un link a conectarlo.
+   */
+  channels?: ViewChannels;
   /** Abre el menú al montar (sidebar › team › Views). */
   defaultOpen?: boolean;
   /** Vistas de listas que no son de un team: sin favoritas ni por defecto; se comparten con el workspace. */
@@ -63,6 +73,7 @@ export default function SavedViewsMenu({
   onToggleSubscribed,
   isSlack,
   onToggleSlack,
+  channels,
   defaultOpen = false,
   personal = false,
   shareable = !personal,
@@ -72,6 +83,8 @@ export default function SavedViewsMenu({
   const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  /** La vista con el panel del canal de Slack abierto. */
+  const [channelFor, setChannelFor] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -90,6 +103,13 @@ export default function SavedViewsMenu({
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
 
+  // Los canales se piden al abrir el panel (y si Slack aparece conectado después de abrirlo).
+  const loadChannelOptions = channels?.loadOptions;
+  const channelsConnected = Boolean(channels?.connected);
+  useEffect(() => {
+    if (channelFor && channelsConnected) loadChannelOptions?.();
+  }, [channelFor, channelsConnected, loadChannelOptions]);
+
   const commit = (viewId: string) => {
     if (editName.trim()) onRename(viewId, editName.trim());
     setEditing(null);
@@ -99,8 +119,13 @@ export default function SavedViewsMenu({
     const own = view.user_id === userId;
     const subscribed = Boolean(isSubscribed?.(view.id));
     const slack = subscribed && Boolean(isSlack?.(view.id));
+    const channel = channels?.channelOf(view.id) ?? null;
+    const canChannel = Boolean(channels) && (own || Boolean(channels?.admin));
+    const channelOpen = canChannel && channelFor === view.id;
+    const panelId = `${id}-channel-${view.id}`;
     return (
-      <li key={view.id} className={`track-saved-view${activeViewId === view.id ? ' is-active' : ''}`} data-testid="track-saved-view">
+      <Fragment key={view.id}>
+      <li className={`track-saved-view${activeViewId === view.id ? ' is-active' : ''}`} data-testid="track-saved-view">
         {editing === view.id ? (
           <input
             className="input"
@@ -174,6 +199,23 @@ export default function SavedViewsMenu({
               <TrackIcon name="slack" size={13} />
             </button>
           )}
+          {canChannel && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-icon${channel ? ' is-on' : ''}`}
+              onClick={() => {
+                setChannelFor(channelOpen ? null : view.id);
+              }}
+              aria-expanded={channelOpen}
+              aria-controls={channelOpen ? panelId : undefined}
+              aria-label={`${channel ? t('channelOn', { channel: channel.channelName || channel.channelId }) : t('channel')}: ${view.name}`}
+              title={channel ? t('channelOn', { channel: channel.channelName || channel.channelId }) : t('channel')}
+              data-testid="track-view-channel"
+              data-state={!channels?.connected ? 'disconnected' : channel ? 'on' : 'off'}
+            >
+              <TrackIcon name="channel" size={13} />
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-sm btn-icon"
@@ -234,6 +276,50 @@ export default function SavedViewsMenu({
           )}
         </span>
       </li>
+      {channelOpen && channels && (
+        <li className="track-view-channel" id={panelId} data-testid="track-view-channel-panel" data-state={channels.connected ? 'connected' : 'disconnected'}>
+          <label className="track-view-channel-label" htmlFor={`${panelId}-select`}>
+            {t('channelTitle')}
+          </label>
+          <select
+            id={`${panelId}-select`}
+            className="select"
+            value={channel?.channelId ?? ''}
+            disabled={!channels.connected || channels.options === null}
+            aria-describedby={`${panelId}-help`}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (!next) void channels.removeChannel(view.id, view.name);
+              else void channels.setChannel(view.id, next, view.name);
+            }}
+            data-testid="track-view-channel-select"
+          >
+            <option value="">{channels.connected && channels.options === null ? t('channelLoading') : t('channelNone')}</option>
+            {channel && !channels.options?.some((o) => o.id === channel.channelId) && (
+              <option value={channel.channelId}>#{channel.channelName || channel.channelId}</option>
+            )}
+            {(channels.options ?? []).map((o) => (
+              <option key={o.id} value={o.id}>
+                #{o.name}
+              </option>
+            ))}
+          </select>
+          {channels.connected ? (
+            <p className="track-view-channel-help" id={`${panelId}-help`}>
+              {channels.options && channels.options.length === 0 && !channel ? `${t('channelEmpty')} ` : ''}
+              {t('channelHint')}
+            </p>
+          ) : (
+            <p className="track-view-channel-help" id={`${panelId}-help`}>
+              {t('channelDisconnected')}{' '}
+              <Link href={CONNECT_SLACK_HREF} data-testid="track-view-channel-connect">
+                {t('channelConnect')}
+              </Link>
+            </p>
+          )}
+        </li>
+      )}
+      </Fragment>
     );
   };
 
@@ -246,6 +332,13 @@ export default function SavedViewsMenu({
         if (e.key === 'Escape' && open && !editing) {
           e.preventDefault();
           e.stopPropagation();
+          // Primero se cierra el panel del canal de Slack, y el foco vuelve a su botón.
+          if (channelFor) {
+            const viewId = channelFor;
+            setChannelFor(null);
+            wrap.current?.querySelector<HTMLElement>(`[aria-controls="${id}-channel-${viewId}"]`)?.focus();
+            return;
+          }
           setOpen(false);
           button.current?.focus();
         }

@@ -1038,6 +1038,41 @@ a.track-issue-link .track-status-glyph {
   border-radius: 50%;
 }
 
+/* Canal de Slack de una vista: panel debajo de su fila. */
+.track-view-channel {
+  display: grid;
+  gap: 6px;
+  margin: 2px 2px 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+
+.track-view-channel-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.track-view-channel .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.track-view-channel-help {
+  margin: 0;
+  max-width: 36ch;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--brand-gray-2);
+}
+
+.track-view-channel-help a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .track-saved-views-update {
   width: calc(100% - 8px);
   margin: 4px;
