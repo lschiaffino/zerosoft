@@ -67,12 +67,16 @@ async function connectGoogleCalendar(page: Page) {
 
 /**
  * El evento de ejemplo del Google falso empieza 4 minutos después de cada pedido. Cerca de la medianoche (UTC) cae
- * mañana: la prueba espera a que pase el borde para no depender de la hora.
+ * mañana: la prueba espera a que pase el borde para no depender de la hora. La espera se suma al tiempo de la prueba
+ * (si no, a las 23:55 UTC los minutos de espera se comían los 120 s y la prueba y su reintento caían por tiempo).
  */
 async function awayFromMidnight() {
   const now = new Date();
   const toMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
-  if (toMidnight < 8 * 60_000) await new Promise((r) => setTimeout(r, toMidnight + 5_000));
+  if (toMidnight >= 8 * 60_000) return;
+  const wait = toMidnight + 5_000;
+  test.setTimeout(test.info().timeout + wait);
+  await new Promise((r) => setTimeout(r, wait));
 }
 
 /** Cuántos renglones ocupa un texto (una pieza que no se debe partir da 1). */
