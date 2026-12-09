@@ -648,7 +648,10 @@ export async function runImportChunk(numberId: string, opts: { budgetMs?: number
     return toStatus(job);
   }
   try {
-    while (job.phase !== 'done' && Date.now() < deadline) {
+    // Una tanda reclamada avanza al menos un paso, aunque el tope se haya ido en reclamarla.
+    let first = true;
+    while (job.phase !== 'done' && (first || Date.now() < deadline)) {
+      first = false;
       const before = `${job.phase}:${job.cursor}:${job.chats_done}`;
       await step(job, number, provider, deadline);
       // Reimportaron mientras tanto: esta tanda se retira.
