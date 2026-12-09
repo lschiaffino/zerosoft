@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox, mandar correos con adjuntos (cuenta de Gmail de prueba): el clip del campo de respuesta sube los archivos,
@@ -50,8 +51,7 @@ async function connectGmail(page: Page) {
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   await page.getByTestId('inbox-gmail-card').getByRole('link', { name: /Connect (another )?Gmail/ }).click();
   await expect(page.getByText('Gmail is connected.', { exact: false })).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-  await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible({ timeout: 30_000 });
+  await syncGmail(page);
 }
 
 for (const width of [1280, 390]) {

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { syncGmail } from './helpers/inbox-gmail';
 import { waLinkIp } from './helpers/wa-link';
 
 /**
@@ -264,9 +265,7 @@ test('Inbox: WhatsApp a 390 y correo a 1280, el mismo diálogo', async ({ browse
   const deskErrors = watchErrors(desk.page);
   await desk.page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   await desk.page.getByTestId('inbox-gmail-card').getByRole('link', { name: /Connect (another )?Gmail/ }).click();
-  await expect(desk.page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first()).toBeVisible({ timeout: 30_000 });
-  await desk.page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-  await expect(desk.page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible({ timeout: 30_000 });
+  await syncGmail(desk.page);
   await desk.page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
   await desk.page.locator('.ib-item').first().locator('.ib-row-btn').click();
   const mail = desk.page.getByTestId('ib-composer-input');

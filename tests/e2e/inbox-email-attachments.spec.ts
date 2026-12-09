@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox, correos de Gmail con adjuntos (cuenta de prueba): el correo muestra cada adjunto con su tipo, nombre y
@@ -53,8 +54,7 @@ async function connectAndOpen(page: Page): Promise<Locator> {
   const card = page.getByTestId('inbox-gmail-card');
   await card.getByRole('link', { name: /Connect (another )?Gmail/ }).click();
   await expect(page.getByText('Gmail is connected.', { exact: false })).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-  await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible({ timeout: 30_000 });
+  await syncGmail(page);
   return openMail(page);
 }
 
