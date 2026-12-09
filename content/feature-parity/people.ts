@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-09',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -353,7 +353,13 @@ const parity: ProductParity = {
         'O RH soma ou tira dias no perfil com data e nota; o histórico mostra quem fez, a pessoa e os gestores veem, e o RH pode excluir um errado',
       ],
     }),
-    row('accrual-calculator', 'timeoff', ['Future balance calculator', 'Calculadora de saldo futuro', 'Calculadora de saldo futuro'], 'missing'),
+    row('accrual-calculator', 'timeoff', ['Future balance calculator', 'Calculadora de saldo futuro', 'Calculadora de saldo futuro'], 'have', {
+      detail: [
+        'From Time off and from the profile: pick a date up to two years ahead and see each balance that day, with accruals, year-end carryover and approved time off that starts before it',
+        'Desde Licencias y desde la ficha: elegís una fecha hasta dos años adelante y ves cada saldo ese día, con lo devengado, el arrastre de fin de año y las licencias aprobadas que empiezan antes',
+        'De Folgas e do perfil: escolha uma data até dois anos à frente e veja cada saldo nesse dia, com o acumulado, o saldo transferido no fim do ano e as folgas aprovadas que começam antes',
+      ],
+    }),
     row('pto-mobile', 'timeoff', ['Time off in the mobile app', 'Tiempo libre en la app móvil', 'Ausências no app móvel'], 'missing'),
     row('pto-payroll-sync', 'timeoff', ['Time off sync to payroll', 'Sincronización de ausencias con payroll', 'Sincronização de ausências com a folha'], 'missing'),
     row('onboarding-custom-tasks', 'onboarding', ['Custom onboarding tasks', 'Tareas de onboarding propias', 'Tarefas de onboarding personalizadas'], 'partial', {

@@ -225,7 +225,16 @@
     "thisMonth": "Today",
     "outThisMonth": "Out this month",
     "nobodyOut": "Nobody is out this month.",
-    "laterYears": "{days} days requested for later years"
+    "laterYears": "{days} days requested for later years",
+    "forecast": {
+      "open": "Future balance",
+      "title": "Calculate a future balance",
+      "date": "Date",
+      "hint": "Counts the days accrued until then and approved time off that starts before that day. Pending requests come off what is available. Up to two years ahead.",
+      "calculate": "Calculate",
+      "on": "Available on {date}",
+      "none": "No time off type with a balance applies to this person."
+    }
   },
   "documents": {
     "upload": "Upload document",
@@ -640,7 +649,8 @@
     "not_leaving": "This person is not leaving.",
     "note_required": "Write the note first.",
     "note_too_long": "Notes can be up to 5,000 characters.",
-    "upload_limit": "You uploaded many documents today. Try again tomorrow."
+    "upload_limit": "You uploaded many documents today. Try again tomorrow.",
+    "invalid_forecast_date": "Pick a date after today and up to two years ahead."
   },
   "home": {
     "inbox": "Waiting for you",

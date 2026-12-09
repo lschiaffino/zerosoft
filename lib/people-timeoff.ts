@@ -14,6 +14,7 @@ import {
   addDays,
   computeBalance,
   countLeaveDays,
+  isForecastDate,
   isIsoDate,
   outOnDay,
   seededHolidays,
@@ -323,6 +324,17 @@ async function approvedAndPending(ws: string, employeeId: string, policyId: stri
 export async function balancesFor(ctx: PeopleCtx, employeeId: string, asOf = today()): Promise<Array<{ policy: Policy; balance: Balance }>> {
   if (!canSeeSensitive(ctx.viewer, employeeId, 'timeoff')) throw new PeopleError('forbidden', 403);
   return balancesUnchecked(ctx.ws, employeeId, asOf);
+}
+
+/**
+ * Saldo futuro (el calculador de BambooHR): lo que va a tener la persona en
+ * `asOf` con lo que devengue hasta ese día, los pedidos aprobados que empiezan
+ * antes y el arrastre de fin de año. Lo pendiente de ese año se descuenta de
+ * lo disponible, igual que hoy.
+ */
+export async function forecastBalances(ctx: PeopleCtx, employeeId: string, asOf: string): Promise<Array<{ policy: Policy; balance: Balance }>> {
+  if (!isForecastDate(asOf, today())) throw new PeopleError('invalid_forecast_date');
+  return (await balancesFor(ctx, employeeId, asOf)).filter((b) => b.policy.accrual !== 'none');
 }
 
 export async function balancesUnchecked(ws: string, employeeId: string, asOf = today()): Promise<Array<{ policy: Policy; balance: Balance }>> {

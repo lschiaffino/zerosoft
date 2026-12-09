@@ -225,7 +225,16 @@
     "thisMonth": "Hoy",
     "outThisMonth": "Fuera este mes",
     "nobodyOut": "Nadie está fuera este mes.",
-    "laterYears": "{days} días pedidos para años siguientes"
+    "laterYears": "{days} días pedidos para años siguientes",
+    "forecast": {
+      "open": "Saldo futuro",
+      "title": "Calcular un saldo futuro",
+      "date": "Fecha",
+      "hint": "Suma los días que se devengan hasta esa fecha y resta las licencias aprobadas que empiezan antes. Lo pendiente se descuenta de lo disponible. Hasta dos años adelante.",
+      "calculate": "Calcular",
+      "on": "Disponible el {date}",
+      "none": "A esta persona no le aplica ningún tipo de licencia con saldo."
+    }
   },
   "documents": {
     "upload": "Subir documento",
@@ -640,7 +649,8 @@
     "not_leaving": "Esta persona no está saliendo.",
     "note_required": "Escribí la nota primero.",
     "note_too_long": "Una nota puede tener hasta 5.000 caracteres.",
-    "upload_limit": "Subiste muchos documentos hoy. Probá de nuevo mañana."
+    "upload_limit": "Subiste muchos documentos hoy. Probá de nuevo mañana.",
+    "invalid_forecast_date": "Elegí una fecha posterior a hoy y hasta dos años adelante."
   },
   "home": {
     "inbox": "Te esperan",

@@ -17,6 +17,7 @@ import { api, Bar, Dialog, Field, useDay, useErrorText, useNumber, useToast } fr
 import RequestDialog from './RequestDialog';
 import RequestsTable from './RequestsTable';
 import ChecklistView from './ChecklistView';
+import FutureBalance from './FutureBalance';
 
 /** Carga una URL de la API con estados de carga y error. */
 export function useLoad<T>(url: string): { data: T | null; error: boolean; reload: () => void } {
@@ -163,6 +164,7 @@ export function TimeOffSection({ employeeId, hr, isSelf }: { employeeId: string;
         title={t('timeoff.balances')}
         actions={
           <span className="ppl-panel-actions">
+            {adjustable.length > 0 && <FutureBalance employeeId={employeeId} />}
             {hr && adjustable.length > 0 && (
               <button type="button" className="btn btn-sm btn-secondary" onClick={() => setAdjusting(true)} data-testid="people-adjust">
                 {t('timeoff.adjust')}

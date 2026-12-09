@@ -173,6 +173,9 @@ a.ppl-rowtitle:not(:hover) {
   font-weight: 700;
   margin: 24px 0 12px;
 }
+.ppl-forecast > .ppl-subtitle {
+  margin-top: 0;
+}
 .ppl-cap::first-letter {
   text-transform: uppercase;
 }
