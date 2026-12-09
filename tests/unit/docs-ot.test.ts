@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, diff, htmlIndexOf, invert, isNoop, rebaseText, textHash, textOffsetOf, tokens, transform, transformIndex, transformTextOffset, type TextOp } from '@/lib/docs-ot';
+import { absorbIntoCut, apply, diff, htmlIndexOf, invert, isNoop, rebaseText, textHash, textOffsetOf, tokens, transform, transformIndex, transformTextOffset, type TextOp } from '@/lib/docs-ot';
 
 /** Generador pseudoaleatorio con semilla (los casos se repiten igual). */
 function rng(seed: number) {
@@ -160,5 +160,27 @@ describe('invert y rebaseText (deshacer en la edición simultánea)', () => {
       expect(undone.split('#').length - 1).toBe(1);
       expect(undone.replace('#', '')).toBe(base);
     }
+  });
+});
+
+describe('absorbIntoCut (partir contra texto ajeno)', () => {
+  const base = 'alpha beta gamma';
+  const cut = diff(base, 'alpha');
+
+  it('lo insertado en la cola o al final se va con el corte; en el punto de corte o antes, se queda', () => {
+    const other: TextOp = [2, 'A', 3, 'B', 6, 'C', 5, 'D'];
+    const res = absorbIntoCut(cut, other);
+    expect(res.absorbed).toEqual([
+      { at: 6, text: 'C' },
+      { at: 11, text: 'D' },
+    ]);
+    expect(apply(apply(base, other), res.cut)).toBe('alAphaB');
+    // Lo que no se llevó, aplicado antes que el corte, da lo mismo.
+    expect(apply(apply(base, cut), transform(cut, res.other)[1])).toBe('alAphaB');
+  });
+
+  it('sin nada en la cola es transform', () => {
+    const other: TextOp = ['Z', base.length];
+    expect(absorbIntoCut(cut, other)).toEqual({ cut: transform(cut, other)[0], other, absorbed: [] });
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CoeditEngine, type CoeditScreen, type CoeditTransport } from '@/lib/docs-coedit-client';
-import { apply, baseLength, diff, textHash, transform, type TextOp } from '@/lib/docs-ot';
+import { absorbIntoCut, apply, baseLength, diff, textHash, transform, type TextOp } from '@/lib/docs-ot';
 import { COEDIT_BLOCK_MAX, type CoeditEvent, type CoeditOpItem, type CoeditOpResult } from '@/lib/docs-coedit-shared';
 
 type OpEvent = Extract<CoeditEvent, { kind: 'op' }>;
@@ -353,6 +353,97 @@ describe('marcas de estructura', () => {
     engine.mark('otro', { k: 'split', to: 'n', tail: 5 });
     await engine.marksSent(50);
     expect(sent.length).toBe(0);
+    engine.stop();
+  });
+});
+
+describe('partir con texto ajeno que llega antes de que el servidor tenga el corte', () => {
+  // B parte "alpha beta gamma" después de "alpha": acá queda p = "alpha" y n = " beta gamma".
+  // A escribió sobre la versión de antes (sin el corte) y eso llega primero.
+  const BASE = 'alpha beta gamma';
+  const remote = (op: TextOp, rev = 2, text = BASE): OpEvent => ({ kind: 'op', block: 'p', rev, session: 'sess-A', seq: `a${rev}`, user: 'A', op, hb: textHash(text), ha: textHash(apply(text, op)) });
+  const setup = () => {
+    const texts = new Map<string, string>([['p', BASE]]);
+    const sent: CoeditOpItem[][] = [];
+    let answer: (r: CoeditOpResult[]) => void = () => {};
+    const engine = new CoeditEngine(
+      'sess-B',
+      { get: (b) => texts.get(b) ?? null, set: (b, t) => void texts.set(b, t), busy: () => false },
+      {
+        send: (items) => {
+          sent.push(items);
+          return new Promise<CoeditOpResult[]>((r) => (answer = r));
+        },
+        snapshot: async () => ({}),
+      },
+      { throttleMs: 100000 },
+    );
+    engine.register([{ id: 'p', text: BASE, rev: 1 }]);
+    const split = () => {
+      engine.mark('p', { k: 'split', to: 'n', tail: ' beta gamma'.length });
+      texts.set('p', 'alpha');
+      texts.set('n', ' beta gamma');
+    };
+    return { engine, texts, sent, split, answer: (r: CoeditOpResult[]) => answer(r) };
+  };
+
+  it('con el corte en vuelo: lo escrito al final de la cola termina en el bloque nuevo', async () => {
+    const { engine, texts, sent, split, answer } = setup();
+    split();
+    void engine.flush();
+    await Promise.resolve();
+    expect(sent[0][0].op).toEqual(diff(BASE, 'alpha'));
+    // A escribió "日本X" al final del bloque, sobre la versión sin el corte.
+    engine.receive(remote([BASE.length, '日本X']));
+    expect(texts.get('p')).toBe('alpha');
+    expect(texts.get('n')).toBe(' beta gamma日本X');
+    // El servidor transforma el corte igual: se lleva lo de A y la marca crece.
+    const server = absorbIntoCut(sent[0][0].op, [BASE.length, '日本X']);
+    const after = apply(BASE, [BASE.length, '日本X']);
+    expect(apply(after, server.cut)).toBe('alpha');
+    answer([
+      {
+        block: 'p',
+        seq: sent[0][0].seq,
+        status: 'ok',
+        events: [{ kind: 'op', block: 'p', rev: 3, session: 'sess-B', seq: sent[0][0].seq, user: 'B', op: server.cut, hb: textHash(after), ha: textHash('alpha'), marks: [{ k: 'split', to: 'n', tail: 14 }] }],
+      },
+    ]);
+    await vi.waitFor(() => expect(engine.pending()).toBe(false));
+    expect(texts.get('p')).toBe('alpha');
+    engine.stop();
+  });
+
+  it('con el corte todavía en la pantalla: lo de A va al bloque nuevo, en su lugar, y la marca lo cuenta', async () => {
+    const { engine, texts, sent, split } = setup();
+    split();
+    // A escribió en el medio de la cola ("beta |gamma") y al final.
+    engine.receive(remote(['alpha beta '.length, 'Z', 'gamma'.length, '!']));
+    expect(texts.get('p')).toBe('alpha');
+    expect(texts.get('n')).toBe(' beta Zgamma!');
+    void engine.flush();
+    await Promise.resolve();
+    expect(apply('alpha beta Zgamma!', sent[0][0].op)).toBe('alpha');
+    expect(sent[0][0].marks).toEqual([{ k: 'split', to: 'n', tail: ' beta Zgamma!'.length }]);
+    engine.stop();
+  });
+
+  it('lo escrito justo en el punto de corte queda al final del primer bloque', async () => {
+    const { engine, texts, split } = setup();
+    split();
+    engine.receive(remote(['alpha'.length, 'Q', ' beta gamma'.length]));
+    expect(texts.get('p')).toBe('alphaQ');
+    expect(texts.get('n')).toBe(' beta gamma');
+    engine.stop();
+  });
+
+  it('lo que B escribió en el bloque nuevo se respeta: lo de A va al final de la cola', async () => {
+    const { engine, texts, split } = setup();
+    split();
+    texts.set('n', 'Bnew  beta gamma');
+    engine.receive(remote([BASE.length, 'X']));
+    expect(texts.get('p')).toBe('alpha');
+    expect(texts.get('n')).toBe('Bnew  beta gammaX');
     engine.stop();
   });
 });

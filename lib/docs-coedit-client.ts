@@ -13,9 +13,9 @@
  * y se manda al volver (con el mismo id: el servidor no lo aplica dos veces).
  * Deshacer sigue siendo del editor: deshacer es un cambio local más.
  */
-import { apply, diff, isNoop, textHash, transform, type TextOp } from './docs-ot';
+import { absorbIntoCut, apply, diff, isNoop, textHash, transform, transformIndex, type TextOp } from './docs-ot';
 import { COEDIT_BLOCK_MAX, hasPageLink, type CoeditEvent, type CoeditMark, type CoeditOpItem, type CoeditOpResult } from './docs-coedit-shared';
-import { ownTail, remapStructure, type RemapBlock, type RemapCaret, type RemapResult, type RemoteTrace } from './docs-coedit-remap';
+import { ownTail, plainLength, remapStructure, type RemapBlock, type RemapCaret, type RemapResult, type RemoteTrace } from './docs-coedit-remap';
 
 /** Cuánto se recuerdan las operaciones ajenas y lo escrito acá (para reubicar al partir o unir bloques). */
 const TRACE_MS = 10_000;
@@ -439,7 +439,9 @@ export class CoeditEngine {
     const inflight = b.inflight;
     let R1 = R;
     if (b.inflight) {
-      const [inf2, r1] = transform(b.inflight.op, R);
+      // Un corte propio en vuelo: lo que la otra persona escribió en la cola va al bloque nuevo (el servidor hace lo mismo).
+      const cut = this.carryIntoSplit(b.S, b.inflight.op, b.inflight.marks, R);
+      const [inf2, r1]: [TextOp, TextOp] = cut ? [cut.cut, transform(b.inflight.op, cut.other)[1]] : transform(b.inflight.op, R);
       b.inflight.op = inf2;
       b.inflight.base = apply(b.S, R);
       b.inflight.rev = ev.rev;
@@ -450,7 +452,9 @@ export class CoeditEngine {
     const V = this.screen.get(id);
     if (V === null) return;
     const B = diff(known, V);
-    const [, R2] = transform(B, R1);
+    // El corte todavía no salió (está en la pantalla): igual, y la marca crece con lo que se lleva.
+    const pendingCut = this.marks.has(id) ? this.carryIntoSplit(known, B, this.marks.get(id)!, R1) : null;
+    const [, R2] = transform(B, pendingCut ? pendingCut.other : R1);
     if (isNoop(R2)) return;
     const own = !!inflight || !isNoop(B) || this.recentOwn(id);
     // Solo hace falta para reconocer un corte (lib/docs-coedit-remap.ts): una operación que borra.
@@ -460,6 +464,49 @@ export class CoeditEngine {
     this.screen.set(id, apply(V, R2), R2, V, !!ev.marks?.some((m) => m.k === 'merge'));
     // La estructura llegó antes que el corte: se reubica ahora (después de pintar esta operación).
     if (own && ev.marks?.some((m) => m.k === 'split' && this.screen.get(m.to) !== null)) queueMicrotask(() => this.opts.onStructureMark?.());
+  }
+
+  /**
+   * Un corte propio (Enter, con su marca) que el servidor todavía no tiene y
+   * una operación ajena escrita sobre el bloque entero: lo que esa operación
+   * insertó en la cola que se fue va al bloque nuevo (`to`), en su lugar, y
+   * no queda pegado al final del primero. La marca suma lo que se lleva.
+   * Devuelve el corte transformado y la operación ajena sin eso, o null si
+   * no hay nada que llevar.
+   */
+  private carryIntoSplit(base: string, cut: TextOp, marks: CoeditMark[], other: TextOp): { cut: TextOp; other: TextOp } | null {
+    const splits = marks.filter((m): m is Extract<CoeditMark, { k: 'split' }> => m.k === 'split');
+    if (splits.length !== 1) return null;
+    const mark = splits[0];
+    const nText = this.screen.get(mark.to);
+    if (nText === null) return null;
+    let res: ReturnType<typeof absorbIntoCut>;
+    try {
+      res = absorbIntoCut(cut, other);
+    } catch {
+      return null;
+    }
+    if (!res.absorbed.length) return null;
+    // La cola como estaba (último borrado del corte) y dónde quedó en el bloque nuevo.
+    let pos = 0;
+    let tail = '';
+    for (const c of cut) {
+      if (typeof c === 'number' && c > 0) pos += c;
+      else if (typeof c === 'number') {
+        tail = base.slice(pos, pos - c);
+        pos -= c;
+      }
+    }
+    const toNew = diff(tail, nText);
+    let next = nText;
+    // De atrás para adelante: cada posición es sobre la cola sin lo anterior.
+    for (const a of [...res.absorbed].reverse()) {
+      const at = Math.min(next.length, transformIndex(a.at, toNew));
+      next = next.slice(0, at) + a.text + next.slice(at);
+    }
+    this.screen.set(mark.to, next, diff(nText, next), nText);
+    mark.tail += res.absorbed.reduce((n, a) => n + plainLength(a.text), 0);
+    return res;
   }
 
   private keepMarks(id: string, b: BlockSync) {
