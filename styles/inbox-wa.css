@@ -82,8 +82,8 @@
 .wa-row-top, .wa-row-bottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .wa-row-top { align-items: baseline; }
 .wa-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wa-fs-name); line-height: 20px; color: var(--wa-text); }
-.wa-row-time { flex: none; margin-left: 6px; font-size: var(--wa-fs-meta); color: var(--wa-text-2); font-variant-numeric: tabular-nums; }
-.wa-row-time.is-unread { color: var(--wa-badge); font-weight: 500; }
+.wa-row-time { flex: none; margin-left: 6px; font-size: var(--wa-fs-meta); color: var(--wa-time, var(--wa-text-2)); font-variant-numeric: tabular-nums; }
+.wa-row-time.is-unread { color: var(--wa-time-unread, var(--wa-badge)); font-weight: 500; }
 .wa-row-preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 3px; overflow: hidden; font-size: var(--wa-fs-preview); line-height: 18px; color: var(--wa-text-2); }
 .wa-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /*
