@@ -20,7 +20,7 @@
     "messages/*/common.json", "i18n/**",
     "package.json", "package-lock.json", "playwright.config.ts", "next.config.*", "tsconfig.json",
     "scripts/e2e-*", ".github/**",
-    "tests/e2e/helpers/**", "tests/e2e/fixtures/**", "tests/e2e/quarantine.ts", "tests/e2e/responsive-audit.ts"
+    "tests/e2e/helpers/**", "tests/e2e/fixtures/**", "tests/e2e/quarantine.ts", "tests/e2e/responsive-audit.ts", "tests/e2e/dev-heap.ts"
   ],
 
   "core": ["app-smoke", "onboarding", "invite-signup", "account-security", "responsive-a"],
