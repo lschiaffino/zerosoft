@@ -1030,8 +1030,11 @@ export function threadDto(
   return dto;
 }
 
-/** `internal`: marca el chat si es con alguien interno (también si todavía es el lid). */
-export async function getThread(owner: string, id: string, internal?: InternalSet): Promise<ThreadDto> {
+/**
+ * `internal`: marca el chat si es con alguien interno (también si todavía es el lid). Puede llegar como promesa: abrir
+ * un chat lo arma a la vez que lee el chat (una ida a la base menos en el camino).
+ */
+export async function getThread(owner: string, id: string, internal?: InternalSet | Promise<InternalSet>): Promise<ThreadDto> {
   const r = (await getDb()
     .prepare(
       `SELECT t.*,
@@ -1045,7 +1048,8 @@ export async function getThread(owner: string, id: string, internal?: InternalSe
     .get(id, owner)) as (ThreadRow & { folder_ids: string | null; scheduled_count: number }) | undefined;
   if (!r) throw new InboxError('not_found', 404);
   const dto = (await withPreviewMentions(owner, [threadDto(r)]))[0];
-  if (internal && dto.kind !== 'group' && isInternalHandle(internal, r.handle || r.external_id)) dto.internal = true;
+  const set = await internal;
+  if (set && dto.kind !== 'group' && isInternalHandle(set, r.handle || r.external_id)) dto.internal = true;
   return dto;
 }
 
@@ -1054,10 +1058,13 @@ export async function getThread(owner: string, id: string, internal?: InternalSe
  * "@<dígitos>" (teléfono o lid), con la libreta de la cuenta.
  */
 async function withPreviewMentions(owner: string, threads: ThreadDto[]): Promise<ThreadDto[]> {
-  await withPresenceNames(threads).catch(() => null);
-  await withLidTitles(owner, threads).catch(() => null);
-  await withContactPictures(threads).catch(() => null);
-  await withUnreadMentions(threads).catch(() => null);
+  // Cada una toca un campo distinto (quién escribe, título, foto, "@"): van juntas, no una detrás de otra.
+  await Promise.all([
+    withPresenceNames(threads).catch(() => null),
+    withLidTitles(owner, threads).catch(() => null),
+    withContactPictures(threads).catch(() => null),
+    withUnreadMentions(threads).catch(() => null),
+  ]);
   const items = threads.map((t) => ({ accountId: t.channel === 'whatsapp' && t.preview.includes('@') ? t.accountId : '', text: t.preview }));
   if (!items.some((i) => i.accountId)) return threads;
   const { mentionSelf, resolveTextMentions, someoneWord } = await import('../wa-contacts');
@@ -1238,13 +1245,15 @@ export async function listMessages(
   const ids = siblings.length > 1 ? [threadId, ...siblings.map((x) => x.id).filter((x) => x !== threadId)] : [threadId];
   const page = await messagePage(owner, ids, opts);
   // Correos recibidos con HTML: la pantalla los muestra en un marco aislado (lib/inbox/email-html.ts).
+  // Lo que se le suma a la página va junto: cada paso toca un campo distinto de los mensajes.
   if (thread.channel === 'gmail' && page.messages.length) {
-    const { messagesWithHtml } = await import('./email-html');
-    const withHtml = await messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>());
-    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
+    const [{ messagesWithHtml }, { receiptsFor }] = await Promise.all([import('./email-html'), import('./read-receipts')]);
     // Los que mandé con confirmación de lectura: si se abrieron y cuándo (lib/inbox/read-receipts.ts).
-    const { receiptsFor } = await import('./read-receipts');
-    const receipts = await receiptsFor(owner, page.messages.filter((m) => m.fromMe).map((m) => m.id)).catch(() => new Map());
+    const [withHtml, receipts] = await Promise.all([
+      messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe).map((m) => m.id)).catch(() => new Set<string>()),
+      receiptsFor(owner, page.messages.filter((m) => m.fromMe).map((m) => m.id)).catch(() => new Map()),
+    ]);
+    for (const m of page.messages) if (withHtml.has(m.id)) m.hasHtml = true;
     for (const m of page.messages) {
       const r = receipts.get(m.id);
       if (r) m.receipt = r;
@@ -1252,27 +1261,36 @@ export async function listMessages(
   }
   if (thread.channel === 'whatsapp') {
     const accountOf = new Map(siblings.map((x) => [x.id, x.account_id]));
+    const { withCardPictures } = await import('../wa-contact-pictures');
+    const jobs: Array<Promise<unknown>> = [];
     for (const accountId of new Set([thread.account_id, ...accountOf.values()])) {
       const own = ids.length > 1 ? page.messages.filter((m) => (accountOf.get(m.threadId ?? threadId) ?? thread.account_id) === accountId) : page.messages;
       if (!own.length) continue;
-      await withMentionNames(accountId, own).catch(() => null);
+      jobs.push(withMentionNames(accountId, own).catch(() => null));
       // Tarjetas de contacto: la foto de cada persona, si está guardada.
-      const { withCardPictures } = await import('../wa-contact-pictures');
-      await withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null);
+      jobs.push(withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null));
     }
     // Encuestas: los votos en vivo y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). Solo si la página trae alguna.
     if (page.messages.some((m) => m.meta?.poll)) {
-      const { withInboxPolls } = await import('./wa-polls');
-      await withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id).catch(() => null);
+      jobs.push(
+        import('./wa-polls')
+          .then(({ withInboxPolls }) => withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id))
+          .catch(() => null),
+      );
     }
+    await Promise.all(jobs);
   }
   return page;
 }
 
 /** Mensajes fijados del chat (como en WhatsApp, hasta 3), el más nuevo primero. */
 export async function listPinnedMessages(owner: string, threadId: string): Promise<MessageDto[]> {
+  // Por el índice de los fijados (20261208_2343_inbox_messages_pinned): sin él, SQLite elegía el de la persona
+  // (owner_id) y recorría todos sus mensajes en cada apertura de un chat de WhatsApp.
   const rows = (await getDb()
-    .prepare('SELECT * FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3')
+    .prepare(
+      'SELECT * FROM inbox_messages INDEXED BY idx_inbox_messages_pinned WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL AND revoked_at IS NULL ORDER BY pinned_at DESC LIMIT 3',
+    )
     .all(threadId, owner)) as MessageRow[];
   return rows.map((r) => messageDto(r));
 }
@@ -1303,6 +1321,24 @@ async function withMentionNames(accountId: string, messages: MessageDto[]): Prom
   }
 }
 
+/**
+ * Los mensajes de uno o más chats (el mismo en varias cuentas), siempre por el índice de cada chat
+ * (idx_inbox_messages_thread: thread_id, sent_at). Sin forzarlo, SQLite elegía el de la persona
+ * (idx_inbox_messages_owner_sent) y recorría todos sus mensajes por fecha hasta juntar la página: en un chat quieto
+ * de alguien con mucho movimiento eran cientos de miles de filas. Con varios chats, la página de cada uno y
+ * después la de todos (el mismo resultado que ordenar todo junto).
+ */
+function threadMessagesSql(ids: string[], cols: string, where: string, order: string, limit: number, opts: { offset?: number } = {}): { sql: string; args: (whereArgs: Array<string | number>) => Array<string | number> } {
+  const one = `SELECT ${cols} FROM inbox_messages INDEXED BY idx_inbox_messages_thread WHERE thread_id = ? AND ${where} ORDER BY ${order} LIMIT ?`;
+  const tail = opts.offset ? ` OFFSET ${Math.floor(opts.offset)}` : '';
+  if (ids.length === 1) return { sql: `${one}${tail}`, args: (w) => [ids[0], ...w, limit] };
+  const each = limit + (opts.offset ? Math.floor(opts.offset) : 0);
+  return {
+    sql: `SELECT * FROM (${ids.map(() => `SELECT * FROM (${one})`).join(' UNION ALL ')}) ORDER BY ${order.replace(/\browid\b/g, 'rid')} LIMIT ?${tail}`,
+    args: (w) => [...ids.flatMap((id) => [id, ...w, each]), limit],
+  };
+}
+
 async function messagePage(owner: string, ids: string[], opts: { before?: string; limit?: number; around?: string }): Promise<MessagePage> {
   type Row = MessageRow & { rid: number };
   const multi = ids.length > 1;
@@ -1323,14 +1359,12 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
       | { sent_at: string }
       | undefined;
     if (target) {
-      const older = (await getDb()
-        .prepare(`SELECT sent_at FROM inbox_messages WHERE ${inThreads} AND owner_id = ? AND sent_at < ? ORDER BY sent_at DESC LIMIT 1 OFFSET 39`)
-        .get(...ids, owner, target.sent_at)) as { sent_at: string } | undefined;
+      const olderQ = threadMessagesSql(ids, 'sent_at', 'owner_id = ? AND sent_at < ?', 'sent_at DESC', 1, { offset: 39 });
+      const older = (await getDb().prepare(olderQ.sql).get(...olderQ.args([owner, target.sent_at]))) as { sent_at: string } | undefined;
       const from = older?.sent_at ?? '';
-      const rows = (await getDb()
-        .prepare(`SELECT *, rowid AS rid FROM inbox_messages WHERE ${inThreads} AND owner_id = ? AND hidden_at IS NULL AND sent_at >= ? ORDER BY sent_at ASC, rowid ASC LIMIT 3000`)
-        .all(...ids, owner, from)) as unknown as Row[];
-      quotes = await quotesFor(ids, rows);
+      const rowsQ = threadMessagesSql(ids, '*, rowid AS rid', 'owner_id = ? AND hidden_at IS NULL AND sent_at >= ?', 'sent_at ASC, rowid ASC', 3000);
+      const rows = (await getDb().prepare(rowsQ.sql).all(...rowsQ.args([owner, from]))) as unknown as Row[];
+      quotes = await quotesFor(owner, ids, rows);
       return finish(rows, !!older);
     }
   }
@@ -1338,8 +1372,8 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
   const [rawAt, rawRid] = (opts.before ?? '').split('~');
   const before = validIso(rawAt);
   const rid = rawRid && /^\d{1,15}$/.test(rawRid) ? Number(rawRid) : null;
-  const where = [inThreads, 'owner_id = ?', 'hidden_at IS NULL'];
-  const args: Array<string | number> = [...ids, owner];
+  const where = ['owner_id = ?', 'hidden_at IS NULL'];
+  const args: Array<string | number> = [owner];
   if (before && rid !== null) {
     where.push('sent_at <= ?', '(sent_at < ? OR rowid < ?)');
     args.push(before, before, rid);
@@ -1347,12 +1381,11 @@ async function messagePage(owner: string, ids: string[], opts: { before?: string
     where.push('sent_at < ?');
     args.push(before);
   }
-  const rows = (await getDb()
-    .prepare(`SELECT *, rowid AS rid FROM inbox_messages WHERE ${where.join(' AND ')} ORDER BY sent_at DESC, rowid DESC LIMIT ?`)
-    .all(...args, limit + 1)) as unknown as Row[];
+  const q = threadMessagesSql(ids, '*, rowid AS rid', where.join(' AND '), 'sent_at DESC, rowid DESC', limit + 1);
+  const rows = (await getDb().prepare(q.sql).all(...q.args(args))) as unknown as Row[];
   const more = rows.length > limit;
   const page = rows.slice(0, limit).reverse();
-  quotes = await quotesFor(ids, page);
+  quotes = await quotesFor(owner, ids, page);
   return finish(page, more);
 }
 
@@ -1372,16 +1405,30 @@ function quoteMedia(q: QuoteRow): Pick<MessageQuote, 'kind' | 'hasMedia'> {
   return { ...(kind ? { kind } : {}), ...(q.media_ref ? { hasMedia: true } : {}) };
 }
 
-async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<string, MessageQuote>> {
+async function quotesFor(owner: string, threadIds: string[], rows: MessageRow[]): Promise<Map<string, MessageQuote>> {
   const threadId = threadIds[0];
   const ids = [...new Set(rows.map((r) => r.reply_to).filter((x): x is string => !!x))].slice(0, 200);
   const out = new Map<string, MessageQuote>();
   if (!ids.length) return out;
-  const found = (await getDb()
-    .prepare(
-      `SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, media_ref, meta, revoked_at FROM inbox_messages WHERE thread_id IN (${threadIds.map(() => '?').join(',')}) AND external_id IN (${ids.map(() => '?').join(',')})`,
-    )
-    .all(...threadIds, ...ids)) as Array<QuoteRow>;
+  const inThreads = threadIds.map(() => '?').join(',');
+  const marks = ids.map(() => '?').join(',');
+  // Las dos a la vez (en Turso cada consulta es una ida y vuelta): el citado en este chat y, para las respuestas en
+  // privado, en otro grupo de la misma cuenta. Lo de otro grupo solo vale para lo que no está en este chat.
+  const [found, other] = await Promise.all([
+    getDb()
+      .prepare(`SELECT id, external_id, from_me, sender_name, sender_handle, body, media_type, media_ref, meta, revoked_at FROM inbox_messages WHERE thread_id IN (${inThreads}) AND external_id IN (${marks})`)
+      .all(...threadIds, ...ids) as Promise<QuoteRow[]>,
+    // Respuestas en privado (las mías o las que me mandaron): el citado es de un grupo de la misma cuenta.
+    getDb()
+      .prepare(
+        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.media_ref, m.meta, m.revoked_at, t.id AS chat_id, t.title AS chat_title
+         FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
+         WHERE m.owner_id = ? AND t.account_id = (SELECT account_id FROM inbox_threads WHERE id = ?) AND t.kind = 'group' AND m.external_id IN (${marks})
+           AND m.thread_id NOT IN (${inThreads})
+         LIMIT 400`,
+      )
+      .all(owner, threadId, ...ids, ...threadIds) as Promise<Array<QuoteRow & { chat_id: string; chat_title: string }>>,
+  ]);
   for (const q of found) {
     out.set(q.external_id, {
       id: q.id,
@@ -1393,29 +1440,19 @@ async function quotesFor(threadIds: string[], rows: MessageRow[]): Promise<Map<s
       ...quoteMedia(q),
     });
   }
-  // Respuestas en privado (las mías o las que me mandaron): el citado es de un grupo de la misma cuenta.
-  const missing = ids.filter((x) => !out.has(x));
-  if (missing.length) {
-    const other = (await getDb()
-      .prepare(
-        `SELECT m.id, m.external_id, m.from_me, m.sender_name, m.sender_handle, m.body, m.media_type, m.media_ref, m.meta, m.revoked_at, t.id AS chat_id, t.title AS chat_title
-         FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id
-         WHERE t.account_id = (SELECT account_id FROM inbox_threads WHERE id = ?) AND t.kind = 'group' AND m.external_id IN (${missing.map(() => '?').join(',')})
-         LIMIT 200`,
-      )
-      .all(threadId, ...missing)) as Array<QuoteRow & { chat_id: string; chat_title: string }>;
-    for (const q of other) {
-      out.set(q.external_id, {
-        id: q.id,
-        fromMe: q.from_me === 1,
-        senderName: q.sender_name,
-        senderHandle: q.sender_handle,
-        body: q.revoked_at ? '' : quoteSnippet(q.body),
-        mediaType: q.media_type,
-        ...quoteMedia(q),
-        chat: { id: q.chat_id, title: q.chat_title },
-      });
-    }
+  const missing = new Set(ids.filter((x) => !out.has(x)));
+  for (const q of other) {
+    if (!missing.has(q.external_id)) continue;
+    out.set(q.external_id, {
+      id: q.id,
+      fromMe: q.from_me === 1,
+      senderName: q.sender_name,
+      senderHandle: q.sender_handle,
+      body: q.revoked_at ? '' : quoteSnippet(q.body),
+      mediaType: q.media_type,
+      ...quoteMedia(q),
+      chat: { id: q.chat_id, title: q.chat_title },
+    });
   }
   return out;
 }

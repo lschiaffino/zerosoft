@@ -10,9 +10,10 @@ import {
   saveDraft,
   saveNotes,
   type ThreadAction,
+  type ThreadRow,
 } from '@/lib/inbox/core';
 import { iJson, parseBody, withOwner, withOwnerWs } from '@/lib/inbox/http';
-import { internalVersion, isInternalHandle, loadInternalSet, type InternalSet } from '@/lib/internal-contacts';
+import { internalVersion, isInternalHandle, loadInternalSet } from '@/lib/internal-contacts';
 import { threadPatchSchema } from '@/lib/inbox/schemas';
 import { threadAction } from '@/lib/inbox/send';
 import { markChatReadOnWhatsapp } from '@/lib/inbox/wa-actions';
@@ -21,66 +22,114 @@ import { waProviderFor } from '@/lib/inbox/whatsapp';
 import { refreshPrivacyIfStale } from '@/lib/wa-privacy';
 import { cardPhones, dmPerson, refreshDmPictureSoon, refreshPicturesSoon } from '@/lib/wa-contact-pictures';
 import { inboxScope } from '@/lib/inbox/wa-names';
-import { threadRev, versionTag, versioned } from '@/lib/inbox/revisions';
+import { versionTag, versioned } from '@/lib/inbox/revisions';
 import { purgeThreads, removeThreads } from '@/lib/inbox/removed';
 import { InboxError } from '@/lib/inbox/types';
-import { SAME_CHAT_ACTIONS, inboxChatLines, withInboxSameChatIds } from '@/lib/inbox/same-chat';
+import { SAME_CHAT_ACTIONS, inboxLineRefs, inboxSiblingsByKey, threadKey, withInboxSameChatIds } from '@/lib/inbox/same-chat';
 import { getDb } from '@/lib/db';
-import { mergedUnread } from '@/lib/same-chat';
-
-/** Las versiones de las filas del mismo chat en otras cuentas, para la etiqueta del 304. */
-async function sameChatRev(owner: string, ids: string[]): Promise<string> {
-  const rows = (await getDb()
-    .prepare(`SELECT id, rev FROM inbox_threads WHERE owner_id = ? AND id IN (${ids.map(() => '?').join(',')}) ORDER BY id`)
-    .all(owner, ...ids)) as Array<{ id: string; rev: number }>;
-  return rows.map((r) => `,${r.id}=${Number(r.rev ?? 0)}`).join('');
-}
+import { mergedUnread, type ChatLineRef } from '@/lib/same-chat';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/** Lo que hace falta del chat para la versión y para saber qué armar: una fila por clave primaria. */
+type ThreadKey = Pick<ThreadRow, 'id' | 'channel' | 'kind' | 'handle' | 'external_id' | 'account_id' | 'info_at' | 'removed_at'> & { rev: number };
+
+/** Desde cuánto se anota una apertura en los logs (la pantalla consulta el chat abierto cada pocos segundos). */
+const SLOW_MS = 300;
+
+/**
+ * Tiempos de cada paso de abrir un chat, en los logs del servidor, solo si tardó (solo duraciones: ni ids, ni
+ * teléfonos, ni nombres, ni textos). Cada paso dice en qué momento terminó, desde que llegó el pedido.
+ */
+function stepTimer() {
+  const t0 = performance.now();
+  const steps: Record<string, number> = {};
+  return {
+    async step<T>(name: string, p: Promise<T>): Promise<T> {
+      try {
+        return await p;
+      } finally {
+        steps[name] = Math.round(performance.now() - t0);
+      }
+    },
+    log(kind: string) {
+      const total = Math.round(performance.now() - t0);
+      if (total < SLOW_MS) return;
+      console.log(`[inbox-open] ${kind} total=${total}ms ${Object.entries(steps).map(([k, v]) => `${k}@${v}ms`).join(' ')}`);
+    },
+  };
+}
+
 /**
  * El chat con sus últimos mensajes, los envíos programados y (WhatsApp) la info del contacto o del grupo.
  * ?around=<mensaje> trae desde un poco antes de ese mensaje (ir desde la búsqueda). `cursor` sirve para
  * pedir los anteriores (GET …/messages?before=). Con If-None-Match y sin cambios responde 304.
+ *
+ * En Turso cada consulta es una ida y vuelta: lo que no depende entre sí va junto. La versión sale de dos idas (el
+ * chat y lo interno juntos, después las otras cuentas del chat) y el chat se arma en una tanda.
  */
 export async function GET(req: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   return withOwnerWs(async (owner, { ws }) => {
+    const timer = stepTimer();
     const around = new URL(req.url).searchParams.get('around')?.slice(0, 60) || undefined;
-    // Sin cambios desde la última vez (una fila): 304 sin armar el chat.
-    const rev = await threadRev(owner, id);
-    if (rev === null) await getThreadRow(owner, id);
+    // Sin cambios desde la última vez: 304 sin armar el chat. Quién es interno es del workspace
+    // (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si hay que armar el chat.
+    const [key, iv] = await Promise.all([
+      timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
+      timer.step('internalVersion', internalVersion(ws, { inboxOwner: owner })),
+    ]);
+    // No existe o no es de la persona: el 404 de siempre.
+    if (!key) await getThreadRow(owner, id);
     // El mismo chat en otras cuentas: un mensaje en cualquiera cambia la conversación (y su versión).
-    const same = await withInboxSameChatIds(owner, [id]);
-    const extraRev = same.length > 1 ? await sameChatRev(owner, same.slice(1)) : '';
-    // Quién es interno es del workspace (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si
-    // hay que armar el chat.
-    const iv = await internalVersion(ws, { inboxOwner: owner });
-    return versioned(req, versionTag('t', rev ?? 0, `${iv},${id},${around ?? ''}${extraRev}`), async () => buildDetail(owner, id, around, await loadInternalSet(ws, { inboxOwner: owner })));
+    const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
+    const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const extraRev = others.map((s) => `,${s.id}=${Number(s.rev ?? 0)}`).join('');
+    const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}`);
+    const res = await versioned(req, tag, () => buildDetail(owner, ws, key!, inboxLineRefs(siblings), around, timer));
+    timer.log(res.status === 304 ? '304' : 'build');
+    return res;
   });
 }
 
-async function buildDetail(owner: string, id: string, around: string | undefined, internal: InternalSet) {
-  let row = await getThreadRow(owner, id);
+async function buildDetail(owner: string, ws: string, key: ThreadKey, lines: ChatLineRef[], around: string | undefined, timer: ReturnType<typeof stepTimer>) {
+  const id = key.id;
+  const whatsapp = key.channel === 'whatsapp';
+  // Lo interno (del workspace) se lee a la vez que el chat; el chat y los participantes lo usan cuando llega.
+  const internalP = timer.step('internal', loadInternalSet(ws, { inboxOwner: owner }));
+  internalP.catch(() => null);
   // Primera vez que se abre un chat de WhatsApp sin datos: nombre, foto e integrantes antes de mostrarlo.
-  if (row.channel === 'whatsapp' && !row.info_at) {
-    const account = await getAccount(owner, row.account_id);
-    await refreshStaleInfo(account, {
-      ids: [row.id],
-      limit: 1,
-      deadline: Date.now() + 4000,
-    }).catch(() => 0);
-    row = await getThreadRow(owner, id);
+  if (whatsapp && !key.info_at && !key.removed_at) {
+    const account = await getAccount(owner, key.account_id);
+    await timer.step(
+      'refreshInfo',
+      refreshStaleInfo(account, {
+        ids: [id],
+        limit: 1,
+        deadline: Date.now() + 4000,
+      }).catch(() => 0),
+    );
   }
-  const lines = await inboxChatLines(owner, id);
-  const one = await getThread(owner, id, internal);
+  const rowP = timer.step('row', getThreadRow(owner, id));
+  const accountP = whatsapp ? timer.step('account', getAccount(owner, key.account_id)) : Promise.resolve(null);
+  const [row, account, internal, one, page, scheduled, wa, pinned] = await Promise.all([
+    rowP,
+    accountP,
+    internalP,
+    timer.step('thread', getThread(owner, id, internalP)),
+    timer.step('messages', listMessages(owner, id, { around })),
+    timer.step('scheduled', listScheduled(owner, id)),
+    timer.step(
+      'wa',
+      Promise.all([rowP, accountP]).then(([r, a]) => (a ? waDetails(owner, r, a) : null)),
+    ),
+    // Los fijados (como en WhatsApp): la franja de arriba del chat, aunque sean más viejos que la página.
+    whatsapp ? timer.step('pinned', listPinnedMessages(owner, id)) : Promise.resolve(undefined),
+  ]);
   const thread = lines.length ? { ...one, lines, unread: mergedUnread(one.kind, lines) } : one;
-  const [page, scheduled] = await Promise.all([listMessages(owner, id, { around }), listScheduled(owner, id)]);
-  const account = row.channel === 'whatsapp' ? await getAccount(owner, row.account_id) : null;
-  const wa = account ? await waDetails(owner, row, account) : null;
   // Los participantes internos (del equipo o de la empresa): "Interno" en la lista y al lado de lo que escriben.
   if (wa) for (const p of wa.participants) if (!p.me && isInternalHandle(internal, p.phone)) p.internal = true;
   // Las confirmaciones de lectura de la cuenta: si el dato tiene más de un día, se relee después de responder.
@@ -114,8 +163,7 @@ async function buildDetail(owner: string, id: string, around: string | undefined
     scheduled,
     notes: row.notes,
     wa,
-    // Los fijados (como en WhatsApp): la franja de arriba del chat, aunque sean más viejos que la página.
-    ...(row.channel === 'whatsapp' ? { pinned: await listPinnedMessages(owner, id) } : {}),
+    ...(row.channel === 'whatsapp' ? { pinned } : {}),
   };
 }
 
