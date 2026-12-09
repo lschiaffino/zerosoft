@@ -225,7 +225,16 @@
     "thisMonth": "Hoje",
     "outThisMonth": "Fora neste mês",
     "nobodyOut": "Ninguém está fora neste mês.",
-    "laterYears": "{days} dias pedidos para anos seguintes"
+    "laterYears": "{days} dias pedidos para anos seguintes",
+    "forecast": {
+      "open": "Saldo futuro",
+      "title": "Calcular um saldo futuro",
+      "date": "Data",
+      "hint": "Soma os dias acumulados até essa data e desconta as folgas aprovadas que começam antes. O que está pendente sai do disponível. Até dois anos à frente.",
+      "calculate": "Calcular",
+      "on": "Disponível em {date}",
+      "none": "Nenhum tipo de folga com saldo se aplica a esta pessoa."
+    }
   },
   "documents": {
     "upload": "Enviar documento",
@@ -640,7 +649,8 @@
     "not_leaving": "Esta pessoa não está saindo.",
     "note_required": "Escreva a nota primeiro.",
     "note_too_long": "Uma nota pode ter até 5.000 caracteres.",
-    "upload_limit": "Você enviou muitos documentos hoje. Tente de novo amanhã."
+    "upload_limit": "Você enviou muitos documentos hoje. Tente de novo amanhã.",
+    "invalid_forecast_date": "Escolha uma data depois de hoje e até dois anos à frente."
   },
   "home": {
     "inbox": "Aguardando você",
