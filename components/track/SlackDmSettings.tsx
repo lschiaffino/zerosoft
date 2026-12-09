@@ -427,6 +427,7 @@ export default function SlackDmSettings({ locale }: { locale: string }) {
             </label>
           ))}
         </fieldset>
+        <p className="ui-help" data-testid="track-slack-dm-views-hint">{t('slackDm.viewsHint')}</p>
       </FormSection>
     </div>
   );

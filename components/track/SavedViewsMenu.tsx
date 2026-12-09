@@ -23,6 +23,9 @@ interface SavedViewsMenuProps {
   /** Suscripción a la vista (aviso en el Inbox cuando un issue entra), como Linear. */
   isSubscribed?: (id: string) => boolean;
   onToggleSubscribed?: (view: TrackSavedView, subscribed: boolean) => void;
+  /** El aviso de una vista suscripta también por DM de Slack (solo se ofrece con la vista suscripta). */
+  isSlack?: (id: string) => boolean;
+  onToggleSlack?: (view: TrackSavedView, slack: boolean) => void;
   /** Abre el menú al montar (sidebar › team › Views). */
   defaultOpen?: boolean;
   /** Vistas de listas que no son de un team: sin favoritas ni por defecto; se comparten con el workspace. */
@@ -58,6 +61,8 @@ export default function SavedViewsMenu({
   onCopyLink,
   isSubscribed,
   onToggleSubscribed,
+  isSlack,
+  onToggleSlack,
   defaultOpen = false,
   personal = false,
   shareable = !personal,
@@ -93,6 +98,7 @@ export default function SavedViewsMenu({
   const item = (view: TrackSavedView) => {
     const own = view.user_id === userId;
     const subscribed = Boolean(isSubscribed?.(view.id));
+    const slack = subscribed && Boolean(isSlack?.(view.id));
     return (
       <li key={view.id} className={`track-saved-view${activeViewId === view.id ? ' is-active' : ''}`} data-testid="track-saved-view">
         {editing === view.id ? (
@@ -153,6 +159,19 @@ export default function SavedViewsMenu({
               data-testid="track-view-subscribe"
             >
               <TrackIcon name="bell" size={13} />
+            </button>
+          )}
+          {onToggleSlack && subscribed && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm btn-icon${slack ? ' is-on' : ''}`}
+              onClick={() => onToggleSlack(view, !slack)}
+              aria-pressed={slack}
+              aria-label={`${slack ? t('slackOff') : t('slackOn')}: ${view.name}`}
+              title={slack ? t('slackOff') : t('slackOn')}
+              data-testid="track-view-subscribe-slack"
+            >
+              <TrackIcon name="slack" size={13} />
             </button>
           )}
           <button

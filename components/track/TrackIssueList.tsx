@@ -229,6 +229,9 @@ export default function TrackIssueList({
     on: (name) => tx('views.subscribedOn', { name }),
     off: (name) => tx('views.subscribedOff', { name }),
     error: tx('views.subscribeError'),
+    slackOn: (name) => tx('views.slackOnDone', { name }),
+    slackOff: (name) => tx('views.slackOffDone', { name }),
+    slackSetup: tx('views.slackSetup'),
   });
 
   const stateOf = (p: ListPrefs): ViewState => ({
@@ -820,6 +823,8 @@ export default function TrackIssueList({
       onUpdate={(id) => viewAction(() => lv.update(id, viewPayload(stateOf(prefs))))}
       isSubscribed={viewSubs.isSubscribed}
       onToggleSubscribed={(view, on) => void viewSubs.toggle(view.id, on, view.name)}
+      isSlack={viewSubs.isSlack}
+      onToggleSlack={(view, on) => void viewSubs.toggleSlack(view.id, on, view.name)}
       onCopyLink={(id) => {
         const url = new URL(`${viewHref}?savedView=${id}`, window.location.origin).toString();
         void navigator.clipboard?.writeText(url).catch(() => undefined);

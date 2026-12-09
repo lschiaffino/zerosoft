@@ -6,7 +6,9 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
  * vista de Issues con un filtro; Leo, del mismo workspace, la sigue con la
  * campana del menú de vistas. Un issue que entra a la vista (al crearlo o al
  * cambiarlo) le deja un aviso en el Inbox con el motivo "vista"; uno de un team
- * privado que Leo no ve, no. Dejar de seguirla corta los avisos de esa vista.
+ * privado que Leo no ve, no. Con la vista seguida, el botón de Slack prende el
+ * aviso también por DM (el envío lo cubren las pruebas unitarias). Dejar de
+ * seguirla corta los avisos de esa vista.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -77,6 +79,15 @@ test('seguir una vista: avisa en el Inbox cuando un issue entra, solo de lo que 
     expect((await subscribed).ok()).toBe(true);
     await expect(bell).toHaveAttribute('aria-pressed', 'true');
 
+    // Con la vista seguida aparece "también en Slack": se prende y queda guardado en la suscripción.
+    const slackBtn = leoPage.getByTestId('track-saved-view').filter({ hasText: name }).getByTestId('track-view-subscribe-slack');
+    await expect(slackBtn).toHaveAttribute('aria-pressed', 'false');
+    const slackSaved = leoPage.waitForResponse((r) => r.url().includes('/api/track/view-subscriptions') && r.request().method() === 'POST');
+    await slackBtn.click();
+    expect((await slackSaved).ok()).toBe(true);
+    await expect(slackBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => Number((await sql('SELECT slack FROM track_view_subscriptions WHERE view_id = ?', [view.id]))[0]?.slack ?? -1)).toBe(1);
+
     // Un urgente del team privado: Leo no lo ve (se mira al final, cuando ya llegaron los avisos de después).
     const secret = await ok<{ id: string }>(request.post(`/api/track/projects/${hidden.id}/issues`, { data: { title: `Secret ${tag}`, priority: 'urgent' } }));
 
@@ -103,8 +114,11 @@ test('seguir una vista: avisa en el Inbox cuando un issue entra, solo de lo que 
     await leoPage.getByTestId('track-saved-views').click();
     const bellAgain = leoPage.getByTestId('track-saved-view').filter({ hasText: name }).getByTestId('track-view-subscribe');
     await expect(bellAgain).toHaveAttribute('aria-pressed', 'true');
+    await expect(leoPage.getByTestId('track-saved-view').filter({ hasText: name }).getByTestId('track-view-subscribe-slack')).toHaveAttribute('aria-pressed', 'true');
     await bellAgain.click();
     await expect(bellAgain).toHaveAttribute('aria-pressed', 'false');
+    // Sin seguirla, el botón de Slack no está.
+    await expect(leoPage.getByTestId('track-saved-view').filter({ hasText: name }).getByTestId('track-view-subscribe-slack')).toHaveCount(0);
     await expect.poll(async () => Number((await sql('SELECT COUNT(*) AS c FROM track_view_subscriptions WHERE view_id = ?', [view.id]))[0]?.c ?? 0)).toBe(0);
 
     // Sigue otra vista compartida, sin filtros: el próximo urgente avisa por esa y ya no por la primera.
@@ -123,6 +137,7 @@ test('seguir una vista: avisa en el Inbox cuando un issue entra, solo de lo que 
     await leoPage.goto('/en/app/track/issues');
     await leoPage.getByTestId('track-saved-views').click();
     await expect(leoPage.getByTestId('track-saved-view').filter({ hasText: name }).getByTestId('track-view-subscribe')).toBeInViewport();
+    await expect(leoPage.getByTestId('track-saved-view').filter({ hasText: `Everything ${tag}` }).getByTestId('track-view-subscribe-slack')).toBeInViewport();
     expect(await leoPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await leoCtx.close();

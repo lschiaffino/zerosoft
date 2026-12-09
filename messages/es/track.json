@@ -915,6 +915,7 @@
       "reminders": "Recordatorios y alertas de SLA"
     },
     "noTypes": "Elegí al menos uno, o apagá los mensajes de Slack.",
+    "viewsHint": "Vistas guardadas que seguís: prendé Slack en cada una con el botón de Slack del menú de vistas.",
     "disconnect": "Apagar y desvincular",
     "error": "No se pudo guardar. Probá de nuevo.",
     "rateLimited": "Demasiados intentos. Esperá unos minutos y probá de nuevo.",
@@ -1925,7 +1926,12 @@
       "unsubscribe": "Dejar de seguir la vista",
       "subscribedOn": "Vas a recibir un aviso en el Inbox cuando un issue entre a “{name}”",
       "subscribedOff": "Dejaste de seguir “{name}”",
-      "subscribeError": "No se pudo cambiar la suscripción"
+      "subscribeError": "No se pudo cambiar la suscripción",
+      "slackOn": "Avisarme también en Slack",
+      "slackOff": "Dejar de avisarme en Slack",
+      "slackOnDone": "También vas a recibir un mensaje de Slack cuando un issue entre a “{name}”",
+      "slackOffDone": "Se apagaron los mensajes de Slack de “{name}”. El aviso en el Inbox sigue",
+      "slackSetup": "Guardado. Para recibirlo en Slack, prendé los mensajes de Slack en Ajustes de Track, Avisos"
     },
     "filter": {
       "fields": {

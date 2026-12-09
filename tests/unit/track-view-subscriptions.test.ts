@@ -100,7 +100,7 @@ describe('Track: suscribirse a una vista', () => {
     session.user = s.as(s.dev);
     const res = await route.POST(post({ kind: 'team', viewId: view.id, subscribed: true }));
     expect(res.status).toBe(200);
-    expect(await listViewSubscriptions(s.dev.id)).toEqual([{ kind: 'team', viewId: view.id }]);
+    expect(await listViewSubscriptions(s.dev.id)).toEqual([{ kind: 'team', viewId: view.id, slack: false }]);
 
     // Alta que entra.
     const a = await createIssue(s.project.id, s.owner.id, { title: 'Se cayó el login', priority: 'urgent' });

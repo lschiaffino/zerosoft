@@ -38,6 +38,12 @@
  * mandarse se vuelve a mirar todo: vínculo, preferencias, tipo, workspace y si
  * la persona todavía ve lo que nombra (lib/notification-access).
  *
+ * Vistas suscriptas (lib/track-view-subscriptions): su aviso no es una casilla
+ * de los ajustes; sale por DM si esa suscripción pide Slack ("También en
+ * Slack" en el menú de vistas). Se mira al encolar y otra vez al mandar (la
+ * suscripción pudo apagarse o borrarse), con los mismos chequeos de vínculo,
+ * workspace y acceso al issue que el resto.
+ *
  * Si Slack rechaza la cuenta guardada (no existe o está desactivada), se busca
  * de nuevo por email: si ese email ahora es de otra cuenta o ya no está, se
  * borra el vínculo (y se apaga si no le queda otro activo); nunca se vincula
@@ -51,6 +57,7 @@ import { chunks, initiativeIdOf, issueIdOf, notificationAccess, planIdOf, type L
 import { enqueueOutbox, IntegrationSkip, logIntegrationEvent, runOutboxItem, workspaceOwnerId } from './track-integrations';
 import { SLACK_PAUSE_SOURCE, clearSlackPauseNotices, getSlackConnection, slackCall, slackConfigured, slackEscape } from './track-slack';
 import { siteUrl } from './board-urls';
+import { slackViewSubscriptions, VIEW_NOTIFICATION_TYPE, viewSubscriptionKey } from './track-view-subscriptions';
 import en from '@/messages/en/track.json';
 import es from '@/messages/es/track.json';
 import pt from '@/messages/pt/track.json';
@@ -70,8 +77,13 @@ export const SLACK_DM_CONFIRM_TTL_MS = 24 * 60 * 60_000;
 export const SLACK_DM_CONFIRM_ACTION = 'track_dm_confirm';
 /** El token va en el fragmento (#) del link: el navegador no lo manda a ningún servidor. */
 export const SLACK_DM_CONFIRM_FRAGMENT = 'slack-confirm';
+/**
+ * Lo que puede salir por DM: las casillas de los ajustes y 'views' (un issue entró a una vista suscripta), que no es
+ * una casilla: lo decide cada suscripción.
+ */
+export type DmCategory = SlackDmType | 'views';
 /** Qué va primero cuando hay más que el tope. */
-const DM_PRIORITY: Record<SlackDmType, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4 };
+const DM_PRIORITY: Record<DmCategory, number> = { assigned: 0, mentions: 1, reminders: 2, comments: 3, status: 4, views: 5 };
 
 /** Avisos de Track que pueden ir por Slack (issues, comentarios, SLA, projects e iniciativas). */
 const DM_SOURCES = ['track_issue', 'track_comment', 'track_sla', 'track_plan', 'track_initiative'];
@@ -87,7 +99,7 @@ const DM: Record<TrackMailLocale, DmStrings> = {
 // ---------- Tipos de aviso ----------
 
 /** Casilla de un aviso (null = ese aviso no va por Slack). */
-export function dmCategory(n: { type: string; source_type?: string | null }): SlackDmType | null {
+export function dmCategory(n: { type: string; source_type?: string | null }): DmCategory | null {
   if (!n.source_type || !DM_SOURCES.includes(n.source_type)) return null;
   if (n.source_type === 'track_sla') return 'reminders';
   switch (n.type) {
@@ -101,6 +113,8 @@ export function dmCategory(n: { type: string; source_type?: string | null }): Sl
       return 'status';
     case 'track_reminder':
       return 'reminders';
+    case VIEW_NOTIFICATION_TYPE:
+      return n.source_type === 'track_issue' ? 'views' : null;
     default:
       return null;
   }
@@ -114,6 +128,27 @@ export function parseDmTypes(raw: string | null | undefined): SlackDmType[] {
   } catch {
     return [...SLACK_DM_TYPES];
   }
+}
+
+/** La suscripción de la que salió el aviso de una vista (meta viewKind/viewId), como viewSubscriptionKey. */
+function viewKeyOf(meta: string | null | undefined): string | null {
+  try {
+    const m = JSON.parse(meta || '{}') as Record<string, unknown>;
+    return typeof m.viewKind === 'string' && typeof m.viewId === 'string' && m.viewId ? viewSubscriptionKey(m.viewKind, m.viewId) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** ¿Este aviso va por Slack según lo que eligió la persona? Las casillas, o la suscripción de la vista. */
+function dmWanted(item: { type: string; source_type?: string | null; meta?: string | null }, types: readonly SlackDmType[], slackViews: ReadonlySet<string>): DmCategory | null {
+  const c = dmCategory(item);
+  if (!c) return null;
+  if (c === 'views') {
+    const key = viewKeyOf(item.meta);
+    return key && slackViews.has(key) ? c : null;
+  }
+  return types.includes(c) ? c : null;
 }
 
 // ---------- Preferencias y vínculos ----------
@@ -722,6 +757,7 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
       .run(cutoff, u.user_id, u.slack_cursor_at ?? '');
     if (!claimed.changes) continue;
     const types = parseDmTypes(u.slack_types);
+    const slackViews = await slackViewSubscriptions(u.user_id);
     const rows = (await db
       .prepare(
         `SELECT n.id, n.type, n.source_type, n.source_id, n.title, n.body, n.href, n.meta, n.created_at FROM notifications n
@@ -733,8 +769,8 @@ export async function sendSlackNotifications(opts: { now?: Date; limit?: number;
     // primero lo más importante (asignaciones y menciones), así un cambio de estado en masa no deja afuera una
     // asignación. Lo que queda afuera sigue en la bandeja y en el email.
     const wanted = rows
-      .map((r) => ({ r, c: dmCategory(r) }))
-      .filter((x): x is { r: TrackMailItem; c: SlackDmType } => x.c !== null && types.includes(x.c))
+      .map((r) => ({ r, c: dmWanted(r, types, slackViews) }))
+      .filter((x): x is { r: TrackMailItem; c: DmCategory } => x.c !== null)
       .sort((a, b) => DM_PRIORITY[a.c] - DM_PRIORITY[b.c] || a.r.created_at.localeCompare(b.r.created_at))
       .map((x) => x.r);
     if (!wanted.length) continue;
@@ -840,8 +876,9 @@ export async function runSlackDm(workspaceId: string, payload: Record<string, un
     .get(notificationId, userId)) as DmItem | undefined;
   if (!item) throw new IntegrationSkip('gone');
   if (item.read_at) throw new IntegrationSkip('read');
-  const category = dmCategory(item);
-  if (!category || !prefs.types.includes(category)) throw new IntegrationSkip('type_off');
+  // La casilla, o que la suscripción de la vista siga pidiendo Slack (pudo apagarse o borrarse desde que se encoló).
+  const slackViews = dmCategory(item) === 'views' ? await slackViewSubscriptions(userId) : new Set<string>();
+  if (!dmWanted(item, prefs.types, slackViews)) throw new IntegrationSkip('type_off');
   const access = await slackDmAccess(workspaceId, userId);
   if (access !== 'ok') {
     if (access === 'guest') await unlink(userId, workspaceId);
