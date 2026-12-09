@@ -9,6 +9,8 @@
  * pediría a otra URL se cambian por una transparente: un sticker no hace pedidos a la red.
  */
 
+import { inflateLimited, readZipEntries, type ZipEntry } from './zip-read';
+
 /** Tope del archivo que se baja (los de WhatsApp pesan decenas de KB). */
 export const LOTTIE_MAX_FILE = 1024 * 1024;
 /** Tope del JSON descomprimido. */
@@ -39,51 +41,11 @@ export function lottieContainer(b: Uint8Array): LottieContainer | null {
   return b[i] === 0x7b ? 'json' : null;
 }
 
-export interface ZipEntry {
-  name: string;
-  /** 0 guardado, 8 deflate. */
-  method: number;
-  compressedSize: number;
-  size: number;
-  /** Donde empiezan los datos (después del encabezado local). */
-  dataStart: number;
-}
+export type { ZipEntry };
 
 /** Las entradas de un ZIP, leídas del directorio central. null si no es un ZIP que se pueda leer. */
 export function zipEntries(b: Uint8Array): ZipEntry[] | null {
-  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  // Fin del directorio central: firma 0x06054b50, en los últimos 22 + 65535 bytes.
-  let eocd = -1;
-  for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 0xffff); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) return null;
-  const count = view.getUint16(eocd + 10, true);
-  let p = view.getUint32(eocd + 16, true);
-  if (count > 64) return null;
-  const out: ZipEntry[] = [];
-  const dec = new TextDecoder();
-  for (let n = 0; n < count; n++) {
-    if (p + 46 > b.length || view.getUint32(p, true) !== 0x02014b50) return null;
-    const method = view.getUint16(p + 10, true);
-    const compressedSize = view.getUint32(p + 20, true);
-    const size = view.getUint32(p + 24, true);
-    const nameLen = view.getUint16(p + 28, true);
-    const extraLen = view.getUint16(p + 30, true);
-    const commentLen = view.getUint16(p + 32, true);
-    const local = view.getUint32(p + 42, true);
-    if (p + 46 + nameLen > b.length) return null;
-    const name = dec.decode(b.subarray(p + 46, p + 46 + nameLen));
-    if (local + 30 > b.length || view.getUint32(local, true) !== 0x04034b50) return null;
-    const dataStart = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    if (dataStart + compressedSize > b.length) return null;
-    out.push({ name, method, compressedSize, size, dataStart });
-    p += 46 + nameLen + extraLen + commentLen;
-  }
-  return out;
+  return readZipEntries(b, 64);
 }
 
 /** La animación adentro del ZIP: animation/animation.json; si no está, el primer .json que no sea de metadatos. */
@@ -95,36 +57,6 @@ export function pickAnimationEntry(entries: ZipEntry[]): ZipEntry | null {
     files.find((e) => /\.json$/i.test(e.name) && !/metadata|secondary|manifest/i.test(e.name)) ??
     null
   );
-}
-
-/** Descomprime con DecompressionStream, cortando si pasa el tope. */
-async function inflate(data: Uint8Array, format: 'deflate-raw' | 'gzip', max: number): Promise<Uint8Array | null> {
-  if (typeof DecompressionStream === 'undefined') return null;
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream(format));
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > max) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return null;
-  }
-  const out = new Uint8Array(total);
-  let o = 0;
-  for (const c of chunks) {
-    out.set(c, o);
-    o += c.byteLength;
-  }
-  return out;
 }
 
 export type LottieData = Record<string, unknown> & { w: number; h: number; fr: number; ip: number; op: number; layers: unknown[] };
@@ -173,13 +105,13 @@ export async function lottieFromBytes(bytes: Uint8Array): Promise<LottieData | n
   const kind = lottieContainer(bytes);
   let json: Uint8Array | null = null;
   if (kind === 'json') json = bytes;
-  else if (kind === 'gzip') json = await inflate(bytes, 'gzip', LOTTIE_MAX_JSON);
+  else if (kind === 'gzip') json = await inflateLimited(bytes, 'gzip', LOTTIE_MAX_JSON);
   else if (kind === 'zip') {
     const entries = zipEntries(bytes);
     const entry = entries ? pickAnimationEntry(entries) : null;
     if (!entry || entry.size > LOTTIE_MAX_JSON) return null;
     const data = bytes.subarray(entry.dataStart, entry.dataStart + entry.compressedSize);
-    json = entry.method === 0 ? data : await inflate(data, 'deflate-raw', LOTTIE_MAX_JSON);
+    json = entry.method === 0 ? data : await inflateLimited(data, 'deflate-raw', LOTTIE_MAX_JSON);
   }
   if (!json || json.length > LOTTIE_MAX_JSON) return null;
   try {

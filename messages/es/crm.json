@@ -1414,7 +1414,7 @@
     "stepUpload": "Subir",
     "stepMap": "Mapear columnas",
     "stepResult": "Resultado",
-    "dropHint": "Soltá un CSV o hacé clic para elegirlo",
+    "dropHint": "Elegir un archivo CSV o Excel",
     "mode": "Si el registro ya existe",
     "modeSkip": "Saltearlo",
     "modeUpdate": "Actualizarlo",
@@ -1428,7 +1428,7 @@
     "errors": "Errores",
     "done": "Importación completa",
     "again": "Importar otro archivo",
-    "pasteHint": "Pegá el contenido del CSV abajo, o elegí un archivo:",
+    "pasteHint": "Pegá el contenido del CSV abajo, o elegí un archivo CSV o Excel (.xlsx):",
     "parse": "Analizar",
     "next": "Continuar →",
     "preview": "Vista previa (primeras {count, number} filas)",
@@ -1497,6 +1497,16 @@
       "pipedrive": "Export de Pipedrive",
       "attio": "Export de Attio",
       "close": "Export de Close"
+    },
+    "sheet": "Hoja",
+    "reading": "Leyendo el archivo…",
+    "fileErrors": {
+      "legacy": "Es un Excel viejo (.xls) o tiene contraseña. Abrilo en Excel, guardalo como .xlsx o CSV sin contraseña y probá de nuevo.",
+      "invalid": "No pudimos leer ese Excel. Guardalo como .xlsx o CSV y probá de nuevo.",
+      "too_big": "El archivo es demasiado grande para importarlo. Dividilo en archivos de hasta 5.000 filas.",
+      "too_many_rows": "Tiene más de 5.000 filas. Dividilo en archivos de hasta 5.000 filas.",
+      "too_many_cols": "Tiene datos más allá de la columna 500. Sacá las columnas de más y probá de nuevo.",
+      "empty": "La hoja necesita una fila de encabezados y al menos una fila de datos."
     }
   },
   "importHistory": {
