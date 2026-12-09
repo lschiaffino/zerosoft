@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
-import { listTime } from '@/components/groups/wa/format';
+import { duration, listTime } from '@/components/groups/wa/format';
 import { plainWa } from '@/components/groups/wa/rich';
 import { ArchiveIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Ticks } from '@/components/groups/wa/icons';
 import { chatName, formatPhone, nameOrPhone, previewKind, previewText, type PreviewKind } from './util';
@@ -61,7 +61,8 @@ export function PreviewLine({ th, thumb = true }: { th: ThreadDto; thumb?: boole
           <Icon size={15} />
         </span>
       )}
-      <span className="wa-row-text">{text ? plainWa(text) : kind ? w(`kind.${kind}`) : ''}</span>
+      {/* Una nota de voz sin texto: su duración, como WhatsApp Web y Lines ("🎤 0:07"); sin duración, "Mensaje de voz". */}
+      <span className="wa-row-text">{text ? plainWa(text) : kind === 'voice' && th.lastDuration ? <span data-testid="row-voice-duration">{duration(th.lastDuration)}</span> : kind ? w(`kind.${kind}`) : ''}</span>
     </>
   );
 }

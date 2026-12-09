@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api } from './dialog-kit';
-import { Close } from './wa/icons';
+import { Chevron, Close } from './wa/icons';
 import DayDigestPanel from './DayDigestPanel';
 import type { BriefChat, BriefItem, BriefKind, BriefPayload } from '@/lib/daily-brief';
 import type { DayDigest } from '@/lib/wa-day-digest';
@@ -151,16 +151,21 @@ export type DailyBriefState = ReturnType<typeof useDailyBrief>;
  * Deshacer un rato, y avisa si el email de la mañana está prendido (Ajustes ›
  * Avisos). Si no hay nada pendiente, no aparece. En la lista va como primer
  * renglón (`as="li"`): cuando llega no mueve la caja de la lista; con la lista
- * vacía o el tablero, como bloque (`as="div"`).
+ * vacía o el tablero, como bloque (`as="div"`). `compact` (el tablero): en el
+ * teléfono va en una línea (lo primero que espera) que se abre con un toque,
+ * así el tablero se ve apenas se entra; en escritorio se ve entera.
  */
 export default function DailyBrief({
   brief,
   as,
+  compact = false,
   onOpen,
   onOpenChat,
 }: {
   brief: DailyBriefState;
   as: 'li' | 'div';
+  /** En el teléfono, una línea que se abre (el tablero). */
+  compact?: boolean;
   /** Abrir lo de una fila: la vista o el filtro que le corresponde, o el primer chat. */
   onOpen: (kind: BriefKind, chats: BriefChat[]) => void;
   /** Abrir un chat del resumen del día con IA. */
@@ -169,6 +174,8 @@ export default function DailyBrief({
   const t = useTranslations('groups.wa.brief');
   const locale = useLocale();
   const titleId = useId();
+  const bodyId = useId();
+  const [expanded, setExpanded] = useState(false);
   const { data, state, error, dismiss, undo } = brief;
   const item = (node: ReactNode) =>
     as === 'li' ? (
@@ -202,13 +209,22 @@ export default function DailyBrief({
     return more > 0 ? t('andMore', { list, n: more }) : list;
   };
 
+  // La línea del teléfono: lo primero que espera (y cuántas cosas más), o que no hay nada pendiente.
+  const summary = items.length === 0 ? t('clear') : `${items[0].count} ${t(`kind.${items[0].kind}`, { n: items[0].count })}${items.length > 1 ? ` · +${items.length - 1}` : ''}`;
+
   return item(
-    <section className="wa-brief" aria-labelledby={titleId} data-testid="daily-brief" data-app={data.brief.app}>
+    <section className={`wa-brief${compact ? ' is-compact' : ''}${compact && expanded ? ' is-expanded' : ''}`} aria-labelledby={titleId} data-testid="daily-brief" data-app={data.brief.app}>
       <div className="wa-brief-head">
         <h2 className="wa-brief-title" id={titleId}>
           {t('title')}
         </h2>
         <span className="wa-brief-date">{day}</span>
+        {compact && (
+          <button type="button" className="wa-brief-toggle" aria-expanded={expanded} aria-controls={bodyId} data-testid="daily-brief-toggle" onClick={() => setExpanded((v) => !v)}>
+            <span className="wa-brief-summary">{expanded ? day : summary}</span>
+            <Chevron size={18} />
+          </button>
+        )}
         <button type="button" className="wa-icon-btn wa-brief-close" aria-label={t('dismiss')} title={t('dismiss')} onClick={() => void dismiss()} data-testid="daily-brief-dismiss">
           <Close size={18} />
         </button>
@@ -218,31 +234,33 @@ export default function DailyBrief({
           {t('dismissError')}
         </p>
       )}
-      {items.length === 0 ? (
-        <p className="wa-brief-clear" data-testid="daily-brief-clear">
-          {t('clear')}
+      <div className="wa-brief-body" id={bodyId}>
+        {items.length === 0 ? (
+          <p className="wa-brief-clear" data-testid="daily-brief-clear">
+            {t('clear')}
+          </p>
+        ) : (
+          <ul className="wa-brief-list">
+            {items.map((i) => (
+              <li key={i.kind}>
+                <button type="button" className="wa-brief-row" data-kind={i.kind} data-testid="daily-brief-item" onClick={() => onOpen(i.kind, i.chats)}>
+                  <span className="wa-brief-count">{i.count}</span>
+                  <span className="wa-brief-text">
+                    <span className="wa-brief-label">{t(`kind.${i.kind}`, { n: i.count })}</span>
+                    {i.chats.length > 0 && <span className="wa-brief-chats">{names(i)}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <DayDigestPanel today={today} digest={brief.digest} onRun={() => void brief.summarize(locale)} onToggle={brief.toggleDigest} onOpenChat={onOpenChat} />
+        <p className="wa-brief-foot">
+          <Link href="/app/settings/notifications#daily-brief" prefetch={false}>
+            {data.email ? t('emailOn') : t('emailOff')}
+          </Link>
         </p>
-      ) : (
-        <ul className="wa-brief-list">
-          {items.map((i) => (
-            <li key={i.kind}>
-              <button type="button" className="wa-brief-row" data-kind={i.kind} data-testid="daily-brief-item" onClick={() => onOpen(i.kind, i.chats)}>
-                <span className="wa-brief-count">{i.count}</span>
-                <span className="wa-brief-text">
-                  <span className="wa-brief-label">{t(`kind.${i.kind}`, { n: i.count })}</span>
-                  {i.chats.length > 0 && <span className="wa-brief-chats">{names(i)}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <DayDigestPanel today={today} digest={brief.digest} onRun={() => void brief.summarize(locale)} onToggle={brief.toggleDigest} onOpenChat={onOpenChat} />
-      <p className="wa-brief-foot">
-        <Link href="/app/settings/notifications#daily-brief" prefetch={false}>
-          {data.email ? t('emailOn') : t('emailOff')}
-        </Link>
-      </p>
+      </div>
     </section>,
   );
 }

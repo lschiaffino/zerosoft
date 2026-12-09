@@ -620,6 +620,12 @@ export interface ListOptions {
 }
 
 /** Columnas que usa una fila de la lista (sin info del contacto, notas ni resumen: no viajan en cada consulta). */
+/**
+ * Segundos de la nota de voz que es el último mensaje del chat: la fila la muestra con el micrófono ("🎤 0:07"), como
+ * WhatsApp Web y Lines. Solo se lee cuando el último es una nota de voz (last_kind), así el resto de la lista no paga.
+ */
+const LAST_DURATION_SQL = `CASE WHEN t.last_kind = 'voice' THEN (SELECT json_extract(m.meta, '$.duration') FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL AND json_valid(m.meta) ORDER BY m.sent_at DESC LIMIT 1) END`;
+
 const LIST_COLS = [
   'id', 'account_id', 'channel', 'kind', 'external_id', 'title', 'handle', 'preview', 'last_message_at', 'last_from_me', 'unread', 'pinned_at', 'favorite_at', 'done_at',
   'archived_at', 'keep_archived', 'snoozed_until', 'woke_at', 'woke_reason', 'follow_up_at', 'muted_until', 'draft', 'avatar_url', 'last_sender', 'last_kind', 'last_status',
@@ -864,6 +870,7 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
          (SELECT group_concat(folder_id) FROM inbox_thread_folders f WHERE f.thread_id = t.id) AS folder_ids,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed')) AS scheduled_count,
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
+         ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
          CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
        FROM inbox_threads t`;
@@ -980,7 +987,7 @@ function lidThread(r: Pick<ThreadRow, 'channel' | 'kind' | 'external_id'>): bool
 const LID_OF = new WeakMap<ThreadDto, string>();
 
 export function threadDto(
-  r: ThreadRow & { folder_ids?: string | null; scheduled_count?: number; last_media_id?: string | null; account_receipts?: string | null },
+  r: ThreadRow & { folder_ids?: string | null; scheduled_count?: number; last_media_id?: string | null; last_duration?: number | null; account_receipts?: string | null },
   now = new Date(),
 ): ThreadDto {
   const snoozed = r.snoozed_until && r.snoozed_until > now.toISOString() ? r.snoozed_until : null;
@@ -1023,6 +1030,7 @@ export function threadDto(
     presenceWho: r.presence_who ?? '',
     lastSeenAt: r.last_seen_at ?? null,
     lastMediaId: r.last_media_id ?? null,
+    ...(Number(r.last_duration) > 0 ? { lastDuration: Math.round(Number(r.last_duration)) } : {}),
     ...(r.history_gap_at ? { historyGap: true } : {}),
     ...(r.kind === 'group' && r.left_at ? { leftAt: r.left_at } : {}),
   };
@@ -1041,6 +1049,7 @@ export async function getThread(owner: string, id: string, internal?: InternalSe
          (SELECT group_concat(folder_id) FROM inbox_thread_folders f WHERE f.thread_id = t.id) AS folder_ids,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.thread_id = t.id AND s.status IN ('pending','failed','missed')) AS scheduled_count,
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
+         ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
          CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
        FROM inbox_threads t WHERE t.id = ? AND t.owner_id = ? AND t.removed_at IS NULL`,

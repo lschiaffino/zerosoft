@@ -68,6 +68,33 @@ test.describe('Track: triage con teclado como Linear', () => {
     await expect(page.getByTestId('track-branch-triage').first()).toContainText('1');
   });
 
+  test('G T abre el triage del team que se mira aunque haya más de 100 teams', async ({ page, request }) => {
+    test.setTimeout(180_000);
+    // La base de la parte suele traer muchos teams; si no, se completan hasta pasar los 100.
+    const { total } = await ok<{ total: number }>(request.get('/api/track/projects?pageSize=1'));
+    const missing = Math.max(0, 101 - total);
+    for (let i = 0; i < missing; i += 10) {
+      await Promise.all(
+        Array.from({ length: Math.min(10, missing - i) }, (_, j) => ok(request.post('/api/track/projects', { data: { name: `Aa filler ${i + j} ${uid()}` } }))),
+      );
+    }
+    // Otro team con un issue en triage que ordena antes: G T no tiene que abrir ese.
+    const other = await setup(request);
+    await other.intake(`Other queue ${uid()}`);
+    const { project, intake } = await setup(request);
+    await ok(request.patch(`/api/track/projects/${project.id}`, { data: { name: `Zz triage ${uid()}` } }));
+    const mine = await intake(`Mine ${uid()}`);
+
+    await page.goto(`/en/app/track/team/${project.id}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('g');
+    await page.keyboard.press('t');
+    await expect(page).toHaveURL(/tab=triage/);
+    const items = page.getByTestId('track-triage-item');
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toHaveAttribute('data-issue-id', mine.id);
+  });
+
   test('3 abre el picker de duplicado con el sugerido y Enter lo marca', async ({ page, request }) => {
     const { project, intake } = await setup(request);
     const word = `zebra${uid()}`;

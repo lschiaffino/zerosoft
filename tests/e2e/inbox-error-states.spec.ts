@@ -43,10 +43,14 @@ for (const size of [
     await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
     const row = page.getByTestId('inbox-row').filter({ hasText: title });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.click();
-
     const alert = page.getByTestId('inbox-convo-error');
-    await expect(alert).toBeVisible();
+    // La fila llega en el HTML del servidor y abre con un botón (onClick): un toque antes de que React
+    // hidrate no abre nada. Se vuelve a tocar mientras no aparezca el aviso; abrir dos veces el mismo
+    // chat pide lo mismo y da el mismo error.
+    await expect(async () => {
+      if (!(await alert.isVisible())) await row.click();
+      await expect(alert).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     const retry = alert.getByRole('button').first();
     const pane = (await page.locator('.ib-convo-pane').boundingBox())!;
     const box = (await alert.boundingBox())!;

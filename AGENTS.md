@@ -76,10 +76,13 @@ specs against `next dev` with what `CI=1` turns on: the test-persona login
 (the `zs_e2e_as` cookie) and the "coming soon" apps open to test accounts
 (`lib/e2e-env.ts`). It sets `NODE_OPTIONS=--max-old-space-size=3072` on the
 server and longer timeouts, since dev compiles each route on first request.
-CI keeps `next start`. On the zerosoft Mac mini, wrap it in `heavy.sh`:
+If the dev server restarts mid-run for lack of memory, raise the cap with
+`E2E_DEV_HEAP_MB` (whole MB between 1024 and 16384; anything else keeps 3072,
+see `tests/e2e/dev-heap.ts`). CI keeps `next start` and ignores it. On the
+zerosoft Mac mini, use 5120 and wrap it in `heavy.sh`:
 
 ```bash
-/Users/lautamacmini1/.zerosoft-watcher/heavy.sh sh -c 'cd <worktree> && E2E_DEV=1 E2E_PORT=<port> npx playwright test tests/e2e/<spec>'
+/Users/lautamacmini1/.zerosoft-watcher/heavy.sh sh -c 'cd <worktree> && E2E_DEV=1 E2E_DEV_HEAP_MB=5120 E2E_PORT=<port> npx playwright test tests/e2e/<spec>'
 ```
 
 A few specs behave differently under `next dev`; CI is the reference.

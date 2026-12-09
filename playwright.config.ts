@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { generateKeyPairSync, sign } from 'crypto';
 import os from 'os';
 import path from 'path';
+import { e2eDevHeapMb } from './tests/e2e/dev-heap';
 import { quarantineFilter } from './tests/e2e/quarantine';
 
 // E2E_PORT deja correr varias suites a la vez (agentes en paralelo) sin pisarse el puerto.
@@ -49,7 +50,8 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       // Solo vale con next dev (NODE_ENV=development): un build de producción la ignora (lib/e2e-env.ts).
-      ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: '--max-old-space-size=3072' } : {}),
+      // Tope de memoria de next dev: 3072 MB, o E2E_DEV_HEAP_MB si es un número razonable (tests/e2e/dev-heap.ts).
+      ...(E2E_DEV ? { E2E_DEV_SERVER: '1', NODE_OPTIONS: `--max-old-space-size=${e2eDevHeapMb(process.env.E2E_DEV_HEAP_MB)}` } : {}),
       DEMO_MODE: 'true',
       ZEROSOFT_LICENSE_PUBLIC_KEY: eeKeys.publicKey.export({ type: 'spki', format: 'pem' }).toString(),
       ZEROSOFT_LICENSE_KEY: eeLicense,
