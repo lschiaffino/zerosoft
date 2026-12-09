@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Browser, type BrowserContext } from '@playwright/test';
+import { expect, test, type APIResponse, type Browser, type BrowserContext, type Locator } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { PHONE, check, setTheme, settle } from './responsive-audit';
 
@@ -18,6 +18,20 @@ async function ok<T>(res: Promise<APIResponse>): Promise<T> {
   const r = await res;
   expect(r.ok(), `${r.url()} → ${r.status()} ${await r.text().catch(() => '')}`).toBe(true);
   return (await r.json()) as T;
+}
+
+/**
+ * Aprieta el botón Seguir (con `act`) hasta que quede en `want`. El botón llega con el HTML del servidor y ya dice
+ * su estado antes de que React lo hidrate: un clic que cae antes no hace nada, y esperar la respuesta del POST
+ * dejaba el test colgado hasta el timeout. Se vuelve a apretar solo si no cambió y no hay un guardado en curso
+ * (aria-busy), así un clic que sí llegó no se deshace. El botón cambia solo si el servidor respondió bien.
+ */
+async function pressFollow(toggle: Locator, want: boolean, act: () => Promise<void>) {
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-pressed')) !== String(want) && (await toggle.getAttribute('aria-busy')) !== 'true') await act();
+    await expect(toggle).toHaveAttribute('aria-pressed', String(want), { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(toggle.page().getByTestId('crm-follow-error')).toHaveCount(0);
 }
 
 async function contextFor(browser: Browser, baseURL: string, email: string, phone: boolean, theme: 'light' | 'dark' = 'light'): Promise<BrowserContext> {
@@ -74,18 +88,14 @@ for (const [name, phone] of [
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       const toggle = page.getByTestId('crm-follow-toggle');
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-      const done = page.waitForResponse((r) => r.url().endsWith('/api/crm/follows') && r.request().method() === 'POST');
-      await toggle.click();
-      expect((await done).ok()).toBe(true);
-      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await pressFollow(toggle, false, () => toggle.click());
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await expect(page.getByTestId('crm-follow-toggle')).toHaveAttribute('aria-pressed', 'false');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       // Con el teclado: foco visible y Enter lo vuelve a seguir.
-      await page.getByTestId('crm-follow-toggle').focus();
-      const again = page.waitForResponse((r) => r.url().endsWith('/api/crm/follows') && r.request().method() === 'POST');
-      await page.keyboard.press('Enter');
-      expect((await again).ok()).toBe(true);
-      await expect(page.getByTestId('crm-follow-toggle')).toHaveAttribute('aria-pressed', 'true');
+      await pressFollow(toggle, true, async () => {
+        await toggle.focus();
+        await page.keyboard.press('Enter');
+      });
       await check(page, `crm follow record ${name}`, { tap: phone });
 
       // El compañero no lo sigue hasta que toca Seguir.
@@ -93,10 +103,7 @@ for (const [name, phone] of [
       await matePage.goto(path, { waitUntil: 'domcontentloaded' });
       const mateToggle = matePage.getByTestId('crm-follow-toggle');
       await expect(mateToggle).toHaveAttribute('aria-pressed', 'false');
-      const followed = matePage.waitForResponse((r) => r.url().endsWith('/api/crm/follows') && r.request().method() === 'POST');
-      await mateToggle.click();
-      expect((await followed).ok()).toBe(true);
-      await expect(mateToggle).toHaveAttribute('aria-pressed', 'true');
+      await pressFollow(mateToggle, true, () => mateToggle.click());
       expect((await ok<{ following: boolean }>(mateCtx.request.get(`/api/crm/follows?entity=contact&id=${w.contact.id}`))).following).toBe(true);
 
       // El owner registra una nota: el compañero recibe un aviso que lleva a la ficha, sin el texto de la nota.
@@ -112,8 +119,9 @@ for (const [name, phone] of [
       const own = await ok<{ rows: Array<{ href: string | null }> }>(ownerCtx.request.get('/api/notifications?type=crm_follow&limit=50'));
       expect(own.rows.filter((r) => r.href === `/app/crm/contacts/${w.contact.id}`)).toHaveLength(0);
     } finally {
-      await ownerCtx.close();
-      await mateCtx.close();
+      // Sin tapar el error de verdad: con el test vencido el contexto ya está cerrado y close() también falla.
+      await ownerCtx.close().catch(() => {});
+      await mateCtx.close().catch(() => {});
     }
   });
 
