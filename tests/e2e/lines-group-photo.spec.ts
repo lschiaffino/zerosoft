@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { e2eDb } from './helpers/db';
 import { ownWorkspace } from './helpers/own-workspace';
 import { ensureDetailsTab } from './helpers/details-tab';
+import { solidPng } from './helpers/png';
 
 /**
  * Lines, la foto del grupo como en WhatsApp Web e Inbox: la foto grande de la info del chat abre Ver la foto, Subir
@@ -16,8 +17,8 @@ test.describe.configure({ timeout: 300_000 });
 ownWorkspace('lines-group-photo');
 
 const uid = () => Math.random().toString(36).slice(2, 8);
-// PNG de 1x1.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+// Una foto de verdad (64 px): el Avatar toma una de 1x1 por "un punto sin imagen" y, al cargar, vuelve al ícono.
+const PNG = solidPng(64);
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
@@ -94,6 +95,8 @@ for (const size of [
       expect((await uploaded).ok()).toBe(true);
       await expect.poll(async () => String((await sql('SELECT picture_url FROM groups_chats WHERE id = ?', [g.chatId]))[0].picture_url ?? ''), { timeout: 60_000 }).not.toBe('');
       await expect(photo.locator('img')).toBeVisible();
+      // Y sigue ahí ya cargada (no vuelve al ícono del grupo).
+      await expect(photo.locator('img')).toHaveJSProperty('naturalWidth', 64);
       if (process.env.GP_SHOTS) {
         await trigger.hover();
         await page.screenshot({ path: `${process.env.GP_SHOTS}/lines-group-photo-${size.width}.png` });
