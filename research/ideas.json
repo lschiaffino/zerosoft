@@ -2526,11 +2526,11 @@
   },
   {
     "title": "Track: Send a saved view digest to Slack or email",
-    "description": "Linear lets people subscribe to a view and get a notification when issues enter it, including to a Slack channel (https://linear.app/docs/custom-views). Track saved views are shared with the team (components/track/SavedViewsMenu.tsx) but nobody is told when something new matches. A weekly bug triage or a Fridays-due view only works if someone remembers to open it. Built: a bell per saved view (and Cmd+K) that sends an Inbox notification when an issue enters the view, which also goes out by email with the person's Track email setting. Slack channels for a view are still to do.",
+    "description": "Linear lets people subscribe to a view and get a notification when issues enter it, including to a Slack channel (https://linear.app/docs/custom-views). Track saved views are shared with the team (components/track/SavedViewsMenu.tsx) but nobody is told when something new matches. A weekly bug triage or a Fridays-due view only works if someone remembers to open it. Built: a bell per saved view (and Cmd+K) that sends an Inbox notification when an issue enters the view, which also goes out by email with the person's Track email setting. The view owner or an admin can also pick a Slack channel per view, where each new issue that enters it is posted (only from teams open to the whole workspace).",
     "product": "track",
     "kind": "idea",
     "status": "done",
-    "changelog": "2026-12-08-1611-track-view-subscriptions"
+    "changelog": "2026-12-09-0651-track-view-slack-channel"
   },
   {
     "title": "Track: Preload a default issue template per project in quick create",

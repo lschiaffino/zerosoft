@@ -189,6 +189,9 @@ export async function updateListView(
 export async function deleteListView(id: string, userId: string): Promise<boolean> {
   const res = await getDb().prepare('DELETE FROM track_list_views WHERE id = ? AND user_id = ?').run(id, userId);
   // Sus suscripciones (lib/track-view-subscriptions) se van con ella.
-  if (res.changes > 0) await getDb().prepare("DELETE FROM track_view_subscriptions WHERE view_kind = 'list' AND view_id = ?").run(id);
+  if (res.changes > 0) {
+    await getDb().prepare("DELETE FROM track_view_subscriptions WHERE view_kind = 'list' AND view_id = ?").run(id);
+    await getDb().prepare("DELETE FROM track_view_slack_channels WHERE view_kind = 'list' AND view_id = ?").run(id);
+  }
   return res.changes > 0;
 }

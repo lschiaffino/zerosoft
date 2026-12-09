@@ -316,6 +316,16 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     // eslint-disable-next-line no-console
     console.error('[track-events] slack', err);
   }
+  // Vistas que publican en un canal de Slack (como Linear): solo issues de teams abiertos a todo el workspace.
+  if (event.type === 'issue.created' || event.type === 'issue.updated') {
+    try {
+      const { postViewChannels } = await import('./track-view-slack-channels');
+      queued += await postViewChannels({ issue, before: event.type === 'issue.updated' ? event.before : null, project });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[track-events] view channels', err instanceof Error ? err.name : 'error');
+    }
+  }
   try {
     const { supportOnTrackEvent } = await import('./track-support');
     queued += await supportOnTrackEvent(ws, event, ctx, issue);

@@ -1931,7 +1931,21 @@
       "slackOff": "Stop notifying me in Slack",
       "slackOnDone": "You will also get a Slack message when an issue enters “{name}”",
       "slackOffDone": "Slack messages for “{name}” are off. The Inbox notification stays on",
-      "slackSetup": "Saved. To get it in Slack, turn on Slack messages in Track settings, Notifications"
+      "slackSetup": "Saved. To get it in Slack, turn on Slack messages in Track settings, Notifications",
+      "channel": "Post to a Slack channel",
+      "channelOn": "Slack channel: #{channel}",
+      "channelTitle": "Post new issues in this view to a Slack channel",
+      "channelPick": "Slack channel",
+      "channelNone": "No channel",
+      "channelLoading": "Loading channels…",
+      "channelEmpty": "No channels to pick. Invite the Track bot to a channel in Slack.",
+      "channelHint": "Only issues from teams open to the whole workspace are posted. Nothing from private teams is posted, not even the title.",
+      "channelDisconnected": "Slack is not connected to this workspace.",
+      "channelConnect": "Connect Slack",
+      "channelSetDone": "New issues in “{view}” will be posted to #{channel}",
+      "channelRemoved": "“{view}” no longer posts to Slack",
+      "channelError": "Could not change the Slack channel",
+      "channelPrivate": "Views of a private team cannot post to a Slack channel"
     },
     "filter": {
       "fields": {

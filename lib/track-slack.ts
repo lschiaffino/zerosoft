@@ -222,6 +222,7 @@ export async function disconnectSlack(workspaceId: string): Promise<boolean> {
   const db = getDb();
   const res = await db.prepare('DELETE FROM track_slack WHERE workspace_id = ?').run(workspaceId);
   await db.prepare('DELETE FROM track_slack_channels WHERE workspace_id = ?').run(workspaceId);
+  await db.prepare('DELETE FROM track_view_slack_channels WHERE workspace_id = ?').run(workspaceId);
   // Las cuentas de Slack de las personas (DMs) eran de ese Slack: se van con él (y sus avisos de confirmar).
   await clearSlackPauseNotices(workspaceId).catch(() => undefined);
   await db.prepare('DELETE FROM track_slack_links WHERE workspace_id = ?').run(workspaceId);
@@ -713,6 +714,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     description: 'Description',
     submit: 'Create',
     fromSlack: 'From Slack',
+    viewEntered: 'New in the view {view}: {id} {title}',
   },
   es: {
     created: 'Nuevo issue {id}: {title}',
@@ -729,6 +731,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     description: 'Descripción',
     submit: 'Crear',
     fromSlack: 'Desde Slack',
+    viewEntered: 'Entró a la vista {view}: {id} {title}',
   },
   pt: {
     created: 'Novo issue {id}: {title}',
@@ -745,11 +748,17 @@ const COPY: Record<Lang, Record<string, string>> = {
     description: 'Descrição',
     submit: 'Criar',
     fromSlack: 'Do Slack',
+    viewEntered: 'Entrou na visualização {view}: {id} {title}',
   },
 };
 
 function copy(key: string, vars: Record<string, string> = {}, lang: Lang = 'en'): string {
   return (COPY[lang][key] ?? COPY.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+}
+
+/** Texto de un mensaje de Slack en ese idioma (en si no es es ni pt). Los valores ya van escapados. */
+export function slackCopy(key: string, vars: Record<string, string>, lang: string | null | undefined): string {
+  return copy(key, vars, lang === 'es' || lang === 'pt' ? lang : 'en');
 }
 
 /** Escapa &, < y > como pide el mrkdwn de Slack. */
@@ -882,6 +891,11 @@ export async function runSlackOutbox(workspaceId: string, kind: string, payload:
   }
   if (kind === 'unfurl') {
     await slackCall(workspaceId, 'chat.unfurl', payload);
+    return;
+  }
+  if (kind === 'view_post') {
+    // Una vista que publica en un canal: se arma y se vuelve a chequear al mandarlo (canal, vista, team abierto).
+    await (await import('./track-view-slack-channels')).runViewChannelPost(workspaceId, payload);
     return;
   }
   if (kind === 'dm') {

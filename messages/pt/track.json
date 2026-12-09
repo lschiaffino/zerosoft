@@ -1931,7 +1931,21 @@
       "slackOff": "Parar de avisar no Slack",
       "slackOnDone": "Você também vai receber uma mensagem no Slack quando um issue entrar em “{name}”",
       "slackOffDone": "As mensagens do Slack de “{name}” foram desligadas. O aviso na Inbox continua",
-      "slackSetup": "Salvo. Para receber no Slack, ative as mensagens do Slack nas Configurações do Track, Avisos"
+      "slackSetup": "Salvo. Para receber no Slack, ative as mensagens do Slack nas Configurações do Track, Avisos",
+      "channel": "Publicar em um canal do Slack",
+      "channelOn": "Canal do Slack: #{channel}",
+      "channelTitle": "Publicar em um canal do Slack os issues novos desta visualização",
+      "channelPick": "Canal do Slack",
+      "channelNone": "Sem canal",
+      "channelLoading": "Carregando canais…",
+      "channelEmpty": "Não há canais para escolher. Convide o bot do Track para um canal no Slack.",
+      "channelHint": "Só são publicados issues de times abertos a todo o workspace. De um time privado nada é publicado, nem o título.",
+      "channelDisconnected": "O Slack não está conectado a este workspace.",
+      "channelConnect": "Conectar o Slack",
+      "channelSetDone": "Os issues novos de “{view}” vão ser publicados em #{channel}",
+      "channelRemoved": "“{view}” não publica mais no Slack",
+      "channelError": "Não foi possível mudar o canal do Slack",
+      "channelPrivate": "Visualizações de um time privado não podem publicar em um canal do Slack"
     },
     "filter": {
       "fields": {
