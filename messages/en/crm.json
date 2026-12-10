@@ -3441,6 +3441,34 @@
     "edit": "Permissions",
     "close": "Done"
   },
+  "propConditions": {
+    "title": "Conditional property logic",
+    "desc": "Show a custom property only when another property has certain values, and limit the options it offers. It applies to the record page, the preview and the create forms. A hidden property keeps its saved value.",
+    "object": "Object",
+    "new": "New rule",
+    "controller": "When this property",
+    "values": "Has any of these values",
+    "noValues": "This property has no options yet.",
+    "dependent": "Show this property",
+    "pickDependent": "Pick a property",
+    "options": "Offer only these options",
+    "optionsHint": "Leave them all unchecked to offer every option.",
+    "save": "Save rule",
+    "delete": "Delete rule",
+    "confirmDelete": "Delete this rule?",
+    "empty": "No rules for this object yet.",
+    "noControllers": "Rules need a dropdown, multiple checkboxes or yes/no custom property on this object. Create one above first.",
+    "summary": "When <b>{controller}</b> is <b>{values}</b>, show <b>{dependent}</b>",
+    "summaryOptions": "Options: {options}",
+    "valueYes": "Yes",
+    "valueNo": "No",
+    "errors": {
+      "condition_controller_type": "Only a dropdown, multiple checkboxes or yes/no property can control another one.",
+      "condition_same_field": "A property can't depend on itself.",
+      "condition_other_controller": "That property already depends on a different property. Each property can depend on one property.",
+      "condition_cycle": "That rule would make the two properties depend on each other."
+    }
+  },
   "listFilters": {
     "title": "Filters",
     "match": "Match",

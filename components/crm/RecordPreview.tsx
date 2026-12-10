@@ -16,7 +16,8 @@ import LeadActions from './LeadActions';
 import PropertiesPanel, { type PropField } from './PropertiesPanel';
 import ContactEmailsControl from './ContactEmailsControl';
 import DealStagePanel, { type StageOption } from './DealStagePanel';
-import { customFieldSections, customPropFields } from './customPropFields';
+import { customFieldSections, customPropFields, sectionsWithVisibleFields } from './customPropFields';
+import type { ClientCondition } from '@/lib/crm-property-conditions-shared';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
@@ -224,6 +225,21 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   const [layoutReady, setLayoutReady] = useState(false);
   /** Lo guardado en `custom` desde la última lectura, compartido por los dos paneles de propiedades. */
   const savedCustom = useRef<Record<string, unknown>>({});
+  /** Lógica condicional de propiedades que la persona ve (GET /api/crm/property-conditions). */
+  const [conditions, setConditions] = useState<ClientCondition[]>([]);
+  useEffect(() => {
+    if (type === 'lead') return;
+    let cancelled = false;
+    fetch(`/api/crm/property-conditions?entity=${plural}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ rows?: ClientCondition[] }>) : { rows: [] }))
+      .then((d) => {
+        if (!cancelled) setConditions(d.rows ?? []);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [plural, type]);
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
   const [recentLoading, setRecentLoading] = useState(false);
   const isAdmin = useCrmAdmin();
@@ -889,6 +905,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         optimistic
         onSaved={() => void reload()}
         savedCustomRef={savedCustom}
+        conditions={conditions}
       />
     ));
   }
@@ -898,7 +915,8 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
     const inAbout = new Set(layout.properties.filter((k) => customLayoutName(k)));
     const rest = customFields.filter((f) => !inAbout.has(f.key));
     const restDefs = defs.filter((d) => !inAbout.has(`custom.${d.name}`));
-    const customSections = customFieldSections(restDefs, rest, t('preview.customProps'));
+    // Sin los grupos cuyas propiedades son todas dependientes ocultas por una regla condicional.
+    const customSections = sectionsWithVisibleFields(customFieldSections(restDefs, rest, t('preview.customProps')), conditions, custom);
     if (!customSections.length) return null;
     return section('custom', t('preview.customProps'), undefined, (
       <PropertiesPanel
@@ -909,6 +927,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         optimistic
         onSaved={() => void reload()}
         savedCustomRef={savedCustom}
+        conditions={conditions}
       />
     ));
   }

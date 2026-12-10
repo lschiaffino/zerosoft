@@ -14,6 +14,7 @@
  * formularios públicos, la sync y otras altas de la app (guardar un contacto
  * desde un chat) no lo piden, como en HubSpot.
  */
+import { hiddenDependents, type ClientCondition } from './crm-property-conditions-shared';
 import { DEAL_TYPES, LEAD_STATUSES, LIFECYCLE_STAGES, PRIORITIES, SOURCES } from './crm-constants';
 
 export const CREATE_FORM_ENTITIES = ['contacts', 'companies', 'deals'] as const;
@@ -146,6 +147,12 @@ export interface CreateFormCustomDef {
   type: string;
   options: string[];
   description?: string;
+  /**
+   * Lógica condicional (lib/crm-property-conditions-shared.ts): se muestra
+   * solo si alguna se cumple con los valores del formulario, con las
+   * opciones que permita. Sin la clave, siempre.
+   */
+  show?: Array<Pick<ClientCondition, 'controller' | 'values' | 'options'>>;
 }
 
 /** Propiedad del formulario ya resuelta para quien lo abre. */
@@ -246,13 +253,32 @@ function bodyValue(body: Record<string, unknown>, key: string): unknown {
  */
 export function missingRequired(
   entity: CreateFormEntity,
-  form: ReadonlyArray<Pick<ResolvedCreateField, 'key' | 'required'>>,
+  form: ReadonlyArray<Pick<ResolvedCreateField, 'key' | 'required' | 'custom'>>,
   body: Record<string, unknown>,
 ): string[] {
   const out: string[] = [];
+  // Una dependiente oculta por su regla condicional no se pide (no está a la vista).
+  const hidden = hiddenDependents(formConditions(form), bodyCustom(body));
   for (const f of form) {
     if (!f.required || ALWAYS_REQUIRED[entity].includes(f.key)) continue;
+    const name = customName(f.key);
+    if (name && hidden.has(name)) continue;
     if (isEmpty(bodyValue(body, f.key))) out.push(f.key);
+  }
+  return out;
+}
+
+function bodyCustom(body: Record<string, unknown>): Record<string, unknown> {
+  const c = body.custom;
+  return c && typeof c === 'object' && !Array.isArray(c) ? (c as Record<string, unknown>) : {};
+}
+
+/** Reglas condicionales de las propiedades de un formulario (las que trae cada una en `show`). */
+export function formConditions(form: ReadonlyArray<Pick<ResolvedCreateField, 'custom'>>): ClientCondition[] {
+  const out: ClientCondition[] = [];
+  for (const f of form) {
+    if (!f.custom?.show) continue;
+    for (const c of f.custom.show) out.push({ ...c, dependent: f.custom.name });
   }
   return out;
 }

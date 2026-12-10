@@ -52,6 +52,10 @@ import { listApprovalRules } from '@/lib/crm-approvals';
 import LegacySettingsAnchor from '@/components/crm/LegacySettingsAnchor';
 import LeadStagesEditor from '@/components/crm/LeadStagesEditor';
 import FieldPermissionsPanel from '@/components/crm/FieldPermissionsPanel';
+import PropertyConditionsPanel from '@/components/crm/PropertyConditionsPanel';
+import { listConditions } from '@/lib/crm-property-conditions';
+import { CONDITION_ENTITIES } from '@/lib/crm-property-conditions-shared';
+import { fieldOptions } from '@/lib/crm-custom-fields';
 import { ensureLeadStages } from '@/lib/crm-leads';
 import { listObjects, objectEntity } from '@/lib/crm-objects';
 import { fieldAccessFor, listFieldPermissions, sessionFieldViewer, visibleFieldDefinitions } from '@/lib/crm-field-perms';
@@ -289,6 +293,10 @@ export default async function CrmSettingsPage(props: {
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
     );
+    // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
+    const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
+    const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
+    const conditions = (await listConditions(user.id)).filter((r) => admin || (seesField(r.entity, r.controller) && seesField(r.entity, r.dependent)));
     const plain = (fields: Array<{ key: string; required: boolean }>) => fields.map(({ key, required }) => ({ key, required }));
     const entityLabel = (entity: string): string => {
       const obj = objects.find((o) => objectEntity(o.id) === entity);
@@ -300,6 +308,14 @@ export default async function CrmSettingsPage(props: {
         <CrmDataSettingsLive />
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
           <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:'))} canEditUnique={admin} />
+        </FormSection>
+        <FormSection setting="crm-property-conditions" title={t('propConditions.title')} description={t('propConditions.desc')}>
+          <PropertyConditionsPanel
+            fields={conditionFields.map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type, options: fieldOptions(f) }))}
+            initial={conditions}
+            entities={CONDITION_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }))}
+            canEdit={admin}
+          />
         </FormSection>
         <FormSection setting="crm-property-options" title={t('propertyOptions.title')} description={t('propertyOptions.desc')}>
           <PropertyOptionsPanel initial={optionSets} usage={optionUsageMap} canEdit={admin} />

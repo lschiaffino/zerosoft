@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-09',
+  lastReviewed: '2026-12-10',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -305,7 +305,8 @@ const parity: ProductParity = {
       id: 'conditional-property-logic',
       area: 'properties',
       label: { en: 'Conditional property logic (show a field depending on another)', es: 'Lógica condicional de propiedades (mostrar un campo según otro)', pt: 'Lógica condicional de propriedades (mostrar um campo conforme outro)' },
-      status: 'missing',
+      detail: { en: 'Settings › Data: on contacts, companies and deals, a dropdown, multiple checkboxes or yes/no custom property shows another custom property for some of its values, and can limit the options it offers. Applies live on the record page, the preview and the create forms; hidden values are kept. Built-in properties, number and date controllers, leads and custom objects are not covered, and the HubSpot sync does not bring these rules', es: 'Ajustes › Datos: en contactos, empresas y deals, una propiedad personalizada desplegable, de casillas múltiples o de sí/no muestra otra propiedad personalizada para algunos de sus valores, y puede limitar las opciones que ofrece. Aplica en vivo en la ficha, la vista previa y los formularios de alta; los valores ocultos se conservan. No cubre propiedades de fábrica, controladoras de número o fecha, leads ni objetos propios, y la sync con HubSpot no trae estas reglas', pt: 'Configurações › Dados: em contatos, empresas e negócios, uma propriedade personalizada de lista suspensa, caixas múltiplas ou sim/não mostra outra propriedade personalizada para alguns dos seus valores, e pode limitar as opções que ela oferece. Vale ao vivo na página do registro, na pré-visualização e nos formulários de criação; os valores ocultos são mantidos. Não cobre propriedades de fábrica, controladoras de número ou data, leads nem objetos próprios, e a sincronização com o HubSpot não traz essas regras' },
+      status: 'partial',
       competitorHas: true,
     },
     {

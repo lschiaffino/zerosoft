@@ -11,6 +11,8 @@
 import { getDb, type CrmCustomFieldRow, type Db } from './db';
 import { fieldAccessFor, isUnrestricted, sessionFieldViewer, type FieldViewer } from './crm-field-perms';
 import { fieldOptions } from './crm-custom-fields';
+import { conditionsForViewer } from './crm-property-conditions';
+import type { ClientCondition } from './crm-property-conditions-shared';
 import { getCrmSettings } from './crm-currency';
 import { isWorkspaceAdmin, realUserId, type SessionUser } from './session';
 import { listMembers } from './teams';
@@ -40,6 +42,12 @@ async function customDefs(workspaceId: string, entity: CreateFormEntity, db: Db)
   return (await db
     .prepare('SELECT * FROM crm_custom_fields WHERE user_id = ? AND entity = ? ORDER BY position ASC, label ASC')
     .all(workspaceId, entity)) as CrmCustomFieldRow[];
+}
+
+/** Las reglas condicionales de una propiedad del formulario (`show`), si tiene. */
+function showFor(conditions: ReadonlyArray<ClientCondition>, name: string): { show?: Array<Pick<ClientCondition, 'controller' | 'values' | 'options'>> } {
+  const own = conditions.filter((c) => c.dependent === name).map(({ controller, values, options }) => ({ controller, values, options }));
+  return own.length ? { show: own } : {};
 }
 
 /**
@@ -94,6 +102,7 @@ export async function resolveCreateForm(
     ? await customDefs(viewer.workspaceId, entity, db)
     : (await fieldAccessFor(viewer, entity, db)).all.filter((f) => f.access === 'edit');
   const byKey = new Map(editable.map((d) => [customKey(d.name), d]));
+  const conditions = await conditionsForViewer(viewer, entity, {}, db);
   const out: ResolvedCreateField[] = [];
   for (const f of form) {
     if (!customName(f.key)) {
@@ -111,6 +120,7 @@ export async function resolveCreateForm(
         type: def.type,
         options: fieldOptions(def),
         ...(def.description ? { description: def.description } : {}),
+        ...showFor(conditions, def.name),
       },
     });
   }
@@ -132,6 +142,7 @@ export async function moreCreateFields(
   const editable = isUnrestricted(viewer)
     ? await customDefs(viewer.workspaceId, entity, db)
     : (await fieldAccessFor(viewer, entity, db)).all.filter((f) => f.access === 'edit');
+  const conditions = editable.length ? await conditionsForViewer(viewer, entity, {}, db) : [];
   return [
     ...BUILTIN_FIELDS[entity].filter((b) => !inForm.has(b.key)).map((b) => ({ key: b.key, required: false })),
     ...editable
@@ -145,6 +156,7 @@ export async function moreCreateFields(
           type: d.type,
           options: fieldOptions(d),
           ...(d.description ? { description: d.description } : {}),
+          ...showFor(conditions, d.name),
         },
       })),
   ];
