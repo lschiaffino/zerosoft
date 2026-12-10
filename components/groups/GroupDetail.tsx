@@ -6,7 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { ThreadProps } from './ChatThread';
 import ChatDetails from './ChatDetails';
-import { useLinesMentions, useMediaText, useNamedLidMembers } from './ui';
+import { useLinesMentions, useMediaText } from './ui';
+import { useNamedLidMembers } from './wa/useNamedLidMembers';
 import { parseDbUtc } from '@/lib/utils';
 
 /** Página del grupo: los detalles a lo ancho y los últimos mensajes. */

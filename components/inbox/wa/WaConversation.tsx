@@ -9,7 +9,7 @@ import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDeta
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
 import Avatar from '@/components/groups/wa/Avatar';
-import { useNamedLidMembers } from '@/components/groups/ui';
+import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
 import LongText, { openReadMore } from '@/components/groups/wa/LongText';
 import MediaViewer, { type ViewerItem } from '@/components/groups/wa/MediaViewer';
