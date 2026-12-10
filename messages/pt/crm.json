@@ -1414,7 +1414,7 @@
     "stepUpload": "Enviar",
     "stepMap": "Mapear colunas",
     "stepResult": "Resultado",
-    "dropHint": "Solte um CSV ou clique para escolher",
+    "dropHint": "Escolher um arquivo CSV ou Excel",
     "mode": "Se o registro já existir",
     "modeSkip": "Pular",
     "modeUpdate": "Atualizar",
@@ -1428,7 +1428,7 @@
     "errors": "Erros",
     "done": "Importação concluída",
     "again": "Importar outro arquivo",
-    "pasteHint": "Cole o conteúdo do CSV abaixo, ou escolha um arquivo:",
+    "pasteHint": "Cole o conteúdo do CSV abaixo, ou escolha um arquivo CSV ou Excel (.xlsx):",
     "parse": "Analisar",
     "next": "Continuar →",
     "preview": "Prévia (primeiras {count, number} linhas)",
@@ -1497,6 +1497,16 @@
       "pipedrive": "Export do Pipedrive",
       "attio": "Export do Attio",
       "close": "Export do Close"
+    },
+    "sheet": "Planilha",
+    "reading": "Lendo o arquivo…",
+    "fileErrors": {
+      "legacy": "É um Excel antigo (.xls) ou tem senha. Abra no Excel, salve como .xlsx ou CSV sem senha e tente de novo.",
+      "invalid": "Não conseguimos ler esse Excel. Salve como .xlsx ou CSV e tente de novo.",
+      "too_big": "O arquivo é grande demais para importar. Divida em arquivos de até 5.000 linhas.",
+      "too_many_rows": "Tem mais de 5.000 linhas. Divida em arquivos de até 5.000 linhas.",
+      "too_many_cols": "Tem dados além da coluna 500. Remova as colunas a mais e tente de novo.",
+      "empty": "A planilha precisa de uma linha de cabeçalhos e pelo menos uma linha de dados."
     }
   },
   "importHistory": {

@@ -1225,7 +1225,15 @@ tr:hover .cell-quick { opacity: 0.8; }
 
 .imp-textarea { width: 100%; font-size: 12px; resize: vertical; line-height: 1.6; }
 
-.imp-file-input { display: none; }
+/* El input queda accesible por teclado (Tab lo enfoca; el botón muestra el foco). */
+.imp-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.imp-file { position: relative; }
+.imp-file:has(.imp-file-input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.imp-file-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.imp-file-row .imp-file { align-self: center; flex-shrink: 0; }
+.imp-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.imp-sheet { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.imp-sheet .filter-select { min-width: 0; max-width: 100%; }
 
 .imp-preview .label { margin-bottom: 8px; }
 .imp-table { min-width: 560px; font-size: 12px; }

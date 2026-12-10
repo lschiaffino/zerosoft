@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-08',
+  lastReviewed: '2026-12-09',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -698,7 +698,8 @@ const parity: ProductParity = {
       id: 'import-xlsx',
       area: 'import-export',
       label: { en: 'Import Excel files', es: 'Importar archivos de Excel', pt: 'Importar arquivos do Excel' },
-      status: 'missing',
+      detail: { en: 'The import wizard takes .xlsx files as well as CSV: pick the sheet when there are several, the first row is the headers, and dates, numbers and TRUE/FALSE come in as Excel shows them, with the same column mapping, import history, error file and undo. Formulas are not recalculated: the last value Excel saved is imported. Missing: old .xls files and password-protected files (they have to be saved as .xlsx or CSV first)', es: 'El asistente de importación toma archivos .xlsx además de CSV: se elige la hoja cuando hay varias, la primera fila son los encabezados y las fechas, los números y VERDADERO/FALSO entran como los muestra Excel, con el mismo mapeo de columnas, historial, archivo de errores y deshacer. Las fórmulas no se recalculan: entra el último valor que guardó Excel. Falta: los .xls viejos y los archivos con contraseña (hay que guardarlos antes como .xlsx o CSV)', pt: 'O assistente de importação aceita arquivos .xlsx além de CSV: dá para escolher a planilha quando há várias, a primeira linha são os cabeçalhos e as datas, os números e VERDADEIRO/FALSO entram como o Excel mostra, com o mesmo mapeamento de colunas, histórico, arquivo de erros e desfazer. As fórmulas não são recalculadas: entra o último valor que o Excel salvou. Falta: arquivos .xls antigos e arquivos com senha (precisam ser salvos antes como .xlsx ou CSV)' },
+      status: 'partial',
       competitorHas: true,
     },
     {

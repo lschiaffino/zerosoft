@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox, "Sacados de Inbox" (/app/inbox/v/removed) por cada camino de la pantalla: el menú de la fila (clic
@@ -163,8 +164,7 @@ test('Gmail: un correo por su menú ⋯ queda en Sacados de Inbox', async ({ bro
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   await page.getByTestId('inbox-gmail-card').getByRole('link', { name: /Connect (another )?Gmail/ }).click();
   await expect(page.getByText('Gmail is connected.', { exact: false })).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-  await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible({ timeout: 30_000 });
+  await syncGmail(page);
   await page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
   await page.locator('.ib-item', { hasText: 'Asado el sábado' }).first().locator('.ib-row-btn').click();
   await page.locator('.ib-convo').getByRole('button', { name: 'More actions' }).first().click();
