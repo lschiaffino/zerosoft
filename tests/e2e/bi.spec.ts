@@ -79,7 +79,9 @@ test('SQL: autocompletado con teclado, variables y error claro', async ({ page }
   await expect(list.getByRole('option').first()).toContainText('contacts');
   await editor.press('Tab');
   await expect(editor).toHaveValue('SELECT COUNT(*) AS n FROM contacts');
+  // Seguir escribiendo enseguida después de completar: todo va después de lo completado, en orden.
   await editor.pressSequentially(' WHERE 1=1 [[AND first_name = {{who}}]]');
+  await expect(editor).toHaveValue('SELECT COUNT(*) AS n FROM contacts WHERE 1=1 [[AND first_name = {{who}}]]');
   await expect(page.locator('.bi-param code')).toHaveText('{{who}}');
   await editor.press('ControlOrMeta+Enter');
   await expect(page.getByTestId('bi-number')).toBeVisible();
