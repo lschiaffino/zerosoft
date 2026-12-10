@@ -42,6 +42,8 @@ export interface ProjectRow {
   bots_filtered: number;
   cookieless_dropped?: number;
   test_filters: string;
+  /** 1 = los insights nuevos excluyen gente interna de entrada. */
+  internal_default?: number;
   rolled_through: string | null;
   dirty_from: string | null;
   deleted_at: number | null;
@@ -94,6 +96,7 @@ export function toProjectDto(r: ProjectRow): ProjectDto {
     botsFiltered: Number(r.bots_filtered ?? 0),
     cookielessDropped: Number(r.cookieless_dropped ?? 0),
     testFilters: parseTestFilters(r.test_filters),
+    internalDefault: r.internal_default === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -150,6 +153,7 @@ export interface ProjectPatch {
   keepBots?: boolean;
   cookieless?: boolean;
   testFilters?: PropertyFilter[];
+  internalDefault?: boolean;
 }
 
 export async function updateProject(workspaceId: string, id: string, patch: ProjectPatch): Promise<ProjectRow | null> {
@@ -168,6 +172,10 @@ export async function updateProject(workspaceId: string, id: string, patch: Proj
   if (patch.testFilters !== undefined) {
     sets.push('test_filters = ?');
     args.push(JSON.stringify(patch.testFilters));
+  }
+  if (patch.internalDefault !== undefined) {
+    sets.push('internal_default = ?');
+    args.push(patch.internalDefault ? 1 : 0);
   }
   if (patch.respectDnt !== undefined) {
     sets.push('respect_dnt = ?');

@@ -1029,9 +1029,9 @@
       "status": "partial",
       "competitorHas": true,
       "detail": {
-        "en": "Project admins define internal traffic with person-property filters in settings; no event or cohort filters",
-        "es": "Los admins definen el tráfico interno con filtros de propiedades de la persona en los ajustes; sin filtros por evento ni cohorte",
-        "pt": "Admins definem o tráfego interno com filtros de propriedades da pessoa nos ajustes; sem filtros por evento nem coorte"
+        "en": "Project admins define internal traffic in settings with event and person property filters (up to 20); no cohort filters",
+        "es": "Los admins definen el tráfico interno en los ajustes con filtros de propiedades del evento y de la persona (hasta 20); sin filtros por cohorte",
+        "pt": "Admins definem o tráfego interno nos ajustes com filtros de propriedades do evento e da pessoa (até 20); sem filtros por coorte"
       }
     },
     {
@@ -1058,8 +1058,13 @@
         "es": "Filtrar usuarios internos por defecto",
         "pt": "Filtrar usuários internos por padrão"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "A project setting turns on the exclude internal and test users checkbox in every new insight; saved insights keep their own setting",
+        "es": "Un ajuste del proyecto prende la casilla de excluir usuarios internos y de prueba en cada insight nuevo; los insights guardados mantienen la suya",
+        "pt": "Um ajuste do projeto liga a caixa de excluir usuários internos e de teste em cada insight novo; os insights salvos mantêm a própria"
+      }
     },
     {
       "id": "test-account-bulk",

@@ -838,6 +838,8 @@
     "internalTitle": "Internal and test people",
     "internalDesc": "Rules for who to leave out. Each insight can turn this on with its own checkbox.",
     "internalExample": "Example: person property email, does not contain, @mycompany.com.",
+    "internalDefault": "Turn it on in new insights by default",
+    "internalDefaultHelp": "Saved insights keep their own setting.",
     "guidesTitle": "Integrations",
     "guidesDesc": "Reverse proxy, server SDKs and flags evaluated on your own server.",
     "proxyTitle": "Reverse proxy",
