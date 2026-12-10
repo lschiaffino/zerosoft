@@ -660,6 +660,8 @@ export interface ProjectDto {
   cookielessDropped: number;
   /** Filtros que definen gente interna o de prueba (se aplican con excludeInternal). */
   testFilters: PropertyFilter[];
+  /** Los insights nuevos arrancan excluyendo gente interna. */
+  internalDefault: boolean;
   createdAt: string;
   updatedAt: string;
 }
