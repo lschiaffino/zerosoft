@@ -24,7 +24,8 @@
     "documents": "Documentos",
     "videos": "Videos",
     "crmSettings": "Ajustes del CRM",
-    "analytics": "Analítica"
+    "analytics": "Analítica",
+    "meetings": "Reuniones"
   },
   "switcher": {
     "product": "Producto",
@@ -6041,5 +6042,71 @@
   },
   "recordId": {
     "label": "Record ID"
+  },
+  "meetingsIndex": {
+    "title": "Reuniones",
+    "logMeeting": "Registrar reunión",
+    "rangesLabel": "Fechas de las reuniones",
+    "range": {
+      "upcoming": "Próximas",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "past": "Pasadas",
+      "all": "Todas las reuniones"
+    },
+    "view": {
+      "label": "Vista",
+      "list": "Lista",
+      "calendar": "Calendario"
+    },
+    "searchPlaceholder": "Buscar reuniones, contactos o empresas",
+    "filterOwner": "Responsable",
+    "ownerMe": "Yo",
+    "ownerUnassigned": "Sin responsable",
+    "filterOutcome": "Resultado",
+    "outcomeNone": "Sin resultado",
+    "outcomeLabel": "Resultado de la reunión",
+    "deleteTitle": "¿Borrar esta reunión?",
+    "deleteBody": "Pasa a la papelera y sale del timeline de sus registros.",
+    "openRecord": "Abrir el registro asociado",
+    "table": {
+      "title": "Reunión",
+      "start": "Inicio",
+      "duration": "Duración",
+      "outcome": "Resultado",
+      "record": "Asociada a",
+      "owner": "Responsable"
+    },
+    "duration": "{min} min",
+    "privateChat": "Reunión de un chat privado",
+    "empty": {
+      "upcoming": "No hay reuniones próximas",
+      "today": "No hay reuniones hoy",
+      "week": "No hay reuniones esta semana",
+      "past": "No hay reuniones pasadas",
+      "all": "Todavía no hay reuniones"
+    },
+    "emptyBody": "Acá aparecen las reuniones agendadas con Cal, las que llegan de un calendario conectado y las que se registran en un registro.",
+    "emptyFiltered": "Ninguna reunión coincide con estos filtros",
+    "emptyFilteredBody": "Cambiá los filtros o limpialos para ver todas las reuniones.",
+    "week": {
+      "label": "Semana",
+      "prev": "Semana anterior",
+      "next": "Semana siguiente",
+      "current": "Esta semana",
+      "none": "Sin reuniones",
+      "count": "{count, plural, one {# reunión} other {# reuniones}}",
+      "truncated": "Se muestran las primeras {count} reuniones de la semana. Sumá filtros para ver el resto."
+    },
+    "form": {
+      "subject": "Título de la reunión",
+      "start": "Inicio",
+      "duration": "Duración (minutos)",
+      "contact": "Contacto",
+      "owner": "Responsable",
+      "outcome": "Resultado",
+      "notes": "Notas",
+      "missingStart": "Elegí cuándo empieza la reunión."
+    }
   }
 }

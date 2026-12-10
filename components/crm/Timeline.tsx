@@ -38,6 +38,7 @@ import {
 import { parseDbUtc } from '@/lib/utils';
 import { formatMoney } from '@/lib/crm-money';
 import { TASK_STATUSES, taskStatusOf, type TaskStatus } from '@/lib/tasks-shared';
+import { MEETING_OUTCOMES } from '@/lib/crm-meetings-shared';
 
 /** Lo que suma la respuesta al guardar una nota o tarea con @menciones (lib/crm-mention-notify.ts). */
 interface MentionsReply {
@@ -172,7 +173,6 @@ const CREATE_BY_TAB: Record<TimelineTab, ComposerKind[]> = {
   meeting: ['meeting'],
   whatsapp: [],
 };
-const MEETING_OUTCOMES = ['scheduled', 'completed', 'rescheduled', 'no_show', 'canceled'] as const;
 
 const TYPE_ICON: Record<string, CrmIconName> = {
   note: 'note',

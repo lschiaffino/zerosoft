@@ -1,0 +1,218 @@
+import { expect, test, type APIRequestContext, type Locator, type Page, type Response } from '@playwright/test';
+import { ownWorkspace } from './helpers/own-workspace';
+import { setTheme } from './responsive-audit';
+
+/**
+ * CRM › Reuniones, como el índice de reuniones de HubSpot: las del equipo en
+ * lista (pestañas de fechas, filtros por resultado y texto, resultado editable
+ * en la fila) o en una semana de calendario; registrar una reunión desde la
+ * página y borrarla. A 1280 y a 390 sin scroll lateral, y la lista y la semana
+ * se leen en los cinco aspectos, claro y oscuro. Datos propios en un workspace
+ * propio; todo por rol y testid.
+ */
+ownWorkspace('crm-meetings');
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const DESKTOP = { width: 1280, height: 800 };
+const PHONE = { width: 390, height: 844 };
+const NAV = { timeout: 45_000 };
+
+async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), `${r.url()} → ${r.status()}`).toBe(true);
+  return (await r.json()) as T;
+}
+
+async function noHorizontalScroll(page: Page) {
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over, 'sin scroll lateral').toBeLessThanOrEqual(0);
+}
+
+/** Un día desde hoy a las 12:00 UTC (el mismo día en casi cualquier zona). */
+function dayAt(offsetDays: number): { db: string; day: string } {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  const day = d.toISOString().slice(0, 10);
+  return { db: `${day} 12:00`, day };
+}
+
+async function seed(request: APIRequestContext, tag: string) {
+  const contact = await ok<{ id: string }>(
+    request.post('/api/crm/contacts', { data: { firstName: 'Mira', lastName: `Meeting ${tag}`, email: `mm-${tag}@meetings-e2e.io` } }),
+  );
+  const soon = await ok<{ id: string }>(
+    request.post('/api/crm/activities', {
+      data: { type: 'meeting', subject: `Demo ${tag}`, dueAt: dayAt(1).db, durationMin: 45, contactId: contact.id },
+    }),
+  );
+  const past = await ok<{ id: string }>(
+    request.post('/api/crm/activities', {
+      data: { type: 'meeting', subject: `Kickoff ${tag}`, dueAt: dayAt(-1).db, durationMin: 30, contactId: contact.id, outcome: 'completed' },
+    }),
+  );
+  return { contact, soon, past };
+}
+
+const row = (page: Page, id: string) => page.locator(`[data-testid="meeting-row"][data-meeting-id="${id}"]`);
+const event = (page: Page, id: string) => page.locator(`[data-testid="meeting-event"][data-meeting-id="${id}"]`);
+
+const isPatch = (r: Response) => /\/api\/crm\/activities\/[^/?]+$/.test(new URL(r.url()).pathname) && r.request().method() === 'PATCH';
+
+/** Elige un valor y espera el PATCH (si React no había hidratado, se vuelve a elegir). */
+async function chooseAndSave(page: Page, select: Locator, value: string) {
+  await expect(async () => {
+    // La primera vez, `next dev` compila la ruta: más margen que en CI.
+    const saved = page.waitForResponse(isPatch, { timeout: 30_000 });
+    await select.selectOption(value);
+    expect((await saved).ok()).toBe(true);
+  }).toPass(NAV);
+}
+
+for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+  test.describe(`reuniones a ${name}px`, () => {
+    test.use({ viewport, ...(name === '390' ? { hasTouch: true, isMobile: true } : {}) });
+
+    test('lista con pestañas y filtros, resultado en la fila, semana y registrar', async ({ page, request }) => {
+      test.setTimeout(300_000);
+      const tag = uid();
+      const { soon, past } = await seed(request, tag);
+
+      // La página está en la navegación del CRM.
+      await page.goto('/en/app/crm');
+      await expect(page.locator('a[href$="/app/crm/meetings"]').first()).toBeAttached(NAV);
+
+      // Próximas (por defecto): la de mañana sí, la de ayer no.
+      await page.goto('/en/app/crm/meetings');
+      await expect(row(page, soon.id)).toBeVisible(NAV);
+      await expect(row(page, past.id)).toHaveCount(0);
+      await expect(page.getByTestId('meeting-range-upcoming')).toHaveAttribute('aria-current', 'page');
+      await noHorizontalScroll(page);
+
+      // Pasadas.
+      await page.getByTestId('meeting-range-past').click();
+      await expect(page).toHaveURL(/range=past/, NAV);
+      await expect(row(page, past.id)).toBeVisible(NAV);
+      await expect(row(page, soon.id)).toHaveCount(0);
+      await expect(row(page, past.id).getByTestId('meeting-outcome')).toHaveValue('completed');
+
+      // Todas: el resultado se cambia en la fila y queda guardado.
+      await page.goto('/en/app/crm/meetings?range=all');
+      const outcome = row(page, soon.id).getByTestId('meeting-outcome');
+      await expect(outcome).toHaveValue('', NAV);
+      await chooseAndSave(page, outcome, 'rescheduled');
+      await page.reload();
+      await expect(row(page, soon.id).getByTestId('meeting-outcome')).toHaveValue('rescheduled', NAV);
+
+      // Filtro por resultado (queda en la URL) y limpiar.
+      await page.getByTestId('meeting-filter-outcome').selectOption('completed');
+      await expect(page).toHaveURL(/outcome=completed/, NAV);
+      await expect(row(page, past.id)).toBeVisible(NAV);
+      await expect(row(page, soon.id)).toHaveCount(0);
+      await page.getByTestId('meeting-filters-clear').click();
+      await expect(row(page, soon.id)).toBeVisible(NAV);
+
+      // Búsqueda por el contacto.
+      await page.getByTestId('meeting-search').fill(`Meeting ${tag}`);
+      await page.getByTestId('meeting-search').press('Enter');
+      await expect(page).toHaveURL(/q=Meeting/, NAV);
+      await expect(row(page, soon.id)).toBeVisible(NAV);
+      await expect(row(page, past.id)).toBeVisible();
+      await page.getByTestId('meeting-search').fill(`nothing-${tag}`);
+      await page.getByTestId('meeting-search').press('Enter');
+      await expect(row(page, soon.id)).toHaveCount(0, NAV);
+      await page.getByTestId('meeting-filters-clear').click();
+      // Que la navegación de limpiar termine antes del clic siguiente (si no, la pisa).
+      await expect(page).not.toHaveURL(/q=/, NAV);
+      await expect(row(page, soon.id)).toBeVisible(NAV);
+
+      // El título lleva al registro asociado.
+      await row(page, soon.id).getByTestId('meeting-open').click();
+      await expect(page).toHaveURL(/\/app\/crm\/contacts\//, NAV);
+
+      // Semana del calendario: la de mañana en su día; siguiente y "esta semana".
+      await page.goto(`/en/app/crm/meetings?view=calendar&week=${dayAt(1).day}`);
+      await expect(page.getByTestId('meetings-week')).toBeVisible(NAV);
+      await expect(page.getByTestId('meeting-view-calendar')).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator(`[data-testid="meetings-day"][data-day="${dayAt(1).day}"]`).locator(`[data-meeting-id="${soon.id}"]`)).toBeVisible();
+      await expect(event(page, soon.id)).toHaveAttribute('data-outcome', 'rescheduled');
+      await expect(page.getByTestId('meetings-day')).toHaveCount(7);
+      await noHorizontalScroll(page);
+      const label = await page.getByTestId('meetings-week-label').textContent();
+      await page.getByTestId('meetings-week-next').click();
+      await expect(page.getByTestId('meetings-week-label')).not.toHaveText(label ?? '', NAV);
+      await expect(event(page, soon.id)).toHaveCount(0);
+      await page.getByTestId('meetings-week-current').click();
+      await expect(page.getByTestId('meetings-week-current')).toHaveAttribute('aria-current', 'date', NAV);
+      // Volver a la lista.
+      await page.getByTestId('meeting-view-list').click();
+      await expect(page.getByTestId('meeting-ranges')).toBeVisible(NAV);
+
+      // Registrar una reunión desde la página: arranca en la próxima media hora, así que está en Próximas.
+      await page.goto('/en/app/crm/meetings');
+      await expect(page.getByTestId('meeting-toolbar')).toBeVisible(NAV);
+      await expect(async () => {
+        await page.getByTestId('meeting-log').click();
+        await expect(page.getByTestId('meeting-form-subject')).toBeVisible({ timeout: 3_000 });
+      }).toPass(NAV);
+      await page.getByTestId('meeting-form-subject').fill(`Logged ${tag}`);
+      await page.getByTestId('meeting-form-duration').fill('15');
+      const created = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/crm/activities' && r.request().method() === 'POST');
+      await page.getByTestId('meeting-form-subject').press('Enter');
+      const createdId = ((await (await created).json()) as { id: string }).id;
+      await expect(row(page, createdId)).toBeVisible(NAV);
+      await noHorizontalScroll(page);
+
+      // Borrar: pide confirmación y sale de la lista.
+      await row(page, createdId).getByTestId('meeting-delete').click();
+      await page.getByTestId('confirm-dialog-confirm').click();
+      await expect(row(page, createdId)).toHaveCount(0, NAV);
+    });
+  });
+}
+
+test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
+  test.setTimeout(600_000);
+  const tag = uid();
+  const { soon } = await seed(request, tag);
+  const baseURL = test.info().project.use.baseURL as string;
+  try {
+    for (const look of ['current', 'lines', 'classic', 'liquid', 'retro'] as const) {
+      for (const theme of ['light', 'dark'] as const) {
+        expect((await request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
+        await setTheme(context, baseURL, theme);
+        for (const [vw, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+          await page.setViewportSize(viewport);
+          await page.goto('/en/app/crm/meetings?range=all', { waitUntil: 'networkidle' });
+          await expect(page.locator('html')).toHaveAttribute('data-look', look);
+          const select = row(page, soon.id).getByTestId('meeting-outcome');
+          await expect(select).toBeVisible(NAV);
+          const colors = await select.evaluate((el) => {
+            let node: Element | null = el;
+            let bg = 'rgba(0, 0, 0, 0)';
+            while (node && (bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent')) {
+              bg = getComputedStyle(node).backgroundColor;
+              node = node.parentElement;
+            }
+            return { ink: getComputedStyle(el).color, bg };
+          });
+          expect(colors.ink, `${look} ${theme} ${vw}`).not.toBe(colors.bg);
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`meetings-list-${look}-${theme}-${vw}.png`), fullPage: true });
+
+          await page.goto(`/en/app/crm/meetings?view=calendar&week=${dayAt(1).day}`, { waitUntil: 'networkidle' });
+          const card = event(page, soon.id);
+          await expect(card).toBeVisible(NAV);
+          const card$ = await card.evaluate((el) => {
+            const title = el.querySelector('.mtg-title');
+            return { ink: title ? getComputedStyle(title).color : '', bg: getComputedStyle(el).backgroundColor, w: el.getBoundingClientRect().width };
+          });
+          expect(card$.ink, `${look} ${theme} ${vw}`).not.toBe(card$.bg);
+          expect(card$.w, `${look} ${theme} ${vw}`).toBeGreaterThan(100);
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`meetings-week-${look}-${theme}-${vw}.png`), fullPage: true });
+        }
+      }
+    }
+  } finally {
+    await request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+  }
+});
