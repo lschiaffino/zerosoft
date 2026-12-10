@@ -322,11 +322,13 @@ for (const width of [1280, 390]) {
         expect(box.x + box.width).toBeLessThanOrEqual(width);
         await noSideScroll(page);
         await shot(page, `lines-lid-unnamed-list-${width}`);
-        // Hover estable: pasar por encima no la cierra ni la mueve.
+        // Hover estable: pasar por encima no la cierra ni la mueve (medida con la animación de entrada terminada).
         if (width > 500) {
+          const settled = () => pop.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => el.getBoundingClientRect().y));
+          const before = await settled();
           await opt.hover();
           await expect(pop).toBeVisible();
-          expect((await pop.boundingBox())!.y).toBe(box.y);
+          expect(Math.abs((await settled()) - before)).toBeLessThan(1);
         }
         // Esc la cierra; tocar afuera también.
         await page.keyboard.press('Escape');
