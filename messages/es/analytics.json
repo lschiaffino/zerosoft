@@ -840,6 +840,8 @@
     "internalTitle": "Gente interna y de prueba",
     "internalDesc": "Reglas de a quién dejar afuera. Cada insight lo prende con su propia casilla.",
     "internalExample": "Ejemplo: propiedad de persona email, no contiene, @miempresa.com.",
+    "internalDefault": "Prenderlo en los insights nuevos",
+    "internalDefaultHelp": "Los insights guardados mantienen su propia casilla.",
     "guidesTitle": "Integraciones",
     "guidesDesc": "Proxy inverso, SDKs de servidor y flags evaluados en tu propio servidor.",
     "proxyTitle": "Proxy inverso",

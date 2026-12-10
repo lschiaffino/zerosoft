@@ -19,6 +19,7 @@ import type {
   TrendsQuery,
 } from '@/lib/analytics/types';
 import { FUNNEL_ATTRIBUTIONS, FUNNEL_DISPLAYS, FUNNEL_ORDERS, FUNNEL_WINDOW_UNITS, PROPERTY_MATHS, RETENTION_TYPES, SERIES_MATHS, shareableQuery, TREND_DISPLAYS, TREND_UNITS, type FunnelWindowUnit, type TrendBreakdown, type InsightQuery as AnyQuery, type SeriesMath } from '@/lib/analytics/types';
+import { withInternalDefault } from '@/lib/analytics/insight-defaults';
 import { downloadPng } from './insight-png';
 import { AlertsPanel, CorrelationPanel, ShareDialog, downloadCsv } from './InsightPanels';
 import { SubscribeDialog } from './Subscriptions';
@@ -116,7 +117,7 @@ function InternalToggle({ value, onChange, available }: { value: boolean; onChan
   return (
     <div className="an-form-tight">
       <label className="ui-check">
-        <input type="checkbox" checked={value && available} disabled={!available} onChange={(e) => onChange(e.target.checked)} /> {t('excludeInternal')}
+        <input type="checkbox" data-testid="an-exclude-internal" checked={value && available} disabled={!available} onChange={(e) => onChange(e.target.checked)} /> {t('excludeInternal')}
       </label>
       {!available && (
         <span className="ui-help">
@@ -1030,10 +1031,13 @@ export default function InsightEditor({
   dashboards,
   cohorts,
   hasInternalFilters = false,
+  internalDefault = false,
   canShare = false,
   annotations = [],
 }: {
   hasInternalFilters?: boolean;
+  /** El proyecto pide excluir gente interna en los insights nuevos (y la tiene definida). */
+  internalDefault?: boolean;
   canShare?: boolean;
   annotations?: Array<{ date: string; content: string }>;
   projectId: string;
@@ -1048,7 +1052,10 @@ export default function InsightEditor({
   const tc = useTranslations('analytics.common');
   const router = useRouter();
   const meta = useProjectMeta(projectId);
-  const [drafts, setDrafts] = useState(() => (insight ? { ...DEFAULTS, [insight.kind]: insight.query } : initialQuery ? { ...DEFAULTS, [initialQuery.kind]: initialQuery } : DEFAULTS));
+  const [drafts, setDrafts] = useState(() => {
+    const base = withInternalDefault(DEFAULTS, internalDefault && hasInternalFilters);
+    return insight ? { ...base, [insight.kind]: insight.query } : initialQuery ? { ...base, [initialQuery.kind]: initialQuery } : base;
+  });
   const [sharing, setSharing] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
   const [kind, setKind] = useState<InsightKind>(insight?.kind ?? initialQuery?.kind ?? initialKind ?? 'trends');

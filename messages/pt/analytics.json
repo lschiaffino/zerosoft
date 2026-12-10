@@ -840,6 +840,8 @@
     "internalTitle": "Pessoas internas e de teste",
     "internalDesc": "Regras de quem deixar de fora. Cada insight liga isso com a própria caixa.",
     "internalExample": "Exemplo: propriedade da pessoa email, não contém, @minhaempresa.com.",
+    "internalDefault": "Ligar nos insights novos",
+    "internalDefaultHelp": "Os insights salvos mantêm a própria caixa.",
     "guidesTitle": "Integrações",
     "guidesDesc": "Proxy reverso, SDKs de servidor e flags avaliados no seu próprio servidor.",
     "proxyTitle": "Proxy reverso",

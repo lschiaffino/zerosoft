@@ -3761,5 +3761,41 @@
     "description": "Periskope's API has endpoints to update a chat and its labels (https://docs.periskope.app/api-reference/contacts/update-contact-labels). The public API in app/api/v1/groups/chats/route.ts only has GET, so an integration can read chats but not assign, close or label them, even though the same actions exist internally (patchChatAs in lib/groups-chat-ops.ts) and in the MCP tools. A team that routes chats from its own backend needs this. First scope: PATCH /api/v1/groups/chats/{id} with assignedTo, status and labelIds, API key scoped to the workspace, documented in the API reference.",
     "product": "groups",
     "kind": "idea"
+  },
+  {
+    "title": "Hiring: Put a job on hold without closing it",
+    "description": "Workable lets a recruiter put a job on hold, which pauses it on the careers page and in sourcing while keeping the pipeline and the hiring team (https://help.workable.com/hc/en-us/articles/115012760388). Today a job is draft, published, closed or archived (JOB_STATUSES in lib/hiring/types.ts), so pausing a search means closing it and losing the open state of its applications. A small team often freezes a hire for a month and wants candidates to keep their place. First scope: an on_hold status that hides the job from the careers page and the feed, keeps the pipeline editable, and shows a badge in the jobs list.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Snooze a candidate with a follow-up reminder",
+    "description": "Workable can snooze a candidate until a date and brings them back to the top of the pipeline with a notification (https://help.workable.com/hc/en-us/articles/115013049608). Today a candidate in lib/hiring/candidates.ts has stages, tags and notes but no way to say 'look at this again on the 20th', so people keep that in their calendar. For a team that hires a few people a year this is the difference between a promising candidate and a forgotten one. First scope: a snooze date on the application, a badge in the pipeline card, and a notification to the job's recruiter when the date arrives, using the existing hourly tick.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Add an email action to the bulk candidate actions",
+    "description": "Workable sends one email to many selected candidates at once, with the template variables filled per person (https://help.workable.com/hc/en-us/articles/115013049488). Our bulk actions (bulkSchema in lib/hiring/candidates.ts) only move, reject or tag, so telling twenty candidates that a role is delayed means twenty emails. A small team needs this most when a search stalls. First scope: a fourth action 'email' that takes a template, renders it per candidate through sendCandidateEmail in lib/hiring/comms.ts, logs each send in the timeline and reports how many went out.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Schedule a candidate email to send later",
+    "description": "Workable lets a recruiter schedule an email or text for a later time, so a rejection or an update goes out Monday morning instead of Friday night (https://help.workable.com/hc/en-us/articles/115013049488). Today sendCandidateEmail in lib/hiring/comms.ts sends immediately and there is no queue of pending sends. Small teams work odd hours and do not want candidates to see that. First scope: a send-at field on the email composer, a table of pending sends claimed by compare-and-set in the minute cron, and a way to cancel a pending send from the candidate timeline.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Remind the candidate and the recruiter before an offer expires",
+    "description": "Workable tracks offer expiration and reminds the recruiter when a sent offer is close to its date (https://help.workable.com/hc/en-us/articles/115013049228). We now store an optional expiry date on each offer (hiring_offers.expires_at) and block answers after it, but nobody is told when it is close or when it passed. A team with one open offer cannot afford to find out by looking. First scope: in the hourly tick, email the candidate the day before the date and notify the recruiter on the day it expires, once each, with a link to reopen it by moving the date.",
+    "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Hiring: Add a hiring velocity report with hires per month by job",
+    "description": "Workable's hiring velocity report shows how many candidates are hired per period and how long each stage takes (https://help.workable.com/hc/en-us/articles/115013050028). Our reports in lib/hiring/reports.ts give time to hire as one average and median, with no breakdown over time or by job. A team that hires a few times a year wants to see whether the last three searches got faster. First scope: hires and offers per month for the last 12 months, plus average days in each stage, filtered by job, with a CSV export through lib/hiring/report-csv.ts.",
+    "product": "hiring",
+    "kind": "idea"
   }
 ]
