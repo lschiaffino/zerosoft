@@ -65,6 +65,17 @@ export async function canSeeList(viewer: FieldViewer, id: string, db: Db = getDb
   return !isListRestricted(row, hidden);
 }
 
+/** De estos ids, los de listas del workspace que la persona ve (para acciones en masa, como mover a carpeta). */
+export async function visibleListIds(viewer: FieldViewer, ids: string[], db: Db = getDb()): Promise<string[]> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return [];
+  const rows = (await db
+    .prepare(`SELECT id, kind, filter FROM crm_lists WHERE user_id = ? AND id IN (${unique.map(() => '?').join(', ')})`)
+    .all(viewer.workspaceId, ...unique)) as Array<{ id: string; kind: string; filter: string }>;
+  const hidden = await hiddenContactFields(viewer, db);
+  return rows.filter((r) => !isListRestricted(r, hidden)).map((r) => r.id);
+}
+
 async function isListIdRestricted(workspaceId: string, id: string, hidden: ReadonlySet<string>, db: Db = getDb()): Promise<boolean> {
   const row = (await db.prepare('SELECT kind, filter FROM crm_lists WHERE id = ? AND user_id = ?').get(id, workspaceId)) as
     | { kind: string; filter: string }

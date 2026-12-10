@@ -3604,13 +3604,15 @@ export interface ListInput {
   entity?: string;
   kind?: 'static' | 'dynamic';
   filter?: ListFilterJson;
+  /** Carpeta (ya validada contra el workspace); null = sin carpeta. */
+  folderId?: string | null;
 }
 
 export async function createList(userId: string, data: ListInput): Promise<CrmListRow> {
   const db = getDb();
   const id = crypto.randomUUID();
   await db
-    .prepare('INSERT INTO crm_lists (id, user_id, name, entity, kind, filter) VALUES (?, ?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO crm_lists (id, user_id, name, entity, kind, filter, folder_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(
       id,
       userId,
@@ -3618,6 +3620,7 @@ export async function createList(userId: string, data: ListInput): Promise<CrmLi
       data.entity ?? 'contacts',
       data.kind ?? 'static',
       JSON.stringify(data.filter ?? {}),
+      data.folderId ?? null,
     );
   return (await db.prepare('SELECT * FROM crm_lists WHERE id = ?').get(id)) as CrmListRow;
 }
@@ -3632,11 +3635,12 @@ export async function updateList(
     .prepare('SELECT id FROM crm_lists WHERE id = ? AND user_id = ?')
     .get(id, userId);
   if (!existing) return null;
-  const sets: Array<[string, string]> = [];
+  const sets: Array<[string, string | null]> = [];
   if (data.name !== undefined) sets.push(['name', data.name]);
   if (data.entity !== undefined) sets.push(['entity', data.entity]);
   if (data.kind !== undefined) sets.push(['kind', data.kind]);
   if (data.filter !== undefined) sets.push(['filter', JSON.stringify(data.filter)]);
+  if (data.folderId !== undefined) sets.push(['folder_id', data.folderId]);
   if (sets.length) {
     await db
       .prepare(`UPDATE crm_lists SET ${sets.map(([c]) => `${c} = ?`).join(', ')} WHERE id = ?`)

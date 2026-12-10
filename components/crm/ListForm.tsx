@@ -36,13 +36,15 @@ interface ListFormProps {
   onCancel: () => void;
   /** Edición del filtro de una lista dinámica existente. */
   edit?: { id: string; name: string; filter: ListFilterValue };
+  /** Carpeta donde va la lista nueva (la abierta en el índice); null = sin carpeta. */
+  folderId?: string | null;
 }
 
 /**
  * Nueva lista (nombre + tipo) o edición de una dinámica. Las dinámicas se
  * arman con reglas sobre propiedades, campos propios y actividad, con AND u OR.
  */
-export default function ListForm({ fields, onCancel, edit }: ListFormProps) {
+export default function ListForm({ fields, onCancel, edit, folderId = null }: ListFormProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -72,7 +74,9 @@ export default function ListForm({ fields, onCancel, edit }: ListFormProps) {
       method: edit ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(
-        edit ? { name: name.trim(), filter } : { name: name.trim(), entity: 'contacts', kind, ...(kind === 'dynamic' ? { filter } : {}) },
+        edit
+          ? { name: name.trim(), filter }
+          : { name: name.trim(), entity: 'contacts', kind, ...(kind === 'dynamic' ? { filter } : {}), ...(folderId ? { folderId } : {}) },
       ),
     }).catch(() => null);
     if (res && (res.status === 201 || (edit && res.ok))) {

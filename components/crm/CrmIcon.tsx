@@ -33,6 +33,7 @@ const PATHS = {
   chevronRight: 'M9 6l6 6-6 6',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
   keypad: 'M6 4h2M11 4h2M16 4h2M6 9h2M11 9h2M16 9h2M6 14h2M11 14h2M16 14h2M11 19h2',
+  folder: 'M3 6h6l2 2h10v11H3z',
 } as const;
 
 export type CrmIconName = keyof typeof PATHS;

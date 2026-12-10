@@ -3,9 +3,10 @@ import { getCurrentUser } from '@/lib/session';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { createList } from '@/lib/crm';
-import { hiddenContactFields, listsForViewer, withoutHiddenRules } from '@/lib/crm-list-access';
-import { listCreateSchema } from '@/lib/crm-schema';
-import { invalidBody, unauthorized } from '@/lib/crm-http';
+import { hiddenContactFields, listsForViewer, visibleListIds, withoutHiddenRules } from '@/lib/crm-list-access';
+import { folderExists, moveListsToFolder } from '@/lib/crm-list-folders';
+import { listCreateSchema, listMoveSchema } from '@/lib/crm-schema';
+import { crmError, invalidBody, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,22 @@ export async function POST(req: NextRequest) {
 
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
   const filter = withoutHiddenRules(parsed.data.filter, await hiddenContactFields(sessionFieldViewer(user)));
+  if (parsed.data.folderId && !(await folderExists(user.id, parsed.data.folderId))) return crmError(400, 'folder_not_found');
   const list = await createList(user.id, { ...parsed.data, filter });
   return NextResponse.json(list, { status: 201 });
+}
+
+/**
+ * Mueve varias listas a una carpeta: { ids, folderId } (folderId null = sin
+ * carpeta). Solo toca las listas que la persona ve; devuelve cuántas movió.
+ */
+export async function PATCH(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return unauthorized();
+  const parsed = listMoveSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return invalidBody(parsed.error);
+  const ids = await visibleListIds(sessionFieldViewer(user), parsed.data.ids);
+  const moved = await moveListsToFolder(user.id, ids, parsed.data.folderId);
+  if (moved === null) return crmError(400, 'folder_not_found');
+  return NextResponse.json({ moved });
 }
