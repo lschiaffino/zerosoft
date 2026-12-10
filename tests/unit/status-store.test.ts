@@ -233,17 +233,19 @@ describe('status: cron e incidentes', () => {
     expect(await listIncidents('all')).toHaveLength(0);
   });
 
-  it('guarda un minuto por componente y suma los días de las filas públicas', async () => {
+  it('guarda los minutos con problemas y suma los días de las filas públicas', async () => {
     await cron(0);
     await cron(1, { email: { status: 'down', error: 'Resend API HTTP 503', ms: 1 } });
     await cron(2, { email: { status: 'down', error: 'Resend API HTTP 503', ms: 1 } });
+    // Solo los minutos que no fueron up (el email en los minutos 1 y 2).
     const minutes = (await getDb().prepare('SELECT COUNT(*) AS n FROM status_minutes').get()) as { n: number };
-    expect(Number(minutes.n)).toBe(12);
+    expect(Number(minutes.n)).toBe(2);
     const pub = await publicStatus(base + 2 * MIN);
     const email = pub.components.find((c) => c.id === 'email')!;
     expect(email.status).toBe('down');
     const today = Math.floor((base + 2 * MIN) / 86_400_000);
-    // El minuto 1 todavía no tenía incidente (una falla suelta no se muestra); el 2 sí.
-    expect(email.days).toEqual([[today, 2, 0, 1]]);
+    // Up se suma de a 10 en los minutos múltiplos de 10 (el 0). El minuto 1 todavía no tenía incidente (una falla
+    // suelta no se muestra, y up no se suma fuera del múltiplo de 10); el 2 sí, en el momento.
+    expect(email.days).toEqual([[today, 10, 0, 1]]);
   });
 });

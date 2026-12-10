@@ -9,7 +9,7 @@ import {
   type PublicComponentId,
   type StatusComponent,
 } from './components';
-import { STATUS_CODE, step, worstStatus, type MachineEvent, type MachineState } from './machine';
+import { RESOLVE_AFTER, STATUS_CODE, step, worstStatus, type MachineEvent, type MachineState } from './machine';
 import { publicText, redactSecrets } from './redact';
 import type { CheckResult } from './checks';
 
@@ -37,6 +37,17 @@ export const REOPEN_WINDOW_MS = 30 * 60_000;
 export const NOTIFY_COOLDOWN_MS = 30 * 60_000;
 /** Tope global de emails de alerta por hora. */
 export const NOTIFY_MAX_PER_HOUR = 20;
+/**
+ * Un componente estable (mismo estado, sin incidente, ya pasó la cuenta de pasadas para resolver) no se reescribe
+ * cada minuto: su fila se refresca como mucho cada tanto, siempre antes de REPORT_STALE_MS (la página toma como
+ * vencido un chequeo más viejo que eso).
+ */
+export const STEADY_REFRESH_MS = 5 * 60_000;
+/**
+ * Minutos "up" de las barras públicas: se suman de a UP_FLUSH_MINUTES, en los minutos múltiplos de ese número,
+ * en vez de reescribir cada fila pública cada minuto. Los minutos con problemas se suman en el momento.
+ */
+export const UP_FLUSH_MINUTES = 10;
 
 export interface ComponentRow {
   id: string;
@@ -227,12 +238,28 @@ async function lastIncident(id: string | null) {
   return { id: String(r.id), state: String(r.state), resolved_at: r.resolved_at == null ? null : num(r.resolved_at), started_at: num(r.started_at) };
 }
 
+/**
+ * ¿La observación no cambia nada que se vea? Mismo estado y mismo error, sin incidente ni cuenta de pasadas por
+ * completar, y la fila se escribió hace menos de STEADY_REFRESH_MS (el chequeo o el reporte siguen vigentes).
+ */
+export function isSteady(row: ComponentRow, obs: Observation, now: number): boolean {
+  if (obs.status !== 'up' || row.status !== 'up' || row.severity || row.ok_streak < RESOLVE_AFTER) return false;
+  if ((obs.detail ? redactSecrets(obs.detail, 300) : null) !== row.detail || row.last_error != null) return false;
+  if (row.checked_at == null || now - row.checked_at >= STEADY_REFRESH_MS || now < row.checked_at) return false;
+  if (obs.reported && (row.reported_at == null || now - row.reported_at >= STEADY_REFRESH_MS || now < row.reported_at)) return false;
+  return true;
+}
+
 /** Aplica una observación a un componente con reintento si otra escritura lo cambió en el medio. */
 export async function observe(c: StatusComponent, obs: Observation, now: number, row?: ComponentRow): Promise<{ applied: boolean; row?: ComponentRow; notifications: Notification[] }> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const current = row && attempt === 0 ? row : (await loadComponents()).get(c.id)!;
     const willOpen = step({ failStreak: current.fail_streak, okStreak: current.ok_streak, incident: current.severity }, obs.status).events.some((e) => e.type === 'open');
     const prev = willOpen ? await lastIncident(current.incident_id) : null;
+    if (isSteady(current, obs, now)) {
+      // Nada que guardar: la fila sigue diciendo lo mismo y su hora todavía es reciente.
+      return { applied: true, row: { ...current }, notifications: [] };
+    }
     const plan = planObservation(c, current, obs, now, prev);
     const res = await dbBatch(plan.stmts);
     if (res[res.length - 1]?.changes === 1) {
@@ -284,7 +311,7 @@ export function publicStatusOf(id: PublicComponentId, rows: Map<string, Componen
 /** [día UTC, minutos up, degraded, down] */
 export type DayBucket = [number, number, number, number];
 
-export function addMinute(days: DayBucket[], day: number, status: ComponentStatus): DayBucket[] {
+export function addMinute(days: DayBucket[], day: number, status: ComponentStatus, minutes = 1): DayBucket[] {
   if (status === 'unknown') return days;
   const out = days.filter((d) => Array.isArray(d) && d[0] > day - PUBLIC_DAYS);
   let bucket = out.find((d) => d[0] === day);
@@ -293,7 +320,7 @@ export function addMinute(days: DayBucket[], day: number, status: ComponentStatu
     out.push(bucket);
     out.sort((a, b) => a[0] - b[0]);
   }
-  bucket[status === 'up' ? 1 : status === 'degraded' ? 2 : 3] += 1;
+  bucket[status === 'up' ? 1 : status === 'degraded' ? 2 : 3] += minutes;
   return out;
 }
 
@@ -366,14 +393,19 @@ export async function runStatusCron(opts: { now?: number; runChecks: () => Promi
       const f = reportFreshness(row, now);
       status = f === 'fresh' ? row.status : f === 'stale' ? 'unknown' : null;
     }
-    if (status) history.push({ sql: 'INSERT OR REPLACE INTO status_minutes (component, minute, status) VALUES (?, ?, ?)', args: [c.id, minute, STATUS_CODE[status]] });
+    // Solo los minutos con problemas (un minuto sin fila es up o sin datos): nadie lee los minutos up y eran una fila
+    // por componente por minuto.
+    if (status && status !== 'up') history.push({ sql: 'INSERT OR REPLACE INTO status_minutes (component, minute, status) VALUES (?, ?, ?)', args: [c.id, minute, STATUS_CODE[status]] });
   }
-  const publicRows = (await getDb().prepare('SELECT id, days FROM status_public').all()) as Record<string, unknown>[];
   const day = Math.floor(now / 86_400_000);
-  for (const id of PUBLIC_COMPONENTS) {
-    const status = publicStatusOf(id, rows, now);
-    if (status === 'unknown') continue;
-    const days = addMinute(parseDays(publicRows.find((r) => r.id === id)?.days), day, status);
+  const flushUp = minute % UP_FLUSH_MINUTES === 0;
+  const publicNow = PUBLIC_COMPONENTS.map((id) => ({ id, status: publicStatusOf(id, rows, now) })).filter(
+    // Up se suma de a UP_FLUSH_MINUTES (en el minuto que toca); degraded o down, cada minuto.
+    (p) => p.status !== 'unknown' && (p.status !== 'up' || flushUp),
+  );
+  const publicRows = publicNow.length ? ((await getDb().prepare('SELECT id, days FROM status_public').all()) as Record<string, unknown>[]) : [];
+  for (const { id, status } of publicNow) {
+    const days = addMinute(parseDays(publicRows.find((r) => r.id === id)?.days), day, status, status === 'up' ? UP_FLUSH_MINUTES : 1);
     history.push({
       sql: 'INSERT INTO status_public (id, days, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET days = excluded.days, updated_at = excluded.updated_at',
       args: [id, JSON.stringify(days), now],

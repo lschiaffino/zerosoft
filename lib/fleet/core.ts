@@ -261,141 +261,162 @@ interface ItemInput {
   occurredAt: string | null;
 }
 
-async function upsertItems(row: ConnectionRow, items: ItemInput[], ts: string): Promise<void> {
+/** Columnas que se comparan antes de reescribir un item: lo que no cambió no se escribe. */
+const ITEM_COLS = ['repo', 'title', 'url', 'state', 'author', 'branch', 'sha', 'data', 'occurred_at'] as const;
+
+/**
+ * Guarda lo que vino de una sincronización. Solo escribe los items nuevos o que cambiaron (Turso cobra por fila
+ * escrita y cada cuenta se sincroniza cada pocos minutos): seen_at queda como la hora del último cambio. Devuelve
+ * cuántas filas escribió.
+ */
+async function upsertItems(row: ConnectionRow, items: ItemInput[], ts: string): Promise<number> {
+  let changed = 0;
   for (const it of items) {
-    await db()
+    const res = await db()
       .prepare(
         `INSERT INTO fleet_items (id, workspace_id, person_id, connection_id, kind, external_id, repo, title, url, state, author, branch, sha, data, occurred_at, seen_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(connection_id, kind, external_id) DO UPDATE SET
-           repo = excluded.repo, title = excluded.title, url = excluded.url, state = excluded.state, author = excluded.author,
-           branch = excluded.branch, sha = excluded.sha, data = excluded.data, occurred_at = excluded.occurred_at, seen_at = excluded.seen_at`,
+           ${ITEM_COLS.map((c) => `${c} = excluded.${c}`).join(', ')}, seen_at = excluded.seen_at
+         WHERE ${ITEM_COLS.map((c) => `fleet_items.${c} IS NOT excluded.${c}`).join(' OR ')}`,
       )
       .run(randomUUID(), row.workspace_id, row.person_id, row.id, it.kind, it.externalId, it.repo, it.title, it.url, it.state, it.author, it.branch, it.sha, JSON.stringify(it.data), it.occurredAt, ts);
+    changed += res.changes;
   }
+  return changed;
 }
 
-async function syncGithub(row: ConnectionRow, token: string, ts: string): Promise<string[]> {
+/** Claves (kind:external_id) de lo que vino, para borrar lo que ya no está sin depender de seen_at. */
+function itemKeys(items: ItemInput[]): string {
+  return JSON.stringify(items.map((it) => `${it.kind}:${it.externalId}`));
+}
+
+async function syncGithub(row: ConnectionRow, token: string, ts: string): Promise<{ errors: string[]; changes: number }> {
   const repos = (config(row).repos ?? []).filter(isRepoName).slice(0, MAX_REPOS);
   const errors: string[] = [];
+  let changes = 0;
   for (const repo of repos) {
     try {
       const snap = await githubSnapshot(token, repo);
-      await upsertItems(
-        row,
-        [
-          ...snap.pulls.map<ItemInput>((p) => ({
-            kind: 'pr',
-            externalId: p.externalId,
-            repo,
-            title: p.title,
-            url: p.url,
-            state: 'open',
-            author: p.author,
-            branch: p.branch,
-            sha: p.sha,
-            data: { number: p.number, draft: p.draft, autoMerge: p.autoMerge, mergeable: p.mergeable, mergeState: p.mergeState, checks: p.checks, createdAt: p.createdAt },
-            occurredAt: p.updatedAt,
-          })),
-          ...snap.runs.map<ItemInput>((r) => ({
-            kind: 'run',
-            externalId: r.externalId,
-            repo,
-            title: r.name,
-            url: r.url,
-            state: r.conclusion || r.status,
-            author: r.actor,
-            branch: r.branch,
-            sha: r.sha,
-            data: { status: r.status, conclusion: r.conclusion, event: r.event },
-            occurredAt: r.at,
-          })),
-          ...snap.releases.map<ItemInput>((r) => ({
-            kind: 'release',
-            externalId: r.externalId,
-            repo,
-            title: r.name,
-            url: r.url,
-            state: r.draft ? 'draft' : r.prerelease ? 'prerelease' : 'published',
-            author: r.author,
-            branch: '',
-            sha: '',
-            data: { tag: r.tag, draft: r.draft, prerelease: r.prerelease },
-            occurredAt: r.at,
-          })),
-        ],
-        ts,
-      );
+      const items: ItemInput[] = [
+        ...snap.pulls.map<ItemInput>((p) => ({
+          kind: 'pr',
+          externalId: p.externalId,
+          repo,
+          title: p.title,
+          url: p.url,
+          state: 'open',
+          author: p.author,
+          branch: p.branch,
+          sha: p.sha,
+          data: { number: p.number, draft: p.draft, autoMerge: p.autoMerge, mergeable: p.mergeable, mergeState: p.mergeState, checks: p.checks, createdAt: p.createdAt },
+          occurredAt: p.updatedAt,
+        })),
+        ...snap.runs.map<ItemInput>((r) => ({
+          kind: 'run',
+          externalId: r.externalId,
+          repo,
+          title: r.name,
+          url: r.url,
+          state: r.conclusion || r.status,
+          author: r.actor,
+          branch: r.branch,
+          sha: r.sha,
+          data: { status: r.status, conclusion: r.conclusion, event: r.event },
+          occurredAt: r.at,
+        })),
+        ...snap.releases.map<ItemInput>((r) => ({
+          kind: 'release',
+          externalId: r.externalId,
+          repo,
+          title: r.name,
+          url: r.url,
+          state: r.draft ? 'draft' : r.prerelease ? 'prerelease' : 'published',
+          author: r.author,
+          branch: '',
+          sha: '',
+          data: { tag: r.tag, draft: r.draft, prerelease: r.prerelease },
+          occurredAt: r.at,
+        })),
+      ];
+      changes += await upsertItems(row, items, ts);
       // Lo de este repo que ya no vino (PRs cerrados, corridas viejas) se va.
-      await db().prepare('DELETE FROM fleet_items WHERE connection_id = ? AND repo = ? AND seen_at < ?').run(row.id, repo, ts);
+      const gone = await db()
+        .prepare("DELETE FROM fleet_items WHERE connection_id = ? AND repo = ? AND (kind || ':' || external_id) NOT IN (SELECT value FROM json_each(?))")
+        .run(row.id, repo, itemKeys(items));
+      changes += gone.changes;
     } catch (err) {
       if (err instanceof FleetError && /unauthorized/.test(err.code)) throw err;
       errors.push(`${repo}: ${err instanceof FleetError ? err.code : 'github_error'}`);
     }
   }
   // Repos que se sacaron de la lista.
-  await db()
+  const removed = await db()
     .prepare(`DELETE FROM fleet_items WHERE connection_id = ? AND repo NOT IN (${repos.map(() => '?').join(',') || "''"})`)
     .run(row.id, ...repos);
-  return errors;
+  return { errors, changes: changes + removed.changes };
 }
 
-async function syncVercel(row: ConnectionRow, token: string, ts: string): Promise<string[]> {
+async function syncVercel(row: ConnectionRow, token: string, ts: string): Promise<{ errors: string[]; changes: number }> {
   const cfg = config(row);
   const snap = await vercelSnapshot(token, cfg.teamId ?? '', cfg.projects ?? []);
   const prodIds = new Set(snap.projects.map((p) => p.productionDeploymentId).filter(Boolean));
-  await upsertItems(
-    row,
-    [
-      ...snap.projects.map<ItemInput>((p) => ({
-        kind: 'project',
-        externalId: p.externalId,
-        repo: p.name,
-        title: p.name,
-        url: p.url,
-        state: '',
-        author: '',
-        branch: '',
-        sha: '',
-        data: { productionDeploymentId: p.productionDeploymentId, framework: p.framework },
-        occurredAt: p.updatedAt,
-      })),
-      ...snap.deployments.map<ItemInput>((d) => ({
-        kind: 'deploy',
-        externalId: d.externalId,
-        repo: d.project,
-        title: d.commitMessage,
-        url: d.url,
-        state: d.state,
-        author: d.creator,
-        branch: d.branch,
-        sha: d.sha,
-        data: { projectId: d.projectId, inspectorUrl: d.inspectorUrl, target: d.target, prNumber: d.prNumber, readyAt: d.readyAt, serving: prodIds.has(d.externalId) },
-        occurredAt: d.at,
-      })),
-    ],
-    ts,
-  );
-  await db().prepare('DELETE FROM fleet_items WHERE connection_id = ? AND seen_at < ?').run(row.id, ts);
-  return [];
+  const items: ItemInput[] = [
+    ...snap.projects.map<ItemInput>((p) => ({
+      kind: 'project',
+      externalId: p.externalId,
+      repo: p.name,
+      title: p.name,
+      url: p.url,
+      state: '',
+      author: '',
+      branch: '',
+      sha: '',
+      data: { productionDeploymentId: p.productionDeploymentId, framework: p.framework },
+      occurredAt: p.updatedAt,
+    })),
+    ...snap.deployments.map<ItemInput>((d) => ({
+      kind: 'deploy',
+      externalId: d.externalId,
+      repo: d.project,
+      title: d.commitMessage,
+      url: d.url,
+      state: d.state,
+      author: d.creator,
+      branch: d.branch,
+      sha: d.sha,
+      data: { projectId: d.projectId, inspectorUrl: d.inspectorUrl, target: d.target, prNumber: d.prNumber, readyAt: d.readyAt, serving: prodIds.has(d.externalId) },
+      occurredAt: d.at,
+    })),
+  ];
+  const changes = await upsertItems(row, items, ts);
+  const gone = await db()
+    .prepare("DELETE FROM fleet_items WHERE connection_id = ? AND (kind || ':' || external_id) NOT IN (SELECT value FROM json_each(?))")
+    .run(row.id, itemKeys(items));
+  return { errors: [], changes: changes + gone.changes };
 }
 
 /** Sincroniza una cuenta ya reclamada. Guarda el estado (ok o el error) y avisa por el feed. */
 async function syncRow(row: ConnectionRow): Promise<{ ok: boolean; error?: string }> {
   const ts = nowIso();
   let error = '';
+  let changes = 0;
   try {
     const token = open(row.token);
-    const errors = row.kind === 'github' ? await syncGithub(row, token, ts) : await syncVercel(row, token, ts);
-    error = errors.join('; ').slice(0, 500);
+    const out = row.kind === 'github' ? await syncGithub(row, token, ts) : await syncVercel(row, token, ts);
+    error = out.errors.join('; ').slice(0, 500);
+    changes = out.changes;
   } catch (err) {
     error = err instanceof FleetError ? err.code : 'sync_failed';
     if (!(err instanceof FleetError)) console.error('[fleet] sync', row.kind, err instanceof Error ? err.message : 'error');
   }
+  const status = error ? 'error' : 'ok';
   await db()
     .prepare('UPDATE fleet_connections SET status = ?, error = ?, last_sync_at = ?, sync_claimed_at = NULL, updated_at = ? WHERE id = ?')
-    .run(error ? 'error' : 'ok', error, ts, ts, row.id);
-  await pushFeed(row.workspace_id, row.person_id, 'items', row.id);
+    .run(status, error, ts, ts, row.id);
+  // Las pantallas releen solo si algo cambió (items o el estado de la cuenta): una sincronización sin novedades no
+  // anota nada en el feed.
+  if (changes > 0 || status !== row.status || error !== (row.error ?? '')) await pushFeed(row.workspace_id, row.person_id, 'items', row.id);
   return error ? { ok: false, error } : { ok: true };
 }
 

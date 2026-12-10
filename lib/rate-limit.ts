@@ -116,3 +116,42 @@ export async function limitByIp(
     },
   );
 }
+
+/**
+ * Límite por IP en la memoria de la instancia, sin tocar la base. Para los webhooks firmados de WhatsApp (Inbox y
+ * Lines): llegan decenas por minuto y una fila de rate_limits por cada uno era de lo que más escribía en Turso.
+ * Lo que de verdad los protege es el secreto y la firma; esto solo frena a quien martilla una instancia. Cada
+ * instancia cuenta lo suyo (más laxo que el de la base), así que no sirve para lo que ve una persona.
+ */
+const memoryWindows = new Map<string, { start: number; count: number }>();
+const MEMORY_MAX_KEYS = 5_000;
+
+export function memoryRateLimit(key: string, limit: number, windowSec: number, now = Date.now()): RateLimitResult {
+  const windowMs = windowSec * 1000;
+  const start = Math.floor(now / windowMs) * windowMs;
+  let w = memoryWindows.get(key);
+  if (!w || w.start !== start) {
+    if (memoryWindows.size >= MEMORY_MAX_KEYS) {
+      for (const [k, v] of memoryWindows) if (v.start + windowMs <= now) memoryWindows.delete(k);
+      if (memoryWindows.size >= MEMORY_MAX_KEYS) memoryWindows.clear();
+    }
+    w = { start, count: 0 };
+    memoryWindows.set(key, w);
+  }
+  w.count++;
+  return { ok: w.count <= limit, remaining: Math.max(0, limit - w.count), resetAt: start + windowMs };
+}
+
+/** Como limitByIp, en memoria (ver memoryRateLimit): solo para webhooks que se validan con secreto y firma. */
+export function limitWebhookByIp(req: Request, bucket: string, limit: number, windowSec: number): NextResponse | null {
+  if (process.env.RATE_LIMIT_DISABLED === 'true') return null;
+  const res = memoryRateLimit(`${bucket}:${clientIp(req)}`, limit, windowSec);
+  if (res.ok) return null;
+  return NextResponse.json(
+    { error: 'rate_limited' },
+    {
+      status: 429,
+      headers: { 'retry-after': String(Math.max(1, Math.ceil((res.resetAt - Date.now()) / 1000))) },
+    },
+  );
+}

@@ -73,11 +73,15 @@ at most once every 3 hours (Resend idempotency key).
 
 One cron run (from `/api/cron/minute`, before anything else) claims the
 minute with a compare-and-set on `status_meta`, reads one row per component
-and one per public row, and writes in batches. History: `status_minutes`
-(one row per component per minute, 7 days), rolled up into `status_hours`
-once an hour (90 days). The page's 90-day bars are counters per day stored as
-JSON in `status_public.days` (4 rows). The page caches its read for 30
-seconds.
+and one per public row, and writes in batches. Writes are kept to what
+changes (Turso bills per row written): a component that stays up without an
+incident is rewritten at most every 5 minutes (well inside the 10-minute
+staleness window), and so is a watcher report that says the same thing.
+History: `status_minutes` keeps only the minutes that weren't up (7 days),
+rolled up into `status_hours` once an hour (90 days). The page's 90-day bars
+are counters per day stored as JSON in `status_public.days` (4 rows): up
+minutes are added 10 at a time on minutes divisible by 10, degraded and down
+minutes every minute. The page caches its read for 30 seconds.
 
 ## Watcher API
 
