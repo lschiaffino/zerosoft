@@ -1128,7 +1128,28 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .crm-lf-item svg { flex: none; color: var(--brand-gray-2); }
 .crm-lf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-lf-count { flex: none; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--brand-gray-2); font-weight: 400; }
+/* Árbol de subcarpetas: sangría por nivel y la flecha que pliega (no se lleva el clic de la fila). */
+.crm-lf-tree .crm-lf-item { gap: 6px; padding-left: calc(4px + var(--d, 0) * 14px); }
+.crm-lf-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-1);
+  color: var(--brand-gray-2);
+}
+.crm-lf-chevron:not(.is-leaf):hover { background: var(--ui-hover); color: var(--ink); }
+.crm-lf-chevron svg { transition: transform var(--ui-dur) var(--ease); }
+.crm-lf-chevron.is-open svg { transform: rotate(90deg); }
+.crm-lf-count-total { display: none; }
 .crm-lf-new { align-self: flex-start; margin-top: 6px; gap: 6px; }
+/* Subcarpeta nueva: debajo de la barra de la carpeta abierta. */
+.crm-lf-create.is-sub { margin-top: 0; max-width: 420px; }
+.crm-lf-create-hint { display: flex; align-items: center; gap: 6px; margin: 0; min-width: 0; font-size: 0.8125rem; color: var(--brand-gray-1); }
+.crm-lf-create-hint span { min-width: 0; overflow-wrap: anywhere; }
+.crm-lf-create-hint svg { flex: none; color: var(--brand-gray-2); }
 .crm-lf-create { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .crm-lf-create .input { width: 100%; }
 .crm-lf-create-actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1136,6 +1157,24 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 
 /* Barra de la carpeta abierta: nombre, renombrar y borrar. */
 .crm-lf-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 36px; }
+.crm-lf-heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.crm-lf-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; }
+.crm-lf-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--brand-gray-2); }
+.crm-lf-crumbs svg { flex: none; }
+.crm-lf-crumb {
+  min-width: 0;
+  max-width: 220px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand-gray-1);
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.crm-lf-crumb:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .crm-lf-title { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: 1rem; font-weight: 600; }
 .crm-lf-title span { min-width: 0; overflow-wrap: anywhere; }
 .crm-lf-title svg { flex: none; color: var(--brand-gray-2); }
@@ -1170,6 +1209,24 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 /* La tabla de listas entra en el ancho que deja la columna de carpetas (sin el mínimo de 900 px de las otras tablas del CRM). */
 .crm-lists-table .crm-table { min-width: 0; }
 .crm-lists-table .crm-table .cell-name { max-width: 220px; }
+/* Subcarpetas arriba de las listas de la carpeta abierta (como en HubSpot). */
+.crm-lists-table .crm-lf-subname {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.crm-lf-subname svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-subname span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-lf-subname:hover span { text-decoration: underline; text-underline-offset: 3px; }
+/* Seleccionar todo en el teléfono (la cabecera de la tabla no se ve con las tarjetas). */
+.crm-lists-selectall { display: none; }
+.crm-lists-hit { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; cursor: pointer; }
 .row-move { color: var(--brand-gray-2); }
 .row-move:hover:not(:disabled) { color: var(--ink); }
 @media (hover: hover) {
@@ -1195,4 +1252,41 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
   .table-wrap.crm-lists-table tbody tr.is-selected { background: color-mix(in srgb, var(--ink) 4%, var(--bg)); }
   .crm-lf-cell { min-height: 40px; }
   .crm-lists-table .cell-actions .btn-icon { width: 40px; height: 40px; }
+  /* Las subcarpetas se recorren desde la tabla de la carpeta abierta: en la columna, solo el primer nivel y el total de cada rama. */
+  .crm-lf-tree .crm-lf-node:not([data-depth='0']) { display: none; }
+  .crm-lf-tree .crm-lf-item { padding-left: 10px; }
+  .crm-lf-tree .crm-lf-chevron { display: none; }
+  .crm-lf-count-own { display: none; }
+  .crm-lf-count-total { display: inline; }
+  .crm-lists-table .crm-lf-subname { min-height: 40px; }
+  /* Para el dedo: 40 px en la ruta y en las acciones de la carpeta abierta. */
+  .crm-lf-crumb { line-height: 40px; margin: -10px 0; }
+  .crm-lf-bar-actions .btn { --btn-h: 40px; min-height: 40px; }
+}
+@media (max-width: 640px) {
+  .crm-lists-selectall {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.8125rem;
+    color: var(--brand-gray-1);
+    cursor: pointer;
+  }
+  .crm-lists-selectall .row-check { width: 20px; height: 20px; }
+  /* Casilla de cada tarjeta: 20 px a la vista y 40 px para el dedo, sin correr el nombre. */
+  .crm-lists-hit { width: 40px; height: 40px; margin: -10px; }
+  .crm-lists-hit .row-check { width: 20px; height: 20px; margin: 0; }
+  /* La de la cabecera (solo para lectores de pantalla con las tarjetas) sobra: una sola casilla. */
+  .crm-lists-table thead .row-check { display: none; }
+  /* Hover de la tarjeta entera, no en franjas por celda. */
+  .table-wrap.crm-lists-table tbody tr:hover > td { background: none; }
+  /* Tarjeta de subcarpeta: nombre y cuántas listas tiene a la izquierda, mover a la derecha. */
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 0; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td { grid-column: 1; display: block; font-weight: 400; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td:empty { display: none; }
+  .table-wrap.table-stack.crm-lists-table .table tr.crm-lf-subrow > td.table-stack-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; }
+  .crm-lf-subkind { font-size: 0.8125rem; padding-left: 24px; }
 }

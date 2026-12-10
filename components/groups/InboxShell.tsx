@@ -47,7 +47,7 @@ import { decodeSysPreview } from '@/lib/wa-group-events';
 import { chatLabel, duration, listTime } from './wa/format';
 import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
-import { ArchiveIcon, ArrowLeft, Ban, Bell, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
+import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
 import LinesImportNotices from './LinesImportNotices';
@@ -1165,6 +1165,11 @@ export default function InboxShell({
                     {c.lastKind === 'voice' || c.lastMessagePreview === '[voice]' ? (
                       <span className="gr-row-voice">
                         <Mic size={15} /> {c.lastDuration ? duration(c.lastDuration) : t('media.audio')}
+                      </span>
+                    ) : c.lastKind === 'event' ? (
+                      // Un evento de WhatsApp: el ícono del calendario y su nombre, como WhatsApp Web (e Inbox).
+                      <span className="gr-row-kind" data-testid="row-kind-event">
+                        <CalendarIcon size={15} /> <span>{plainWa(c.lastMessagePreview)}</span>
                       </span>
                     ) : (
                       <span>{plainWa(mediaText({ preview: c.lastMessagePreview }))}</span>

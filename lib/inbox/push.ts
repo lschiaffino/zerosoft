@@ -32,7 +32,7 @@ export async function setInboxPush(owner: string, on: boolean): Promise<boolean>
 }
 
 /** Ícono del tipo de mensaje cuando no trae texto (una foto, un audio): el aviso nunca queda vacío. */
-const KIND_MARK: Record<string, string> = { image: '📷', video: '🎥', gif: '🎥', voice: '🎤', audio: '🎵', document: '📄', sticker: '💟', location: '📍', contact: '👤', poll: '📊' };
+const KIND_MARK: Record<string, string> = { image: '📷', video: '🎥', gif: '🎥', voice: '🎤', audio: '🎵', document: '📄', sticker: '💟', location: '📍', contact: '👤', poll: '📊', event: '📅' };
 
 export interface InboxPushMessage {
   threadId: string;

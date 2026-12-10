@@ -928,6 +928,11 @@
     "waiting": "Aguardando resposta"
   },
   "errors": {
+    "event_name": "Escreva o nome do evento.",
+    "event_start": "Escolha quando o evento começa.",
+    "event_end": "O término tem que ser depois do início.",
+    "invalid_event": "Revise o evento: ele precisa de nome e início, e o término tem que ser depois do início.",
+    "events_unsupported": "Este servidor de WhatsApp ainda não envia eventos. Os criados no celular continuam aparecendo aqui.",
     "hubspot_no_ticket_pipeline": "O HubSpot não tem um pipeline de tickets. Crie um no HubSpot e tente de novo.",
     "periskope_auth": "O Periskope não aceitou a chave de API. Confira e tente de novo.",
     "periskope_rate_limited": "O Periskope está limitando as requisições. Espere um minuto e tente de novo.",
@@ -1134,7 +1139,8 @@
     "location": "Localização",
     "contact": "Contato",
     "poll": "Enquete",
-    "viewOnce": "Mensagem de visualização única"
+    "viewOnce": "Mensagem de visualização única",
+    "event": "Evento"
   },
   "langs": {
     "en": "inglês",
@@ -1962,6 +1968,9 @@
     "importStatus": "Importação: {status}",
     "viewOnce": "Mensagem de visualização única. Abra no celular.",
     "liveLocation": "Localização em tempo real",
+    "eventCanceled": "Cancelado",
+    "eventJoinCall": "Entrar na chamada",
+    "eventAddToCalendar": "Adicionar à agenda",
     "retry": "Tentar enviar de novo",
     "unsent": "Uma mensagem para {name} não foi enviada. Abra a conversa para tentar de novo.",
     "deleteQueued": "Apagar antes de enviar",
@@ -3286,5 +3295,24 @@
     "stageNamePlaceholder": "Por exemplo: Onboarding",
     "stageColor": "Cor",
     "mineHelp": "Só você vê suas etapas e onde colocou cada conversa."
+  },
+  "events": {
+    "button": "Evento",
+    "title": "Novo evento",
+    "send": "Enviar",
+    "name": "Nome do evento",
+    "namePlaceholder": "Reunião semanal",
+    "description": "Descrição (opcional)",
+    "start": "Começa",
+    "startDate": "Data de início",
+    "startTime": "Hora de início",
+    "withEnd": "Adicionar hora de término",
+    "end": "Termina",
+    "endDate": "Data de término",
+    "endTime": "Hora de término",
+    "place": "Local (opcional)",
+    "placePlaceholder": "Endereço ou lugar",
+    "hint": "Os horários estão no seu fuso horário. No WhatsApp, cada pessoa vê no fuso dela.",
+    "unsupported": "Esta linha não pode enviar eventos. É preciso uma linha conectada por QR code."
   }
 }

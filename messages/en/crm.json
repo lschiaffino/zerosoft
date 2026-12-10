@@ -795,7 +795,26 @@
       "unfiledEmptyTitle": "Every list is in a folder",
       "unfiledEmptyBody": "Lists you take out of a folder show up here.",
       "moveRow": "Move {name} to a folder",
-      "openFolder": "Show the lists in {name}"
+      "openFolder": "Show the lists in {name}",
+      "newSubfolder": "New subfolder",
+      "subfolderName": "Subfolder name",
+      "subfolderIn": "Inside {name}",
+      "createSubfolder": "Create subfolder",
+      "subfolderCreated": "Subfolder {name} created.",
+      "subfolderKind": "{count, plural, =0 {Folder, no lists} one {Folder with # list} other {Folder with # lists}}",
+      "path": "Folder path",
+      "moveFolder": "Move folder",
+      "moveFolderRow": "Move the folder {name}",
+      "moveFolderTitle": "Move {name}",
+      "moveFolderEmpty": "There is no other folder it can go into.",
+      "topLevel": "Top level",
+      "folderMoved": "{name} moved into {folder}.",
+      "folderMovedTop": "{name} moved to the top level.",
+      "deleteFolderBodyIn": "Its lists and subfolders are kept and move to {parent}.",
+      "deleteFolderBodyTree": "Its lists move to Unfiled lists and its subfolders move to the top level. No list is deleted.",
+      "folderDeletedIn": "Folder deleted. Its lists and subfolders are in {parent}.",
+      "folderDeletedTree": "Folder deleted. Its lists are in Unfiled lists and its subfolders are at the top level.",
+      "selectAllShort": "{count, plural, one {Select the list} other {Select all # lists}}"
     }
   },
   "workflows": {
@@ -1661,7 +1680,9 @@
     "lifecycle_rule_backward": "The lifecycle rules don't let records move back from a stage they reached. Ask an admin if it has to change.",
     "folder_exists": "A folder with that name already exists.",
     "too_many_folders": "This workspace reached 200 list folders.",
-    "folder_not_found": "That folder no longer exists. Reload the page."
+    "folder_not_found": "That folder no longer exists. Reload the page.",
+    "invalid_parent_folder": "That folder can't go there: pick one that isn't this folder or one inside it.",
+    "folder_too_deep": "Folders can go up to 4 levels deep. Pick a folder higher up."
   },
   "filters": {
     "advanced": "Advanced filters",

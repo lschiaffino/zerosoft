@@ -5,6 +5,7 @@ import { canSeeChat, chatAccessSql, maskMessage, maskPresence } from '@/lib/grou
 import { limitWrites } from '@/lib/write-limit';
 import { cleanClientId } from '@/lib/optimistic-send';
 import { normalizePoll } from '@/lib/groups-polls';
+import { normalizeEventDraft } from '@/lib/wa-event';
 import { mediaFromBody } from '@/lib/groups-media-input';
 import { onceInFlight } from '@/lib/send-once';
 import { conditionalJson } from '@/lib/etag';
@@ -51,7 +52,7 @@ export async function GET(req: Request, ctx: Ctx) {
   return conditionalJson(req, { messages: messages.map((m) => maskMessage(guard.viewer, m)), presence: maskPresence(guard.viewer, presence) });
 }
 
-/** Manda texto, media (ver mediaFromBody), una encuesta ({ poll: { question, options, multi } }), contactos ({ contacts: [{ name, phone }] }) o una nota interna ({ note: true }). */
+/** Manda texto, media (ver mediaFromBody), una encuesta ({ poll: { question, options, multi } }), contactos ({ contacts: [{ name, phone }] }), un evento ({ event: { name, start, end?, place?, description? } }) o una nota interna ({ note: true }). */
 export async function POST(req: Request, ctx: Ctx) {
   const s = await groupsSession();
   if (s instanceof NextResponse) return s;
@@ -78,6 +79,7 @@ export async function POST(req: Request, ctx: Ctx) {
   // { url, mimetype, filename, size?, kind?: 'voice' | 'sticker' | 'document' | ..., width?, height?, duration? }
   let media: ReturnType<typeof mediaFromBody>;
   let poll: ReturnType<typeof normalizePoll> | null = null;
+  let event: ReturnType<typeof normalizeEventDraft> | null = null;
   const contacts = Array.isArray(b.contacts) ? (b.contacts as Array<{ name: string; phone: string }>) : null;
   try {
     media = mediaFromBody(b.media, req);
@@ -88,9 +90,17 @@ export async function POST(req: Request, ctx: Ctx) {
         throw new GroupsError((err as Error).message);
       }
     }
+    if (b.event != null) {
+      try {
+        event = normalizeEventDraft(b.event);
+      } catch {
+        throw new GroupsError('invalid_event');
+      }
+      if (poll || contacts || media) throw new GroupsError('invalid_event');
+    }
     if (contacts && cleanContacts(contacts).length === 0) throw new GroupsError('invalid_contact_card');
-    if (!poll && !contacts && !media && !(str(b.body) ?? '').trim()) throw new GroupsError('empty_message');
-    if ((poll || contacts) && note) throw new GroupsError('invalid_poll');
+    if (!poll && !contacts && !event && !media && !(str(b.body) ?? '').trim()) throw new GroupsError('empty_message');
+    if ((poll || contacts || event) && note) throw new GroupsError('invalid_poll');
   } catch (err) {
     return handleGroupsError(err);
   }
@@ -135,6 +145,7 @@ export async function POST(req: Request, ctx: Ctx) {
             media,
             clientId,
             ...(contacts ? { contacts } : {}),
+            ...(event ? { event } : {}),
             // { linkPreview: false }: el texto sale sin la vista previa del link (la persona la sacó al escribir).
             ...(b.linkPreview === false ? { linkPreview: false } : {}),
             ...(Array.isArray(b.mentions) ? { mentions: (b.mentions as unknown[]).filter((m): m is string => typeof m === 'string').slice(0, 50) } : {}),

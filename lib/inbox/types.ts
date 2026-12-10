@@ -3,6 +3,7 @@
  */
 
 import type { QuoteKind } from '../wa-quote';
+import type { WaEventInfo } from '../wa-event';
 
 export type InboxChannel = 'whatsapp' | 'gmail';
 export type ThreadKind = 'dm' | 'group' | 'email';
@@ -159,6 +160,8 @@ export interface WaMessageMeta {
   /** Tarjetas de contacto; `picture`: la foto guardada de esa persona (lib/wa-contact-pictures.ts), si hay. */
   contacts?: Array<{ name: string; phones: string[]; picture?: string }>;
   poll?: { question: string; options: string[]; multi: boolean };
+  /** Evento de WhatsApp (nombre, cuándo, dónde; lib/wa-event.ts). */
+  waEvent?: WaEventInfo;
   /** Vista previa del link (título, descripción, miniatura). */
   link?: {
     url: string;

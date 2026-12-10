@@ -1404,13 +1404,13 @@ type QuoteRow = { id: string; external_id: string; from_me: number; sender_name:
 /** Qué es el mensaje citado (como su burbuja: encuesta, ubicación, contacto, nota de voz, GIF) y si tiene archivo, para la miniatura de la cita. */
 function quoteMedia(q: QuoteRow): Pick<MessageQuote, 'kind' | 'hasMedia'> {
   if (q.revoked_at) return {};
-  let meta: { ptt?: boolean; animated?: boolean; poll?: unknown; location?: unknown; contacts?: Array<{ name?: string }> } = {};
+  let meta: { ptt?: boolean; animated?: boolean; poll?: unknown; waEvent?: unknown; location?: unknown; contacts?: Array<{ name?: string }> } = {};
   try {
     meta = q.meta ? (JSON.parse(q.meta) as typeof meta) : {};
   } catch {
     meta = {};
   }
-  const kind = quoteKind({ mediaType: q.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ? {} : null, location: meta.location ? {} : null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null });
+  const kind = quoteKind({ mediaType: q.media_type, ptt: !!meta.ptt, animated: !!meta.animated, poll: meta.poll ? {} : null, waEvent: meta.waEvent ? {} : null, location: meta.location ? {} : null, contacts: Array.isArray(meta.contacts) ? meta.contacts : null });
   return { ...(kind ? { kind } : {}), ...(q.media_ref ? { hasMedia: true } : {}) };
 }
 

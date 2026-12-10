@@ -28,12 +28,12 @@ export async function POST(req: Request, ctx: Ctx) {
   if ('res' in a) return a.res;
   const owner = a.owner;
   try {
-    // Encuesta o tarjetas de contacto (el menú + de WhatsApp): otro cuerpo, sin texto.
+    // Encuesta, tarjetas de contacto o evento (el menú + de WhatsApp): otro cuerpo, sin texto.
     const raw = (await req
       .clone()
       .json()
       .catch(() => null)) as Record<string, unknown> | null;
-    if (raw && (raw.poll || raw.contacts)) {
+    if (raw && (raw.poll || raw.contacts || raw.event)) {
       const card = await parseBody(req, sendCardSchema);
       await sendWaCard(owner, id, card, card.clientId);
       const page = await listMessages(owner, id);

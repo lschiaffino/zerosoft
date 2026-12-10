@@ -145,6 +145,7 @@ import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
+import { EventCard, waEventOf } from './wa/EventCard';
 import { quoteHasThumb, quoteKind, quoteName, quoteSnippet, type QuoteKind } from '@/lib/wa-quote';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
 import { useBackLayer } from './wa/backLayer';
@@ -155,6 +156,8 @@ import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
+import EventDialog from './wa/EventDialog';
+import type { EventDraft } from '@/lib/wa-event';
 import AvailabilityDialog from './wa/AvailabilityDialog';
 import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
@@ -372,6 +375,7 @@ export default function ChatThread(props: ThreadProps) {
   const [later, setLater] = useState(false);
   const whenLabels = useWhenLabels();
   const [pollOpen, setPollOpen] = useState(false);
+  const [eventOpen, setEventOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [presence, setPresence] = useState<ChatPresence | null>(props.chat.presence ?? null);
@@ -1579,6 +1583,17 @@ export default function ChatThread(props: ThreadProps) {
     return '';
   }
 
+  /** El evento del menú +: '' si salió (el diálogo se cierra), o el código de error. */
+  async function sendEvent(event: EventDraft): Promise<string> {
+    const res = await api<MessageDto>(`/api/groups/chats/${via || chat.id}/messages`, { body: { event } });
+    if (!res.data) return res.error || 'send_failed';
+    merge([res.data]);
+    if (res.data.status === 'failed') return res.data.error || 'send_failed';
+    setEventOpen(false);
+    refresh();
+    return '';
+  }
+
   /** Dictar con Voice: el texto entra en el campo (como en Inbox). */
   function dictate() {
     inputRef.current?.focus();
@@ -2021,8 +2036,8 @@ export default function ChatThread(props: ThreadProps) {
   // Las menciones se nombran antes de cortar: un corte en medio de "@<dígitos>" dejaría el número a la vista.
   // La cita como WhatsApp Web: el ícono de lo que es, su texto o lo que lo nombra (archivo, contacto, pregunta, lugar)
   // y, en fotos, videos y stickers, la miniatura a la derecha (lib/wa-quote.ts).
-  const quoteSrc = (q: MessageDto) => ({ mediaType: q.media?.kind, ptt: q.media?.ptt, animated: q.media?.animated, poll: q.poll, location: q.location, contacts: q.contacts });
-  const QUOTE_WORD: Record<Exclude<QuoteKind, ''>, string> = { image: 'image', video: 'video', gif: 'gif', voice: 'voice', audio: 'audio', document: 'file', sticker: 'sticker', location: 'location', contact: 'contact', poll: 'poll' };
+  const quoteSrc = (q: MessageDto) => ({ mediaType: q.media?.kind, ptt: q.media?.ptt, animated: q.media?.animated, poll: q.poll, waEvent: waEventOf(q.meta), location: q.location, contacts: q.contacts });
+  const QUOTE_WORD: Record<Exclude<QuoteKind, ''>, string> = { image: 'image', video: 'video', gif: 'gif', voice: 'voice', audio: 'audio', document: 'file', sticker: 'sticker', location: 'location', contact: 'contact', poll: 'poll', event: 'event' };
   const quoteLine = (q: MessageDto) => {
     const k = quoteKind(quoteSrc(q));
     return quoteSnippet(waText(q)) || quoteName(quoteSrc(q)) || (q.media?.name && k === 'document' ? q.media.name : '') || (k ? t(`media.${QUOTE_WORD[k]}`) : mediaText({ media: q.media }));
@@ -2169,10 +2184,12 @@ export default function ChatThread(props: ThreadProps) {
     const media = withLocalMedia(m);
     const kind = media?.kind ?? '';
     const sticker = kind === 'sticker';
-    const bigEmoji = !media && !m.poll && !quoted && !m.deletedAt && onlyEmoji(m.body);
+    // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
+    const waEvent = waEventOf(m.meta);
+    const bigEmoji = !media && !m.poll && !waEvent && !quoted && !m.deletedAt && onlyEmoji(m.body);
     const location = m.location;
     const contacts = m.contacts ?? [];
-    const caption = Boolean(m.body);
+    const caption = Boolean(m.body) && !waEvent;
     const color = m.direction === 'in' && chat.kind === 'group' ? `wa-n${colorIndex(m.senderPhone || m.senderName)}` : '';
     const reactions = new Map<string, number>();
     for (const r of (album ?? [m]).flatMap((x) => x.reactions)) reactions.set(r.emoji, (reactions.get(r.emoji) ?? 0) + 1);
@@ -2457,7 +2474,7 @@ export default function ChatThread(props: ThreadProps) {
               labels={{ working: tw('transcribing'), failed: tw('transcribeFailed'), more: tw('showMore'), less: tw('showLess'), summary: tw('audioSummary'), title: tw('transcript') }}
             />
           )}
-          {!media && !hidden && !m.poll && !m.meta?.noPreview && previewUrl(m.body) && (
+          {!media && !hidden && !m.poll && !waEvent && !m.meta?.noPreview && previewUrl(m.body) && (
             <LinkPreview url={previewUrl(m.body)} given={linkFromMeta(m.meta)} join={isTempId(m.id) ? undefined : inviteJoinFor(m, previewUrl(m.body))} />
           )}
           {location && !hidden && <LocationCard lat={location.lat} lng={location.lng} name={location.name ?? ''} address={location.address} url={location.url} live={location.live} />}
@@ -2471,6 +2488,7 @@ export default function ChatThread(props: ThreadProps) {
               }
             />
           )}
+          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} />}
           {m.poll && !hidden ? (
             <PollCard
               poll={m.poll}
@@ -3142,6 +3160,7 @@ export default function ChatThread(props: ThreadProps) {
                   onFiles={addFiles}
                   onContact={props.caps.contacts ? () => setContactOpen(true) : undefined}
                   onPoll={props.caps.polls ? () => setPollOpen(true) : undefined}
+                  onEvent={props.caps.events && !props.sample ? () => setEventOpen(true) : undefined}
                   onNewSticker={(f) => void newSticker(f)}
                   extra={[
                     ...(aiAllowed ? [{ key: 'ai', glyph: <PencilSparkle size={18} />, label: tc('open'), onSelect: ai.openBar }] : []),
@@ -3566,6 +3585,7 @@ export default function ChatThread(props: ThreadProps) {
       />
 
       <PollDialog open={pollOpen} supported={props.caps.polls} onClose={() => setPollOpen(false)} onSend={sendPoll} />
+      <EventDialog open={eventOpen} supported={!!props.caps.events} onClose={() => setEventOpen(false)} onSend={sendEvent} />
       <AvailabilityDialog
         open={availOpen}
         onClose={() => {

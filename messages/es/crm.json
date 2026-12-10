@@ -795,7 +795,26 @@
       "unfiledEmptyTitle": "Todas las listas están en una carpeta",
       "unfiledEmptyBody": "Las listas que saques de una carpeta aparecen acá.",
       "moveRow": "Mover {name} a una carpeta",
-      "openFolder": "Ver las listas de {name}"
+      "openFolder": "Ver las listas de {name}",
+      "newSubfolder": "Subcarpeta nueva",
+      "subfolderName": "Nombre de la subcarpeta",
+      "subfolderIn": "Dentro de {name}",
+      "createSubfolder": "Crear subcarpeta",
+      "subfolderCreated": "Subcarpeta {name} creada.",
+      "subfolderKind": "{count, plural, =0 {Carpeta sin listas} one {Carpeta con # lista} other {Carpeta con # listas}}",
+      "path": "Ruta de la carpeta",
+      "moveFolder": "Mover carpeta",
+      "moveFolderRow": "Mover la carpeta {name}",
+      "moveFolderTitle": "Mover {name}",
+      "moveFolderEmpty": "No hay otra carpeta donde pueda ir.",
+      "topLevel": "Primer nivel",
+      "folderMoved": "{name} quedó dentro de {folder}.",
+      "folderMovedTop": "{name} quedó en el primer nivel.",
+      "deleteFolderBodyIn": "Las listas y subcarpetas que tiene se conservan y pasan a {parent}.",
+      "deleteFolderBodyTree": "Sus listas pasan a Listas sin carpeta y sus subcarpetas quedan en el primer nivel. No se borra ninguna lista.",
+      "folderDeletedIn": "Carpeta borrada. Sus listas y subcarpetas están en {parent}.",
+      "folderDeletedTree": "Carpeta borrada. Sus listas están en Listas sin carpeta y sus subcarpetas, en el primer nivel.",
+      "selectAllShort": "{count, plural, one {Seleccionar la lista} other {Seleccionar las # listas}}"
     }
   },
   "workflows": {
@@ -1661,7 +1680,9 @@
     "lifecycle_rule_backward": "Las reglas del ciclo de vida no dejan volver a una etapa anterior a la que ya llegó. Si tiene que cambiar, pedíselo a un admin.",
     "folder_exists": "Ya hay una carpeta con ese nombre.",
     "too_many_folders": "Este workspace llegó a 200 carpetas de listas.",
-    "folder_not_found": "Esa carpeta ya no existe. Recargá la página."
+    "folder_not_found": "Esa carpeta ya no existe. Recargá la página.",
+    "invalid_parent_folder": "Esa carpeta no puede ir ahí: elegí una que no sea ella misma ni una de sus subcarpetas.",
+    "folder_too_deep": "Las carpetas llegan hasta 4 niveles. Elegí una carpeta más arriba."
   },
   "filters": {
     "advanced": "Filtros avanzados",

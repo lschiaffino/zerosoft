@@ -12,6 +12,7 @@
 import type { InboundEvent, ChatInfo, MemberRole } from '../groups-provider';
 import { isLidJid, lidDigits, phoneDigits } from '../groups-provider';
 import { contactPhone } from '../wa-contact-phone';
+import { cleanEvent } from '../wa-event';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
@@ -62,6 +63,11 @@ export function messageMeta(e: MessageEvent): { meta: string; kind: string } {
     kind = 'contact';
   }
   if (e.link) out.link = { url: e.link.url, title: e.link.title, ...(e.link.description ? { description: e.link.description } : {}), ...(e.link.thumbnail ? { thumb: e.link.thumbnail } : {}), ...(e.link.hq ? { hqRef: e.link.hq } : {}) };
+  const waEvent = e.waEvent ? cleanEvent(e.waEvent) : null;
+  if (waEvent) {
+    out.waEvent = waEvent;
+    kind = 'event';
+  }
   if (e.poll) {
     out.poll = { question: e.poll.question.slice(0, 300), options: e.poll.options.slice(0, 12).map((o) => o.slice(0, 100)), multi: !!e.poll.multi };
     kind = 'poll';

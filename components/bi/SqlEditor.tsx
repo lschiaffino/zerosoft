@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { SchemaTable } from '@/lib/bi/types';
 
@@ -10,6 +10,31 @@ interface Suggestion {
   text: string;
   kind: 'table' | 'column' | 'keyword';
   detail?: string;
+}
+
+/** Las sugerencias para la palabra que termina en el cursor: tablas, columnas y palabras clave (hasta 8). */
+function suggestSql(word: string, schema: SchemaTable[]): Suggestion[] {
+  if (!word) return [];
+  const w = word.toLowerCase();
+  const out: Suggestion[] = [];
+  const dot = w.lastIndexOf('.');
+  if (dot > 0) {
+    const tableName = w.slice(0, dot);
+    const rest = w.slice(dot + 1);
+    const tbl = schema.find((tb) => tb.name.toLowerCase() === tableName || tb.name.toLowerCase().endsWith(`.${tableName}`));
+    for (const c of tbl?.columns ?? []) if (c.name.toLowerCase().startsWith(rest)) out.push({ text: `${word.slice(0, dot + 1)}${c.name}`, kind: 'column', detail: c.type });
+    return out.slice(0, 8);
+  }
+  for (const tb of schema) if (tb.name.toLowerCase().startsWith(w)) out.push({ text: tb.name, kind: 'table' });
+  const seen = new Set<string>();
+  for (const tb of schema)
+    for (const c of tb.columns)
+      if (c.name.toLowerCase().startsWith(w) && !seen.has(c.name)) {
+        seen.add(c.name);
+        out.push({ text: c.name, kind: 'column', detail: tb.name });
+      }
+  for (const k of KEYWORDS) if (k.toLowerCase().startsWith(w) && k.toLowerCase() !== w) out.push({ text: k, kind: 'keyword' });
+  return out.slice(0, 8);
 }
 
 /**
@@ -27,55 +52,37 @@ export default function SqlEditor({ value, onChange, onRun, schema, label }: { v
   const [expanded, setExpanded] = useState<string | null>(null);
   const [tableFilter, setTableFilter] = useState('');
 
-  const suggestions = useMemo<Suggestion[]>(() => {
-    if (!word || word.length < 1) return [];
-    const w = word.toLowerCase();
-    const out: Suggestion[] = [];
-    const dot = w.lastIndexOf('.');
-    if (dot > 0) {
-      const tableName = w.slice(0, dot);
-      const rest = w.slice(dot + 1);
-      const tbl = schema.find((tb) => tb.name.toLowerCase() === tableName || tb.name.toLowerCase().endsWith(`.${tableName}`));
-      for (const c of tbl?.columns ?? []) if (c.name.toLowerCase().startsWith(rest)) out.push({ text: `${word.slice(0, dot + 1)}${c.name}`, kind: 'column', detail: c.type });
-      return out.slice(0, 8);
-    }
-    for (const tb of schema) if (tb.name.toLowerCase().startsWith(w)) out.push({ text: tb.name, kind: 'table' });
-    const seen = new Set<string>();
-    for (const tb of schema)
-      for (const c of tb.columns)
-        if (c.name.toLowerCase().startsWith(w) && !seen.has(c.name)) {
-          seen.add(c.name);
-          out.push({ text: c.name, kind: 'column', detail: tb.name });
-        }
-    for (const k of KEYWORDS) if (k.toLowerCase().startsWith(w) && k.toLowerCase() !== w) out.push({ text: k, kind: 'keyword' });
-    return out.slice(0, 8);
-  }, [word, schema]);
+  const suggestions = useMemo<Suggestion[]>(() => suggestSql(word, schema), [word, schema]);
 
-  /** La palabra que termina en el cursor, leída del textarea (no del estado, que se actualiza un frame después). */
+  /** La palabra que termina en el cursor, leída del textarea. */
   const wordAtCursor = (el: HTMLTextAreaElement) => /[A-Za-z_][A-Za-z0-9_.]*$/.exec(el.value.slice(0, el.selectionStart))?.[0] ?? '';
 
-  const updateWord = () => {
+  // Al completar, dónde queda el cursor: se pone apenas React escribe el valor nuevo, antes de la tecla
+  // siguiente. En un requestAnimationFrame llegaba tarde si se seguía escribiendo rápido: el valor nuevo
+  // mandaba el cursor al final, lo tipeado iba ahí y después el cursor volvía atrás ("contactsWHERE … ").
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const w = wordAtCursor(el);
-    setWord(w);
-    setActive(0);
-    setOpen(!!w);
-  };
+    if (!el || caret.current === null) return;
+    el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
 
   const insert = (text: string, replaceWord: boolean) => {
     const el = ref.current;
     if (!el) return;
-    // Tab o Enter justo después de escribir: la palabra del estado puede ser la de una tecla antes.
     const start = el.selectionStart - (replaceWord ? wordAtCursor(el).length : 0);
     const end = el.selectionEnd;
     const next = el.value.slice(0, start) + text + el.value.slice(end);
-    onChange(next);
+    el.focus();
     setOpen(false);
-    requestAnimationFrame(() => {
-      el.focus();
+    // La palabra ya estaba completa: el valor no cambia y React no vuelve a escribirlo.
+    if (next === el.value) {
       el.setSelectionRange(start + text.length, start + text.length);
-    });
+      return;
+    }
+    caret.current = start + text.length;
+    onChange(next);
   };
 
   const showList = open && suggestions.length > 0;
@@ -97,7 +104,12 @@ export default function SqlEditor({ value, onChange, onRun, schema, label }: { v
           aria-activedescendant={showList ? `${listId}-${active}` : undefined}
           onChange={(e) => {
             onChange(e.target.value);
-            requestAnimationFrame(updateWord);
+            // La lista sale de lo que hay en el campo ahora, en el mismo evento: leída un frame después,
+            // al escribir rápido mostraba la de varias teclas antes (CI: "first_name, FROM" con "cont").
+            const w = wordAtCursor(e.target);
+            setWord(w);
+            setActive(0);
+            setOpen(!!w);
           }}
           onClick={() => setOpen(false)}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
@@ -115,9 +127,9 @@ export default function SqlEditor({ value, onChange, onRun, schema, label }: { v
               e.preventDefault();
               setActive((a) => (a - 1 + suggestions.length) % suggestions.length);
             } else if (e.key === 'Enter' || e.key === 'Tab') {
-              // Si la lista todavía es la de una tecla antes, la sugerencia tiene que seguir sirviendo para lo escrito.
-              const typed = wordAtCursor(e.currentTarget).toLowerCase();
-              const pick = typed === word.toLowerCase() ? suggestions[active] : suggestions.find((s) => s.text.toLowerCase().startsWith(typed));
+              // Si la lista no es la de lo escrito (un IME, una tecla que todavía no se pintó), la primera para lo escrito.
+              const typed = wordAtCursor(e.currentTarget);
+              const pick = typed.toLowerCase() === word.toLowerCase() ? suggestions[active] : suggestSql(typed, schema)[0];
               if (!pick) return;
               e.preventDefault();
               insert(pick.text, true);

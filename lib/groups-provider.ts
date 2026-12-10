@@ -24,6 +24,7 @@ import type { LinkHqRef } from './wa-link-thumb';
 import type { ForwardFlag } from './wa-forward';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { ContactCard, LocationInfo, MediaInfo, MediaKind } from './groups-media';
+import type { WaEventInfo } from './wa-event';
 import type { GatewayReceipt } from './wa-receipts';
 
 export type ProviderKind = 'managed' | 'cloud' | 'waha' | 'evolution' | 'sample' | 'fake';
@@ -83,6 +84,8 @@ export interface ProviderCaps {
   pollVote: boolean;
   /** Mandar tarjetas de contacto (vCard). */
   contacts: boolean;
+  /** Mandar eventos de WhatsApp (sendEvent). Evolution con el parche 0015 de infra/evolution; WAHA y la Cloud API no. */
+  events?: boolean;
   /** Pedirle al teléfono el historial de un chat (los mensajes que no llegaron). Evolution con los parches de infra/evolution. */
   fetchHistory?: boolean;
   /** "@all" en grupos: mencionar a todos los participantes (lib/wa-mention-all.ts). Evolution y WAHA; la Cloud API no tiene grupos. */
@@ -96,10 +99,10 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  sample: { groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
+  evolution: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  managed: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
+  fake: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -244,6 +247,8 @@ export type InboundEvent =
       status?: 'sent' | 'delivered' | 'read';
       /** Encuesta creada en WhatsApp. */
       poll?: { question: string; options: string[]; multi: boolean };
+      /** Evento de WhatsApp (eventMessage): el texto es su nombre (lib/wa-event.ts). */
+      waEvent?: WaEventInfo;
       forwarded?: boolean;
       /** Cuántas veces se reenvió (contextInfo.forwardingScore), si WhatsApp lo dijo. */
       forwardingScore?: number;
@@ -547,6 +552,8 @@ export interface GroupsProvider {
    * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp.
    */
   sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void>;
+  /** Evento de WhatsApp (solo si caps.events): nombre, cuándo, dónde y descripción (lib/wa-event.ts). */
+  sendEvent?(chatId: string, event: WaEventInfo): Promise<SendResult>;
   /** Tarjeta de contacto (vCard) nativa de WhatsApp. */
   sendContact?(chatId: string, contacts: Array<{ name: string; phone: string }>): Promise<SendResult>;
   /**

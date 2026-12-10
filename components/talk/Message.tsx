@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { TalkChannelDto, TalkMessageDto } from '@/lib/talk';
 import { decodeMentions, encodeMentions } from '@/lib/talk-markdown';
@@ -8,6 +8,7 @@ import { QUICK_REACTIONS, emojiName } from '@/lib/talk-emoji';
 import MessageBody, { Avatar } from './MessageBody';
 import { useTalk } from './talk-context';
 import { errorText } from './Composer';
+import { menuPlaceNear, type MenuSpot } from '@/lib/menu-place';
 
 interface Props {
   message: TalkMessageDto;
@@ -46,6 +47,9 @@ export default function Message({ message: m, channel, grouped, inThread, highli
   const { boot, locale, api, toast, dialog, openThread, patchMessage, personName } = ctx;
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<MenuSpot | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const mine = m.userId === boot.me;
   const canWrite = channel.isMember && !channel.archived;
@@ -67,12 +71,38 @@ export default function Message({ message: m, channel, grouped, inThread, highli
         setMenu(false);
       }
     };
+    // Fijo en la ventana (ver abajo): si se scrollea lo que contiene al mensaje o cambia la ventana, la posición
+    // dejó de valer y se cierra. El scroll de la propia lista del menú no cuenta.
+    const off = () => setMenu(false);
+    const scroll = (e: Event) => {
+      const target = e.target;
+      if (target instanceof Node && listRef.current?.contains(target)) return;
+      if (!(target instanceof Node) || !moreRef.current || target.contains(moreRef.current)) off();
+    };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', esc, true);
+    window.addEventListener('scroll', scroll, true);
+    window.addEventListener('resize', off);
     return () => {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', esc, true);
+      window.removeEventListener('scroll', scroll, true);
+      window.removeEventListener('resize', off);
     };
+  }, [menu]);
+
+  // El menú ⋯ va fijo en la ventana, debajo del botón si entra y si no arriba (lib/menu-place.ts). Antes colgaba
+  // del mensaje y en los últimos de la lista quedaba cortado por el scroll y tapado por el redactor.
+  useLayoutEffect(() => {
+    if (!menu) {
+      setSpot(null);
+      return;
+    }
+    const btn = moreRef.current;
+    const list = listRef.current;
+    if (!btn || !list) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    setSpot(menuPlaceNear(btn.getBoundingClientRect(), list.offsetWidth, list.scrollHeight, vw, window.innerHeight, { gap: 4 }));
   }, [menu]);
 
   async function act<T>(fn: () => Promise<T>, ok?: string) {
@@ -230,11 +260,18 @@ export default function Message({ message: m, channel, grouped, inThread, highli
           <button type="button" className="talk-act" aria-label={m.saved ? t('message.unsave') : t('message.save')} title={m.saved ? t('message.unsave') : t('message.save')} aria-pressed={m.saved} onClick={() => void toggleSave()}>
             {m.saved ? '★' : '☆'}
           </button>
-          <button type="button" className="talk-act" aria-label={t('message.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+          <button ref={moreRef} type="button" className="talk-act" aria-label={t('message.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
             ⋯
           </button>
           {menu && (
-            <div className="talk-menu" role="menu">
+            <div
+              ref={listRef}
+              className="talk-menu talk-msg-menu"
+              role="menu"
+              data-testid="talk-msg-menu"
+              // Hasta medirse (antes de pintar) va invisible, para que no parpadee en el lugar viejo.
+              style={spot ? { top: spot.top, left: spot.left, maxHeight: spot.maxHeight } : { visibility: 'hidden' }}
+            >
               {mine && canWrite && (
                 <MenuItem
                   label={t('message.edit')}

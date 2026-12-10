@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 
 /**
  * Tablero web de Pulse: horas activas (día de la semana × hora), con visitantes
@@ -41,7 +42,9 @@ async function gridTotal(page: Page): Promise<number> {
 test('web: active hours by day and hour, with visitors or pageviews', async ({ page, request, baseURL }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(err.message));
+  // Un #418 suelto en Pulse (CI, 2026-12-10): con lo que React rehízo, para saber dónde.
+  await recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `${page.url()} pageerror ${err.message}`)));
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
   });
