@@ -287,6 +287,61 @@ describe('CoeditEngine', () => {
     expect(b.engine.remap(res.blocks, res.blocks, res.blocks, null)).toBeNull();
   });
 
+  // #1176: lo que escribe una persona al final del bloque llega al servidor antes que el corte
+  // (Enter, con su marca) de la otra. El servidor deja ese texto en el primer bloque (después del
+  // punto de corte) y quien lo escribió lo pasa al bloque nuevo cuando llega la estructura.
+  // Lo hace solo esa pantalla: el servidor y la pantalla de quien partió no lo mueven (#1186
+  // probó moverlo también ahí y el texto terminó repartido entre los bloques nuevos).
+  const BASE = 'alpha beta gamma';
+  const markedCut = (server: FakeServer, tail: number, cutAt: number) => {
+    const op: TextOp = [cutAt, -tail];
+    // La marca viaja con la operación del corte, como en lib/docs-coedit.ts.
+    const [res] = server.receive('sessCUT', [{ block: 'p', rev: 0, hash: textHash(BASE), op, seq: 'cut1', marks: [{ k: 'split', to: 'n', tail }] }]);
+    const ev = server.log[server.log.length - 1];
+    ev.marks = [{ k: 'split', to: 'n', tail }];
+    return res;
+  };
+
+  it('lo escrito al final llega antes que el corte: queda en el bloque nuevo, en orden y una sola vez', async () => {
+    const server = new FakeServer(BASE);
+    server.baseHash = textHash(BASE);
+    const a = client(server, 'sessA1176', BASE);
+    a.type(BASE.length, '日本X');
+    await settle();
+    expect(server.text).toBe(`${BASE}日本X`);
+    a.deliver();
+    // El corte de la otra persona, hecho sobre la versión de antes, llega después.
+    expect(markedCut(server, ' beta gamma'.length, 'alpha'.length).status).toBe('ok');
+    // El servidor deja lo de A después del punto de corte (en el primer bloque, por ahora).
+    expect(server.text).toBe('alpha日本X');
+    // A sigue escribiendo mientras le llega el corte.
+    a.type(a.text.length, ' uno');
+    a.deliver();
+    expect(a.text).toBe('alpha日本X uno');
+    // Llega la estructura: el bloque nuevo con la cola tal como la cortó la otra persona.
+    const prev = [{ id: 'p', content: a.text }];
+    const merged = [{ id: 'p', content: a.text }, { id: 'n', content: ' beta gamma' }];
+    const res = a.engine.remap(prev, merged, merged, { block: 'p', index: a.text.length })!;
+    expect(res.blocks.map((x) => x.content)).toEqual(['alpha', ' beta gamma日本X uno']);
+    expect(res.caret).toEqual({ block: 'n', index: ' beta gamma日本X uno'.length });
+    expect(a.engine.remap(res.blocks, res.blocks, res.blocks, null)).toBeNull();
+  });
+
+  it('lo escrito en el medio de la cola llega antes que el corte: va al bloque nuevo en su lugar', async () => {
+    const server = new FakeServer(BASE);
+    server.baseHash = textHash(BASE);
+    const a = client(server, 'sessA1177', BASE);
+    a.type('alpha beta '.length, 'Z');
+    await settle();
+    a.deliver();
+    expect(markedCut(server, ' beta gamma'.length, 'alpha'.length).status).toBe('ok');
+    a.deliver();
+    const prev = [{ id: 'p', content: a.text }];
+    const merged = [{ id: 'p', content: a.text }, { id: 'n', content: ' beta gamma' }];
+    const res = a.engine.remap(prev, merged, merged, null)!;
+    expect(res.blocks.map((x) => x.content)).toEqual(['alpha', ' beta Zgamma']);
+  });
+
   it('verify: si se perdió un evento (reconexión, borrador), la pantalla se pone al día con el servidor', async () => {
     const server = new FakeServer('uno');
     server.baseHash = textHash('uno');
