@@ -156,6 +156,8 @@ import { keepFocus, tapClosesKeyboard } from './wa/keyboard';
 import ContactPicker from './wa/ContactPicker';
 import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
+import EventDialog from './wa/EventDialog';
+import type { EventDraft } from '@/lib/wa-event';
 import AvailabilityDialog from './wa/AvailabilityDialog';
 import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
@@ -373,6 +375,7 @@ export default function ChatThread(props: ThreadProps) {
   const [later, setLater] = useState(false);
   const whenLabels = useWhenLabels();
   const [pollOpen, setPollOpen] = useState(false);
+  const [eventOpen, setEventOpen] = useState(false);
   const [availOpen, setAvailOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [presence, setPresence] = useState<ChatPresence | null>(props.chat.presence ?? null);
@@ -1576,6 +1579,17 @@ export default function ChatThread(props: ThreadProps) {
     merge([res.data]);
     if (res.data.status === 'failed') return res.data.error || 'send_failed';
     setPollOpen(false);
+    refresh();
+    return '';
+  }
+
+  /** El evento del menú +: '' si salió (el diálogo se cierra), o el código de error. */
+  async function sendEvent(event: EventDraft): Promise<string> {
+    const res = await api<MessageDto>(`/api/groups/chats/${via || chat.id}/messages`, { body: { event } });
+    if (!res.data) return res.error || 'send_failed';
+    merge([res.data]);
+    if (res.data.status === 'failed') return res.data.error || 'send_failed';
+    setEventOpen(false);
     refresh();
     return '';
   }
@@ -3146,6 +3160,7 @@ export default function ChatThread(props: ThreadProps) {
                   onFiles={addFiles}
                   onContact={props.caps.contacts ? () => setContactOpen(true) : undefined}
                   onPoll={props.caps.polls ? () => setPollOpen(true) : undefined}
+                  onEvent={props.caps.events && !props.sample ? () => setEventOpen(true) : undefined}
                   onNewSticker={(f) => void newSticker(f)}
                   extra={[
                     ...(aiAllowed ? [{ key: 'ai', glyph: <PencilSparkle size={18} />, label: tc('open'), onSelect: ai.openBar }] : []),
@@ -3570,6 +3585,7 @@ export default function ChatThread(props: ThreadProps) {
       />
 
       <PollDialog open={pollOpen} supported={props.caps.polls} onClose={() => setPollOpen(false)} onSend={sendPoll} />
+      <EventDialog open={eventOpen} supported={!!props.caps.events} onClose={() => setEventOpen(false)} onSend={sendEvent} />
       <AvailabilityDialog
         open={availOpen}
         onClose={() => {

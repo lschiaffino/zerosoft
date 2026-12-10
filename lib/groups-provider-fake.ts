@@ -91,7 +91,7 @@ interface FakeGroup extends GroupInfo {
 export interface FakeSent {
   chatId: string;
   text: string;
-  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'read' | 'block' | 'archive';
+  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'event' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
   media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
@@ -693,6 +693,12 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       if (pollId.startsWith('novote')) throw new ProviderError('unsupported', 501);
       send(chatId, options.join(' | '), 'vote');
       s.sent[s.sent.length - 1].vote = { pollId, options: [...options] };
+    },
+    // Un nombre que empieza con "noevent" falla como un Evolution sin el parche 0015 (404).
+    sendEvent: async (chatId, ev) => {
+      requireConnected();
+      if (ev.name.startsWith('noevent')) throw new ProviderError('unsupported', 404);
+      return send(chatId, [ev.name, ev.start, ev.end ?? '', ev.location?.name ?? ''].join(' | '), 'event');
     },
     sendContact: async (chatId, contacts) => send(chatId, contacts.map((c) => `${c.name} +${c.phone}`).join(' | '), 'contact'),
     markRead: async (chatId, ids) => {

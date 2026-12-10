@@ -14,6 +14,7 @@
 .gr-menu-list.is-attach .gr-menu-icon.is-audio { color: #fa6533; }
 .gr-menu-list.is-attach .gr-menu-icon.is-contact { color: #009de2; }
 .gr-menu-list.is-attach .gr-menu-icon.is-poll { color: #ffb02e; }
+.gr-menu-list.is-attach .gr-menu-icon.is-event { color: #ef4c7a; }
 .gr-menu-list.is-attach .gr-menu-icon.is-sticker { color: #02a698; }
 /* Oscuro: los violetas, azules y verdes, un poco más claros para que se lean sobre el fondo. */
 :root[data-theme='dark'] .gr-menu-list.is-attach .gr-menu-icon.is-doc { color: #a791ff; }

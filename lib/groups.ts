@@ -77,7 +77,7 @@ import { DEFAULT_SETTINGS, matchKeyword, mediaKind, normalizeSettings, propertyT
 import { lineColor, type LineColor } from './line-colors';
 import type { NumberStats } from './groups-number-stats';
 import { routeSelfChat } from './wa-self-chat';
-import { cleanEvent } from './wa-event';
+import { cleanEvent, type WaEventInfo } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
 
 export { mediaKind, propertyText };
@@ -2341,6 +2341,8 @@ export interface SendInput {
   poll?: PollInput | null;
   /** Tarjetas de contacto (vCard) para mandar. */
   contacts?: Array<{ name: string; phone: string }> | null;
+  /** Evento de WhatsApp (ya revisado con normalizeEventDraft, lib/wa-event.ts). Evolution con el parche 0015. */
+  event?: WaEventInfo | null;
   /** false: el texto sale sin vista previa del link (la persona la sacó en el composer). */
   linkPreview?: boolean;
   /** Id que puso la pantalla al mandar: vuelve en meta.cid y reemplaza su burbuja provisoria (lib/optimistic-send.ts). */
@@ -2404,9 +2406,11 @@ export async function sendMessage(
   const poll = input.poll ?? null;
   const contacts = input.contacts ? cleanContacts(input.contacts) : [];
   if (input.contacts && contacts.length === 0) throw new GroupsError('invalid_contact_card');
-  const body = poll ? poll.question : contacts.length ? '' : (input.body ?? '').slice(0, 4096);
+  // Un evento de WhatsApp: su nombre es el texto del mensaje, como los que llegan (lib/wa-event.ts).
+  const waEvent = !poll && !contacts.length ? (input.event ?? null) : null;
+  const body = poll ? poll.question : waEvent ? waEvent.name : contacts.length ? '' : (input.body ?? '').slice(0, 4096);
   if (!body.trim() && !input.media && !contacts.length) throw new GroupsError('empty_message');
-  if ((poll || contacts.length) && input.note) throw new GroupsError('invalid_poll');
+  if ((poll || contacts.length || waEvent) && input.note) throw new GroupsError('invalid_poll');
 
   if (input.note) {
     const row = await insertMessage({
@@ -2446,17 +2450,20 @@ export async function sendMessage(
   const provider = providerFor(number);
   if (poll && (!provider.caps.polls || !provider.sendPoll)) throw new GroupsError('polls_unsupported');
   if (contacts.length && !provider.sendContact) throw new GroupsError('contacts_unsupported');
+  if (waEvent && (!provider.caps.events || !provider.sendEvent)) throw new GroupsError('events_unsupported');
   if (!known.gated) await sendGate(number.id, input.authorKind);
-  if (input.media && !poll && !contacts.length) return sendMediaMessage(ws, actor, chat, provider, input, body, replyProviderId);
+  if (input.media && !poll && !contacts.length && !waEvent) return sendMediaMessage(ws, actor, chat, provider, input, body, replyProviderId);
   let providerId: string | null = null;
   let status = 'sent';
   let error = '';
-  const mentions = poll || contacts.length ? [] : cleanMentions(input.mentions, body, chat.kind);
+  const mentions = poll || contacts.length || waEvent ? [] : cleanMentions(input.mentions, body, chat.kind);
   const forward = input.forwarded && input.forward ? input.forward : undefined;
   try {
     const res = poll
       ? await provider.sendPoll!(chat.provider_chat_id, poll)
-      : contacts.length
+      : waEvent
+        ? await provider.sendEvent!(chat.provider_chat_id, waEvent)
+        : contacts.length
         ? await provider.sendContact!(chat.provider_chat_id, contacts)
         : await provider.sendText(chat.provider_chat_id, body, {
             replyTo: replyProviderId,
@@ -2466,15 +2473,18 @@ export async function sendMessage(
           });
     providerId = res.id || null;
   } catch (err) {
+    // El servidor de WhatsApp todavía no manda eventos (sin el parche 0015): se avisa y no queda un mensaje fallido.
+    if (waEvent && err instanceof ProviderError && err.code === 'unsupported') throw new GroupsError('events_unsupported');
     status = 'failed';
     error = providerErrorCode(err);
   }
   const at = nowIso();
   const meta: Record<string, unknown> = {
+    ...(waEvent ? { waEvent } : {}),
     ...(contacts.length ? { contacts: contacts.map((c) => ({ name: c.name || `+${c.phone}`, phones: [c.phone] })) } : {}),
     ...(input.clientId ? { cid: input.clientId } : {}),
     // Sin vista previa: la conversación tampoco la muestra.
-    ...(input.linkPreview === false && !poll && !contacts.length ? { noPreview: true } : {}),
+    ...(input.linkPreview === false && !poll && !contacts.length && !waEvent ? { noPreview: true } : {}),
     // Como las que llegan (contextInfo.mentionedJid): el hilo muestra "@Nombre" y los reintentos vuelven a mencionar.
     ...(mentions.length ? { mentions } : {}),
     // Reenvío: cuántas veces (WhatsApp dice "Reenviado muchas veces" desde 5); un reintento vuelve a mandar la marca.

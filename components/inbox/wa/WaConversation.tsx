@@ -69,6 +69,8 @@ import AttachPreview from '@/components/groups/wa/AttachPreview';
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import ContactPicker, { type ContactSource } from '@/components/groups/wa/ContactPicker';
 import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
+import EventDialog from '@/components/groups/wa/EventDialog';
+import type { EventDraft } from '@/lib/wa-event';
 import PollCard from '@/components/groups/wa/PollCard';
 import { pollWithVotes } from '@/lib/groups-polls';
 import { createSticker } from '@/components/groups/wa/StickerPanel';
@@ -265,8 +267,9 @@ const WaConversation = forwardRef<
   // Menú + de WhatsApp: contacto y encuesta (diálogos compartidos con Lines) y sticker nuevo.
   const [contactOpen, setContactOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [eventOpen, setEventOpen] = useState(false);
   /** Encuesta o tarjetas de contacto: '' si salió; si no, el código de error (el diálogo lo muestra). */
-  const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> }): Promise<string> => {
+  const sendCard = async (card: { poll: PollDraft } | { contacts: Array<{ name: string; phone: string }> } | { event: EventDraft }): Promise<string> => {
     const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${via || thread.id}/messages`, {
       method: 'POST',
       json: { ...card, clientId: newClientId() },
@@ -1487,6 +1490,7 @@ const WaConversation = forwardRef<
               disabled={!connected}
               onContact={() => setContactOpen(true)}
               onPoll={() => setPollOpen(true)}
+              onEvent={() => setEventOpen(true)}
               onNewSticker={(f) => void newSticker(f)}
               extra={extra}
             />
@@ -1548,6 +1552,15 @@ const WaConversation = forwardRef<
       )}
       {viewerIndex >= 0 && <MediaViewer items={viewerItems} index={viewerIndex} onIndex={(i) => setViewerAt(viewerItems[i]?.id ?? null)} onClose={() => setViewerAt(null)} />}
       <ContactPicker open={contactOpen} chatId={thread.id} onClose={() => setContactOpen(false)} source={contactSource} />
+      <EventDialog
+        open={eventOpen}
+        onClose={() => setEventOpen(false)}
+        onSend={async (event) => {
+          const err = await sendCard({ event });
+          if (!err) setEventOpen(false);
+          return err;
+        }}
+      />
       <PollDialog
         open={pollOpen}
         onClose={() => setPollOpen(false)}

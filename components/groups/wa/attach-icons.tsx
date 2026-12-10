@@ -64,6 +64,17 @@ export const AttachPollIcon = (p: P) => (
   </Fill>
 );
 
+/** Evento: una hoja de calendario con sus argollas. */
+export const AttachEventIcon = (p: P) => (
+  <Fill {...p}>
+    <path d="M5.5 4.5h13c1.4 0 2.5 1.1 2.5 2.5v12c0 1.4-1.1 2.5-2.5 2.5h-13C4.1 21.5 3 20.4 3 19V7c0-1.4 1.1-2.5 2.5-2.5Z" />
+    <path d="M8 2.8v3.4M16 2.8v3.4" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
+    <path d="M3 9.5h18" stroke="#fff" strokeWidth="1.6" />
+    <rect x="6.5" y="12.3" width="3.2" height="3" rx=".6" fill="#fff" />
+    <rect x="10.9" y="12.3" width="3.2" height="3" rx=".6" fill="#fff" fillOpacity=".6" />
+  </Fill>
+);
+
 /** Sticker: un cuadrado con la esquina despegada. */
 export const AttachStickerIcon = (p: P) => (
   <Fill {...p}>

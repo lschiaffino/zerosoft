@@ -17,7 +17,7 @@ test.use({
 test.setTimeout(240_000);
 
 const uid = () => Math.random().toString(36).slice(2, 8);
-const WA_ORDER = ['doc', 'photo', 'camera', 'audio', 'contact', 'poll', 'sticker'];
+const WA_ORDER = ['doc', 'photo', 'camera', 'audio', 'contact', 'poll', 'event', 'sticker'];
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();

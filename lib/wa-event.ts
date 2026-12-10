@@ -177,3 +177,45 @@ export function eventIcs(ev: WaEventInfo, uid: string): string {
   ].filter(Boolean);
   return lines.map(fold).join('\r\n') + '\r\n';
 }
+
+/** Lo que se pide mandar desde el menú de adjuntar (Lines e Inbox): el lugar es un texto, como en el teléfono. */
+export interface EventDraft {
+  name: string;
+  description?: string;
+  /** Inicio y fin (ISO). */
+  start: string;
+  end?: string;
+  place?: string;
+}
+
+/** Topes del evento que se manda (los del servidor de WhatsApp, parche 0015 de infra/evolution). */
+export const EVENT_LIMITS = { name: 300, description: 2048, place: 300 } as const;
+
+/**
+ * Revisa lo que se pide mandar y lo deja como lo guarda el mensaje. Error 'invalid_event' si falta el nombre o el
+ * inicio, si el fin no es después del inicio o si algo se pasa de largo.
+ */
+export function normalizeEventDraft(raw: unknown): WaEventInfo {
+  const fail = (): never => {
+    throw new Error('invalid_event');
+  };
+  if (!raw || typeof raw !== 'object') fail();
+  const d = raw as Record<string, unknown>;
+  const name = typeof d.name === 'string' ? d.name.trim() : '';
+  const description = typeof d.description === 'string' ? d.description.replace(/\r\n?/g, '\n').trim() : '';
+  const place = typeof d.place === 'string' ? d.place.trim() : '';
+  if (!name || name.length > EVENT_LIMITS.name || description.length > EVENT_LIMITS.description || place.length > EVENT_LIMITS.place) fail();
+  const startMs = Date.parse(String(d.start ?? ''));
+  const hasEnd = d.end != null && d.end !== '';
+  const endMs = hasEnd ? Date.parse(String(d.end)) : NaN;
+  if (!Number.isFinite(startMs)) fail();
+  if (hasEnd && (!Number.isFinite(endMs) || endMs <= startMs)) fail();
+  const ev = cleanEvent({
+    name,
+    description,
+    start: new Date(startMs).toISOString(),
+    ...(hasEnd ? { end: new Date(endMs).toISOString() } : {}),
+    ...(place ? { location: { name: place } } : {}),
+  });
+  return ev ?? fail();
+}

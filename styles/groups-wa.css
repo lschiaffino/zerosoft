@@ -710,6 +710,9 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-event-line a:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .wa-event-desc { margin: 2px 0 0; font-size: var(--wa-fs-preview); line-height: 1.35; color: var(--wa-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wa-event .wa-event-actions { margin-top: 6px; }
+/* "Evento" del menú + (components/groups/wa/EventDialog.tsx): fecha y hora lado a lado; a 390 se apilan. */
+.gr-event-when { display: flex; flex-wrap: wrap; gap: 6px; }
+.gr-event-when .input { flex: 1 1 140px; min-width: 0; }
 .wa-contact { display: flex; align-items: center; gap: 10px; min-width: 220px; padding: 6px 4px 10px; }
 .wa-contact-avatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; color: #fff; background: #dfe5e7; border-radius: 50%; }
 .wa-contact-text { display: flex; flex-direction: column; font-size: var(--wa-fs-small); color: var(--wa-text-2); }
