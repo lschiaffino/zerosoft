@@ -172,6 +172,15 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # Verde con un flaky (falló y pasó al reintento): el trace del intento que falló, para ver la causa.
+      # test-results/ solo tiene los intentos fallidos (trace: retain-on-failure): sin flakies, no sube nada.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ success() }}
+        with:
+          name: e2e-flaky-traces-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Sesiones reales: sin DEMO_MODE, cada rol entra con su código por email.
   # En un PR, solo si toca sus specs o el código de sesión; en main y de noche, siempre.
