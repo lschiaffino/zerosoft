@@ -6,7 +6,7 @@ import type { ThreadDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import { duration, listTime } from '@/components/groups/wa/format';
 import { plainWa } from '@/components/groups/wa/rich';
-import { ArchiveIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Ticks } from '@/components/groups/wa/icons';
+import { ArchiveIcon, CalendarIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Ticks } from '@/components/groups/wa/icons';
 import { chatName, formatPhone, nameOrPhone, previewKind, previewText, type PreviewKind } from './util';
 import { useDraft } from '@/components/ui/useDraft';
 import { useGroupEventText } from '@/components/groups/wa/GroupEvent';
@@ -23,6 +23,7 @@ const KIND_ICON: Record<Exclude<PreviewKind, ''>, (p: { size?: number }) => Reac
   location: MapPin,
   contact: Person,
   poll: PollIcon,
+  event: CalendarIcon,
 };
 
 /** Miniatura de la foto o el video del último mensaje (la que mandó WhatsApp; si no hay, no se ve). */
@@ -57,7 +58,7 @@ export function PreviewLine({ th, thumb = true }: { th: ThreadDto; thumb?: boole
       {th.kind === 'group' && !th.lastFromMe && th.lastSender && <span className="wa-row-sender" data-testid="row-sender">{nameOrPhone(th.lastSender)}:</span>}
       {thumb && (kind === 'image' || kind === 'video') && th.lastMediaId && <RowThumb id={th.lastMediaId} />}
       {Icon && (
-        <span className="wa-row-kind">
+        <span className="wa-row-kind" data-kind={kind} data-testid="row-kind">
           <Icon size={15} />
         </span>
       )}

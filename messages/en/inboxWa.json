@@ -19,7 +19,8 @@
     "gif": "GIF",
     "location": "Location",
     "contact": "Contact",
-    "poll": "Poll"
+    "poll": "Poll",
+    "event": "Event"
   },
   "you": "You",
   "emoji": "Emoji",

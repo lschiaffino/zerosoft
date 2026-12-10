@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { CameraIcon, DocIcon, MapPin, Mic, MusicIcon, Person, PhotoIcon, PollIcon, Smiley } from './icons';
+import { CalendarIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, Person, PhotoIcon, PollIcon, Smiley } from './icons';
 import type { QuoteKind } from '@/lib/wa-quote';
 
 const ICON: Record<Exclude<QuoteKind, ''>, (p: { size?: number }) => ReactNode> = {
@@ -15,6 +15,7 @@ const ICON: Record<Exclude<QuoteKind, ''>, (p: { size?: number }) => ReactNode> 
   location: MapPin,
   contact: Person,
   poll: PollIcon,
+  event: CalendarIcon,
 };
 
 /** El ícono de lo que es el mensaje citado, antes de su texto (como la lista de chats). */

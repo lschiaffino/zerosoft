@@ -1134,7 +1134,8 @@
     "location": "Ubicación",
     "contact": "Contacto",
     "poll": "Encuesta",
-    "viewOnce": "Mensaje de visualización única"
+    "viewOnce": "Mensaje de visualización única",
+    "event": "Evento"
   },
   "langs": {
     "en": "inglés",
@@ -1962,6 +1963,9 @@
     "importStatus": "Importación: {status}",
     "viewOnce": "Mensaje de ver una vez. Abrilo en el teléfono.",
     "liveLocation": "Ubicación en tiempo real",
+    "eventCanceled": "Cancelado",
+    "eventJoinCall": "Unirse a la llamada",
+    "eventAddToCalendar": "Agregar al calendario",
     "retry": "Reintentar envío",
     "unsent": "Un mensaje para {name} no se envió. Abrí el chat para reintentar.",
     "deleteQueued": "Borrar antes de que salga",

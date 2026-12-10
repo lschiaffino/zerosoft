@@ -19,6 +19,7 @@ import { linkHqOf } from './wa-link-thumb';
 import { evolutionForward, forwardScoreOf } from './wa-forward';
 import { groupAddressing, waMentionPayload, type MentionGroup } from './wa-mention-jids';
 import { receiptTime, type GatewayReceipt } from './wa-receipts';
+import { eventFrom, type WaEventInfo } from './wa-event';
 import {
   evolutionFileName,
   evolutionStickerBody,
@@ -847,6 +848,8 @@ interface BaileysContent {
   /** protocolMessage: edición (texto nuevo) o borrado para todos del mensaje `target`. */
   protocol?: { kind: 'edit' | 'revoke'; target: string; body: string };
   poll?: { question: string; options: string[]; multi: boolean };
+  /** Evento de WhatsApp (eventMessage): el texto es su nombre (lib/wa-event.ts). */
+  waEvent?: WaEventInfo;
   forwarded?: boolean;
   /** contextInfo.forwardingScore: cuántas veces se reenvió. */
   forwardScore?: number;
@@ -935,6 +938,11 @@ export function baileysContent(raw: Json, topContext?: unknown): BaileysContent 
     const options = (Array.isArray(pollMsg.options) ? (pollMsg.options as Json[]) : []).map((o) => String(o.optionName ?? '')).filter(Boolean);
     const question = String(pollMsg.name ?? '');
     return withCtx({ body: question, poll: { question, options, multi: Number(pollMsg.selectableOptionsCount ?? 1) !== 1 } }, pollMsg.contextInfo);
+  }
+  const eventMsg = message.eventMessage as Json | undefined;
+  if (eventMsg && typeof eventMsg === 'object') {
+    const waEvent = eventFrom(eventMsg);
+    if (waEvent) return withCtx({ body: waEvent.name, waEvent }, eventMsg.contextInfo);
   }
   const replyOf = (m: Json) => withCtx({ body: '' }, m.contextInfo).replyTo;
   for (const key of BAILEYS_MEDIA) {
@@ -1122,6 +1130,7 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
     ...(history ? { history: true } : {}),
     ...(fromMe ? { status: storedStatus(m) } : {}),
     ...(content.poll ? { poll: content.poll } : {}),
+    ...(content.waEvent ? { waEvent: content.waEvent } : {}),
     ...(content.forwarded ? { forwarded: true } : {}),
     ...(content.forwarded && content.forwardScore ? { forwardingScore: content.forwardScore } : {}),
     ...(content.link ? { link: content.link } : {}),

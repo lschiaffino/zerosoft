@@ -277,6 +277,7 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   if (!body && e.location) body = [e.location.name, e.location.address].filter(Boolean).join(' · ') || '📍';
   if (!body && e.contacts?.length) body = e.contacts.map((c) => c.name).filter(Boolean).join(', ');
   if (!body && e.poll) body = e.poll.question;
+  if (!body && e.waEvent) body = e.waEvent.name;
   const { meta, kind } = messageMeta(e);
   // Una sola ida a la base: el chat, el mensaje y el chat al tope de la lista (lo que avisa a la pantalla).
   const { thread, added, id: savedId } = await addMessageToChat(account, input, {

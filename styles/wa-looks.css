@@ -200,7 +200,7 @@ html[data-look='retro'] .gr-inbox :is(.wa-day > span, .gr-system, .wa-empty-thre
   box-shadow: var(--rt-raised);
 }
 html[data-look='retro'] .gr-inbox .wa-unread-sep { background: transparent; }
-html[data-look='retro'] .gr-inbox :is(.gr-quote, .wa-quote-thumb, .wa-replying, .wa-image, .wa-video-thumb, .wa-video, .wa-doc, .wa-location, .wa-media-ph, .wa-tray, .wa-tray-item > img) { border-radius: 0; }
+html[data-look='retro'] .gr-inbox :is(.gr-quote, .wa-quote-thumb, .wa-replying, .wa-image, .wa-video-thumb, .wa-video, .wa-doc, .wa-location, .wa-event-icon, .wa-media-ph, .wa-tray, .wa-tray-item > img) { border-radius: 0; }
 html[data-look='retro'] .gr-inbox .gr-bubble.is-media:not(:has(.wa-text)) .gr-msg-foot { border-radius: 0; }
 html[data-look='retro'] .gr-inbox .wa-chevron { border-radius: 0; }
 html[data-look='retro'] .gr-inbox .gr-reactions { background: var(--rt-face); border: 0; border-radius: 0; box-shadow: var(--rt-raised); }

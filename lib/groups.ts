@@ -77,6 +77,7 @@ import { DEFAULT_SETTINGS, matchKeyword, mediaKind, normalizeSettings, propertyT
 import { lineColor, type LineColor } from './line-colors';
 import type { NumberStats } from './groups-number-stats';
 import { routeSelfChat } from './wa-self-chat';
+import { cleanEvent } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
 
 export { mediaKind, propertyText };
@@ -1183,7 +1184,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
            WHEN c.kind = 'dm' AND c.provider_chat_id LIKE '%@lid' THEN
              (SELECT w.picture FROM wa_contacts w WHERE w.app = 'lines' AND w.account_id = c.number_id AND w.lid = substr(c.provider_chat_id, 1, instr(c.provider_chat_id, '@') - 1) AND w.picture <> '' LIMIT 1)
            END AS contact_picture,
-         (SELECT m.direction || '|' || m.status || '|' || COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.duration'), '') || '|' || CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' ELSE COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.kind'), '') END || '|' || CASE WHEN m.sender_name != '' THEN m.sender_name WHEN m.sender_phone != '' THEN '+' || m.sender_phone ELSE '' END FROM groups_messages m WHERE m.chat_id = c.id AND m.direction IN ('in', 'out')
+         (SELECT m.direction || '|' || m.status || '|' || COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.duration'), '') || '|' || CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' WHEN json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.waEvent.name') IS NOT NULL THEN 'event' ELSE COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.kind'), '') END || '|' || CASE WHEN m.sender_name != '' THEN m.sender_name WHEN m.sender_phone != '' THEN '+' || m.sender_phone ELSE '' END FROM groups_messages m WHERE m.chat_id = c.id AND m.direction IN ('in', 'out')
            ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_info,
          (SELECT zhl.name FROM groups_hubspot_links zhl JOIN groups_hubspot zh ON zh.user_id = zhl.user_id AND zh.token != ''
            WHERE zhl.chat_id = c.id AND zhl.object_type IN ('company', 'deal') ORDER BY zhl.object_type LIMIT 1) AS hubspot_name`;
@@ -2938,6 +2939,9 @@ export function inboundMeta(ev: Extract<InboundEvent, { type: 'message' }>): Sto
   if (ev.media?.fetchRef?.wire) meta.mediaWire = sealWire(ev.media.fetchRef.wire);
   if (ev.location) meta.location = ev.location;
   if (ev.contacts?.length) meta.contacts = ev.contacts.slice(0, 20);
+  // Evento de WhatsApp: se revisa otra vez (el proveedor falso y el historial lo pasan tal cual).
+  const waEvent = ev.waEvent ? cleanEvent(ev.waEvent) : null;
+  if (waEvent) meta.waEvent = waEvent;
   // La vista previa del link que mandó WhatsApp (título, descripción, miniatura y la referencia a la imagen grande).
   if (ev.link) {
     const l = ev.link;
@@ -3205,6 +3209,8 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         if (!isGroup && !dmName && isLidJid(ev.chatId)) dmName = await lidChatName(ws);
         const at = ev.timestamp && Number.isFinite(Date.parse(ev.timestamp)) ? new Date(ev.timestamp).toISOString() : nowIso();
         const meta = inboundMeta(ev);
+        // Un evento sin texto (el proveedor falso): su nombre, como lo arma el puente (lib/wa-event.ts).
+        const body = ev.body || String((meta?.waEvent as { name?: string } | undefined)?.name ?? '');
         const media = ev.media && (ev.media.type || ev.media.url) ? ev.media : null;
         const chatInput: ChatInput = { providerChatId: ev.chatId, kind: isGroup ? 'group' : 'dm', name: dmName, phone: isGroup ? '' : phoneDigits(ev.chatId) };
         // Una sola ida a la base: el chat, el mensaje y el chat al tope de la lista (lo que avisa a las pantallas).
@@ -3220,7 +3226,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             senderPhone: ev.senderPhone,
             senderName: ev.senderName,
             authorKind: ev.fromMe ? 'phone' : 'person',
-            body: ev.body,
+            body,
             media,
             replyToProviderId: ev.replyToProviderId || undefined,
             status: ev.fromMe ? (ev.status ?? 'sent') : 'received',
@@ -3229,7 +3235,7 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             meta,
             poll: ev.poll && ev.poll.options.length >= 2 ? ev.poll : null,
           },
-          previewOf(ev.body.slice(0, 8000), media?.type ?? '', (media?.name ?? '').slice(0, 200), meta ?? {}),
+          previewOf(body.slice(0, 8000), media?.type ?? '', (media?.name ?? '').slice(0, 200), meta ?? {}),
           settings === null,
           // Quien escribe con su lid (en un grupo, o el chat 1:1 que llegó como "@lid").
           ev.fromMe ? '' : isGroup ? (ev.senderLid ?? '') : (lidOf(ev.chatId) ?? ev.chatLid ?? ev.senderLid ?? ''),

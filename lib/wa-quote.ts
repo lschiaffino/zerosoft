@@ -5,9 +5,9 @@
  * Lo usan Lines (components/groups/ChatThread.tsx) e Inbox (components/inbox/wa/WaConversation.tsx).
  */
 
-export type QuoteKind = '' | 'image' | 'video' | 'gif' | 'voice' | 'audio' | 'document' | 'sticker' | 'location' | 'contact' | 'poll';
+export type QuoteKind = '' | 'image' | 'video' | 'gif' | 'voice' | 'audio' | 'document' | 'sticker' | 'location' | 'contact' | 'poll' | 'event';
 
-const KINDS: readonly QuoteKind[] = ['image', 'video', 'gif', 'voice', 'audio', 'document', 'sticker', 'location', 'contact', 'poll'];
+const KINDS: readonly QuoteKind[] = ['image', 'video', 'gif', 'voice', 'audio', 'document', 'sticker', 'location', 'contact', 'poll', 'event'];
 
 export interface QuoteSource {
   /** Tipo del archivo: 'image', 'video', 'voice'... (Inbox) o el kind del archivo (Lines). */
@@ -17,11 +17,14 @@ export interface QuoteSource {
   poll?: { question?: string } | null;
   location?: { name?: string; address?: string } | null;
   contacts?: Array<{ name?: string }> | null;
+  /** Evento de WhatsApp (lib/wa-event.ts). */
+  waEvent?: { name?: string } | null;
 }
 
-/** Qué es el mensaje citado, en el orden de su burbuja: encuesta, ubicación, contacto y, si no, su archivo. */
+/** Qué es el mensaje citado, en el orden de su burbuja: encuesta, evento, ubicación, contacto y, si no, su archivo. */
 export function quoteKind(q: QuoteSource): QuoteKind {
   if (q.poll) return 'poll';
+  if (q.waEvent) return 'event';
   if (q.location) return 'location';
   if (q.contacts?.length) return 'contact';
   const t = (q.mediaType ?? '').toLowerCase();
@@ -33,6 +36,7 @@ export function quoteKind(q: QuoteSource): QuoteKind {
 /** Lo que nombra al mensaje sin texto: la pregunta, el contacto (y cuántos más) o el lugar. Vacío: va la palabra del tipo. */
 export function quoteName(q: QuoteSource): string {
   if (q.poll?.question) return q.poll.question.trim();
+  if (q.waEvent?.name) return q.waEvent.name.trim();
   if (q.location) return (q.location.name || q.location.address || '').trim();
   const first = q.contacts?.[0]?.name?.trim();
   if (first) return q.contacts!.length > 1 ? `${first} +${q.contacts!.length - 1}` : first;

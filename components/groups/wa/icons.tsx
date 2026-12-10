@@ -172,6 +172,12 @@ export const ClockIcon = (p: P) => (
   </Svg>
 );
 /** Calendario con un tilde: "Compartir disponibilidad". */
+export const CalendarIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+  </Svg>
+);
 export const CalendarCheck = (p: P) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="15" rx="2" />
@@ -294,6 +300,13 @@ export const CameraIcon = (p: P) => (
   <Svg {...p}>
     <path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z" />
     <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+/** Videollamada (el link de la llamada de un evento de WhatsApp). */
+export const VideoCallIcon = (p: P) => (
+  <Svg {...p}>
+    <rect x="3" y="6.5" width="12.5" height="11" rx="2" />
+    <path d="M15.5 10.5 21 7.5v9l-5.5-3" />
   </Svg>
 );
 export const MusicIcon = (p: P) => (

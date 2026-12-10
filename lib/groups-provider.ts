@@ -24,6 +24,7 @@ import type { LinkHqRef } from './wa-link-thumb';
 import type { ForwardFlag } from './wa-forward';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { ContactCard, LocationInfo, MediaInfo, MediaKind } from './groups-media';
+import type { WaEventInfo } from './wa-event';
 import type { GatewayReceipt } from './wa-receipts';
 
 export type ProviderKind = 'managed' | 'cloud' | 'waha' | 'evolution' | 'sample' | 'fake';
@@ -244,6 +245,8 @@ export type InboundEvent =
       status?: 'sent' | 'delivered' | 'read';
       /** Encuesta creada en WhatsApp. */
       poll?: { question: string; options: string[]; multi: boolean };
+      /** Evento de WhatsApp (eventMessage): el texto es su nombre (lib/wa-event.ts). */
+      waEvent?: WaEventInfo;
       forwarded?: boolean;
       /** Cuántas veces se reenvió (contextInfo.forwardingScore), si WhatsApp lo dijo. */
       forwardingScore?: number;
