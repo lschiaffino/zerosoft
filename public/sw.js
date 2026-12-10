@@ -551,6 +551,10 @@ function offlineResponse(locale, kind, appName, prefs) {
  * Notes no se encolan acá, y uno que sale con keepalive al cerrar la página
  * (lib/notes-unload-save.ts) se perdía si el navegador primero se lo pasaba al
  * worker: la pestaña ya no existía cuando el worker lo devolvía a la red.
+ * Lo mismo con Inbox: el borrador de un hilo (PATCH /api/inbox/threads/<id>)
+ * se guarda con keepalive al irse, también el correo que esperaba para salir
+ * con Deshacer envío (lib/undo-send.ts), y los adjuntos sin mandar se borran
+ * igual (DELETE /api/inbox/upload). Ninguno se encola acá.
  */
 function addNetworkRoutes(event) {
   if (typeof event.addRoutes !== 'function' || typeof URLPattern !== 'function') return;
@@ -559,6 +563,8 @@ function addNetworkRoutes(event) {
       Promise.resolve(
         event.addRoutes([
           { condition: { urlPattern: new URLPattern({ pathname: '/api/notes/*' }), requestMethod: 'PATCH' }, source: 'network' },
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/inbox/threads/*' }), requestMethod: 'PATCH' }, source: 'network' },
+          { condition: { urlPattern: new URLPattern({ pathname: '/api/inbox/upload' }), requestMethod: 'DELETE' }, source: 'network' },
         ]),
       ).catch(() => undefined),
     );
