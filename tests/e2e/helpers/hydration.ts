@@ -23,7 +23,10 @@ export async function recordHydration(page: Page): Promise<void> {
     type Entry = { at: number; parent: string; removed: string[]; added: string[] };
     const log: Entry[] = [];
     const frontiers: string[] = [];
-    w.__zsFrontier = () => frontiers.slice(0, 12);
+    // Lo de head al final: React 19 no le pone fiber a meta, title ni link (los hoistables), así que ahí
+    // siempre sale "[-]" y, primero en la lista, tapaba lo de body (CI 2026-12-10: solo se veía head).
+    const headLine = (l: string) => l.startsWith('hijos de head');
+    w.__zsFrontier = () => [...frontiers.filter((l) => !headLine(l)), ...frontiers.filter(headLine)].slice(0, 24);
     const label = (el: Element) => {
       const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [];
       const id = el.id ? `#${el.id}` : '';
@@ -75,28 +78,33 @@ export async function recordHydration(page: Page): Promise<void> {
         observer.disconnect();
         return;
       }
+      // Si el error es en la raíz (body o head), cada hijo directo sale entero: con fiber en
+      // todo (H), en parte (P) o en nada (-). El primero sin fiber es donde paró React. React
+      // los saca de a uno (un registro por nodo): se juntan en una línea por padre.
+      const rootMarks = new Map<Element, string[]>();
       for (const r of records) {
         for (const n of Array.from(r.removedNodes)) {
           if (n.nodeType !== 1 || streaming(n as Element)) continue;
           const f = frontier(n as Element);
           if (f.length) frontiers.push(...f.map((l) => `${label(n as Element)}: ${l}`));
         }
-        // Si el error es en la raíz (body o head), cada hijo directo sale entero: con fiber en
-        // todo (H), en parte (P) o en nada (-). El primero sin fiber es donde paró React.
         const t = r.target as Element;
-        if ((t === document.body || t === document.head) && r.removedNodes.length && frontiers.length < 40) {
-          const marks = Array.from(r.removedNodes).map((n) => {
-            const all: Node[] = [];
-            const walk = (x: Node) => {
-              all.push(x);
-              x.childNodes.forEach(walk);
-            };
-            walk(n);
-            const k = all.filter(keyed).length;
-            return `${nodeLabel(n)}[${k === all.length ? 'H' : k ? 'P' : '-'}]`;
-          });
-          frontiers.push(`hijos de ${t.tagName.toLowerCase()} que sacó React (H con fiber, P en parte, - sin): ${marks.join(' ')}`);
+        if (t !== document.body && t !== document.head) continue;
+        for (const n of Array.from(r.removedNodes)) {
+          if (n.nodeType === 1 && streaming(n as Element)) continue;
+          const all: Node[] = [];
+          const walk = (x: Node) => {
+            all.push(x);
+            x.childNodes.forEach(walk);
+          };
+          walk(n);
+          const k = all.filter(keyed).length;
+          if (!rootMarks.has(t)) rootMarks.set(t, []);
+          rootMarks.get(t)!.push(`${nodeLabel(n)}[${k === all.length ? 'H' : k ? 'P' : '-'}]`);
         }
+      }
+      for (const [t, marks] of rootMarks) {
+        if (frontiers.length < 40) frontiers.push(`hijos de ${t.tagName.toLowerCase()} que sacó React (H con fiber, P en parte, - sin): ${marks.join(' ')}`);
       }
       const byParent = new Map<Node, { removed: Element[]; added: Element[] }>();
       for (const r of records) {
