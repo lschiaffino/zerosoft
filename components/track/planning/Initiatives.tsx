@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent, useRef } from 'react';
 import InitiativeUpdates from './InitiativeUpdates';
 import EntityComments from '../EntityComments';
+import EntityDocuments from './EntityDocuments';
 import { PLAN_HEALTH, type PlanHealth } from '@/lib/track-planning-schema';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -431,6 +432,8 @@ export function InitiativePage({ initiativeId, panel = false }: { initiativeId: 
             <p className="ui-help">{t('initiatives.descriptionEmpty')}</p>
           )}
         </section>
+
+        <EntityDocuments type="initiative" entityId={ini.id} />
 
         <InitiativeUpdates
           initiativeId={ini.id}

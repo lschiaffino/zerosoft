@@ -83,7 +83,7 @@ describe('track import de Linear: workspace entero', () => {
     // La key se guarda cifrada y se borra al terminar de leer.
     expect((await getImportJobRow(job.id))?.secret).toBeNull();
     const p = preview.preview as Record<string, unknown>;
-    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, attachments: 4, initiatives: 1, documents: 1, triage: 1, archived: 1, cycles: 3 });
+    expect(p).toMatchObject({ sourceName: 'Acme', issues: 11, comments: 4, relations: 4, attachments: 4, initiatives: 1, documents: 2, triage: 1, archived: 1, cycles: 3 });
     expect((p.projects as Array<{ name: string }>).map((t) => t.name).sort()).toEqual(['Design', 'Engineering']);
     expect((p.plans as Array<{ name: string }>).map((x) => x.name)).toEqual(['Mobile app v2', 'Billing revamp']);
     const people = p.people as Array<{ label: string; member: string | null }>;
@@ -183,11 +183,14 @@ describe('track import de Linear: workspace entero', () => {
     // Una edición hecha en Track después del import se respeta.
     await db.prepare("UPDATE track_issues SET title = 'Edited in Track', updated_at = ? WHERE id = ?").run(new Date().toISOString(), (await issue('Resolve conflicts on reconnect')).id);
 
-    // Documento de Linear → página de Docs del workspace, enlazada como recurso del project.
+    // Documento de Linear → página de Docs del workspace, en los documentos de su project o iniciativa.
     const docPage = (await db.prepare("SELECT id, user_id, content FROM docs_pages WHERE user_id = ? AND title = 'Offline sync spec'").get(u.id)) as Row;
     expect(String(docPage.content)).toContain('Writes queue locally');
-    const planLinks = JSON.parse(String(((await db.prepare('SELECT links FROM track_plans WHERE id = ?').get(plan.id)) as Row).links)) as Array<{ url: string }>;
-    expect(planLinks.map((l) => l.url)).toContain(`/app/docs/${docPage.id}`);
+    const planDocs = (await db.prepare("SELECT page_id FROM track_documents WHERE entity_type = 'plan' AND entity_id = ?").all(plan.id)) as Row[];
+    expect(planDocs.map((r) => r.page_id)).toEqual([docPage.id]);
+    const brief = (await db.prepare("SELECT id FROM docs_pages WHERE user_id = ? AND title = 'Launch brief'").get(u.id)) as Row;
+    const iniDocs = (await db.prepare("SELECT d.entity_id FROM track_documents d JOIN track_initiatives i ON i.id = d.entity_id WHERE d.entity_type = 'initiative' AND d.page_id = ?").all(brief.id)) as Row[];
+    expect(iniDocs).toHaveLength(1);
 
     // Mientras dura la mudanza alguien crea un issue en Track: toma ENG-10, que Linear también va a usar.
     const local = await createIssue(eng.id, u.id, { title: 'Created in Track during the move', description: [] }, { source: 'app' });

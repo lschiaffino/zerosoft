@@ -476,6 +476,8 @@ export async function updatePlan(
 export async function deletePlan(id: string): Promise<boolean> {
   const db = getDb();
   await db.prepare('UPDATE track_issues SET plan_id = NULL, plan_milestone_id = NULL WHERE plan_id = ?').run(id);
+  // Sus documentos salen de la lista (las páginas quedan en Docs).
+  await db.prepare("DELETE FROM track_documents WHERE entity_type = 'plan' AND entity_id = ?").run(id);
   const res = await db.prepare('DELETE FROM track_plans WHERE id = ?').run(id);
   return res.changes > 0;
 }

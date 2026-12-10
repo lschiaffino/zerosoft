@@ -78,7 +78,7 @@ export const LINEAR_QUERIES = {
   }
 }`,
   documents: `query Documents($after: String) {
-  documents(first: 50, after: $after) { ${PAGE} nodes { id title content icon createdAt updatedAt project { id } } }
+  documents(first: 50, after: $after) { ${PAGE} nodes { id title content icon createdAt updatedAt project { id } initiative { id } } }
 }`,
   cycles: `query Cycles($after: String) {
   cycles(first: 100, after: $after, includeArchived: true) { ${PAGE} nodes { id number name startsAt endsAt team { key name } } }
@@ -188,7 +188,7 @@ export interface LinearInitiativeItem {
   planExtIds: string[];
 }
 
-/** Documento de Linear: página de Docs del workspace, enlazada como recurso de su project. */
+/** Documento de Linear: página de Docs del workspace, en los documentos de su project o iniciativa. */
 export interface LinearDocumentItem {
   extId: string;
   title: string;
@@ -197,6 +197,7 @@ export interface LinearDocumentItem {
   createdAt: string | null;
   updatedAt: string | null;
   planExtId: string | null;
+  initiativeExtId?: string | null;
 }
 
 export interface LinearCycleItem {
@@ -407,6 +408,7 @@ function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: un
             createdAt: normalizeDate(n.createdAt),
             updatedAt: normalizeDate(n.updatedAt),
             planExtId: n.project?.id ? String(n.project.id) : null,
+            initiativeExtId: n.initiative?.id ? String(n.initiative.id) : null,
           } satisfies LinearDocumentItem,
         },
       ];

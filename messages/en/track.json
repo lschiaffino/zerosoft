@@ -1778,7 +1778,8 @@
         "slash": "Insert",
         "mention": "People and issues",
         "issue": "Issues",
-        "people": "People"
+        "people": "People",
+        "doc": "Docs pages"
       },
       "toolbar": "Formatting",
       "bold": "Bold",
@@ -1788,7 +1789,9 @@
       "linkPlaceholder": "Paste or type a link and press Enter",
       "tooLong": "Too long: the limit is 200,000 characters. The rest will not be saved.",
       "comment": "Comment on selection",
-      "mention": "Mention a teammate"
+      "mention": "Mention a teammate",
+      "docCreate": "New page “{title}”",
+      "docUntitled": "Untitled"
     },
     "thread": {
       "postError": "Couldn’t post the comment. Try again.",
