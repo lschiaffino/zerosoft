@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto';
 import { e2eDb } from './helpers/db';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
@@ -52,7 +53,9 @@ async function getDoc(request: APIRequestContext, id: string): Promise<Doc> {
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  // Un #418 suelto (CI): con lo que React rehízo y dónde dejó de coincidir (helpers/hydration.ts).
+  void recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror: ${err.message}`)));
   page.on('response', (res) => {
     if (res.status() >= 500) errors.push(`${res.status()} ${res.url()}`);
   });
