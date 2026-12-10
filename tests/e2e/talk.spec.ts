@@ -333,6 +333,36 @@ test('390px: lista, canal y vuelta sin scroll horizontal', async ({ page, reques
   await noScroll();
 });
 
+test('un mensaje mandado rápido no queda guardado como borrador', async ({ page, request }) => {
+  // El guardado del borrador espera 700 ms después de la última tecla. Si Enter llegaba antes y la respuesta del
+  // envío tardaba más que eso, el borrador se guardaba igual después de que el servidor lo borró: al volver,
+  // el redactor traía un mensaje que ya estaba mandado.
+  const ch = await newChannel(request);
+  await openChannel(page, ch.id);
+  await page.route(`**/api/talk/channels/${ch.id}/messages`, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const res = await route.fetch();
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ response: res });
+  });
+  const body = `mandado al toque ${uid()}`;
+  const saved: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().endsWith('/api/talk/drafts')) saved.push(r.postData() ?? '');
+  });
+  await composer(page).fill(body);
+  await composer(page).press('Enter');
+  await expect(page.getByTestId('talk-message').filter({ hasText: body })).toBeVisible();
+  await expect(composer(page)).toHaveValue('');
+  // La respuesta tardó 1,5 s, más que la espera del guardado: no se guardó el mensaje como borrador, no hay
+  // borrador de ese canal en el servidor y al volver a abrirlo el redactor está vacío.
+  expect(saved.filter((d) => d.includes(body))).toEqual([]);
+  expect(Number((await sql('SELECT COUNT(*) AS n FROM talk_drafts WHERE channel_id = ?', [ch.id]))[0].n)).toBe(0);
+  await page.unrouteAll();
+  await openChannel(page, ch.id);
+  await expect(composer(page)).toHaveValue('');
+});
+
 for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
   test(`${size.width}px: el menú ⋯ del último mensaje entra entero en la ventana`, async ({ page, request }) => {
     // Antes colgaba del mensaje: en los últimos de la lista lo cortaba el scroll y lo tapaba el redactor.
