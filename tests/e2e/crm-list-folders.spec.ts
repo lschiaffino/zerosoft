@@ -23,7 +23,9 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 async function shot(page: Page, info: TestInfo, name: string, el?: Locator) {
-  const body = el ? await el.screenshot() : await page.screenshot({ fullPage: true });
+  // Que terminen las animaciones (el diálogo entra con una) antes de la captura.
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  const body = el ? await el.screenshot() : await page.screenshot();
   await info.attach(name, { body, contentType: 'image/png' });
   const dir = process.env.E2E_SHOT_DIR;
   if (dir) {
@@ -161,8 +163,11 @@ for (const width of [1280, 390] as const) {
       await expect(navLink(page, 'none').getByTestId('list-folder-count')).toHaveText('2');
 
       // La ficha de la lista muestra su carpeta y "volver" abre esa carpeta.
-      await row(page, lists['Webinar leads']).getByRole('link').click();
-      await expect(page.getByTestId('list-detail-folder')).toBeVisible();
+      // El clic puede caer durante el refresh que sigue a mover (y next dev compila la ficha la primera vez): se reintenta.
+      await expect(async () => {
+        if (!page.url().includes(`/app/crm/lists/${lists['Webinar leads']}`)) await row(page, lists['Webinar leads']).getByRole('link').click();
+        await expect(page.getByTestId('list-detail-folder')).toBeVisible({ timeout: 15_000 });
+      }).toPass({ timeout: 120_000 });
       await page.getByTestId('list-detail-folder').click();
       await expect(page).toHaveURL(new RegExp(`/app/crm/lists\\?folder=${events}`));
       await expect(page.getByTestId('list-row')).toHaveCount(1);

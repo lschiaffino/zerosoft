@@ -130,7 +130,11 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
       body: JSON.stringify({ name }),
     }).catch(() => null);
     if (!res) return { error: errorText(undefined) };
-    const body = (await res.json().catch(() => ({}))) as { id?: string; name?: string; error?: string };
+    const body = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      name?: string;
+      error?: string;
+    };
     if (res.status !== 201 || !body.id) return { error: errorText(body.error) };
     const folder = { id: body.id, name: body.name ?? name };
     setFolders((fs) => [...fs, folder].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })));
@@ -151,7 +155,8 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
     }
     setCreating(false);
     setNewName('');
-    newFolderBtn.current?.focus();
+    // El botón vuelve a montarse en el próximo render.
+    requestAnimationFrame(() => newFolderBtn.current?.focus());
     router.refresh();
   }
 
@@ -159,7 +164,8 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
     setCreating(false);
     setNewName('');
     setCreateError(null);
-    newFolderBtn.current?.focus();
+    // El botón vuelve a montarse en el próximo render.
+    requestAnimationFrame(() => newFolderBtn.current?.focus());
   }
 
   async function onRename(e: FormEvent) {
@@ -243,11 +249,18 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
     setMoveIds(ids);
   }
 
-  const pickerFolders: PickerFolder[] = folders.map((f, i) => ({ id: f.id, name: f.name, parentId: null, position: i }));
+  const pickerFolders: PickerFolder[] = folders.map((f, i) => ({
+    id: f.id,
+    name: f.name,
+    parentId: null,
+    position: i,
+  }));
   const movingRows = moveIds ? rows.filter((r) => moveIds.includes(r.id)) : [];
   // "Está acá": la carpeta donde están todas las que se mueven (si es la misma).
   const sameFolder = movingRows.length && movingRows.every((r) => r.folderId === movingRows[0].folderId) ? movingRows[0].folderId : undefined;
 
+  // La columna Carpeta solo en Todas las listas: dentro de una carpeta (o en Sin carpeta) sería la misma en todas las filas.
+  const showFolderCol = active === ALL_FOLDERS;
   const allShownSelected = shown.length > 0 && shown.every((r) => selected.has(r.id));
   function toggleAll() {
     setSelected(allShownSelected ? new Set() : new Set(shown.map((r) => r.id)));
@@ -271,6 +284,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
           className={`crm-lf-item${on ? ' is-active' : ''}`}
           aria-current={on ? 'page' : undefined}
           onClick={() => openFolder(key)}
+          title={label}
           data-testid="list-folder-link"
           data-folder={key}
         >
@@ -295,12 +309,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
         title={title}
         description={t('record.listsDesc')}
         actions={
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            aria-expanded={showForm}
-            onClick={() => setShowForm((v) => !v)}
-          >
+          <button type="button" className="btn btn-primary btn-sm" aria-expanded={showForm} onClick={() => setShowForm((v) => !v)}>
             {t('record.createList')}
             <kbd className="kbd" aria-hidden>
               C
@@ -352,7 +361,13 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                 data-testid="list-folder-new-name"
               />
               <div className="crm-lf-create-actions">
-                <button type="submit" className="btn btn-primary btn-sm" disabled={!newName.trim() || createBusy} aria-busy={createBusy || undefined} data-testid="list-folder-new-save">
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={!newName.trim() || createBusy}
+                  aria-busy={createBusy || undefined}
+                  data-testid="list-folder-new-save"
+                >
                   {tf('createFolder')}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={cancelCreate}>
@@ -492,7 +507,7 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                     </th>
                     <th>{t('lists.nameLabel')}</th>
                     <th>{t('lists.kind')}</th>
-                    <th>{tf('folder')}</th>
+                    {showFolderCol && <th>{tf('folder')}</th>}
                     <th className="num">{t('lists.membersTitle')}</th>
                     <th className="num cell-date">{t('lists.created')}</th>
                     <th aria-label={t('common.actions')} />
@@ -509,7 +524,14 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                         data-list-id={row.id}
                       >
                         <td className="cell-check gr-check-col">
-                          <input type="checkbox" className="row-check" checked={selected.has(row.id)} onChange={() => toggleOne(row.id)} aria-label={row.name} data-testid="list-row-check" />
+                          <input
+                            type="checkbox"
+                            className="row-check"
+                            checked={selected.has(row.id)}
+                            onChange={() => toggleOne(row.id)}
+                            aria-label={row.name}
+                            data-testid="list-row-check"
+                          />
                         </td>
                         <td>
                           <Link href={`/app/crm/lists/${row.id}`} className="cell-name">
@@ -519,16 +541,18 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                         <td data-label={t('lists.kind')}>
                           <span className={`badge kind-${row.kind}`}>{t(`lists.${row.kind}`)}</span>
                         </td>
-                        <td data-label={tf('folder')} data-testid="list-row-folder" data-folder={row.folderId ?? ''}>
-                          {fname && row.folderId ? (
-                            <button type="button" className="crm-lf-cell" onClick={() => openFolder(row.folderId as string)} aria-label={tf('openFolder', { name: fname })}>
-                              <CrmIcon name="folder" />
-                              <span>{fname}</span>
-                            </button>
-                          ) : (
-                            <span className="muted">{tf('noFolder')}</span>
-                          )}
-                        </td>
+                        {showFolderCol && (
+                          <td data-label={tf('folder')} data-testid="list-row-folder" data-folder={row.folderId ?? ''}>
+                            {fname && row.folderId ? (
+                              <button type="button" className="crm-lf-cell" onClick={() => openFolder(row.folderId as string)} aria-label={tf('openFolder', { name: fname })}>
+                                <CrmIcon name="folder" />
+                                <span>{fname}</span>
+                              </button>
+                            ) : (
+                              <span className="muted">{tf('noFolder')}</span>
+                            )}
+                          </td>
+                        )}
                         <td className="num" data-label={t('lists.membersTitle')}>
                           {row.memberCount}
                         </td>
