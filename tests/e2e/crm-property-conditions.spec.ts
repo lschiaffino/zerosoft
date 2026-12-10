@@ -12,7 +12,9 @@ import { e2eDb } from './helpers/db';
  * inventados.
  */
 const uid = () => Math.random().toString(36).slice(2, 8);
-const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+const ALL_LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+/** E2E_LOOKS=retro,liquid recorre solo esos (para repetir uno a mano); por defecto, los cinco. */
+const LOOKS = ALL_LOOKS.filter((l) => !process.env.E2E_LOOKS || process.env.E2E_LOOKS.split(',').includes(l));
 test.describe.configure({ timeout: 240_000 });
 const expect = baseExpect.configure({ timeout: 20_000 });
 
@@ -183,45 +185,55 @@ for (const width of [1280, 390] as const) {
 
 test('lógica condicional en los cinco aspectos, claro a 1280 y oscuro a 390', async ({ browser }, info) => {
   test.setTimeout(500_000);
-  for (const look of LOOKS) {
-    for (const [theme, width] of [
-      ['light', 1280],
-      ['dark', 390],
-    ] as const) {
-      const { ctx, page, request, errors } = await person(browser, { width, theme });
-      try {
+  // Una sola cuenta: cambia de aspecto (API), de tema (cookie) y de ancho entre vueltas.
+  const { ctx, page, request, errors } = await person(browser);
+  try {
+    const { contactId } = await seed(request);
+    await ok(
+      request.post('/api/crm/property-conditions', {
+        data: { entity: 'contacts', controller: 'plan', values: ['Pro', 'Enterprise'], dependent: 'region', options: ['East', 'West'] },
+      }),
+      201,
+    );
+    await sql(`UPDATE crm_contacts SET custom = json_set(custom, '$.plan', 'Pro') WHERE id = ?`, [contactId]);
+    const baseURL = test.info().project.use.baseURL as string;
+    for (const look of LOOKS) {
+      for (const [theme, width] of [
+        ['light', 1280],
+        ['dark', 390],
+      ] as const) {
         await ok(request.put('/api/profile/look', { data: { look } }));
-        const { contactId } = await seed(request);
-        await ok(
-          request.post('/api/crm/property-conditions', {
-            data: { entity: 'contacts', controller: 'plan', values: ['Pro', 'Enterprise'], dependent: 'region', options: ['East', 'West'] },
-          }),
-          201,
-        );
+        await ctx.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
+        await page.setViewportSize({ width, height: 900 });
+
         await page.goto('/en/app/crm/settings?tab=data', { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         const panel = page.getByTestId('prop-conditions-panel');
         await panel.scrollIntoViewIfNeeded();
         await expect(panel.getByTestId('prop-cond-row')).toHaveCount(1);
-        await panel.getByTestId('prop-cond-edit').click();
-        await expect(panel.getByTestId('prop-cond-options')).toBeVisible();
+        await expect(async () => {
+          if (!(await panel.getByTestId('prop-cond-editor').isVisible())) await panel.getByTestId('prop-cond-edit').click();
+          await expect(panel.getByTestId('prop-cond-options')).toBeVisible({ timeout: 3_000 });
+        }).toPass({ timeout: 60_000 });
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
         await shot(page, info, `prop-cond-panel-${look}-${theme}-${width}`, panel);
 
         // Ficha con Pro: Region aparece y ofrece solo East y West.
-        await sql(`UPDATE crm_contacts SET custom = json_set(custom, '$.plan', 'Pro') WHERE id = ?`, [contactId]);
         await page.goto(`/en/app/crm/contacts/${contactId}?tab=properties`, { waitUntil: 'networkidle' });
         const region = page.locator('[data-prop="custom.region"]');
         await expect(region).toBeVisible();
-        await region.locator('button.prop-btn').click();
-        await expect(region.locator('select option')).toHaveText(['—', 'East', 'West']);
+        await expect(async () => {
+          if (!(await region.locator('select').isVisible())) await region.locator('button.prop-btn').click();
+          await expect(region.locator('select option')).toHaveText(['—', 'East', 'West'], { timeout: 3_000 });
+        }).toPass({ timeout: 60_000 });
+        await region.scrollIntoViewIfNeeded();
         expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
         await shot(page, info, `prop-cond-record-${look}-${theme}-${width}`);
-        expect(errors).toEqual([]);
-      } finally {
-        await ctx.close();
       }
     }
+    expect(errors).toEqual([]);
+  } finally {
+    await ctx.close();
   }
 });
