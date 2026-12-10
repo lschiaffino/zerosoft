@@ -183,6 +183,20 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   escritura por tanda de 2 s (en vez de una por confirmación); en zerosoft, un pedido por apertura de la Info.
   Para ver cómo va: `globalThis.__zsReceipts` (encoladas, descartadas, escritas, fallidas).
 
+- `0015-send-event.patch`: mandar eventos de WhatsApp (el "Evento" del menú de adjuntar del teléfono). Evolution 2.3.7
+  no tenía endpoint; Baileys 7.0.0-rc.9 ya arma el `eventMessage` (`sendMessage(jid, { event })`, con su
+  `messageSecret`). Ahora:
+  - `POST /message/sendEvent/{instance}` (mismo `apikey`) con `{ number, name, description?, startTime, endTime?,
+    location?: { name }, extraGuestsAllowed?, quoted?, mentioned?, delay? }` (`startTime` y `endTime` en segundos
+    Unix; el fin, después del inicio). Responde como `/message/sendPoll`: el mensaje mandado con su `key`;
+  - el evento no pasa por el reenvío que Evolution usa para lo que no es texto (igual que las encuestas), sale con el
+    `event` de Baileys.
+
+  Sin link de llamada (Baileys lo pide con `getCallLink`, que Evolution no le pasa) y sin respuestas de quién va
+  (llegan cifradas con el secreto del evento). zerosoft lo usa desde el menú de adjuntar de Lines e Inbox
+  (`sendEvent` en lib/groups-provider-bridge.ts); un Evolution sin este parche responde 404 y la app avisa que hace
+  falta el servidor actualizado.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`
