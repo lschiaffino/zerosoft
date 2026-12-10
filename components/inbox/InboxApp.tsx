@@ -549,7 +549,8 @@ export default function InboxApp(props: {
       // (reacciones, tildes, borrados). Si no, la página nueva tal cual. Lo que se está mandando sigue a la vista.
       // También cuando la página nueva arranca después de lo que se ve (llegó uno nuevo a un chat largo): el más viejo
       // a la vista no se va de abajo de quien lo está leyendo (abrir en el primer sin leer deja la lectura arriba).
-      const shifted = !!d && d.messages.length > 0 && data.messages.length > 0 && d.messages[0].sentAt < data.messages[0].sentAt;
+      // Solo si hay anteriores en el servidor (data.more): si la página trae todo, lo que falta se borró ("borrar para mí").
+      const shifted = !!d && !!data.more && d.messages.length > 0 && data.messages.length > 0 && d.messages[0].sentAt < data.messages[0].sentAt;
       if (!(quiet && d && d.thread.id === id && (d.extended || shifted))) return keepPending(d, data);
       const first = data.messages[0]?.sentAt;
       const older = first ? d.messages.filter((m) => m.sentAt < first && !isTempId(m.id)) : d.messages.filter((m) => !isTempId(m.id));
