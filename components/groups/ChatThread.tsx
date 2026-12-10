@@ -169,6 +169,7 @@ import { useFocusOnOpen } from '@/lib/ui/focus-on-open';
 import { notifyChatSent, useOnChatSent } from '@/lib/ui/chat-sent';
 import { forwardedMany } from '@/lib/wa-forward';
 import { groupSubtitle } from '@/lib/wa-group-subtitle';
+import { unreadMarkFor } from '@/lib/wa-unread-mark';
 import HubspotDock from './HubspotDock';
 import { showDetailsTab } from './wa/DetailsTabs';
 
@@ -299,13 +300,7 @@ export default function ChatThread(props: ThreadProps) {
     return () => mq.removeEventListener('change', on);
   }, []);
   // Separador "N mensajes sin leer" antes del primero sin leer (solo al abrir, como WhatsApp).
-  const [unreadMark] = useState(() => {
-    const n = props.chat.unread;
-    if (!n) return null;
-    const incoming = props.messages.filter((m) => m.direction === 'in');
-    const first = incoming[Math.max(0, incoming.length - n)];
-    return first ? { id: first.id, n } : null;
-  });
+  const [unreadMark] = useState(() => unreadMarkFor(props.messages, props.chat.unread, (m) => m.direction === 'in'));
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   // "Responder desde" elegido a mano, por chat (cambiar de chat vuelve a la línea por defecto).
@@ -2147,7 +2142,7 @@ export default function ChatThread(props: ThreadProps) {
     }
     if (unreadMark?.id === m.id) {
       rows.push(
-        <div key="wa-unread" id="wa-unread" className="wa-unread-sep" role="separator">
+        <div key="wa-unread" id="wa-unread" className="wa-unread-sep" role="separator" data-testid="unread-sep">
           <span>{t('wa.unreadCount', { n: unreadMark.n })}</span>
         </div>,
       );
@@ -2933,8 +2928,8 @@ export default function ChatThread(props: ThreadProps) {
             <div ref={endRef} />
           </div>
           {!atBottom && (
-            <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')}>
-              {unseen > 0 && <span className="wa-to-end-n">{unseen}</span>}
+            <button type="button" className="wa-to-end" onClick={() => scrollToEnd(true)} aria-label={t('wa.toEnd')} title={t('wa.toEnd')} data-testid="to-end">
+              {unseen > 0 && <span className="wa-to-end-n" data-testid="to-end-count">{unseen}</span>}
               <ArrowDown size={20} />
             </button>
           )}

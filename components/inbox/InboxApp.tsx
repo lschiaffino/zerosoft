@@ -57,6 +57,7 @@ import { useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import { useConversationZoom } from '@/components/groups/wa/useConversationZoom';
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
+import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -516,7 +517,10 @@ export default function InboxApp(props: {
   const detailCache = useRef(new ListCache<Detail>(20)).current;
   const detailEtag = useRef({ id: '', etag: '' });
   // Cuántos mensajes había sin leer al abrir el chat abierto (la pestaña AI: "desde la última lectura").
-  const [unreadAtOpen, setUnreadAtOpen] = useState<{ id: string; n: number; from?: string } | null>(null);
+  // `mark`: dónde va el separador "N mensajes sin leer" de la conversación (lib/wa-unread-mark.ts).
+  const [unreadAtOpen, setUnreadAtOpen] = useState<{ id: string; n: number; from?: string; mark?: UnreadMark | null } | null>(null);
+  // El chat cuya conversación ya llegó del servidor al abrirlo (lo guardado que se ve antes puede estar atrasado).
+  const [freshId, setFreshId] = useState('');
   const loadDetail = useCallback(async (id: string, quiet = false) => {
     if (!quiet) setDetailErr('');
     const focus = !quiet && focusRef.current?.threadId === id ? focusRef.current.messageId : '';
@@ -531,6 +535,7 @@ export default function InboxApp(props: {
     }
     // Volvió a responder (también una relectura callada, con o sin cambios): el aviso de error de antes se va.
     setDetailErr('');
+    setFreshId(id);
     if (r.state === 'same') return;
     const data = r.data;
     if (focus) {
@@ -695,6 +700,7 @@ export default function InboxApp(props: {
     // Sin burbujas de envíos que ya terminaron: nunca vuelve un "enviando" que nadie está mandando.
     const cached = kept ? withoutStale(kept) : undefined;
     if (cached) setDetail(cached);
+    setFreshId('');
     void loadDetail(openId, !!cached);
     const url = new URL(window.location.href);
     url.searchParams.set('t', openId);
@@ -712,12 +718,15 @@ export default function InboxApp(props: {
 
   // El primer mensaje sin leer al abrir (una vez, con la primera página): la pestaña AI resume desde ahí aunque después
   // lleguen más.
+  // Con lo que llegó del servidor (lo guardado puede no tener los nuevos). También el separador "N mensajes sin leer".
   useEffect(() => {
-    if (!detail || !unreadAtOpen || unreadAtOpen.from !== undefined || unreadAtOpen.n <= 0 || detail.thread.id !== unreadAtOpen.id) return;
+    if (!detail || !unreadAtOpen || unreadAtOpen.from !== undefined || unreadAtOpen.n <= 0 || detail.thread.id !== unreadAtOpen.id || freshId !== detail.thread.id) return;
     const incoming = detail.messages.filter((m) => !m.fromMe);
     const first = incoming.length >= unreadAtOpen.n ? incoming[incoming.length - unreadAtOpen.n] : null;
-    setUnreadAtOpen({ ...unreadAtOpen, from: first?.id ?? '' });
-  }, [detail, unreadAtOpen]);
+    // Abierto en un mensaje buscado (o fijado), la página es la de alrededor de ese: sin separador.
+    const mark = detail.focus ? null : unreadMarkFor(detail.messages, unreadAtOpen.n, (m) => !m.fromMe && m.mediaType !== 'system');
+    setUnreadAtOpen({ ...unreadAtOpen, from: first?.id ?? '', mark });
+  }, [detail, unreadAtOpen, freshId]);
 
   // Al instante: un mensaje nuevo (también el que saca un chat de Archivados), archivar desde el teléfono, otra pestaña.
   // Una consulta por índice cada 3 s (lib/wa-live.ts) reemplaza releer la lista y el estado cada pocos segundos:
@@ -1827,6 +1836,7 @@ export default function InboxApp(props: {
             ref={composer}
             meImage={props.meImage}
             detail={detail}
+            unreadMark={unreadAtOpen?.id === detail.thread.id ? (unreadAtOpen.mark ?? null) : null}
             onJumpToMessage={(id) => {
               // Un fijado más viejo que lo cargado: el chat se vuelve a abrir alrededor de ese mensaje.
               focusRef.current = { threadId: detail.thread.id, messageId: id };
