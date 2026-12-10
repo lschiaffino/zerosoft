@@ -85,6 +85,7 @@ import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { forwardedMany } from '@/lib/wa-forward';
 import type { WaMentionPick } from '@/lib/wa-compose-mentions';
 import { mentionAllWord } from '@/lib/wa-mention-all';
+import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 
 export interface WaThreadDetail {
@@ -166,6 +167,8 @@ const WaConversation = forwardRef<
     onPrivateReplyUsed?: () => void;
     /** Ir a un mensaje que no está en la pantalla (un fijado viejo): se abre el chat alrededor de él. */
     onJumpToMessage?: (id: string) => void;
+    /** El separador "N mensajes sin leer" (lo que estaba sin leer al abrir el chat), como WhatsApp y Lines. */
+    unreadMark?: UnreadMark | null;
   }
 >(function WaConversation(props, composerRef) {
   const { detail, connected, onAction, onError, onRefresh } = props;
@@ -443,6 +446,35 @@ const WaConversation = forwardRef<
     if (openedFor.current !== thread.id) anchor.toBottom();
     openedFor.current = thread.id;
   }, [messages, thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Lo sin leer al abrir (props.unreadMark): el separador va antes del primero y, si lo sin leer no entra entero en
+  // pantalla, la conversación arranca ahí (como WhatsApp y Lines). Una vez por chat, y solo si no se movió de abajo.
+  const unreadMark = props.unreadMark ?? null;
+  const unreadJumped = useRef('');
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    // Por chat y por separador: volver a un chat con mensajes nuevos sin leer vuelve a arrancar en ellos.
+    const key = unreadMark ? `${thread.id}:${unreadMark.id}` : '';
+    if (!box || !unreadMark || unreadJumped.current === key || detail.focus) return;
+    const sep = box.querySelector<HTMLElement>('#wa-unread');
+    if (!sep) return;
+    unreadJumped.current = key;
+    if (!isAtBottom(box)) return;
+    const top = sep.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    if (box.scrollHeight - top <= box.clientHeight) return;
+    anchor.unstick();
+    box.scrollTop = Math.max(0, top - 80);
+    anchor.capture();
+    setAtBottom(isAtBottom(box));
+  }, [unreadMark, thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // El número del botón para ir al final: lo que entró después del último mensaje que se vio abajo de todo.
+  const [seenId, setSeenId] = useState('');
+  const lastId = messages[messages.length - 1]?.id ?? '';
+  useEffect(() => {
+    if (atBottom) setSeenId(lastId);
+  }, [atBottom, lastId]);
+  const unseen = atBottom ? 0 : unseenAfter(messages, seenId, (m) => !m.fromMe && m.mediaType !== 'system');
 
 
   // La fecha fija arriba ("Hoy", "Ayer") se ve solo mientras se desplaza, como en WhatsApp y en Lines (styles/groups-wa.css).
@@ -890,6 +922,7 @@ const WaConversation = forwardRef<
     key: `${senderKey(m)}|${localDayKey(m.sentAt)}|${m.forwarded ? 'f' : ''}|${lineNames.size > 1 ? lineOf(m) : ''}`,
     at: new Date(m.sentAt).getTime(),
     caption: Boolean(m.body?.trim()),
+    start: unreadMark?.id === m.id,
   }));
   for (const run of runs) {
     const m = run[0];
@@ -904,6 +937,14 @@ const WaConversation = forwardRef<
       if (sys) days[days.length - 1].items.push(<GroupEventLine key={m.id} e={sys} id={m.id} />);
       prev = null;
       continue;
+    }
+    if (unreadMark?.id === m.id) {
+      days[days.length - 1].items.push(
+        <div key="wa-unread" id="wa-unread" className="wa-unread-sep" role="separator" data-testid="unread-sep">
+          <span>{gw('unreadCount', { n: unreadMark.n })}</span>
+        </div>,
+      );
+      prev = null;
     }
     const cont = !!prev && senderKey(prev) === senderKey(m) && !lineTags.has(m.id);
     prev = run[run.length - 1];
@@ -1410,7 +1451,12 @@ const WaConversation = forwardRef<
           ))}
         </div>
         {!atBottom && (
-          <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()}>
+          <button type="button" className="wa-to-end" aria-label={w('toEnd')} onClick={() => anchor.toBottom()} data-testid="to-end">
+            {unseen > 0 && (
+              <span className="wa-to-end-n" data-testid="to-end-count">
+                {unseen}
+              </span>
+            )}
             <ArrowDown size={20} />
           </button>
         )}
