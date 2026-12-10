@@ -1778,7 +1778,8 @@
         "slash": "Inserir",
         "mention": "Pessoas e issues",
         "issue": "Issues",
-        "people": "Pessoas"
+        "people": "Pessoas",
+        "doc": "Páginas do Docs"
       },
       "toolbar": "Formatação",
       "bold": "Negrito",
@@ -1788,7 +1789,9 @@
       "linkPlaceholder": "Cole ou digite um link e aperte Enter",
       "tooLong": "Longo demais: o limite é de 200.000 caracteres. O resto não será salvo.",
       "comment": "Comentar a seleção",
-      "mention": "Mencionar alguém da equipe"
+      "mention": "Mencionar alguém da equipe",
+      "docCreate": "Nova página “{title}”",
+      "docUntitled": "Sem título"
     },
     "thread": {
       "postError": "Não foi possível publicar o comentário. Tente de novo.",

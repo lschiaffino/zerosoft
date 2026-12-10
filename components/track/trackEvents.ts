@@ -20,3 +20,6 @@ export const TRACK_DRAFTS_CHANGED = 'zs:track-drafts-changed';
 
 /** Abrir un borrador del servidor en el composer (lo escucha TrackShortcuts); detail: { id, data }. */
 export const TRACK_OPEN_DRAFT_EVENT = 'zs:track-open-draft';
+
+/** Documentos de un project o iniciativa sumados desde otro lado (`[[` en la descripción): su lista se recarga. */
+export const TRACK_DOCUMENTS_CHANGED = 'zs:track-documents-changed';

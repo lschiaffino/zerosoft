@@ -520,6 +520,20 @@
 .tp-link-title { font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-link-host { font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }
 
+/* Documentos (páginas de Docs) de un project o iniciativa. */
+.tp-docs-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tp-doc-search { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tp-doc-search .input { height: 32px; min-height: 32px; font-size: 0.875rem; }
+.tp-doc-options { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tp-doc-options:empty { display: none; }
+.tp-doc-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; color: var(--ink); cursor: pointer; min-width: 0; }
+.tp-doc-option[aria-selected='true'] { background: var(--ui-selected); }
+/* En el teléfono cada opción se toca con el dedo: 40px de alto, como el resto de los objetivos. */
+@media (max-width: 767px), (pointer: coarse) {
+  .tp-doc-option { min-height: 40px; }
+  .tp-doc-search .input { height: 40px; min-height: 40px; }
+}
+
 /* Progreso: números arriba del gráfico. */
 .tp-progress-stats { display: flex; flex-wrap: wrap; gap: 24px; }
 .tp-progress-stat { display: flex; flex-direction: column; gap: 2px; }

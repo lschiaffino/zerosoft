@@ -296,6 +296,15 @@ export function linearFakeWorkspace(token: string, now = Date.now()): Record<str
         updatedAt: v2 ? day(0, base) : day(-5, base),
         project: { id: 'p-mobile' },
       },
+      {
+        id: 'doc-launch-brief',
+        title: 'Launch brief',
+        content: '# Launch brief\n\nWho is in, and the launch date.',
+        icon: null,
+        createdAt: day(-24, base),
+        updatedAt: day(-6, base),
+        initiative: { id: 'in-launch' },
+      },
     ],
     initiatives: [
       {

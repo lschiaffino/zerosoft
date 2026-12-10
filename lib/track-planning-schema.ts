@@ -125,6 +125,15 @@ export const planUpdateReactionSchema = z.object({
 
 export const planFollowSchema = z.object({ following: z.boolean() });
 
+/**
+ * Documento de un project o iniciativa: `pageId` suma una página de Docs que
+ * ya existe; sin `pageId`, crea una nueva con `title` (puede ir vacío).
+ */
+export const entityDocumentSchema = z.object({
+  pageId: id.optional(),
+  title: z.string().trim().max(200).optional(),
+});
+
 // ---------- Estados de project propios ----------
 
 const statusName = z.string().trim().max(60);

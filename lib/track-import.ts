@@ -52,6 +52,7 @@ import { markdownToBlocks } from './docs-import';
 import { sanitizeDocsHtml } from './docs-sanitize';
 import { stringifyBlocks } from './docs-types';
 import { planStatusForName } from './track-plan-statuses';
+import { linkImportedDocument } from './track-documents';
 import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 
 export interface TrackImportOptions {
@@ -1048,8 +1049,8 @@ async function ensureInitiative(ctx: WriteCtx, it: LinearInitiativeItem): Promis
 
 /**
  * Documento de Linear → página de Docs del workspace (user_id = el workspace,
- * como el resto de las apps), con sus imágenes copiadas, y enlazada como
- * recurso del project al que pertenece. Reimportar actualiza si cambió.
+ * como el resto de las apps), con sus imágenes copiadas, en los documentos
+ * del project o la iniciativa al que pertenece. Reimportar actualiza si cambió.
  */
 async function ensureDocument(ctx: WriteCtx, doc: LinearDocumentItem): Promise<void> {
   const db = getDb();
@@ -1072,22 +1073,16 @@ async function ensureDocument(ctx: WriteCtx, doc: LinearDocumentItem): Promise<v
     await setExternalId(ctx.ws, ctx.src, 'document', doc.extId, id);
     ctx.report.documents += 1;
   }
-  if (!doc.planExtId || !id) return;
-  const planId = ctx.plans.get(doc.planExtId) ?? (await getExternalId(ctx.ws, ctx.src, 'plan', doc.planExtId));
-  if (!planId) return;
-  const plan = (await db.prepare('SELECT links FROM track_plans WHERE id = ?').get(planId)) as { links: string } | undefined;
-  if (!plan) return;
-  const url = `/app/docs/${id}`;
-  let links: Array<{ url: string; title: string }> = [];
-  try {
-    links = JSON.parse(plan.links || '[]') as Array<{ url: string; title: string }>;
-  } catch {
-    links = [];
+  if (!id) return;
+  // En la lista de documentos de su project o iniciativa (lib/track-documents).
+  if (doc.planExtId) {
+    const planId = ctx.plans.get(doc.planExtId) ?? (await getExternalId(ctx.ws, ctx.src, 'plan', doc.planExtId));
+    if (planId && (await db.prepare('SELECT 1 FROM track_plans WHERE id = ?').get(planId))) await linkImportedDocument('plan', planId, id, ctx.job.workspace_id);
   }
-  const existing = links.find((l) => l.url === url);
-  if (existing) existing.title = doc.title;
-  else links.push({ url, title: doc.title });
-  await db.prepare('UPDATE track_plans SET links = ? WHERE id = ?').run(JSON.stringify(links), planId);
+  if (doc.initiativeExtId) {
+    const iniId = await getExternalId(ctx.ws, ctx.src, 'initiative', doc.initiativeExtId);
+    if (iniId && (await db.prepare('SELECT 1 FROM track_initiatives WHERE id = ?').get(iniId))) await linkImportedDocument('initiative', iniId, id, ctx.job.workspace_id);
+  }
 }
 
 async function insertCycleItem(ctx: WriteCtx, c: LinearCycleItem): Promise<void> {

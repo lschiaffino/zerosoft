@@ -25,6 +25,8 @@ import * as r_track_initiatives_id_comments_9600dd from "@/lib/routes/track/init
 import * as r_track_initiatives_id_comments_commentId_669f8c from "@/lib/routes/track/initiatives/[id]/comments/[commentId]/route";
 import * as r_track_initiatives_id_comments_commentId_reactions_407b25 from "@/lib/routes/track/initiatives/[id]/comments/[commentId]/reactions/route";
 import * as r_track_initiatives_id_comments_commentId_resolve_d70129 from "@/lib/routes/track/initiatives/[id]/comments/[commentId]/resolve/route";
+import * as r_track_initiatives_id_documents_004758 from "@/lib/routes/track/initiatives/[id]/documents/route";
+import * as r_track_initiatives_id_documents_pageId_65deae from "@/lib/routes/track/initiatives/[id]/documents/[pageId]/route";
 import * as r_track_initiatives_id_updates_b987a4 from "@/lib/routes/track/initiatives/[id]/updates/route";
 import * as r_track_insights_2ad2f5 from "@/app/api/track/insights/route";
 import * as r_track_integrations_5e00b3 from "@/app/api/track/integrations/route";
@@ -79,6 +81,8 @@ import * as r_track_plans_id_comments_f24dc3 from "@/lib/routes/track/plans/[id]
 import * as r_track_plans_id_comments_commentId_6d7f97 from "@/lib/routes/track/plans/[id]/comments/[commentId]/route";
 import * as r_track_plans_id_comments_commentId_reactions_77b7ae from "@/lib/routes/track/plans/[id]/comments/[commentId]/reactions/route";
 import * as r_track_plans_id_comments_commentId_resolve_2b95da from "@/lib/routes/track/plans/[id]/comments/[commentId]/resolve/route";
+import * as r_track_plans_id_documents_fe43cf from "@/lib/routes/track/plans/[id]/documents/route";
+import * as r_track_plans_id_documents_pageId_574a8e from "@/lib/routes/track/plans/[id]/documents/[pageId]/route";
 import * as r_track_plans_id_follow_9d4061 from "@/lib/routes/track/plans/[id]/follow/route";
 import * as r_track_plans_id_issues_17db28 from "@/lib/routes/track/plans/[id]/issues/route";
 import * as r_track_plans_id_milestones_3f4006 from "@/lib/routes/track/plans/[id]/milestones/route";
@@ -146,6 +150,8 @@ export const routes: Record<string, unknown> = {
   "/api/track/initiatives/[id]/comments/[commentId]": r_track_initiatives_id_comments_commentId_669f8c,
   "/api/track/initiatives/[id]/comments/[commentId]/reactions": r_track_initiatives_id_comments_commentId_reactions_407b25,
   "/api/track/initiatives/[id]/comments/[commentId]/resolve": r_track_initiatives_id_comments_commentId_resolve_d70129,
+  "/api/track/initiatives/[id]/documents": r_track_initiatives_id_documents_004758,
+  "/api/track/initiatives/[id]/documents/[pageId]": r_track_initiatives_id_documents_pageId_65deae,
   "/api/track/initiatives/[id]/updates": r_track_initiatives_id_updates_b987a4,
   "/api/track/insights": r_track_insights_2ad2f5,
   "/api/track/integrations": r_track_integrations_5e00b3,
@@ -200,6 +206,8 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/comments/[commentId]": r_track_plans_id_comments_commentId_6d7f97,
   "/api/track/plans/[id]/comments/[commentId]/reactions": r_track_plans_id_comments_commentId_reactions_77b7ae,
   "/api/track/plans/[id]/comments/[commentId]/resolve": r_track_plans_id_comments_commentId_resolve_2b95da,
+  "/api/track/plans/[id]/documents": r_track_plans_id_documents_fe43cf,
+  "/api/track/plans/[id]/documents/[pageId]": r_track_plans_id_documents_pageId_574a8e,
   "/api/track/plans/[id]/follow": r_track_plans_id_follow_9d4061,
   "/api/track/plans/[id]/issues": r_track_plans_id_issues_17db28,
   "/api/track/plans/[id]/milestones": r_track_plans_id_milestones_3f4006,

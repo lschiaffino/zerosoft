@@ -81,6 +81,8 @@ export const GUARDS = [
   '@/lib/track-planning-http#planningContext',
   // Hilos de projects e iniciativas: cada handler pasa por planningContext (401 sin sesión).
   '@/lib/track-entity-comments-http#entityCommentRoutes',
+  // Documentos de projects e iniciativas: cada handler pasa por planningContext (401 sin sesión).
+  '@/lib/track-documents-http#entityDocumentRoutes',
   '@/lib/track-triage-http#issueAccess',
   '@/lib/track-triage-http#projectAccess',
   '@/lib/voice-route#voiceAuth',

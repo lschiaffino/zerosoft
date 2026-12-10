@@ -667,5 +667,18 @@
     "newPlaceholder": "New status, like In review",
     "add": "Add status",
     "adminOnly": "Only workspace admins can change project statuses."
+  },
+  "docs": {
+    "title": "Documents",
+    "new": "New document",
+    "addExisting": "Add existing",
+    "search": "Search Docs pages",
+    "noResults": "No pages found.",
+    "emptyPlan": "Specs, briefs and notes for this project. Each one is a page in Docs.",
+    "emptyInitiative": "Briefs and notes for this initiative. Each one is a page in Docs.",
+    "untitled": "Untitled",
+    "edited": "Edited {date}",
+    "remove": "Remove {name} from documents",
+    "createForbidden": "Your role in Docs can't create pages. Ask an admin, or add a page that already exists."
   }
 }

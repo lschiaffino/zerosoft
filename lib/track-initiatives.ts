@@ -164,6 +164,7 @@ export async function updateInitiative(
 export async function deleteInitiative(id: string): Promise<boolean> {
   const db = getDb();
   await db.prepare('UPDATE track_initiatives SET parent_id = NULL WHERE parent_id = ?').run(id);
+  await db.prepare("DELETE FROM track_documents WHERE entity_type = 'initiative' AND entity_id = ?").run(id);
   const res = await db.prepare('DELETE FROM track_initiatives WHERE id = ?').run(id);
   return res.changes > 0;
 }

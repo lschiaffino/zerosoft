@@ -83,9 +83,19 @@ interface RichEditorProps {
   issueRefs?: boolean;
   /** Barra de formato fija (negrita, cursiva, listas, link, mención), como el editor de notas de HubSpot. */
   toolbar?: boolean;
+  /**
+   * Links `[[` a páginas de Docs: busca por título y ofrece crear una nueva.
+   * Por defecto, igual que `issueRefs` (en Track sí, fuera de Track no).
+   */
+  docLinks?: boolean;
+  /**
+   * Crear la página desde `[[` (por ejemplo, como documento del project).
+   * Sin esto, se crea una página de Docs del workspace.
+   */
+  onCreateDoc?: (title: string) => Promise<{ id: string; title: string } | null>;
 }
 
-type TriggerKind = 'slash' | 'mention' | 'issue';
+type TriggerKind = 'slash' | 'mention' | 'issue' | 'doc';
 interface Trigger {
   kind: TriggerKind;
   node: Text;
@@ -171,6 +181,8 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     onComment,
     issueRefs = true,
     toolbar: fixedToolbar = false,
+    docLinks = issueRefs,
+    onCreateDoc,
   },
   ref,
 ) {
@@ -195,6 +207,9 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
   const [trigger, setTrigger] = useState<Trigger | null>(null);
   const [active, setActive] = useState(0);
   const [issueHits, setIssueHits] = useState<RefInfo[]>([]);
+  const [docHits, setDocHits] = useState<Array<{ id: string; title: string }>>([]);
+  const onCreateDocRef = useRef(onCreateDoc);
+  onCreateDocRef.current = onCreateDoc;
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [toolbar, setToolbar] = useState<{ top: number; left: number } | null>(null);
   const [linkInput, setLinkInput] = useState<{ range: Range; value: string } | null>(null);
@@ -576,12 +591,47 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     };
   }, [issueQuery]);
 
+  // `[[`: páginas de Docs por título (sin texto, las editadas hace poco).
+  const docQuery = trigger && trigger.kind === 'doc' ? trigger.query.trim() : null;
+  useEffect(() => {
+    if (docQuery === null) {
+      setDocHits([]);
+      return;
+    }
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      const url = docQuery ? `/api/docs/search?q=${encodeURIComponent(docQuery)}` : '/api/docs/search?recent=1';
+      void fetch(url)
+        .then((r) => (r.ok ? (r.json() as Promise<{ rows: Array<{ id: string; title: string; row_id?: string }> }>) : { rows: [] }))
+        .then((d) => alive && setDocHits(d.rows.filter((r) => !r.row_id).slice(0, 6)))
+        .catch(() => alive && setDocHits([]));
+    }, 120);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [docQuery]);
+
+  /** Link a una página de Docs donde estaba el `[[query`. */
+  function insertDocLink(page: { id: string; title: string }) {
+    const label = page.title.trim() || te('docUntitled');
+    exec('insertHTML', `<a href="/app/docs/${encodeURIComponent(page.id)}">${escapeHtml(label)}</a>&nbsp;`);
+  }
+
+  async function createDocPage(title: string): Promise<{ id: string; title: string } | null> {
+    if (onCreateDocRef.current) return onCreateDocRef.current(title);
+    const res = await fetch('/api/docs/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title }) }).catch(() => null);
+    if (!res || !res.ok) return null;
+    const page = (await res.json().catch(() => null)) as { id?: string; title?: string } | null;
+    return page?.id ? { id: page.id, title: page.title ?? title } : null;
+  }
+
   function selectTrigger(t: Trigger) {
     const r = caretRange();
     const range = document.createRange();
     range.setStart(t.node, t.start);
     if (r && r.startContainer === t.node) range.setEnd(t.node, r.startOffset);
-    else range.setEnd(t.node, Math.min(t.node.length, t.start + 1 + t.query.length));
+    else range.setEnd(t.node, Math.min(t.node.length, t.start + (t.kind === 'doc' ? 2 : 1) + t.query.length));
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
   }
@@ -653,6 +703,39 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
         }),
       }));
     }
+    if (trigger.kind === 'doc') {
+      const title = trigger.query.trim();
+      const pages: Option[] = docHits.map((d) => ({
+        key: `d:${d.id}`,
+        label: d.title.trim() || te('docUntitled'),
+        icon: 'doc' as const,
+        apply: run(() => insertDocLink(d)),
+      }));
+      if (!title) return pages;
+      return [
+        ...pages,
+        {
+          key: 'd:new',
+          label: te('docCreate', { title }),
+          icon: 'plus' as const,
+          apply: run(() => {
+            // Se crea y el link va donde quedó el cursor al elegir.
+            const at = caretRange()?.cloneRange() ?? null;
+            void createDocPage(title).then((page) => {
+              const root = rootRef.current;
+              if (!page || !root) return;
+              root.focus();
+              if (at && root.contains(at.startContainer)) {
+                window.getSelection()?.removeAllRanges();
+                window.getSelection()?.addRange(at);
+              }
+              insertDocLink(page);
+              emit();
+            });
+          }),
+        },
+      ];
+    }
     const people: Option[] =
       trigger.kind === 'mention'
         ? members
@@ -682,7 +765,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
     }));
     return [...people, ...issues];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trigger, members, issueHits, te]);
+  }, [trigger, members, issueHits, docHits, te]);
 
   useEffect(() => {
     if (active >= options.length) setActive(0);
@@ -701,21 +784,24 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
       return;
     }
     const before = node.data.slice(0, r.startOffset);
-    const m = /(^|[\s ])([/@#])([^\s/@#]{0,40})$/.exec(before);
-    if (!m) {
+    // `[[título`: link a una página de Docs (el título puede tener espacios).
+    const d = docLinks ? /\[\[([^[\]\n]{0,60})$/.exec(before) : null;
+    const m = d ? null : /(^|[\s ])([/@#])([^\s/@#]{0,40})$/.exec(before);
+    if (!d && !m) {
       setTrigger(null);
       return;
     }
-    const kind: TriggerKind = m[2] === '/' ? 'slash' : m[2] === '@' ? 'mention' : 'issue';
+    const kind: TriggerKind = d ? 'doc' : m![2] === '/' ? 'slash' : m![2] === '@' ? 'mention' : 'issue';
     if (kind === 'issue' && !issueRefs) {
       setTrigger(null);
       return;
     }
-    const start = m.index + m[1].length;
+    const start = d ? d.index : m!.index + m![1].length;
+    const query = d ? d[1] : m![3];
     // "/" solo al empezar un bloque o después de un espacio (no en una URL a medias).
     setTrigger((prev) => {
       if (!prev || prev.kind !== kind || prev.node !== node || prev.start !== start) setActive(0);
-      return { kind, node, start, query: m[3] };
+      return { kind, node, start, query };
     });
     const rect = (() => {
       const probe = document.createRange();
@@ -1357,6 +1443,7 @@ const RichEditor = forwardRef<RichEditorHandle, RichEditorProps>(function RichEd
               type="button"
               role="option"
               aria-selected={i === active}
+              data-option={o.key}
               className={`track-md-menu-item${i === active ? ' is-active' : ''}`}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}

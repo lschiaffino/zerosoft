@@ -667,5 +667,18 @@
     "newPlaceholder": "Status novo, como Em revisão",
     "add": "Adicionar status",
     "adminOnly": "Só os admins do workspace mudam os status de project."
+  },
+  "docs": {
+    "title": "Documentos",
+    "new": "Novo documento",
+    "addExisting": "Adicionar existente",
+    "search": "Buscar páginas do Docs",
+    "noResults": "Nenhuma página encontrada.",
+    "emptyPlan": "Specs, briefs e notas deste project. Cada um é uma página do Docs.",
+    "emptyInitiative": "Briefs e notas desta iniciativa. Cada um é uma página do Docs.",
+    "untitled": "Sem título",
+    "edited": "Editado em {date}",
+    "remove": "Remover {name} dos documentos",
+    "createForbidden": "Seu papel no Docs não pode criar páginas. Peça a um admin, ou adicione uma página que já existe."
   }
 }

@@ -28,6 +28,7 @@ import PlanUpdates, { updateAuthor } from './PlanUpdates';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
 import EntityComments from '../EntityComments';
+import EntityDocuments, { createEntityDoc } from './EntityDocuments';
 
 type Tab = 'overview' | 'issues' | 'updates';
 
@@ -819,10 +820,13 @@ function Overview({
           placeholder={t('plan.descriptionPlaceholder')}
           testId="tp-description"
           className="tp-desc-editor"
+          onCreateDoc={(title) => createEntityDoc('plan', plan.id, title)}
         />
       </section>
 
       <Resources plan={plan} onPatch={onPatch} />
+
+      <EntityDocuments type="plan" entityId={plan.id} />
 
       <section className="tp-card" aria-labelledby="tp-latest-h">
         <div className="tp-card-head">
