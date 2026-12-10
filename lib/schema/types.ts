@@ -390,6 +390,8 @@ export interface CrmListRow {
   entity: string;
   kind: 'static' | 'dynamic';
   filter: string; // JSON ContactFilter subset
+  /** Carpeta de la lista (crm_list_folders); null = sin carpeta. */
+  folder_id: string | null;
   created_at: string;
 }
 

@@ -1088,3 +1088,98 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 }
 .task-digest-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .task-digest-toggle input { margin: 0; }
+
+/* ---------- Listas: carpetas (columna a la izquierda, barra de la carpeta abierta, mover) ---------- */
+.crm-lists-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
+.crm-lists-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.crm-lf-nav { display: flex; flex-direction: column; gap: 4px; min-width: 0; position: sticky; top: 16px; }
+.crm-lf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.crm-lf-head {
+  margin: 12px 0 4px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--brand-gray-2);
+}
+.crm-lf-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-dur) var(--ease);
+}
+.crm-lf-item:hover { background: var(--ui-hover); }
+.crm-lf-item.is-active { background: var(--ui-selected); font-weight: 600; }
+.crm-lf-item svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crm-lf-count { flex: none; font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--brand-gray-2); font-weight: 400; }
+.crm-lf-new { align-self: flex-start; margin-top: 6px; gap: 6px; }
+.crm-lf-create { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.crm-lf-create .input { width: 100%; }
+.crm-lf-create-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.crm-lf-create .ui-error, .crm-lf-rename .ui-error { margin: 0; flex-basis: 100%; }
+
+/* Barra de la carpeta abierta: nombre, renombrar y borrar. */
+.crm-lf-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; min-height: 36px; }
+.crm-lf-title { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; font-size: 1rem; font-weight: 600; }
+.crm-lf-title span { min-width: 0; overflow-wrap: anywhere; }
+.crm-lf-title svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-bar-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.crm-lf-bar-actions .btn { gap: 6px; }
+.crm-lf-delete:hover:not(:disabled) { color: var(--bad-ink); }
+.crm-lf-rename { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.crm-lf-rename .input { flex: 1 1 220px; min-width: 0; max-width: 360px; }
+.crm-lf-notice { margin: 0; font-size: 0.8125rem; color: var(--brand-gray-1); }
+
+/* Carpeta de cada lista en la tabla y en la cabecera de la lista. */
+.crm-lf-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+.crm-lf-cell span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-decoration-color: var(--brand-gray-3); text-underline-offset: 3px; }
+.crm-lf-cell:hover span { text-decoration-color: currentColor; }
+.crm-lf-cell svg, .crm-lf-meta svg { flex: none; color: var(--brand-gray-2); }
+.crm-lf-meta { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); text-decoration: none; }
+.crm-lf-meta:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.crm-lists-table td[data-testid='list-row-folder'] { max-width: 220px; }
+.row-move { color: var(--brand-gray-2); }
+.row-move:hover:not(:disabled) { color: var(--ink); }
+@media (hover: hover) {
+  .crm-table .row-move { opacity: 0; transition: opacity var(--ui-dur) var(--ease); }
+  .crm-table tr:hover .row-move,
+  .crm-table tr:focus-within .row-move { opacity: 1; }
+}
+
+@media (max-width: 760px) {
+  /* En el teléfono las carpetas van arriba, en renglones que se acomodan al ancho. */
+  .crm-lists-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .crm-lf-nav { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .crm-lf-list { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .crm-lf-head { display: none; }
+  .crm-lf-item { width: auto; max-width: 100%; min-height: 40px; border: 1px solid var(--line); }
+  .crm-lf-new { margin-top: 0; min-height: 40px; }
+  .crm-lf-create { flex-basis: 100%; }
+  .crm-lists-table td[data-testid='list-row-folder'] { max-width: none; }
+  .crm-lf-cell { min-height: 40px; }
+  .crm-lists-table .cell-actions .btn-icon { width: 40px; height: 40px; }
+}

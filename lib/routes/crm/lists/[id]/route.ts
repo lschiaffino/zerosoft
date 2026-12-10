@@ -4,8 +4,9 @@ import { sessionScope } from '@/lib/crm-visibility';
 import { redactRowsFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { deleteList, updateList } from '@/lib/crm';
 import { canSeeList, hiddenContactFields, listForViewer, withoutHiddenRules } from '@/lib/crm-list-access';
+import { folderExists } from '@/lib/crm-list-folders';
 import { listUpdateSchema } from '@/lib/crm-schema';
-import { invalidBody, notFound, unauthorized } from '@/lib/crm-http';
+import { crmError, invalidBody, notFound, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,7 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   if (!(await canSeeList(viewer, params.id))) return notFound();
   // Sin reglas sobre campos que la persona tiene ocultos (no se adivinan valores con una lista).
   const filter = withoutHiddenRules(parsed.data.filter, await hiddenContactFields(viewer));
+  if (parsed.data.folderId && !(await folderExists(user.id, parsed.data.folderId))) return crmError(400, 'folder_not_found');
   const list = await updateList(user.id, params.id, { ...parsed.data, filter });
   if (!list) return notFound();
   return NextResponse.json(list);

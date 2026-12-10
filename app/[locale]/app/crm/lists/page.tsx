@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { requireUser } from '@/lib/session';
 import { listsForViewer } from '@/lib/crm-list-access';
+import { listFolders } from '@/lib/crm-list-folders';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { sessionScope } from '@/lib/crm-visibility';
 import { formatDate } from '@/lib/utils';
@@ -14,7 +15,11 @@ export default async function ListsPage(props: { params: Promise<{ locale: strin
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
   const scope = await sessionScope(user);
-  const [lists, fields] = await Promise.all([listsForViewer(sessionFieldViewer(user), scope), listFieldsFor(user, locale)]);
+  const [lists, fields, folders] = await Promise.all([
+    listsForViewer(sessionFieldViewer(user), scope),
+    listFieldsFor(user, locale),
+    listFolders(user.id),
+  ]);
 
   const rows: ListRow[] = lists.map((l) => ({
     id: l.id,
@@ -23,11 +28,12 @@ export default async function ListsPage(props: { params: Promise<{ locale: strin
     kind: l.kind,
     memberCount: l.memberCount,
     created: formatDate(l.created_at, locale),
+    folderId: l.folder_id ?? null,
   }));
 
   return (
     <div className="app-page">
-      <ListsIndex title={t('lists.title')} rows={rows} fields={fields} />
+      <ListsIndex title={t('lists.title')} rows={rows} folders={folders.map((f) => ({ id: f.id, name: f.name }))} fields={fields} />
     </div>
   );
 }

@@ -682,7 +682,8 @@ const parity: ProductParity = {
       id: 'list-folders',
       area: 'lists',
       label: { en: 'Folders for lists', es: 'Carpetas para listas', pt: 'Pastas para listas' },
-      status: 'missing',
+      detail: { en: 'On the Lists page: All lists, Unfiled lists and each folder with how many lists it has, a Folder column, create, rename and delete folders (their lists go back to Unfiled), move one list or several selected to a folder (or create one while moving), and a new list goes into the open folder. Folders do not change who sees which list. Missing: subfolders. HubSpot lists come in as tags and the HubSpot sync does not include lists, so folders are not synced', es: 'En la página de Listas: Todas las listas, Listas sin carpeta y cada carpeta con cuántas listas tiene, una columna Carpeta, crear, renombrar y borrar carpetas (sus listas pasan a Sin carpeta), mover una lista o varias seleccionadas a una carpeta (o crear una al mover), y una lista nueva va a la carpeta abierta. Las carpetas no cambian quién ve cada lista. Falta: subcarpetas. Las listas de HubSpot entran como tags y la sync con HubSpot no incluye listas, así que las carpetas no se sincronizan', pt: 'Na página de Listas: Todas as listas, Listas sem pasta e cada pasta com quantas listas tem, uma coluna Pasta, criar, renomear e excluir pastas (as listas delas voltam para Sem pasta), mover uma lista ou várias selecionadas para uma pasta (ou criar uma ao mover), e uma lista nova vai para a pasta aberta. As pastas não mudam quem vê cada lista. Falta: subpastas. As listas do HubSpot entram como tags e a sincronização com o HubSpot não inclui listas, então as pastas não são sincronizadas' },
+      status: 'partial',
       competitorHas: true,
     },
     // ---------- Importar y exportar ----------

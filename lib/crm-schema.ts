@@ -403,9 +403,26 @@ export const listCreateSchema = z.object({
   entity: z.enum(['contacts']).optional(),
   kind: z.enum(['static', 'dynamic']).optional(),
   filter: listFilterSchema.optional(),
+  /** Carpeta de la lista (lib/crm-list-folders.ts); null = sin carpeta. */
+  folderId: id.nullable().optional(),
 });
 
 export const listUpdateSchema = listCreateSchema.partial();
+
+/** Mover varias listas a una carpeta (PATCH /api/crm/lists). folderId null = sin carpeta. */
+export const listMoveSchema = z.object({
+  ids: z.array(id).min(1).max(500),
+  folderId: id.nullable(),
+});
+
+export const listFolderCreateSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+});
+
+export const listFolderRenameSchema = z.object({
+  id,
+  name: z.string().trim().min(1).max(80),
+});
 
 export const listMembersSchema = z.object({
   contactIds: z.array(id).min(1).max(1000),
