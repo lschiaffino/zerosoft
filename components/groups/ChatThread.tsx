@@ -143,6 +143,7 @@ import TouchMessageMenu from './wa/TouchMessageMenu';
 import { ChatSearchPanel, useChatSearchShortcut, type ChatSearchFn, type ChatSearchHitView } from './wa/ChatSearch';
 import { useWaShortcuts } from './wa/wa-shortcuts';
 import { openMenuAt, pointerOf } from './wa/Menu';
+import { orderMessageMenu } from './wa/message-menu-order';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
 import { EventCard, waEventOf } from './wa/EventCard';
@@ -1804,8 +1805,7 @@ export default function ChatThread(props: ThreadProps) {
         { key: 'remove', label: t('common.remove'), onSelect: () => discardLinesSend(m.id.slice(TEMP_PREFIX.length)) },
       ];
     }
-    // El orden de WhatsApp: info, responder, reaccionar, descargar, destacar, fijar, reenviar, copiar, editar |
-    // responder en privado, mensaje a quien lo mandó | eliminar | seleccionar. Debajo, la capa del equipo.
+    // El orden y las rayas, iguales a Inbox, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
     if (m.direction === 'out' && m.status === 'failed' && mayRetry) items.push({ key: 'retry', label: t('wa.retry'), onSelect: () => void retrySend(m) });
     if (m.direction === 'out') items.push({ key: 'info', label: t('wa.messageInfo'), onSelect: () => openInfo(m) });
     if (live)
@@ -1829,27 +1829,25 @@ export default function ChatThread(props: ThreadProps) {
     if (m.media?.kind === 'sticker' && m.media.url && !m.media.pending && !m.deletedAt) items.push({ key: 'stickerFav', label: t('wa.stickers.addFavorite'), onSelect: () => void favoriteSticker(m.id) });
     // Grupo, mensaje de otra persona: escribirle por privado (con la cita o sin ella), como en WhatsApp.
     if (chat.kind === 'group' && m.direction === 'in' && !m.deletedAt && m.senderPhone) {
-      items.push({ key: 'replyPrivately', label: t('wa.replyPrivately'), divider: true, onSelect: () => void openPrivateChat(m, true) });
+      items.push({ key: 'replyPrivately', label: t('wa.replyPrivately'), onSelect: () => void openPrivateChat(m, true) });
       items.push({ key: 'messageSender', label: t('wa.messageName', { name: inName(m) }), onSelect: () => void openPrivateChat(m, false) });
     }
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
     if (m.direction === 'in' && !m.deletedAt && !(m.meta as Record<string, unknown>).reported)
-      items.push({ key: 'report', label: t('wa.report.action'), divider: true, onSelect: () => setReporting(m) });
+      items.push({ key: 'report', label: t('wa.report.action'), onSelect: () => setReporting(m) });
     if (can.delete)
       items.push({
         key: 'delete',
         label: m.direction === 'note' ? t('thread.deleteNote') : t('thread.deleteForAll'),
         onSelect: () => setDeleting(m),
         danger: true,
-        divider: true,
       });
-    items.push({ key: 'select', label: t('wa.select'), divider: !can.delete, onSelect: () => setSelecting(new Set([m.id])) });
+    items.push({ key: 'select', label: t('wa.select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Capa del equipo, debajo.
     const team: MenuItem[] = [];
     if (live && !m.ticketId) team.push({ key: 'ticket', label: t('wa.createTicket'), onSelect: () => openTicket(m) });
     team.push({ key: 'task', label: t('thread.task'), onSelect: () => setTaskFor(m) });
-    if (team.length) team[0] = { ...team[0], divider: true };
-    return [...items, ...team];
+    return orderMessageMenu([...items, ...team]);
   }
 
   /** "Enviar mensaje" en una tarjeta de contacto: su chat 1:1 en la misma línea (se crea si no existe). El servidor lee el número de la tarjeta. */
