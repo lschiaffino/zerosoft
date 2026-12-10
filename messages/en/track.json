@@ -1751,7 +1751,20 @@
       "renameField": "Issue title",
       "saveAsDraft": "Save copy as draft",
       "savedAsDraft": "Saved a copy of {id} in Drafts",
-      "saveDraftError": "Could not save the draft"
+      "saveDraftError": "Could not save the draft",
+      "runFlow": "Run flow…",
+      "runFlowMany": "Run flow on {count} issues…",
+      "searchFlow": "Search flows…",
+      "runFlowManual": "Manual",
+      "runFlowOnCreated": "Issue created",
+      "runFlowOnUpdated": "Issue updated",
+      "runFlowNone": "No flow can run on issues yet. Create one in Flow",
+      "runFlowLoadError": "Could not load the flows. Try again.",
+      "runFlowStarted": "{name} started on {count, plural, one {# issue} other {# issues}}.",
+      "runFlowSkipped": "{count, plural, one {# issue was} other {# issues were}} left out.",
+      "runFlowLimited": "The workspace reached its hourly flow runs. Try again later.",
+      "runFlowLimitedSome": "The rest hit the hourly limit of flow runs.",
+      "runFlowError": "Could not run the flow. Try again."
     },
     "editor": {
       "todo": "Checklist",

@@ -1124,6 +1124,7 @@ const PATHS: string[] = [
   "/api/track/drafts",
   "/api/track/email-replies",
   "/api/track/export",
+  "/api/track/flows",
   "/api/track/github/rules",
   "/api/track/initiative-updates/[id]",
   "/api/track/initiatives",

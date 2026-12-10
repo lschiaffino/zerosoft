@@ -1751,7 +1751,20 @@
       "renameField": "Título do issue",
       "saveAsDraft": "Salvar cópia como rascunho",
       "savedAsDraft": "Uma cópia de {id} foi salva em Rascunhos",
-      "saveDraftError": "Não foi possível salvar o rascunho"
+      "saveDraftError": "Não foi possível salvar o rascunho",
+      "runFlow": "Rodar flow…",
+      "runFlowMany": "Rodar flow em {count} issues…",
+      "searchFlow": "Buscar flows…",
+      "runFlowManual": "Manual",
+      "runFlowOnCreated": "Issue criado",
+      "runFlowOnUpdated": "Issue alterado",
+      "runFlowNone": "Ainda não há flows que rodem sobre issues. Crie um no Flow",
+      "runFlowLoadError": "Não foi possível carregar os flows. Tente de novo.",
+      "runFlowStarted": "{name} começou em {count, plural, one {# issue} other {# issues}}.",
+      "runFlowSkipped": "{count, plural, one {# issue ficou} other {# issues ficaram}} de fora.",
+      "runFlowLimited": "O workspace chegou ao limite de execuções por hora. Tente mais tarde.",
+      "runFlowLimitedSome": "O resto bateu no limite de execuções por hora.",
+      "runFlowError": "Não foi possível rodar o flow. Tente de novo."
     },
     "editor": {
       "todo": "Lista de tarefas",
