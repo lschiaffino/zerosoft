@@ -1692,3 +1692,12 @@ section.talk-pane,
   .talk-side-more-btn { width: 40px; height: 40px; }
   .talk-head-topic, .talk-side-archived, .talk-side-empty, .talk-msg-author-btn { padding-block: 10px; margin-block: -10px; }
 }
+
+/* Menú ⋯ de un mensaje: fijo en la ventana (Message.tsx lo ubica con lib/menu-place.ts), así no lo corta el
+   scroll de la lista ni lo tapa el redactor en los últimos mensajes. */
+.talk-msg-menu {
+  position: fixed;
+  right: auto;
+  overflow-y: auto;
+  z-index: 40;
+}
