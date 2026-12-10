@@ -36,6 +36,10 @@ export const planCreateSchema = z.object({
   summary: z.string().trim().max(255).optional(),
   description: markdown.optional(),
   status: z.enum(PLAN_STATUSES).optional(),
+  /** Estado propio del project (GET /api/track/plan-statuses); manda sobre `status`, que es su categoría. */
+  statusId: id.optional(),
+  /** Team líder (uno de sus teams): define qué estados de project aplican, como en Linear. */
+  leadTeamId: id.nullish(),
   priority: z.enum(PLAN_PRIORITIES).optional(),
   leadId: id.nullish(),
   memberIds: z.array(id).max(100).optional(),
@@ -120,6 +124,34 @@ export const planUpdateReactionSchema = z.object({
 });
 
 export const planFollowSchema = z.object({ following: z.boolean() });
+
+// ---------- Estados de project propios ----------
+
+const statusName = z.string().trim().max(60);
+
+/** Crear un estado (del workspace o, con teamId, de un team que tiene los suyos), o pasar un team a tener propios o heredar. */
+export const planStatusCreateSchema = z.union([
+  z.object({
+    category: z.enum(PLAN_STATUSES),
+    name: statusName.min(1),
+    color: hexColor.nullish(),
+    teamId: id.nullish(),
+  }),
+  z.object({
+    /** own: el team pasa a tener sus propios estados (copia los del workspace); inherit: vuelve a los del workspace. */
+    teamMode: z.enum(['own', 'inherit']),
+    teamId: id,
+  }),
+]);
+
+/** Renombrar ('' vuelve al nombre de fábrica), recolorear (null vuelve al de la categoría), reordenar o archivar. */
+export const planStatusUpdateSchema = z.object({
+  name: statusName.optional(),
+  color: hexColor.nullish(),
+  /** Nuevo orden del alcance del estado (ids de su workspace o team). */
+  order: z.array(id).max(200).optional(),
+  archived: z.literal(true).optional(),
+});
 
 // ---------- Initiatives ----------
 

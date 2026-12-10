@@ -195,7 +195,12 @@
     "colPriority": "Prioridad",
     "colStatus": "Estado",
     "progressAria": "{percent}% completado",
-    "updated": "Se actualizó {name}"
+    "updated": "Se actualizó {name}",
+    "filterLeadTeam": "Team líder",
+    "anyLeadTeam": "Cualquier team líder",
+    "noLeadTeam": "Sin team líder",
+    "leadTeamIs": "Líder: {team}",
+    "groupLeadTeam": "Agrupar por team líder"
   },
   "plan": {
     "tabs": {
@@ -292,7 +297,8 @@
     "progressOf": {
       "issues": "{done} de {total} issues terminados · {percent}%",
       "points": "{done} de {total} puntos terminados · {percent}%"
-    }
+    },
+    "leadTeam": "Team líder"
   },
   "updates": {
     "composerTitle": "Nuevo update",
@@ -319,7 +325,9 @@
       "members": "{actor} sumó a {names}",
       "milestone": "{actor} agregó el milestone {name}",
       "archived": "{actor} archivó el proyecto",
-      "unarchived": "{actor} desarchivó el proyecto"
+      "unarchived": "{actor} desarchivó el proyecto",
+      "leadTeam": "{actor} puso como team líder a {team}",
+      "leadTeamRemoved": "{actor} sacó el team líder"
     },
     "reactions": "Reacciones",
     "you": "Vos",
@@ -636,5 +644,28 @@
     "emptyTitle": "No hay issues en este período",
     "emptyBody": "Creá y cerrá issues y los números aparecen acá.",
     "note": "El tiempo de ciclo va del primer paso a En curso al último cierre como terminado; el tiempo total, de la creación al cierre. Abiertos es una foto de ahora. Quedan afuera los issues en triage y archivados."
+  },
+  "statusSettings": {
+    "tab": "Estados de project",
+    "title": "Estados de project",
+    "help": "Cada estado es de una de seis categorías, que son las que mueven el progreso, la salud y el roadmap. Renombrá, cambiá el color, reordená o sumá estados. Un team puede tener los suyos y los projects que lidera usan esos.",
+    "scope": "Estados de",
+    "workspace": "Workspace",
+    "ownShort": "Estados propios",
+    "inheritsShort": "Usa los del workspace",
+    "useOwn": "Usar estados propios",
+    "useWorkspace": "Usar los del workspace",
+    "teamInherits": "{team} usa los estados del workspace. Dale los suyos para renombrar o sumar estados solo para los projects que lidera.",
+    "name": "Nombre",
+    "color": "Color",
+    "categoryColor": "Color de la categoría",
+    "category": "Categoría",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "archive": "Archivar",
+    "lastInCategory": "Cada categoría necesita al menos un estado",
+    "newPlaceholder": "Estado nuevo, como En revisión",
+    "add": "Agregar estado",
+    "adminOnly": "Solo los admins del workspace cambian los estados de project."
   }
 }

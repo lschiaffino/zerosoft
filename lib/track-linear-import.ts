@@ -160,6 +160,8 @@ export interface LinearPlanItem {
   icon: string | null;
   color: string | null;
   status: PlanStatus;
+  /** Nombre del estado de project en Linear (sus estados son personalizables): se mapea a un estado propio. */
+  statusName?: string;
   priority: 'none' | 'urgent' | 'high' | 'medium' | 'low';
   startDate: string | null;
   targetDate: string | null;
@@ -297,6 +299,7 @@ export function linearProjectToItem(n: any): LinearPlanItem {
     icon: null,
     color: safeImportColor(n.color),
     status: PLAN_STATUS[n.status?.type] ?? 'planned',
+    statusName: clip(String(n.status?.name ?? '').trim(), 60) || undefined,
     priority: linearPlanPriority(n.priority),
     startDate: normalizeDay(n.startDate),
     targetDate: normalizeDay(n.targetDate),

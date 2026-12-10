@@ -19,10 +19,11 @@ import { DateChip } from './pickers';
 import { LineChart } from './charts';
 import type { PlanMilestone, PlanSummary } from '@/lib/track-plans';
 import type { PlanProgressSeries } from '@/lib/track-plan-metrics';
-import { PLAN_PRIORITIES, PLAN_STATUSES } from '@/lib/track-planning-schema';
+import { PLAN_PRIORITIES } from '@/lib/track-planning-schema';
 import { PLAN_ISSUE_GROUPS } from '@/lib/track-views';
-import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, PlanStatusIcon, personName } from './shared';
-import type { PlansMeta } from './PlansList';
+import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, personName } from './shared';
+import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
+import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
@@ -121,7 +122,7 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     setName(res.data.plan.name);
     setSummary(res.data.plan.summary);
     if (m.ok) {
-      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, me: m.data.me });
+      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, statuses: m.data.statuses, me: m.data.me });
       setUserId(m.data.me);
     }
     setState('ok');
@@ -416,9 +417,9 @@ function PlanIconPicker({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
       className="tp-plan-icon"
       testId="tp-plan-icon"
       value={plan.icon ?? ''}
-      options={[{ value: '', label: t('plan.noIcon'), icon: <PlanStatusIcon status={plan.status} /> }, ...PLAN_ICONS.map((i) => ({ value: i, label: i }))]}
+      options={[{ value: '', label: t('plan.noIcon'), icon: <PlanStatusGlyph def={plan.status_def} status={plan.status} /> }, ...PLAN_ICONS.map((i) => ({ value: i, label: i }))]}
       onSelect={(v) => void onPatch({ icon: v })}
-      trigger={<span aria-hidden="true">{plan.icon || <PlanStatusIcon status={plan.status} />}</span>}
+      trigger={<span aria-hidden="true">{plan.icon || <PlanStatusGlyph def={plan.status_def} status={plan.status} />}</span>}
     />
   );
 }
@@ -443,7 +444,9 @@ function SidePanel({
   onWrite: () => void;
 }) {
   const t = useTranslations('trackPlanning');
+  const statusLabel = usePlanStatusLabel();
   const { plan, milestones } = data;
+  const leadTeamName = plan.lead_team_id ? plan.teams.find((x) => x.id === plan.lead_team_id)?.name : undefined;
   const today = localDay();
   const memberNames = plan.member_ids
     .filter((id) => id !== plan.lead_id)
@@ -458,7 +461,7 @@ function SidePanel({
         <dl className="tp-side-dl" data-testid="tp-side-props">
           <dt>{t('plan.status')}</dt>
           <dd>
-            <PlanStatusIcon status={plan.status} /> {t(`status.${plan.status}`)}
+            <PlanStatusGlyph def={plan.status_def} status={plan.status} /> {statusLabel(plan.status_def, plan.status)}
           </dd>
           <dt>{t('plan.priority')}</dt>
           <dd>
@@ -472,6 +475,8 @@ function SidePanel({
           <dd>{plan.target_date ? fmtDay(plan.target_date, locale, true) : <span className="tp-muted">{t('common.noDate')}</span>}</dd>
           <dt>{t('plan.teams')}</dt>
           <dd>{plan.teams.length ? plan.teams.map((x) => x.name).join(', ') : <span className="tp-muted">{t('common.none')}</span>}</dd>
+          <dt>{t('plan.leadTeam')}</dt>
+          <dd data-testid="tp-side-lead-team">{leadTeamName ?? <span className="tp-muted">{t('plans.noLeadTeam')}</span>}</dd>
         </dl>
       </section>
 
@@ -565,19 +570,22 @@ function PlanChips({
   const memberIds = plan.member_ids.filter((id) => id !== plan.lead_id);
   const memberNames = memberIds.map((id) => personName(members.find((m) => m.id === id))).filter(Boolean);
   const initials = (s: string) => (s.trim()[0] ?? '?').toUpperCase();
+  const statusOptions = useStatusOptions(meta);
+  const statusLabel = usePlanStatusLabel();
+  const leadTeam = plan.lead_team_id ? plan.teams.find((x) => x.id === plan.lead_team_id) : undefined;
   return (
     <div className="tp-chips" role="group" aria-label={t('plan.properties')} data-testid="tp-chips">
       <KeyPicker
         ariaLabel={t('plan.status')}
         className="tp-chip"
         testId="tp-prop-status"
-        value={plan.status}
-        options={PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }))}
-        onSelect={(v) => void onPatch({ status: v })}
+        value={plan.status_def?.id ?? plan.status}
+        options={statusOptions(plan.lead_team_id)}
+        onSelect={(v) => void onPatch(statusPatch(v))}
         trigger={
           <>
-            <PlanStatusIcon status={plan.status} />
-            <span className="track-inline-text">{t(`status.${plan.status}`)}</span>
+            <PlanStatusGlyph def={plan.status_def} status={plan.status} />
+            <span className="track-inline-text">{statusLabel(plan.status_def, plan.status)}</span>
           </>
         }
       />
@@ -678,6 +686,24 @@ function PlanChips({
           <>
             <TrackIcon name="team" size={13} />
             <span className="track-inline-text">{plan.teams.length ? plan.teams.map((x) => x.name).join(', ') : t('plan.teams')}</span>
+          </>
+        }
+      />
+      {/* Team líder (como Linear): uno de los teams del project; sus estados de project son los que valen. */}
+      <KeyPicker
+        ariaLabel={t('plan.leadTeam')}
+        className={`tp-chip${leadTeam ? '' : ' is-empty'}`}
+        testId="tp-prop-lead-team"
+        value={plan.lead_team_id ?? ''}
+        options={[
+          { value: '', label: t('plans.noLeadTeam') },
+          ...(meta?.teams ?? []).map((x) => ({ value: x.id, label: x.name, icon: <TrackIcon name="team" size={13} /> })),
+        ]}
+        onSelect={(v) => void onPatch({ leadTeamId: v || null })}
+        trigger={
+          <>
+            <TrackIcon name="team" size={13} />
+            <span className="track-inline-text">{leadTeam ? t('plans.leadTeamIs', { team: leadTeam.name }) : t('plan.leadTeam')}</span>
           </>
         }
       />

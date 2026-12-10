@@ -14,6 +14,8 @@ import { trackWorkspaceId } from './track-labels';
 import type { UserRow } from './db';
 import { likeContains } from './track-views';
 import { computeProgress, healthState, nextReminderAt, type HealthState, type Progress, type StatusCategory } from './track-planning-core';
+import { listPlanStatuses, pickPlanStatus, planStatusWorkspace, remapPlans } from './track-plan-statuses';
+import { resolvePlanStatus, type PlanStatusDef } from './track-plan-status-core';
 import type {
   PlanCreatePayload,
   PlanHealth,
@@ -38,7 +40,12 @@ export interface TrackPlanRow {
   color: string;
   summary: string;
   description: string;
+  /** Categoría del estado (una de las seis fijas): lo que comparan progreso, salud, roadmap y sync. */
   status: PlanStatus;
+  /** Estado propio del project (track_plan_statuses), de la categoría `status`. */
+  status_id?: string | null;
+  /** Team líder (proyecto de Track, uno de sus teams): define qué estados aplican. */
+  lead_team_id?: string | null;
   priority: PlanPriority;
   lead_id: string | null;
   start_date: string | null;
@@ -85,6 +92,8 @@ export interface PlanSummary extends TrackPlanRow {
   lead_name: string | null;
   lead_email: string | null;
   teams: PlanTeam[];
+  /** Estado propio resuelto (null solo con datos sin sembrar: la interfaz usa la categoría). */
+  status_def: Pick<PlanStatusDef, 'id' | 'name' | 'color' | 'category' | 'project_id'> | null;
   member_ids: string[];
   /** Labels del project (track_plan_labels), como en Linear. */
   labels: Array<{ id: string; name: string; color: string }>;
@@ -282,7 +291,7 @@ async function setPlanInitiatives(planId: string, initiativeIds: string[]): Prom
   }
 }
 
-export type PlanMutationError = 'invalid_lead' | 'invalid_range';
+export type PlanMutationError = 'invalid_lead' | 'invalid_range' | 'invalid_status' | 'invalid_lead_team';
 
 function rangeOk(start: string | null | undefined, target: string | null | undefined): boolean {
   return !start || !target || start <= target;
@@ -296,14 +305,23 @@ export async function createPlan(
   if (!rangeOk(payload.startDate, payload.targetDate)) return { ok: false, error: 'invalid_range' };
   const leadId = payload.leadId ? (await validMemberIds(scope, [payload.leadId]))[0] : null;
   if (payload.leadId && !leadId) return { ok: false, error: 'invalid_lead' };
+  // Team líder (como Linear): uno de los teams del project; si no estaba, se suma.
+  const leadTeamId = payload.leadTeamId ? ((await validTeamIds(scope, [payload.leadTeamId]))[0] ?? null) : null;
+  if (payload.leadTeamId && !leadTeamId) return { ok: false, error: 'invalid_lead_team' };
+  const picked = await pickPlanStatus(planStatusWorkspace(scope), {
+    statusId: payload.statusId,
+    category: payload.status ?? 'planned',
+    leadTeamId,
+  });
+  if (picked === 'invalid') return { ok: false, error: 'invalid_status' };
   const id = crypto.randomUUID();
   const now = nowIso();
-  const status = payload.status ?? 'planned';
+  const status = picked?.category ?? payload.status ?? 'planned';
   await getDb()
     .prepare(
-      `INSERT INTO track_plans (id, team_id, owner_id, name, icon, color, summary, description, status, priority, lead_id,
+      `INSERT INTO track_plans (id, team_id, owner_id, name, icon, color, summary, description, status, status_id, lead_team_id, priority, lead_id,
          start_date, target_date, update_cadence, update_day, created_by, completed_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -315,6 +333,8 @@ export async function createPlan(
       payload.summary?.trim() ?? '',
       payload.description ?? '',
       status,
+      picked?.id ?? null,
+      leadTeamId,
       payload.priority ?? 'none',
       leadId,
       payload.startDate ?? null,
@@ -326,7 +346,9 @@ export async function createPlan(
       now,
       now,
     );
-  await setPlanTeams(id, await validTeamIds(scope, payload.teamIds ?? []));
+  const teamIds = await validTeamIds(scope, payload.teamIds ?? []);
+  if (leadTeamId && !teamIds.includes(leadTeamId)) teamIds.push(leadTeamId);
+  await setPlanTeams(id, teamIds);
   await setPlanMembers(id, await validMemberIds(scope, payload.memberIds ?? []));
   await setPlanInitiatives(id, await validInitiativeIds(scope, payload.initiativeIds ?? []));
   if (payload.labelIds?.length) await setPlanLabels(id, await validLabelIds(scope, payload.labelIds));
@@ -360,10 +382,33 @@ export async function updatePlan(
   if (payload.summary !== undefined) set('summary', payload.summary.trim());
   if (payload.description !== undefined) set('description', payload.description);
   if (payload.priority !== undefined) set('priority', payload.priority);
-  if (payload.status !== undefined && payload.status !== plan.status) {
-    set('status', payload.status);
-    set('completed_at', payload.status === 'completed' ? nowIso() : null);
-    events.push({ type: 'status', meta: { from: plan.status, to: payload.status } });
+  // Team líder: uno de los teams del project (se suma si no estaba); null lo saca.
+  let leadTeamId = plan.lead_team_id ?? null;
+  if (payload.leadTeamId !== undefined && (payload.leadTeamId ?? null) !== leadTeamId) {
+    const next = payload.leadTeamId ? ((await validTeamIds(scope, [payload.leadTeamId]))[0] ?? null) : null;
+    if (payload.leadTeamId && !next) return { ok: false, error: 'invalid_lead_team' };
+    set('lead_team_id', next);
+    events.push({ type: 'lead_team', meta: { from: leadTeamId, to: next } });
+    leadTeamId = next;
+  }
+  // Estado: uno propio (statusId) o una categoría (status), como antes; la categoría se guarda igual en `status`.
+  if (payload.statusId !== undefined || (payload.status !== undefined && payload.status !== plan.status)) {
+    const picked = await pickPlanStatus(planStatusWorkspace(scope), {
+      statusId: payload.statusId,
+      category: payload.status ?? plan.status,
+      leadTeamId,
+      currentId: plan.status_id,
+    });
+    if (picked === 'invalid') return { ok: false, error: 'invalid_status' };
+    const category = picked?.category ?? payload.status ?? plan.status;
+    if (picked && picked.id !== plan.status_id) set('status_id', picked.id);
+    if (category !== plan.status) {
+      set('status', category);
+      set('completed_at', category === 'completed' ? nowIso() : null);
+      events.push({ type: 'status', meta: { from: plan.status, to: category, statusId: picked?.id ?? null, name: picked?.name ?? '' } });
+    } else if (picked && picked.id !== plan.status_id) {
+      events.push({ type: 'status', meta: { from: plan.status, to: category, statusId: picked.id, name: picked.name } });
+    }
   }
   if (payload.leadId !== undefined && (payload.leadId ?? null) !== plan.lead_id) {
     const lead = payload.leadId ? (await validMemberIds(scope, [payload.leadId]))[0] : null;
@@ -393,6 +438,19 @@ export async function updatePlan(
       .run(...args, plan.id);
   }
   if (payload.teamIds !== undefined) await setPlanTeams(plan.id, await validTeamIds(scope, payload.teamIds));
+  if (leadTeamId) {
+    const db = getDb();
+    if (payload.leadTeamId !== undefined) {
+      // Elegir team líder lo suma a los teams del project.
+      await db.prepare('INSERT OR IGNORE INTO track_plan_teams (plan_id, project_id) VALUES (?, ?)').run(plan.id, leadTeamId);
+    } else if (payload.teamIds !== undefined && !(await db.prepare('SELECT 1 FROM track_plan_teams WHERE plan_id = ? AND project_id = ?').get(plan.id, leadTeamId))) {
+      // Sacaron al team líder de los teams del project: deja de ser líder.
+      await db.prepare('UPDATE track_plans SET lead_team_id = NULL WHERE id = ?').run(plan.id);
+      events.push({ type: 'lead_team', meta: { from: leadTeamId, to: null } });
+    }
+  }
+  // Con otro team líder (o sin él), el estado pasa a uno de los que valen ahora (como Linear).
+  if (payload.leadTeamId !== undefined || payload.teamIds !== undefined) await remapPlans(planStatusWorkspace(scope), [plan.id]);
   if (payload.memberIds !== undefined) {
     const before = new Set(await planMemberIds(plan.id));
     const next = await validMemberIds(scope, payload.memberIds);
@@ -441,6 +499,8 @@ export interface ListPlansOptions {
   status?: PlanStatus[];
   leadId?: string;
   teamId?: string;
+  /** Solo los projects con este team líder. */
+  leadTeamId?: string;
   initiativeId?: string;
   q?: string;
   ids?: string[];
@@ -465,6 +525,10 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
   if (opts.teamId) {
     where.push('p.id IN (SELECT plan_id FROM track_plan_teams WHERE project_id = ?)');
     args.push(opts.teamId);
+  }
+  if (opts.leadTeamId) {
+    where.push('p.lead_team_id = ?');
+    args.push(opts.leadTeamId);
   }
   if (opts.initiativeId) {
     where.push('p.id IN (SELECT plan_id FROM track_initiative_plans WHERE initiative_id = ?)');
@@ -498,7 +562,7 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
   const inIds = inClause(ids.length);
   // Equipos del plan: solo los que ve quien mira.
   const teamVis = await currentVisibleSql('p');
-  const [teams, members, inits, stats, milestones, planLabels] = await Promise.all([
+  const [teams, members, inits, stats, milestones, planLabels, statuses] = await Promise.all([
     db
       .prepare(
         `SELECT t.plan_id, p.id, p.name, p.icon FROM track_plan_teams t JOIN track_projects p ON p.id = t.project_id
@@ -531,12 +595,14 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
       )
       .all(...ids)
       .catch(() => []) as Promise<Array<{ plan_id: string; id: string; name: string; color: string }>>,
+    listPlanStatuses(planStatusWorkspace(scope), { includeArchived: true }),
   ]);
   return rows.map((r) => {
     const own = stats.filter((x) => x.plan_id === r.id);
     return {
       ...r,
       teams: teams.filter((t) => t.plan_id === r.id).map(({ id, name, icon }) => ({ id, name, icon })),
+      status_def: statusDef(resolvePlanStatus(statuses, r)),
       member_ids: members.filter((m) => m.plan_id === r.id).map((m) => m.user_id),
       labels: planLabels.filter((l) => l.plan_id === r.id).map(({ id, name, color }) => ({ id, name, color })),
       initiatives: inits.filter((i) => i.plan_id === r.id).map(({ id, name }) => ({ id, name })),
@@ -560,6 +626,10 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
         })),
     };
   });
+}
+
+function statusDef(s: PlanStatusDef | null): PlanSummary['status_def'] {
+  return s ? { id: s.id, name: s.name, color: s.color, category: s.category, project_id: s.project_id } : null;
 }
 
 export async function getPlanSummary(id: string, scope: WorkspaceScope): Promise<PlanSummary | undefined> {

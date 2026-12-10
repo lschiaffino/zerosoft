@@ -17,15 +17,42 @@ import { DateChip } from './pickers';
 import { usePlanTemplates } from './PlanTemplates';
 import { PriorityIcon, TrackToast } from '@/components/track/InlineEditors';
 import { pushUndo } from '@/components/track/trackUndo';
+import { sortPlanStatuses, type PlanStatusDef } from '@/lib/track-plan-status-core';
+import { PlanStatusGlyph, planStatusOptions, usePlanStatusLabel } from './planStatusUi';
 
 export interface PlansMeta {
   members: Person[];
   teams: Array<{ id: string; name: string; icon: string | null }>;
   initiatives: Array<{ id: string; name: string }>;
+  /** Estados de project (del workspace y de los teams con propios). */
+  statuses?: PlanStatusDef[];
   me: string;
 }
 
-type Group = 'status' | 'lead' | 'none';
+type Group = 'status' | 'lead' | 'leadTeam' | 'none';
+
+/** Valor del selector de estado: un estado propio (id) o, sin estados cargados, la categoría. */
+export function statusPatch(v: string): { status: PlanStatus } | { statusId: string } {
+  return (PLAN_STATUSES as readonly string[]).includes(v) ? { status: v as PlanStatus } : { statusId: v };
+}
+
+/** Opciones de estado para un project según su team líder; sin estados cargados, las seis categorías. */
+export function useStatusOptions(meta: PlansMeta | null) {
+  const t = useTranslations('trackPlanning');
+  const label = usePlanStatusLabel();
+  return (leadTeamId: string | null | undefined) => {
+    const opts = planStatusOptions(meta?.statuses, leadTeamId, label);
+    return opts.length ? opts : PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }));
+  };
+}
+
+function statusDefOf(meta: PlansMeta | null, v: string): PlanStatusDef | null {
+  return meta?.statuses?.find((s) => s.id === v) ?? null;
+}
+
+function categoryOf(meta: PlansMeta | null, v: string): PlanStatus {
+  return statusDefOf(meta, v)?.category ?? ((PLAN_STATUSES as readonly string[]).includes(v) ? (v as PlanStatus) : 'planned');
+}
 
 /**
  * Plans (los projects de Linear): lista agrupada por estado con salud, lead,
@@ -39,6 +66,7 @@ export default function PlansList() {
   const [rows, setRows] = useState<PlanSummary[] | null>(null);
   const [meta, setMeta] = useState<PlansMeta | null>(null);
   const [failed, setFailed] = useState(false);
+  const statusOptions = useStatusOptions(meta);
   const [creating, setCreating] = useState(sp.get('new') === '1');
   const wantsNew = sp.get('new') === '1';
   useEffect(() => {
@@ -47,6 +75,8 @@ export default function PlansList() {
   const status = sp.get('status') ?? 'all';
   const lead = sp.get('lead') ?? '';
   const team = sp.get('team') ?? '';
+  const leadTeam = sp.get('leadTeam') ?? '';
+  const statusLabel = usePlanStatusLabel();
   const group = (sp.get('group') as Group) || 'status';
   const health = sp.get('health') ?? '';
   const showArchived = sp.get('archived') === '1';
@@ -62,7 +92,7 @@ export default function PlansList() {
       return;
     }
     setRows(res.data.rows);
-    setMeta({ members: res.data.members, teams: res.data.teams, initiatives: res.data.initiatives, me: res.data.me });
+    setMeta({ members: res.data.members, teams: res.data.teams, initiatives: res.data.initiatives, statuses: res.data.statuses, me: res.data.me });
   }, [showArchived]);
 
   // Editar una celda de la tabla: se ve al instante, se guarda y deja Deshacer (como Linear).
@@ -78,6 +108,8 @@ export default function PlansList() {
       if (!undo || !before) return;
       const prev: Record<string, unknown> = {};
       if ('status' in body) prev.status = before.status;
+      if ('statusId' in body) Object.assign(prev, before.status_def ? { statusId: before.status_def.id } : { status: before.status });
+      if ('leadTeamId' in body) prev.leadTeamId = before.lead_team_id ?? null;
       if ('priority' in body) prev.priority = before.priority;
       if ('leadId' in body) prev.leadId = before.lead_id;
       if ('targetDate' in body) prev.targetDate = before.target_date;
@@ -105,6 +137,7 @@ export default function PlansList() {
   const statusRef = useRef<KeyPickerHandle>(null);
   const leadRef = useRef<KeyPickerHandle>(null);
   const teamRef = useRef<KeyPickerHandle>(null);
+  const leadTeamRef = useRef<KeyPickerHandle>(null);
   const healthRef = useRef<KeyPickerHandle>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -129,15 +162,17 @@ export default function PlansList() {
     if (!rows) return [];
     return rows.filter((p) => {
       if (status === 'active' && !['planned', 'in_progress', 'paused'].includes(p.status)) return false;
-      if (status !== 'all' && status !== 'active' && p.status !== status) return false;
+      // Un estado propio (id) o una categoría (enlaces viejos con ?status=planned).
+      if (status !== 'all' && status !== 'active' && p.status !== status && p.status_def?.id !== status) return false;
       if (lead && p.lead_id !== lead) return false;
       if (team && !p.teams.some((x) => x.id === team)) return false;
+      if (leadTeam && (leadTeam === 'none' ? !!p.lead_team_id : p.lead_team_id !== leadTeam)) return false;
       if (health && p.health !== health) return false;
       return true;
     });
-  }, [rows, status, lead, team, health]);
+  }, [rows, status, lead, team, leadTeam, health]);
 
-  const groups = useMemo(() => {
+  const groups = useMemo((): Array<{ key: string; label: string; rows: PlanSummary[]; def?: PlanSummary['status_def']; category?: PlanStatus }> => {
     if (group === 'none') return [{ key: 'all', label: '', rows: sortPlans(filtered, sort) }];
     if (group === 'lead') {
       const keys = [...new Set(filtered.map((p) => p.lead_id ?? ''))];
@@ -147,8 +182,39 @@ export default function PlansList() {
         rows: sortPlans(filtered.filter((p) => (p.lead_id ?? '') === k), sort),
       }));
     }
-    return PLAN_STATUSES.map((s) => ({ key: s, label: t(`status.${s}`), rows: sortPlans(filtered.filter((p) => p.status === s), sort) })).filter((g) => g.rows.length);
-  }, [filtered, group, meta, t, sort]);
+    if (group === 'leadTeam') {
+      // Como Linear: un grupo por team líder (por nombre) y al final los que no tienen.
+      const name = (k: string) =>
+        meta?.teams.find((x) => x.id === k)?.name ?? filtered.find((p) => p.lead_team_id === k)?.teams.find((x) => x.id === k)?.name ?? '';
+      const keys = [...new Set(filtered.map((p) => p.lead_team_id ?? ''))].sort((a, b) => (!a || !b ? (a ? -1 : b ? 1 : 0) : name(a).localeCompare(name(b))));
+      return keys.map((k) => ({
+        key: k || 'none',
+        label: k ? name(k) : t('plans.noLeadTeam'),
+        rows: sortPlans(filtered.filter((p) => (p.lead_team_id ?? '') === k), sort),
+      }));
+    }
+    // Por estado: un grupo por estado propio, en el orden de Linear (categoría y posición).
+    const key = (p: PlanSummary) => p.status_def?.id ?? p.status;
+    const seen = new Map<string, PlanSummary>();
+    for (const p of filtered) if (!seen.has(key(p))) seen.set(key(p), p);
+    const order = sortPlanStatuses(
+      [...seen.entries()].map(([id, p]) => ({
+        id,
+        category: p.status_def?.category ?? p.status,
+        position: meta?.statuses?.find((s) => s.id === id)?.position ?? 0,
+      })),
+    );
+    return order.map((o) => {
+      const sample = seen.get(o.id) as PlanSummary;
+      return {
+        key: o.id,
+        label: statusLabel(sample.status_def, sample.status),
+        def: sample.status_def,
+        category: sample.status,
+        rows: sortPlans(filtered.filter((p) => key(p) === o.id), sort),
+      };
+    });
+  }, [filtered, group, meta, t, sort, statusLabel]);
   const teamName = team ? meta?.teams.find((m) => m.id === team)?.name : undefined;
 
   return (
@@ -164,10 +230,11 @@ export default function PlansList() {
             { value: 'status', label: t('plans.filterStatus'), icon: <PlanStatusIcon status="in_progress" /> },
             { value: 'lead', label: t('plans.filterLead'), icon: <TrackIcon name="user" size={13} /> },
             { value: 'team', label: t('plans.filterTeam'), icon: <TrackIcon name="team" size={13} /> },
+            { value: 'leadTeam', label: t('plans.filterLeadTeam'), icon: <TrackIcon name="team" size={13} /> },
             { value: 'health', label: t('plans.filterHealth'), icon: <HealthDot health="on_track" label="" /> },
           ]}
           onSelect={(v) => {
-            const next = v === 'status' ? statusRef : v === 'lead' ? leadRef : v === 'health' ? healthRef : teamRef;
+            const next = v === 'status' ? statusRef : v === 'lead' ? leadRef : v === 'health' ? healthRef : v === 'leadTeam' ? leadTeamRef : teamRef;
             // En el mismo tick (no se pierden letras tipeadas enseguida): el de valores toma el foco al montarse.
             next.current?.open();
           }}
@@ -190,14 +257,25 @@ export default function PlansList() {
           options={[
             { value: 'all', label: t('plans.anyStatus') },
             { value: 'active', label: t('plans.activeOnly') },
-            ...PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> })),
+            // Los estados propios del workspace y, con su team al lado, los de los teams que tienen los suyos.
+            ...sortPlanStatuses(meta?.statuses ?? []).map((s) => ({
+              value: s.id,
+              label: statusLabel(s, s.category),
+              meta: s.project_id ? meta?.teams.find((x) => x.id === s.project_id)?.name : undefined,
+              icon: <PlanStatusGlyph def={s} status={s.category} />,
+            })),
+            ...(meta?.statuses?.length ? [] : PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }))),
           ]}
           onSelect={(v) => setParam('status', v)}
           trigger={
             <>
-              {status !== 'all' && status !== 'active' && <PlanStatusIcon status={status as PlanStatus} />}
+              {status !== 'all' && status !== 'active' && <PlanStatusGlyph def={statusDefOf(meta, status)} status={categoryOf(meta, status)} />}
               <span className="track-inline-text">
-                {status === 'all' ? t('plans.anyStatus') : status === 'active' ? t('plans.activeOnly') : t(`status.${status}`)}
+                {status === 'all'
+                  ? t('plans.anyStatus')
+                  : status === 'active'
+                    ? t('plans.activeOnly')
+                    : statusLabel(statusDefOf(meta, status), categoryOf(meta, status))}
               </span>
             </>
           }
@@ -225,6 +303,28 @@ export default function PlansList() {
           trigger={<span className="track-inline-text">{team ? (meta?.teams.find((m) => m.id === team)?.name ?? '') : t('plans.anyTeam')}</span>}
         />
         <KeyPicker
+          ref={leadTeamRef}
+          ariaLabel={t('plans.filterLeadTeam')}
+          className={`tp-chip${leadTeam ? '' : ' is-empty'}`}
+          testId="tp-filter-lead-team"
+          value={leadTeam}
+          options={[
+            { value: '', label: t('plans.anyLeadTeam') },
+            { value: 'none', label: t('plans.noLeadTeam') },
+            ...(meta?.teams ?? []).map((m) => ({ value: m.id, label: m.name })),
+          ]}
+          onSelect={(v) => setParam('leadTeam', v)}
+          trigger={
+            <span className="track-inline-text">
+              {leadTeam === 'none'
+                ? t('plans.noLeadTeam')
+                : leadTeam
+                  ? t('plans.leadTeamIs', { team: meta?.teams.find((m) => m.id === leadTeam)?.name ?? '' })
+                  : t('plans.anyLeadTeam')}
+            </span>
+          }
+        />
+        <KeyPicker
           ref={healthRef}
           ariaLabel={t('plans.filterHealth')}
           className={`tp-chip${health ? '' : ' is-empty'}`}
@@ -247,6 +347,7 @@ export default function PlansList() {
             options={[
               { value: 'status', label: t('plans.groupStatus'), group: t('plans.grouping') },
               { value: 'lead', label: t('plans.groupLead'), group: t('plans.grouping') },
+              { value: 'leadTeam', label: t('plans.groupLeadTeam'), group: t('plans.grouping') },
               { value: 'none', label: t('plans.groupNone'), group: t('plans.grouping') },
               { value: 'archived', label: t('plans.showArchived'), group: t('plans.show'), icon: <TrackIcon name="archive" size={13} /> },
             ]}
@@ -314,17 +415,18 @@ export default function PlansList() {
             <span className="tp-row-progress">{t('plans.colStatus')}</span>
           </div>
           {groups.map((g) => (
-            <section key={g.key} className="tp-group" aria-label={g.label || t('plans.title')}>
+            <section key={g.key} className="tp-group" aria-label={g.label || t('plans.title')} data-testid="tp-plan-group" data-group-key={g.key}>
               {g.label && (
                 <h2 className="tp-group-head">
-                  {group === 'status' && <PlanStatusIcon status={g.key} />}
+                  {group === 'status' && g.category && <PlanStatusGlyph def={g.def} status={g.category} />}
+                  {group === 'leadTeam' && <TrackIcon name="team" size={13} />}
                   <span>{g.label}</span>
                   <span className="tp-group-count">{g.rows.length}</span>
                 </h2>
               )}
               <ul className="tp-rows" role="list">
                 {g.rows.map((p) => (
-                  <PlanRow key={p.id} p={p} meta={meta} locale={locale} onPatch={(id, body) => void patchRow(id, body)} />
+                  <PlanRow key={p.id} p={p} meta={meta} locale={locale} onPatch={(id, body) => void patchRow(id, body)} statusOptions={statusOptions} />
                 ))}
               </ul>
             </section>
@@ -359,13 +461,16 @@ function PlanRow({
   meta,
   locale,
   onPatch,
+  statusOptions,
 }: {
   p: PlanSummary;
   meta: PlansMeta | null;
   locale: string;
   onPatch: (id: string, body: Record<string, unknown>) => void;
+  statusOptions: ReturnType<typeof useStatusOptions>;
 }) {
   const t = useTranslations('trackPlanning');
+  const statusLabel = usePlanStatusLabel();
   const initials = (s: string) => (s.trim()[0] ?? '?').toUpperCase();
   const leadName = p.lead_name || p.lead_email || '';
   return (
@@ -378,7 +483,7 @@ function PlanRow({
     >
       <Link href={projectPath(p.id)} className="tp-row-link">
         <span className="tp-row-icon" aria-hidden="true">
-          {p.icon || <PlanStatusIcon status={p.status} />}
+          {p.icon || <PlanStatusGlyph def={p.status_def} status={p.status} />}
         </span>
         <span className="tp-row-name">{p.name}</span>
         {p.archived_at && <span className="tp-row-tag">{t('plan.archived')}</span>}
@@ -441,15 +546,15 @@ function PlanRow({
       </span>
       <span className="tp-row-cell tp-row-progress">
         <KeyPicker
-          ariaLabel={t('plan.status')}
+          ariaLabel={`${t('plan.status')}: ${statusLabel(p.status_def, p.status)}`}
           className="tp-chip tp-cell-chip"
           testId="tp-row-status"
-          value={p.status}
-          options={PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }))}
-          onSelect={(v) => onPatch(p.id, { status: v })}
+          value={p.status_def?.id ?? p.status}
+          options={statusOptions(p.lead_team_id)}
+          onSelect={(v) => onPatch(p.id, statusPatch(v))}
           trigger={
             <>
-              <PlanStatusIcon status={p.status} />
+              <PlanStatusGlyph def={p.status_def} status={p.status} />
               <span className="tp-row-pct" aria-label={t('plans.progressAria', { percent: p.progress.percent })}>
                 {p.progress.percent}%
               </span>
@@ -484,7 +589,10 @@ export function NewPlanModal({
   const locale = useLocale();
   const [name, setName] = useState('');
   const [summary, setSummary] = useState('');
-  const [status, setStatus] = useState<PlanStatus>('planned');
+  // Estado propio elegido (id) o, sin estados cargados, la categoría.
+  const [status, setStatus] = useState<string>('planned');
+  const statusOptions = useStatusOptions(meta);
+  const statusLabel = usePlanStatusLabel();
   const [lead, setLead] = useState('');
   const [team, setTeam] = useState('');
   const [start, setStart] = useState('');
@@ -523,9 +631,11 @@ export function NewPlanModal({
     const res = await api<{ id: string; error?: string }>('/api/track/plans', 'POST', {
       name: name.trim(),
       summary: summary.trim() || undefined,
-      status,
+      ...statusPatch(status),
       leadId: lead || null,
       teamIds: team ? [team] : [],
+      // El team elegido al crear queda como team líder (como Linear).
+      leadTeamId: team || null,
       startDate: start || null,
       targetDate: target || null,
       initiativeIds: initiativeId ? [initiativeId] : undefined,
@@ -638,12 +748,12 @@ export function NewPlanModal({
             className="tp-chip"
             testId="tp-new-status"
             value={status}
-            options={PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }))}
-            onSelect={(v) => setStatus(v as PlanStatus)}
+            options={statusOptions(team || null)}
+            onSelect={(v) => setStatus(v)}
             trigger={
               <>
-                <PlanStatusIcon status={status} />
-                <span className="track-inline-text">{t(`status.${status}`)}</span>
+                <PlanStatusGlyph def={statusDefOf(meta, status)} status={categoryOf(meta, status)} />
+                <span className="track-inline-text">{statusLabel(statusDefOf(meta, status), categoryOf(meta, status))}</span>
               </>
             }
           />
@@ -675,7 +785,11 @@ export function NewPlanModal({
             testId="tp-new-team"
             value={team}
             options={[{ value: '', label: t('common.none') }, ...(meta?.teams ?? []).map((m) => ({ value: m.id, label: m.name }))]}
-            onSelect={(v) => setTeam(v)}
+            onSelect={(v) => {
+              setTeam(v);
+              // Otro team líder puede tener otros estados: se queda la categoría del elegido.
+              setStatus((cur) => statusDefOf(meta, cur)?.category ?? cur);
+            }}
             trigger={
               <>
                 <TrackIcon name="team" size={13} />

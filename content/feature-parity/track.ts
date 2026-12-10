@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-09',
+  lastReviewed: '2026-12-10',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -715,8 +715,8 @@ const parity: ProductParity = {
       id: 'project-statuses-lead-team',
       area: 'planning',
       label: { en: 'Custom project statuses and a lead team', es: 'Estados de project propios y team líder', pt: 'Status de project próprios e time líder' },
-      detail: { en: 'Projects use six fixed statuses and can belong to several teams, without a lead team or per-team project statuses and labels, nor a filter by lead team (Linear Business and Enterprise)', es: 'Los projects usan seis estados fijos y pueden ser de varios teams, sin team líder ni estados y labels de project por team, ni filtro por team líder (Linear Business y Enterprise)', pt: 'Os projects usam seis status fixos e podem ser de vários teams, sem time líder nem status e labels de project por team, nem filtro por time líder (Linear Business e Enterprise)' },
-      status: 'missing',
+      detail: { en: 'Admins rename, recolor, reorder, archive and add project statuses in six fixed categories, for the workspace or per team; a project has a lead team that decides which statuses apply, and the list filters and groups by it. Missing: project labels per team and sub-teams inheriting statuses from a parent team (Linear Business and Enterprise)', es: 'Los admins renombran, recolorean, reordenan, archivan y suman estados de project en seis categorías fijas, del workspace o por team; un project tiene un team líder que define qué estados aplican, y la lista filtra y agrupa por él. Falta: labels de project por team y sub-teams que heredan los estados de un team padre (Linear Business y Enterprise)', pt: 'Os admins renomeiam, mudam a cor, reordenam, arquivam e adicionam status de project em seis categorias fixas, do workspace ou por time; um project tem um time líder que define quais status valem, e a lista filtra e agrupa por ele. Falta: labels de project por time e sub-times que herdam os status de um time pai (Linear Business e Enterprise)' },
+      status: 'partial',
       competitorHas: true,
     },
     {

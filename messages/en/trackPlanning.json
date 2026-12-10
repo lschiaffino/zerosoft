@@ -195,7 +195,12 @@
     "colPriority": "Priority",
     "colStatus": "Status",
     "progressAria": "{percent}% complete",
-    "updated": "Updated {name}"
+    "updated": "Updated {name}",
+    "filterLeadTeam": "Lead team",
+    "anyLeadTeam": "Any lead team",
+    "noLeadTeam": "No lead team",
+    "leadTeamIs": "Lead: {team}",
+    "groupLeadTeam": "Group by lead team"
   },
   "plan": {
     "tabs": {
@@ -292,7 +297,8 @@
     "progressOf": {
       "issues": "{done} of {total} issues completed · {percent}%",
       "points": "{done} of {total} points completed · {percent}%"
-    }
+    },
+    "leadTeam": "Lead team"
   },
   "updates": {
     "composerTitle": "New update",
@@ -319,7 +325,9 @@
       "members": "{actor} added {names}",
       "milestone": "{actor} added the milestone {name}",
       "archived": "{actor} archived the project",
-      "unarchived": "{actor} unarchived the project"
+      "unarchived": "{actor} unarchived the project",
+      "leadTeam": "{actor} set the lead team to {team}",
+      "leadTeamRemoved": "{actor} removed the lead team"
     },
     "reactions": "Reactions",
     "you": "You",
@@ -636,5 +644,28 @@
     "emptyTitle": "No issues in this period",
     "emptyBody": "Create and close issues and the numbers show up here.",
     "note": "Cycle time runs from the first move to In progress to the last close as done; lead time, from creation to done. Open is right now. Triage and archived issues are left out."
+  },
+  "statusSettings": {
+    "tab": "Project statuses",
+    "title": "Project statuses",
+    "help": "Each status belongs to one of six categories, which drive progress, health and the roadmap. Rename, recolor, reorder or add statuses. A team can keep its own set, and projects led by that team use it.",
+    "scope": "Statuses of",
+    "workspace": "Workspace",
+    "ownShort": "Own statuses",
+    "inheritsShort": "Uses workspace statuses",
+    "useOwn": "Use its own statuses",
+    "useWorkspace": "Use workspace statuses",
+    "teamInherits": "{team} uses the workspace statuses. Give it its own to rename or add statuses only for projects it leads.",
+    "name": "Name",
+    "color": "Color",
+    "categoryColor": "Category color",
+    "category": "Category",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "archive": "Archive",
+    "lastInCategory": "Each category needs at least one status",
+    "newPlaceholder": "New status, like In review",
+    "add": "Add status",
+    "adminOnly": "Only workspace admins can change project statuses."
   }
 }

@@ -67,6 +67,8 @@ import * as r_track_milestones_id_f51005 from "@/lib/routes/track/milestones/[id
 import * as r_track_notify_prefs_908131 from "@/app/api/track/notify-prefs/route";
 import * as r_track_offline_f06928 from "@/app/api/track/offline/route";
 import * as r_track_plan_milestones_id_12f4f6 from "@/lib/routes/track/plan-milestones/[id]/route";
+import * as r_track_plan_statuses_3e01d6 from "@/app/api/track/plan-statuses/route";
+import * as r_track_plan_statuses_id_b0fc24 from "@/lib/routes/track/plan-statuses/[id]/route";
 import * as r_track_plan_templates_d2a2fe from "@/app/api/track/plan-templates/route";
 import * as r_track_plan_templates_id_97ce02 from "@/lib/routes/track/plan-templates/[id]/route";
 import * as r_track_plan_updates_id_a7e304 from "@/lib/routes/track/plan-updates/[id]/route";
@@ -186,6 +188,8 @@ export const routes: Record<string, unknown> = {
   "/api/track/notify-prefs": r_track_notify_prefs_908131,
   "/api/track/offline": r_track_offline_f06928,
   "/api/track/plan-milestones/[id]": r_track_plan_milestones_id_12f4f6,
+  "/api/track/plan-statuses": r_track_plan_statuses_3e01d6,
+  "/api/track/plan-statuses/[id]": r_track_plan_statuses_id_b0fc24,
   "/api/track/plan-templates": r_track_plan_templates_d2a2fe,
   "/api/track/plan-templates/[id]": r_track_plan_templates_id_97ce02,
   "/api/track/plan-updates/[id]": r_track_plan_updates_id_a7e304,

@@ -195,7 +195,12 @@
     "colPriority": "Prioridade",
     "colStatus": "Status",
     "progressAria": "{percent}% concluído",
-    "updated": "{name} atualizado"
+    "updated": "{name} atualizado",
+    "filterLeadTeam": "Time líder",
+    "anyLeadTeam": "Qualquer time líder",
+    "noLeadTeam": "Sem time líder",
+    "leadTeamIs": "Líder: {team}",
+    "groupLeadTeam": "Agrupar por time líder"
   },
   "plan": {
     "tabs": {
@@ -292,7 +297,8 @@
     "progressOf": {
       "issues": "{done} de {total} issues concluídos · {percent}%",
       "points": "{done} de {total} pontos concluídos · {percent}%"
-    }
+    },
+    "leadTeam": "Time líder"
   },
   "updates": {
     "composerTitle": "Novo update",
@@ -319,7 +325,9 @@
       "members": "{actor} adicionou {names}",
       "milestone": "{actor} adicionou o milestone {name}",
       "archived": "{actor} arquivou o projeto",
-      "unarchived": "{actor} desarquivou o projeto"
+      "unarchived": "{actor} desarquivou o projeto",
+      "leadTeam": "{actor} definiu {team} como time líder",
+      "leadTeamRemoved": "{actor} removeu o time líder"
     },
     "reactions": "Reações",
     "you": "Você",
@@ -636,5 +644,28 @@
     "emptyTitle": "Não há issues neste período",
     "emptyBody": "Crie e feche issues e os números aparecem aqui.",
     "note": "O tempo de ciclo vai da primeira passagem para Em andamento ao último fechamento como concluído; o tempo total, da criação à conclusão. Abertos é uma foto de agora. Issues em triagem e arquivados ficam de fora."
+  },
+  "statusSettings": {
+    "tab": "Status de project",
+    "title": "Status de project",
+    "help": "Cada status pertence a uma de seis categorias, que movem o progresso, a saúde e o roadmap. Renomeie, mude a cor, reordene ou adicione status. Um time pode ter os seus, e os projects que ele lidera usam esses.",
+    "scope": "Status de",
+    "workspace": "Workspace",
+    "ownShort": "Status próprios",
+    "inheritsShort": "Usa os do workspace",
+    "useOwn": "Usar status próprios",
+    "useWorkspace": "Usar os do workspace",
+    "teamInherits": "{team} usa os status do workspace. Dê a ele os seus para renomear ou adicionar status só para os projects que ele lidera.",
+    "name": "Nome",
+    "color": "Cor",
+    "categoryColor": "Cor da categoria",
+    "category": "Categoria",
+    "moveUp": "Subir",
+    "moveDown": "Descer",
+    "archive": "Arquivar",
+    "lastInCategory": "Cada categoria precisa de pelo menos um status",
+    "newPlaceholder": "Status novo, como Em revisão",
+    "add": "Adicionar status",
+    "adminOnly": "Só os admins do workspace mudam os status de project."
   }
 }
