@@ -795,7 +795,26 @@
       "unfiledEmptyTitle": "Todas as listas estão em uma pasta",
       "unfiledEmptyBody": "As listas que você tirar de uma pasta aparecem aqui.",
       "moveRow": "Mover {name} para uma pasta",
-      "openFolder": "Ver as listas de {name}"
+      "openFolder": "Ver as listas de {name}",
+      "newSubfolder": "Nova subpasta",
+      "subfolderName": "Nome da subpasta",
+      "subfolderIn": "Dentro de {name}",
+      "createSubfolder": "Criar subpasta",
+      "subfolderCreated": "Subpasta {name} criada.",
+      "subfolderKind": "{count, plural, =0 {Pasta sem listas} one {Pasta com # lista} other {Pasta com # listas}}",
+      "path": "Caminho da pasta",
+      "moveFolder": "Mover pasta",
+      "moveFolderRow": "Mover a pasta {name}",
+      "moveFolderTitle": "Mover {name}",
+      "moveFolderEmpty": "Não há outra pasta para onde ela possa ir.",
+      "topLevel": "Primeiro nível",
+      "folderMoved": "{name} agora está dentro de {folder}.",
+      "folderMovedTop": "{name} agora está no primeiro nível.",
+      "deleteFolderBodyIn": "As listas e subpastas dela são mantidas e passam para {parent}.",
+      "deleteFolderBodyTree": "As listas dela passam para Listas sem pasta e as subpastas ficam no primeiro nível. Nenhuma lista é excluída.",
+      "folderDeletedIn": "Pasta excluída. As listas e subpastas dela estão em {parent}.",
+      "folderDeletedTree": "Pasta excluída. As listas dela estão em Listas sem pasta e as subpastas, no primeiro nível.",
+      "selectAllShort": "{count, plural, one {Selecionar a lista} other {Selecionar as # listas}}"
     }
   },
   "workflows": {
@@ -1661,7 +1680,9 @@
     "lifecycle_rule_backward": "As regras do ciclo de vida não deixam voltar de uma etapa já alcançada. Se precisar mudar, peça a um admin.",
     "folder_exists": "Já existe uma pasta com esse nome.",
     "too_many_folders": "Este workspace chegou a 200 pastas de listas.",
-    "folder_not_found": "Essa pasta não existe mais. Recarregue a página."
+    "folder_not_found": "Essa pasta não existe mais. Recarregue a página.",
+    "invalid_parent_folder": "Essa pasta não pode ir para lá: escolha uma que não seja ela mesma nem uma das subpastas dela.",
+    "folder_too_deep": "As pastas vão até 4 níveis. Escolha uma pasta mais acima."
   },
   "filters": {
     "advanced": "Filtros avançados",
