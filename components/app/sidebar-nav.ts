@@ -82,6 +82,7 @@ export interface SidebarLabels {
     companies: string;
     deals: string;
     tasks: string;
+    meetings: string;
     lists: string;
     leads: string;
     objects: string;
@@ -637,6 +638,7 @@ export function buildNav(
               icon: 'tasks',
               badge: tasksDue > 0 ? tasksDue : undefined,
             },
+            { href: '/app/crm/meetings', label: labels.crm.meetings, active: at('/app/crm/meetings'), icon: 'calendar' },
             { href: '/app/crm/sequences', label: labels.crm.sequences, active: at('/app/crm/sequences'), icon: 'flow' },
             { href: '/app/crm/playbooks', label: labels.crm.playbooks, active: at('/app/crm/playbooks'), icon: 'notes' },
             { href: '/app/crm/templates', label: labels.crm.templates, active: at('/app/crm/templates'), icon: 'templates' },

@@ -24,7 +24,8 @@
     "documents": "Documents",
     "videos": "Videos",
     "crmSettings": "CRM settings",
-    "analytics": "Analytics"
+    "analytics": "Analytics",
+    "meetings": "Meetings"
   },
   "switcher": {
     "product": "Product",
@@ -6041,5 +6042,71 @@
   },
   "recordId": {
     "label": "Record ID"
+  },
+  "meetingsIndex": {
+    "title": "Meetings",
+    "logMeeting": "Log meeting",
+    "rangesLabel": "Meeting dates",
+    "range": {
+      "upcoming": "Upcoming",
+      "today": "Today",
+      "week": "This week",
+      "past": "Past",
+      "all": "All meetings"
+    },
+    "view": {
+      "label": "View",
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "searchPlaceholder": "Search meetings, contacts or companies",
+    "filterOwner": "Owner",
+    "ownerMe": "Me",
+    "ownerUnassigned": "No owner",
+    "filterOutcome": "Outcome",
+    "outcomeNone": "No outcome",
+    "outcomeLabel": "Meeting outcome",
+    "deleteTitle": "Delete this meeting?",
+    "deleteBody": "It moves to the recycle bin and leaves the timeline of its records.",
+    "openRecord": "Open the associated record",
+    "table": {
+      "title": "Meeting",
+      "start": "Start",
+      "duration": "Duration",
+      "outcome": "Outcome",
+      "record": "Associated with",
+      "owner": "Owner"
+    },
+    "duration": "{min} min",
+    "privateChat": "Meeting from a private chat",
+    "empty": {
+      "upcoming": "No upcoming meetings",
+      "today": "No meetings today",
+      "week": "No meetings this week",
+      "past": "No past meetings",
+      "all": "No meetings yet"
+    },
+    "emptyBody": "Meetings booked through Cal, synced from a connected calendar or logged on a record show up here.",
+    "emptyFiltered": "No meetings match these filters",
+    "emptyFilteredBody": "Change the filters or clear them to see every meeting.",
+    "week": {
+      "label": "Week",
+      "prev": "Previous week",
+      "next": "Next week",
+      "current": "This week",
+      "none": "No meetings",
+      "count": "{count, plural, one {# meeting} other {# meetings}}",
+      "truncated": "Showing the first {count} meetings of this week. Add filters to see the rest."
+    },
+    "form": {
+      "subject": "Meeting title",
+      "start": "Start",
+      "duration": "Duration (minutes)",
+      "contact": "Contact",
+      "owner": "Owner",
+      "outcome": "Outcome",
+      "notes": "Notes",
+      "missingStart": "Pick when the meeting starts."
+    }
   }
 }
