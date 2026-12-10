@@ -19,6 +19,7 @@ import { inboxMedia } from './media-store';
 import { readTranscript, retryableTranscript, transcribeMessage, type TranscriptDto } from '../wa-extras';
 import { storeReaction } from './wa-meta';
 import { nextForwardScore, type ForwardFlag } from '../wa-forward';
+import { normalizeEventDraft, type EventDraft, type WaEventInfo } from '../wa-event';
 
 /** WhatsApp deja editar 15 minutos y borrar para todos unas 60 horas. */
 export const EDIT_WINDOW_MS = 15 * 60_000;
@@ -84,14 +85,14 @@ export async function sendWaMessage(owner: string, threadId: string, body: strin
 }
 
 /**
- * Encuesta o tarjetas de contacto (el menú + del chat, como WhatsApp). Sale por el proveedor (Evolution:
- * /message/sendPoll y /message/sendContact) y queda guardada con su meta, como las que llegan: la burbuja
- * es la misma. Un reintento con el mismo clientId no sale dos veces.
+ * Encuesta, tarjetas de contacto o evento (el menú + del chat, como WhatsApp). Sale por el proveedor (Evolution:
+ * /message/sendPoll, /message/sendContact y /message/sendEvent del parche 0015) y queda guardada con su meta, como
+ * las que llegan: la burbuja es la misma. Un reintento con el mismo clientId no sale dos veces.
  */
 export async function sendWaCard(
   owner: string,
   threadId: string,
-  card: { poll: { question: string; options: string[]; multi?: boolean } } | { contacts: Array<{ name?: string; phone: string }> },
+  card: { poll: { question: string; options: string[]; multi?: boolean } } | { contacts: Array<{ name?: string; phone: string }> } | { event: EventDraft },
   clientId?: string,
 ): Promise<void> {
   const [thread, sent] = await Promise.all([getThreadRow(owner, threadId), sentWithClientId(owner, threadId, clientId)]);
@@ -107,25 +108,41 @@ export async function sendWaCard(
           .map((c) => ({ name: (c.name ?? '').trim().slice(0, 100), phone: c.phone.replace(/\D/g, '') }))
           .filter((c) => c.phone.length >= 8 && c.phone.length <= 15)
       : [];
+  let waEvent: WaEventInfo | null = null;
+  if ('event' in card) {
+    try {
+      waEvent = normalizeEventDraft(card.event);
+    } catch {
+      throw new InboxError('invalid_input', 400);
+    }
+  }
   if (poll && (poll.options.length < 2 || !poll.question)) throw new InboxError('invalid_input', 400);
-  if (!poll && !contacts.length) throw new InboxError('invalid_contact_card', 400);
-  if (poll ? !provider.caps.polls || !provider.sendPoll : !provider.sendContact) throw new InboxError('unsupported', 400);
+  if (!poll && !waEvent && !contacts.length) throw new InboxError('invalid_contact_card', 400);
+  if (poll ? !provider.caps.polls || !provider.sendPoll : waEvent ? !provider.caps.events || !provider.sendEvent : !provider.sendContact) {
+    throw new InboxError(waEvent ? 'events_unsupported' : 'unsupported', 400);
+  }
   let id: string;
   try {
-    id = poll ? (await provider.sendPoll!(thread.external_id, poll)).id : (await provider.sendContact!(thread.external_id, contacts)).id;
+    id = poll
+      ? (await provider.sendPoll!(thread.external_id, poll)).id
+      : waEvent
+        ? (await provider.sendEvent!(thread.external_id, waEvent)).id
+        : (await provider.sendContact!(thread.external_id, contacts)).id;
   } catch (err) {
+    // El servidor de WhatsApp todavía no manda eventos (sin el parche 0015 de infra/evolution).
+    if (waEvent && err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('events_unsupported', 400);
     providerFail(err);
   }
   const meta = {
-    ...(poll ? { poll } : { contacts: contacts.map((c) => ({ name: c.name || `+${c.phone}`, phones: [c.phone] })) }),
+    ...(poll ? { poll } : waEvent ? { waEvent } : { contacts: contacts.map((c) => ({ name: c.name || `+${c.phone}`, phones: [c.phone] })) }),
     ...(clientId ? { cid: clientId } : {}),
   };
   await addMessage(thread, {
     externalId: id || `local-${Date.now()}`,
     fromMe: true,
-    body: poll ? poll.question : contacts.map((c) => c.name || `+${c.phone}`).join(', '),
+    body: poll ? poll.question : waEvent ? waEvent.name : contacts.map((c) => c.name || `+${c.phone}`).join(', '),
     status: 'sent',
-    kind: poll ? 'poll' : 'contact',
+    kind: poll ? 'poll' : waEvent ? 'event' : 'contact',
     meta: JSON.stringify(meta),
     ...(clientId ? { clientId } : {}),
   });

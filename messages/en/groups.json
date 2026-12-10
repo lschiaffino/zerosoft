@@ -928,6 +928,11 @@
     "waiting": "Waiting for reply"
   },
   "errors": {
+    "event_name": "Write the event name.",
+    "event_start": "Pick when the event starts.",
+    "event_end": "The end has to be after the start.",
+    "invalid_event": "Check the event: it needs a name and a start, and the end has to be after the start.",
+    "events_unsupported": "This WhatsApp server can’t send events yet. Events created on the phone still show here.",
     "hubspot_no_ticket_pipeline": "HubSpot has no ticket pipeline. Create one in HubSpot and try again.",
     "periskope_auth": "Periskope did not accept the API key. Check it and try again.",
     "periskope_rate_limited": "Periskope is limiting requests. Wait a minute and try again.",
@@ -3290,5 +3295,24 @@
     "stageNamePlaceholder": "For example: Onboarding",
     "stageColor": "Color",
     "mineHelp": "Only you see your stages and where you put each chat."
+  },
+  "events": {
+    "button": "Event",
+    "title": "New event",
+    "send": "Send",
+    "name": "Event name",
+    "namePlaceholder": "Weekly check-in",
+    "description": "Description (optional)",
+    "start": "Starts",
+    "startDate": "Start date",
+    "startTime": "Start time",
+    "withEnd": "Add end time",
+    "end": "Ends",
+    "endDate": "End date",
+    "endTime": "End time",
+    "place": "Location (optional)",
+    "placePlaceholder": "Address or place",
+    "hint": "Times are in your time zone. On WhatsApp, each person sees them in theirs.",
+    "unsupported": "This line can’t send events. They need a line linked by QR code."
   }
 }

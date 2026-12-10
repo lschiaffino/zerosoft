@@ -54,7 +54,7 @@ export const sendSchema = z.object({
     .optional(),
 });
 
-/** Encuesta o tarjetas de contacto de WhatsApp (el menú + del chat). Una de las dos. */
+/** Encuesta, tarjetas de contacto o evento de WhatsApp (el menú + del chat). Una de las tres. */
 export const sendCardSchema = z.union([
   z.object({
     poll: z.object({
@@ -69,6 +69,17 @@ export const sendCardSchema = z.union([
       .array(z.object({ name: z.string().max(100).optional(), phone: z.string().min(1).max(30) }))
       .min(1)
       .max(5),
+    clientId: z.string().regex(/^[\w-]{8,40}$/).optional(),
+  }),
+  z.object({
+    // Evento de WhatsApp: lo termina de revisar normalizeEventDraft (lib/wa-event.ts; el fin, después del inicio).
+    event: z.object({
+      name: z.string().trim().min(1).max(300),
+      description: z.string().max(2048).optional(),
+      start: z.string().min(1).max(40),
+      end: z.string().max(40).optional(),
+      place: z.string().max(300).optional(),
+    }),
     clientId: z.string().regex(/^[\w-]{8,40}$/).optional(),
   }),
 ]);

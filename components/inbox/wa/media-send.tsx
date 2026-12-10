@@ -240,6 +240,7 @@ export const AttachButton = forwardRef<
     disabled?: boolean;
     onContact?: () => void;
     onPoll?: () => void;
+    onEvent?: () => void;
     onNewSticker?: (file: File) => void;
     /** Lo que el composer suma al menú (escribir con AI, dictar, snippets). */
     extra?: MenuItem[];

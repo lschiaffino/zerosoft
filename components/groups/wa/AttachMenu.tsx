@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { useTranslations } from 'next-intl';
 import { MessageMenu, type MenuItem } from './Menu';
 import { Plus } from './icons';
-import { AttachAudioIcon, AttachCameraIcon, AttachContactIcon, AttachDocIcon, AttachMediaIcon, AttachPollIcon, AttachStickerIcon } from './attach-icons';
+import { AttachAudioIcon, AttachCameraIcon, AttachContactIcon, AttachDocIcon, AttachEventIcon, AttachMediaIcon, AttachPollIcon, AttachStickerIcon } from './attach-icons';
 import CameraCapture from './CameraCapture';
 import '@/styles/wa-attach.css';
 
@@ -15,7 +15,7 @@ export interface AttachMenuHandle {
 
 /**
  * El "+" del composer, en Lines y en Inbox, como el menú de adjuntar de
- * WhatsApp: Documento, Fotos y videos, Cámara, Audio, Contacto, Encuesta y
+ * WhatsApp: Documento, Fotos y videos, Cámara, Audio, Contacto, Encuesta, Evento y
  * Sticker nuevo, en ese orden y con sus íconos de color. Solo aparece lo que
  * el chat puede mandar (cada app pasa lo que tiene). Debajo, separado, lo
  * nuestro (escribir con AI, dictar, comandos...), que cada app pasa en `extra`.
@@ -28,15 +28,18 @@ const AttachMenu = forwardRef<
     onFiles: (files: File[]) => void;
     onContact?: () => void;
     onPoll?: () => void;
+    /** Evento de WhatsApp (solo si la línea o la cuenta puede mandarlos). */
+    onEvent?: () => void;
     /** Sticker nuevo: la imagen elegida (cada app lo crea y lo manda). */
     onNewSticker?: (file: File) => void;
     extra?: MenuItem[];
     disabled?: boolean;
     className?: string;
   }
->(function AttachMenu({ onFiles, onContact, onPoll, onNewSticker, extra = [], disabled, className }, ref) {
+>(function AttachMenu({ onFiles, onContact, onPoll, onEvent, onNewSticker, extra = [], disabled, className }, ref) {
   const t = useTranslations('groups.wa');
   const tp = useTranslations('groups.polls');
+  const te = useTranslations('groups.events');
   const tt = useTranslations('groups.thread');
   const docs = useRef<HTMLInputElement>(null);
   const media = useRef<HTMLInputElement>(null);
@@ -68,6 +71,7 @@ const AttachMenu = forwardRef<
     { key: 'audio', label: t('audio'), icon: <AttachAudioIcon />, onSelect: () => pick(audio.current) },
     ...(onContact ? [{ key: 'contact', label: t('contact'), icon: <AttachContactIcon />, onSelect: onContact }] : []),
     ...(onPoll ? [{ key: 'poll', label: tp('button'), icon: <AttachPollIcon />, onSelect: onPoll }] : []),
+    ...(onEvent ? [{ key: 'event', label: te('button'), icon: <AttachEventIcon />, onSelect: onEvent }] : []),
     ...(onNewSticker ? [{ key: 'sticker', label: t('newSticker'), icon: <AttachStickerIcon />, onSelect: () => pick(sticker.current) }] : []),
     ...extras,
   ];

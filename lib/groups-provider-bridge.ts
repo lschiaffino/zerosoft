@@ -1885,6 +1885,30 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       })) as Json;
       return { id: String(((r.key ?? {}) as Json).id ?? '') };
     },
+    /**
+     * /message/sendEvent (parche 0015 de infra/evolution): Baileys arma el eventMessage. Un Evolution sin el parche
+     * responde 404: 'unsupported', y la app avisa que hace falta el servidor actualizado.
+     */
+    async sendEvent(chatId, ev) {
+      const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+      let r: Json;
+      try {
+        r = (await api(`/message/sendEvent/${instance}`, 'POST', {
+          number: chatId,
+          name: ev.name,
+          ...(ev.description ? { description: ev.description } : {}),
+          startTime: seconds(ev.start),
+          ...(ev.end ? { endTime: seconds(ev.end) } : {}),
+          ...(ev.location?.name ? { location: { name: ev.location.name } } : {}),
+        })) as Json;
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
+      const id = String(((r.key ?? {}) as Json).id ?? '');
+      if (!id) throw new ProviderError('provider_error');
+      return { id };
+    },
     /** /message/sendContact: una vCard por contacto (Evolution arma el waid con los dígitos). */
     async sendContact(chatId, contacts) {
       const r = (await api(`/message/sendContact/${instance}`, 'POST', {
