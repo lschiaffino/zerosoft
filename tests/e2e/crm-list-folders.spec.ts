@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect as baseExpect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { auditView } from './responsive-audit';
 
 /**
  * CRM: carpetas de listas (como en HubSpot). En la página de Listas: crear
@@ -21,6 +22,8 @@ test.describe.configure({ timeout: 240_000 });
 const expect = baseExpect.configure({ timeout: 20_000 });
 
 const sideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+/** Controles de menos de 40 px pegados a otro (la regla "tap" de responsive-a), a 390. */
+const tapIssues = async (page: Page) => (await auditView(page)).filter((i) => i.kind === 'tap');
 
 async function shot(page: Page, info: TestInfo, name: string, el?: Locator) {
   // Que terminen las animaciones (el diálogo entra con una) antes de la captura.
@@ -229,6 +232,8 @@ for (const width of [1280, 390] as const) {
       await selectAll.uncheck();
       await expect(page.getByTestId('lists-bulk-bar')).toBeHidden();
       expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+      // A 390, las casillas de las tarjetas tienen área táctil de 40 px (el mismo control que responsive-a).
+      if (width === 390) expect(await tapIssues(page)).toEqual([]);
 
       // Subcarpeta nueva desde la barra de Events: Esc cancela y devuelve el foco; Enter crea.
       await navLink(page, events).click();
@@ -248,6 +253,7 @@ for (const width of [1280, 390] as const) {
       await expect(subRow).toBeVisible();
       await expect(page.getByTestId('list-row')).toHaveCount(1);
       expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+      if (width === 390) expect(await tapIssues(page)).toEqual([]);
 
       if (width === 1280) {
         // Árbol: 2027 cuelga de Events; flechas pliegan, despliegan, bajan y suben; Enter abre.
@@ -279,6 +285,7 @@ for (const width of [1280, 390] as const) {
       }
       await expect(page).toHaveURL(new RegExp(`folder=${y2027}`));
       await expect(page.getByTestId('list-folder-path').locator(`[data-testid="list-folder-crumb"][data-folder="${events}"]`)).toBeVisible();
+      if (width === 390) expect(await tapIssues(page)).toEqual([]);
 
       // Mover una lista a la subcarpeta: el diálogo la muestra dentro de Events.
       await navLink(page, 'all').click();

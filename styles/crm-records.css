@@ -1226,6 +1226,7 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
 .crm-lf-subname:hover span { text-decoration: underline; text-underline-offset: 3px; }
 /* Seleccionar todo en el teléfono (la cabecera de la tabla no se ve con las tarjetas). */
 .crm-lists-selectall { display: none; }
+.crm-lists-hit { display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; cursor: pointer; }
 .row-move { color: var(--brand-gray-2); }
 .row-move:hover:not(:disabled) { color: var(--ink); }
 @media (hover: hover) {
@@ -1258,7 +1259,9 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
   .crm-lf-count-own { display: none; }
   .crm-lf-count-total { display: inline; }
   .crm-lists-table .crm-lf-subname { min-height: 40px; }
-  .crm-lf-crumb { min-height: 32px; }
+  /* Para el dedo: 40 px en la ruta y en las acciones de la carpeta abierta. */
+  .crm-lf-crumb { line-height: 40px; margin: -10px 0; }
+  .crm-lf-bar-actions .btn { --btn-h: 40px; min-height: 40px; }
 }
 @media (max-width: 640px) {
   .crm-lists-selectall {
@@ -1273,6 +1276,9 @@ button.cell-quick:focus-visible { outline: 2px solid var(--ink); outline-offset:
     cursor: pointer;
   }
   .crm-lists-selectall .row-check { width: 20px; height: 20px; }
+  /* Casilla de cada tarjeta: 20 px a la vista y 40 px para el dedo, sin correr el nombre. */
+  .crm-lists-hit { width: 40px; height: 40px; margin: -10px; }
+  .crm-lists-hit .row-check { width: 20px; height: 20px; margin: 0; }
   /* La de la cabecera (solo para lectores de pantalla con las tarjetas) sobra: una sola casilla. */
   .crm-lists-table thead .row-check { display: none; }
   /* Hover de la tarjeta entera, no en franjas por celda. */

@@ -813,14 +813,17 @@ export default function ListsIndex({ rows: rowsProp, folders: foldersProp, field
                           data-list-id={row.id}
                         >
                           <td className="cell-check gr-check-col">
-                            <input
-                              type="checkbox"
-                              className="row-check"
-                              checked={selected.has(row.id)}
-                              onChange={() => toggleOne(row.id)}
-                              aria-label={row.name}
-                              data-testid="list-row-check"
-                            />
+                            {/* El label da el área táctil de 40 px en las tarjetas del teléfono. */}
+                            <label className="crm-lists-hit">
+                              <input
+                                type="checkbox"
+                                className="row-check"
+                                checked={selected.has(row.id)}
+                                onChange={() => toggleOne(row.id)}
+                                aria-label={row.name}
+                                data-testid="list-row-check"
+                              />
+                            </label>
                           </td>
                           <td>
                             <Link href={`/app/crm/lists/${row.id}`} className="cell-name">
