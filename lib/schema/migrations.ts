@@ -10025,15 +10025,21 @@ export const MIGRATIONS: Migration[] = [
 ];
 
 export async function runMigrations(client: Client, migrations: Migration[] = MIGRATIONS): Promise<string[]> {
-  await client.execute(
-    `CREATE TABLE IF NOT EXISTS schema_migrations (
-       id TEXT PRIMARY KEY,
-       applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-     )`,
-  );
-  const done = new Set(
-    (await client.execute('SELECT id FROM schema_migrations')).rows.map((r) => String(r.id)),
-  );
+  // Primero se lee: con todo aplicado (cada arranque en frío) no hay ninguna escritura. Un CREATE TABLE IF NOT
+  // EXISTS cuenta como escritura en Turso: con las escrituras bloqueadas tiraba cada consulta, también las lecturas.
+  let done: Set<string>;
+  try {
+    done = new Set((await client.execute('SELECT id FROM schema_migrations')).rows.map((r) => String(r.id)));
+  } catch (err) {
+    if (!/no such table/i.test(String(err))) throw err;
+    await client.execute(
+      `CREATE TABLE IF NOT EXISTS schema_migrations (
+         id TEXT PRIMARY KEY,
+         applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+       )`,
+    );
+    done = new Set();
+  }
   const applied: string[] = [];
   for (const m of migrations) {
     if (done.has(m.id)) continue;

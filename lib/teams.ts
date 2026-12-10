@@ -1,4 +1,4 @@
-import { getDb, type TeamInviteRow, type TeamRow, type UserRow } from './db';
+import { getDb, isWriteBlocked, type TeamInviteRow, type TeamRow, type UserRow } from './db';
 import { cleanLine, ensureWorkspace, getMembership, parseApps, serializeApps, teamKeyed, type AppAccess } from './workspace';
 import { describeApps } from './app-access-label';
 import { parseCapabilities, serializeCapabilities, type Capability } from './capabilities';
@@ -758,7 +758,11 @@ export async function resolveWorkspace(
   if (!team || !membership || membership.role === 'guest') {
     await getDb()
       .prepare('UPDATE users SET active_team_id = NULL WHERE id = ? AND active_team_id = ?')
-      .run(user.id, user.active_team_id);
+      .run(user.id, user.active_team_id)
+      // Limpieza: con la base en solo lectura la página igual se arma con el workspace propio.
+      .catch((err) => {
+        if (!isWriteBlocked(err)) throw err;
+      });
     return own();
   }
   const owner = (await getDb().prepare('SELECT * FROM users WHERE id = ?').get(team.owner_id)) as UserRow | undefined;
