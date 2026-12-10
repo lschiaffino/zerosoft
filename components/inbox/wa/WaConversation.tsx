@@ -27,6 +27,7 @@ import { stickerView } from '@/lib/wa-lottie';
 import MediaAlbum from '@/components/groups/wa/MediaAlbum';
 import { groupAlbums } from '@/lib/wa-albums';
 import { MessageMenu, openMenuAt, pointerOf, type MenuItem } from '@/components/groups/wa/Menu';
+import { orderMessageMenu } from '@/components/groups/wa/message-menu-order';
 import { colorIndex, dayLabel, firstUrl, localDayKey, onlyEmoji } from '@/components/groups/wa/format';
 import { ArrowDown, ArrowLeft, Ban, Bell, CheckCircle, Chevron, ClockIcon, CopyIcon, FolderIcon, Forwarded, InfoIcon, Note, FlagIcon, PinIcon, Plus, Retry, Search as SearchIcon, Smiley, StarIcon, Ticks, Trash, UserPlus } from '@/components/groups/wa/icons';
 import { TEAM_TAB } from '../ThreadTeam';
@@ -634,8 +635,7 @@ const WaConversation = forwardRef<
       return items;
     }
     const items: MenuItem[] = [];
-    // El orden de WhatsApp: info, responder, reaccionar, descargar, destacar, reenviar, copiar, editar |
-    // responder en privado, mensaje a quien lo mandó | eliminar.
+    // El orden y las rayas, iguales a Lines, los pone orderMessageMenu (components/groups/wa/message-menu-order.ts).
     if (!m.revoked) {
       if (m.fromMe) items.push({ key: 'info', label: w('info'), onSelect: () => openInfo(m) });
       // Solo admins escriben: un miembro no responde, pero reacciona (como en WhatsApp).
@@ -654,17 +654,17 @@ const WaConversation = forwardRef<
       if (group && props.onMessagePerson && canReplyPrivately({ group, fromMe: m.fromMe, deleted: !!m.revoked, senderPhone: m.senderHandle, myPhone: wa?.myPhone })) {
         const dmId = wa?.participants.find((p) => p.phone === m.senderHandle)?.threadId ?? null;
         const who = names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle);
-        items.push({ key: 'replyPrivately', label: w('replyPrivately'), divider: true, onSelect: () => void props.onMessagePerson?.(m.senderHandle, dmId, { message: m, chat: { id: thread.id, title: name } }) });
+        items.push({ key: 'replyPrivately', label: w('replyPrivately'), onSelect: () => void props.onMessagePerson?.(m.senderHandle, dmId, { message: m, chat: { id: thread.id, title: name } }) });
         items.push({ key: 'messageSender', label: w('messageName', { name: who }), onSelect: () => void props.onMessagePerson?.(m.senderHandle, dmId) });
       }
     }
     // Elegir varios desde el menú de la burbuja, como en Lines (antes solo con el toque largo del teléfono).
     if (!m.revoked && m.mediaType !== 'system') items.push({ key: 'select', label: gw('select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Reportar lo que mandó otra persona, como WhatsApp (una vez; después queda la banderita).
-    if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), divider: true, onSelect: () => setReporting(m) });
-    items.push({ key: 'hide', label: w('deleteForMe'), divider: !items.some((it) => it.key === 'report') || undefined, danger: true, onSelect: () => void act(m, { action: 'hide' }) });
+    if (!m.fromMe && !m.revoked && m.mediaType !== 'system' && !m.meta?.reported) items.push({ key: 'report', label: gw('report.action'), onSelect: () => setReporting(m) });
+    items.push({ key: 'hide', label: w('deleteForMe'), danger: true, onSelect: () => void act(m, { action: 'hide' }) });
     if (canDeleteAll(m)) items.push({ key: 'deleteAll', label: w('deleteForEveryone'), danger: true, onSelect: () => void act(m, {}, 'DELETE') });
-    return items;
+    return orderMessageMenu(items);
   };
 
   // Selección ("Reenviar" o "Seleccionar" en un mensaje, o toque largo y tocar otros, como WhatsApp): tocar un mensaje lo suma o lo saca.
