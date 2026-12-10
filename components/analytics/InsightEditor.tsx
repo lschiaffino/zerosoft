@@ -19,6 +19,7 @@ import type {
   TrendsQuery,
 } from '@/lib/analytics/types';
 import { FUNNEL_ATTRIBUTIONS, FUNNEL_DISPLAYS, FUNNEL_ORDERS, FUNNEL_WINDOW_UNITS, PROPERTY_MATHS, RETENTION_TYPES, SERIES_MATHS, shareableQuery, TREND_DISPLAYS, TREND_UNITS, type FunnelWindowUnit, type TrendBreakdown, type InsightQuery as AnyQuery, type SeriesMath } from '@/lib/analytics/types';
+import { downloadPng } from './insight-png';
 import { AlertsPanel, CorrelationPanel, ShareDialog, downloadCsv } from './InsightPanels';
 import { SubscribeDialog } from './Subscriptions';
 import { ApiError, apiErrorText, api, notifyChanged, runQuery } from './client';
@@ -1062,6 +1063,23 @@ export default function InsightEditor({
   const cleaned = useMemo(() => clean(query), [query]);
   const key = JSON.stringify(cleaned);
   const ctl = useRef<AbortController | null>(null);
+  const resultRef = useRef<HTMLElement>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const exportPng = async () => {
+    const node = resultRef.current;
+    if (!node) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const title = name || insight?.name || t(`kinds.${kind}`);
+      await downloadPng(node, title, title);
+    } catch {
+      setError(t('exportPngFailed'));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const run = async () => {
     ctl.current?.abort();
@@ -1170,6 +1188,11 @@ export default function InsightEditor({
                 {t('exportCsv')}
               </button>
             )}
+            {result && (
+              <button type="button" className="btn" data-testid="an-export-png" disabled={exporting} aria-busy={exporting} onClick={() => void exportPng()}>
+                {t('exportPng')}
+              </button>
+            )}
             {insight && (
               <button type="button" className="btn" disabled={saving} onClick={() => void duplicate()}>
                 {t('duplicate')}
@@ -1243,14 +1266,14 @@ export default function InsightEditor({
             </button>
           )}
         </section>
-        <section className="an-editor-result an-panel" aria-label={t('result')} aria-busy={running} data-testid="an-result">
+        <section ref={resultRef} className="an-editor-result an-panel" aria-label={t('result')} aria-busy={running} data-testid="an-result">
           {saved && (
-            <p className="an-saved" role="status">
+            <p className="an-saved" role="status" data-png-skip="">
               {saved}
             </p>
           )}
           {error && (
-            <p className="ui-error" role="alert">
+            <p className="ui-error" role="alert" data-png-skip="">
               {error}
             </p>
           )}
@@ -1294,7 +1317,7 @@ export default function InsightEditor({
           )}
           {!running && !result && !error && kind === 'sql' && <p className="an-muted">{t('runHint')}</p>}
           {insight && (
-            <p className="an-muted an-small">
+            <p className="an-muted an-small" data-png-skip="">
               <Link href="/app/pulse/dashboards" className="an-link">
                 {t('dashboardsLink')}
               </Link>

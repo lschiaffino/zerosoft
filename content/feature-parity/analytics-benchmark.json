@@ -783,8 +783,13 @@
         "es": "Exportar un insight como PNG",
         "pt": "Exportar um insight como PNG"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Export PNG in the insight editor downloads the result (chart and table, with the insight name on top) at twice the screen resolution, in light or dark mode; tables that scroll are opened in full",
+        "es": "Exportar PNG en el editor del insight baja el resultado (gráfico y tabla, con el nombre del insight arriba) al doble de la resolución de pantalla, en modo claro u oscuro; las tablas con scroll salen enteras",
+        "pt": "Exportar PNG no editor do insight baixa o resultado (gráfico e tabela, com o nome do insight em cima) no dobro da resolução da tela, no modo claro ou escuro; tabelas com rolagem saem inteiras"
+      }
     },
     {
       "id": "insight-view-source",

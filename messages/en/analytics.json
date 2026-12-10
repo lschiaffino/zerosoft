@@ -370,6 +370,8 @@
     "stickyHelp": "How many people did the event on exactly 1, 2, 3 or more of the days in the range.",
     "lifeHelp": "Each period, who is new, who came back from the period before, who returned after a gap and who stopped.",
     "exportCsv": "Export CSV",
+    "exportPng": "Export PNG",
+    "exportPngFailed": "Could not create the image. Try again or export the CSV.",
     "duplicate": "Duplicate",
     "copyName": "{name} (copy)",
     "share": "Share",
