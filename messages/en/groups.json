@@ -1134,7 +1134,8 @@
     "location": "Location",
     "contact": "Contact",
     "poll": "Poll",
-    "viewOnce": "View once message"
+    "viewOnce": "View once message",
+    "event": "Event"
   },
   "langs": {
     "en": "English",
@@ -1962,6 +1963,9 @@
     "importStatus": "Import: {status}",
     "viewOnce": "View once message. Open it on the phone.",
     "liveLocation": "Live location",
+    "eventCanceled": "Canceled",
+    "eventJoinCall": "Join call",
+    "eventAddToCalendar": "Add to calendar",
     "retry": "Retry sending",
     "unsent": "A message to {name} was not sent. Open the chat to try again.",
     "deleteQueued": "Delete before it sends",

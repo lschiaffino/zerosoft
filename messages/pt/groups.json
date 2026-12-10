@@ -1134,7 +1134,8 @@
     "location": "Localização",
     "contact": "Contato",
     "poll": "Enquete",
-    "viewOnce": "Mensagem de visualização única"
+    "viewOnce": "Mensagem de visualização única",
+    "event": "Evento"
   },
   "langs": {
     "en": "inglês",
@@ -1962,6 +1963,9 @@
     "importStatus": "Importação: {status}",
     "viewOnce": "Mensagem de visualização única. Abra no celular.",
     "liveLocation": "Localização em tempo real",
+    "eventCanceled": "Cancelado",
+    "eventJoinCall": "Entrar na chamada",
+    "eventAddToCalendar": "Adicionar à agenda",
     "retry": "Tentar enviar de novo",
     "unsent": "Uma mensagem para {name} não foi enviada. Abra a conversa para tentar de novo.",
     "deleteQueued": "Apagar antes de enviar",

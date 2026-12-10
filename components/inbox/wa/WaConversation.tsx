@@ -60,6 +60,7 @@ import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type Refres
 import { AttachButton, discardInboxMedia, retryInboxMedia, useSendTray, VoiceBar } from './media-send';
 import { inboxMediaUrl, pendingSends } from './pending';
 import { QuoteKindIcon, QuoteThumb } from '@/components/groups/wa/QuoteParts';
+import { EventCard, waEventOf } from '@/components/groups/wa/EventCard';
 import { quoteHasThumb, quoteKind, type QuoteKind } from '@/lib/wa-quote';
 import { discardInboxText, queuedText, retryInboxText } from './outbox';
 import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
@@ -739,7 +740,7 @@ const WaConversation = forwardRef<
   // videos y stickers, la miniatura a la derecha. `kind` viene del servidor en las citas; en el mensaje a responder sale de su meta.
   type Quotable = { id: string; body: string; mediaType: string; kind?: QuoteKind; hasMedia?: boolean; meta?: MessageDto['meta'] };
   const kindOfQuote = (q: Quotable): QuoteKind =>
-    q.kind || quoteKind({ mediaType: q.mediaType, ptt: q.meta?.ptt, animated: q.meta?.animated, poll: q.meta?.poll, location: q.meta?.location, contacts: q.meta?.contacts });
+    q.kind || quoteKind({ mediaType: q.mediaType, ptt: q.meta?.ptt, animated: q.meta?.animated, poll: q.meta?.poll, waEvent: q.meta?.waEvent, location: q.meta?.location, contacts: q.meta?.contacts });
   const quoteText = (q: Quotable) => {
     const k = kindOfQuote(q);
     return q.body || (k ? w(`kind.${k}`) : q.mediaType ? w('kind.document') : '');
@@ -930,7 +931,7 @@ const WaConversation = forwardRef<
     const meta = m.meta ?? {};
     const kind = m.mediaType;
     const sticker = kind === 'sticker';
-    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && onlyEmoji(m.body);
+    const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
     const groupIn = group && !m.fromMe;
     const author = groupIn ? names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle) : '';
     const color = groupIn ? `wa-n${colorIndex(m.senderHandle || m.senderName)}` : '';
@@ -948,7 +949,9 @@ const WaConversation = forwardRef<
     const flush = (kind === 'image' || kind === 'video') && !hidden && !meta.viewOnce;
     const body = m.body ?? '';
     const poll = meta.poll;
-    const caption = !!body && !poll && !(kind === 'document' && body === m.mediaName);
+    // Un evento de WhatsApp: su nombre es el texto del mensaje, la tarjeta lo muestra (lib/wa-event.ts).
+    const waEvent = waEventOf(meta);
+    const caption = !!body && !poll && !waEvent && !(kind === 'document' && body === m.mediaName);
     const canRetry = isTempId(m.id) && m.status === 'failed' && (m.hasMedia || !!queuedText(m.id));
     // Lugar para la hora flotante, con lo que va en su línea (también el botón de reintentar: sin él, el texto de un
     // mensaje que no salió se pisaba con la hora).
@@ -1116,7 +1119,7 @@ const WaConversation = forwardRef<
               onMessage={props.onStartChat ? (i) => void props.onStartChat?.((meta.contacts?.[i]?.phones[0] ?? '').replace(/\D/g, '')) : undefined}
             />
           ) : null}
-          {!hidden && !kind && !poll && !meta.noPreview && (meta.link || firstUrl(m.body)) && (
+          {!hidden && !kind && !poll && !waEvent && !meta.noPreview && (meta.link || firstUrl(m.body)) && (
             <LinkPreview
               url={inviteLinks(m.body)[0]?.url ?? meta.link?.url ?? firstUrl(m.body)}
               join={isTempId(m.id) ? undefined : inviteJoinFor(m, inviteLinks(m.body)[0]?.url ?? meta.link?.url ?? '')}
@@ -1135,6 +1138,7 @@ const WaConversation = forwardRef<
               }
             />
           )}
+          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} />}
           {poll && !hidden && (
             <PollCard
               poll={m.poll ?? pollWithVotes({ question: poll.question, options: poll.options, multi: !!poll.multi }, [])}
