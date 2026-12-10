@@ -1414,7 +1414,7 @@
     "stepUpload": "Upload",
     "stepMap": "Map columns",
     "stepResult": "Result",
-    "dropHint": "Drop a CSV file or click to browse",
+    "dropHint": "Choose a CSV or Excel file",
     "mode": "If a record already exists",
     "modeSkip": "Skip it",
     "modeUpdate": "Update it",
@@ -1428,7 +1428,7 @@
     "errors": "Errors",
     "done": "Import complete",
     "again": "Import another file",
-    "pasteHint": "Paste the CSV contents below, or pick a file:",
+    "pasteHint": "Paste the CSV contents below, or pick a CSV or Excel (.xlsx) file:",
     "parse": "Parse",
     "next": "Continue →",
     "preview": "Preview (first {count, number} rows)",
@@ -1497,6 +1497,16 @@
       "pipedrive": "Pipedrive export",
       "attio": "Attio export",
       "close": "Close export"
+    },
+    "sheet": "Sheet",
+    "reading": "Reading the file…",
+    "fileErrors": {
+      "legacy": "This is an old Excel file (.xls) or it has a password. Open it in Excel, save it as .xlsx or CSV without a password, and try again.",
+      "invalid": "We couldn't read that Excel file. Save it as .xlsx or CSV and try again.",
+      "too_big": "That file is too big to import. Split it into files of up to 5,000 rows.",
+      "too_many_rows": "That has more than 5,000 rows. Split it into files of up to 5,000 rows.",
+      "too_many_cols": "That has data beyond column 500. Remove the extra columns and try again.",
+      "empty": "That sheet needs a header row and at least one row of data."
     }
   },
   "importHistory": {

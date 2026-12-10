@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import type { ImportResult } from '@/lib/crm';
@@ -19,6 +19,10 @@ import {
   type MappableCustomField,
 } from './csv';
 import { IMPORT_DONE_EVENT } from './import-events';
+import type { XlsxBook, XlsxError } from '@/lib/crm-xlsx';
+
+/** Filas de datos que acepta el import (app/api/crm/import). */
+const MAX_IMPORT_ROWS = 5000;
 
 interface SavedPreset {
   id: string;
@@ -29,7 +33,7 @@ interface SavedPreset {
 /** Preset de mapeo elegido: auto-detect, el export de otro CRM o uno guardado (id). */
 type PresetChoice = 'auto' | CsvPreset | string;
 
-/** Import en 3 pasos: pegar/elegir CSV → mapear columnas → resultado. */
+/** Import en 3 pasos: pegar/elegir CSV o Excel → mapear columnas → resultado. */
 export default function ImportPanel() {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -50,6 +54,13 @@ export default function ImportPanel() {
   const [preset, setPreset] = useState<PresetChoice>('auto');
   const [presetName, setPresetName] = useState('');
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  // Excel: el libro abierto (lib/crm-xlsx.ts), sus hojas y la elegida.
+  const book = useRef<XlsxBook | null>(null);
+  const [sheets, setSheets] = useState<string[]>([]);
+  const [sheet, setSheet] = useState(0);
+  const [reading, setReading] = useState(false);
+  /** Sube con cada archivo elegido: lo que termina de leerse de uno anterior no pisa al nuevo. */
+  const fileSeq = useRef(0);
 
   // Custom fields y presets guardados de la entidad elegida.
   useEffect(() => {
@@ -70,6 +81,12 @@ export default function ImportPanel() {
       cancelled = true;
     };
   }, [entity]);
+
+  // Otro objeto, o llegaron sus campos propios: el mapeo sugerido se vuelve a armar con ellos.
+  useEffect(() => {
+    if (step === 1 && headers.length) setMapping(mappingFor(preset, headers));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity, customFields]);
 
   function mappingFor(choice: PresetChoice, hdrs: string[]): string[] {
     if ((CSV_PRESETS as readonly string[]).includes(choice)) {
@@ -126,27 +143,100 @@ export default function ImportPanel() {
     return t(`importP.fields.${f}`);
   }
 
-  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+  function clearTable() {
+    setHeaders([]);
+    setRows([]);
+    setMapping([]);
+  }
+
+  function closeBook() {
+    book.current = null;
+    setSheets([]);
+    setSheet(0);
+  }
+
+  /** La tabla leída (CSV o una hoja de Excel) → encabezados, filas y el mapeo sugerido. */
+  function applyTable(table: string[][], emptyError: string): void {
+    if (table.length < 2 || table[0].length === 0) {
+      clearTable();
+      setError(emptyError);
+      return;
+    }
+    const dataRows = table.slice(1);
+    if (dataRows.filter((r) => r.some((c) => c.trim())).length > MAX_IMPORT_ROWS) {
+      clearTable();
+      setError(t('importP.fileErrors.too_many_rows'));
+      return;
+    }
+    const hdrs = table[0].map((h) => h.trim());
+    setHeaders(hdrs);
+    setRows(dataRows);
+    setMapping(mappingFor(preset, hdrs));
+  }
+
+  function fileError(code: XlsxError) {
+    clearTable();
+    setError(t(`importP.fileErrors.${code}`));
+  }
+
+  async function loadSheet(index: number) {
+    const current = book.current;
+    if (!current) return;
+    setSheet(index);
+    setError(null);
+    setReading(true);
+    const res = await current.read(index).catch(() => ({ ok: false as const, error: 'invalid' as const }));
+    setReading(false);
+    // Otro archivo o el texto pegado reemplazaron a este libro mientras se leía.
+    if (book.current !== current) return;
+    if (!res.ok) fileError(res.error);
+    else applyTable(res.rows, t('importP.fileErrors.empty'));
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const file = input.files?.[0];
+    // Se puede volver a elegir el mismo archivo (después de corregirlo en Excel).
+    input.value = '';
     if (!file) return;
+    const seq = ++fileSeq.current;
     setFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => setRaw(String(reader.result ?? ''));
-    reader.readAsText(file);
+    setError(null);
+    closeBook();
+    clearTable();
+    const { isSpreadsheetFile, openXlsx, XLSX_MAX_FILE } = await import('@/lib/crm-xlsx');
+    if (!isSpreadsheetFile(file.name, file.type)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (fileSeq.current === seq) setRaw(String(reader.result ?? ''));
+      };
+      reader.readAsText(file);
+      return;
+    }
+    setRaw('');
+    if (file.size > XLSX_MAX_FILE) {
+      fileError('too_big');
+      return;
+    }
+    setReading(true);
+    const opened = await file
+      .arrayBuffer()
+      .then((buf) => openXlsx(new Uint8Array(buf)))
+      .catch(() => ({ ok: false as const, error: 'invalid' as const }));
+    if (fileSeq.current !== seq) return;
+    setReading(false);
+    if (!opened.ok) {
+      fileError(opened.error);
+      return;
+    }
+    book.current = opened.book;
+    setSheets(opened.book.sheets);
+    await loadSheet(0);
   }
 
   function onParse() {
     setError(null);
-    const parsed = parseCsv(raw);
-    if (parsed.length < 2 || parsed[0].length === 0) {
-      setError(t('importP.parseError'));
-      return;
-    }
-    const hdrs = parsed[0].map((h) => h.trim());
-    const dataRows = parsed.slice(1);
-    setHeaders(hdrs);
-    setRows(dataRows);
-    setMapping(mappingFor(preset, hdrs));
+    applyTable(parseCsv(raw), t('importP.parseError'));
   }
 
   /** Filas mapeadas y, alineadas, sus celdas originales (para el archivo de errores del historial). */
@@ -208,6 +298,7 @@ export default function ImportPanel() {
     setError(null);
     setPreset('auto');
     setPresetNotice(null);
+    closeBook();
   }
 
   const parsed = headers.length > 0 && rows.length > 0;
@@ -236,9 +327,8 @@ export default function ImportPanel() {
               className="filter-select"
               value={entity}
               onChange={(e) => {
+                // La tabla leída queda; el mapeo se vuelve a sugerir con los campos del objeto nuevo.
                 setEntity(e.target.value as Entity);
-                setHeaders([]);
-                setRows([]);
                 setPreset('auto');
               }}
             >
@@ -257,27 +347,72 @@ export default function ImportPanel() {
             onChange={(e) => {
               setRaw(e.target.value);
               setFileName('');
+              fileSeq.current++;
+              setReading(false);
+              if (book.current) {
+                closeBook();
+                clearTable();
+              }
             }}
             placeholder={'email,first_name,last_name\nada@zero.ai,Ada,Lovelace'}
             spellCheck={false}
           />
-          <label className="btn btn-small imp-file">
-            {t('importP.dropHint')}
-            <input type="file" accept=".csv,text/csv" className="imp-file-input" onChange={onFile} />
-          </label>
+          <div className="imp-file-row">
+            <label className="btn btn-small imp-file">
+              {t('importP.dropHint')}
+              <input
+                type="file"
+                accept=".csv,text/csv,.xlsx,.xlsm,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                className="imp-file-input"
+                onChange={onFile}
+                data-testid="imp-file"
+              />
+            </label>
+            {fileName && !raw && (
+              <span className="muted imp-file-name" title={fileName} data-testid="imp-file-name">
+                {fileName}
+              </span>
+            )}
+          </div>
+          {sheets.length > 1 && (
+            <label className="imp-sheet">
+              <span className="label">{t('importP.sheet')}</span>
+              <select
+                className="filter-select"
+                value={sheet}
+                onChange={(e) => void loadSheet(Number(e.target.value))}
+                disabled={reading}
+                data-testid="imp-sheet"
+              >
+                {sheets.map((name, i) => (
+                  <option key={i} value={i}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {reading && (
+            <p className="muted" role="status" data-testid="imp-reading">
+              {t('importP.reading')}
+            </p>
+          )}
 
           {error && <p className="form-error">{error}</p>}
 
           <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-small"
-              onClick={onParse}
-              disabled={!raw.trim()}
-              data-testid="imp-parse"
-            >
-              {t('importP.parse')}
-            </button>
+            {/* Un Excel se lee al elegirlo: "Leer" es para el CSV pegado o elegido. */}
+            {!sheets.length && (
+              <button
+                type="button"
+                className="btn btn-small"
+                onClick={onParse}
+                disabled={!raw.trim()}
+                data-testid="imp-parse"
+              >
+                {t('importP.parse')}
+              </button>
+            )}
             {parsed && (
               <button type="button" className="btn btn-solid btn-small" onClick={() => setStep(2)} data-testid="imp-next">
                 {t('importP.next')}
