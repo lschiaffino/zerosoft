@@ -48,6 +48,12 @@ export default function OfferResponse({ token, offer, t }: { token: string; offe
             <dd>{offer.salary}</dd>
           </div>
         )}
+        {offer.expiresAt && (
+          <div>
+            <dt>{t.offerValidUntil}</dt>
+            <dd>{offer.expiresAt}</dd>
+          </div>
+        )}
         {offer.startDate && (
           <div>
             <dt>{t.offerStart}</dt>
@@ -66,6 +72,10 @@ export default function OfferResponse({ token, offer, t }: { token: string; offe
         </p>
       ) : status !== 'sent' ? (
         <p className="cr-muted">{t.offerClosed}</p>
+      ) : offer.expired ? (
+        <p className="cr-muted" role="status" data-testid="offer-expired">
+          {fill(t.offerExpired, { date: offer.expiresAt ?? '' })}
+        </p>
       ) : declining ? (
         <form
           className="cr-form"

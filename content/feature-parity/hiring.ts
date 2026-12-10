@@ -29,7 +29,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Workable',
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-10',
   percentHidden: { note: loc(['This table lists everything Workable documents, feature by feature, including its AI agent, sourcing and integrations, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que Workable documenta, función por función, con su agente de IA, búsqueda de candidatos e integraciones, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o Workable documenta, função por função, com seu agente de IA, busca de candidatos e integrações, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'jobs', label: loc(['Jobs', 'Puestos', 'Vagas']) },
@@ -365,7 +365,9 @@ const parity: ProductParity = {
     row('offer-variables', 'offers', ['Custom offer variables', 'Variables propias en ofertas', 'Variáveis próprias em ofertas'], 'partial', {
       detail: ['Fixed variables in templates, no custom ones. Built; not yet walked end to end in a browser for each role', 'Variables fijas en plantillas, sin propias. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Variáveis fixas em modelos, sem próprias. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
     }),
-    row('offer-expiration', 'offers', ['Offer expiration', 'Vencimiento de oferta', 'Validade da oferta'], 'missing'),
+    row('offer-expiration', 'offers', ['Offer expiration', 'Vencimiento de oferta', 'Validade da oferta'], 'partial', {
+      detail: ['An optional valid-until date per offer: after that day the candidate link stops accepting and declining. No reminder email before it expires. Built; not yet walked end to end in a browser for each role', 'Una fecha opcional "válida hasta" por oferta: pasado ese día el link del candidato ya no acepta ni rechaza. Sin email de aviso antes de vencer. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Uma data opcional "válida até" por oferta: depois desse dia o link do candidato não aceita nem recusa mais. Sem email de aviso antes de expirar. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    }),
     row('simple-esign-templates', 'offers', ['Simple signature templates', 'Plantillas simples de firma', 'Modelos simples de assinatura'], 'missing'),
     row('offer-template-access', 'offers', ['Limit offer template access', 'Limitar acceso a plantillas', 'Limitar acesso a modelos de oferta'], 'missing'),
     row('offer-details-access', 'offers', ['Offer details access', 'Acceso a detalles de oferta', 'Acesso aos detalhes da oferta'], 'missing'),
