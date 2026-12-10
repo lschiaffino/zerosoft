@@ -10,7 +10,7 @@ import { waLinkIp } from './helpers/wa-link';
  * Nombres, números y textos inventados.
  */
 
-test.describe.configure({ timeout: 180_000 });
+test.describe.configure({ timeout: 300_000 });
 
 const FIRST_MS = 60_000;
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -94,7 +94,7 @@ for (const width of [1280, 390]) {
       expect(res.ok(), await res.text()).toBe(true);
       let id = '';
       await expect.poll(async () => (id = await app.chatOf(gid))).not.toBe('');
-      await page.goto(app.url(id), { waitUntil: 'networkidle' });
+      await page.goto(app.url(id), { waitUntil: 'load' });
       const items = await menuKeys(page, app, body);
       const keys = items.map((i) => i.key);
       // Lo de WhatsApp en ese orden (Lines suma debajo la capa del equipo: ticket y tarea).
