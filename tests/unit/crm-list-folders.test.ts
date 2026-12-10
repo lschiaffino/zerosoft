@@ -4,15 +4,29 @@
  * crear, renombrar y borrar carpetas (las listas quedan sin carpeta), mover
  * varias listas, crear una lista en una carpeta. Acceso: anónimo, otro
  * workspace, compañero y owner; y la privacidad de las listas no cambia (una
- * lista que la persona no ve no se mueve). Datos inventados.
+ * lista que la persona no ve no se mueve). Subcarpetas: el árbol, ciclos, el
+ * tope de niveles y borrar una carpeta con hijas. Datos inventados.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createCustomField, createList } from '@/lib/crm';
 import { MEMBER_SUBJECT, setFieldPermissions, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { listsForViewer } from '@/lib/crm-list-access';
-import { cleanFolderName, listFolders, MAX_LIST_FOLDERS } from '@/lib/crm-list-folders';
-import { ALL_FOLDERS, UNFILED, folderCounts, resolveFolderKey, rowsInFolder } from '@/components/crm/listFolders';
+import { cleanFolderName, listFolders, LIST_FOLDER_MAX_DEPTH, MAX_LIST_FOLDERS } from '@/lib/crm-list-folders';
+import {
+  ALL_FOLDERS,
+  UNFILED,
+  ancestorIds,
+  canNestIn,
+  childFolders,
+  folderCounts,
+  folderPath,
+  folderTree,
+  moveTargets,
+  resolveFolderKey,
+  rollupCounts,
+  rowsInFolder,
+} from '@/components/crm/listFolders';
 import { getDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/session';
 import { asMember, asOwner, workspaceWithMember } from './access-helpers';
@@ -220,5 +234,170 @@ describe('mover listas', () => {
     session.user = asMember(w.owner, w.member);
     expect((await folderRoute.DELETE(req(`${F}?id=${folder.id}`, 'DELETE'))).status).toBe(204);
     expect(await folderOf(hidden.id)).toBeNull();
+  });
+});
+
+describe('subcarpetas: el árbol en la pantalla', () => {
+  // A ⊃ B ⊃ C; D suelta. Las listas: 2 en A, 1 en B, 3 en C, 1 sin carpeta.
+  const folders = [
+    { id: 'A', name: 'A', parentId: null },
+    { id: 'B', name: 'B', parentId: 'A' },
+    { id: 'C', name: 'C', parentId: 'B' },
+    { id: 'D', name: 'D', parentId: null },
+  ];
+  const counts = new Map<string | null, number>([
+    ['A', 2],
+    ['B', 1],
+    ['C', 3],
+    [null, 1],
+  ]);
+
+  it('orden de lectura, plegadas, ruta e hijas', () => {
+    expect(folderTree(folders).map((r) => [r.folder.id, r.depth])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 2],
+      ['D', 0],
+    ]);
+    expect(folderTree(folders, new Set(['B'])).map((r) => r.folder.id)).toEqual(['A', 'B', 'D']);
+    expect(folderPath(folders, 'C').map((f) => f.id)).toEqual(['A', 'B', 'C']);
+    expect(ancestorIds(folders, 'C')).toEqual(['A', 'B']);
+    expect(childFolders(folders, null).map((f) => f.id)).toEqual(['A', 'D']);
+    expect(childFolders(folders, 'A').map((f) => f.id)).toEqual(['B']);
+    // Un ciclo (dato roto) no cuelga la ruta.
+    const loop = [
+      { id: 'x', name: 'x', parentId: 'y' },
+      { id: 'y', name: 'y', parentId: 'x' },
+    ];
+    expect(folderPath(loop, 'x').map((f) => f.id)).toEqual(['y', 'x']);
+  });
+
+  it('plegada, una carpeta cuenta las listas de toda su rama', () => {
+    const totals = rollupCounts(folders, counts);
+    expect(totals.get('A')).toBe(6);
+    expect(totals.get('B')).toBe(4);
+    expect(totals.get('C')).toBe(3);
+    expect(totals.get('D')).toBe(0);
+  });
+
+  it('destinos al mover una carpeta: ni ella, ni su rama, ni más hondo que el tope', () => {
+    expect(moveTargets(folders, 'A').map((f) => f.id)).toEqual(['D']);
+    // A es donde ya está (el diálogo la marca como "Está acá").
+    expect(moveTargets(folders, 'B').map((f) => f.id)).toEqual(['A', 'D']);
+    expect(moveTargets(folders, 'C').map((f) => f.id)).toEqual(['A', 'B', 'D']);
+    expect(moveTargets(folders, 'D').map((f) => f.id)).toEqual(['A', 'B', 'C']);
+    // Cuatro niveles (0..3): en una del nivel 3 no entra otra.
+    const deep = [...folders, { id: 'E', name: 'E', parentId: 'C' }];
+    expect(canNestIn(deep, 'C')).toBe(true);
+    expect(canNestIn(deep, 'E')).toBe(false);
+    expect(moveTargets(deep, 'D').map((f) => f.id)).toEqual(['A', 'B', 'C']);
+    // A, con tres niveles debajo, no entra en D (quedaría de cinco).
+    expect(moveTargets(deep, 'A').map((f) => f.id)).toEqual([]);
+    expect(LIST_FOLDER_MAX_DEPTH).toBe(3);
+  });
+});
+
+describe('subcarpetas: rutas', () => {
+  const parentOf = async (id: string) =>
+    ((await getDb().prepare('SELECT parent_id FROM crm_list_folders WHERE id = ?').get(id)) as { parent_id: string | null } | undefined)?.parent_id;
+  const sub = async (name: string, parentId: string | null) => {
+    const res = await folderRoute.POST(req(F, 'POST', { name, parentId }));
+    expect(res.status).toBe(201);
+    return (await res.json()) as { id: string; parent_id: string | null };
+  };
+
+  it('un compañero crea subcarpetas y las mueve; nunca dentro de sí misma ni de su rama', async () => {
+    const w = await workspaceWithMember('lfold-nest');
+    session.user = asMember(w.owner, w.member);
+    const events = await newFolder('Events');
+    const y2027 = await sub('2027', events.id);
+    expect(y2027.parent_id).toBe(events.id);
+    const q1 = await sub('Q1', y2027.id);
+    // Los nombres siguen siendo únicos en todo el workspace.
+    expect((await folderRoute.POST(req(F, 'POST', { name: 'events', parentId: y2027.id }))).status).toBe(409);
+
+    // Ciclos: dentro de sí misma, de su hija o de su nieta.
+    for (const parentId of [events.id, y2027.id, q1.id]) {
+      const res = await folderRoute.PATCH(req(F, 'PATCH', { id: events.id, parentId }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_parent_folder' });
+    }
+    expect(await parentOf(events.id)).toBeNull();
+    // Un padre que no existe tampoco.
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: q1.id, parentId: 'nope' }))).status).toBe(400);
+    expect((await folderRoute.POST(req(F, 'POST', { name: 'Orphan', parentId: 'nope' }))).status).toBe(400);
+
+    // Mover a otra y al primer nivel; renombrar y mover a la vez.
+    const archive = await newFolder('Archive');
+    const moved = await folderRoute.PATCH(req(F, 'PATCH', { id: q1.id, parentId: archive.id, name: 'Q1 2027' }));
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toMatchObject({ name: 'Q1 2027', parent_id: archive.id });
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: q1.id, parentId: null }))).status).toBe(200);
+    expect(await parentOf(q1.id)).toBeNull();
+    // Sin nombre ni carpeta: cuerpo inválido.
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: q1.id }))).status).toBe(400);
+
+    // El GET devuelve el padre de cada una.
+    const rows = ((await (await folderRoute.GET()).json()) as { rows: Array<{ id: string; parent_id: string | null }> }).rows;
+    expect(rows.find((r) => r.id === y2027.id)?.parent_id).toBe(events.id);
+  });
+
+  it('tope de niveles: crear y mover', async () => {
+    const w = await workspaceWithMember('lfold-deep');
+    session.user = asOwner(w.owner);
+    let parent: string | null = null;
+    const ids: string[] = [];
+    for (let i = 0; i <= LIST_FOLDER_MAX_DEPTH; i++) {
+      parent = (await sub(`L${i}`, parent)).id;
+      ids.push(parent);
+    }
+    const tooDeep = await folderRoute.POST(req(F, 'POST', { name: 'Too deep', parentId: parent }));
+    expect(tooDeep.status).toBe(400);
+    expect(await tooDeep.json()).toEqual({ error: 'folder_too_deep' });
+    // Una carpeta con una hija no entra en el último nivel.
+    const top = await newFolder('Top');
+    await sub('Child', top.id);
+    const res = await folderRoute.PATCH(req(F, 'PATCH', { id: top.id, parentId: ids[LIST_FOLDER_MAX_DEPTH - 1] }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'folder_too_deep' });
+  });
+
+  it('otro workspace no anida en carpetas ajenas ni mueve las del otro', async () => {
+    const w = await workspaceWithMember('lfold-nest-other');
+    session.user = asOwner(w.owner);
+    const mine = await newFolder('Mine');
+    session.user = asOwner(w.stranger);
+    const theirs = await newFolder('Theirs');
+    expect((await folderRoute.POST(req(F, 'POST', { name: 'Inside', parentId: mine.id }))).status).toBe(400);
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: theirs.id, parentId: mine.id }))).status).toBe(400);
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: mine.id, parentId: theirs.id }))).status).toBe(404);
+    expect(await parentOf(mine.id)).toBeNull();
+    expect(await parentOf(theirs.id)).toBeNull();
+    session.user = null;
+    expect((await folderRoute.PATCH(req(F, 'PATCH', { id: mine.id, parentId: null }))).status).toBe(401);
+  });
+
+  it('borrar una carpeta con hijas: sus listas y subcarpetas suben un nivel; nada se borra', async () => {
+    const w = await workspaceWithMember('lfold-nest-del');
+    session.user = asMember(w.owner, w.member);
+    const events = await newFolder('Events');
+    const y2027 = await sub('2027', events.id);
+    const q1 = await sub('Q1', y2027.id);
+    const a = await createList(w.owner.id, { name: 'A', kind: 'static', folderId: y2027.id });
+    const b = await createList(w.owner.id, { name: 'B', kind: 'static', folderId: q1.id });
+
+    // 2027 estaba en Events: A y Q1 pasan a Events; B sigue en Q1.
+    expect((await folderRoute.DELETE(req(`${F}?id=${y2027.id}`, 'DELETE'))).status).toBe(204);
+    expect(await folderOf(a.id)).toBe(events.id);
+    expect(await parentOf(q1.id)).toBe(events.id);
+    expect(await folderOf(b.id)).toBe(q1.id);
+
+    // Events era de primer nivel: A queda sin carpeta y Q1 en el primer nivel.
+    expect((await folderRoute.DELETE(req(`${F}?id=${events.id}`, 'DELETE'))).status).toBe(204);
+    expect(await folderOf(a.id)).toBeNull();
+    expect(await parentOf(q1.id)).toBeNull();
+    expect((await listFolders(w.owner.id)).map((f) => f.name)).toEqual(['Q1']);
+    const lists = await listsForViewer(sessionFieldViewer(session.user!), undefined);
+    expect(lists.map((l) => l.name).sort()).toEqual(['A', 'B']);
   });
 });

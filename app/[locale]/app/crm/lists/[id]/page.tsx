@@ -8,6 +8,7 @@ import { optionHelpersFor } from '@/lib/crm-property-options';
 import { listForViewer } from '@/lib/crm-list-access';
 import { listFolders } from '@/lib/crm-list-folders';
 import CrmIcon from '@/components/crm/CrmIcon';
+import { folderPath } from '@/components/crm/listFolders';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { sessionScope } from '@/lib/crm-visibility';
 import DynamicListFilter from '@/components/crm/DynamicListFilter';
@@ -38,8 +39,10 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
   const detail = await listForViewer(sessionFieldViewer(user), id, await sessionScope(user));
   if (!detail) notFound();
   const { list, members, memberCount } = detail;
-  // La carpeta de la lista: se ve en la cabecera y "volver" abre esa carpeta.
-  const folder = list.folder_id ? (await listFolders(user.id)).find((f) => f.id === list.folder_id) ?? null : null;
+  // La carpeta de la lista (con su ruta si es una subcarpeta): se ve en la cabecera y "volver" abre esa carpeta.
+  const allFolders = list.folder_id ? (await listFolders(user.id)).map((f) => ({ id: f.id, name: f.name, parentId: f.parent_id })) : [];
+  const folder = allFolders.find((f) => f.id === list.folder_id) ?? null;
+  const folderLabel = folder ? folderPath(allFolders, folder.id).map((f) => f.name).join(' / ') : '';
   const listsHref = folder ? `/app/crm/lists?folder=${encodeURIComponent(folder.id)}` : '/app/crm/lists';
 
   const crmOpts = await optionHelpersFor(user.id, t);
@@ -76,9 +79,9 @@ export default async function ListDetailPage(props: ListDetailPageProps) {
           <span className="record-meta">
             <span className={`badge kind-${list.kind}`}>{t(`lists.${list.kind}`)}</span>
             {folder && (
-              <Link href={listsHref} className="crm-lf-meta" data-testid="list-detail-folder" aria-label={`${t('lists.folderUi.folder')}: ${folder.name}`}>
+              <Link href={listsHref} className="crm-lf-meta" data-testid="list-detail-folder" aria-label={`${t('lists.folderUi.folder')}: ${folderLabel}`}>
                 <CrmIcon name="folder" />
-                <span>{folder.name}</span>
+                <span>{folderLabel}</span>
               </Link>
             )}
             <span>{t('lists.members', { count: memberCount })}</span>

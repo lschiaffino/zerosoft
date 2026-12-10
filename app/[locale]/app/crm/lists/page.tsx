@@ -33,7 +33,7 @@ export default async function ListsPage(props: { params: Promise<{ locale: strin
 
   return (
     <div className="app-page">
-      <ListsIndex title={t('lists.title')} rows={rows} folders={folders.map((f) => ({ id: f.id, name: f.name }))} fields={fields} />
+      <ListsIndex title={t('lists.title')} rows={rows} folders={folders.map((f) => ({ id: f.id, name: f.name, parentId: f.parent_id }))} fields={fields} />
     </div>
   );
 }

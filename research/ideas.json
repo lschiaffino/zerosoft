@@ -3562,7 +3562,9 @@
     "description": "HubSpot organizes static and active lists in folders you can nest and move lists between (see https://knowledge.hubspot.com/segments/create-active-or-static-lists). Our crm_lists has no folder column (lib/schema/baseline.ts), so the Lists page is one flat table that gets long once a team keeps a list per campaign or event. First scope: a folder column, create, rename and delete folder on the Lists page, move a list from its menu, and a folder filter that survives reload.",
     "product": "crm",
     "kind": "idea",
-    "parity": "list-folders"
+    "parity": "list-folders",
+    "status": "done",
+    "changelog": "2026-12-10-1529-crm-list-subfolders"
   },
   {
     "title": "Design: Add rulers and draggable guides to the canvas",

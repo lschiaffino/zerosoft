@@ -204,6 +204,138 @@ for (const width of [1280, 390] as const) {
   });
 }
 
+for (const width of [1280, 390] as const) {
+  test(`subcarpetas de listas: crear, árbol con teclado, mover sin ciclos, borrar con hijas y seleccionar todo (${width})`, async ({ browser }) => {
+    test.setTimeout(480_000);
+    const { ctx, page, request, errors } = await person(browser, { width });
+    try {
+      const lists = await seedLists(request, ['Booth visitors', 'Speakers', 'Press']);
+      const events = (await ok<{ id: string }>(request.post('/api/crm/list-folders', { data: { name: 'Events' } }), 201)).id;
+      const archive = (await ok<{ id: string }>(request.post('/api/crm/list-folders', { data: { name: 'Archive' } }), 201)).id;
+      await ok(request.patch('/api/crm/lists', { data: { ids: [lists['Speakers']], folderId: events } }));
+
+      // Seleccionar todo: a 390 la cabecera no se ve y la casilla va arriba de las tarjetas.
+      await page.goto('/en/app/crm/lists', { waitUntil: 'networkidle' });
+      await expect(page.getByTestId('list-row')).toHaveCount(3);
+      const selectAll = page.getByTestId(width === 390 ? 'list-select-all-mobile' : 'list-select-all');
+      await expect(selectAll).toBeVisible();
+      if (width === 390) await expect(page.getByTestId('list-select-all')).toBeHidden();
+      else await expect(page.getByTestId('list-select-all-mobile')).toBeHidden();
+      await row(page, lists['Press']).getByTestId('list-row-check').check();
+      await expect(selectAll).toHaveJSProperty('indeterminate', true);
+      await selectAll.check();
+      await expect(page.getByTestId('list-row-check').and(page.locator(':checked'))).toHaveCount(3);
+      await expect(page.getByTestId('lists-bulk-bar')).toBeVisible();
+      await selectAll.uncheck();
+      await expect(page.getByTestId('lists-bulk-bar')).toBeHidden();
+      expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+
+      // Subcarpeta nueva desde la barra de Events: Esc cancela y devuelve el foco; Enter crea.
+      await navLink(page, events).click();
+      await expect(page.getByTestId('list-folder-title')).toBeVisible();
+      await page.getByTestId('list-folder-new-sub').click();
+      await expect(page.getByTestId('list-folder-new-parent')).toBeVisible();
+      await page.getByTestId('list-folder-new-name').fill('Draft');
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('list-folder-new-name')).toHaveCount(0);
+      await expect(page.getByTestId('list-folder-new-sub')).toBeFocused();
+      await page.getByTestId('list-folder-new-sub').click();
+      await page.getByTestId('list-folder-new-name').fill('2027');
+      const created = await waitApi(page, () => page.keyboard.press('Enter'), /\/api\/crm\/list-folders$/, 'POST');
+      const y2027 = ((await created.json()) as { id: string; parent_id: string }).id;
+      expect(((await created.request().postDataJSON()) as { parentId: string }).parentId).toBe(events);
+      const subRow = page.locator(`[data-testid="list-subfolder-row"][data-folder-id="${y2027}"]`);
+      await expect(subRow).toBeVisible();
+      await expect(page.getByTestId('list-row')).toHaveCount(1);
+      expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+
+      if (width === 1280) {
+        // Árbol: 2027 cuelga de Events; flechas pliegan, despliegan, bajan y suben; Enter abre.
+        const evItem = navLink(page, events);
+        const subItem = navLink(page, y2027);
+        await expect(evItem).toHaveAttribute('role', 'treeitem');
+        await expect(subItem).toHaveAttribute('aria-level', '2');
+        await expect(evItem).toHaveAttribute('aria-expanded', 'true');
+        await evItem.focus();
+        await page.keyboard.press('ArrowLeft');
+        await expect(evItem).toHaveAttribute('aria-expanded', 'false');
+        await expect(subItem).toHaveCount(0);
+        await page.keyboard.press('ArrowRight');
+        await expect(evItem).toHaveAttribute('aria-expanded', 'true');
+        await page.keyboard.press('ArrowRight');
+        await expect(subItem).toBeFocused();
+        await page.keyboard.press('ArrowLeft');
+        await expect(evItem).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(subItem).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(subItem).toHaveAttribute('aria-current', 'page');
+        // Tab entra al árbol por un solo ítem (roving tabindex).
+        await expect(page.getByTestId('list-folders').locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
+      } else {
+        // En el teléfono las subcarpetas se abren desde la tabla.
+        await expect(navLink(page, y2027)).toBeHidden();
+        await subRow.getByTestId('list-subfolder-open').click();
+      }
+      await expect(page).toHaveURL(new RegExp(`folder=${y2027}`));
+      await expect(page.getByTestId('list-folder-path').locator(`[data-testid="list-folder-crumb"][data-folder="${events}"]`)).toBeVisible();
+
+      // Mover una lista a la subcarpeta: el diálogo la muestra dentro de Events.
+      await navLink(page, 'all').click();
+      await row(page, lists['Press']).getByTestId('list-row-move').click();
+      const listDialog = page.getByTestId('list-move-dialog');
+      await expect(listDialog).toBeVisible();
+      await waitApi(page, () => listDialog.getByTestId('list-move-folders').getByRole('button', { name: '2027' }).click(), /\/api\/crm\/lists$/, 'PATCH');
+      await expect(folderCell(page, lists['Press'])).toHaveAttribute('data-folder', y2027);
+      if (width === 1280) {
+        // Desplegada, Events cuenta solo lo suyo; plegada, toda la rama.
+        await expect(navLink(page, events).getByTestId('list-folder-count')).toHaveText('1');
+        await navLink(page, events).getByTestId('list-folder-toggle').click();
+        await expect(navLink(page, events).getByTestId('list-folder-count')).toHaveText('2');
+        await navLink(page, events).getByTestId('list-folder-toggle').click();
+      }
+
+      // Mover Events: ni ella ni su subcarpeta son destinos; Esc cierra; va dentro de Archive.
+      await navLink(page, events).click();
+      await page.getByTestId('list-folder-move').click();
+      const folderDialog = page.getByTestId('folder-move-dialog');
+      await expect(folderDialog).toBeVisible();
+      await expect(folderDialog.getByTestId('folder-move-folders').getByRole('button', { name: 'Archive' })).toBeVisible();
+      await expect(folderDialog.getByTestId('folder-move-folders').getByRole('button', { name: '2027' })).toHaveCount(0);
+      await expect(folderDialog.getByTestId('folder-move-folders').getByRole('button', { name: 'Events' })).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(folderDialog).toBeHidden();
+      await expect(page.getByTestId('list-folder-move')).toBeFocused();
+      await page.getByTestId('list-folder-move').click();
+      await waitApi(page, () => folderDialog.getByTestId('folder-move-folders').getByRole('button', { name: 'Archive' }).click(), /\/api\/crm\/list-folders$/, 'PATCH');
+      await expect(folderDialog).toBeHidden();
+      await expect(page.getByTestId('list-folder-notice')).toBeVisible();
+      await expect(page.getByTestId('list-folder-path').locator(`[data-testid="list-folder-crumb"][data-folder="${archive}"]`)).toBeVisible();
+      if (width === 1280) await expect(navLink(page, events)).toHaveAttribute('aria-level', '2');
+      else await expect(page.getByTestId('list-folder-path')).toBeVisible();
+
+      // Recargar: el árbol viene del server.
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator(`[data-testid="list-subfolder-row"][data-folder-id="${y2027}"]`)).toBeVisible();
+
+      // Borrar Events (con 2027 adentro): sus listas y su subcarpeta suben a Archive.
+      await page.getByTestId('list-folder-delete').click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await waitApi(page, () => page.getByTestId('confirm-dialog-confirm').click(), /\/api\/crm\/list-folders\?id=/, 'DELETE');
+      await expect(navLink(page, events)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`folder=${archive}`));
+      await expect(page.locator(`[data-testid="list-subfolder-row"][data-folder-id="${y2027}"]`)).toBeVisible();
+      await expect(row(page, lists['Speakers'])).toBeVisible();
+      const rows = await sql('SELECT parent_id FROM crm_list_folders WHERE id = ?', [y2027]);
+      expect(rows[0].parent_id).toBe(archive);
+      expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  });
+}
+
 test('carpetas de listas en los cinco aspectos, claro y oscuro, sin scroll lateral', async ({ browser }, info) => {
   test.setTimeout(600_000);
   const { ctx, page, request, errors } = await person(browser);
@@ -212,6 +344,9 @@ test('carpetas de listas en los cinco aspectos, claro y oscuro, sin scroll later
     const folder = await ok<{ id: string }>(request.post('/api/crm/list-folders', { data: { name: 'Marketing campaigns for the second half of the year' } }), 201);
     await ok(request.post('/api/crm/list-folders', { data: { name: 'Sales' } }), 201);
     await ok(request.patch('/api/crm/lists', { data: { ids: Object.values(lists).slice(0, 2), folderId: folder.id } }));
+    // Una subcarpeta con nombre largo y otra adentro: el árbol con sangría y la fila de subcarpeta en la tabla.
+    const sub = await ok<{ id: string }>(request.post('/api/crm/list-folders', { data: { name: 'Regional events and trade shows in the Americas', parentId: folder.id } }), 201);
+    await ok(request.post('/api/crm/list-folders', { data: { name: 'Q3', parentId: sub.id } }), 201);
     const baseURL = test.info().project.use.baseURL as string;
     for (const look of LOOKS) {
       for (const [theme, width] of [
@@ -239,8 +374,20 @@ test('carpetas de listas en los cinco aspectos, claro y oscuro, sin scroll later
 
         await navLink(page, folder.id).click();
         await expect(page.getByTestId('list-row')).toHaveCount(2);
+        await expect(page.getByTestId('list-subfolder-row')).toHaveCount(1);
         expect(await sideScroll(page)).toBeLessThanOrEqual(0);
         await shot(page, info, `list-folders-open-${look}-${theme}-${width}`);
+
+        // La subcarpeta abierta: ruta, barra con sus acciones y el diálogo de mover la carpeta.
+        await page.getByTestId('list-subfolder-open').click();
+        await expect(page.getByTestId('list-folder-path')).toBeVisible();
+        expect(await sideScroll(page)).toBeLessThanOrEqual(0);
+        await shot(page, info, `list-folders-sub-${look}-${theme}-${width}`);
+        await page.getByTestId('list-folder-move').click();
+        await expect(page.getByTestId('folder-move-dialog')).toBeVisible();
+        await shot(page, info, `list-folders-move-folder-${look}-${theme}-${width}`);
+        await page.keyboard.press('Escape');
+        await expect(page.getByTestId('folder-move-dialog')).toBeHidden();
       }
     }
     expect(errors).toEqual([]);

@@ -417,12 +417,18 @@ export const listMoveSchema = z.object({
 
 export const listFolderCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
+  /** Carpeta que la contiene (subcarpeta); null o sin mandar = primer nivel. */
+  parentId: id.nullable().optional(),
 });
 
-export const listFolderRenameSchema = z.object({
-  id,
-  name: z.string().trim().min(1).max(80),
-});
+/** Renombrar y/o mover una carpeta: { id, name?, parentId? } (parentId null = al primer nivel). */
+export const listFolderRenameSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(80).optional(),
+    parentId: id.nullable().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.parentId !== undefined, { message: 'name or parentId' });
 
 export const listMembersSchema = z.object({
   contactIds: z.array(id).min(1).max(1000),
