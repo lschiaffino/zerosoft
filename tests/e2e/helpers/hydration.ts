@@ -81,6 +81,22 @@ export async function recordHydration(page: Page): Promise<void> {
           const f = frontier(n as Element);
           if (f.length) frontiers.push(...f.map((l) => `${label(n as Element)}: ${l}`));
         }
+        // Si el error es en la raíz (body o head), cada hijo directo sale entero: con fiber en
+        // todo (H), en parte (P) o en nada (-). El primero sin fiber es donde paró React.
+        const t = r.target as Element;
+        if ((t === document.body || t === document.head) && r.removedNodes.length && frontiers.length < 40) {
+          const marks = Array.from(r.removedNodes).map((n) => {
+            const all: Node[] = [];
+            const walk = (x: Node) => {
+              all.push(x);
+              x.childNodes.forEach(walk);
+            };
+            walk(n);
+            const k = all.filter(keyed).length;
+            return `${nodeLabel(n)}[${k === all.length ? 'H' : k ? 'P' : '-'}]`;
+          });
+          frontiers.push(`hijos de ${t.tagName.toLowerCase()} que sacó React (H con fiber, P en parte, - sin): ${marks.join(' ')}`);
+        }
       }
       const byParent = new Map<Node, { removed: Element[]; added: Element[] }>();
       for (const r of records) {
