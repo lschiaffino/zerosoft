@@ -25,8 +25,7 @@ import { stringifyBlocks, type DocsAccess, type DocsBlock } from './docs-types';
 import { sanitizeBlocks } from './docs-sanitize';
 import { DOCS_BLOCK_MAX } from './docs-schema';
 import { nextUpdatedAt, recordRevisions } from './docs-revisions';
-import { absorbIntoCut, apply, baseLength, diff, isNoop, isTextOp, OpError, textHash, transform, type TextOp } from './docs-ot';
-import { plainLength } from './docs-coedit-remap';
+import { apply, baseLength, diff, isNoop, isTextOp, OpError, textHash, transform, type TextOp } from './docs-ot';
 import { hasPageLink, hasUnsafeMarkup, isCoeditBlock, type CoeditEvent, type CoeditOpItem, type CoeditOpResult, type CoeditMark } from './docs-coedit-shared';
 import { sharedFeed, sseLiveResponse, type SharedFeed } from './realtime';
 
@@ -363,16 +362,6 @@ export async function applyTextOps(args: {
       st = reconcile(st, item.block, pageText, ops);
       // Base: la versión que dice el navegador (si su huella coincide) o la que tenga esa huella.
       let op = item.op;
-      let marks = item.marks;
-      // Partir (Enter con su marca): lo que otra persona escribió en la cola mientras el corte viajaba va con la cola al bloque nuevo (lib/docs-coedit-client.ts hace lo mismo).
-      const splits = (marks ?? []).filter((m) => m.k === 'split');
-      const over = (o: TextOp, other: TextOp): TextOp => {
-        if (splits.length !== 1) return transform(o, other)[0];
-        const res = absorbIntoCut(o, other);
-        const n = res.absorbed.reduce((sum, a) => sum + plainLength(a.text), 0);
-        if (n) marks = marks!.map((m) => (m.k === 'split' ? { ...m, tail: m.tail + n } : m));
-        return res.cut;
-      };
       let based = false;
       try {
         let baseRev: number | null = null;
@@ -391,7 +380,7 @@ export async function applyTextOps(args: {
           const local = [...pending, ...ops].filter((p) => p.blockId === item.block && p.rev > baseRev!);
           const between = [...stored.filter((s) => !local.some((l) => l.rev === s.rev)), ...local].sort((a, b) => a.rev - b.rev);
           if (between.length === st.rev - baseRev && baseLength(op) === (between.length ? baseLength(between[0].op) : st.text.length)) {
-            for (const c of between) op = over(op, c.op);
+            for (const c of between) op = transform(op, c.op)[0];
             based = true;
           }
         }
@@ -436,7 +425,7 @@ export async function applyTextOps(args: {
         continue;
       }
       const stored = clean === raw ? op : diff(st.text, clean);
-      ops.push({ blockId: item.block, rev: st.rev + 1, op: stored, hb: textHash(st.text), ha: textHash(clean), session: args.session, seq: item.seq, userId: args.actorId, ...(marks ? { marks } : {}) });
+      ops.push({ blockId: item.block, rev: st.rev + 1, op: stored, hb: textHash(st.text), ha: textHash(clean), session: args.session, seq: item.seq, userId: args.actorId, ...(item.marks ? { marks: item.marks } : {}) });
       st = { ...st, rev: st.rev + 1, text: clean };
       states.set(item.block, st);
       pending.push(...ops);

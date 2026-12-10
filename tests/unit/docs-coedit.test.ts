@@ -48,28 +48,6 @@ describe('docs-coedit (servidor)', () => {
     expect(b[0].events?.[0]).toMatchObject({ rev: 2, seq: 'b1', hb: textHash('centro A'), ha: textHash('Bcentro A') });
   });
 
-  it('partir con texto ajeno que llegó antes: el corte se lleva lo escrito en la cola y la marca lo cuenta', async () => {
-    const owner = await makeUser('co-split');
-    const pageId = await pageWith(owner.id, [para('p', 'alpha beta gamma')]);
-    const base = { rev: 0, hash: textHash('alpha beta gamma') };
-    // A escribe al final del bloque; llega primero.
-    await applyTextOps({ pageId, actorId: owner.id, session: 'sessionAAA', items: [{ block: 'p', ...base, op: diff('alpha beta gamma', 'alpha beta gamma日本X'), seq: 'a1' }] });
-    // B partió después de "alpha" sobre la versión de antes.
-    const b = await applyTextOps({
-      pageId,
-      actorId: owner.id,
-      session: 'sessionBBB',
-      items: [{ block: 'p', ...base, op: diff('alpha beta gamma', 'alpha'), seq: 'b1', marks: [{ k: 'split', to: 'n', tail: 11 }] }],
-    });
-    expect(b[0].status).toBe('ok');
-    expect(await textOf(pageId)).toBe('alpha');
-    expect(b[0].events?.[0].marks).toEqual([{ k: 'split', to: 'n', tail: 14 }]);
-    // Lo escrito justo en el punto de corte (sin marca de por medio) sigue en el primer bloque.
-    const c = await applyTextOps({ pageId, actorId: owner.id, session: 'sessionAAA', items: [{ block: 'p', rev: 1, hash: textHash('alpha beta gamma日本X'), op: ['alpha'.length, 'Q', ' beta gamma日本X'.length], seq: 'a2' }] });
-    expect(c[0].status).toBe('ok');
-    expect(await textOf(pageId)).toBe('alphaQ');
-  });
-
   it('reintentar la misma seq no la aplica dos veces', async () => {
     const owner = await makeUser('co2');
     const pageId = await pageWith(owner.id, [para('p', 'x')]);
