@@ -370,6 +370,8 @@
     "stickyHelp": "Quantas pessoas fizeram o evento em exatamente 1, 2, 3 ou mais dias do período.",
     "lifeHelp": "Em cada período, quem é novo, quem segue do anterior, quem voltou depois de um tempo e quem parou.",
     "exportCsv": "Exportar CSV",
+    "exportPng": "Exportar PNG",
+    "exportPngFailed": "Não foi possível gerar a imagem. Tente de novo ou exporte o CSV.",
     "duplicate": "Duplicar",
     "copyName": "{name} (cópia)",
     "share": "Compartilhar",
