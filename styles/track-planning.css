@@ -628,3 +628,5 @@
 .tp-statuses-cat + .tp-statuses-cat { margin-top: 8px; }
 .tp-statuses .track-status-list { margin-bottom: 8px; }
 .tp-status-swatch-default { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--bg); border-color: var(--line); }
+.app-frame .tp-statuses .track-status-name { flex: 1 1 100px; min-width: 0; }
+.tp-statuses .track-status-tools { flex: none; }

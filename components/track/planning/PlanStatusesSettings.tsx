@@ -219,7 +219,7 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
                         <input
                           key={`${s.id}:${s.name}`}
                           className="input track-status-name"
-                          defaultValue={s.name}
+                          defaultValue={label(s)}
                           placeholder={t(`status.${s.category}`)}
                           aria-label={`${t('statusSettings.name')}: ${label(s)}`}
                           maxLength={60}
@@ -227,12 +227,14 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
                           onBlur={async (e) => {
                             const el = e.target;
                             const v = el.value.trim();
-                            if (v !== s.name.trim() && !(await patch(s.id, { name: v }))) el.value = s.name;
+                            // Sin cambios (o el nombre de fábrica tal cual): nada. Vacío vuelve al de fábrica.
+                            if (v === label(s)) return;
+                            if (!(await patch(s.id, { name: v }))) el.value = label(s);
                           }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                             if (e.key === 'Escape') {
-                              (e.target as HTMLInputElement).value = s.name;
+                              (e.target as HTMLInputElement).value = label(s);
                               (e.target as HTMLInputElement).blur();
                             }
                           }}

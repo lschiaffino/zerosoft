@@ -32,10 +32,12 @@ test('Estados de project: crear uno propio, ponérselo a un project y filtrar po
   const web = await team(request, 'PS web');
   const a = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `PS alpha ${uid()}`, status: 'backlog', teamIds: [eng.id] } }));
   const b = await ok<{ id: string }>(request.post('/api/track/plans', { data: { name: `PS beta ${uid()}`, status: 'backlog', leadTeamId: web.id } }));
+  // La ruta del project se compila una vez antes (en next dev la primera tarda).
+  expect((await getPlan(request, a.id)).status).toBe('backlog');
   let statusId = '';
   try {
     // 1) Ajustes: crear el estado en la categoría Planned.
-    await page.goto('/en/app/track/settings?tab=project-statuses');
+    await page.goto('/en/app/track/settings?tab=project-statuses', { waitUntil: 'networkidle' });
     const settings = page.getByTestId('tp-statuses-settings');
     await expect(settings.getByTestId('tp-statuses-cat-planned')).toBeVisible();
     await settings.getByTestId('tp-status-new-name').fill(statusName);
@@ -49,12 +51,15 @@ test('Estados de project: crear uno propio, ponérselo a un project y filtrar po
     await expect(settings.getByTestId('tp-status-new-name')).toHaveValue('');
 
     // 2) Lista de projects: el estado nuevo desde la celda de estado de la fila.
-    await page.goto('/en/app/track/projects');
+    await page.goto('/en/app/track/projects', { waitUntil: 'networkidle' });
     const rowA = page.locator(`[data-testid="tp-plan-row"][data-plan-id="${a.id}"]`);
     const rowB = page.locator(`[data-testid="tp-plan-row"][data-plan-id="${b.id}"]`);
     await expect(rowA).toBeVisible();
     await rowA.getByTestId('tp-row-status').click();
+    const statusMenu = page.getByTestId('tp-row-status-menu');
+    await expect(statusMenu).toBeVisible();
     await page.keyboard.type(statusName);
+    await expect(statusMenu.getByRole('option')).toHaveCount(1);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await getPlan(request, a.id)).status_def?.id).toBe(statusId);
     expect((await getPlan(request, a.id)).status).toBe('planned');
@@ -62,8 +67,9 @@ test('Estados de project: crear uno propio, ponérselo a un project y filtrar po
     await expect(page.locator(`[data-testid="tp-plan-group"][data-group-key="${statusId}"]`).locator(`[data-plan-id="${a.id}"]`)).toBeVisible();
 
     // 3) Página del project: team líder.
-    await page.goto(`/en/app/track/projects/${a.id}`);
+    await page.goto(`/en/app/track/projects/${a.id}`, { waitUntil: 'networkidle' });
     await page.getByTestId('tp-prop-lead-team').click();
+    await expect(page.getByTestId('tp-prop-lead-team-menu')).toBeVisible();
     await page.keyboard.type(eng.name);
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await getPlan(request, a.id)).lead_team_id).toBe(eng.id);
@@ -71,16 +77,17 @@ test('Estados de project: crear uno propio, ponérselo a un project y filtrar po
     expect((await getPlan(request, a.id)).status_def?.id).toBe(statusId);
 
     // 4) Lista: filtro por team líder (en la URL) y agrupar por team líder.
-    await page.goto('/en/app/track/projects');
+    await page.goto('/en/app/track/projects', { waitUntil: 'networkidle' });
     await expect(rowA).toBeVisible();
     await expect(rowB).toBeVisible();
     await page.getByTestId('tp-filter-lead-team').click();
+    await expect(page.getByTestId('tp-filter-lead-team-menu')).toBeVisible();
     await page.keyboard.type(eng.name);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`leadTeam=${eng.id}`));
     await expect(rowA).toBeVisible();
     await expect(rowB).toHaveCount(0);
-    await page.goto('/en/app/track/projects?group=leadTeam');
+    await page.goto('/en/app/track/projects?group=leadTeam', { waitUntil: 'networkidle' });
     await expect(page.locator(`[data-testid="tp-plan-group"][data-group-key="${eng.id}"]`).locator(`[data-plan-id="${a.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-testid="tp-plan-group"][data-group-key="${web.id}"]`).locator(`[data-plan-id="${b.id}"]`)).toBeVisible();
     // Sin scroll lateral a 390.
