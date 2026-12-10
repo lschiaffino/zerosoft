@@ -42,6 +42,26 @@ export function waMentionLid(id: string): string {
   return LID_ID.exec(String(id ?? ''))?.[1] ?? '';
 }
 
+/**
+ * Quienes en el grupo solo se ven por su lid y no tienen ningún nombre conocido (nunca escribieron y WhatsApp no los
+ * nombró) se listan igual, como "Miembro 1", "Miembro 2"... en el orden en que vienen (el servidor los manda al final,
+ * por lid). Así se pueden mencionar (la mención sale con su lid y a la persona le llega el aviso) y una mención que
+ * les llega se lee igual que en la lista. `label(n)`: el texto del idioma ("Member 1"). Los que tienen nombre quedan
+ * como están. Una etiqueta que ya es el nombre de otro (de la lista o de `others`, los miembros por teléfono) sigue de
+ * largo al número siguiente.
+ */
+export function labelUnnamedLids<T extends { lid: string; name: string }>(list: ReadonlyArray<T>, label: (n: number) => string, others: Iterable<string> = []): T[] {
+  if (!list.some((m) => !m.name.trim())) return list as T[];
+  const taken = new Set([...list.map((m) => m.name), ...others].map((s) => s.trim().toLowerCase()).filter(Boolean));
+  let n = 0;
+  return list.map((m) => {
+    if (m.name.trim()) return m;
+    let name = label(++n);
+    while (taken.has(name.toLowerCase())) name = label(++n);
+    return { ...m, name };
+  });
+}
+
 /** Lo que el campo escribe por una persona: su nombre (un solo renglón) o, sin nombre, su teléfono. Quien solo tiene lid, nunca sus dígitos. */
 export function waMentionLabel(p: WaParticipant): string {
   return (p.name || '').replace(/\s+/g, ' ').trim() || (PHONE.test(p.phone) ? p.phone : '');

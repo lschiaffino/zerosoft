@@ -44,7 +44,7 @@ import Transcript from './wa/Transcript';
 import OlderHistoryChip, { useOlderHistory, type OlderReply } from './wa/OlderHistory';
 import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type RefreshReply } from './wa/RefreshMissing';
 import TaskModal from './TaskModal';
-import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentions, useMediaText, useToast } from './ui';
+import { Modal, api, isLeavingChat, useErrorText, useLeavingChat, useLinesMentions, useMediaText, useNamedLidMembers, useToast } from './ui';
 import WhenDialog from '@/components/ui/WhenDialog';
 import { longWhen } from '@/lib/when-presets';
 import { ScheduledStrip, notifyScheduledChanged, useWhenLabels } from './Scheduled';
@@ -489,8 +489,9 @@ export default function ChatThread(props: ThreadProps) {
   // Miembros internos (del equipo o de la empresa; lib/internal-contacts.ts): "Interno" al lado de su nombre.
   // Con los teléfonos ocultos dos personas pueden verse igual ("+54 ••• 00"): ahí vale solo la marca del mensaje.
   const internalPhones = useMemo(() => new Set(props.members.filter((m) => m.internal && !(m as { masked?: boolean }).masked).map((m) => m.phone)), [props.members]);
-  // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre ("@<lid>" al salir, como WhatsApp).
-  const lidMembers = useMemo(() => (props.chat.kind === 'group' ? (props.lidMembers ?? []) : []), [props.chat.kind, props.lidMembers]);
+  // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre ("@<lid>" al salir, como WhatsApp); sin
+  // ningún nombre conocido, como "Miembro 1", "Miembro 2"...
+  const lidMembers = useNamedLidMembers(props.chat.kind === 'group' ? props.lidMembers : undefined, props.members);
   // "@" en el pie de un archivo (vista previa de adjuntos): los participantes del grupo, con su foto.
   const captionMentionables = useMemo(
     () =>

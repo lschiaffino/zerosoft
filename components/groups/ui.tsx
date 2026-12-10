@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslations } from 'next-intl';
 import { mediaKind, previewToken } from '@/lib/groups-rules';
 import { mentionLabels, replaceMentions, type MentionMap } from '@/lib/wa-mentions';
+import { labelUnnamedLids } from '@/lib/wa-compose-mentions';
 
 export { Modal, api, useErrorText } from './dialog-kit';
 
@@ -147,6 +148,24 @@ export function useLeavingChat(chatId: string): boolean {
  */
 /** Sin participantes por lid (una referencia fija: la lista no cambia en cada render). */
 const NO_LID_MEMBERS: ReadonlyArray<{ lid: string; name: string }> = [];
+
+/**
+ * Los participantes por lid de un grupo (Lines e Inbox) con nombre para todos: quien no tiene ninguno conocido pasa a
+ * "Miembro 1", "Miembro 2"... (labelUnnamedLids), así se elige en la lista del "@" y su mención se lee igual en la
+ * burbuja. `others`: los nombres de los miembros por teléfono (una etiqueta nunca repite uno).
+ */
+export function useNamedLidMembers<T extends { lid: string; name: string }>(list: ReadonlyArray<T> | undefined, others?: ReadonlyArray<{ name: string }>): T[] {
+  const tw = useTranslations('inboxWa');
+  return useMemo(
+    () =>
+      labelUnnamedLids(
+        list ?? (NO_LID_MEMBERS as ReadonlyArray<T>),
+        (n) => tw('mentionUnnamed', { n }),
+        (others ?? []).map((m) => m.name),
+      ),
+    [list, others, tw],
+  );
+}
 
 export function useLinesMentions(members: ReadonlyArray<{ phone: string; name: string }>, lidMembers: ReadonlyArray<{ lid: string; name: string }> = NO_LID_MEMBERS) {
   const tw = useTranslations('inboxWa');
