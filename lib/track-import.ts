@@ -51,6 +51,7 @@ import { saveUpload } from './uploads';
 import { markdownToBlocks } from './docs-import';
 import { sanitizeDocsHtml } from './docs-sanitize';
 import { stringifyBlocks } from './docs-types';
+import { planStatusForName } from './track-plan-statuses';
 import type { ImportPerson, LinearDocumentItem, LinearInitiativeItem, LinearAttachmentItem, LinearCycleItem, LinearPlanItem, LinearRelationItem, LinearTeamItem, LinearUserItem } from './track-linear-import';
 
 export interface TrackImportOptions {
@@ -546,6 +547,9 @@ async function ensureMilestone(ctx: WriteCtx, projectId: string, m: NonNullable<
 
 // ---------- Projects de Linear (planes) ----------
 
+/** Nombres de fábrica de los estados de project en Linear (y los nuestros en inglés): esos van al estado de fábrica. */
+const LINEAR_DEFAULT_PLAN_STATUS_NAMES = ['Backlog', 'Planned', 'In Progress', 'Started', 'Paused', 'Completed', 'Canceled', 'Cancelled'];
+
 function reportPlan(ctx: WriteCtx, id: string, name: string) {
   if (!ctx.report.plans.some((p) => p.id === id)) ctx.report.plans.push({ id, name });
 }
@@ -631,6 +635,11 @@ async function ensurePlan(ctx: WriteCtx, plan: LinearPlanItem): Promise<string> 
     await db.prepare('UPDATE track_plans SET created_at = ?, updated_at = ? WHERE id = ?').run(at, plan.updatedAt ?? at, id);
     await setExternalId(ctx.ws, ctx.src, 'plan', plan.extId, id);
     ctx.report.plansCreated += 1;
+  }
+  // Estado propio de Linear (sus nombres son personalizables): el de fábrica si coincide, uno igual o uno nuevo de la categoría.
+  if (plan.statusName && (!found || (plan.updatedAt && plan.updatedAt > found.updated_at))) {
+    const statusId = await planStatusForName(scopeOf(ctx.job), plan.status, plan.statusName, LINEAR_DEFAULT_PLAN_STATUS_NAMES);
+    if (statusId) await db.prepare('UPDATE track_plans SET status_id = ? WHERE id = ?').run(statusId, id);
   }
   ctx.plans.set(plan.extId, id);
   reportPlan(ctx, id, plan.name);

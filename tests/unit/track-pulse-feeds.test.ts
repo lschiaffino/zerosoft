@@ -22,7 +22,7 @@ const session = vi.hoisted(() => ({ user: null as SessionUser | null }));
 vi.mock('@/lib/session', async (orig) => ({ ...((await orig()) as object), getCurrentUser: async () => session.user }));
 
 const feedsRoute = await import('@/app/api/track/pulse-feeds/route');
-const feedRoute = await import('@/app/api/track/pulse-feeds/[id]/route');
+const feedRoute = await import('@/lib/routes/track/pulse-feeds/[id]/route');
 const updatesRoute = await import('@/app/api/track/updates/route');
 
 beforeEach(() => {

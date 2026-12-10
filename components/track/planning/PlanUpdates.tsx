@@ -113,7 +113,12 @@ export default function PlanUpdates({
       case 'renamed':
         return t('updates.events.renamed', { actor, to: String(m.to ?? '') });
       case 'status':
-        return t('updates.events.status', { actor, to: t(`status.${String(m.to)}`) });
+        // Con estado propio, su nombre (guardado al cambiarlo); si no, el de la categoría.
+        return t('updates.events.status', { actor, to: typeof m.name === 'string' && m.name ? m.name : t(`status.${String(m.to)}`) });
+      case 'lead_team':
+        return m.to
+          ? t('updates.events.leadTeam', { actor, team: meta?.teams.find((x) => x.id === m.to)?.name ?? '' })
+          : t('updates.events.leadTeamRemoved', { actor });
       case 'lead':
         return t('updates.events.lead', { actor, to: m.to ? memberName(m.to) : t('common.noLead') });
       case 'start_date':

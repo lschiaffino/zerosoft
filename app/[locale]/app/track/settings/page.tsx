@@ -9,6 +9,7 @@ import PulseDefaultSettings from '@/components/track/PulseDefaultSettings';
 import TrackImportPanel from '@/components/track/TrackImportPanel';
 import AutomationSettings from '@/components/track/planning/AutomationSettings';
 import { PlanTemplatesSettings } from '@/components/track/planning/PlanTemplates';
+import PlanStatusesSettings from '@/components/track/planning/PlanStatusesSettings';
 import AgentAppsSettings from '@/components/track/triage/AgentAppsSettings';
 import { AccessSettings, ApiSettings, AuditLogSettings, GithubExtras, IntegrationsSettings } from '@/components/track/TrackIntegrationsSettings';
 import { listProjects } from '@/lib/track-data';
@@ -25,7 +26,7 @@ export default async function TrackSettingsPage(props: {
   const { locale } = await props.params;
   const sp = await props.searchParams;
   const rawTab = sp?.tab;
-  const TABS = ['templates', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'import', 'automations', 'agents'] as const;
+  const TABS = ['templates', 'project-statuses', 'github', 'integrations', 'api', 'access', 'audit', 'notifications', 'import', 'automations', 'agents'] as const;
   const tab = (TABS as readonly string[]).includes(rawTab ?? '') ? (rawTab as (typeof TABS)[number]) : 'labels';
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'track' });
@@ -58,6 +59,7 @@ export default async function TrackSettingsPage(props: {
         items={[
           { key: 'labels', label: t('labelsSettings.title') },
           { key: 'templates', label: tp('templates.tab') },
+          { key: 'project-statuses', label: tp('statusSettings.tab') },
           { key: 'github', label: t('github.title') },
           { key: 'integrations', label: t('integrations.tab') },
           { key: 'api', label: t('apiSettings.tab') },
@@ -73,6 +75,8 @@ export default async function TrackSettingsPage(props: {
           <LabelsSettings isAdmin={admin} />
         ) : tab === 'templates' ? (
           <PlanTemplatesSettings isAdmin={admin} me={realUserId(user)} />
+        ) : tab === 'project-statuses' ? (
+          <PlanStatusesSettings isAdmin={admin} />
         ) : tab === 'notifications' ? (
           <>
             {otherWorkspace && <SlackOtherWorkspaceNotice teamId={otherWorkspace.teamId} workspace={otherWorkspace.name} />}
