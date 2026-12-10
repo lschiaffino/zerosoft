@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox, compartir y comentar con el equipo (components/inbox/ThreadTeam.tsx, lib/inbox/team.ts): la dueña de un hilo
@@ -65,8 +66,7 @@ async function owner(browser: Browser, width: number) {
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   const card = page.getByTestId('inbox-gmail-card');
   await card.getByRole('link', { name: /Connect (another )?Gmail/ }).click();
-  await expect(card.getByRole('button', { name: 'Sync now' }).first()).toBeVisible({ timeout: 30_000 });
-  await card.getByRole('button', { name: 'Sync now' }).first().click();
+  await syncGmail(page);
   await expect.poll(async () => Number((await sql("SELECT COUNT(*) AS n FROM inbox_threads t JOIN users u ON u.id = t.owner_id WHERE u.email = ? AND t.channel = 'gmail'", [email]))[0].n), { timeout: 30_000 }).toBeGreaterThan(0);
   const id = String((await sql('SELECT id FROM users WHERE email = ?', [email]))[0].id);
   const team = String((await sql('SELECT id FROM teams WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [id]))[0].id);

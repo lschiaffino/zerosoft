@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { waLinkIp } from './helpers/wa-link';
+import { syncGmail } from './helpers/inbox-gmail';
 
 /**
  * Inbox de punta a punta con los proveedores falsos (GROUPS_FAKE=1 para
@@ -450,8 +451,7 @@ test('Gmail (cuenta de prueba): conectar, sincronizar y responder en el hilo', a
   const card = page.getByTestId('inbox-gmail-card');
   await card.getByRole('link', { name: /Connect (another )?Gmail/ }).click();
   await expect(page.getByText('Gmail is connected.', { exact: false })).toBeVisible();
-  await page.getByTestId('inbox-gmail-card').getByRole('button', { name: 'Sync now' }).first().click();
-  await expect(page.getByTestId('inbox-gmail-card').getByText(/Synced/).first()).toBeVisible();
+  await syncGmail(page);
   await page.goto('/en/app/inbox/v/email', { waitUntil: 'networkidle' });
   const row = page.locator('.ib-item', { hasText: 'Martín' }).first();
   await expect(row).toBeVisible();
