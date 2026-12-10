@@ -808,6 +808,17 @@ export const fieldPermissionsSchema = z.object({
     .max(50),
 });
 
+/** Lógica condicional de propiedades (lib/crm-property-conditions.ts). */
+const conditionFieldName = z.string().regex(/^[a-z][a-z0-9_]*$/).max(64);
+export const propertyConditionSchema = z.object({
+  entity: z.enum(['contacts', 'companies', 'deals']),
+  controller: conditionFieldName,
+  values: z.array(z.string().min(1).max(200)).min(1).max(200),
+  dependent: conditionFieldName,
+  options: z.array(z.string().min(1).max(200)).max(200).nullable().optional(),
+});
+export const propertyConditionPatchSchema = propertyConditionSchema.extend({ id: z.string().min(1).max(80) });
+
 // ---------- Opciones de Lifecycle y Lead status (C2) ----------
 
 const optionProperty = z.enum(OPTION_PROPERTIES);

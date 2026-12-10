@@ -803,6 +803,35 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .field-perms-count { display: none; }
 }
 
+/* Ajustes: lógica condicional de propiedades. */
+.prop-cond-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.prop-cond-toolbar .filter-select { max-width: 100%; }
+.prop-cond-empty { margin: 4px 0 0; }
+.prop-cond-text { flex: 1 1 auto; min-width: 0; font-size: 0.875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.prop-cond-text strong { font-weight: 600; }
+.prop-cond-opts { font-size: 0.8125rem; }
+.prop-cond-actions { display: flex; flex: none; align-items: center; gap: 4px; }
+.prop-cond-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+}
+.prop-cond-editor .ui-field { margin: 0; }
+.prop-cond-editor .filter-select { width: 100%; max-width: 360px; }
+.prop-cond-choices { display: flex; flex-wrap: wrap; gap: 4px 16px; min-width: 0; border: 0; padding: 0; }
+.prop-cond-choices legend { margin-bottom: 4px; padding: 0; }
+.prop-cond-choices .ui-help { flex-basis: 100%; margin: 0 0 2px; }
+.prop-cond-choices .ui-check { min-width: 0; overflow-wrap: anywhere; }
+.prop-cond-editor .form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 520px) {
+  .prop-cond-row .field-perms-head { flex-wrap: wrap; }
+}
+
 /* Propiedad de solo lectura (permisos por campo). */
 .prop-readonly { display: inline-block; color: var(--ink); }
 .prop-readonly.empty { color: var(--dim); }

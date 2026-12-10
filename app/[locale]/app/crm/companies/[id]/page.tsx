@@ -32,7 +32,8 @@ import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import { formatMoney } from '@/lib/crm-money';
 import RecordTags from '@/components/crm/RecordTags';
-import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
+import { customFieldSections, customPropFields, sectionsWithVisibleFields } from '@/components/crm/customPropFields';
+import { conditionsForViewer } from '@/lib/crm-property-conditions';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import Timeline from '@/components/crm/Timeline';
 import CrmTrackRequests from '@/components/track/triage/CrmTrackRequests';
@@ -315,6 +316,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
   const custom = parseCustom(redactCustomJson(company.custom, fieldAccess.hidden));
+  // Lógica condicional: reglas de propiedades que la persona ve (lib/crm-property-conditions.ts).
+  const conditions = await conditionsForViewer(sessionFieldViewer(user), 'companies', { visibleNames: new Set(customFieldDefs.map((d) => d.name)) });
   const customFields = customPropFields(customFieldDefs, custom, {
     yes: t('common.yes'),
     no: t('common.no'),
@@ -380,12 +383,13 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
 
   const about = (
     <>
-      {sections.map((s) => (
+      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
         <RecordCard key={s.id} id={`company.${s.id}`} label={s.title}>
           <PropertiesPanel
             endpoint={`/api/crm/companies/${company.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}
             custom={custom}
+            conditions={conditions}
           />
         </RecordCard>
       ))}

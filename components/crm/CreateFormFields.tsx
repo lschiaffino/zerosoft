@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { COMMON_CURRENCIES } from '@/lib/crm-constants';
 import {
   builtinField,
   builtinLabelKey,
+  formConditions,
   type CreateFormEntity,
   type ResolvedCreateField,
 } from '@/lib/crm-create-form-shared';
 import { CUSTOM_PREFIX } from './formPayload';
+import { conditionState } from '@/lib/crm-property-conditions-shared';
 import { useCrmOptions } from './CrmViewer';
 
 export interface CreateFormOption {
@@ -105,9 +107,55 @@ interface CreateFormFieldsProps {
 }
 
 /**
+ * Valores de las controladoras de reglas condicionales en el formulario que
+ * contiene a `anchor` (el alta usa inputs sin estado: se leen del form en
+ * cada cambio). Las de casillas múltiples dan la lista; una sin valor, null.
+ */
+function useControllerValues(anchor: React.RefObject<HTMLElement | null>, controllers: string[]): Record<string, unknown> {
+  const [values, setValues] = useState<Record<string, unknown>>({});
+  const key = controllers.join('|');
+  const readRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const form = anchor.current?.closest('form');
+    if (!key || !form) return;
+    const names = key.split('|');
+    const read = () => {
+      const fd = new FormData(form);
+      const next: Record<string, unknown> = {};
+      for (const n of names) {
+        const all = fd.getAll(CUSTOM_PREFIX + n).filter((v): v is string => typeof v === 'string' && v !== '');
+        next[n] = all.length ? all : null;
+      }
+      setValues((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    readRef.current = read;
+    const onReset = () => setTimeout(read, 0);
+    read();
+    form.addEventListener('change', read);
+    form.addEventListener('input', read);
+    form.addEventListener('reset', onReset);
+    return () => {
+      readRef.current = () => {};
+      form.removeEventListener('change', read);
+      form.removeEventListener('input', read);
+      form.removeEventListener('reset', onReset);
+    };
+  }, [anchor, key]);
+  // Una controladora que se oculta (es dependiente de otra) deja de estar en el form sin evento: se vuelve a leer.
+  useEffect(() => {
+    readRef.current();
+  });
+  return values;
+}
+
+/**
  * Las propiedades configuradas del formulario de alta (Ajustes › Datos ›
  * Formulario de alta), en orden. Cada input lleva `name` = la clave (o
  * `custom.<name>`); createFormBody (formPayload.ts) arma el body.
+ *
+ * Lógica condicional: una personalizada con reglas (`custom.show`) aparece
+ * solo cuando su controladora tiene uno de los valores, en vivo, y ofrece
+ * las opciones que la regla permite. Oculta no se envía ni se exige.
  */
 export default function CreateFormFields({ entity, fields, variant, idPrefix, ctx = {} }: CreateFormFieldsProps) {
   const t = useTranslations('crm');
@@ -115,6 +163,11 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
   const label = useFieldLabel(entity);
   const quick = variant === 'quick';
   const cls = (kind: 'input' | 'select' | 'textarea') => (quick ? undefined : kind);
+  const conditions = useMemo(() => formConditions(fields), [fields]);
+  const controllers = useMemo(() => [...new Set(conditions.map((c) => c.controller))], [conditions]);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const controllerValues = useControllerValues(anchor, controllers);
+  const condState = useMemo(() => (conditions.length ? conditionState(conditions, controllerValues) : null), [conditions, controllerValues]);
 
   const field = (f: ResolvedCreateField) => {
     const id = `${idPrefix}-${f.key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
@@ -168,13 +221,16 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
     );
 
     if (f.custom) {
-      const c = f.custom;
+      const st = condState?.get(f.custom.name);
+      if (st && !st.visible) return null;
+      // Regla con opciones limitadas: solo esas.
+      const c = st?.options ? { ...f.custom, options: f.custom.options.filter((o) => st.options!.includes(o)) } : f.custom;
       const name = CUSTOM_PREFIX + c.name;
       const help = c.description || undefined;
       if (c.type === 'boolean') {
         return (
           <label key={f.key} className={quick ? 'qm-check' : 'ui-check ui-field-check'} htmlFor={id} data-testid={`create-field-${f.key}`}>
-            <input id={id} name={name} type="checkbox" />
+            <input id={id} name={name} type="checkbox" value="true" />
             <span>{c.label}</span>
           </label>
         );
@@ -290,5 +346,10 @@ export default function CreateFormFields({ entity, fields, variant, idPrefix, ct
     }
   };
 
-  return <>{fields.map(field)}</>;
+  return (
+    <>
+      {conditions.length > 0 && <span ref={anchor} hidden />}
+      {fields.map(field)}
+    </>
+  );
 }

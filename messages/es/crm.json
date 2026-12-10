@@ -3441,6 +3441,34 @@
     "edit": "Permisos",
     "close": "Listo"
   },
+  "propConditions": {
+    "title": "Lógica condicional de propiedades",
+    "desc": "Mostrá una propiedad personalizada solo cuando otra tiene ciertos valores, y limitá las opciones que ofrece. Aplica en la ficha, la vista previa y los formularios de alta. Una propiedad oculta conserva su valor guardado.",
+    "object": "Objeto",
+    "new": "Nueva regla",
+    "controller": "Cuando esta propiedad",
+    "values": "Tiene alguno de estos valores",
+    "noValues": "Esta propiedad todavía no tiene opciones.",
+    "dependent": "Mostrar esta propiedad",
+    "pickDependent": "Elegí una propiedad",
+    "options": "Ofrecer solo estas opciones",
+    "optionsHint": "Dejalas todas sin marcar para ofrecer todas las opciones.",
+    "save": "Guardar regla",
+    "delete": "Borrar regla",
+    "confirmDelete": "¿Borrar esta regla?",
+    "empty": "Todavía no hay reglas para este objeto.",
+    "noControllers": "Las reglas necesitan una propiedad personalizada desplegable, de casillas múltiples o de sí/no en este objeto. Creá una arriba primero.",
+    "summary": "Cuando <b>{controller}</b> es <b>{values}</b>, mostrar <b>{dependent}</b>",
+    "summaryOptions": "Opciones: {options}",
+    "valueYes": "Sí",
+    "valueNo": "No",
+    "errors": {
+      "condition_controller_type": "Solo una propiedad desplegable, de casillas múltiples o de sí/no puede controlar a otra.",
+      "condition_same_field": "Una propiedad no puede depender de sí misma.",
+      "condition_other_controller": "Esa propiedad ya depende de otra. Cada propiedad puede depender de una sola.",
+      "condition_cycle": "Esa regla haría que las dos propiedades dependan una de la otra."
+    }
+  },
   "listFilters": {
     "title": "Filtros",
     "match": "Coincidir",

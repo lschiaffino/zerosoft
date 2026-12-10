@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { normalizeFieldUrl } from '@/lib/crm-custom-fields';
 import { utcToLocalInput } from '@/lib/utils';
 import EmailTakenNotice, { emailTakenFrom, type EmailTakenExisting } from './EmailTakenNotice';
 import { usePropertyMatch } from './PropertySearch';
+import { conditionState, offeredOptions, type ClientCondition } from '@/lib/crm-property-conditions-shared';
+import { publishCustom, settleCustom, useLiveCustom } from './liveCustomStore';
 
 export interface PropField {
   /** Clave del payload PATCH (camelCase, ej. firstName, lifecycleStage).
@@ -77,6 +79,13 @@ interface PropertiesPanelProps {
    * (la vista previa): así un guardado no pisa el del otro panel.
    */
   savedCustomRef?: React.MutableRefObject<Record<string, unknown>>;
+  /**
+   * Lógica condicional de propiedades (lib/crm-property-conditions-shared.ts):
+   * una personalizada dependiente se ve solo si su controladora tiene uno de
+   * los valores de la regla, y puede ofrecer menos opciones. Se evalúa con
+   * `custom` más lo recién guardado en cualquier tarjeta del mismo registro.
+   */
+  conditions?: ClientCondition[];
 }
 
 const ERROR_CODES = [
@@ -106,6 +115,7 @@ export default function PropertiesPanel({
   optimistic = false,
   onSaved,
   savedCustomRef,
+  conditions,
 }: PropertiesPanelProps) {
   const t = useTranslations('crm');
   const router = useRouter();
@@ -133,6 +143,11 @@ export default function PropertiesPanel({
     savedCustom.current = {};
   }, [custom, savedCustom]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const live = useLiveCustom(endpoint);
+  const hasConditions = !!conditions?.length;
+  useEffect(() => {
+    if (hasConditions) settleCustom(endpoint, custom ?? {});
+  }, [custom, endpoint, hasConditions]);
 
   useEffect(() => {
     if (!editingKey) return;
@@ -165,6 +180,23 @@ export default function PropertiesPanel({
     const timer = setTimeout(() => setSavedKey(null), 1600);
     return () => clearTimeout(timer);
   }, [savedKey]);
+
+  /** Estado de cada dependiente con los valores a la vista (leídos, guardados en otra tarjeta o guardándose acá). */
+  const condState = useMemo(() => {
+    if (!conditions?.length) return null;
+    const values: Record<string, unknown> = { ...(custom ?? {}), ...live };
+    for (const [k, o] of Object.entries(overrides)) {
+      if (!k.startsWith('custom.')) continue;
+      const f = fields.find((x) => x.key === k);
+      values[k.slice(7)] = f?.type === 'multiselect' ? parseList(o.value) : o.value === '' ? null : o.value;
+    }
+    return conditionState(conditions, values);
+  }, [conditions, custom, live, overrides, fields]);
+
+  /** Dependiente cuya regla no se cumple: no se muestra (su valor guardado queda). */
+  function condHidden(field: PropField): boolean {
+    return !!condState && field.key.startsWith('custom.') && condState.get(field.key.slice(7))?.visible === false;
+  }
 
   function startEdit(field: PropField) {
     if (field.readOnly) return;
@@ -228,7 +260,11 @@ export default function PropertiesPanel({
     }).catch(() => null);
     setSavingKey(null);
     if (res && res.ok) {
-      if (field.key.startsWith('custom.')) savedCustom.current = { ...savedCustom.current, ...((payload.custom as Record<string, unknown>) ?? {}) };
+      if (field.key.startsWith('custom.')) {
+        savedCustom.current = { ...savedCustom.current, ...((payload.custom as Record<string, unknown>) ?? {}) };
+        // Las otras tarjetas del registro reevalúan sus reglas condicionales ya.
+        if (hasConditions) publishCustom(endpoint, { [field.key.slice(7)]: (payload.custom as Record<string, unknown>)[field.key.slice(7)] });
+      }
       setSavedKey(field.key);
       router.refresh();
       onSaved?.(field.key);
@@ -253,12 +289,19 @@ export default function PropertiesPanel({
   // adentro, cada setDraft crearía un tipo nuevo y React remontaría el input
   // (pierde el foco al primer carácter).
   function renderField(original: PropField) {
+    if (condHidden(original)) return null;
     // Modo optimista: el valor que se está guardando (o se acaba de guardar) reemplaza al leído.
     const pending = overrides[original.key]?.value;
-    const field: PropField =
+    let field: PropField =
       pending === undefined
         ? original
         : { ...original, value: pending, display: original.type === 'select' || original.type === 'multiselect' ? undefined : pending };
+    // Regla condicional con opciones limitadas: solo esas (y lo ya elegido, para no esconderlo).
+    const allowed = field.options && field.key.startsWith('custom.') ? condState?.get(field.key.slice(7))?.options : undefined;
+    if (allowed && field.options) {
+      const current = field.type === 'multiselect' ? parseList(field.value) : [field.value];
+      field = { ...field, options: offeredOptions(field.options, allowed, current) };
+    }
     const editing = editingKey === field.key;
     const display =
       pending !== undefined && field.type === 'multiselect'
@@ -446,7 +489,7 @@ export default function PropertiesPanel({
   function renderSection(title: string, fieldKeys: string[]) {
     const sectionFields = fieldKeys
       .map((k) => fields.find((f) => f.key === k))
-      .filter(Boolean) as PropField[];
+      .filter((f): f is PropField => !!f && !condHidden(f));
     if (!sectionFields.length) return null;
     return (
       <div key={title} className="prop-section">

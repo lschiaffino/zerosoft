@@ -37,7 +37,8 @@ import { listLineItems, listProducts, listQuotes } from '@/lib/crm-products';
 import BookMeetingMenu from '@/components/crm/BookMeetingMenu';
 import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
 import { listEventTypes } from '@/lib/calendar';
-import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
+import { customFieldSections, customPropFields, sectionsWithVisibleFields } from '@/components/crm/customPropFields';
+import { conditionsForViewer } from '@/lib/crm-property-conditions';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import Timeline from '@/components/crm/Timeline';
 import FilesPanel from '@/components/crm/FilesPanel';
@@ -408,6 +409,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
   const custom = parseCustom(redactCustomJson(deal.custom, fieldAccess.hidden));
+  // Lógica condicional: reglas de propiedades que la persona ve (lib/crm-property-conditions.ts).
+  const conditions = await conditionsForViewer(sessionFieldViewer(user), 'deals', { visibleNames: new Set(customFieldDefs.map((d) => d.name)) });
   const customFields = customPropFields(customFieldDefs, custom, {
     yes: t('common.yes'),
     no: t('common.no'),
@@ -486,12 +489,13 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
 
   const about = (
     <>
-      {sections.map((s) => (
+      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
         <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/deals/${deal.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}
             custom={custom}
+            conditions={conditions}
           />
         </RecordCard>
       ))}

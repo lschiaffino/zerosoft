@@ -58,6 +58,7 @@ import { cleanPriority, storeTaskStatus, taskStatusOf, type TaskPriority, type T
 import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from './crm-activity-dates';
 import { extraSortOrder, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
+import { deleteConditionsForField } from './crm-property-conditions';
 import {
   canCreateInStage,
   createRuleOf,
@@ -3870,6 +3871,8 @@ export async function deleteCustomField(userId: string, id: string): Promise<boo
     : undefined;
   if (twin) await db.prepare('UPDATE crm_field_permissions SET field_id = ? WHERE field_id = ? AND user_id = ?').run(twin.id, id, userId);
   else await db.prepare('DELETE FROM crm_field_permissions WHERE field_id = ? AND user_id = ?').run(id, userId);
+  // Lógica condicional (lib/crm-property-conditions.ts): las reglas van por nombre; sin otra definición con ese nombre, se van.
+  if (field && !twin) await deleteConditionsForField(userId, field.entity, field.name, db);
   return ok;
 }
 

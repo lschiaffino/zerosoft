@@ -3441,6 +3441,34 @@
     "edit": "Permissões",
     "close": "Pronto"
   },
+  "propConditions": {
+    "title": "Lógica condicional de propriedades",
+    "desc": "Mostre uma propriedade personalizada só quando outra tem certos valores, e limite as opções que ela oferece. Vale na página do registro, na pré-visualização e nos formulários de criação. Uma propriedade oculta mantém o valor salvo.",
+    "object": "Objeto",
+    "new": "Nova regra",
+    "controller": "Quando esta propriedade",
+    "values": "Tem algum destes valores",
+    "noValues": "Esta propriedade ainda não tem opções.",
+    "dependent": "Mostrar esta propriedade",
+    "pickDependent": "Escolha uma propriedade",
+    "options": "Oferecer só estas opções",
+    "optionsHint": "Deixe todas desmarcadas para oferecer todas as opções.",
+    "save": "Salvar regra",
+    "delete": "Excluir regra",
+    "confirmDelete": "Excluir esta regra?",
+    "empty": "Ainda não há regras para este objeto.",
+    "noControllers": "As regras precisam de uma propriedade personalizada de lista suspensa, caixas múltiplas ou sim/não neste objeto. Crie uma acima primeiro.",
+    "summary": "Quando <b>{controller}</b> é <b>{values}</b>, mostrar <b>{dependent}</b>",
+    "summaryOptions": "Opções: {options}",
+    "valueYes": "Sim",
+    "valueNo": "Não",
+    "errors": {
+      "condition_controller_type": "Só uma propriedade de lista suspensa, caixas múltiplas ou sim/não pode controlar outra.",
+      "condition_same_field": "Uma propriedade não pode depender de si mesma.",
+      "condition_other_controller": "Essa propriedade já depende de outra. Cada propriedade pode depender de uma só.",
+      "condition_cycle": "Essa regra faria as duas propriedades dependerem uma da outra."
+    }
+  },
   "listFilters": {
     "title": "Filtros",
     "match": "Corresponder",

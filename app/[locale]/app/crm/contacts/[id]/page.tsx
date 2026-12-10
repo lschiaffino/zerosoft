@@ -21,7 +21,8 @@ import {
   nextTaskFor,
   parseCustom,
 } from '@/lib/crm';
-import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
+import { customFieldSections, customPropFields, sectionsWithVisibleFields } from '@/components/crm/customPropFields';
+import { conditionsForViewer } from '@/lib/crm-property-conditions';
 import PropertiesPanel, { type PropField, type PropSection } from '@/components/crm/PropertiesPanel';
 import ContactEmailsControl from '@/components/crm/ContactEmailsControl';
 import Timeline from '@/components/crm/Timeline';
@@ -301,6 +302,8 @@ export default async function ContactDetailPage(props: {
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
   const custom = parseCustom(redactCustomJson(contact.custom, fieldAccess.hidden));
+  // Lógica condicional: reglas de propiedades que la persona ve (lib/crm-property-conditions.ts).
+  const conditions = await conditionsForViewer(sessionFieldViewer(user), 'contacts', { visibleNames: new Set(customFieldDefs.map((d) => d.name)) });
   const customFields = customPropFields(customFieldDefs, custom, {
     yes: t('common.yes'),
     no: t('common.no'),
@@ -425,12 +428,13 @@ export default async function ContactDetailPage(props: {
 
   const about = (
     <>
-      {sections.map((s) => (
+      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
         <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
           <PropertiesPanel
             endpoint={`/api/crm/contacts/${contact.id}`}
             fields={fields.filter((f) => s.keys.includes(f.key))}
             custom={custom}
+            conditions={conditions}
           />
         </RecordCard>
       ))}

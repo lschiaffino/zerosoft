@@ -1,6 +1,7 @@
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { customFieldHref, fieldOptions, formatCustomFieldValue, groupCustomFields } from '@/lib/crm-custom-fields';
 import type { PropField } from './PropertiesPanel';
+import { hiddenDependents, type ClientCondition } from '@/lib/crm-property-conditions-shared';
 
 interface CustomFieldLabels {
   yes: string;
@@ -148,4 +149,22 @@ function groupSlug(group: string): string {
       .replace(/^-+|-+$/g, '')
       .slice(0, 40) || 'group'
   );
+}
+
+/**
+ * Tarjetas de la ficha sin las que quedan vacías porque todas sus
+ * propiedades son dependientes ocultas por una regla condicional (con los
+ * valores leídos). Al cambiar la controladora, la página se vuelve a leer y
+ * la tarjeta aparece; dentro de una tarjeta visible, PropertiesPanel muestra
+ * y oculta al instante.
+ */
+export function sectionsWithVisibleFields<T extends { keys: string[] }>(
+  sections: T[],
+  conditions: ReadonlyArray<ClientCondition>,
+  custom: Readonly<Record<string, unknown>>,
+): T[] {
+  if (!conditions.length) return sections;
+  const hidden = hiddenDependents(conditions, custom);
+  if (!hidden.size) return sections;
+  return sections.filter((s) => s.keys.some((k) => !(k.startsWith('custom.') && hidden.has(k.slice(7)))));
 }
