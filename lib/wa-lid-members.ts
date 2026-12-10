@@ -10,8 +10,10 @@
  * nombre, el del chat 1:1 con ese teléfono.
  *
  * Nunca sale un teléfono: ni el par (que solo sirve para no repetir a alguien que ya está por teléfono, ni ofrecer
- * la cuenta misma) ni un "nombre" que es un número. Sin nombre, no se ofrece (no hay cómo elegirlo, y sus dígitos no
- * se muestran). Server-only.
+ * la cuenta misma) ni un "nombre" que es un número. Quien no tiene ningún nombre conocido (nunca escribió y WhatsApp
+ * no lo nombró) también se lista, con name '' y después de los que tienen nombre: la pantalla lo muestra como
+ * "Miembro 1", "Miembro 2"... (labelUnnamedLids en lib/wa-compose-mentions.ts), con su foto si hay, y la mención
+ * sale igual con su lid. Sus dígitos nunca se muestran. Server-only.
  */
 import { getDb } from './db';
 import { displayName, lookupContacts, type ContactRow, type WaApp } from './wa-contacts';
@@ -20,6 +22,7 @@ import { displayName, lookupContacts, type ContactRow, type WaApp } from './wa-c
 export interface LidMemberDto {
   /** Lid (dígitos). */
   lid: string;
+  /** '' si no se le conoce ningún nombre (la pantalla lo nombra "Miembro N"). */
   name: string;
   /** Foto guardada de la libreta, si tiene (lib/wa-contact-pictures.ts). */
   picture?: string;
@@ -47,6 +50,15 @@ export function reportedLids(info: { participants?: ReadonlyArray<unknown>; lidP
   return cleanLids(info.lidParticipants.map((p) => p.lid));
 }
 
+/**
+ * Para un proveedor sin datos del grupo (WAHA): los lids de quienes la lista de participantes trae sin teléfono. Una
+ * lista vacía es un dato roto (el grupo tiene al menos a la línea): null, no tocar lo guardado.
+ */
+export function lidsFromParticipants(list: ReadonlyArray<{ phone: string; lid?: string }>): string[] | null {
+  if (!list.length) return null;
+  return cleanLids(list.filter((p) => !p.phone && p.lid).map((p) => p.lid));
+}
+
 /** Los lids guardados, limpios y sin repetir (hasta 2000, como la lista de miembros). */
 export function cleanLids(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -68,9 +80,10 @@ export interface LidMemberScope {
 }
 
 /**
- * Los participantes por lid de un grupo, con nombre. `phones`: los que ya están en la lista por teléfono (si la
+ * Los participantes por lid de un grupo: primero los que tienen nombre (por nombre), después los que no (name '', por
+ * lid, así "Miembro 1" es siempre el mismo mientras el grupo no cambie). `phones`: los que ya están en la lista por teléfono (si la
  * libreta sabe que un lid es uno de ellos, no se repite). `selfPhone`: el teléfono de la cuenta (no se menciona a sí
- * misma). Ordenados por nombre.
+ * misma).
  */
 export async function resolveLidMembers(scope: LidMemberScope, lids: ReadonlyArray<string>, opts: { phones?: ReadonlySet<string>; selfPhone?: string } = {}): Promise<LidMemberDto[]> {
   const list = cleanLids([...lids]);
@@ -91,10 +104,11 @@ export async function resolveLidMembers(scope: LidMemberScope, lids: ReadonlyArr
     const byPhone = await inboxDmNames(scope.ownerId, scope.accountId, unnamed.map((m) => m.twin)).catch(() => new Map<string, string>());
     for (const m of unnamed) m.name = byPhone.get(m.twin) ?? '';
   }
-  return found
-    .filter((m) => m.name)
-    .map((m) => ({ lid: m.lid, name: m.name, ...(m.picture ? { picture: m.picture } : {}) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const dto = (m: (typeof found)[number]): LidMemberDto => ({ lid: m.lid, name: m.name, ...(m.picture ? { picture: m.picture } : {}) });
+  return [
+    ...found.filter((m) => m.name).sort((a, b) => a.name.localeCompare(b.name)).map(dto),
+    ...found.filter((m) => !m.name).sort((a, b) => a.lid.localeCompare(b.lid)).map(dto),
+  ];
 }
 
 /**

@@ -178,6 +178,7 @@
   "mentionAll": "Everyone (@{word})",
   "mentionAllHint": "{count, plural, =0 {Notifies everyone in the group} one {Notifies the only member} other {Notifies all # members}}",
   "mentionSomeone": "someone",
+  "mentionUnnamed": "Member {n}",
   "styleUseZerosoft": "Chat style: zerosoft",
   "styleUseWhatsapp": "Chat style: WhatsApp",
   "chatStyle": {

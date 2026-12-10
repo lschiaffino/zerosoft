@@ -9,6 +9,7 @@ import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto, WaDeta
 import { useScrollAnchor } from '@/components/ui/useScrollAnchor';
 import { atBottom as isAtBottom } from '@/lib/scroll-anchor';
 import Avatar from '@/components/groups/wa/Avatar';
+import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
 import LongText, { openReadMore } from '@/components/groups/wa/LongText';
 import MediaViewer, { type ViewerItem } from '@/components/groups/wa/MediaViewer';
@@ -340,16 +341,18 @@ const WaConversation = forwardRef<
     onPrivateReplyUsed?.();
   }, [privateReply, thread.id, onPrivateReplyUsed]);
 
+  // Quienes solo se ven por su lid: con su nombre o, sin ninguno conocido, "Miembro 1", "Miembro 2"... (como Lines).
+  const lidMembers = useNamedLidMembers(group ? wa?.lidMembers : undefined, wa?.participants);
   // Nombres de los participantes (para remitentes, menciones y "escribiendo").
   const names = useMemo(() => {
     const m = new Map<string, string>();
     // Quienes solo se ven por su lid, por sus dígitos (así sale "@<lid>" en el texto): las menciones llevan su nombre.
-    for (const p of wa?.lidMembers ?? []) if (p.name) m.set(p.lid, p.name);
+    for (const p of lidMembers) if (p.name) m.set(p.lid, p.name);
     for (const p of wa?.participants ?? []) if (p.name) m.set(p.phone, p.name);
     for (const msg of messages) if (!msg.fromMe && msg.senderHandle && msg.senderName && !m.has(msg.senderHandle)) m.set(msg.senderHandle, msg.senderName);
     if (wa?.myPhone) m.set(wa.myPhone, w('you'));
     return m;
-  }, [wa, messages, w]);
+  }, [wa, lidMembers, messages, w]);
 
   // Fotos de perfil de los participantes (remitentes del grupo, visor, notas de voz).
   const avatars = useMemo(() => new Map((wa?.participants ?? []).filter((p) => p.avatar).map((p) => [p.phone, p.avatar])), [wa]);
@@ -362,10 +365,10 @@ const WaConversation = forwardRef<
       group
         ? [
             ...(wa?.participants ?? []).filter((p) => !p.me).map((p) => ({ phone: p.phone, name: p.name, avatar: p.avatar })),
-            ...(wa?.lidMembers ?? []).map((p) => ({ phone: '', lid: p.lid, name: p.name, avatar: p.picture })),
+            ...lidMembers.map((p) => ({ phone: '', lid: p.lid, name: p.name, avatar: p.picture })),
           ]
         : undefined,
-    [group, wa],
+    [group, wa, lidMembers],
   );
   // "@all" (o "@todos"): todo el grupo. El WhatsApp de Inbox va por Evolution, que lo manda (lib/wa-mention-all.ts).
   const mentionAllOpt = useMemo(

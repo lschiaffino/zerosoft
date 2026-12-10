@@ -3734,8 +3734,9 @@ export async function syncMembers(ws: string, chatId: string): Promise<MemberDto
   // Quienes solo se ven por su lid (sin teléfono) no vienen en la lista: los dan los datos del grupo. No son miembros
   // por teléfono, pero se pueden mencionar (lib/wa-lid-members.ts).
   const info = provider.chatInfo ? await provider.chatInfo(chat.provider_chat_id).catch(() => null) : null;
-  const { reportedLids } = await import('./wa-lid-members');
-  const lids = reportedLids(info);
+  const { lidsFromParticipants, reportedLids } = await import('./wa-lid-members');
+  // Sin datos del grupo (WAHA no los da), los que la lista de participantes trae solo con su lid.
+  const lids = reportedLids(info) ?? (provider.chatInfo ? null : lidsFromParticipants(list));
   if (lids) await storeLidMembers(chatId, lids);
   // El lid de cada participante (y su nombre, si vino) va a la libreta: con eso las menciones "@<lid>" llevan nombre.
   if (list.some((p) => p.lid) || info?.lidParticipants?.some((p) => p.name)) {
@@ -3771,8 +3772,8 @@ export async function storeLidMembers(chatId: string, lids: ReadonlyArray<string
 }
 
 /**
- * Los participantes de un grupo que solo se ven por su lid, con el nombre de la libreta de la línea, para
- * mencionarlos (nunca su teléfono). Vacío si no es un grupo, si la línea no tiene grupos o si nadie tiene nombre.
+ * Los participantes de un grupo que solo se ven por su lid, con el nombre de la libreta de la línea (o '' si no
+ * tiene), para mencionarlos (nunca su teléfono). Vacío si no es un grupo o si la línea no tiene grupos.
  */
 export async function listLidMembers(ws: string, chatId: string): Promise<import('./wa-lid-members').LidMemberDto[]> {
   const db = getDb();
@@ -3895,7 +3896,8 @@ export async function createGroups(ws: string, numberId: string, rows: CreateGro
       // Miembros reales desde WhatsApp (los que no se pudieron agregar no aparecen).
       let members: Array<{ phone: string; role: MemberRole }> = info.participants ?? [];
       try {
-        if (!info.participants) members = await provider.participants(info.id);
+        // Quien viene solo por su lid (sin teléfono) no es una fila de miembros.
+        if (!info.participants) members = (await provider.participants(info.id)).filter((m) => m.phone);
       } catch {
         members = phones.map((phone) => ({ phone, role: 'member' as const }));
       }

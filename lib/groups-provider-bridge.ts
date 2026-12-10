@@ -230,6 +230,28 @@ function roleOf(raw: unknown): MemberRole {
   return 'member';
 }
 
+/**
+ * Un participante de WAHA (GET /api/{session}/groups/{id}/participants), con las formas de cada motor: WEBJS
+ * ({ id: "<tel>@c.us" | "<lid>@lid", isAdmin, isSuperAdmin }), NOWEB ({ id, phoneNumber?, lid?, admin }), GOWS
+ * ({ JID, PhoneNumber, LID, IsAdmin, IsSuperAdmin, DisplayName }) y la normalizada ({ id, role }). Quien solo viene por
+ * su lid (grupos con los teléfonos ocultos) sale con phone '' y su lid: no entra en la lista de miembros, pero se
+ * menciona (lib/wa-lid-members.ts). Sin teléfono ni lid, nada.
+ */
+export function wahaParticipant(raw: unknown): Participant[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const p = raw as Json;
+  const ids = [p.id, p.JID, p.PhoneNumber, p.phoneNumber, p.pn, p.LID, p.lid].map(idString).filter(Boolean);
+  const phone = ids.map((id) => (isLidJid(id) ? '' : phoneDigits(id))).find((d) => /^\d{8,15}$/.test(d)) ?? '';
+  // El lid: un id "@lid" o el campo lid/LID (a veces solo los dígitos).
+  const bare = [p.LID, p.lid].map(idString).find((v) => /^\d{5,20}$/.test(v)) ?? '';
+  const lid = ids.map((id) => (isLidJid(id) ? lidDigits(id) : '')).find(Boolean) || bare;
+  if (!phone && !lid) return [];
+  const role: MemberRole =
+    p.isSuperAdmin || p.IsSuperAdmin ? 'superadmin' : p.isAdmin || p.IsAdmin ? 'admin' : roleOf(p.role ?? p.admin);
+  const name = cleanPushName(p.DisplayName ?? p.pushName ?? p.notify ?? p.name);
+  return [{ phone, role, ...(lid ? { lid } : {}), ...(name ? { name } : {}) }];
+}
+
 /** announce / restrict de la metadata del grupo (WAHA y Evolution usan los nombres de WhatsApp). */
 function flagsOf(g: Json): { announce?: boolean; locked?: boolean } {
   const out: { announce?: boolean; locked?: boolean } = {};
@@ -590,9 +612,7 @@ export function wahaProvider(
     },
     async participants(groupId): Promise<Participant[]> {
       const rows = (await api(`/api/${session}/groups/${gid(groupId)}/participants`)) as Json[];
-      return (Array.isArray(rows) ? rows : [])
-        .filter((p) => String(p.role ?? '') !== 'left')
-        .map((p) => ({ phone: phoneDigits(idString(p.id)), role: p.isSuperAdmin ? 'superadmin' : p.isAdmin ? 'admin' : roleOf(p.role) }));
+      return (Array.isArray(rows) ? rows : []).filter((p) => String(p.role ?? '') !== 'left').flatMap((p) => wahaParticipant(p));
     },
     updateParticipants(groupId, action, phones) {
       const path = { add: 'participants/add', remove: 'participants/remove', promote: 'admin/promote', demote: 'admin/demote' }[action];

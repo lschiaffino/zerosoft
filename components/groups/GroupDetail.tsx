@@ -7,6 +7,7 @@ import { Link } from '@/i18n/navigation';
 import type { ThreadProps } from './ChatThread';
 import ChatDetails from './ChatDetails';
 import { useLinesMentions, useMediaText } from './ui';
+import { useNamedLidMembers } from './wa/useNamedLidMembers';
 import { parseDbUtc } from '@/lib/utils';
 
 /** Página del grupo: los detalles a lo ancho y los últimos mensajes. */
@@ -15,7 +16,8 @@ export default function GroupDetail({ data }: { data: ThreadProps }) {
   const locale = useLocale();
   const mediaText = useMediaText();
   // "@<dígitos>" → "@Nombre", como en la conversación.
-  const { textOf } = useLinesMentions(data.members, data.lidMembers);
+  const lidMembers = useNamedLidMembers(data.lidMembers, data.members);
+  const { textOf } = useLinesMentions(data.members, lidMembers);
   const [chat, setChat] = useState(data.chat);
   const recent = data.messages.filter((m) => m.direction === 'in' || m.direction === 'out').slice(-10);
   return (
