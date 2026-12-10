@@ -9,6 +9,9 @@ import {
 import fs from 'fs';
 import { runMigrations } from './schema/migrations';
 import { databaseUrl } from './db-url';
+import { isWriteBlocked } from './db-errors';
+
+export { isWriteBlocked } from './db-errors';
 import { handleBase, isValidHandle, pickHandle } from './schema/handles';
 import path from 'path';
 
@@ -106,7 +109,17 @@ export function ensureMigrated(): Promise<void> {
       // WAL (queda guardado en la base): lectores concurrentes durante el build estático de Next y mientras
       // alguien escribe. Sin busy_timeout: la espera síncrona frenaba el event loop (ver retryBusy).
       if (!IS_REMOTE) await client.execute('PRAGMA journal_mode = WAL');
-      await runMigrations(client);
+      try {
+        await runMigrations(client);
+      } catch (err) {
+        if (!isWriteBlocked(err)) throw err;
+        // Base en solo lectura (plan de Turso): las migraciones pendientes esperan y las lecturas siguen con el
+        // esquema que hay. Se reintenta en un minuto, no en cada consulta.
+        console.warn('[db] escrituras bloqueadas: migraciones pendientes sin correr, se sigue en solo lectura');
+        setTimeout(() => {
+          if (_migratePromise === p) _migratePromise = null;
+        }, 60_000).unref?.();
+      }
     })();
     _migratePromise = p;
     p.catch(() => {
