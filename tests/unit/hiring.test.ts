@@ -35,7 +35,7 @@ import {
   sha256,
 } from '@/lib/hiring/candidates';
 import { submitScorecard, sendFeedbackReminders } from '@/lib/hiring/evaluation';
-import { actOnOffer, createOffer, respondToOffer } from '@/lib/hiring/offers';
+import { actOnOffer, createOffer, offerExpired, publicOffer, respondToOffer } from '@/lib/hiring/offers';
 import { hiringTools } from '@/lib/assistant/tools-hiring';
 import type { ToolCtx } from '@/lib/assistant/registry';
 import { createTemplate, sendCandidateEmail, parseHiringAddress, hiringReplyAddress, processHiringInbound } from '@/lib/hiring/comms';
@@ -418,6 +418,33 @@ describe('ofertas: aprobación y respuesta', () => {
     expect(audit.signed_name).toBe('ana perez');
     expect(audit.signed_ip).toBe('1.2.3.4');
     expect(audit.body_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('vencimiento: el día entero cuenta, después el link no acepta ni rechaza', async () => {
+    const j = await setupJob(w);
+    const { applicationId } = await apply(w, j.slug, `exp-${uid()}@example.com`);
+    await expect(createOffer(w.recruiter, applicationId, { salary: 1, currency: 'USD', startDate: null, expiresAt: '2000-01-01', templateId: null })).rejects.toMatchObject({ code: 'expiry_past' });
+    const today = new Date().toISOString().slice(0, 10);
+    const offer = await createOffer(w.recruiter, applicationId, { salary: 1, currency: 'USD', startDate: null, expiresAt: today, templateId: null });
+    expect(offer.expiresAt).toBe(today);
+    expect(offer.expired).toBe(false);
+    await actOnOffer(w.manager, offer.id, { action: 'approve', templateId: null });
+    const sent = await actOnOffer(w.recruiter, offer.id, { action: 'send', templateId: null });
+    const token = sent.link!.split('/').pop()!;
+    expect(offerExpired({ status: 'sent', expires_at: today }, `${today}T23:59:59.000Z`)).toBe(false);
+    expect(offerExpired({ status: 'sent', expires_at: today }, '2999-01-01T00:00:00.000Z')).toBe(true);
+    expect(offerExpired({ status: 'accepted', expires_at: today }, '2999-01-01T00:00:00.000Z')).toBe(false);
+    expect(offerExpired({ status: 'sent', expires_at: null }, '2999-01-01T00:00:00.000Z')).toBe(false);
+    // Vence ayer: la página lo marca y las respuestas se rechazan.
+    await getDb().prepare('UPDATE hiring_offers SET expires_at = ? WHERE id = ?').run('2000-01-01', offer.id);
+    const handle = (await getDb().prepare('SELECT handle FROM hiring_settings WHERE workspace_id = ?').get(w.recruiter.ws)) as { handle: string };
+    const pub = await publicOffer(handle.handle, token);
+    expect(pub).toMatchObject({ expired: true, expiresAt: '2000-01-01', status: 'sent' });
+    await expect(respondToOffer({ token, action: 'accept', signedName: 'Ana Pérez', agree: true, reason: '' }, { ip: '1.2.3.4', ua: 'test' })).rejects.toMatchObject({ code: 'offer_expired', status: 409 });
+    await expect(respondToOffer({ token, action: 'decline', signedName: '', agree: false, reason: '' }, { ip: '1.2.3.4', ua: 'test' })).rejects.toMatchObject({ code: 'offer_expired' });
+    // Mover el vencimiento (o quitarlo) la reabre.
+    await getDb().prepare('UPDATE hiring_offers SET expires_at = NULL WHERE id = ?').run(offer.id);
+    expect(await respondToOffer({ token, action: 'decline', signedName: '', agree: false, reason: 'No' }, { ip: '1.2.3.4', ua: 'test' })).toBe('declined');
   });
 
   it('el hiring manager no aprueba la suya; rechazar retira la oferta y su link deja de servir', async () => {

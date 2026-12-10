@@ -26,6 +26,8 @@ export interface OfferRow {
   salary: number | null;
   currency: string;
   start_date: string | null;
+  /** Último día (YYYY-MM-DD, UTC) en que el candidato puede responder; null: no vence. */
+  expires_at: string | null;
   body: string;
   created_by: string | null;
   approved_by: string | null;
@@ -46,6 +48,11 @@ export interface OfferRow {
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/** La oferta enviada ya pasó su último día para responder (el día entero cuenta, en UTC). */
+export function offerExpired(o: Pick<OfferRow, 'status' | 'expires_at'>, now: string = nowIso()): boolean {
+  return o.status === 'sent' && !!o.expires_at && now.slice(0, 10) > o.expires_at;
+}
+
 export function offerDto(o: OfferRow) {
   return {
     id: o.id,
@@ -55,6 +62,8 @@ export function offerDto(o: OfferRow) {
     salary: o.salary,
     currency: o.currency,
     startDate: o.start_date,
+    expiresAt: o.expires_at ?? null,
+    expired: offerExpired(o),
     body: o.body,
     createdBy: o.created_by,
     approvedBy: o.approved_by,
@@ -85,6 +94,7 @@ export const offerSchema = z.object({
   salary: z.number().int().min(0).max(100_000_000).nullable().default(null),
   currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).default('USD'),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().default(null),
+  expiresAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   body: z.string().max(30_000).optional(),
   templateId: z.string().max(80).nullable().default(null),
 });
@@ -109,6 +119,7 @@ export async function createOffer(actor: HiringActor, appId: string, input: z.in
   const db = getDb();
   const open = await db.prepare("SELECT 1 FROM hiring_offers WHERE application_id = ? AND status IN ('pending_approval','approved','sent')").get(app.id);
   if (open) throw new HiringError('offer_open', 409);
+  if (input.expiresAt && input.expiresAt < nowIso().slice(0, 10)) throw new HiringError('expiry_past');
   const settings = await ensureSettings(actor.ws);
   // Sin alguien que pueda aprobar no se crea nada.
   const approversNow = approversOf(settings, 'offer');
@@ -127,10 +138,10 @@ export async function createOffer(actor: HiringActor, appId: string, input: z.in
   const ts = nowIso();
   await db
     .prepare(
-      `INSERT INTO hiring_offers (id, workspace_id, application_id, status, title, salary, currency, start_date, body, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO hiring_offers (id, workspace_id, application_id, status, title, salary, currency, start_date, expires_at, body, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, actor.ws, app.id, title, input.salary, input.currency, input.startDate, body, actor.person, ts, ts);
+    .run(id, actor.ws, app.id, title, input.salary, input.currency, input.startDate, input.expiresAt ?? null, body, actor.person, ts, ts);
   await addEvent(actor.ws, candidate.id, app.id, 'offer', actor.person, { status: 'pending_approval', title });
   const notice = { title: `${candidate.name} · ${title}`, href: `/app/hiring/candidates/${candidate.id}?app=${app.id}` };
   const approvers = approversOf(settings, 'offer');
@@ -262,6 +273,9 @@ export interface PublicOffer {
   body: string;
   salary: string;
   startDate: string | null;
+  expiresAt: string | null;
+  /** Pasó el último día para responder: el link ya no acepta respuesta. */
+  expired: boolean;
   status: OfferStatus;
   signedName: string | null;
   respondedAt: string | null;
@@ -290,6 +304,8 @@ export async function publicOffer(handle: string, token: string): Promise<Public
     body: o.body,
     salary: formatSalary(o.salary, o.currency, settings.locale),
     startDate: o.start_date,
+    expiresAt: o.expires_at ?? null,
+    expired: offerExpired(o),
     status: o.status,
     signedName: o.signed_name,
     respondedAt: o.responded_at,
@@ -315,6 +331,7 @@ export async function respondToOffer(input: z.infer<typeof respondSchema>, meta:
   const o = await offerByToken(input.token);
   if (!o) throw new HiringError('not_found', 404);
   if (o.status !== 'sent') throw new HiringError('offer_closed', 409);
+  if (offerExpired(o)) throw new HiringError('offer_expired', 409);
   if (input.action === 'accept') {
     const app = (await getApplicationRow(o.workspace_id, o.application_id))!;
     const c = (await getCandidateRow(o.workspace_id, app.candidate_id))!;
