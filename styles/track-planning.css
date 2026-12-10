@@ -528,6 +528,11 @@
 .tp-doc-options:empty { display: none; }
 .tp-doc-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; color: var(--ink); cursor: pointer; min-width: 0; }
 .tp-doc-option[aria-selected='true'] { background: var(--ui-selected); }
+/* En el teléfono cada opción se toca con el dedo: 40px de alto, como el resto de los objetivos. */
+@media (max-width: 767px), (pointer: coarse) {
+  .tp-doc-option { min-height: 40px; }
+  .tp-doc-search .input { height: 40px; min-height: 40px; }
+}
 
 /* Progreso: números arriba del gráfico. */
 .tp-progress-stats { display: flex; flex-wrap: wrap; gap: 24px; }
