@@ -342,7 +342,8 @@ test('Projects: F abre el filtro por propiedad y después el valor', async ({ pa
   await expect(page.getByRole('dialog', { name: 'Status' })).toBeVisible();
   await page.keyboard.type('progress');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/status=in_progress/);
+  // El filtro elige un estado de project (el de fábrica de In progress: ps_in_progress_<workspace>).
+  await expect(page).toHaveURL(/status=ps_in_progress_/);
 });
 
 test('composer: Triage crea el issue en triage desde la app, sin cycle', async ({ page, request }) => {
