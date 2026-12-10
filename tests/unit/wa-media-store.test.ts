@@ -196,10 +196,12 @@ describe('la cola', () => {
     await later(acc.id, 10_000);
     expect(await job(g.id)).toBeUndefined();
     expect(await hasStoredMedia(u.id, g.id)).toBe(false);
-    // La línea se cae: el otro espera, sin intentos gastados.
+    // La línea se cae: el otro espera tal cual, sin intentos gastados ni reescrituras.
     await getDb().prepare("UPDATE inbox_accounts SET status = 'disconnected' WHERE id = ?").run(acc.id);
+    const before = await job(w.id);
     await later(acc.id, 3_700_000);
-    expect(await job(w.id)).toMatchObject({ attempts: 0, last_kind: 'offline' });
+    expect(await job(w.id)).toEqual(before);
+    expect(before).toMatchObject({ attempts: 0 });
     // Vuelve a vincularse: baja.
     await getDb().prepare("UPDATE inbox_accounts SET status = 'connected' WHERE id = ?").run(acc.id);
     await later(acc.id, 3 * 3_600_000);

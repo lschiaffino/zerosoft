@@ -16,6 +16,7 @@ import { cleanEvent } from '../wa-event';
 import { safeFetch } from '../safe-fetch';
 import { getDb } from '../db';
 import { listAccounts, nowIso, type AccountRow, type ThreadRow } from './core';
+import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from '../wa-presence-write';
 import { InboxError, type MessageReaction, type ParticipantDto, type WaDetailsDto, type WaMessageMeta } from './types';
 import { cleanLids, reportedLids, resolveLidMembers } from '../wa-lid-members';
 import { waProviderFor } from './whatsapp';
@@ -126,16 +127,22 @@ export async function storeReaction(account: Pick<AccountRow, 'id'>, chatId: str
 // Presencia
 // ---------------------------------------------------------------------------
 
-/** Escribiendo, grabando, en línea o se fue (con la hora de "últ. vez"). */
-export async function storePresence(account: Pick<AccountRow, 'id'>, e: Extract<InboundEvent, { type: 'presence' }>, now = new Date()): Promise<void> {
+/**
+ * Escribiendo, grabando, en línea o se fue (con la hora de "últ. vez"). El mismo aviso repetido (WhatsApp lo
+ * manda cada pocos segundos) no se reescribe hasta que su hora queda vieja (lib/wa-presence-write.ts).
+ * Devuelve si escribió.
+ */
+export async function storePresence(account: Pick<AccountRow, 'id'>, e: Extract<InboundEvent, { type: 'presence' }>, now = new Date()): Promise<boolean> {
   const at = nowIso(now);
-  await getDb()
+  const who = e.who ?? '';
+  const res = await getDb()
     .prepare(
       `UPDATE inbox_threads SET presence = ?, presence_who = ?, presence_at = ?,
          last_seen_at = CASE WHEN ? = 'unavailable' THEN ? ELSE last_seen_at END
-       WHERE account_id = ? AND external_id = ?`,
+       WHERE account_id = ? AND external_id = ? AND ${PRESENCE_CHANGED_SQL}`,
     )
-    .run(e.state, e.who ?? '', at, e.state, at, account.id, e.chatId);
+    .run(e.state, who, at, e.state, at, account.id, e.chatId, e.state, who, presenceRefreshCutoff(e.state, now));
+  return res.changes > 0;
 }
 
 // ---------------------------------------------------------------------------

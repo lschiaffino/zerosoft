@@ -79,6 +79,7 @@ import type { NumberStats } from './groups-number-stats';
 import { routeSelfChat } from './wa-self-chat';
 import { cleanEvent, type WaEventInfo } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
+import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write';
 
 export { mediaKind, propertyText };
 
@@ -3435,11 +3436,14 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         const { recordMissing } = await import('./wa-history-gaps');
         if (!chat || chat.hidden_at || (await recordMissing('lines', { chatId: chat.id, accountId: number.id, scopeId: ws }, ev)) !== 'recorded') res.ignored++;
       } else if (ev.type === 'presence') {
-        // Solo los chats que ya existen: la presencia no crea chats.
+        // Solo los chats que ya existen: la presencia no crea chats. El mismo aviso repetido (WhatsApp lo manda cada
+        // pocos segundos) no se reescribe hasta que su hora queda vieja (lib/wa-presence-write.ts).
         const state = ev.state === 'paused' || ev.state === 'unavailable' ? null : ev.state;
+        const who = ev.who.slice(0, 30);
+        const now = new Date();
         await getDb()
-          .prepare('UPDATE groups_chats SET presence = ?, presence_who = ?, presence_at = ? WHERE number_id = ? AND provider_chat_id = ?')
-          .run(state, ev.who.slice(0, 30), nowIso(), number.id, ev.chatId);
+          .prepare(`UPDATE groups_chats SET presence = ?, presence_who = ?, presence_at = ? WHERE number_id = ? AND provider_chat_id = ? AND ${PRESENCE_CHANGED_SQL}`)
+          .run(state, who, now.toISOString(), number.id, ev.chatId, state, who, presenceRefreshCutoff(state, now));
       }
     } catch (err) {
       res.ignored++;

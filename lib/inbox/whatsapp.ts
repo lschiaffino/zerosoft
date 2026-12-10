@@ -502,14 +502,17 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
               )
               .run(nowIso(), e.providerMessageId, account.id);
           }
-          // Las tildes de la fila de la lista, si es el último mensaje del chat.
+          // Las tildes de la fila de la lista, si es el último mensaje del chat y cambiaron: la misma tilde otra vez
+          // (un reintento, un "leído" de un mensaje viejo) no reescribe el chat ni dispara sus triggers.
+          const lastStatus = '(SELECT m.status FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)';
           await db
             .prepare(
-              `UPDATE inbox_threads SET last_status = (SELECT m.status FROM inbox_messages m WHERE m.thread_id = inbox_threads.id AND m.external_id = ?)
+              `UPDATE inbox_threads SET last_status = ${lastStatus}
                WHERE account_id = ? AND last_from_me = 1
-                 AND id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.external_id = ? AND m.from_me = 1 AND m.sent_at = inbox_threads.last_message_at)`,
+                 AND id IN (SELECT m.thread_id FROM inbox_messages m WHERE m.external_id = ? AND m.from_me = 1 AND m.sent_at = inbox_threads.last_message_at)
+                 AND last_status IS NOT ${lastStatus}`,
             )
-            .run(e.providerMessageId, account.id, e.providerMessageId);
+            .run(e.providerMessageId, account.id, e.providerMessageId, e.providerMessageId);
           break;
         }
         case 'reaction':
