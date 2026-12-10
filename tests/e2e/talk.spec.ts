@@ -332,3 +332,27 @@ test('390px: lista, canal y vuelta sin scroll horizontal', async ({ page, reques
   await expect(page.getByRole('link', { name: ch.name })).toBeVisible();
   await noScroll();
 });
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  test(`${size.width}px: el menú ⋯ del último mensaje entra entero en la ventana`, async ({ page, request }) => {
+    // Antes colgaba del mensaje: en los últimos de la lista lo cortaba el scroll y lo tapaba el redactor.
+    const ch = await newChannel(request);
+    for (let i = 0; i < 6; i++) await ok(request.post(`/api/talk/channels/${ch.id}/messages`, { data: { body: `mensaje ${i} ${uid()}` } }));
+    await page.setViewportSize(size);
+    await openChannel(page, ch.id);
+    const last = page.getByTestId('talk-message').last();
+    await last.hover();
+    await last.getByRole('button', { name: 'More actions' }).click();
+    const menu = page.getByTestId('talk-msg-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const items = menu.getByRole('menuitem');
+    await expect(items.last()).toBeInViewport({ ratio: 1 });
+    // Encima del redactor, no tapado por él: el último ítem es lo que está en ese punto de la pantalla.
+    const box = (await items.last().boundingBox())!;
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menuitem"]') !== null, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    expect(hit).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+  });
+}
