@@ -1,5 +1,6 @@
 import http from 'http';
 import { e2eDb } from './helpers/db';
+import { recordHydration, withHydrationReport } from './helpers/hydration';
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
 
 /**
@@ -22,7 +23,9 @@ async function sql(statement: string, args: Array<string | number | null> = []) 
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  // Un #418 suelto (CI): con lo que React rehízo y dónde dejó de coincidir (helpers/hydration.ts).
+  void recordHydration(page);
+  page.on('pageerror', (err) => errors.push(withHydrationReport(page, errors, `pageerror: ${err.message}`)));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !/favicon|Failed to load resource/i.test(msg.text())) errors.push(`console: ${msg.text()}`);
   });
