@@ -340,6 +340,10 @@ export default function Composer({ channel, parentId, initialDraft = '', focusKe
     }
     const body = encodeMentions(raw, picked.current);
     if (!body.trim() && !files.length) return;
+    // El guardado del borrador que quedó pendiente de la última tecla se cancela ya: si salía mientras el envío
+    // seguía en viaje, podía llegar después de que el servidor borró el borrador y el mensaje mandado volvía
+    // como borrador. Si el envío falla, el texto se guarda otra vez abajo.
+    if (draftTimer.current) clearTimeout(draftTimer.current);
     setSending(true);
     try {
       const msg = await api<TalkMessageDto>(`/api/talk/channels/${channel.id}/messages`, {
@@ -350,6 +354,7 @@ export default function Composer({ channel, parentId, initialDraft = '', focusKe
       onSent?.(msg);
     } catch (err) {
       toast(errorText(t, err), 'error');
+      saveDraft(raw);
     } finally {
       setSending(false);
       ref.current?.focus();
