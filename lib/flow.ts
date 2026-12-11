@@ -1006,7 +1006,6 @@ export const MAX_RUN_INPUT = 2_000_000;
 /** Input que no entró en MAX_RUN_INPUT: la corrida falla con input_too_large (nunca arranca vacía). */
 export const INPUT_TOO_LARGE_KEY = '__flowInputTooLarge';
 
-/** Input serializado para flow_runs.input; si no entra, un marcador explícito (nunca JSON cortado). */
 /**
  * Issue de Track de los datos del trigger (⌘K › Run flow… o un evento de
  * issue), para listar sus corridas en el issue. Los datos de prueba no cuentan.
@@ -1020,6 +1019,7 @@ export function runIssueId(input: unknown): string | null {
   return fromTrack && typeof id === 'string' && id.length > 0 && id.length <= 64 ? id : null;
 }
 
+/** Input serializado para flow_runs.input; si no entra, un marcador explícito (nunca JSON cortado). */
 function serializeRunInput(input: unknown): string {
   const json = JSON.stringify(input ?? {});
   return json.length <= MAX_RUN_INPUT ? json : JSON.stringify({ [INPUT_TOO_LARGE_KEY]: json.length });

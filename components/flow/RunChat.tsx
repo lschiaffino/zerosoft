@@ -309,30 +309,28 @@ export default function RunChat({ runId, onClose }: Props) {
       }}
     >
       <div className="ui-drawer-head frc-head">
-        <div className="frc-head-main">
-          <h2 id={titleId} className="ui-drawer-title frc-title">
-            {chat ? t('title', { flow: chat.run.flowName }) : t('loading')}
-          </h2>
-          {chat && (
-            <p className="frc-head-meta">
-              <span className={`badge ${RUN_BADGE[chat.run.held ? 'held' : chat.run.status] ?? ''}`} data-testid="frc-status" data-status={chat.run.status}>
-                {tr(chat.run.status)}
-              </span>
-              {chat.run.dryRun && <span className="badge">{t('dryRun')}</span>}
-              {live && (
-                <span className="frc-live" data-testid="frc-live">
-                  <span className="frc-live-dot" aria-hidden="true" />
-                  {t('live')}
-                </span>
-              )}
-              <span className="frc-muted data">{chat.run.id.slice(0, 8)}</span>
-            </p>
-          )}
-        </div>
+        <h2 id={titleId} className="ui-drawer-title frc-title">
+          {chat ? t('title', { flow: chat.run.flowName }) : t('loading')}
+        </h2>
         <button type="button" className="btn btn-ghost btn-icon" aria-label={t('close')} onClick={close} data-testid="frc-close">
           <Icon name="close" size={16} />
         </button>
       </div>
+      {chat && (
+        <p className="frc-meta">
+          <span className={`badge ${RUN_BADGE[chat.run.held ? 'held' : chat.run.status] ?? ''}`} data-testid="frc-status" data-status={chat.run.status}>
+            {tr(chat.run.status)}
+          </span>
+          {chat.run.dryRun && <span className="badge">{t('dryRun')}</span>}
+          {live && (
+            <span className="frc-live" data-testid="frc-live">
+              <span className="frc-live-dot" aria-hidden="true" />
+              {t('live')}
+            </span>
+          )}
+          <span className="frc-muted data">{chat.run.id.slice(0, 8)}</span>
+        </p>
+      )}
       <div className="frc-scroll" ref={listRef} onScroll={anchor.capture}>
         {!chat && !loadError && (
           <div className="ui-loading-stack frc-pad" aria-busy="true">
