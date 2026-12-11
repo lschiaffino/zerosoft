@@ -21,6 +21,7 @@ import MessageInfo from '@/components/groups/wa/MessageInfo';
 import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
+import { markStuckDays } from '@/components/groups/wa/stuck-days';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MediaUnavailable, StickerMissing, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { LottieSticker } from '@/components/groups/wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
@@ -487,13 +488,14 @@ const WaConversation = forwardRef<
     if (!el) return;
     anchor.capture();
     setAtBottom(isAtBottom(el));
-    const top = el.getBoundingClientRect().top;
-    el.querySelectorAll<HTMLElement>('.wa-dayblock').forEach((b) => {
-      (b.firstElementChild as HTMLElement | null)?.classList.toggle('is-stuck', b.getBoundingClientRect().top < top - 4);
-    });
+    markStuckDays(el);
     el.classList.add('is-scrolling');
     if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    scrollIdle.current = setTimeout(() => el.classList.remove('is-scrolling'), 1200);
+    // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
+    scrollIdle.current = setTimeout(() => {
+      markStuckDays(el);
+      el.classList.remove('is-scrolling');
+    }, 1200);
   };
 
   // Una foto que terminó de cargar: la conversación queda donde estaba (o abajo de todo, si estaba ahí).

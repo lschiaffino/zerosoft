@@ -173,6 +173,7 @@ import { groupSubtitle } from '@/lib/wa-group-subtitle';
 import { unreadMarkFor } from '@/lib/wa-unread-mark';
 import HubspotDock from './HubspotDock';
 import { showDetailsTab } from './wa/DetailsTabs';
+import { markStuckDays } from './wa/stuck-days';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -730,21 +731,17 @@ export default function ChatThread(props: ThreadProps) {
   }, [loadingOlder, hasOlder, messages, chat.id, merge]);
 
   const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function markStuck(box: HTMLDivElement) {
-    const top = box.getBoundingClientRect().top;
-    box.querySelectorAll<HTMLElement>('.wa-dayblock').forEach((b) => {
-      const chip = b.firstElementChild as HTMLElement | null;
-      chip?.classList.toggle('is-stuck', b.getBoundingClientRect().top < top - 4);
-    });
-  }
-
   function onScroll() {
     const box = boxRef.current;
     if (!box) return;
-    markStuck(box);
+    markStuckDays(box);
     box.classList.add('is-scrolling');
     if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    scrollIdle.current = setTimeout(() => box.classList.remove('is-scrolling'), 1200);
+    // Al quedar quieta se vuelve a mirar (una foto que terminó de cargar corre los días sin scroll) y la pegada se va.
+    scrollIdle.current = setTimeout(() => {
+      markStuckDays(box);
+      box.classList.remove('is-scrolling');
+    }, 1200);
     const fromEnd = box.scrollHeight - box.scrollTop - box.clientHeight;
     const bottom = fromEnd < 80;
     stickRef.current = bottom;
