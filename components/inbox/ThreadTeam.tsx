@@ -193,8 +193,11 @@ export default function ThreadTeam({
     }
   };
 
-  /** La dueña da o saca "puede responder" a alguien que ya tiene el hilo. */
-  const setReply = (p: TeamPerson, canReply: boolean) => void draftOp(`reply-${p.id}`, { op: 'setReply', thread: threadId, userId: p.id, canReply });
+  /** La dueña da o saca "puede responder" a alguien que ya tiene el hilo. La casilla cambia ya; si falla, se relee. */
+  const setReply = async (p: TeamPerson, canReply: boolean) => {
+    setTeam((x) => (x ? { ...x, shares: x.shares.map((s) => (s.id === p.id ? { ...s, canReply } : s)) } : x));
+    if (!(await draftOp(`reply-${p.id}`, { op: 'setReply', thread: threadId, userId: p.id, canReply }))) await load(true);
+  };
 
   const discardDraft = async (d: TeamDraft) => {
     setDiscarding(null);
@@ -468,7 +471,7 @@ export default function ThreadTeam({
                     type="checkbox"
                     checked={p.canReply}
                     disabled={!!draftBusy}
-                    onChange={(e) => setReply(p, e.target.checked)}
+                    onChange={(e) => void setReply(p, e.target.checked)}
                     aria-label={t('canReplyFor', { name: name(p) })}
                     data-testid="inbox-team-can-reply"
                   />
