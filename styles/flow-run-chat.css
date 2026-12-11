@@ -113,11 +113,8 @@ dialog.ui-drawer.frc { width: min(560px, 100vw); }
   border-radius: var(--radius-1);
 }
 
-/* Espera de aprobación. */
-.frc-approval { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn-ink); border-radius: var(--radius-1); font-size: 0.8125rem; }
-.frc-approval[data-state='approved'] { border-left-color: var(--ok-ink); }
-.frc-approval[data-state='rejected'] { border-left-color: var(--bad-ink); }
-.frc-approval:is([data-state='expired'], [data-state='closed']) { border-left-color: var(--line); }
+/* Espera de aprobación: el estado lo dice su etiqueta (sin filetes de color). */
+.frc-approval { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); font-size: 0.8125rem; }
 .frc-approval-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
 .frc-approval-subject { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
