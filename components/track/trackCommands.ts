@@ -12,6 +12,7 @@ import { pushNotice } from './trackUndo';
 import { activeRowElement } from './kbCursor';
 import { TRACK_DRAFTS_CHANGED } from './trackEvents';
 import { fetchAllTrackTeams } from './fetchAllTeams';
+import { prefetchFlowAccess, runFlowAction } from './trackFlows';
 
 /**
  * Track — acciones sobre issues para la paleta ⌘K y los atajos de una tecla
@@ -828,6 +829,9 @@ export function buildIssueActions(
       });
     }
   }
+  // Correr un flow sobre los issues (Linear: Loops sobre la selección); solo quien puede correr flows.
+  const runFlow = runFlowAction(targets, t);
+  if (runFlow) actions.push(runFlow);
   if (handlers.archive && targets.every((i) => !i.archived_at)) {
     const archive = handlers.archive;
     actions.push({
@@ -1049,6 +1053,7 @@ export function useTrackCommands(opts: UseTrackCommandsOptions): void {
 
   useEffect(() => {
     if (!enabled) return;
+    prefetchFlowAccess();
     // Con la vista rápida abierta: su issue si esta vista es la dueña; nada si es de otra.
     const peekTargets = (): TrackIssueWithStatus[] | null => {
       if (!peekId) return null;

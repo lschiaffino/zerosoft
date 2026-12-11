@@ -920,6 +920,12 @@ export interface EnqueueOptions {
   capturedBy?: string;
   /** Cupo propio en lugar del tope de corridas del workspace (formularios públicos). */
   quota?: { key: string; limit: number };
+  /**
+   * Contexto inicial guardado con la corrida (grafo, trigger y `actor`): una
+   * corrida encolada que corre con el acceso de quien la lanzó lo lleva desde
+   * el INSERT, así el worker nunca la toma sin él.
+   */
+  context?: Record<string, unknown>;
 }
 
 /** Techo de corridas retenidas por flow (no consumen el tope del workspace). */
@@ -1022,8 +1028,8 @@ export async function enqueueRun(
   await getDb()
     .prepare(
       `INSERT INTO flow_runs (id, flow_id, user_id, trigger_type, status, input, chain_depth, chain_seen, locked_until,
-         parent_run_id, rerun_of, created_at, started_at, held, captured_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)))`,
+         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?)`,
     )
     .run(
       id,
@@ -1042,6 +1048,7 @@ export async function enqueueRun(
       held ? 1 : 0,
       opts.capturedBy ?? null,
       flow.id,
+      opts.context ? JSON.stringify(opts.context) : '{}',
     );
   return id;
 }

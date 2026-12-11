@@ -64,6 +64,7 @@ export type TrackIconName =
   | 'stop'
   | 'slack'
   | 'channel'
+  | 'play'
   | 'doc';
 
 // Trazo de 2px, cuadrado (mismo idioma que components/app/icons.tsx).
@@ -130,6 +131,7 @@ const PATHS: Record<TrackIconName, ReactNode> = {
   release: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" />,
   speaker: <path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />,
   stop: <path d="M7 7h10v10H7z" />,
+  play: <path d="M7 4.5l12 7.5-12 7.5z" />,
   slack: <path d="M10 4L8 20M16 4l-2 16M5 9h15M4 15h15" />,
   channel: <path d="M4 5h16v11H10l-6 4zM10.5 7.5l-1 6M14.5 7.5l-1 6M8 9.5h8.5M7.5 11.5h8.5" />,
 };

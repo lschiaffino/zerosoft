@@ -73,6 +73,7 @@ const GLYPHS: Record<Extract<CommandIcon, { kind: 'glyph' }>['name'], TrackIconN
   user: 'user',
   milestone: 'milestone',
   release: 'release',
+  flow: 'play',
 };
 
 /** Ícono de una opción: glifo de estado, barras de prioridad, avatar o color. */

@@ -1751,7 +1751,20 @@
       "renameField": "Título del issue",
       "saveAsDraft": "Guardar copia como borrador",
       "savedAsDraft": "Se guardó una copia de {id} en Borradores",
-      "saveDraftError": "No se pudo guardar el borrador"
+      "saveDraftError": "No se pudo guardar el borrador",
+      "runFlow": "Correr flow…",
+      "runFlowMany": "Correr flow en {count} issues…",
+      "searchFlow": "Buscar flows…",
+      "runFlowManual": "Manual",
+      "runFlowOnCreated": "Issue creado",
+      "runFlowOnUpdated": "Issue cambiado",
+      "runFlowNone": "Todavía no hay flows que corran sobre issues. Creá uno en Flow",
+      "runFlowLoadError": "No se pudieron cargar los flows. Probá de nuevo.",
+      "runFlowStarted": "{name} arrancó en {count, plural, one {# issue} other {# issues}}.",
+      "runFlowSkipped": "{count, plural, one {# issue quedó} other {# issues quedaron}} afuera.",
+      "runFlowLimited": "El workspace llegó al tope de corridas por hora. Probá más tarde.",
+      "runFlowLimitedSome": "El resto chocó con el tope de corridas por hora.",
+      "runFlowError": "No se pudo correr el flow. Probá de nuevo."
     },
     "editor": {
       "todo": "Lista de tareas",
