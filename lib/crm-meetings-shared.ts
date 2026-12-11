@@ -39,12 +39,18 @@ export type MeetingOutcome = (typeof MEETING_OUTCOMES)[number];
 export const MEETING_VIEWS = ['list', 'calendar'] as const;
 export type MeetingView = (typeof MEETING_VIEWS)[number];
 
+/** Calendario: un día, una semana (por defecto) o un mes, como el calendario de reuniones de HubSpot. */
+export const MEETING_SPANS = ['day', 'week', 'month'] as const;
+export type MeetingSpan = (typeof MEETING_SPANS)[number];
+
 export const MEETING_SORTS = ['start', '-start', 'subject', '-subject'] as const;
 export type MeetingSort = (typeof MEETING_SORTS)[number];
 
 export const MEETING_PAGE_SIZE = 50;
-/** Tope de reuniones de una semana en el calendario (más que eso es otra cosa que una agenda). */
-export const MEETING_WEEK_LIMIT = 500;
+/** Tope de reuniones del calendario (un día, una semana o un mes; más que eso es otra cosa que una agenda). */
+export const MEETING_CALENDAR_LIMIT = 500;
+/** Reuniones que muestra cada día del mes antes de "+N más". */
+export const MEETING_MONTH_DAY_ITEMS = 3;
 
 export interface MeetingFilter {
   view: MeetingView;
@@ -55,8 +61,14 @@ export interface MeetingFilter {
   outcome?: MeetingOutcome | 'none';
   q?: string;
   sort: MeetingSort;
-  /** Calendario: el lunes de la semana a mostrar, 'YYYY-MM-DD' en la zona de quien mira. */
+  /** Calendario: día, semana o mes. */
+  span: MeetingSpan;
+  /** Calendario por semana: el lunes de la semana a mostrar, 'YYYY-MM-DD' en la zona de quien mira. */
   week?: string;
+  /** Calendario por día: el día a mostrar, 'YYYY-MM-DD'. */
+  day?: string;
+  /** Calendario por mes: 'YYYY-MM'. */
+  month?: string;
 }
 
 function pick<T extends string>(list: readonly T[], v: unknown): T | undefined {
@@ -70,6 +82,8 @@ function validDay(v: unknown): string | undefined {
   const d = new Date(`${v}T00:00:00Z`);
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? undefined : v;
 }
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function idParam(v: unknown): string | undefined {
   return typeof v === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(v) ? v : undefined;
@@ -86,6 +100,8 @@ export function parseMeetingFilter(state: Record<string, string | string[] | und
   const owner = one('owner');
   const outcome = one('outcome');
   const week = validDay(one('week'));
+  const day = validDay(one('day'));
+  const month = one('month');
   return {
     view: pick(MEETING_VIEWS, one('view')) ?? 'list',
     range,
@@ -94,7 +110,10 @@ export function parseMeetingFilter(state: Record<string, string | string[] | und
     q: q || undefined,
     // Las pasadas, de la más reciente a la más vieja; el resto, por la que viene primero.
     sort: pick(MEETING_SORTS, one('sort')) ?? (range === 'past' || range === 'all' ? '-start' : 'start'),
+    span: pick(MEETING_SPANS, one('span')) ?? 'week',
     week: week ? mondayOf(week) : undefined,
+    day,
+    month: month && MONTH.test(month) ? month : undefined,
   };
 }
 
@@ -108,7 +127,10 @@ export function meetingQuery(f: MeetingFilter, extra: Partial<Record<string, str
   if (f.q) out.q = f.q;
   const defaultSort = f.range === 'past' || f.range === 'all' ? '-start' : 'start';
   if (f.sort !== defaultSort) out.sort = f.sort;
+  if (f.span !== 'week') out.span = f.span;
   if (f.week) out.week = f.week;
+  if (f.day) out.day = f.day;
+  if (f.month) out.month = f.month;
   for (const [k, v] of Object.entries(extra)) {
     if (v === undefined || v === '') delete out[k];
     else out[k] = v;
@@ -178,7 +200,92 @@ export function rangeBoundsUtc(range: MeetingRange, tz: string, now: Date): { st
   }
 }
 
-// ---------- Semana del calendario ----------
+// ---------- Calendario ----------
+
+/** Último día ('YYYY-MM-DD') del mes 'YYYY-MM'. */
+function lastOfMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+/** Suma meses a 'YYYY-MM'. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
+
+export interface CalendarWindow {
+  span: MeetingSpan;
+  /** Primer día que se pide y se dibuja (en el mes, el lunes de la primera semana). */
+  from: string;
+  /** Cantidad de días desde `from` (1, 7, o 35/42 en el mes). */
+  days: number;
+  /** El día que se mira: hoy si cae adentro, si no el primero del período. Lo usan los saltos entre día, semana y mes. */
+  focus: string;
+  /** Mes 'YYYY-MM' (solo en el mes: los días de afuera se ven apagados). */
+  month?: string;
+  /** Params del período anterior, el siguiente y el actual. */
+  prev: Record<string, string>;
+  next: Record<string, string>;
+  /** El período contiene hoy. */
+  isCurrent: boolean;
+}
+
+/**
+ * El período del calendario que pide el filtro, en días de `tz`: un día, la
+ * semana de lunes a domingo, o el mes en semanas completas de lunes a domingo.
+ * Sin fecha en la URL, el que contiene hoy.
+ */
+export function calendarWindow(f: Pick<MeetingFilter, 'span' | 'week' | 'day' | 'month'>, tz: string, now: Date): CalendarWindow {
+  const today = localDay(tz, now);
+  if (f.span === 'day') {
+    const day = f.day ?? today;
+    return { span: 'day', from: day, days: 1, focus: day, prev: { day: addDays(day, -1) }, next: { day: addDays(day, 1) }, isCurrent: day === today };
+  }
+  if (f.span === 'month') {
+    const month = f.month ?? today.slice(0, 7);
+    const first = `${month}-01`;
+    const from = mondayOf(first);
+    const lastSunday = addDays(mondayOf(lastOfMonth(month)), 6);
+    const days = Math.round((Date.parse(`${lastSunday}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+    const isCurrent = today.slice(0, 7) === month;
+    return {
+      span: 'month',
+      from,
+      days,
+      focus: isCurrent ? today : first,
+      month,
+      prev: { month: addMonths(month, -1) },
+      next: { month: addMonths(month, 1) },
+      isCurrent,
+    };
+  }
+  const monday = f.week ?? mondayOf(today);
+  const isCurrent = mondayOf(today) === monday;
+  return {
+    span: 'week',
+    from: monday,
+    days: 7,
+    focus: isCurrent ? today : monday,
+    prev: { week: addDays(monday, -7) },
+    next: { week: addDays(monday, 7) },
+    isCurrent,
+  };
+}
+
+/**
+ * Params para pasar a otro período (día, semana o mes) mirando el mismo día:
+ * limpia las fechas de los otros. '' quita el param (meetingQuery); no
+ * `undefined`, que se pierde al pasar del server al cliente.
+ */
+export function spanQuery(span: MeetingSpan, focus: string): Record<string, string> {
+  return {
+    span: span === 'week' ? '' : span,
+    day: span === 'day' ? focus : '',
+    week: span === 'week' ? mondayOf(focus) : '',
+    month: span === 'month' ? focus.slice(0, 7) : '',
+  };
+}
 
 export interface WeekDay<T> {
   /** 'YYYY-MM-DD' en la zona de quien mira. */
@@ -192,9 +299,14 @@ export interface WeekDay<T> {
  * reuniones en orden de hora. `startOf` da el inicio UTC de la DB de cada una.
  */
 export function buildWeek<T>(monday: string, items: T[], startOf: (item: T) => string, tz: string, now: Date): WeekDay<T>[] {
+  return buildDays(monday, 7, items, startOf, tz, now);
+}
+
+/** Los `count` días desde `from`, cada uno con sus reuniones en orden de hora (en la zona de quien mira). */
+export function buildDays<T>(from: string, count: number, items: T[], startOf: (item: T) => string, tz: string, now: Date): WeekDay<T>[] {
   const today = localDay(tz, now);
-  const days: WeekDay<T>[] = Array.from({ length: 7 }, (_, i) => {
-    const day = addDays(monday, i);
+  const days: WeekDay<T>[] = Array.from({ length: count }, (_, i) => {
+    const day = addDays(from, i);
     return { day, isToday: day === today, items: [] };
   });
   const byDay = new Map(days.map((d) => [d.day, d]));

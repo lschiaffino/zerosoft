@@ -15,8 +15,8 @@ import { escapeLike } from './crm-filters';
 import type { ChatReader } from './crm-chat-privacy';
 import type { CrmActivityRow } from './schema/types';
 import {
+  MEETING_CALENDAR_LIMIT,
   MEETING_PAGE_SIZE,
-  MEETING_WEEK_LIMIT,
   daysRangeUtc,
   rangeBoundsUtc,
   type MeetingFilter,
@@ -143,17 +143,27 @@ export async function listMeetings(
 }
 
 /** Las reuniones de la semana que empieza en `monday` (días de la zona de quien mira), con los filtros. */
-export async function listMeetingsInWeek(
+export function listMeetingsInWeek(
   f: MeetingFilter,
   ctx: MeetingIndexContext,
   monday: string,
 ): Promise<{ rows: MeetingIndexRow[]; truncated: boolean }> {
+  return listMeetingsInDays(f, ctx, monday, 7);
+}
+
+/** Las reuniones de los días [from, from + days) de la zona de quien mira (el día, la semana o el mes del calendario), con los filtros. */
+export async function listMeetingsInDays(
+  f: MeetingFilter,
+  ctx: MeetingIndexContext,
+  from: string,
+  days: number,
+): Promise<{ rows: MeetingIndexRow[]; truncated: boolean }> {
   const db = getDb();
   const { where, args } = await baseWhere(f, ctx);
-  withBounds(where, args, daysRangeUtc(monday, 7, ctx.timeZone));
+  withBounds(where, args, daysRangeUtc(from, Math.min(Math.max(days, 1), 42), ctx.timeZone));
   const rows = (await db
     .prepare(`${SELECT} ${joins(ctx.ownerScope)} WHERE ${where.join(' AND ')} ORDER BY ${START} ASC, a.id LIMIT ?`)
-    .all(...args, MEETING_WEEK_LIMIT + 1)) as MeetingIndexRow[];
-  const truncated = rows.length > MEETING_WEEK_LIMIT;
-  return { rows: await redact(truncated ? rows.slice(0, MEETING_WEEK_LIMIT) : rows, ctx), truncated };
+    .all(...args, MEETING_CALENDAR_LIMIT + 1)) as MeetingIndexRow[];
+  const truncated = rows.length > MEETING_CALENDAR_LIMIT;
+  return { rows: await redact(truncated ? rows.slice(0, MEETING_CALENDAR_LIMIT) : rows, ctx), truncated };
 }

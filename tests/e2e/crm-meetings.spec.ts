@@ -5,7 +5,7 @@ import { setTheme } from './responsive-audit';
 /**
  * CRM › Reuniones, como el índice de reuniones de HubSpot: las del equipo en
  * lista (pestañas de fechas, filtros por resultado y texto, resultado editable
- * en la fila) o en una semana de calendario; registrar una reunión desde la
+ * en la fila) o en un calendario de día, semana o mes; registrar una reunión desde la
  * página y borrarla. A 1280 y a 390 sin scroll lateral, y la lista y la semana
  * se leen en los cinco aspectos, claro y oscuro. Datos propios en un workspace
  * propio; todo por rol y testid.
@@ -135,13 +135,51 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await expect(page.locator(`[data-testid="meetings-day"][data-day="${dayAt(1).day}"]`).locator(`[data-meeting-id="${soon.id}"]`)).toBeVisible();
       await expect(event(page, soon.id)).toHaveAttribute('data-outcome', 'rescheduled');
       await expect(page.getByTestId('meetings-day')).toHaveCount(7);
+      await expect(page.getByTestId('meetings-span-week')).toHaveAttribute('aria-current', 'page');
       await noHorizontalScroll(page);
-      const label = await page.getByTestId('meetings-week-label').textContent();
-      await page.getByTestId('meetings-week-next').click();
-      await expect(page.getByTestId('meetings-week-label')).not.toHaveText(label ?? '', NAV);
+      const label = await page.getByTestId('meetings-cal-label').textContent();
+      await page.getByTestId('meetings-cal-next').click();
+      await expect(page.getByTestId('meetings-cal-label')).not.toHaveText(label ?? '', NAV);
       await expect(event(page, soon.id)).toHaveCount(0);
-      await page.getByTestId('meetings-week-current').click();
-      await expect(page.getByTestId('meetings-week-current')).toHaveAttribute('aria-current', 'date', NAV);
+      await page.getByTestId('meetings-cal-current').click();
+      await expect(page.getByTestId('meetings-cal-current')).toHaveAttribute('aria-current', 'date', NAV);
+
+      // Día: desde la cabecera del día en la semana; el resultado se cambia ahí mismo.
+      await page.goto(`/en/app/crm/meetings?view=calendar&week=${dayAt(1).day}`);
+      await page.locator(`[data-testid="meetings-day"][data-day="${dayAt(1).day}"]`).getByTestId('meetings-day-open').click();
+      await expect(page.getByTestId('meetings-dayview')).toHaveAttribute('data-day', dayAt(1).day, NAV);
+      await expect(page.getByTestId('meetings-span-day')).toHaveAttribute('aria-current', 'page');
+      await expect(event(page, soon.id)).toBeVisible();
+      await expect(event(page, past.id)).toHaveCount(0);
+      await noHorizontalScroll(page);
+      await chooseAndSave(page, event(page, soon.id).getByTestId('meeting-outcome'), 'scheduled');
+      await expect(event(page, soon.id)).toHaveAttribute('data-outcome', 'scheduled', NAV);
+      // Día anterior, dos veces: la de ayer.
+      await page.getByTestId('meetings-cal-prev').click();
+      await expect(page.getByTestId('meetings-dayview')).toHaveAttribute('data-day', dayAt(0).day, NAV);
+      await page.getByTestId('meetings-cal-prev').click();
+      await expect(page.getByTestId('meetings-dayview')).toHaveAttribute('data-day', dayAt(-1).day, NAV);
+      await expect(event(page, past.id)).toBeVisible();
+
+      // Mes: desde el día pasa al mes de ese día; cada reunión en su casilla, el día abre su agenda.
+      await page.getByTestId('meetings-span-month').click();
+      await expect(page.getByTestId('meetings-month')).toBeVisible(NAV);
+      await expect(page.getByTestId('meetings-span-month')).toHaveAttribute('aria-current', 'page');
+      const pastCell = page.locator(`[data-testid="meetings-month-day"][data-day="${dayAt(-1).day}"]`);
+      await expect(pastCell).toHaveAttribute('data-count', /[1-9]/);
+      expect((await page.getByTestId('meetings-month-day').count()) % 7).toBe(0);
+      if (name === '1280') await expect(pastCell.locator(`[data-meeting-id="${past.id}"]`)).toBeVisible();
+      await noHorizontalScroll(page);
+      await pastCell.getByTestId('meetings-day-open').click();
+      await expect(page.getByTestId('meetings-dayview')).toHaveAttribute('data-day', dayAt(-1).day, NAV);
+      // Mes siguiente y vuelta a este mes.
+      await page.getByTestId('meetings-span-month').click();
+      await expect(page.getByTestId('meetings-month')).toBeVisible(NAV);
+      const monthLabel = await page.getByTestId('meetings-cal-label').textContent();
+      await page.getByTestId('meetings-cal-next').click();
+      await expect(page.getByTestId('meetings-cal-label')).not.toHaveText(monthLabel ?? '', NAV);
+      await page.getByTestId('meetings-cal-current').click();
+      await expect(page.getByTestId('meetings-cal-current')).toHaveAttribute('aria-current', 'date', NAV);
       // Volver a la lista.
       await page.getByTestId('meeting-view-list').click();
       await expect(page.getByTestId('meeting-ranges')).toBeVisible(NAV);
@@ -209,6 +247,28 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
           expect(card$.w, `${look} ${theme} ${vw}`).toBeGreaterThan(100);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`meetings-week-${look}-${theme}-${vw}.png`), fullPage: true });
+
+          // Mes: a 1280 la reunión se lee en su casilla; a 390 la casilla dice cuántas hay.
+          await page.goto(`/en/app/crm/meetings?view=calendar&span=month&month=${dayAt(1).day.slice(0, 7)}`, { waitUntil: 'networkidle' });
+          const cell = page.locator(`[data-testid="meetings-month-day"][data-day="${dayAt(1).day}"]`);
+          await expect(cell).toBeVisible(NAV);
+          if (vw === '1280') {
+            const ev = await event(page, soon.id).evaluate((el) => {
+              const title = el.querySelector('.mtg-title');
+              return { ink: title ? getComputedStyle(title).color : '', w: el.getBoundingClientRect().width };
+            });
+            expect(ev.ink, `${look} ${theme} mes`).not.toBe('');
+            expect(ev.w, `${look} ${theme} mes`).toBeGreaterThan(80);
+          } else {
+            await expect(cell.locator('.mtg-mday-count')).toBeVisible();
+          }
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`meetings-month-${look}-${theme}-${vw}.png`), fullPage: true });
+
+          await page.goto(`/en/app/crm/meetings?view=calendar&span=day&day=${dayAt(1).day}`, { waitUntil: 'networkidle' });
+          await expect(event(page, soon.id).getByTestId('meeting-outcome')).toBeVisible(NAV);
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`meetings-day-${look}-${theme}-${vw}.png`), fullPage: true });
         }
       }
     }
