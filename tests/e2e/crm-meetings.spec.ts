@@ -287,14 +287,17 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
     if (name === '1280') {
       const headers = page.getByTestId('meetings-table').locator('thead th');
       const before = await headers.count();
+      // Si una recompilación de `next dev` corta la navegación, se vuelve a aplicar.
       await expect(async () => {
-        await page.getByTestId('edit-columns-btn').click();
-        await expect(page.getByTestId('edit-columns-dialog')).toBeVisible({ timeout: 3_000 });
+        if (!(await page.getByTestId('edit-columns-dialog').isVisible())) {
+          await page.getByTestId('edit-columns-btn').click();
+          await expect(page.getByTestId('edit-columns-dialog')).toBeVisible({ timeout: 3_000 });
+        }
+        await page.getByTestId('edit-columns-option-duration').check();
+        await page.getByTestId('edit-columns-option-company').check();
+        await page.getByTestId('edit-columns-apply').click();
+        await expect(page).toHaveURL(/cols=[^&]*duration/, { timeout: 15_000 });
       }).toPass(NAV);
-      await page.getByTestId('edit-columns-option-duration').check();
-      await page.getByTestId('edit-columns-option-company').check();
-      await page.getByTestId('edit-columns-apply').click();
-      await expect(page).toHaveURL(/cols=[^&]*duration/, NAV);
       await expect(headers).toHaveCount(before + 2, NAV);
       // La vista quedó modificada: se puede guardar.
       await expect(page.getByTestId('view-modified')).toBeVisible();
