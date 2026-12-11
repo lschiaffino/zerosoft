@@ -338,6 +338,8 @@ export const webQuerySchema = z.object({
     )
     .max(13)
     .optional(),
+  /** Objetivo de conversión: un evento propio o una acción guardada (@action:<id>). */
+  goal: z.string().trim().min(1).max(200).optional(),
 });
 export type WebQuery = z.infer<typeof webQuerySchema>;
 
@@ -530,6 +532,22 @@ export interface WebResult {
   activeHours: ActiveHours;
   /** ¿El proyecto recibió alguna vez un pageview? (para no pedir el snippet si ya está instalado). */
   hasPageviews: boolean;
+  /** Solo si la consulta pidió un objetivo de conversión. */
+  goal?: WebGoalResult;
+}
+
+/**
+ * Objetivo de conversión del tablero web (como conversion goals de PostHog).
+ * conversions cuenta eventos, uniqueConversions personas y conversionRate es la
+ * parte de los visitantes del período que lo hizo (0 a 1).
+ */
+export interface WebGoalResult {
+  goal: string;
+  /** Nombre del evento o de la acción; null si la acción ya no existe. */
+  label: string | null;
+  conversions: WebStat;
+  uniqueConversions: WebStat;
+  conversionRate: WebStat;
 }
 
 // ---------- Flags y cohortes ----------

@@ -212,3 +212,9 @@ export function activeHoursGrid(rows: readonly ActiveHourRow[]): ActiveHours {
   }
   return out;
 }
+
+/** Parte de los visitantes que convirtió (0 a 1). Sin visitantes es 0; nunca pasa de 1. */
+export function conversionRate(converted: number, visitors: number): number {
+  if (!(visitors > 0) || !(converted > 0)) return 0;
+  return Math.min(1, converted / visitors);
+}
