@@ -43,7 +43,7 @@ import NodeConfigPanel, { type EditorRefs, type VariableOption } from './NodeCon
 import RunsPanel, { type RunDetail } from './RunsPanel';
 import StepTest from './StepTest';
 import VersionsPanel from './VersionsPanel';
-import { autoConnectHandle, CATEGORY_ORDER, flattenPaths, i18nKey, nodeApp } from './flow-ui';
+import { autoConnectHandle, CATEGORY_ORDER, flattenPaths, i18nKey, isDryRunOutput, nodeApp } from './flow-ui';
 import { copyNodes, exportFileName, exportFlowJson, parseClipboard, pasteNodes } from '@/lib/flow-transfer';
 import { parseDbUtc } from '@/lib/utils';
 
@@ -340,6 +340,8 @@ function Editor({
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [testInput, setTestInput] = useState('{}');
   const [testError, setTestError] = useState<string | null>(null);
+  // Corrida en seco: las acciones muestran qué harían sin ejecutarse.
+  const [dryRun, setDryRun] = useState(false);
   const [running, setRunning] = useState(false);
   const [runRef, setRunRef] = useState<{ id: string | null; key: number }>({ id: initialRunId ?? null, key: 0 });
   const [shownRun, setShownRun] = useState<RunDetail | null>(null);
@@ -860,7 +862,12 @@ function Editor({
     const res = await fetch(`/api/flow/flows/${flow.id}/run`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ input: input && typeof input === 'object' && !Array.isArray(input) ? input : {}, draft: hasDraftRef.current, draftRev: draftRevRef.current }),
+      body: JSON.stringify({
+        input: input && typeof input === 'object' && !Array.isArray(input) ? input : {},
+        draft: hasDraftRef.current,
+        draftRev: draftRevRef.current,
+        dryRun,
+      }),
     }).catch(() => null);
     const data = (await res?.json().catch(() => null)) as { run?: RunDetail; error?: string } | null;
     setRunning(false);
@@ -873,11 +880,13 @@ function Editor({
     setShownRun(data.run);
     setRunRef((r) => ({ id: data.run!.id, key: r.key + 1 }));
     const next: Record<string, unknown> = { ...outputs };
-    for (const s of data.run.steps) if (s.status === 'success') next[s.nodeId] = s.output;
+    // Lo que una corrida en seco no ejecutó no sirve como dato de ejemplo.
+    for (const s of data.run.steps) if (s.status === 'success' && !isDryRunOutput(s.output)) next[s.nodeId] = s.output;
     setOutputs(next);
+    const status = t(`runs.status.${data.run.status}`);
     setMessage({
       kind: data.run.status === 'failed' ? 'error' : 'ok',
-      text: `${t('editor.testResult', { status: t(`runs.status.${data.run.status}`) })}${data.run.error ? ` · ${data.run.error}` : ''}`,
+      text: `${data.run.dryRun ? t('editor.dryRunResult', { status }) : t('editor.testResult', { status })}${data.run.error ? ` · ${data.run.error}` : ''}`,
     });
   }
 
@@ -1557,13 +1566,28 @@ function Editor({
                 </p>
               )}
             </div>
+            <div className="ui-field">
+              <label className="ui-check">
+                <input
+                  type="checkbox"
+                  data-testid="flow-test-dry-run"
+                  checked={dryRun}
+                  aria-describedby="flow-test-dry-run-hint"
+                  onChange={(e) => setDryRun(e.target.checked)}
+                />
+                <span>{t('editor.dryRun')}</span>
+              </label>
+              <p className="ui-help" id="flow-test-dry-run-hint">
+                {t('editor.dryRunHint')}
+              </p>
+            </div>
           </div>
           <div className="ui-modal-foot">
             <button type="button" className="btn btn-ghost" onClick={closeTest}>
               {t('editor.cancel')}
             </button>
             <button type="submit" className="btn btn-primary" aria-busy={running || undefined}>
-              {running ? t('editor.running') : t('editor.run')}
+              {running ? t('editor.running') : dryRun ? t('editor.runDry') : t('editor.run')}
             </button>
           </div>
         </form>

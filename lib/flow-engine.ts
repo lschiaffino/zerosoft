@@ -53,6 +53,7 @@ import {
   nodeOutputs,
   onErrorMode,
   reachableFrom,
+  runsInDryRun,
   supportsErrorHandling,
   triggerNode,
   type FlowGraph,
@@ -1036,11 +1037,29 @@ async function tableNode(ws: string, cfg: Record<string, unknown>, tctx: Record<
   }
 }
 
+/**
+ * Corrida en seco: una acción no se ejecuta; su salida dice qué haría (la
+ * config con las variables resueltas) y el flow sigue por su salida normal.
+ * Una aprobación sigue por "aprobado" y una espera no espera.
+ */
+function dryRunResult(node: FlowNode, cfg: Record<string, unknown>, tctx: Record<string, unknown>): NodeResult {
+  let would: unknown;
+  try {
+    would = node.type === 'data.code' ? { code: cfg.code ?? '' } : renderDeep(cfg, tctx);
+  } catch {
+    would = null;
+  }
+  const outs = nodeOutputs(node).filter((h) => h !== 'error');
+  const handle = node.type === 'logic.approval' ? 'approved' : outs.includes('out') ? 'out' : (outs[0] ?? 'out');
+  return { kind: 'ok', output: { dryRun: true, skipped: true, would }, handles: [handle] };
+}
+
 async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): Promise<NodeResult> {
   const cfg = node.config ?? {};
   const tctx = templateCtx(state, loop);
   const ws = state.flow.user_id;
   if (readsTruncated(state, node)) throw new StepError('context_truncated');
+  if (state.run.dry_run === 1 && !runsInDryRun(node)) return dryRunResult(node, cfg, tctx);
   switch (node.type) {
     case 'logic.if': {
       const pass = evalConditions(cfg.conditions as Condition[], cfg.combine as 'all' | 'any', tctx);
@@ -1491,7 +1510,7 @@ async function finalize(state: RunState): Promise<FlowRunRow['status']> {
       waiting ? null : nowIso(),
       state.run.id,
     );
-  if (status === 'failed') {
+  if (status === 'failed' && state.run.dry_run !== 1) {
     await enqueueErrorFlow(state).catch(() => {});
     await afterFailure(state).catch((err) => {
       // eslint-disable-next-line no-console
@@ -1852,6 +1871,7 @@ export async function rerunFromStep(
     lockMs: 5 * 60_000,
     chain: { depth: old.chain_depth, seen: parseJson<string[]>(old.chain_seen, []) },
     rerunOf: old.id,
+    dryRun: old.dry_run === 1,
   });
   if (!newId) return { ok: false, error: 'rate_limited' };
 

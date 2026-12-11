@@ -289,7 +289,11 @@
     "sheetsHint": {
       "lookup": "Procura as linhas em que a coluna (pelo cabeçalho) é igual ao valor. Devolve a primeira e o rowNumber.",
       "update": "Procura a primeira linha em que a coluna é igual ao valor e escreve os valores pelo cabeçalho. Se nenhuma corresponder, nada muda."
-    }
+    },
+    "dryRun": "Rodar a seco",
+    "dryRunHint": "Mostra o que cada ação faria (emails, mensagens, mudanças nos seus apps, requisições HTTP que não são GET) sem fazer. As condições, os passos de dados, os de IA e as buscas rodam normalmente.",
+    "runDry": "Rodar a seco",
+    "dryRunResult": "Execução a seco: {status}. Nada foi alterado."
   },
   "categories": {
     "trigger": "Gatilho",
@@ -947,14 +951,17 @@
     "replay": "Replay",
     "replayHint": "Roda de novo a partir do passo que falhou. Os passos anteriores reusam a saída.",
     "replayScheduled": "Replay automático às {time}.",
-    "replayed": "Replay feito. Mostrando a nova execução."
+    "replayed": "Replay feito. Mostrando a nova execução.",
+    "dryRun": "A seco",
+    "dryRunHint": "Execução a seco: as ações marcadas \"Não executado\" mostram o que teriam feito, com os dados já preenchidos. Nada foi enviado nem alterado."
   },
   "stepStatus": {
     "running": "Executando",
     "success": "Concluído",
     "failed": "Falhou",
     "skipped": "Parado pelo filtro",
-    "waiting": "Aguardando"
+    "waiting": "Aguardando",
+    "dryRun": "Não executado"
   },
   "stepErrors": {
     "missing_credential": "Este passo não tem credencial. Escolha uma no editor.",

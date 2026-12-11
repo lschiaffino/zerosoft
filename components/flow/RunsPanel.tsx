@@ -5,7 +5,7 @@ import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
 import EmptyState from '@/components/ui/EmptyState';
 import Icon from '@/components/app/icons';
 import type { FlowRunDto, FlowStepDto } from '@/lib/flow';
-import { i18nKey, formatDuration, pretty, RUN_BADGE, stepErrorInfo } from './flow-ui';
+import { i18nKey, formatDuration, isDryRunOutput, pretty, RUN_BADGE, stepErrorInfo } from './flow-ui';
 import { parseDbUtc } from '@/lib/utils';
 
 export type RunDetail = FlowRunDto & { steps: FlowStepDto[] };
@@ -285,7 +285,7 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
                       : t.has(`runs.triggers.${i18nKey(r.triggerType)}`)
                         ? t(`runs.triggers.${i18nKey(r.triggerType)}`)
                         : r.triggerType}{' '}
-                    · {format.relativeTime(parseDbUtc(r.createdAt), now)}
+                    {r.dryRun && <>· {t('runs.dryRun')} </>}· {format.relativeTime(parseDbUtc(r.createdAt), now)}
                   </span>
                 </span>
                 <span className="flow-muted data">{formatDuration(r.startedAt, r.finishedAt)}</span>
@@ -301,6 +301,11 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
           <>
             <div className="flow-run-summary">
               <span className={`badge ${RUN_BADGE[detail.status] ?? ''}`}>{t(`runs.status.${detail.status}`)}</span>
+              {detail.dryRun && (
+                <span className="badge" data-testid="flow-run-dry">
+                  {t('runs.dryRun')}
+                </span>
+              )}
               <span className="flow-muted" suppressHydrationWarning>
                 {format.dateTime(parseDbUtc(detail.createdAt), { dateStyle: 'medium', timeStyle: 'medium' })}
               </span>
@@ -373,6 +378,7 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
               !detail.steps.some((s) => s.error) &&
               errorBlock(detail.error.replace(/^[A-Za-z0-9_-]+: /, ''), null, '')}
             {detail.rerunOf && <p className="ui-help">{t('runs.rerunOf', { id: detail.rerunOf.slice(0, 8) })}</p>}
+            {detail.dryRun && <p className="ui-help">{t('runs.dryRunHint')}</p>}
             {(detail as { dataHidden?: boolean }).dataHidden && (
               <p className="ui-help" data-testid="flow-run-data-hidden">
                 {t('runs.dataHidden')}
@@ -395,7 +401,13 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
                       <span className="flow-step-name">
                         {t(`nodes.${i18nKey(s.nodeType)}.title`)} <span className="flow-muted data">{s.nodeId}</span>
                       </span>
-                      <span className={`badge ${RUN_BADGE[s.status] ?? ''}`}>{t(`stepStatus.${s.status}`)}</span>
+                      {isDryRunOutput(s.output) ? (
+                        <span className="badge" data-testid="flow-step-dry">
+                          {t('stepStatus.dryRun')}
+                        </span>
+                      ) : (
+                        <span className={`badge ${RUN_BADGE[s.status] ?? ''}`}>{t(`stepStatus.${s.status}`)}</span>
+                      )}
                       <span className="flow-muted data flow-step-time">{formatDuration(s.startedAt, s.finishedAt)}</span>
                     </button>
                     {s.error && errorBlock(s.error, s.nodeType.startsWith('trigger.') ? null : s.nodeId, 'flow-step-error')}

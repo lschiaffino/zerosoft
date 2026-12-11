@@ -1933,6 +1933,8 @@ export interface FlowRunRow {
   captured_by?: string | null;
   /** 1 = retenida por la protección ante avalanchas (queued sin correr hasta que alguien la libere). */
   held?: number;
+  /** 1 = corrida en seco: las acciones muestran qué harían sin ejecutarse. */
+  dry_run?: number;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
