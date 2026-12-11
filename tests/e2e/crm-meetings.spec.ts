@@ -324,9 +324,9 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
     await noHorizontalScroll(page);
 
     // Exportar la vista (admin): un CSV con las dos.
-    const exported = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/crm/meetings/export');
-    await page.getByTestId('export-view').click();
-    const csv = await (await exported).text();
+    const href = await page.getByTestId('export-view').getAttribute('href');
+    expect(href).toContain('/api/crm/meetings/export?list=');
+    const csv = await (await request.get(href!)).text();
     expect(csv.split('\r\n')[0]).toContain('subject');
     expect(csv).toContain(soon.id);
     expect(csv).toContain(past.id);
