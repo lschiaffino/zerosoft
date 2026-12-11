@@ -1512,5 +1512,61 @@
       "too_long": "Esta respuesta es muy larga."
     },
     "captcha": "No soy un robot"
+  },
+  "runChat": {
+    "open": "Abrir como chat",
+    "openRun": "Abrir la corrida de {flow} como chat",
+    "title": "Corrida de {flow}",
+    "close": "Cerrar",
+    "loading": "Cargando la corrida",
+    "loadError": "No se pudo cargar esta corrida.",
+    "retry": "Reintentar",
+    "live": "En vivo",
+    "dryRun": "En seco",
+    "start": "Empezó la corrida",
+    "startBy": "{who} empezó la corrida",
+    "flow": "Flow",
+    "agent": "Agente",
+    "you": "Vos",
+    "working": "Trabajando",
+    "tools": "Usó {tools}",
+    "noReply": "Sin respuesta",
+    "input": "Entrada",
+    "output": "Salida",
+    "approval": {
+      "pending": "Esperando aprobación",
+      "approved": "Aprobado",
+      "rejected": "Rechazado",
+      "expired": "La aprobación venció",
+      "closed": "La aprobación se cerró",
+      "sentTo": "Enviada a {count, plural, one {# persona} other {# personas}}",
+      "comment": "Comentario: {comment}"
+    },
+    "endSuccess": "La corrida terminó",
+    "endFailed": "La corrida falló",
+    "hidden": "Solo quien empezó esta corrida ve lo que hizo. Acá se ve cada paso y su estado.",
+    "placeholderAgent": "Escribile a {agent}",
+    "placeholder": "Preguntá sobre esta corrida",
+    "send": "Enviar",
+    "modeAgent": "Responde {agent}, con sus herramientas y su memoria.",
+    "modeAssistant": "Responde la IA de Flow y solo usa lo que hizo esta corrida.",
+    "blocked": {
+      "data_hidden": "Solo quien empezó esta corrida le puede escribir a su agente.",
+      "not_allowed": "Solo quien puede correr este flow le puede escribir a su agente.",
+      "running": "Vas a poder escribir cuando la corrida termine o espere una aprobación.",
+      "held": "Esta corrida está retenida. Liberala en Flow para que corra."
+    },
+    "errors": {
+      "rate_limited": "Demasiados mensajes. Probá de nuevo en un rato.",
+      "ai_disabled": "La IA está apagada en este workspace.",
+      "forbidden": "No podés escribirle a esta corrida.",
+      "run_busy": "La corrida sigue andando. Escribí cuando termine.",
+      "generic": "No se pudo enviar el mensaje. Probá de nuevo."
+    },
+    "issueRuns": {
+      "title": "Corridas de flows",
+      "hidden": "La empezó otra persona",
+      "more": "Ver {count} más"
+    }
   }
 }

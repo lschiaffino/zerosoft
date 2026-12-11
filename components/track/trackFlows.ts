@@ -18,6 +18,9 @@ export interface RunnableFlowOption {
   trigger: 'manual' | 'issue.created' | 'issue.updated';
 }
 
+/** Evento de ventana después de lanzar corridas (el issue abierto las lista sin recargar). */
+export const FLOW_RUNS_EVENT = 'track:flow-runs';
+
 type T = (key: string, values?: Record<string, string | number>) => string;
 
 let canRun: boolean | null = null;
@@ -80,6 +83,7 @@ async function runOn(flow: RunnableFlowOption, targets: TrackIssueWithStatus[], 
   }
   const body = res?.ok ? ((await res.json().catch(() => null)) as { started: number; skipped: number; rateLimited: boolean } | null) : null;
   pushNotice(runNotice(t, flow.name, body));
+  if (body?.started) window.dispatchEvent(new Event(FLOW_RUNS_EVENT));
 }
 
 /** La acción de la paleta, o null si la persona no puede correr flows (o todavía no se sabe). */

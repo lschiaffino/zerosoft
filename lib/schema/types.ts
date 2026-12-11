@@ -1937,9 +1937,23 @@ export interface FlowRunRow {
   held?: number;
   /** 1 = corrida en seco: las acciones muestran qué harían sin ejecutarse. */
   dry_run?: number;
+  /** Issue de Track de los datos del trigger (lib/flow runIssueId). */
+  issue_id?: string | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+}
+
+/** Mensaje de seguimiento de una corrida (chat con su agente, lib/flow-run-chat). */
+export interface FlowRunMessageRow {
+  id: string;
+  run_id: string;
+  user_id: string;
+  author_id: string | null;
+  role: 'person' | 'agent';
+  text: string;
+  meta: string; // JSON
+  created_at: string;
 }
 
 export type FlowStepStatus = 'running' | 'success' | 'failed' | 'skipped' | 'waiting';

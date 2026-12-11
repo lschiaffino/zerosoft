@@ -1,12 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useFormatter, useLocale, useNow, useTranslations } from 'next-intl';
 import EmptyState from '@/components/ui/EmptyState';
 import Icon from '@/components/app/icons';
 import type { FlowRunDto, FlowStepDto } from '@/lib/flow';
 import { i18nKey, formatDuration, isDryRunOutput, pretty, RUN_BADGE, stepErrorInfo } from './flow-ui';
 import { parseDbUtc } from '@/lib/utils';
+
+// La corrida como chat con su agente: se carga al abrirla.
+const RunChat = dynamic(() => import('./RunChat'));
 
 export type RunDetail = FlowRunDto & { steps: FlowStepDto[] };
 
@@ -43,6 +47,9 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
   const [explain, setExplain] = useState<{ runId: string; summary: string; cause: string; steps: string[] } | null>(null);
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState<string | null>(null);
+  // Corrida abierta como chat (panel lateral).
+  const [chatRunId, setChatRunId] = useState<string | null>(null);
+  const tc = useTranslations('flow.runChat');
 
   async function explainRun() {
     if (!detail) return;
@@ -310,6 +317,15 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
                 {format.dateTime(parseDbUtc(detail.createdAt), { dateStyle: 'medium', timeStyle: 'medium' })}
               </span>
               <span className="flow-muted data">{detail.id.slice(0, 8)}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setChatRunId(detail.id)}
+                aria-haspopup="dialog"
+                data-testid="flow-run-open-chat"
+              >
+                {tc('open')}
+              </button>
               {canEdit && (detail.status === 'queued' || detail.status === 'waiting') && (
                 <button
                   type="button"
@@ -446,6 +462,16 @@ export default function RunsPanel({ flowId, selectedRunId, onSelect, refreshKey,
           </>
         )}
       </div>
+      {chatRunId && (
+        <RunChat
+          runId={chatRunId}
+          onClose={() => {
+            setChatRunId(null);
+            // Lo que pasó mientras estaba abierto (terminó, se aprobó) se ve en la lista.
+            void loadRuns();
+          }}
+        />
+      )}
     </div>
   );
 }

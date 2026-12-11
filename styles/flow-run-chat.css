@@ -1,0 +1,163 @@
+/* Flow — una corrida como chat con su agente (components/flow/RunChat.tsx).
+   Panel lateral (dialog.ui-drawer) que se abre desde la lista de corridas de
+   Flow y desde el issue de Track: lo cargan los dos layouts. */
+
+dialog.ui-drawer.frc { width: min(560px, 100vw); }
+.frc-head { align-items: flex-start; flex-shrink: 0; }
+.frc-head-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.frc-title {
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.frc-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 0.8125rem; }
+.frc-head .btn-icon { flex-shrink: 0; }
+.frc-muted { color: var(--brand-gray-2); }
+.frc-live { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.frc-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .frc-live-dot { animation: frc-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes frc-pulse { 50% { opacity: 0.3; } }
+
+.frc-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.frc-pad { padding: 16px 20px; }
+.frc-note { margin: 0; border-bottom: 1px solid var(--line); }
+.frc-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.frc-list { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 16px 20px 20px; list-style: none; }
+.frc-time { margin-left: auto; font-size: 0.75rem; font-weight: 400; color: var(--brand-gray-2); white-space: nowrap; }
+
+/* Inicio y fin: una línea de sistema. */
+.frc-event { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; color: var(--brand-gray-1); }
+.frc-event-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; color: var(--dim); border: 1px solid var(--line); border-radius: var(--radius-1); }
+.frc-event[data-status='failed'] .frc-event-icon { color: var(--bad-ink); }
+.frc-event-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.frc-issue { color: var(--ink); }
+.frc-issue .data { color: var(--brand-gray-2); }
+
+/* Mensajes: quién habla arriba, el texto abajo. */
+.frc-msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.frc-author { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 0.8125rem; font-weight: 600; }
+.frc-node { font-size: 0.75rem; font-weight: 400; color: var(--brand-gray-2); }
+.frc-body {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.frc-msg.is-flow .frc-body,
+.frc-msg.is-person .frc-body {
+  padding: 8px 12px;
+  background: var(--brand-enamel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+.frc-msg.is-flow .frc-body { max-height: 220px; overflow-y: auto; color: var(--brand-gray-1); }
+.frc-msg[data-pending='true'] .frc-body { opacity: 0.7; }
+.frc-working { margin: 0; font-size: 0.875rem; color: var(--brand-gray-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .frc-working::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: frc-dots 1.2s steps(4, end) infinite; }
+}
+@keyframes frc-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.frc-tools { margin: 0; font-size: 0.75rem; color: var(--brand-gray-2); overflow-wrap: anywhere; }
+.frc-error { margin: 0; font-size: 0.8125rem; color: var(--bad-ink); overflow-wrap: anywhere; }
+
+/* Pasos y herramientas: una fila que se despliega con su entrada y salida. */
+.frc-step { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.frc-step-head {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.frc-step-head:disabled { cursor: default; }
+.frc-step-head:not(:disabled):hover { background: var(--ui-hover); }
+.frc-step-head:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.frc-step-chevron { display: inline-flex; color: var(--dim); }
+.frc-step-chevron svg { transition: transform var(--ui-dur) var(--ease); }
+.frc-step-head[aria-expanded='true'] .frc-step-chevron svg { transform: rotate(90deg); }
+.frc-step-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frc-step-name .data { margin-left: 4px; font-size: 0.75rem; }
+.frc-step-time { min-width: 40px; text-align: right; font-size: 0.75rem; }
+.frc-step-error { padding: 0 10px 8px 32px; }
+.frc-step-io { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 4px 10px 10px 32px; }
+.frc-step-io .label { margin-bottom: 4px; }
+.frc-json {
+  max-height: 260px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--brand-enamel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1);
+}
+
+/* Espera de aprobación. */
+.frc-approval { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn-ink); border-radius: var(--radius-1); font-size: 0.8125rem; }
+.frc-approval[data-state='approved'] { border-left-color: var(--ok-ink); }
+.frc-approval[data-state='rejected'] { border-left-color: var(--bad-ink); }
+.frc-approval:is([data-state='expired'], [data-state='closed']) { border-left-color: var(--line); }
+.frc-approval-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.frc-approval-subject { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Pie: el campo para seguir la conversación. */
+.frc-foot { flex-shrink: 0; display: block; }
+.frc-blocked { margin: 0; }
+.frc-composer { display: flex; flex-direction: column; gap: 8px; }
+.frc-input { width: 100%; min-height: 64px; max-height: 200px; resize: vertical; font: inherit; font-size: 0.875rem; }
+.frc-composer-row { display: flex; align-items: center; gap: 12px; }
+.frc-mode { flex: 1; min-width: 0; margin: 0; font-size: 0.75rem; }
+.frc-composer-row .btn { flex-shrink: 0; }
+
+@media (max-width: 640px) {
+  .frc-list { padding: 12px 16px 16px; }
+  .frc-pad { padding: 12px 16px; }
+  .frc-step-io, .frc-step-error { padding-left: 10px; }
+}
+
+/* Track: corridas de flows en el issue. */
+.frc-issue-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.frc-issue-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.frc-issue-run:disabled { cursor: default; }
+.frc-issue-run:not(:disabled):hover { background: var(--ui-hover); }
+.frc-issue-run:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.frc-issue-run-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.frc-issue-run-name .frc-muted { margin-left: 6px; }
+.frc-issue-run-time { font-size: 0.75rem; color: var(--brand-gray-2); white-space: nowrap; }

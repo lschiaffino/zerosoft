@@ -51,6 +51,7 @@ import * as r_track_issues_id_customer_requests_e56b2f from "@/lib/routes/track/
 import * as r_track_issues_id_duplicate_of_99d6e8 from "@/lib/routes/track/issues/[id]/duplicate-of/route";
 import * as r_track_issues_id_duplicates_30f0b7 from "@/lib/routes/track/issues/[id]/duplicates/route";
 import * as r_track_issues_id_favorite_cff566 from "@/lib/routes/track/issues/[id]/favorite/route";
+import * as r_track_issues_id_flow_runs_1327dc from "@/lib/routes/track/issues/[id]/flow-runs/route";
 import * as r_track_issues_id_github_63187a from "@/lib/routes/track/issues/[id]/github/route";
 import * as r_track_issues_id_insights_1b4adc from "@/lib/routes/track/issues/[id]/insights/route";
 import * as r_track_issues_id_links_c9b0db from "@/lib/routes/track/issues/[id]/links/route";
@@ -177,6 +178,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/duplicate-of": r_track_issues_id_duplicate_of_99d6e8,
   "/api/track/issues/[id]/duplicates": r_track_issues_id_duplicates_30f0b7,
   "/api/track/issues/[id]/favorite": r_track_issues_id_favorite_cff566,
+  "/api/track/issues/[id]/flow-runs": r_track_issues_id_flow_runs_1327dc,
   "/api/track/issues/[id]/github": r_track_issues_id_github_63187a,
   "/api/track/issues/[id]/insights": r_track_issues_id_insights_1b4adc,
   "/api/track/issues/[id]/links": r_track_issues_id_links_c9b0db,

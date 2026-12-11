@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getCurrentUser, realUserId, type SessionUser } from '@/lib/session';
-import { canEditFlows } from '@/lib/flow-http';
-import { roleAtLeast } from '@/lib/roles';
-import { isGuest } from '@/lib/track-access';
-import { trackWorkspaceId } from '@/lib/track-labels';
+import { getCurrentUser, realUserId } from '@/lib/session';
+import { flowRunScope } from '@/lib/flow-run-access';
 import { listRunnableFlows, MAX_FLOW_ISSUES, runFlowOnIssues } from '@/lib/track-flows';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 
@@ -23,19 +20,11 @@ const schema = z.object({
   issueIds: z.array(z.string().min(1).max(64)).min(1).max(MAX_FLOW_ISSUES),
 });
 
-/** 'all' (admins), 'members' (solo los flows marcados para miembros) o null. */
-async function runScope(user: SessionUser): Promise<'all' | 'members' | null> {
-  if (canEditFlows(user)) return 'all';
-  if (!roleAtLeast(user.role, 'member')) return null;
-  if (await isGuest(trackWorkspaceId(user.team?.id ?? null, user.id), realUserId(user))) return null;
-  return 'members';
-}
-
 /** Flows que se pueden correr sobre issues elegidos (manual o de issue creado/cambiado, habilitados). */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  const scope = await runScope(user);
+  const scope = await flowRunScope(user);
   if (!scope) return NextResponse.json({ canRun: false, flows: [] });
   const flows = await listRunnableFlows(user.id, { membersOnly: scope === 'members' });
   // Un miembro sin flows habilitados para él no ve la acción.
@@ -46,7 +35,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  const scope = await runScope(user);
+  const scope = await flowRunScope(user);
   if (!scope) return trackError(403, 'forbidden');
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);

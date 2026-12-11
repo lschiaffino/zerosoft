@@ -15,6 +15,7 @@ import * as r_flow_folders_id_772f21 from "@/lib/routes/flow/folders/[id]/route"
 import * as r_flow_runs_82d34f from "@/app/api/flow/runs/route";
 import * as r_flow_runs_id_ec12db from "@/lib/routes/flow/runs/[id]/route";
 import * as r_flow_runs_id_cancel_30a15f from "@/lib/routes/flow/runs/[id]/cancel/route";
+import * as r_flow_runs_id_chat_b90fa4 from "@/app/api/flow/runs/[id]/chat/route";
 import * as r_flow_runs_id_explain_19e5f8 from "@/app/api/flow/runs/[id]/explain/route";
 import * as r_flow_runs_id_replay_4daf87 from "@/app/api/flow/runs/[id]/replay/route";
 import * as r_flow_runs_id_rerun_893a2d from "@/app/api/flow/runs/[id]/rerun/route";
@@ -45,6 +46,7 @@ export const routes: Record<string, unknown> = {
   "/api/flow/runs": r_flow_runs_82d34f,
   "/api/flow/runs/[id]": r_flow_runs_id_ec12db,
   "/api/flow/runs/[id]/cancel": r_flow_runs_id_cancel_30a15f,
+  "/api/flow/runs/[id]/chat": r_flow_runs_id_chat_b90fa4,
   "/api/flow/runs/[id]/explain": r_flow_runs_id_explain_19e5f8,
   "/api/flow/runs/[id]/replay": r_flow_runs_id_replay_4daf87,
   "/api/flow/runs/[id]/rerun": r_flow_runs_id_rerun_893a2d,

@@ -1007,6 +1007,19 @@ export const MAX_RUN_INPUT = 2_000_000;
 export const INPUT_TOO_LARGE_KEY = '__flowInputTooLarge';
 
 /** Input serializado para flow_runs.input; si no entra, un marcador explícito (nunca JSON cortado). */
+/**
+ * Issue de Track de los datos del trigger (⌘K › Run flow… o un evento de
+ * issue), para listar sus corridas en el issue. Los datos de prueba no cuentan.
+ */
+export function runIssueId(input: unknown): string | null {
+  if (!input || typeof input !== 'object') return null;
+  const o = input as { issue?: { id?: unknown }; event?: { test?: unknown; type?: unknown }; source?: unknown };
+  if (o.event?.test === true) return null;
+  const fromTrack = o.source === 'track' || (typeof o.event?.type === 'string' && o.event.type.startsWith('issue.'));
+  const id = o.issue?.id;
+  return fromTrack && typeof id === 'string' && id.length > 0 && id.length <= 64 ? id : null;
+}
+
 function serializeRunInput(input: unknown): string {
   const json = JSON.stringify(input ?? {});
   return json.length <= MAX_RUN_INPUT ? json : JSON.stringify({ [INPUT_TOO_LARGE_KEY]: json.length });
@@ -1038,8 +1051,8 @@ export async function enqueueRun(
   await getDb()
     .prepare(
       `INSERT INTO flow_runs (id, flow_id, user_id, trigger_type, status, input, chain_depth, chain_seen, locked_until,
-         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context, dry_run)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?, ?)`,
+         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context, dry_run, issue_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?, ?, ?)`,
     )
     .run(
       id,
@@ -1060,6 +1073,7 @@ export async function enqueueRun(
       flow.id,
       opts.context ? JSON.stringify(opts.context) : '{}',
       opts.dryRun ? 1 : 0,
+      runIssueId(input),
     );
   return id;
 }
@@ -1570,6 +1584,7 @@ export async function pruneFlowRuns(
     const ph = ids.map(() => '?').join(',');
     // Los pasos primero (explícito: no depende de que el FK esté activo).
     await db.prepare(`DELETE FROM flow_steps WHERE run_id IN (${ph})`).run(...ids);
+    await db.prepare(`DELETE FROM flow_run_messages WHERE run_id IN (${ph})`).run(...ids);
     const res = await db.prepare(`DELETE FROM flow_runs WHERE id IN (${ph})`).run(...ids);
     runs += res.changes;
     batches += 1;
