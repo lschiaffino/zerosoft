@@ -1581,7 +1581,7 @@ function Editor({
                 autoFocus
               />
               <p className="ui-help" id="flow-test-hint">
-                {t('editor.testInputHint')}
+                {t(dryRun ? 'editor.testInputHintDry' : 'editor.testInputHint')}
               </p>
               {testError && (
                 <p className="ui-error" role="alert">

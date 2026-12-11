@@ -179,6 +179,7 @@
     "nextRun": "Next run",
     "testInput": "Test data",
     "testInputHint": "This JSON becomes '{{trigger}}'. Actions run for real (emails, records, HTTP requests).",
+    "testInputHintDry": "This JSON becomes '{{trigger}}'. In a dry run nothing is sent or changed.",
     "testResult": "Test run: {status}",
     "viewSteps": "View steps",
     "invalidJson": "Invalid JSON.",

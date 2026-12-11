@@ -179,6 +179,7 @@
     "nextRun": "Próxima ejecución",
     "testInput": "Datos de prueba",
     "testInputHint": "Este JSON pasa a ser '{{trigger}}'. Las acciones se ejecutan de verdad (emails, registros, requests HTTP).",
+    "testInputHintDry": "Este JSON pasa a ser '{{trigger}}'. En una corrida en seco no se envía ni se cambia nada.",
     "testResult": "Prueba: {status}",
     "viewSteps": "Ver pasos",
     "invalidJson": "JSON inválido.",
