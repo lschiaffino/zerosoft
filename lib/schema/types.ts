@@ -411,6 +411,8 @@ export interface CrmCustomFieldRow {
   description?: string;
   /** 1 = valor único entre los registros del objeto (lib/crm-unique.ts). */
   is_unique?: number;
+  /** Fórmula de una propiedad de cálculo o rollup (JSON, lib/crm-calc-shared.ts); '' = propiedad común. */
+  calc?: string;
 }
 
 export const CRM_CUSTOM_FIELD_TYPES = [

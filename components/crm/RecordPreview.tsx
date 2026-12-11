@@ -434,7 +434,7 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
   const ownerField = (ownerId: string | null, workspaceId: string | undefined, label: string): PropField[] =>
     ownerOptions.length ? [{ key: 'ownerId', label, type: 'select', value: ownerId ?? workspaceId ?? '', options: ownerOptions }] : [];
 
-  const customFields = customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners: ownerOptions });
+  const customFields = customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners: ownerOptions, calculated: t('calcProps.readOnlyNote') });
 
   function standardFields(): PropField[] {
     if (!payload) return [];
