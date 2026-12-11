@@ -200,7 +200,11 @@
     "anyLeadTeam": "Qualquer time líder",
     "noLeadTeam": "Sem time líder",
     "leadTeamIs": "Líder: {team}",
-    "groupLeadTeam": "Agrupar por time líder"
+    "groupLeadTeam": "Agrupar por time líder",
+    "filterLabel": "Label",
+    "anyLabel": "Qualquer label",
+    "noLabels": "Sem labels",
+    "groupLabel": "Agrupar por label"
   },
   "plan": {
     "tabs": {
@@ -298,7 +302,8 @@
       "issues": "{done} de {total} issues concluídos · {percent}%",
       "points": "{done} de {total} pontos concluídos · {percent}%"
     },
-    "leadTeam": "Time líder"
+    "leadTeam": "Time líder",
+    "workspaceLabels": "Workspace"
   },
   "updates": {
     "composerTitle": "Novo update",

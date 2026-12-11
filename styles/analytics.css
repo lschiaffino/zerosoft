@@ -121,6 +121,8 @@
 
 /* ---------- Web: tablas de tops ---------- */
 .an-web { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.an-goal { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.an-toolbar .an-goal-select { max-width: 260px; }
 .an-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
 .an-top, .an-top-tabs { min-width: 0; }
 .an-top-tabs .ui-tabs { margin-bottom: 8px; }

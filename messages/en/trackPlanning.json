@@ -200,7 +200,11 @@
     "anyLeadTeam": "Any lead team",
     "noLeadTeam": "No lead team",
     "leadTeamIs": "Lead: {team}",
-    "groupLeadTeam": "Group by lead team"
+    "groupLeadTeam": "Group by lead team",
+    "filterLabel": "Label",
+    "anyLabel": "Any label",
+    "noLabels": "No labels",
+    "groupLabel": "Group by label"
   },
   "plan": {
     "tabs": {
@@ -298,7 +302,8 @@
       "issues": "{done} of {total} issues completed · {percent}%",
       "points": "{done} of {total} points completed · {percent}%"
     },
-    "leadTeam": "Lead team"
+    "leadTeam": "Lead team",
+    "workspaceLabels": "Workspace"
   },
   "updates": {
     "composerTitle": "New update",

@@ -31,7 +31,7 @@ export interface PlansMeta {
   me: string;
 }
 
-type Group = 'status' | 'lead' | 'leadTeam' | 'none';
+type Group = 'status' | 'lead' | 'leadTeam' | 'label' | 'none';
 
 /** Valor del selector de estado: un estado propio (id) o, sin estados cargados, la categoría. */
 export function statusPatch(v: string): { status: PlanStatus } | { statusId: string } {
@@ -78,6 +78,7 @@ export default function PlansList() {
   const lead = sp.get('lead') ?? '';
   const team = sp.get('team') ?? '';
   const leadTeam = sp.get('leadTeam') ?? '';
+  const labelFilter = sp.get('label') ?? '';
   const statusLabel = usePlanStatusLabel();
   const group = (sp.get('group') as Group) || 'status';
   const health = sp.get('health') ?? '';
@@ -148,6 +149,7 @@ export default function PlansList() {
   const teamRef = useRef<KeyPickerHandle>(null);
   const leadTeamRef = useRef<KeyPickerHandle>(null);
   const healthRef = useRef<KeyPickerHandle>(null);
+  const labelRef = useRef<KeyPickerHandle>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'f' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || isTypingTarget(e.target)) return;
@@ -177,9 +179,17 @@ export default function PlansList() {
       if (team && !p.teams.some((x) => x.id === team)) return false;
       if (leadTeam && (leadTeam === 'none' ? !!p.lead_team_id : p.lead_team_id !== leadTeam)) return false;
       if (health && p.health !== health) return false;
+      if (labelFilter && (labelFilter === 'none' ? (p.labels ?? []).length > 0 : !(p.labels ?? []).some((l) => l.id === labelFilter))) return false;
       return true;
     });
-  }, [rows, status, lead, team, leadTeam, health]);
+  }, [rows, status, lead, team, leadTeam, health, labelFilter]);
+
+  // Labels en uso en la lista (del workspace y de los teams), por nombre.
+  const usedLabels = useMemo(() => {
+    const seen = new Map<string, { id: string; name: string; color: string }>();
+    for (const p of rows ?? []) for (const l of p.labels ?? []) if (!seen.has(l.id)) seen.set(l.id, l);
+    return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [rows]);
 
   const groups = useMemo((): Array<{ key: string; label: string; rows: PlanSummary[]; def?: PlanSummary['status_def']; category?: PlanStatus }> => {
     if (group === 'none') return [{ key: 'all', label: '', rows: sortPlans(filtered, sort) }];
@@ -190,6 +200,15 @@ export default function PlansList() {
         label: k ? personName(meta?.members.find((m) => m.id === k)) || filtered.find((p) => p.lead_id === k)?.lead_name || '' : t('common.noLead'),
         rows: sortPlans(filtered.filter((p) => (p.lead_id ?? '') === k), sort),
       }));
+    }
+    if (group === 'label') {
+      // Como Linear: un grupo por label (un project con varios aparece en cada uno) y al final los que no tienen.
+      const ids = new Set(filtered.flatMap((p) => (p.labels ?? []).map((l) => l.id)));
+      const out = usedLabels
+        .filter((l) => ids.has(l.id))
+        .map((l) => ({ key: l.id, label: l.name, rows: sortPlans(filtered.filter((p) => (p.labels ?? []).some((x) => x.id === l.id)), sort) }));
+      const none = filtered.filter((p) => !(p.labels ?? []).length);
+      return none.length ? [...out, { key: 'none', label: t('plans.noLabels'), rows: sortPlans(none, sort) }] : out;
     }
     if (group === 'leadTeam') {
       // Como Linear: un grupo por team líder (por nombre) y al final los que no tienen.
@@ -223,7 +242,7 @@ export default function PlansList() {
         rows: sortPlans(filtered.filter((p) => key(p) === o.id), sort),
       };
     });
-  }, [filtered, group, meta, t, sort, statusLabel]);
+  }, [filtered, group, meta, t, sort, statusLabel, usedLabels]);
   const teamName = team ? meta?.teams.find((m) => m.id === team)?.name : undefined;
 
   return (
@@ -241,9 +260,11 @@ export default function PlansList() {
             { value: 'team', label: t('plans.filterTeam'), icon: <TrackIcon name="team" size={13} /> },
             { value: 'leadTeam', label: t('plans.filterLeadTeam'), icon: <TrackIcon name="team" size={13} /> },
             { value: 'health', label: t('plans.filterHealth'), icon: <HealthDot health="on_track" label="" /> },
+            { value: 'label', label: t('plans.filterLabel'), icon: <TrackIcon name="tag" size={13} /> },
           ]}
           onSelect={(v) => {
-            const next = v === 'status' ? statusRef : v === 'lead' ? leadRef : v === 'health' ? healthRef : v === 'leadTeam' ? leadTeamRef : teamRef;
+            const next =
+              v === 'status' ? statusRef : v === 'lead' ? leadRef : v === 'health' ? healthRef : v === 'leadTeam' ? leadTeamRef : v === 'label' ? labelRef : teamRef;
             // En el mismo tick (no se pierden letras tipeadas enseguida): el de valores toma el foco al montarse.
             next.current?.open();
           }}
@@ -346,6 +367,28 @@ export default function PlansList() {
           onSelect={(v) => setParam('health', v)}
           trigger={<span className="track-inline-text">{health ? t(`health.${health}`) : t('plans.anyHealth')}</span>}
         />
+        <KeyPicker
+          ref={labelRef}
+          ariaLabel={t('plans.filterLabel')}
+          className={`tp-chip${labelFilter ? '' : ' is-empty'}`}
+          testId="tp-filter-label"
+          value={labelFilter}
+          options={[
+            { value: '', label: t('plans.anyLabel') },
+            { value: 'none', label: t('plans.noLabels') },
+            ...usedLabels.map((l) => ({ value: l.id, label: l.name, icon: <span className="track-label-dot" style={{ background: l.color }} aria-hidden /> })),
+          ]}
+          onSelect={(v) => setParam('label', v)}
+          trigger={
+            <span className="track-inline-text">
+              {labelFilter === 'none'
+                ? t('plans.noLabels')
+                : labelFilter
+                  ? (usedLabels.find((l) => l.id === labelFilter)?.name ?? t('plans.anyLabel'))
+                  : t('plans.anyLabel')}
+            </span>
+          }
+        />
         <span className="tp-toolbar-end">
           {/* Display: agrupación (y la vista de línea de tiempo), como el botón Display de Linear. */}
           <KeyPicker
@@ -357,6 +400,7 @@ export default function PlansList() {
               { value: 'status', label: t('plans.groupStatus'), group: t('plans.grouping') },
               { value: 'lead', label: t('plans.groupLead'), group: t('plans.grouping') },
               { value: 'leadTeam', label: t('plans.groupLeadTeam'), group: t('plans.grouping') },
+              { value: 'label', label: t('plans.groupLabel'), group: t('plans.grouping') },
               { value: 'none', label: t('plans.groupNone'), group: t('plans.grouping') },
               { value: 'archived', label: t('plans.showArchived'), group: t('plans.show'), icon: <TrackIcon name="archive" size={13} /> },
             ]}
@@ -429,6 +473,9 @@ export default function PlansList() {
                 <h2 className="tp-group-head">
                   {group === 'status' && g.category && <PlanStatusGlyph def={g.def} status={g.category} />}
                   {group === 'leadTeam' && <TrackIcon name="team" size={13} />}
+                  {group === 'label' && g.key !== 'none' && (
+                    <span className="track-label-dot" style={{ background: usedLabels.find((l) => l.id === g.key)?.color }} aria-hidden />
+                  )}
                   <span>{g.label}</span>
                   <span className="tp-group-count">{g.rows.length}</span>
                 </h2>
