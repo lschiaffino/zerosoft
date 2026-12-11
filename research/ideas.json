@@ -3197,7 +3197,9 @@
     "description": "HubSpot: Each account has a BCC address (logs outgoing mail) and a forwarding address (logs received mail) that work from any mail client (https://knowledge.hubspot.com/connected-email/log-email-in-your-crm-with-the-bcc-or-forwarding-address). Today: No BCC or forwarding address in lib/crm-email.ts, lib/crm-email-sync.ts or lib/crm-extension.ts. Not everyone connects an inbox; the BCC address is the fallback HubSpot users know, and the never-log list keeps private and internal mail out. First scope: a per-workspace inbound address that logs the message on the contacts in To and Cc, plus a list of addresses and domains that sync, the extension and BCC all skip. Also covers the parity rows email-never-log.",
     "product": "crm",
     "kind": "idea",
-    "parity": "email-bcc-logging"
+    "parity": "email-bcc-logging",
+    "status": "done",
+    "changelog": "2026-12-11-2032-crm-bcc-logging"
   },
   {
     "title": "CRM: Two-way Google Calendar sync and scheduling a meeting from the record",

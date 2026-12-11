@@ -77,7 +77,7 @@ export function extensionGmailId(messageId: string): string {
  * Contactos visibles del workspace por email (minúsculas), principal o
  * adicional; el que lo tiene de principal y el más viejo primero.
  */
-async function visibleContactsByEmail(actor: ExtensionActor, emails: string[]): Promise<Map<string, CrmContactRow>> {
+export async function visibleContactsByEmail(actor: ExtensionActor, emails: string[]): Promise<Map<string, CrmContactRow>> {
   return contactsByEmails(actor.workspaceId, emails, { scope: ownerScopeSql('c', actor.scope) });
 }
 
@@ -172,13 +172,13 @@ async function canSeeEmail(actor: ExtensionActor, emailId: string): Promise<bool
  * uno sin emails que quien registra no ve (threadHasHiddenEmail, la misma
  * regla que responder en un thread). Si no, el email va a un thread propio.
  */
-async function usableThreadId(actor: ExtensionActor, raw: string | undefined): Promise<string | null> {
+export async function usableThreadId(actor: ExtensionActor, raw: string | undefined): Promise<string | null> {
   const threadId = (raw ?? '').trim().slice(0, 200);
   if (!threadId) return null;
   return (await threadHasHiddenEmail(actor.workspaceId, threadId, actor.scope, actor.personId)) ? null : threadId;
 }
 
-async function personEmail(personId: string): Promise<string> {
+export async function personEmail(personId: string): Promise<string> {
   const row = (await getDb().prepare('SELECT email FROM users WHERE id = ?').get(personId)) as { email: string } | undefined;
   return row?.email ?? '';
 }
@@ -293,7 +293,7 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
 }
 
 /** Actividad "email" para reportes; el timeline la muestra dentro del thread. */
-async function linkActivity(
+export async function linkActivity(
   actor: ExtensionActor,
   emailId: string,
   a: { subject: string; body: string; outbound: boolean; contactId: string },
