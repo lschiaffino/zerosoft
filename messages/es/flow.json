@@ -548,6 +548,17 @@
         "dueDate": "Vencimiento"
       }
     },
+    "app_track_document": {
+      "title": "Track: escribir en un documento",
+      "desc": "Agrega o reemplaza el contenido de un documento de un proyecto o una iniciativa de Track. Si no tiene un documento con ese título, crea uno en Docs y lo suma. El contenido es Markdown.",
+      "fields": {
+        "entityType": "Escribir en",
+        "entityId": "Proyecto o iniciativa (ID)",
+        "title": "Título del documento",
+        "content": "Contenido (Markdown)",
+        "mode": "Si el documento existe"
+      }
+    },
     "logic_approval": {
       "title": "Aprobación",
       "desc": "Pausa la corrida y pide una aprobación por email (y por Slack, si elegís una credencial). Sigue por Aprobado o Rechazado.",
@@ -790,7 +801,11 @@
     "yellow": "Amarillo",
     "blue": "Azul",
     "green": "Verde",
-    "pink": "Rosa"
+    "pink": "Rosa",
+    "track_project": "Proyecto",
+    "track_initiative": "Iniciativa",
+    "doc_append": "Agregar al final",
+    "doc_replace": "Reemplazar el contenido"
   },
   "handles": {
     "out": "Siguiente",
@@ -993,7 +1008,8 @@
     "owner_changed": "Esta corrida usó el acceso de quien era dueño del flow en ese momento. Solo se puede volver a correr mientras esa persona sea la dueña.",
     "subflow_other_owner": "Correr flow solo llama a flows creados por la misma persona que este.",
     "ai_disabled": "La IA no está configurada en este workspace, así que este paso de IA no puede correr.",
-    "quota_exceeded": "Se terminó la cuota de IA de este mes. El paso vuelve a correr cuando se renueve."
+    "quota_exceeded": "Se terminó la cuota de IA de este mes. El paso vuelve a correr cuando se renueve.",
+    "track_entity_not_found": "El proyecto o la iniciativa no existe o quien creó el flow no lo puede ver. Usá una variable como '{{trigger.project.id}}'."
   },
   "errors": {
     "not_flow_owner": "Solo quien creó este flow puede hacer esto: usa los datos capturados con su acceso.",

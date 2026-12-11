@@ -34,6 +34,7 @@ const NODE_LINES: Partial<Record<FlowNodeType, ProductKey>> = {
   'app.crm_deals': 'crm',
   'app.track_issue': 'track',
   'app.track_update': 'track',
+  'app.track_document': 'track',
   'app.crm_update': 'crm',
   'app.crm_task': 'crm',
   'app.link': 'link',
@@ -214,6 +215,7 @@ export function stepErrorInfo(raw: string): { code: string; key: string; values?
   if (code === 'invalid_date' || code === 'wait_too_long') return { code, key: 'invalid_date', inEditor: true };
   if (code === 'table_not_found') return { code, key: 'table_not_found', inEditor: true };
   if (code === 'project_not_found') return { code, key: 'project_not_found', inEditor: true };
+  if (code === 'track_entity_not_found') return { code, key: 'track_entity_not_found', inEditor: true };
   if (code === 'table_invalid_value' || code === 'table_unknown_column') return { code, key: 'table_value', inEditor: true };
   if (code === 'table_full' || code === 'table_row_too_large') return { code, key: 'table_full', inEditor: false };
   // Pasos de Docs (lib/docs-platform.ts).

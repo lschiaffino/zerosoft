@@ -30,7 +30,7 @@ import {
   type WebhookReply,
 } from './flow';
 import { aiExtractNode } from './flow-ai';
-import { crmTaskNode, crmUpdateNode, docsPageFlowNode, docsRowFlowNode, trackUpdateNode } from './flow-app-nodes';
+import { crmTaskNode, crmUpdateNode, docsPageFlowNode, docsRowFlowNode, trackDocumentFlowNode, trackUpdateNode } from './flow-app-nodes';
 import { CODE_MAX_TIMEOUT_SEC, runFlowCode } from './flow-code';
 import { resolveCredential, secretValues, type ResolvedCredential } from './flow-credentials';
 import { redact, type CredentialType } from './flow-credentials-schema';
@@ -1119,6 +1119,10 @@ async function runNodeLogic(state: RunState, node: FlowNode, loop?: LoopScope): 
     case 'app.docs_row':
       if (!state.flow.created_by) throw new StepError('no_flow_owner');
       return { kind: 'ok', output: await docsRowFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
+    // Documento de Track: una página de Docs, con el mismo acceso (nunca como el dueño).
+    case 'app.track_document':
+      if (!state.flow.created_by) throw new StepError('no_flow_owner');
+      return { kind: 'ok', output: await trackDocumentFlowNode(ws, state.flow.created_by, cfg, tctx), handles: ['out'] };
     case 'app.groups_message':
       return { kind: 'ok', output: await groupsMessageNode(ws, cfg, tctx), handles: ['out'] };
     case 'app.talk_message':

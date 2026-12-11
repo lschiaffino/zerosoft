@@ -192,6 +192,8 @@ function summaryOf(type: FlowNodeType, cfg: Record<string, unknown>, t: ReturnTy
       return [t(`options.${s(cfg.operation) || 'row_create'}`), s(cfg.title)].filter(Boolean).join(': ').slice(0, 60);
     case 'app.track_update':
       return [s(cfg.issue), s(cfg.status)].filter(Boolean).join(' → ');
+    case 'app.track_document':
+      return [t(`options.${s(cfg.mode) || 'doc_append'}`), s(cfg.title)].filter(Boolean).join(': ').slice(0, 60);
     case 'app.crm_update':
       return t(`options.${s(cfg.entity) || 'contact'}`);
     case 'app.crm_task':

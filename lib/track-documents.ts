@@ -91,6 +91,11 @@ export async function removeEntityDocument(type: DocumentEntityType, entityId: s
   return res.changes > 0;
 }
 
+/** Flow (paso "Track: documento"): enlaza la página que el flow acaba de crear en Docs. */
+export async function linkEntityDocument(type: DocumentEntityType, entityId: string, pageId: string, workspaceId: string, actorId: string): Promise<void> {
+  await link(type, entityId, { id: pageId, user_id: workspaceId }, actorId);
+}
+
 /** Importadores: enlaza sin pasar por permisos (la página es del workspace que importa). */
 export async function linkImportedDocument(type: DocumentEntityType, entityId: string, pageId: string, workspaceId: string): Promise<void> {
   await link(type, entityId, { id: pageId, user_id: workspaceId }, null);
