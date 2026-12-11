@@ -140,6 +140,11 @@ test('WhatsApp a 390: por el menú del chat; la vista lo muestra con la pantalla
   await page.locator('.ib-wa-thread .gr-thread-actions').getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Remove from Inbox' }).click();
   await confirmRemove(page, id);
+  // A 390 el chat abierto es una capa de "atrás" con su entrada en el historial (components/groups/wa/backLayer.ts):
+  // al sacarlo se cierra y la app hace history.go(-1) un instante después. Un page.goto en ese momento se cortaba
+  // (net::ERR_ABORTED, CI 2026-12-11 en main y en un PR): se espera a que el chat cierre y el historial quede abajo.
+  await expect(page.locator('.ib-wa-thread')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => (window.history.state as { zsLayer?: number } | null)?.zsLayer ?? 0)).toBe(0);
   await removedShows(page, [who.name]);
   await expect(page.getByTestId('inbox-removed-item').filter({ hasText: who.name }).getByTestId('inbox-removed-preview')).toContainText('Te escribo por lo del presupuesto');
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
