@@ -215,28 +215,34 @@ test('390px: el panel es una hoja a pantalla completa y no hay scroll horizontal
   expect(scroll).toBeLessThanOrEqual(inner + 1);
 });
 
-test('catálogo del MCP y contexto de la página: "what is this" en un doc, en oscuro', async ({ page, request }) => {
-  const errors = watchErrors(page);
-  await page.emulateMedia({ colorScheme: 'dark' });
-  const title = `Runbook ${uid()}`;
-  const doc = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title } }));
-  await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
-  await page.keyboard.press('ControlOrMeta+j');
-  const panel = page.getByTestId('assistant-panel');
-  const input = panel.getByRole('textbox', { name: /Ask anything/ });
-  await input.fill('What is this?');
-  await input.press('Enter');
-  // Lee la página abierta por el catálogo, con la misma operación que usa el servidor MCP.
-  const cards = panel.locator('[data-testid="assistant-tool-card"][data-tool="run_operation"]');
-  await expect(cards.first()).toBeAttached({ timeout: 30_000 });
-  await expect(panel.getByTestId('assistant-msg-assistant').last()).toContainText(`This is "${title}"`);
+// Workspace propio, como los adjuntos: en el demo, compartido con el resto del shard, el tope por minuto de
+// llamadas al modelo (lib/ai.ts assertAiRate, 30) a veces ya estaba lleno y el segundo turno volvía
+// "Too many requests" sin tarjeta (main, 2026-12-10 y 2026-12-11: tres veces).
+test.describe('own workspace: catálogo', () => {
+  ownWorkspace('assistant-catalog');
+  test('catálogo del MCP y contexto de la página: "what is this" en un doc, en oscuro', async ({ page, request }) => {
+    const errors = watchErrors(page);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const title = `Runbook ${uid()}`;
+    const doc = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title } }));
+    await page.goto(`/en/app/docs/${doc.id}`, { waitUntil: 'networkidle' });
+    await page.keyboard.press('ControlOrMeta+j');
+    const panel = page.getByTestId('assistant-panel');
+    const input = panel.getByRole('textbox', { name: /Ask anything/ });
+    await input.fill('What is this?');
+    await input.press('Enter');
+    // Lee la página abierta por el catálogo, con la misma operación que usa el servidor MCP.
+    const cards = panel.locator('[data-testid="assistant-tool-card"][data-tool="run_operation"]');
+    await expect(cards.first()).toBeAttached({ timeout: 30_000 });
+    await expect(panel.getByTestId('assistant-msg-assistant').last()).toContainText(`This is "${title}"`);
 
-  await replyDone(panel);
-  await input.fill('list group chats');
-  await input.press('Enter');
-  await expect(cards.nth(1)).toBeAttached({ timeout: 30_000 });
-  await expect(panel.getByTestId('assistant-msg-assistant').last()).toContainText('Found');
-  expect(errors, errors.join('\n')).toEqual([]);
+    await replyDone(panel);
+    await input.fill('list group chats');
+    await input.press('Enter');
+    await expect(cards.nth(1)).toBeAttached({ timeout: 30_000 });
+    await expect(panel.getByTestId('assistant-msg-assistant').last()).toContainText('Found');
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });
 
 /**
