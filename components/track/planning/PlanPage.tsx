@@ -24,6 +24,7 @@ import { PLAN_ISSUE_GROUPS } from '@/lib/track-views';
 import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, personName } from './shared';
 import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
 import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
+import { planLabelOptions } from '@/lib/track-plan-label-core';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
@@ -724,17 +725,20 @@ function PlanChips({
           </>
         }
       />
-      <PlanLabelsChip plan={plan} onPatch={onPatch} />
+      <PlanLabelsChip plan={plan} meta={meta} onPatch={onPatch} />
     </div>
   );
 }
 
-/** Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»". */
-function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
+/**
+ * Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»".
+ * Se ofrecen los del workspace y los del team líder (agrupados por team).
+ */
+function PlanLabelsChip({ plan, meta, onPatch }: { plan: PlanSummary; meta: PlansMeta | null; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
   const t = useTranslations('trackPlanning');
-  const [all, setAll] = useState<Array<{ id: string; name: string; color: string }>>([]);
+  const [all, setAll] = useState<Array<{ id: string; name: string; color: string; project_id?: string | null }>>([]);
   const load = useCallback(async () => {
-    const res = await api<{ rows: Array<{ id: string; name: string; color: string }> }>('/api/track/labels');
+    const res = await api<{ rows: Array<{ id: string; name: string; color: string; project_id?: string | null }> }>('/api/track/labels');
     if (res.ok) setAll(res.data.rows);
   }, []);
   useEffect(() => {
@@ -742,6 +746,10 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
   }, [load]);
   const ids = (plan.labels ?? []).map((l) => l.id);
   const dot = (color: string) => <span className="track-label-dot" style={{ background: color }} aria-hidden />;
+  const teamName = (id: string) => meta?.teams.find((x) => x.id === id)?.name ?? plan.teams.find((x) => x.id === id)?.name ?? '';
+  // Primero los del team líder y después los del workspace, como en Linear.
+  const labelOptions = planLabelOptions(all, plan.lead_team_id, ids).sort((a, b) => Number(!a.project_id) - Number(!b.project_id));
+  const grouped = labelOptions.some((l) => l.project_id);
   return (
     <KeyPicker
       ariaLabel={t('plan.labels')}
@@ -749,7 +757,12 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
       className={`tp-chip${ids.length ? '' : ' is-empty'}`}
       testId="tp-prop-labels"
       value={ids}
-      options={all.map((l) => ({ value: l.id, label: l.name, icon: dot(l.color) }))}
+      options={labelOptions.map((l) => ({
+        value: l.id,
+        label: l.name,
+        icon: dot(l.color),
+        group: grouped ? (l.project_id ? teamName(l.project_id) : t('plan.workspaceLabels')) : undefined,
+      }))}
       onSelect={(id) => void onPatch({ labelIds: toggleId(ids, id) })}
       createLabel={(q) => t('plan.createLabel', { name: q })}
       onCreate={async (q) => {
