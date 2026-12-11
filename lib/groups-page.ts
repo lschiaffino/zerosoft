@@ -42,7 +42,7 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
   const chat = maskChat(viewer, raw);
   const db = getDb();
   const [messages, members, lidMembers, people, labels, quickReplies, properties, number, settings, agents, pinned, teams] = await Promise.all([
-    listMessages(ws, chatId, { chatIds }),
+    listMessages(ws, chatId, { chatIds, hiddenFor: viewer.me }),
     listMembers(ws, chatId),
     // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre (lib/wa-lid-members.ts).
     raw.kind === 'group' ? listLidMembers(ws, chatId).catch(() => []) : Promise.resolve([]),

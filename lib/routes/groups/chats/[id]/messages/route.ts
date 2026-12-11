@@ -45,7 +45,7 @@ export async function GET(req: Request, ctx: Ctx) {
   // El mismo chat en otras líneas que quien mira ve: el hilo junta los mensajes de todas.
   const chatIds = await sameChatIds(s.ws, guard.viewer, chat);
   const [messages, presence] = await Promise.all([
-    listMessages(s.ws, id, { after, before, limit, chatIds }),
+    listMessages(s.ws, id, { after, before, limit, chatIds, hiddenFor: s.me }),
     // Escribiendo, grabando o en línea (llega por webhook; dura unos segundos).
     presenceWithName(chat).catch(() => null),
   ]);

@@ -14,7 +14,8 @@ export const dynamic = 'force-dynamic';
  * reacción), { action: 'ticket', title?, priority?, assigneeId? },
  * { action: 'edit', body } (nota o mensaje propio), { action: 'pin' | 'unpin' },
  * { action: 'forward', chatIds }, { action: 'report', block?, leave? } y
- * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto).
+ * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto) y { action: 'hide' } ("Borrar para
+ * mí": deja de verlo solo quien lo pide).
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await groupsSession({ write: true });
@@ -55,6 +56,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (b.action === 'star' || b.action === 'unstar') {
       const { starMessage } = await import('@/lib/groups-inbox');
       return NextResponse.json(maskMessage(guard.viewer, await starMessage(s.ws, id, b.action === 'star')));
+    }
+    if (b.action === 'hide') {
+      const { hideMessageForMember } = await import('@/lib/groups-inbox');
+      await hideMessageForMember(s.ws, s.me, id);
+      return NextResponse.json({ ok: true });
     }
     if (b.action === 'edit') {
       // Una nota que llegó con los teléfonos ocultos: cada uno enmascarado vuelve a su número guardado.

@@ -13,6 +13,8 @@ describe('orderMessageMenu: el menú del mensaje igual en Lines e Inbox', () => 
     // Como lo arma Lines, con la capa del equipo debajo.
     const lines = orderMessageMenu([item('reply'), item('react'), item('copy'), item('replyPrivately'), item('messageSender'), item('report'), item('delete'), item('select'), item('ticket'), item('task')]);
     expect(keys(lines)).toEqual(['reply', 'react', 'copy', 'replyPrivately', 'messageSender', 'report', 'delete', 'select', 'ticket', 'task']);
+    // Borrar para mí antes que borrar para todos, en las dos apps (como el diálogo de WhatsApp).
+    expect(keys(orderMessageMenu([item('select'), item('delete'), item('hide'), item('report')]))).toEqual(['report', 'hide', 'delete', 'select']);
   });
 
   it('pone una raya al empezar cada sección y descarta las que traía cada ítem', () => {

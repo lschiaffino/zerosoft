@@ -5,7 +5,7 @@ import { waLinkIp } from './helpers/wa-link';
 /**
  * El menú de un mensaje recibido en un grupo, igual en Lines y en Inbox (components/groups/wa/message-menu-order.ts):
  * responder, reaccionar, destacar, fijar, reenviar, copiar | responder en privado, mensaje a quien lo mandó |
- * reportar, eliminar, seleccionar. Antes Inbox ponía Seleccionar antes de Reportar y Lines al final, y Lines decía
+ * reportar, borrar para mí, seleccionar. Antes Inbox ponía Seleccionar antes de Reportar y Lines al final, y Lines decía
  * "Copiar texto". A 1280 y 390; Esc lo cierra. Se compara por la clave de cada ítem, no por el texto.
  * Nombres, números y textos inventados.
  */
@@ -14,7 +14,7 @@ test.describe.configure({ timeout: 300_000 });
 
 const FIRST_MS = 60_000;
 const uid = () => Math.random().toString(36).slice(2, 8);
-const ORDER = ['reply', 'react', 'star', 'pin', 'forward', 'copy', 'replyPrivately', 'messageSender', 'report', 'delete', 'hide', 'select'];
+const ORDER = ['reply', 'react', 'star', 'pin', 'forward', 'copy', 'replyPrivately', 'messageSender', 'report', 'hide', 'delete', 'select'];
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
   const db = e2eDb();
@@ -100,7 +100,7 @@ for (const width of [1280, 390]) {
       // Lo de WhatsApp en ese orden (Lines suma debajo la capa del equipo: ticket y tarea).
       const wa = keys.filter((k) => ORDER.includes(k));
       expect(wa, `${name}: ${keys.join(',')}`).toEqual([...wa].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)));
-      for (const k of ['reply', 'copy', 'replyPrivately', 'messageSender', 'report', 'select']) expect(keys, name).toContain(k);
+      for (const k of ['reply', 'copy', 'replyPrivately', 'messageSender', 'report', 'hide', 'select']) expect(keys, name).toContain(k);
       // Una raya al empezar cada sección: responder en privado y reportar; ninguna dentro de la primera.
       const divided = items.filter((i) => i.divider).map((i) => i.key);
       expect(divided, name).toContain('replyPrivately');

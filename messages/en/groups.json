@@ -191,6 +191,7 @@
     "copy": "Copy",
     "deleteNote": "Delete note",
     "deleteForAll": "Delete for everyone",
+    "deleteForMe": "Delete for me",
     "deleteNoteTitle": "Delete this note?",
     "deleteNoteBody": "Only your team saw it. It cannot be recovered.",
     "deleteTitle": "Delete for everyone?",
