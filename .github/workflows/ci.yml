@@ -1,8 +1,8 @@
 name: CI
 
 # Un pull request corre solo lo que su cambio pide (job "changes", scripts/e2e-select.mjs): los e2e de las
-# áreas que toca, en 1 a 3 partes, y sin e2e-real, cuarentena ni Docker salvo que toque lo suyo.
-# Cada push a main y la corrida de cada noche corren todo: las 6 partes, e2e-real, cuarentena y Docker.
+# áreas que toca, en 1 a 6 partes según sus minutos, y sin e2e-real, cuarentena ni Docker salvo que toque lo suyo.
+# Cada push a main y la corrida de cada noche corren todo: las 7 partes, e2e-real, cuarentena y Docker.
 on:
   pull_request:
   push:
@@ -128,7 +128,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # [1] para una selección chica, hasta [1, 2, 3, 4, 5, 6] para la suite completa.
+        # [1] para una selección chica, hasta [1, 2, 3, 4, 5, 6, 7] para la suite completa.
         shard: ${{ fromJSON(needs.changes.outputs.shards || '[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
