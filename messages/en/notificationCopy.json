@@ -8,6 +8,7 @@
   "inboxComment": "{actor} commented on {title}",
   "inboxDraft": "{actor} left a reply draft in {title}",
   "inboxDraftSent": "{actor} sent your draft in {title}",
+  "inboxTeamReply": "{actor} replied in {title} from your account",
   "quoteAccepted": "Quote {number} accepted",
   "quoteAcceptedBody": "{signer} accepted {title} ({money})",
   "quoteDeclined": "Quote {number} declined",

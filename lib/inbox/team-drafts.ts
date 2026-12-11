@@ -9,6 +9,9 @@
  *   Si el envío falla vuelve a 'draft'. Lo mandado queda como 'sent' con quién lo escribió y quién lo mandó.
  * - Dejar de compartir corta el acceso de quien lo escribió (ya no lo ve ni lo toca); la dueña lo sigue viendo.
  * - Avisos: a la dueña cuando aparece un borrador nuevo; a quien lo escribió cuando la dueña lo manda.
+ * - Con "puede responder" (inbox_thread_shares.can_reply), quien recibe responde ya (teamReply): sale por la cuenta o
+ *   la línea de la dueña, solo en ese hilo, y queda como 'sent' escrito y mandado por esa persona. El permiso se mira
+ *   en cada envío; a la dueña le llega un aviso.
  */
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
@@ -148,4 +151,44 @@ export async function sendTeamDraft(owner: string, draftId: string, text?: strin
     }).catch(() => null);
   }
   return thread.id;
+}
+
+/**
+ * Quien recibió el hilo con "puede responder" le responde al cliente ya, desde la cuenta o la línea de la dueña y solo
+ * en ese hilo. Sin el permiso (o sin el hilo compartido hoy), no sale nada. Su borrador pendiente, si tenía, se va:
+ * es lo que acaba de mandar. Un reintento con el mismo clientId no sale dos veces.
+ */
+export async function teamReply(viewer: string, threadId: string, text: string, clientId?: string): Promise<void> {
+  const { thread, role, shares } = await access(viewer, threadId, new Map());
+  if (role !== 'shared') throw new InboxError('forbidden', 403);
+  if (!shares.some((s) => s.user_id === viewer && Number(s.can_reply) === 1)) throw new InboxError('reply_not_allowed', 403);
+  const body = String(text ?? '').trim();
+  if (!body) throw new InboxError('invalid_input', 400);
+  if (body.length > LIMITS.message) throw new InboxError('too_long', 400);
+  const { sendToThread } = await import('./send');
+  await sendToThread(thread.owner_id, thread.id, body, clientId, [], {}, { keepDraft: true });
+  const db = getDb();
+  const at = nowIso();
+  const id = `itd_${randomUUID()}`;
+  await db
+    .prepare("INSERT INTO inbox_thread_drafts (id, thread_id, author_id, body, status, sent_by, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'sent', ?, ?, ?, ?)")
+    .run(id, thread.id, viewer, body, viewer, at, at, at);
+  const pending = (await db.prepare("SELECT id FROM inbox_thread_drafts WHERE thread_id = ? AND author_id = ? AND status = 'draft'").get(thread.id, viewer)) as
+    | { id: string }
+    | undefined;
+  if (pending) {
+    await db.prepare("DELETE FROM inbox_thread_drafts WHERE id = ? AND status = 'draft'").run(pending.id);
+    await dropNotices(pending.id, thread.id);
+  }
+  const actor = displayName(await userPerson(viewer));
+  await createNotification({
+    userId: thread.owner_id,
+    type: 'comment',
+    title: localized('inboxTeamReply', { actor, title: threadLabel(thread) }),
+    body: body.slice(0, 280),
+    href: threadHref(thread.id, true),
+    sourceType: 'inbox_thread',
+    sourceId: thread.id,
+    meta: { actorName: actor, actorId: viewer, teamReplyId: id },
+  }).catch(() => null);
 }

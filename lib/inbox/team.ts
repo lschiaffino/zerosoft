@@ -8,9 +8,12 @@
  *   y los avisos que esa persona tenía del hilo.
  * - Quien recibe ve el hilo y sus comentarios mientras las dos sigan en ese workspace. Ve los mensajes (sin las notas
  *   propias de la dueña, borradores ni programados) con sus fotos, videos, audios, documentos, el correo con formato
- *   y sus adjuntos (mediaOwnerFor: el permiso se mira en cada pedido del archivo). No manda nada al cliente: deja un
+ *   y sus adjuntos (mediaOwnerFor: el permiso se mira en cada pedido del archivo). Sin permiso no le manda nada al cliente: deja un
  *   borrador de respuesta (lib/inbox/team-drafts.ts) que la dueña ve, edita y manda desde su cuenta, como los
  *   borradores compartidos de Front. Quien recibe ve solo su propio borrador.
+ * - "Puede responder" (inbox_thread_shares.can_reply): la dueña lo da por persona, al compartir o después. Con él,
+ *   quien recibe le responde al cliente en ese hilo (solo ese) desde la cuenta o la línea de la dueña
+ *   (teamReply en lib/inbox/team-drafts.ts). Se mira en cada envío: apagarlo o dejar de compartir lo corta ya.
  * - Los comentarios viven en inbox_thread_comments, aparte de inbox_messages: nunca se mandan, no entran en la IA
  *   ni en las respuestas al cliente. Los ven la dueña y quienes tienen el hilo compartido hoy.
  * - @menciones (lib/crm-mentions): solo a quien ya tiene acceso; avisan con un aviso del workspace.
@@ -50,8 +53,10 @@ export interface ThreadTeam {
   /** Quien mira. */
   me: string;
   role: 'owner' | 'shared';
+  /** Quien mira puede responderle al cliente: la dueña siempre; quien recibe, si la dueña le dio permiso. */
+  canReply: boolean;
   owner: TeamPerson;
-  shares: Array<TeamPerson & { sharedAt: string }>;
+  shares: Array<TeamPerson & { sharedAt: string; canReply: boolean }>;
   /** Para compartir (solo la dueña): las personas del workspace activo que todavía no lo tienen. */
   candidates: TeamPerson[];
   /** A quién se puede mencionar: quienes tienen acceso, menos quien mira. */
@@ -151,6 +156,8 @@ interface ShareRow {
   workspace_id: string;
   shared_by: string;
   created_at: string;
+  /** 1: puede responderle al cliente desde la cuenta de la dueña. */
+  can_reply: number;
 }
 
 const nowIso = () => new Date().toISOString();
@@ -310,12 +317,13 @@ export async function threadTeam(viewer: string, ws: string, threadId: string): 
   const { thread, role, shares } = await access(viewer, threadId, cache);
   const owner = await userPerson(thread.owner_id);
   const names = new Map<string, TeamPerson>([[owner.id, owner]]);
-  const sharedPeople: Array<TeamPerson & { sharedAt: string }> = [];
+  const sharedPeople: Array<TeamPerson & { sharedAt: string; canReply: boolean }> = [];
   for (const s of shares) {
     const p = await userPerson(s.user_id);
     names.set(p.id, p);
-    sharedPeople.push({ ...p, sharedAt: s.created_at });
+    sharedPeople.push({ ...p, sharedAt: s.created_at, canReply: Number(s.can_reply) === 1 });
   }
+  const canReply = role === 'owner' || shares.some((s) => s.user_id === viewer && Number(s.can_reply) === 1);
   let candidates: TeamPerson[] = [];
   if (role === 'owner') {
     const has = new Set([thread.owner_id, ...shares.map((s) => s.user_id)]);
@@ -323,7 +331,7 @@ export async function threadTeam(viewer: string, ws: string, threadId: string): 
   }
   const mentionable = [owner, ...sharedPeople.map((p) => ({ id: p.id, name: p.name, email: p.email, image: p.image }))].filter((p) => p.id !== viewer);
   const comments = await commentsOf(thread.id, viewer, thread.owner_id, names);
-  return { me: viewer, role, owner, shares: sharedPeople, candidates, mentionable, comments, ...(await draftsOf(thread.id, viewer, role, names)) };
+  return { me: viewer, role, canReply, owner, shares: sharedPeople, candidates, mentionable, comments, ...(await draftsOf(thread.id, viewer, role, names)) };
 }
 
 export function threadHref(threadId: string, forOwner: boolean): string {
@@ -336,9 +344,10 @@ export function threadLabel(t: ThreadBasics): string {
 
 /**
  * La dueña comparte el hilo con personas de su workspace activo. Las que ya lo tenían quedan igual; cualquier otra
- * (de otro workspace, invitada, inexistente) → 400. Avisa a cada persona nueva.
+ * (de otro workspace, invitada, inexistente) → 400. Avisa a cada persona nueva. `canReply`: las personas nuevas
+ * pueden responderle al cliente desde la cuenta de la dueña (a las que ya lo tenían no las cambia: setShareReply).
  */
-export async function shareThread(owner: string, ws: string, threadId: string, userIds: string[]): Promise<ThreadTeam> {
+export async function shareThread(owner: string, ws: string, threadId: string, userIds: string[], opts: { canReply?: boolean } = {}): Promise<ThreadTeam> {
   const cache: PeopleCache = new Map();
   const thread = await threadBasics(threadId);
   if (thread.owner_id !== owner) throw new InboxError('not_found', 404);
@@ -358,10 +367,11 @@ export async function shareThread(owner: string, ws: string, threadId: string, u
     if (before && before.workspace_id === ws) continue;
     await db
       .prepare(
-        `INSERT INTO inbox_thread_shares (thread_id, user_id, owner_id, workspace_id, shared_by, created_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (thread_id, user_id) DO UPDATE SET workspace_id = excluded.workspace_id, shared_by = excluded.shared_by, created_at = excluded.created_at`,
+        `INSERT INTO inbox_thread_shares (thread_id, user_id, owner_id, workspace_id, shared_by, created_at, can_reply) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (thread_id, user_id) DO UPDATE SET workspace_id = excluded.workspace_id, shared_by = excluded.shared_by, created_at = excluded.created_at,
+           can_reply = excluded.can_reply`,
       )
-      .run(thread.id, id, owner, ws, owner, now);
+      .run(thread.id, id, owner, ws, owner, now, opts.canReply ? 1 : 0);
     if (!before) fresh.push(id);
   }
   if (fresh.length) {
@@ -379,6 +389,16 @@ export async function shareThread(owner: string, ws: string, threadId: string, u
       }).catch(() => null);
     }
   }
+  return threadTeam(owner, ws, thread.id);
+}
+
+/** La dueña da o saca "puede responder" a alguien que ya tiene el hilo compartido. Para cualquier otra persona, 404. */
+export async function setShareReply(owner: string, ws: string, threadId: string, userId: string, canReply: boolean): Promise<ThreadTeam> {
+  const thread = await threadBasics(threadId);
+  if (thread.owner_id !== owner) throw new InboxError('not_found', 404);
+  const live = await liveShares(thread.id, owner, new Map());
+  if (!live.some((s) => s.user_id === String(userId ?? ''))) throw new InboxError('not_found', 404);
+  await getDb().prepare('UPDATE inbox_thread_shares SET can_reply = ? WHERE thread_id = ? AND user_id = ?').run(canReply ? 1 : 0, thread.id, String(userId));
   return threadTeam(owner, ws, thread.id);
 }
 

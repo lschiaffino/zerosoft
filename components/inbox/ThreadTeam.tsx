@@ -6,7 +6,7 @@ import { mentionQueryAt, mentionSegments, mentionSuggestions, mentionText, type 
 import type { TeamComment, TeamDraft, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
 import { formatTimeAgo } from '@/lib/datetime';
 import Avatar from '@/components/groups/wa/Avatar';
-import { Close, UserPlus } from '@/components/groups/wa/icons';
+import { CheckIcon, Close, UserPlus } from '@/components/groups/wa/icons';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
@@ -33,7 +33,10 @@ export default function ThreadTeam({
   initial,
   onLeft,
   onError,
+  onSent,
 }: {
+  /** Quien recibió respondió al cliente (con permiso): la vista del hilo compartido relee los mensajes. */
+  onSent?: () => void;
   threadId: string;
   /** Ya cargado (la vista de un hilo compartido lo trae con los mensajes). */
   initial?: Team | null;
@@ -55,6 +58,8 @@ export default function ThreadTeam({
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [discarding, setDiscarding] = useState<TeamDraft | null>(null);
   const [draftBusy, setDraftBusy] = useState<string | null>(null);
+  // "Puede responder" para las personas que se comparten desde el menú (apagado: solo leen, comentan y dejan borradores).
+  const [replyNew, setReplyNew] = useState(false);
   const pickBtn = useRef<HTMLButtonElement>(null);
   const pickMenu = useRef<HTMLDivElement>(null);
   const fail = useCallback((code?: string) => onError?.(code || 'generic'), [onError]);
@@ -110,7 +115,7 @@ export default function ThreadTeam({
   const share = async (p: TeamPerson) => {
     edits.current++;
     setBusy(true);
-    const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json: { op: 'share', thread: threadId, userIds: [p.id] } });
+    const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json: { op: 'share', thread: threadId, userIds: [p.id], canReply: replyNew } });
     edits.current++;
     setBusy(false);
     if (r.ok) {
@@ -178,6 +183,19 @@ export default function ThreadTeam({
     if (await draftOp(d.id, { op: 'sendDraft', id: d.id, clientId, ...(text !== undefined ? { body } : {}) })) setEditing(null);
   };
 
+  /** Quien recibió, con "puede responder": manda lo escrito al cliente desde la cuenta de la dueña. */
+  const reply = async () => {
+    const body = (draftText ?? team?.drafts.find((d) => d.mine)?.body ?? '').trim();
+    if (!body) return;
+    if (await draftOp('reply', { op: 'reply', thread: threadId, body, clientId: `itr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` })) {
+      setDraftText(null);
+      onSent?.();
+    }
+  };
+
+  /** La dueña da o saca "puede responder" a alguien que ya tiene el hilo. */
+  const setReply = (p: TeamPerson, canReply: boolean) => void draftOp(`reply-${p.id}`, { op: 'setReply', thread: threadId, userId: p.id, canReply });
+
   const discardDraft = async (d: TeamDraft) => {
     setDiscarding(null);
     if (await draftOp(d.id, { op: 'discardDraft', id: d.id })) {
@@ -217,11 +235,17 @@ export default function ThreadTeam({
   return (
     <div className="ib-team" data-testid="inbox-team" data-role={team.role}>
       {!owner && (
-        <section className="ib-wa-card" aria-labelledby={`ib-team-draft-${threadId}`} data-testid="inbox-team-draft" data-saved={myDraft ? 'true' : 'false'}>
+        <section
+          className="ib-wa-card"
+          aria-labelledby={`ib-team-draft-${threadId}`}
+          data-testid="inbox-team-draft"
+          data-saved={myDraft ? 'true' : 'false'}
+          data-can-reply={team.canReply ? 'true' : 'false'}
+        >
           <h3 className="ib-wa-card-title" id={`ib-team-draft-${threadId}`}>
-            {t('draftTitle')}
+            {team.canReply ? t('replyTitle') : t('draftTitle')}
           </h3>
-          <p className="ib-help">{t('draftHelp', { name: name(team.owner) })}</p>
+          <p className="ib-help">{team.canReply ? t('replyHelp', { name: name(team.owner) }) : t('draftHelp', { name: name(team.owner) })}</p>
           <form
             className="ib-team-form"
             onSubmit={(e) => {
@@ -251,7 +275,12 @@ export default function ThreadTeam({
               }}
             />
             <div className="ib-row ib-team-actions">
-              <button type="submit" className="btn btn-primary btn-sm" disabled={!!draftBusy || !myDirty} data-testid="inbox-team-draft-save">
+              {team.canReply && (
+                <button type="button" className="btn btn-primary btn-sm" disabled={!!draftBusy || !myText.trim()} onClick={() => void reply()} data-testid="inbox-team-reply-send">
+                  {draftBusy === 'reply' ? t('draftSending') : t('replySend')}
+                </button>
+              )}
+              <button type="submit" className={`btn ${team.canReply ? 'btn-secondary' : 'btn-primary'} btn-sm`} disabled={!!draftBusy || !myDirty} data-testid="inbox-team-draft-save">
                 {t('draftSave')}
               </button>
               {myDraft && (
@@ -392,6 +421,21 @@ export default function ThreadTeam({
               </button>
               {pickOpen && (
                 <div ref={pickMenu} className="ib-team-menu" role="menu" aria-label={t('shareWith')} data-testid="inbox-team-candidates">
+                  {team.candidates.length > 0 && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={replyNew}
+                      className="ib-team-menu-item ib-team-menu-check"
+                      onClick={() => setReplyNew((v) => !v)}
+                      data-testid="inbox-team-can-reply-new"
+                    >
+                      <span className="ib-team-check" aria-hidden="true">
+                        {replyNew && <CheckIcon size={12} />}
+                      </span>
+                      <span className="ib-team-name">{t('canReplyNew')}</span>
+                    </button>
+                  )}
                   {team.candidates.length === 0 ? (
                     <p className="ib-help">{t('noCandidates')}</p>
                   ) : (
@@ -418,6 +462,25 @@ export default function ThreadTeam({
             <li key={p.id} className="ib-team-person" data-testid="inbox-team-person" data-user={p.id}>
               <Avatar name={name(p)} kind="dm" src={p.image || undefined} seed={p.id} size={28} />
               <span className="ib-team-name">{name(p)}</span>
+              {owner ? (
+                <label className="ib-team-reply" title={t('canReplyHelp')}>
+                  <input
+                    type="checkbox"
+                    checked={p.canReply}
+                    disabled={!!draftBusy}
+                    onChange={(e) => setReply(p, e.target.checked)}
+                    aria-label={t('canReplyFor', { name: name(p) })}
+                    data-testid="inbox-team-can-reply"
+                  />
+                  <span className="ib-dim">{t('canReply')}</span>
+                </label>
+              ) : (
+                p.canReply && (
+                  <span className="ib-dim ib-team-reply" data-testid="inbox-team-can-reply-tag">
+                    {t('canReply')}
+                  </span>
+                )
+              )}
               {owner && (
                 <button type="button" className="wa-icon-btn" onClick={() => setRemoving(p)} aria-label={t('unshare', { name: name(p) })} title={t('unshare', { name: name(p) })} data-testid="inbox-team-unshare">
                   <Close size={16} />

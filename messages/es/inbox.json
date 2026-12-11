@@ -243,6 +243,7 @@
   },
   "errors": {
     "not_in_workspace": "Esa persona no es de este workspace.",
+    "reply_not_allowed": "Quien es dueño ya no te deja responder en esta conversación. Podés dejar un borrador.",
     "empty_comment": "Escribí algo primero.",
     "generic": "Algo salió mal. Probá de nuevo.",
     "list": "No se pudieron cargar los chats.",
@@ -927,7 +928,14 @@
     "discardMineBody": "Tu borrador se borra y quien es dueño deja de verlo.",
     "sentTitle": "Enviados desde borradores del equipo",
     "sentBy": "Lo escribió {author}, lo mandó {by}",
-    "sentBySame": "Lo escribió y lo mandó {name}"
+    "sentBySame": "Lo escribió y lo mandó {name}",
+    "canReplyNew": "Puede responder al cliente",
+    "canReply": "Puede responder",
+    "canReplyFor": "{name} puede responder al cliente",
+    "canReplyHelp": "Puede mandar respuestas en esta conversación desde tu cuenta. Sin esto, lee, comenta y deja borradores.",
+    "replyTitle": "Responder",
+    "replyHelp": "Mandale una respuesta al cliente desde la cuenta de {name}, o guardala como borrador para que la revise.",
+    "replySend": "Enviar al cliente"
   },
   "shared": {
     "title": "Compartidos conmigo",
@@ -941,6 +949,7 @@
     "pick": "Elegí una conversación para leerla y comentarla.",
     "back": "Volver",
     "readOnly": "Podés leer esta conversación, comentarla para el equipo y dejar un borrador de respuesta. Las respuestas al cliente las manda quien es dueño.",
+    "canReplyNote": "{name} te deja responderle al cliente en esta conversación desde su cuenta. Los comentarios quedan dentro del equipo.",
     "deleted": "Este mensaje se borró.",
     "attachment": "Adjunto: {name}",
     "revoked": "{name} dejó de compartir esta conversación con vos.",

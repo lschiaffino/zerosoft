@@ -243,6 +243,7 @@
   },
   "errors": {
     "not_in_workspace": "That person is not in this workspace.",
+    "reply_not_allowed": "The owner no longer lets you reply in this conversation. You can still leave a draft.",
     "empty_comment": "Write something first.",
     "generic": "Something went wrong. Try again.",
     "list": "The chats could not be loaded.",
@@ -927,7 +928,14 @@
     "discardMineBody": "Your draft is deleted and the owner no longer sees it.",
     "sentTitle": "Sent from team drafts",
     "sentBy": "Written by {author}, sent by {by}",
-    "sentBySame": "Written and sent by {name}"
+    "sentBySame": "Written and sent by {name}",
+    "canReplyNew": "Can reply to the customer",
+    "canReply": "Can reply",
+    "canReplyFor": "{name} can reply to the customer",
+    "canReplyHelp": "They can send replies in this conversation from your account. Without it, they read, comment and leave drafts.",
+    "replyTitle": "Reply",
+    "replyHelp": "Send a reply to the customer from {name}'s account, or save it as a draft for them to review.",
+    "replySend": "Send to customer"
   },
   "shared": {
     "title": "Shared with me",
@@ -941,6 +949,7 @@
     "pick": "Pick a conversation to read it and comment.",
     "back": "Back",
     "readOnly": "You can read this conversation, comment for the team and leave a reply draft. The owner sends the replies to the customer.",
+    "canReplyNote": "{name} lets you reply to the customer in this conversation from their account. Comments stay inside the team.",
     "deleted": "This message was deleted.",
     "attachment": "Attachment: {name}",
     "revoked": "{name} stopped sharing this conversation with you.",

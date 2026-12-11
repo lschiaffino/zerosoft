@@ -243,6 +243,7 @@
   },
   "errors": {
     "not_in_workspace": "Essa pessoa não é deste workspace.",
+    "reply_not_allowed": "Quem é dono não deixa mais você responder nesta conversa. Você ainda pode deixar um rascunho.",
     "empty_comment": "Escreva algo primeiro.",
     "generic": "Algo deu errado. Tente de novo.",
     "list": "Não foi possível carregar as conversas.",
@@ -927,7 +928,14 @@
     "discardMineBody": "Seu rascunho é apagado e quem é dono deixa de vê-lo.",
     "sentTitle": "Enviados a partir de rascunhos da equipe",
     "sentBy": "Escrito por {author}, enviado por {by}",
-    "sentBySame": "Escrito e enviado por {name}"
+    "sentBySame": "Escrito e enviado por {name}",
+    "canReplyNew": "Pode responder ao cliente",
+    "canReply": "Pode responder",
+    "canReplyFor": "{name} pode responder ao cliente",
+    "canReplyHelp": "Pode enviar respostas nesta conversa pela sua conta. Sem isso, lê, comenta e deixa rascunhos.",
+    "replyTitle": "Responder",
+    "replyHelp": "Envie uma resposta ao cliente pela conta de {name}, ou salve como rascunho para a pessoa revisar.",
+    "replySend": "Enviar ao cliente"
   },
   "shared": {
     "title": "Compartilhados comigo",
@@ -941,6 +949,7 @@
     "pick": "Escolha uma conversa para ler e comentar.",
     "back": "Voltar",
     "readOnly": "Você pode ler esta conversa, comentar para a equipe e deixar um rascunho de resposta. Quem é dono envia as respostas ao cliente.",
+    "canReplyNote": "{name} deixa você responder ao cliente nesta conversa pela conta dela. Os comentários ficam dentro da equipe.",
     "deleted": "Esta mensagem foi apagada.",
     "attachment": "Anexo: {name}",
     "revoked": "{name} parou de compartilhar esta conversa com você.",
