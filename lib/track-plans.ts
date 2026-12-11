@@ -10,6 +10,7 @@
 import { listOwnerSpacePeople } from './workspace';
 import { currentTrackViewer, currentVisibleSql, isGuest } from './track-access';
 import { getDb } from './db';
+import { emitPlanEvents, type TrackEventsOpt } from './track-flow-events';
 import { trackWorkspaceId } from './track-labels';
 import type { UserRow } from './db';
 import { likeContains } from './track-views';
@@ -301,6 +302,7 @@ export async function createPlan(
   scope: WorkspaceScope,
   actorId: string,
   payload: PlanCreatePayload,
+  opts: TrackEventsOpt = {},
 ): Promise<{ ok: true; plan: TrackPlanRow } | { ok: false; error: PlanMutationError }> {
   if (!rangeOk(payload.startDate, payload.targetDate)) return { ok: false, error: 'invalid_range' };
   const leadId = payload.leadId ? (await validMemberIds(scope, [payload.leadId]))[0] : null;
@@ -354,7 +356,10 @@ export async function createPlan(
   if (payload.labelIds?.length) await setPlanLabels(id, await validLabelIds(scope, payload.labelIds));
   await logEvent(id, actorId, 'created', {});
   await scheduleReminder(id);
-  return { ok: true, plan: (await getPlan(id)) as TrackPlanRow };
+  const created = (await getPlan(id)) as TrackPlanRow;
+  // Flow: track.project.created (los imports no disparan nada).
+  if (opts.events !== false) await emitPlanEvents(null, created);
+  return { ok: true, plan: created };
 }
 
 export async function updatePlan(
@@ -470,7 +475,10 @@ export async function updatePlan(
   ) {
     await scheduleReminder(plan.id);
   }
-  return { ok: true, plan: (await getPlan(plan.id)) as TrackPlanRow };
+  const updated = (await getPlan(plan.id)) as TrackPlanRow;
+  // Flow: track.project.updated (y status_changed) si cambió alguna columna del project.
+  await emitPlanEvents(plan, updated);
+  return { ok: true, plan: updated };
 }
 
 export async function deletePlan(id: string): Promise<boolean> {

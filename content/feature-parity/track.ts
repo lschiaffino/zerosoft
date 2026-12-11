@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-10',
+  lastReviewed: '2026-12-11',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -723,7 +723,7 @@ const parity: ProductParity = {
       id: 'ai-loops',
       area: 'automation',
       label: { en: 'Scheduled and event-driven AI automations (Loops)', es: 'Automatizaciones con IA por horario o por evento (Loops)', pt: 'Automações com IA por horário ou por evento (Loops)' },
-      detail: { en: 'Flow runs on a schedule or on issue created, updated or status changed, with AI steps, Slack messages and issue changes. ⌘K › Run flow… runs a flow on the selected issues or the open one (one run per issue, up to 50; workspace admins and owners). Linear Loops also start from project, cycle and initiative changes, edit documents, can be tested with a dry run and continue as a chat with its agent', es: 'Flow corre por horario o cuando se crea, cambia o cambia de estado un issue, con pasos de IA, mensajes a Slack y cambios en issues. ⌘K › Correr flow… corre un flow sobre los issues elegidos o el abierto (una corrida por issue, hasta 50; admins y owners del workspace). Los Loops de Linear además arrancan por cambios en projects, cycles e iniciativas, editan documentos, se prueban en seco y siguen como chat con su agente', pt: 'O Flow roda por horário ou quando um issue é criado, alterado ou muda de status, com passos de IA, mensagens no Slack e mudanças em issues. ⌘K › Rodar flow… roda um flow nos issues escolhidos ou no aberto (uma execução por issue, até 50; admins e owners do workspace). Os Loops do Linear também começam por mudanças em projects, cycles e iniciativas, editam documentos, podem ser testados a seco e continuam como chat com o agente' },
+      detail: { en: 'Flow runs on a schedule, on issue created, updated or status changed, and on project, cycle and initiative changes (created, updated, status changed or cycle completed), with AI steps, Slack messages and issue changes. ⌘K › Run flow… runs a flow on the selected issues or the open one (one run per issue, up to 50; workspace admins and owners). Linear Loops also edit documents, can be tested with a dry run and continue as a chat with its agent', es: 'Flow corre por horario, cuando se crea, cambia o cambia de estado un issue, y por cambios en projects, cycles e iniciativas (creados, cambiados, cambio de estado o cycle completado), con pasos de IA, mensajes a Slack y cambios en issues. ⌘K › Correr flow… corre un flow sobre los issues elegidos o el abierto (una corrida por issue, hasta 50; admins y owners del workspace). Los Loops de Linear además editan documentos, se prueban en seco y siguen como chat con su agente', pt: 'O Flow roda por horário, quando um issue é criado, alterado ou muda de status, e por mudanças em projects, cycles e iniciativas (criados, alterados, mudança de status ou cycle concluído), com passos de IA, mensagens no Slack e mudanças em issues. ⌘K › Rodar flow… roda um flow nos issues escolhidos ou no aberto (uma execução por issue, até 50; admins e owners do workspace). Os Loops do Linear também editam documentos, podem ser testados a seco e continuam como chat com o agente' },
       status: 'partial',
       competitorHas: true,
     },

@@ -40,6 +40,15 @@ export const FLOW_EVENT_TYPES = [
   'issue.created',
   'issue.updated',
   'issue.status_changed',
+  'track.project.created',
+  'track.project.updated',
+  'track.project.status_changed',
+  'track.cycle.created',
+  'track.cycle.updated',
+  'track.cycle.completed',
+  'track.initiative.created',
+  'track.initiative.updated',
+  'track.initiative.status_changed',
   'conversation.created',
   'message.received',
   'conversation.assigned',
@@ -96,6 +105,30 @@ export const FLOW_EVENT_TYPES = [
   'forms.response.submitted',
 ] as const;
 export type FlowEventType = (typeof FLOW_EVENT_TYPES)[number];
+
+const TRACK_PROJECT_SAMPLE = {
+  id: 'pl_1',
+  name: 'Mobile app launch',
+  summary: 'Ship the first version of the app',
+  status: 'in_progress',
+  statusName: 'In Progress',
+  priority: 'high',
+  leadId: 'u_1',
+  startDate: '2026-01-05',
+  targetDate: '2026-03-31',
+  archived: false,
+  url: '/app/track/projects/pl_1',
+};
+const TRACK_CYCLE_SAMPLE = { id: 'cy_1', name: 'Cycle 12', startAt: '2026-01-01', endAt: '2026-01-14', completedAt: null as string | null };
+const TRACK_INITIATIVE_SAMPLE = {
+  id: 'in_1',
+  name: 'Grow self-serve',
+  status: 'active',
+  leadId: 'u_1',
+  targetDate: '2026-06-30',
+  parentId: null,
+  url: '/app/track/initiatives/in_1',
+};
 
 /** Ejemplo de datos por evento (para el selector de variables sin corridas). */
 export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
@@ -229,6 +262,32 @@ export const EVENT_SAMPLES: Record<FlowEventType, Record<string, unknown>> = {
     to: 'Done',
     project: { id: '', name: '' },
   },
+  // Projects, cycles e initiatives de Track (lib/track-flow-events): la misma forma que el evento real.
+  'track.project.created': {
+    project: TRACK_PROJECT_SAMPLE,
+    teams: [{ id: 'p_1', name: 'Engineering' }],
+    changes: [],
+  },
+  'track.project.updated': { project: TRACK_PROJECT_SAMPLE, teams: [{ id: 'p_1', name: 'Engineering' }], changes: ['targetDate'] },
+  'track.project.status_changed': {
+    project: TRACK_PROJECT_SAMPLE,
+    teams: [{ id: 'p_1', name: 'Engineering' }],
+    changes: ['status', 'statusId'],
+    from: { status: 'planned', statusName: 'Planned' },
+    to: { status: 'in_progress', statusName: 'In Progress' },
+  },
+  'track.cycle.created': { cycle: TRACK_CYCLE_SAMPLE, team: { id: 'p_1', name: 'Engineering' }, changes: [] },
+  'track.cycle.updated': { cycle: TRACK_CYCLE_SAMPLE, team: { id: 'p_1', name: 'Engineering' }, changes: ['endAt'] },
+  'track.cycle.completed': {
+    cycle: { ...TRACK_CYCLE_SAMPLE, completedAt: '2026-01-14T18:00:00.000Z' },
+    team: { id: 'p_1', name: 'Engineering' },
+    changes: [],
+    moved: 3,
+    targetCycleId: 'cy_2',
+  },
+  'track.initiative.created': { initiative: TRACK_INITIATIVE_SAMPLE, changes: [] },
+  'track.initiative.updated': { initiative: TRACK_INITIATIVE_SAMPLE, changes: ['targetDate'] },
+  'track.initiative.status_changed': { initiative: { ...TRACK_INITIATIVE_SAMPLE, status: 'completed' }, changes: ['status'], from: 'active', to: 'completed' },
   'conversation.created': { conversation: { id: 'cv_1', subject: '' }, widget: { id: 'w_1', name: 'Site' } },
   'message.received': {
     message: { id: 'm_1', body: 'Hello! I need help with my order.' },

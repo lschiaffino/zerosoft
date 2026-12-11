@@ -518,7 +518,7 @@ async function ensureCycle(ctx: WriteCtx, projectId: string, cycle: NonNullable<
   let id = exists ? (mapped as string) : '';
   if (!id) {
     const endAt = cycle.endAt < cycle.startAt ? cycle.startAt : cycle.endAt;
-    id = (await createCycle(projectId, { name: cycle.name.slice(0, 200), startAt: cycle.startAt, endAt })).id;
+    id = (await createCycle(projectId, { name: cycle.name.slice(0, 200), startAt: cycle.startAt, endAt }, { events: false })).id;
     await setExternalId(ctx.ws, ctx.src, 'cycle', key, id);
     ctx.report.cyclesCreated += 1;
   }
@@ -629,7 +629,7 @@ async function ensurePlan(ctx: WriteCtx, plan: LinearPlanItem): Promise<string> 
       color: plan.color ?? undefined,
       teamIds,
       memberIds: members,
-    });
+    }, { events: false });
     if (!res.ok) throw new Error(`plan: ${res.error}`);
     id = res.plan.id;
     const at = plan.createdAt ?? new Date().toISOString();
@@ -678,7 +678,7 @@ async function ensurePlanRef(ctx: WriteCtx, ref: NonNullable<NormalizedIssue['pl
     return found.id;
   }
   if (!ref.name.trim()) return null;
-  const res = await createPlan(scopeOf(ctx.job), ctx.job.user_id, { name: ref.name, teamIds: [teamId] });
+  const res = await createPlan(scopeOf(ctx.job), ctx.job.user_id, { name: ref.name, teamIds: [teamId] }, { events: false });
   if (!res.ok) return null;
   await setExternalId(ctx.ws, ctx.src, 'plan', ref.extId, res.plan.id);
   ctx.plans.set(ref.extId, res.plan.id);
@@ -1032,7 +1032,7 @@ async function ensureInitiative(ctx: WriteCtx, it: LinearInitiativeItem): Promis
       leadId: matchMember(ctx.members, it.owner)?.id ?? null,
       targetDate: it.targetDate,
       planIds,
-    });
+    }, { events: false });
     id = created.id;
     ctx.report.initiativesCreated += 1;
   } else {
