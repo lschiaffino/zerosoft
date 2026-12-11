@@ -206,7 +206,10 @@ for (const width of [1280, 390] as const) {
       await page.getByTestId('edit-columns-option-custom:won_revenue').check();
       await page.getByTestId('edit-columns-apply').click();
       await expect(page.getByTestId('edit-columns-dialog')).toBeHidden();
-      await expect(page.locator('th[data-col="custom:won_revenue"]')).toBeVisible();
+      // A 390 la tabla se muestra como tarjetas y el encabezado queda oculto.
+      const header = page.locator('th[data-col="custom:won_revenue"]');
+      if (width === 1280) await expect(header).toBeVisible();
+      else await expect(header).toBeAttached();
       await page.goto('/en/app/crm/companies?sort=cf:won_revenue:desc', { waitUntil: 'networkidle' });
       const rows = page.locator('table tbody tr');
       await expect(rows.first()).toContainText('Acme Calc');
