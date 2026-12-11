@@ -1017,6 +1017,21 @@ export const NODE_DEFS = {
       { key: 'dueDate', kind: 'text', template: true, placeholder: '{{now | add_time:7,days | date:date}}', advanced: true },
     ],
   },
+  /** Track: escribe en un documento de un project o una iniciativa (lo crea si no hay uno con ese título). */
+  'app.track_document': {
+    type: 'app.track_document',
+    category: 'app',
+    outputs: ['out'],
+    fields: [
+      { key: 'entityType', kind: 'select', options: ['track_project', 'track_initiative'], default: 'track_project' },
+      /** Id del project o de la iniciativa (los eventos track.project.* e initiative.* lo traen). */
+      { key: 'entityId', kind: 'text', template: true, placeholder: '{{trigger.project.id}}' },
+      /** Título del documento: si el project ya tiene uno con ese título, se escribe ahí. */
+      { key: 'title', kind: 'text', template: true, placeholder: 'Status log' },
+      { key: 'content', kind: 'textarea', template: true },
+      { key: 'mode', kind: 'select', options: ['doc_append', 'doc_replace'], default: 'doc_append' },
+    ],
+  },
   'app.crm_update': {
     type: 'app.crm_update',
     category: 'app',

@@ -548,6 +548,17 @@
         "dueDate": "Due date"
       }
     },
+    "app_track_document": {
+      "title": "Track: write to a document",
+      "desc": "Adds to or replaces a document of a Track project or initiative. If it has no document with that title, creates one in Docs and adds it. Content is Markdown.",
+      "fields": {
+        "entityType": "Write to",
+        "entityId": "Project or initiative (ID)",
+        "title": "Document title",
+        "content": "Content (Markdown)",
+        "mode": "If the document exists"
+      }
+    },
     "logic_approval": {
       "title": "Approval",
       "desc": "Pauses the run and asks for approval by email (and Slack, if you pick a credential). Continues by Approved or Rejected.",
@@ -790,7 +801,11 @@
     "yellow": "Yellow",
     "blue": "Blue",
     "green": "Green",
-    "pink": "Pink"
+    "pink": "Pink",
+    "track_project": "Project",
+    "track_initiative": "Initiative",
+    "doc_append": "Add to the end",
+    "doc_replace": "Replace content"
   },
   "handles": {
     "out": "Next",
@@ -1002,7 +1017,8 @@
     "owner_changed": "This run used the access of the person who owned the flow back then. It can only run again while that person owns the flow.",
     "subflow_other_owner": "Run flow only calls flows created by the same person as this one.",
     "ai_disabled": "AI isn't set up in this workspace, so this AI step can't run.",
-    "quota_exceeded": "The AI quota for this month is used up. The step runs again when it renews."
+    "quota_exceeded": "The AI quota for this month is used up. The step runs again when it renews.",
+    "track_entity_not_found": "The project or initiative does not exist or the flow owner cannot see it. Use a variable like '{{trigger.project.id}}'."
   },
   "errors": {
     "not_flow_owner": "Only the person who created this flow can do this: it uses the data captured with their access.",

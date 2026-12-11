@@ -425,6 +425,59 @@ export async function docsPageFlowNode(ws: string, actorId: string, cfg: Cfg, tc
   throw new StepError('invalid_operation');
 }
 
+/**
+ * Track: escribe en un documento de un project o una iniciativa, como los
+ * Loops de Linear que editan documentos. Busca entre sus documentos uno con
+ * ese título (sin mayúsculas) que la persona del flow pueda editar y le
+ * agrega o reemplaza el contenido; si no hay, crea la página en Docs y la
+ * suma al project o la iniciativa.
+ */
+export async function trackDocumentFlowNode(ws: string, actorId: string, cfg: Cfg, tctx: Ctx) {
+  const type = cfg.entityType === 'track_initiative' ? 'initiative' : 'plan';
+  const entityId = text(cfg, 'entityId', tctx);
+  if (!entityId) throw new StepError('missing_track_entity');
+  const title = text(cfg, 'title', tctx).slice(0, 300);
+  if (!title) throw new StepError('missing_title');
+  const content = renderString(cfg.content ?? '', tctx);
+  if (!content.trim()) throw new StepError('missing_content');
+  const replace = cfg.mode === 'doc_replace';
+  const db = getDb();
+  const entity = (await db
+    .prepare(`SELECT id, name, team_id, owner_id FROM ${type === 'plan' ? 'track_plans' : 'track_initiatives'} WHERE id = ? AND owner_id = ?`)
+    .get(entityId, ws)) as { id: string; name: string; team_id: string | null; owner_id: string } | undefined;
+  // Un invitado de Track no ve projects ni iniciativas.
+  const { isGuest } = await import('./track-access');
+  if (!entity || (await isGuest(entity.team_id ?? entity.owner_id, actorId))) throw new StepError('track_entity_not_found');
+  const platform = await import('./docs-platform');
+  const actor = await flowDocsActor(ws, actorId);
+  const result = (page: { id: string; title: string; url: string }, created: boolean) => ({
+    document: { id: page.id, title: page.title, url: page.url },
+    created,
+    [type === 'plan' ? 'project' : 'initiative']: { id: entity.id, name: entity.name },
+  });
+  const matches = (await db
+    .prepare(
+      `SELECT d.id FROM track_documents td JOIN docs_pages d ON d.id = td.page_id
+       WHERE td.entity_type = ? AND td.entity_id = ? AND d.archived = 0 AND lower(trim(d.title)) = lower(?)
+       ORDER BY td.created_at ASC LIMIT 5`,
+    )
+    .all(type, entity.id, title)) as Array<{ id: string }>;
+  for (const m of matches) {
+    try {
+      const page = await platform.updatePage(actor, m.id, replace ? { markdown: content } : { appendMarkdown: content });
+      return result(page, false);
+    } catch (err) {
+      // Una que la persona no puede editar: se prueba la siguiente.
+      if (!(err instanceof platform.DocsPlatformError) || !['not_found', 'forbidden', 'locked'].includes(err.code)) throw err;
+    }
+  }
+  if (matches.length) throw new StepError('forbidden');
+  const page = await docsCall(() => platform.createPage(actor, { title, markdown: content, ownedByActor: true }));
+  const { linkEntityDocument } = await import('./track-documents');
+  await linkEntityDocument(type, entity.id, page.id, ws, actorId);
+  return result(page, true);
+}
+
 export function databaseRef(raw: string): { pageId: string; blockId: string } {
   const [pageId, blockId] = raw.split('/');
   if (!pageId?.trim() || !blockId?.trim()) throw new StepError('missing_database');
