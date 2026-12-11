@@ -289,7 +289,11 @@
     "sheetsHint": {
       "lookup": "Busca las filas donde la columna (por encabezado) es igual al valor. Devuelve la primera y su rowNumber.",
       "update": "Busca la primera fila donde la columna es igual al valor y escribe los valores por encabezado. Si ninguna coincide, no cambia nada."
-    }
+    },
+    "dryRun": "Correr en seco",
+    "dryRunHint": "Muestra qué haría cada acción (emails, mensajes, cambios en tus apps, pedidos HTTP que no son GET) sin hacerlo. Las condiciones, los pasos de datos, los de IA y las búsquedas sí corren.",
+    "runDry": "Correr en seco",
+    "dryRunResult": "Corrida en seco: {status}. No se cambió nada."
   },
   "categories": {
     "trigger": "Disparador",
@@ -971,14 +975,17 @@
     "replay": "Replay",
     "replayHint": "Vuelve a correr desde el paso que falló. Los pasos anteriores reusan su salida.",
     "replayScheduled": "Replay automático a las {time}.",
-    "replayed": "Replay hecho. Se muestra la corrida nueva."
+    "replayed": "Replay hecho. Se muestra la corrida nueva.",
+    "dryRun": "En seco",
+    "dryRunHint": "Corrida en seco: las acciones marcadas \"Sin ejecutar\" muestran qué habrían hecho, con los datos ya completados. No se mandó ni se cambió nada."
   },
   "stepStatus": {
     "running": "Ejecutando",
     "success": "Listo",
     "failed": "Falló",
     "skipped": "Cortado por el filtro",
-    "waiting": "En espera"
+    "waiting": "En espera",
+    "dryRun": "Sin ejecutar"
   },
   "stepErrors": {
     "missing_credential": "Este paso no tiene credencial. Elegí una en el editor.",

@@ -162,6 +162,11 @@ export function formatDuration(start: string | null, end: string | null): string
   return `${Math.round(ms / 60_000)} min`;
 }
 
+/** Salida de un paso que una corrida en seco no ejecutó (lib/flow-engine, dryRunResult). */
+export function isDryRunOutput(value: unknown): boolean {
+  return Boolean(value && typeof value === 'object' && (value as { dryRun?: unknown }).dryRun === true && (value as { skipped?: unknown }).skipped === true);
+}
+
 export function pretty(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2) ?? '';

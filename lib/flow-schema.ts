@@ -1639,6 +1639,8 @@ export const flowRunSchema = z.object({
   draft: z.boolean().optional(),
   /** Revisión del borrador que se ve en el editor (409 si no coincide). */
   draftRev: z.number().int().min(0).optional(),
+  /** Corrida en seco: muestra qué haría cada acción sin ejecutarla (emails, mensajes, cambios). */
+  dryRun: z.boolean().optional(),
 });
 
 /** Probar un paso solo: el nodo (con la config del editor, aunque no esté guardada) y los datos de prueba. */
@@ -1670,6 +1672,38 @@ export const UNTESTABLE_NODE_TYPES: readonly string[] = ['logic.loop', 'logic.de
 
 export function isStepTestable(type: string): boolean {
   return !isTriggerType(type) && !isNoteType(type) && !UNTESTABLE_NODE_TYPES.includes(type);
+}
+
+/**
+ * Corrida en seco: nodos que corren de verdad porque no cambian nada (lógica,
+ * datos, IA y lecturas). El resto (mensajes, emails, cambios en las apps,
+ * integraciones, sub-flows, agentes, robots) solo muestra qué haría, y las
+ * esperas y aprobaciones siguen sin esperar.
+ */
+const DRY_RUN_SAFE_TYPES: readonly string[] = [
+  'logic.if',
+  'logic.filter',
+  'logic.switch',
+  'logic.loop',
+  'data.set',
+  'data.json_parse',
+  'data.merge',
+  'data.list',
+  'data.code',
+  'ai.text',
+  'ai.extract',
+  'app.crm_deals',
+  'action.webhook_reply',
+  'note.sticky',
+];
+
+export function runsInDryRun(node: { type: string; config?: Record<string, unknown> }): boolean {
+  if (isTriggerType(node.type) || DRY_RUN_SAFE_TYPES.includes(node.type)) return true;
+  // Tabla: buscar sí; insertar, actualizar o borrar no.
+  if (node.type === 'data.table') return !['insert', 'upsert', 'delete'].includes(String(node.config?.operation ?? 'find'));
+  // HTTP: solo GET (leer).
+  if (node.type === 'action.http') return String(node.config?.method ?? 'POST').toUpperCase() === 'GET';
+  return false;
 }
 
 /** Campo de un formulario hospedado ya normalizado (key = la que llega a {{trigger.fields.<key>}}). */

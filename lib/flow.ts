@@ -104,6 +104,8 @@ export interface FlowRunDto {
   dataHidden?: boolean;
   /** Retenida por la protección ante avalanchas (no corre hasta que alguien la libere). */
   held: boolean;
+  /** Corrida en seco: las acciones solo muestran qué harían. */
+  dryRun: boolean;
 }
 
 export interface FlowStepDto {
@@ -188,6 +190,7 @@ export function toRunDto(row: FlowRunRow): FlowRunDto {
     startedAt: row.started_at,
     finishedAt: row.finished_at,
     held: row.held === 1,
+    dryRun: row.dry_run === 1,
   };
 }
 
@@ -868,7 +871,7 @@ export async function lastOutputs(workspaceId: string, flowId: string, viewer?: 
   // Con quien mira: su última corrida (las capturadas con su acceso), nunca la de otra persona.
   const run = (await getDb()
     .prepare(
-      `SELECT id FROM flow_runs WHERE flow_id = ? AND user_id = ? AND status IN ('success', 'failed', 'waiting')${viewer ? ' AND captured_by = ?' : ''}
+      `SELECT id FROM flow_runs WHERE flow_id = ? AND user_id = ? AND status IN ('success', 'failed', 'waiting') AND dry_run = 0${viewer ? ' AND captured_by = ?' : ''}
        ORDER BY created_at DESC LIMIT 1`,
     )
     .get(flowId, workspaceId, ...(viewer ? [viewer.personId] : []))) as { id: string } | undefined;
@@ -926,6 +929,8 @@ export interface EnqueueOptions {
    * el INSERT, así el worker nunca la toma sin él.
    */
   context?: Record<string, unknown>;
+  /** Corrida en seco: las acciones solo muestran qué harían (lib/flow-engine, runsInDryRun). */
+  dryRun?: boolean;
 }
 
 /** Techo de corridas retenidas por flow (no consumen el tope del workspace). */
@@ -1028,8 +1033,8 @@ export async function enqueueRun(
   await getDb()
     .prepare(
       `INSERT INTO flow_runs (id, flow_id, user_id, trigger_type, status, input, chain_depth, chain_seen, locked_until,
-         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?)`,
+         parent_run_id, rerun_of, created_at, started_at, held, captured_by, context, dry_run)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, (SELECT created_by FROM flow_flows WHERE id = ?)), ?, ?)`,
     )
     .run(
       id,
@@ -1049,6 +1054,7 @@ export async function enqueueRun(
       opts.capturedBy ?? null,
       flow.id,
       opts.context ? JSON.stringify(opts.context) : '{}',
+      opts.dryRun ? 1 : 0,
     );
   return id;
 }

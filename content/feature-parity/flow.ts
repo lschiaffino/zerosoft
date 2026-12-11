@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Zapier',
   alsoCompared: ['n8n'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-11',
   areas: [
     { id: 'editing', label: { en: 'Editing and data model', es: 'Edición y modelo de datos', pt: 'Edição e modelo de dados' } },
     { id: 'collaboration', label: { en: 'Collaboration', es: 'Colaboración', pt: 'Colaboração' } },
@@ -556,7 +556,7 @@ const parity: ProductParity = {
       id: 'step-test',
       area: 'ux',
       label: { en: 'Test a step with sample data', es: 'Probar un paso con datos de ejemplo', pt: 'Testar uma etapa com dados de exemplo' },
-      detail: { en: 'Pinned data per node and a test run with sample JSON', es: 'Datos fijados por nodo y prueba del flow con JSON de muestra', pt: 'Dados fixados por nó e teste do flow com JSON de exemplo' },
+      detail: { en: 'Pinned data per node and a test run with sample JSON, or a dry run where actions only show what they would do', es: 'Datos fijados por nodo y prueba del flow con JSON de muestra, o en seco: las acciones solo muestran qué harían', pt: 'Dados fixados por nó e teste do flow com JSON de exemplo, ou a seco: as ações só mostram o que fariam' },
       status: 'have',
       competitorHas: true,
       weight: 2,

@@ -289,7 +289,11 @@
     "sheetsHint": {
       "lookup": "Finds the rows where the column (by header) equals the value. Returns the first one and its rowNumber.",
       "update": "Finds the first row where the column equals the value and writes the values by header. If none matches, nothing changes."
-    }
+    },
+    "dryRun": "Dry run",
+    "dryRunHint": "Shows what each action would do (emails, messages, changes in your apps, HTTP requests other than GET) without doing it. Conditions, data steps, AI steps and lookups still run.",
+    "runDry": "Dry run",
+    "dryRunResult": "Dry run: {status}. Nothing was changed."
   },
   "categories": {
     "trigger": "Trigger",
@@ -971,14 +975,17 @@
     "replay": "Replay",
     "replayHint": "Runs again from the step that failed. Earlier steps reuse their output.",
     "replayScheduled": "Automatic replay at {time}.",
-    "replayed": "Replayed. Showing the new run."
+    "replayed": "Replayed. Showing the new run.",
+    "dryRun": "Dry run",
+    "dryRunHint": "Dry run: actions marked \"Not run\" show what they would have done, with the data filled in. Nothing was sent or changed."
   },
   "stepStatus": {
     "running": "Running",
     "success": "Done",
     "failed": "Failed",
     "skipped": "Stopped by filter",
-    "waiting": "Waiting"
+    "waiting": "Waiting",
+    "dryRun": "Not run"
   },
   "stepErrors": {
     "missing_credential": "This step has no credential. Pick one in the editor.",
