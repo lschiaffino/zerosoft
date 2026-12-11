@@ -486,7 +486,7 @@
     "deleteConfirmTree": "Delete the folder {name}? The chats stay in your inbox and its subfolders move up one level.",
     "moveTitle": "Move {name}",
     "moveFilter": "Filter folders",
-    "ai": {"title": "Sort email with AI", "help": "Optional. Describe which emails go here and AI files new ones as they arrive. Take an email out of this folder by hand and AI won't put it back.", "placeholder": "Invoices and receipts from suppliers", "skipInbox": "Skip the inbox (archive)", "markRead": "Mark as read", "backfill": "Also sort the last 50 emails in the inbox", "mark": "AI", "markSkip": "AI, skips inbox"}
+    "ai": {"title": "Sort with AI", "help": "Optional. Describe which emails or WhatsApp chats go here and AI files new ones as they arrive. Take one out of this folder by hand and AI won't put it back.", "placeholder": "Invoices and receipts from suppliers", "skipInbox": "Skip the inbox (archive)", "markRead": "Mark as read", "backfill": "Also sort the last 50 emails and chats in the inbox", "mark": "AI", "markSkip": "AI, skips inbox"}
   },
   "settings": {
     "push": {

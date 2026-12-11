@@ -1454,7 +1454,8 @@ export default function InboxApp(props: {
             extra={
               <>
                 {th.channel === 'gmail' && (outlookIds.has(th.accountId) ? <span className="ib-chan-dot" data-ch="outlook" role="img" aria-label="Outlook" /> : <span className="ib-chan-dot" data-ch="gmail" role="img" aria-label="Gmail" />)}
-                {th.channel === 'gmail' && <EmailLabels ids={th.folderIds} folders={folderById} skip={folderId} />}
+                {/* Las carpetas de la fila: todas en un correo; en un chat de WhatsApp, solo las que puso la IA (lib/inbox/ai-labels.ts). */}
+                <RowLabels ids={th.folderIds} folders={folderById} skip={folderId} onlyAi={th.channel === 'whatsapp'} />
                 {th.channel === 'whatsapp' && waNumbers.length > 1 && !waNumber && (
                   <span className="ib-tag ib-number-tag" data-testid="inbox-row-number" title={t('list.fromNumber')}>
                     {[...new Set(th.lines?.length ? th.lines.map((l) => l.lineId) : [th.accountId])].map((id) => waTail.get(id) ?? '').filter(Boolean).join(' · ')}
@@ -2136,9 +2137,12 @@ export default function InboxApp(props: {
   );
 }
 
-/** Las carpetas de un correo en su fila (hasta dos y "+n"), sin la que se está mirando. */
-function EmailLabels({ ids, folders, skip }: { ids: string[]; folders: Map<string, FolderDto>; skip: string | null }) {
-  const list = ids.filter((id) => id !== skip).map((id) => folders.get(id)).filter((f): f is FolderDto => !!f);
+/** Las carpetas de un chat en su fila (hasta dos y "+n"), sin la que se está mirando; con onlyAi, solo las etiquetas por IA. */
+function RowLabels({ ids, folders, skip, onlyAi = false }: { ids: string[]; folders: Map<string, FolderDto>; skip: string | null; onlyAi?: boolean }) {
+  const list = ids
+    .filter((id) => id !== skip)
+    .map((id) => folders.get(id))
+    .filter((f): f is FolderDto => !!f && (!onlyAi || !!f.ai));
   if (!list.length) return null;
   return (
     <>
