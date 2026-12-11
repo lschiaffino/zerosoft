@@ -51,6 +51,8 @@ export interface FlowDto {
   failureAlerts: boolean;
   /** Replay automático de las corridas que fallan. */
   autoReplay: boolean;
+  /** Los miembros que no son admins lo pueden correr desde Track (⌘K › Run flow…). */
+  memberRunnable: boolean;
   /** Salidas fijadas por nodo: datos de prueba para probar un paso solo. */
   pins: Record<string, unknown>;
   /** Carpeta del flow (null = sin carpeta). */
@@ -161,6 +163,7 @@ export function toFlowDto(row: FlowFlowRow, viewerId?: string | null): FlowDto {
     errorFlowId: row.error_flow_id ?? null,
     failureAlerts: row.failure_alerts !== 0,
     autoReplay: row.auto_replay === 1,
+    memberRunnable: row.member_runnable === 1,
     pins: viewerId === undefined || (viewerId !== null && viewerId === row.created_by) ? parsePins(row.pinned_data) : {},
     folderId: row.folder_id ?? null,
     draft: null,
@@ -540,6 +543,7 @@ export async function updateFlow(
     errorFlowId?: string | null;
     failureAlerts?: boolean;
     autoReplay?: boolean;
+    memberRunnable?: boolean;
     folderId?: string | null;
     floodLimit?: number;
     maxConcurrency?: number;
@@ -617,6 +621,7 @@ export async function updateFlow(
   if (patch.errorFlowId !== undefined) put('error_flow_id', errorFlowId);
   if (patch.failureAlerts !== undefined) put('failure_alerts', patch.failureAlerts ? 1 : 0);
   if (patch.autoReplay !== undefined) put('auto_replay', patch.autoReplay ? 1 : 0);
+  if (patch.memberRunnable !== undefined) put('member_runnable', patch.memberRunnable ? 1 : 0);
   if (patch.folderId !== undefined) put('folder_id', folderId);
   if (patch.floodLimit !== undefined) put('flood_limit', floodLimit);
   if (patch.maxConcurrency !== undefined) put('max_concurrency', maxConcurrency);

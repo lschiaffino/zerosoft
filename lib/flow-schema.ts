@@ -1616,6 +1616,8 @@ export const flowUpdateSchema = z.object({
   failureAlerts: z.boolean().optional(),
   /** Replay automático (una vez) de las corridas que fallan. */
   autoReplay: z.boolean().optional(),
+  /** Los miembros que no son admins lo pueden correr desde Track sobre issues elegidos. */
+  memberRunnable: z.boolean().optional(),
   /** Versión que se editó (bloqueo optimista). */
   version: z.number().int().positive().optional(),
   folderId: z.string().max(100).nullable().optional(),

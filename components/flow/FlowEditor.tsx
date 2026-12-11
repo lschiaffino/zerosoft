@@ -310,6 +310,7 @@ function Editor({
   const [errorFlowId, setErrorFlowId] = useState<string>(initialFlow.errorFlowId ?? '');
   const [failureAlerts, setFailureAlerts] = useState(initialFlow.failureAlerts);
   const [autoReplay, setAutoReplay] = useState(initialFlow.autoReplay);
+  const [memberRunnable, setMemberRunnable] = useState(initialFlow.memberRunnable);
   const [folderId, setFolderId] = useState(initialFlow.folderId ?? '');
   const [floodLimit, setFloodLimit] = useState(initialFlow.floodLimit);
   const [maxConcurrency, setMaxConcurrency] = useState(initialFlow.maxConcurrency);
@@ -548,6 +549,7 @@ function Editor({
             errorFlowId: errorFlowId || null,
           failureAlerts,
           autoReplay,
+          memberRunnable,
           folderId: folderId || null,
             floodLimit: Math.max(0, Math.floor(Number(floodLimit) || 0)),
             maxConcurrency: Math.max(0, Math.floor(Number(maxConcurrency) || 0)),
@@ -582,7 +584,7 @@ function Editor({
     const ok = await run;
     savingRef.current = null;
     return ok;
-  }, [readOnly, flow.id, name, description, graph, errorFlowId, failureAlerts, autoReplay, folderId, floodLimit, maxConcurrency, setRev, t]);
+  }, [readOnly, flow.id, name, description, graph, errorFlowId, failureAlerts, autoReplay, memberRunnable, folderId, floodLimit, maxConcurrency, setRev, t]);
 
   // Autoguardado: un rato después del último cambio (solo el borrador; publicar es aparte).
   useEffect(() => {
@@ -1392,6 +1394,25 @@ function Editor({
                     </label>
                     <p className="ui-help">{t('editor.autoReplayHint')}</p>
                   </div>
+                  <div className="ui-field">
+                    <label className="ui-check">
+                      <input
+                        type="checkbox"
+                        data-testid="flow-member-runnable"
+                        checked={memberRunnable}
+                        disabled={readOnly}
+                        aria-describedby="flow-member-runnable-hint"
+                        onChange={(e) => {
+                          setMemberRunnable(e.target.checked);
+                          markDirty();
+                        }}
+                      />
+                      <span>{t('editor.memberRunnable')}</span>
+                    </label>
+                    <p className="ui-help" id="flow-member-runnable-hint">
+                      {t('editor.memberRunnableHint')}
+                    </p>
+                  </div>
                   <div className="ui-field" data-testid="flow-api-run">
                     <p className="label">{t('editor.apiRun')}</p>
                     <div className="ui-input-group">
@@ -1560,7 +1581,7 @@ function Editor({
                 autoFocus
               />
               <p className="ui-help" id="flow-test-hint">
-                {t('editor.testInputHint')}
+                {t(dryRun ? 'editor.testInputHintDry' : 'editor.testInputHint')}
               </p>
               {testError && (
                 <p className="ui-error" role="alert">

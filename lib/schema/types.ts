@@ -1855,6 +1855,8 @@ export interface FlowFlowRow {
   error_flow_id: string | null; // flow que corre cuando una corrida falla
   failure_alerts?: number; // 0 | 1: email al dueño cuando una corrida falla
   auto_replay?: number; // 0 | 1: replay automático de corridas fallidas
+  /** 0 | 1: los miembros que no son admins lo pueden correr desde Track (⌘K › Run flow…). */
+  member_runnable?: number;
   failure_email_at?: string | null; // último aviso de falla (tope: uno por hora)
   pinned_data?: string; // JSON { nodeId: salida fijada } para probar un paso solo
   folder_id?: string | null; // carpeta (flow_folders)
