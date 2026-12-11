@@ -43,6 +43,9 @@ export type MeetingView = (typeof MEETING_VIEWS)[number];
 export const MEETING_SPANS = ['day', 'week', 'month'] as const;
 export type MeetingSpan = (typeof MEETING_SPANS)[number];
 
+/** Params de la URL que no son de una vista guardada: lista o calendario y el período que muestra. */
+export const MEETING_LAYOUT_PARAMS = ['view', 'span', 'week', 'day', 'month'] as const;
+
 export const MEETING_SORTS = ['start', '-start', 'subject', '-subject'] as const;
 export type MeetingSort = (typeof MEETING_SORTS)[number];
 

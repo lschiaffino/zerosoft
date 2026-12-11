@@ -1,5 +1,5 @@
 /**
- * CRM, vistas guardadas de los listados (contactos, empresas y deals), como
+ * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas y reuniones), como
  * las de HubSpot. Puro: lo usan el server, los componentes y los unitarios.
  *
  * Una vista guarda el estado del listado, nunca resultados: los filtros
@@ -18,7 +18,7 @@ import { parseFilterModel, serializeFilterModel, type FilterModel } from './crm-
 import { parseCustomSort } from './crm-list-sort';
 import { serializeQuickFilters } from './crm-quick-filters';
 
-export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks'] as const;
+export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings'] as const;
 export type ViewEntity = (typeof VIEW_ENTITIES)[number];
 
 export function isViewEntity(v: unknown): v is ViewEntity {
@@ -46,6 +46,8 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   deals: ['q', 'stageId', 'priority', 'source', 'owner', 'tag', 'stalled', 'createdFrom', 'createdTo', 'closeFrom', 'closeTo', 'activityFrom', 'activityTo', 'noActivity', 'filters', 'sort', 'cols', 'freeze', 'widths', 'qf'],
   // Tareas (A3): vencimiento, tipo, prioridad, estado, owner, cola, proyecto, texto y orden (lib/crm-tasks-shared.ts).
   tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
+  // Reuniones: fechas, owner, resultado, texto y orden (lib/crm-meetings-shared.ts). La lista o el calendario no son de la vista.
+  meetings: ['range', 'owner', 'outcome', 'q', 'sort'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;
@@ -93,6 +95,14 @@ export const DEFAULT_VIEWS: Record<ViewEntity, readonly DefaultView[]> = {
     { key: 'overdue', labelKey: 'overdueTasks', query: { bucket: 'overdue' } },
     { key: 'upcoming', labelKey: 'upcomingTasks', query: { bucket: 'upcoming' } },
     { key: 'done', labelKey: 'completedTasks', query: { bucket: 'done' } },
+  ],
+  // Las pestañas de fechas del índice de Reuniones: las próximas primero (como HubSpot).
+  meetings: [
+    { key: 'upcoming', labelKey: 'upcomingMeetings', query: {} },
+    { key: 'today', labelKey: 'meetingsToday', query: { range: 'today' } },
+    { key: 'week', labelKey: 'meetingsThisWeek', query: { range: 'week' } },
+    { key: 'past', labelKey: 'pastMeetings', query: { range: 'past' } },
+    { key: 'all', labelKey: 'allMeetings', query: { range: 'all' } },
   ],
 };
 

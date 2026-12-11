@@ -5290,7 +5290,12 @@
       "dueToday": "Vencem hoje",
       "overdueTasks": "Vencidas",
       "upcomingTasks": "Próximas",
-      "completedTasks": "Concluídas"
+      "completedTasks": "Concluídas",
+      "upcomingMeetings": "Próximas",
+      "meetingsToday": "Hoje",
+      "meetingsThisWeek": "Esta semana",
+      "pastMeetings": "Anteriores",
+      "allMeetings": "Todas as reuniões"
     },
     "columns": {
       "button": "Editar colunas",
@@ -5316,7 +5321,8 @@
         "contacts": "Contatos",
         "companies": "Empresas",
         "deals": "Negócios",
-        "tasks": "Tarefas"
+        "tasks": "Tarefas",
+        "meetings": "Reuniões"
       },
       "you": "Você",
       "formerMember": "Ex-membro",
@@ -6046,7 +6052,6 @@
   "meetingsIndex": {
     "title": "Reuniões",
     "logMeeting": "Registrar reunião",
-    "rangesLabel": "Datas das reuniões",
     "range": {
       "upcoming": "Próximas",
       "today": "Hoje",
@@ -6128,6 +6133,7 @@
       "dayNone": "Não há reuniões neste dia.",
       "more": "Mais {count}",
       "truncated": "Mostrando as primeiras {count} reuniões deste período. Adicione filtros para ver o resto."
-    }
+    },
+    "filterRange": "Data"
   }
 }

@@ -5290,7 +5290,12 @@
       "dueToday": "Due today",
       "overdueTasks": "Overdue",
       "upcomingTasks": "Upcoming",
-      "completedTasks": "Completed"
+      "completedTasks": "Completed",
+      "upcomingMeetings": "Upcoming",
+      "meetingsToday": "Today",
+      "meetingsThisWeek": "This week",
+      "pastMeetings": "Past",
+      "allMeetings": "All meetings"
     },
     "columns": {
       "button": "Edit columns",
@@ -5316,7 +5321,8 @@
         "contacts": "Contacts",
         "companies": "Companies",
         "deals": "Deals",
-        "tasks": "Tasks"
+        "tasks": "Tasks",
+        "meetings": "Meetings"
       },
       "you": "You",
       "formerMember": "Former member",
@@ -6046,7 +6052,6 @@
   "meetingsIndex": {
     "title": "Meetings",
     "logMeeting": "Log meeting",
-    "rangesLabel": "Meeting dates",
     "range": {
       "upcoming": "Upcoming",
       "today": "Today",
@@ -6128,6 +6133,7 @@
       "dayNone": "No meetings on this day.",
       "more": "{count} more",
       "truncated": "Showing the first {count} meetings of this period. Add filters to see the rest."
-    }
+    },
+    "filterRange": "Date"
   }
 }

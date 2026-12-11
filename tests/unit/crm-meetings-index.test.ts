@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { createActivity, createContact, createCompany } from '@/lib/crm';
 import { ownerScopeFor, setMemberVisibility } from '@/lib/crm-visibility';
+import { createView, listViewContext, sessionViewViewer } from '@/lib/crm-views';
+import { DEFAULT_VIEWS, resolveViewState } from '@/lib/crm-views-shared';
 import { listMeetings, listMeetingsInDays, listMeetingsInWeek, type MeetingIndexContext } from '@/lib/crm-meetings-index';
 import {
   addDays,
@@ -276,5 +278,45 @@ describe('listado de reuniones', () => {
     expect(before.rows).toEqual([]);
     const month = await listMeetingsInDays(parseMeetingFilter({ view: 'calendar', span: 'month' }), ctx, '2026-11-30', 35);
     expect(month.rows.map((r) => r.subject).sort()).toEqual(['Board prep', 'Kickoff call', 'Pricing review'].sort());
+  });
+});
+
+describe('vistas guardadas de reuniones', () => {
+  it('las pestañas de fechas son las vistas por defecto; Próximas se abre sin `sv`', async () => {
+    expect(DEFAULT_VIEWS.meetings.map((d) => d.key)).toEqual(['upcoming', 'today', 'week', 'past', 'all']);
+    const w = await workspaceWithMember('mtg-views-default');
+    const viewer = await sessionViewViewer(asOwner(w.owner));
+    const ctx = await listViewContext(viewer, 'meetings', undefined, new Set());
+    expect(ctx.activeKey).toBe('upcoming');
+    expect(ctx.tabs.map((x) => x.key)).toEqual(['upcoming', 'today', 'week', 'past', 'all']);
+    expect((await listViewContext(viewer, 'meetings', 'past', new Set())).activeQuery).toEqual({ range: 'past' });
+    // Un `sv` que no existe cae en la primera.
+    expect((await listViewContext(viewer, 'meetings', 'nope', new Set())).activeKey).toBe('upcoming');
+  });
+
+  it('guarda fechas, filtros y orden; la lista o el calendario no son de la vista', async () => {
+    const w = await workspaceWithMember('mtg-views-save');
+    const viewer = await sessionViewViewer(asOwner(w.owner));
+    const res = await createView(viewer, {
+      entity: 'meetings',
+      name: 'Mis pasadas sin resultado',
+      query: { range: 'past', owner: 'me', outcome: 'none', q: 'demo', sort: 'subject', view: 'calendar', span: 'month', bucket: 'today' },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.view.query).toEqual({ range: 'past', owner: 'me', outcome: 'none', q: 'demo', sort: 'subject' });
+    const ctx = await listViewContext(viewer, 'meetings', res.view.id, new Set());
+    expect(ctx.activeKey).toBe(res.view.id);
+    // Abierta en el calendario: la URL pone la lista o el calendario, la vista el resto.
+    const { state, modified } = resolveViewState('meetings', { sv: res.view.id, view: 'calendar' }, ctx.activeQuery);
+    expect(modified).toBe(false);
+    expect(parseMeetingFilter({ view: 'calendar', ...state })).toMatchObject({ view: 'calendar', range: 'past', owner: 'me', outcome: 'none', q: 'demo', sort: 'subject' });
+    // Con "la URL manda" (m=1), quitar un filtro de la vista la deja modificada.
+    const cleared = resolveViewState('meetings', { sv: res.view.id, m: '1', range: 'past', sort: 'subject' }, ctx.activeQuery);
+    expect(cleared.state).toEqual({ range: 'past', sort: 'subject' });
+    expect(cleared.modified).toBe(true);
+    // Otro workspace no la ve.
+    const stranger = await sessionViewViewer(asOwner(w.stranger));
+    expect((await listViewContext(stranger, 'meetings', res.view.id, new Set())).activeKey).toBe('upcoming');
   });
 });

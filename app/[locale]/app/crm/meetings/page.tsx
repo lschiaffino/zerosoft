@@ -6,6 +6,7 @@ import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { listMeetings, listMeetingsInDays, type MeetingIndexRow } from '@/lib/crm-meetings-index';
 import {
   MEETING_CALENDAR_LIMIT,
+  MEETING_LAYOUT_PARAMS,
   MEETING_OUTCOMES,
   MEETING_PAGE_SIZE,
   addDays,
@@ -16,10 +17,13 @@ import {
   spanQuery,
   type MeetingOutcome,
 } from '@/lib/crm-meetings-shared';
+import { isDefaultViewKey, MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
 import { listMembers } from '@/lib/teams';
 import { parseDbUtc } from '@/lib/utils';
 import { getUserTimeZone } from '@/lib/user-tz';
 import CrmPager from '@/components/crm/CrmPager';
+import ViewTabs from '@/components/crm/ViewTabs';
+import { loadListViews } from '@/components/crm/viewTabsData';
 import MeetingsView, { type MeetingCalendar, type MeetingRow, type MeetingWeekDay } from '@/components/crm/MeetingsView';
 
 export const dynamic = 'force-dynamic';
@@ -31,18 +35,38 @@ interface MeetingsPageProps {
 
 /**
  * Reuniones como el índice de reuniones de HubSpot: las del equipo (las que
- * quien mira puede ver), en lista con pestañas de fechas o en un calendario
+ * quien mira puede ver), en lista con pestañas de vistas (las de fechas y las
+ * guardadas) o en un calendario
  * de día, semana o mes, con filtros por responsable, resultado y texto. El resultado se
  * cambia en la fila y una reunión se registra sin salir de la página.
  */
 export default async function MeetingsPage(props: MeetingsPageProps) {
-  const [searchParams, { locale }] = await Promise.all([props.searchParams, props.params]);
+  const [rawParams, { locale }] = await Promise.all([props.searchParams, props.params]);
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
-  const filter = parseMeetingFilter(searchParams);
+
+  // Links de antes (?range=past): abren la pestaña de esa vista.
+  const searchParams = { ...rawParams };
+  if (!searchParams[SAVED_VIEW_PARAM] && typeof searchParams.range === 'string' && isDefaultViewKey('meetings', searchParams.range)) {
+    searchParams[SAVED_VIEW_PARAM] = searchParams.range;
+  }
   const page = Math.max(1, Number(typeof searchParams.page === 'string' ? searchParams.page : '1') || 1);
 
-  const [scope, timeZone, chatReader] = await Promise.all([sessionScope(user), getUserTimeZone(), sessionChatReader(user, locale)]);
+  const [scope, timeZone, chatReader, views] = await Promise.all([
+    sessionScope(user),
+    getUserTimeZone(),
+    sessionChatReader(user, locale),
+    loadListViews(user, 'meetings', searchParams, new Set(), (k) => t(k as 'meetingsIndex.title')),
+  ]);
+  // La vista aporta fechas, filtros y orden; la lista o el calendario y su período vienen de la URL.
+  const layout: Record<string, string> = {};
+  for (const k of MEETING_LAYOUT_PARAMS) {
+    const v = searchParams[k];
+    if (typeof v === 'string') layout[k] = v;
+  }
+  const filter = parseMeetingFilter({ ...layout, ...views.state });
+  // Los links llevan siempre la vista activa y "la URL manda": así un filtro de la vista se puede quitar.
+  const keep: Record<string, string> = { [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
   const now = new Date();
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone, now };
   const teamId = workspaceTeamId(user);
@@ -149,11 +173,25 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
         total={total}
         members={memberOptions}
         calendar={calendar}
+        keep={keep}
+        tabs={
+          <ViewTabs
+            entity="meetings"
+            pathname="/app/crm/meetings"
+            tabs={views.tabs}
+            activeKey={views.activeKey}
+            defaultKey={views.defaultKey}
+            activeExtra={views.activeExtra}
+            modified={views.modified}
+            state={views.state}
+            teams={views.teams}
+          />
+        }
         pager={
           filter.view === 'list' ? (
             <CrmPager
               pathname="/app/crm/meetings"
-              query={meetingQuery(filter)}
+              query={{ ...keep, ...meetingQuery(filter) }}
               page={Math.min(page, pages)}
               pages={pages}
               total={total}
