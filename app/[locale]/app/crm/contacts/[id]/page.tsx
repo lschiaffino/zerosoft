@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { getUserTimeZone } from '@/lib/user-tz';
 import CrmTrackRequests from '@/components/track/triage/CrmTrackRequests';
@@ -73,6 +74,9 @@ import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { maskDetailRefs } from '@/lib/crm-record-scope';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
+import { resolveRecordLayout } from '@/lib/crm-record-layout';
+import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 
 export const dynamic = 'force-dynamic';
 
@@ -263,6 +267,7 @@ export default async function ContactDetailPage(props: {
     aiAvailable,
     aiSummaryRaw,
     recordFilesRaw,
+    recordLayout,
   ] = await Promise.all([
     listScores(user.id),
     buildRecordTimeline(user, { kind: 'contact', id }, { ownerScope: scope, chatReader }),
@@ -284,6 +289,8 @@ export default async function ContactDetailPage(props: {
     crmAiAvailable(),
     getRecordSummary(user.id, 'contact', contact.id, scope),
     listRecordFiles(user.id, 'contact', contact.id),
+    // La ficha que arma el admin (Ajustes › Datos › Ficha de registro): la de su equipo o la de por defecto.
+    resolveRecordLayout(sessionFieldViewer(user), 'contacts'),
   ]);
   // Con alcance restringido: la próxima tarea solo si la persona puede ver esa actividad, y el
   // resumen de IA guardado solo si se generó con lo mismo que ella ve (mismo hash de contexto);
@@ -414,74 +421,84 @@ export default async function ContactDetailPage(props: {
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: contact.id, readOnly: true },
     ...customFields,
   ];
-  const sections: Array<PropSection & { id: string }> = [
-    {
-      id: 'about',
-      title: t('contacts.detail.aboutSection'),
-      keys: ['firstName', 'lastName', 'email', 'phone', 'mobilePhone', 'jobTitle', 'website', 'linkedinUrl', 'timeZone'],
-    },
+  // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
+  // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
+  const restSections: Array<PropSection & { id: string }> = [
     { id: 'address', title: t('contacts.detail.addressSection'), keys: ['streetAddress', 'city', 'state', 'postalCode', 'country'] },
     { id: 'lifecycle', title: t('contacts.detail.lifecycleSection'), keys: ['lifecycleStage', 'leadStatus', 'source'] },
     { id: 'ownership', title: t('contacts.detail.ownershipSection'), keys: ['ownerId', 'companyId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('contacts.detail.customFieldsSection')),
   ];
+  const sections = recordPropertySections('contacts', recordLayout.about, restSections, {
+    about: t('contacts.detail.aboutSection'),
+    more: t('recordLayout.moreSection'),
+  });
+  const fieldByKey = new Map(fields.map((f) => [f.key, f]));
+  const cards: Record<string, ReactNode[]> = {};
+  const put = (card: string, node: ReactNode) => (cards[card] ??= []).push(node);
 
-  const about = (
-    <>
-      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
-        <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
-          <PropertiesPanel
-            endpoint={`/api/crm/contacts/${contact.id}`}
-            fields={fields.filter((f) => s.keys.includes(f.key))}
-            custom={custom}
-            conditions={conditions}
-          />
-        </RecordCard>
-      ))}
-      {scoreViews.map((sv) => (
-        <RecordCard
-          key={sv.scoreId}
-          id={sv.isPrimary ? 'contact.score' : `contact.score.${sv.scoreId}`}
-          label={sv.name}
-          className="score-card"
-          anchor={sv.isPrimary ? 'score' : `score-${sv.scoreId}`}
-          testId="contact-score-card"
-          aside={
-            <span className="rec-card-aside">
-              <span className="num score-card-value">{sv.score}</span>
-              {sv.tier && (
-                <span className="score-tier" data-testid="score-card-tier">
-                  {sv.tier}
-                </span>
-              )}
-            </span>
+  for (const s of sectionsWithVisibleFields(sections, conditions, custom)) {
+    put(
+      sectionCard(s.id),
+      <RecordCard key={s.id} id={`contact.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
+        <PropertiesPanel
+          endpoint={`/api/crm/contacts/${contact.id}`}
+          fields={
+            s.id === 'about'
+              ? s.keys.map((k) => fieldByKey.get(k)).filter((f): f is PropField => !!f)
+              : fields.filter((f) => s.keys.includes(f.key))
           }
-        >
-          {sv.breakdown.length === 0 ? (
-            <p className="assoc-empty">{t('scoring.noBreakdown')}</p>
-          ) : (
-            <ul className="score-breakdown">
-              {sv.breakdown.map((b) => (
-                <li key={b.ruleId}>
-                  <span className={`num score-points ${b.points >= 0 ? 'pos' : 'neg'}`}>
-                    {b.points > 0 ? `+${b.points}` : b.points}
+          custom={custom}
+          conditions={conditions}
+        />
+      </RecordCard>,
+    );
+  }
+  for (const sv of scoreViews) {
+    put(
+      'scores',
+      <RecordCard
+        key={sv.scoreId}
+        id={sv.isPrimary ? 'contact.score' : `contact.score.${sv.scoreId}`}
+        label={sv.name}
+        className="score-card"
+        anchor={sv.isPrimary ? 'score' : `score-${sv.scoreId}`}
+        testId="contact-score-card"
+        aside={
+          <span className="rec-card-aside">
+            <span className="num score-card-value">{sv.score}</span>
+            {sv.tier && (
+              <span className="score-tier" data-testid="score-card-tier">
+                {sv.tier}
+              </span>
+            )}
+          </span>
+        }
+      >
+        {sv.breakdown.length === 0 ? (
+          <p className="assoc-empty">{t('scoring.noBreakdown')}</p>
+        ) : (
+          <ul className="score-breakdown">
+            {sv.breakdown.map((b) => (
+              <li key={b.ruleId}>
+                <span className={`num score-points ${b.points >= 0 ? 'pos' : 'neg'}`}>
+                  {b.points > 0 ? `+${b.points}` : b.points}
+                </span>
+                <span className="score-why">{b.name || t('scoring.unnamedRule')}</span>
+                {(b.detail || b.decayed) && (
+                  <span className="muted score-detail">
+                    {b.detail}
+                    {b.decayed ? ` · ${t('scoring.decayedNote')}` : ''}
                   </span>
-                  <span className="score-why">{b.name || t('scoring.unnamedRule')}</span>
-                  {(b.detail || b.decayed) && (
-                    <span className="muted score-detail">
-                      {b.detail}
-                      {b.decayed ? ` · ${t('scoring.decayedNote')}` : ''}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </RecordCard>
-      ))}
-    </>
-  );
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </RecordCard>,
+    );
+  }
 
   // ---------- Medio: Resumen y Actividad ----------
   const nextTaskBanner = (
@@ -581,12 +598,13 @@ export default async function ContactDetailPage(props: {
   // La persona ya ve el contacto (notFound arriba si no): sus inscripciones en workflows.
   const workflowEnrollments = await listRecordEnrollments(user.id, 'contact', contact.id, 20, sessionFieldViewer(user));
 
-  const right = (
-    <>
+  const rightCards: RecordCardNodes = {
+    ai: (
       <RecordCard id="contact.ai" label={t('ai.summary.title')} bare>
         <AiSummaryCard entity="contact" id={contact.id} locale={locale} initial={aiSummary} available={aiAvailable} />
       </RecordCard>
-
+    ),
+    companies: (
       <RecordCard
         id="contact.companies"
         label={t('contacts.detail.companies')}
@@ -617,7 +635,8 @@ export default async function ContactDetailPage(props: {
           action={<CompanyQuickCreate contactId={contact.id} />}
         />
       </RecordCard>
-
+    ),
+    deals: (
       <RecordCard
         id="contact.deals"
         label={t('contacts.detail.deals')}
@@ -654,11 +673,13 @@ export default async function ContactDetailPage(props: {
           }
         />
       </RecordCard>
-
+    ),
+    files: (
       <RecordCard id="contact.files" label={t('files.title')} count={recordFiles.length}>
         <FilesPanel endpoint={`/api/crm/contacts/${contact.id}/files`} files={recordFiles} />
       </RecordCard>
-
+    ),
+    sequences: (
       <RecordCard id="contact.sequences" label={t('sequences.panelTitle')} bare>
         <SequencePanel
           contactId={contact.id}
@@ -674,7 +695,8 @@ export default async function ContactDetailPage(props: {
           }))}
         />
       </RecordCard>
-
+    ),
+    lists: (
       <RecordCard id="contact.lists" label={t('contacts.detail.lists')} count={lists.length}>
         {lists.length === 0 ? (
           <p className="assoc-empty">{t('contacts.detail.noLists')}</p>
@@ -692,7 +714,8 @@ export default async function ContactDetailPage(props: {
           </ul>
         )}
       </RecordCard>
-
+    ),
+    leads: (
       <RecordCard id="contact.leads" label={t('leads.contactLeads')} bare>
         <RelatedLeads
           workspaceId={user.id}
@@ -704,18 +727,27 @@ export default async function ContactDetailPage(props: {
           defaultOwner={realUserId(user)}
         />
       </RecordCard>
-      <RelatedObjectRecords workspaceId={user.id} entity="contact" entityId={contact.id} scope={scope} locale={locale} />
+    ),
+    objects: <RelatedObjectRecords workspaceId={user.id} entity="contact" entityId={contact.id} scope={scope} locale={locale} />,
+    groups: (
       <RecordCard id="contact.groups" label={t('record.cards.groups')} bare>
         <CrmGroupsBlock ws={user.id} kind="contact" recordId={contact.id} locale={locale} me={user.actingUser?.id ?? user.id} role={user.role} />
       </RecordCard>
+    ),
+    track: (
       <RecordCard id="contact.track" label={t('record.cards.track')} bare>
         <CrmTrackRequests contactId={contact.id} locale={locale} />
       </RecordCard>
+    ),
+    workflows: (
       <RecordCard id="contact.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
         <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />
       </RecordCard>
-    </>
-  );
+    ),
+  };
+
+  // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
+  const allCards: RecordCardNodes = { ...cards, ...rightCards };
 
   return (
     <RecordColumns
@@ -761,11 +793,11 @@ export default async function ContactDetailPage(props: {
           }
         />
       }
-      about={<PropertySearch>{about}</PropertySearch>}
+      about={<PropertySearch>{placeRecordCards(recordLayout.left, allCards)}</PropertySearch>}
       aboutLabel={t('record.layoutTabs.properties')}
       overview={overview}
       activity={activity}
-      right={right}
+      right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
     />
   );

@@ -31,15 +31,17 @@ export interface LayoutCustomField {
   options?: string | null;
 }
 
-type Status = { kind: 'saved' | 'error'; text: string } | null;
+export type Status = { kind: 'saved' | 'error'; text: string } | null;
 
 /** Lista ordenada de propiedades con subir, bajar, quitar y agregar (como el formulario de alta). */
-function KeyList({
+export function KeyList({
   id,
   keys,
   available,
   labelOf,
   max,
+  min = 0,
+  minLabel,
   canEdit,
   busy,
   onChange,
@@ -49,12 +51,16 @@ function KeyList({
   available: string[];
   labelOf: (key: string) => string;
   max: number;
+  /** Cuántas tienen que quedar como mínimo: con esas, "Quitar" se desactiva (y dice `minLabel`). */
+  min?: number;
+  minLabel?: string;
   canEdit: boolean;
   busy: boolean;
   onChange: (next: string[]) => void;
 }) {
   const t = useTranslations('crm');
   const [adding, setAdding] = useState('');
+  const atMin = keys.length <= min;
   const move = (i: number, delta: number) => {
     const next = [...keys];
     const j = i + delta;
@@ -102,9 +108,9 @@ function KeyList({
                       type="button"
                       className="btn btn-ghost btn-danger btn-sm btn-icon"
                       onClick={() => onChange(keys.filter((x) => x !== k))}
-                      disabled={busy}
+                      disabled={busy || atMin}
                       aria-label={`${t('layouts.remove')}: ${labelOf(k)}`}
-                      title={t('layouts.remove')}
+                      title={atMin && minLabel ? minLabel : t('layouts.remove')}
                       data-testid={`${id}-remove-${k}`}
                     >
                       <RemoveIcon />
@@ -150,7 +156,7 @@ function KeyList({
   );
 }
 
-function StatusLine({ status }: { status: Status }) {
+export function StatusLine({ status }: { status: Status }) {
   if (!status) return null;
   return (
     <p className={status.kind === 'error' ? 'ui-error' : 'ui-help'} role={status.kind === 'error' ? 'alert' : 'status'}>
