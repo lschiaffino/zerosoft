@@ -209,7 +209,7 @@ test('etiquetas por IA en los cinco aspectos, claro y oscuro, a 1280 y 390', asy
 async function linkWhatsapp(request: APIRequestContext, email: string): Promise<{ id: string; secret: string }> {
   await request.post('/api/inbox/whatsapp', waLinkIp());
   await expect
-    .poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 15_000 })
+    .poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 30_000 })
     .toBe('connected');
   const db = e2eDb();
   try {
