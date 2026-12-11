@@ -3,7 +3,7 @@ import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
-import { listMeetings, listMeetingsInDays, type MeetingIndexRow } from '@/lib/crm-meetings-index';
+import { listMeetings, listMeetingsForExport, listMeetingsInDays, type MeetingIndexRow } from '@/lib/crm-meetings-index';
 import {
   MEETING_CALENDAR_LIMIT,
   MEETING_LAYOUT_PARAMS,
@@ -73,12 +73,15 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
   const teamId = workspaceTeamId(user);
   const win = calendarWindow(filter, timeZone, now);
 
-  const [members, list, week] = await Promise.all([
+  // `?meeting=<id>` (Cmd+K o un link): abre esa reunión para editarla, aunque no esté en la página.
+  const focusId = typeof searchParams.meeting === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(searchParams.meeting) ? searchParams.meeting : null;
+  const [members, list, week, focusRows] = await Promise.all([
     teamId
       ? listMembers(teamId)
       : Promise.resolve([{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner', created_at: '' }]),
     filter.view === 'list' ? listMeetings(filter, ctx, page, MEETING_PAGE_SIZE) : Promise.resolve(null),
     filter.view === 'calendar' ? listMeetingsInDays(filter, ctx, win.from, win.days) : Promise.resolve(null),
+    focusId ? listMeetingsForExport(parseMeetingFilter({ range: 'all' }), ctx, 1, [focusId]).then((r) => r.rows) : Promise.resolve([] as MeetingIndexRow[]),
   ]);
   const ownerMap = new Map(members.map((m) => [m.user_id, m.name ?? m.email]));
 
@@ -114,6 +117,8 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
       dealName: a.deal_name ?? undefined,
       created: fmtDay.format(parseDbUtc(a.created_at)),
       ownerName: ownerId ? ownerMap.get(ownerId) ?? '' : '',
+      ownerId: ownerId ?? undefined,
+      startIso: start.toISOString(),
     };
   };
 
@@ -194,6 +199,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
             teams={views.teams}
           />
         }
+        focus={focusRows[0] ? toRow(focusRows[0]) : null}
         pager={
           filter.view === 'list' ? (
             <CrmPager

@@ -8,7 +8,7 @@ import { createActivity, createContact, createCompany } from '@/lib/crm';
 import { ownerScopeFor, setMemberVisibility } from '@/lib/crm-visibility';
 import { createView, listViewContext, sessionViewViewer } from '@/lib/crm-views';
 import { DEFAULT_VIEWS, resolveViewState } from '@/lib/crm-views-shared';
-import { listMeetings, listMeetingsInDays, listMeetingsInWeek, type MeetingIndexContext } from '@/lib/crm-meetings-index';
+import { listMeetings, listMeetingsInDays, listMeetingsInWeek, searchMeetings, type MeetingIndexContext } from '@/lib/crm-meetings-index';
 import {
   addDays,
   addMonths,
@@ -278,6 +278,21 @@ describe('listado de reuniones', () => {
     expect(before.rows).toEqual([]);
     const month = await listMeetingsInDays(parseMeetingFilter({ view: 'calendar', span: 'month' }), ctx, '2026-11-30', 35);
     expect(month.rows.map((r) => r.subject).sort()).toEqual(['Board prep', 'Kickoff call', 'Pricing review'].sort());
+  });
+
+  it('Cmd+K encuentra reuniones sin registro asociado, de cualquier fecha, con las reglas de la lista', async () => {
+    const s = await setup('mtg-cmdk');
+    const loose = await createActivity(s.ws, { type: 'meeting', subject: 'Loose standup', dueAt: '2026-10-01 09:00', ownerId: s.w.member.id });
+    const found = await searchMeetings('loose', await ctxOf(owner(s)));
+    expect(found.map((r) => r.id)).toEqual([loose.id]);
+    expect(found[0].contact_id ?? null).toBeNull();
+    // Las más recientes primero, pasadas y futuras.
+    expect((await searchMeetings('call', await ctxOf(owner(s)))).map((r) => r.subject)).toEqual(['Kickoff call', 'Intro call']);
+    // Las que el miembro no ve, tampoco las encuentra; otro workspace, ninguna.
+    expect((await searchMeetings('board', await ctxOf(member(s)))).length).toBe(0);
+    expect((await searchMeetings('loose', await ctxOf(stranger(s)))).length).toBe(0);
+    expect(await searchMeetings('   ', await ctxOf(owner(s)))).toEqual([]);
+    expect((await searchMeetings('a', await ctxOf(owner(s)), 2)).length).toBe(2);
   });
 });
 

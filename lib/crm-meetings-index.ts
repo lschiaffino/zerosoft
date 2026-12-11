@@ -143,6 +143,19 @@ export async function listMeetings(
 }
 
 /**
+ * Cmd+K: reuniones por título, notas, contacto, empresa o deal, de todas las
+ * fechas, las más recientes primero. Con las mismas reglas de la lista, así
+ * también aparecen las que no tienen registro asociado (las otras se
+ * encuentran además por su registro).
+ */
+export async function searchMeetings(q: string, ctx: MeetingIndexContext, limit = 8): Promise<MeetingIndexRow[]> {
+  const term = q.trim().slice(0, 200);
+  if (!term) return [];
+  const filter: MeetingFilter = { view: 'list', range: 'all', q: term, sort: '-start', span: 'week' };
+  return (await listMeetings(filter, ctx, 1, limit)).rows;
+}
+
+/**
  * Exportar: las reuniones de la lista (pestaña de fechas, filtros y orden),
  * hasta `cap`, y cuántas son en total. Con `ids`, solo esas (las elegidas en
  * la lista), sin mirar el rango de fechas. Las reglas de privacidad son las de

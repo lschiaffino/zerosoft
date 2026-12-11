@@ -181,6 +181,7 @@ function useGroupOrder() {
         'designs',
         'designFolders',
         'tasks',
+        'crmMeetings',
         'playbooks',
         'crmForms',
         'crmQuotes',

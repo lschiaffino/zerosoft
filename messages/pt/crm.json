@@ -1865,7 +1865,8 @@
     "task": {
       "cta": "Nova tarefa",
       "title": "Nova tarefa"
-    }
+    },
+    "hintSave": "⌘↵ para salvar · Esc para fechar"
   },
   "templates": {
     "title": "Templates",
@@ -6142,6 +6143,7 @@
     "bulkLabel": "Reuniões selecionadas",
     "bulkSelected": "{count, plural, one {# reunião selecionada} other {# reuniões selecionadas}}",
     "bulkConfirmDelete": "{count, plural, one {Excluir # reunião?} other {Excluir # reuniões?}}",
-    "bulkExport": "Exportar"
+    "bulkExport": "Exportar",
+    "editMeeting": "Editar reunião"
   }
 }

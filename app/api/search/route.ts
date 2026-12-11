@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/session';
+import { getCurrentUser, realUserId } from '@/lib/session';
+import { searchMeetings } from '@/lib/crm-meetings-index';
 import { appFromPath, userCanUseApp } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -81,6 +82,10 @@ async function getPrivate(req: NextRequest) {
   if (!q) return NextResponse.json<SearchResponse>({ q, items: [] });
 
   const scope = await sessionScope(user);
+  // Reuniones del CRM (también las que no tienen registro asociado), con las reglas de la página de Reuniones.
+  const meetingsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
+    .then((chatReader) => searchMeetings(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
+    .catch(() => []);
   const [crm, links, docs, tasks, notes, apps, aiRuns, leads, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time] = await Promise.all([
     searchAll(user.id, q, scope),
     // Links: con el acceso por carpeta de la persona, como la lista.
@@ -313,6 +318,16 @@ async function getPrivate(req: NextRequest) {
       label: t.subject || 'Untitled task',
       meta: related,
       href: `/app/crm/tasks/${t.id}`,
+    });
+  }
+
+  for (const m of await meetingsP) {
+    items.push({
+      id: m.id,
+      group: 'crmMeetings',
+      label: m.subject || 'Untitled meeting',
+      meta: m.contact_name || m.contact_email || m.company_name || m.deal_name || '',
+      href: `/app/crm/meetings?sv=all&meeting=${encodeURIComponent(m.id)}`,
     });
   }
 
