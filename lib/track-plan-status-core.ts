@@ -10,7 +10,9 @@
  *
  * Alcance, como en Linear: los estados del workspace (project_id null) valen
  * para todos; un team (proyecto de Track) puede tener los suyos y entonces
- * los projects con ese team líder usan solo esos.
+ * los projects con ese team líder usan solo esos. Un sub-team (con team
+ * padre, track_projects.parent_id) sin estados propios usa los del padre más
+ * cercano que tenga; si ninguno, los del workspace.
  */
 import { PLAN_STATUSES, type PlanStatus } from './track-planning-schema';
 
@@ -49,6 +51,33 @@ export function sortPlanStatuses<T extends Pick<PlanStatusDef, 'category' | 'pos
     );
 }
 
+/** Team padre de cada team que tiene uno (id → id del padre). */
+export type TeamParents = Readonly<Record<string, string | null | undefined>>;
+
+/** El team y sus padres, del más cercano al más lejano. Corta si un dato viejo arma un ciclo. */
+export function teamChain(teamId: string | null | undefined, parents: TeamParents = {}): string[] {
+  const chain: string[] = [];
+  let cur = teamId ?? null;
+  while (cur && !chain.includes(cur) && chain.length < 50) {
+    chain.push(cur);
+    cur = parents[cur] ?? null;
+  }
+  return chain;
+}
+
+/** ¿Poner `parentId` como padre de `teamId` armaría un ciclo (él mismo o uno de sus sub-teams)? */
+export function wouldCycle(teamId: string, parentId: string, parents: TeamParents = {}): boolean {
+  return teamChain(parentId, parents).includes(teamId);
+}
+
+/**
+ * De dónde salen los estados de un team: él mismo si tiene propios; si no, el
+ * padre más cercano que tenga; si ninguno (o sin team), null = el workspace.
+ */
+export function planStatusSource(all: PlanStatusDef[], teamId: string | null | undefined, parents: TeamParents = {}): string | null {
+  return teamChain(teamId, parents).find((id) => teamHasOwnStatuses(all, id)) ?? null;
+}
+
 /** ¿El team (proyecto de Track) maneja sus propios estados? */
 export function teamHasOwnStatuses(all: PlanStatusDef[], projectId: string | null | undefined): boolean {
   return !!projectId && all.some((s) => s.project_id === projectId && !s.archived_at);
@@ -56,11 +85,12 @@ export function teamHasOwnStatuses(all: PlanStatusDef[], projectId: string | nul
 
 /**
  * Estados que puede usar un project: los de su team líder si ese team tiene
- * propios; si no (o sin team líder), los del workspace. Sin archivados.
+ * propios; si no, los del padre más cercano que tenga; si no (o sin team
+ * líder), los del workspace. Sin archivados.
  */
-export function availablePlanStatuses(all: PlanStatusDef[], leadTeamId: string | null | undefined): PlanStatusDef[] {
-  const own = teamHasOwnStatuses(all, leadTeamId);
-  return sortPlanStatuses(all.filter((s) => !s.archived_at && (own ? s.project_id === leadTeamId : s.project_id === null)));
+export function availablePlanStatuses(all: PlanStatusDef[], leadTeamId: string | null | undefined, parents: TeamParents = {}): PlanStatusDef[] {
+  const source = planStatusSource(all, leadTeamId, parents);
+  return sortPlanStatuses(all.filter((s) => !s.archived_at && s.project_id === source));
 }
 
 /** El primer estado (por posición) de una categoría entre los disponibles. */
@@ -97,8 +127,9 @@ export function remapPlanStatus(
 export function resolvePlanStatus(
   all: PlanStatusDef[],
   plan: { status: PlanStatus; status_id?: string | null; lead_team_id?: string | null },
+  parents: TeamParents = {},
 ): PlanStatusDef | null {
-  const available = availablePlanStatuses(all, plan.lead_team_id);
+  const available = availablePlanStatuses(all, plan.lead_team_id, parents);
   const current = plan.status_id ? all.find((s) => s.id === plan.status_id) : undefined;
   if (current && current.category === plan.status && available.some((s) => s.id === current.id)) return current;
   return remapPlanStatus(current && current.category === plan.status ? current : null, plan.status, available);

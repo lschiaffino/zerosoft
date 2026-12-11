@@ -123,7 +123,14 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     setName(res.data.plan.name);
     setSummary(res.data.plan.summary);
     if (m.ok) {
-      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, statuses: m.data.statuses, me: m.data.me });
+      setMeta({
+        members: m.data.members,
+        teams: m.data.teams,
+        initiatives: m.data.initiatives,
+        statuses: m.data.statuses,
+        teamParents: m.data.teamParents,
+        me: m.data.me,
+      });
       setUserId(m.data.me);
     }
     setState('ok');

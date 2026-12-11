@@ -15,7 +15,7 @@ import { trackWorkspaceId } from './track-labels';
 import type { UserRow } from './db';
 import { likeContains } from './track-views';
 import { computeProgress, healthState, nextReminderAt, type HealthState, type Progress, type StatusCategory } from './track-planning-core';
-import { listPlanStatuses, pickPlanStatus, planStatusWorkspace, remapPlans } from './track-plan-statuses';
+import { listPlanStatuses, pickPlanStatus, planStatusWorkspace, remapPlans, teamParents } from './track-plan-statuses';
 import { resolvePlanStatus, type PlanStatusDef } from './track-plan-status-core';
 import type {
   PlanCreatePayload,
@@ -607,12 +607,13 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
       .catch(() => []) as Promise<Array<{ plan_id: string; id: string; name: string; color: string }>>,
     listPlanStatuses(planStatusWorkspace(scope), { includeArchived: true }),
   ]);
+  const parents = await teamParents(planStatusWorkspace(scope));
   return rows.map((r) => {
     const own = stats.filter((x) => x.plan_id === r.id);
     return {
       ...r,
       teams: teams.filter((t) => t.plan_id === r.id).map(({ id, name, icon }) => ({ id, name, icon })),
-      status_def: statusDef(resolvePlanStatus(statuses, r)),
+      status_def: statusDef(resolvePlanStatus(statuses, r, parents)),
       member_ids: members.filter((m) => m.plan_id === r.id).map((m) => m.user_id),
       labels: planLabels.filter((l) => l.plan_id === r.id).map(({ id, name, color }) => ({ id, name, color })),
       initiatives: inits.filter((i) => i.plan_id === r.id).map(({ id, name }) => ({ id, name })),

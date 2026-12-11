@@ -26,6 +26,8 @@ export interface PlansMeta {
   initiatives: Array<{ id: string; name: string }>;
   /** Estados de project (del workspace y de los teams con propios). */
   statuses?: PlanStatusDef[];
+  /** Team padre de cada sub-team (hereda sus estados si no tiene propios). */
+  teamParents?: Record<string, string>;
   me: string;
 }
 
@@ -41,7 +43,7 @@ export function useStatusOptions(meta: PlansMeta | null) {
   const t = useTranslations('trackPlanning');
   const label = usePlanStatusLabel();
   return (leadTeamId: string | null | undefined) => {
-    const opts = planStatusOptions(meta?.statuses, leadTeamId, label);
+    const opts = planStatusOptions(meta?.statuses, leadTeamId, label, meta?.teamParents);
     return opts.length ? opts : PLAN_STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), icon: <PlanStatusIcon status={s} /> }));
   };
 }
@@ -92,7 +94,14 @@ export default function PlansList() {
       return;
     }
     setRows(res.data.rows);
-    setMeta({ members: res.data.members, teams: res.data.teams, initiatives: res.data.initiatives, statuses: res.data.statuses, me: res.data.me });
+    setMeta({
+      members: res.data.members,
+      teams: res.data.teams,
+      initiatives: res.data.initiatives,
+      statuses: res.data.statuses,
+      teamParents: res.data.teamParents,
+      me: res.data.me,
+    });
   }, [showArchived]);
 
   // Editar una celda de la tabla: se ve al instante, se guarda y deja Deshacer (como Linear).

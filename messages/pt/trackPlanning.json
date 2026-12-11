@@ -648,7 +648,7 @@
   "statusSettings": {
     "tab": "Status de project",
     "title": "Status de project",
-    "help": "Cada status pertence a uma de seis categorias, que movem o progresso, a saúde e o roadmap. Renomeie, mude a cor, reordene ou adicione status. Um time pode ter os seus, e os projects que ele lidera usam esses.",
+    "help": "Cada status pertence a uma de seis categorias, que movem o progresso, a saúde e o roadmap. Renomeie, mude a cor, reordene ou adicione status. Um time pode ter os seus, e os projects que ele lidera usam esses. Um sub-time sem status próprios usa os do seu time pai.",
     "scope": "Status de",
     "workspace": "Workspace",
     "ownShort": "Status próprios",
@@ -666,7 +666,10 @@
     "lastInCategory": "Cada categoria precisa de pelo menos um status",
     "newPlaceholder": "Status novo, como Em revisão",
     "add": "Adicionar status",
-    "adminOnly": "Só os admins do workspace mudam os status de project."
+    "adminOnly": "Só os admins do workspace mudam os status de project.",
+    "inheritsFromShort": "Herda de {team}",
+    "useParent": "Herdar do time pai",
+    "teamInheritsFrom": "{team} usa os status do seu time pai {parent}. Dê a ele os seus para renomear ou adicionar status só para os projects que ele lidera."
   },
   "docs": {
     "title": "Documentos",
