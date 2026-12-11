@@ -6,6 +6,8 @@
   "inboxShared": "{actor} shared {title} with you",
   "inboxMention": "{actor} mentioned you in {title}",
   "inboxComment": "{actor} commented on {title}",
+  "inboxDraft": "{actor} left a reply draft in {title}",
+  "inboxDraftSent": "{actor} sent your draft in {title}",
   "quoteAccepted": "Quote {number} accepted",
   "quoteAcceptedBody": "{signer} accepted {title} ({money})",
   "quoteDeclined": "Quote {number} declined",

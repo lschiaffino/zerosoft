@@ -8,8 +8,9 @@
  *   y los avisos que esa persona tenía del hilo.
  * - Quien recibe ve el hilo y sus comentarios mientras las dos sigan en ese workspace. Ve los mensajes (sin las notas
  *   propias de la dueña, borradores ni programados) con sus fotos, videos, audios, documentos, el correo con formato
- *   y sus adjuntos (mediaOwnerFor: el permiso se mira en cada pedido del archivo), y no puede responder ni tocar el
- *   hilo.
+ *   y sus adjuntos (mediaOwnerFor: el permiso se mira en cada pedido del archivo). No manda nada al cliente: deja un
+ *   borrador de respuesta (lib/inbox/team-drafts.ts) que la dueña ve, edita y manda desde su cuenta, como los
+ *   borradores compartidos de Front. Quien recibe ve solo su propio borrador.
  * - Los comentarios viven en inbox_thread_comments, aparte de inbox_messages: nunca se mandan, no entran en la IA
  *   ni en las respuestas al cliente. Los ven la dueña y quienes tienen el hilo compartido hoy.
  * - @menciones (lib/crm-mentions): solo a quien ya tiene acceso; avisan con un aviso del workspace.
@@ -56,7 +57,34 @@ export interface ThreadTeam {
   /** A quién se puede mencionar: quienes tienen acceso, menos quien mira. */
   mentionable: TeamPerson[];
   comments: TeamComment[];
+  /** Borradores pendientes del equipo: la dueña ve todos; quien recibe, solo el suyo. */
+  drafts: TeamDraft[];
+  /** Lo que salió desde un borrador del equipo (los últimos), con quién lo escribió y quién lo mandó. */
+  sent: TeamSent[];
 }
+
+export interface TeamDraft {
+  id: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  updatedAt: string;
+  /** Lo escribió quien mira. */
+  mine: boolean;
+}
+
+export interface TeamSent {
+  id: string;
+  authorId: string;
+  authorName: string;
+  sentById: string;
+  sentByName: string;
+  body: string;
+  sentAt: string;
+}
+
+/** Cuántos envíos del equipo muestra la pestaña Equipo (los últimos). */
+export const TEAM_SENT_SHOWN = 20;
 
 export interface SharedItem {
   threadId: string;
@@ -131,7 +159,7 @@ function person(p: GroupsPerson): TeamPerson {
   return { id: p.id, name: p.name || '', email: p.email, image: p.image ?? null };
 }
 
-async function userPerson(id: string): Promise<TeamPerson> {
+export async function userPerson(id: string): Promise<TeamPerson> {
   const r = (await getDb().prepare('SELECT id, name, email, image FROM users WHERE id = ?').get(id)) as GroupsPerson | undefined;
   return r ? person(r) : { id, name: '', email: '', image: null };
 }
@@ -182,7 +210,7 @@ async function liveShares(threadId: string, ownerId: string, cache: PeopleCache)
  * Quién mira y con qué papel: la dueña o alguien con el hilo compartido hoy. Para cualquier otra persona, 404 (no
  * se dice si el hilo existe).
  */
-async function access(viewer: string, threadId: string, cache: PeopleCache): Promise<{ thread: ThreadBasics; role: 'owner' | 'shared'; shares: ShareRow[] }> {
+export async function access(viewer: string, threadId: string, cache: PeopleCache): Promise<{ thread: ThreadBasics; role: 'owner' | 'shared'; shares: ShareRow[] }> {
   const thread = await threadBasics(threadId).catch(() => null);
   if (!thread) throw new InboxError('not_found', 404);
   const shares = await liveShares(thread.id, thread.owner_id, cache);
@@ -199,6 +227,47 @@ export async function canSeeThread(viewer: string, threadId: string): Promise<bo
   } catch {
     return false;
   }
+}
+
+async function nameOf(id: string, names: Map<string, TeamPerson>): Promise<TeamPerson> {
+  let who = names.get(id);
+  if (!who) {
+    who = await userPerson(id);
+    names.set(id, who);
+  }
+  return who;
+}
+
+/** Los borradores del equipo (pendientes; quien recibe solo ve el suyo) y lo que ya salió desde uno. */
+async function draftsOf(threadId: string, viewer: string, role: 'owner' | 'shared', names: Map<string, TeamPerson>): Promise<{ drafts: TeamDraft[]; sent: TeamSent[] }> {
+  const db = getDb();
+  const pending = (await db
+    .prepare(
+      `SELECT id, author_id, body, updated_at FROM inbox_thread_drafts WHERE thread_id = ? AND status IN ('draft', 'sending')${role === 'owner' ? '' : ' AND author_id = ?'}
+        ORDER BY updated_at, id`,
+    )
+    .all(...(role === 'owner' ? [threadId] : [threadId, viewer]))) as Array<{ id: string; author_id: string; body: string; updated_at: string }>;
+  const done = (await db
+    .prepare(`SELECT id, author_id, body, sent_by, sent_at FROM inbox_thread_drafts WHERE thread_id = ? AND status = 'sent' ORDER BY sent_at DESC, id LIMIT ?`)
+    .all(threadId, TEAM_SENT_SHOWN)) as Array<{ id: string; author_id: string; body: string; sent_by: string | null; sent_at: string | null }>;
+  const drafts: TeamDraft[] = [];
+  for (const r of pending) {
+    drafts.push({ id: r.id, authorId: r.author_id, authorName: displayName(await nameOf(r.author_id, names)), body: r.body, updatedAt: r.updated_at, mine: r.author_id === viewer });
+  }
+  const sent: TeamSent[] = [];
+  for (const r of done.reverse()) {
+    const by = r.sent_by || r.author_id;
+    sent.push({
+      id: r.id,
+      authorId: r.author_id,
+      authorName: displayName(await nameOf(r.author_id, names)),
+      sentById: by,
+      sentByName: displayName(await nameOf(by, names)),
+      body: r.body,
+      sentAt: r.sent_at ?? '',
+    });
+  }
+  return { drafts, sent };
 }
 
 async function commentsOf(threadId: string, viewer: string, ownerId: string, names: Map<string, TeamPerson>): Promise<TeamComment[]> {
@@ -253,14 +322,15 @@ export async function threadTeam(viewer: string, ws: string, threadId: string): 
     candidates = (await peopleOf(cache, ws)).filter((p) => !has.has(p.id)).map(person);
   }
   const mentionable = [owner, ...sharedPeople.map((p) => ({ id: p.id, name: p.name, email: p.email, image: p.image }))].filter((p) => p.id !== viewer);
-  return { me: viewer, role, owner, shares: sharedPeople, candidates, mentionable, comments: await commentsOf(thread.id, viewer, thread.owner_id, names) };
+  const comments = await commentsOf(thread.id, viewer, thread.owner_id, names);
+  return { me: viewer, role, owner, shares: sharedPeople, candidates, mentionable, comments, ...(await draftsOf(thread.id, viewer, role, names)) };
 }
 
-function threadHref(threadId: string, forOwner: boolean): string {
+export function threadHref(threadId: string, forOwner: boolean): string {
   return forOwner ? `/app/inbox?t=${encodeURIComponent(threadId)}` : `/app/inbox/shared/${encodeURIComponent(threadId)}`;
 }
 
-function threadLabel(t: ThreadBasics): string {
+export function threadLabel(t: ThreadBasics): string {
   return (t.title || t.handle || '').slice(0, 120);
 }
 

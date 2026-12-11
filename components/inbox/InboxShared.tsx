@@ -29,8 +29,8 @@ function sharedUrl(id: string | null): string {
 /**
  * Inbox › Compartidos conmigo (/app/inbox/shared[/<hilo>]): los hilos de correo y chats de WhatsApp que compañeros
  * del workspace compartieron con vos (lib/inbox/team.ts). Se leen (con sus fotos, archivos y el correo con formato;
- * SharedMedia) y se comentan con @menciones; no se
- * responde al cliente desde acá. Dos paneles en escritorio, uno por vez en el teléfono.
+ * SharedMedia), se comentan con @menciones y se deja un borrador de respuesta que la dueña manda desde su cuenta
+ * (ThreadTeam, lib/inbox/team-drafts.ts). Dos paneles en escritorio, uno por vez en el teléfono.
  */
 export default function InboxShared({ initial, openId: firstOpen }: { initial: SharedItem[]; openId: string | null }) {
   const t = useTranslations('inbox.shared');
