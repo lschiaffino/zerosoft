@@ -253,20 +253,153 @@ test('en vivo: los comentarios del resto aparecen sin volver a abrir el hilo, y 
   }
 });
 
+test('borrador del equipo: quien recibe lo deja, la dueña lo edita y lo manda desde su cuenta', async ({ browser }) => {
+  test.setTimeout(240_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const a = await owner(browser, 1280);
+  const b = await teammate(browser, a.team, 1280);
+  const tag = uid();
+  try {
+    const shared = await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread: a.thread, userIds: [b.id] } });
+    expect(shared.ok(), await shared.text()).toBe(true);
+
+    // La persona escribe su borrador en el hilo compartido y lo guarda (Cmd+Enter).
+    const bp = await b.ctx.newPage();
+    const bErrors = watchErrors(bp);
+    await bp.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
+    const card = bp.getByTestId('inbox-shared-thread').getByTestId('inbox-team-draft');
+    await expect(card).toHaveAttribute('data-saved', 'false');
+    await expect(card.getByTestId('inbox-team-draft-save')).toBeDisabled();
+    const input = card.getByTestId('inbox-team-draft-input');
+    await input.fill(`Draft reply ${tag}`);
+    await input.press('ControlOrMeta+Enter');
+    await expect(card).toHaveAttribute('data-saved', 'true');
+    await expect(card.getByTestId('inbox-team-draft-save')).toBeDisabled();
+    await expect(input).toHaveValue(`Draft reply ${tag}`);
+    // Nada salió al cliente; a la dueña le llegó un aviso.
+    expect(Number((await sql('SELECT COUNT(*) AS n FROM inbox_messages WHERE thread_id = ? AND body LIKE ?', [a.thread, `%${tag}%`]))[0].n)).toBe(0);
+    await expect.poll(() => noticeCount(a.id, a.thread, 'comment')).toBe(1);
+
+    // La dueña lo ve en la pestaña Equipo, empieza a editarlo, Esc cancela, y lo manda editado.
+    const errors = watchErrors(a.page);
+    const team = await openTeamTab(a.page, a.thread);
+    const item = team.getByTestId('inbox-team-draft-item');
+    await expect(item).toHaveCount(1);
+    await item.getByTestId('inbox-team-draft-edit').click();
+    const edit = item.getByTestId('inbox-team-draft-edit-input');
+    await expect(edit).toBeFocused();
+    await a.page.keyboard.press('Escape');
+    await expect(edit).toHaveCount(0);
+    await expect(team).toBeVisible();
+    await item.getByTestId('inbox-team-draft-edit').click();
+    await edit.fill(`Edited reply ${tag}`);
+    await item.getByTestId('inbox-team-draft-send').click();
+    await expect(team.getByTestId('inbox-team-drafts')).toHaveCount(0);
+    const sent = team.getByTestId('inbox-team-sent-item');
+    await expect(sent).toHaveCount(1);
+    await expect(sent).toHaveAttribute('data-author', b.id);
+    await expect(sent).toHaveAttribute('data-sent-by', a.id);
+    // Salió desde la cuenta de la dueña, una sola vez y con su edición.
+    await expect
+      .poll(async () => Number((await sql('SELECT COUNT(*) AS n FROM inbox_messages WHERE thread_id = ? AND from_me = 1 AND body LIKE ?', [a.thread, `%Edited reply ${tag}%`]))[0].n))
+      .toBe(1);
+
+    // A la persona se le vacía el borrador y ve lo enviado, en vivo.
+    await expect(card).toHaveAttribute('data-saved', 'false', { timeout: 70_000 });
+    await expect(bp.getByTestId('inbox-shared-thread').getByTestId('inbox-team-sent-item')).toHaveCount(1);
+    await expect(input).toHaveValue('');
+
+    expect(errors, errors.join('\n')).toEqual([]);
+    expect(bErrors, bErrors.join('\n')).toEqual([]);
+  } finally {
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+});
+
+test('puede responder: la dueña lo da al compartir, la persona responde desde su cuenta y apagarlo lo corta', async ({ browser }) => {
+  test.setTimeout(240_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const a = await owner(browser, 1280);
+  const b = await teammate(browser, a.team, 1280);
+  const tag = uid();
+  try {
+    // La dueña marca "puede responder" en el menú (no lo cierra) y comparte.
+    const errors = watchErrors(a.page);
+    const team = await openTeamTab(a.page, a.thread);
+    await team.getByTestId('inbox-team-share').click();
+    const menu = team.getByTestId('inbox-team-candidates');
+    const check = menu.getByTestId('inbox-team-can-reply-new');
+    await expect(check).toHaveAttribute('aria-checked', 'false');
+    await check.click();
+    await expect(check).toHaveAttribute('aria-checked', 'true');
+    await expect(menu).toBeVisible();
+    await menu.locator(`[data-testid="inbox-team-candidate"][data-user="${b.id}"]`).click();
+    const person = team.locator(`[data-testid="inbox-team-person"][data-user="${b.id}"]`);
+    await expect(person.getByTestId('inbox-team-can-reply')).toBeChecked();
+
+    // La persona responde desde el hilo compartido: sale por la cuenta de la dueña y aparece en el hilo.
+    const bp = await b.ctx.newPage();
+    const bErrors = watchErrors(bp);
+    await bp.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
+    const thread = bp.getByTestId('inbox-shared-thread');
+    const card = thread.getByTestId('inbox-team-draft');
+    await expect(card).toHaveAttribute('data-can-reply', 'true');
+    await expect(card.getByTestId('inbox-team-reply-send')).toBeDisabled();
+    await card.getByTestId('inbox-team-draft-input').fill(`Direct reply ${tag}`);
+    const before = await thread.getByTestId('inbox-shared-message').count();
+    await card.getByTestId('inbox-team-reply-send').click();
+    await expect(card.getByTestId('inbox-team-draft-input')).toHaveValue('');
+    await expect(thread.getByTestId('inbox-shared-message')).toHaveCount(before + 1);
+    await expect(thread.getByTestId('inbox-team-sent-item')).toHaveCount(1);
+    await expect(thread.getByTestId('inbox-team-sent-item')).toHaveAttribute('data-sent-by', b.id);
+    await expect
+      .poll(async () => Number((await sql('SELECT COUNT(*) AS n FROM inbox_messages WHERE thread_id = ? AND from_me = 1 AND body LIKE ?', [a.thread, `%Direct reply ${tag}%`]))[0].n))
+      .toBe(1);
+    await expect.poll(() => noticeCount(a.id, a.thread, 'comment')).toBe(1);
+
+    // La dueña lo apaga: a la persona se le va el botón (en vivo) y la API ya no deja mandar.
+    await person.getByTestId('inbox-team-can-reply').uncheck();
+    await expect(person.getByTestId('inbox-team-can-reply')).not.toBeChecked();
+    await expect(card).toHaveAttribute('data-can-reply', 'false', { timeout: 70_000 });
+    await expect(card.getByTestId('inbox-team-reply-send')).toHaveCount(0);
+    const blocked = await b.ctx.request.post('/api/inbox/team', { data: { op: 'reply', thread: a.thread, body: `Blocked ${tag}` } });
+    expect(blocked.status()).toBe(403);
+    expect(Number((await sql('SELECT COUNT(*) AS n FROM inbox_messages WHERE thread_id = ? AND body LIKE ?', [a.thread, `%Blocked ${tag}%`]))[0].n)).toBe(0);
+
+    expect(errors, errors.join('\n')).toEqual([]);
+    expect(bErrors, bErrors.join('\n')).toEqual([]);
+  } finally {
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+});
+
 test('compartidos conmigo y la pestaña Equipo: 390, cinco aspectos, claro y oscuro', async ({ browser }) => {
   test.setTimeout(480_000);
   test.slow(process.env.E2E_DEV === '1');
   const a = await owner(browser, 390);
   const b = await teammate(browser, a.team, 390);
   try {
-    const shared = await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread: a.thread, userIds: [b.id] } });
+    // Con "puede responder": la casilla al lado de la persona y los dos botones del lado de quien recibe.
+    const shared = await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread: a.thread, userIds: [b.id], canReply: true } });
     expect(shared.ok(), await shared.text()).toBe(true);
     expect((await a.ctx.request.post('/api/inbox/team', { data: { op: 'comment', thread: a.thread, body: 'Context for the team' } })).status()).toBe(201);
+    // Un borrador de respuesta de la persona: se ve en los dos lados, en cada aspecto.
+    const draft = await b.ctx.request.post('/api/inbox/team', { data: { op: 'draft', thread: a.thread, body: 'Thanks for writing. We can renew for twelve months at the same price.' } });
+    expect(draft.ok(), await draft.text()).toBe(true);
 
     // La dueña a 390: el botón de la cabecera abre el panel entero en la pestaña Equipo.
     const errors = watchErrors(a.page);
     const team = await openTeamTab(a.page, a.thread);
     await expect(team.locator(`[data-testid="inbox-team-person"][data-user="${b.id}"]`)).toBeVisible();
+    await expect(team.locator(`[data-testid="inbox-team-person"][data-user="${b.id}"]`).getByTestId('inbox-team-can-reply')).toBeChecked();
+    await expect(team.getByTestId('inbox-team-draft-item')).toHaveCount(1);
+    await team.getByTestId('inbox-team-draft-edit').click();
+    await expect(team.getByTestId('inbox-team-draft-edit-input')).toBeVisible();
+    await noSideScroll(a.page);
+    await shot(a.page, 'team-owner-draft-edit-390');
+    await team.getByTestId('inbox-team-draft-edit-cancel').click();
     await noSideScroll(a.page);
     const box = await a.page.getByTestId('email-person-panel').boundingBox();
     expect(box && box.x + box.width).toBeLessThanOrEqual(391);
@@ -297,6 +430,8 @@ test('compartidos conmigo y la pestaña Equipo: 390, cinco aspectos, claro y osc
         const thread = page.getByTestId('inbox-shared-thread');
         await expect(thread).toBeVisible();
         await expect(thread.getByTestId('inbox-team-comment')).toHaveCount(1);
+        await expect(thread.getByTestId('inbox-team-draft')).toHaveAttribute('data-saved', 'true');
+        await expect(thread.getByTestId('inbox-team-reply-send')).toBeVisible();
         await noSideScroll(page);
         await shot(page, `team-shared-${look}-${theme}-${width}`);
         expect(pageErrors, pageErrors.join('\n')).toEqual([]);

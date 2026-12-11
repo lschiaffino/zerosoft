@@ -118,6 +118,18 @@
 .ib-team-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.45; }
 .ib-team-mention { color: var(--c-inbox); font-weight: 600; }
 .ib-team-form { display: flex; flex-direction: column; gap: 6px; }
+/* Borradores del equipo: el campo de quien recibió y el que edita la dueña llenan el ancho; las acciones van debajo. */
+.ib-team-form > .textarea, .ib-team-draft-edit { width: 100%; resize: vertical; }
+.ib-team-actions { margin-top: 4px; }
+.ib-team-actions > [role="status"] { min-width: 0; font-size: 0.75rem; }
+.ib-team-sent-body { color: var(--dim); }
+/* "Puede responder": a la derecha de la persona, antes de la cruz de dejar de compartir. */
+.ib-team-reply { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; font-size: 0.75rem; cursor: pointer; }
+.ib-team-reply + .wa-icon-btn { margin-left: 0; }
+.ib-team-menu-check { grid-template-columns: auto minmax(0, 1fr); border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: 4px; }
+.ib-team-menu-check > :first-child { grid-row: auto; }
+.ib-team-check { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1px solid var(--line); border-radius: var(--radius-1); color: var(--c-inbox); }
+.ib-team-menu-check[aria-checked="true"] .ib-team-check { border-color: var(--c-inbox); }
 .ib-team-field { position: relative; }
 .ib-team-field .textarea { width: 100%; resize: vertical; }
 .ib-team-suggest { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: var(--z-menu, 75); max-height: 220px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: var(--wa-panel, var(--bg)); color: var(--wa-text, var(--ink)); border: 1px solid var(--line); border-radius: var(--radius-1); }

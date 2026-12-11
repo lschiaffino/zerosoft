@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { mentionQueryAt, mentionSegments, mentionSuggestions, mentionText, type Mentionable } from '@/lib/crm-mentions';
-import type { TeamComment, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
+import type { TeamComment, TeamDraft, TeamPerson, ThreadTeam as Team } from '@/lib/inbox/team';
 import { formatTimeAgo } from '@/lib/datetime';
 import Avatar from '@/components/groups/wa/Avatar';
-import { Close, UserPlus } from '@/components/groups/wa/icons';
+import { CheckIcon, Close, UserPlus } from '@/components/groups/wa/icons';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
@@ -24,14 +24,19 @@ const asMentionable = (p: TeamPerson): Mentionable => ({ id: p.id, name: p.name 
 /**
  * Pestaña Equipo de un hilo de Inbox (correo o chat de WhatsApp), como Missive o Front: con quién está compartido,
  * compartir con personas del workspace (solo la dueña) y los comentarios internos con @menciones. Los comentarios no
- * salen nunca al cliente (lib/inbox/team.ts). La usan el panel del hilo propio y la vista de un hilo compartido.
+ * salen nunca al cliente (lib/inbox/team.ts). Quien recibe el hilo deja acá un borrador de respuesta y la dueña ve
+ * los borradores del equipo, los edita y los manda desde su cuenta (lib/inbox/team-drafts.ts), como en Front. La usan
+ * el panel del hilo propio y la vista de un hilo compartido.
  */
 export default function ThreadTeam({
   threadId,
   initial,
   onLeft,
   onError,
+  onSent,
 }: {
+  /** Quien recibió respondió al cliente (con permiso): la vista del hilo compartido relee los mensajes. */
+  onSent?: () => void;
   threadId: string;
   /** Ya cargado (la vista de un hilo compartido lo trae con los mensajes). */
   initial?: Team | null;
@@ -48,6 +53,13 @@ export default function ThreadTeam({
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [removing, setRemoving] = useState<TeamPerson | null>(null);
+  // Borradores del equipo: el texto propio (quien recibió) y el que edita la dueña antes de mandarlo.
+  const [draftText, setDraftText] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [discarding, setDiscarding] = useState<TeamDraft | null>(null);
+  const [draftBusy, setDraftBusy] = useState<string | null>(null);
+  // "Puede responder" para las personas que se comparten desde el menú (apagado: solo leen, comentan y dejan borradores).
+  const [replyNew, setReplyNew] = useState(false);
   const pickBtn = useRef<HTMLButtonElement>(null);
   const pickMenu = useRef<HTMLDivElement>(null);
   const fail = useCallback((code?: string) => onError?.(code || 'generic'), [onError]);
@@ -103,7 +115,7 @@ export default function ThreadTeam({
   const share = async (p: TeamPerson) => {
     edits.current++;
     setBusy(true);
-    const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json: { op: 'share', thread: threadId, userIds: [p.id] } });
+    const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json: { op: 'share', thread: threadId, userIds: [p.id], canReply: replyNew } });
     edits.current++;
     setBusy(false);
     if (r.ok) {
@@ -143,6 +155,58 @@ export default function ThreadTeam({
     setTeam((x) => (x ? { ...x, comments: x.comments.filter((y) => y.id !== c.id) } : x));
   };
 
+  /** Una operación de borradores: la respuesta trae lo del equipo ya actualizado. */
+  const draftOp = async (key: string, json: Record<string, unknown>): Promise<boolean> => {
+    edits.current++;
+    setDraftBusy(key);
+    const r = await api<{ team: Team }>('/api/inbox/team', { method: 'POST', json });
+    edits.current++;
+    setDraftBusy(null);
+    if (!r.ok) {
+      fail(r.data.error);
+      return false;
+    }
+    setTeam(r.data.team);
+    return true;
+  };
+
+  const saveDraft = async () => {
+    if (draftText === null) return;
+    if (await draftOp('save', { op: 'draft', thread: threadId, body: draftText })) setDraftText(null);
+  };
+
+  const sendDraft = async (d: TeamDraft, text?: string) => {
+    const body = (text ?? d.body).trim();
+    if (!body) return;
+    // Un reintento del mismo clic no sale dos veces (sendToThread mira el clientId).
+    const clientId = `itd-${d.id}-${Date.now()}`;
+    if (await draftOp(d.id, { op: 'sendDraft', id: d.id, clientId, ...(text !== undefined ? { body } : {}) })) setEditing(null);
+  };
+
+  /** Quien recibió, con "puede responder": manda lo escrito al cliente desde la cuenta de la dueña. */
+  const reply = async () => {
+    const body = (draftText ?? team?.drafts.find((d) => d.mine)?.body ?? '').trim();
+    if (!body) return;
+    if (await draftOp('reply', { op: 'reply', thread: threadId, body, clientId: `itr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` })) {
+      setDraftText(null);
+      onSent?.();
+    }
+  };
+
+  /** La dueña da o saca "puede responder" a alguien que ya tiene el hilo. La casilla cambia ya; si falla, se relee. */
+  const setReply = async (p: TeamPerson, canReply: boolean) => {
+    setTeam((x) => (x ? { ...x, shares: x.shares.map((s) => (s.id === p.id ? { ...s, canReply } : s)) } : x));
+    if (!(await draftOp(`reply-${p.id}`, { op: 'setReply', thread: threadId, userId: p.id, canReply }))) await load(true);
+  };
+
+  const discardDraft = async (d: TeamDraft) => {
+    setDiscarding(null);
+    if (await draftOp(d.id, { op: 'discardDraft', id: d.id })) {
+      if (d.mine) setDraftText(null);
+      if (editing?.id === d.id) setEditing(null);
+    }
+  };
+
   if (failed && !team) {
     return (
       <section className="ib-wa-card ib-team" data-testid="inbox-team">
@@ -166,9 +230,179 @@ export default function ThreadTeam({
 
   const owner = team.role === 'owner';
   const everyone: Mentionable[] = [team.owner, ...team.shares].map(asMentionable);
+  const myDraft = owner ? null : (team.drafts.find((d) => d.mine) ?? null);
+  // Lo que se ve en el campo: lo que la persona está escribiendo, o su borrador guardado (que una relectura renueva).
+  const myText = draftText ?? myDraft?.body ?? '';
+  const myDirty = draftText !== null && draftText !== (myDraft?.body ?? '');
 
   return (
     <div className="ib-team" data-testid="inbox-team" data-role={team.role}>
+      {!owner && (
+        <section
+          className="ib-wa-card"
+          aria-labelledby={`ib-team-draft-${threadId}`}
+          data-testid="inbox-team-draft"
+          data-saved={myDraft ? 'true' : 'false'}
+          data-can-reply={team.canReply ? 'true' : 'false'}
+        >
+          <h3 className="ib-wa-card-title" id={`ib-team-draft-${threadId}`}>
+            {team.canReply ? t('replyTitle') : t('draftTitle')}
+          </h3>
+          <p className="ib-help">{team.canReply ? t('replyHelp', { name: name(team.owner) }) : t('draftHelp', { name: name(team.owner) })}</p>
+          <form
+            className="ib-team-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveDraft();
+            }}
+          >
+            <label className="sr-only" htmlFor={`ib-team-draft-input-${threadId}`}>
+              {t('draftLabel')}
+            </label>
+            <textarea
+              id={`ib-team-draft-input-${threadId}`}
+              className="textarea"
+              rows={4}
+              maxLength={8000}
+              dir="auto"
+              value={myText}
+              placeholder={t('draftPlaceholder')}
+              data-testid="inbox-team-draft-input"
+              data-vc-inset=""
+              onChange={(e) => setDraftText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void saveDraft();
+                }
+              }}
+            />
+            <div className="ib-row ib-team-actions">
+              {team.canReply && (
+                <button type="button" className="btn btn-primary btn-sm" disabled={!!draftBusy || !myText.trim()} onClick={() => void reply()} data-testid="inbox-team-reply-send">
+                  {draftBusy === 'reply' ? t('draftSending') : t('replySend')}
+                </button>
+              )}
+              <button type="submit" className={`btn ${team.canReply ? 'btn-secondary' : 'btn-primary'} btn-sm`} disabled={!!draftBusy || !myDirty} data-testid="inbox-team-draft-save">
+                {t('draftSave')}
+              </button>
+              {myDraft && (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={!!draftBusy} onClick={() => setDiscarding(myDraft)} data-testid="inbox-team-draft-discard">
+                  {t('draftDiscard')}
+                </button>
+              )}
+              <span className="ib-dim" role="status" data-testid="inbox-team-draft-status">
+                {myDirty ? t('draftUnsaved') : myDraft ? t('draftSaved', { when: formatTimeAgo(myDraft.updatedAt, locale) }) : ''}
+              </span>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {owner && team.drafts.length > 0 && (
+        <section className="ib-wa-card" aria-labelledby={`ib-team-drafts-${threadId}`} data-testid="inbox-team-drafts">
+          <h3 className="ib-wa-card-title" id={`ib-team-drafts-${threadId}`}>
+            {t('draftsTitle')}
+          </h3>
+          <p className="ib-help">{t('draftsHelp')}</p>
+          <ol className="ib-team-comments">
+            {team.drafts.map((d) => {
+              const edit = editing?.id === d.id ? editing : null;
+              return (
+                <li key={d.id} className="ib-team-comment" data-testid="inbox-team-draft-item" data-draft={d.id}>
+                  <div className="ib-team-comment-head">
+                    <span className="ib-team-name">{d.authorName}</span>
+                    <time className="ib-dim" dateTime={d.updatedAt} title={new Date(d.updatedAt).toLocaleString(locale)}>
+                      {formatTimeAgo(d.updatedAt, locale)}
+                    </time>
+                  </div>
+                  {edit ? (
+                    <>
+                      <label className="sr-only" htmlFor={`ib-team-draft-edit-${d.id}`}>
+                        {t('draftLabel')}
+                      </label>
+                      <textarea
+                        id={`ib-team-draft-edit-${d.id}`}
+                        className="textarea ib-team-draft-edit"
+                        rows={4}
+                        maxLength={8000}
+                        dir="auto"
+                        autoFocus
+                        value={edit.text}
+                        data-testid="inbox-team-draft-edit-input"
+                        data-vc-inset=""
+                        onChange={(e) => setEditing({ id: d.id, text: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setEditing(null);
+                          } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                            e.preventDefault();
+                            void sendDraft(d, edit.text);
+                          }
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <p className="ib-team-body" dir="auto">
+                      {d.body}
+                    </p>
+                  )}
+                  <div className="ib-row ib-team-actions">
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={!!draftBusy || (!!edit && !edit.text.trim())}
+                      onClick={() => void sendDraft(d, edit ? edit.text : undefined)}
+                      data-testid="inbox-team-draft-send"
+                    >
+                      {draftBusy === d.id ? t('draftSending') : t('draftSend')}
+                    </button>
+                    {edit ? (
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(null)} data-testid="inbox-team-draft-edit-cancel">
+                        {t('cancel')}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={!!draftBusy} onClick={() => setEditing({ id: d.id, text: d.body })} data-testid="inbox-team-draft-edit">
+                        {t('draftEdit')}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={!!draftBusy} onClick={() => setDiscarding(d)} data-testid="inbox-team-draft-discard">
+                      {t('draftDiscard')}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {team.sent.length > 0 && (
+        <section className="ib-wa-card" aria-labelledby={`ib-team-sent-${threadId}`} data-testid="inbox-team-sent">
+          <h3 className="ib-wa-card-title" id={`ib-team-sent-${threadId}`}>
+            {t('sentTitle')}
+          </h3>
+          <ol className="ib-team-comments">
+            {team.sent.map((x) => (
+              <li key={x.id} className="ib-team-comment" data-testid="inbox-team-sent-item" data-author={x.authorId} data-sent-by={x.sentById}>
+                <div className="ib-team-comment-head">
+                  <span className="ib-team-name">{x.authorId === x.sentById ? t('sentBySame', { name: x.authorName }) : t('sentBy', { author: x.authorName, by: x.sentByName })}</span>
+                  {x.sentAt && (
+                    <time className="ib-dim" dateTime={x.sentAt} title={new Date(x.sentAt).toLocaleString(locale)}>
+                      {formatTimeAgo(x.sentAt, locale)}
+                    </time>
+                  )}
+                </div>
+                <p className="ib-team-body ib-team-sent-body" dir="auto">
+                  {x.body}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <section className="ib-wa-card" aria-labelledby={`ib-team-people-${threadId}`}>
         <div className="ib-team-head">
           <h3 className="ib-wa-card-title" id={`ib-team-people-${threadId}`}>
@@ -190,6 +424,21 @@ export default function ThreadTeam({
               </button>
               {pickOpen && (
                 <div ref={pickMenu} className="ib-team-menu" role="menu" aria-label={t('shareWith')} data-testid="inbox-team-candidates">
+                  {team.candidates.length > 0 && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={replyNew}
+                      className="ib-team-menu-item ib-team-menu-check"
+                      onClick={() => setReplyNew((v) => !v)}
+                      data-testid="inbox-team-can-reply-new"
+                    >
+                      <span className="ib-team-check" aria-hidden="true">
+                        {replyNew && <CheckIcon size={12} />}
+                      </span>
+                      <span className="ib-team-name">{t('canReplyNew')}</span>
+                    </button>
+                  )}
                   {team.candidates.length === 0 ? (
                     <p className="ib-help">{t('noCandidates')}</p>
                   ) : (
@@ -216,6 +465,25 @@ export default function ThreadTeam({
             <li key={p.id} className="ib-team-person" data-testid="inbox-team-person" data-user={p.id}>
               <Avatar name={name(p)} kind="dm" src={p.image || undefined} seed={p.id} size={28} />
               <span className="ib-team-name">{name(p)}</span>
+              {owner ? (
+                <label className="ib-team-reply" title={t('canReplyHelp')}>
+                  <input
+                    type="checkbox"
+                    checked={p.canReply}
+                    disabled={!!draftBusy}
+                    onChange={(e) => void setReply(p, e.target.checked)}
+                    aria-label={t('canReplyFor', { name: name(p) })}
+                    data-testid="inbox-team-can-reply"
+                  />
+                  <span className="ib-dim">{t('canReply')}</span>
+                </label>
+              ) : (
+                p.canReply && (
+                  <span className="ib-dim ib-team-reply" data-testid="inbox-team-can-reply-tag">
+                    {t('canReply')}
+                  </span>
+                )
+              )}
               {owner && (
                 <button type="button" className="wa-icon-btn" onClick={() => setRemoving(p)} aria-label={t('unshare', { name: name(p) })} title={t('unshare', { name: name(p) })} data-testid="inbox-team-unshare">
                   <Close size={16} />
@@ -298,6 +566,16 @@ export default function ThreadTeam({
         danger
         onConfirm={() => removing && void unshare(removing)}
         onCancel={() => setRemoving(null)}
+      />
+      <ConfirmDialog
+        open={!!discarding}
+        title={t('discardTitle')}
+        body={discarding?.mine ? t('discardMineBody') : t('discardBody', { name: discarding?.authorName ?? '' })}
+        confirmLabel={t('draftDiscard')}
+        cancelLabel={t('cancel')}
+        danger
+        onConfirm={() => discarding && void discardDraft(discarding)}
+        onCancel={() => setDiscarding(null)}
       />
     </div>
   );

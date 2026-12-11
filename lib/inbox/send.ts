@@ -45,8 +45,17 @@ export async function threadWithAccount(owner: string, threadId: string, clientI
 /**
  * Manda ya. Si lo mandado es el borrador guardado, el borrador se limpia. Un reintento con el mismo clientId no sale
  * dos veces. `email.receipts` (correo): confirmación de lectura de este correo, si la persona la cambió al escribirlo.
+ * `keepDraft`: lo manda un borrador del equipo (lib/inbox/team-drafts.ts), no el campo de la dueña: su borrador queda.
  */
-export async function sendToThread(owner: string, threadId: string, body: string, clientId?: string, uploads: EmailUpload[] = [], email: EmailSendOpts = {}): Promise<void> {
+export async function sendToThread(
+  owner: string,
+  threadId: string,
+  body: string,
+  clientId?: string,
+  uploads: EmailUpload[] = [],
+  email: EmailSendOpts = {},
+  opts: { keepDraft?: boolean } = {},
+): Promise<void> {
   const text = body.trim();
   // Un correo puede salir solo con adjuntos; un mensaje de WhatsApp necesita texto (los archivos van por su ruta).
   if (!text && !uploads.length) throw new InboxError('invalid_input', 400);
@@ -61,7 +70,7 @@ export async function sendToThread(owner: string, threadId: string, body: string
     () => deliver(account, thread, text, clientId, [], uploads, email),
     async () => undefined,
   );
-  if (thread.draft.trim()) await saveDraft(owner, threadId, '');
+  if (!opts.keepDraft && thread.draft.trim()) await saveDraft(owner, threadId, '');
 }
 
 function mediaKindOf(mime: string): string {
