@@ -32,7 +32,9 @@ export default function SharedMedia({ m, owner }: { m: SharedMessage; owner: str
     } else if (kind === 'video') {
       file = <VideoView url={src} seconds={meta.duration} thumbnail={meta.thumb} width={meta.width} height={meta.height} />;
     } else if (kind === 'audio') {
-      file = <VoicePlayer id={m.id} src={src} seconds={meta.duration} voice={!!meta.ptt} name={meta.ptt ? undefined : m.mediaName || undefined} />;
+      // Quién la grabó: sus iniciales al lado, como en el chat de la dueña (sin esto quedaba un círculo vacío).
+      const who = (m.fromMe ? owner : m.senderName) || label;
+      file = <VoicePlayer id={m.id} src={src} seconds={meta.duration} voice={!!meta.ptt} name={meta.ptt ? undefined : m.mediaName || undefined} avatar={{ name: who, seed: who }} />;
     } else {
       file = <DocCard url={src} name={m.mediaName || label} type={meta.mime ?? ''} size={meta.size} pages={meta.pages} thumbnail={meta.thumb} verify />;
     }

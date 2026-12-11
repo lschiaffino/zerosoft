@@ -161,7 +161,8 @@
 }
 .ib-shared-media .ib-mail-html { align-self: stretch; }
 .ib-shared-media .ib-mail-atts { margin: 0; }
-.ib-shared-media .wa-image, .ib-shared-media .wa-video, .ib-shared-media .wa-video-thumb { max-width: 100%; }
+/* La foto llena su caja: en el teléfono la imagen tenía el tope de 70vw de la burbuja y la caja no (quedaba una franja). */
+.ib-shared-media .wa-image, .ib-shared-media .wa-image img, .ib-shared-media .wa-video, .ib-shared-media .wa-video-thumb { max-width: 100%; }
 .ib-mail-att.is-off { flex-wrap: wrap; }
 .ib-mail-att.is-off .ib-mail-att-size { flex: 1 1 100%; white-space: normal; }
 .ib-shared .ib-wa-card { padding: 12px 0; background: none; box-shadow: none; border-top: 1px solid var(--line); }
