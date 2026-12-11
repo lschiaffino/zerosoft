@@ -81,6 +81,10 @@ interface MeetingsViewProps {
   members: Option[];
   calendar: MeetingCalendar | null;
   pager?: ReactNode;
+  /** Pestañas de vistas (ViewTabs), en la lista. */
+  tabs?: ReactNode;
+  /** Params a conservar en los links: la vista activa y "la URL manda". */
+  keep?: Record<string, string>;
 }
 
 const PATH = '/app/crm/meetings';
@@ -103,7 +107,7 @@ function nextHalfHour(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager }: MeetingsViewProps) {
+export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager, tabs, keep = {} }: MeetingsViewProps) {
   const t = useTranslations('crm');
   const tm = useTranslations('crm.meetingsIndex');
   const tl = useTranslations('crm.timeline');
@@ -136,11 +140,11 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
   useKeyShortcut('c', openComposer, !composing && !confirmId);
 
   const href = (extra: Partial<Record<string, string | undefined>>) => {
-    const query = meetingQuery(filter, extra);
+    const query = meetingQuery(filter, { ...keep, ...extra });
     return { pathname: PATH, query };
   };
   const go = (extra: Partial<Record<string, string | undefined>>) => {
-    const qs = new URLSearchParams(meetingQuery(filter, extra)).toString();
+    const qs = new URLSearchParams(meetingQuery(filter, { ...keep, ...extra })).toString();
     router.push(`${PATH}${qs ? `?${qs}` : ''}`);
   };
 
@@ -586,21 +590,8 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
         }
       />
 
-      {filter.view === 'list' && (
-        <nav className="ui-tabs mtg-ranges" aria-label={tm('rangesLabel')} data-testid="meeting-ranges">
-          {MEETING_RANGES.map((r) => (
-            <Link
-              key={r}
-              href={href({ range: r === 'upcoming' ? undefined : r, sort: undefined, page: undefined })}
-              className="ui-tab"
-              aria-current={filter.range === r ? 'page' : undefined}
-              data-testid={`meeting-range-${r}`}
-            >
-              {tm(`range.${r}`)}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {/* Pestañas de vistas: las de fechas (Próximas, Hoy...) y las guardadas. */}
+      {filter.view === 'list' && tabs && <div className="mtg-ranges" data-testid="meeting-ranges">{tabs}</div>}
 
       <div className="task-toolbar mtg-toolbar" data-testid="meeting-toolbar">
         <form
@@ -623,6 +614,21 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
           />
         </form>
         <div className="task-filters">
+          {filter.view === 'list' && (
+            <select
+              className="select filter-select"
+              value={filter.range}
+              onChange={(e) => go({ range: e.target.value === 'upcoming' ? undefined : e.target.value, sort: undefined, page: undefined })}
+              aria-label={tm('filterRange')}
+              data-testid="meeting-filter-range"
+            >
+              {MEETING_RANGES.map((r) => (
+                <option key={r} value={r}>
+                  {tm(`range.${r}`)}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             className="select filter-select"
             value={filter.owner ?? ''}

@@ -67,6 +67,14 @@ async function chooseAndSave(page: Page, select: Locator, value: string) {
   }).toPass(NAV);
 }
 
+/** Elige un filtro y espera que la URL lo tenga (si React no había hidratado, se vuelve a elegir). */
+async function chooseFilter(page: Page, testId: string, value: string, url: RegExp) {
+  await expect(async () => {
+    await page.getByTestId(testId).selectOption(value);
+    await expect(page).toHaveURL(url, { timeout: 5_000 });
+  }).toPass(NAV);
+}
+
 for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
   test.describe(`reuniones a ${name}px`, () => {
     test.use({ viewport, ...(name === '390' ? { hasTouch: true, isMobile: true } : {}) });
@@ -84,12 +92,18 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
       await page.goto('/en/app/crm/meetings');
       await expect(row(page, soon.id)).toBeVisible(NAV);
       await expect(row(page, past.id)).toHaveCount(0);
-      await expect(page.getByTestId('meeting-range-upcoming')).toHaveAttribute('aria-current', 'page');
+      await expect(page.getByTestId('view-tab-upcoming')).toHaveClass(/active/);
       await noHorizontalScroll(page);
 
-      // Pasadas.
-      await page.getByTestId('meeting-range-past').click();
-      await expect(page).toHaveURL(/range=past/, NAV);
+      // Pasadas: la pestaña (a 390 queda en "Más"; ahí, el filtro de fecha).
+      if (name === '1280') {
+        await page.getByTestId('view-tab-past').click();
+        await expect(page).toHaveURL(/sv=past/, NAV);
+        await expect(page.getByTestId('view-tab-past')).toHaveClass(/active/);
+      } else {
+        await chooseFilter(page, 'meeting-filter-range', 'past', /range=past/);
+      }
+      await expect(page.getByTestId('meeting-filter-range')).toHaveValue('past', NAV);
       await expect(row(page, past.id)).toBeVisible(NAV);
       await expect(row(page, soon.id)).toHaveCount(0);
       await expect(row(page, past.id).getByTestId('meeting-outcome')).toHaveValue('completed');
@@ -206,6 +220,59 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
     });
   });
 }
+
+test('vistas guardadas: guardar los filtros como vista, abrirla en la lista y en el calendario', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize(DESKTOP);
+  const tag = uid();
+  const { soon, past } = await seed(request, tag);
+
+  // Todas + resultado "Completada": la vista queda modificada y se guarda como una nueva.
+  await page.goto('/en/app/crm/meetings?sv=all');
+  await expect(page.getByTestId('view-tab-all')).toHaveClass(/active/, NAV);
+  await expect(row(page, soon.id)).toBeVisible(NAV);
+  await chooseFilter(page, 'meeting-filter-outcome', 'completed', /outcome=completed/);
+  await expect(row(page, soon.id)).toHaveCount(0, NAV);
+  await expect(page.getByTestId('view-modified')).toBeVisible();
+  await page.getByTestId('view-save-as').click();
+  const dialog = page.getByTestId('save-view-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByTestId('save-view-name').fill(`Done ${tag}`);
+  await dialog.getByTestId('save-view-submit').click();
+  await expect(dialog).toBeHidden(NAV);
+  const saved = page.getByTestId('view-tab-saved').filter({ hasText: `Done ${tag}` });
+  await expect(saved).toHaveClass(/active/, NAV);
+  await expect(page).toHaveURL(/sv=[0-9a-f-]{36}/);
+  await expect(page.getByTestId('view-modified')).toHaveCount(0);
+  const svId = new URL(page.url()).searchParams.get('sv');
+
+  // Abrirla de cero: filtra sola.
+  await page.goto(`/en/app/crm/meetings?sv=${svId}`);
+  await expect(row(page, past.id)).toBeVisible(NAV);
+  await expect(row(page, soon.id)).toHaveCount(0);
+  await expect(page.getByTestId('meeting-filter-outcome')).toHaveValue('completed');
+  await expect(page.getByTestId('meeting-filter-range')).toHaveValue('all');
+
+  // Al calendario con la vista: la semana de ayer muestra la completada; la de mañana no tiene la sin resultado.
+  await page.getByTestId('meeting-view-calendar').click();
+  await expect(page.getByTestId('meetings-calendar')).toBeVisible(NAV);
+  await expect(page).toHaveURL(new RegExp(`sv=${svId}`));
+  await page.goto(`/en/app/crm/meetings?sv=${svId}&view=calendar&span=month&month=${dayAt(-1).day.slice(0, 7)}`);
+  await expect(event(page, past.id)).toBeVisible(NAV);
+  await expect(event(page, soon.id)).toHaveCount(0);
+
+  // Volver a la lista sigue en la vista; Próximas (la primera pestaña) se abre sin `sv`.
+  await page.getByTestId('meeting-view-list').click();
+  await expect(saved).toHaveClass(/active/, NAV);
+  await page.getByTestId('view-tab-upcoming').click();
+  await expect(row(page, soon.id)).toBeVisible(NAV);
+  await expect(page.getByTestId('view-tab-upcoming')).toHaveClass(/active/);
+
+  // Todas las vistas: la de reuniones está en su pestaña.
+  await page.goto('/en/app/crm/views?entity=meetings');
+  await expect(page.getByTestId('all-views-meetings')).toHaveAttribute('aria-current', 'page', NAV);
+  await expect(page.getByTestId('all-views-table')).toContainText(`Done ${tag}`);
+});
 
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
   test.setTimeout(600_000);
