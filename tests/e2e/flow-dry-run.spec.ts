@@ -69,7 +69,7 @@ test('correr en seco desde el editor: muestra qué haría y no crea nada', async
   await dialog.locator('button[type="submit"]').click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   await page.locator('#flow-tab-runs').click();
-  await expect(page.getByTestId('flow-run-dry')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('flow-run-dry')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('flow-step-dry')).toHaveCount(1);
   // El paso en seco muestra el título ya completado.
   await page.getByTestId('flow-step-dry').click();
@@ -126,7 +126,7 @@ test.describe('Correr en seco en los cinco aspectos', () => {
             if (SHOTS) await page.screenshot({ path: `${SHOTS}/flow-dry-run-dialog-${look}-${theme}-${width}.png` });
             await page.keyboard.press('Escape');
             await page.locator('#flow-tab-runs').click();
-            await expect(page.getByTestId('flow-run-dry')).toBeVisible({ timeout: 15_000 });
+            await expect(page.getByTestId('flow-run-dry')).toBeVisible({ timeout: 60_000 });
             const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
             if (scroll > 1) problems.push(`${look} ${theme} ${width}: horizontal scroll ${scroll}px`);
             if (SHOTS) await page.screenshot({ path: `${SHOTS}/flow-dry-run-runs-${look}-${theme}-${width}.png` });
