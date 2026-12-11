@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { syncGmail } from './helpers/inbox-gmail';
+import { e2eDb } from './helpers/db';
+import { waLinkIp } from './helpers/wa-link';
 
 /**
  * Inbox, etiquetas por IA y archivado automático (lib/inbox/ai-labels.ts) con la cuenta de Gmail de prueba y el
@@ -202,3 +204,89 @@ test('etiquetas por IA en los cinco aspectos, claro y oscuro, a 1280 y 390', asy
     await owner.ctx.close();
   }
 });
+
+/** WhatsApp de prueba vinculado para esta persona: id y secreto de su webhook. */
+async function linkWhatsapp(request: APIRequestContext, email: string): Promise<{ id: string; secret: string }> {
+  await request.post('/api/inbox/whatsapp', waLinkIp());
+  await expect
+    .poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 15_000 })
+    .toBe('connected');
+  const db = e2eDb();
+  try {
+    const { rows: found } = await db.execute({
+      sql: "SELECT a.id, a.webhook_secret FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'whatsapp' AND u.email = ?",
+      args: [email],
+    });
+    return { id: String(found[0].id), secret: String(found[0].webhook_secret) };
+  } finally {
+    db.close();
+  }
+}
+
+/** Un mensaje de WhatsApp que llega a un chat nuevo, por el webhook del proveedor falso. */
+async function inboundChat(request: APIRequestContext, acc: { id: string; secret: string }, name: string, body: string): Promise<void> {
+  const phone = `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
+  const res = await request.post(`/api/inbox/webhook/${acc.id}/${acc.secret}`, {
+    data: {
+      events: [
+        {
+          type: 'message',
+          chatId: `${phone}@s.whatsapp.net`,
+          isGroup: false,
+          fromMe: false,
+          senderPhone: phone,
+          senderName: name,
+          providerMessageId: `ail-${uid()}`,
+          body,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    },
+  });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+for (const width of [1280, 390]) {
+  test(`etiquetas por IA en WhatsApp: el chat entra en su carpeta y el que saltea la bandeja se archiva (${width})`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    test.slow(process.env.E2E_DEV === '1');
+    const { ctx, page, email } = await person(browser, width);
+    const errors = watchErrors(page);
+    const make = async (name: string, prompt: string, skipInbox: boolean) => {
+      const r = await ctx.request.post('/api/inbox/folders', { data: { name, ai: { prompt, skipInbox, markRead: false } } });
+      expect(r.status(), await r.text()).toBe(201);
+      return ((await r.json()) as { folder: { id: string } }).folder.id;
+    };
+    const claimsId = await make('Support', 'reclamos de pedidos', false);
+    const promosId = await make('Promos', 'ofertas semanales', true);
+    const acc = await linkWhatsapp(ctx.request, email);
+    const tag = uid();
+    const claimName = `Cliente ${tag}`;
+    const promoName = `Tienda ${tag}`;
+    const plainName = `Amigo ${tag}`;
+    await inboundChat(ctx.request, acc, claimName, 'Hola, tengo un reclamo: el pedido llegó roto');
+    await inboundChat(ctx.request, acc, promoName, 'Ofertas de esta semana en toda la tienda');
+    await inboundChat(ctx.request, acc, plainName, 'Nos vemos el sábado');
+    await sortMail(ctx.request, claimsId, 1);
+    expect(await folderThreads(ctx.request, promosId)).toBe(1);
+
+    // Bandeja: el reclamo lleva su etiqueta, el de ofertas salió (archivado) y el otro queda sin etiqueta.
+    await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+    const claimRow = rows(page).filter({ hasText: claimName });
+    await expect(claimRow).toHaveCount(1, { timeout: 30_000 });
+    await expect(claimRow.getByTestId('inbox-row-label')).toHaveCount(1);
+    await expect(rows(page).filter({ hasText: plainName })).toHaveCount(1);
+    await expect(rows(page).filter({ hasText: plainName }).getByTestId('inbox-row-label')).toHaveCount(0);
+    await expect(rows(page).filter({ hasText: promoName })).toHaveCount(0);
+    await noSideScroll(page);
+    await shot(page, `ai-label-wa-inbox-${width}`);
+
+    // La carpeta que saltea la bandeja muestra el chat archivado.
+    await page.goto(`/en/app/inbox/f/${promosId}`, { waitUntil: 'networkidle' });
+    await expect(rows(page).filter({ hasText: promoName })).toHaveCount(1, { timeout: 30_000 });
+    await noSideScroll(page);
+    await shot(page, `ai-label-wa-folder-${width}`);
+    expect(errors, errors.join('\n')).toEqual([]);
+    await ctx.close();
+  });
+}
