@@ -17,12 +17,14 @@ import '@/styles/track-editor.css';
 import '@/styles/track-issue.css';
 import '@/styles/track-releases.css';
 import '@/styles/track-forms.css';
+// Corridas de flows como chat con su agente (components/flow/RunChat), desde el issue.
+import '@/styles/flow-run-chat.css';
 
 /** Layout de Track: atajos globales (C, J/K, Enter), quick-create en contexto y los proyectos en el sidebar. */
 export default async function TrackLayout(props: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await props.params;
   return (
-    <ClientMessages locale={locale} namespaces={['track', 'trackPlanning', 'trackTriage', 'trackList']}>
+    <ClientMessages locale={locale} namespaces={['track', 'trackPlanning', 'trackTriage', 'trackList', 'flow.runChat', 'flow.nodes', 'flow.stepStatus', 'flow.runs.status', 'flow.stepErrors']}>
       {props.children}
       <Suspense fallback={null}>
         <TrackShortcuts />
