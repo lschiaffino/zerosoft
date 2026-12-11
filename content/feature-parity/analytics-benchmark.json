@@ -9814,8 +9814,13 @@
         "es": "Objetivos de conversión",
         "pt": "Metas de conversão"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "Pick a custom event or a saved action on the web analytics page: conversions, unique conversions and conversion rate with the previous period, narrowed by the page filters",
+        "es": "Elegí un evento propio o una acción guardada en la analítica web: conversiones, conversiones únicas y tasa de conversión con el período anterior, acotadas por los filtros de la página",
+        "pt": "Escolha um evento próprio ou uma ação salva no analytics web: conversões, conversões únicas e taxa de conversão com o período anterior, limitadas pelos filtros da página"
+      }
     },
     {
       "id": "web-vitals",

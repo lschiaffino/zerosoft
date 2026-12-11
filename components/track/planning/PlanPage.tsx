@@ -24,6 +24,7 @@ import { PLAN_ISSUE_GROUPS } from '@/lib/track-views';
 import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, personName } from './shared';
 import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
 import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
+import { planLabelOptions, planLabelTeams } from '@/lib/track-plan-label-core';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
@@ -123,7 +124,14 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     setName(res.data.plan.name);
     setSummary(res.data.plan.summary);
     if (m.ok) {
-      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, statuses: m.data.statuses, me: m.data.me });
+      setMeta({
+        members: m.data.members,
+        teams: m.data.teams,
+        initiatives: m.data.initiatives,
+        statuses: m.data.statuses,
+        teamParents: m.data.teamParents,
+        me: m.data.me,
+      });
       setUserId(m.data.me);
     }
     setState('ok');
@@ -724,17 +732,20 @@ function PlanChips({
           </>
         }
       />
-      <PlanLabelsChip plan={plan} onPatch={onPatch} />
+      <PlanLabelsChip plan={plan} meta={meta} onPatch={onPatch} />
     </div>
   );
 }
 
-/** Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»". */
-function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
+/**
+ * Labels del project (como Linear): varios, con filtro tipeado y "Crear «…»".
+ * Se ofrecen los del workspace y los del team líder (agrupados por team).
+ */
+function PlanLabelsChip({ plan, meta, onPatch }: { plan: PlanSummary; meta: PlansMeta | null; onPatch: (b: Record<string, unknown>) => Promise<boolean> }) {
   const t = useTranslations('trackPlanning');
-  const [all, setAll] = useState<Array<{ id: string; name: string; color: string }>>([]);
+  const [all, setAll] = useState<Array<{ id: string; name: string; color: string; project_id?: string | null }>>([]);
   const load = useCallback(async () => {
-    const res = await api<{ rows: Array<{ id: string; name: string; color: string }> }>('/api/track/labels');
+    const res = await api<{ rows: Array<{ id: string; name: string; color: string; project_id?: string | null }> }>('/api/track/labels');
     if (res.ok) setAll(res.data.rows);
   }, []);
   useEffect(() => {
@@ -742,6 +753,12 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
   }, [load]);
   const ids = (plan.labels ?? []).map((l) => l.id);
   const dot = (color: string) => <span className="track-label-dot" style={{ background: color }} aria-hidden />;
+  const teamName = (id: string) => meta?.teams.find((x) => x.id === id)?.name ?? plan.teams.find((x) => x.id === id)?.name ?? '';
+  // Primero los del team líder (y sus padres) y después los del workspace, como en Linear.
+  const chain = planLabelTeams(plan.lead_team_id, meta?.teamParents);
+  const rank = (l: { project_id?: string | null }) => (l.project_id ? (chain.includes(l.project_id) ? chain.indexOf(l.project_id) : chain.length) : chain.length + 1);
+  const labelOptions = planLabelOptions(all, plan.lead_team_id, ids, meta?.teamParents).sort((a, b) => rank(a) - rank(b));
+  const grouped = labelOptions.some((l) => l.project_id);
   return (
     <KeyPicker
       ariaLabel={t('plan.labels')}
@@ -749,7 +766,12 @@ function PlanLabelsChip({ plan, onPatch }: { plan: PlanSummary; onPatch: (b: Rec
       className={`tp-chip${ids.length ? '' : ' is-empty'}`}
       testId="tp-prop-labels"
       value={ids}
-      options={all.map((l) => ({ value: l.id, label: l.name, icon: dot(l.color) }))}
+      options={labelOptions.map((l) => ({
+        value: l.id,
+        label: l.name,
+        icon: dot(l.color),
+        group: grouped ? (l.project_id ? teamName(l.project_id) : t('plan.workspaceLabels')) : undefined,
+      }))}
       onSelect={(id) => void onPatch({ labelIds: toggleId(ids, id) })}
       createLabel={(q) => t('plan.createLabel', { name: q })}
       onCreate={async (q) => {

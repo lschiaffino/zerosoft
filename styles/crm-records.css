@@ -832,6 +832,14 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .prop-cond-row .field-perms-head { flex-wrap: wrap; }
 }
 
+/* Ajustes: propiedades de cálculo y rollup (mismo editor que la lógica condicional). */
+.calc-operand-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.calc-operand-row .filter-select { flex: 1 1 200px; }
+.calc-editor .calc-const { width: 140px; max-width: 100%; }
+.calc-editor .calc-currency { flex: 0 1 110px; }
+.calc-preview { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.calc-summary { font-size: 0.8125rem; }
+
 /* Propiedad de solo lectura (permisos por campo). */
 .prop-readonly { display: inline-block; color: var(--ink); }
 .prop-readonly.empty { color: var(--dim); }

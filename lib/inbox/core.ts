@@ -1162,6 +1162,7 @@ interface MessageRow {
   subject: string;
   body: string;
   email_to: string;
+  email_cc?: string | null;
   media_type: string;
   media_name: string;
   media_ref: string;
@@ -1212,6 +1213,7 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     subject: r.subject,
     body: r.body,
     emailTo: r.email_to,
+    emailCc: r.email_cc ?? '',
     mediaType: r.media_type,
     mediaName: r.media_name,
     hasMedia: !!r.media_ref,

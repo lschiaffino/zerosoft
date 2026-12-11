@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { planningContext, readJson } from '@/lib/track-planning-http';
 import { createPlan, listPlans, listScopeTeams, listWorkspaceMembers } from '@/lib/track-plans';
 import { listInitiatives } from '@/lib/track-initiatives';
-import { listPlanStatuses, planStatusWorkspace } from '@/lib/track-plan-statuses';
+import { listPlanStatuses, planStatusWorkspace, teamParents } from '@/lib/track-plan-statuses';
 import { PLAN_PRIORITIES, PLAN_STATUSES, planCreateSchema, type PlanStatus } from '@/lib/track-planning-schema';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 import { applyTemplateToPlan, getAccessiblePlanTemplate, parseTemplateData, templateDefaults } from '@/lib/track-plan-templates';
@@ -27,11 +27,12 @@ export async function GET(req: NextRequest) {
     includeArchived: sp.get('archived') === '1',
   });
   if (sp.get('meta') !== '1' && !metaOnly) return NextResponse.json({ rows });
-  const [members, teams, initiatives, statuses] = await Promise.all([
+  const [members, teams, initiatives, statuses, teamParentMap] = await Promise.all([
     listWorkspaceMembers(ctx.scope),
     listScopeTeams(ctx.scope),
     listInitiatives(ctx.scope),
     listPlanStatuses(planStatusWorkspace(ctx.scope)),
+    teamParents(planStatusWorkspace(ctx.scope)),
   ]);
   return NextResponse.json({
     rows,
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
     teams,
     initiatives: initiatives.map((i) => ({ id: i.id, name: i.name })),
     statuses,
+    teamParents: teamParentMap,
     me: ctx.actorId,
   });
 }

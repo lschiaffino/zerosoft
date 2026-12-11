@@ -417,6 +417,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     locale,
     owners: ownerOptions,
     timeZone: await getUserTimeZone(),
+    calculated: t('calcProps.readOnlyNote'),
   });
   const fields: PropField[] = [
     { key: 'name', label: t('deals.form.name'), type: 'text', value: deal.name },

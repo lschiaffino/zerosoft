@@ -485,7 +485,8 @@ export async function buildInboundPlan(ws: string, client: HubspotClient, toggle
       const options = type === 'select' || type === 'multiselect' ? opts.map((o) => o.label.slice(0, 100)).slice(0, 100) : [];
       const extKey = `${object}:${p.name}`;
       const wanted = fieldNameFrom(p.name);
-      let def = defs.find((d) => d.id === fieldIds.get(extKey)) ?? defs.find((d) => d.entity === object && d.name === wanted);
+      // Una propiedad calculada nuestra no recibe valores de HubSpot (el recálculo los pisaría): se crea otra.
+      let def = defs.find((d) => d.id === fieldIds.get(extKey) && !d.calc) ?? defs.find((d) => d.entity === object && d.name === wanted && !d.calc);
       if (def) {
         if ((def.type === 'select' || def.type === 'multiselect') && options.length) {
           const cur = parseJson<string[]>(def.options, []);

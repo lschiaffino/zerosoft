@@ -32,7 +32,7 @@ import { fromLocal, offsetMsAt, projectTz, tzShiftSql } from './tz';
 import { checkSql, SQL_MAX_ROWS, wrapSql } from './sql-safe';
 import { runReadOnly, SqlRunError } from './sql-run';
 import { getCohort, loadActions, type ActionMap } from './records';
-import { activeHoursGrid, channelSql, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
+import { activeHoursGrid, channelSql, conversionRate, referrerSql, webColumnSql, webFiltersSql, type ActiveHourRow } from './web-core';
 import { WEB_SOURCE_FILTER_KEYS, type WebFilter } from './more-types';
 import { groupPropText } from './sql-build';
 import type { ProjectRow } from './projects';
@@ -1186,6 +1186,31 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [...pvArgs(range), project.id, project.id, ...pvArgs(range)],
     ).then((rows) => rows.map((r) => ({ key: String(r.key), visitors: Number(r.visitors), views: Number(r.views) })));
 
+  /**
+   * Objetivo de conversión (conversion goals de PostHog): eventos del objetivo en el rango y quiénes
+   * lo hicieron. Con filtros solo cuentan los de visitas que los cumplen. La tasa es la parte de los
+   * visitantes del período que además lo hizo, así que nunca pasa de 1 aunque el evento venga de un servidor.
+   */
+  const goalActions = q.goal ? await loadActions(project.id, [q.goal]) : null;
+  const goalMatch = q.goal ? eventMatch(q.goal, goalActions ?? undefined) : null;
+  const goalStats = async (r: { from: number; to: number }, visitors: number) => {
+    if (!goalMatch) return null;
+    const scoped = filter.sql || sources.length;
+    const scope: Frag = scoped ? { sql: ` AND e.session_id IN (SELECT e.session_id FROM analytics_events e WHERE ${pv} AND e.session_id IS NOT NULL)`, args: pvArgs(r) } : { sql: '', args: [] };
+    const row = (await getDb()
+      .prepare(
+        `SELECT COUNT(*) AS conversions, COUNT(DISTINCT ${PERSON_KEY}) AS people,
+           COUNT(DISTINCT CASE WHEN ${PERSON_KEY} IN (SELECT ${PERSON_KEY} FROM analytics_events e ${join} WHERE ${pv}) THEN ${PERSON_KEY} END) AS converted
+         FROM analytics_events e ${join} WHERE e.project_id = ? AND e.ts >= ? AND e.ts <= ? AND ${goalMatch.sql}${scope.sql}`,
+      )
+      .get(...pvArgs(r), project.id, r.from, r.to, ...goalMatch.args, ...scope.args)) as { conversions: number; people: number; converted: number } | undefined;
+    return {
+      conversions: Number(row?.conversions ?? 0),
+      uniqueConversions: Number(row?.people ?? 0),
+      conversionRate: conversionRate(Number(row?.converted ?? 0), visitors),
+    };
+  };
+
   // Horas activas: día y hora locales del proyecto (con el cambio de hora dentro del rango, como el gráfico).
   const local = `((e.ts + CAST(? AS INTEGER)${shiftFor(project, range)}) / 1000)`;
 
@@ -1218,6 +1243,8 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
       [off, off, ...pvArgs(range)],
     ),
   ]);
+  const [goalCur, goalBefore] = await Promise.all([goalStats(range, cur.visitors), before ? goalStats(prev, before.visitors) : Promise.resolve(null)]);
+  const goalStat = (k: 'conversions' | 'uniqueConversions' | 'conversionRate') => ({ value: goalCur ? goalCur[k] : 0, previous: goalBefore ? goalBefore[k] : null });
   const withUtm = (rows: Top) => rows.filter((u) => u.key !== '(none)');
   // Sin pageviews en el período: ¿el proyecto recibió alguno alguna vez? Cambia lo que se le dice a la persona.
   const hasPageviews =
@@ -1253,6 +1280,17 @@ export async function runWeb(project: ProjectRow, q: WebQuery, now = Date.now())
     utmTerms: withUtm(utmTerms),
     activeHours: activeHoursGrid(hours as unknown as ActiveHourRow[]),
     hasPageviews,
+    ...(q.goal && goalCur
+      ? {
+          goal: {
+            goal: q.goal,
+            label: q.goal.startsWith(ACTION_PREFIX) ? (goalActions?.get(q.goal.slice(ACTION_PREFIX.length))?.name ?? null) : q.goal,
+            conversions: goalStat('conversions'),
+            uniqueConversions: goalStat('uniqueConversions'),
+            conversionRate: goalStat('conversionRate'),
+          },
+        }
+      : {}),
   };
 }
 

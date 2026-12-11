@@ -193,3 +193,59 @@ test('admin, member y guest: cada uno ve y hace solo lo suyo; 390px oscuro', asy
     for (const c of [adm.ctx, mem.ctx, gst.ctx]) await c.close().catch(() => undefined);
   }
 });
+
+test('qué puede ver: la página que vuelve del cambio anterior no le devuelve a un checkbox su estado viejo', async ({ browser, page }) => {
+  test.setTimeout(150_000);
+  const eva = await person(browser, 'member', '["crm","docs","track"]', `Eva ${uid()}`);
+  const apps = async () => (JSON.parse((await memberOf(eva.team, eva.id))?.apps ?? '[]') as string[]).sort().join(',');
+  try {
+    await page.goto('/en/app/settings/members', { waitUntil: 'networkidle' });
+    await row(page, eva.email).getByRole('button', { name: `See what ${eva.name} can see` }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('access-view')).toBeVisible();
+    const box = (name: string) => dialog.getByLabel(name, { exact: true });
+
+    // Un server lento: la página que se vuelve a armar después del primer cambio (router.refresh) se pide en
+    // ese momento y se entrega más tarde, y el guardado del segundo cambio espera.
+    let release: (() => Promise<void>) | null = null;
+    await page.route('**/app/settings/members**', async (route) => {
+      const req = route.request();
+      if (release || req.method() !== 'GET' || req.headers()['rsc'] !== '1') return route.fallback();
+      const res = await route.fetch();
+      release = () => route.fulfill({ response: res });
+    });
+    const patches: Array<() => Promise<void>> = [];
+    let holdPatch = false;
+    await page.route(`**/api/teams/members/${eva.id}`, async (route) => {
+      if (!holdPatch || route.request().method() !== 'PATCH') return route.fallback();
+      patches.push(() => route.fallback());
+    });
+
+    await box('CRM').uncheck();
+    await expect.poll(apps).toBe('docs,track');
+    await expect.poll(() => release !== null).toBe(true);
+
+    holdPatch = true;
+    await box('Docs').uncheck();
+    await expect.poll(() => patches.length).toBe(1);
+    await expect(box('Docs')).not.toBeChecked();
+
+    // Llega la página de antes de sacar Docs, con Docs todavía guardándose: Docs sigue apagado.
+    const list = dialog.locator('ul.ws-access-apps');
+    const loads = Number(await list.getAttribute('data-page-loads'));
+    await release!();
+    await expect(list).toHaveAttribute('data-page-loads', String(loads + 1));
+    await expect(box('Docs')).not.toBeChecked();
+
+    // El cambio siguiente guarda lo que se ve: CRM vuelve, Docs no.
+    await box('CRM').check();
+    holdPatch = false;
+    for (const go of patches.splice(0)) await go();
+    await expect.poll(apps).toBe('crm,track');
+    await expect(box('Docs')).not.toBeChecked();
+    await expect(box('CRM')).toBeChecked();
+    await expect(box('Track')).toBeChecked();
+  } finally {
+    await eva.ctx.close();
+  }
+});

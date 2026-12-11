@@ -405,7 +405,7 @@ export async function createImportPreview(
       label: f.label,
       type: f.type,
       existing:
-        ext.has(`${f.entity}:${f.key}`) || defs.some((d) => d.entity === f.entity && d.name === wantedFieldName(provider, f)),
+        ext.has(`${f.entity}:${f.key}`) || defs.some((d) => d.entity === f.entity && d.name === wantedFieldName(provider, f) && !d.calc),
     })),
     pipelines: pipelines.map((p) => ({
       id: p.id,
@@ -647,9 +647,10 @@ async function buildPlan(job: JobRow, source: CrmSource, options: ImportJobOptio
     const { defs, ext } = await existingFieldNames(userId, provider);
     for (const f of srcFields) {
       const extKey = `${f.entity}:${f.key}`;
-      let def = defs.find((d) => d.id === ext.get(extKey));
+      // Una propiedad calculada no recibe valores de afuera (el recálculo los pisaría): se crea otra.
+      let def = defs.find((d) => d.id === ext.get(extKey) && !d.calc);
       const wanted = wantedFieldName(provider, f);
-      def ??= defs.find((d) => d.entity === f.entity && d.name === wanted);
+      def ??= defs.find((d) => d.entity === f.entity && d.name === wanted && !d.calc);
       if (def) {
         // Select reusado: suma las opciones que falten.
         if ((def.type === 'select' || def.type === 'multiselect') && f.options.length) {

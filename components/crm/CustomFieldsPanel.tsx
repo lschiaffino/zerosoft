@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { CRM_CUSTOM_FIELD_TYPES, type CrmCustomFieldRow } from '@/lib/schema/types';
-import { fieldCurrency, UNIQUE_FIELD_ENTITIES, UNIQUE_FIELD_TYPES } from '@/lib/crm-custom-fields';
+import { fieldCurrency, fieldSlug, UNIQUE_FIELD_ENTITIES, UNIQUE_FIELD_TYPES } from '@/lib/crm-custom-fields';
 import { RemoveIcon } from './RowTools';
 import { useSyncedState } from './useSyncedState';
 
@@ -26,17 +26,7 @@ const WITH_OPTIONS = new Set<string>(['select', 'multiselect']);
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'ARS', 'BRL', 'MXN', 'CLP', 'COP', 'PEN', 'UYU', 'CAD', 'AUD', 'JPY'];
 
 /** Slug válido para el schema: /^[a-z][a-z0-9_]*$/. */
-function slugify(label: string): string {
-  const slug = label
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 64);
-  if (!slug) return '';
-  return /^[a-z]/.test(slug) ? slug : `f_${slug}`;
-}
+const slugify = fieldSlug;
 
 function parseOptions(json: string): string[] {
   try {

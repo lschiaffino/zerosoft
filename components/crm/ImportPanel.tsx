@@ -67,8 +67,9 @@ export default function ImportPanel() {
     let cancelled = false;
     fetch(`/api/crm/custom-fields?entity=${entity}`)
       .then((r) => (r.ok ? r.json() : { rows: [] }))
-      .then((d: { rows: Array<{ name: string; label: string }> }) => {
-        if (!cancelled) setCustomFields(d.rows.map((f) => ({ name: f.name, label: f.label })));
+      .then((d: { rows: Array<{ name: string; label: string; access?: string }> }) => {
+        // Solo las que la persona edita: las de solo lectura y las calculadas no se importan.
+        if (!cancelled) setCustomFields(d.rows.filter((f) => !f.access || f.access === 'edit').map((f) => ({ name: f.name, label: f.label })));
       })
       .catch(() => null);
     fetch(`/api/crm/import/presets?entity=${entity}`)

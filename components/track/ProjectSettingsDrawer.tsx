@@ -13,6 +13,8 @@ import { TeamAutomation } from './planning/AutomationSettings';
 import { ESTIMATE_SCALES, estimateOptions, isEstimateScale, type EstimateScale } from '@/lib/track-estimates';
 import { TEAM_AREAS, adminOnlyCapabilities, type TeamCapabilities, type TeamPermissions } from '@/lib/track-team-areas';
 import { GithubExtras, TeamSlackAsks, TeamSlackChannels } from './TrackIntegrationsSettings';
+import { fetchAllTrackTeams } from './fetchAllTeams';
+import { teamChain } from '@/lib/track-plan-status-core';
 
 /** Pestañas que arma la página del team (ProjectPageClient). */
 export type ProjectSettingsTab = 'cycles' | 'statuses' | 'milestones' | 'templates' | 'recurring' | 'triage';
@@ -47,7 +49,7 @@ async function send<T>(url: string, method = 'GET', body?: unknown): Promise<{ o
   return { ok: Boolean(res?.ok), status: res?.status ?? 0, data };
 }
 
-/** General: nombre, identificador (prefijo de los IDs) e ícono. */
+/** General: nombre, identificador (prefijo de los IDs), ícono y team padre. */
 function GeneralPanel({ projectId, isAdmin, canEdit }: { projectId: string; isAdmin: boolean; canEdit: boolean }) {
   const t = useTranslations('track');
   const router = useRouter();
@@ -55,6 +57,7 @@ function GeneralPanel({ projectId, isAdmin, canEdit }: { projectId: string; isAd
   const [key, setKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [teams, setTeams] = useState<TrackProjectRow[]>([]);
 
   useEffect(() => {
     void send<TrackProjectRow>(`/api/track/projects/${projectId}`).then((r) => {
@@ -63,7 +66,12 @@ function GeneralPanel({ projectId, isAdmin, canEdit }: { projectId: string; isAd
         setKey(r.data.slug.toUpperCase());
       }
     });
+    void fetchAllTrackTeams<TrackProjectRow>().then((rows) => setTeams(rows ?? []));
   }, [projectId]);
+
+  // Team padre (sub-teams, como Linear): cualquier otro team activo que no sea uno de sus sub-teams.
+  const parents = Object.fromEntries(teams.filter((x) => x.parent_id).map((x) => [x.id, x.parent_id as string]));
+  const parentChoices = teams.filter((x) => x.id !== projectId && x.status === 'active' && !teamChain(x.id, parents).includes(projectId));
 
   const save = async (body: Record<string, unknown>) => {
     setError(null);
@@ -162,6 +170,37 @@ function GeneralPanel({ projectId, isAdmin, canEdit }: { projectId: string; isAd
           }}
         />
         <p className="ui-help">{t('projects.form.iconHelp')}</p>
+      </div>
+      <div className="ui-field">
+        <label className="label" htmlFor="tg-parent">
+          {t('teamSettings.parent')}
+        </label>
+        <select
+          id="tg-parent"
+          className="select"
+          value={project.parent_id ?? ''}
+          disabled={!isAdmin}
+          aria-describedby="tg-parent-help"
+          data-testid="track-team-parent"
+          onChange={(e) => {
+            const v = e.target.value || null;
+            if (v !== (project.parent_id ?? null)) void save({ parentId: v });
+          }}
+        >
+          <option value="">{t('teamSettings.noParent')}</option>
+          {/* El padre actual aunque ya no esté en la lista (archivado), para no mostrar otro. */}
+          {project.parent_id && !parentChoices.some((x) => x.id === project.parent_id) && teams.some((x) => x.id === project.parent_id) && (
+            <option value={project.parent_id}>{teams.find((x) => x.id === project.parent_id)?.name}</option>
+          )}
+          {parentChoices.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+        <p className="ui-help" id="tg-parent-help">
+          {t('teamSettings.parentHelp')}
+        </p>
       </div>
       {!canEdit ? (
         <p className="ui-help" data-testid="track-team-general-locked">

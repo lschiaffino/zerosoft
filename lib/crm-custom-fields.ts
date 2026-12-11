@@ -56,6 +56,19 @@ export function groupCustomFields<T extends { name: string; group_name?: string 
   return ungrouped.length ? [{ group: '', defs: ungrouped }, ...out] : out;
 }
 
+/** Nombre interno de una propiedad a partir de su etiqueta: /^[a-z][a-z0-9_]*$/ ('' si no queda nada). */
+export function fieldSlug(label: string): string {
+  const slug = label
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 64);
+  if (!slug) return '';
+  return /^[a-z]/.test(slug) ? slug : `f_${slug}`.slice(0, 64);
+}
+
 /** Tipos que eligen de una lista de opciones definida en el campo. */
 export const OPTION_FIELD_TYPES: ReadonlySet<CrmCustomFieldType> = new Set(['select', 'multiselect']);
 
