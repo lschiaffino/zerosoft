@@ -293,7 +293,9 @@
     "dryRun": "Dry run",
     "dryRunHint": "Shows what each action would do (emails, messages, changes in your apps, HTTP requests other than GET) without doing it. Conditions, data steps, AI steps and lookups still run.",
     "runDry": "Dry run",
-    "dryRunResult": "Dry run: {status}. Nothing was changed."
+    "dryRunResult": "Dry run: {status}. Nothing was changed.",
+    "memberRunnable": "Members can run it from Track",
+    "memberRunnableHint": "Workspace members who are not admins can start this flow on the issues they pick, with ⌘K › Run flow… in Track. It runs with their access. Only flows with a manual trigger or an issue created or updated trigger show up there."
   },
   "categories": {
     "trigger": "Trigger",

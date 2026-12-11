@@ -293,7 +293,9 @@
     "dryRun": "Correr en seco",
     "dryRunHint": "Muestra qué haría cada acción (emails, mensajes, cambios en tus apps, pedidos HTTP que no son GET) sin hacerlo. Las condiciones, los pasos de datos, los de IA y las búsquedas sí corren.",
     "runDry": "Correr en seco",
-    "dryRunResult": "Corrida en seco: {status}. No se cambió nada."
+    "dryRunResult": "Corrida en seco: {status}. No se cambió nada.",
+    "memberRunnable": "Los miembros lo pueden correr desde Track",
+    "memberRunnableHint": "Los miembros del workspace que no son admins pueden arrancar este flow sobre los issues que elijan, con ⌘K › Correr flow… en Track. Corre con su acceso. Solo aparecen ahí los flows con trigger manual o de issue creado o cambiado."
   },
   "categories": {
     "trigger": "Disparador",

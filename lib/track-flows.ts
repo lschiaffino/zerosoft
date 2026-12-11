@@ -9,9 +9,11 @@
  * los eventos de Track sirve tal cual. El filtro del trigger no se aplica:
  * quien elige los issues ya decidió.
  *
- * Quién: admins y owners (los mismos que pueden correr un flow en Flow). La
- * corrida usa el acceso de quien la lanza si no es quien creó el flow (como
- * "Test run" en Flow), y solo con issues que esa persona ve. Server-only.
+ * Quién: admins y owners (los mismos que pueden correr un flow en Flow), y
+ * los demás miembros solo los flows que un admin marcó "Los miembros lo pueden
+ * correr desde Track" (member_runnable); los invitados de Track no. La corrida
+ * usa el acceso de quien la lanza si no es quien creó el flow (como "Test run"
+ * en Flow), y solo con issues que esa persona ve. Server-only.
  */
 import { getDb, type FlowFlowRow, type TrackProjectRow } from './db';
 import { enqueueRun, kickFlowWorker } from './flow';
@@ -43,12 +45,12 @@ export function runnableTrigger(row: Pick<FlowFlowRow, 'enabled' | 'trigger_type
   return null;
 }
 
-/** Flows del workspace que se pueden correr sobre issues, por nombre. */
-export async function listRunnableFlows(workspaceId: string): Promise<RunnableFlow[]> {
+/** Flows del workspace que se pueden correr sobre issues, por nombre (`membersOnly`: los marcados para miembros). */
+export async function listRunnableFlows(workspaceId: string, opts: { membersOnly?: boolean } = {}): Promise<RunnableFlow[]> {
   const rows = (await getDb()
     .prepare(
       `SELECT id, name, enabled, trigger_type, trigger_event FROM flow_flows
-       WHERE user_id = ? AND enabled = 1 AND trigger_type IN ('trigger.manual', 'trigger.event')
+       WHERE user_id = ? AND enabled = 1 AND trigger_type IN ('trigger.manual', 'trigger.event')${opts.membersOnly ? ' AND member_runnable = 1' : ''}
        ORDER BY name COLLATE NOCASE, id`,
     )
     .all(workspaceId)) as Array<Pick<FlowFlowRow, 'id' | 'name' | 'enabled' | 'trigger_type' | 'trigger_event'>>;
@@ -104,12 +106,14 @@ export async function runFlowOnIssues(opts: {
   person: { id: string; name: string | null };
   flowId: string;
   issueIds: string[];
+  /** Quien lanza no es admin: solo flows marcados para miembros. */
+  membersOnly?: boolean;
 }): Promise<RunOnIssuesResult> {
   const row = (await getDb().prepare('SELECT * FROM flow_flows WHERE id = ? AND user_id = ?').get(opts.flowId, opts.workspaceId)) as
     | FlowFlowRow
     | undefined;
   const trigger = row ? runnableTrigger(row) : null;
-  if (!row || !trigger) return { ok: false, error: 'not_found' };
+  if (!row || !trigger || (opts.membersOnly && row.member_runnable !== 1)) return { ok: false, error: 'not_found' };
   let graph: FlowGraph;
   try {
     graph = JSON.parse(row.graph) as FlowGraph;

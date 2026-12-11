@@ -293,7 +293,9 @@
     "dryRun": "Rodar a seco",
     "dryRunHint": "Mostra o que cada ação faria (emails, mensagens, mudanças nos seus apps, requisições HTTP que não são GET) sem fazer. As condições, os passos de dados, os de IA e as buscas rodam normalmente.",
     "runDry": "Rodar a seco",
-    "dryRunResult": "Execução a seco: {status}. Nada foi alterado."
+    "dryRunResult": "Execução a seco: {status}. Nada foi alterado.",
+    "memberRunnable": "Membros podem rodar pelo Track",
+    "memberRunnableHint": "Membros do workspace que não são admins podem iniciar este flow nos issues que escolherem, com ⌘K › Rodar flow… no Track. Roda com o acesso deles. Só aparecem ali os flows com trigger manual ou de issue criado ou alterado."
   },
   "categories": {
     "trigger": "Gatilho",

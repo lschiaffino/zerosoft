@@ -7,6 +7,7 @@ import { processFlowQueue } from '@/lib/flow-worker';
 import { createIssue, createProject } from '@/lib/track-data';
 import { issueFlowInput, listRunnableFlows, MAX_FLOW_ISSUES, runnableTrigger } from '@/lib/track-flows';
 import { addMember, createTeam } from '@/lib/teams';
+import { setGuest } from '@/lib/track-access';
 import { matchFlows, runNotice } from '@/components/track/trackFlows';
 import { makeUser } from './helpers';
 
@@ -76,6 +77,8 @@ async function setup() {
   return {
     owner,
     admin,
+    member,
+    team,
     project,
     a,
     b,
@@ -130,14 +133,44 @@ describe('Track: qué flows corren sobre issues', () => {
 });
 
 describe('Track: /api/track/flows', () => {
-  it('sin sesión 401; un miembro no ve flows ni puede correrlos', async () => {
+  it('sin sesión 401; un miembro no ve flows que no son para miembros ni puede correrlos', async () => {
     expect((await route.GET()).status).toBe(401);
     const s = await setup();
     const id = await flow(s.owner.id, 'Solo admins', trigger('trigger.manual', { sample: '{}' }));
     session.user = s.asMember;
     expect(await (await route.GET()).json()).toEqual({ canRun: false, flows: [] });
-    expect((await route.POST(req('POST', { flowId: id, issueIds: [s.a.id] }))).status).toBe(403);
+    expect((await route.POST(req('POST', { flowId: id, issueIds: [s.a.id] }))).status).toBe(404);
     expect(await runsOf(id)).toHaveLength(0);
+  });
+
+  it('un flow marcado para miembros: el miembro lo ve y lo corre con su acceso', async () => {
+    const s = await setup();
+    const open = await flow(s.owner.id, 'Para todos', trigger('trigger.manual', { sample: '{}' }));
+    const closed = await flow(s.owner.id, 'Solo admins', trigger('trigger.manual', { sample: '{}' }));
+    const up = await updateFlow(s.owner.id, open, { memberRunnable: true });
+    expect(up.ok && up.flow.memberRunnable).toBe(true);
+    session.user = s.asMember;
+    expect(await (await route.GET()).json()).toEqual({ canRun: true, flows: [{ id: open, name: 'Para todos', trigger: 'manual' }] });
+    const res = await route.POST(req('POST', { flowId: open, issueIds: [s.a.id] }));
+    expect(res.status).toBe(200);
+    const [run] = await runsOf(open);
+    expect(run.captured_by).toBe(s.member.id);
+    expect((JSON.parse(run.context) as { actor?: string }).actor).toBe(s.member.id);
+    expect((await route.POST(req('POST', { flowId: closed, issueIds: [s.a.id] }))).status).toBe(404);
+    // Los admins siguen viendo todos.
+    session.user = s.asOwner;
+    expect(((await (await route.GET()).json()) as { flows: unknown[] }).flows).toHaveLength(2);
+  });
+
+  it('un invitado de Track no corre flows, aunque estén marcados para miembros', async () => {
+    const s = await setup();
+    const open = await flow(s.owner.id, 'Para todos', trigger('trigger.manual', { sample: '{}' }));
+    await updateFlow(s.owner.id, open, { memberRunnable: true });
+    await setGuest(s.team.id, s.member.email, [s.project.id], s.owner.id);
+    session.user = s.asMember;
+    expect(await (await route.GET()).json()).toEqual({ canRun: false, flows: [] });
+    expect((await route.POST(req('POST', { flowId: open, issueIds: [s.a.id] }))).status).toBe(403);
+    expect(await runsOf(open)).toHaveLength(0);
   });
 
   it('el owner corre un flow sobre issues: una corrida por issue, los ajenos afuera', async () => {
