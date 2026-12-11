@@ -1108,6 +1108,9 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 
 .wa-day { transition: opacity 0.2s; }
 .wa-messages:not(.is-scrolling) .wa-day.is-stuck { opacity: 0; }
+/* La fecha pegada no se monta sobre la hora de un mensaje: mientras una hora pasa por debajo, se esconde
+   (components/groups/wa/stuck-days.ts). */
+.wa-messages .wa-day.is-stuck.is-covering { opacity: 0; transition-duration: 0.1s; }
 @media (prefers-reduced-motion: reduce) { .wa-day { transition: none; } }
 @media (max-width: 720px) { .wa-bar .wa-ai-btn { display: none; } }
 
