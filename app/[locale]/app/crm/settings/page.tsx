@@ -77,6 +77,9 @@ import CrmDataSettingsLive from '@/components/crm/CrmDataSettingsLive';
 import { listApps } from '@/lib/crm-apps';
 import { parseDbUtc } from '@/lib/utils';
 import { CardLayoutPanel, PreviewLayoutPanel } from '@/components/crm/LayoutSettings';
+import RecordLayoutPanel from '@/components/crm/RecordLayoutSettings';
+import { recordLayoutConfigFor } from '@/lib/crm-record-layout';
+import { RECORD_LAYOUT_ENTITIES, isRecordLayoutEntity } from '@/lib/crm-record-layout-shared';
 import { resolveLeadCardLayout, resolveCardLayout, resolvePreviewLayout } from '@/lib/crm-layouts';
 import { isLayoutEntity, LAYOUT_ENTITIES } from '@/lib/crm-layouts-shared';
 
@@ -295,6 +298,7 @@ export default async function CrmSettingsPage(props: {
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
     );
+    const [contactRecord, companyRecord, dealRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
     // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
     const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
     const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
@@ -359,6 +363,16 @@ export default async function CrmSettingsPage(props: {
               .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}
             canEdit={admin}
             initialEntity={isLayoutEntity(sp.object) ? sp.object : undefined}
+          />
+        </FormSection>
+        <FormSection id="record-layout" setting="crm-record-layout" title={t('recordLayout.title')} description={t('recordLayout.desc')}>
+          <RecordLayoutPanel
+            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord }}
+            teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
+            customFields={customFields
+              .filter((f) => isRecordLayoutEntity(f.entity))
+              .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}
+            canEdit={admin}
           />
         </FormSection>
         <FormSection setting="crm-field-permissions" title={t('fieldPerms.title')} description={t('fieldPerms.desc')}>

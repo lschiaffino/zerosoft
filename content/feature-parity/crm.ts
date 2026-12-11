@@ -494,7 +494,12 @@ const parity: ProductParity = {
       id: 'record-customization',
       area: 'record',
       label: { en: 'Admins arrange the cards and properties of the record page, per team', es: 'Los admins ordenan las tarjetas y propiedades de la ficha, por equipo', pt: 'Os admins organizam os cartões e as propriedades da página, por equipe' },
-      status: 'missing',
+      detail: {
+        en: 'In Settings › Data › Record page, admins choose for contacts, companies and deals which cards go in the left and right columns, in what order, which are hidden (About always shows) and which properties About lists. A default view plus views assigned to sales teams: each person sees the first view, in priority order, that includes one of their teams. Default properties left out of About stay editable in Other properties, a property hidden by field permissions never shows even if the view lists it, and only admins change views. Missing: arranging the middle column (Overview and Activity), the lead record page and custom objects',
+        es: 'En Ajustes › Datos › Ficha de registro, los admins eligen para contactos, empresas y deals qué tarjetas van en la columna izquierda y en la derecha, en qué orden, cuáles se ocultan (Acerca de siempre se ve) y qué propiedades lista Acerca de. Una vista por defecto más vistas asignadas a equipos de ventas: cada persona ve la primera vista, por prioridad, que incluye a uno de sus equipos. Las propiedades de fábrica que salen de Acerca de siguen editables en Otras propiedades, una propiedad oculta por permisos de campo nunca aparece aunque la vista la liste, y solo los admins cambian las vistas. Falta: ordenar la columna del medio (Resumen y Actividad), la ficha del lead y los objetos propios',
+        pt: 'Em Configurações › Dados › Página do registro, os admins escolhem para contatos, empresas e negócios quais cartões vão na coluna esquerda e na direita, em que ordem, quais ficam ocultos (Sobre sempre aparece) e quais propriedades Sobre lista. Uma visualização padrão mais visualizações atribuídas a equipes de vendas: cada pessoa vê a primeira visualização, por prioridade, que inclui uma das suas equipes. As propriedades padrão que saem de Sobre continuam editáveis em Outras propriedades, uma propriedade oculta por permissões de campo nunca aparece mesmo que a visualização a liste, e só os admins mudam as visualizações. Falta: organizar a coluna do meio (Resumo e Atividade), o registro do lead e os objetos personalizados',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {

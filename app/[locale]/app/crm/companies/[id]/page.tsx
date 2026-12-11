@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { getUserTimeZone } from '@/lib/user-tz';
 import RelatedLeads from '@/components/crm/RelatedLeads';
@@ -63,6 +64,9 @@ import PlaybookLauncher from '@/components/crm/PlaybookLauncher';
 import CompanyDuplicatesPanel from '@/components/crm/CompanyDuplicatesPanel';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { crmTranslations } from '@/lib/crm-property-labels';
+import { resolveRecordLayout } from '@/lib/crm-record-layout';
+import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 
 export const dynamic = 'force-dynamic';
 
@@ -273,7 +277,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   const dealScope = scopeAnd('crm_deals', scope);
   // Tareas de chats de Lines que la persona no ve: sin su texto.
   const chatReader = await sessionChatReader(user, locale);
-  const [timelinePage, nextTaskRaw, aiAvailable, aiSummaryRaw, recordFilesRaw, fieldAccess, contactRows, allCompanies, allDeals] =
+  const [timelinePage, nextTaskRaw, aiAvailable, aiSummaryRaw, recordFilesRaw, fieldAccess, contactRows, allCompanies, allDeals, recordLayout] =
     await Promise.all([
       buildRecordTimeline(user, { kind: 'company', id }, { ownerScope: scope, chatReader }),
       nextTaskFor(user.id, { companyId: id, chatReader }),
@@ -298,6 +302,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       getDb()
         .prepare(`SELECT id, name FROM crm_deals WHERE user_id = ?${dealScope.sql} ORDER BY created_at DESC LIMIT 200`)
         .all(user.id, ...dealScope.args) as Promise<Array<{ id: string; name: string }>>,
+      // La ficha que arma el admin (Ajustes › Datos › Ficha de registro): la de su equipo o la de por defecto.
+      resolveRecordLayout(sessionFieldViewer(user), 'companies'),
     ]);
   // Con alcance restringido (ver la ficha de contacto): próxima tarea y resumen de IA solo si
   // corresponden a lo que la persona ve. Los hilos de email se buscan por los contactos de la
@@ -369,64 +375,73 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: company.id, readOnly: true },
     ...customFields,
   ];
-  const sections: Array<PropSection & { id: string }> = [
-    {
-      id: 'about',
-      title: t('companies.detail.aboutSection'),
-      keys: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear'],
-    },
+  // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
+  // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
+  const restSections: Array<PropSection & { id: string }> = [
     { id: 'socials', title: t('companiesEnrich.socials'), keys: ['linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl'] },
     { id: 'lifecycle', title: t('companies.detail.lifecycleSection'), keys: ['lifecycleStage'] },
     { id: 'ownership', title: t('companies.detail.ownershipSection'), keys: ['ownerId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('companies.detail.customFieldsSection')),
   ];
-
-  const about = (
-    <>
-      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
-        <RecordCard key={s.id} id={`company.${s.id}`} label={s.title}>
-          <PropertiesPanel
-            endpoint={`/api/crm/companies/${company.id}`}
-            fields={fields.filter((f) => s.keys.includes(f.key))}
-            custom={custom}
-            conditions={conditions}
-          />
-        </RecordCard>
-      ))}
-      <RecordCard id="company.rollup" label={t('companies.detail.rollup')} testId="company-rollup">
-        <dl className="record-facts">
-          <div>
-            <dt>{t('companies.detail.rollupOpen')}</dt>
-            <dd className="num">{fmtBase(rollup.own.open)}</dd>
-          </div>
-          <div>
-            <dt>{t('companies.detail.rollupWon')}</dt>
-            <dd className="num">{fmtBase(rollup.own.won)}</dd>
-          </div>
-        </dl>
-        {rollup.childCount > 0 && (
-          <>
-            <p className="rollup-sub">{t('companies.detail.rollupTree', { count: rollup.childCount })}</p>
-            <dl className="record-facts">
-              <div>
-                <dt>{t('companies.detail.rollupOpen')}</dt>
-                <dd className="num">{fmtBase(rollup.total.open)}</dd>
-              </div>
-              <div>
-                <dt>{t('companies.detail.rollupWon')}</dt>
-                <dd className="num">{fmtBase(rollup.total.won)}</dd>
-              </div>
-              <div>
-                <dt>{t('companies.detail.rollupDeals')}</dt>
-                <dd className="num">{rollup.total.count}</dd>
-              </div>
-            </dl>
-          </>
-        )}
-        <p className="ui-help">{t('companies.detail.rollupNote', { currency: rollup.currency })}</p>
-      </RecordCard>
-    </>
+  const sections = recordPropertySections('companies', recordLayout.about, restSections, {
+    about: t('companies.detail.aboutSection'),
+    more: t('recordLayout.moreSection'),
+  });
+  const fieldByKey = new Map(fields.map((f) => [f.key, f]));
+  const cards: Record<string, ReactNode[]> = {};
+  const put = (card: string, node: ReactNode) => (cards[card] ??= []).push(node);
+  for (const s of sectionsWithVisibleFields(sections, conditions, custom)) {
+    put(
+      sectionCard(s.id),
+      <RecordCard key={s.id} id={`company.${s.id}`} label={s.title}>
+        <PropertiesPanel
+          endpoint={`/api/crm/companies/${company.id}`}
+          fields={
+            s.id === 'about'
+              ? s.keys.map((k) => fieldByKey.get(k)).filter((f): f is PropField => !!f)
+              : fields.filter((f) => s.keys.includes(f.key))
+          }
+          custom={custom}
+          conditions={conditions}
+        />
+      </RecordCard>,
+    );
+  }
+  put(
+    'rollup',
+    <RecordCard key="rollup" id="company.rollup" label={t('companies.detail.rollup')} testId="company-rollup">
+      <dl className="record-facts">
+        <div>
+          <dt>{t('companies.detail.rollupOpen')}</dt>
+          <dd className="num">{fmtBase(rollup.own.open)}</dd>
+        </div>
+        <div>
+          <dt>{t('companies.detail.rollupWon')}</dt>
+          <dd className="num">{fmtBase(rollup.own.won)}</dd>
+        </div>
+      </dl>
+      {rollup.childCount > 0 && (
+        <>
+          <p className="rollup-sub">{t('companies.detail.rollupTree', { count: rollup.childCount })}</p>
+          <dl className="record-facts">
+            <div>
+              <dt>{t('companies.detail.rollupOpen')}</dt>
+              <dd className="num">{fmtBase(rollup.total.open)}</dd>
+            </div>
+            <div>
+              <dt>{t('companies.detail.rollupWon')}</dt>
+              <dd className="num">{fmtBase(rollup.total.won)}</dd>
+            </div>
+            <div>
+              <dt>{t('companies.detail.rollupDeals')}</dt>
+              <dd className="num">{rollup.total.count}</dd>
+            </div>
+          </dl>
+        </>
+      )}
+      <p className="ui-help">{t('companies.detail.rollupNote', { currency: rollup.currency })}</p>
+    </RecordCard>,
   );
 
   // ---------- Medio: Resumen y Actividad ----------
@@ -542,12 +557,13 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   // La persona ya ve la empresa (notFound arriba si no): sus inscripciones en workflows.
   const workflowEnrollments = await listRecordEnrollments(user.id, 'company', company.id, 20, sessionFieldViewer(user));
 
-  const right = (
-    <>
+  const rightCards: RecordCardNodes = {
+    ai: (
       <RecordCard id="company.ai" label={t('ai.summary.title')} bare>
         <AiSummaryCard entity="company" id={company.id} locale={locale} initial={aiSummary} available={aiAvailable} />
       </RecordCard>
-
+    ),
+    contacts: (
       <RecordCard
         id="company.contacts"
         label={t('companies.detail.contacts')}
@@ -577,7 +593,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           emptyLabel={t('companies.detail.noContacts')}
         />
       </RecordCard>
-
+    ),
+    deals: (
       <RecordCard
         id="company.deals"
         label={t('companies.detail.deals')}
@@ -604,7 +621,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           emptyLabel={t('companies.detail.noDeals')}
         />
       </RecordCard>
-
+    ),
+    parent: (
       <RecordCard id="company.parent" label={t('companies.detail.parent')} addLabel={parent || parentHidden || allCompanies.length === 0 ? undefined : t('record.cards.add')}>
         <AssociationPanel
           searchType={parent || parentHidden ? undefined : 'company'}
@@ -617,7 +635,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           emptyLabel={t('companies.detail.noParent')}
         />
       </RecordCard>
-
+    ),
+    children: (
       <RecordCard
         id="company.children"
         label={t('companies.detail.children')}
@@ -643,11 +662,13 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           emptyLabel={t('companies.detail.noChildren')}
         />
       </RecordCard>
-
+    ),
+    files: (
       <RecordCard id="company.files" label={t('files.title')} count={recordFiles.length}>
         <FilesPanel endpoint={`/api/crm/companies/${company.id}/files`} files={recordFiles} />
       </RecordCard>
-
+    ),
+    leads: (
       <RecordCard id="company.leads" label={t('leads.contactLeads')} bare>
         <RelatedLeads
           workspaceId={user.id}
@@ -659,18 +680,27 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           defaultOwner={realUserId(user)}
         />
       </RecordCard>
-      <RelatedObjectRecords workspaceId={user.id} entity="company" entityId={company.id} scope={scope} locale={locale} />
+    ),
+    objects: <RelatedObjectRecords workspaceId={user.id} entity="company" entityId={company.id} scope={scope} locale={locale} />,
+    groups: (
       <RecordCard id="company.groups" label={t('record.cards.groups')} bare>
         <CrmGroupsBlock ws={user.id} kind="company" recordId={company.id} locale={locale} me={user.actingUser?.id ?? user.id} role={user.role} />
       </RecordCard>
+    ),
+    track: (
       <RecordCard id="company.track" label={t('record.cards.track')} bare>
         <CrmTrackRequests companyId={company.id} locale={locale} />
       </RecordCard>
+    ),
+    workflows: (
       <RecordCard id="company.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
         <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />
       </RecordCard>
-    </>
-  );
+    ),
+  };
+
+  // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
+  const allCards: RecordCardNodes = { ...cards, ...rightCards };
 
   return (
     <RecordColumns
@@ -711,11 +741,11 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           }
         />
       }
-      about={<PropertySearch>{about}</PropertySearch>}
+      about={<PropertySearch>{placeRecordCards(recordLayout.left, allCards)}</PropertySearch>}
       aboutLabel={t('record.layoutTabs.properties')}
       overview={overview}
       activity={activity}
-      right={right}
+      right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
     />
   );
