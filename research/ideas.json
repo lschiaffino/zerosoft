@@ -2566,6 +2566,8 @@
     "description": "HubSpot calculation properties compute a number, date or text from other properties on the record (https://knowledge.hubspot.com/properties/create-calculation-properties). We only have stored custom fields in lib/crm-custom-fields.ts. A small team uses this for margin, days to close or weighted amount without a report. First scope: a formula field type with arithmetic over number and currency fields, computed on read, usable in table columns and filters.",
     "product": "crm",
     "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-11-1441-crm-calculated-properties",
     "parity": "calculated-properties"
   },
   {
