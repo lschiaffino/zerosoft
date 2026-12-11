@@ -647,6 +647,11 @@ export async function deleteProject(id: string): Promise<boolean> {
       'SELECT a.url FROM track_issue_attachments a JOIN track_issues i ON i.id = a.issue_id WHERE i.project_id = ?',
     )
     .all(id)) as Array<{ url: string }>;
+  // Sus sub-teams pasan a colgar del padre que tenía este team (o de ninguno).
+  await db
+    .prepare('UPDATE track_projects SET parent_id = (SELECT p.parent_id FROM track_projects p WHERE p.id = ?) WHERE parent_id = ?')
+    .run(id, id)
+    .catch(() => undefined);
   // Marcas de duplicado (lib/track-duplicates) de o hacia issues del team: se van antes que los issues.
   await db
     .prepare(

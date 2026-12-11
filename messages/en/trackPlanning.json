@@ -653,7 +653,7 @@
   "statusSettings": {
     "tab": "Project statuses",
     "title": "Project statuses",
-    "help": "Each status belongs to one of six categories, which drive progress, health and the roadmap. Rename, recolor, reorder or add statuses. A team can keep its own set, and projects led by that team use it.",
+    "help": "Each status belongs to one of six categories, which drive progress, health and the roadmap. Rename, recolor, reorder or add statuses. A team can keep its own set, and projects led by that team use it. A sub-team without its own set uses the one of its parent team.",
     "scope": "Statuses of",
     "workspace": "Workspace",
     "ownShort": "Own statuses",
@@ -671,7 +671,10 @@
     "lastInCategory": "Each category needs at least one status",
     "newPlaceholder": "New status, like In review",
     "add": "Add status",
-    "adminOnly": "Only workspace admins can change project statuses."
+    "adminOnly": "Only workspace admins can change project statuses.",
+    "inheritsFromShort": "Inherits from {team}",
+    "useParent": "Inherit from parent team",
+    "teamInheritsFrom": "{team} uses the statuses of its parent team {parent}. Give it its own to rename or add statuses only for projects it leads."
   },
   "docs": {
     "title": "Documents",

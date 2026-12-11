@@ -8,7 +8,8 @@ import { getDb } from '@/lib/db';
 import { createProject } from '@/lib/track-data';
 import { createLabel } from '@/lib/track-labels';
 import { planLabelApplies, planLabelOptions, planLabelTeams } from '@/lib/track-plan-label-core';
-import { createPlan, getPlanSummary, updatePlan } from '@/lib/track-plans';
+import { createPlan, getPlanSummary, pruneWorkspacePlanLabels, updatePlan } from '@/lib/track-plans';
+import { setTeamParent } from '@/lib/track-plan-statuses';
 import { workspaceWithMember } from './access-helpers';
 
 describe('labels de project por team: lógica pura', () => {
@@ -27,6 +28,12 @@ describe('labels de project por team: lógica pura', () => {
     expect(planLabelApplies({ project_id: 'eng' }, ['eng'])).toBe(true);
     expect(planLabelOptions(all, null).map((l) => l.id)).toEqual(['w1', 'w2']);
     expect(planLabelOptions(all, 'eng').map((l) => l.id)).toEqual(['w1', 'w2', 'e1']);
+  });
+
+  it('un sub-team suma los labels de sus teams padre', () => {
+    const parents = { ios: 'mobile', mobile: 'eng' };
+    expect(planLabelTeams('ios', parents)).toEqual(['ios', 'mobile', 'eng']);
+    expect(planLabelOptions(all, 'ios', [], parents).map((l) => l.id)).toEqual(['w1', 'w2', 'e1']);
   });
 
   it('el selector conserva los que el project ya tiene aunque ya no valgan', () => {
@@ -90,5 +97,16 @@ describe('labels de project por team en la base', () => {
     const upd = await updatePlan(res.plan, scope, scope.ownerId, { labelIds: [webLabel, wsLabel] });
     if (!upd.ok) throw new Error(upd.error);
     expect(await labelIds(res.plan.id, scope)).toEqual([wsLabel, webLabel].sort());
+  });
+
+  it('un project que lidera un sub-team usa los labels del padre; sin padre, se van', async () => {
+    const { eng, web, scope, wsLabel, engLabel } = await setup();
+    expect(await setTeamParent(scope, web.id, eng.id)).toEqual({ ok: true });
+    const res = await createPlan(scope, scope.ownerId, { name: 'Site', leadTeamId: web.id, labelIds: [wsLabel, engLabel] });
+    if (!res.ok) throw new Error(res.error);
+    expect(await labelIds(res.plan.id, scope)).toEqual([wsLabel, engLabel].sort());
+    expect(await setTeamParent(scope, web.id, null)).toEqual({ ok: true });
+    await pruneWorkspacePlanLabels(scope.teamId);
+    expect(await labelIds(res.plan.id, scope)).toEqual([wsLabel]);
   });
 });

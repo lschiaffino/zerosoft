@@ -24,7 +24,7 @@ import { PLAN_ISSUE_GROUPS } from '@/lib/track-views';
 import { api, copyText, fmtDay, fmtInstantDay, HealthDot, initialsOf, LoadingRows, personName } from './shared';
 import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
 import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
-import { planLabelOptions } from '@/lib/track-plan-label-core';
+import { planLabelOptions, planLabelTeams } from '@/lib/track-plan-label-core';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
@@ -124,7 +124,14 @@ export default function PlanPage({ planId, panel = false }: { planId: string; pa
     setName(res.data.plan.name);
     setSummary(res.data.plan.summary);
     if (m.ok) {
-      setMeta({ members: m.data.members, teams: m.data.teams, initiatives: m.data.initiatives, statuses: m.data.statuses, me: m.data.me });
+      setMeta({
+        members: m.data.members,
+        teams: m.data.teams,
+        initiatives: m.data.initiatives,
+        statuses: m.data.statuses,
+        teamParents: m.data.teamParents,
+        me: m.data.me,
+      });
       setUserId(m.data.me);
     }
     setState('ok');
@@ -747,8 +754,10 @@ function PlanLabelsChip({ plan, meta, onPatch }: { plan: PlanSummary; meta: Plan
   const ids = (plan.labels ?? []).map((l) => l.id);
   const dot = (color: string) => <span className="track-label-dot" style={{ background: color }} aria-hidden />;
   const teamName = (id: string) => meta?.teams.find((x) => x.id === id)?.name ?? plan.teams.find((x) => x.id === id)?.name ?? '';
-  // Primero los del team líder y después los del workspace, como en Linear.
-  const labelOptions = planLabelOptions(all, plan.lead_team_id, ids).sort((a, b) => Number(!a.project_id) - Number(!b.project_id));
+  // Primero los del team líder (y sus padres) y después los del workspace, como en Linear.
+  const chain = planLabelTeams(plan.lead_team_id, meta?.teamParents);
+  const rank = (l: { project_id?: string | null }) => (l.project_id ? (chain.includes(l.project_id) ? chain.indexOf(l.project_id) : chain.length) : chain.length + 1);
+  const labelOptions = planLabelOptions(all, plan.lead_team_id, ids, meta?.teamParents).sort((a, b) => rank(a) - rank(b));
   const grouped = labelOptions.some((l) => l.project_id);
   return (
     <KeyPicker

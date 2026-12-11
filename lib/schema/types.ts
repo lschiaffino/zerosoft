@@ -1355,6 +1355,8 @@ export interface TrackProjectRow {
   auto_close_children?: number;
   /** Escala de estimación del team: fibonacci, linear, exponential, tshirt o none (migración 115). */
   estimate_scale?: string;
+  /** Team padre (sub-teams, como Linear): hereda sus estados de project si no tiene propios. */
+  parent_id?: string | null;
   /** 1 = Track crea los cycles solo (cada `cycle_weeks` semanas) y arrastra lo sin terminar. */
   cycle_auto?: number;
   cycle_weeks?: number;
