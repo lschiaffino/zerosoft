@@ -62,8 +62,10 @@ export const emailSettingsSchema = z
     trackingEnabled: z.boolean().optional(),
     /** Lista "Nunca registrar": direcciones y dominios (lib/crm-email-never-log.ts). */
     neverLog: z.array(z.string().max(300)).max(2000).optional(),
+    /** Dirección BCC: destinatarios que no son contactos se crean o se ignoran (lib/crm-bcc.ts). */
+    bccUnknown: z.enum(['create', 'ignore']).optional(),
   })
-  .refine((v) => v.trackingEnabled !== undefined || v.neverLog !== undefined, { message: 'empty' });
+  .refine((v) => v.trackingEnabled !== undefined || v.neverLog !== undefined || v.bccUnknown !== undefined, { message: 'empty' });
 
 export const aiDraftSchema = z.object({
   contactId: id,

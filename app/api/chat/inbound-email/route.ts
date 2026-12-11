@@ -14,6 +14,7 @@ import {
 import { parseHiringAddress, processHiringInbound } from '@/lib/hiring/comms';
 import { parseNotesAddress, processNotesInbound } from '@/lib/notes-email';
 import { parseTrackAddress, processTrackInbound } from '@/lib/track-email-intake';
+import { parseCrmBccAddress, processCrmBccInbound } from '@/lib/crm-bcc';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 
 /**
  * Webhook de Resend (evento email.received): un email a reply+… o inbox+…
- * entra a la conversación; hire+, notes+ y track+ van a su app. Firma Svix con RESEND_WEBHOOK_SECRET; sin secreto
+ * entra a la conversación; hire+, notes+, track+ y crm+ van a su app. Firma Svix con RESEND_WEBHOOK_SECRET; sin secreto
  * (y fuera del modo de prueba CHAT_INBOUND_FAKE) responde 503. Siempre 200
  * a un email que no es para nosotros, así Resend no reintenta.
  *
@@ -107,6 +108,24 @@ export async function POST(req: Request) {
   if (trackToken) {
     const track = await processTrackInbound(trackToken, { emailId, from, to: recipients, subject: typeof d.subject === 'string' ? d.subject : '', text, messageId, headers, attachments, authentication, skippedCount: skippedAttachments.length });
     return NextResponse.json({ ok: true, track: track.status, ...(track.status === 'skipped' ? { reason: track.reason } : {}) });
+  }
+
+  // CRM: crm+<token>@… (en CCO o con un reenvío) registra el email en el timeline de los contactos
+  // (lib/crm-bcc.ts). To y Cc salen del webhook y de los headers: el CCO no figura en ninguno.
+  const crmToken = parseCrmBccAddress(recipients);
+  if (crmToken) {
+    const crm = await processCrmBccInbound(crmToken, {
+      emailId,
+      from,
+      to: [...strings(d.to), ...(headers.to ? [headers.to] : [])],
+      cc: [...strings(d.cc), ...(headers.cc ? [headers.cc] : [])],
+      subject: typeof d.subject === 'string' ? d.subject : '',
+      text,
+      messageId,
+      headers,
+      authentication,
+    });
+    return NextResponse.json({ ok: true, crm: crm.status, ...(crm.status === 'skipped' ? { reason: crm.reason } : {}) });
   }
 
   const result = await processInboundEmail(
