@@ -278,21 +278,35 @@ async function validLabelIds(scope: WorkspaceScope, ids: string[], leadTeamId: s
   const rows = (await getDb()
     .prepare(`SELECT id, project_id FROM track_labels WHERE workspace_id = ? AND id IN ${inClause(ids.length)}`)
     .all(ws, ...ids)) as Array<{ id: string; project_id: string | null }>;
-  const teams = planLabelTeams(leadTeamId);
+  const teams = planLabelTeams(leadTeamId, await teamParents(ws));
   return rows.filter((r) => planLabelApplies(r, teams) || keep.includes(r.id)).map((r) => r.id);
 }
 
 /** Saca del project los labels de teams que ya no valen (cambió o se fue el team líder). */
-async function prunePlanLabels(planId: string): Promise<void> {
+async function prunePlanLabels(planId: string, parentMap?: Record<string, string>): Promise<void> {
   const db = getDb();
-  const row = (await db.prepare('SELECT lead_team_id FROM track_plans WHERE id = ?').get(planId)) as { lead_team_id: string | null } | undefined;
-  const teams = planLabelTeams(row?.lead_team_id ?? null);
+  const row = (await db.prepare('SELECT lead_team_id, COALESCE(team_id, owner_id) AS ws FROM track_plans WHERE id = ?').get(planId)) as
+    | { lead_team_id: string | null; ws: string | null }
+    | undefined;
+  const teams = planLabelTeams(row?.lead_team_id ?? null, parentMap ?? (row?.ws ? await teamParents(row.ws) : {}));
   const labels = (await db
     .prepare('SELECT l.id, l.project_id FROM track_plan_labels pl JOIN track_labels l ON l.id = pl.label_id WHERE pl.plan_id = ?')
     .all(planId)) as Array<{ id: string; project_id: string | null }>;
   for (const l of labels) {
     if (!planLabelApplies(l, teams)) await db.prepare('DELETE FROM track_plan_labels WHERE plan_id = ? AND label_id = ?').run(planId, l.id);
   }
+}
+
+/** Un team cambió de padre: los projects del workspace con team líder pierden los labels de teams que ya no valen. */
+export async function pruneWorkspacePlanLabels(workspaceId: string): Promise<void> {
+  const parentMap = await teamParents(workspaceId);
+  const plans = (await getDb()
+    .prepare(
+      `SELECT DISTINCT p.id FROM track_plans p JOIN track_plan_labels pl ON pl.plan_id = p.id
+       WHERE COALESCE(p.team_id, p.owner_id) = ? AND p.lead_team_id IS NOT NULL`,
+    )
+    .all(workspaceId)) as Array<{ id: string }>;
+  for (const p of plans) await prunePlanLabels(p.id, parentMap);
 }
 
 async function setPlanLabels(planId: string, labelIds: string[]): Promise<void> {

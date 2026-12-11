@@ -17,9 +17,9 @@ export default {
     },
     {
       product: 'track',
-      en: 'A sub-team without its own project statuses uses the ones of its closest parent team that has them, or the workspace ones. Settings, Project statuses shows where each team gets its statuses from. Giving a sub-team its own statuses starts from the ones it inherited, and its projects keep the status with the same name.',
-      es: 'Un sub-team sin estados de project propios usa los de su team padre más cercano que los tenga, o los del workspace. Ajustes, Estados de project muestra de dónde salen los estados de cada team. Al darle estados propios a un sub-team se parte de los que heredaba, y sus projects mantienen el estado con el mismo nombre.',
-      pt: 'Um sub-time sem status de project próprios usa os do time pai mais próximo que os tenha, ou os do workspace. Configurações, Status de project mostra de onde vêm os status de cada time. Ao dar status próprios a um sub-time, ele parte dos que herdava, e seus projects mantêm o status com o mesmo nome.',
+      en: 'A sub-team without its own project statuses uses the ones of its closest parent team that has them, or the workspace ones. Settings, Project statuses shows where each team gets its statuses from. Giving a sub-team its own statuses starts from the ones it inherited, and its projects keep the status with the same name. Projects led by a sub-team are also offered the labels of its parent teams.',
+      es: 'Un sub-team sin estados de project propios usa los de su team padre más cercano que los tenga, o los del workspace. Ajustes, Estados de project muestra de dónde salen los estados de cada team. Al darle estados propios a un sub-team se parte de los que heredaba, y sus projects mantienen el estado con el mismo nombre. Los projects que lidera un sub-team también ofrecen los labels de sus teams padre.',
+      pt: 'Um sub-time sem status de project próprios usa os do time pai mais próximo que os tenha, ou os do workspace. Configurações, Status de project mostra de onde vêm os status de cada time. Ao dar status próprios a um sub-time, ele parte dos que herdava, e seus projects mantêm o status com o mesmo nome. Os projects liderados por um sub-time também oferecem os labels dos times pai.',
     },
   ],
 } satisfies ChangelogEntry;

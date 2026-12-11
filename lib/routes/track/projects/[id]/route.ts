@@ -7,6 +7,7 @@ import { syncAutoCycles } from '@/lib/track-auto-cycles';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 import { getDb } from '@/lib/db';
 import { setTeamParent } from '@/lib/track-plan-statuses';
+import { pruneWorkspacePlanLabels } from '@/lib/track-plans';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -70,8 +71,11 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
     // El padre: un team del mismo workspace que ve quien edita, sin armar un ciclo.
     const parent = parentId ? await getProject(parentId) : null;
     if (parentId && (!parent || !(await canAccessTrackProject(parent, user.team?.id ?? null, user.id)))) return trackError(400, 'invalid_parent');
-    const res = await setTeamParent({ teamId: project.team_id ?? null, ownerId: project.owner_id ?? user.id }, project.id, parentId ?? null);
+    const scope = { teamId: project.team_id ?? null, ownerId: project.owner_id ?? user.id };
+    const res = await setTeamParent(scope, project.id, parentId ?? null);
     if (!res.ok) return trackError(400, 'invalid_parent');
+    // Los labels heredados del padre anterior dejan de valer en los projects de este team y sus sub-teams.
+    await pruneWorkspacePlanLabels(scope.teamId ?? scope.ownerId);
   }
 
   let updated = await updateProject(params.id, {
