@@ -49,6 +49,9 @@ export interface MeetingRow {
   dealName?: string;
   created?: string;
   ownerName: string;
+  /** Para editarla: el responsable y el inicio en ISO (UTC). */
+  ownerId?: string;
+  startIso: string;
 }
 
 export interface MeetingWeekDay {
@@ -96,6 +99,8 @@ interface MeetingsViewProps {
   state?: Record<string, string>;
   /** Exportar la vista (admins, como el resto de los exports del CRM). */
   canExport?: boolean;
+  /** La reunión de `?meeting=` (la abre Cmd+K): se abre para editar. */
+  focus?: MeetingRow | null;
 }
 
 const PATH = '/app/crm/meetings';
@@ -118,7 +123,28 @@ function nextHalfHour(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager, tabs, keep = {}, state = {}, canExport = false }: MeetingsViewProps) {
+/** ISO (UTC) → valor de datetime-local en la hora del navegador. */
+function isoToLocal(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function MeetingsView({
+  title,
+  filter,
+  rows,
+  total,
+  members,
+  calendar: cal,
+  pager,
+  tabs,
+  keep = {},
+  state = {},
+  canExport = false,
+  focus = null,
+}: MeetingsViewProps) {
   const t = useTranslations('crm');
   const tm = useTranslations('crm.meetingsIndex');
   const tl = useTranslations('crm.timeline');
@@ -256,6 +282,85 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
     setComposerError(t('errors.generic'));
   }
 
+  // Editar una reunión (renombrarla aunque no tenga registro asociado, moverla, su resultado y responsable).
+  const [editing, setEditing] = useState<MeetingRow | null>(null);
+  const [editSubject, setEditSubject] = useState('');
+  const [editStart, setEditStart] = useState('');
+  const [editDuration, setEditDuration] = useState('');
+  const [editOutcome, setEditOutcome] = useState('');
+  const [editOwner, setEditOwner] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  function openEdit(row: MeetingRow) {
+    setEditing(row);
+    setEditSubject(row.chatPrivate ? '' : row.subject);
+    setEditStart(isoToLocal(row.startIso));
+    setEditDuration(row.durationMin ? String(row.durationMin) : '');
+    setEditOutcome(row.outcome);
+    setEditOwner(row.ownerId ?? '');
+    setEditError(null);
+  }
+
+  // La de `?meeting=` (Cmd+K) se abre sola, una vez por reunión.
+  const [openedFocus, setOpenedFocus] = useState<string | null>(null);
+  useEffect(() => {
+    if (focus && focus.id !== openedFocus) {
+      setOpenedFocus(focus.id);
+      openEdit(focus);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.id]);
+
+  function closeEdit() {
+    setEditing(null);
+    // Sin `?meeting=`: volver atrás o recargar no la abre de nuevo.
+    if (focus) {
+      const q = new URLSearchParams(window.location.search);
+      q.delete('meeting');
+      const qs = q.toString();
+      router.replace(`${PATH}${qs ? `?${qs}` : ''}`, { scroll: false });
+    }
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
+    setEditError(null);
+    if (!editing.chatPrivate && !editSubject.trim()) {
+      setEditError(t('errors.missing_name'));
+      return;
+    }
+    const dueAt = localToUtc(editStart);
+    if (!dueAt) {
+      setEditError(tm('form.missingStart'));
+      return;
+    }
+    const minutes = Number(editDuration);
+    const url = `/api/crm/activities/${editing.id}`;
+    setEditBusy(true);
+    const res = await fetch(url, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        // Un chat de Lines que quien mira no ve: el título no se toca (el server lo rechazaría).
+        ...(editing.chatPrivate ? {} : { subject: editSubject.trim() }),
+        dueAt,
+        durationMin: editDuration.trim() && Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : null,
+        outcome: editOutcome,
+        ownerId: editOwner || null,
+      }),
+    }).catch(() => null);
+    setEditBusy(false);
+    const queued = isQueuedResponse(res);
+    if (queued) announceQueued(url);
+    if (res?.ok || queued) {
+      closeEdit();
+      router.refresh();
+      return;
+    }
+    setEditError(t('errors.generic'));
+  }
+
   const outcomeSelect = (row: MeetingRow, testId: string) => (
     <select
       className="select mtg-outcome-select"
@@ -280,7 +385,15 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
         {row.subject || t('common.none')}
       </Link>
     ) : (
-      <span className={`mtg-title${row.chatPrivate ? ' crm-private-task' : ''}`}>{row.subject || t('common.none')}</span>
+      // Sin registro asociado no hay a dónde ir: el título abre la reunión para editarla.
+      <button
+        type="button"
+        className={`mtg-title mtg-title-btn${row.chatPrivate ? ' crm-private-task' : ''}`}
+        onClick={() => openEdit(row)}
+        data-testid="meeting-edit-open"
+      >
+        {row.subject || t('common.none')}
+      </button>
     );
 
   // ---------- Lista ----------
@@ -491,6 +604,16 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
                     </td>
                   )}
                   <td className="cell-actions" data-card="state">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-icon btn-sm"
+                      aria-label={tm('editMeeting')}
+                      title={tm('editMeeting')}
+                      onClick={() => openEdit(row)}
+                      data-testid="meeting-edit"
+                    >
+                      <CrmIcon name="edit" />
+                    </button>
                     <button
                       type="button"
                       className="btn btn-ghost btn-icon btn-sm row-delete"
@@ -973,6 +1096,87 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
               ))}
             </select>
           </label>
+        </div>
+      </QuickModal>
+
+      <QuickModal
+        open={!!editing}
+        onClose={closeEdit}
+        crumb={`CRM › ${tm('editMeeting')}`}
+        onSubmit={() => void saveEdit()}
+        submitLabel={editBusy ? t('common.saving') : t('common.save')}
+        cancelLabel={t('common.cancel')}
+        submitDisabled={!editing?.chatPrivate && !editSubject.trim()}
+        busy={editBusy}
+        error={editError}
+        hint={t('quick.hint')}
+      >
+        {editing?.chatPrivate ? (
+          <p className="qm-title crm-private-task" data-testid="meeting-edit-subject-private">
+            {editing.subject}
+          </p>
+        ) : (
+          <input
+            data-autofocus
+            className="qm-title"
+            value={editSubject}
+            onChange={(e) => setEditSubject(e.target.value)}
+            placeholder={tm('form.subject')}
+            aria-label={tm('form.subject')}
+            maxLength={200}
+            data-testid="meeting-edit-subject"
+          />
+        )}
+        <div className="qm-row">
+          <label className="qm-field">
+            <span>{tm('form.start')}</span>
+            <input type="datetime-local" value={editStart} onChange={(e) => setEditStart(e.target.value)} data-testid="meeting-edit-start" />
+          </label>
+          <label className="qm-field">
+            <span>{tm('form.duration')}</span>
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              step={5}
+              inputMode="numeric"
+              value={editDuration}
+              onChange={(e) => setEditDuration(e.target.value)}
+              data-testid="meeting-edit-duration"
+            />
+          </label>
+          <label className="qm-field">
+            <span>{tm('form.outcome')}</span>
+            <select value={editOutcome} onChange={(e) => setEditOutcome(e.target.value)} data-testid="meeting-edit-outcome">
+              <option value="">{tm('outcomeNone')}</option>
+              {MEETING_OUTCOMES.map((o) => (
+                <option key={o} value={o}>
+                  {outcomeLabel(o)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="qm-row">
+          <label className="qm-field">
+            <span>{tm('form.owner')}</span>
+            <select value={editOwner} onChange={(e) => setEditOwner(e.target.value)} data-testid="meeting-edit-owner">
+              <option value="">—</option>
+              {members.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {editing?.record && (
+            <div className="qm-field">
+              <span>{tm('table.record')}</span>
+              <Link href={editing.record.href} data-testid="meeting-edit-record">
+                {editing.record.name}
+              </Link>
+            </div>
+          )}
         </div>
       </QuickModal>
 

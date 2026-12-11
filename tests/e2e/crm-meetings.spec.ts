@@ -345,6 +345,59 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
   });
 }
 
+for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+  test(`Cmd+K encuentra una reunión sin registro y se renombra a ${name}px`, async ({ page, request }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(viewport);
+    const tag = uid();
+    const loose = await ok<{ id: string }>(
+      request.post('/api/crm/activities', { data: { type: 'meeting', subject: `Standup ${tag}`, dueAt: dayAt(2).db, durationMin: 15 } }),
+    );
+
+    // Cmd+K la encuentra por su título y la abre en Reuniones, lista para editar.
+    await page.goto('/en/app/crm', { waitUntil: 'networkidle' });
+    const input = page.getByRole('combobox', { name: 'Search' });
+    await expect(async () => {
+      await page.keyboard.press('ControlOrMeta+k');
+      await expect(input).toBeVisible({ timeout: 1000 });
+    }).toPass(NAV);
+    await input.fill(`Standup ${tag}`);
+    await page.getByRole('option', { name: new RegExp(`Standup ${tag}`) }).click();
+    await expect(page).toHaveURL(new RegExp(`/en/app/crm/meetings\\?.*meeting=${loose.id}`), NAV);
+    const subject = page.getByTestId('meeting-edit-subject');
+    await expect(subject).toHaveValue(`Standup ${tag}`, NAV);
+    await expect(page.getByTestId('meeting-edit-duration')).toHaveValue('15');
+
+    // Renombrarla: se guarda, el diálogo se cierra y `?meeting=` sale de la URL.
+    await subject.fill(`Retro ${tag}`);
+    const saved = page.waitForResponse(isPatch);
+    await subject.press('Enter');
+    expect((await saved).ok()).toBe(true);
+    await expect(subject).toHaveCount(0, NAV);
+    await expect(page).not.toHaveURL(/meeting=/, NAV);
+    const title = row(page, loose.id).getByTestId('meeting-edit-open');
+    await expect(title).toHaveText(`Retro ${tag}`, NAV);
+    await noHorizontalScroll(page);
+
+    // Sin registro, el título abre la misma edición; Escape la cierra sin guardar.
+    await title.click();
+    await expect(subject).toHaveValue(`Retro ${tag}`, NAV);
+    await noHorizontalScroll(page);
+    await page.keyboard.press('Escape');
+    await expect(subject).toHaveCount(0);
+
+    // La de un contacto también se edita desde el lápiz de la fila.
+    const { soon } = await seed(request, tag);
+    await page.goto(`/en/app/crm/meetings?sv=all&q=${tag}`);
+    await expect(async () => {
+      await row(page, soon.id).getByTestId('meeting-edit').click();
+      await expect(subject).toBeVisible({ timeout: 3_000 });
+    }).toPass(NAV);
+    await expect(subject).toHaveValue(`Demo ${tag}`);
+    await expect(page.getByTestId('meeting-edit-record')).toBeVisible();
+  });
+}
+
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
   test.setTimeout(600_000);
   const tag = uid();

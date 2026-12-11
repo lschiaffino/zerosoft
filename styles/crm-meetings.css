@@ -11,6 +11,13 @@
 .mtg-table .mtg-title { font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .mtg-table a.mtg-title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mtg-table .mtg-cell-title { max-width: 360px; }
+/* Sin registro asociado, el título es un botón que abre la reunión para editarla: se lee como el link. */
+button.mtg-title-btn {
+  appearance: none; background: none; border: 0; padding: 0; margin: 0;
+  font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer;
+}
+button.mtg-title-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.mtg-title-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
 .mtg-table .mtg-cell-start { white-space: nowrap; }
 .mtg-table .mtg-duration { margin-left: 8px; font-size: 0.8125rem; }
 .mtg-table .mtg-record { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -32,7 +39,8 @@
   .mtg-list-tools > * { flex: 1 1 0; justify-content: center; min-height: 40px; }
   .mtg-table .mtg-cell-title { max-width: none; }
   .mtg-table .mtg-outcome-select { min-height: 40px; max-width: 100%; }
-  .mtg-table .row-delete { min-width: 40px; min-height: 40px; }
+  .mtg-table .cell-actions .btn-icon { min-width: 40px; min-height: 40px; }
+  .mtg-event button.mtg-title-btn { min-height: 32px; }
   .mtg-toolbar .mtg-view-toggle { margin-left: 0; width: 100%; }
   .mtg-toolbar .mtg-view-toggle .seg-toggle-item { flex: 1 1 0; justify-content: center; min-height: 40px; }
 }
