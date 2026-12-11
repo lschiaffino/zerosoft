@@ -6,8 +6,10 @@
  * - Un hilo es de su dueña (inbox_threads.owner_id). Solo ella lo comparte, persona por persona, y solo con gente
  *   del workspace activo (lib/groups listPeople: dueña y miembros, sin invitados). Dejar de compartir borra la fila
  *   y los avisos que esa persona tenía del hilo.
- * - Quien recibe ve el hilo y sus comentarios mientras las dos sigan en ese workspace. Ve los mensajes en texto (sin
- *   las notas propias de la dueña, borradores ni programados) y no puede responder ni tocar el hilo.
+ * - Quien recibe ve el hilo y sus comentarios mientras las dos sigan en ese workspace. Ve los mensajes (sin las notas
+ *   propias de la dueña, borradores ni programados) con sus fotos, videos, audios, documentos, el correo con formato
+ *   y sus adjuntos (mediaOwnerFor: el permiso se mira en cada pedido del archivo), y no puede responder ni tocar el
+ *   hilo.
  * - Los comentarios viven en inbox_thread_comments, aparte de inbox_messages: nunca se mandan, no entran en la IA
  *   ni en las respuestas al cliente. Los ven la dueña y quienes tienen el hilo compartido hoy.
  * - @menciones (lib/crm-mentions): solo a quien ya tiene acceso; avisan con un aviso del workspace.
@@ -18,7 +20,7 @@ import { listPeople, type GroupsPerson } from '../groups';
 import { findMentions, type Mentionable } from '../crm-mentions';
 import { createNotification } from '../notifications';
 import { localized } from '../notification-copy';
-import { InboxError } from './types';
+import { InboxError, type WaMessageMeta } from './types';
 
 export const MAX_COMMENT = 4000;
 export const MAX_SHARES = 50;
@@ -78,8 +80,29 @@ export interface SharedMessage {
   body: string;
   mediaType: string;
   mediaName: string;
+  /** Hay archivo para ver (foto, video, audio, documento): /api/inbox/media/<id>, con el permiso del hilo compartido. */
+  hasMedia: boolean;
+  /** Correo con HTML: se ve con su formato en un marco aislado (/api/inbox/media/<id>?html=1). */
+  hasHtml: boolean;
+  /** Lo que la pantalla necesita para dibujar el archivo (medidas, duración, miniatura, tipo). */
+  media: SharedMedia | null;
+  /** Correo: los adjuntos (/api/inbox/media/<id>?att=<índice>). */
+  attachments: Array<{ name: string; type: string; size: number }>;
   revoked: boolean;
   sentAt: string;
+}
+
+export interface SharedMedia {
+  mime?: string;
+  size?: number;
+  pages?: number;
+  width?: number;
+  height?: number;
+  duration?: number;
+  ptt?: boolean;
+  animated?: boolean;
+  /** Miniatura chica (data URL) que mandó WhatsApp o la primera página guardada de un PDF. */
+  thumb?: string;
 }
 
 interface ThreadBasics {
@@ -411,6 +434,43 @@ export async function sharedWithMe(viewer: string): Promise<SharedItem[]> {
   return out.sort((a, b) => at(b).localeCompare(at(a)) || a.threadId.localeCompare(b.threadId));
 }
 
+/** Solo los campos de presentación del archivo (nada de referencias internas del mensaje). */
+function sharedMedia(meta: WaMessageMeta | null): SharedMedia {
+  if (!meta) return {};
+  const out: SharedMedia = {};
+  if (typeof meta.mime === 'string') out.mime = meta.mime;
+  for (const k of ['size', 'pages', 'width', 'height', 'duration'] as const) if (typeof meta[k] === 'number') out[k] = meta[k];
+  if (meta.ptt) out.ptt = true;
+  if (meta.animated) out.animated = true;
+  if (typeof meta.thumb === 'string' && meta.thumb.startsWith('data:image/')) out.thumb = meta.thumb;
+  return out;
+}
+
+/**
+ * De quién es el archivo de un mensaje para `viewer` (/api/inbox/media/<id>): suyo, o de la dueña del hilo si
+ * `viewer` lo tiene compartido hoy (dueña y persona en el workspace en que se compartió) y el mensaje se ve en ese
+ * hilo (no oculto, de ese mismo hilo, no "ver una vez"). Para cualquier otra persona, 404: no se dice si existe.
+ * Dejar de compartir (o salir del workspace) corta el acceso en el próximo pedido: no hay enlaces firmados ni copias.
+ */
+export async function mediaOwnerFor(viewer: string, messageId: string): Promise<{ owner: string; shared: boolean }> {
+  const m = (await getDb()
+    .prepare('SELECT owner_id, thread_id, hidden_at, meta FROM inbox_messages WHERE id = ?')
+    .get(String(messageId ?? ''))) as { owner_id: string; thread_id: string; hidden_at: string | null; meta: string | null } | undefined;
+  if (!m) throw new InboxError('not_found', 404);
+  if (m.owner_id === viewer) return { owner: viewer, shared: false };
+  if (m.hidden_at) throw new InboxError('not_found', 404);
+  let viewOnce = false;
+  try {
+    viewOnce = !!(m.meta && (JSON.parse(m.meta) as WaMessageMeta).viewOnce);
+  } catch {
+    viewOnce = false;
+  }
+  if (viewOnce) throw new InboxError('not_found', 404);
+  const { thread } = await access(viewer, m.thread_id, new Map());
+  if (thread.owner_id !== m.owner_id) throw new InboxError('not_found', 404);
+  return { owner: m.owner_id, shared: true };
+}
+
 /** Un hilo compartido tal como lo ve quien lo recibió (o la dueña): datos básicos y los últimos mensajes en texto. */
 export async function sharedThreadView(
   viewer: string,
@@ -420,17 +480,26 @@ export async function sharedThreadView(
   const { listMessages } = await import('./core');
   // Con el id de la dueña: el hilo y sus mensajes son de ella (core filtra por owner_id).
   const page = await listMessages(thread.owner_id, thread.id, { merge: false, limit: SHARED_MESSAGES });
-  const messages: SharedMessage[] = page.messages.map((m) => ({
-    id: m.id,
-    fromMe: m.fromMe,
-    senderName: m.senderName,
-    subject: m.subject,
-    body: m.revoked ? '' : m.body,
-    mediaType: m.mediaType,
-    mediaName: m.mediaName,
-    revoked: m.revoked,
-    sentAt: m.sentAt,
-  }));
+  const messages: SharedMessage[] = page.messages.map((m) => {
+    const meta = m.meta ?? null;
+    // Una foto o video "ver una vez" no se muestra (tampoco a la dueña): queda solo el nombre.
+    const hasMedia = !m.revoked && m.hasMedia && !meta?.viewOnce;
+    return {
+      id: m.id,
+      fromMe: m.fromMe,
+      senderName: m.senderName,
+      subject: m.subject,
+      body: m.revoked ? '' : m.body,
+      mediaType: m.mediaType,
+      mediaName: m.mediaName,
+      hasMedia,
+      hasHtml: !m.revoked && !!m.hasHtml,
+      media: hasMedia ? sharedMedia(meta) : null,
+      attachments: m.revoked ? [] : (meta?.attachments ?? []),
+      revoked: m.revoked,
+      sentAt: m.sentAt,
+    };
+  });
   return {
     thread: { id: thread.id, title: thread.title, channel: thread.channel, kind: thread.kind, handle: thread.handle, owner: await userPerson(thread.owner_id) },
     messages,

@@ -11,6 +11,7 @@ import { pushUrl } from '@/components/app/shallowNav';
 import { api, shortWhen } from './api';
 import { phoneLabel } from './wa/util';
 import ThreadTeam, { LIVE_MS } from './ThreadTeam';
+import SharedMedia from './SharedMedia';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
 
 type View = { thread: { id: string; title: string; channel: string; kind: string; handle: string; owner: TeamPerson }; messages: SharedMessage[]; team: Team };
@@ -27,7 +28,8 @@ function sharedUrl(id: string | null): string {
 
 /**
  * Inbox › Compartidos conmigo (/app/inbox/shared[/<hilo>]): los hilos de correo y chats de WhatsApp que compañeros
- * del workspace compartieron con vos (lib/inbox/team.ts). Se leen (en texto) y se comentan con @menciones; no se
+ * del workspace compartieron con vos (lib/inbox/team.ts). Se leen (con sus fotos, archivos y el correo con formato;
+ * SharedMedia) y se comentan con @menciones; no se
  * responde al cliente desde acá. Dos paneles en escritorio, uno por vez en el teléfono.
  */
 export default function InboxShared({ initial, openId: firstOpen }: { initial: SharedItem[]; openId: string | null }) {
@@ -195,12 +197,14 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                       <p className="ib-dim">{t('deleted')}</p>
                     ) : (
                       <>
-                        {m.body && (
+                        <SharedMedia m={m} owner={personName(view.thread.owner)} />
+                        {/* Correo con formato: el texto ya está en el marco (se ve igual que en el hilo de la dueña). */}
+                        {m.body && !m.hasHtml && (
                           <p className="ib-shared-body" dir="auto">
                             {m.body}
                           </p>
                         )}
-                        {(m.mediaName || m.mediaType) && <p className="ib-dim">{t('attachment', { name: m.mediaName || m.mediaType })}</p>}
+                        {!m.hasMedia && m.mediaType && <p className="ib-dim">{t('attachment', { name: m.mediaName || m.mediaType })}</p>}
                       </>
                     )}
                   </li>
