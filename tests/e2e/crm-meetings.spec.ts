@@ -355,15 +355,19 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
     );
 
     // Cmd+K la encuentra por su título y la abre en Reuniones, lista para editar.
+    // (Reuniones se abre una vez antes: en `next dev`, compilarla a mitad de la navegación la corta.)
+    await page.goto('/en/app/crm/meetings', { waitUntil: 'networkidle' });
     await page.goto('/en/app/crm', { waitUntil: 'networkidle' });
     const input = page.getByRole('combobox', { name: 'Search' });
     await expect(async () => {
-      await page.keyboard.press('ControlOrMeta+k');
-      await expect(input).toBeVisible({ timeout: 1000 });
+      if (!(await input.isVisible())) {
+        await page.keyboard.press('ControlOrMeta+k');
+        await expect(input).toBeVisible({ timeout: 1000 });
+      }
+      await input.fill(`Standup ${tag}`);
+      await page.getByRole('option', { name: new RegExp(`Standup ${tag}`) }).click({ timeout: 10_000 });
+      await expect(page).toHaveURL(new RegExp(`/en/app/crm/meetings\\?.*meeting=${loose.id}`), { timeout: 15_000 });
     }).toPass(NAV);
-    await input.fill(`Standup ${tag}`);
-    await page.getByRole('option', { name: new RegExp(`Standup ${tag}`) }).click();
-    await expect(page).toHaveURL(new RegExp(`/en/app/crm/meetings\\?.*meeting=${loose.id}`), NAV);
     const subject = page.getByTestId('meeting-edit-subject');
     await expect(subject).toHaveValue(`Standup ${tag}`, NAV);
     await expect(page.getByTestId('meeting-edit-duration')).toHaveValue('15');
@@ -426,6 +430,16 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
           expect(colors.ink, `${look} ${theme} ${vw}`).not.toBe(colors.bg);
           await noHorizontalScroll(page);
           await page.screenshot({ path: test.info().outputPath(`meetings-list-${look}-${theme}-${vw}.png`), fullPage: true });
+
+          // La edición de una reunión, en el mismo aspecto.
+          await expect(async () => {
+            await row(page, soon.id).getByTestId('meeting-edit').click();
+            await expect(page.getByTestId('meeting-edit-subject')).toBeVisible({ timeout: 3_000 });
+          }).toPass(NAV);
+          await noHorizontalScroll(page);
+          await page.screenshot({ path: test.info().outputPath(`meetings-edit-${look}-${theme}-${vw}.png`) });
+          await page.keyboard.press('Escape');
+          await expect(page.getByTestId('meeting-edit-subject')).toHaveCount(0);
 
           await page.goto(`/en/app/crm/meetings?view=calendar&week=${dayAt(1).day}`, { waitUntil: 'networkidle' });
           const card = event(page, soon.id);

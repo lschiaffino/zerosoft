@@ -305,7 +305,9 @@ export default function MeetingsView({
   // La de `?meeting=` (Cmd+K) se abre sola, una vez por reunión.
   const [openedFocus, setOpenedFocus] = useState<string | null>(null);
   useEffect(() => {
-    if (focus && focus.id !== openedFocus) {
+    // Sin `?meeting=`, la misma reunión puede volver a abrirse desde Cmd+K.
+    if (!focus) setOpenedFocus(null);
+    else if (focus.id !== openedFocus) {
       setOpenedFocus(focus.id);
       openEdit(focus);
     }
