@@ -1683,7 +1683,8 @@
     "too_many_folders": "This workspace reached 200 list folders.",
     "folder_not_found": "That folder no longer exists. Reload the page.",
     "invalid_parent_folder": "That folder can't go there: pick one that isn't this folder or one inside it.",
-    "folder_too_deep": "Folders can go up to 4 levels deep. Pick a folder higher up."
+    "folder_too_deep": "Folders can go up to 4 levels deep. Pick a folder higher up.",
+    "name_taken": "Another property of this object already uses that internal name."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -3528,6 +3529,110 @@
       "condition_same_field": "A property can't depend on itself.",
       "condition_other_controller": "That property already depends on a different property. Each property can depend on one property.",
       "condition_cycle": "That rule would make the two properties depend on each other."
+    }
+  },
+  "calcProps": {
+    "title": "Calculated properties",
+    "desc": "Read-only properties whose value comes from a formula on the record or from its associated records. They show up on the record, in tables and previews, and work in filters, sorting and exports.",
+    "object": "Object",
+    "new": "New calculated property",
+    "empty": "No calculated properties on this object yet.",
+    "label": "Property name",
+    "kind": "Type",
+    "kinds": {
+      "calc": "Calculation",
+      "rollup": "Rollup"
+    },
+    "kindHelp": {
+      "calc": "Combines two properties of the same record, or a property and a number.",
+      "rollup": "Summarizes a property of the associated records."
+    },
+    "operation": "Operation",
+    "ops": {
+      "add": "Add",
+      "sub": "Subtract",
+      "mul": "Multiply",
+      "div": "Divide",
+      "min": "Lowest of the two",
+      "max": "Highest of the two",
+      "days": "Days between two dates"
+    },
+    "first": "First value",
+    "second": "Second value",
+    "pickProperty": "Choose a property",
+    "constant": "A fixed number",
+    "constantValue": "Number",
+    "noNumbers": "This object has no number or currency properties yet. Add one in Custom properties.",
+    "noDates": "This object has no date properties to compare.",
+    "target": "Associated records",
+    "dealsFilter": "Which deals",
+    "dealFilters": {
+      "all": "All deals",
+      "open": "Open deals",
+      "won": "Won deals",
+      "lost": "Lost deals"
+    },
+    "aggregation": "Calculation",
+    "aggs": {
+      "count": "Count",
+      "sum": "Sum",
+      "avg": "Average",
+      "min": "Lowest",
+      "max": "Highest"
+    },
+    "property": "Property",
+    "format": "Show as",
+    "save": "Save property",
+    "delete": "Delete calculated property",
+    "confirmDelete": "Delete this property and its values?",
+    "broken": "The formula can't be read",
+    "readOnlyNote": "Calculated property",
+    "summary": {
+      "add": "{a} + {b}",
+      "sub": "{a} − {b}",
+      "mul": "{a} × {b}",
+      "div": "{a} ÷ {b}",
+      "min": "Lowest of {a} and {b}",
+      "max": "Highest of {a} and {b}",
+      "days": "Days from {a} to {b}",
+      "count": "Number of {target}",
+      "sumOf": "Sum of {prop} of {target}",
+      "avgOf": "Average {prop} of {target}",
+      "minOf": "Lowest {prop} of {target}",
+      "maxOf": "Highest {prop} of {target}"
+    },
+    "targetsOf": {
+      "contacts": "associated contacts",
+      "companies": "associated companies",
+      "deals": "associated deals"
+    },
+    "dealsOf": {
+      "open": "associated open deals",
+      "won": "associated won deals",
+      "lost": "associated lost deals"
+    },
+    "builtin": {
+      "contacts": {
+        "createdAt": "Create date"
+      },
+      "companies": {
+        "employees": "Number of employees",
+        "foundedYear": "Year founded",
+        "createdAt": "Create date"
+      },
+      "deals": {
+        "amount": "Amount",
+        "closeDate": "Close date",
+        "createdAt": "Create date"
+      }
+    },
+    "errors": {
+      "calc_invalid": "The formula is incomplete.",
+      "calc_operand": "Pick two number properties (or a property and a number), or two dates for days between.",
+      "calc_target": "That object can't be summarized from here.",
+      "calc_prop": "Pick a number property, or a date for lowest or highest.",
+      "calc_entity": "Calculated properties work on contacts, companies and deals.",
+      "name_taken": "Another property of this object already uses that internal name."
     }
   },
   "listFilters": {

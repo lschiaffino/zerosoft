@@ -6,7 +6,9 @@
  * lib/track-plan-status-core.ts.
  *
  * Alcance: workspace_id = trackWorkspaceId(team_id, owner_id), el mismo de
- * los labels. Los seis de fábrica (ids fijos) se siembran en la migración
+ * los labels. Un sub-team (track_projects.parent_id) sin estados propios
+ * hereda los del padre más cercano que tenga (lib/track-plan-status-core).
+ * Los seis de fábrica (ids fijos) se siembran en la migración
  * 20261210_0339 y, para workspaces nuevos, al primer uso (ensurePlanStatuses).
  */
 import { getDb } from './db';
@@ -17,8 +19,10 @@ import {
   builtinPlanStatusId,
   canArchivePlanStatus,
   firstInCategory,
+  planStatusSource,
   remapPlanStatus,
   sortPlanStatuses,
+  wouldCycle,
   type PlanStatusDef,
 } from './track-plan-status-core';
 
@@ -61,6 +65,14 @@ export async function listPlanStatuses(workspaceId: string, opts: { includeArchi
   return sortPlanStatuses(rows.map((r) => ({ ...r, position: Number(r.position) })));
 }
 
+/** Team padre de cada team del workspace que tiene uno (sub-teams, como Linear). */
+export async function teamParents(workspaceId: string): Promise<Record<string, string>> {
+  const rows = (await getDb()
+    .prepare('SELECT id, parent_id FROM track_projects WHERE COALESCE(team_id, owner_id) = ? AND parent_id IS NOT NULL')
+    .all(workspaceId)) as Array<{ id: string; parent_id: string }>;
+  return Object.fromEntries(rows.map((r) => [r.id, r.parent_id]));
+}
+
 /** ¿El team (proyecto de Track) es de este workspace? */
 async function teamInWorkspace(scope: PlanStatusScope, projectId: string): Promise<boolean> {
   const row = scope.teamId
@@ -69,7 +81,7 @@ async function teamInWorkspace(scope: PlanStatusScope, projectId: string): Promi
   return !!row;
 }
 
-export type PlanStatusError = 'not_found' | 'invalid_team' | 'last_in_category' | 'team_inherits';
+export type PlanStatusError = 'not_found' | 'invalid_team' | 'last_in_category' | 'team_inherits' | 'invalid_parent';
 
 export async function getPlanStatusIn(workspaceId: string, id: string): Promise<PlanStatusDef | undefined> {
   return (await listPlanStatuses(workspaceId, { includeArchived: true })).find((s) => s.id === id);
@@ -147,6 +159,7 @@ export async function reorderPlanStatuses(workspaceId: string, teamId: string | 
 export async function remapPlans(workspaceId: string, onlyPlanIds?: string[]): Promise<number> {
   const db = getDb();
   const all = await listPlanStatuses(workspaceId, { includeArchived: true });
+  const parents = await teamParents(workspaceId);
   const active = all.filter((s) => !s.archived_at);
   const plans = (await db
     .prepare('SELECT id, status, status_id, lead_team_id FROM track_plans WHERE COALESCE(team_id, owner_id) = ?')
@@ -155,7 +168,7 @@ export async function remapPlans(workspaceId: string, onlyPlanIds?: string[]): P
   let changed = 0;
   for (const p of plans) {
     if (only && !only.has(p.id)) continue;
-    const available = availablePlanStatuses(active, p.lead_team_id);
+    const available = availablePlanStatuses(active, p.lead_team_id, parents);
     if (p.status_id && available.some((s) => s.id === p.status_id)) continue;
     const current = p.status_id ? all.find((s) => s.id === p.status_id) : undefined;
     const next = remapPlanStatus(current && current.category === p.status ? current : null, p.status, available);
@@ -177,9 +190,11 @@ export async function archivePlanStatus(workspaceId: string, id: string): Promis
 }
 
 /**
- * Un team pasa a tener sus propios estados (copia los activos del workspace,
- * como punto de partida) o vuelve a heredar los del workspace (se borran los
- * suyos). En los dos casos sus projects se remapean por nombre y categoría.
+ * Un team pasa a tener sus propios estados (copia los que heredaba: los del
+ * padre más cercano con propios o los del workspace, como punto de partida) o
+ * vuelve a heredar (se borran los suyos). En los dos casos los projects que
+ * lidera, y los de sus sub-teams que heredan de él, se remapean por nombre y
+ * categoría.
  */
 export async function setTeamOwnStatuses(
   scope: PlanStatusScope,
@@ -193,7 +208,8 @@ export async function setTeamOwnStatuses(
   const has = all.some((s) => s.project_id === teamId);
   if (own && !has) {
     const now = new Date().toISOString();
-    for (const s of all.filter((x) => x.project_id === null && !x.archived_at)) {
+    const source = planStatusSource(all, teamId, await teamParents(ws));
+    for (const s of all.filter((x) => x.project_id === source && !x.archived_at)) {
       await db
         .prepare(
           `INSERT INTO track_plan_statuses (id, workspace_id, project_id, category, name, color, position, created_at)
@@ -202,16 +218,33 @@ export async function setTeamOwnStatuses(
         .run(crypto.randomUUID(), ws, teamId, s.category, s.name, s.color, s.position, now);
     }
   }
-  const plans = (await db.prepare('SELECT id FROM track_plans WHERE lead_team_id = ?').all(teamId)) as Array<{ id: string }>;
   if (!own && has) {
     // Primero se remapean (con los del team ya fuera) y recién después se borran.
     await db.prepare('UPDATE track_plan_statuses SET archived_at = COALESCE(archived_at, ?) WHERE project_id = ? AND workspace_id = ?').run(new Date().toISOString(), teamId, ws);
-    if (plans.length) await remapPlans(ws, plans.map((p) => p.id));
+    await remapPlans(ws);
     await db.prepare('DELETE FROM track_plan_statuses WHERE project_id = ? AND workspace_id = ?').run(teamId, ws);
-  } else if (plans.length) {
-    await remapPlans(ws, plans.map((p) => p.id));
+  } else {
+    // Los del team y los de sus sub-teams que heredan: remapPlans solo toca los que ya no valen.
+    await remapPlans(ws);
   }
   return { ok: true, statuses: await listPlanStatuses(ws) };
+}
+
+/**
+ * Team padre de un team (sub-teams, como Linear): otro team del mismo
+ * workspace que no sea él ni uno de sus sub-teams; null lo deja sin padre.
+ * Los projects que cambian de estados heredados se remapean.
+ */
+export async function setTeamParent(scope: PlanStatusScope, teamId: string, parentId: string | null): Promise<{ ok: true } | { ok: false; error: PlanStatusError }> {
+  if (!(await teamInWorkspace(scope, teamId))) return { ok: false, error: 'invalid_team' };
+  const ws = planStatusWorkspace(scope);
+  if (parentId) {
+    if (parentId === teamId || !(await teamInWorkspace(scope, parentId))) return { ok: false, error: 'invalid_parent' };
+    if (wouldCycle(teamId, parentId, await teamParents(ws))) return { ok: false, error: 'invalid_parent' };
+  }
+  await getDb().prepare('UPDATE track_projects SET parent_id = ? WHERE id = ?').run(parentId, teamId);
+  await remapPlans(ws);
+  return { ok: true };
 }
 
 /**
@@ -223,7 +256,7 @@ export async function pickPlanStatus(
   workspaceId: string,
   input: { statusId?: string | null; category?: PlanStatus; leadTeamId: string | null; currentId?: string | null },
 ): Promise<PlanStatusDef | null | 'invalid'> {
-  const available = availablePlanStatuses(await listPlanStatuses(workspaceId), input.leadTeamId);
+  const available = availablePlanStatuses(await listPlanStatuses(workspaceId), input.leadTeamId, await teamParents(workspaceId));
   if (input.statusId) return available.find((s) => s.id === input.statusId) ?? 'invalid';
   if (!input.category) return null;
   const keep = input.currentId ? available.find((s) => s.id === input.currentId && s.category === input.category) : undefined;

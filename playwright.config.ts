@@ -35,8 +35,10 @@ export default defineConfig({
   expect: { timeout: E2E_DEV ? 30_000 : 5_000 },
   retries: process.env.CI ? 1 : 0,
   // En CI, además del resumen, la duración de cada test (artifact e2e-results-*; scripts/e2e-timings.mjs la usa
-  // para repartir las partes por tiempo con scripts/e2e-shard.mjs).
-  reporter: process.env.CI ? [['dot'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
+  // para repartir las partes por tiempo con scripts/e2e-shard.mjs). En la consola, una línea por test con su
+  // duración (list, no dot): si una parte se queda sin tiempo, el json no llega a escribirse y con dot no se sabía
+  // qué test estaba corriendo.
+  reporter: process.env.CI ? [['list'], ['json', { outputFile: `e2e-results/results-${process.env.E2E_SHARD ?? '0'}.json` }]] : 'list',
   workers: 1,
   // Inestables en cuarentena (tests/e2e/quarantine.json): en CI corren en un job aparte que no bloquea.
   ...quarantineFilter(),

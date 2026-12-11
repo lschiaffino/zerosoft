@@ -56,6 +56,8 @@
     "attachmentRemove": "Sacar {name}"
   },
   "message": {
+    "to": "Para:",
+    "cc": "Cc:",
     "htmlTitle": "Correo de {from}",
     "loadImages": "Cargar imágenes",
     "receipt": { "opened": "Abierto {when}", "notOpened": "Sin abrir todavía", "openedTitle": "Abierto {count, plural, one {# vez} other {# veces}}, la última {last}", "notOpenedTitle": "Todavía no se vio que lo abrieran. Si quien lo recibe bloquea las imágenes, la apertura no se ve." },

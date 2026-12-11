@@ -310,6 +310,7 @@ export default async function ContactDetailPage(props: {
     locale,
     owners: ownerOptions,
     timeZone: await getUserTimeZone(),
+    calculated: t('calcProps.readOnlyNote'),
   });
   const fields: PropField[] = [
     { key: 'firstName', label: t('contacts.form.firstName'), type: 'text', value: contact.first_name },

@@ -1,20 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { planningContext, readJson } from '@/lib/track-planning-http';
 import { planningClosed } from '@/lib/track-plans';
-import { createPlanStatus, listPlanStatuses, planStatusWorkspace, setTeamOwnStatuses } from '@/lib/track-plan-statuses';
+import { createPlanStatus, listPlanStatuses, planStatusWorkspace, setTeamOwnStatuses, teamParents } from '@/lib/track-plan-statuses';
 import { planStatusCreateSchema } from '@/lib/track-planning-schema';
 import { invalidBody, notFound, trackError, unauthorized } from '@/lib/track-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Estados de project del workspace y de los teams que tienen los suyos (como Linear). ?archived=1 suma los archivados. */
+/**
+ * Estados de project del workspace y de los teams que tienen los suyos (como
+ * Linear), y el padre de cada sub-team (para mostrar de dónde hereda).
+ * ?archived=1 suma los archivados.
+ */
 export async function GET(req: NextRequest) {
   const ctx = await planningContext();
   if (!ctx) return unauthorized();
   if (await planningClosed(ctx.scope)) return notFound();
-  const rows = await listPlanStatuses(planStatusWorkspace(ctx.scope), { includeArchived: req.nextUrl.searchParams.get('archived') === '1' });
-  return NextResponse.json({ rows, admin: ctx.admin });
+  const ws = planStatusWorkspace(ctx.scope);
+  const [rows, parents] = await Promise.all([listPlanStatuses(ws, { includeArchived: req.nextUrl.searchParams.get('archived') === '1' }), teamParents(ws)]);
+  return NextResponse.json({ rows, parents, admin: ctx.admin });
 }
 
 /**

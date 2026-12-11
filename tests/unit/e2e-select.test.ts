@@ -28,8 +28,9 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
     expect(p.mode).toBe('selected');
     for (const s of [...CORE, 'inbox.spec.ts', 'inbox-wa.spec.ts', 'inbox-nav.spec.ts', 'wa-albums.spec.ts']) expect(p.specs).toContain(s);
     expect(p.specs.some((s) => s.startsWith('lines-') || s.startsWith('track-') || s.startsWith('docs'))).toBe(false);
-    // Inbox ya ronda los 50 minutos de e2e (dos partes de 25): cada spec nuevo puede sumar una tercera, nunca la suite entera.
-    expect(p.shards).toBeLessThanOrEqual(3);
+    // Inbox con el grupo core ronda los 85 minutos de e2e (cuatro partes de 25): cada spec nuevo puede sumar una quinta, nunca la suite entera.
+    expect(p.shards).toBeLessThanOrEqual(5);
+    expect(p.shards).toBeLessThan(select.FULL_SHARDS);
     expect(p).toMatchObject({ build: true, real: false, quarantine: false, docker: false });
   });
 
@@ -42,8 +43,8 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
       for (const s of [...expected, ...CORE]) expect(p.specs).toContain(s);
       expect(p.specs.some((s) => s.startsWith('track-'))).toBe(false);
       expect(p.shards).toBeGreaterThanOrEqual(2);
-      // Inbox y Lines juntos ya pasan los 75 minutos de e2e: una cuarta parte de seis, nunca la suite entera.
-      expect(p.shards).toBeLessThanOrEqual(4);
+      // Inbox y Lines juntos (con el core) pasan los 110 minutos de e2e: cinco partes de siete, nunca la suite entera.
+      expect(p.shards).toBeLessThan(select.FULL_SHARDS);
     }
   });
 
@@ -65,7 +66,7 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
       const p = plan(['styles/inbox.css', f]);
       expect(p.mode, f).toBe('full');
       expect(p.specs, f).toEqual(all);
-      expect(p.shards, f).toBe(6);
+      expect(p.shards, f).toBe(select.FULL_SHARDS);
     }
     expect(plan(['lib/db.ts'])).toMatchObject({ real: false, quarantine: false, docker: false });
   });
@@ -90,8 +91,8 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
   });
 
   it('un cambio en los workflows corre todo, con e2e-real, cuarentena y Docker', () => {
-    expect(plan(['.github/workflows/ci.yml'])).toMatchObject({ mode: 'full', shards: 6, build: true, real: true, quarantine: true, docker: true });
-    expect(plan(['.github/workflows/security.yml'])).toMatchObject({ mode: 'full', shards: 6 });
+    expect(plan(['.github/workflows/ci.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS, build: true, real: true, quarantine: true, docker: true });
+    expect(plan(['.github/workflows/security.yml'])).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS });
   });
 
   it('la app de Mac en Swift corre (y CI result la espera) solo en un PR que toca lo suyo', () => {
@@ -143,7 +144,7 @@ describe('qué e2e corre un pull request (scripts/e2e-select.mjs)', () => {
 
   it('fuera de un pull request, o sin la lista de archivos, corre todo', () => {
     for (const event of ['push', 'schedule', 'workflow_dispatch']) {
-      expect(plan(['styles/inbox.css'], event)).toMatchObject({ mode: 'full', shards: 6, build: true, real: true, quarantine: true, docker: true });
+      expect(plan(['styles/inbox.css'], event)).toMatchObject({ mode: 'full', shards: select.FULL_SHARDS, build: true, real: true, quarantine: true, docker: true });
     }
     expect(plan([])).toMatchObject({ mode: 'full', real: true, quarantine: true, docker: true });
     expect(plan(Array.from({ length: 3000 }, (_, i) => `content/blog/${i}.mdx`)).mode).toBe('full');

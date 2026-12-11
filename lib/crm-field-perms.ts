@@ -16,6 +16,8 @@
  */
 import { getDb, type CrmCustomFieldRow, type CrmFieldPermissionRow, type Db } from './db';
 import { roleAtLeast, type TeamRole } from './teams';
+import { calcDependencies, isCalcEntity, isComputedField, parseCalcSpec, type CalcEntity } from './crm-calc-shared';
+import { hiddenPipelinesOf, ownerScopeFor, ownersRestricted } from './crm-visibility';
 
 export type FieldAccess = 'edit' | 'read' | 'hidden';
 export type FieldRestriction = 'read' | 'hidden';
@@ -412,14 +414,64 @@ export function byNameStrictest<T extends { entity: string; name: string; access
 }
 
 /**
- * Campos propios de la entidad con el acceso de la persona. `all` incluye los
- * ocultos (para mezclar escrituras); `visible` los que se muestran.
+ * Propiedades calculadas (lib/crm-calc-shared.ts), sobre el acceso de cada
+ * campo. Nadie las edita (quedan de solo lectura para todos), y para quien
+ * tiene reglas:
+ * - un cálculo que lee un campo que la persona tiene oculto queda oculto (su
+ *   valor diría el del campo);
+ * - un rollup queda oculto si la persona no ve todos los registros (ve solo
+ *   los suyos o los de su equipo, o tiene pipelines ocultos y el rollup lee
+ *   deals): su valor sumaría registros que no ve. También si lee un campo
+ *   (o un cálculo) que tiene oculto en el objeto asociado.
+ * `crossEntity` false: sin mirar otros objetos (para los asociados, sin recursión).
  */
-export async function fieldAccessFor(
+async function withCalcAccess(
   viewer: FieldViewer,
   entity: string,
-  db: Db = getDb(),
-): Promise<{ all: FieldWithAccess[]; visible: FieldWithAccess[]; hidden: HiddenFieldSet; restricted: Map<string, FieldRestriction> }> {
+  all: FieldWithAccess[],
+  db: Db,
+  crossEntity = true,
+): Promise<FieldWithAccess[]> {
+  if (!all.some(isComputedField)) return all;
+  const restrictedViewer = !isUnrestricted(viewer);
+  const scope = restrictedViewer && crossEntity ? await ownerScopeFor(viewer, db) : null;
+  const hiddenHere = new Set(all.filter((f) => f.access === 'hidden').map((f) => f.name));
+  const others = new Map<CalcEntity, Set<string>>();
+  const hiddenIn = async (e: CalcEntity): Promise<Set<string>> => {
+    if (e === entity) return hiddenHere;
+    let set = others.get(e);
+    if (!set) {
+      const target = await withCalcAccess(viewer, e, await rawFieldAccess(viewer, e, db), db, false);
+      set = new Set(target.filter((f) => f.access === 'hidden').map((f) => f.name));
+      others.set(e, set);
+    }
+    return set;
+  };
+  const out: FieldWithAccess[] = [];
+  for (const f of all) {
+    if (!isComputedField(f)) {
+      out.push(f);
+      continue;
+    }
+    let access = strictest(f.access, 'read');
+    const spec = parseCalcSpec(f.calc);
+    if (restrictedViewer && spec && isCalcEntity(entity) && access !== 'hidden') {
+      if (spec.kind === 'rollup') {
+        if (!crossEntity || ownersRestricted(scope) || (spec.target === 'deals' && hiddenPipelinesOf(scope).length > 0)) access = 'hidden';
+      }
+      for (const dep of calcDependencies(entity, spec)) {
+        if (access === 'hidden') break;
+        if (dep.entity !== entity && !crossEntity) continue;
+        if ((await hiddenIn(dep.entity)).has(dep.name)) access = 'hidden';
+      }
+    }
+    out.push(access === f.access ? f : { ...f, access });
+  }
+  return out;
+}
+
+/** Acceso de la persona a cada campo propio de la entidad, solo por las reglas de permisos. */
+async function rawFieldAccess(viewer: FieldViewer, entity: string, db: Db): Promise<FieldWithAccess[]> {
   const defs = (await db
     .prepare('SELECT * FROM crm_custom_fields WHERE user_id = ? AND entity = ? ORDER BY position ASC, label ASC')
     .all(viewer.workspaceId, entity)) as CrmCustomFieldRow[];
@@ -439,8 +491,23 @@ export async function fieldAccessFor(
     ]);
     all = byNameStrictest(defs.map((d) => ({ ...d, access: accessFor(rules.filter((r) => r.field_id === d.id), subjects) })));
   }
+  return all;
+}
+
+/**
+ * Campos propios de la entidad con el acceso de la persona. `all` incluye los
+ * ocultos (para mezclar escrituras); `visible` los que se muestran.
+ */
+export async function fieldAccessFor(
+  viewer: FieldViewer,
+  entity: string,
+  db: Db = getDb(),
+): Promise<{ all: FieldWithAccess[]; visible: FieldWithAccess[]; hidden: HiddenFieldSet; restricted: Map<string, FieldRestriction> }> {
+  const all = await withCalcAccess(viewer, entity, await rawFieldAccess(viewer, entity, db), db);
   const restricted = new Map<string, FieldRestriction>();
-  for (const f of all) if (f.access !== 'edit') restricted.set(f.name, f.access);
+  // Una propiedad calculada no se escribe: un guardado conserva su valor sin error (aunque el cliente mande uno viejo),
+  // y el import o la edición en masa no la tocan.
+  for (const f of all) if (f.access !== 'edit') restricted.set(f.name, isComputedField(f) ? 'hidden' : f.access);
   const hidden: HiddenFieldSet = new Set(all.filter((f) => f.access === 'hidden').map((f) => f.name));
   // Contactos: el desglose del score de cualquier fila sale sin las reglas sobre estos campos.
   if (entity === 'contacts' && hidden.size) {
@@ -475,9 +542,20 @@ export async function visibleFieldDefinitions(viewer: FieldViewer, db: Db = getD
   ]);
   const byField = new Map<string, Array<Pick<CrmFieldPermissionRow, 'subject' | 'access'>>>();
   for (const r of rules) byField.set(r.field_id, [...(byField.get(r.field_id) ?? []), r]);
-  return byNameStrictest(defs.map((d) => ({ ...d, access: accessFor(byField.get(d.id) ?? [], subjects) })))
-    .filter((d) => d.access !== 'hidden')
-    .map(({ access: _a, ...d }) => d as CrmCustomFieldRow);
+  const shown = byNameStrictest(defs.map((d) => ({ ...d, access: accessFor(byField.get(d.id) ?? [], subjects) }))).filter(
+    (d) => d.access !== 'hidden',
+  );
+  // Una propiedad calculada que lee un campo oculto para la persona tampoco se lista (su fórmula lo nombra).
+  // Dos vueltas: un rollup que lee un cálculo que se fue también se va.
+  let list = shown;
+  for (let pass = 0; pass < 2; pass++) {
+    const seen = new Set(list.map((d) => `${d.entity}\u0000${d.name}`));
+    list = list.filter((d) => {
+      const spec = isComputedField(d) && isCalcEntity(d.entity) ? parseCalcSpec(d.calc) : null;
+      return !spec || calcDependencies(d.entity as CalcEntity, spec).every((dep) => seen.has(`${dep.entity}\u0000${dep.name}`));
+    });
+  }
+  return list.map(({ access: _a, ...d }) => d as CrmCustomFieldRow);
 }
 
 /** Acceso de la persona a un campo propio. null si el campo no es del workspace. */

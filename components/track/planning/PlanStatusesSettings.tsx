@@ -8,13 +8,14 @@ import KeyPicker from '@/components/track/KeyPicker';
 import TrackIcon from '@/components/track/TrackIcon';
 import { Popover } from '@/components/track/InlineEditors';
 import { STATUS_PALETTE } from '@/lib/track-color';
-import { canArchivePlanStatus, sortPlanStatuses, type PlanStatusDef } from '@/lib/track-plan-status-core';
+import { canArchivePlanStatus, planStatusSource, sortPlanStatuses, teamChain, type PlanStatusDef } from '@/lib/track-plan-status-core';
 import { PLAN_STATUSES, type PlanStatus } from '@/lib/track-planning-schema';
 import { api, LoadingRows, PlanStatusIcon } from './shared';
 
 /**
  * Ajustes › Estados de project (como Linear "Project statuses"): los del
- * workspace y, por team, si usa los suyos o hereda los del workspace. Cada
+ * workspace y, por team, si usa los suyos o hereda (del team padre más
+ * cercano que tenga propios, o del workspace). Cada
  * estado es de una de las seis categorías fijas; se crea, renombra, recolorea,
  * reordena (dentro de su categoría) y archiva. Solo admins editan.
  */
@@ -22,6 +23,7 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
   const t = useTranslations('trackPlanning');
   const [rows, setRows] = useState<PlanStatusDef[] | null>(null);
   const [teams, setTeams] = useState<Array<{ id: string; name: string }>>([]);
+  const [parents, setParents] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState('');
@@ -32,7 +34,7 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
   const load = useCallback(async () => {
     setFailed(false);
     const [s, m] = await Promise.all([
-      api<{ rows: PlanStatusDef[] }>('/api/track/plan-statuses'),
+      api<{ rows: PlanStatusDef[]; parents?: Record<string, string> }>('/api/track/plan-statuses'),
       api<{ teams: Array<{ id: string; name: string }> }>('/api/track/plans?meta=only'),
     ]);
     if (!s.ok) {
@@ -41,6 +43,7 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
       return;
     }
     setRows(s.data.rows);
+    setParents(s.data.parents ?? {});
     if (m.ok) setTeams(m.data.teams ?? []);
   }, []);
   useEffect(() => {
@@ -54,6 +57,10 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
   const own = teamId ? (rows ?? []).some((s) => s.project_id === teamId) : true;
   const list = sortPlanStatuses((rows ?? []).filter((s) => s.project_id === teamId));
   const label = (s: PlanStatusDef) => s.name.trim() || t(`status.${s.category}`);
+  const teamName = (id: string) => teams.find((x) => x.id === id)?.name ?? '';
+  // De dónde salen los estados de un team que no tiene propios: el padre más cercano con propios, o el workspace.
+  const inheritedFrom = (id: string) => planStatusSource(rows ?? [], parents[id] ?? null, parents);
+  const hasParent = (id: string) => teamChain(id, parents).length > 1;
 
   async function patch(id: string, body: Record<string, unknown>): Promise<boolean> {
     setError(null);
@@ -120,7 +127,11 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
               ...teams.map((x) => ({
                 value: x.id,
                 label: x.name,
-                meta: (rows ?? []).some((s) => s.project_id === x.id) ? t('statusSettings.ownShort') : t('statusSettings.inheritsShort'),
+                meta: (rows ?? []).some((s) => s.project_id === x.id)
+                  ? t('statusSettings.ownShort')
+                  : inheritedFrom(x.id)
+                    ? t('statusSettings.inheritsFromShort', { team: teamName(inheritedFrom(x.id) as string) })
+                    : t('statusSettings.inheritsShort'),
                 icon: <TrackIcon name="team" size={13} />,
               })),
             ]}
@@ -140,7 +151,7 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
               aria-busy={busy || undefined}
               data-testid={own ? 'tp-statuses-inherit' : 'tp-statuses-own'}
             >
-              {own ? t('statusSettings.useWorkspace') : t('statusSettings.useOwn')}
+              {own ? (hasParent(teamId) ? t('statusSettings.useParent') : t('statusSettings.useWorkspace')) : t('statusSettings.useOwn')}
             </button>
           )}
         </div>
@@ -162,8 +173,10 @@ export default function PlanStatusesSettings({ isAdmin }: { isAdmin: boolean }) 
             }
           />
         ) : !own ? (
-          <p className="ui-help" data-testid="tp-statuses-inherits">
-            {t('statusSettings.teamInherits', { team: scopeName })}
+          <p className="ui-help" data-testid="tp-statuses-inherits" data-source={(teamId && inheritedFrom(teamId)) || 'workspace'}>
+            {teamId && inheritedFrom(teamId)
+              ? t('statusSettings.teamInheritsFrom', { team: scopeName, parent: teamName(inheritedFrom(teamId) as string) })
+              : t('statusSettings.teamInherits', { team: scopeName })}
           </p>
         ) : (
           <fieldset className="track-x-fieldset" disabled={!isAdmin}>

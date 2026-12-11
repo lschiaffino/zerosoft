@@ -24,9 +24,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const FULL_SHARDS = 6;
+export const FULL_SHARDS = 7;
 // Minutos de tests por parte en una selección: una parte más cada 25 min (el grupo core solo lleva unos 20),
-// hasta las 6 de la suite completa.
+// hasta las 7 de la suite completa.
 const SHARD_MS = 25 * 60_000;
 // La API de GitHub lista hasta 3000 archivos por PR: con esa cantidad no se confía en la lista.
 const MAX_FILES = 3000;

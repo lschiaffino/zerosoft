@@ -7,7 +7,8 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
  * que la persona conectó en Cal (acá el Google Calendar falso, lib/google-calendar-fake.ts) y cierra con Esc o
  * tocando afuera; sin calendario ofrece conectarlo; sin nada abierto, la agenda va en el panel de la derecha. Cada
  * persona ve solo la suya. 1280 y 390, los cinco aspectos en claro y oscuro, sin scroll lateral. Con
- * INBOX_AGENDA_SHOTS=<carpeta> guarda capturas. Datos inventados; el navegador en UTC, como el servidor de CI.
+ * INBOX_AGENDA_SHOTS=<carpeta> guarda capturas. Datos inventados; el navegador en UTC salvo donde la prueba
+ * depende de la hora (middayZone) o de la zona.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -66,17 +67,15 @@ async function connectGoogleCalendar(page: Page) {
 }
 
 /**
- * El evento de ejemplo del Google falso empieza 4 minutos después de cada pedido. Cerca de la medianoche (UTC) cae
- * mañana: la prueba espera a que pase el borde para no depender de la hora. La espera se suma al tiempo de la prueba
- * (si no, a las 23:55 UTC los minutos de espera se comían los 120 s y la prueba y su reintento caían por tiempo).
+ * El evento de ejemplo del Google falso va de 4 a 34 minutos después de cada pedido, con el reloj del servidor. La
+ * agenda arma "hoy" con la zona del navegador: en UTC, desde las 23:26 el evento pisa el día siguiente y a las 23:56
+ * ya cae mañana (la prueba de navegar días fallaba de noche). Con una zona fija en la que ahora es mediodía (Etc/GMT±N,
+ * sin horario de verano), el evento y los minutos que dura la prueba quedan lejos de la medianoche a cualquier hora.
  */
-async function awayFromMidnight() {
-  const now = new Date();
-  const toMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
-  if (toMidnight >= 8 * 60_000) return;
-  const wait = toMidnight + 5_000;
-  test.setTimeout(test.info().timeout + wait);
-  await new Promise((r) => setTimeout(r, wait));
+function middayZone(at = Date.now()): string {
+  const offset = 12 - new Date(at).getUTCHours(); // de -11 a +12 horas
+  // Etc/GMT lleva el signo al revés: Etc/GMT-5 es UTC+5.
+  return offset === 0 ? 'Etc/GMT' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
 }
 
 /** Cuántos renglones ocupa un texto (una pieza que no se debe partir da 1). */
@@ -133,8 +132,7 @@ for (const width of [1280, 390]) {
   test(`con Google Calendar: los eventos del día, navegar días y entrar a la reunión (${width})`, async ({ browser }) => {
     test.setTimeout(120_000);
     test.slow(process.env.E2E_DEV === '1');
-    await awayFromMidnight();
-    const { ctx, page } = await person(browser, width);
+    const { ctx, page } = await person(browser, width, { timezoneId: middayZone() });
     const errors = watchErrors(page);
     await connectGoogleCalendar(page);
     const agenda = await openAgenda(page);
@@ -220,7 +218,7 @@ for (const [width, timezoneId] of [
 
 test('la agenda es de cada persona: otra no la ve y sin sesión no hay nada', async ({ browser }) => {
   test.slow(process.env.E2E_DEV === '1');
-  await awayFromMidnight();
+  // El rango va de una hora antes a seis después de ahora: el evento de ejemplo cae adentro a cualquier hora.
   const a = await person(browser, 1280);
   await connectGoogleCalendar(a.page);
   const b = await person(browser, 1280);
@@ -256,8 +254,8 @@ test('la agenda es de cada persona: otra no la ve y sin sesión no hay nada', as
 test('la agenda en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ browser }) => {
   test.setTimeout(420_000);
   test.slow(process.env.E2E_DEV === '1');
-  await awayFromMidnight();
-  const owner = await person(browser, 1280);
+  const timezoneId = middayZone();
+  const owner = await person(browser, 1280, { timezoneId });
   await connectGoogleCalendar(owner.page);
   try {
     for (const look of LOOKS) {
@@ -265,7 +263,7 @@ test('la agenda en los cinco aspectos, claro y oscuro, a 1280 y 390', async ({ b
       expect(set.ok(), await set.text()).toBe(true);
       for (const theme of ['light', 'dark'] as const) {
         for (const width of [1280, 390]) {
-          const { ctx, page } = await person(browser, width, { email: owner.email, theme });
+          const { ctx, page } = await person(browser, width, { email: owner.email, theme, timezoneId });
           const errors = watchErrors(page);
           await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
