@@ -49,6 +49,7 @@ import type {
 import { safeHexColor, STATUS_CATEGORY_COLORS } from './track-color';
 import { normalizeIssueLabels, parseIssueLabels, projectWorkspaceId } from './track-labels';
 import { notifyTrackEvent } from './track-events';
+import { cycleChanges, emitCycleEvent, type TrackEventsOpt } from './track-flow-events';
 import { currentTrackViewer, projectVisibleTo, trackEventAudience, trackVisibleExpr, trackVisibleSql } from './track-access';
 import { ISSUE_CUSTOMERS_SQL, ISSUE_REVENUE_SQL, issueOrderBy, issueSearchClause, labelIdLike, type IssueSort } from './track-views';
 import { defaultIssueStatus } from './track-tasks';
@@ -815,6 +816,7 @@ export async function getCycle(id: string): Promise<TrackCycleRow | undefined> {
 export async function createCycle(
   projectId: string,
   payload: CycleCreatePayload,
+  opts: TrackEventsOpt = {},
 ): Promise<TrackCycleRow> {
   const db = getDb();
   const id = crypto.randomUUID();
@@ -823,7 +825,10 @@ export async function createCycle(
       'INSERT INTO track_cycles (id, project_id, name, start_at, end_at) VALUES (?, ?, ?, ?, ?)',
     )
     .run(id, projectId, payload.name.trim(), payload.startAt, payload.endAt);
-  return (await db.prepare('SELECT * FROM track_cycles WHERE id = ?').get(id)) as TrackCycleRow;
+  const created = (await db.prepare('SELECT * FROM track_cycles WHERE id = ?').get(id)) as TrackCycleRow;
+  // Flow: track.cycle.created (los imports no disparan nada).
+  if (opts.events !== false) await emitCycleEvent('track.cycle.created', created);
+  return created;
 }
 
 export async function updateCycle(
@@ -855,7 +860,10 @@ export async function updateCycle(
     await db.prepare(`UPDATE track_cycles SET ${fields.join(', ')} WHERE id = ?`).run(...args);
   }
 
-  return getCycle(id);
+  const updated = await getCycle(id);
+  const changes = updated ? cycleChanges(existing, updated) : [];
+  if (updated && changes.length) await emitCycleEvent('track.cycle.updated', updated, { changes });
+  return updated;
 }
 
 export interface TrackCycleWithProgress extends TrackCycleRow {
@@ -964,6 +972,9 @@ export async function completeCycle(
       if (updated) scheduleIssueEvents(prev, updated, ['cycleId']);
     }
   }
+  // Flow: track.cycle.completed, con lo que pasó y adónde.
+  const done = await getCycle(cycle.id);
+  if (done) await emitCycleEvent('track.cycle.completed', done, { moved, targetCycleId: target });
   return { ok: true, moved, targetCycleId: target };
 }
 

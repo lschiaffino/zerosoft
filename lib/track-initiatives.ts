@@ -6,6 +6,7 @@
  * sus plans en curso.
  */
 import { getDb } from './db';
+import { emitInitiativeEvents, type TrackEventsOpt } from './track-flow-events';
 import { inScope, listPlans, listWorkspaceMembers, planningClosed, scopeWhere, type PlanSummary, type WorkspaceScope } from './track-plans';
 import type { HealthState } from './track-planning-core';
 import type { InitiativeCreatePayload, InitiativeStatus, InitiativeUpdatePayload } from './track-planning-schema';
@@ -106,6 +107,7 @@ export async function createInitiative(
   scope: WorkspaceScope,
   actorId: string,
   payload: InitiativeCreatePayload,
+  opts: TrackEventsOpt = {},
 ): Promise<TrackInitiativeRow> {
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -130,7 +132,10 @@ export async function createInitiative(
       now,
     );
   if (payload.planIds) await setPlans(scope, id, payload.planIds);
-  return (await getInitiative(id)) as TrackInitiativeRow;
+  const created = (await getInitiative(id)) as TrackInitiativeRow;
+  // Flow: track.initiative.created (los imports no disparan nada).
+  if (opts.events !== false) emitInitiativeEvents(null, created);
+  return created;
 }
 
 export async function updateInitiative(
@@ -158,7 +163,10 @@ export async function updateInitiative(
       .run(...args, row.id);
   }
   if (payload.planIds !== undefined) await setPlans(scope, row.id, payload.planIds);
-  return (await getInitiative(row.id)) as TrackInitiativeRow;
+  const updated = (await getInitiative(row.id)) as TrackInitiativeRow;
+  // Flow: track.initiative.updated (y status_changed) si cambió alguna columna.
+  emitInitiativeEvents(row, updated);
+  return updated;
 }
 
 export async function deleteInitiative(id: string): Promise<boolean> {

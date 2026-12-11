@@ -888,7 +888,7 @@ async function cycleIdFor(ws: string, projectId: string, node: LinearIssueNode):
   if (mapped) return mapped;
   if (!node.cycle?.startsAt || !node.cycle?.endsAt) return undefined;
   const { createCycle } = await import('./track-data');
-  const c = await createCycle(projectId, { name: node.cycle.name || `Cycle ${node.cycle.number}`, startAt: String(node.cycle.startsAt).slice(0, 10), endAt: String(node.cycle.endsAt).slice(0, 10) });
+  const c = await createCycle(projectId, { name: node.cycle.name || `Cycle ${node.cycle.number}`, startAt: String(node.cycle.startsAt).slice(0, 10), endAt: String(node.cycle.endsAt).slice(0, 10) }, { events: false });
   await setExternalId(ws, SOURCE, 'cycle', `${projectId}:${key}`, c.id);
   return c.id;
 }
