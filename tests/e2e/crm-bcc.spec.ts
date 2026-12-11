@@ -80,7 +80,8 @@ test('ver y copiar la dirección, registrar un email en CCO en el timeline y rot
   const contact = await ok<{ id: string }>(request.post('/api/crm/contacts', { data: { firstName: 'Buyer', email: contactEmail } }));
   expect(await sendBcc(request, address, `Buyer <${contactEmail}>`)).toEqual({ ok: true, crm: 'logged' });
 
-  await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+  // El timeline está en la pestaña Actividades (la ficha abre en el Resumen).
+  await page.goto(`/en/app/crm/contacts/${contact.id}?tab=activity`, { waitUntil: 'networkidle' });
   await expect(page.locator('[data-testid="timeline-email-source"][data-source="bcc"]').first()).toBeVisible();
 
   // Rotar: la dirección cambia y la vieja ya no registra.
