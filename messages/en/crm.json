@@ -6080,7 +6080,10 @@
       "duration": "Duration",
       "outcome": "Outcome",
       "record": "Associated with",
-      "owner": "Owner"
+      "owner": "Owner",
+      "company": "Company",
+      "deal": "Deal",
+      "created": "Logged on"
     },
     "duration": "{min} min",
     "privateChat": "Meeting from a private chat",
@@ -6134,6 +6137,11 @@
       "more": "{count} more",
       "truncated": "Showing the first {count} meetings of this period. Add filters to see the rest."
     },
-    "filterRange": "Date"
+    "filterRange": "Date",
+    "selectMeeting": "Select meeting",
+    "bulkLabel": "Selected meetings",
+    "bulkSelected": "{count, plural, one {# meeting selected} other {# meetings selected}}",
+    "bulkConfirmDelete": "{count, plural, one {Delete # meeting?} other {Delete # meetings?}}",
+    "bulkExport": "Export"
   }
 }

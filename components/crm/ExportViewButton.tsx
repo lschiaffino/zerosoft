@@ -13,7 +13,7 @@ import CrmIcon from './CrmIcon';
  * por fetch para leer si la vista pasó el tope (10.000 filas) y avisarlo;
  * sin JavaScript, el link baja el archivo igual.
  */
-export default function ExportViewButton({ entity }: { entity: 'contacts' | 'companies' | 'deals' }) {
+export default function ExportViewButton({ entity }: { entity: 'contacts' | 'companies' | 'deals' | 'meetings' }) {
   const t = useTranslations('crm.listBar');
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,11 @@ export default function ExportViewButton({ entity }: { entity: 'contacts' | 'com
   const list = new URLSearchParams(params.toString());
   list.delete('page');
   list.delete('per');
-  const href = `/api/crm/export?${new URLSearchParams({ entity, format: 'csv', list: list.toString() }).toString()}`;
+  // Reuniones tienen su propio export (sus columnas y sus filtros de fechas).
+  const href =
+    entity === 'meetings'
+      ? `/api/crm/meetings/export?${new URLSearchParams({ list: list.toString() }).toString()}`
+      : `/api/crm/export?${new URLSearchParams({ entity, format: 'csv', list: list.toString() }).toString()}`;
 
   async function download(e: React.MouseEvent<HTMLAnchorElement>) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

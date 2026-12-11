@@ -142,6 +142,37 @@ export async function listMeetings(
   return { rows: await redact(rows, ctx), total: Number(count?.c ?? 0) };
 }
 
+/**
+ * Exportar: las reuniones de la lista (pestaña de fechas, filtros y orden),
+ * hasta `cap`, y cuántas son en total. Con `ids`, solo esas (las elegidas en
+ * la lista), sin mirar el rango de fechas. Las reglas de privacidad son las de
+ * la lista: lo que quien exporta no ve no sale.
+ */
+export async function listMeetingsForExport(
+  f: MeetingFilter,
+  ctx: MeetingIndexContext,
+  cap: number,
+  ids?: string[],
+): Promise<{ rows: MeetingIndexRow[]; total: number }> {
+  const db = getDb();
+  const { where, args } = await baseWhere(f, ctx);
+  if (ids) {
+    if (!ids.length) return { rows: [], total: 0 };
+    where.push(`a.id IN (${ids.map(() => '?').join(', ')})`);
+    args.push(...ids);
+  } else {
+    withBounds(where, args, rangeBoundsUtc(f.range, ctx.timeZone, ctx.now ?? new Date()));
+  }
+  const order = await orderFor(f.sort, ctx);
+  const [rows, count] = await Promise.all([
+    db
+      .prepare(`${SELECT} ${joins(ctx.ownerScope)} WHERE ${where.join(' AND ')} ORDER BY ${order.sql} LIMIT ?`)
+      .all(...args, ...order.args, Math.max(1, cap)) as Promise<MeetingIndexRow[]>,
+    db.prepare(`SELECT COUNT(*) AS c ${joins(ctx.ownerScope)} WHERE ${where.join(' AND ')}`).get(...args) as Promise<{ c: number } | undefined>,
+  ]);
+  return { rows: await redact(rows, ctx), total: Number(count?.c ?? 0) };
+}
+
 /** Las reuniones de la semana que empieza en `monday` (días de la zona de quien mira), con los filtros. */
 export function listMeetingsInWeek(
   f: MeetingFilter,
