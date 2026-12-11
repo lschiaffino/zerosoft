@@ -151,6 +151,19 @@
 .ib-shared-msg-head time { flex: none; font-size: 0.75rem; }
 .ib-shared-subject { margin: 0; font-weight: 600; font-size: 0.875rem; overflow-wrap: anywhere; }
 .ib-shared-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875rem; line-height: 1.5; }
+/* Los archivos del hilo compartido (components/inbox/SharedMedia.tsx): las piezas de media de Lines e Inbox
+   (MediaParts) con los colores de la app, que siguen al tema y al aspecto elegidos. */
+.ib-shared-media {
+  --wa-panel: var(--bg); --wa-bubble-in: var(--bg); --wa-primary: var(--ink); --wa-text: var(--ink); --wa-text-2: var(--brand-gray-2);
+  --wa-row-active: var(--ui-selected); --wa-quote-bg: var(--bg-soft); --wa-border-strong: var(--line); --wa-font: var(--font-ui);
+  --wa-media-w: 300px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%;
+}
+.ib-shared-media .ib-mail-html { align-self: stretch; }
+.ib-shared-media .ib-mail-atts { margin: 0; }
+.ib-shared-media .wa-image, .ib-shared-media .wa-video, .ib-shared-media .wa-video-thumb { max-width: 100%; }
+.ib-mail-att.is-off { flex-wrap: wrap; }
+.ib-mail-att.is-off .ib-mail-att-size { flex: 1 1 100%; white-space: normal; }
 .ib-shared .ib-wa-card { padding: 12px 0; background: none; box-shadow: none; border-top: 1px solid var(--line); }
 .ib-shared .ib-wa-card-title { margin: 0; font-size: 0.875rem; font-weight: 600; color: inherit; }
 @media (max-width: 760px) {

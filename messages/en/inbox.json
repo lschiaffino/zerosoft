@@ -924,6 +924,7 @@
     "readOnly": "You can read this conversation and comment for the team. Only the owner replies to the customer.",
     "deleted": "This message was deleted.",
     "attachment": "Attachment: {name}",
-    "revoked": "{name} stopped sharing this conversation with you."
+    "revoked": "{name} stopped sharing this conversation with you.",
+    "attachmentTooBig": "{size} · too large to open here, ask {name}"
   }
 }

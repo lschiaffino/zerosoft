@@ -924,6 +924,7 @@
     "readOnly": "Podés leer esta conversación y comentarla para el equipo. Solo quien es dueño le responde al cliente.",
     "deleted": "Este mensaje se borró.",
     "attachment": "Adjunto: {name}",
-    "revoked": "{name} dejó de compartir esta conversación con vos."
+    "revoked": "{name} dejó de compartir esta conversación con vos.",
+    "attachmentTooBig": "{size} · muy grande para abrirlo acá, pedíselo a {name}"
   }
 }

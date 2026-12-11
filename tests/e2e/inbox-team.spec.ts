@@ -3,6 +3,7 @@ import path from 'path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { e2eDb } from './helpers/db';
 import { syncGmail } from './helpers/inbox-gmail';
+import { waLinkIp } from './helpers/wa-link';
 
 /**
  * Inbox, compartir y comentar con el equipo (components/inbox/ThreadTeam.tsx, lib/inbox/team.ts): la dueña de un hilo
@@ -66,7 +67,8 @@ async function owner(browser: Browser, width: number) {
   await page.goto('/en/app/inbox/settings', { waitUntil: 'networkidle' });
   const card = page.getByTestId('inbox-gmail-card');
   await card.getByRole('link', { name: /Connect (another )?Gmail/ }).click();
-  await syncGmail(page);
+  // Con next dev la primera sincronización compila sus rutas: más tiempo (CI usa el build).
+  await syncGmail(page, process.env.E2E_DEV === '1' ? 120_000 : 30_000);
   await expect.poll(async () => Number((await sql("SELECT COUNT(*) AS n FROM inbox_threads t JOIN users u ON u.id = t.owner_id WHERE u.email = ? AND t.channel = 'gmail'", [email]))[0].n), { timeout: 30_000 }).toBeGreaterThan(0);
   const id = String((await sql('SELECT id FROM users WHERE email = ?', [email]))[0].id);
   const team = String((await sql('SELECT id FROM teams WHERE owner_id = ? ORDER BY created_at, id LIMIT 1', [id]))[0].id);
@@ -301,6 +303,135 @@ test('compartidos conmigo y la pestaña Equipo: 390, cinco aspectos, claro y osc
         await ctx.close();
       }
     }
+  } finally {
+    await b.ctx.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+});
+
+/** Un mensaje de WhatsApp con un archivo, como lo manda el gateway de prueba (el tipo sale del prefijo del id). */
+function waMedia(chatId: string, phone: string, pid: string, kind: 'image' | 'voice' | 'document', sec: number) {
+  return {
+    type: 'message',
+    chatId,
+    isGroup: false,
+    fromMe: false,
+    senderPhone: phone,
+    senderName: 'Demo Client',
+    providerMessageId: pid,
+    body: kind === 'image' ? 'Photo of the issue' : '',
+    media: {
+      url: '',
+      type: kind === 'image' ? 'image/png' : kind === 'voice' ? 'audio/ogg' : 'application/pdf',
+      name: kind === 'document' ? 'report.pdf' : '',
+      fetchRef: { providerMessageId: pid, chatId, fromMe: false },
+      info: kind === 'image' ? { kind: 'image', width: 480, height: 320 } : kind === 'voice' ? { kind: 'voice', ptt: true, duration: 2 } : { kind: 'document', size: 2048 },
+    },
+    // Fecha fija del fixture: nada depende de la hora del día.
+    timestamp: new Date(Date.UTC(2026, 0, 15, 12, 0, sec)).toISOString(),
+  };
+}
+
+test('quien recibe el hilo ve las fotos, los audios, los documentos y el correo con formato; dejar de compartir los corta', async ({ browser }) => {
+  test.setTimeout(480_000);
+  test.slow(process.env.E2E_DEV === '1');
+  const a = await owner(browser, 1280);
+  const b = await teammate(browser, a.team, 1280);
+  try {
+    // Un chat de WhatsApp de la dueña con una foto, una nota de voz y un PDF (gateway de prueba).
+    expect((await a.ctx.request.post('/api/inbox/whatsapp', waLinkIp())).ok()).toBe(true);
+    await expect
+      .poll(async () => ((await (await a.ctx.request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 30_000 })
+      .toBe('connected');
+    const [acc] = await sql("SELECT id, webhook_secret FROM inbox_accounts WHERE owner_id = ? AND kind = 'whatsapp'", [a.id]);
+    const phone = `1555${Math.floor(1_000_000 + Math.random() * 8_999_999)}`;
+    const chatId = `${phone}@s.whatsapp.net`;
+    const tag = uid();
+    const ids = { image: `img-${tag}`, voice: `aud-${tag}`, doc: `doc-${tag}` };
+    const hook = await a.ctx.request.post(`/api/inbox/webhook/${String(acc.id)}/${String(acc.webhook_secret)}`, {
+      data: { events: [waMedia(chatId, phone, ids.image, 'image', 0), waMedia(chatId, phone, ids.voice, 'voice', 10), waMedia(chatId, phone, ids.doc, 'document', 20)] },
+    });
+    expect(hook.ok(), await hook.text()).toBe(true);
+    const msg = async (ext: string) => String((await sql('SELECT id FROM inbox_messages WHERE owner_id = ? AND external_id = ?', [a.id, ext]))[0].id);
+    const waThread = String((await sql('SELECT thread_id FROM inbox_messages WHERE owner_id = ? AND external_id = ?', [a.id, ids.image]))[0].thread_id);
+    const photoId = await msg(ids.image);
+
+    // Antes de compartir, la persona no ve el archivo (404, sin decir si existe).
+    expect((await b.ctx.request.get(`/api/inbox/media/${photoId}`)).status()).toBe(404);
+
+    for (const thread of [waThread, a.thread]) {
+      const r = await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread, userIds: [b.id] } });
+      expect(r.ok(), await r.text()).toBe(true);
+    }
+
+    const bp = await b.ctx.newPage();
+    const bErrors = watchErrors(bp);
+    await bp.goto(`/en/app/inbox/shared/${waThread}`, { waitUntil: 'networkidle' });
+    const thread = bp.getByTestId('inbox-shared-thread');
+    await expect(thread).toBeVisible();
+    // La foto se dibuja de verdad (el archivo llegó), la nota de voz suena y el PDF es una tarjeta.
+    const photo = thread.locator('[data-testid="inbox-shared-media"][data-kind="image"] img:not(.wa-thumb)');
+    await expect(photo).toHaveCount(1);
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0)), { timeout: 30_000 }).toBeGreaterThan(0);
+    const voice = thread.locator('[data-testid="inbox-shared-media"][data-kind="audio"]').getByTestId('wa-voice');
+    await expect(voice).toBeVisible();
+    await voice.getByTestId('wa-voice-play').click();
+    await expect.poll(() => voice.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime > 0 || el.ended), { timeout: 30_000 }).toBe(true);
+    await expect(thread.locator('[data-testid="inbox-shared-media"][data-kind="document"]')).toBeVisible();
+    await shot(thread, 'team-shared-media-wa-1280');
+
+    // El correo: los adjuntos se bajan; uno grande no abre la cuenta de la dueña.
+    await bp.goto(`/en/app/inbox/shared/${a.thread}`, { waitUntil: 'networkidle' });
+    const mail = bp.getByTestId('inbox-shared-thread');
+    const atts = mail.getByTestId('inbox-shared-attachments');
+    await expect(atts.locator('li')).toHaveCount(2);
+    await expect(atts.getByTestId('inbox-shared-attachment')).toHaveCount(1);
+    const download = bp.waitForEvent('download');
+    await atts.getByTestId('inbox-shared-attachment').click();
+    expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+    await shot(mail, 'team-shared-media-mail-1280');
+
+    // El correo con formato (otro hilo de la dueña): en su marco aislado.
+    const [html] = await sql("SELECT id FROM inbox_threads WHERE owner_id = ? AND external_id = 'fake-t2'", [a.id]);
+    expect((await a.ctx.request.post('/api/inbox/team', { data: { op: 'share', thread: String(html.id), userIds: [b.id] } })).ok()).toBe(true);
+    await bp.goto(`/en/app/inbox/shared/${String(html.id)}`, { waitUntil: 'networkidle' });
+    const frame = bp.getByTestId('inbox-shared-html');
+    await expect(frame).toBeVisible();
+    await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+    await expect(bp.frameLocator('[data-testid="inbox-shared-html"]').locator('h1')).toBeVisible();
+    await shot(bp.getByTestId('inbox-shared-thread'), 'team-shared-media-html-1280');
+
+    // 390 y los cinco aspectos, claro y oscuro: el chat con sus archivos, sin scroll lateral.
+    for (const look of LOOKS) {
+      const set = await b.ctx.request.put('/api/profile/look', { data: { look } });
+      expect(set.ok(), await set.text()).toBe(true);
+      for (const [theme, width] of [['light', 390], ['dark', 390], ['dark', 1280]] as const) {
+        if (width === 1280 && look !== 'current') continue;
+        const ctx = await context(browser, b.email, width, theme);
+        const page = await ctx.newPage();
+        const pageErrors = watchErrors(page);
+        await page.goto(`/en/app/inbox/shared/${waThread}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        const t = page.getByTestId('inbox-shared-thread');
+        await expect(t.getByTestId('inbox-shared-media')).toHaveCount(3);
+        const img = t.locator('[data-kind="image"] img:not(.wa-thumb)');
+        await expect.poll(() => img.evaluate((el: HTMLImageElement) => (el.complete ? el.naturalWidth : 0)), { timeout: 30_000 }).toBeGreaterThan(0);
+        await noSideScroll(page);
+        await shot(page, `team-shared-media-${look}-${theme}-${width}`);
+        expect(pageErrors, pageErrors.join('\n')).toEqual([]);
+        await ctx.close();
+      }
+    }
+
+    // Dejar de compartir corta los archivos también, en el próximo pedido.
+    const off = await a.ctx.request.post('/api/inbox/team', { data: { op: 'unshare', thread: waThread, userId: b.id } });
+    expect(off.ok(), await off.text()).toBe(true);
+    expect((await b.ctx.request.get(`/api/inbox/media/${photoId}`)).status()).toBe(404);
+    expect((await b.ctx.request.get(`/api/inbox/media/${await msg(ids.doc)}`)).status()).toBe(404);
+    // La dueña los sigue viendo.
+    expect((await a.ctx.request.get(`/api/inbox/media/${photoId}`)).status()).toBe(200);
+    expect(bErrors, bErrors.join('\n')).toEqual([]);
   } finally {
     await b.ctx.request.put('/api/profile/look', { data: { look: 'current' } }).catch(() => null);
     await a.ctx.close();
