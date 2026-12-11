@@ -62,6 +62,8 @@ export const projectUpdateSchema = z.object({
   autoCloseChildren: z.boolean().optional(),
   /** Escala de estimación del team (lib/track-estimates). */
   estimateScale: z.enum(['fibonacci', 'linear', 'exponential', 'tshirt', 'none']).optional(),
+  /** Team padre (sub-teams, como Linear); null lo deja sin padre. */
+  parentId: z.string().min(1).max(100).nullable().optional(),
 });
 
 // ---------- Statuses ----------

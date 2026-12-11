@@ -2206,7 +2206,10 @@
       "tshirt": "T-shirt sizes",
       "none": "Not used"
     },
-    "ownersOnlyArea": "Only team owners can change this in this team."
+    "ownersOnlyArea": "Only team owners can change this in this team.",
+    "parent": "Parent team",
+    "noParent": "No parent team",
+    "parentHelp": "Makes this a sub-team. Without its own project statuses, it uses the ones of its parent team."
   },
   "dnd": {
     "count": "{count, plural, one {# issue} other {# issues}}",

@@ -491,6 +491,14 @@ export const customFieldCreateSchema = z.object({
   description: z.string().trim().max(500).optional(),
   /** Valor único entre los registros del objeto (solo admins; lib/crm-unique.ts). */
   isUnique: z.boolean().optional(),
+  /**
+   * Propiedad de cálculo o rollup (solo admins; lib/crm-calc-shared.ts): la
+   * fórmula. El tipo lo pone el server según lo que da (número, moneda o fecha).
+   */
+  calc: z.record(z.string(), z.unknown()).optional(),
+  /** Cómo se muestra el número de una propiedad calculada: número o moneda (con `currency`). */
+  format: z.enum(['number', 'currency']).optional(),
+  currency: z.string().trim().max(3).optional(),
 });
 
 export const customFieldUpdateSchema = customFieldCreateSchema.partial();

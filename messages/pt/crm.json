@@ -1683,7 +1683,8 @@
     "too_many_folders": "Este workspace chegou a 200 pastas de listas.",
     "folder_not_found": "Essa pasta não existe mais. Recarregue a página.",
     "invalid_parent_folder": "Essa pasta não pode ir para lá: escolha uma que não seja ela mesma nem uma das subpastas dela.",
-    "folder_too_deep": "As pastas vão até 4 níveis. Escolha uma pasta mais acima."
+    "folder_too_deep": "As pastas vão até 4 níveis. Escolha uma pasta mais acima.",
+    "name_taken": "Outra propriedade deste objeto já usa esse nome interno."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -3528,6 +3529,110 @@
       "condition_same_field": "Uma propriedade não pode depender de si mesma.",
       "condition_other_controller": "Essa propriedade já depende de outra. Cada propriedade pode depender de uma só.",
       "condition_cycle": "Essa regra faria as duas propriedades dependerem uma da outra."
+    }
+  },
+  "calcProps": {
+    "title": "Propriedades calculadas",
+    "desc": "Propriedades somente leitura cujo valor vem de uma fórmula sobre o registro ou sobre os registros associados. Aparecem no registro, nas tabelas e na pré-visualização, e servem para filtrar, ordenar e exportar.",
+    "object": "Objeto",
+    "new": "Nova propriedade calculada",
+    "empty": "Este objeto ainda não tem propriedades calculadas.",
+    "label": "Nome da propriedade",
+    "kind": "Tipo",
+    "kinds": {
+      "calc": "Cálculo",
+      "rollup": "Rollup"
+    },
+    "kindHelp": {
+      "calc": "Combina duas propriedades do mesmo registro, ou uma propriedade e um número.",
+      "rollup": "Resume uma propriedade dos registros associados."
+    },
+    "operation": "Operação",
+    "ops": {
+      "add": "Somar",
+      "sub": "Subtrair",
+      "mul": "Multiplicar",
+      "div": "Dividir",
+      "min": "O menor dos dois",
+      "max": "O maior dos dois",
+      "days": "Dias entre duas datas"
+    },
+    "first": "Primeiro valor",
+    "second": "Segundo valor",
+    "pickProperty": "Escolha uma propriedade",
+    "constant": "Um número fixo",
+    "constantValue": "Número",
+    "noNumbers": "Este objeto ainda não tem propriedades de número ou moeda. Adicione uma em Propriedades personalizadas.",
+    "noDates": "Este objeto não tem propriedades de data para comparar.",
+    "target": "Registros associados",
+    "dealsFilter": "Quais negócios",
+    "dealFilters": {
+      "all": "Todos os negócios",
+      "open": "Negócios abertos",
+      "won": "Negócios ganhos",
+      "lost": "Negócios perdidos"
+    },
+    "aggregation": "Cálculo",
+    "aggs": {
+      "count": "Quantidade",
+      "sum": "Soma",
+      "avg": "Média",
+      "min": "Mínimo",
+      "max": "Máximo"
+    },
+    "property": "Propriedade",
+    "format": "Mostrar como",
+    "save": "Salvar propriedade",
+    "delete": "Excluir propriedade calculada",
+    "confirmDelete": "Excluir esta propriedade e seus valores?",
+    "broken": "Não foi possível ler a fórmula",
+    "readOnlyNote": "Propriedade calculada",
+    "summary": {
+      "add": "{a} + {b}",
+      "sub": "{a} − {b}",
+      "mul": "{a} × {b}",
+      "div": "{a} ÷ {b}",
+      "min": "O menor entre {a} e {b}",
+      "max": "O maior entre {a} e {b}",
+      "days": "Dias de {a} até {b}",
+      "count": "Quantidade de {target}",
+      "sumOf": "Soma de {prop} de {target}",
+      "avgOf": "Média de {prop} de {target}",
+      "minOf": "Mínimo de {prop} de {target}",
+      "maxOf": "Máximo de {prop} de {target}"
+    },
+    "targetsOf": {
+      "contacts": "contatos associados",
+      "companies": "empresas associadas",
+      "deals": "negócios associados"
+    },
+    "dealsOf": {
+      "open": "negócios abertos associados",
+      "won": "negócios ganhos associados",
+      "lost": "negócios perdidos associados"
+    },
+    "builtin": {
+      "contacts": {
+        "createdAt": "Data de criação"
+      },
+      "companies": {
+        "employees": "Número de funcionários",
+        "foundedYear": "Ano de fundação",
+        "createdAt": "Data de criação"
+      },
+      "deals": {
+        "amount": "Valor",
+        "closeDate": "Data de fechamento",
+        "createdAt": "Data de criação"
+      }
+    },
+    "errors": {
+      "calc_invalid": "A fórmula está incompleta.",
+      "calc_operand": "Escolha duas propriedades numéricas (ou uma propriedade e um número), ou duas datas para os dias entre elas.",
+      "calc_target": "Esse objeto não pode ser resumido daqui.",
+      "calc_prop": "Escolha uma propriedade numérica, ou uma data para o mínimo ou o máximo.",
+      "calc_entity": "As propriedades calculadas são para contatos, empresas e negócios.",
+      "name_taken": "Outra propriedade deste objeto já usa esse nome interno."
     }
   },
   "listFilters": {

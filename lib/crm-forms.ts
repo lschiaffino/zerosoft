@@ -595,8 +595,11 @@ export async function submitForm(
     crm.listCustomFields(workspaceId, 'contacts'),
     crm.listCustomFields(workspaceId, 'companies'),
   ]);
-  const contactCustomRaw = typedCustomValues(contactDefs, mapped.contactCustom);
-  const companyCustomRaw = typedCustomValues(companyDefs, mapped.companyCustom);
+  // Las propiedades calculadas no se llenan desde un formulario (el recálculo las pisaría).
+  const notComputed = (defs: typeof contactDefs, raw: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(raw).filter(([k]) => !defs.some((d) => d.name === k && d.calc)));
+  const contactCustomRaw = typedCustomValues(contactDefs, notComputed(contactDefs, mapped.contactCustom));
+  const companyCustomRaw = typedCustomValues(companyDefs, notComputed(companyDefs, mapped.companyCustom));
   // Valores únicos que ya tiene otro registro: se descartan sin avisar (el
   // formulario es público y un error diría que el valor existe en el CRM).
   const companyCustom = await dropTakenUniqueValues(workspaceId, 'companies', null, companyCustomRaw, {}, db);

@@ -271,6 +271,8 @@ export interface MessageDto {
   subject: string;
   body: string;
   emailTo: string;
+  /** Con copia (Cc) de un correo, tal como vino. */
+  emailCc: string;
   mediaType: string;
   mediaName: string;
   hasMedia: boolean;

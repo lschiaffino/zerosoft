@@ -52,7 +52,9 @@ function mailLocale(l: string | null | undefined): MailLocale {
 
 type T = (key: string, values?: Record<string, string | number>) => string;
 function translator(locale: MailLocale): T {
-  return createTranslator({ locale, messages: MESSAGES[locale] as never, namespace: 'crm' as never }) as unknown as T;
+  // crm.json es el contenido del namespace (sin la clave `crm` arriba): se envuelve para que `namespace: 'crm'`
+  // lo encuentre. Sin esto cada título salía como la clave cruda (crm.dash.reports.<key>.name).
+  return createTranslator({ locale, messages: { crm: MESSAGES[locale] } as never, namespace: 'crm' as never }) as unknown as T;
 }
 
 // ---------- Baja de un envío (sin sesión) ----------

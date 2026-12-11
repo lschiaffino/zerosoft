@@ -200,7 +200,11 @@
     "anyLeadTeam": "Cualquier team líder",
     "noLeadTeam": "Sin team líder",
     "leadTeamIs": "Líder: {team}",
-    "groupLeadTeam": "Agrupar por team líder"
+    "groupLeadTeam": "Agrupar por team líder",
+    "filterLabel": "Label",
+    "anyLabel": "Cualquier label",
+    "noLabels": "Sin labels",
+    "groupLabel": "Agrupar por label"
   },
   "plan": {
     "tabs": {
@@ -298,7 +302,8 @@
       "issues": "{done} de {total} issues terminados · {percent}%",
       "points": "{done} de {total} puntos terminados · {percent}%"
     },
-    "leadTeam": "Team líder"
+    "leadTeam": "Team líder",
+    "workspaceLabels": "Workspace"
   },
   "updates": {
     "composerTitle": "Nuevo update",
@@ -648,7 +653,7 @@
   "statusSettings": {
     "tab": "Estados de project",
     "title": "Estados de project",
-    "help": "Cada estado es de una de seis categorías, que son las que mueven el progreso, la salud y el roadmap. Renombrá, cambiá el color, reordená o sumá estados. Un team puede tener los suyos y los projects que lidera usan esos.",
+    "help": "Cada estado es de una de seis categorías, que son las que mueven el progreso, la salud y el roadmap. Renombrá, cambiá el color, reordená o sumá estados. Un team puede tener los suyos y los projects que lidera usan esos. Un sub-team sin estados propios usa los de su team padre.",
     "scope": "Estados de",
     "workspace": "Workspace",
     "ownShort": "Estados propios",
@@ -666,7 +671,10 @@
     "lastInCategory": "Cada categoría necesita al menos un estado",
     "newPlaceholder": "Estado nuevo, como En revisión",
     "add": "Agregar estado",
-    "adminOnly": "Solo los admins del workspace cambian los estados de project."
+    "adminOnly": "Solo los admins del workspace cambian los estados de project.",
+    "inheritsFromShort": "Hereda de {team}",
+    "useParent": "Heredar del team padre",
+    "teamInheritsFrom": "{team} usa los estados de su team padre {parent}. Dale los suyos para renombrar o sumar estados solo para los projects que lidera."
   },
   "docs": {
     "title": "Documentos",

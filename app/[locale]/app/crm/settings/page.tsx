@@ -29,6 +29,8 @@ import PipelineRulesPanel from '@/components/crm/PipelineRulesPanel';
 import { redactStagesFor } from '@/lib/crm-stage-move';
 import CallOutcomesSettings from '@/components/crm/CallOutcomesSettings';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
+import CalcPropertiesPanel from '@/components/crm/CalcPropertiesPanel';
+import { CALC_ENTITIES } from '@/lib/crm-calc-shared';
 import ImportPanel from '@/components/crm/ImportPanel';
 import ImportHistory from '@/components/crm/ImportHistory';
 import CrmMigrationPanel from '@/components/crm/CrmMigrationPanel';
@@ -307,7 +309,15 @@ export default async function CrmSettingsPage(props: {
       <>
         <CrmDataSettingsLive />
         <FormSection setting="crm-custom-fields" title={t('settings.customFields')} description={t('settings.customFieldsDesc')}>
-          <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:'))} canEditUnique={admin} />
+          <CustomFieldsPanel initialFields={customFields.filter((f) => !f.entity.startsWith('obj:') && !f.calc)} canEditUnique={admin} />
+        </FormSection>
+        <FormSection setting="crm-calc-properties" title={t('calcProps.title')} description={t('calcProps.desc')}>
+          <CalcPropertiesPanel
+            fields={customFields.filter((f) => (CALC_ENTITIES as readonly string[]).includes(f.entity))}
+            entities={CALC_ENTITIES.map((value) => ({ value, label: t(`settings.entities.${value}`) }))}
+            canEdit={admin}
+            baseCurrency={crmSettingsData.baseCurrency}
+          />
         </FormSection>
         <FormSection setting="crm-property-conditions" title={t('propConditions.title')} description={t('propConditions.desc')}>
           <PropertyConditionsPanel

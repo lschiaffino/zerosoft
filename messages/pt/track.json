@@ -2206,7 +2206,10 @@
       "tshirt": "Tamanhos de camiseta",
       "none": "Sem estimativas"
     },
-    "ownersOnlyArea": "Nesta equipe, só os donos podem mudar isto."
+    "ownersOnlyArea": "Nesta equipe, só os donos podem mudar isto.",
+    "parent": "Time pai",
+    "noParent": "Sem time pai",
+    "parentHelp": "Torna este um sub-time. Sem status de project próprios, usa os do seu time pai."
   },
   "dnd": {
     "count": "{count, plural, one {# issue} other {# issues}}",

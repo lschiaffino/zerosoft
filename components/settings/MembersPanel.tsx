@@ -204,8 +204,9 @@ export default function MembersPanel({
   const locale = useLocale();
   const router = useRouter();
   const [dir, setDir] = useState<DirectoryDto>(initialDir);
-  // La página se vuelve a armar (aviso de la campana, router.refresh): la lista toma lo nuevo.
-  useEffect(() => setDir(initialDir), [initialDir]);
+  // Cambios optimistas hechos en pantalla (cada checkbox tocado suma uno). Una lista del server pedida
+  // antes de un cambio no lo pisa (refresh).
+  const edits = useRef(0);
   const actor = { role, apps: actorApps };
   const admin = can(actor, 'members.invite');
   const inviteRoles = assignableRoles(role);
@@ -233,6 +234,22 @@ export default function MembersPanel({
     inflight.current = next.catch(() => undefined);
     await next;
   }
+  // La página se vuelve a armar (aviso de la campana, router.refresh): la lista se vuelve a pedir. La de la
+  // página no se usa tal cual: el router.refresh de un cambio puede llegar después de que se tocó otro
+  // checkbox, con la lista de antes, y lo hacía saltar a su estado viejo (y el siguiente cambio guardaba
+  // esa lista vieja). Con un cambio en cola no hace falta: la recarga del último trae lo nuevo.
+  const mounted = useRef(false);
+  // Cuántas veces llegó la página re-armada (data-page-loads en la lista de apps; los e2e esperan esta señal).
+  const [pageLoads, setPageLoads] = useState(0);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    setPageLoads((n) => n + 1);
+    if (queued.current === 0) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDir]);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'' | Role>('');
   const [teamFilter, setTeamFilter] = useState('');
@@ -273,8 +290,13 @@ export default function MembersPanel({
   const roleName = (r: string) => (ROLES.includes(r as Role) ? t(`roles.${r as Role}`) : r);
 
   const refresh = useCallback(async () => {
+    const at = edits.current;
     const res = await fetch('/api/teams/members').catch(() => null);
-    if (res?.ok) setDir((await res.json()) as DirectoryDto);
+    if (!res?.ok) return;
+    const next = (await res.json()) as DirectoryDto;
+    // Hubo otro cambio mientras volvía: esta lista no lo tiene. Lo trae la recarga de ese cambio.
+    if (edits.current !== at) return;
+    setDir(next);
   }, []);
 
   const showToast = useCallback((label: string, undo?: () => Promise<void>) => {
@@ -309,6 +331,7 @@ export default function MembersPanel({
 
   /** Cambia a la persona en la pantalla ya (los checkboxes responden al instante); si el pedido falla, se recarga la lista. */
   async function patchPerson(userId: string, patch: Patch): Promise<Response | null> {
+    edits.current += 1;
     setDir((cur) => ({ ...cur, members: cur.members.map((m) => (m.userId === userId ? withPatch(m, patch) : m)) }));
     const res = await call(`/api/teams/members/${encodeURIComponent(userId)}`, { method: 'PATCH', body: JSON.stringify({ ...patch, workspaceId: dir.team.id }) });
     if (!res) await refresh();
@@ -446,6 +469,7 @@ export default function MembersPanel({
 
   /** El checkbox cambia al tocarlo aunque haya otro guardado en curso (synced los encola). */
   function showNow(userId: string, patch: Patch) {
+    edits.current += 1;
     setDir((cur) => ({ ...cur, members: cur.members.map((x) => (x.userId === userId ? withPatch(x, patch) : x)) }));
   }
 
@@ -1454,7 +1478,7 @@ export default function MembersPanel({
                       <span>{t('allApps')}</span>
                     </label>
                   )}
-                  <ul className="ws-access-apps">
+                  <ul className="ws-access-apps" data-page-loads={pageLoads}>
                     {appOrder.map((k) => {
                       const on = viewingNow.apps === '*' || viewingNow.apps.includes(k);
                       const detail = view?.apps.find((a) => a.app === k)?.detail;

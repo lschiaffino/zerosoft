@@ -341,6 +341,19 @@
       "INP": "Interaction to Next Paint: a rapidez com que a página respondeu a um clique ou tecla",
       "CLS": "Cumulative Layout Shift: quanto o layout pulou",
       "FCP": "First Contentful Paint: quando algo apareceu pela primeira vez"
+    },
+    "goal": {
+      "label": "Meta de conversão",
+      "none": "Sem meta de conversão",
+      "actions": "Ações",
+      "events": "Eventos próprios",
+      "deleted": "Ação apagada",
+      "title": "Meta de conversão: {name}",
+      "conversions": "Conversões",
+      "unique": "Conversões únicas",
+      "rate": "Taxa de conversão",
+      "empty": "Ainda não há eventos próprios nem ações. Envie um evento com zs.capture() ou crie uma ação para usá-la como meta.",
+      "rateHint": "Parte dos visitantes do período que cumpriu a meta"
     }
   }
 }
