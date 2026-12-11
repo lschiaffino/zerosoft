@@ -7,7 +7,7 @@
  */
 import { useTranslations } from 'next-intl';
 import type { KeyPickerOption } from '@/components/track/KeyPicker';
-import { availablePlanStatuses, planStatusName, type PlanStatusDef } from '@/lib/track-plan-status-core';
+import { availablePlanStatuses, planStatusName, type PlanStatusDef, type TeamParents } from '@/lib/track-plan-status-core';
 import type { PlanStatus } from '@/lib/track-planning-schema';
 import { PlanStatusIcon } from './shared';
 
@@ -22,13 +22,14 @@ export function PlanStatusGlyph({ def, status }: { def: Pick<StatusLike, 'color'
   return <PlanStatusIcon status={def?.category ?? status} color={def?.color} />;
 }
 
-/** Opciones del selector de estado de un project: los que valen para su team líder. */
+/** Opciones del selector de estado de un project: los que valen para su team líder (o los que hereda de su padre). */
 export function planStatusOptions(
   all: PlanStatusDef[] | undefined,
   leadTeamId: string | null | undefined,
   label: (s: StatusLike, category: PlanStatus) => string,
+  parents: TeamParents = {},
 ): KeyPickerOption[] {
-  return availablePlanStatuses(all ?? [], leadTeamId).map((s) => ({
+  return availablePlanStatuses(all ?? [], leadTeamId, parents).map((s) => ({
     value: s.id,
     label: label(s, s.category),
     icon: <PlanStatusIcon status={s.category} color={s.color} />,

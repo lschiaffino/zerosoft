@@ -35,6 +35,8 @@ export interface PropField {
   inputType?: 'url' | 'tel';
   /** Permisos por campo: la persona lo ve pero no lo edita. */
   readOnly?: boolean;
+  /** Por qué no se edita (sin la prop: el aviso de permisos por campo). */
+  readOnlyNote?: string;
   /** Descripción de la propiedad: ayuda debajo del nombre. */
   help?: string;
   /** Algo más junto al valor, fuera de edición (el "+N" de los emails adicionales del contacto). */
@@ -431,7 +433,7 @@ export default function PropertiesPanel({
               ) : (
                 display || '—'
               )}
-              <span className="sr-only"> ({t('fieldPerms.readOnlyNote')})</span>
+              <span className="sr-only"> ({field.readOnlyNote ?? t('fieldPerms.readOnlyNote')})</span>
             </span>
           ) : field.href && field.value ? (
             <a
@@ -462,7 +464,7 @@ export default function PropertiesPanel({
           )}
         </dd>
         {!editing && field.readOnly && (
-          <span className="prop-lock" title={t('fieldPerms.readOnlyNote')} aria-hidden="true">
+          <span className="prop-lock" title={field.readOnlyNote ?? t('fieldPerms.readOnlyNote')} aria-hidden="true">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="5" y="11" width="14" height="9" rx="1" />
               <path d="M8 11V8a4 4 0 0 1 8 0v3" />

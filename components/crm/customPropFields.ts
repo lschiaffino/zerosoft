@@ -2,6 +2,7 @@ import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { customFieldHref, fieldOptions, formatCustomFieldValue, groupCustomFields } from '@/lib/crm-custom-fields';
 import type { PropField } from './PropertiesPanel';
 import { hiddenDependents, type ClientCondition } from '@/lib/crm-property-conditions-shared';
+import { isComputedField } from '@/lib/crm-calc-shared';
 
 interface CustomFieldLabels {
   yes: string;
@@ -12,6 +13,8 @@ interface CustomFieldLabels {
   owners?: Array<{ value: string; label: string }>;
   /** Zona de quien mira para las fechas con hora (en el servidor; en el cliente, la del navegador). */
   timeZone?: string;
+  /** Aviso de las propiedades de cálculo y rollup (de solo lectura para todos). */
+  calculated?: string;
 }
 
 /**
@@ -25,7 +28,14 @@ export function customPropFields(
 ): PropField[] {
   // Permisos por campo: los ocultos no llegan; los de solo lectura no se editan.
   const shown = defs.filter((d) => d.access !== 'hidden');
-  return customPropFieldsAll(shown, custom, labels).map((f, i) => (shown[i]?.access === 'read' ? { ...f, readOnly: true } : f));
+  return customPropFieldsAll(shown, custom, labels).map((f, i) => {
+    const def = shown[i];
+    // Propiedad de cálculo o rollup: nadie la edita; se muestra con su formato y el aviso de que se calcula.
+    if (def && isComputedField(def)) {
+      return { ...f, readOnly: true, ...(labels.calculated ? { readOnlyNote: labels.calculated } : {}), display: f.display ?? (formatCustomFieldValue(def, custom[def.name], { locale: labels.locale ?? 'en', yes: labels.yes, no: labels.no }) || undefined) };
+    }
+    return def?.access === 'read' ? { ...f, readOnly: true } : f;
+  });
 }
 
 function customPropFieldsAll(

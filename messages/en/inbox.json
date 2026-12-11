@@ -56,6 +56,8 @@
     "attachmentRemove": "Remove {name}"
   },
   "message": {
+    "to": "To:",
+    "cc": "Cc:",
     "htmlTitle": "Email from {from}",
     "loadImages": "Load images",
     "receipt": { "opened": "Opened {when}", "notOpened": "Not opened yet", "openedTitle": "Opened {count, plural, one {# time} other {# times}}, last {last}", "notOpenedTitle": "No open seen yet. If the recipient blocks images, an open is not seen." },

@@ -15,8 +15,9 @@ import { trackWorkspaceId } from './track-labels';
 import type { UserRow } from './db';
 import { likeContains } from './track-views';
 import { computeProgress, healthState, nextReminderAt, type HealthState, type Progress, type StatusCategory } from './track-planning-core';
-import { listPlanStatuses, pickPlanStatus, planStatusWorkspace, remapPlans } from './track-plan-statuses';
+import { listPlanStatuses, pickPlanStatus, planStatusWorkspace, remapPlans, teamParents } from './track-plan-statuses';
 import { resolvePlanStatus, type PlanStatusDef } from './track-plan-status-core';
+import { planLabelApplies, planLabelTeams } from './track-plan-label-core';
 import type {
   PlanCreatePayload,
   PlanHealth,
@@ -266,14 +267,46 @@ async function setPlanMembers(planId: string, memberIds: string[]): Promise<void
   }
 }
 
-/** Labels del workspace (los generales y los de cualquier team) que existen de verdad. */
-async function validLabelIds(scope: WorkspaceScope, ids: string[]): Promise<string[]> {
+/**
+ * Labels que valen para el project (como Linear): los del workspace y los del
+ * team líder. `keep` son los que ya tiene, que se conservan aunque ya no valgan
+ * (datos de antes), así tildar otro no borra nada en silencio.
+ */
+async function validLabelIds(scope: WorkspaceScope, ids: string[], leadTeamId: string | null, keep: string[] = []): Promise<string[]> {
   if (!ids.length) return [];
   const ws = trackWorkspaceId(scope.teamId, scope.ownerId);
   const rows = (await getDb()
-    .prepare(`SELECT id FROM track_labels WHERE workspace_id = ? AND id IN ${inClause(ids.length)}`)
-    .all(ws, ...ids)) as Array<{ id: string }>;
-  return rows.map((r) => r.id);
+    .prepare(`SELECT id, project_id FROM track_labels WHERE workspace_id = ? AND id IN ${inClause(ids.length)}`)
+    .all(ws, ...ids)) as Array<{ id: string; project_id: string | null }>;
+  const teams = planLabelTeams(leadTeamId, await teamParents(ws));
+  return rows.filter((r) => planLabelApplies(r, teams) || keep.includes(r.id)).map((r) => r.id);
+}
+
+/** Saca del project los labels de teams que ya no valen (cambió o se fue el team líder). */
+async function prunePlanLabels(planId: string, parentMap?: Record<string, string>): Promise<void> {
+  const db = getDb();
+  const row = (await db.prepare('SELECT lead_team_id, COALESCE(team_id, owner_id) AS ws FROM track_plans WHERE id = ?').get(planId)) as
+    | { lead_team_id: string | null; ws: string | null }
+    | undefined;
+  const teams = planLabelTeams(row?.lead_team_id ?? null, parentMap ?? (row?.ws ? await teamParents(row.ws) : {}));
+  const labels = (await db
+    .prepare('SELECT l.id, l.project_id FROM track_plan_labels pl JOIN track_labels l ON l.id = pl.label_id WHERE pl.plan_id = ?')
+    .all(planId)) as Array<{ id: string; project_id: string | null }>;
+  for (const l of labels) {
+    if (!planLabelApplies(l, teams)) await db.prepare('DELETE FROM track_plan_labels WHERE plan_id = ? AND label_id = ?').run(planId, l.id);
+  }
+}
+
+/** Un team cambió de padre: los projects del workspace con team líder pierden los labels de teams que ya no valen. */
+export async function pruneWorkspacePlanLabels(workspaceId: string): Promise<void> {
+  const parentMap = await teamParents(workspaceId);
+  const plans = (await getDb()
+    .prepare(
+      `SELECT DISTINCT p.id FROM track_plans p JOIN track_plan_labels pl ON pl.plan_id = p.id
+       WHERE COALESCE(p.team_id, p.owner_id) = ? AND p.lead_team_id IS NOT NULL`,
+    )
+    .all(workspaceId)) as Array<{ id: string }>;
+  for (const p of plans) await prunePlanLabels(p.id, parentMap);
 }
 
 async function setPlanLabels(planId: string, labelIds: string[]): Promise<void> {
@@ -353,7 +386,7 @@ export async function createPlan(
   await setPlanTeams(id, teamIds);
   await setPlanMembers(id, await validMemberIds(scope, payload.memberIds ?? []));
   await setPlanInitiatives(id, await validInitiativeIds(scope, payload.initiativeIds ?? []));
-  if (payload.labelIds?.length) await setPlanLabels(id, await validLabelIds(scope, payload.labelIds));
+  if (payload.labelIds?.length) await setPlanLabels(id, await validLabelIds(scope, payload.labelIds, leadTeamId));
   await logEvent(id, actorId, 'created', {});
   await scheduleReminder(id);
   const created = (await getPlan(id)) as TrackPlanRow;
@@ -464,7 +497,12 @@ export async function updatePlan(
     if (added.length) events.push({ type: 'members', meta: { added } });
   }
   if (payload.initiativeIds !== undefined) await setPlanInitiatives(plan.id, await validInitiativeIds(scope, payload.initiativeIds));
-  if (payload.labelIds !== undefined) await setPlanLabels(plan.id, await validLabelIds(scope, payload.labelIds));
+  if (payload.labelIds !== undefined) {
+    const current = ((await getDb().prepare('SELECT label_id FROM track_plan_labels WHERE plan_id = ?').all(plan.id)) as Array<{ label_id: string }>).map((r) => r.label_id);
+    await setPlanLabels(plan.id, await validLabelIds(scope, payload.labelIds, leadTeamId, current));
+  }
+  // Con otro team líder (o sin él), los labels de teams que ya no valen se van (como Linear).
+  if (payload.leadTeamId !== undefined || payload.teamIds !== undefined) await prunePlanLabels(plan.id);
   for (const e of events) await logEvent(plan.id, actorId, e.type, e.meta);
   if (
     payload.status !== undefined ||
@@ -607,12 +645,13 @@ export async function listPlans(scope: WorkspaceScope, opts: ListPlansOptions = 
       .catch(() => []) as Promise<Array<{ plan_id: string; id: string; name: string; color: string }>>,
     listPlanStatuses(planStatusWorkspace(scope), { includeArchived: true }),
   ]);
+  const parents = await teamParents(planStatusWorkspace(scope));
   return rows.map((r) => {
     const own = stats.filter((x) => x.plan_id === r.id);
     return {
       ...r,
       teams: teams.filter((t) => t.plan_id === r.id).map(({ id, name, icon }) => ({ id, name, icon })),
-      status_def: statusDef(resolvePlanStatus(statuses, r)),
+      status_def: statusDef(resolvePlanStatus(statuses, r, parents)),
       member_ids: members.filter((m) => m.plan_id === r.id).map((m) => m.user_id),
       labels: planLabels.filter((l) => l.plan_id === r.id).map(({ id, name, color }) => ({ id, name, color })),
       initiatives: inits.filter((i) => i.plan_id === r.id).map(({ id, name }) => ({ id, name })),

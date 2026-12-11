@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { ACTION_PREFIX } from '@/lib/analytics/types';
 import { CHANNEL_KEYS, WEB_FILTER_KEYS, type ChannelKey, type WebFilter, type WebFilterKey } from '@/lib/analytics/more-types';
 import type { WebResult } from '@/lib/analytics/types';
 import Chart from './Chart';
+import { useProjectMeta, type ProjectMeta } from './Filters';
 import { bucketLabel, delta, fmtNumber, fmtPercent, runWebQuery } from './client';
 import RangeSelect, { RANGES } from './RangeSelect';
 import WebActiveHours from './WebActiveHours';
@@ -36,16 +38,32 @@ const FILTER_OF: Record<TopKey, WebFilterKey> = {
   channels: 'channel',
 };
 
-function Stat({ label, value, previous, format, invert = false }: { label: string; value: number; previous: number | null; format: (n: number) => string; invert?: boolean }) {
+function Stat({
+  label,
+  value,
+  previous,
+  format,
+  invert = false,
+  testId,
+}: {
+  label: string;
+  value: number;
+  previous: number | null;
+  format: (n: number) => string;
+  invert?: boolean;
+  testId?: string;
+}) {
   const t = useTranslations('analytics.web');
   const more = useTranslations('analyticsMore.web');
   const locale = useLocale();
   const d = delta(value, previous);
   const good = d === null ? null : invert ? d <= 0 : d >= 0;
   return (
-    <div className="an-stat">
+    <div className="an-stat" data-testid={testId}>
       <span className="an-stat-label">{label}</span>
-      <span className="an-stat-value">{format(value)}</span>
+      <span className="an-stat-value" data-value={value}>
+        {format(value)}
+      </span>
       {d !== null ? (
         <span className={`an-delta ${good ? 'is-up' : 'is-down'}`}>{t('delta', { delta: `${d >= 0 ? '+' : ''}${fmtPercent(d, locale)}` })}</span>
       ) : (
@@ -121,6 +139,52 @@ function TopTable({
   );
 }
 
+/**
+ * Objetivo de conversión: una acción guardada o un evento propio (los de PostHog: los que no empiezan con $).
+ * Vive en la URL (?goal=), como los filtros.
+ */
+function GoalSelect({ value, meta, label, onChange }: { value: string; meta: ProjectMeta; label: string | null | undefined; onChange: (v: string) => void }) {
+  const g = useTranslations('analyticsMore.web.goal');
+  const actions = meta.actions ?? [];
+  const events = meta.events.filter((e) => !e.startsWith('$'));
+  const known = !value || actions.some((a) => `${ACTION_PREFIX}${a.id}` === value) || events.includes(value);
+  const empty = !actions.length && !events.length;
+  return (
+    <select
+      className="select an-goal-select"
+      aria-label={g('label')}
+      title={empty ? g('empty') : undefined}
+      data-testid="an-web-goal-select"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">{g('none')}</option>
+      {!known && (
+        // Todavía sin sugerencias, o una acción borrada: el nombre sale del resultado.
+        <option value={value}>{label ?? (label === null ? g('deleted') : value.startsWith(ACTION_PREFIX) ? '…' : value)}</option>
+      )}
+      {actions.length > 0 && (
+        <optgroup label={g('actions')}>
+          {actions.map((a) => (
+            <option key={a.id} value={`${ACTION_PREFIX}${a.id}`}>
+              {a.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {events.length > 0 && (
+        <optgroup label={g('events')}>
+          {events.map((e) => (
+            <option key={e} value={e}>
+              {e}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </select>
+  );
+}
+
 /** Web analytics (como el tablero web de PostHog): visitantes, páginas, fuentes y dispositivos, filtrable tocando una fila. */
 export default function WebOverview({ projectId, webVitals = false, canManage = false }: { projectId: string; webVitals?: boolean; canManage?: boolean }) {
   const t = useTranslations('analytics.web');
@@ -132,6 +196,8 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
   const rawRange = search.get('range');
   const range = RANGES.includes(rawRange as (typeof RANGES)[number]) ? (rawRange as string) : '-7d';
   const searchKey = search.toString();
+  const goal = (search.get('goal') ?? '').trim().slice(0, 200);
+  const meta = useProjectMeta(projectId);
   const filters = useMemo<WebFilter[]>(() => {
     const sp = new URLSearchParams(searchKey);
     const out: WebFilter[] = [];
@@ -169,7 +235,11 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
     const ctl = new AbortController();
     setLoading(true);
     setError(false);
-    runWebQuery(projectId, { kind: 'web', dateRange: { from: range }, compare: true, filters: filterKey ? filterKey.split('|').map(splitFilter) : undefined }, ctl.signal)
+    runWebQuery(
+      projectId,
+      { kind: 'web', dateRange: { from: range }, compare: true, filters: filterKey ? filterKey.split('|').map(splitFilter) : undefined, goal: goal || undefined },
+      ctl.signal,
+    )
       .then((r) => setData(r))
       .catch((err) => {
         if (!ctl.signal.aborted) setError(Boolean(err));
@@ -178,7 +248,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
         if (!ctl.signal.aborted) setLoading(false);
       });
     return () => ctl.abort();
-  }, [projectId, range, filterKey]);
+  }, [projectId, range, filterKey, goal]);
 
   const n = (v: number) => fmtNumber(v, locale);
   const secs = (v: number) => (v >= 60 ? `${Math.floor(v / 60)}m ${v % 60}s` : `${v}s`);
@@ -196,6 +266,7 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
     <div className="an-web" aria-busy={loading}>
       <div className="an-toolbar">
         <RangeSelect value={range} onChange={(v) => setParams((sp) => (v === '-7d' ? sp.delete('range') : sp.set('range', v)))} />
+        <GoalSelect value={goal} meta={meta} label={data?.goal?.goal === goal ? data.goal.label : undefined} onChange={(v) => setParams((sp) => (v ? sp.set('goal', v) : sp.delete('goal')))} />
         <LiveVisitors projectId={projectId} />
         <Link href="/app/pulse/events" className="an-link" data-tour="pulse-live">
           {t('seeEvents')}
@@ -257,6 +328,25 @@ export default function WebOverview({ projectId, webVitals = false, canManage = 
             <Stat label={t('bounceRate')} value={data.stats.bounceRate.value} previous={data.stats.bounceRate.previous} format={(v) => fmtPercent(v, locale)} invert />
             <Stat label={t('duration')} value={data.stats.avgDurationSec.value} previous={data.stats.avgDurationSec.previous} format={secs} />
           </div>
+          {data.goal && (
+            <section className="an-goal" aria-labelledby="an-goal-title" data-testid="an-web-goal">
+              <h3 className="an-h3" id="an-goal-title">
+                {more('goal.title', { name: data.goal.label ?? more('goal.deleted') })}
+              </h3>
+              <div className="an-stats">
+                <Stat label={more('goal.conversions')} value={data.goal.conversions.value} previous={data.goal.conversions.previous} format={n} testId="an-goal-conversions" />
+                <Stat label={more('goal.unique')} value={data.goal.uniqueConversions.value} previous={data.goal.uniqueConversions.previous} format={n} testId="an-goal-unique" />
+                <Stat
+                  label={more('goal.rate')}
+                  value={data.goal.conversionRate.value}
+                  previous={data.goal.conversionRate.previous}
+                  format={(v) => fmtPercent(v, locale)}
+                  testId="an-goal-rate"
+                />
+              </div>
+              <p className="an-note">{more('goal.rateHint')}</p>
+            </section>
+          )}
           <div className="an-panel">
             <Chart
               labels={data.buckets.map((b) => bucketLabel(b, locale))}

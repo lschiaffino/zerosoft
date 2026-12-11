@@ -59,6 +59,7 @@ import { activityDateOrder, ACTIVITY_DATE_SORTS, type ActivityDateSort } from '.
 import { extraSortOrder, type ExtraSort } from './crm-list-sort';
 import { missingRequiredFields, normalizeRequiredFields, parseRequiredFields } from './crm-stage-rules';
 import { deleteConditionsForField } from './crm-property-conditions';
+import { ensureCalcFresh, syncCalcState } from './crm-calc';
 import {
   canCreateInStage,
   createRuleOf,
@@ -688,6 +689,8 @@ export async function listContacts(
   f: ContactFilter,
 ): Promise<{ rows: ContactListRow[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const { where, args } = buildContactWhere(userId, f);
   const total = (
     (await db.prepare(`SELECT COUNT(*) AS c FROM crm_contacts c WHERE ${where}`).get(...args)) as {
@@ -718,6 +721,8 @@ export async function listContacts(
  */
 export async function listContactIds(userId: string, f: ContactFilter, cap: number): Promise<{ ids: string[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const { where, args } = buildContactWhere(userId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM crm_contacts c WHERE ${where}`).get(...args)) as { c: number }).c;
   const order = contactOrder(f);
@@ -744,6 +749,8 @@ export interface ContactDetail {
 
 export async function getContact(userId: string, id: string): Promise<ContactDetail | null> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const contact = (await db
     .prepare('SELECT * FROM crm_contacts WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmContactRow | undefined;
@@ -1469,6 +1476,8 @@ function companyOrder(f: CompanyFilter): string {
 /** Ids de las empresas que cumplen el filtro (con el alcance de quien pide), en orden, hasta `cap`. */
 export async function listCompanyIds(userId: string, f: CompanyFilter, cap: number): Promise<{ ids: string[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const { where, args } = buildCompanyWhere(userId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM crm_companies co WHERE ${where}`).get(...args)) as { c: number }).c;
   const rows = (await db
@@ -1482,6 +1491,8 @@ export async function listCompanies(
   f: CompanyFilter,
 ): Promise<{ rows: CompanyListRow[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const { where: whereSql, args } = buildCompanyWhere(userId, f);
   const total = (
     (await db.prepare(`SELECT COUNT(*) AS c FROM crm_companies co WHERE ${whereSql}`).get(
@@ -1539,6 +1550,8 @@ export interface CompanyDetail {
 
 export async function getCompany(userId: string, id: string): Promise<CompanyDetail | null> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const company = (await db
     .prepare('SELECT * FROM crm_companies WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmCompanyRow | undefined;
@@ -2097,6 +2110,8 @@ function appendDealFilters(where: string[], args: Array<string | number>, f: Omi
 /** Ids de los deals del pipeline que cumplen el filtro (con el alcance de quien pide), en orden, hasta `cap`. */
 export async function listDealIds(userId: string, f: DealFilter, cap: number): Promise<{ ids: string[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const where: string[] = ['d.user_id = ?', 'd.pipeline_id = ?'];
   const args: Array<string | number> = [userId, f.pipelineId];
   appendDealFilters(where, args, f);
@@ -2114,6 +2129,8 @@ export async function listDeals(
   f: DealFilter,
 ): Promise<{ rows: DealListRow[]; total: number }> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const where: string[] = ['d.user_id = ?', 'd.pipeline_id = ?'];
   const args: Array<string | number> = [userId, f.pipelineId];
   appendDealFilters(where, args, f);
@@ -2178,6 +2195,7 @@ export async function listDealsForBoard(
   filter?: Omit<DealFilter, 'pipelineId' | 'stageId' | 'sort' | 'page' | 'pageSize' | 'ownerScope' | 'companyId'>,
 ): Promise<BoardStage[]> {
   const db = getDb();
+  await ensureCalcFresh(userId, db);
   // Un pipeline limitado a otras personas no existe para quien mira: ni sus etapas.
   if (!canSeePipeline(ownerScope, pipelineId)) return [];
   const scope = ownerScopeSql('d', ownerScope);
@@ -2248,6 +2266,8 @@ export interface DealDetail {
 
 export async function getDeal(userId: string, id: string): Promise<DealDetail | null> {
   const db = getDb();
+  // Propiedades calculadas al día antes de leer (lib/crm-calc.ts).
+  await ensureCalcFresh(userId, db);
   const deal = (await db
     .prepare('SELECT * FROM crm_deals WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmDealRow | undefined;
@@ -3772,6 +3792,20 @@ export interface CustomFieldInput {
   description?: string;
   /** Valor único (lib/crm-unique.ts). La ruta exige admin. */
   isUnique?: boolean;
+  /** Fórmula de cálculo o rollup ya validada (lib/crm-calc.ts prepareCalcField). '' = propiedad común. */
+  calc?: string;
+}
+
+/**
+ * Una propiedad calculada no comparte nombre con otra del objeto (las dos
+ * leerían el mismo valor y el recálculo pisaría lo que se escribe a mano).
+ */
+async function assertCalcNameFree(userId: string, entity: string, name: string, calc: boolean, exceptId?: string): Promise<void> {
+  const rows = (await getDb()
+    .prepare('SELECT id, calc FROM crm_custom_fields WHERE user_id = ? AND entity = ? AND name = ?')
+    .all(userId, entity, name)) as Array<{ id: string; calc: string | null }>;
+  const others = rows.filter((r) => r.id !== exceptId);
+  if (others.length && (calc || others.some((r) => !!r.calc))) throw new CrmRefError('name_taken');
 }
 
 /**
@@ -3796,11 +3830,14 @@ export async function createCustomField(
   const id = crypto.randomUUID();
   const entity = data.entity ?? 'contacts';
   const type = data.type ?? 'text';
+  const calc = data.calc ?? '';
+  if (data.isUnique && calc) throw new CrmRefError('invalid_unique');
   if (data.isUnique) await assertCanBeUnique(userId, { entity, name: data.name ?? '', type });
+  await assertCalcNameFree(userId, entity, data.name ?? '', !!calc);
   await db
     .prepare(
-      `INSERT INTO crm_custom_fields (id, user_id, entity, name, label, type, options, position, group_name, description, is_unique)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO crm_custom_fields (id, user_id, entity, name, label, type, options, position, group_name, description, is_unique, calc)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -3814,7 +3851,10 @@ export async function createCustomField(
       data.group ?? '',
       data.description ?? '',
       data.isUnique ? 1 : 0,
+      calc,
     );
+  // Propiedad calculada: el workspace queda marcado y la próxima lectura la llena.
+  if (calc) await syncCalcState(userId, db);
   return (await db
     .prepare('SELECT * FROM crm_custom_fields WHERE id = ?')
     .get(id)) as CrmCustomFieldRow;
@@ -3832,6 +3872,8 @@ export async function updateCustomField(
   if (!existing) return null;
   // Prender la regla valida el campo y que no haya duplicados (la ruta lo deja solo a admins).
   // Cambiar el tipo de un campo que ya la tiene solo valida el tipo.
+  if (data.isUnique === true && (data.calc ?? existing.calc)) throw new CrmRefError('invalid_unique');
+  if (data.calc !== undefined && data.calc !== '' && !existing.calc) await assertCalcNameFree(userId, existing.entity, existing.name, true, id);
   const turningOn = data.isUnique === true && !existing.is_unique;
   const typeChanges = data.type !== undefined && data.type !== existing.type;
   if (turningOn || (typeChanges && (data.isUnique ?? !!existing.is_unique))) {
@@ -3847,12 +3889,15 @@ export async function updateCustomField(
   if (data.group !== undefined) sets.push(['group_name', data.group]);
   if (data.description !== undefined) sets.push(['description', data.description]);
   if (data.isUnique !== undefined) sets.push(['is_unique', data.isUnique ? 1 : 0]);
+  if (data.calc !== undefined) sets.push(['calc', data.calc]);
   if (sets.length) {
     await db
       .prepare(
         `UPDATE crm_custom_fields SET ${sets.map(([c]) => `${c} = ?`).join(', ')} WHERE id = ?`,
       )
       .run(...sets.map(([, v]) => v), id);
+    // Cambiar una fórmula, o el tipo de algo que una fórmula lee: se recalcula.
+    if (data.calc !== undefined || existing.calc || data.type !== undefined) await syncCalcState(userId, db);
   }
   return (await db
     .prepare('SELECT * FROM crm_custom_fields WHERE id = ?')
@@ -3861,8 +3906,8 @@ export async function updateCustomField(
 
 export async function deleteCustomField(userId: string, id: string): Promise<boolean> {
   const db = getDb();
-  const field = (await db.prepare('SELECT entity, name FROM crm_custom_fields WHERE id = ? AND user_id = ?').get(id, userId)) as
-    | { entity: string; name: string }
+  const field = (await db.prepare('SELECT entity, name, calc FROM crm_custom_fields WHERE id = ? AND user_id = ?').get(id, userId)) as
+    | { entity: string; name: string; calc: string | null }
     | undefined;
   const ok = (await db.prepare('DELETE FROM crm_custom_fields WHERE id = ? AND user_id = ?').run(id, userId)).changes > 0;
   if (!ok) return false;
@@ -3877,6 +3922,16 @@ export async function deleteCustomField(userId: string, id: string): Promise<boo
   else await db.prepare('DELETE FROM crm_field_permissions WHERE field_id = ? AND user_id = ?').run(id, userId);
   // Lógica condicional (lib/crm-property-conditions.ts): las reglas van por nombre; sin otra definición con ese nombre, se van.
   if (field && !twin) await deleteConditionsForField(userId, field.entity, field.name, db);
+  // Una propiedad calculada se lleva sus valores (nadie los escribió a mano).
+  const calcTables: Record<string, string> = { contacts: 'crm_contacts', companies: 'crm_companies', deals: 'crm_deals' };
+  if (field?.calc && !twin && calcTables[field.entity] && /^[A-Za-z0-9_-]{1,100}$/.test(field.name)) {
+    const path = `'$."${field.name}"'`;
+    await db
+      .prepare(`UPDATE ${calcTables[field.entity]} SET custom = json_remove(custom, ${path}) WHERE user_id = ? AND json_valid(custom) AND json_type(custom, ${path}) IS NOT NULL`)
+      .run(userId);
+  }
+  // Propiedades calculadas: la que se borró, o una fórmula que la leía, se recalcula (o el workspace deja de tenerlas).
+  await syncCalcState(userId, db);
   return ok;
 }
 
@@ -3922,6 +3977,7 @@ export async function exportRows(
   ids?: readonly string[],
 ): Promise<Array<CrmContactRow | CrmCompanyRow | CrmDealRow | CrmActivityRow>> {
   const db = getDb();
+  if (entity !== 'activities') await ensureCalcFresh(userId, db);
   const table =
     entity === 'contacts'
       ? 'crm_contacts'

@@ -2566,6 +2566,8 @@
     "description": "HubSpot calculation properties compute a number, date or text from other properties on the record (https://knowledge.hubspot.com/properties/create-calculation-properties). We only have stored custom fields in lib/crm-custom-fields.ts. A small team uses this for margin, days to close or weighted amount without a report. First scope: a formula field type with arithmetic over number and currency fields, computed on read, usable in table columns and filters.",
     "product": "crm",
     "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-11-1441-crm-calculated-properties",
     "parity": "calculated-properties"
   },
   {
@@ -3798,6 +3800,30 @@
     "title": "Hiring: Add a hiring velocity report with hires per month by job",
     "description": "Workable's hiring velocity report shows how many candidates are hired per period and how long each stage takes (https://help.workable.com/hc/en-us/articles/115013050028). Our reports in lib/hiring/reports.ts give time to hire as one average and median, with no breakdown over time or by job. A team that hires a few times a year wants to see whether the last three searches got faster. First scope: hires and offers per month for the last 12 months, plus average days in each stage, filtered by job, with a CSV export through lib/hiring/report-csv.ts.",
     "product": "hiring",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Add Cc, Bcc and Reply all when writing an email",
+    "description": "Superhuman has Reply All and Cc/Bcc fields on every compose and reply (help center: https://help.superhuman.com). We now show Para and Cc on received emails (components/inbox/email-recipients.ts), but replies in lib/inbox/gmail.ts and lib/inbox/outlook-send.ts only go to one address and have no Cc or Bcc header. A small team often needs to keep a teammate or an accountant in a thread. First scope: a Reply all action that copies the To and Cc of the last email (minus your own address) into Cc, plus Cc and Bcc fields in the email composer, carried through scheduled sends.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Unsubscribe from a newsletter in one click",
+    "description": "Superhuman reads the List-Unsubscribe header and offers an Unsubscribe action on newsletters and marketing email (https://help.superhuman.com). We do not read that header: lib/inbox/gmail.ts stores no list headers and the thread has no unsubscribe action (grep for unsubscribe in lib/inbox and components/inbox finds nothing). Small teams get buried by vendor email and clean it by hand. First scope: keep the List-Unsubscribe and List-Unsubscribe-Post headers on synced messages, show an Unsubscribe button on the thread, send the mailto form from the account or the one-click POST form of RFC 8058, then mark the thread done with undo.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Add a Newsletters split for bulk and marketing email",
+    "description": "Superhuman can split off newsletters and promotions into their own tab so they do not mix with people (https://help.superhuman.com). Our split list in content/feature-parity/inbox.ts says plainly there is no newsletter split, and the fixed views in components/inbox/InboxApp.tsx are by channel, kind and state only. A person who gets mixed mail loses the real replies among receipts and promotions. First scope: tag a thread as bulk when its messages carry List-Unsubscribe, List-Id or Precedence: bulk, and add a Newsletters view with an unread count that the To reply view leaves out.",
+    "product": "inbox",
+    "kind": "idea"
+  },
+  {
+    "title": "Inbox: Summarize an email thread in one line in the list and the thread",
+    "description": "Superhuman shows an AI summary line on long threads so you can decide before opening them (https://help.superhuman.com). Our AI summary in lib/inbox/wa-summary.ts and the daily brief cover WhatsApp chats only, and the brief says email threads stay out. First scope: an on-demand Summarize button on an open email thread that returns two or three sentences and the open questions for you, not stored, using the same model path as lib/inbox/ai.ts and a fake behind the existing test flag.",
+    "product": "inbox",
     "kind": "idea"
   }
 ]

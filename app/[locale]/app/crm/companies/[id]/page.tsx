@@ -324,6 +324,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     locale,
     owners: ownerOptions,
     timeZone: await getUserTimeZone(),
+    calculated: t('calcProps.readOnlyNote'),
   });
   const fields: PropField[] = [
     { key: 'name', label: t('companies.form.name'), type: 'text', value: company.name },

@@ -2206,7 +2206,10 @@
       "tshirt": "Talles de remera",
       "none": "Sin estimaciones"
     },
-    "ownersOnlyArea": "En este equipo, solo sus dueños pueden cambiar esto."
+    "ownersOnlyArea": "En este equipo, solo sus dueños pueden cambiar esto.",
+    "parent": "Team padre",
+    "noParent": "Sin team padre",
+    "parentHelp": "Lo vuelve un sub-team. Sin estados de project propios, usa los de su team padre."
   },
   "dnd": {
     "count": "{count, plural, one {# issue} other {# issues}}",
