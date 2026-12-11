@@ -1,6 +1,6 @@
 /* ============================================================
    CRM › Reuniones (components/crm/MeetingsView.tsx): lista con pestañas
-   de fechas y una semana de calendario de lunes a domingo.
+   de fechas y un calendario de día, semana (lunes a domingo) o mes.
    ============================================================ */
 
 .mtg-ranges { margin-top: 4px; }
@@ -95,8 +95,119 @@
 @media (max-width: 640px) {
   .mtg-week-buttons { margin-left: 0; width: 100%; }
   .mtg-week-buttons .btn { min-height: 40px; }
-  .mtg-week-buttons [data-testid='meetings-week-current'] { flex: 1 1 auto; justify-content: center; }
+  .mtg-week-buttons .mtg-cal-current { flex: 1 1 auto; justify-content: center; }
   .mtg-week-buttons .btn-icon { min-width: 40px; }
   .mtg-day { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 12px 10px; }
   .mtg-event a.mtg-title { display: inline-flex; min-height: 32px; align-items: center; }
+}
+
+/* ---------- Calendario: período (día, semana, mes) ---------- */
+.mtg-week-buttons { align-items: center; flex-wrap: wrap; }
+.mtg-span-toggle { margin-right: 6px; }
+.mtg-span-toggle .seg-toggle-item { min-height: 30px; }
+.mtg-day-link { display: inline-flex; align-items: baseline; gap: 6px; color: inherit; text-decoration: none; border-radius: var(--radius-1); }
+.mtg-day-link:hover .mtg-day-num { text-decoration: underline; text-underline-offset: 3px; }
+.mtg-day-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Día: agenda con la hora a la izquierda ---------- */
+.mtg-agenda { border: 1px solid var(--line); border-radius: var(--radius-1); }
+.mtg-agenda-none { margin: 0; padding: 32px 16px; text-align: center; font-size: 0.875rem; }
+.mtg-agenda-list { list-style: none; margin: 0; padding: 0; }
+.mtg-event.mtg-agenda-item {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.875rem;
+}
+.mtg-agenda-item:first-child { border-top: 0; }
+.mtg-event.mtg-agenda-item.is-past { background: transparent; }
+.mtg-agenda-time { display: flex; flex-direction: column; gap: 2px; }
+.mtg-agenda-time .mtg-event-time { color: var(--ink); font-weight: 500; }
+.mtg-agenda-item.is-past .mtg-agenda-time .mtg-event-time { color: var(--dim); }
+.mtg-agenda-time .mtg-duration { font-size: 0.8125rem; }
+.mtg-agenda-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* ---------- Mes: semanas de lunes a domingo ---------- */
+.mtg-month { border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; }
+.mtg-month-weekdays,
+.mtg-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mtg-month-weekdays span { padding: 8px 10px; font-size: 0.75rem; font-weight: 500; color: var(--dim); border-bottom: 1px solid var(--line); }
+.mtg-month-grid { list-style: none; margin: 0; padding: 0; }
+.mtg-mday {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  min-height: 116px;
+  padding: 6px 6px 8px;
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+.mtg-mday:nth-child(7n + 1) { border-left: 0; }
+.mtg-mday:nth-child(-n + 7) { border-top: 0; }
+.mtg-mday.is-outside { background: color-mix(in srgb, var(--ink) 2.5%, var(--bg)); }
+.mtg-mday.is-today { background: color-mix(in srgb, var(--accent) 5%, var(--bg)); }
+.mtg-mday-num {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 4px;
+  border-radius: var(--radius-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.mtg-mday-num:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.mtg-mday-num:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mtg-mday.is-outside .mtg-mday-num { color: var(--dim); font-weight: 500; }
+.mtg-mday.is-today .mtg-mday-num { color: var(--accent); }
+.mtg-mday-count { display: none; }
+.mtg-mday-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mtg-event.mtg-mevent {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.mtg-event.mtg-mevent.is-past { background: color-mix(in srgb, var(--ink) 3%, var(--bg)); }
+.mtg-mevent .mtg-event-time { flex: none; }
+.mtg-mevent .mtg-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; font-weight: 500; }
+.mtg-mday-more { align-self: flex-start; padding: 2px 6px; font-size: 0.75rem; color: var(--dim); text-decoration: none; border-radius: var(--radius-1); }
+.mtg-mday-more:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+
+@media (max-width: 1023px) {
+  .mtg-event.mtg-agenda-item { grid-template-columns: 140px minmax(0, 1fr); }
+  .mtg-agenda-outcome { grid-column: 2; }
+  .mtg-mevent .mtg-event-time { display: none; }
+}
+
+@media (max-width: 640px) {
+  .mtg-span-toggle { width: 100%; margin-right: 0; }
+  .mtg-span-toggle .seg-toggle-item { flex: 1 1 0; justify-content: center; min-height: 40px; }
+  .mtg-event.mtg-agenda-item { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  .mtg-agenda-outcome { grid-column: 1; }
+  .mtg-agenda-outcome .mtg-outcome-select { width: 100%; max-width: none; min-height: 40px; }
+  .mtg-agenda-time { flex-direction: row; gap: 8px; }
+  /* Teléfono: el mes es un mapa; cada día dice cuántas tiene y abre su agenda. */
+  .mtg-month-weekdays span { padding: 6px 0; text-align: center; }
+  .mtg-mday { min-height: 56px; padding: 4px 2px; align-items: center; }
+  .mtg-mday-num { flex-direction: column; gap: 2px; align-self: stretch; justify-content: flex-start; min-height: 46px; padding: 2px 0; }
+  .mtg-mday-count { display: block; min-width: 18px; padding: 0 4px; font-size: 0.6875rem; font-weight: 600; line-height: 16px; text-align: center; color: var(--accent); border-top: 2px solid var(--accent); }
+  .mtg-mday.is-outside .mtg-mday-count { color: var(--dim); border-color: var(--line); }
+  .mtg-mday-list,
+  .mtg-mday-more { display: none; }
 }

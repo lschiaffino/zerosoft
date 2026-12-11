@@ -6090,13 +6090,8 @@
     "emptyFiltered": "Nenhuma reunião corresponde a estes filtros",
     "emptyFilteredBody": "Mude os filtros ou limpe-os para ver todas as reuniões.",
     "week": {
-      "label": "Semana",
-      "prev": "Semana anterior",
-      "next": "Próxima semana",
-      "current": "Esta semana",
       "none": "Sem reuniões",
-      "count": "{count, plural, one {# reunião} other {# reuniões}}",
-      "truncated": "Mostrando as primeiras {count} reuniões da semana. Adicione filtros para ver o resto."
+      "count": "{count, plural, one {# reunião} other {# reuniões}}"
     },
     "form": {
       "subject": "Título da reunião",
@@ -6107,6 +6102,32 @@
       "outcome": "Resultado",
       "notes": "Notas",
       "missingStart": "Escolha quando a reunião começa."
+    },
+    "calendar": {
+      "spanLabel": "Período do calendário",
+      "span": {
+        "day": "Dia",
+        "week": "Semana",
+        "month": "Mês"
+      },
+      "prev": {
+        "day": "Dia anterior",
+        "week": "Semana anterior",
+        "month": "Mês anterior"
+      },
+      "next": {
+        "day": "Próximo dia",
+        "week": "Próxima semana",
+        "month": "Próximo mês"
+      },
+      "current": {
+        "day": "Hoje",
+        "week": "Esta semana",
+        "month": "Este mês"
+      },
+      "dayNone": "Não há reuniões neste dia.",
+      "more": "Mais {count}",
+      "truncated": "Mostrando as primeiras {count} reuniões deste período. Adicione filtros para ver o resto."
     }
   }
 }

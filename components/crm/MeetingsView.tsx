@@ -11,12 +11,15 @@ import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import CrmIcon from './CrmIcon';
 import ContactPicker, { type PickedContact } from './ContactPicker';
 import {
+  MEETING_MONTH_DAY_ITEMS,
   MEETING_OUTCOMES,
   MEETING_RANGES,
+  MEETING_SPANS,
   meetingQuery,
   type MeetingFilter,
   type MeetingOutcome,
   type MeetingSort,
+  type MeetingSpan,
 } from '@/lib/crm-meetings-shared';
 
 export interface MeetingRow {
@@ -28,6 +31,8 @@ export interface MeetingRow {
   start: string;
   /** Solo la hora: de inicio a fin si tiene duración ("9:00 – 9:30 AM"), si no la de inicio. */
   time: string;
+  /** La hora de inicio sola, corta (el mes del calendario). */
+  startTime: string;
   durationMin?: number;
   /** Ya terminó. */
   past: boolean;
@@ -45,7 +50,25 @@ export interface MeetingWeekDay {
   dayNum: string;
   longLabel: string;
   isToday: boolean;
+  /** Mes del calendario: el día es de otro mes (las semanas de los bordes). */
+  outside?: boolean;
   items: MeetingRow[];
+}
+
+type QueryPatch = Partial<Record<string, string | undefined>>;
+
+export interface MeetingCalendar {
+  span: MeetingSpan;
+  days: MeetingWeekDay[];
+  label: string;
+  prev: QueryPatch;
+  next: QueryPatch;
+  /** Hoy, esta semana o este mes. */
+  current: QueryPatch;
+  /** Pasar a día, semana o mes mirando el mismo día. */
+  spans: Record<MeetingSpan, QueryPatch>;
+  isCurrent: boolean;
+  truncated?: number;
 }
 
 type Option = { value: string; label: string };
@@ -56,15 +79,7 @@ interface MeetingsViewProps {
   rows: MeetingRow[];
   total: number;
   members: Option[];
-  week: {
-    days: MeetingWeekDay[];
-    label: string;
-    monday: string;
-    prev: string;
-    next: string;
-    isCurrent: boolean;
-    truncated?: number;
-  } | null;
+  calendar: MeetingCalendar | null;
   pager?: ReactNode;
 }
 
@@ -88,7 +103,7 @@ function nextHalfHour(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function MeetingsView({ title, filter, rows, total, members, week, pager }: MeetingsViewProps) {
+export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager }: MeetingsViewProps) {
   const t = useTranslations('crm');
   const tm = useTranslations('crm.meetingsIndex');
   const tl = useTranslations('crm.timeline');
@@ -361,78 +376,199 @@ export default function MeetingsView({ title, filter, rows, total, members, week
       </>
     );
 
-  // ---------- Semana ----------
-  const calendar = week && (
-    <section className="mtg-week" aria-label={week.label} data-testid="meetings-week">
+  // ---------- Calendario: día, semana y mes ----------
+  const eventClass = (row: MeetingRow, extra = '') =>
+    `mtg-event${extra}${row.past ? ' is-past' : ''}${row.outcome === 'canceled' ? ' is-canceled' : ''}`;
+  const eventMeta = (row: MeetingRow) =>
+    (row.record || row.ownerName) && (
+      <span className="mtg-event-meta muted">{[row.record?.name ?? '', row.ownerName].filter(Boolean).join(' · ')}</span>
+    );
+  const dayHref = (day: string) => href({ span: 'day', day, week: undefined, month: undefined });
+
+  const weekGrid = cal?.span === 'week' && (
+    <ol className="mtg-week-grid" data-testid="meetings-week">
+      {cal.days.map((d) => (
+        <li
+          key={d.day}
+          className={`mtg-day${d.isToday ? ' is-today' : ''}${d.items.length ? '' : ' is-empty'}`}
+          data-testid="meetings-day"
+          data-day={d.day}
+          aria-label={d.longLabel}
+        >
+          <h3 className="mtg-day-head">
+            <Link href={dayHref(d.day)} className="mtg-day-link" aria-label={d.longLabel} data-testid="meetings-day-open">
+              <span className="mtg-day-weekday">{d.weekday}</span>
+              <span className="mtg-day-num">{d.dayNum}</span>
+            </Link>
+          </h3>
+          {d.items.length === 0 ? (
+            <p className="mtg-day-none muted">{tm('week.none')}</p>
+          ) : (
+            <ul className="mtg-day-list">
+              {d.items.map((row) => (
+                <li key={row.id} className={eventClass(row)} data-testid="meeting-event" data-meeting-id={row.id} data-outcome={row.outcome || undefined}>
+                  <span className="mtg-event-time">{row.time}</span>
+                  {titleCell(row)}
+                  {eventMeta(row)}
+                  {row.outcome && <span className="mtg-event-outcome">{outcomeLabel(row.outcome)}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+
+  const agendaDay = cal?.span === 'day' ? cal.days[0] : undefined;
+  const dayAgenda = cal?.span === 'day' && (
+    <div className={`mtg-agenda${agendaDay?.isToday ? ' is-today' : ''}`} data-testid="meetings-dayview" data-day={agendaDay?.day}>
+      {!agendaDay || agendaDay.items.length === 0 ? (
+        <p className="mtg-agenda-none muted" data-testid="meetings-day-empty">
+          {tm('calendar.dayNone')}
+        </p>
+      ) : (
+        <ol className="mtg-agenda-list">
+          {agendaDay.items.map((row) => (
+            <li
+              key={row.id}
+              className={eventClass(row, ' mtg-agenda-item')}
+              data-testid="meeting-event"
+              data-meeting-id={row.id}
+              data-outcome={row.outcome || undefined}
+            >
+              <span className="mtg-agenda-time">
+                <span className="mtg-event-time">{row.time}</span>
+                {row.durationMin ? <span className="muted mtg-duration">{tm('duration', { min: row.durationMin })}</span> : null}
+              </span>
+              <span className="mtg-agenda-main">
+                {titleCell(row)}
+                {eventMeta(row)}
+              </span>
+              <span className="mtg-agenda-outcome">{outcomeSelect(row, 'meeting-outcome')}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+
+  const monthGrid = cal?.span === 'month' && (
+    <div className="mtg-month" data-testid="meetings-month">
+      <div className="mtg-month-weekdays" aria-hidden>
+        {cal.days.slice(0, 7).map((d) => (
+          <span key={d.day}>{d.weekday}</span>
+        ))}
+      </div>
+      <ol className="mtg-month-grid">
+        {cal.days.map((d) => {
+          const shown = d.items.slice(0, MEETING_MONTH_DAY_ITEMS);
+          const more = d.items.length - shown.length;
+          return (
+            <li
+              key={d.day}
+              className={`mtg-mday${d.isToday ? ' is-today' : ''}${d.outside ? ' is-outside' : ''}${d.items.length ? ' has-items' : ''}`}
+              data-testid="meetings-month-day"
+              data-day={d.day}
+              data-count={d.items.length}
+            >
+              <Link
+                href={dayHref(d.day)}
+                className="mtg-mday-num"
+                aria-label={d.items.length ? `${d.longLabel}, ${tm('week.count', { count: d.items.length })}` : d.longLabel}
+                aria-current={d.isToday ? 'date' : undefined}
+                data-testid="meetings-day-open"
+              >
+                <span aria-hidden>{d.dayNum}</span>
+                {d.items.length > 0 && (
+                  <span className="mtg-mday-count" aria-hidden>
+                    {d.items.length}
+                  </span>
+                )}
+              </Link>
+              {shown.length > 0 && (
+                <ul className="mtg-mday-list">
+                  {shown.map((row) => (
+                    <li
+                      key={row.id}
+                      className={eventClass(row, ' mtg-mevent')}
+                      data-testid="meeting-event"
+                      data-meeting-id={row.id}
+                      data-outcome={row.outcome || undefined}
+                      title={`${row.time} ${row.subject}`}
+                    >
+                      <span className="mtg-event-time">{row.startTime}</span>
+                      {titleCell(row)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {more > 0 && (
+                <Link href={dayHref(d.day)} className="mtg-mday-more" data-testid="meetings-month-more">
+                  {tm('calendar.more', { count: more })}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+
+  const calendar = cal && (
+    <section className={`mtg-week mtg-cal mtg-cal-${cal.span}`} aria-label={cal.label} data-testid="meetings-calendar" data-span={cal.span}>
       <div className="mtg-week-nav">
-        <h2 className="mtg-week-label" data-testid="meetings-week-label">
-          {week.label}
+        <h2 className="mtg-week-label" data-testid="meetings-cal-label">
+          {cal.label}
         </h2>
         <span className="mtg-week-count muted">{tm('week.count', { count: total })}</span>
         <span className="mtg-week-buttons">
-          <Link href={href({ week: week.prev })} className="btn btn-secondary btn-sm btn-icon" aria-label={tm('week.prev')} title={tm('week.prev')} data-testid="meetings-week-prev">
+          <nav className="seg-toggle mtg-span-toggle" aria-label={tm('calendar.spanLabel')}>
+            {MEETING_SPANS.map((s) => (
+              <Link
+                key={s}
+                href={href(cal.spans[s])}
+                className="seg-toggle-item"
+                aria-current={cal.span === s ? 'page' : undefined}
+                data-testid={`meetings-span-${s}`}
+              >
+                {tm(`calendar.span.${s}`)}
+              </Link>
+            ))}
+          </nav>
+          <Link
+            href={href(cal.prev)}
+            className="btn btn-secondary btn-sm btn-icon"
+            aria-label={tm(`calendar.prev.${cal.span}`)}
+            title={tm(`calendar.prev.${cal.span}`)}
+            data-testid="meetings-cal-prev"
+          >
             <span className="mtg-chevron mtg-chevron-left" aria-hidden>
               <CrmIcon name="chevronRight" />
             </span>
           </Link>
-          <Link
-            href={href({ week: undefined })}
-            className="btn btn-secondary btn-sm"
-            aria-current={week.isCurrent ? 'date' : undefined}
-            data-testid="meetings-week-current"
-          >
-            {tm('week.current')}
+          <Link href={href(cal.current)} className="btn btn-secondary btn-sm mtg-cal-current" aria-current={cal.isCurrent ? 'date' : undefined} data-testid="meetings-cal-current">
+            {tm(`calendar.current.${cal.span}`)}
           </Link>
-          <Link href={href({ week: week.next })} className="btn btn-secondary btn-sm btn-icon" aria-label={tm('week.next')} title={tm('week.next')} data-testid="meetings-week-next">
+          <Link
+            href={href(cal.next)}
+            className="btn btn-secondary btn-sm btn-icon"
+            aria-label={tm(`calendar.next.${cal.span}`)}
+            title={tm(`calendar.next.${cal.span}`)}
+            data-testid="meetings-cal-next"
+          >
             <CrmIcon name="chevronRight" />
           </Link>
         </span>
       </div>
-      {week.truncated && (
+      {cal.truncated && (
         <p className="muted mtg-week-truncated" role="status">
-          {tm('week.truncated', { count: week.truncated })}
+          {tm('calendar.truncated', { count: cal.truncated })}
         </p>
       )}
-      <ol className="mtg-week-grid">
-        {week.days.map((d) => (
-          <li
-            key={d.day}
-            className={`mtg-day${d.isToday ? ' is-today' : ''}${d.items.length ? '' : ' is-empty'}`}
-            data-testid="meetings-day"
-            data-day={d.day}
-            aria-label={d.longLabel}
-          >
-            <h3 className="mtg-day-head" aria-hidden>
-              <span className="mtg-day-weekday">{d.weekday}</span>
-              <span className="mtg-day-num">{d.dayNum}</span>
-            </h3>
-            {d.items.length === 0 ? (
-              <p className="mtg-day-none muted">{tm('week.none')}</p>
-            ) : (
-              <ul className="mtg-day-list">
-                {d.items.map((row) => (
-                  <li
-                    key={row.id}
-                    className={`mtg-event${row.past ? ' is-past' : ''}${row.outcome === 'canceled' ? ' is-canceled' : ''}`}
-                    data-testid="meeting-event"
-                    data-meeting-id={row.id}
-                    data-outcome={row.outcome || undefined}
-                  >
-                    <span className="mtg-event-time">{row.time}</span>
-                    {titleCell(row)}
-                    {(row.record || row.ownerName) && (
-                      <span className="mtg-event-meta muted">
-                        {[row.record?.name ?? '', row.ownerName].filter(Boolean).join(' · ')}
-                      </span>
-                    )}
-                    {row.outcome && <span className="mtg-event-outcome">{outcomeLabel(row.outcome)}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ol>
+      {weekGrid}
+      {dayAgenda}
+      {monthGrid}
     </section>
   );
 
@@ -526,7 +662,7 @@ export default function MeetingsView({ title, filter, rows, total, members, week
         </div>
         <nav className="seg-toggle mtg-view-toggle" aria-label={tm('view.label')}>
           <Link
-            href={href({ view: undefined, week: undefined, page: undefined })}
+            href={href({ view: undefined, span: undefined, week: undefined, day: undefined, month: undefined, page: undefined })}
             className="seg-toggle-item"
             aria-current={filter.view === 'list' ? 'page' : undefined}
             data-testid="meeting-view-list"

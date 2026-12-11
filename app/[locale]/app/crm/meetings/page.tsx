@@ -3,24 +3,24 @@ import { realUserId, requireUser } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
-import { listMeetings, listMeetingsInWeek, type MeetingIndexRow } from '@/lib/crm-meetings-index';
+import { listMeetings, listMeetingsInDays, type MeetingIndexRow } from '@/lib/crm-meetings-index';
 import {
+  MEETING_CALENDAR_LIMIT,
   MEETING_OUTCOMES,
   MEETING_PAGE_SIZE,
-  MEETING_WEEK_LIMIT,
   addDays,
-  buildWeek,
-  localDay,
+  buildDays,
+  calendarWindow,
   meetingQuery,
-  mondayOf,
   parseMeetingFilter,
+  spanQuery,
   type MeetingOutcome,
 } from '@/lib/crm-meetings-shared';
 import { listMembers } from '@/lib/teams';
 import { parseDbUtc } from '@/lib/utils';
 import { getUserTimeZone } from '@/lib/user-tz';
 import CrmPager from '@/components/crm/CrmPager';
-import MeetingsView, { type MeetingRow, type MeetingWeekDay } from '@/components/crm/MeetingsView';
+import MeetingsView, { type MeetingCalendar, type MeetingRow, type MeetingWeekDay } from '@/components/crm/MeetingsView';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,8 +31,8 @@ interface MeetingsPageProps {
 
 /**
  * Reuniones como el índice de reuniones de HubSpot: las del equipo (las que
- * quien mira puede ver), en lista con pestañas de fechas o en una semana de
- * calendario, con filtros por responsable, resultado y texto. El resultado se
+ * quien mira puede ver), en lista con pestañas de fechas o en un calendario
+ * de día, semana o mes, con filtros por responsable, resultado y texto. El resultado se
  * cambia en la fila y una reunión se registra sin salir de la página.
  */
 export default async function MeetingsPage(props: MeetingsPageProps) {
@@ -46,19 +46,20 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
   const now = new Date();
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone, now };
   const teamId = workspaceTeamId(user);
-  const monday = filter.week ?? mondayOf(localDay(timeZone, now));
+  const win = calendarWindow(filter, timeZone, now);
 
   const [members, list, week] = await Promise.all([
     teamId
       ? listMembers(teamId)
       : Promise.resolve([{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner', created_at: '' }]),
     filter.view === 'list' ? listMeetings(filter, ctx, page, MEETING_PAGE_SIZE) : Promise.resolve(null),
-    filter.view === 'calendar' ? listMeetingsInWeek(filter, ctx, monday) : Promise.resolve(null),
+    filter.view === 'calendar' ? listMeetingsInDays(filter, ctx, win.from, win.days) : Promise.resolve(null),
   ]);
   const ownerMap = new Map(members.map((m) => [m.user_id, m.name ?? m.email]));
 
   const fmtStart = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
   const fmtTime = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+  const fmtTimeShort = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone });
   const nowMs = now.getTime();
 
   const toRow = (a: MeetingIndexRow): MeetingRow => {
@@ -77,6 +78,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
       chatPrivate: a.chat_private === 1 || undefined,
       start: fmtStart.format(start),
       time: end ? fmtTime.formatRange(start, end) : fmtTime.format(start),
+      startTime: fmtTimeShort.format(start),
       durationMin: a.duration_min ?? undefined,
       past: (end ?? start).getTime() < nowMs,
       outcome: (MEETING_OUTCOMES as readonly string[]).includes(a.outcome) ? (a.outcome as MeetingOutcome) : '',
@@ -88,7 +90,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
 
   let rows: MeetingRow[] = [];
   let total = 0;
-  let weekDays: MeetingWeekDay[] | null = null;
+  let calendar: MeetingCalendar | null = null;
   if (list) {
     rows = list.rows.map(toRow);
     total = list.total;
@@ -97,23 +99,44 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
     const fmtWeekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
     const fmtDayNum = new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: 'UTC' });
     const fmtLong = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
-    weekDays = buildWeek(monday, week.rows, (r) => r.starts_at, timeZone, now).map((d) => {
-      const date = new Date(`${d.day}T00:00:00Z`);
-      return {
-        day: d.day,
-        weekday: fmtWeekday.format(date),
-        dayNum: fmtDayNum.format(date),
-        longLabel: fmtLong.format(date),
-        isToday: d.isToday,
-        items: d.items.map(toRow),
-      };
-    });
+    const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+    const days: MeetingWeekDay[] = buildDays(win.from, win.days, week.rows, (r) => r.starts_at, timeZone, now).map((d) => ({
+      day: d.day,
+      weekday: fmtWeekday.format(utc(d.day)),
+      dayNum: fmtDayNum.format(utc(d.day)),
+      longLabel: fmtLong.format(utc(d.day)),
+      isToday: d.isToday,
+      outside: win.month ? d.day.slice(0, 7) !== win.month : undefined,
+      items: d.items.map(toRow),
+    }));
     total = week.rows.length;
+    let label: string;
+    if (win.span === 'day') {
+      label = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(win.from));
+    } else if (win.span === 'month') {
+      label = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(`${win.month}-01`));
+    } else {
+      const fmtRange = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      label = fmtRange.formatRange(utc(win.from), utc(addDays(win.from, 6)));
+    }
+    calendar = {
+      span: win.span,
+      days,
+      label,
+      prev: win.prev,
+      next: win.next,
+      // "Hoy", "Esta semana", "Este mes": sin fecha en la URL ('' quita el param; undefined no llega al cliente).
+      current: { day: '', week: '', month: '' },
+      spans: {
+        day: spanQuery('day', win.focus),
+        week: spanQuery('week', win.focus),
+        month: spanQuery('month', win.focus),
+      },
+      isCurrent: win.isCurrent,
+      truncated: week.truncated ? MEETING_CALENDAR_LIMIT : undefined,
+    };
   }
 
-  const fmtRange = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const weekLabel = fmtRange.formatRange(new Date(`${monday}T00:00:00Z`), new Date(`${addDays(monday, 6)}T00:00:00Z`));
-  const thisMonday = mondayOf(localDay(timeZone, now));
   const pages = Math.max(1, Math.ceil(total / MEETING_PAGE_SIZE));
   const memberOptions = members.map((m) => ({ value: m.user_id, label: m.name ?? m.email }));
 
@@ -125,19 +148,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
         rows={rows}
         total={total}
         members={memberOptions}
-        week={
-          weekDays
-            ? {
-                days: weekDays,
-                label: weekLabel,
-                monday,
-                prev: addDays(monday, -7),
-                next: addDays(monday, 7),
-                isCurrent: monday === thisMonday,
-                truncated: week?.truncated ? MEETING_WEEK_LIMIT : undefined,
-              }
-            : null
-        }
+        calendar={calendar}
         pager={
           filter.view === 'list' ? (
             <CrmPager

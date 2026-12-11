@@ -6090,13 +6090,8 @@
     "emptyFiltered": "No meetings match these filters",
     "emptyFilteredBody": "Change the filters or clear them to see every meeting.",
     "week": {
-      "label": "Week",
-      "prev": "Previous week",
-      "next": "Next week",
-      "current": "This week",
       "none": "No meetings",
-      "count": "{count, plural, one {# meeting} other {# meetings}}",
-      "truncated": "Showing the first {count} meetings of this week. Add filters to see the rest."
+      "count": "{count, plural, one {# meeting} other {# meetings}}"
     },
     "form": {
       "subject": "Meeting title",
@@ -6107,6 +6102,32 @@
       "outcome": "Outcome",
       "notes": "Notes",
       "missingStart": "Pick when the meeting starts."
+    },
+    "calendar": {
+      "spanLabel": "Calendar period",
+      "span": {
+        "day": "Day",
+        "week": "Week",
+        "month": "Month"
+      },
+      "prev": {
+        "day": "Previous day",
+        "week": "Previous week",
+        "month": "Previous month"
+      },
+      "next": {
+        "day": "Next day",
+        "week": "Next week",
+        "month": "Next month"
+      },
+      "current": {
+        "day": "Today",
+        "week": "This week",
+        "month": "This month"
+      },
+      "dayNone": "No meetings on this day.",
+      "more": "{count} more",
+      "truncated": "Showing the first {count} meetings of this period. Add filters to see the rest."
     }
   }
 }

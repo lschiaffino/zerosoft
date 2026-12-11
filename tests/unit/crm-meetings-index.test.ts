@@ -6,16 +6,20 @@
 import { describe, expect, it } from 'vitest';
 import { createActivity, createContact, createCompany } from '@/lib/crm';
 import { ownerScopeFor, setMemberVisibility } from '@/lib/crm-visibility';
-import { listMeetings, listMeetingsInWeek, type MeetingIndexContext } from '@/lib/crm-meetings-index';
+import { listMeetings, listMeetingsInDays, listMeetingsInWeek, type MeetingIndexContext } from '@/lib/crm-meetings-index';
 import {
   addDays,
+  addMonths,
+  buildDays,
   buildWeek,
+  calendarWindow,
   daysRangeUtc,
   localDay,
   meetingQuery,
   mondayOf,
   parseMeetingFilter,
   rangeBoundsUtc,
+  spanQuery,
 } from '@/lib/crm-meetings-shared';
 import type { SessionUser } from '@/lib/session';
 import type { TeamRole } from '@/lib/teams';
@@ -23,7 +27,7 @@ import { asMember, asOwner, workspaceWithMember } from './access-helpers';
 
 describe('estado de la URL', () => {
   it('por defecto: lista de próximas, de la más cercana a la más lejana', () => {
-    expect(parseMeetingFilter({})).toEqual({ view: 'list', range: 'upcoming', sort: 'start', owner: undefined, outcome: undefined, q: undefined, week: undefined });
+    expect(parseMeetingFilter({})).toEqual({ view: 'list', range: 'upcoming', sort: 'start', span: 'week', owner: undefined, outcome: undefined, q: undefined, week: undefined, day: undefined, month: undefined });
   });
 
   it('las pasadas y todas, de la más reciente a la más vieja', () => {
@@ -93,6 +97,70 @@ describe('días en la zona de quien mira', () => {
     expect(week.filter((d) => d.isToday).map((d) => d.day)).toEqual(['2026-12-08']);
     expect(week.flatMap((d) => d.items).map((i) => i.id)).not.toContain('out');
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
+
+describe('calendario de día, semana y mes', () => {
+  const tz = 'America/Argentina/Buenos_Aires';
+  // Jueves 2026-12-10 a las 12:00 en Buenos Aires.
+  const now = new Date('2026-12-10T15:00:00Z');
+
+  it('lee el período y la fecha de la URL, e ignora lo que no entiende', () => {
+    expect(parseMeetingFilter({ view: 'calendar', span: 'month', month: '2027-02' })).toMatchObject({ span: 'month', month: '2027-02' });
+    expect(parseMeetingFilter({ view: 'calendar', span: 'day', day: '2026-12-31' })).toMatchObject({ span: 'day', day: '2026-12-31' });
+    const bad = parseMeetingFilter({ span: 'year', month: '2027-13', day: '2026-02-30' });
+    expect(bad).toMatchObject({ span: 'week', month: undefined, day: undefined });
+    expect(meetingQuery(parseMeetingFilter({ view: 'calendar', span: 'month', month: '2027-02' }))).toEqual({ view: 'calendar', span: 'month', month: '2027-02' });
+  });
+
+  it('el día: sin fecha es hoy; anterior y siguiente cruzan el fin de mes y de año', () => {
+    const today = calendarWindow({ span: 'day' }, tz, now);
+    expect(today).toMatchObject({ span: 'day', from: '2026-12-10', days: 1, focus: '2026-12-10', isCurrent: true });
+    const last = calendarWindow({ span: 'day', day: '2026-12-31' }, tz, now);
+    expect(last).toMatchObject({ isCurrent: false, prev: { day: '2026-12-30' }, next: { day: '2027-01-01' } });
+  });
+
+  it('la semana: de lunes a domingo; sin fecha, la que contiene hoy', () => {
+    expect(calendarWindow({ span: 'week' }, tz, now)).toMatchObject({ from: '2026-12-07', days: 7, focus: '2026-12-10', isCurrent: true });
+    const other = calendarWindow({ span: 'week', week: '2026-12-28' }, tz, now);
+    expect(other).toMatchObject({ from: '2026-12-28', focus: '2026-12-28', isCurrent: false, prev: { week: '2026-12-21' }, next: { week: '2027-01-04' } });
+  });
+
+  it('el mes: semanas completas de lunes a domingo, de 4 a 6 filas', () => {
+    // Diciembre 2026 empieza martes y termina jueves: del lunes 30/11 al domingo 3/1, cinco semanas.
+    const dec = calendarWindow({ span: 'month' }, tz, now);
+    expect(dec).toMatchObject({ from: '2026-11-30', days: 35, month: '2026-12', focus: '2026-12-10', isCurrent: true });
+    expect(dec.prev).toEqual({ month: '2026-11' });
+    expect(dec.next).toEqual({ month: '2027-01' });
+    // Febrero 2027 empieza lunes y termina domingo: cuatro semanas justas.
+    expect(calendarWindow({ span: 'month', month: '2027-02' }, tz, now)).toMatchObject({ from: '2027-02-01', days: 28, focus: '2027-02-01', isCurrent: false });
+    // Agosto 2027 empieza domingo: seis semanas.
+    expect(calendarWindow({ span: 'month', month: '2027-08' }, tz, now)).toMatchObject({ from: '2027-07-26', days: 42 });
+    expect(addMonths('2026-12', 1)).toBe('2027-01');
+    expect(addMonths('2027-01', -1)).toBe('2026-12');
+  });
+
+  it('pasar de período mira el mismo día y limpia las fechas de los otros', () => {
+    expect(spanQuery('day', '2026-12-10')).toEqual({ span: 'day', day: '2026-12-10', week: '', month: '' });
+    expect(spanQuery('week', '2026-12-10')).toEqual({ span: '', day: '', week: '2026-12-07', month: '' });
+    expect(spanQuery('month', '2026-12-10')).toEqual({ span: 'month', day: '', week: '', month: '2026-12' });
+    // '' quita el param: de un mes a la semana no queda `span=month`.
+    const month = parseMeetingFilter({ view: 'calendar', span: 'month', month: '2026-12' });
+    expect(meetingQuery(month, spanQuery('week', '2026-12-10'))).toEqual({ view: 'calendar', week: '2026-12-07' });
+  });
+
+  it('el mes reparte las reuniones en sus días, incluidos los de los bordes', () => {
+    const items = [
+      { id: 'edge', at: '2026-11-30 15:00:00' },
+      { id: 'mid', at: '2026-12-15 15:00:00' },
+      // 01:00 UTC del 1/1 es todavía 31/12 en Buenos Aires.
+      { id: 'eve', at: '2027-01-01 01:00:00' },
+    ];
+    const days = buildDays('2026-11-30', 35, items, (i) => i.at, tz, now);
+    expect(days).toHaveLength(35);
+    expect(days[0].items.map((i) => i.id)).toEqual(['edge']);
+    expect(days.find((d) => d.day === '2026-12-31')?.items.map((i) => i.id)).toEqual(['eve']);
+    expect(days.find((d) => d.isToday)?.day).toBe('2026-12-10');
   });
 });
 
@@ -197,5 +265,16 @@ describe('listado de reuniones', () => {
     expect(lastWeek.rows.map((r) => r.subject)).toEqual(['Kickoff call']);
     const filtered = await listMeetingsInWeek(parseMeetingFilter({ view: 'calendar', outcome: 'scheduled' }), ctx, '2026-12-07');
     expect(filtered.rows.map((r) => r.subject)).toEqual(['Board prep']);
+  });
+
+  it('un día y un mes traen solo las reuniones de esos días', async () => {
+    const s = await setup('mtg-days');
+    const ctx = await ctxOf(owner(s));
+    const day = await listMeetingsInDays(parseMeetingFilter({ view: 'calendar', span: 'day' }), ctx, '2026-12-11', 1);
+    expect(day.rows.map((r) => r.subject)).toEqual(['Pricing review', 'Board prep']);
+    const before = await listMeetingsInDays(parseMeetingFilter({ view: 'calendar', span: 'day' }), ctx, '2026-12-10', 1);
+    expect(before.rows).toEqual([]);
+    const month = await listMeetingsInDays(parseMeetingFilter({ view: 'calendar', span: 'month' }), ctx, '2026-11-30', 35);
+    expect(month.rows.map((r) => r.subject).sort()).toEqual(['Board prep', 'Kickoff call', 'Pricing review'].sort());
   });
 });
