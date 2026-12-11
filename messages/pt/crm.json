@@ -6080,7 +6080,10 @@
       "duration": "Duração",
       "outcome": "Resultado",
       "record": "Associada a",
-      "owner": "Responsável"
+      "owner": "Responsável",
+      "company": "Empresa",
+      "deal": "Negócio",
+      "created": "Registrada em"
     },
     "duration": "{min} min",
     "privateChat": "Reunião de um chat privado",
@@ -6134,6 +6137,11 @@
       "more": "Mais {count}",
       "truncated": "Mostrando as primeiras {count} reuniões deste período. Adicione filtros para ver o resto."
     },
-    "filterRange": "Data"
+    "filterRange": "Data",
+    "selectMeeting": "Selecionar reunião",
+    "bulkLabel": "Reuniões selecionadas",
+    "bulkSelected": "{count, plural, one {# reunião selecionada} other {# reuniões selecionadas}}",
+    "bulkConfirmDelete": "{count, plural, one {Excluir # reunião?} other {Excluir # reuniões?}}",
+    "bulkExport": "Exportar"
   }
 }

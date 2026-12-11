@@ -20,15 +20,16 @@
 .mtg-table td.mtg-cell-card { display: none; }
 .mtg-card-meta { color: var(--brand-gray-1); }
 .mtg-form-contact { min-width: 0; flex: 2 1 240px; }
+.mtg-list-tools { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.mtg-list-tools + .mtg-view-toggle { margin-left: 0; }
 
 @media (max-width: 640px) {
-  /* Sin columna de selección: título y borrar arriba, el resultado y la línea debajo. */
-  .mtg-table.crm-cards tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
-  .mtg-table.crm-cards td[data-card='main'] { grid-column: 1; }
-  .mtg-table.crm-cards td[data-card='state'] { grid-column: 2; }
+  /* Elegir, título y borrar arriba; el resultado y la línea debajo, bajo el título. */
   .mtg-table.crm-cards tbody td[data-card='line'],
-  .mtg-table.crm-cards tbody td[data-card='status'] { grid-column: 1 / -1; }
-  .mtg-table.crm-cards thead th[data-card='main'] { display: block; }
+  .mtg-table.crm-cards tbody td[data-card='status'] { grid-column: 2 / -1; }
+  .mtg-table .row-check { width: 20px; height: 20px; }
+  .mtg-list-tools { width: 100%; }
+  .mtg-list-tools > * { flex: 1 1 0; justify-content: center; min-height: 40px; }
   .mtg-table .mtg-cell-title { max-width: none; }
   .mtg-table .mtg-outcome-select { min-height: 40px; max-width: 100%; }
   .mtg-table .row-delete { min-width: 40px; min-height: 40px; }

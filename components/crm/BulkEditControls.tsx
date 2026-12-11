@@ -103,6 +103,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
     <>
       <select
         className="filter-select"
+        data-testid="bulk-edit-field"
         value={fieldKey}
         onChange={(e) => {
           const next = fields.find((f) => f.key === e.target.value);
@@ -148,6 +149,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
           onChange={(e) => setValue(e.target.value)}
           aria-label={t('bulkEdit.value')}
           disabled={disabled || busy}
+          data-testid="bulk-edit-value"
         >
           {field.nullable && <option value="">{t('bulkEdit.empty')}</option>}
           {(field.options ?? []).map((o) => (
@@ -169,7 +171,7 @@ export default function BulkEditControls({ endpoint, ids, matching, fields, disa
           maxLength={field.type === 'text' ? 500 : undefined}
         />
       )}
-      <button type="button" className="bulk-btn" disabled={disabled || busy || !canApply} onClick={apply}>
+      <button type="button" className="bulk-btn" disabled={disabled || busy || !canApply} onClick={apply} data-testid="bulk-edit-apply">
         {t('bulkEdit.apply')}
       </button>
       {error && (

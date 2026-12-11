@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { realUserId, requireUser } from '@/lib/session';
+import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -66,7 +66,8 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
   }
   const filter = parseMeetingFilter({ ...layout, ...views.state });
   // Los links llevan siempre la vista activa y "la URL manda": así un filtro de la vista se puede quitar.
-  const keep: Record<string, string> = { [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
+  // Las columnas elegidas (de la vista o de la URL) también viajan en los links.
+  const keep: Record<string, string> = { ...views.keep, [SAVED_VIEW_PARAM]: views.activeKey, [MODIFIED_PARAM]: '1' };
   const now = new Date();
   const ctx = { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone, now };
   const teamId = workspaceTeamId(user);
@@ -83,6 +84,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
 
   const fmtStart = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone });
   const fmtTime = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+  const fmtDay = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone });
   const fmtTimeShort = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone });
   const nowMs = now.getTime();
 
@@ -108,6 +110,9 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
       outcome: (MEETING_OUTCOMES as readonly string[]).includes(a.outcome) ? (a.outcome as MeetingOutcome) : '',
       record,
       recordExtra: extra || undefined,
+      companyName: a.company_name ?? undefined,
+      dealName: a.deal_name ?? undefined,
+      created: fmtDay.format(parseDbUtc(a.created_at)),
       ownerName: ownerId ? ownerMap.get(ownerId) ?? '' : '',
     };
   };
@@ -174,6 +179,8 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
         members={memberOptions}
         calendar={calendar}
         keep={keep}
+        state={views.state}
+        canExport={isWorkspaceAdmin(user)}
         tabs={
           <ViewTabs
             entity="meetings"

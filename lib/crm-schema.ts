@@ -377,6 +377,17 @@ export const taskBulkSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
+/** Reuniones en masa (CRM › Reuniones): borrar, o fijar el resultado o el owner. */
+export const meetingBulkSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('delete'), ids: z.array(id).min(1).max(500) }),
+  z.object({
+    action: z.literal('set_property'),
+    ids: z.array(id).min(1).max(500),
+    field: z.enum(['outcome', 'ownerId']),
+    value: z.union([z.string().max(100), z.null()]),
+  }),
+]);
+
 // ---------- Lists ----------
 
 /** Regla del filtro avanzado (lib/crm.ts FilterRule): campo, operador y valores. */

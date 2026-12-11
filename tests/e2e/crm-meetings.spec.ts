@@ -274,6 +274,74 @@ test('vistas guardadas: guardar los filtros como vista, abrirla en la lista y en
   await expect(page.getByTestId('all-views-table')).toContainText(`Done ${tag}`);
 });
 
+for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
+  test(`columnas, edición en masa y exportar a ${name}px`, async ({ page, request }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize(viewport);
+    const tag = uid();
+    const { soon, past } = await seed(request, tag);
+    await page.goto('/en/app/crm/meetings?sv=all');
+    await expect(row(page, soon.id)).toBeVisible(NAV);
+
+    // Editar columnas: sumar Duración y Empresa; quedan en la URL y la tabla las muestra.
+    if (name === '1280') {
+      const headers = page.getByTestId('meetings-table').locator('thead th');
+      const before = await headers.count();
+      await expect(async () => {
+        await page.getByTestId('edit-columns-btn').click();
+        await expect(page.getByTestId('edit-columns-dialog')).toBeVisible({ timeout: 3_000 });
+      }).toPass(NAV);
+      await page.getByTestId('edit-columns-option-duration').check();
+      await page.getByTestId('edit-columns-option-company').check();
+      await page.getByTestId('edit-columns-apply').click();
+      await expect(page).toHaveURL(/cols=[^&]*duration/, NAV);
+      await expect(headers).toHaveCount(before + 2, NAV);
+      // La vista quedó modificada: se puede guardar.
+      await expect(page.getByTestId('view-modified')).toBeVisible();
+      // Un link de la página conserva las columnas.
+      await page.getByTestId('meeting-filter-range').selectOption('past');
+      await expect(page).toHaveURL(/range=past.*cols=|cols=.*range=past/, NAV);
+      await expect(headers).toHaveCount(before + 2);
+      await page.goto('/en/app/crm/meetings?sv=all');
+      await expect(row(page, soon.id)).toBeVisible(NAV);
+    }
+
+    // Elegir las dos y fijarles el resultado en masa.
+    await expect(async () => {
+      await row(page, soon.id).getByTestId('meeting-select').check();
+      await expect(page.getByTestId('meeting-bulk-bar')).toBeVisible({ timeout: 3_000 });
+    }).toPass(NAV);
+    await row(page, past.id).getByTestId('meeting-select').check();
+    const bar = page.getByTestId('meeting-bulk-bar');
+    await bar.getByTestId('bulk-edit-field').selectOption('outcome');
+    await bar.getByTestId('bulk-edit-value').selectOption('no_show');
+    const saved = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/crm/meetings/bulk' && r.request().method() === 'POST');
+    await bar.getByTestId('bulk-edit-apply').click();
+    expect((await saved).ok()).toBe(true);
+    await expect(page.getByTestId('meeting-bulk-notice')).toBeVisible(NAV);
+    await expect(row(page, soon.id).getByTestId('meeting-outcome')).toHaveValue('no_show', NAV);
+    await expect(row(page, past.id).getByTestId('meeting-outcome')).toHaveValue('no_show');
+    await noHorizontalScroll(page);
+
+    // Exportar la vista (admin): un CSV con las dos.
+    const exported = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/crm/meetings/export');
+    await page.getByTestId('export-view').click();
+    const csv = await (await exported).text();
+    expect(csv.split('\r\n')[0]).toContain('subject');
+    expect(csv).toContain(soon.id);
+    expect(csv).toContain(past.id);
+
+    // Borrar en masa, con confirmación.
+    await row(page, soon.id).getByTestId('meeting-select').check();
+    await row(page, past.id).getByTestId('meeting-select').check();
+    await page.getByTestId('meeting-bulk-delete').click();
+    await page.getByTestId('meeting-bulk-delete-confirm').click();
+    await expect(row(page, soon.id)).toHaveCount(0, NAV);
+    await expect(row(page, past.id)).toHaveCount(0);
+    await expect(page.getByTestId('meeting-bulk-bar')).toHaveCount(0);
+  });
+}
+
 test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 390', async ({ page, request, context }) => {
   test.setTimeout(600_000);
   const tag = uid();

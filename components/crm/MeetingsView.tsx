@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -10,6 +10,9 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { announceQueued, isQueuedResponse } from '@/lib/offline-queue';
 import CrmIcon from './CrmIcon';
 import ContactPicker, { type PickedContact } from './ContactPicker';
+import EditColumns, { useTableColumns, type ColumnDef } from './EditColumns';
+import BulkEditControls, { type BulkEditField } from './BulkEditControls';
+import ExportViewButton from './ExportViewButton';
 import {
   MEETING_MONTH_DAY_ITEMS,
   MEETING_OUTCOMES,
@@ -41,6 +44,10 @@ export interface MeetingRow {
   record: { href: string; name: string } | null;
   /** La empresa o el deal que acompañan al registro principal. */
   recordExtra?: string;
+  /** Columnas aparte (Editar columnas): empresa y deal asociados, y cuándo se registró. */
+  companyName?: string;
+  dealName?: string;
+  created?: string;
   ownerName: string;
 }
 
@@ -85,6 +92,10 @@ interface MeetingsViewProps {
   tabs?: ReactNode;
   /** Params a conservar en los links: la vista activa y "la URL manda". */
   keep?: Record<string, string>;
+  /** Estado de la vista activa: sus columnas (`cols`, `freeze`). */
+  state?: Record<string, string>;
+  /** Exportar la vista (admins, como el resto de los exports del CRM). */
+  canExport?: boolean;
 }
 
 const PATH = '/app/crm/meetings';
@@ -107,7 +118,7 @@ function nextHalfHour(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager, tabs, keep = {} }: MeetingsViewProps) {
+export default function MeetingsView({ title, filter, rows, total, members, calendar: cal, pager, tabs, keep = {}, state = {}, canExport = false }: MeetingsViewProps) {
   const t = useTranslations('crm');
   const tm = useTranslations('crm.meetingsIndex');
   const tl = useTranslations('crm.timeline');
@@ -120,6 +131,18 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
   const [confirmId, setConfirmId] = useState<string | null>(null);
   // Resultado elegido mientras se guarda: el select lo muestra ya, sin esperar al refresh.
   const [pendingOutcome, setPendingOutcome] = useState<Record<string, string>>({});
+  // Selección y acciones en masa (como Tareas).
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Lo elegido que ya no está en la página (otro filtro, otra página) deja de estarlo.
+  useEffect(() => {
+    setSelected((prev) => {
+      const next = new Set([...prev].filter((id) => rows.some((r) => r.id === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [rows]);
 
   // Registrar reunión
   const [composing, setComposing] = useState(false);
@@ -281,6 +304,115 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
 
   const empty = <span className="cell-empty">—</span>;
 
+  // Columnas como en HubSpot: el título siempre primero; el resto se elige, se ordena y la vista las guarda.
+  const columnDefs: ColumnDef[] = [
+    { id: 'subject', label: tm('table.title') },
+    { id: 'start', label: tm('table.start') },
+    { id: 'duration', label: tm('table.duration'), defaultVisible: false },
+    { id: 'outcome', label: tm('table.outcome') },
+    { id: 'record', label: tm('table.record') },
+    { id: 'company', label: tm('table.company'), defaultVisible: false },
+    { id: 'deal', label: tm('table.deal'), defaultVisible: false },
+    { id: 'owner', label: tm('table.owner') },
+    { id: 'created', label: tm('table.created'), defaultVisible: false },
+  ];
+  const cols = useTableColumns({
+    entity: 'meetings',
+    columns: columnDefs,
+    storageKey: 'zs-meetings-columns',
+    first: 'subject',
+    viewCols: state.cols,
+    viewFreeze: state.freeze === '1' ? true : undefined,
+  });
+
+  const bulkFields: BulkEditField[] = [
+    { key: 'outcome', label: tm('table.outcome'), type: 'select', options: MEETING_OUTCOMES.map((o) => ({ value: o, label: outcomeLabel(o) })), nullable: true },
+    { key: 'ownerId', label: tm('table.owner'), type: 'select', options: members, nullable: true },
+  ];
+
+  async function bulkDelete() {
+    setBulkBusy(true);
+    setBulkNotice(null);
+    const res = await fetch('/api/crm/meetings/bulk', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', ids: [...selected] }),
+    }).catch(() => null);
+    setBulkBusy(false);
+    setConfirmingDelete(false);
+    const data = (await res?.json().catch(() => null)) as { count?: number; failed?: number } | null;
+    if (!res?.ok) {
+      setRowError(t('errors.generic'));
+      return;
+    }
+    const count = data?.count ?? 0;
+    const failed = data?.failed ?? 0;
+    setSelected(new Set());
+    setBulkNotice(failed ? t('bulkEdit.partial', { count, failed }) : t('bulkEdit.done', { count }));
+    router.refresh();
+  }
+
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+
+  function headCell(id: string): ReactNode {
+    if (id === 'subject') return sortHead('subject', tm('table.title'), 'main');
+    if (id === 'start') return sortHead('start', tm('table.start'));
+    return <th>{columnDefs.find((c) => c.id === id)?.label}</th>;
+  }
+
+  function bodyCell(id: string, row: MeetingRow): ReactNode {
+    switch (id) {
+      case 'subject':
+        return (
+          <td data-card="main" className="mtg-cell-title">
+            {titleCell(row)}
+          </td>
+        );
+      case 'start':
+        return (
+          <td className="cell-date mtg-cell-start">
+            <span className="mtg-start">{row.start}</span>
+            {row.durationMin && !cols.visible.has('duration') ? <span className="muted mtg-duration">{tm('duration', { min: row.durationMin })}</span> : null}
+          </td>
+        );
+      case 'duration':
+        return <td className="cell-date">{row.durationMin ? tm('duration', { min: row.durationMin }) : empty}</td>;
+      case 'outcome':
+        return (
+          <td data-card="status" className="mtg-cell-outcome">
+            {outcomeSelect(row, 'meeting-outcome')}
+          </td>
+        );
+      case 'record':
+        return (
+          <td>
+            {row.record ? (
+              <span className="mtg-record">
+                <Link href={row.record.href} className="cell-email muted">
+                  {row.record.name}
+                </Link>
+                {row.recordExtra && !cols.visible.has('company') && !cols.visible.has('deal') && (
+                  <span className="muted mtg-record-extra">{row.recordExtra}</span>
+                )}
+              </span>
+            ) : (
+              empty
+            )}
+          </td>
+        );
+      case 'company':
+        return <td>{row.companyName ? <span className="muted">{row.companyName}</span> : empty}</td>;
+      case 'deal':
+        return <td>{row.dealName ? <span className="muted">{row.dealName}</span> : empty}</td>;
+      case 'owner':
+        return <td>{row.ownerName ? <span className="muted">{row.ownerName}</span> : empty}</td>;
+      case 'created':
+        return <td className="cell-date">{row.created ? <span className="muted">{row.created}</span> : empty}</td>;
+      default:
+        return <td>{empty}</td>;
+    }
+  }
+
   const list =
     rows.length === 0 ? (
       <EmptyState
@@ -301,14 +433,22 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
     ) : (
       <>
         <div className="table-wrap">
-          <table className="table crm-table crm-cards mtg-table" data-testid="meetings-table">
+          <table className={`table crm-table crm-cards mtg-table${cols.freeze ? ' is-frozen' : ''}`} data-testid="meetings-table">
             <thead>
               <tr>
-                {sortHead('subject', tm('table.title'), 'main')}
-                {sortHead('start', tm('table.start'))}
-                <th>{tm('table.outcome')}</th>
-                <th>{tm('table.record')}</th>
-                <th>{tm('table.owner')}</th>
+                <th className="cell-check" data-card="check">
+                  <input
+                    type="checkbox"
+                    className="row-check"
+                    checked={allSelected}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                    aria-label={t('common.all')}
+                    data-testid="meeting-select-all"
+                  />
+                </th>
+                {cols.order.map((id) => (
+                  <Fragment key={id}>{headCell(id)}</Fragment>
+                ))}
                 <th className="cell-actions-head">
                   <span className="sr-only">{t('common.actions')}</span>
                 </th>
@@ -318,34 +458,38 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
               {rows.map((row) => (
                 <tr
                   key={row.id}
-                  className={`mtg-row${row.past ? ' is-past' : ''}${busyId === row.id ? ' row-busy' : ''}`}
+                  className={`mtg-row${row.past ? ' is-past' : ''}${busyId === row.id || (bulkBusy && selected.has(row.id)) ? ' row-busy' : ''}${selected.has(row.id) ? ' is-selected' : ''}`}
                   data-testid="meeting-row"
                   data-meeting-id={row.id}
                   data-chat-private={row.chatPrivate ? 'true' : undefined}
                 >
-                  <td data-card="main" className="mtg-cell-title">
-                    {titleCell(row)}
+                  <td className="cell-check" data-card="check">
+                    <input
+                      type="checkbox"
+                      className="row-check"
+                      checked={selected.has(row.id)}
+                      onChange={() =>
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(row.id)) next.delete(row.id);
+                          else next.add(row.id);
+                          return next;
+                        })
+                      }
+                      // Sin el título en el nombre: es texto libre.
+                      aria-label={tm('selectMeeting')}
+                      data-testid="meeting-select"
+                    />
                   </td>
-                  <td className="cell-date mtg-cell-start">
-                    <span className="mtg-start">{row.start}</span>
-                    {row.durationMin ? <span className="muted mtg-duration">{tm('duration', { min: row.durationMin })}</span> : null}
-                  </td>
-                  <td data-card="status" className="mtg-cell-outcome">
-                    {outcomeSelect(row, 'meeting-outcome')}
-                  </td>
-                  <td>
-                    {row.record ? (
-                      <span className="mtg-record">
-                        <Link href={row.record.href} className="cell-email muted">
-                          {row.record.name}
-                        </Link>
-                        {row.recordExtra && <span className="muted mtg-record-extra">{row.recordExtra}</span>}
-                      </span>
-                    ) : (
-                      empty
-                    )}
-                  </td>
-                  <td>{row.ownerName ? <span className="muted">{row.ownerName}</span> : empty}</td>
+                  {cols.order.map((id) => (
+                    <Fragment key={id}>{bodyCell(id, row)}</Fragment>
+                  ))}
+                  {!cols.visible.has('outcome') && (
+                    // Teléfono: el resultado va siempre en la tarjeta, aunque la tabla no lo muestre.
+                    <td data-card="status" className="mtg-cell-outcome mtg-cell-card">
+                      {outcomeSelect(row, 'meeting-outcome-card')}
+                    </td>
+                  )}
                   <td className="cell-actions" data-card="state">
                     <button
                       type="button"
@@ -666,6 +810,12 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
             </Link>
           )}
         </div>
+        {filter.view === 'list' && (
+          <span className="mtg-list-tools">
+            <EditColumns columns={columnDefs} first="subject" order={cols.order} freeze={cols.freeze} onApply={cols.apply} onReset={cols.reset} />
+            {canExport && <ExportViewButton entity="meetings" />}
+          </span>
+        )}
         <nav className="seg-toggle mtg-view-toggle" aria-label={tm('view.label')}>
           <Link
             href={href({ view: undefined, span: undefined, week: undefined, day: undefined, month: undefined, page: undefined })}
@@ -697,6 +847,64 @@ export default function MeetingsView({ title, filter, rows, total, members, cale
       )}
 
       {filter.view === 'calendar' ? calendar : list}
+
+      {filter.view === 'list' && selected.size > 0 && (
+        <div className="bulk-bar" role="toolbar" aria-label={tm('bulkLabel')} data-testid="meeting-bulk-bar">
+          <span className="bulk-count">{tm('bulkSelected', { count: selected.size })}</span>
+          <BulkEditControls
+            endpoint="/api/crm/meetings/bulk"
+            ids={[...selected]}
+            fields={bulkFields}
+            disabled={bulkBusy}
+            onDone={(notice) => {
+              setSelected(new Set());
+              setBulkNotice(notice);
+            }}
+          />
+          {canExport && (
+            <a
+              className="bulk-btn"
+              href={`/api/crm/meetings/export?${new URLSearchParams({ ids: [...selected].join(',') }).toString()}`}
+              download
+              data-testid="meeting-bulk-export"
+            >
+              {tm('bulkExport')}
+            </a>
+          )}
+          {confirmingDelete ? (
+            <>
+              <span className="bulk-count">{tm('bulkConfirmDelete', { count: selected.size })}</span>
+              <button type="button" className="bulk-btn danger" disabled={bulkBusy} onClick={() => void bulkDelete()} data-testid="meeting-bulk-delete-confirm">
+                {t('common.yes')}
+              </button>
+              <button type="button" className="bulk-btn" disabled={bulkBusy} onClick={() => setConfirmingDelete(false)}>
+                {t('common.no')}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="bulk-btn danger" disabled={bulkBusy} onClick={() => setConfirmingDelete(true)} data-testid="meeting-bulk-delete">
+              {t('contacts.bulk.delete')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="bulk-btn"
+            disabled={bulkBusy}
+            onClick={() => {
+              setSelected(new Set());
+              setConfirmingDelete(false);
+            }}
+          >
+            {t('contacts.bulk.clear')}
+          </button>
+        </div>
+      )}
+
+      {bulkNotice && selected.size === 0 && (
+        <p className="muted bulk-notice" role="status" data-testid="meeting-bulk-notice">
+          {bulkNotice}
+        </p>
+      )}
 
       <QuickModal
         open={composing}
