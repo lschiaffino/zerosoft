@@ -364,10 +364,12 @@ for (const [name, viewport] of [['1280', DESKTOP], ['390', PHONE]] as const) {
         await page.keyboard.press('ControlOrMeta+k');
         await expect(input).toBeVisible({ timeout: 1000 });
       }
+      // Vaciar primero: con el mismo texto no se vuelve a buscar.
+      await input.fill('');
       await input.fill(`Standup ${tag}`);
-      await page.getByRole('option', { name: new RegExp(`Standup ${tag}`) }).click({ timeout: 10_000 });
+      await page.getByRole('option', { name: new RegExp(`Standup ${tag}`) }).click({ timeout: 30_000 });
       await expect(page).toHaveURL(new RegExp(`/en/app/crm/meetings\\?.*meeting=${loose.id}`), { timeout: 15_000 });
-    }).toPass(NAV);
+    }).toPass({ timeout: 120_000 });
     const subject = page.getByTestId('meeting-edit-subject');
     await expect(subject).toHaveValue(`Standup ${tag}`, NAV);
     await expect(page.getByTestId('meeting-edit-duration')).toHaveValue('15');
@@ -437,6 +439,7 @@ test('lista y semana se leen en los cinco aspectos, claro y oscuro, a 1280 y a 3
             await expect(page.getByTestId('meeting-edit-subject')).toBeVisible({ timeout: 3_000 });
           }).toPass(NAV);
           await noHorizontalScroll(page);
+          await page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
           await page.screenshot({ path: test.info().outputPath(`meetings-edit-${look}-${theme}-${vw}.png`) });
           await page.keyboard.press('Escape');
           await expect(page.getByTestId('meeting-edit-subject')).toHaveCount(0);

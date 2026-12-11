@@ -17,6 +17,8 @@ button.mtg-title-btn {
   font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer;
 }
 button.mtg-title-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mtg-edit-record { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; min-height: 36px; display: inline-flex; align-items: center; }
+.mtg-edit-record:hover { text-decoration-color: currentColor; }
 button.mtg-title-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
 .mtg-table .mtg-cell-start { white-space: nowrap; }
 .mtg-table .mtg-duration { margin-left: 8px; font-size: 0.8125rem; }

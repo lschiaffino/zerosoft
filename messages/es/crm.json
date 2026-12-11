@@ -1865,7 +1865,8 @@
     "task": {
       "cta": "Nueva tarea",
       "title": "Nueva tarea"
-    }
+    },
+    "hintSave": "⌘↵ para guardar · Esc para cerrar"
   },
   "templates": {
     "title": "Templates",

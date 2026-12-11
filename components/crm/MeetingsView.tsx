@@ -1111,7 +1111,7 @@ export default function MeetingsView({
         submitDisabled={!editing?.chatPrivate && !editSubject.trim()}
         busy={editBusy}
         error={editError}
-        hint={t('quick.hint')}
+        hint={t('quick.hintSave')}
       >
         {editing?.chatPrivate ? (
           <p className="qm-title crm-private-task" data-testid="meeting-edit-subject-private">
@@ -1174,7 +1174,7 @@ export default function MeetingsView({
           {editing?.record && (
             <div className="qm-field">
               <span>{tm('table.record')}</span>
-              <Link href={editing.record.href} data-testid="meeting-edit-record">
+              <Link href={editing.record.href} className="mtg-edit-record" data-testid="meeting-edit-record">
                 {editing.record.name}
               </Link>
             </div>
