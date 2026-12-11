@@ -9,7 +9,10 @@ import { NextRequest } from 'next/server';
 import { createDeal, createPipeline, createStage, moveDeal, updateStage } from '@/lib/crm';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
-import { nextScheduleRun, runDashboardSchedules } from '@/lib/crm-dashboard-schedules';
+import { buildDashboardEmail, nextScheduleRun, runDashboardSchedules } from '@/lib/crm-dashboard-schedules';
+import enCrm from '@/messages/en/crm.json';
+import esCrm from '@/messages/es/crm.json';
+import ptCrm from '@/messages/pt/crm.json';
 import { parseScheduleUnsubscribeToken, scheduleUnsubscribeToken } from '@/lib/crm-dashboard-unsub';
 import type { SessionUser } from '@/lib/session';
 import { removeMember } from '@/lib/teams';
@@ -242,6 +245,22 @@ describe('el envío', () => {
     const row = (await getDb().prepare('SELECT next_run_at, last_sent_at FROM crm_dashboard_schedules WHERE id = ?').get(sch.id)) as { next_run_at: string; last_sent_at: string };
     expect(new Date(row.next_run_at).getTime()).toBeGreaterThan(Date.now());
     expect(row.last_sent_at).not.toBeNull();
+  });
+
+  it('los títulos y textos de cada tile salen traducidos en en, es y pt, nunca como claves', async () => {
+    const s = await setup('sched-i18n');
+    const d = await makeDashboard(s, 'everyone');
+    const catalogs = { en: enCrm, es: esCrm, pt: ptCrm } as const;
+    for (const locale of ['en', 'es', 'pt'] as const) {
+      const person = { id: s.ws, email: s.w.owner.email, name: 'Owner', locale, time_zone: 'UTC' };
+      const mail = await buildDashboardEmail(s.ws, d.id, person, { frequency: 'weekly', from: 'Owner' });
+      expect(mail).not.toBeNull();
+      // Ninguna clave de mensaje cruda (crm.dash.reports.<key>.name, dash.tile.noData...).
+      expect(mail!.text).not.toMatch(/\b(crm\.)?dash(boards)?\.[a-z_]+\./i);
+      expect(mail!.html).not.toMatch(/\b(crm\.)?dash(boards)?\.[a-z_]+\./i);
+      // El primer tile de la plantilla de ventas, con el nombre del catálogo del idioma.
+      expect(mail!.text).toContain(catalogs[locale].dash.reports.revenue_won_kpi.name);
+    }
   });
 
   it('quien ya no ve el dashboard o dejó el workspace no recibe nada; si el creador lo pierde, no sale', async () => {
