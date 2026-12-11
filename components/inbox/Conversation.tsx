@@ -9,6 +9,7 @@ import Avatar from '@/components/groups/wa/Avatar';
 import { fileSize } from '@/components/groups/wa/format';
 import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
+import { recipientLabel, recipientLine } from './email-recipients';
 import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
@@ -126,6 +127,7 @@ function Bubble({ m, group, email, outlook = false }: { m: MessageDto; group: bo
   const time = new Date(m.sentAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (email) {
     const [own, quoted] = splitQuoted(m.body);
+    const recipients = recipientLine(m.emailTo, m.emailCc);
     return (
       <article className={`ib-mail${m.fromMe ? ' is-me' : ''}`}>
         <header className="ib-mail-head">
@@ -134,6 +136,20 @@ function Bubble({ m, group, email, outlook = false }: { m: MessageDto; group: bo
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
           {m.fromMe && m.receipt && <ReadReceipt receipt={m.receipt} />}
         </header>
+        {recipients && (
+          <p className="ib-mail-recipients ib-dim" data-testid="mail-recipients">
+            {recipients.to.length > 0 && (
+              <span data-testid="mail-to" title={recipients.to.map((r) => r.email).join(', ')}>
+                {t('to')} {recipients.to.map(recipientLabel).join(', ')}
+              </span>
+            )}
+            {recipients.cc.length > 0 && (
+              <span data-testid="mail-cc" title={recipients.cc.map((r) => r.email).join(', ')}>
+                {t('cc')} {recipients.cc.map(recipientLabel).join(', ')}
+              </span>
+            )}
+          </p>
+        )}
         {m.subject && <p className="ib-mail-subject">{m.subject}</p>}
         {/* Una invitación de calendario: la tarjeta con Sí / Quizás / No y los choques con la agenda (InviteCard). */}
         {!m.fromMe && hasInvite(m.meta?.attachments) && <InviteCard messageId={m.id} />}
