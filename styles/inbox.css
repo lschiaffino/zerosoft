@@ -206,6 +206,11 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 /* ---------- Campo ---------- */
 
 .ib-composer { position: relative; display: grid; gap: 5px; padding: 8px 14px 6px; background: var(--bg); border-top: 1px solid var(--line); }
+/* Correo: a quién va la respuesta (Para / Cc) y el botón de responder a todos. Las direcciones largas se cortan. */
+.ib-reply-to { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.ib-reply-to-list { margin: 0; font-size: 0.75rem; display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
+.ib-reply-all { flex: none; min-height: 32px; }
+.ib-reply-all[aria-pressed='true'] { color: var(--ok-ink); }
 .ib-textarea { width: 100%; min-height: 40px; max-height: 240px; resize: none; line-height: 1.45; }
 .ib-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .ib-composer-tools, .ib-composer-send { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }

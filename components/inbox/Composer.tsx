@@ -22,6 +22,17 @@ import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
+import { replyAllAddsPeople, replyRecipients, type ReplySource } from '@/lib/inbox/reply-recipients';
+
+/** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
+export interface ReplyContext {
+  /** El último correo del hilo. */
+  last: ReplySource | null;
+  /** La dirección de la cuenta (no se responde a una misma). */
+  own: string;
+  /** Nombres conocidos por dirección (en minúsculas), para mostrar "Ana" en vez de la dirección. */
+  names: Record<string, string>;
+}
 
 export interface ComposerHandle {
   focus: () => void;
@@ -53,8 +64,10 @@ const Composer = forwardRef<
     commands?: SlashCommand[];
     /** Correo: la confirmación de lectura de la cuenta (Ajustes › Cuentas). El botón del ojo la cambia para un correo. */
     receiptsDefault?: boolean;
+    /** Correo: a quién va la respuesta (a todos por defecto, o solo a quien escribió). */
+    reply?: ReplyContext;
   }
->(function Composer({ thread, snippets, disabled, paused, onSent, onError, onSendLater, commands, receiptsDefault = false }, ref) {
+>(function Composer({ thread, snippets, disabled, paused, onSent, onError, onSendLater, commands, receiptsDefault = false, reply }, ref) {
   const t = useTranslations('inbox.composer');
   // Un composer por chat (Conversation lo monta con key): abre con el borrador más nuevo, el local o el del servidor.
   const [text, setText] = useState(() => initialDraft('inbox', thread.id, thread.draft));
@@ -76,6 +89,11 @@ const Composer = forwardRef<
   // Correo: confirmación de lectura de este correo. null: la de la cuenta; vuelve a esa después de mandar.
   const [receipts, setReceipts] = useState<boolean | null>(null);
   const receiptsOn = receipts ?? receiptsDefault;
+  // Correo: responder a todos (como Superhuman) o solo a quien escribió. Vuelve a todos después de mandar.
+  const [replyAll, setReplyAll] = useState(true);
+  const canChooseAll = email && !!reply && replyAllAddsPeople(reply.last, reply.own);
+  const rcpt = email && reply ? replyRecipients(reply.last, reply.own, replyAll || !canChooseAll, thread.handle) : null;
+  const tr = useTranslations('inbox.reply');
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
   const aiAdapter = useMemo<ComposeAdapter>(
@@ -122,7 +140,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}) } });
+    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -133,10 +151,11 @@ const Composer = forwardRef<
     setText('');
     att.clear();
     setReceipts(null);
+    setReplyAll(true);
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -215,6 +234,33 @@ const Composer = forwardRef<
             </li>
           ))}
         </ul>
+      )}
+      {rcpt && rcpt.to.length > 0 && (
+        <div className="ib-reply-to" data-testid="ib-reply-recipients">
+          <p className="ib-reply-to-list ib-dim">
+            <span data-testid="ib-reply-to" title={rcpt.to.join(', ')}>
+              {tr('to')} {rcpt.to.map((a) => reply?.names[a] || a).join(', ')}
+            </span>
+            {rcpt.cc.length > 0 && (
+              <span data-testid="ib-reply-cc" title={rcpt.cc.join(', ')}>
+                {tr('cc')} {rcpt.cc.map((a) => reply?.names[a] || a).join(', ')}
+              </span>
+            )}
+          </p>
+          {canChooseAll && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm ib-reply-all"
+              data-testid="ib-reply-all-toggle"
+              aria-pressed={replyAll}
+              title={replyAll ? tr('onlySenderHint') : tr('allHint')}
+              disabled={disabled || busy !== ''}
+              onClick={() => setReplyAll((v) => !v)}
+            >
+              {tr('all')}
+            </button>
+          )}
+        </div>
       )}
       <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
         {email ? t('labelEmail') : t('label')}

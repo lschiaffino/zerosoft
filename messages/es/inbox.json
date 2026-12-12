@@ -246,6 +246,7 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "too_many_recipients": "Un correo va a 100 personas como máximo. Sacá algunas direcciones.",
     "not_in_workspace": "Esa persona no es de este workspace.",
     "reply_not_allowed": "Quien es dueño ya no te deja responder en esta conversación. Podés dejar un borrador.",
     "empty_comment": "Escribí algo primero.",
@@ -432,7 +433,18 @@
     "aiDraft": "Ayudame a escribir",
     "delete": "Sacar de Inbox"
   },
+  "reply": {
+    "to": "Para:",
+    "cc": "Cc:",
+    "all": "Responder a todos",
+    "allHint": "Responder a todos los del último correo",
+    "onlySenderHint": "Responder solo a quien escribió"
+  },
   "compose": {
+    "copies": "Cc / Cco",
+    "cc": "Cc",
+    "bcc": "Cco",
+    "bccHelp": "Les llega el correo, pero el resto no ve su dirección.",
     "title": "Mensaje nuevo",
     "noAccounts": "Primero conectá WhatsApp, Gmail u Outlook en los ajustes de Inbox.",
     "email": "Correo",

@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { FolderDto, MessageDto, ScheduledDto, SnippetDto, ThreadDto } from '@/lib/inbox/types';
 import { avatarHue, longWhen, api } from './api';
@@ -9,9 +9,9 @@ import Avatar from '@/components/groups/wa/Avatar';
 import { fileSize } from '@/components/groups/wa/format';
 import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
 import { chatName, phoneLabel } from './wa/util';
-import { recipientLabel, recipientLine } from './email-recipients';
+import { parseRecipients, recipientLabel, recipientLine } from './email-recipients';
 import ScheduledList from './ScheduledList';
-import Composer, { type ComposerHandle } from './Composer';
+import Composer, { type ComposerHandle, type ReplyContext } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 import { Person, UserPlus } from '@/components/groups/wa/icons';
@@ -280,8 +280,10 @@ const Conversation = forwardRef<
     mailProvider?: 'gmail' | 'outlook';
     /** Correo: la confirmación de lectura de la cuenta, el punto de partida del ojo del campo de respuesta. */
     readReceipts?: boolean;
+    /** Correo: la dirección de la cuenta (la respuesta a todos no se manda a una misma). */
+    mailAddress?: string;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '' }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -296,6 +298,17 @@ const Conversation = forwardRef<
   const group = thread.kind === 'group';
   const w = useTranslations('inboxWa');
   const displayName = chatName(thread, w('group'));
+  // Correo: a quién va la respuesta (el último correo del hilo) y los nombres que se conocen de cada dirección.
+  const reply = useMemo<ReplyContext | undefined>(() => {
+    if (!email) return undefined;
+    const names: Record<string, string> = {};
+    for (const m of messages) {
+      if (!m.fromMe && m.senderName && m.senderHandle) names[m.senderHandle.toLowerCase()] ??= m.senderName;
+      for (const r of [...parseRecipients(m.emailTo), ...parseRecipients(m.emailCc)]) if (r.name) names[r.email.toLowerCase()] ??= r.name;
+    }
+    const last = messages.length ? messages[messages.length - 1] : null;
+    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, own: mailAddress, names };
+  }, [email, messages, mailAddress]);
 
   // Al abrir o al llegar uno nuevo: abajo de todo.
   useLayoutEffect(() => {
@@ -524,6 +537,7 @@ const Conversation = forwardRef<
         onError={onError}
         commands={slashCommands}
         receiptsDefault={readReceipts}
+        reply={reply}
       />
     </section>
   );
