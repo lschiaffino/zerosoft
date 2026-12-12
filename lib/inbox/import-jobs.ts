@@ -12,10 +12,15 @@
  *   borradores): recorre el listado de hilos página por página, del más nuevo
  *   al más viejo, y trae cada hilo entero. Lo que en Gmail no está en la
  *   bandeja queda en Hecho.
+ * - outlook: lo mismo para una cuenta de Outlook o Microsoft 365 (Graph): recorre
+ *   el listado de todos los mensajes del buzón página por página
+ *   (@odata.nextLink), del más nuevo al más viejo, y trae entera cada
+ *   conversación que todavía no está guardada (las de la sincronización y las
+ *   que ya trajo esta importación no se vuelven a pedir).
  * - file: una exportación de inbox-zero en NDJSON subida a Blob. Lee el
  *   archivo por rangos de bytes (nunca entero) y procesa línea por línea.
  *
- * La de WhatsApp y la de Gmail arrancan solas la primera vez que se conecta
+ * La de WhatsApp, la de Gmail y la de Outlook arrancan solas la primera vez que se conecta
  * la cuenta (ensureAutoImport): traer todo el historial es lo normal, no un
  * paso aparte. El tope de WhatsApp lo pone WhatsApp: un dispositivo
  * vinculado solo recibe el historial que el teléfono le manda al vincular.
@@ -31,6 +36,7 @@ import { deleteOwnedUploads } from '../uploads';
 import { isFileUrlPath } from '../files/url';
 import { listAccounts, newId, nowIso, upsertThread, type AccountRow } from './core';
 import { importGmailThread, isGmailRateLimit, listGmailThreadPage } from './gmail';
+import { importOutlookConversation, isOutlookAuthError, isOutlookRateLimit, listOutlookConversationPage } from './outlook';
 import { importPart, parseImport, type ImportResult } from './import';
 import { InboxError } from './types';
 import { bookChatId, ingestWhatsappEvents, waProviderFor } from './whatsapp';
@@ -38,7 +44,7 @@ import { IMPORT_IDLE_MS } from '../wa-import-notice';
 import { fillInboxTitles, learnFromHistoryContacts } from './wa-names';
 import { phoneDigits } from '../groups-provider';
 
-export type ImportKind = 'whatsapp' | 'gmail' | 'file';
+export type ImportKind = 'whatsapp' | 'gmail' | 'outlook' | 'file';
 export type ImportStatus = 'running' | 'waiting' | 'paused' | 'done' | 'failed' | 'cancelled';
 
 /** Tope del archivo de inbox-zero subido a Blob. */
@@ -61,6 +67,9 @@ const MAX_FAILURES = 8;
 /** Hilos de Gmail por página del listado y por paso como máximo. */
 const GMAIL_PAGE = 100;
 const GMAIL_MAX_THREADS = 60;
+/** Mensajes por página del listado de Outlook (Graph corta en 50 por la preferencia de lib/microsoft.ts) y conversaciones por paso. */
+const OUTLOOK_PAGE = 100;
+const OUTLOOK_MAX_THREADS = 60;
 /** Bytes que se leen del archivo por pedido. */
 const FILE_CHUNK = 2 * 1024 * 1024;
 const MAX_LINE = 16 * 1024 * 1024;
@@ -70,6 +79,8 @@ export interface ImportProgress {
   chatsDone?: number;
   messages?: number;
   pages?: number;
+  /** Outlook: mensajes del listado ya mirados (de `total`, los que tiene el buzón). */
+  scanned?: number;
   bytes?: number;
   total?: number;
   failures?: number;
@@ -178,7 +189,7 @@ export async function startWhatsappImport(owner: string, now = new Date()): Prom
 }
 
 interface GmailCursor {
-  /** Token de la página del listado que sigue ('' = la primera). */
+  /** Token de la página del listado que sigue ('' = la primera; en Outlook, el @odata.nextLink). */
   pageToken: string;
   /** Hilos de la página actual que faltan traer. */
   pending: string[];
@@ -186,15 +197,19 @@ interface GmailCursor {
   listed: boolean;
 }
 
-/** Empieza (o retoma, si ya hay una) la importación de todo el correo de una cuenta de Gmail (la primera conectada si no se dice cuál). */
-export async function startGmailImport(owner: string, accountId?: string, now = new Date()): Promise<ImportJobDto> {
-  // Solo Gmail: traer todo el correo de una cuenta de Outlook todavía no está (lib/inbox/outlook.ts trae los últimos 60 días).
-  const accounts = (await listAccounts(owner)).filter((a) => a.kind === 'gmail' && a.provider !== 'microsoft');
+/** Las cuentas de correo de cada importación: Gmail (google o la falsa) u Outlook (microsoft). */
+function isMailAccountOf(kind: 'gmail' | 'outlook', a: Pick<AccountRow, 'kind' | 'provider'>): boolean {
+  return a.kind === 'gmail' && (kind === 'outlook') === (a.provider === 'microsoft');
+}
+
+/** Empieza (o retoma, si ya hay una) la importación de todo el correo de una cuenta de Gmail u Outlook (la primera conectada si no se dice cuál). */
+async function startMailImport(kind: 'gmail' | 'outlook', owner: string, accountId?: string, now = new Date()): Promise<ImportJobDto> {
+  const accounts = (await listAccounts(owner)).filter((a) => isMailAccountOf(kind, a));
   const account = accountId ? accounts.find((a) => a.id === accountId) : accounts.find((a) => a.status === 'connected');
   if (!account) throw new InboxError(accountId ? 'not_found' : 'not_connected', accountId ? 404 : 409);
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const db = getDb();
-  const open = (await db.prepare(`SELECT * FROM inbox_imports WHERE owner_id = ? AND kind = 'gmail' AND account_id = ? AND status IN ${ACTIVE} ORDER BY created_at DESC LIMIT 1`).get(owner, account.id)) as JobRow | undefined;
+  const open = (await db.prepare(`SELECT * FROM inbox_imports WHERE owner_id = ? AND kind = ? AND account_id = ? AND status IN ${ACTIVE} ORDER BY created_at DESC LIMIT 1`).get(owner, kind, account.id)) as JobRow | undefined;
   if (open) {
     if (open.status === 'paused') await db.prepare("UPDATE inbox_imports SET status = 'running', updated_at = ? WHERE id = ?").run(nowIso(now), open.id);
     return dto(await getJob(owner, open.id));
@@ -203,9 +218,19 @@ export async function startGmailImport(owner: string, accountId?: string, now = 
   const nowS = nowIso(now);
   const cursor: GmailCursor = { pageToken: '', pending: [], listed: false };
   await db
-    .prepare("INSERT INTO inbox_imports (id, owner_id, account_id, kind, status, source_name, cursor, progress, created_at, updated_at) VALUES (?, ?, ?, 'gmail', 'running', ?, ?, ?, ?, ?)")
-    .run(id, owner, account.id, account.address.slice(0, 200), JSON.stringify(cursor), JSON.stringify({ chats: 0, chatsDone: 0, messages: 0, pages: 0 }), nowS, nowS);
+    .prepare("INSERT INTO inbox_imports (id, owner_id, account_id, kind, status, source_name, cursor, progress, created_at, updated_at) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, ?)")
+    .run(id, owner, account.id, kind, account.address.slice(0, 200), JSON.stringify(cursor), JSON.stringify({ chats: 0, chatsDone: 0, messages: 0, pages: 0 }), nowS, nowS);
   return dto(await getJob(owner, id));
+}
+
+/** Empieza (o retoma) la importación de todo el correo de una cuenta de Gmail. */
+export function startGmailImport(owner: string, accountId?: string, now = new Date()): Promise<ImportJobDto> {
+  return startMailImport('gmail', owner, accountId, now);
+}
+
+/** Empieza (o retoma) la importación de todo el correo de una cuenta de Outlook o Microsoft 365. */
+export function startOutlookImport(owner: string, accountId?: string, now = new Date()): Promise<ImportJobDto> {
+  return startMailImport('outlook', owner, accountId, now);
 }
 
 /**
@@ -215,7 +240,7 @@ export async function startGmailImport(owner: string, accountId?: string, now = 
  * WhatsApp espera a que WhatsApp termine de mandar el historial de la
  * vinculación y sigue sola con el cron.
  */
-export async function ensureAutoImport(account: Pick<AccountRow, 'id' | 'owner_id' | 'address'>, kind: 'whatsapp' | 'gmail', now = new Date()): Promise<boolean> {
+export async function ensureAutoImport(account: Pick<AccountRow, 'id' | 'owner_id' | 'address'>, kind: 'whatsapp' | 'gmail' | 'outlook', now = new Date()): Promise<boolean> {
   const id = `ibi_${createHash('sha256').update(`auto:${kind}:${account.id}`).digest('hex').slice(0, 20)}`;
   const nowS = nowIso(now);
   const cursor = kind === 'whatsapp' ? ({ phase: 'chats', chatPage: 0, queue: [], page: 1 } satisfies WaCursor) : ({ pageToken: '', pending: [], listed: false } satisfies GmailCursor);
@@ -429,11 +454,61 @@ async function stepWhatsapp(job: JobRow, deadline: number, now: Date): Promise<v
   await save(job, { status: cursor.phase === 'done' ? 'done' : failed ? 'failed' : 'running', cursor, progress, error }, now);
 }
 
-/** Un paso de la importación de todo el correo de Gmail: lista una página de hilos y los trae de a uno. */
-async function stepGmail(job: JobRow, deadline: number, now: Date): Promise<void> {
-  const account = (await listAccounts(job.owner_id)).find((a) => a.id === job.account_id && a.kind === 'gmail' && a.provider !== 'microsoft');
+/** Lo que cambia entre la importación de Gmail y la de Outlook: con quién se habla y cómo se dicen sus errores. */
+interface MailSource {
+  list(account: AccountRow, pageToken: string): Promise<{ ids: string[]; next: string; total: number; scanned?: number }>;
+  importThread(account: AccountRow, id: string): Promise<number>;
+  isRateLimit(err: unknown): boolean;
+  isReconnect(err: unknown): boolean;
+  reconnect: string;
+  unavailable: string;
+  maxThreads: number;
+  /** Se saltean los hilos que la cuenta ya tiene guardados (Outlook: la sincronización los trae enteros). */
+  skipSaved: boolean;
+}
+
+const MAIL_SOURCES: Record<'gmail' | 'outlook', MailSource> = {
+  gmail: {
+    list: (a, token) => listGmailThreadPage(a, token, GMAIL_PAGE),
+    importThread: importGmailThread,
+    isRateLimit: isGmailRateLimit,
+    isReconnect: (err) => err instanceof InboxError && err.code === 'gmail_reconnect',
+    reconnect: 'gmail_reconnect',
+    unavailable: 'gmail_unavailable',
+    maxThreads: GMAIL_MAX_THREADS,
+    skipSaved: false,
+  },
+  outlook: {
+    list: (a, link) => listOutlookConversationPage(a, link, OUTLOOK_PAGE),
+    importThread: importOutlookConversation,
+    isRateLimit: isOutlookRateLimit,
+    isReconnect: isOutlookAuthError,
+    reconnect: 'outlook_reconnect',
+    unavailable: 'outlook_unavailable',
+    maxThreads: OUTLOOK_MAX_THREADS,
+    skipSaved: true,
+  },
+};
+
+/** Páginas del listado por paso como máximo (con todo ya guardado, una página no trae nada que pedir). */
+const MAIL_MAX_PAGES = 20;
+
+/** De estos hilos, los que la cuenta todavía no tiene guardados (en el mismo orden). */
+async function notSaved(accountId: string, ids: string[]): Promise<string[]> {
+  if (!ids.length) return ids;
+  const rows = (await getDb()
+    .prepare(`SELECT external_id FROM inbox_threads WHERE account_id = ? AND external_id IN (${ids.map(() => '?').join(',')})`)
+    .all(accountId, ...ids)) as Array<{ external_id: string }>;
+  const saved = new Set(rows.map((r) => r.external_id));
+  return ids.filter((id) => !saved.has(id));
+}
+
+/** Un paso de la importación de todo el correo de Gmail u Outlook: lista una página de hilos y los trae de a uno. */
+async function stepMail(kind: 'gmail' | 'outlook', job: JobRow, deadline: number, now: Date): Promise<void> {
+  const src = MAIL_SOURCES[kind];
+  const account = (await listAccounts(job.owner_id)).find((a) => a.id === job.account_id && isMailAccountOf(kind, a));
   if (!account || account.status !== 'connected') {
-    await save(job, { status: 'waiting', error: account?.error === 'gmail_reconnect' ? 'gmail_reconnect' : 'not_connected' }, now);
+    await save(job, { status: 'waiting', error: account?.error === src.reconnect ? src.reconnect : 'not_connected' }, now);
     return;
   }
   const cursor = parse<GmailCursor>(job.cursor, { pageToken: '', pending: [], listed: false });
@@ -441,37 +516,49 @@ async function stepGmail(job: JobRow, deadline: number, now: Date): Promise<void
   let error = '';
   let wait = false;
   let fetched = 0;
+  let pages = 0;
   try {
-    while (Date.now() + 4_000 < deadline && fetched < GMAIL_MAX_THREADS) {
+    while (Date.now() + 4_000 < deadline && fetched < src.maxThreads) {
       if (cursor.pending.length === 0) {
-        if (cursor.listed) break;
-        const page = await listGmailThreadPage(account, cursor.pageToken, GMAIL_PAGE);
-        cursor.pending = page.ids;
+        if (cursor.listed || pages >= MAIL_MAX_PAGES) break;
+        const page = await src.list(account, cursor.pageToken);
+        pages++;
+        cursor.pending = src.skipSaved ? await notSaved(account.id, page.ids) : page.ids;
         cursor.pageToken = page.next;
         cursor.listed = !page.next;
-        if (page.total) progress.chats = Math.max(page.total, progress.chatsDone ?? 0);
+        if (page.scanned !== undefined) {
+          // Outlook: Graph no dice cuántas conversaciones hay; el avance es de mensajes mirados sobre los del buzón.
+          progress.scanned = (progress.scanned ?? 0) + page.scanned;
+          if (page.total) progress.total = page.total;
+          if (progress.total) progress.total = Math.max(progress.total, progress.scanned);
+          progress.chats = (progress.chatsDone ?? 0) + cursor.pending.length;
+        } else if (page.total) progress.chats = Math.max(page.total, progress.chatsDone ?? 0);
         progress.pages = (progress.pages ?? 0) + 1;
         continue;
       }
       // El hilo sale de la lista después de guardarlo: si el paso se corta en el medio, se vuelve a traer (no duplica).
-      progress.messages = (progress.messages ?? 0) + (await importGmailThread(account, cursor.pending[0]));
+      progress.messages = (progress.messages ?? 0) + (await src.importThread(account, cursor.pending[0]));
       cursor.pending.shift();
       progress.chatsDone = (progress.chatsDone ?? 0) + 1;
       fetched++;
     }
     progress.failures = 0;
   } catch (err) {
-    if (err instanceof InboxError && err.code === 'gmail_reconnect') {
+    if (src.isReconnect(err)) {
       wait = true;
-      error = 'gmail_reconnect';
+      error = src.reconnect;
     } else {
-      // Gmail falló o pidió ir más despacio: se sigue en el próximo paso desde el mismo hilo.
-      progress.failures = (progress.failures ?? 0) + (isGmailRateLimit(err) ? 0 : 1);
-      error = isGmailRateLimit(err) ? 'rate_limited' : 'gmail_unavailable';
+      // El proveedor falló o pidió ir más despacio: se sigue en el próximo paso desde el mismo hilo.
+      const slow = src.isRateLimit(err);
+      progress.failures = (progress.failures ?? 0) + (slow ? 0 : 1);
+      error = slow ? 'rate_limited' : src.unavailable;
     }
   }
   const done = cursor.listed && cursor.pending.length === 0;
-  if (done) progress.chats = progress.chatsDone ?? 0;
+  if (done) {
+    progress.chats = progress.chatsDone ?? 0;
+    if (progress.scanned !== undefined) progress.total = progress.scanned;
+  }
   const failed = (progress.failures ?? 0) >= MAX_FAILURES;
   await save(job, { status: done ? 'done' : failed ? 'failed' : wait ? 'waiting' : 'running', cursor, progress, error }, now);
 }
@@ -566,7 +653,7 @@ export async function runImportStep(id: string, deadline: number, now = new Date
   if (!job) return false;
   try {
     if (job.kind === 'whatsapp') await stepWhatsapp(job, deadline, now);
-    else if (job.kind === 'gmail') await stepGmail(job, deadline, now);
+    else if (job.kind === 'gmail' || job.kind === 'outlook') await stepMail(job.kind, job, deadline, now);
     else await stepFile(job, deadline, now);
   } catch {
     await save(job, { error: 'import_failed' }, now);
