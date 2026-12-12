@@ -200,10 +200,21 @@ describe('Inbox: el aviso según el estado', () => {
     // Con la cuenta desconectada la importación espera para siempre: no es "importando 20 de 20".
     expect(at({ status: 'waiting', error: 'not_connected', progress: { chats: 20, chatsDone: 20 } })).toMatchObject({ kind: 'paused', tone: 'bad', percent: null });
     expect(at({ status: 'waiting', kind: 'gmail', error: 'gmail_reconnect' })?.kind).toBe('paused');
+    expect(at({ status: 'waiting', kind: 'outlook', error: 'outlook_reconnect' })).toMatchObject({ kind: 'paused', source: 'outlook' });
     expect(at({ error: 'whatsapp_unreachable' })?.kind).toBe('stalled');
     expect(at({ idle: true })?.kind).toBe('stalled');
     expect(at({ status: 'failed', error: 'whatsapp_unreachable', finishedAt: '2026-11-19T11:00:00.000Z' })).toMatchObject({ kind: 'failed', tone: 'bad' });
     expect(at({ status: 'done', progress: { chats: 20, chatsDone: 20, messages: 80 }, finishedAt: '2026-11-19T11:59:00.000Z' })).toMatchObject({ kind: 'done', tone: 'done', total: 20, percent: null });
+  });
+
+  it('Outlook en curso avanza por correos recorridos del buzón; al terminar, o sin el total de Graph, por hilos', () => {
+    const outlook = { kind: 'outlook', progress: { chats: 7, chatsDone: 3, messages: 12, scanned: 250, total: 1000 } };
+    expect(at(outlook)).toMatchObject({ kind: 'progress', source: 'outlook', unit: 'emails', done: 250, total: 1000, percent: 25 });
+    expect(at({ ...outlook, progress: { chats: 7, chatsDone: 3, messages: 12, scanned: 250 } })).toMatchObject({ kind: 'progress', done: 3, total: 7 });
+    expect(at({ ...outlook, progress: { chats: 7, chatsDone: 3 } })?.unit).toBeUndefined();
+    const finished = at({ ...outlook, status: 'done', progress: { chats: 40, chatsDone: 40, messages: 90, scanned: 1000, total: 1000 }, finishedAt: '2026-11-19T11:59:00.000Z' });
+    expect(finished).toMatchObject({ kind: 'done', total: 40, messages: 90 });
+    expect(finished?.unit).toBeUndefined();
   });
 
   it('no avisa de lo que no corresponde: archivos, pausadas a mano, canceladas y lo que terminó hace más de un día', () => {

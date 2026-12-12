@@ -15,6 +15,9 @@
  * - Hecho mueve los mensajes de la Bandeja a Archivo; volver a la bandeja los trae de Archivo. Leído / no leído
  *   cambia isRead.
  * - Adjuntos recibidos: la referencia (id del adjunto en Graph) en el mensaje; los bytes se piden al bajarlo.
+ * - Todo el correo: al conectar una cuenta nueva arranca sola la importación de lib/inbox/import-jobs.ts (como
+ *   Gmail): lista todos los mensajes del buzón de a páginas (@odata.nextLink), del más nuevo al más viejo, y trae
+ *   entera cada conversación que todavía no está. Lo que no está en la Bandeja queda en Hecho.
  *
  * Tokens cifrados en inbox_accounts.config. Sin SDK: fetch directo por lib/microsoft.ts, que con MS_GRAPH_FAKE=1
  * (tests y demo) va contra el Graph simulado de lib/microsoft-fake.ts. Server-only.
@@ -151,6 +154,11 @@ export async function completeOutlookConnect(owner: string, code: string): Promi
     scope: tok.scope ?? '',
   });
   await setAccountState(account.id, { status: 'connected', error: '', provider: OUTLOOK_INBOX_PROVIDER });
+  // Cuenta nueva: además de la bandeja reciente, todo el correo viejo entra en segundo plano (una vez por cuenta), como Gmail.
+  if (!existing) {
+    const { ensureAutoImport } = await import('./import-jobs');
+    await ensureAutoImport(account, 'outlook').catch(() => null);
+  }
   return (await listAccounts(owner)).find((a) => a.id === account.id) ?? account;
 }
 
@@ -377,6 +385,82 @@ export async function syncOutlook(account: AccountRow, opts: { maxThreads?: numb
   await setAccountState(account.id, { sync_cursor: next, last_sync_at: nowIso(), status: 'connected', error: '' });
   account.sync_cursor = next;
   return n;
+}
+
+// ---------------------------------------------------------------------------
+// Todo el correo (la importación de lib/inbox/import-jobs.ts, como la de Gmail)
+// ---------------------------------------------------------------------------
+
+interface ListedMessage {
+  id?: string;
+  conversationId?: string;
+  parentFolderId?: string;
+  isDraft?: boolean;
+}
+
+/** Lo que se pide del listado de todo el correo: lo justo para saber de qué conversación es y si cuenta. */
+const LIST_SELECT = 'id,conversationId,parentFolderId,isDraft,receivedDateTime';
+
+/**
+ * Una página del listado de todos los mensajes del buzón (todas las carpetas), del más nuevo al más viejo, convertida
+ * en conversaciones: sin repetir dentro de la página y sin lo que está en Eliminados, Correo no deseado o Borradores.
+ * `pageUrl` es el `@odata.nextLink` de la página anterior ('' = la primera). Devuelve las conversaciones, cuántos
+ * mensajes se miraron, el link de la página que sigue ('' si no hay más) y, solo en la primera, cuántos mensajes
+ * dice Graph que tiene el buzón (0 si no lo dice).
+ */
+export async function listOutlookConversationPage(account: AccountRow, pageUrl = '', size = 100): Promise<{ ids: string[]; scanned: number; next: string; total: number }> {
+  const token = await outlookAccessToken(account);
+  const folders = await folderIds(account, token);
+  const first = (count: boolean) =>
+    `/me/messages?${new URLSearchParams({ $select: LIST_SELECT, $orderby: 'receivedDateTime desc', $top: String(Math.min(Math.max(size, 1), 100)), ...(count ? { $count: 'true' } : {}) }).toString()}`;
+  let data: { value?: ListedMessage[]; '@odata.nextLink'?: string; '@odata.count'?: number };
+  if (pageUrl) data = await graphRequest(token, pageUrl);
+  else {
+    try {
+      data = await graphRequest(token, first(true));
+    } catch (err) {
+      // Un buzón que no acepta $count: se lista igual, sin el total.
+      if (!(err instanceof GraphApiError && err.status === 400)) throw err;
+      data = await graphRequest(token, first(false));
+    }
+  }
+  const skip = new Set([folders.deleteditems, folders.junkemail, folders.drafts].filter(Boolean));
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const value = data.value ?? [];
+  for (const m of value) {
+    const conv = m.conversationId ?? '';
+    if (!conv || m.isDraft || skip.has(m.parentFolderId ?? '') || seen.has(conv)) continue;
+    seen.add(conv);
+    ids.push(conv);
+  }
+  return { ids, scanned: value.length, next: String(data['@odata.nextLink'] ?? ''), total: pageUrl ? 0 : Math.max(0, Number(data['@odata.count']) || 0) };
+}
+
+/**
+ * Trae una conversación entera y la guarda como historial (sin avisos; en la Bandeja = no está en Hecho, leído igual
+ * que en Outlook). Importarla dos veces no duplica nada. Devuelve cuántos mensajes tiene (0 si ya no existe).
+ */
+export async function importOutlookConversation(account: AccountRow, conversationId: string): Promise<number> {
+  const token = await outlookAccessToken(account);
+  const folders = await folderIds(account, token);
+  const msgs = await conversationMessages(token, conversationId, folders);
+  if (!msgs.length) return 0;
+  const me = account.address.toLowerCase();
+  const parsed: ParsedGmailMessage[] = [];
+  for (const m of msgs) parsed.push(await toParsed(token, m, me, folders));
+  await applyGmailThread(account, conversationId, parsed, { initial: true });
+  return parsed.length;
+}
+
+/** ¿Graph pidió ir más despacio (429) o está ocupado (503)? La importación espera y sigue sin contarlo como falla. */
+export function isOutlookRateLimit(err: unknown): boolean {
+  return err instanceof GraphApiError && (err.status === 429 || err.status === 503);
+}
+
+/** ¿Graph rechazó el token (401/403)? Hay que volver a conectar la cuenta. */
+export function isOutlookAuthError(err: unknown): boolean {
+  return (err instanceof InboxError && err.code === 'outlook_reconnect') || (err instanceof GraphApiError && (err.status === 401 || err.status === 403));
 }
 
 // ---------------------------------------------------------------------------

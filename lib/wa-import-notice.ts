@@ -44,7 +44,9 @@ export interface ImportNotice {
   key: string;
   kind: ImportNoticeKind;
   tone: 'info' | 'done' | 'bad';
-  source: 'whatsapp' | 'gmail';
+  source: 'whatsapp' | 'gmail' | 'outlook';
+  /** Outlook: done y total son correos del buzón ya recorridos (Graph no dice cuántas conversaciones hay), no hilos. */
+  unit?: 'emails';
   done: number;
   total: number;
   messages: number;
@@ -112,7 +114,7 @@ export interface InboxImportLike {
   id: string;
   kind: string;
   status: string;
-  progress: { chats?: number; chatsDone?: number; messages?: number };
+  progress: { chats?: number; chatsDone?: number; messages?: number; scanned?: number; total?: number };
   error: string;
   finishedAt: string | null;
   idle?: boolean;
@@ -123,21 +125,27 @@ const INBOX_FRESH_MS = 86_400_000;
 
 /** null: esa importación no va en el aviso (un archivo, una pausada a mano, una cancelada o una vieja). */
 export function inboxImportNotice(job: InboxImportLike, now: number): ImportNotice | null {
-  if (job.kind !== 'whatsapp' && job.kind !== 'gmail') return null;
-  const n = { done: job.progress.chatsDone ?? 0, total: job.progress.chats ?? 0, messages: job.progress.messages ?? 0 };
+  if (job.kind !== 'whatsapp' && job.kind !== 'gmail' && job.kind !== 'outlook') return null;
+  // Outlook en curso avanza por correos recorridos sobre los del buzón; al terminar (o si Graph no dio el total), por hilos.
+  const byEmails = job.kind === 'outlook' && job.status !== 'done' && (job.progress.total ?? 0) > 0;
+  const n = byEmails
+    ? { done: job.progress.scanned ?? 0, total: job.progress.total ?? 0, messages: job.progress.messages ?? 0 }
+    : { done: job.progress.chatsDone ?? 0, total: job.progress.chats ?? 0, messages: job.progress.messages ?? 0 };
   const fresh = !!job.finishedAt && now - Date.parse(job.finishedAt) < INBOX_FRESH_MS;
   const kind = ((): ImportNoticeKind | null => {
     if (job.status === 'done') return fresh ? 'done' : null;
     if (job.status === 'failed') return fresh ? 'failed' : null;
     if (job.status !== 'running' && job.status !== 'waiting') return null;
-    if (job.error === 'not_connected' || job.error === 'gmail_reconnect') return 'paused';
+    if (job.error === 'not_connected' || job.error === 'gmail_reconnect' || job.error === 'outlook_reconnect') return 'paused';
     if (job.error === 'history_syncing') return 'waiting';
     if (job.error || job.idle) return 'stalled';
     if (job.status === 'waiting' && !n.total) return 'waiting';
     if (!n.total) return 'counting';
     return 'progress';
   })();
-  return kind ? notice(job.id, kind, job.kind, n) : null;
+  if (!kind) return null;
+  const out = notice(job.id, kind, job.kind, n);
+  return byEmails ? { ...out, unit: 'emails' } : out;
 }
 
 /** ¿Hay algo corriendo? (para decidir cada cuánto volver a preguntar). */

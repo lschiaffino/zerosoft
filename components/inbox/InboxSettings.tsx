@@ -695,6 +695,7 @@ export default function InboxSettings({
       <ImportPanel
         whatsappConnected={state.accounts.some((a) => a.kind === 'whatsapp' && a.status === 'connected')}
         gmailConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail !== 'outlook' && a.status === 'connected')}
+        outlookConnected={state.accounts.some((a) => a.kind === 'gmail' && a.mail === 'outlook' && a.status === 'connected')}
         onDone={reloadQuiet}
       />
       {/* Contactos internos del workspace (lib/internal-contacts.ts): los mismos que en Lines; los cambian los admins. */}

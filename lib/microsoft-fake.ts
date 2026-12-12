@@ -13,7 +13,9 @@
  * Archivo, Enviados...), leído / no leído, mover, adjuntos al mandar (chicos
  * en base64 y grandes por sesión de subida) y el delta por versión: cada
  * cambio sube la versión y el delta devuelve lo que cambió desde el cursor,
- * con "@removed" para lo que salió de la carpeta.
+ * con "@removed" para lo que salió de la carpeta. El listado de todo el buzón
+ * (/me/messages paginado) y, con INBOX_FAKE_HISTORY=1, correo viejo en Archivo
+ * para la importación de todo el correo.
  */
 
 export const FAKE_OUTLOOK_EMAIL = 'demo.outlook@fake-outlook.test';
@@ -158,6 +160,7 @@ function state(): FakeState {
     tomorrow.setUTCHours(15, 0, 0, 0);
     const end = new Date(tomorrow.getTime() + 30 * 60_000);
     const seed = inboxSeed(now);
+    const old = oldMail(now);
     g.__zsFakeGraph = {
       seq: 0,
       version: 0,
@@ -169,8 +172,8 @@ function state(): FakeState {
         msg('fake-out-1', 'fake-conv-1', FAKE_OUTLOOK_EMAIL, FAKE_OUTLOOK_CONTACT, 'Re: Question about the proposal', 'Sure, Thursday works for me.', new Date(now - 3_600_000)),
         ...seed.sent,
       ],
-      archive: [],
-      deleted: [],
+      archive: old.archive,
+      deleted: old.deleted,
       removed: [],
       drafts: new Map(),
       uploads: new Map(),
@@ -309,6 +312,47 @@ function mailDelta(s: FakeState, folder: 'inbox' | 'sentitems', cursor: number |
   return deltaPage(items, folder, s.version);
 }
 
+/**
+ * El listado de todo el buzón (GET /me/messages sin $filter): del más nuevo al más viejo, de a `$top` (como mucho 50,
+ * la preferencia odata.maxpagesize), con `@odata.nextLink` por `$skip` y `@odata.count` si se pide `$count=true`.
+ */
+function listAll(s: FakeState, url: URL): Response {
+  const all = allMessages(s).sort((a, b) => b.receivedDateTime.localeCompare(a.receivedDateTime));
+  const top = Math.min(Math.max(Number(url.searchParams.get('$top')) || 10, 1), 50);
+  const skip = Math.max(Number(url.searchParams.get('$skip')) || 0, 0);
+  const page = all.slice(skip, skip + top);
+  const next = new URLSearchParams(url.searchParams);
+  next.delete('$count');
+  next.set('$skip', String(skip + top));
+  return json({
+    value: page.map((m) => ({ id: m.id, conversationId: m.conversationId, parentFolderId: m.parentFolderId, isDraft: m.isDraft, receivedDateTime: m.receivedDateTime })),
+    ...(url.searchParams.get('$count') === 'true' ? { '@odata.count': all.length } : {}),
+    ...(skip + top < all.length ? { '@odata.nextLink': `${GRAPH}/me/messages?${next.toString()}` } : {}),
+  });
+}
+
+/**
+ * Correo viejo para probar la importación de todo el buzón (INBOX_FAKE_HISTORY=1): 12 conversaciones de hace más
+ * de 100 días en Archivo (la primera de ida y vuelta, con dos mensajes) y una en Eliminados, que no se importa.
+ */
+function oldMail(now: number): { archive: FakeMessage[]; deleted: FakeMessage[] } {
+  if (process.env.INBOX_FAKE_HISTORY !== '1') return { archive: [], deleted: [] };
+  const at = (d: number) => new Date(now - d * 86_400_000);
+  const archive: FakeMessage[] = [];
+  for (let i = 0; i < 12; i++) {
+    const m = msg(`fake-ol-old-${i}`, `fake-ol-old-conv-${i}`, `viejo${i + 1}@fake-outlook.test`, FAKE_OUTLOOK_EMAIL, `Correo viejo ${i + 1}`, `Texto del correo viejo ${i + 1}`, at(100 + i * 7));
+    m.from.emailAddress.name = `Contacto Viejo ${i + 1}`;
+    m.parentFolderId = FAKE_FOLDERS.archive;
+    archive.push(m);
+  }
+  const reply = msg('fake-ol-old-0r', 'fake-ol-old-conv-0', FAKE_OUTLOOK_EMAIL, 'viejo1@fake-outlook.test', 'Re: Correo viejo 1', 'Respuesta al correo viejo 1', at(99));
+  reply.parentFolderId = FAKE_FOLDERS.archive;
+  archive.push(reply);
+  const gone = msg('fake-ol-old-deleted', 'fake-ol-old-conv-deleted', 'borrado@fake-outlook.test', FAKE_OUTLOOK_EMAIL, 'Correo borrado', 'Esto está en Eliminados', at(120));
+  gone.parentFolderId = FAKE_FOLDERS.deleteditems;
+  return { archive, deleted: [gone] };
+}
+
 /** Una sesión de subida falsa: recibe los pedazos en orden (Content-Range) y al completar agrega el adjunto al borrador. */
 async function fakeUpload(s: FakeState, url: URL, init: RequestInit): Promise<Response> {
   const id = url.pathname.split('/').pop() ?? '';
@@ -377,7 +421,9 @@ export async function fakeGraphFetch(input: string | URL | Request, init: Reques
 
   // ---- Inbox: una conversación, un mensaje, leído, mover y adjuntos ----
   if (path === '/me/messages' && method === 'GET') {
-    const conv = /conversationId eq '((?:[^']|'')*)'/.exec(url.searchParams.get('$filter') ?? '')?.[1]?.replace(/''/g, "'");
+    const filter = url.searchParams.get('$filter');
+    if (filter === null) return listAll(s, url);
+    const conv = /conversationId eq '((?:[^']|'')*)'/.exec(filter)?.[1]?.replace(/''/g, "'");
     if (conv === undefined) return json({ error: { code: 'BadRequest' } }, 400);
     return json({ value: allMessages(s).filter((m) => m.conversationId === conv).map(wire) });
   }
