@@ -1910,8 +1910,8 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           ...(kind === 'audio' ? {} : { caption: m ? m.text : caption }),
           ...(m?.mentioned.length ? { mentioned: m.mentioned } : {}),
           ...(kind !== 'audio' && caption && media.mentionAll && isGroupJid(chatId) ? { mentionsEveryOne: true } : {}),
-          // Un GIF (lib/wa-gifs.ts). Evolution lo lee desde la rama develop (después de 2.3.7); las versiones
-          // anteriores ignoran el campo y fijan gifPlayback en false, así que llega como un video común.
+          // Un GIF (lib/wa-gifs.ts). Nuestro Evolution lo lee con el parche 0018 (infra/evolution); uno sin el
+          // parche ignora el campo y fija gifPlayback en false, así que llega como un video común.
           ...(kind === 'video' && media.gifPlayback ? { gifPlayback: true } : {}),
           ...extra,
         })) as Json;

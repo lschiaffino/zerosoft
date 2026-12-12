@@ -228,6 +228,14 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   bien (`sendPollVote` en lib/groups-provider-bridge.ts). Un Evolution sin este parche responde 404 y la app vuelve a
   mostrar la nota de votar desde el teléfono.
 
+- `0018-gif-playback.patch`: los GIF de la pestaña GIFs llegan como GIF. WhatsApp manda un GIF como un video MP4 con
+  `videoMessage.gifPlayback` (mudo, en loop y con la marca GIF); Evolution 2.3.7 lo fijaba siempre en `false`, así que
+  llegaba como un video común. Ahora `/message/sendMedia` con `mediatype: 'video'` acepta `gifPlayback: true` (también
+  como texto `'true'` en multipart) y lo pasa al mensaje; sin el campo sigue en `false` como antes. La rama `develop`
+  de Evolution ya lo lee del pedido: el parche se saca al pasar a una versión que lo traiga. zerosoft lo manda desde
+  hace tiempo al mandar un GIF o reenviar uno (`sendMedia` en lib/groups-provider-bridge.ts, Lines e Inbox); un
+  Evolution sin este parche lo ignora.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`
