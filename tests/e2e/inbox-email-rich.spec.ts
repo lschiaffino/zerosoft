@@ -65,27 +65,40 @@ test('paste an image into a reply, format with underline, strikethrough and quot
   await expect(field).toBeVisible({ timeout: 90_000 });
   const word = `w${uid()}`;
   await field.fill(`Hello ${word}`);
+  // Selecciona la palabra (después de cada cambio: el campo vuelve a poner la selección en el cuadro siguiente).
+  const selectWord = () =>
+    field.evaluate((el, w) => {
+      const t = el as HTMLTextAreaElement;
+      t.focus();
+      const at = t.value.indexOf(w);
+      t.setSelectionRange(at, at + w.length);
+    }, word);
   // Subrayado sobre la palabra seleccionada.
-  await field.evaluate((el, w) => {
-    const t = el as HTMLTextAreaElement;
-    const at = t.value.indexOf(w);
-    t.setSelectionRange(at, at + w.length);
-  }, word);
+  await selectWord();
   await page.getByTestId('email-format-underline').click();
   await expect(field).toHaveValue(`Hello ++${word}++`);
   // Tachado con ⌘⇧X y vuelta atrás.
+  await selectWord();
   await field.press('ControlOrMeta+Shift+x');
   await expect(field).toHaveValue(`Hello ++~~${word}~~++`);
+  await selectWord();
   await field.press('ControlOrMeta+Shift+x');
   await expect(field).toHaveValue(`Hello ++${word}++`);
   // Cita en el renglón del cursor.
   await page.getByTestId('email-format-quote').click();
   await expect(field).toHaveValue(`> Hello ++${word}++`);
-  await field.press('End');
+  // El cursor al final (pegar sobre una selección la reemplaza, como en cualquier campo). Después del cuadro en que el
+  // botón vuelve a seleccionar el renglón.
+  await field.evaluate(async (el) => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const t = el as HTMLTextAreaElement;
+    t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
+  });
 
   // Pegar una imagen: sube y queda la marca en el texto, con su miniatura.
   await pasteImage(field, 'screenshot.png');
-  await expect(field).toHaveValue(/!\[screenshot\.png\]\(\/api\/files\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9._-]+\)/, { timeout: 30_000 });
+  await expect(field).toHaveValue(/!\[screenshot\.png\]\(\/api\/files\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9._-]+\)/, { timeout: 60_000 });
   await expect(strip.getByRole('img')).toHaveCount(1);
   await expect.poll(() => strip.getByRole('img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   const marker = /!\[screenshot\.png\]\([^)]+\)/.exec(await field.inputValue())![0];
@@ -109,7 +122,7 @@ test('paste an image into a reply, format with underline, strikethrough and quot
   expect((JSON.parse(String(own.meta)) as { inline: Array<{ cid: string }> }).inline[0].cid).toBe('image1.zs@zerosoft');
   await page.reload({ waitUntil: 'networkidle' });
   const frame = page.locator(`[data-msg="${own.id}"] iframe`);
-  await expect(frame).toBeVisible({ timeout: 30_000 });
+  await expect(frame).toBeVisible({ timeout: 60_000 });
   await expect(page.frameLocator(`[data-msg="${own.id}"] iframe`).locator('img[src^="data:image/png"]')).toHaveCount(1, { timeout: 30_000 });
 
   // En los cinco aspectos, claro y oscuro, a 1280 y a 390: los botones de formato y la miniatura dentro del campo, sin

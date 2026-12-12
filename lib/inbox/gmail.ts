@@ -629,9 +629,11 @@ async function sendGmail(
   const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
   // Las imágenes del HTML: partes "1", "2"... del multipart/related, o "0.1", "0.2"... si va dentro del mixed.
   const inlineMeta = inlineRefs(inline, inlinePartIds(inline.length, files.length > 0));
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}) };
+  // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
+  const ownHtml = inline.length > 0;
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(meta.length || inlineMeta.length ? { meta: JSON.stringify(stored) } : {}) });
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url));
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;

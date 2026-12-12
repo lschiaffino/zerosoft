@@ -12,7 +12,7 @@ import { applyEmailFormat, inlineImageMarker } from '@/components/inbox/email-fo
 import { composeGmail, connectFakeGmail, fakeGmailSent, syncGmail } from '@/lib/inbox/gmail';
 import { composeOutlook } from '@/lib/inbox/outlook-send';
 import { completeOutlookConnect } from '@/lib/inbox/outlook';
-import { getAccount } from '@/lib/inbox/core';
+import { getAccount, listMessages } from '@/lib/inbox/core';
 import { emailHtmlDocument } from '@/lib/inbox/email-html';
 import { fileRowForUrl } from '@/lib/files/store';
 import { saveUpload } from '@/lib/uploads';
@@ -145,6 +145,9 @@ describe('mandar con imágenes', () => {
     expect(JSON.parse(own.meta).inline).toEqual([{ part: '1', name: url.slice(url.lastIndexOf('/') + 1), type: 'image/png', size: PNG.length, cid: 'image1.zs@zerosoft' }]);
     expect(own.html).toContain('cid:image1.zs@zerosoft');
     expect(await fileRowForUrl(url)).toBeFalsy();
+    // El hilo lo marca con HTML (un correo mío con HTML propio); los otros míos, no.
+    const page = await listMessages(w.member.id, t.id, { merge: false });
+    expect(page.messages.find((m) => m.id === own.id)).toMatchObject({ hasHtml: true, meta: { ownHtml: true } });
 
     // El hilo lo muestra con la imagen (la cuenta de prueba devuelve el PNG de ejemplo).
     session.user = asMember(w.owner, w.member);
