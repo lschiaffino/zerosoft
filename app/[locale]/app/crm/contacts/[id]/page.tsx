@@ -6,6 +6,7 @@ import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedLeads from '@/components/crm/RelatedLeads';
 import { fieldAccessFor, hiddenFieldsFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
+import { pickActivityDates } from '@/lib/crm-activity-dates';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
 import { userCanUseApp, workspaceTeamId } from '@/lib/workspace';
@@ -524,7 +525,7 @@ export default async function ContactDetailPage(props: {
               {primaryTier && <span className="score-tier">{primaryTier}</span>}
             </dd>
           </div>
-          <ActivityDateFacts record={contact} locale={locale} />
+          <ActivityDateFacts record={pickActivityDates(contact)}locale={locale} />
         </dl>
       </section>
       <RecordRecentCommunications

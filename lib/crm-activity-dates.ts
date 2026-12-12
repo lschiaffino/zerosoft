@@ -88,6 +88,21 @@ export const ACTIVITY_DATE_COLUMNS: Record<ActivityDateField, string> = {
   nextActivity: 'next_activity_at',
 };
 
+export interface ActivityDates {
+  last_activity_at: string | null;
+  last_contacted_at: string | null;
+  next_activity_at: string | null;
+}
+
+/** Solo las tres fechas de un registro (para pasarle a un componente las props que usa, no la fila entera). */
+export function pickActivityDates(record: Partial<ActivityDates>): ActivityDates {
+  return {
+    last_activity_at: record.last_activity_at ?? null,
+    last_contacted_at: record.last_contacted_at ?? null,
+    next_activity_at: record.next_activity_at ?? null,
+  };
+}
+
 /** Sorts por fechas de actividad, comunes a contactos, empresas y deals. */
 export const ACTIVITY_DATE_SORTS = [
   'last_activity',

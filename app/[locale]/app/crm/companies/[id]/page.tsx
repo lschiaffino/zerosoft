@@ -4,6 +4,7 @@ import { getUserTimeZone } from '@/lib/user-tz';
 import RelatedLeads from '@/components/crm/RelatedLeads';
 import { fieldAccessFor, hiddenFieldsFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
+import { pickActivityDates } from '@/lib/crm-activity-dates';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
@@ -496,7 +497,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             <dt>{t('companies.detail.rollupWon')}</dt>
             <dd className="num">{fmtBase(rollup.own.won)}</dd>
           </div>
-          <ActivityDateFacts record={company} locale={locale} />
+          <ActivityDateFacts record={pickActivityDates(company)}locale={locale} />
         </dl>
       </section>
       <RecordRecentCommunications
