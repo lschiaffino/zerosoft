@@ -416,3 +416,113 @@ test('vista previa por equipo: el admin arma la del equipo y el member la ve en 
     for (const c of ctxs) await c.close();
   }
 });
+
+test('objetos propios: vista previa lateral editable, con permisos por campo, Personalizar y vista por equipo', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { owner, member, team } = await teamWorkspace(browser);
+  const ctxs: BrowserContext[] = [owner, member];
+  try {
+    const tag = uid();
+    const obj = await ok<{ id: string; slug: string }>(
+      owner.request.post('/api/crm/objects', { data: { singular: `Vessel ${tag}`, plural: `Vessels ${tag}`, primaryLabel: 'Hull' } }),
+    );
+    const entity = `obj:${obj.id}`;
+    const [model, cost, ref] = [`model_${uid()}`, `cost_${uid()}`, `ref_${uid()}`];
+    await ok(owner.request.post('/api/crm/custom-fields', { data: { entity, name: model, label: 'Model', type: 'text' } }));
+    const fCost = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity, name: cost, label: 'Cost basis', type: 'text' } }));
+    const fRef = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity, name: ref, label: 'Reference', type: 'text' } }));
+    await ok(owner.request.put(`/api/crm/field-permissions/${fCost.id}`, { data: { rules: [{ subject: 'role:member', access: 'hidden' }] } }));
+    await ok(owner.request.put(`/api/crm/field-permissions/${fRef.id}`, { data: { rules: [{ subject: 'role:member', access: 'read' }] } }));
+    const rec = await ok<{ id: string }>(
+      owner.request.post(`/api/crm/objects/${obj.id}/records`, { data: { name: `H-${tag}`, custom: { [model]: 'M1', [cost]: 'c-secret', [ref]: 'R-1' } } }),
+    );
+    const last = `Crew${uid()}`;
+    const contact = await ok<{ id: string }>(owner.request.post('/api/crm/contacts', { data: { firstName: 'Ana', lastName: last } }));
+
+    // Ajustes › Vista previa: el objeto propio está en el selector, con la etiqueta de su nombre.
+    const page = await owner.newPage();
+    await page.goto(`/en/app/crm/settings?tab=data&object=${encodeURIComponent(entity)}#preview-layout`, { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('preview-layout-panel');
+    await expect(panel.locator('#preview-layout-entity')).toHaveValue(entity);
+    await expect(panel.getByTestId('preview-layout-props-row-name')).toContainText('Hull');
+    await panel.getByTestId('preview-layout-props-add-select').selectOption(`custom.${model}`);
+    await panel.getByTestId('preview-layout-props-add').click();
+    await expect(panel.getByTestId(`preview-layout-props-row-custom.${model}`)).toBeVisible();
+    await panel.getByTestId('preview-layout-hide-companies').click();
+    await expect(panel.getByTestId('preview-layout-show-companies')).toBeVisible();
+
+    // Tabla del objeto: el nombre abre el panel lateral.
+    const list = `/en/app/crm/objects/${obj.slug}`;
+    await page.goto(list, { waitUntil: 'networkidle' });
+    await page.getByTestId('record-name').first().click();
+    const preview = page.getByTestId('record-preview');
+    await expect(preview.getByTestId('preview-open-record')).toHaveAttribute('href', new RegExp(`/app/crm/objects/${obj.slug}/${rec.id}$`));
+    await expect(preview.getByTestId('preview-customize')).toHaveAttribute('href', new RegExp(`object=${encodeURIComponent(entity)}`));
+    await expect(preview.locator('[data-preview-section="companies"]')).toHaveCount(0);
+    await expect(preview.locator(`[data-preview-section="about"] [data-prop="custom.${model}"]`)).toContainText('M1');
+
+    // Editar el nombre en línea.
+    const nameProp = preview.locator('[data-preview-section="about"] [data-prop="name"]');
+    await nameProp.getByRole('button', { name: `H-${tag}` }).click();
+    await nameProp.locator('input').fill(`H2-${tag}`);
+    await nameProp.locator('input').press('Enter');
+    await expect(nameProp).toContainText(`H2-${tag}`);
+    await expect.poll(async () => (await ok<{ name: string }>(owner.request.get(`/api/crm/records/${rec.id}`))).name).toBe(`H2-${tag}`);
+
+    // Vincular un contacto desde su tarjeta.
+    const card = preview.locator('[data-preview-section="contacts"]');
+    await expect(card.locator('.preview-sec-count')).toHaveText('0');
+    await card.getByTestId('preview-assoc-contacts-add').click();
+    await card.getByRole('combobox').fill(last);
+    await card.getByRole('option', { name: new RegExp(last) }).click();
+    await expect(card.locator('.preview-sec-count')).toHaveText('1');
+    await expect
+      .poll(async () => (await ok<{ contacts: Array<{ id: string }> }>(owner.request.get(`/api/crm/records/${rec.id}/links`))).contacts.map((c) => c.id))
+      .toContain(contact.id);
+
+    // Acciones rápidas sin email (un registro de objeto propio no manda emails, como su timeline).
+    await expect(preview.getByTestId('preview-quick-note')).toBeVisible();
+    await expect(preview.getByTestId('preview-quick-email')).toHaveCount(0);
+
+    // Esc cierra y la tabla toma el nombre nuevo.
+    await page.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await expect(page.getByTestId('object-records')).toContainText(`H2-${tag}`);
+
+    // Vista de equipo de la ficha para Ventas, con su vista previa: sin actividad reciente.
+    const got = await ok<{ config: { default: unknown } }>(owner.request.get(`/api/crm/record-layouts?entity=${encodeURIComponent(entity)}`));
+    await ok(
+      owner.request.put('/api/crm/record-layouts', {
+        data: { entity, default: got.config.default, views: [{ id: 'v-obj', name: 'Ventas', teamIds: [team.id], layout: got.config.default }] },
+      }),
+    );
+    await ok(
+      owner.request.put('/api/crm/layouts', {
+        data: { kind: 'preview', entity, viewId: 'v-obj', properties: ['ownerId', `custom.${ref}`, `custom.${cost}`], sections: ['contacts', 'custom'] },
+      }),
+    );
+    // Un objeto que no es del workspace: 404.
+    expect((await member.request.get('/api/crm/layouts?kind=preview&entity=obj:nope')).status()).toBe(404);
+
+    // Member de Ventas: la vista de su equipo, la propiedad oculta no llega y la de solo lectura no se edita.
+    const mPage = await member.newPage();
+    await mPage.goto(list, { waitUntil: 'networkidle' });
+    await mPage.getByTestId('record-name').first().click();
+    const mPreview = mPage.getByTestId('record-preview');
+    await expect(mPreview.locator('[data-preview-section="contacts"]')).toBeVisible();
+    await expect(mPreview.locator('[data-preview-section="activity"]')).toHaveCount(0);
+    const roProp = mPreview.locator(`[data-prop="custom.${ref}"]`);
+    await expect(roProp.getByTestId('prop-readonly')).toContainText('R-1');
+    await expect(mPreview.locator(`[data-prop="custom.${cost}"]`)).toHaveCount(0);
+    await expect(mPreview).not.toContainText('c-secret');
+    await expect(mPreview.getByTestId('preview-customize')).toHaveCount(0);
+    await mPage.keyboard.press('Escape');
+
+    // 390 px: sin scroll lateral (en el teléfono el nombre abre la ficha).
+    await mPage.setViewportSize({ width: 390, height: 844 });
+    await mPage.goto(list, { waitUntil: 'networkidle' });
+    expect(await mPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    for (const c of ctxs) await c.close();
+  }
+});
