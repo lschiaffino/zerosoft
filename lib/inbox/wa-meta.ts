@@ -714,10 +714,14 @@ export async function groupParticipants(owner: string, thread: ThreadRow, myPhon
       const phone = phoneDigits(p.phone);
       const dm = byPhone.get(phone);
       const me = !!myPhone && phone === myPhone;
+      // El agendado (la libreta o el nombre de su chat 1:1) antes que el de perfil, como las reacciones.
+      const c = rows.get(phone);
+      const known = me ? { name: '', pushName: false } : reactorName({ saved: [dm?.title && dm.title !== phone ? dm.title : '', c?.saved_name], push: [c?.push_name, sent.get(phone)] });
       return {
         phone,
         role: p.role,
-        name: me ? '' : (dm?.title && dm.title !== phone ? dm.title : '') || displayName(rows.get(phone)) || sent.get(phone) || '',
+        name: known.name,
+        ...(known.pushName ? { pushName: true as const } : {}),
         threadId: dm?.id ?? null,
         // La foto guardada de la persona (lib/wa-contact-pictures.ts); si no, la de su chat 1:1.
         avatar: rows.get(phone)?.picture || (dm?.avatar_url ? `/api/inbox/avatar/${dm.id}` : ''),

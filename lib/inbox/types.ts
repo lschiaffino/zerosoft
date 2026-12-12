@@ -196,6 +196,8 @@ export interface ParticipantDto {
   me: boolean;
   /** Es interna: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
+  /** El nombre es el de perfil (no está agendada): WhatsApp lo muestra con "~" adelante. Solo si lo es. */
+  pushName?: true;
 }
 
 /** Info del contacto o del grupo (panel de la derecha y subtítulo de la cabecera). */
