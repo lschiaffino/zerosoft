@@ -82,7 +82,7 @@ import { CardLayoutPanel, PreviewLayoutPanel } from '@/components/crm/LayoutSett
 import RecordLayoutPanel from '@/components/crm/RecordLayoutSettings';
 import { recordLayoutConfigFor } from '@/lib/crm-record-layout';
 import { RECORD_LAYOUT_ENTITIES, isRecordLayoutEntity } from '@/lib/crm-record-layout-shared';
-import { resolveLeadCardLayout, resolveCardLayout, resolvePreviewLayout } from '@/lib/crm-layouts';
+import { previewLayoutFor, resolveLeadCardLayout, resolveCardLayout } from '@/lib/crm-layouts';
 import { isLayoutEntity, LAYOUT_ENTITIES } from '@/lib/crm-layouts-shared';
 
 export const dynamic = 'force-dynamic';
@@ -298,7 +298,8 @@ export default async function CrmSettingsPage(props: {
       resolveCreateForm(viewer, 'deals'),
     ]);
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
-      LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
+      // La vista previa por defecto (las de equipo las pide el panel al elegirlas).
+      LAYOUT_ENTITIES.map((e) => previewLayoutFor(viewer, e).then((r) => r.layout)),
     );
     const [contactRecord, companyRecord, dealRecord, leadRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
     // Cada objeto propio tiene su ficha configurable (entity `obj:<id>`, como sus propiedades).
@@ -364,6 +365,13 @@ export default async function CrmSettingsPage(props: {
         <FormSection id="preview-layout" setting="crm-preview-layout" title={t('layouts.previewSettingsTitle')} description={t('layouts.previewSettingsDesc')}>
           <PreviewLayoutPanel
             initial={{ contacts: contactPreview, companies: companyPreview, deals: dealPreview, leads: leadPreview }}
+            // Las vistas de equipo de la ficha de registro: cada una puede tener su vista previa.
+            teamViews={{
+              contacts: contactRecord.views.map((v) => ({ id: v.id, name: v.name })),
+              companies: companyRecord.views.map((v) => ({ id: v.id, name: v.name })),
+              deals: dealRecord.views.map((v) => ({ id: v.id, name: v.name })),
+              leads: leadRecord.views.map((v) => ({ id: v.id, name: v.name })),
+            }}
             customFields={customFields
               .filter((f) => isLayoutEntity(f.entity))
               .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}

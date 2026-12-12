@@ -5958,7 +5958,9 @@
       "companies": "Companies",
       "deals": "Deals",
       "custom": "Custom properties"
-    }
+    },
+    "teamOwn": "This team view has its own preview.",
+    "teamInherits": "This team view uses the default preview until you change something here."
   },
   "previewActions": {
     "logged": {
