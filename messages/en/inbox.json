@@ -56,6 +56,7 @@
     "attachmentRemove": "Remove {name}"
   },
   "message": {
+    "forward": "Forward",
     "to": "To:",
     "cc": "Cc:",
     "htmlTitle": "Email from {from}",
@@ -246,6 +247,8 @@
     "cancel": "Cancel"
   },
   "errors": {
+    "forward_attachments_too_many": "An email carries up to 10 files. Forward it without the attachments, or attach fewer files.",
+    "forward_attachment_failed": "An attachment of the original could not be fetched. Try again, or forward it without the attachments.",
     "too_many_recipients": "An email goes to up to 100 people. Remove some addresses.",
     "not_in_workspace": "That person is not in this workspace.",
     "reply_not_allowed": "The owner no longer lets you reply in this conversation. You can still leave a draft.",
@@ -441,6 +444,9 @@
     "onlySenderHint": "Reply only to the sender"
   },
   "compose": {
+    "forwardTitle": "Forward",
+    "forwardNote": "Note (optional)",
+    "forwardAttachments": "Include the {count, plural, one {attachment} other {# attachments}}",
     "copies": "Cc / Bcc",
     "cc": "Cc",
     "bcc": "Bcc",

@@ -56,6 +56,7 @@
     "attachmentRemove": "Tirar {name}"
   },
   "message": {
+    "forward": "Encaminhar",
     "to": "Para:",
     "cc": "Cc:",
     "htmlTitle": "E-mail de {from}",
@@ -246,6 +247,8 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "forward_attachments_too_many": "Um e-mail leva até 10 arquivos. Encaminhe sem os anexos, ou anexe menos arquivos.",
+    "forward_attachment_failed": "Não deu para buscar um anexo do original. Tente de novo, ou encaminhe sem os anexos.",
     "too_many_recipients": "Um e-mail vai para no máximo 100 pessoas. Tire alguns endereços.",
     "not_in_workspace": "Essa pessoa não é deste workspace.",
     "reply_not_allowed": "Quem é dono não deixa mais você responder nesta conversa. Você ainda pode deixar um rascunho.",
@@ -441,6 +444,9 @@
     "onlySenderHint": "Responder só a quem escreveu"
   },
   "compose": {
+    "forwardTitle": "Encaminhar",
+    "forwardNote": "Nota (opcional)",
+    "forwardAttachments": "Incluir {count, plural, one {o anexo} other {os # anexos}}",
     "copies": "Cc / Cco",
     "cc": "Cc",
     "bcc": "Cco",

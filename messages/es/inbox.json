@@ -56,6 +56,7 @@
     "attachmentRemove": "Sacar {name}"
   },
   "message": {
+    "forward": "Reenviar",
     "to": "Para:",
     "cc": "Cc:",
     "htmlTitle": "Correo de {from}",
@@ -246,6 +247,8 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "forward_attachments_too_many": "Un correo lleva hasta 10 archivos. Reenvialo sin los adjuntos, o sumá menos archivos.",
+    "forward_attachment_failed": "No se pudo traer un adjunto del original. Probá de nuevo, o reenvialo sin los adjuntos.",
     "too_many_recipients": "Un correo va a 100 personas como máximo. Sacá algunas direcciones.",
     "not_in_workspace": "Esa persona no es de este workspace.",
     "reply_not_allowed": "Quien es dueño ya no te deja responder en esta conversación. Podés dejar un borrador.",
@@ -441,6 +444,9 @@
     "onlySenderHint": "Responder solo a quien escribió"
   },
   "compose": {
+    "forwardTitle": "Reenviar",
+    "forwardNote": "Nota (opcional)",
+    "forwardAttachments": "Incluir {count, plural, one {el adjunto} other {los # adjuntos}}",
     "copies": "Cc / Cco",
     "cc": "Cc",
     "bcc": "Cco",

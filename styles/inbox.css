@@ -170,6 +170,8 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-mail.is-me { background: var(--ib-mine); }
 .ib-mail-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 0.8125rem; }
 .ib-mail-time { margin-left: auto; font-size: 0.6875rem; }
+/* Reenviar, al final de la cabecera del correo: no la hace más alta. */
+.ib-mail-forward { align-self: center; margin: -6px -6px -6px 0; }
 /* Confirmación de lectura de un correo que mandé (lib/inbox/read-receipts.ts): punto y texto chico, verde si se abrió. */
 .ib-receipt { display: inline-flex; align-items: center; gap: 5px; font-size: 0.6875rem; color: var(--brand-gray-2); white-space: nowrap; min-width: 0; }
 .ib-receipt-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
@@ -359,3 +361,8 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-mail-html iframe { width: 100%; max-width: 100%; height: 420px; min-height: 160px; border: 1px solid var(--line); border-radius: var(--radius-1); background: #fff; resize: vertical; display: block; }
 .ib-mail-html-bar { flex-wrap: wrap; gap: 4px; }
 .ib-mail-html-bar .btn { min-height: 40px; }
+
+/* Reenviar un correo: el interruptor de los adjuntos del original; los nombres en un renglón que se corta. */
+.ib-forward-atts { align-items: flex-start; min-width: 0; }
+.ib-forward-atts-text { display: grid; gap: 2px; min-width: 0; }
+.ib-forward-att-names { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

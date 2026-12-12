@@ -92,6 +92,18 @@ export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('edit'), body: z.string().min(1).max(LIMITS.message) }),
   z.object({ action: z.enum(['star', 'unstar', 'hide', 'pin', 'unpin']) }),
   z.object({ action: z.literal('forward'), to: z.array(id).min(1).max(5) }),
+  // Reenviar un correo (lib/inbox/forward.ts): a direcciones, con una nota, con o sin los adjuntos del original.
+  z.object({
+    action: z.literal('forwardEmail'),
+    to: z.string().min(3).max(1000),
+    cc: z.string().max(2000).optional(),
+    bcc: z.string().max(2000).optional(),
+    subject: z.string().max(300).optional(),
+    body: z.string().max(LIMITS.message).default(''),
+    includeAttachments: z.boolean().optional(),
+    attachments: emailUploads.optional(),
+    receipts: z.boolean().optional(),
+  }),
   z.object({ action: z.literal('report'), block: z.boolean().optional(), leave: z.boolean().optional() }),
   // Votar en una encuesta (vacío saca el voto): nombres de las opciones, como los muestra la encuesta.
   z.object({ action: z.literal('vote'), options: z.array(z.string().max(100)).max(12) }),

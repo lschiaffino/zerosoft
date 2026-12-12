@@ -11,7 +11,7 @@ import { parseAddressList, type GmailAttachmentRef } from '../gmail';
 import { getDb } from '../db';
 import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from '../microsoft';
 import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
-import { composeRecipients, loadUploads, splitAddress, type EmailUpload } from './gmail';
+import { composeRecipients, outgoingFiles, splitAddress, type EmailUpload, type OutFile } from './gmail';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
 import { replyRecipients } from './reply-recipients';
 import { outlookAccessToken } from './outlook';
@@ -22,7 +22,6 @@ export const OUTLOOK_INLINE_ATTACHMENT_MAX = 3 * 1024 * 1024 - 64 * 1024;
 /** Pedazos de la sesión de subida: múltiplo de 320 KiB, como pide Graph (y por debajo de sus 4 MB por pedido). */
 export const OUTLOOK_UPLOAD_CHUNK = 320 * 1024 * 10;
 
-type OutFile = { filename: string; mimetype: string; data: Buffer };
 
 function recipients(to: string): Array<{ emailAddress: { address: string } }> {
   return parseAddressList(to).map((address) => ({ emailAddress: { address } }));
@@ -72,9 +71,9 @@ async function graphSend(token: string, input: { to: string; cc?: string; bcc?: 
   return { id: draft.id, conversationId: draft.conversationId ?? '' };
 }
 
-async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; receipts: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
+async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
-  const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
+  const files = await outgoingFiles(account.owner_id, input.files, input.uploads);
   const { emailParts } = await import('./email-format');
   const receipts = input.receipts ? await import('./read-receipts') : null;
   const openToken = receipts ? receipts.newOpenToken() : '';
@@ -141,5 +140,5 @@ export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, t
 /** Correo nuevo: crea la conversación con lo que devuelve Graph. */
 export async function composeOutlook(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
   const { to, cc, bcc } = composeRecipients(input);
-  return sendOutlook(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null);
+  return sendOutlook(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input) }, null);
 }

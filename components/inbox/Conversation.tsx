@@ -14,7 +14,7 @@ import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle, type ReplyContext } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
-import { Person, UserPlus } from '@/components/groups/wa/icons';
+import { Forwarded, Person, UserPlus } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { TEAM_TAB } from './ThreadTeam';
 import InviteCard from './InviteCard';
@@ -117,7 +117,7 @@ function ReadReceipt({ receipt }: { receipt: NonNullable<MessageDto['receipt']> 
   );
 }
 
-function Bubble({ m, group, email, outlook = false }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean }) {
+function Bubble({ m, group, email, outlook = false, onForward }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean; onForward?: (m: MessageDto) => void }) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
@@ -135,6 +135,11 @@ function Bubble({ m, group, email, outlook = false }: { m: MessageDto; group: bo
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
           {m.fromMe && m.receipt && <ReadReceipt receipt={m.receipt} />}
+          {onForward && m.status !== 'failed' && (
+            <button type="button" className="btn btn-ghost btn-sm btn-icon ib-mail-forward" aria-label={t('forward')} title={t('forward')} data-testid="mail-forward" onClick={() => onForward(m)}>
+              <Forwarded size={16} />
+            </button>
+          )}
         </header>
         {recipients && (
           <p className="ib-mail-recipients ib-dim" data-testid="mail-recipients">
@@ -282,8 +287,10 @@ const Conversation = forwardRef<
     readReceipts?: boolean;
     /** Correo: la dirección de la cuenta (la respuesta a todos no se manda a una misma). */
     mailAddress?: string;
+    /** Correo: reenviar uno de los correos del hilo (abre el diálogo de reenviar). */
+    onForward?: (m: MessageDto) => void;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '' }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -519,7 +526,7 @@ const Conversation = forwardRef<
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
                 </div>
               )}
-              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} />
+              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} onForward={email && connected ? onForward : undefined} />
             </div>
           );
         })}
