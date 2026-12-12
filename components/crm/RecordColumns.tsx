@@ -80,12 +80,15 @@ export default function RecordColumns({
 /** Nombre, avatar, línea clave, etiquetas y acciones rápidas: la cabecera de la columna izquierda. */
 export function RecordIdentity({
   name,
+  title,
   avatar,
   keyLine,
   tags,
   quick,
 }: {
   name: string;
+  /** Lo que va en el h1 en lugar del nombre (p. ej. el título renombrable del lead). */
+  title?: ReactNode;
   /** Por defecto, las iniciales del nombre. `null` saca el avatar (deals). */
   avatar?: ReactNode | null;
   keyLine?: ReactNode;
@@ -103,7 +106,7 @@ export function RecordIdentity({
           avatar
         )}
         <div className="rec-identity-text">
-          <h1 className="rec-name">{name}</h1>
+          <h1 className="rec-name">{title ?? name}</h1>
           {keyLine && <div className="rec-keyline record-meta">{keyLine}</div>}
         </div>
       </div>

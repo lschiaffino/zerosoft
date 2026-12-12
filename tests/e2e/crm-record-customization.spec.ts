@@ -237,3 +237,61 @@ test('columna del medio: el admin ordena el Resumen, oculta tarjetas y elige la 
     await ctx.close();
   }
 });
+
+test('ficha del lead en tres columnas, armada desde la misma configuración', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { owner, member, team } = await teamWorkspace(browser);
+  try {
+    // Una propiedad de lead oculta para los members.
+    const hidden = `lhid_${uid()}`;
+    const f = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity: 'leads', name: hidden, label: 'Lead margin', type: 'text' } }));
+    await ok(owner.request.put(`/api/crm/field-permissions/${f.id}`, { data: { rules: [{ subject: 'role:member', access: 'hidden' }] } }));
+    const memberId = String((await sql('SELECT person_id FROM crm_sales_team_members WHERE team_id = ?', [team.id]))[0]?.person_id);
+    const lead = await ok<{ id: string }>(
+      owner.request.post('/api/crm/leads', { data: { name: `Lead Rl ${uid()}`, ownerId: memberId, custom: { [hidden]: 'l-secret' } } }),
+    );
+
+    const page = await owner.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    await panel.locator('#record-layout-entity').selectOption('leads');
+    await expect(panel.getByTestId('record-layout-card-contact')).toBeVisible();
+    // Empresa oculta, Deal primero, "Acerca de" con la propiedad oculta y Actividades primero.
+    await panel.getByTestId('record-layout-hide-company').click();
+    await expect(panel.getByTestId('record-layout-show-company')).toBeVisible();
+    await panel.getByTestId('record-layout-up-deal').click();
+    await expect(panel.getByTestId('record-layout-up-deal')).toBeDisabled();
+    await panel.getByTestId('record-layout-about-add-select').selectOption(`custom.${hidden}`);
+    await panel.getByTestId('record-layout-about-add').click();
+    await expect(panel.getByTestId(`record-layout-about-row-custom.${hidden}`)).toBeVisible();
+    await panel.getByTestId('record-layout-tab-up-activity').click();
+    await expect(panel.getByTestId('record-layout-tab-up-activity')).toBeDisabled();
+
+    await page.goto(`/en/app/crm/leads/${lead.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('record-columns')).toBeVisible();
+    await expect(page.getByTestId('record-panel-activity')).toBeVisible();
+    await expect(page.getByTestId('lead-path-step').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Lead Rl');
+    expect(await columnCards(page, 'record-right')).toEqual(['lead.deal', 'lead.contact']);
+    const about = page.locator('[data-card="lead.about"]');
+    await expect(about.locator(`[data-prop="custom.${hidden}"]`)).toBeVisible();
+
+    // El member (dueño del lead) ve la misma vista sin la propiedad que tiene oculta.
+    const mPage = await member.newPage();
+    await mPage.goto(`/en/app/crm/leads/${lead.id}?tab=overview`, { waitUntil: 'networkidle' });
+    await expect(mPage.getByTestId('record-highlights')).toBeVisible();
+    expect(await columnCards(mPage, 'record-right')).toEqual(['lead.deal', 'lead.contact']);
+    await expect(mPage.locator(`[data-prop="custom.${hidden}"]`)).toHaveCount(0);
+    await expect(mPage.locator('body')).not.toContainText('l-secret');
+
+    // 390 px: una columna con pestañas y sin scroll lateral.
+    await mPage.setViewportSize({ width: 390, height: 844 });
+    await mPage.goto(`/en/app/crm/leads/${lead.id}?tab=properties`, { waitUntil: 'networkidle' });
+    await expect(mPage.locator('[data-card="lead.about"]')).toBeVisible();
+    const sw = await mPage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sw).toBeLessThanOrEqual(0);
+  } finally {
+    await owner.close();
+    await member.close();
+  }
+});

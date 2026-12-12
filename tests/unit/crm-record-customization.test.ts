@@ -19,6 +19,7 @@ import {
   defaultRecordLayout,
   homeColumn,
   pickRecordView,
+  recordPropertyLabelKey,
   recordPropertySections,
   sanitizeRecordConfig,
   sanitizeRecordLayout,
@@ -163,6 +164,26 @@ describe('ficha configurable: limpieza pura', () => {
     expect(homeColumn('deals', 'ai')).toBe('right');
     expect(homeColumn('contacts', 'address')).toBe('left');
   });
+
+  it('leads: la misma ficha configurable, con sus tarjetas y propiedades', () => {
+    expect(defaultRecordLayout('leads')).toEqual({
+      left: ['about', 'ownership', 'customProps'],
+      right: ['contact', 'company', 'deal'],
+      overview: ['highlights', 'communications'],
+      tabs: ['overview', 'activity'],
+      hidden: [],
+      about: ['name', 'stageId', 'source', 'disqualifyReason'],
+    });
+    const l = sanitizeRecordLayout('leads', { right: ['deal', 'contact'], hidden: ['company', 'about'], about: ['ownerId', 'amount', 'custom.tier'] }, new Set(['tier']));
+    expect(l.right).toEqual(['deal', 'contact']);
+    expect(l.hidden).toEqual(['company']);
+    expect(l.left[0]).toBe('about');
+    // Propiedades de otro objeto no entran.
+    expect(l.about).toEqual(['ownerId', 'custom.tier']);
+    expect(recordPropertyLabelKey('leads', 'stageId')).toBe('leads.form.stage');
+    expect(recordPropertyLabelKey('leads', 'disqualifyReason')).toBe('leads.disqualify.reason');
+    expect(recordPropertyLabelKey('leads', 'recordId')).toBe('recordId.label');
+  });
 });
 
 async function setup(label: string) {
@@ -193,8 +214,8 @@ describe('ficha configurable: acceso', () => {
   it('entidad desconocida: 400', async () => {
     const s = await setup('rl-bad');
     session.user = asOwner(s.w.owner);
-    expect((await route.GET(req(`${URL_}?entity=leads`))).status).toBe(400);
-    expect((await route.PUT(req(URL_, 'PUT', { ...body(), entity: 'leads' }))).status).toBe(400);
+    expect((await route.GET(req(`${URL_}?entity=tickets`))).status).toBe(400);
+    expect((await route.PUT(req(URL_, 'PUT', { ...body(), entity: 'tickets' }))).status).toBe(400);
   });
 
   it('deals y empresas: el owner guarda una vista de equipo copiada de la de por defecto', async () => {
