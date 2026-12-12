@@ -20,6 +20,7 @@ import { evolutionForward, forwardScoreOf } from './wa-forward';
 import { groupAddressing, waMentionPayload, type MentionGroup } from './wa-mention-jids';
 import { receiptTime, type GatewayReceipt } from './wa-receipts';
 import { eventFrom, type WaEventInfo } from './wa-event';
+import { eventResponseOf } from './wa-event-rsvps';
 import {
   evolutionFileName,
   evolutionStickerBody,
@@ -1074,6 +1075,28 @@ export function pinInChatOf(message: Json): { target: string; pinned: boolean } 
   return target && pinned !== null ? { target, pinned } : null;
 }
 
+/**
+ * encEventResponseMessage de Evolution → event_response. undefined: no es una respuesta a un evento; null: lo es pero
+ * no se sabe qué respondió (sin el parche 0019, o no se pudo descifrar) o de quién.
+ */
+export function eventResponseEvent(
+  m: Json,
+  chatId: string,
+  who: { fromMe: boolean; isGroup: boolean; participant: string; pushName: string; senderLid: string },
+): InboundEvent | null | undefined {
+  const enc = unwrapBaileys((m.message ?? {}) as Json).message.encEventResponseMessage as Json | undefined;
+  if (!enc || typeof enc !== 'object') return undefined;
+  const target = String(((enc.eventCreationMessageKey ?? {}) as Json).id ?? '');
+  const response = eventResponseOf(((enc.zsResponse ?? {}) as Json).response);
+  if (!target || !response) return null;
+  const base = { type: 'event_response' as const, chatId, eventProviderMessageId: target, response };
+  if (who.fromMe) return { ...base, voterPhone: '', voterName: '', fromMe: true };
+  const voterPhone = phoneDigits(who.isGroup ? who.participant : chatId);
+  const voterLid = who.senderLid || lidDigits(who.isGroup ? who.participant : chatId);
+  if (!voterPhone && !voterLid) return null;
+  return { ...base, voterPhone, voterName: who.pushName, ...(voterLid ? { voterLid } : {}) };
+}
+
 export function evolutionMessageEvents(m: Json, history = false): InboundEvent[] {
   const key = (m.key ?? {}) as Json;
   // Chats con id "@lid": se usa el id con teléfono cuando Evolution lo da.
@@ -1114,6 +1137,10 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
       },
     ];
   }
+  // La respuesta a un evento (Voy, Quizás, No voy): con el parche 0019 llega descifrada en zsResponse; sin él (o si
+  // el servidor no la pudo descifrar) no dice nada y no es un mensaje del chat.
+  const rsvp = eventResponseEvent(m, chatId, { fromMe, isGroup, participant, pushName, senderLid });
+  if (rsvp !== undefined) return rsvp ? [rsvp] : [];
   // Un pin hecho en el teléfono o por otra persona del chat (el del historial no: puede haber vencido).
   const pinIn = pinInChatOf(unwrapBaileys((m.message ?? {}) as Json).message);
   if (pinIn) {

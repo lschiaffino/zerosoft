@@ -73,6 +73,7 @@ import { headerWebhookTarget, type WebhookTarget } from './wa-webhook-secret';
 import { storedForwardScore, type ForwardFlag } from './wa-forward';
 import { chatAccessSql, maskChat, numberAccessSql, scopeChatCrmRefs, type GroupsViewer } from './groups-access';
 import { parsePoll, pollPreview, pollWithVotes, type PollDto, type PollInput, type PollVoteRow } from './groups-polls';
+import { eventRsvpsFrom, type WaEventRsvps } from './wa-event-rsvps';
 import { DEFAULT_SETTINGS, matchKeyword, mediaKind, normalizeSettings, propertyText, reactionCreatesTicket, type GroupsSettings } from './groups-rules';
 import { lineColor, type LineColor } from './line-colors';
 import type { NumberStats } from './groups-number-stats';
@@ -1814,6 +1815,8 @@ export interface MessageDto {
   needsReply?: boolean | null;
   /** Encuesta con sus resultados (votos por webhook). */
   poll?: PollDto | null;
+  /** Quién va a un evento de WhatsApp (meta.waEvent), si alguien respondió (lib/wa-event-rsvps.ts). */
+  eventRsvps?: WaEventRsvps;
   /** Orden de llegada (solo al listar): con createdAt arma el cursor para pedir los anteriores ("<createdAt>~<seq>"). */
   seq?: number;
   /** A quién son las menciones del texto ("@<dígitos>" → nombre y teléfono, de la libreta del número). */
@@ -1887,6 +1890,8 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
   delete meta.mediaWire;
   // La imagen grande del link va por la ruta del mensaje: sin la clave ni los bytes.
   if (meta.link) meta.link = publicLink(meta.link as StoredLink, `/api/groups/media/${row.id}?link=1`);
+  // Quién va a un evento: sus respuestas vienen con los votos (lib/wa-event-rsvps.ts).
+  const rsvps = !poll && meta.waEvent && row.poll_votes ? eventRsvpsFrom(parseJson<PollVoteRow[]>(row.poll_votes, []).filter((v) => v && typeof v.voter === 'string')) : null;
   return {
     id: row.id,
     chatId: row.chat_id,
@@ -1914,6 +1919,7 @@ export function toMessageDto(row: MessageRow & { ticket_id?: string | null; poll
     needsReply: row.needs_reply == null ? null : Boolean(row.needs_reply),
     // Los votos vienen como [{ voter, voter_name, options, pending, updated_at }] (listMessages); sin ellos, sin votos.
     ...(poll ? { poll: pollWithVotes(poll, parseJson<PollVoteRow[]>(row.poll_votes, []).filter((v) => v && typeof v.voter === 'string')) } : {}),
+    ...(rsvps ? { eventRsvps: rsvps } : {}),
     ...(typeof row.rn === 'number' ? { seq: row.rn } : {}),
   };
 }
@@ -1962,7 +1968,7 @@ export async function listMessages(
   // en un chat quieto de un workspace con mucho movimiento, cientos de miles de filas. Varias líneas: la página de
   // cada una y después la de todas (lo mismo que ordenar todo junto).
   const one = `SELECT m.*, m.rowid AS rn, (SELECT t.id FROM groups_tickets t WHERE t.message_id = m.id) AS ticket_id,
-           CASE WHEN m.poll != '' THEN (SELECT json_group_array(json_object('voter', v.voter, 'voter_name', v.voter_name, 'options', v.options, 'pending', v.pending, 'updated_at', v.updated_at)) FROM groups_poll_votes v WHERE v.message_id = m.id) END AS poll_votes
+           CASE WHEN m.poll != '' OR m.meta LIKE '%"waEvent"%' THEN (SELECT json_group_array(json_object('voter', v.voter, 'voter_name', v.voter_name, 'options', v.options, 'pending', v.pending, 'updated_at', v.updated_at)) FROM groups_poll_votes v WHERE v.message_id = m.id) END AS poll_votes
          FROM groups_messages m INDEXED BY idx_groups_messages_chat WHERE m.chat_id = ? AND ${where.join(' AND ')}
          ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`;
   const page =
@@ -1983,8 +1989,8 @@ export async function listMessages(
   // Lo que se le suma a la página va junto (en Turso cada consulta es una ida y vuelta): cada paso toca un campo
   // distinto de los mensajes.
   const jobs: Array<Promise<unknown>> = [];
-  // Quién votó sin nombre de perfil (el agregado de Evolution no lo trae): el nombre de la libreta de la línea.
-  if (out.some((m) => m.poll?.votes?.some((v) => !v.name && v.phone))) {
+  // Quién votó o respondió a un evento sin nombre de perfil (el agregado de Evolution no lo trae): la libreta de la línea.
+  if (out.some((m) => m.poll?.votes?.some((v) => !v.name && v.phone) || m.eventRsvps?.people.some((v) => !v.name && v.phone))) {
     jobs.push(
       import('./groups-poll-votes')
         .then(({ withLinesVoterNames }) => withLinesVoterNames(kept, out))
@@ -3368,6 +3374,12 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         // (un reintento del proveedor) no cambia nada ni vuelve a avisar.
         const { ingestLinesVote } = await import('./groups-poll-votes');
         const out = await ingestLinesVote(number, ev);
+        if (out === 'ignored') res.ignored++;
+        else if (out === 'duplicate') res.duplicates++;
+      } else if (ev.type === 'event_response') {
+        // Quién va a un evento: una respuesta por persona, guardada como un voto (lib/wa-event-rsvps.ts).
+        const { ingestLinesEventResponse } = await import('./groups-poll-votes');
+        const out = await ingestLinesEventResponse(number, ev);
         if (out === 'ignored') res.ignored++;
         else if (out === 'duplicate') res.duplicates++;
       } else if (ev.type === 'status') {

@@ -1282,7 +1282,8 @@ export async function listMessages(
       jobs.push(withCardPictures({ app: 'inbox', accountId }, own.map((m) => m.meta?.contacts)).catch(() => null));
     }
     // Encuestas: los votos en vivo y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). Solo si la página trae alguna.
-    if (page.messages.some((m) => m.meta?.poll)) {
+    // También quién va a cada evento (meta.waEvent, lib/wa-event-rsvps.ts), que se guarda como los votos.
+    if (page.messages.some((m) => m.meta?.poll || m.meta?.waEvent)) {
       jobs.push(
         import('./wa-polls')
           .then(({ withInboxPolls }) => withInboxPolls(owner, page.messages, (m) => accountOf.get(m.threadId ?? threadId) ?? thread.account_id))

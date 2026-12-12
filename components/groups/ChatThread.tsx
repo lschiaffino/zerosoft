@@ -2497,7 +2497,7 @@ export default function ChatThread(props: ThreadProps) {
               }
             />
           )}
-          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} />}
+          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} rsvps={m.eventRsvps} />}
           {m.poll && !hidden ? (
             <PollCard
               poll={m.poll}
