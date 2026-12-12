@@ -11,8 +11,9 @@ import { parseAddressList, type GmailAttachmentRef } from '../gmail';
 import { getDb } from '../db';
 import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from '../microsoft';
 import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
-import { loadUploads, splitAddress, type EmailUpload } from './gmail';
-import { wantsReceipts, type EmailSendOpts } from './email-provider';
+import { composeRecipients, loadUploads, splitAddress, type EmailUpload } from './gmail';
+import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
+import { replyRecipients } from './reply-recipients';
 import { outlookAccessToken } from './outlook';
 import { InboxError } from './types';
 
@@ -49,14 +50,16 @@ async function attach(token: string, draftId: string, f: OutFile): Promise<void>
 }
 
 /** Arma el borrador en Graph, le pone los adjuntos y lo manda. Si algo falla, el borrador se borra (mejor esfuerzo). */
-async function graphSend(token: string, input: { to: string; subject: string; body: { contentType: 'HTML' | 'Text'; content: string }; replyToId: string; files: OutFile[] }): Promise<{ id: string; conversationId: string }> {
+async function graphSend(token: string, input: { to: string; cc?: string; bcc?: string; subject: string; body: { contentType: 'HTML' | 'Text'; content: string }; replyToId: string; files: OutFile[] }): Promise<{ id: string; conversationId: string }> {
   const json = (body: unknown) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  // Para, Cc y Bcc siempre explícitos (también en una respuesta: createReply solo pone a quien escribió).
+  const people = { toRecipients: recipients(input.to), ccRecipients: recipients(input.cc ?? ''), bccRecipients: recipients(input.bcc ?? '') };
   let draft: GraphMessage;
   if (input.replyToId) {
     draft = await graphRequest<GraphMessage>(token, `/me/messages/${encodeURIComponent(input.replyToId)}/createReply`, { method: 'POST', ...json({}) });
-    if (draft.id) await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}`, { method: 'PATCH', ...json({ body: input.body, toRecipients: recipients(input.to) }) });
+    if (draft.id) await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}`, { method: 'PATCH', ...json({ body: input.body, ...people }) });
   } else {
-    draft = await graphRequest<GraphMessage>(token, '/me/messages', { method: 'POST', ...json({ subject: input.subject, body: input.body, toRecipients: recipients(input.to) }) });
+    draft = await graphRequest<GraphMessage>(token, '/me/messages', { method: 'POST', ...json({ subject: input.subject, body: input.body, ...people }) });
   }
   if (!draft.id) throw new GraphApiError(0, 'draft_failed');
   try {
@@ -69,7 +72,7 @@ async function graphSend(token: string, input: { to: string; subject: string; bo
   return { id: draft.id, conversationId: draft.conversationId ?? '' };
 }
 
-async function sendOutlook(account: AccountRow, input: { to: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; receipts: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
+async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; receipts: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
   const { emailParts } = await import('./email-format');
@@ -82,6 +85,8 @@ async function sendOutlook(account: AccountRow, input: { to: string; subject: st
   try {
     sent = await graphSend(token, {
       to: input.to,
+      cc: input.cc ?? '',
+      bcc: input.bcc ?? '',
       subject: input.subject,
       body: parts.html ? { contentType: 'HTML', content: parts.html } : { contentType: 'Text', content: parts.text },
       replyToId: input.replyToId,
@@ -105,7 +110,7 @@ async function sendOutlook(account: AccountRow, input: { to: string; subject: st
       return { part: String(hit?.id ?? ''), name: f.filename, type: f.mimetype, size: f.data.length };
     });
   }
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);
@@ -118,21 +123,23 @@ async function sendOutlook(account: AccountRow, input: { to: string; subject: st
   return t;
 }
 
-/** Responde en la conversación: a quien escribió último; si el último fui yo, a los mismos destinatarios. */
+/**
+ * Responde en la conversación: a todos (quien escribió último, el resto de Para y Cc) o, con `replyAll: false`, solo a
+ * quien escribió; si el último fui yo, a los mismos destinatarios (lib/inbox/reply-recipients.ts).
+ */
 export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = [], opts: EmailSendOpts = {}): Promise<string> {
   const last = (await getDb()
-    .prepare("SELECT from_me, sender_handle, subject, email_to, external_id FROM inbox_messages WHERE thread_id = ? AND external_id IS NOT NULL AND external_id <> '' ORDER BY sent_at DESC LIMIT 1")
-    .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; external_id: string } | undefined;
-  const to = last ? (last.from_me ? last.email_to : last.sender_handle) : thread.handle;
-  if (!to || !parseAddressList(to).length) throw new InboxError('invalid_input', 400);
+    .prepare("SELECT from_me, sender_handle, subject, email_to, email_cc, external_id FROM inbox_messages WHERE thread_id = ? AND external_id IS NOT NULL AND external_id <> '' ORDER BY sent_at DESC LIMIT 1")
+    .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; external_id: string } | undefined;
+  const rcpt = replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle);
+  if (!rcpt.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  await sendOutlook(account, { to, subject, text, replyToId: last?.external_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
+  await sendOutlook(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), subject, text, replyToId: last?.external_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
   return thread.external_id;
 }
 
 /** Correo nuevo: crea la conversación con lo que devuelve Graph. */
-export async function composeOutlook(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] } & EmailSendOpts): Promise<ThreadRow> {
-  const to = parseAddressList(input.to);
-  if (!to.length) throw new InboxError('invalid_email', 400);
-  return sendOutlook(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null);
+export async function composeOutlook(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
+  const { to, cc, bcc } = composeRecipients(input);
+  return sendOutlook(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null);
 }

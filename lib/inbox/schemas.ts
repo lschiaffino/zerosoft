@@ -41,6 +41,8 @@ export const sendSchema = z.object({
   attachments: emailUploads.optional(),
   /** Correo: confirmación de lectura de este correo (sin el campo, la de la cuenta; lib/inbox/read-receipts.ts). */
   receipts: z.boolean().optional(),
+  /** Correo: false responde solo a quien escribió; sin el campo, a todos (lib/inbox/reply-recipients.ts). */
+  replyAll: z.boolean().optional(),
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -183,6 +185,9 @@ export const composeSchema = z.discriminatedUnion('channel', [
     channel: z.literal('gmail'),
     accountId: id.optional(),
     to: z.string().min(3).max(1000),
+    /** Con copia y con copia oculta: direcciones separadas por comas. */
+    cc: z.string().max(2000).optional(),
+    bcc: z.string().max(2000).optional(),
     subject: z.string().max(300).default(''),
     body: z.string().max(LIMITS.message),
     attachments: emailUploads.optional(),

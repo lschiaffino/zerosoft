@@ -199,6 +199,10 @@ export function ComposeDialog({
   const mailTab = gmail.every((a) => a.mail === 'outlook') ? 'Outlook' : gmail.every((a) => a.mail !== 'outlook') ? 'Gmail' : t('email');
   const [channel, setChannel] = useState<'whatsapp' | 'gmail'>(wa ? 'whatsapp' : 'gmail');
   const [to, setTo] = useState('');
+  // Correo: con copia y con copia oculta, a la vista con el botón "Cc / Bcc" (como Gmail).
+  const [cc, setCc] = useState('');
+  const [bcc, setBcc] = useState('');
+  const [copies, setCopies] = useState(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [busy, setBusy] = useState(false);
@@ -210,6 +214,9 @@ export function ComposeDialog({
     att.discard();
     if (open) {
       setTo('');
+      setCc('');
+      setBcc('');
+      setCopies(false);
       setSubject('');
       setBody('');
       setErr('');
@@ -251,7 +258,7 @@ export function ComposeDialog({
       json:
         channel === 'whatsapp'
           ? { channel, to, body: body || undefined, ...(wa ? { accountId: wa.id } : {}) }
-          : { channel, to, subject, body, accountId: mail?.id, ...(att.payload.length ? { attachments: att.payload } : {}), ...(receipts !== null ? { receipts } : {}) },
+          : { channel, to, ...(copies && cc.trim() ? { cc } : {}), ...(copies && bcc.trim() ? { bcc } : {}), subject, body, accountId: mail?.id, ...(att.payload.length ? { attachments: att.payload } : {}), ...(receipts !== null ? { receipts } : {}) },
     });
     setBusy(false);
     if (!r.ok) {
@@ -326,12 +333,36 @@ export function ComposeDialog({
               </div>
             )}
             <div className="ui-field">
-              <label className="label" htmlFor="ib-to">
-                {channel === 'whatsapp' ? t('phone') : t('to')}
-              </label>
+              <div className="ib-compose-label">
+                <label className="label" htmlFor="ib-to">
+                  {channel === 'whatsapp' ? t('phone') : t('to')}
+                </label>
+                {channel === 'gmail' && (
+                  <button type="button" className="btn btn-ghost btn-sm" aria-expanded={copies} aria-controls="ib-copies" data-testid="inbox-compose-copies" onClick={() => setCopies((v) => !v)}>
+                    {t('copies')}
+                  </button>
+                )}
+              </div>
               <input id="ib-to" className="input" autoFocus required value={to} maxLength={channel === 'whatsapp' ? 40 : 1000} inputMode={channel === 'whatsapp' ? 'tel' : 'email'} placeholder={channel === 'whatsapp' ? '+54 9 11 5555 0000' : 'ana@example.com'} onChange={(e) => setTo(e.target.value)} />
               {channel === 'whatsapp' && <p className="ui-help">{t('phoneHelp')}</p>}
             </div>
+            {channel === 'gmail' && copies && (
+              <div id="ib-copies" className="ib-form">
+                <div className="ui-field">
+                  <label className="label" htmlFor="ib-cc">
+                    {t('cc')}
+                  </label>
+                  <input id="ib-cc" className="input" value={cc} maxLength={2000} inputMode="email" onChange={(e) => setCc(e.target.value)} data-testid="inbox-compose-cc" />
+                </div>
+                <div className="ui-field">
+                  <label className="label" htmlFor="ib-bcc">
+                    {t('bcc')}
+                  </label>
+                  <input id="ib-bcc" className="input" value={bcc} maxLength={2000} inputMode="email" onChange={(e) => setBcc(e.target.value)} data-testid="inbox-compose-bcc" />
+                  <p className="ui-help">{t('bccHelp')}</p>
+                </div>
+              </div>
+            )}
             {channel === 'gmail' && (
               <div className="ui-field">
                 <label className="label" htmlFor="ib-subject">

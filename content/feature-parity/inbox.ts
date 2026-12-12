@@ -186,6 +186,13 @@ const parity: ProductParity = {
         'Negrito, itálico, links e listas com botões ou ⌘B / ⌘I, enviados como e-mail formatado com uma cópia em texto. Uma assinatura por conta do Gmail ou do Outlook, no fim das respostas e dos e-mails novos. Anexos: ver e baixar os que chegam, e enviar arquivos com uma resposta ou um e-mail novo. Os e-mails recebidos aparecem com a formatação deles em um quadro isolado (sem scripts, imagens externas só com Carregar imagens; as que vêm dentro do e-mail, como o logo de uma assinatura, aparecem na hora), ou como texto',
       ],
     }),
+    row('reply-all', 'writing', ['Reply all, Cc and Bcc', 'Responder a todos, Cc y Cco', 'Responder a todos, Cc e Cco'], 'have', {
+      detail: [
+        'A reply goes to everyone on the last email by default, like Superhuman: the sender, the rest of To and Cc, without your own address. The reply field shows who it goes to, and the Reply all button switches that email to the sender only. Scheduled replies and replies from a teammate in a shared thread go to everyone. New message has Cc and Bcc (up to 100 people per email). Gmail and Outlook; tested with the test Gmail account and a mocked Microsoft Graph',
+        'Una respuesta va por defecto a todos los del último correo, como en Superhuman: quien lo mandó, el resto de Para y Cc, sin tu propia dirección. El campo de respuesta muestra a quién va, y el botón Responder a todos pasa ese correo a solo quien escribió. Las respuestas programadas y las de alguien del equipo en un hilo compartido van a todos. Mensaje nuevo tiene Cc y Cco (hasta 100 personas por correo). Gmail y Outlook; probado con la cuenta de Gmail de prueba y Microsoft Graph simulado',
+        'Uma resposta vai por padrão para todos do último e-mail, como no Superhuman: quem enviou, o resto de Para e Cc, sem o seu próprio endereço. O campo de resposta mostra para quem vai, e o botão Responder a todos passa esse e-mail para só quem escreveu. Respostas agendadas e as de alguém da equipe numa conversa compartilhada vão para todos. Nova mensagem tem Cc e Cco (até 100 pessoas por e-mail). Gmail e Outlook; testado com a conta de Gmail de teste e o Microsoft Graph simulado',
+      ],
+    }),
 
     // Teclado y búsqueda
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
