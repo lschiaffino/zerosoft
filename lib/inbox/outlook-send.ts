@@ -11,7 +11,8 @@ import { parseAddressList, type GmailAttachmentRef } from '../gmail';
 import { getDb } from '../db';
 import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from '../microsoft';
 import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
-import { composeRecipients, outgoingFiles, splitAddress, type EmailUpload, type OutFile } from './gmail';
+import { afterInlineSend, composeRecipients, loadInlineImages, outgoingFiles, splitAddress, type EmailUpload, type OutFile } from './gmail';
+import type { MimeInlineImage } from '../gmail';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
 import { replyRecipients } from './reply-recipients';
 import { outlookAccessToken } from './outlook';
@@ -48,8 +49,17 @@ async function attach(token: string, draftId: string, f: OutFile): Promise<void>
   }
 }
 
+/** Una imagen dentro del HTML: adjunto en línea (isInline) con su contentId, que el HTML usa como src="cid:…". */
+async function attachInline(token: string, draftId: string, img: MimeInlineImage): Promise<void> {
+  await graphRequest(token, `/me/messages/${encodeURIComponent(draftId)}/attachments`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ '@odata.type': '#microsoft.graph.fileAttachment', name: img.filename, contentType: img.mimetype, contentBytes: img.data.toString('base64'), isInline: true, contentId: img.cid }),
+  });
+}
+
 /** Arma el borrador en Graph, le pone los adjuntos y lo manda. Si algo falla, el borrador se borra (mejor esfuerzo). */
-async function graphSend(token: string, input: { to: string; cc?: string; bcc?: string; subject: string; body: { contentType: 'HTML' | 'Text'; content: string }; replyToId: string; files: OutFile[] }): Promise<{ id: string; conversationId: string }> {
+async function graphSend(token: string, input: { to: string; cc?: string; bcc?: string; subject: string; body: { contentType: 'HTML' | 'Text'; content: string }; replyToId: string; files: OutFile[]; inline?: MimeInlineImage[] }): Promise<{ id: string; conversationId: string }> {
   const json = (body: unknown) => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   // Para, Cc y Bcc siempre explícitos (también en una respuesta: createReply solo pone a quien escribió).
   const people = { toRecipients: recipients(input.to), ccRecipients: recipients(input.cc ?? ''), bccRecipients: recipients(input.bcc ?? '') };
@@ -63,6 +73,7 @@ async function graphSend(token: string, input: { to: string; cc?: string; bcc?: 
   if (!draft.id) throw new GraphApiError(0, 'draft_failed');
   try {
     for (const f of input.files) await attach(token, draft.id, f);
+    for (const img of input.inline ?? []) await attachInline(token, draft.id, img);
     await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}/send`, { method: 'POST' });
   } catch (err) {
     await graphRequest(token, `/me/messages/${encodeURIComponent(draft.id)}`, { method: 'DELETE' }).catch(() => null);
@@ -79,6 +90,8 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
   const openToken = receipts ? receipts.newOpenToken() : '';
   const parts = emailParts(input.text, account.signature ?? '', !!receipts);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
+  // Las imágenes pegadas o arrastradas en el texto: adjuntos en línea con su contentId (el HTML las usa por cid:).
+  const inline = parts.html ? await loadInlineImages(account.owner_id, parts.images, files.reduce((n, f) => n + f.data.length, 0)) : [];
   const token = await outlookAccessToken(account);
   let sent: { id: string; conversationId: string };
   try {
@@ -90,6 +103,7 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
       body: parts.html ? { contentType: 'HTML', content: parts.html } : { contentType: 'Text', content: parts.text },
       replyToId: input.replyToId,
       files,
+      inline,
     });
   } catch (err) {
     if (err instanceof InboxError) throw err;
@@ -99,17 +113,29 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
   const t = thread ?? (await findThread(account.id, conversationId)) ?? (await upsertThread(account, { externalId: conversationId, kind: 'email', title: splitAddress(input.to).name, handle: splitAddress(input.to).email }));
   // Los adjuntos con su id en Graph (el del mensaje enviado), así se bajan igual que uno recibido.
   let meta: GmailAttachmentRef[] = [];
-  if (files.length) {
-    const list = await graphRequest<{ value?: Array<{ id?: string; name?: string; contentType?: string; size?: number }> }>(
+  let inlineMeta: GmailAttachmentRef[] = [];
+  if (files.length || inline.length) {
+    const list = await graphRequest<{ value?: Array<{ id?: string; name?: string; contentType?: string; size?: number; isInline?: boolean; contentId?: string }> }>(
       token,
-      `/me/messages/${encodeURIComponent(sent.id)}/attachments?$select=id,name,contentType,size,isInline`,
+      `/me/messages/${encodeURIComponent(sent.id)}/attachments?$select=id,name,contentType,size,isInline,contentId`,
     ).catch(() => ({ value: [] }));
+    const all = list.value ?? [];
+    const plain = all.filter((a) => !a.isInline);
     meta = files.map((f) => {
-      const hit = (list.value ?? []).find((a) => a.name === f.filename && Number(a.size) === f.data.length) ?? (list.value ?? []).find((a) => a.name === f.filename);
+      const hit = plain.find((a) => a.name === f.filename && Number(a.size) === f.data.length) ?? plain.find((a) => a.name === f.filename);
       return { part: String(hit?.id ?? ''), name: f.filename, type: f.mimetype, size: f.data.length };
     });
+    // Las imágenes del HTML, por su contentId: así el hilo las muestra (lib/inbox/email-html.ts).
+    inlineMeta = inline.flatMap((img) => {
+      const hit = all.find((a) => a.isInline && String(a.contentId ?? '').replace(/^<|>$/g, '').toLowerCase() === img.cid.toLowerCase());
+      return hit?.id ? [{ part: String(hit.id), name: img.filename, type: img.mimetype, size: img.data.length, cid: img.cid.toLowerCase() }] : [];
+    });
   }
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
+  const ownHtml = inline.length > 0;
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
+  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url));
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);

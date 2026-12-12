@@ -18,6 +18,7 @@ import { newClientId } from '@/lib/optimistic-send';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
+import { InlineImageStrip, useInlineImages } from './InlineImages';
 import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
@@ -85,7 +86,9 @@ const Composer = forwardRef<
   const undoMs = undoSendMs(useChatDisplay().undoSend);
   // Correo: los archivos a adjuntar (components/inbox/EmailAttachments.tsx).
   const att = useEmailAttachments(onError);
-  const canSend = (text.trim() !== '' || (email && att.payload.length > 0)) && !att.uploading && !att.failed;
+  // Correo: imágenes pegadas o arrastradas dentro del texto (components/inbox/InlineImages.tsx).
+  const pics = useInlineImages(area, setText, onError);
+  const canSend = (text.trim() !== '' || (email && att.payload.length > 0)) && !att.uploading && !att.failed && !pics.uploading;
   // Correo: confirmación de lectura de este correo. null: la de la cuenta; vuelve a esa después de mandar.
   const [receipts, setReceipts] = useState<boolean | null>(null);
   const receiptsOn = receipts ?? receiptsDefault;
@@ -125,7 +128,7 @@ const Composer = forwardRef<
   const send = useCallback(async () => {
     const body = text.trim();
     const attachments = email ? att.payload : [];
-    if ((!body && !attachments.length) || att.uploading || att.failed || busy || disabled || paused) return;
+    if ((!body && !attachments.length) || att.uploading || att.failed || pics.uploading || busy || disabled || paused) return;
     setBusy('send');
     draft.sending();
     // Mientras sale (también si se cambia de chat en el medio), sus archivos no se borran desde la pantalla.
@@ -155,7 +158,7 @@ const Composer = forwardRef<
     saved.current = '';
     ai.clearUndo();
     onSent(r.data.messages);
-  }, [text, att.payload, att.uploading, att.failed, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -279,6 +282,7 @@ const Composer = forwardRef<
         onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
         onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
         {...slash.inputProps}
+        {...(email ? { onPaste: pics.onPaste, onDrop: pics.onDrop, onDragOver: pics.onDragOver } : {})}
         onKeyDown={(e) => {
           if (slash.onKeyDown(e)) return;
           if (snipQ !== null && matches.length) {
@@ -326,6 +330,7 @@ const Composer = forwardRef<
           }
         }}
       />
+      {email && <InlineImageStrip text={text} uploading={pics.uploading} />}
       {email && <AttachmentList state={att} disabled={busy !== ''} />}
       <div className="ib-composer-bar">
         <div className="ib-composer-tools">

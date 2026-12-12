@@ -332,6 +332,11 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 }
 
 /* Archivos para mandar con un correo: una fila por archivo arriba de los botones del campo; el nombre se corta. */
+/* Imágenes dentro del correo que se escribe (pegadas o arrastradas): miniaturas debajo del campo. */
+.ib-inline-images { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; min-width: 0; }
+.ib-inline-images ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ib-inline-images li { display: block; border: 1px solid var(--line); border-radius: var(--radius-1); overflow: hidden; background: var(--bg-soft); }
+.ib-inline-images img { display: block; height: 56px; width: auto; max-width: 120px; object-fit: cover; }
 .ib-compose-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .ib-compose-file { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 300px; min-height: 44px; padding: 1px 1px 1px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); background: var(--bg); }
 .ib-compose-file.is-failed { border-color: var(--bad-ink); }
@@ -344,7 +349,7 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-compose-attach-btn, .ib-attach-btn { min-height: 40px; min-width: 40px; }
 
 /* Formato del correo (negrita, cursiva, link, lista) y la firma de cada cuenta de Gmail. */
-.ib-format { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; margin-left: 2px; border-left: 1px solid var(--line); }
+.ib-format { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding-left: 4px; margin-left: 2px; border-left: 1px solid var(--line); }
 .ib-format-btn, .ib-composer-tools .ib-attach-btn { min-width: 40px; min-height: 40px; }
 /* El ojo de la confirmación de lectura de un correo: tachado si está apagado, con el color de "Abierto" prendido. */
 .ib-receipt-toggle { min-width: 40px; min-height: 40px; }
