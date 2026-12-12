@@ -24,7 +24,7 @@ async function ok<T>(res: ReturnType<APIRequestContext['post']>): Promise<T> {
 }
 
 /** El webhook de Resend en modo de prueba: nuestra dirección llega en received_for (CCO). */
-async function sendBcc(request: APIRequestContext, address: string, to: string) {
+async function sendBcc(request: APIRequestContext, address: string, to: string, attachments: Array<{ filename: string; content_type: string; content: string }> = []) {
   const id = uid();
   const res = await request.post('/api/chat/inbound-email', {
     data: {
@@ -38,6 +38,7 @@ async function sendBcc(request: APIRequestContext, address: string, to: string) 
         subject: `Proposal ${id}`,
         text: 'Here is the proposal.',
         headers: {},
+        ...(attachments.length ? { attachments_content: attachments } : {}),
       },
     },
   });
@@ -78,11 +79,19 @@ test('ver y copiar la dirección, registrar un email en CCO en el timeline y rot
 
   const contactEmail = `buyer-${uid()}@bcc-e2e.io`;
   const contact = await ok<{ id: string }>(request.post('/api/crm/contacts', { data: { firstName: 'Buyer', email: contactEmail } }));
-  expect(await sendBcc(request, address, `Buyer <${contactEmail}>`)).toEqual({ ok: true, crm: 'logged' });
+  const pdf = { filename: 'proposal.pdf', content_type: 'application/pdf', content: Buffer.from('%PDF-1.4 e2e').toString('base64') };
+  expect(await sendBcc(request, address, `Buyer <${contactEmail}>`, [pdf])).toEqual({ ok: true, crm: 'logged' });
 
   // El timeline está en la pestaña Actividades (la ficha abre en el Resumen).
   await page.goto(`/en/app/crm/contacts/${contact.id}?tab=activity`, { waitUntil: 'networkidle' });
   await expect(page.locator('[data-testid="timeline-email-source"][data-source="bcc"]').first()).toBeVisible();
+  // El adjunto queda en el email, servido por /api/files (storage privado) y descargable con la sesión.
+  const attachment = page.getByTestId('email-attachment').getByRole('link');
+  await expect(attachment).toHaveCount(1);
+  const href = await attachment.getAttribute('href');
+  expect(href).toMatch(/^\/api\/files\//);
+  const file = await page.request.get(href!);
+  expect(file.ok()).toBe(true);
 
   // Rotar: la dirección cambia y la vieja ya no registra.
   const section2 = await openSection(page);

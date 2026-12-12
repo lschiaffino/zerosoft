@@ -31,7 +31,7 @@
  */
 import { createHash, randomBytes } from 'crypto';
 import { getDb, type CrmContactRow } from './db';
-import { inboundDomain, parseFrom, rejectReason, type InboundAuth } from './chat-email';
+import { inboundDomain, parseFrom, rejectReason, type InboundAttachment, type InboundAuth } from './chat-email';
 import { rateLimit } from './rate-limit';
 import { createContact } from './crm';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
@@ -46,6 +46,8 @@ import { parseForwarded, splitAddresses, splitName, stripSubjectPrefixes, type B
 export const CRM_BCC_DAILY = 500;
 /** Contactos nuevos por email, como mucho. */
 export const CRM_BCC_MAX_NEW_CONTACTS = 20;
+/** Adjuntos que se guardan por email, como mucho (el resto se cuenta como no guardado). */
+export const CRM_BCC_MAX_ATTACHMENTS = 10;
 
 export { BCC_UNKNOWN_MODES, type BccUnknownMode } from './crm-bcc-parse';
 
@@ -151,10 +153,23 @@ export interface CrmBccInboundEmail {
   messageId: string | null;
   headers: Record<string, string>;
   authentication: InboundAuth | null;
+  /** Adjuntos ya descargados (lib/chat-email.ts fetchReceivedAttachments: tipos permitidos y hasta 10 MB). */
+  attachments?: InboundAttachment[];
+  /** Adjuntos que no se pudieron traer (tipo, tamaño o descarga). */
+  skippedAttachments?: number;
 }
 
 export type CrmBccResult =
-  | { status: 'logged'; emailId: string; contactIds: string[]; createdContacts: number; direction: 'in' | 'out'; kind: 'bcc' | 'forward' }
+  | {
+      status: 'logged';
+      emailId: string;
+      contactIds: string[];
+      createdContacts: number;
+      direction: 'in' | 'out';
+      kind: 'bcc' | 'forward';
+      /** Adjuntos guardados y no guardados (no permitidos, muy grandes, de más o sin descargar). */
+      attachments: { saved: number; skipped: number };
+    }
   | { status: 'skipped'; reason: string };
 
 /** Los emails de la persona: el de su cuenta y los de su Gmail y Outlook conectados. */
@@ -356,9 +371,49 @@ export async function processCrmBccInbound(token: string, email: CrmBccInboundEm
     await db.prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)').run(emailId, contactId, workspaceId);
   }
   await linkActivity(actor, emailId, { subject: msg.subject, body: msg.body, outbound: msg.outbound, contactId: primary });
+  const attachments = await saveAttachments(workspaceId, personId, emailId, email.attachments ?? []);
+  attachments.skipped += email.skippedAttachments ?? 0;
   const event = msg.outbound ? 'email.sent' : 'email.received';
   const payload = { email: { id: emailId, subject: msg.subject, from: msg.fromRaw, to: msg.toRaw, threadId: threadId ?? '', via: 'bcc' }, contactIds };
   const { crmEventOptions } = await import('./crm-event-privacy');
   await emitEvent(workspaceId, event, payload, await crmEventOptions(workspaceId, event, payload));
-  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind };
+  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind, attachments };
+}
+
+/**
+ * Guarda los adjuntos del email en los archivos de su actividad (crm_task_files, el mismo
+ * almacenamiento privado que los adjuntos de tareas y notas del CRM: /api/files, con permiso del
+ * CRM). Hasta CRM_BCC_MAX_ATTACHMENTS, de los tipos permitidos y de hasta MAX_UPLOAD_SIZE. Sin
+ * actividad (no se pudo crear) no se guarda ninguno. Un archivo que falla no frena el resto.
+ */
+async function saveAttachments(
+  workspaceId: string,
+  personId: string,
+  emailId: string,
+  files: InboundAttachment[],
+): Promise<{ saved: number; skipped: number }> {
+  if (!files.length) return { saved: 0, skipped: 0 };
+  const row = (await getDb().prepare('SELECT activity_id FROM crm_emails WHERE id = ?').get(emailId)) as { activity_id: string | null } | undefined;
+  const activityId = row?.activity_id;
+  if (!activityId) return { saved: 0, skipped: files.length };
+  const { isAllowedUpload, MAX_UPLOAD_SIZE, saveUpload } = await import('./uploads');
+  const { createTaskFile } = await import('./crm');
+  let saved = 0;
+  let skipped = Math.max(0, files.length - CRM_BCC_MAX_ATTACHMENTS);
+  for (const f of files.slice(0, CRM_BCC_MAX_ATTACHMENTS)) {
+    const filename = (f.filename || 'file').slice(0, 200);
+    if (!f.data.length || f.data.length > MAX_UPLOAD_SIZE || !isAllowedUpload(filename, f.contentType)) {
+      skipped++;
+      continue;
+    }
+    try {
+      const url = await saveUpload('tasks', filename, f.contentType, f.data, { workspaceId, userId: personId, app: 'crm' });
+      await createTaskFile(activityId, { filename, contentType: f.contentType, size: f.data.length, url });
+      saved++;
+    } catch (err) {
+      console.error('[crm-bcc] attachment', err instanceof Error ? err.message : 'error');
+      skipped++;
+    }
+  }
+  return { saved, skipped };
 }

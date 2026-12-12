@@ -124,6 +124,8 @@ export async function POST(req: Request) {
       messageId,
       headers,
       authentication,
+      attachments,
+      skippedAttachments: skippedAttachments.length,
     });
     return NextResponse.json({ ok: true, crm: crm.status, ...(crm.status === 'skipped' ? { reason: crm.reason } : {}) });
   }
