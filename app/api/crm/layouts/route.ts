@@ -14,8 +14,9 @@ import {
   setLeadCardLayout,
   setPreviewLayout,
 } from '@/lib/crm-layouts';
-import { isLayoutEntity, LAYOUT_ENTITIES, MAX_PREVIEW_PROPERTIES, type LayoutEntity } from '@/lib/crm-layouts-shared';
+import { isLayoutEntity, isStandardLayoutEntity, MAX_PREVIEW_PROPERTIES, type LayoutEntity } from '@/lib/crm-layouts-shared';
 import { getRecordLayoutConfig } from '@/lib/crm-record-layout';
+import { getObject } from '@/lib/crm-objects';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,11 +27,18 @@ async function teamViewExists(workspaceId: string, entity: LayoutEntity, viewId:
   return config.views.some((v) => v.id === viewId);
 }
 
+/** Un objeto de fábrica, o un objeto propio (`obj:<id>`) que es de este workspace. */
+async function entityInWorkspace(workspaceId: string, entity: LayoutEntity): Promise<boolean> {
+  if (isStandardLayoutEntity(entity)) return true;
+  return !!(await getObject(workspaceId, entity.slice(4)));
+}
+
 const key = z.string().min(1).max(120);
 const putSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('preview'),
-    entity: z.enum(LAYOUT_ENTITIES),
+    // contacts | companies | deals | leads | obj:<id> (objeto propio del workspace: se mira abajo).
+    entity: z.string().min(1).max(80).refine((v) => isLayoutEntity(v)),
     properties: z.array(key).max(MAX_PREVIEW_PROPERTIES + 10),
     sections: z.array(key).max(20),
     // Vista de equipo de la ficha (Ajustes › Datos › Ficha de registro); sin ella, la vista previa por defecto.
@@ -46,7 +54,7 @@ const putSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * GET ?kind=preview&entity=contacts|companies|deals|leads → la vista previa para
+ * GET ?kind=preview&entity=contacts|companies|deals|leads|obj:<id> → la vista previa para
  * quien pregunta (la de la vista de equipo que le toca en la ficha, si tiene una
  * propia). Con &view=<id de vista de equipo> (o vacío: la de por defecto), la de esa vista como se edita en
  * Ajustes (`own`: si tiene una propia; si no, es la de por defecto). GET ?kind=card&pipelineId= → las tarjetas de ese pipeline;
@@ -70,6 +78,7 @@ export async function GET(req: NextRequest) {
   }
   const entity = sp.get('entity');
   if (sp.get('kind') !== 'preview' || !isLayoutEntity(entity)) return crmError(400, 'invalid_input');
+  if (!(await entityInWorkspace(user.id, entity))) return notFound();
   // Con &view= (vacío: la de por defecto), la de esa vista tal como se edita en Ajustes.
   if (sp.has('view')) {
     const view = sp.get('view') ?? '';
@@ -89,9 +98,12 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return invalidBody(parsed.error);
   const body = parsed.data;
   if (body.kind === 'preview') {
-    if (body.viewId && !(await teamViewExists(user.id, body.entity, body.viewId))) return notFound();
-    const layout = await setPreviewLayout(user.id, body.entity, body, undefined, body.viewId ?? '');
-    return NextResponse.json({ kind: 'preview', entity: body.entity, viewId: body.viewId ?? null, layout });
+    // El schema ya validó la forma (isLayoutEntity).
+    const entity = body.entity as LayoutEntity;
+    if (!(await entityInWorkspace(user.id, entity))) return notFound();
+    if (body.viewId && !(await teamViewExists(user.id, entity, body.viewId))) return notFound();
+    const layout = await setPreviewLayout(user.id, entity, body, undefined, body.viewId ?? '');
+    return NextResponse.json({ kind: 'preview', entity, viewId: body.viewId ?? null, layout });
   }
   if (body.entity === 'leads') {
     return NextResponse.json({ kind: 'card', entity: 'leads', layout: await setLeadCardLayout(user.id, body) });
@@ -120,6 +132,7 @@ export async function DELETE(req: NextRequest) {
   }
   const entity = sp.get('entity');
   if (sp.get('kind') !== 'preview' || !isLayoutEntity(entity)) return crmError(400, 'invalid_input');
+  if (!(await entityInWorkspace(user.id, entity))) return notFound();
   // Con &view=: la vista de equipo deja de tener una propia y vuelve a usar la de por defecto.
   const view = sp.get('view');
   if (view && !(await teamViewExists(user.id, entity, view))) return notFound();

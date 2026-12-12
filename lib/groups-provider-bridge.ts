@@ -590,6 +590,18 @@ export function wahaProvider(
         throw err;
       }
     },
+    /**
+     * /api/contacts/block y /api/contacts/unblock: bloquea o desbloquea el contacto en WhatsApp, como "Bloquear" en
+     * el teléfono. Un motor de WAHA que no lo tiene responde 501: "no se puede" (la info lo dice, nada queda marcado).
+     */
+    async blockContact(chatId, block) {
+      try {
+        await api(`/api/contacts/${block ? 'block' : 'unblock'}`, 'POST', { contactId: chatId, session: cfg.session || 'default' });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 501) throw new ProviderError('unsupported', 501);
+        throw err;
+      }
+    },
     sendTemplate: async () => {
       throw new ProviderError('unsupported');
     },
@@ -1910,8 +1922,8 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
           ...(kind === 'audio' ? {} : { caption: m ? m.text : caption }),
           ...(m?.mentioned.length ? { mentioned: m.mentioned } : {}),
           ...(kind !== 'audio' && caption && media.mentionAll && isGroupJid(chatId) ? { mentionsEveryOne: true } : {}),
-          // Un GIF (lib/wa-gifs.ts). Evolution lo lee desde la rama develop (después de 2.3.7); las versiones
-          // anteriores ignoran el campo y fijan gifPlayback en false, así que llega como un video común.
+          // Un GIF (lib/wa-gifs.ts). Nuestro Evolution lo lee con el parche 0018 (infra/evolution); uno sin el
+          // parche ignora el campo y fija gifPlayback en false, así que llega como un video común.
           ...(kind === 'video' && media.gifPlayback ? { gifPlayback: true } : {}),
           ...extra,
         })) as Json;

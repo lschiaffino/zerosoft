@@ -11,7 +11,8 @@ import type { Mentionable } from '@/lib/crm-mentions';
 import { NOTE_MD_MAX, noteMarkdownToText } from '@/lib/crm-note-format';
 import NoteEditor from './RichNote';
 
-export type PreviewRecordType = 'contact' | 'company' | 'deal' | 'lead';
+/** `objectRecord`: un registro de objeto propio (sin email, como su timeline). */
+export type PreviewRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'objectRecord';
 type ComposeKind = 'note' | 'email' | 'call' | 'task';
 
 const KINDS: ComposeKind[] = ['note', 'email', 'call', 'task'];
@@ -34,6 +35,8 @@ interface PreviewActionsProps {
   meetingEmail?: string;
   /** Después de registrar algo (la vista previa recarga la actividad reciente). */
   onLogged: () => void;
+  /** Ficha del registro ("Ver en la actividad"); sin ella, la de contactos, empresas, deals o leads. */
+  detailHref?: string;
 }
 
 /**
@@ -43,7 +46,7 @@ interface PreviewActionsProps {
  * (POST /api/crm/activities y /api/crm/emails), con los mismos permisos.
  * Reunión es el menú de links de reserva.
  */
-export default function PreviewActions({ type, id, locale, emailTo = '', meetingName, meetingEmail, onLogged }: PreviewActionsProps) {
+export default function PreviewActions({ type, id, locale, emailTo = '', meetingName, meetingEmail, onLogged, detailHref }: PreviewActionsProps) {
   const t = useTranslations('crm');
   const personId = useCrmPersonId();
   const formId = useId();
@@ -174,7 +177,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
     <div className="preview-quick-wrap">
       <div className="rec-quick preview-quick" role="group" aria-label={t('record.quickActions')}>
         {/* El email se registra en contactos, empresas y deals; el lead (como su timeline) anota, llama y agenda tareas. */}
-        {KINDS.filter((k) => !(type === 'lead' && k === 'email')).map((k) => (
+        {KINDS.filter((k) => !((type === 'lead' || type === 'objectRecord') && k === 'email')).map((k) => (
           <button
             key={k}
             ref={(el) => {
@@ -279,7 +282,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
       {notice && (
         <p className="ui-help preview-notice" role="status">
           {notice}{' '}
-          <Link href={`/app/crm/${type === 'contact' ? 'contacts' : type === 'company' ? 'companies' : type === 'lead' ? 'leads' : 'deals'}/${id}?tab=activity`}>
+          <Link href={`${detailHref ?? `/app/crm/${type === 'contact' ? 'contacts' : type === 'company' ? 'companies' : type === 'lead' ? 'leads' : 'deals'}/${id}`}?tab=activity`}>
             {t('previewActions.viewActivity')}
           </Link>
         </p>

@@ -1,0 +1,37 @@
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index a5ccfa8..e7c8738 100644
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -32,6 +32,8 @@ export class MediaMessage {
+   fileName?: string;
+   // url or base64
+   media: string;
++  // zerosoft (patches/0018): video que WhatsApp reproduce como GIF
++  gifPlayback?: boolean;
+ }
+ 
+ export class StatusMessage {
+@@ -117,6 +119,8 @@ export class SendMediaDto extends Metadata {
+   fileName?: string;
+   // url or base64
+   media: string;
++  // zerosoft (patches/0018): video que WhatsApp reproduce como GIF
++  gifPlayback?: boolean;
+ }
+ 
+ export class SendPtvDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index da373b1..8fceed0 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -3231,7 +3231,9 @@ export class BaileysStartupService extends ChannelStartupService {
+       prepareMedia[mediaType].fileName = mediaMessage.fileName;
+ 
+       if (mediaMessage.mediatype === 'video') {
+-        prepareMedia[mediaType].gifPlayback = false;
++        // zerosoft (patches/0018): `gifPlayback: true` manda el video como GIF (mudo, en loop, con la marca GIF).
++        // Con multipart llega como texto ('true').
++        prepareMedia[mediaType].gifPlayback = String(mediaMessage.gifPlayback) === 'true';
+       }
+ 
+       return generateWAMessageFromContent(

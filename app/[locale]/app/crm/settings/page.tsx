@@ -306,6 +306,10 @@ export default async function CrmSettingsPage(props: {
     const objectRecordConfigs = Object.fromEntries(
       await Promise.all(objects.map(async (o) => [objectEntity(o.id), await recordLayoutConfigFor(viewer, objectEntity(o.id) as `obj:${string}`)] as const)),
     );
+    // Y su vista previa por defecto (las de sus vistas de equipo las pide el panel al elegirlas).
+    const objectPreviews = Object.fromEntries(
+      await Promise.all(objects.map(async (o) => [objectEntity(o.id), (await previewLayoutFor(viewer, objectEntity(o.id) as `obj:${string}`)).layout] as const)),
+    );
     // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
     const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
     const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
@@ -364,13 +368,15 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection id="preview-layout" setting="crm-preview-layout" title={t('layouts.previewSettingsTitle')} description={t('layouts.previewSettingsDesc')}>
           <PreviewLayoutPanel
-            initial={{ contacts: contactPreview, companies: companyPreview, deals: dealPreview, leads: leadPreview }}
+            initial={{ contacts: contactPreview, companies: companyPreview, deals: dealPreview, leads: leadPreview, ...objectPreviews }}
+            objects={objects.map((o) => ({ entity: objectEntity(o.id) as `obj:${string}`, name: o.plural, primaryLabel: o.primary_label }))}
             // Las vistas de equipo de la ficha de registro: cada una puede tener su vista previa.
             teamViews={{
               contacts: contactRecord.views.map((v) => ({ id: v.id, name: v.name })),
               companies: companyRecord.views.map((v) => ({ id: v.id, name: v.name })),
               deals: dealRecord.views.map((v) => ({ id: v.id, name: v.name })),
               leads: leadRecord.views.map((v) => ({ id: v.id, name: v.name })),
+              ...Object.fromEntries(Object.entries(objectRecordConfigs).map(([e, c]) => [e, c.views.map((v) => ({ id: v.id, name: v.name }))])),
             }}
             customFields={customFields
               .filter((f) => isLayoutEntity(f.entity))
