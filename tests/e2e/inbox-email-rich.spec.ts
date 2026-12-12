@@ -75,7 +75,7 @@ test('paste an image into a reply, format with underline, strikethrough and quot
   await expect(field).toHaveValue(`Hello ++${word}++`);
   // Tachado con ⌘⇧X y vuelta atrás.
   await field.press('ControlOrMeta+Shift+x');
-  await expect(field).toHaveValue(`Hello ~~++${word}++~~`);
+  await expect(field).toHaveValue(`Hello ++~~${word}~~++`);
   await field.press('ControlOrMeta+Shift+x');
   await expect(field).toHaveValue(`Hello ++${word}++`);
   // Cita en el renglón del cursor.
