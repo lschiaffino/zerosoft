@@ -197,7 +197,7 @@ describe('Lines: la línea responde', () => {
       { type: 'event_response', chatId: GROUP, eventProviderMessageId: 'no-existe', voterPhone: ANA, voterName: 'Ana', response: 'going' },
     ]);
     expect(res.ignored).toBe(1);
-    const msg = (await listMessages(p.ws, p.chatId)).find((m) => m.meta?.waEvent?.name === 'Viejo')!;
+    const msg = (await listMessages(p.ws, p.chatId)).find((m) => (m.meta?.waEvent as { name?: string } | undefined)?.name === 'Viejo')!;
     expect(msg.eventRsvps).toMatchObject({ going: 1, notGoing: 1 });
     expect(myEventResponse(msg.eventRsvps)).toBe('going');
   });
