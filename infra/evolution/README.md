@@ -248,6 +248,28 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   lib/wa-event-rsvps.ts) y lo muestra en la tarjeta del evento en Lines e Inbox; un Evolution sin este parche manda la
   respuesta cifrada y zerosoft la ignora, como antes.
 
+- `0020-event-response-send.patch`: responder a un evento desde zerosoft (Voy, Quizás, No voy), como el teléfono, y
+  quién va también en el historial. Evolution 2.3.7 no tenía endpoint y Baileys 7.0.0-rc.9 solo sabe descifrar
+  respuestas, no armarlas. Ahora:
+  - `POST /message/sendEventResponse/{instance}` (mismo `apikey`) con `{ number, eventMessageId, response }`
+    (`response`: `GOING`, `NOT_GOING` o `MAYBE`). Responde `{ key, eventMessageId, response }`;
+  - busca el evento en la tabla `Message` (400 `event_not_found` si no está, por ejemplo si llegó antes de vincular la
+    línea; `event_secret_missing` sin su `messageSecret`; `event_canceled` si se canceló), cifra el
+    `EventResponseMessage { response, timestampMs, extraGuestCount: 0 }` como el voto de 0017 pero con
+    `"Event Response"` (HKDF-SHA256 del secreto con `eventId + creador + quien responde + "Event Response"`,
+    AES-256-GCM con IV de 12 bytes y AAD `eventId\0quien responde`) y lo manda con `relayMessage` como
+    `encEventResponseMessage` (stanza `type="text"`, como WhatsApp Web y whatsmeow). Creador y quien responde van como
+    LID si el chat usa LID y se conocen los dos, si no como número;
+  - en `messaging-history.set` (el historial al vincular y el que se pide con `/chat/fetchHistory`), las respuestas a
+    eventos se descifran como en vivo (0019) antes de salir por `MESSAGES_SET`: el evento se busca primero en la misma
+    tanda (todavía no está guardado) y después en la tabla. Antes llegaban cifradas y zerosoft no sabía quién iba.
+
+  Probado con una vuelta completa contra `decryptEventResponse` de Baileys rc.9 (los tres tipos, y que el par
+  equivocado no descifra); falta probarlo con un teléfono real. WhatsApp no devuelve la respuesta propia como eco, así
+  que zerosoft la da por confirmada cuando el endpoint responde bien (`sendEventResponse` en
+  lib/groups-provider-bridge.ts, Lines e Inbox). Un Evolution sin este parche responde 404 y la app deja los botones
+  deshabilitados con la nota de responder desde el teléfono.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`
