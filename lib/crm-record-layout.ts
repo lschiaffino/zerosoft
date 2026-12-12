@@ -68,6 +68,13 @@ export async function setRecordLayoutConfig(
        ON CONFLICT(user_id, kind, entity, scope) DO UPDATE SET config = excluded.config, updated_at = excluded.updated_at`,
     )
     .run(workspaceId, KIND, entity, JSON.stringify(clean));
+  // Vistas previas de equipo (lib/crm-layouts.ts, scope = id de la vista) de vistas que ya no existen: fuera.
+  const ids = clean.views.map((v) => v.id);
+  await db
+    .prepare(
+      `DELETE FROM crm_record_layouts WHERE user_id = ? AND kind = 'preview' AND entity = ? AND scope != ''${ids.length ? ` AND scope NOT IN (${ids.map(() => '?').join(', ')})` : ''}`,
+    )
+    .run(workspaceId, entity, ...ids);
   return clean;
 }
 
@@ -77,6 +84,12 @@ async function personTeams(viewer: FieldViewer, db: Db): Promise<Set<string>> {
     .prepare('SELECT team_id FROM crm_sales_team_members WHERE user_id = ? AND person_id = ?')
     .all(viewer.workspaceId, viewer.personId)) as Array<{ team_id: string }>;
   return new Set(rows.map((r) => r.team_id));
+}
+
+/** Id de la vista de equipo que le toca a esta persona (null: la de por defecto). Lo usa también la vista previa. */
+export async function recordViewIdFor(viewer: FieldViewer, entity: RecordLayoutEntity, db: Db = getDb()): Promise<string | null> {
+  const [config, teams] = await Promise.all([getRecordLayoutConfig(viewer.workspaceId, entity, db), personTeams(viewer, db)]);
+  return pickRecordView(config, teams).viewId;
 }
 
 /** La ficha para esta persona: la vista de su equipo (o la de por defecto), sin sus propiedades ocultas. */

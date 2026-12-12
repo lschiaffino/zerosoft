@@ -5953,7 +5953,9 @@
       "companies": "Empresas",
       "deals": "Deals",
       "custom": "Propiedades personalizadas"
-    }
+    },
+    "teamOwn": "Esta vista de equipo tiene su propia vista previa.",
+    "teamInherits": "Esta vista de equipo usa la vista previa por defecto hasta que cambies algo acá."
   },
   "previewActions": {
     "logged": {

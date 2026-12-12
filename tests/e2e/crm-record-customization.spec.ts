@@ -336,3 +336,83 @@ test('objetos propios: cada uno tiene su ficha en tres columnas, armada desde Aj
     await ctx.close();
   }
 });
+
+test('vista previa por equipo: el admin arma la del equipo y el member la ve en el panel lateral', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { owner, member, hidden, team, contact } = await teamWorkspace(browser);
+  const ctxs: BrowserContext[] = [owner, member];
+  try {
+    // Una vista de equipo de la ficha para Ventas (copia de la de por defecto).
+    const got = await ok<{ config: { default: unknown } }>(owner.request.get('/api/crm/record-layouts?entity=contacts'));
+    await ok(
+      owner.request.put('/api/crm/record-layouts', {
+        data: { entity: 'contacts', default: got.config.default, views: [{ id: 'v-ventas', name: 'Ventas', teamIds: [team.id], layout: got.config.default }] },
+      }),
+    );
+    const last = String((await sql('SELECT last_name FROM crm_contacts WHERE id = ?', [contact.id]))[0]?.last_name);
+    const list = `/en/app/crm/contacts?q=${encodeURIComponent(last)}`;
+
+    // Ajustes: la vista de equipo hereda la de por defecto hasta que se cambia algo.
+    const page = await owner.newPage();
+    await page.goto('/en/app/crm/settings?tab=data&object=contacts#preview-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('preview-layout-panel');
+    const view = panel.locator('#preview-layout-view');
+    await view.selectOption('v-ventas');
+    const state = panel.getByTestId('preview-layout-view-state');
+    await expect(state).toHaveAttribute('data-own', 'false');
+    await expect(panel.getByTestId('preview-layout-props-row-email')).toBeVisible();
+    // Sacar el email y ocultar la actividad reciente: pasa a tener la suya.
+    await panel.getByTestId('preview-layout-props-remove-email').click();
+    await expect(state).toHaveAttribute('data-own', 'true');
+    await expect(panel.getByTestId('preview-layout-props-row-email')).toHaveCount(0);
+    await panel.getByTestId('preview-layout-hide-activity').click();
+    await expect(panel.getByTestId('preview-layout-show-activity')).toBeVisible();
+    // La propiedad oculta para members, por API (el admin la ve; al member no le llega).
+    const own = await ok<{ layout: { properties: string[]; sections: string[] } }>(
+      owner.request.get('/api/crm/layouts?kind=preview&entity=contacts&view=v-ventas'),
+    );
+    await ok(
+      owner.request.put('/api/crm/layouts', {
+        data: { kind: 'preview', entity: 'contacts', viewId: 'v-ventas', properties: [...own.layout.properties, `custom.${hidden}`], sections: own.layout.sections },
+      }),
+    );
+    // La de por defecto no cambió.
+    await view.selectOption('');
+    await expect(state).toHaveCount(0);
+    await expect(panel.getByTestId('preview-layout-props-row-email')).toBeVisible();
+
+    // Member de Ventas: el panel lateral usa la del equipo, sin la propiedad que tiene oculta.
+    const mPage = await member.newPage();
+    await mPage.goto(list, { waitUntil: 'networkidle' });
+    await mPage.getByTestId('record-name').first().click();
+    const preview = mPage.getByTestId('record-preview');
+    await expect(preview.locator('[data-prop="jobTitle"]')).toBeVisible();
+    await expect(preview.locator('[data-prop="email"]')).toHaveCount(0);
+    await expect(preview.locator('[data-preview-section="activity"]')).toHaveCount(0);
+    await expect(preview.locator(`[data-prop="custom.${hidden}"]`)).toHaveCount(0);
+    await expect(preview).not.toContainText('m-secret');
+
+    // El owner no está en el equipo: la de por defecto, con el email.
+    await page.goto(list, { waitUntil: 'networkidle' });
+    await page.getByTestId('record-name').first().click();
+    await expect(page.getByTestId('record-preview').locator('[data-prop="email"]')).toBeVisible();
+
+    // "Usar la de por defecto" en la vista de equipo: el member vuelve a ver el email.
+    await page.goto('/en/app/crm/settings?tab=data&object=contacts#preview-layout', { waitUntil: 'networkidle' });
+    await view.selectOption('v-ventas');
+    await expect(state).toHaveAttribute('data-own', 'true');
+    await panel.getByTestId('preview-layout-reset').click();
+    await expect(state).toHaveAttribute('data-own', 'false');
+    await mPage.goto(list, { waitUntil: 'networkidle' });
+    await mPage.getByTestId('record-name').first().click();
+    await expect(mPage.getByTestId('record-preview').locator('[data-prop="email"]')).toBeVisible();
+
+    // A 390: el selector de vista no desborda.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/en/app/crm/settings?tab=data&object=contacts#preview-layout', { waitUntil: 'networkidle' });
+    await expect(view).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    for (const c of ctxs) await c.close();
+  }
+});
