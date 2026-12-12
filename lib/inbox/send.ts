@@ -174,7 +174,8 @@ async function sendScheduledPart(id: string, now: Date, force: boolean): Promise
     else {
       // Menciones guardadas: "@Nombre" sale como "@<teléfono>" con la lista, igual que al mandar en el momento.
       const out = thread.channel === 'whatsapp' && thread.kind === 'group' ? applyWaMentionPicks(row.body, row.mentions) : { body: row.body, mentions: [] };
-      await deliver(account, thread, out.body, undefined, out.mentions);
+      // Correo: a quien se eligió al programarla (todos, o solo quien escribió).
+      await deliver(account, thread, out.body, undefined, out.mentions, [], Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {});
     }
     await finishScheduled(id, true);
     if (row.media_url) await deleteOwnedUploads({ userId: row.owner_id }, [row.media_url], { folder: 'inbox' });

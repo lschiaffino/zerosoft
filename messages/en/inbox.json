@@ -705,6 +705,7 @@
     }
   },
   "schedule": {
+    "onlySender": "Goes only to the sender, not to everyone on the last email.",
     "title": "Send later",
     "editTitle": "Edit scheduled send",
     "messages": "Messages",

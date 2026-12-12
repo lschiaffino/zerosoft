@@ -185,10 +185,10 @@ const part = z.object({
 const parts = z.array(part).min(1).max(10);
 
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional() }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: z.boolean().optional() }),
   z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso }),
 ]);
-export const scheduledReplaceSchema = z.object({ sendAt: iso, parts });
+export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: z.boolean().optional() });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [

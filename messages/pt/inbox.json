@@ -705,6 +705,7 @@
     }
   },
   "schedule": {
+    "onlySender": "Vai só para quem escreveu, não para todos do último e-mail.",
     "title": "Enviar mais tarde",
     "editTitle": "Editar envio programado",
     "messages": "Mensagens",

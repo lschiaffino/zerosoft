@@ -37,6 +37,8 @@ export interface ScheduleTarget {
   file?: File;
   /** Se programó (para cerrar la vista previa de donde vino el archivo). */
   onScheduled?: () => void;
+  /** Correo: false si la respuesta va solo a quien escribió (lo elegido en el campo); se guarda con el programado. */
+  replyAll?: boolean;
 }
 
 /** Esperas que se ofrecen entre un mensaje y el siguiente, en segundos. */
@@ -123,6 +125,8 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
 
   const editing = !!target?.edit?.length;
   const whatsapp = target?.channel === 'whatsapp';
+  // Correo: va solo a quien escribió (lo elegido al programarla; al editarla, lo guardado).
+  const onlySender = target?.channel === 'gmail' && (editing ? target.edit![0].replyAll === false : target.replyAll === false);
   const set = (k: string, patch: Partial<Part>) => setParts((ps) => ps.map((p) => (p.key === k ? { ...p, ...patch } : p)));
   const ready = parts.every((p) => !p.uploading) && parts.some((p) => p.body.trim() || p.media) && parts.every((p) => p.body.trim() || p.media);
 
@@ -148,7 +152,7 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
     const sendAt = at.toISOString();
     const r = editing
       ? await api<{ scheduled: ScheduledDto[] }>(`/api/inbox/scheduled/${target.edit![0].id}`, { method: 'PUT', json: { sendAt, parts: payload } })
-      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current } });
+      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(onlySender ? { replyAll: false } : {}) } });
     setBusy(false);
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
@@ -178,6 +182,11 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
         className="ui-modal-body ib-when-body ib-plan"
         onKeyDown={(e) => void whenShortcut(e)}
       >
+        {onlySender && (
+          <p className="ib-dim ib-plan-only-sender" data-testid="schedule-only-sender">
+            {t('onlySender')}
+          </p>
+        )}
         <ol className="ib-plan-parts" aria-label={t('messages')}>
           {parts.map((p, i) => (
             <li key={p.key} className="ib-plan-part">

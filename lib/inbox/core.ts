@@ -2054,6 +2054,8 @@ export interface ScheduledRow {
   reply_to: string;
   /** Menciones, JSON `[{ phone, label }]` (lib/wa-compose-mentions.ts). */
   mentions?: string | null;
+  /** Correo: 1 responde a todos (lo de siempre), 0 solo a quien escribió. */
+  reply_all?: number | null;
 }
 
 export async function listScheduled(owner: string, threadId?: string): Promise<ScheduledDto[]> {
@@ -2083,6 +2085,7 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
     mediaDuration: Number(r.media_duration ?? 0),
     replyTo: r.reply_to ?? '',
     mentions: cleanWaMentionPicks(r.mentions),
+    ...(r.channel === 'gmail' ? { replyAll: Number(r.reply_all ?? 1) !== 0 } : {}),
   }));
 }
 

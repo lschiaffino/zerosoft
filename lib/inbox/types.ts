@@ -377,6 +377,8 @@ export interface ScheduledDto {
   replyTo: string;
   /** Menciones del texto ("@label" → teléfono), en grupos de WhatsApp. */
   mentions: Array<{ phone: string; label: string }>;
+  /** Correo: false si la respuesta va solo a quien escribió (si no, a todos los del último correo). */
+  replyAll?: boolean;
 }
 
 export const FOLDER_COLORS = ['#3d5a80', '#0e9f6e', '#7b4dff', '#e23d7f', '#c2700a', '#0284c7', '#6b7280', '#b91c1c'] as const;
