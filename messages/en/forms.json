@@ -585,7 +585,10 @@
       "invalid_date": "Enter a valid date.",
       "invalid_option": "Choose one of the options."
     },
-    "hintTen": "press 1 then 0 for 10 · Enter to continue"
+    "hintTen": "press 1 then 0 for 10 · Enter to continue",
+    "charCount": "{n}/{max}",
+    "charMax": "Up to {max} characters",
+    "charsLeft": "{n, plural, one {# character left} other {# characters left}}"
   },
   "analytics": {
     "title": "Analytics",

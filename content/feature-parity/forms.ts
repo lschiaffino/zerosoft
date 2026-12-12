@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Typeform',
   alsoCompared: ['Google Forms', 'Tally'],
-  lastReviewed: '2026-11-23',
+  lastReviewed: '2026-12-12',
   areas: [
     { id: 'questions', label: loc(['Question types', 'Tipos de pregunta', 'Tipos de pergunta']) },
     { id: 'screens', label: loc(['Screens and fields', 'Pantallas y campos', 'Telas e campos']) },
@@ -85,9 +85,9 @@ const parity: ProductParity = {
     row('validation', 'screens', ['Required fields and validation', 'Campos obligatorios y validación', 'Campos obrigatórios e validação'], 'have', {
       weight: 2,
       detail: [
-        'Minimum and maximum length, value, number of choices and date range',
-        'Largo mínimo y máximo, valor, cantidad de opciones y rango de fechas',
-        'Tamanho mínimo e máximo, valor, número de opções e intervalo de datas',
+        'Minimum and maximum length (with a character counter), value, number of choices and date range',
+        'Largo mínimo y máximo (con contador de caracteres), valor, cantidad de opciones y rango de fechas',
+        'Tamanho mínimo e máximo (com contador de caracteres), valor, número de opções e intervalo de datas',
       ],
     }),
     row('piping', 'screens', ['Answer piping', 'Respuestas anteriores dentro de las preguntas', 'Respostas anteriores dentro das perguntas'], 'have', {

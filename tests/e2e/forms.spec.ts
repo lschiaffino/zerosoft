@@ -251,3 +251,34 @@ test('Forms: Enter empieza desde la bienvenida, con el foco en el título y sin 
   await expect(page.getByRole('textbox').first()).toBeFocused();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
 });
+
+test('Forms: el contador de caracteres sigue lo que se escribe y avisa cerca del máximo', async ({ page, request }) => {
+  const { form } = (await (await request.post('/api/forms', { data: { name: `Count ${uid()}`, template: 'contact' } })).json()) as {
+    form: { id: string; slug: string; definition: { questions: Array<{ id: string; type: string; max?: number }> } };
+  };
+  const definition = { ...form.definition, questions: form.definition.questions.map((q) => (q.type === 'long_text' ? { ...q, max: 50 } : q)) };
+  const longId = definition.questions.find((q) => q.type === 'long_text')?.id;
+  expect(longId).toBeTruthy();
+  expect((await request.patch(`/api/forms/${form.id}`, { data: { status: 'published', definition, settings: { mode: 'classic' } } })).ok()).toBe(true);
+
+  await page.goto(`/en/f/${form.slug}`, { waitUntil: 'networkidle' });
+  const question = page.locator(`[data-q="${longId}"]`);
+  const box = question.getByRole('textbox');
+  const count = question.getByTestId('fr-count');
+  const value = count.getByTestId('fr-count-value');
+  // Solo la pregunta con máximo lleva contador.
+  await expect(page.getByTestId('fr-count')).toHaveCount(1);
+  await expect(box).toHaveAttribute('maxlength', '50');
+  await expect(box).toHaveAttribute('aria-describedby', new RegExp(`fr-q-${longId}-c`));
+  await expect(value).toHaveText(/^0\D+50$/);
+  await expect(count).not.toHaveAttribute('data-near', /.*/);
+
+  await box.fill('x'.repeat(20));
+  await expect(value).toHaveText(/^20\D+50$/);
+  await expect(count).not.toHaveAttribute('data-near', /.*/);
+
+  await box.fill('x'.repeat(45));
+  await expect(value).toHaveText(/^45\D+50$/);
+  await expect(count).toHaveAttribute('data-near', 'true');
+  await expect(count.locator('[aria-live="polite"]')).not.toBeEmpty();
+});

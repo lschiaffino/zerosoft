@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { AnswerValue, FileAnswer, Question } from '@/lib/forms/types';
 import { toggleMultiChoice } from '@/lib/forms/engine';
+import { textCounter, textLimit } from '@/lib/forms/text-counter';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -31,6 +32,25 @@ export function QuestionInput(p: Props) {
     'aria-labelledby': `fr-q-${q.id}-t`,
   };
   const af = p.autoFocus ? { 'data-autofocus': true } : {};
+  // Contador de caracteres cuando la pregunta de texto tiene un máximo.
+  const limit = textLimit(q);
+  const length = typeof value === 'string' ? value.length : 0;
+  const countId = `fr-q-${q.id}-c`;
+  const counted = limit ? { 'aria-describedby': [p.describedBy, countId].filter(Boolean).join(' ') } : {};
+  const withCounter = (field: React.ReactElement) => {
+    if (!limit) return field;
+    const { remaining, near } = textCounter(length, limit);
+    return (
+      <>
+        {field}
+        <p className="fr-count" data-testid="fr-count" data-near={near || undefined}>
+          <span aria-hidden="true" data-testid="fr-count-value">{t('charCount', { n: length, max: limit })}</span>
+          <span className="sr-only" id={countId}>{t('charMax', { max: limit })}</span>
+          <span className="sr-only" aria-live="polite">{near ? t('charsLeft', { n: remaining }) : ''}</span>
+        </p>
+      </>
+    );
+  };
   switch (q.type) {
     case 'statement':
       return null;
@@ -39,7 +59,7 @@ export function QuestionInput(p: Props) {
     case 'phone':
     case 'url':
     case 'number':
-      return (
+      return withCounter(
         <input
           className="fr-input"
           type={q.type === 'short_text' ? 'text' : q.type === 'phone' ? 'tel' : q.type === 'number' ? 'text' : q.type}
@@ -48,23 +68,25 @@ export function QuestionInput(p: Props) {
           value={value === undefined ? '' : String(value)}
           placeholder={q.placeholder || t(`placeholder.${q.type}`)}
           onChange={(e) => onChange(e.target.value)}
-          maxLength={q.type === 'short_text' ? Math.min(q.max ?? 1000, 1000) : 2000}
+          maxLength={q.type === 'short_text' ? (limit ?? 1000) : 2000}
           {...common}
+          {...counted}
           {...af}
-        />
+        />,
       );
     case 'long_text':
-      return (
+      return withCounter(
         <textarea
           className="fr-input fr-textarea"
           rows={3}
           value={typeof value === 'string' ? value : ''}
           placeholder={q.placeholder || t('placeholder.long_text')}
           onChange={(e) => onChange(e.target.value)}
-          maxLength={Math.min(q.max ?? 10000, 10000)}
+          maxLength={limit ?? 10000}
           {...common}
+          {...counted}
           {...af}
-        />
+        />,
       );
     case 'date':
       return <input className="fr-input fr-date" type="date" value={typeof value === 'string' ? value : ''} min={q.minDate} max={q.maxDate} onChange={(e) => onChange(e.target.value)} {...common} {...af} />;
