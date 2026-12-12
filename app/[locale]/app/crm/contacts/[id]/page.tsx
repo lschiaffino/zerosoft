@@ -77,7 +77,7 @@ import { crmTranslations } from '@/lib/crm-property-labels';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
 import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 
 export const dynamic = 'force-dynamic';
 
@@ -307,7 +307,7 @@ export default async function ContactDetailPage(props: {
   const companies = companiesPage.rows;
 
   // Sin `?tab=` abre la primera pestaña del medio de la vista.
-  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0]);
+  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0], recordLayout.customTabs.map((x) => x.id));
 
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
@@ -815,6 +815,8 @@ export default async function ContactDetailPage(props: {
       right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
       middleTabs={recordLayout.tabs}
+      // Pestañas propias de la vista: tarjetas del Resumen y de la columna derecha, en su orden.
+      customTabs={customTabPanels(recordLayout.customTabs, { ...overviewCards, ...rightCards }, t('recordLayout.customTabEmpty'))}
     />
   );
 }

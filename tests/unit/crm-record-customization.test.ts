@@ -172,6 +172,7 @@ describe('ficha configurable: limpieza pura', () => {
       right: ['contact', 'company', 'deal'],
       overview: ['highlights', 'communications'],
       tabs: ['overview', 'activity'],
+      customTabs: [],
       hidden: [],
       about: ['name', 'stageId', 'source', 'disqualifyReason'],
     });

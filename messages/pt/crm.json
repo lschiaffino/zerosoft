@@ -6403,6 +6403,22 @@
     "middleHelp": "A aba que vem primeiro é a que o registro abre. Os cartões da Visão geral aparecem nesta ordem; os que você ocultar vão para Cartões ocultos.",
     "tabsTitle": "Abas",
     "opensFirst": "Abre primeiro",
-    "overviewCards": "Cartões da Visão geral"
+    "overviewCards": "Cartões da Visão geral",
+    "customTabNote": "Própria",
+    "customTabsTitle": "Abas próprias",
+    "customTabsHelp": "Adicione abas próprias ao lado de Visão geral e Atividades, com um nome e os cartões que você escolher, em ordem. Posicione-as na lista de abas acima.",
+    "noCustomTabs": "Ainda não há abas próprias.",
+    "tabName": "Nome da aba",
+    "deleteTab": "Excluir aba",
+    "deleteTabConfirm": "Excluir a aba \"{name}\"? Os cartões continuam onde estavam.",
+    "customTabEmpty": "Esta aba ainda não tem cartões.",
+    "pickCard": "Escolha um cartão",
+    "addCard": "Cartão para adicionar",
+    "allCardsAdded": "Todos os cartões já estão nesta aba",
+    "tabFull": "Até {max} cartões",
+    "newTab": "Nova aba",
+    "tabNamePlaceholder": "Por exemplo: Serviço",
+    "addTab": "Adicionar aba",
+    "tabNameRequired": "Dê um nome à aba."
   }
 }

@@ -126,6 +126,12 @@
 .rl-column { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .rl-middle { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rl-middle > .layout-sub-help { margin: 0; }
+/* Pestañas propias: cada una con su nombre y su lista de tarjetas, separadas por un filete (sin cajas dentro de cajas). */
+.rl-ctabs { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin-top: 12px; }
+.rl-ctabs > .layout-sub-help, .rl-ctabs > .layout-empty { margin: 0; }
+.rl-ctab { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 0 6px; border-top: 1px solid var(--line); }
+.rl-ctab-head { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.rl-ctab-new { padding-top: 14px; border-top: 1px solid var(--line); max-width: 640px; }
 @media (max-width: 860px) {
   .rl-columns { grid-template-columns: minmax(0, 1fr); }
 }
@@ -133,4 +139,5 @@
   .rl-pickers .ui-field { flex: 1 1 100%; }
   .rl-new, .rl-view-tools .btn, .rl-team-list .fb-check { min-height: 40px; }
   .rl-delete, .rl-confirm { margin-left: 0; }
+  .rl-ctab .rl-create-row .btn, .rl-ctab-new .btn { min-height: 40px; }
 }

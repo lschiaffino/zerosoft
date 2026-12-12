@@ -6403,6 +6403,22 @@
     "middleHelp": "The tab listed first is the one the record opens on. Overview cards show in this order; hidden ones go to Hidden cards.",
     "tabsTitle": "Tabs",
     "opensFirst": "Opens first",
-    "overviewCards": "Overview cards"
+    "overviewCards": "Overview cards",
+    "customTabNote": "Your tab",
+    "customTabsTitle": "Your tabs",
+    "customTabsHelp": "Add tabs of your own next to Overview and Activities, with a name and the cards you pick, in order. Place them in the tab list above.",
+    "noCustomTabs": "No tabs of your own yet.",
+    "tabName": "Tab name",
+    "deleteTab": "Delete tab",
+    "deleteTabConfirm": "Delete the tab \"{name}\"? Its cards stay where they were.",
+    "customTabEmpty": "This tab has no cards yet.",
+    "pickCard": "Pick a card",
+    "addCard": "Card to add",
+    "allCardsAdded": "Every card is already in this tab",
+    "tabFull": "Up to {max} cards",
+    "newTab": "New tab",
+    "tabNamePlaceholder": "For example: Service",
+    "addTab": "Add tab",
+    "tabNameRequired": "Give the tab a name."
   }
 }

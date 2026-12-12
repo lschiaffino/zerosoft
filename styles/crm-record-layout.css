@@ -70,6 +70,8 @@
 .rec3-panel { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 /* La Actividad queda montada y oculta al pasar al Resumen (no se pierde lo escrito en el composer). */
 .rec3-panel[hidden] { display: none; }
+/* Pestaña propia sin tarjetas todavía. */
+.rec-tab-empty { margin: 0; padding: 24px 0; }
 .rec3-identity { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 @media (min-width: 1500px) {
@@ -342,7 +344,8 @@
   .rec3-about,
   .rec3-panel,
   .rec3-right { order: 4; }
-  .rec3:is([data-tab='overview'], [data-tab='activity']) :is(.rec3-about, .rec3-right),
+  /* Las pestañas propias (tab_…) son del medio, como Resumen. */
+  .rec3:is([data-tab='overview'], [data-tab='activity'], [data-tab^='tab_']) :is(.rec3-about, .rec3-right),
   .rec3[data-tab='properties'] :is(.rec3-panel, .rec3-right),
   .rec3[data-tab='related'] :is(.rec3-panel, .rec3-about) { display: none; }
   .rec-quick { max-width: 420px; }

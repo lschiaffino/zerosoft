@@ -238,6 +238,86 @@ test('columna del medio: el admin ordena el Resumen, oculta tarjetas y elige la 
   }
 });
 
+test('pestañas propias: el admin arma una con nombre y tarjetas, la pone primera y la ficha abre en ella', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const email = `rl-tab-${uid()}@crm-rl-e2e.test`;
+  const ctx = await personContext(browser, email);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const contact = await ok<{ id: string }>(ctx.request.post('/api/crm/contacts', { data: { firstName: 'Tess', lastName: `Rl ${uid()}` } }));
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    const custom = panel.getByTestId('record-layout-custom-tabs');
+
+    // Sin nombre no se crea; Esc limpia el campo.
+    await custom.getByTestId('record-layout-ctab-add').click();
+    await expect(custom.getByRole('alert')).toBeVisible();
+    await custom.getByTestId('record-layout-ctab-new-name').fill('Service');
+    await custom.getByTestId('record-layout-ctab-add').click();
+    await expect(custom.locator('[data-testid^="record-layout-ctab-tab_"]').first()).toBeVisible();
+    const saved = async () =>
+      (await ok<{ config: { default: { tabs: string[]; customTabs: Array<{ id: string; name: string; cards: string[] }> } } }>(ctx.request.get('/api/crm/record-layouts?entity=contacts')))
+        .config.default;
+    await expect.poll(async () => (await saved()).customTabs.length).toBe(1);
+    const id = (await saved()).customTabs[0].id;
+
+    // Tarjetas de la pestaña: deals y archivos, en ese orden.
+    const tab = custom.getByTestId(`record-layout-ctab-${id}`);
+    await tab.getByTestId(`record-layout-ctab-${id}-cards-add-select`).selectOption('deals');
+    await tab.getByTestId(`record-layout-ctab-${id}-cards-add`).click();
+    await expect(tab.getByTestId(`record-layout-ctab-${id}-cards-row-deals`)).toBeVisible();
+    await tab.getByTestId(`record-layout-ctab-${id}-cards-add-select`).selectOption('files');
+    await tab.getByTestId(`record-layout-ctab-${id}-cards-add`).click();
+    await expect(tab.getByTestId(`record-layout-ctab-${id}-cards-row-files`)).toBeVisible();
+    await expect.poll(async () => (await saved()).customTabs[0].cards).toEqual(['deals', 'files']);
+
+    // La pestaña va primera: la ficha abre en ella.
+    const middle = panel.getByTestId('record-layout-middle');
+    await middle.getByTestId(`record-layout-tab-up-${id}`).click();
+    await expect(middle.getByTestId(`record-layout-tab-up-${id}`)).toBeEnabled();
+    await middle.getByTestId(`record-layout-tab-up-${id}`).click();
+    await expect(middle.getByTestId(`record-layout-tab-up-${id}`)).toBeDisabled();
+    await expect.poll(async () => (await saved()).tabs[0]).toBe(id);
+
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId(`record-tab-${id}`)).toHaveAttribute('aria-current', 'page');
+    const shown = page.getByTestId(`record-panel-${id}`);
+    const cards = await shown.locator('[data-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-card')));
+    expect(cards).toEqual(['contact.deals', 'contact.files']);
+    // Las otras pestañas siguen ahí, y la propia vuelve con ?tab=.
+    await page.getByTestId('record-tab-overview').click();
+    await expect(page).toHaveURL(/tab=overview/);
+    await expect(page.getByTestId('record-panel-overview')).toBeVisible();
+    await expect(shown).toHaveCount(0);
+    await page.getByTestId(`record-tab-${id}`).click();
+    await expect(shown).toBeVisible();
+
+    // 390 px: la fila de pestañas no desborda la página.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId(`record-panel-${id}`)).toBeVisible();
+    // En una sola columna, la pestaña propia muestra su panel y no las propiedades ni la columna derecha.
+    await expect(page.locator('.rec3-about')).toBeHidden();
+    await expect(page.locator('.rec3-right')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Borrar la pestaña (con confirmación): la ficha vuelve a abrir en el Resumen, y un link viejo también.
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    await tab.getByTestId(`record-layout-ctab-delete-${id}`).click();
+    await tab.getByTestId(`record-layout-ctab-delete-confirm-${id}`).click();
+    await expect(tab).toHaveCount(0);
+    await expect.poll(async () => (await saved()).customTabs.length).toBe(0);
+    await page.goto(`/en/app/crm/contacts/${contact.id}?tab=${id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('record-panel-overview')).toBeVisible();
+    await expect(page.getByTestId(`record-tab-${id}`)).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('ficha del lead en tres columnas, armada desde la misma configuración', async ({ browser }) => {
   test.setTimeout(300_000);
   const { owner, member, team } = await teamWorkspace(browser);

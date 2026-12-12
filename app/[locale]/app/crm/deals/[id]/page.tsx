@@ -65,7 +65,7 @@ import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCo
 import RecordCard from '@/components/crm/RecordCard';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
 import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 import RecordWorkflows from '@/components/crm/RecordWorkflows';
 import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
@@ -414,7 +414,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const associatedContactIds = new Set(contacts.map((c) => c.id));
 
   // Sin `?tab=` abre la primera pestaña del medio de la vista.
-  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0]);
+  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0], recordLayout.customTabs.map((x) => x.id));
 
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
@@ -836,6 +836,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
       middleTabs={recordLayout.tabs}
+      // Pestañas propias de la vista: tarjetas del Resumen y de la columna derecha, en su orden.
+      customTabs={customTabPanels(recordLayout.customTabs, { ...overviewCards, ...rightCards }, t('recordLayout.customTabEmpty'))}
     />
   );
 }
