@@ -249,8 +249,9 @@ export const MAX_PINNED_MESSAGES = 3;
 
 /**
  * Fijar o desfijar un mensaje del chat. Si el proveedor de la cuenta fija en
- * WhatsApp (caps.pin) también lo hace ahí; si no (la línea administrada,
- * Evolution), queda fijado solo en Inbox. `inWhatsApp`: si salió al teléfono.
+ * WhatsApp (caps.pin) también lo hace ahí: la línea administrada con el
+ * parche 0016 de infra/evolution; sin él, queda fijado solo en Inbox.
+ * `inWhatsApp`: si salió al teléfono.
  */
 export async function pinMessage(owner: string, messageId: string, on: boolean, now = new Date()): Promise<{ inWhatsApp: boolean }> {
   const { msg, thread, account } = await context(owner, messageId);
@@ -260,16 +261,46 @@ export async function pinMessage(owner: string, messageId: string, on: boolean, 
     const c = (await db.prepare('SELECT COUNT(*) AS c FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL AND hidden_at IS NULL').get(thread.id, owner)) as { c: number };
     if (Number(c.c) >= MAX_PINNED_MESSAGES) throw new InboxError('too_many_pins', 400);
   }
-  const inWhatsApp = account.status === 'connected' && !!msg.external_id && PROVIDER_CAPS[account.provider === 'fake' ? 'fake' : 'managed'].pin;
+  let inWhatsApp = account.status === 'connected' && !!msg.external_id && PROVIDER_CAPS[account.provider === 'fake' ? 'fake' : 'managed'].pin;
   if (inWhatsApp) {
+    const fromMe = msg.from_me === 1;
+    const sender = fromMe ? '' : String((msg as { sender_handle?: string }).sender_handle ?? '');
     try {
-      await connected(account).pinMessage(thread.external_id, msg.external_id, on);
+      await connected(account).pinMessage(thread.external_id, msg.external_id, on, { fromMe, ...(sender ? { sender } : {}) });
     } catch (err) {
-      providerFail(err);
+      // El servidor de WhatsApp sin el parche 0016 todavía no sabe fijar: queda fijado solo en Inbox, como antes.
+      if (!(err instanceof ProviderError && err.code === 'unsupported')) providerFail(err);
+      inWhatsApp = false;
     }
   }
   await db.prepare('UPDATE inbox_messages SET pinned_at = ? WHERE id = ? AND owner_id = ?').run(on ? msg.pinned_at || nowIso(now) : null, msg.id, owner);
   return { inWhatsApp };
+}
+
+/**
+ * Un pin hecho en WhatsApp (el teléfono, otra persona del chat o el eco de uno de Inbox): lo mismo acá. Como
+ * WhatsApp, con 3 fijados el nuevo saca al más viejo. `chatIds`: los ids de WhatsApp del chat donde puede estar.
+ */
+export async function ingestInboxPin(accountId: string, chatIds: string[], providerMessageId: string, pinned: boolean, at?: string): Promise<boolean> {
+  const db = getDb();
+  const marks = chatIds.map(() => '?').join(', ');
+  const msg = (await db
+    .prepare(`SELECT id, owner_id, thread_id, pinned_at, revoked_at FROM inbox_messages WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (${marks})) LIMIT 1`)
+    .get(providerMessageId, accountId, ...chatIds)) as { id: string; owner_id: string; thread_id: string; pinned_at: string | null; revoked_at: string | null } | undefined;
+  if (!msg || Boolean(msg.pinned_at) === pinned || (pinned && msg.revoked_at)) return false;
+  if (!pinned) {
+    await db.prepare('UPDATE inbox_messages SET pinned_at = NULL WHERE id = ?').run(msg.id);
+    return true;
+  }
+  const when = at && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : nowIso();
+  const others = (await db
+    .prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND owner_id = ? AND pinned_at IS NOT NULL ORDER BY pinned_at ASC')
+    .all(msg.thread_id, msg.owner_id)) as Array<{ id: string }>;
+  for (const old of others.slice(0, Math.max(0, others.length - MAX_PINNED_MESSAGES + 1))) {
+    await db.prepare('UPDATE inbox_messages SET pinned_at = NULL WHERE id = ?').run(old.id);
+  }
+  await db.prepare('UPDATE inbox_messages SET pinned_at = ? WHERE id = ?').run(when, msg.id);
+  return true;
 }
 
 /** Lo que salió y lo que no al reenviar (cada chat por su lado, como WhatsApp). */

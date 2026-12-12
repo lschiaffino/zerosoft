@@ -1,0 +1,171 @@
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendPinDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -110,6 +111,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].eventMessage(data);
+   }
+ 
++  // zerosoft: fijar o desfijar un mensaje en el chat de WhatsApp (solo Baileys).
++  public async sendPin({ instanceName }: InstanceDto, data: SendPinDto) {
++    if (typeof this.waMonitor.waInstances[instanceName]?.pinMessage !== 'function') {
++      throw new BadRequestException('Pins are not available for this instance');
++    }
++    return await this.waMonitor.waInstances[instanceName].pinMessage(data);
++  }
++
+   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
+   }
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -90,6 +90,16 @@ export class SendEventDto extends Metadata {
+   extraGuestsAllowed?: boolean;
+ }
+ 
++// zerosoft: fijar (pin: true) o desfijar un mensaje del chat, como el teléfono. `duration`: segundos que dura el pin
++// (WhatsApp ofrece 24 h, 7 días y 30 días). `key.fromMe` y `key.participant` solo se usan si el mensaje no está
++// guardado en esta instancia.
++export class SendPinDto {
++  number: string;
++  key: { id: string; fromMe?: boolean; participant?: string };
++  pin: boolean;
++  duration?: 86400 | 604800 | 2592000;
++}
++
+ export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
+ 
+ export class SendMediaDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -46,6 +46,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendPinDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -2905,6 +2906,45 @@ export class BaileysStartupService extends ChannelStartupService {
+     );
+   }
+ 
++  // zerosoft: fijar o desfijar un mensaje en el chat, como el teléfono (pinInChatMessage de Baileys). WhatsApp necesita
++  // la key completa del mensaje (en un grupo, quién lo mandó): se toma de la base de esta instancia y, si no está
++  // (llegó antes de volver a vincular la línea), de lo que manda el pedido. Lo que responde es el mensaje del pin.
++  public async pinMessage(data: SendPinDto) {
++    const id = String(data?.key?.id ?? '');
++    if (!id || id.length > 128) throw new BadRequestException('key.id is required');
++    let stored: { remoteJid?: string; fromMe?: boolean; participant?: string } | null = null;
++    try {
++      const rows = (await this.prismaRepository.$queryRaw`
++        SELECT "key" FROM "Message"
++        WHERE "instanceId" = ${this.instanceId} AND "key"->>'id' = ${id}
++        ORDER BY "messageTimestamp" DESC
++        LIMIT 1
++      `) as any[];
++      stored = rows?.[0]?.key ?? null;
++    } catch (error) {
++      this.logger.warn(`zerosoft pin: stored key not readable (${error?.message ?? error})`);
++    }
++    const chat = createJid(data.number);
++    const remoteJid = stored?.remoteJid || chat;
++    const fromMe = typeof stored?.fromMe === 'boolean' ? stored.fromMe : data.key.fromMe === true;
++    const participant = stored?.participant || data.key.participant || undefined;
++    if (isJidGroup(remoteJid) && !fromMe && !participant) {
++      throw new BadRequestException('key.participant is required for a message from someone else in a group');
++    }
++    const key = { remoteJid, fromMe, id, ...(participant && isJidGroup(remoteJid) ? { participant } : {}) };
++    const time = data.duration ?? 604800;
++    const option: any = isJidGroup(remoteJid) ? { useCachedGroupMetadata: true } : {};
++    return await this.client.sendMessage(
++      remoteJid,
++      {
++        pin: key,
++        type: data.pin ? proto.PinInChat.Type.PIN_FOR_ALL : proto.PinInChat.Type.UNPIN_FOR_ALL,
++        ...(data.pin ? { time } : {}),
++      } as unknown as AnyMessageContent,
++      option as unknown as MiscMessageGenerationOptions,
++    );
++  }
++
+   private async formatStatusMessage(status: StatusMessage) {
+     if (!status.type) {
+       throw new BadRequestException('Type is required');
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendPinDto,
+   SendPollDto,
+   SendPtvDto,
+   SendReactionDto,
+@@ -24,6 +25,7 @@ import {
+   locationMessageSchema,
+   mediaMessageSchema,
+   eventMessageSchema,
++  pinMessageSchema,
+   pollMessageSchema,
+   ptvMessageSchema,
+   reactionMessageSchema,
+@@ -175,6 +177,17 @@ export class MessageRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.CREATED).json(response);
+       })
++      // zerosoft: fijar o desfijar un mensaje.
++      .post(this.routerPath('sendPin'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendPinDto>({
++          request: req,
++          schema: pinMessageSchema,
++          ClassRef: SendPinDto,
++          execute: (instance, data) => sendMessageController.sendPin(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendListDto>({
+           request: req,
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -376,6 +376,27 @@ export const eventMessageSchema: JSONSchema7 = {
+   required: ['number', 'name', 'startTime'],
+ };
+ 
++// zerosoft: fijar o desfijar un mensaje (POST /message/sendPin).
++export const pinMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    key: {
++      type: 'object',
++      properties: {
++        id: { type: 'string', minLength: 1, maxLength: 128 },
++        fromMe: { type: 'boolean' },
++        participant: { type: 'string', maxLength: 128 },
++      },
++      required: ['id'],
++    },
++    pin: { type: 'boolean' },
++    duration: { type: 'integer', enum: [86400, 604800, 2592000] },
++  },
++  required: ['number', 'key', 'pin'],
++};
++
+ export const listMessageSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

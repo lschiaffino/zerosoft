@@ -197,6 +197,37 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   (`sendEvent` en lib/groups-provider-bridge.ts); un Evolution sin este parche responde 404 y la app avisa que hace
   falta el servidor actualizado.
 
+- `0016-pin-message.patch`: fijar y desfijar mensajes en el chat de WhatsApp, como el teléfono. Evolution 2.3.7 no
+  tenía endpoint; Baileys 7.0.0-rc.9 ya arma el `pinInChatMessage` (`sendMessage(jid, { pin: key, type, time })`).
+  Ahora:
+  - `POST /message/sendPin/{instance}` (mismo `apikey`) con `{ number, key: { id, fromMe?, participant? }, pin,
+    duration? }`. `pin: true` fija por `duration` segundos (86400, 604800 o 2592000, las opciones del teléfono; 7
+    días si no dice) y `false` desfija. Responde el mensaje del pin;
+  - WhatsApp necesita la key completa del mensaje fijado (en un grupo, quién lo mandó): se busca por id en la tabla
+    `Message` de la instancia, y si no está (llegó antes de volver a vincular la línea) se usa `fromMe` y
+    `participant` del pedido. Un mensaje de otra persona en un grupo sin `participant` responde 400.
+
+  Los pins que llegan (del teléfono o de otra persona del chat) ya salían por `MESSAGES_UPSERT` como un mensaje con
+  `pinInChatMessage`; zerosoft los lee en `parseEvolutionWebhook` (`{ type: 'pin' }`). zerosoft fija desde el menú del
+  mensaje de Lines e Inbox (`pinMessage` en lib/groups-provider-bridge.ts, 30 días como en WAHA); un Evolution sin
+  este parche responde 404 y el mensaje queda fijado solo en zerosoft, como antes.
+
+- `0017-poll-vote.patch`: votar en una encuesta desde zerosoft, como el teléfono. Evolution 2.3.7 no tenía endpoint y
+  Baileys 7.0.0-rc.9 solo sabe descifrar votos, no armarlos. Ahora:
+  - `POST /message/sendPollVote/{instance}` (mismo `apikey`) con `{ number, pollMessageId, options }`: `options` son
+    los nombres de las opciones elegidas (vacío saca el voto; hasta 12). Responde la key del voto;
+  - busca la encuesta en la tabla `Message` (su `messageSecret` y sus opciones; 404 si no está o no tiene secreto,
+    400 si una opción no existe o hay más que las que deja elegir), cifra el `PollVoteMessage` como WhatsApp Web
+    (HKDF-SHA256 del secreto con `pollId + creador + votante + "Poll Vote"`, AES-256-GCM con IV de 12 bytes y AAD
+    `pollId\0votante`, opciones como SHA-256 de su nombre) y lo manda con `relayMessage` como `pollUpdateMessage`
+    (`type="poll"` en la stanza). Creador y votante van como LID si el chat usa LID y se conocen los dos, si no como
+    número; los teléfonos prueban los dos pares al descifrar.
+
+  Probado con una vuelta completa contra `decryptPollVote` de Baileys rc.9; falta probarlo con un teléfono real.
+  WhatsApp no devuelve el voto propio como eco, así que zerosoft lo da por confirmado cuando el endpoint responde
+  bien (`sendPollVote` en lib/groups-provider-bridge.ts). Un Evolution sin este parche responde 404 y la app vuelve a
+  mostrar la nota de votar desde el teléfono.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

@@ -114,6 +114,16 @@ export async function castOwnVote(table: VoteTable, messageId: string, options: 
 }
 
 /**
+ * El proveedor lo mandó y no va a llegar un eco (Evolution con el parche 0017): el voto deja de estar pendiente. Solo
+ * si la fila sigue siendo la de este voto (otro voto mandado mientras tanto no se toca).
+ */
+export async function confirmOwnVote(table: VoteTable, messageId: string, undo: OwnVoteUndo): Promise<void> {
+  await getDb()
+    .prepare(`UPDATE ${table} SET pending = 0 WHERE message_id = ? AND voter = ? AND pending = 1 AND options = ? AND updated_at = ?`)
+    .run(messageId, POLL_ME, undo.options, undo.at);
+}
+
+/**
  * El proveedor no lo mandó: el voto propio vuelve a lo que era. Solo si la fila sigue siendo la que escribió este
  * voto: en Lines vota cualquiera que vea el chat, y el voto que otra persona mandó mientras tanto no se toca.
  */

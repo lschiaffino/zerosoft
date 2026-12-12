@@ -1,0 +1,205 @@
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -9,6 +9,7 @@ import {
+   SendEventDto,
+   SendPinDto,
+   SendPollDto,
++  SendPollVoteDto,
+   SendPtvDto,
+   SendReactionDto,
+   SendStatusDto,
+@@ -119,6 +120,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].pinMessage(data);
+   }
+ 
++  // zerosoft: votar en una encuesta del chat como la cuenta (solo Baileys).
++  public async sendPollVote({ instanceName }: InstanceDto, data: SendPollVoteDto) {
++    if (typeof this.waMonitor.waInstances[instanceName]?.pollVoteMessage !== 'function') {
++      throw new BadRequestException('Poll votes are not available for this instance');
++    }
++    return await this.waMonitor.waInstances[instanceName].pollVoteMessage(data);
++  }
++
+   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
+   }
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -100,6 +100,13 @@ export class SendPinDto {
+   duration?: 86400 | 604800 | 2592000;
+ }
+ 
++// zerosoft: el voto de la cuenta en una encuesta del chat. `options`: los nombres elegidos; vacío saca el voto.
++export class SendPollVoteDto {
++  number: string;
++  pollMessageId: string;
++  options: string[];
++}
++
+ export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
+ 
+ export class SendMediaDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -48,6 +48,7 @@ import {
+   SendEventDto,
+   SendPinDto,
+   SendPollDto,
++  SendPollVoteDto,
+   SendPtvDto,
+   SendReactionDto,
+   SendStatusDto,
+@@ -120,6 +121,7 @@ import makeWASocket, {
+   isPnUser,
+   jidNormalizedUser,
+   generateForwardMessageContent,
++  generateMessageIDV2,
+   makeCacheableSignalKeyStore,
+   MessageUpsertType,
+   normalizeMessageContent,
+@@ -141,7 +143,7 @@ import { Label } from 'baileys/lib/Types/Label';
+ import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
+ import { spawn } from 'child_process';
+ import { isArray, isBase64, isURL } from 'class-validator';
+-import { createHash } from 'crypto';
++import { createCipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
+ import EventEmitter2 from 'eventemitter2';
+ import ffmpeg from 'fluent-ffmpeg';
+ import FormData from 'form-data';
+@@ -2945,6 +2947,74 @@ export class BaileysStartupService extends ChannelStartupService {
+     );
+   }
+ 
++  // zerosoft: votar en una encuesta como la cuenta, como el teléfono. Baileys 7.0.0-rc.9 lee votos pero no los arma:
++  // el voto va cifrado con el messageSecret de la encuesta (AES-256-GCM, clave HKDF-SHA256 con sal de 32 ceros e info
++  // `<id de la encuesta><quién la creó><quién vota>Poll Vote`, AAD `<id>\0<quién vota>`), como WAWebAddonEncryption.
++  // Las opciones van como el SHA-256 de su nombre; una lista vacía saca el voto. Quien recibe prueba los pares LID/LID
++  // y PN/PN: acá se usa el par del direccionamiento del chat (LID si la encuesta llegó por lid o es un grupo nuestro).
++  public async pollVoteMessage(data: SendPollVoteDto) {
++    const id = String(data?.pollMessageId ?? '');
++    if (!id || id.length > 128) throw new BadRequestException('pollMessageId is required');
++    const row = (await this.getMessage({ id }, true)) as any;
++    if (!row?.key || !row?.message) throw new BadRequestException('poll_not_found');
++    const raw = this.zsRevive(row.message);
++    const poll = raw.pollCreationMessage || raw.pollCreationMessageV2 || raw.pollCreationMessageV3;
++    if (!poll) throw new BadRequestException('poll_not_found');
++    const names: string[] = (poll.options || []).map((o: any) => String(o?.optionName ?? '')).filter(Boolean);
++    const chosen = [...new Set((data.options || []).map(String))];
++    if (chosen.some((o) => !names.includes(o))) throw new BadRequestException('unknown_option');
++    const selectable = Number(poll.selectableOptionsCount ?? 0);
++    if (selectable > 0 && chosen.length > selectable) throw new BadRequestException('too_many_options');
++
++    let secret: any = raw.messageContextInfo?.messageSecret ?? row.messageContextInfo?.messageSecret;
++    if (typeof secret === 'string') secret = Buffer.from(secret, 'base64');
++    if (secret instanceof Uint8Array && secret.length === 44) secret = Buffer.from(Buffer.from(secret).toString('utf8'), 'base64');
++    if (!(secret instanceof Uint8Array) || secret.length !== 32) throw new BadRequestException('poll_secret_missing');
++
++    const k = row.key as { remoteJid: string; fromMe?: boolean; participant?: string; participantAlt?: string; remoteJidAlt?: string; addressingMode?: string };
++    const remoteJid = String(k.remoteJid ?? '');
++    const group = isJidGroup(remoteJid);
++    // El chat del pedido tiene que ser el de la encuesta (un 1:1 guardado por lid se acepta con el teléfono del chat).
++    const asked = createJid(data.number);
++    const sameChat = asked === remoteJid || (!group && (remoteJid.endsWith('@lid') || k.remoteJidAlt === asked));
++    if (!remoteJid || !sameChat) throw new BadRequestException('poll_not_in_chat');
++    const fromMe = k.fromMe === true;
++    const mePn = jidNormalizedUser(this.client.user?.id ?? this.instance.wuid);
++    const meLid = this.client.user?.lid ? jidNormalizedUser(this.client.user.lid) : '';
++    const forms = (...ids: Array<string | undefined>) => {
++      const all = ids.filter((x): x is string => typeof x === 'string' && x.length > 0).map((x) => jidNormalizedUser(x));
++      return { lid: all.find((x) => x.endsWith('@lid')) ?? '', pn: all.find((x) => x.endsWith('@s.whatsapp.net')) ?? '' };
++    };
++    const creatorForms = fromMe ? { lid: meLid, pn: mePn } : group ? forms(k.participant, k.participantAlt) : forms(remoteJid, k.remoteJidAlt);
++    const lidChat = group ? k.addressingMode === 'lid' || String(k.participant ?? '').endsWith('@lid') || fromMe : remoteJid.endsWith('@lid');
++    const useLid = lidChat && !!meLid && !!creatorForms.lid;
++    const creator = useLid ? creatorForms.lid : creatorForms.pn || creatorForms.lid;
++    const voter = useLid ? meLid : mePn;
++    if (!creator) throw new BadRequestException('poll_creator_unknown');
++
++    const plaintext = proto.Message.PollVoteMessage.encode({
++      selectedOptions: chosen.map((o) => createHash('sha256').update(Buffer.from(o)).digest()),
++    }).finish();
++    const encKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(32), Buffer.from(`${id}${creator}${voter}Poll Vote`), 32));
++    const encIv = randomBytes(12);
++    const cipher = createCipheriv('aes-256-gcm', encKey, encIv);
++    cipher.setAAD(Buffer.from(`${id}\u0000${voter}`));
++    const encPayload = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
++
++    const pollKey = { remoteJid, fromMe, id, ...(group && !fromMe && k.participant ? { participant: k.participant } : {}) };
++    const message: proto.IMessage = {
++      pollUpdateMessage: { pollCreationMessageKey: pollKey, vote: { encPayload, encIv }, senderTimestampMs: Date.now() },
++    };
++    const messageId = generateMessageIDV2(this.client.user?.id);
++    // WhatsApp Web manda el voto con type="poll" (Baileys rc.9 lo pondría como "text").
++    await this.client.relayMessage(remoteJid, message, {
++      messageId,
++      additionalAttributes: { type: 'poll' },
++      ...(group ? { useCachedGroupMetadata: true } : {}),
++    });
++    return { key: { remoteJid, fromMe: true, id: messageId }, pollMessageId: id, options: chosen };
++  }
++
+   private async formatStatusMessage(status: StatusMessage) {
+     if (!status.type) {
+       throw new BadRequestException('Type is required');
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -9,6 +9,7 @@ import {
+   SendEventDto,
+   SendPinDto,
+   SendPollDto,
++  SendPollVoteDto,
+   SendPtvDto,
+   SendReactionDto,
+   SendStatusDto,
+@@ -27,6 +28,7 @@ import {
+   eventMessageSchema,
+   pinMessageSchema,
+   pollMessageSchema,
++  pollVoteMessageSchema,
+   ptvMessageSchema,
+   reactionMessageSchema,
+   statusMessageSchema,
+@@ -188,6 +190,17 @@ export class MessageRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.CREATED).json(response);
+       })
++      // zerosoft: votar en una encuesta.
++      .post(this.routerPath('sendPollVote'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendPollVoteDto>({
++          request: req,
++          schema: pollVoteMessageSchema,
++          ClassRef: SendPollVoteDto,
++          execute: (instance, data) => sendMessageController.sendPollVote(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendListDto>({
+           request: req,
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -397,6 +397,18 @@ export const pinMessageSchema: JSONSchema7 = {
+   required: ['number', 'key', 'pin'],
+ };
+ 
++// zerosoft: votar en una encuesta (POST /message/sendPollVote).
++export const pollVoteMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    pollMessageId: { type: 'string', minLength: 1, maxLength: 128 },
++    options: { type: 'array', maxItems: 12, items: { type: 'string', minLength: 1, maxLength: 300 } },
++  },
++  required: ['number', 'pollMessageId', 'options'],
++};
++
+ export const listMessageSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

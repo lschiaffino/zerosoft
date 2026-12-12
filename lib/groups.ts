@@ -3412,6 +3412,10 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
           await getDb().prepare('UPDATE groups_messages SET deleted_at = COALESCE(deleted_at, ?), pinned_at = NULL WHERE id = ?').run(nowIso(), msg.id);
         }
         await refreshChatPreview(msg.id);
+      } else if (ev.type === 'pin') {
+        // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo en Lines.
+        const { ingestPin } = await import('./groups-inbox');
+        if (!(await ingestPin(number, ev))) res.ignored++;
       } else if (ev.type === 'call') {
         const { ingestCall } = await import('./groups-inbox');
         await ingestCall(number, ev);

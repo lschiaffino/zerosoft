@@ -9,7 +9,7 @@ import { PROVIDER_CAPS, ProviderError, type InboundEvent, type ProviderKind } fr
 import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput } from '../groups-polls';
 import { namesByPhone } from '../wa-contacts';
 import { pokeLive } from '../wa-live';
-import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
+import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
 import { InboxError, type MessageDto, type WaMessageMeta } from './types';
 import { waProviderFor } from './whatsapp';
@@ -27,7 +27,7 @@ function pollOfMeta(raw: string | null | undefined): PollInput | null {
   }
 }
 
-/** ¿La cuenta vota desde acá? Por su proveedor: el falso sí; el Evolution administrado no tiene endpoint. */
+/** ¿La cuenta vota desde acá? Por su proveedor: el falso y el Evolution administrado (con el parche 0017; sin él, el voto vuelve a la nota). */
 export function inboxCanVote(provider: string): boolean {
   const kind: ProviderKind = provider === 'fake' ? 'fake' : 'managed';
   return provider !== '' && PROVIDER_CAPS[kind].pollVote;
@@ -113,7 +113,8 @@ export async function voteOnInboxPoll(owner: string, messageId: string, raw: str
   const same = current.length === options.length && current.every((o, i) => o === options[i]);
   const undo = same ? null : await castOwnVote('inbox_poll_votes', msg.id, options, owner);
   try {
-    if (undo) await provider.sendPollVote(thread.external_id, msg.external_id, options);
+    const sent = undo ? await provider.sendPollVote(thread.external_id, msg.external_id, options) : undefined;
+    if (undo && sent && sent.confirmed) await confirmOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
   } catch (err) {
     if (undo) await undoOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
     if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('poll_vote_unsupported', 400);

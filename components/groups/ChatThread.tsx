@@ -18,6 +18,7 @@ import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
+import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import ChatDetails from './ChatDetails';
@@ -776,6 +777,8 @@ export default function ChatThread(props: ThreadProps) {
       setPresence(res.data.presence ?? null);
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
+      // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
+      setPinned((list) => syncPinned(list, res.data.messages));
       // Con el chat abierto y a la vista, lo que llega queda leído (como en WhatsApp).
       if (fresh.some((m) => m.direction === 'in') && document.hasFocus()) {
         void api(`/api/groups/chats/${chat.id}`, { method: 'PATCH', body: { read: true } }).then(() => refresh());
@@ -1360,17 +1363,21 @@ export default function ChatThread(props: ThreadProps) {
   }
 
   // Votar en una encuesta como la línea (lib/groups-poll-votes.ts). La encuesta ya lo muestra; si no salió, vuelve atrás.
+  // Un servidor de WhatsApp que todavía no sabe votar (Evolution sin el parche 0017): las encuestas de este chat quedan
+  // como antes, con la nota de votar desde el teléfono.
+  const [voteGone, setVoteGone] = useState(false);
   async function vote(m: MessageDto, options: string[]): Promise<boolean> {
     const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'vote', options } });
     if (res.data) {
       merge([res.data]);
       return true;
     }
+    if (res.error === 'poll_vote_unsupported') setVoteGone(true);
     showToast(errText(res.error), true);
     return false;
   }
   // La línea no vota desde acá (Cloud API, datos de ejemplo, un proveedor sin el endpoint): se vota en el teléfono.
-  const pollVoteBlocked = !props.caps.pollVote || Boolean(props.sample);
+  const pollVoteBlocked = !props.caps.pollVote || Boolean(props.sample) || voteGone;
 
   // Info del mensaje: quién lo recibió y lo leyó, con sus horas (enmascarado si esta persona no ve teléfonos).
   function openInfo(m: MessageDto) {

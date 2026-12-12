@@ -137,14 +137,15 @@ describe('proveedores: editar, borrar, fijar, reenviar y llamadas', () => {
     expect(fw.id).toBe('true_fw');
   });
 
-  it('Evolution edita y borra para todos; no fija', async () => {
+  it('Evolution edita, borra para todos y fija (parche 0016)', async () => {
     const { f, calls } = mockFetch(() => ({}));
     const p = evolutionProvider({ baseUrl: 'https://evo.example.com', apiKey: 'k', session: 'acme' }, { fetch: f });
     await p.editMessage('549@s.whatsapp.net', 'ABC', 'nuevo');
     await p.deleteMessage('549@s.whatsapp.net', 'ABC');
     expect(calls[0]).toMatchObject({ url: 'https://evo.example.com/chat/updateMessage/acme', body: { key: { id: 'ABC', fromMe: true }, text: 'nuevo' } });
     expect(calls[1]).toMatchObject({ method: 'DELETE', url: 'https://evo.example.com/chat/deleteMessageForEveryone/acme', body: { id: 'ABC', fromMe: true } });
-    await expect(p.pinMessage('549@s.whatsapp.net', 'ABC', true)).rejects.toThrow('unsupported');
+    await p.pinMessage('549@s.whatsapp.net', 'ABC', true);
+    expect(calls[2]).toMatchObject({ method: 'POST', url: 'https://evo.example.com/message/sendPin/acme', body: { number: '549@s.whatsapp.net', key: { id: 'ABC' }, pin: true } });
   });
 
   it('webhooks: ediciones, borrados y llamadas de WAHA y Evolution', () => {

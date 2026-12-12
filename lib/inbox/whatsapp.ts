@@ -536,6 +536,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
             .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')
             .run(e.body.slice(0, 100_000), e.providerMessageId, account.id, e.chatId, botChatFor(account, e.chatId));
           break;
+        case 'pin': {
+          // Fijado o desfijado en WhatsApp (el teléfono o alguien del chat): lo mismo acá.
+          const { ingestInboxPin } = await import('./wa-actions');
+          await ingestInboxPin(account.id, [e.chatId, botChatFor(account, e.chatId)], e.providerMessageId, e.pinned, e.at);
+          break;
+        }
         case 'revoke':
           // Se marca y se conserva el contenido: solo lo ve la persona dueña de la cuenta.
           await db

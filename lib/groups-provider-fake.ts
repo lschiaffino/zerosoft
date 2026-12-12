@@ -825,6 +825,8 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       send(chatId, providerMessageId, 'delete');
     },
     async pinMessage(chatId, providerMessageId, pin) {
+      // Un id que empieza con "nopin" falla como un Evolution sin el parche 0016 (404): queda fijado solo en zerosoft.
+      if (providerMessageId.startsWith('nopin')) throw new ProviderError('unsupported', 404);
       send(chatId, providerMessageId, pin ? 'pin' : 'unpin');
     },
     forwardMessage: async (toChatId, _fromChatId, providerMessageId) => send(toChatId, providerMessageId, 'forward'),
@@ -945,7 +947,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           withhold(s, (e as { message?: unknown }).message);
           return [];
         }
-        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'contact', 'presence', 'archive', 'missing'].includes(String(t)) ? [e as InboundEvent] : [];
+        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'contact', 'presence', 'archive', 'missing', 'pin'].includes(String(t)) ? [e as InboundEvent] : [];
       });
       // El asunto que llegó con el mensaje es el que devuelve chatInfo (como el servidor real).
       for (const e of out) {

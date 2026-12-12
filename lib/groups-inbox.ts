@@ -39,7 +39,7 @@ import {
   type MessageRow,
   type NumberRow,
 } from './groups';
-import { PROVIDER_CAPS, phoneDigits, type InboundEvent } from './groups-provider';
+import { PROVIDER_CAPS, ProviderError, phoneDigits, type InboundEvent } from './groups-provider';
 import { nextForwardScore, type ForwardFlag } from './wa-forward';
 import type { MediaInfo, MediaKind } from './groups-media';
 import {
@@ -339,8 +339,9 @@ export async function reportMessage(
 }
 
 /**
- * Fija o desfija. Si el proveedor fija en WhatsApp (WAHA) también lo hace
- * ahí; si no (Cloud API, Evolution, notas), queda fijado solo en Groups.
+ * Fija o desfija. Si el proveedor fija en WhatsApp (WAHA, Evolution con el parche
+ * 0016) también lo hace ahí; si no (Cloud API, Evolution sin el parche, notas),
+ * queda fijado solo en Lines.
  */
 export async function pinMessage(
   ws: string,
@@ -355,18 +356,48 @@ export async function pinMessage(
     const count = (await db.prepare('SELECT COUNT(*) AS c FROM groups_messages WHERE chat_id = ? AND pinned_at IS NOT NULL').get(chat.id)) as { c: number };
     if (Number(count.c) >= MAX_PINNED) throw new GroupsError('too_many_pins');
   }
-  const inWhatsApp = caps.pin && msg.direction !== 'note' && Boolean(msg.provider_message_id);
+  let inWhatsApp = caps.pin && msg.direction !== 'note' && msg.direction !== 'system' && Boolean(msg.provider_message_id);
   if (inWhatsApp) {
     try {
-      await providerFor(number).pinMessage(chat.provider_chat_id, msg.provider_message_id as string, pin);
+      await providerFor(number).pinMessage(chat.provider_chat_id, msg.provider_message_id as string, pin, {
+        fromMe: msg.direction === 'out',
+        ...(msg.direction === 'in' && msg.sender_phone ? { sender: msg.sender_phone } : {}),
+      });
     } catch (err) {
-      throw new GroupsError(providerErrorCode(err), 502);
+      // Un gateway que todavía no sabe fijar (Evolution sin el parche 0016): queda fijado solo en Lines, como antes.
+      if (!(err instanceof ProviderError && err.code === 'unsupported')) throw new GroupsError(providerErrorCode(err), 502);
+      inWhatsApp = false;
     }
   }
   await db
     .prepare('UPDATE groups_messages SET pinned_at = ?, pinned_by = ? WHERE id = ?')
     .run(pin ? msg.pinned_at || nowIso() : null, pin ? actor : null, msg.id);
   return { message: await freshDto(ws, msg.id), inWhatsApp };
+}
+
+/**
+ * Un pin hecho en WhatsApp (el teléfono de la línea, otra persona del chat, o el eco de uno de Lines). Como WhatsApp:
+ * con 3 fijados, el nuevo saca al más viejo. Lo que no está en Lines, o ya está así, no cambia nada.
+ */
+export async function ingestPin(number: NumberRow, ev: Extract<InboundEvent, { type: 'pin' }>): Promise<boolean> {
+  const db = getDb();
+  const msg = (await db
+    .prepare("SELECT id, chat_id, pinned_at, deleted_at FROM groups_messages WHERE number_id = ? AND provider_message_id = ? AND direction IN ('in', 'out')")
+    .get(number.id, ev.providerMessageId)) as { id: string; chat_id: string; pinned_at: string | null; deleted_at: string | null } | undefined;
+  if (!msg || Boolean(msg.pinned_at) === ev.pinned || (ev.pinned && msg.deleted_at)) return false;
+  if (!ev.pinned) {
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_by = NULL WHERE id = ?').run(msg.id);
+    return true;
+  }
+  const at = ev.at && Number.isFinite(Date.parse(ev.at)) ? new Date(ev.at).toISOString() : nowIso();
+  const pinned = (await db
+    .prepare('SELECT id FROM groups_messages WHERE chat_id = ? AND pinned_at IS NOT NULL ORDER BY pinned_at ASC')
+    .all(msg.chat_id)) as Array<{ id: string }>;
+  for (const old of pinned.slice(0, Math.max(0, pinned.length - MAX_PINNED + 1))) {
+    await db.prepare('UPDATE groups_messages SET pinned_at = NULL, pinned_by = NULL WHERE id = ?').run(old.id);
+  }
+  await db.prepare('UPDATE groups_messages SET pinned_at = ?, pinned_by = NULL WHERE id = ?').run(at, msg.id);
+  return true;
 }
 
 /** Mensajes fijados del chat (los más nuevos primero). */
