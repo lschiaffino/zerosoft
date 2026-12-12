@@ -31,27 +31,33 @@ export function formatTextarea(el: HTMLTextAreaElement | null, kind: EmailFormat
   });
 }
 
-/** ⌘B / ⌘I en un campo de correo. Devuelve true si la tecla era de formato (y ya la usó). */
+/** Teclas de formato, como en Gmail: ⌘B, ⌘I, ⌘U y ⌘⇧X (tachado). */
+const SHORTCUTS: Record<string, EmailFormat> = { b: 'bold', i: 'italic', u: 'underline', 'shift+x': 'strike' };
+
+/** ⌘B / ⌘I / ⌘U / ⌘⇧X en un campo de correo. Devuelve true si la tecla era de formato (y ya la usó). */
 export function formatShortcut(e: KeyboardEvent<HTMLTextAreaElement>, setText: (v: string) => void): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return false;
-  const k = e.key.toLowerCase();
-  if (k !== 'b' && k !== 'i') return false;
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return false;
+  const kind = SHORTCUTS[`${e.shiftKey ? 'shift+' : ''}${e.key.toLowerCase()}`];
+  if (!kind) return false;
   e.preventDefault();
-  formatTextarea(e.currentTarget, k === 'b' ? 'bold' : 'italic', setText);
+  formatTextarea(e.currentTarget, kind, setText);
   return true;
 }
 
-/** Los botones de formato (negrita, cursiva, link, lista), sin robarle el foco ni la selección al campo. */
+const BUTTONS: EmailFormat[] = ['bold', 'italic', 'underline', 'strike', 'link', 'list', 'quote'];
+
+/** Los botones de formato (negrita, cursiva, subrayado, tachado, link, lista, cita), sin robarle el foco ni la selección al campo. */
 export function EmailFormatBar({ target, setText, disabled }: { target: RefObject<HTMLTextAreaElement | null>; setText: (v: string) => void; disabled?: boolean }) {
   const t = useTranslations('inbox.composer');
   return (
     <span className="ib-format" role="group" aria-label={t('formatting')}>
-      {(['bold', 'italic', 'link', 'list'] as const).map((k) => (
+      {BUTTONS.map((k) => (
         <button
           key={k}
           type="button"
           className="btn btn-ghost btn-sm btn-icon ib-format-btn"
           aria-label={t(`format.${k}`)}
+          data-testid={`email-format-${k}`}
           title={t(`format.${k}Hint`)}
           disabled={disabled}
           onMouseDown={(e) => e.preventDefault()}
@@ -78,6 +84,27 @@ function FormatIcon({ kind }: { kind: EmailFormat }) {
     return (
       <svg {...common}>
         <path d="M11 5h6M7 19h6M14 5l-4 14" />
+      </svg>
+    );
+  }
+  if (kind === 'underline') {
+    return (
+      <svg {...common}>
+        <path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14" />
+      </svg>
+    );
+  }
+  if (kind === 'strike') {
+    return (
+      <svg {...common}>
+        <path d="M4 12h16M16.5 7.5C16 5.8 14.3 5 12 5c-2.8 0-4.5 1.3-4.5 3.2 0 1.3.8 2.2 2.3 2.8M8 16c.5 1.9 2.2 3 4.3 3 2.8 0 4.7-1.3 4.7-3.4 0-.6-.1-1.1-.4-1.6" />
+      </svg>
+    );
+  }
+  if (kind === 'quote') {
+    return (
+      <svg {...common}>
+        <path d="M5 5v14M10 8h9M10 12h9M10 16h6" />
       </svg>
     );
   }

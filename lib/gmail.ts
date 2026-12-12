@@ -310,10 +310,30 @@ export interface MimeInput {
   headers?: Record<string, string>;
   /** Adjuntos: con ellos el mensaje va como multipart/mixed (el cuerpo primero, parte "0"; los archivos, "1", "2"...). */
   attachments?: Array<{ filename: string; mimetype: string; data: Buffer }>;
+  /**
+   * Imágenes dentro del HTML (src="cid:…"): con HTML, el cuerpo va como multipart/related (el texto y el HTML primero,
+   * después cada imagen con su Content-ID). Sin adjuntos son las partes "1", "2"...; con adjuntos, "0.1", "0.2"...
+   */
+  inline?: MimeInlineImage[];
 }
 
-/** El cuerpo como parte MIME (sus encabezados, línea vacía y contenido): texto, o texto y HTML (multipart/alternative). */
-function mimeBody(text: string, html?: string): string[] {
+/** Una imagen puesta dentro del HTML de un correo: `cid` sin los <>. */
+export interface MimeInlineImage {
+  cid: string;
+  filename: string;
+  mimetype: string;
+  data: Buffer;
+}
+
+/** Las partes de Gmail de las imágenes de `inline` en el correo que arma buildMime (en el mismo orden). */
+export function inlinePartIds(count: number, withAttachments: boolean): string[] {
+  return Array.from({ length: count }, (_, i) => (withAttachments ? `0.${i + 1}` : String(i + 1)));
+}
+
+const safeMimeType = (t: string) => (/^[\w.+-]+\/[\w.+-]+$/.test(t) ? t : 'application/octet-stream');
+
+/** El texto, o el texto y el HTML (multipart/alternative), como parte MIME (sus encabezados, línea vacía y contenido). */
+function mimeAlternative(text: string, html?: string): string[] {
   const textPart = wrap76(Buffer.from(text, 'utf8').toString('base64'));
   if (!html) return ['Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart];
   const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -334,6 +354,28 @@ function mimeBody(text: string, html?: string): string[] {
   ];
 }
 
+/** El cuerpo: texto y HTML y, si el HTML tiene imágenes propias, todo dentro de un multipart/related. */
+function mimeBody(text: string, html?: string, inline: MimeInlineImage[] = []): string[] {
+  if (!html || !inline.length) return mimeAlternative(text, html);
+  const related = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
+  const lines = [`Content-Type: multipart/related; boundary="${related}"`, '', `--${related}`, ...mimeAlternative(text, html)];
+  for (const img of inline) {
+    // El Content-ID sin <, >, espacios ni saltos (lo arma el servidor, pero nunca puede romper el encabezado).
+    const cid = img.cid.replace(/[^\w.@+-]/g, '').slice(0, 200) || 'image';
+    lines.push(
+      `--${related}`,
+      `Content-Type: ${safeMimeType(img.mimetype)}`,
+      `Content-Disposition: inline; ${dispositionFilename(img.filename)}`,
+      `Content-ID: <${cid}>`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      wrap76(img.data.toString('base64')),
+    );
+  }
+  lines.push(`--${related}--`);
+  return lines;
+}
+
 /** Nombre de archivo para Content-Disposition: ASCII seguro y, si hace falta, la versión UTF-8 (RFC 2231). */
 function dispositionFilename(name: string): string {
   const clean = name.replace(/[\r\n"\\]+/g, ' ').trim() || 'file';
@@ -342,7 +384,7 @@ function dispositionFilename(name: string): string {
   return /^[\x20-\x7E]*$/.test(clean) ? `filename="${ascii}"` : `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }
 
-/** Mensaje RFC 822 (multipart/alternative si hay HTML), listo para base64url. */
+/** Mensaje RFC 822 (multipart/alternative si hay HTML, related si tiene imágenes, mixed si tiene adjuntos), listo para base64url. */
 export function buildMime(input: MimeInput): string {
   const lines: string[] = [
     `From: ${encodeHeader(input.from)}`,
@@ -354,16 +396,15 @@ export function buildMime(input: MimeInput): string {
   if (input.inReplyTo) lines.push(`In-Reply-To: ${input.inReplyTo}`);
   if (input.references) lines.push(`References: ${input.references}`);
   for (const [k, v] of Object.entries(input.headers ?? {})) lines.push(`${k}: ${encodeHeader(v)}`);
-  const textPart = wrap76(Buffer.from(input.text, 'utf8').toString('base64'));
+  const body = mimeBody(input.text, input.html, input.inline);
   if (input.attachments?.length) {
-    // multipart/mixed: el cuerpo (texto, o texto y HTML) y después cada archivo.
+    // multipart/mixed: el cuerpo (texto, o texto y HTML, con sus imágenes) y después cada archivo.
     const mixed = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
-    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...mimeBody(input.text, input.html));
+    lines.push(`Content-Type: multipart/mixed; boundary="${mixed}"`, '', `--${mixed}`, ...body);
     for (const a of input.attachments) {
-      const type = /^[\w.+-]+\/[\w.+-]+$/.test(a.mimetype) ? a.mimetype : 'application/octet-stream';
       lines.push(
         `--${mixed}`,
-        `Content-Type: ${type}`,
+        `Content-Type: ${safeMimeType(a.mimetype)}`,
         `Content-Disposition: attachment; ${dispositionFilename(a.filename)}`,
         'Content-Transfer-Encoding: base64',
         '',
@@ -373,26 +414,7 @@ export function buildMime(input: MimeInput): string {
     lines.push(`--${mixed}--`);
     return lines.join('\r\n');
   }
-  if (!input.html) {
-    lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', textPart);
-    return lines.join('\r\n');
-  }
-  const boundary = `zs_${crypto.randomUUID().replace(/-/g, '')}`;
-  lines.push(
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    textPart,
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap76(Buffer.from(input.html, 'utf8').toString('base64')),
-    `--${boundary}--`,
-  );
+  lines.push(...body);
   return lines.join('\r\n');
 }
 

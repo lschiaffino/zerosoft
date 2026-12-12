@@ -8,7 +8,8 @@
  * (los tests lo mockean). En tests y demo (INBOX_FAKE=1) una cuenta falsa con
  * hilos de ejemplo y envíos en memoria.
  */
-import { buildMime, gmailAttachmentBytes, gmailPartsBytes, gmailSend, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type ParsedGmailMessage } from '../gmail';
+import { buildMime, gmailAttachmentBytes, gmailPartsBytes, gmailSend, inlinePartIds, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type MimeInlineImage, type ParsedGmailMessage } from '../gmail';
+import type { InlineImageRef } from './email-format';
 import { googleAuthUrl, gmailRedirectUri } from '../integrations';
 import { getDb } from '../db';
 import { seal } from '../secret-box';
@@ -441,7 +442,7 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
   }).catch(() => null);
 }
 
-const fakeSent: Array<{ to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+const fakeSent: Array<{ to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
 export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
@@ -475,6 +476,56 @@ export async function outgoingFiles(owner: string, files: OutFile[] = [], upload
   if (all.length > 10) throw new InboxError('forward_attachments_too_many', 413);
   if (all.reduce((n, f) => n + f.data.length, 0) > EMAIL_SEND_MAX_BYTES) throw new InboxError('attachments_too_large', 413);
   return all;
+}
+
+/**
+ * Una imagen dentro de un correo que sale va como adjunto en línea: Graph acepta hasta 3 MB en el mismo pedido, y para
+ * Gmail también alcanza (una captura de pantalla pesa mucho menos).
+ */
+export const EMAIL_INLINE_IMAGE_MAX_BYTES = 3 * 1024 * 1024 - 64 * 1024;
+
+/**
+ * Las imágenes dentro de un correo que sale (![nombre](/api/files/…), lib/inbox/email-format.ts inlineImagesIn), leídas
+ * del storage de la dueña: solo archivos suyos de Inbox, PNG, JPEG, GIF o WebP verificados por sus bytes y de hasta
+ * EMAIL_INLINE_IMAGE_MAX_BYTES (si no, inline_image_invalid). Suman al tope de 17 MB con los adjuntos (`used`).
+ */
+export async function loadInlineImages(owner: string, refs: InlineImageRef[], used = 0): Promise<MimeInlineImage[]> {
+  if (!refs.length) return [];
+  const { readInboxMedia } = await import('./schedule');
+  const { isFileUrlPath } = await import('../files/url');
+  const { imageTypeOf } = await import('./email-html');
+  const out: MimeInlineImage[] = [];
+  let total = used;
+  for (const r of refs) {
+    if (!isFileUrlPath(r.url)) throw new InboxError('invalid_input', 400);
+    const data = await readInboxMedia(r.url, owner).catch((err: unknown) => {
+      if (err instanceof InboxError && err.status === 413) throw new InboxError('inline_image_invalid', 413);
+      throw new InboxError('attachment_gone', 410);
+    });
+    const type = imageTypeOf(data);
+    if (!type || data.length > EMAIL_INLINE_IMAGE_MAX_BYTES) throw new InboxError('inline_image_invalid', 400);
+    total += data.length;
+    if (total > EMAIL_SEND_MAX_BYTES) throw new InboxError('attachments_too_large', 413);
+    out.push({ cid: r.cid, filename: r.url.slice(r.url.lastIndexOf('/') + 1) || 'image', mimetype: type, data });
+  }
+  return out;
+}
+
+/** Lo que se guarda de las imágenes de un correo enviado, para verlo en el hilo con ellas (el HTML las pide por cid:). */
+export function inlineRefs(images: MimeInlineImage[], parts: string[]): GmailAttachmentRef[] {
+  return images.flatMap((img, i) => (parts[i] ? [{ part: parts[i], name: img.filename, type: img.mimetype, size: img.data.length, cid: img.cid.toLowerCase() }] : []));
+}
+
+/**
+ * Después de mandar: el HTML de un correo con imágenes propias queda guardado (el hilo lo muestra con ellas, como uno
+ * recibido) y la copia subida de cada imagen se borra (la imagen queda en el correo del proveedor).
+ */
+export async function afterInlineSend(owner: string, threadId: string, externalId: string, html: string, images: MimeInlineImage[], urls: string[]): Promise<void> {
+  if (!images.length) return;
+  const { storeEmailHtml } = await import('./email-html');
+  await storeEmailHtml(owner, threadId, externalId, html).catch(() => null);
+  const { deleteOwnedUploads } = await import('../uploads');
+  await deleteOwnedUploads({ userId: owner }, urls, { folder: 'inbox' }).catch(() => null);
 }
 
 export async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
@@ -544,6 +595,8 @@ async function sendGmail(
   const openToken = receipts ? receipts.newOpenToken() : '';
   const parts = emailParts(input.text, account.signature ?? '', !!receipts);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
+  // Las imágenes pegadas o arrastradas en el texto: multipart/related con su Content-ID (el HTML las usa por cid:).
+  const inline = parts.html ? await loadInlineImages(account.owner_id, parts.images, files.reduce((n, f) => n + f.data.length, 0)) : [];
   const mime = buildMime({
     from: account.address,
     to: input.to,
@@ -554,10 +607,11 @@ async function sendGmail(
     ...(input.cc || input.bcc ? { headers: { ...(input.cc ? { Cc: input.cc } : {}), ...(input.bcc ? { Bcc: input.bcc } : {}) } } : {}),
     ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
     ...(files.length ? { attachments: files } : {}),
+    ...(inline.length ? { inline } : {}),
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
+    fakeSent.push({ to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}), ...(inline.length ? { inline: inline.map((i) => ({ cid: i.cid, filename: i.filename, mimetype: i.mimetype, size: i.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -573,8 +627,14 @@ async function sendGmail(
   // Los adjuntos van en el mensaje como en uno recibido: las partes "1", "2"... del multipart/mixed (lib/gmail.ts
   // buildMime), así se bajan igual desde Gmail.
   const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
+  // Las imágenes del HTML: partes "1", "2"... del multipart/related, o "0.1", "0.2"... si va dentro del mixed.
+  const inlineMeta = inlineRefs(inline, inlinePartIds(inline.length, files.length > 0));
+  // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
+  const ownHtml = inline.length > 0;
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
+  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url));
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);

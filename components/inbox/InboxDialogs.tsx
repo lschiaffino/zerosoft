@@ -8,6 +8,7 @@ import { waNumberLabel } from './wa/util';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import ReceiptToggle from './ReceiptToggle';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
+import { InlineImageStrip, useInlineImages } from './InlineImages';
 import AiComposeBar, { AiComposeButton } from '@/components/ai/AiComposeBar';
 import { useAiCompose, type ComposeAdapter } from '@/components/ai/useAiCompose';
 import { splitSubject } from '@/lib/ai-compose';
@@ -243,6 +244,8 @@ export function ComposeDialog({
   // "Ayudame a escribir" para un mensaje que todavía no tiene chat: el modelo sabe el canal, a quién va y el asunto.
   const tc = useTranslations('common.aiCompose');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  // Imágenes pegadas o arrastradas dentro del texto del correo (components/inbox/InlineImages.tsx).
+  const pics = useInlineImages(bodyRef, setBody, (code) => setErr(te.has(code) ? te(code) : te('generic')));
   const aiAdapter = useMemo<ComposeAdapter>(
     () => ({
       languages: INBOX_TRANSLATE_LANGS.map((code) => ({ code, label: tc(`langs.${code}`) })),
@@ -423,6 +426,7 @@ export function ComposeDialog({
                 maxLength={8000}
                 required={!forward && channel === 'gmail' && att.payload.length === 0}
                 onChange={(e) => setBody(e.target.value)}
+                {...(channel === 'gmail' ? { onPaste: pics.onPaste, onDrop: pics.onDrop, onDragOver: pics.onDragOver } : {})}
                 onKeyDown={(e) => {
                   if (channel === 'gmail' && formatShortcut(e, setBody)) return;
                   // ⌘J (Ctrl+J): "Ayudame a escribir", igual que en el campo de respuesta.
@@ -434,6 +438,7 @@ export function ComposeDialog({
                 }}
               />
             </div>
+            {channel === 'gmail' && <InlineImageStrip text={body} uploading={pics.uploading} />}
             {forward && forward.attachments.length > 0 && (
               <label className="ib-row ib-forward-atts">
                 <span className="ui-switch">
@@ -463,7 +468,7 @@ export function ComposeDialog({
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || (channel === 'gmail' && (att.uploading || att.failed))}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || (channel === 'gmail' && (att.uploading || att.failed || pics.uploading))}>
               {busy ? t('sending') : channel === 'whatsapp' && !body.trim() ? t('openChat') : t('send')}
             </button>
           </div>

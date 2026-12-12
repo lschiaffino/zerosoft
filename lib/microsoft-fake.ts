@@ -450,12 +450,12 @@ export async function fakeGraphFetch(input: string | URL | Request, init: Reques
   if (attList && method === 'POST') {
     const draft = s.drafts.get(decodeURIComponent(attList[1]));
     if (!draft) return json({ error: { code: 'ErrorItemNotFound' } }, 404);
-    const body = JSON.parse(String(init.body ?? '{}')) as { name?: string; contentType?: string; contentBytes?: string };
+    const body = JSON.parse(String(init.body ?? '{}')) as { name?: string; contentType?: string; contentBytes?: string; isInline?: boolean; contentId?: string };
     const bytes = Buffer.from(body.contentBytes ?? '', 'base64');
     // Graph no acepta más de 3 MB así: lo más grande va por sesión de subida.
     if (bytes.length > 3 * 1024 * 1024) return json({ error: { code: 'RequestEntityTooLarge' } }, 413);
     s.seq += 1;
-    draft.attachments.push({ id: `fake-att-sm-${s.seq}`, name: body.name ?? 'file', contentType: body.contentType ?? 'application/octet-stream', size: bytes.length, isInline: false, bytes });
+    draft.attachments.push({ id: `fake-att-sm-${s.seq}`, name: body.name ?? 'file', contentType: body.contentType ?? 'application/octet-stream', size: bytes.length, isInline: body.isInline === true, ...(body.isInline && body.contentId ? { contentId: String(body.contentId) } : {}), bytes });
     draft.hasAttachments = true;
     return json({ id: `fake-att-sm-${s.seq}` }, 201);
   }

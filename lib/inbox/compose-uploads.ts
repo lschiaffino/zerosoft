@@ -15,7 +15,10 @@ import { isFileUrlPath } from '../files/url';
  */
 export const COMPOSE_UPLOAD_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** Programados que todavía pueden salir (o reintentarse a mano): su archivo se queda. */
+/**
+ * Programados que todavía pueden salir (o reintentarse a mano): su archivo se queda, también una imagen puesta dentro
+ * del texto de un correo programado (![nombre](/api/files/…), lib/inbox/email-format.ts).
+ */
 const KEEP_SCHEDULED = "('pending', 'sending', 'failed', 'missed')";
 
 /**
@@ -31,8 +34,8 @@ export async function discardComposeUploads(owner: string, urls: unknown): Promi
     const row = await ownedFileRow(url, { userId: owner });
     if (!row || row.folder !== 'inbox') continue;
     const used = await getDb()
-      .prepare(`SELECT 1 FROM inbox_scheduled WHERE owner_id = ? AND media_url = ? AND status IN ${KEEP_SCHEDULED} LIMIT 1`)
-      .get(owner, url);
+      .prepare(`SELECT 1 FROM inbox_scheduled WHERE owner_id = ? AND (media_url = ? OR instr(body, ?) > 0) AND status IN ${KEEP_SCHEDULED} LIMIT 1`)
+      .get(owner, url, `(${url})`);
     if (!used) gone.push(url);
   }
   if (gone.length) await deleteFileUrls(gone);
@@ -40,7 +43,7 @@ export async function discardComposeUploads(owner: string, urls: unknown): Promi
 }
 
 const UNUSED = `f.folder = 'inbox' AND f.created_at < ? AND f.legacy_key IS NULL
-  AND NOT EXISTS (SELECT 1 FROM inbox_scheduled s WHERE s.media_url LIKE '/api/files/' || f.id || '/%' AND s.status IN ${KEEP_SCHEDULED})`;
+  AND NOT EXISTS (SELECT 1 FROM inbox_scheduled s WHERE (s.media_url LIKE '/api/files/' || f.id || '/%' OR instr(s.body, '](/api/files/' || f.id || '/') > 0) AND s.status IN ${KEEP_SCHEDULED})`;
 
 /**
  * Cron: los archivos de la carpeta de Inbox de más de tres días que ningún programado usa. Cada uno se reclama
