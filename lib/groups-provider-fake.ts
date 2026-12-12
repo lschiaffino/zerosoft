@@ -947,7 +947,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
           withhold(s, (e as { message?: unknown }).message);
           return [];
         }
-        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'contact', 'presence', 'archive', 'missing'].includes(String(t)) ? [e as InboundEvent] : [];
+        return ['message', 'reaction', 'status', 'participants', 'session', 'edit', 'revoke', 'call', 'poll_vote', 'contact', 'presence', 'archive', 'missing', 'pin'].includes(String(t)) ? [e as InboundEvent] : [];
       });
       // El asunto que llegó con el mensaje es el que devuelve chatInfo (como el servidor real).
       for (const e of out) {
