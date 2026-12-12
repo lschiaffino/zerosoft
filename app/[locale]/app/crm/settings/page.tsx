@@ -42,7 +42,7 @@ import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
 import { getNeverLog } from '@/lib/crm-email-never-log';
 import BccAddressSetting from '@/components/crm/BccAddressSetting';
-import { getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
+import { getBccDeal, getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
 import ExtensionPanel from '@/components/crm/ExtensionPanel';
 import TagsManager from '@/components/crm/TagsManager';
 import CurrencySettings from '@/components/crm/CurrencySettings';
@@ -449,7 +449,7 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, bcc, bccUnknown] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, bcc, bccUnknown, bccDeal] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
@@ -459,6 +459,7 @@ export default async function CrmSettingsPage(props: {
       // La dirección BCC es personal, como Gmail: la de la persona logueada.
       getCrmBccAddress(user.id, realUserId(user)),
       getBccUnknown(user.id),
+      getBccDeal(user.id),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -509,7 +510,7 @@ export default async function CrmSettingsPage(props: {
           <NeverLogSetting initial={neverLog} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-bcc" title={t('settings.bccTitle')} description={t('settings.bccDesc')}>
-          <BccAddressSetting address={bcc.address} unknown={bccUnknown} canEdit={admin} />
+          <BccAddressSetting address={bcc.address} unknown={bccUnknown} deal={bccDeal} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-voice" title={t('voice.settings.title')} description={t('voice.settings.desc')}>
           <VoicePanel

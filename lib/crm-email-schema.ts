@@ -64,8 +64,12 @@ export const emailSettingsSchema = z
     neverLog: z.array(z.string().max(300)).max(2000).optional(),
     /** Dirección BCC: destinatarios que no son contactos se crean o se ignoran (lib/crm-bcc.ts). */
     bccUnknown: z.enum(['create', 'ignore']).optional(),
+    /** Dirección BCC: el email se asocia al negocio abierto más reciente del contacto o a ninguno (lib/crm-bcc.ts). */
+    bccDeal: z.enum(['recent_open', 'none']).optional(),
   })
-  .refine((v) => v.trackingEnabled !== undefined || v.neverLog !== undefined || v.bccUnknown !== undefined, { message: 'empty' });
+  .refine((v) => v.trackingEnabled !== undefined || v.neverLog !== undefined || v.bccUnknown !== undefined || v.bccDeal !== undefined, {
+    message: 'empty',
+  });
 
 export const aiDraftSchema = z.object({
   contactId: id,

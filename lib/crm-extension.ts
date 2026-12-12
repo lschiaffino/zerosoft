@@ -296,7 +296,7 @@ export async function logExtensionEmail(actor: ExtensionActor, input: LogEmailIn
 export async function linkActivity(
   actor: ExtensionActor,
   emailId: string,
-  a: { subject: string; body: string; outbound: boolean; contactId: string },
+  a: { subject: string; body: string; outbound: boolean; contactId: string; dealId?: string | null },
 ): Promise<void> {
   const activity = await createActivity(actor.workspaceId, {
     type: 'email',
@@ -304,6 +304,7 @@ export async function linkActivity(
     body: a.body.slice(0, 5000),
     direction: a.outbound ? 'outbound' : 'inbound',
     contactId: a.contactId,
+    dealId: a.dealId ?? null,
     ownerId: actor.personId,
   }).catch(() => null);
   if (activity) await getDb().prepare('UPDATE crm_emails SET activity_id = ? WHERE id = ?').run(activity.id, emailId);
