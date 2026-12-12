@@ -320,6 +320,17 @@ async function finishThread(row: ThreadRow, input: ThreadInput): Promise<ThreadR
   return row;
 }
 
+/**
+ * La copia oculta (Bcc) de un correo que acabo de mandar, para verla en mi hilo (como en Gmail). Solo en el mío: los
+ * demás nunca la reciben (Gmail saca el encabezado Bcc del correo que entrega; Graph la manda aparte).
+ */
+export async function rememberSentBcc(threadId: string, externalId: string, bcc: string): Promise<void> {
+  if (!bcc.trim()) return;
+  await getDb()
+    .prepare('UPDATE inbox_messages SET email_bcc = ? WHERE thread_id = ? AND external_id = ? AND from_me = 1')
+    .run(bcc.slice(0, 2000), threadId, externalId);
+}
+
 export interface NewMessage {
   externalId: string;
   fromMe: boolean;
@@ -1163,6 +1174,8 @@ interface MessageRow {
   body: string;
   email_to: string;
   email_cc?: string | null;
+  /** La copia oculta de un correo mío (solo la ve quien lo mandó). */
+  email_bcc?: string | null;
   media_type: string;
   media_name: string;
   media_ref: string;
@@ -1215,6 +1228,7 @@ function messageDto(r: MessageRow, reply: MessageQuote | null = null): MessageDt
     body: r.body,
     emailTo: r.email_to,
     emailCc: r.email_cc ?? '',
+    ...(r.from_me === 1 && r.email_bcc ? { emailBcc: r.email_bcc } : {}),
     mediaType: r.media_type,
     mediaName: r.media_name,
     hasMedia: !!r.media_ref,

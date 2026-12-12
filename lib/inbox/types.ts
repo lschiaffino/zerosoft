@@ -275,6 +275,8 @@ export interface MessageDto {
   emailTo: string;
   /** Con copia (Cc) de un correo, tal como vino. */
   emailCc: string;
+  /** Correo mío: a quién fue con copia oculta (solo en lo mío, nunca en lo que reciben los demás). */
+  emailBcc?: string;
   mediaType: string;
   mediaName: string;
   hasMedia: boolean;

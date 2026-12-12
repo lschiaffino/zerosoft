@@ -20,6 +20,7 @@ import {
   listAccounts,
   nowIso,
   readAccountConfig,
+  rememberSentBcc,
   setAccountState,
   upsertThread,
   writeAccountConfig,
@@ -639,6 +640,7 @@ async function sendGmail(
   const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
+  if (input.bcc) await rememberSentBcc(t.id, sent.id, input.bcc);
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.forward);
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;

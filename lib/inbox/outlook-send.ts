@@ -10,7 +10,7 @@
 import { parseAddressList, type GmailAttachmentRef } from '../gmail';
 import { getDb } from '../db';
 import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from '../microsoft';
-import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
+import { addMessage, findThread, rememberSentBcc, upsertThread, type AccountRow, type ThreadRow } from './core';
 import { afterInlineSend, composeRecipients, loadInlineImages, outgoingFiles, splitAddress, type EmailUpload, type OutFile } from './gmail';
 import type { MimeInlineImage } from '../gmail';
 import { wantsReceipts, type EmailComposeInput, type EmailForward, type EmailSendOpts } from './email-provider';
@@ -140,6 +140,7 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
   const ownHtml = inline.length > 0 || !!input.forward;
   const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
+  if (input.bcc) await rememberSentBcc(t.id, sent.id, input.bcc);
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.forward);
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;

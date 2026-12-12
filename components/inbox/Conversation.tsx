@@ -127,7 +127,7 @@ function Bubble({ m, group, email, outlook = false, onForward }: { m: MessageDto
   const time = new Date(m.sentAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   if (email) {
     const [own, quoted] = splitQuoted(m.body);
-    const recipients = recipientLine(m.emailTo, m.emailCc);
+    const recipients = recipientLine(m.emailTo, m.emailCc, m.fromMe ? (m.emailBcc ?? '') : '');
     return (
       <article className={`ib-mail${m.fromMe ? ' is-me' : ''}`}>
         <header className="ib-mail-head">
@@ -151,6 +151,11 @@ function Bubble({ m, group, email, outlook = false, onForward }: { m: MessageDto
             {recipients.cc.length > 0 && (
               <span data-testid="mail-cc" title={recipients.cc.map((r) => r.email).join(', ')}>
                 {t('cc')} {recipients.cc.map(recipientLabel).join(', ')}
+              </span>
+            )}
+            {recipients.bcc.length > 0 && (
+              <span data-testid="mail-bcc" title={recipients.bcc.map((r) => r.email).join(', ')}>
+                {t('bcc')} {recipients.bcc.map(recipientLabel).join(', ')}
               </span>
             )}
           </p>
