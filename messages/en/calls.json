@@ -70,7 +70,8 @@
     "invalid_clip": "The clip needs a name and an end after its start (at least one second).",
     "too_many_clips": "A call can have up to 100 clips.",
     "too_many_live": "The bot is already in too many of your team's meetings. Stop one or wait for it to end.",
-    "consent_not_sent": "The bot couldn't post the recording notice in the meeting chat, so it didn't record."
+    "consent_not_sent": "The bot couldn't post the recording notice in the meeting chat, so it didn't record.",
+    "tracker_without_terms": "Each tracker needs at least one word or phrase of two letters or more."
   },
   "library": {
     "title": "Calls",
@@ -97,7 +98,9 @@
     "colRep": "Rep",
     "colDeal": "Deal",
     "colDuration": "Duration",
-    "colTalk": "Talk ratio"
+    "colTalk": "Talk ratio",
+    "tracker": "Tracker",
+    "anyTracker": "Any tracker"
   },
   "new": {
     "title": "New call",
@@ -234,7 +237,11 @@
     "copy": "Copy",
     "done": "Done",
     "duration": "Duration",
-    "date": "Date"
+    "date": "Date",
+    "trackers": "Trackers",
+    "noTrackers": "No trackers yet.",
+    "setUpTrackers": "Set up trackers",
+    "trackerNoHits": "Not mentioned in this call."
   },
   "methodology": {
     "name": {
@@ -384,7 +391,21 @@
     "costEconomy": "Economy",
     "costPremium": "Best quality",
     "costEconomyHelp": "About US$0.13 per recorded hour: fast transcription and a smaller model for the summary and scorecard. Good for most calls.",
-    "costPremiumHelp": "About US$0.50 per recorded hour: the suite's transcription and its main AI model. More precise summaries and scorecards."
+    "costPremiumHelp": "About US$0.50 per recorded hour: the suite's transcription and its main AI model. More precise summaries and scorecards.",
+    "trackers": "Keyword trackers",
+    "trackersHelp": "Words or phrases to find in every call, past calls included. Each mention shows in Insights with its moment, and the library filters by tracker.",
+    "trackerName": "Tracker name",
+    "trackerTerms": "Words or phrases",
+    "trackerTermsPlaceholder": "pricing, discount, too expensive",
+    "trackerSide": "Who says it",
+    "trackerSides": {
+      "any": "Said by anyone",
+      "internal": "Said by your team",
+      "external": "Said by the customer"
+    },
+    "trackerForms": "Include word forms (renew finds renewal)",
+    "trackerRemove": "Remove",
+    "trackerAdd": "Add tracker"
   },
   "share": {
     "kicker": "Recorded call",

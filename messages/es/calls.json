@@ -70,7 +70,8 @@
     "invalid_clip": "El clip necesita un nombre y un final después del inicio (al menos un segundo).",
     "too_many_clips": "Una llamada puede tener hasta 100 clips.",
     "too_many_live": "El bot ya está en demasiadas reuniones de tu equipo. Detené una o esperá a que termine.",
-    "consent_not_sent": "El bot no pudo dejar el aviso de grabación en el chat de la reunión, así que no grabó."
+    "consent_not_sent": "El bot no pudo dejar el aviso de grabación en el chat de la reunión, así que no grabó.",
+    "tracker_without_terms": "Cada tracker necesita al menos una palabra o frase de dos letras o más."
   },
   "library": {
     "title": "Llamadas",
@@ -97,7 +98,9 @@
     "colRep": "Vendedor",
     "colDeal": "Deal",
     "colDuration": "Duración",
-    "colTalk": "Proporción de habla"
+    "colTalk": "Proporción de habla",
+    "tracker": "Tracker",
+    "anyTracker": "Cualquier tracker"
   },
   "new": {
     "title": "Llamada nueva",
@@ -234,7 +237,11 @@
     "copy": "Copiar",
     "done": "Listo",
     "duration": "Duración",
-    "date": "Fecha"
+    "date": "Fecha",
+    "trackers": "Trackers",
+    "noTrackers": "Todavía no hay trackers.",
+    "setUpTrackers": "Configurar trackers",
+    "trackerNoHits": "No se mencionó en esta llamada."
   },
   "methodology": {
     "name": {
@@ -384,7 +391,21 @@
     "costEconomy": "Económico",
     "costPremium": "Mejor calidad",
     "costEconomyHelp": "Unos US$0,13 por hora grabada: transcripción rápida y un modelo más chico para el resumen y el scorecard. Alcanza para la mayoría de las llamadas.",
-    "costPremiumHelp": "Unos US$0,50 por hora grabada: la transcripción de la suite y su modelo de IA principal. Resúmenes y scorecards más precisos."
+    "costPremiumHelp": "Unos US$0,50 por hora grabada: la transcripción de la suite y su modelo de IA principal. Resúmenes y scorecards más precisos.",
+    "trackers": "Trackers de palabras",
+    "trackersHelp": "Palabras o frases para encontrar en cada llamada, también en las viejas. Cada mención aparece en Análisis con su momento, y la biblioteca filtra por tracker.",
+    "trackerName": "Nombre del tracker",
+    "trackerTerms": "Palabras o frases",
+    "trackerTermsPlaceholder": "precio, descuento, muy caro",
+    "trackerSide": "Quién lo dice",
+    "trackerSides": {
+      "any": "Lo dice cualquiera",
+      "internal": "Lo dice tu equipo",
+      "external": "Lo dice el cliente"
+    },
+    "trackerForms": "Incluir variantes de la palabra (renov encuentra renovación)",
+    "trackerRemove": "Quitar",
+    "trackerAdd": "Agregar tracker"
   },
   "share": {
     "kicker": "Llamada grabada",

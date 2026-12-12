@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const num = (v: string | null) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
 
-/** GET ?q=&owner=&deal=&from=&to=&minMinutes=&maxMinutes=: la biblioteca de llamadas que la persona ve. */
+/** GET ?q=&owner=&deal=&from=&to=&minMinutes=&maxMinutes=&tracker=: la biblioteca de llamadas que la persona ve. */
 export async function GET(req: NextRequest) {
   const a = await callsActor();
   if ('res' in a) return a.res;
@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
       to: sp.get('to') ?? undefined,
       minMinutes: num(sp.get('minMinutes')),
       maxMinutes: num(sp.get('maxMinutes')),
+      tracker: sp.get('tracker') ?? undefined,
     },
     scope,
   );

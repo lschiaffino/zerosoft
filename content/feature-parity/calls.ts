@@ -30,7 +30,7 @@ function row(
  */
 const parity: ProductParity = {
   competitor: 'Gong',
-  lastReviewed: '2026-11-12',
+  lastReviewed: '2026-12-12',
   areas: [
     { id: 'capture', label: loc(['Recording', 'Grabación', 'Gravação']) },
     { id: 'transcript', label: loc(['Transcript', 'Transcripción', 'Transcrição']) },
@@ -114,11 +114,11 @@ const parity: ProductParity = {
     row('library-export', 'library', ['Export the call list', 'Exportar la lista de llamadas', 'Exportar a lista de chamadas'], 'have', {
       detail: ['CSV with the active filters', 'CSV con los filtros aplicados', 'CSV com os filtros aplicados'],
     }),
-    row('keyword-trackers', 'library', ['Keyword trackers', 'Trackers de palabras', 'Trackers de palavras'], 'partial', {
+    row('keyword-trackers', 'library', ['Keyword trackers', 'Trackers de palabras', 'Trackers de palavras'], 'have', {
       detail: [
-        'Only competitors: a list you configure, matched word by word and also by the AI. No trackers for other terms',
-        'Solo competidores: una lista que configurás, buscada palabra por palabra y también por la IA. Sin trackers para otros términos',
-        'Só concorrentes: uma lista que você configura, buscada palavra por palavra e também pela IA. Sem trackers para outros termos',
+        'Up to 30 trackers of words or phrases, said by anyone, by your team or by the customer, with optional word forms. They also apply to past calls, show each mention with its moment on the call page and filter the library, the API and the CSV export. Competitors keep their own list',
+        'Hasta 30 trackers de palabras o frases, dichas por cualquiera, por tu equipo o por el cliente, con variantes de la palabra si querés. Valen también para las llamadas viejas, muestran cada mención con su momento en la página de la llamada y filtran la biblioteca, la API y el CSV. Los competidores siguen con su propia lista',
+        'Até 30 trackers de palavras ou frases, ditas por qualquer pessoa, pela sua equipe ou pelo cliente, com variações da palavra se quiser. Valem também para as chamadas antigas, mostram cada menção com o seu momento na página da chamada e filtram a biblioteca, a API e o CSV. Os concorrentes seguem com a sua própria lista',
       ],
     }),
     row('smart-trackers', 'library', ['Smart trackers trained on examples', 'Trackers inteligentes entrenados con ejemplos', 'Trackers inteligentes treinados com exemplos'], 'missing'),
