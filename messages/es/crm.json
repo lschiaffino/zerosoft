@@ -6268,7 +6268,7 @@
   },
   "recordLayout": {
     "title": "Ficha de registro",
-    "desc": "Elegí qué tarjetas van en cada columna de la ficha de un contacto, una empresa o un deal, en qué orden, qué pestaña de la columna del medio abre primero y qué propiedades muestra Acerca de. Sumá vistas para equipos de ventas: cada persona ve la primera vista que incluye a uno de sus equipos, o la vista por defecto.",
+    "desc": "Elegí qué tarjetas van en cada columna de la ficha de un contacto, una empresa, un deal o un lead, en qué orden, qué pestaña de la columna del medio abre primero y qué propiedades muestra Acerca de. Sumá vistas para equipos de ventas: cada persona ve la primera vista que incluye a uno de sus equipos, o la vista por defecto.",
     "moreSection": "Otras propiedades",
     "object": "Objeto",
     "view": "Vista",
@@ -6366,6 +6366,16 @@
         "communications": "Comunicaciones recientes",
         "summaryContacts": "Resumen de contactos",
         "summaryCompanies": "Resumen de empresas"
+      },
+      "leads": {
+        "about": "Datos",
+        "ownership": "Responsable",
+        "customProps": "Propiedades personalizadas",
+        "contact": "Contacto",
+        "company": "Empresa",
+        "deal": "Deal",
+        "highlights": "Datos destacados",
+        "communications": "Comunicaciones recientes"
       }
     },
     "middleTitle": "Columna del medio",

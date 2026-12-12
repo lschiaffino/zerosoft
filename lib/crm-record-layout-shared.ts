@@ -3,7 +3,7 @@
  * customization"). Puro, sin server: lo usan Ajustes, las fichas y
  * lib/crm-record-layout.ts.
  *
- * Por objeto (contactos, empresas, deals) hay una vista por defecto y, si el
+ * Por objeto (contactos, empresas, deals, leads) hay una vista por defecto y, si el
  * admin las crea, vistas asignadas a equipos de ventas. Cada vista dice:
  * - `left` / `right`: qué tarjetas van en la columna izquierda y en la
  *   derecha de la ficha, en orden;
@@ -25,7 +25,7 @@
  */
 import { customLayoutName, sanitizeKeys } from './crm-layouts-shared';
 
-export const RECORD_LAYOUT_ENTITIES = ['contacts', 'companies', 'deals'] as const;
+export const RECORD_LAYOUT_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
 export type RecordLayoutEntity = (typeof RECORD_LAYOUT_ENTITIES)[number];
 
 export function isRecordLayoutEntity(v: unknown): v is RecordLayoutEntity {
@@ -46,6 +46,7 @@ export const OVERVIEW_CARDS: Record<RecordLayoutEntity, readonly string[]> = {
   contacts: ['highlights', 'communications', 'summaryCompanies', 'summaryDeals'],
   companies: ['highlights', 'communications', 'summaryContacts', 'summaryDeals'],
   deals: ['highlights', 'lineItems', 'quotes', 'communications', 'summaryContacts', 'summaryCompanies'],
+  leads: ['highlights', 'communications'],
 };
 
 /** Tarjetas de cada ficha, en su columna y orden de siempre. */
@@ -61,6 +62,10 @@ export const RECORD_CARDS: Record<RecordLayoutEntity, Record<RecordColumn, reado
   deals: {
     left: ['about', 'ownership', 'customProps'],
     right: ['ai', 'insight', 'contacts', 'companies', 'splits', 'files', 'objects', 'workflows'],
+  },
+  leads: {
+    left: ['about', 'ownership', 'customProps'],
+    right: ['contact', 'company', 'deal'],
   },
 };
 
@@ -78,6 +83,7 @@ export const ABOUT_PROPERTIES: Record<RecordLayoutEntity, readonly string[]> = {
     'linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl', 'lifecycleStage', 'ownerId', 'recordId',
   ],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason', 'ownerId', 'recordId'],
+  leads: ['name', 'stageId', 'source', 'disqualifyReason', 'ownerId', 'recordId'],
 };
 
 /** Lo que mostraba "Acerca de" antes de poder configurarlo (y su orden en pantalla). */
@@ -85,6 +91,7 @@ export const DEFAULT_ABOUT: Record<RecordLayoutEntity, readonly string[]> = {
   contacts: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone'],
   companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear'],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason'],
+  leads: ['name', 'stageId', 'source', 'disqualifyReason'],
 };
 
 export const MAX_ABOUT_PROPERTIES = 40;
@@ -295,6 +302,11 @@ export function recordPropertyLabelKey(entity: RecordLayoutEntity, key: string):
     const social = /^(linkedin|twitter|facebook|instagram)Url$/.exec(key);
     if (social) return `companiesEnrich.${social[1]}`;
     return `companies.form.${key}`;
+  }
+  if (entity === 'leads') {
+    if (key === 'stageId') return 'leads.form.stage';
+    if (key === 'disqualifyReason') return 'leads.disqualify.reason';
+    return `leads.form.${key}`;
   }
   if (key === 'ownerId') return 'deals.form.owner';
   return `deals.form.${key}`;

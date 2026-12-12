@@ -300,7 +300,7 @@ export default async function CrmSettingsPage(props: {
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
     );
-    const [contactRecord, companyRecord, dealRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
+    const [contactRecord, companyRecord, dealRecord, leadRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
     // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
     const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
     const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
@@ -369,7 +369,7 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection id="record-layout" setting="crm-record-layout" title={t('recordLayout.title')} description={t('recordLayout.desc')}>
           <RecordLayoutPanel
-            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord }}
+            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord, leads: leadRecord }}
             teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
             customFields={customFields
               .filter((f) => isRecordLayoutEntity(f.entity))
