@@ -197,3 +197,22 @@
   .cl-ask-form { grid-template-columns: minmax(0, 1fr); }
   .cl-menu-list { right: auto; left: 0; min-width: min(260px, calc(100vw - 32px)); }
 }
+
+/* Trackers de palabras: en la llamada (Insights) y en los ajustes. */
+.cl-trackers { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cl-trackers > li { border-bottom: 1px solid var(--line); }
+.cl-trackers summary { cursor: pointer; min-height: 36px; display: flex; align-items: baseline; gap: 6px; padding: 8px 0; font-size: 0.875rem; list-style: none; }
+.cl-trackers summary::-webkit-details-marker { display: none; }
+.cl-trackers summary::before { content: ''; flex: none; width: 6px; height: 6px; border: solid var(--brand-gray-2); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(-45deg); transition: transform 120ms var(--ease); }
+.cl-trackers details[open] > summary::before { transform: translateY(-3px) rotate(45deg); }
+.cl-trackers summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cl-trackers details > :not(summary) { margin: 0 0 10px; }
+.cl-tracker-name { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
+.cl-count-zero { opacity: 0.6; }
+.cl-trackers-edit { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
+.cl-trackers-edit > legend { padding: 0; margin-bottom: 6px; }
+.cl-tracker-edit { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
+.cl-tracker-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.cl-tracker-edit-row > .input { flex: 1 1 200px; width: auto; min-width: 0; }
+.cl-tracker-edit-row > .select { flex: 0 1 260px; width: auto; min-width: 0; }
+.cl-tracker-add { justify-self: start; }

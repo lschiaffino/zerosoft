@@ -7,6 +7,7 @@
  * transcripción, hablantes, análisis con IA y vínculo con el CRM.
  */
 import { createHash, randomBytes } from 'crypto';
+import type { KeywordTracker } from './trackers';
 
 export type CallStatus =
   | 'scheduled'
@@ -160,6 +161,8 @@ export interface CallsSettings {
    * GROQ_API_KEY y análisis con un modelo chico; 'premium': el proveedor de Voice y el modelo de la suite.
    */
   costTier: CallsCostTier;
+  /** Trackers de palabras del workspace (lib/calls/trackers.ts). */
+  trackers: KeywordTracker[];
 }
 
 export const CALLS_COST_TIERS = ['economy', 'premium'] as const;
@@ -180,6 +183,7 @@ export const DEFAULT_SETTINGS: CallsSettings = {
   talkChannel: '',
   talkChannelSetBy: null,
   costTier: 'economy',
+  trackers: [],
 };
 
 export function nowIso(): string {

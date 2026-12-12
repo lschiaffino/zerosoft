@@ -70,7 +70,8 @@
     "invalid_clip": "O clipe precisa de um nome e de um fim depois do início (pelo menos um segundo).",
     "too_many_clips": "Uma chamada pode ter até 100 clipes.",
     "too_many_live": "O bot já está em reuniões demais da sua equipe. Pare uma ou espere terminar.",
-    "consent_not_sent": "O bot não conseguiu publicar o aviso de gravação no chat da reunião, então não gravou."
+    "consent_not_sent": "O bot não conseguiu publicar o aviso de gravação no chat da reunião, então não gravou.",
+    "tracker_without_terms": "Cada tracker precisa de pelo menos uma palavra ou frase de duas letras ou mais."
   },
   "library": {
     "title": "Chamadas",
@@ -97,7 +98,9 @@
     "colRep": "Vendedor",
     "colDeal": "Negócio",
     "colDuration": "Duração",
-    "colTalk": "Proporção de fala"
+    "colTalk": "Proporção de fala",
+    "tracker": "Tracker",
+    "anyTracker": "Qualquer tracker"
   },
   "new": {
     "title": "Nova chamada",
@@ -235,7 +238,11 @@
     "done": "Pronto",
     "duration": "Duração",
     "date": "Data",
-    "followUp": "Email de acompanhamento"
+    "followUp": "Email de acompanhamento",
+    "trackers": "Trackers",
+    "noTrackers": "Ainda não há trackers.",
+    "setUpTrackers": "Configurar trackers",
+    "trackerNoHits": "Não foi mencionado nesta chamada."
   },
   "methodology": {
     "name": {
@@ -385,7 +392,21 @@
     "costEconomy": "Econômico",
     "costPremium": "Melhor qualidade",
     "costEconomyHelp": "Cerca de US$0,13 por hora gravada: transcrição rápida e um modelo menor para o resumo e o scorecard. Serve para a maioria das chamadas.",
-    "costPremiumHelp": "Cerca de US$0,50 por hora gravada: a transcrição da suíte e o modelo de IA principal. Resumos e scorecards mais precisos."
+    "costPremiumHelp": "Cerca de US$0,50 por hora gravada: a transcrição da suíte e o modelo de IA principal. Resumos e scorecards mais precisos.",
+    "trackers": "Trackers de palavras",
+    "trackersHelp": "Palavras ou frases para encontrar em cada chamada, inclusive nas antigas. Cada menção aparece em Análise com o seu momento, e a biblioteca filtra por tracker.",
+    "trackerName": "Nome do tracker",
+    "trackerTerms": "Palavras ou frases",
+    "trackerTermsPlaceholder": "preço, desconto, muito caro",
+    "trackerSide": "Quem diz",
+    "trackerSides": {
+      "any": "Dito por qualquer pessoa",
+      "internal": "Dito pela sua equipe",
+      "external": "Dito pelo cliente"
+    },
+    "trackerForms": "Incluir variações da palavra (renov encontra renovação)",
+    "trackerRemove": "Remover",
+    "trackerAdd": "Adicionar tracker"
   },
   "share": {
     "kicker": "Chamada gravada",

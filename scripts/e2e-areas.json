@@ -82,7 +82,7 @@
     "shop": { "names": ["shop"], "paths": ["app/store/**", "styles/store.css"], "specs": ["shop", "shop-*"] },
     "social": { "names": ["social"], "specs": ["social", "social-*"] },
     "design": { "names": ["design"], "paths": ["app/[locale]/d/**"], "specs": ["design"] },
-    "calls": { "names": ["calls"], "paths": ["app/[locale]/call/**"], "specs": ["calls", "calls-followup"] },
+    "calls": { "names": ["calls"], "paths": ["app/[locale]/call/**"], "specs": ["calls", "calls-followup", "calls-trackers"] },
     "hr": { "names": ["hiring", "people"], "paths": ["lib/hr-*", "styles/careers.css", "app/careers/**"], "specs": ["hiring", "hiring-*", "hr-*", "people", "people-*"] },
     "fleet": { "names": ["fleet"], "specs": ["fleet"] },
     "mcp": { "names": ["mcp"], "paths": ["scripts/mcp-catalog.mjs"], "specs": ["mcp"] },

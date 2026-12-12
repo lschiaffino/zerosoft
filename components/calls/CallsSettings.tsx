@@ -6,10 +6,24 @@ import { Link } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import SettingsSearch from '@/components/app/SettingsSearch';
 import type { AutoJoinRule, CallsSettings as Settings, Methodology } from '@/lib/calls/types';
+import { MAX_TRACKERS, TRACKER_SIDES, type TrackerSide } from '@/lib/calls/trackers';
 import { api, useErrorText, useToast } from './ui';
 
 const METHODS: Methodology[] = ['spiced', 'meddic', 'bant', 'custom'];
 const RULES: AutoJoinRule[] = ['external', 'deals', 'all', 'manual'];
+
+/** Un tracker mientras se edita: los términos como texto, separados por comas. */
+interface TrackerDraft {
+  key: string;
+  id?: string;
+  name: string;
+  terms: string;
+  side: TrackerSide;
+  forms: boolean;
+}
+
+let draftSeq = 0;
+const draftKey = () => `d${++draftSeq}`;
 
 /** Ajustes de Calls: la regla propia de grabación y, para admins, los del workspace. */
 export default function CallsSettings({ initial, autoJoin, admin, botConfigured, storageConfigured }: { initial: Settings; autoJoin: AutoJoinRule; admin: boolean; botConfigured: boolean; storageConfigured: boolean }) {
@@ -22,6 +36,8 @@ export default function CallsSettings({ initial, autoJoin, admin, botConfigured,
   const [s, setS] = useState(initial);
   const [criteria, setCriteria] = useState(initial.customCriteria.join('\n'));
   const [competitors, setCompetitors] = useState(initial.competitors.join(', '));
+  const [trackers, setTrackers] = useState<TrackerDraft[]>(() => initial.trackers.map((x) => ({ key: x.id, id: x.id, name: x.name, terms: x.terms.join(', '), side: x.side, forms: x.forms })));
+  const editTracker = (key: string, patch: Partial<TrackerDraft>) => setTrackers((list) => list.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,11 +65,16 @@ export default function CallsSettings({ initial, autoJoin, admin, botConfigured,
         logToCrm: s.logToCrm,
         costTier: s.costTier,
         talkChannel: s.talkChannel,
+        // Una fila vacía (sin nombre ni palabras) no se guarda.
+        trackers: trackers
+          .filter((x) => x.name.trim() || x.terms.trim())
+          .map((x) => ({ id: x.id, name: x.name.trim(), terms: x.terms.split(',').map((w) => w.trim()).filter(Boolean), side: x.side, forms: x.forms })),
       },
     });
     setBusy(false);
     if (!res.ok || !res.data.settings) return setError(err(res.data.error));
     setS(res.data.settings);
+    setTrackers(res.data.settings.trackers.map((x) => ({ key: x.id, id: x.id, name: x.name, terms: x.terms.join(', '), side: x.side, forms: x.forms })));
     push(t('saved'));
   };
 
@@ -127,6 +148,61 @@ export default function CallsSettings({ initial, autoJoin, admin, botConfigured,
               <input id="cl-competitors" className="input" value={competitors} onChange={(e) => setCompetitors(e.target.value)} placeholder="Gong, Chorus, Fireflies" />
               <p className="ui-help">{t('competitorsHelp')}</p>
             </div>
+            <fieldset className="ui-field cl-trackers-edit" id="cl-trackers" data-testid="calls-trackers-settings">
+              <legend>{t('trackers')}</legend>
+              <p className="ui-help">{t('trackersHelp')}</p>
+              {trackers.map((x, i) => (
+                <div key={x.key} className="cl-tracker-edit" data-testid="calls-tracker-edit">
+                  <div className="cl-tracker-edit-row">
+                    <input
+                      className="input"
+                      required={Boolean(x.name.trim() || x.terms.trim())}
+                      maxLength={60}
+                      value={x.name}
+                      onChange={(e) => editTracker(x.key, { name: e.target.value })}
+                      placeholder={t('trackerName')}
+                      aria-label={`${t('trackerName')} ${i + 1}`}
+                      data-testid="calls-tracker-name"
+                    />
+                    <button type="button" className="btn btn-ghost btn-sm cl-danger" onClick={() => setTrackers((list) => list.filter((y) => y.key !== x.key))} data-testid="calls-tracker-remove">
+                      {t('trackerRemove')}
+                    </button>
+                  </div>
+                  <input
+                    className="input"
+                    required={Boolean(x.name.trim() || x.terms.trim())}
+                    value={x.terms}
+                    onChange={(e) => editTracker(x.key, { terms: e.target.value })}
+                    placeholder={t('trackerTermsPlaceholder')}
+                    aria-label={`${t('trackerTerms')} ${i + 1}`}
+                    data-testid="calls-tracker-terms"
+                  />
+                  <div className="cl-tracker-edit-row">
+                    <select className="select" value={x.side} onChange={(e) => editTracker(x.key, { side: e.target.value as TrackerSide })} aria-label={`${t('trackerSide')} ${i + 1}`} data-testid="calls-tracker-side">
+                      {TRACKER_SIDES.map((side) => (
+                        <option key={side} value={side}>
+                          {t(`trackerSides.${side}`)}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="ui-check">
+                      <input type="checkbox" checked={x.forms} onChange={(e) => editTracker(x.key, { forms: e.target.checked })} data-testid="calls-tracker-forms" />
+                      {t('trackerForms')}
+                    </label>
+                  </div>
+                </div>
+              ))}
+              {trackers.length < MAX_TRACKERS && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm cl-tracker-add"
+                  onClick={() => setTrackers((list) => [...list, { key: draftKey(), name: '', terms: '', side: 'any', forms: false }])}
+                  data-testid="calls-tracker-add"
+                >
+                  {t('trackerAdd')}
+                </button>
+              )}
+            </fieldset>
             <div className="ui-field">
               <label htmlFor="cl-visibility">{t('visibility')}</label>
               <select id="cl-visibility" className="select" value={s.visibility} onChange={(e) => setS({ ...s, visibility: e.target.value as Settings['visibility'] })}>
