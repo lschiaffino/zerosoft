@@ -111,6 +111,8 @@ test('Outlook: la sección de importar en los cinco aspectos, claro y oscuro, en
         expect((await ctx.request.put('/api/profile/look', { data: { look } })).ok()).toBe(true);
         await ctx.addCookies([{ name: 'zs_theme', value: theme, url: baseURL }]);
         await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+        // Ir a la misma URL con el mismo #import solo mueve el scroll: se sale antes para que cargue con el aspecto y el tema nuevos.
+        await page.goto('about:blank');
         await page.goto('/en/app/inbox/settings#import', { waitUntil: 'networkidle' });
         await expect(page.locator('html')).toHaveAttribute('data-look', look);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
