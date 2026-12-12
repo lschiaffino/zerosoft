@@ -451,6 +451,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // persona; va a ese chat y la libreta aprende el par (lib/wa-dedupe-run.ts).
   const resolved = slice;
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
+  // Las respuestas a eventos van al final: en el historial, el evento puede venir más adelante en la misma tanda.
+  if (slice.some((e) => e.type === 'event_response')) slice = [...slice.filter((e) => e.type !== 'event_response'), ...slice.filter((e) => e.type === 'event_response')];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
   const stored = new Set<string>();
   for (const e of slice) {

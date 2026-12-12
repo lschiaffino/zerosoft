@@ -36,7 +36,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     .clone()
     .json()
     .catch(() => null)) as { action?: unknown } | null;
-  if (peek?.action === 'vote' || peek?.action === 'forwardEmail') {
+  if (peek?.action === 'vote' || peek?.action === 'rsvp' || peek?.action === 'forwardEmail') {
     const sendLimited = await limitByIp(req, 'inbox-send', 120, 60).catch(() => null);
     if (sendLimited) return sendLimited;
   }
@@ -82,6 +82,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
       case 'vote': {
         const { voteOnInboxPoll } = await import('@/lib/inbox/wa-polls');
         return iJson({ ok: true, poll: await voteOnInboxPoll(owner, id, body.options) });
+      }
+      case 'rsvp': {
+        const { respondToInboxEvent } = await import('@/lib/inbox/wa-polls');
+        return iJson({ ok: true, eventRsvps: await respondToInboxEvent(owner, id, body.response) });
       }
     }
     return iJson({ ok: true });

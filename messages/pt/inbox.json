@@ -302,7 +302,9 @@
     "group_failed": "O WhatsApp não conseguiu criar o grupo. Tente de novo daqui a pouco.",
     "history_rate_limited": "Você já pediu as mensagens desta conversa há pouco. Tente de novo em um minuto.",
     "history_failed": "Seu telefone não respondeu. Verifique se ele está com internet e tente de novo.",
-    "poll_vote_unsupported": "Este WhatsApp não pode votar daqui. Vote pelo celular."
+    "poll_vote_unsupported": "Este WhatsApp não pode votar daqui. Vote pelo celular.",
+    "event_rsvp_unsupported": "Este WhatsApp não pode responder eventos daqui. Responda pelo celular.",
+    "event_unknown": "Este evento chegou antes de vincular este WhatsApp e não é conhecido aqui. Responda pelo celular."
   },
   "empty": {
     "connectTitle": "Conecte WhatsApp, Gmail ou Outlook",

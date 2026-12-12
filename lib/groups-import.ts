@@ -57,6 +57,7 @@ import { defaultBridgeFetch } from './groups-provider-bridge';
 import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-wa-names';
 import { phoneForLid, resolveLidChats } from './wa-contacts';
 import { IMPORT_IDLE_MS } from './wa-import-notice';
+import { isEventMeta } from './wa-event-rsvps';
 import { routeSelfChat } from './wa-self-chat';
 
 export type ImportPhase = 'groups' | 'chats' | 'contacts' | 'messages' | 'pictures' | 'older' | 'done';
@@ -288,6 +289,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       | undefined;
   }
 
+  const responses: Array<Extract<InboundEvent, { type: 'event_response' }>> = [];
   for (const ev of events.slice(0, 2000)) {
     try {
       if (ev.type === 'message') {
@@ -379,11 +381,37 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
              ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at WHERE groups_poll_votes.pending = 0`,
           )
           .run(msg.id, voter, voter === 'me' ? '' : (ev.voterName ?? '').slice(0, 120), JSON.stringify(voteOptions(poll, ev.options)), nowIso());
+      } else if (ev.type === 'event_response') {
+        // Al final: el evento puede venir más adelante en la misma tanda.
+        responses.push(ev);
       } else if (ev.type === 'contact') {
         await applyContact(number, ev);
       } else res.ignored++;
     } catch (err) {
       // Historial: se cuenta y se loguea, nunca pide un reintento (no se reenvía la tanda entera por un mensaje).
+      res.ignored++;
+      // eslint-disable-next-line no-console
+      console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
+    }
+  }
+  // Quién va a cada evento (lib/wa-event-rsvps.ts), como en vivo pero sin avisos: una respuesta por persona, guardada
+  // como un voto. La propia pendiente (mandada desde la app, sin confirmar) no se pisa.
+  for (const ev of responses) {
+    try {
+      const target = await messageId(ev.eventProviderMessageId);
+      const msg = target ? ((await db.prepare('SELECT id, meta FROM groups_messages WHERE id = ?').get(target.id)) as { id: string; meta: string | null } | undefined) : undefined;
+      const voter = pollVoterKey(ev, number.phone);
+      if (!msg || !isEventMeta(msg.meta) || !voter) {
+        res.ignored++;
+        continue;
+      }
+      await db
+        .prepare(
+          `INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at WHERE groups_poll_votes.pending = 0`,
+        )
+        .run(msg.id, voter, voter === 'me' ? '' : (ev.voterName ?? '').slice(0, 120), JSON.stringify([ev.response]), nowIso());
+    } catch (err) {
       res.ignored++;
       // eslint-disable-next-line no-console
       console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');

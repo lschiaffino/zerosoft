@@ -107,6 +107,8 @@ export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('report'), block: z.boolean().optional(), leave: z.boolean().optional() }),
   // Votar en una encuesta (vacío saca el voto): nombres de las opciones, como los muestra la encuesta.
   z.object({ action: z.literal('vote'), options: z.array(z.string().max(100)).max(12) }),
+  // Responder a un evento de WhatsApp (Voy, Quizás, No voy).
+  z.object({ action: z.literal('rsvp'), response: z.enum(['going', 'maybe', 'not_going']) }),
 ]);
 
 const rule = z

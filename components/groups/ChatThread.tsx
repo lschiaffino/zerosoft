@@ -160,6 +160,7 @@ import AttachMenu, { type AttachMenuHandle } from './wa/AttachMenu';
 import PollDialog, { type PollDraft } from './wa/PollDialog';
 import EventDialog from './wa/EventDialog';
 import type { EventDraft } from '@/lib/wa-event';
+import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import AvailabilityDialog from './wa/AvailabilityDialog';
 import { insertBlock } from '@/lib/availability';
 import PollCard from './wa/PollCard';
@@ -1379,6 +1380,21 @@ export default function ChatThread(props: ThreadProps) {
   // La línea no vota desde acá (Cloud API, datos de ejemplo, un proveedor sin el endpoint): se vota en el teléfono.
   const pollVoteBlocked = !props.caps.pollVote || Boolean(props.sample) || voteGone;
 
+  // Voy, Quizás, No voy en un evento: como el voto, la línea responde por quien ve el chat.
+  const [rsvpGone, setRsvpGone] = useState(false);
+  async function respondEvent(m: MessageDto, response: WaEventResponse): Promise<boolean> {
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'rsvp', response } });
+    if (res.data) {
+      merge([res.data]);
+      return true;
+    }
+    if (res.error === 'event_rsvp_unsupported') setRsvpGone(true);
+    showToast(errText(res.error), true);
+    return false;
+  }
+  // WAHA, la Cloud API, los datos de ejemplo o un Evolution sin el parche 0020: se responde desde el teléfono.
+  const rsvpBlocked = !props.caps.eventRespond || Boolean(props.sample) || rsvpGone;
+
   // Info del mensaje: quién lo recibió y lo leyó, con sus horas (enmascarado si esta persona no ve teléfonos).
   function openInfo(m: MessageDto) {
     const row = document.getElementById(`m-${m.id}`);
@@ -2497,7 +2513,16 @@ export default function ChatThread(props: ThreadProps) {
               }
             />
           )}
-          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} rsvps={m.eventRsvps} />}
+          {waEvent && !hidden && (
+            <EventCard
+              event={waEvent}
+              uid={m.id}
+              rsvps={m.eventRsvps}
+              canRespond={!rsvpBlocked && !isTempId(m.id) && !m.deletedAt && m.status !== 'failed' && !chat.leftAt && (m.direction === 'in' || m.direction === 'out')}
+              reason={rsvpBlocked ? t('wa.eventRespondFromPhone') : undefined}
+              onRespond={(response) => respondEvent(m, response)}
+            />
+          )}
           {m.poll && !hidden ? (
             <PollCard
               poll={m.poll}

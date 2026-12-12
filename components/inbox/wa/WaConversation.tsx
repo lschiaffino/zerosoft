@@ -73,6 +73,7 @@ import ContactPicker, { type ContactSource } from '@/components/groups/wa/Contac
 import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
 import EventDialog from '@/components/groups/wa/EventDialog';
 import type { EventDraft } from '@/lib/wa-event';
+import type { WaEventResponse } from '@/lib/wa-event-rsvps';
 import PollCard from '@/components/groups/wa/PollCard';
 import { pollWithVotes } from '@/lib/groups-polls';
 import { createSticker } from '@/components/groups/wa/StickerPanel';
@@ -590,6 +591,19 @@ const WaConversation = forwardRef<
     const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'vote', options } });
     if (!r.ok) {
       if (r.data.error === 'poll_vote_unsupported') setVoteGone(true);
+      onError(r.data.error ?? 'generic');
+      return false;
+    }
+    onRefresh();
+    return true;
+  };
+
+  // Voy, Quizás, No voy en un evento, como la cuenta (lib/inbox/wa-polls.ts respondToInboxEvent).
+  const [rsvpGone, setRsvpGone] = useState(false);
+  const respondEvent = async (m: MessageDto, response: WaEventResponse) => {
+    const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'rsvp', response } });
+    if (!r.ok) {
+      if (r.data.error === 'event_rsvp_unsupported') setRsvpGone(true);
       onError(r.data.error ?? 'generic');
       return false;
     }
@@ -1196,7 +1210,16 @@ const WaConversation = forwardRef<
               }
             />
           )}
-          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} rsvps={m.eventRsvps} />}
+          {waEvent && !hidden && (
+            <EventCard
+              event={waEvent}
+              uid={m.id}
+              rsvps={m.eventRsvps}
+              canRespond={m.eventCanRespond === true && !rsvpGone && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'}
+              reason={m.eventCanRespond === false || rsvpGone ? gw('eventRespondFromPhoneAccount') : undefined}
+              onRespond={(response) => respondEvent(m, response)}
+            />
+          )}
           {poll && !hidden && (
             <PollCard
               poll={m.poll ?? pollWithVotes({ question: poll.question, options: poll.options, multi: !!poll.multi }, [])}

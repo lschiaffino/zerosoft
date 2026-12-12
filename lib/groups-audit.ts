@@ -33,6 +33,8 @@ export const AUDIT_ACTIONS = [
   'reported',
   /** La línea votó en una encuesta desde la app (lib/groups-poll-votes.ts): detail { messageId, count } (0 = sacó el voto). */
   'poll_voted',
+  /** La línea respondió a un evento desde la app (lib/groups-poll-votes.ts respondToEvent): detail { messageId }. */
+  'event_responded',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
