@@ -1834,6 +1834,8 @@ export default function ChatThread(props: ThreadProps) {
         onSelect: () => setDeleting(m),
         danger: true,
       });
+    // "Borrar para mí", como WhatsApp (e Inbox): deja de verlo solo quien lo pide; el equipo y WhatsApp no cambian.
+    if (m.direction === 'in' || m.direction === 'out') items.push({ key: 'hide', label: t('thread.deleteForMe'), onSelect: () => void hideForMe(m), danger: true });
     items.push({ key: 'select', label: t('wa.select'), onSelect: () => setSelecting(new Set([m.id])) });
     // Capa del equipo, debajo.
     const team: MenuItem[] = [];
@@ -1922,6 +1924,16 @@ export default function ChatThread(props: ThreadProps) {
     document.body.appendChild(a);
     a.click();
     a.remove();
+  }
+
+  /** "Borrar para mí": sale del hilo enseguida; si el servidor no lo guarda, vuelve con el error. */
+  async function hideForMe(m: MessageDto) {
+    setMessages((all) => all.filter((x) => x.id !== m.id));
+    setPinned((all) => all.filter((p) => p.id !== m.id));
+    const res = await api<{ ok: boolean }>(`/api/groups/messages/${m.id}`, { body: { action: 'hide' } });
+    if (res.data) return;
+    merge([m]);
+    showToast(errText(res.error), true);
   }
 
   async function toggleStar(m: MessageDto) {

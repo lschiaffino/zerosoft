@@ -1930,6 +1930,8 @@ export async function listMessages(
      * todas, en orden y sin repetidos (cada `MessageDto.chatId` dice por qué línea entró o salió).
      */
     chatIds?: string[];
+    /** Quien mira: lo que borró para sí ("Borrar para mí", groups_message_hidden) no vuelve en la página. */
+    hiddenFor?: string;
   } = {},
 ): Promise<MessageDto[]> {
   const limit = Math.min(Math.max(1, opts.limit ?? 200), 500);
@@ -1950,6 +1952,10 @@ export async function listMessages(
   } else if (beforeAt) {
     where.push('m.created_at < ?');
     args.push(beforeAt);
+  }
+  if (opts.hiddenFor) {
+    where.push('NOT EXISTS (SELECT 1 FROM groups_message_hidden h WHERE h.member_id = ? AND h.message_id = m.id)');
+    args.push(opts.hiddenFor);
   }
   // Cada chat por su índice (idx_groups_messages_chat: chat_id, created_at). Sin forzarlo, SQLite elegía el del
   // workspace (idx_groups_messages_user) y recorría todos los mensajes del workspace por fecha hasta juntar la página:

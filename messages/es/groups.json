@@ -191,6 +191,7 @@
     "copy": "Copiar",
     "deleteNote": "Borrar nota",
     "deleteForAll": "Borrar para todos",
+    "deleteForMe": "Borrar para mí",
     "deleteNoteTitle": "¿Borrar esta nota?",
     "deleteNoteBody": "Solo la vio tu equipo. No se puede recuperar.",
     "deleteTitle": "¿Borrar para todos?",
