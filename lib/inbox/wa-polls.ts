@@ -8,7 +8,7 @@ import { getDb } from '../db';
 import { PROVIDER_CAPS, ProviderError, type InboundEvent, type ProviderKind } from '../groups-provider';
 import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput } from '../groups-polls';
 import { namesByPhone } from '../wa-contacts';
-import { eventRsvpsFrom, isEventMeta } from '../wa-event-rsvps';
+import { eventOfMeta, eventRsvpsFrom, isEventMeta, type WaEventResponse, type WaEventRsvps } from '../wa-event-rsvps';
 import { pokeLive } from '../wa-live';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
@@ -33,6 +33,12 @@ function pollOfMeta(raw: string | null | undefined): PollInput | null {
 export function inboxCanVote(provider: string): boolean {
   const kind: ProviderKind = provider === 'fake' ? 'fake' : 'managed';
   return provider !== '' && PROVIDER_CAPS[kind].pollVote;
+}
+
+/** ¿La cuenta responde a eventos desde acá? Como el voto, con el parche 0020 (sin él, la tarjeta vuelve a la nota). */
+export function inboxCanRespond(provider: string): boolean {
+  const kind: ProviderKind = provider === 'fake' ? 'fake' : 'managed';
+  return provider !== '' && PROVIDER_CAPS[kind].eventRespond === true;
 }
 
 /**
@@ -72,9 +78,10 @@ export async function ingestInboxEventResponse(account: AccountRow, ev: EventRes
  * Quién va a cada evento de la página (meta.waEvent), con el nombre de la libreta para quien respondió sin nombre de
  * perfil. Solo consulta si hay eventos en la página.
  */
-async function withInboxEventRsvps(messages: MessageDto[], accountOf: (m: MessageDto) => string): Promise<void> {
+async function withInboxEventRsvps(owner: string, messages: MessageDto[], accountOf: (m: MessageDto) => string): Promise<void> {
   const events = messages.filter((m) => m.meta?.waEvent && !m.meta?.poll);
   if (!events.length) return;
+  const provider = await providersOf(owner, events.map(accountOf));
   const rows = await readVotes(
     'inbox_poll_votes',
     events.map((m) => m.id),
@@ -92,7 +99,18 @@ async function withInboxEventRsvps(messages: MessageDto[], accountOf: (m: Messag
   for (const m of events) {
     const rsvps = eventRsvpsFrom(rows.get(m.id) ?? [], names.get(accountOf(m)));
     if (rsvps) m.eventRsvps = rsvps;
+    m.eventCanRespond = !m.revoked && inboxCanRespond(provider.get(accountOf(m)) ?? '');
   }
+}
+
+/** El proveedor de cada cuenta de la dueña (solo las pedidas). */
+async function providersOf(owner: string, ids: string[]): Promise<Map<string, string>> {
+  const accountIds = [...new Set(ids.filter(Boolean))];
+  if (!accountIds.length) return new Map();
+  const rows = (await getDb()
+    .prepare(`SELECT id, provider FROM inbox_accounts WHERE owner_id = ? AND id IN (${accountIds.map(() => '?').join(',')})`)
+    .all(owner, ...accountIds)) as Array<{ id: string; provider: string }>;
+  return new Map(rows.map((a) => [a.id, a.provider]));
 }
 
 /**
@@ -101,22 +119,16 @@ async function withInboxEventRsvps(messages: MessageDto[], accountOf: (m: Messag
  * está en más de una). Solo consulta si hay encuestas en la página.
  */
 export async function withInboxPolls(owner: string, messages: MessageDto[], accountOf: (m: MessageDto) => string): Promise<void> {
-  await withInboxEventRsvps(messages, accountOf);
+  await withInboxEventRsvps(owner, messages, accountOf);
   const polls = messages.filter((m) => m.meta?.poll);
   if (!polls.length) return;
-  const accountIds = [...new Set(polls.map(accountOf).filter(Boolean))];
-  const [votes, accounts] = await Promise.all([
+  const [votes, provider] = await Promise.all([
     readVotes(
       'inbox_poll_votes',
       polls.map((m) => m.id),
     ),
-    accountIds.length
-      ? (getDb()
-          .prepare(`SELECT id, provider FROM inbox_accounts WHERE owner_id = ? AND id IN (${accountIds.map(() => '?').join(',')})`)
-          .all(owner, ...accountIds) as Promise<Array<{ id: string; provider: string }>>)
-      : Promise.resolve([] as Array<{ id: string; provider: string }>),
+    providersOf(owner, polls.map(accountOf)),
   ]);
-  const provider = new Map(accounts.map((a) => [a.id, a.provider]));
   // Quien votó sin nombre (el agregado de Evolution no lo trae): la libreta de cada cuenta, una consulta por cuenta.
   const nameless = new Map<string, Set<string>>();
   for (const m of polls) {
@@ -171,3 +183,34 @@ export async function voteOnInboxPoll(owner: string, messageId: string, raw: str
   return { ...pollWithVotes(poll, rows), canVote: true };
 }
 
+/**
+ * La cuenta responde a un evento del chat (Voy, Quizás, No voy). Como el voto: se guarda enseguida como pendiente y se
+ * manda; si el proveedor falla, vuelve a lo que había. Devuelve quién va, actualizado.
+ */
+export async function respondToInboxEvent(owner: string, messageId: string, response: WaEventResponse): Promise<WaEventRsvps | null> {
+  const msg = await getMessageRow(owner, messageId);
+  const thread = await getThreadRow(owner, msg.thread_id);
+  const event = eventOfMeta(msg.meta);
+  if (thread.channel !== 'whatsapp' || !event) throw new InboxError('not_found', 404);
+  if (msg.revoked_at || event.canceled || !msg.external_id) throw new InboxError('invalid_input', 400);
+  const account = await getAccount(owner, thread.account_id);
+  if (!inboxCanRespond(account.provider)) throw new InboxError('event_rsvp_unsupported', 400);
+  if (account.status !== 'connected') throw new InboxError('not_connected', 409);
+  const provider = waProviderFor(account);
+  if (!provider.caps.eventRespond || !provider.sendEventResponse) throw new InboxError('event_rsvp_unsupported', 400);
+  // La misma respuesta que ya tiene la cuenta: no sale otra vez.
+  const current = await ownVote('inbox_poll_votes', msg.id);
+  const undo = current.length === 1 && current[0] === response ? null : await castOwnVote('inbox_poll_votes', msg.id, [response], owner);
+  try {
+    const sent = undo ? await provider.sendEventResponse(thread.external_id, msg.external_id, response) : undefined;
+    if (undo && sent && sent.confirmed) await confirmOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
+  } catch (err) {
+    if (undo) await undoOwnVote('inbox_poll_votes', msg.id, undo).catch(() => null);
+    if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('event_rsvp_unsupported', 400);
+    if (err instanceof ProviderError && err.code === 'not_found') throw new InboxError('event_unknown', 409);
+    throw new InboxError(err instanceof ProviderError && err.code === 'not_connected' ? 'not_connected' : 'send_failed', 502);
+  }
+  pokeLive('inbox', owner);
+  const rows = (await readVotes('inbox_poll_votes', [msg.id])).get(msg.id) ?? [];
+  return eventRsvpsFrom(rows);
+}

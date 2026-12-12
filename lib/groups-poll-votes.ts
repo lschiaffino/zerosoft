@@ -11,7 +11,7 @@ import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
 import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
 import { namesByPhone } from './wa-contacts';
-import { isEventMeta } from './wa-event-rsvps';
+import { eventOfMeta, eventRsvpsFrom, isEventMeta, isEventResponse, type WaEventRsvps } from './wa-event-rsvps';
 import {
   GroupsError,
   chatEventInfo,
@@ -37,6 +37,14 @@ export async function linesPollOf(msg: Pick<MessageRow, 'id' | 'poll' | 'number_
   const nameless = rows.filter((r) => !r.voter_name && /^\d{5,20}$/.test(r.voter)).map((r) => r.voter);
   const names = nameless.length ? await namesByPhone({ app: 'lines', accountId: msg.number_id }, nameless).catch(() => new Map<string, string>()) : new Map<string, string>();
   return pollWithVotes(poll, rows, names);
+}
+
+/** Quién va a un evento (lib/wa-event-rsvps.ts), con los nombres de la libreta de la línea para quien respondió sin nombre. */
+async function linesEventRsvpsOf(msg: Pick<MessageRow, 'id' | 'number_id'>): Promise<WaEventRsvps | null> {
+  const rows = (await readVotes('groups_poll_votes', [msg.id])).get(msg.id) ?? [];
+  const nameless = rows.filter((r) => !r.voter_name && /^\d{5,20}$/.test(r.voter)).map((r) => r.voter);
+  const names = nameless.length ? await namesByPhone({ app: 'lines', accountId: msg.number_id }, nameless).catch(() => new Map<string, string>()) : new Map<string, string>();
+  return eventRsvpsFrom(rows, names);
 }
 
 /**
@@ -156,4 +164,49 @@ export async function ingestLinesEventResponse(number: NumberRow, ev: EventRespo
   const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response]);
   await joinLidTwin('groups_poll_votes', { app: 'lines', accountId: number.id, userId: number.user_id }, msg.id, voter, ev.voterLid).catch(() => null);
   return change === 'same' || change === 'confirmed' ? 'duplicate' : 'stored';
+}
+
+/**
+ * La línea responde a un evento del chat (Voy, Quizás, No voy), desde la app, por una persona que ve el chat (la ruta
+ * lo revisa). Como el voto: se guarda enseguida como pendiente bajo POLL_ME y se manda; si el proveedor falla, vuelve
+ * a lo que había. Devuelve el mensaje con quién va actualizado.
+ */
+export async function respondToEvent(ws: string, actor: string | null, messageId: string, raw: unknown): Promise<MessageDto> {
+  if (!isEventResponse(raw)) throw new GroupsError('invalid_event_response');
+  const msg = await getMessageRow(ws, messageId);
+  const event = msg ? eventOfMeta(msg.meta) : null;
+  if (!msg || !event) throw new GroupsError('not_found', 404);
+  if (msg.deleted_at || event.canceled) throw new GroupsError('event_canceled');
+  if (!msg.provider_message_id || msg.direction === 'note' || msg.direction === 'system') throw new GroupsError('not_sent');
+  const chat = await getChatRow(ws, msg.chat_id);
+  const number = chat ? await getNumberRow(ws, chat.number_id) : null;
+  if (!chat || !number) throw new GroupsError('not_found', 404);
+  if (!PROVIDER_CAPS[number.provider]?.eventRespond) throw new GroupsError('event_rsvp_unsupported');
+  const provider = providerFor(number);
+  if (!provider.caps.eventRespond || !provider.sendEventResponse) throw new GroupsError('event_rsvp_unsupported');
+  if (chat.left_at) throw new GroupsError('group_left');
+  const fresh = async (): Promise<MessageDto> => {
+    const dto = toMessageDto(msg);
+    const rsvps = await linesEventRsvpsOf(msg);
+    if (rsvps) dto.eventRsvps = rsvps;
+    else delete dto.eventRsvps;
+    return dto;
+  };
+  // La misma respuesta que ya tiene la línea: no sale otra vez.
+  const current = await ownVote('groups_poll_votes', msg.id);
+  if (current.length === 1 && current[0] === raw) return fresh();
+  // Sale a WhatsApp como un mensaje: cuenta en el tope de envíos de la línea.
+  await sendGate(number.id);
+  const undo = await castOwnVote('groups_poll_votes', msg.id, [raw], actor);
+  try {
+    const sent = await provider.sendEventResponse(chat.provider_chat_id, msg.provider_message_id, raw);
+    if (sent && sent.confirmed) await confirmOwnVote('groups_poll_votes', msg.id, undo).catch(() => null);
+  } catch (err) {
+    await undoOwnVote('groups_poll_votes', msg.id, undo).catch(() => null);
+    const code = providerErrorCode(err);
+    throw new GroupsError(code === 'unsupported' ? 'event_rsvp_unsupported' : code === 'not_found' ? 'event_unknown' : code, 502);
+  }
+  // Quién respondió por la línea, en el registro del chat (sin la respuesta).
+  await recordAudit(ws, { chatId: chat.id, chatName: chat.name, actorId: actor, action: 'event_responded', detail: { messageId: msg.id } });
+  return fresh();
 }

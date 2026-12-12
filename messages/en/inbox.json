@@ -302,7 +302,9 @@
     "group_failed": "WhatsApp could not create the group. Try again in a moment.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
     "history_failed": "Your phone did not answer. Check that it is online and try again.",
-    "poll_vote_unsupported": "This WhatsApp can’t vote from here. Vote from the phone."
+    "poll_vote_unsupported": "This WhatsApp can’t vote from here. Vote from the phone.",
+    "event_rsvp_unsupported": "This WhatsApp can’t answer events from here. Answer from the phone.",
+    "event_unknown": "This event arrived before this WhatsApp was linked, so it isn’t known here. Answer from the phone."
   },
   "empty": {
     "connectTitle": "Connect WhatsApp, Gmail or Outlook",

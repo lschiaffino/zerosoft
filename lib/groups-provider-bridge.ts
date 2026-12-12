@@ -20,7 +20,7 @@ import { evolutionForward, forwardScoreOf } from './wa-forward';
 import { groupAddressing, waMentionPayload, type MentionGroup } from './wa-mention-jids';
 import { receiptTime, type GatewayReceipt } from './wa-receipts';
 import { eventFrom, type WaEventInfo } from './wa-event';
-import { eventResponseOf } from './wa-event-rsvps';
+import { eventResponseOf, evolutionEventResponse } from './wa-event-rsvps';
 import {
   evolutionFileName,
   evolutionStickerBody,
@@ -2008,6 +2008,23 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
         throw err;
       }
       // El gateway lo manda con relayMessage: no vuelve como eco por el webhook.
+      return { confirmed: true as const };
+    },
+    /**
+     * /message/sendEventResponse (parche 0020 de infra/evolution): el gateway cifra la respuesta con el secreto del
+     * evento que tiene guardado y la manda como el teléfono. Sin el parche responde 404: 'unsupported', y la app deja la
+     * nota de responder desde el teléfono. Un evento que el gateway no tiene (llegó antes de vincular la línea, o sin
+     * su secreto) responde 400: 'not_found'.
+     */
+    async sendEventResponse(chatId, eventMessageId, response) {
+      try {
+        await api(`/message/sendEventResponse/${instance}`, 'POST', { number: chatId, eventMessageId, response: evolutionEventResponse(response) });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        if (err instanceof ProviderError && err.httpStatus === 400) throw new ProviderError('not_found', 400);
+        throw err;
+      }
+      // Como el voto: sale con relayMessage y no vuelve como eco por el webhook.
       return { confirmed: true as const };
     },
     /** /message/sendContact: una vCard por contacto (Evolution arma el waid con los dígitos). */

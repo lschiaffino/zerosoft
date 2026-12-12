@@ -713,6 +713,21 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 /* Quién va (Voy, Quizás, No voy): los conteos y la lista con los estilos de "Ver votos" de la encuesta. */
 .wa-event-rsvps { margin-top: 6px; }
 .wa-event-rsvps .wa-poll-total { overflow-wrap: anywhere; }
+/* Voy, Quizás, No voy: tres botones parejos; el propio marcado con el color de la encuesta. A 390 entran en una fila
+   (el texto corta en dos líneas si hace falta, nunca scroll lateral). */
+.wa-event-respond { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.wa-event-respond-opt {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 40px; padding: 4px 6px;
+  box-sizing: border-box; font: inherit; font-size: var(--wa-fs-small); font-weight: 600; line-height: 1.2; text-align: center;
+  color: var(--wa-primary); background: transparent; border: 1px solid color-mix(in srgb, var(--wa-text-2) 35%, transparent);
+  border-radius: var(--radius-1); cursor: pointer; overflow-wrap: anywhere;
+}
+.wa-event-respond-opt svg { flex: none; }
+.wa-event-respond-opt:hover:not([aria-disabled='true']) { background: color-mix(in srgb, var(--wa-primary) 10%, transparent); }
+.wa-event-respond-opt:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.wa-event-respond-opt.is-on { color: var(--wa-badge-ink); background: var(--wa-badge); border-color: var(--wa-badge); }
+.wa-event-respond-opt[aria-disabled='true'] { cursor: default; color: var(--wa-text-2); }
+.wa-event-respond-opt.is-on[aria-disabled='true'] { color: var(--wa-badge-ink); opacity: 0.7; }
 /* "Evento" del menú + (components/groups/wa/EventDialog.tsx): fecha y hora lado a lado; a 390 se apilan. */
 .gr-event-when { display: flex; flex-wrap: wrap; gap: 6px; }
 .gr-event-when .input { flex: 1 1 140px; min-width: 0; }

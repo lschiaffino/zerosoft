@@ -24,6 +24,8 @@ export interface WaEventRsvp {
   response: WaEventResponse;
   /** La respuesta de la cuenta misma (la línea o el WhatsApp de la persona). */
   me?: boolean;
+  /** La respuesta propia mandada desde la app que WhatsApp todavía no confirmó. */
+  pending?: boolean;
   at: string;
 }
 
@@ -46,15 +48,20 @@ export function eventResponseOf(raw: unknown): WaEventResponse | null {
   return null;
 }
 
+/** El evento del meta guardado de un mensaje (JSON): su nombre y si se canceló; null si no es un evento. */
+export function eventOfMeta(raw: string | null | undefined): { name: string; canceled: boolean } | null {
+  if (!raw) return null;
+  try {
+    const ev = (JSON.parse(raw) as { waEvent?: { name?: unknown; canceled?: unknown } } | null)?.waEvent;
+    return ev && typeof ev.name === 'string' ? { name: ev.name, canceled: ev.canceled === true } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** ¿El meta guardado de un mensaje (JSON) es el de un evento de WhatsApp? */
 export function isEventMeta(raw: string | null | undefined): boolean {
-  if (!raw) return false;
-  try {
-    const ev = (JSON.parse(raw) as { waEvent?: { name?: unknown } } | null)?.waEvent;
-    return !!ev && typeof ev.name === 'string';
-  } catch {
-    return false;
-  }
+  return eventOfMeta(raw) !== null;
 }
 
 function responseOfRow(raw: string): WaEventResponse | null {
@@ -78,11 +85,39 @@ export function eventRsvpsFrom(rows: PollVoteRow[], names: Map<string, string> =
     if (!response) continue;
     const me = r.voter === POLL_ME;
     const phone = me ? '' : voterPhone(r.voter);
-    people.push({ name: me ? '' : r.voter_name || names.get(phone) || '', phone, response, ...(me ? { me: true } : {}), at: r.updated_at });
+    people.push({ name: me ? '' : r.voter_name || names.get(phone) || '', phone, response, ...(me ? { me: true, ...(r.pending ? { pending: true } : {}) } : {}), at: r.updated_at });
   }
+  return rsvpsOf(people);
+}
+
+function rsvpsOf(people: WaEventRsvp[]): WaEventRsvps | null {
   if (!people.length) return null;
   const order = (x: WaEventRsvp) => EVENT_RESPONSES.indexOf(x.response);
   people.sort((a, b) => order(a) - order(b) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const count = (x: WaEventResponse) => people.filter((p) => p.response === x).length;
   return { going: count('going'), maybe: count('maybe'), notGoing: count('not_going'), people };
+}
+
+/** La respuesta propia (la de la línea o la cuenta), o null si no respondió. */
+export function myEventResponse(rsvps: WaEventRsvps | null | undefined): WaEventResponse | null {
+  return rsvps?.people.find((p) => p.me)?.response ?? null;
+}
+
+/**
+ * Lo que se ve mientras sale la respuesta propia (optimista): la propia cambia a `response`, como pendiente, y los
+ * conteos se rehacen. Las de las demás personas no se tocan. Puro.
+ */
+export function withMyEventResponse(rsvps: WaEventRsvps | null | undefined, response: WaEventResponse, at = new Date().toISOString()): WaEventRsvps {
+  const others = (rsvps?.people ?? []).filter((p) => !p.me);
+  return rsvpsOf([...others.map((p) => ({ ...p })), { name: '', phone: '', response, me: true, pending: true, at }])!;
+}
+
+/** Lo que espera el servidor de WhatsApp (parche 0020 de infra/evolution) por cada respuesta nuestra. */
+export function evolutionEventResponse(response: WaEventResponse): 'GOING' | 'NOT_GOING' | 'MAYBE' {
+  return response === 'going' ? 'GOING' : response === 'not_going' ? 'NOT_GOING' : 'MAYBE';
+}
+
+/** ¿Es una de las tres respuestas? (lo que llega del navegador). */
+export function isEventResponse(raw: unknown): raw is WaEventResponse {
+  return typeof raw === 'string' && (EVENT_RESPONSES as readonly string[]).includes(raw);
 }

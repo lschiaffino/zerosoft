@@ -14,8 +14,9 @@ export const dynamic = 'force-dynamic';
  * reacción), { action: 'ticket', title?, priority?, assigneeId? },
  * { action: 'edit', body } (nota o mensaje propio), { action: 'pin' | 'unpin' },
  * { action: 'forward', chatIds }, { action: 'report', block?, leave? } y
- * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto) y { action: 'hide' } ("Borrar para
- * mí": deja de verlo solo quien lo pide).
+ * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto), { action: 'rsvp', response } (la
+ * línea responde a un evento: 'going' | 'maybe' | 'not_going') y { action: 'hide' } ("Borrar para mí": deja de verlo
+ * solo quien lo pide).
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const s = await groupsSession({ write: true });
@@ -35,6 +36,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if (!Array.isArray(b.options)) return groupsError(400, 'invalid_poll');
       const { voteOnPoll } = await import('@/lib/groups-poll-votes');
       return NextResponse.json(maskMessage(guard.viewer, await voteOnPoll(s.ws, s.me, id, strArr(b.options, 12))));
+    }
+    if (b.action === 'rsvp') {
+      // Como el voto: quien ve el chat responde por la línea.
+      const { respondToEvent } = await import('@/lib/groups-poll-votes');
+      return NextResponse.json(maskMessage(guard.viewer, await respondToEvent(s.ws, s.me, id, b.response)));
     }
     if (b.action === 'ticket') {
       const msg = await getMessageRow(s.ws, id);

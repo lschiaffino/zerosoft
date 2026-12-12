@@ -1,13 +1,18 @@
 'use client';
 
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { phoneLabel } from '@/components/inbox/wa/util';
 import { eventIcs, eventPlace, eventWhen, type WaEventInfo } from '@/lib/wa-event';
-import { EVENT_RESPONSES, type WaEventResponse, type WaEventRsvp, type WaEventRsvps } from '@/lib/wa-event-rsvps';
-import { CalendarIcon, ClockIcon, MapPin, VideoCallIcon } from './icons';
+import { EVENT_RESPONSES, myEventResponse, withMyEventResponse, type WaEventResponse, type WaEventRsvp, type WaEventRsvps } from '@/lib/wa-event-rsvps';
+import { CalendarIcon, CheckIcon, ClockIcon, MapPin, VideoCallIcon } from './icons';
 
 const COUNT_KEY: Record<WaEventResponse, 'eventGoing' | 'eventMaybe' | 'eventNotGoing'> = { going: 'eventGoing', maybe: 'eventMaybe', not_going: 'eventNotGoing' };
+const ANSWER_KEY: Record<WaEventResponse, 'eventAnswerGoing' | 'eventAnswerMaybe' | 'eventAnswerNotGoing'> = {
+  going: 'eventAnswerGoing',
+  maybe: 'eventAnswerMaybe',
+  not_going: 'eventAnswerNotGoing',
+};
 
 /**
  * Quién va, como en WhatsApp: "3 van · 1 quizás" y "Ver quién va", que despliega a las personas por respuesta (con
@@ -63,6 +68,12 @@ function EventRsvps({ rsvps }: { rsvps: WaEventRsvps }) {
                       <span className="wa-poll-who-name" dir="auto">
                         {who(p)}
                       </span>
+                      {p.me && p.pending && (
+                        <span className="wa-poll-pending">
+                          <ClockIcon size={12} />
+                          {t('polls.sending')}
+                        </span>
+                      )}
                     </li>
                   ))}
               </ul>
@@ -98,10 +109,55 @@ function fileName(name: string): string {
  * la llamada y la descripción. "Agregar al calendario" baja el .ics (Google, Outlook y Apple lo abren). Lines
  * (components/groups/ChatThread.tsx) e Inbox (components/inbox/wa/WaConversation.tsx). `rsvps`: quién respondió
  * (Voy, Quizás, No voy), si alguien lo hizo.
+ *
+ * Voy, Quizás y No voy responden como la línea o la cuenta (`onRespond`, que devuelve si salió; quien llama muestra
+ * el error). La respuesta propia se ve al instante, con los conteos rehechos, y vuelve atrás si no salió. Sin
+ * `canRespond` los botones quedan deshabilitados con el motivo debajo (`reason`, solo si es de la línea o la cuenta).
  */
-export function EventCard({ event, uid, rsvps }: { event: WaEventInfo; uid: string; rsvps?: WaEventRsvps | null }) {
+export function EventCard({
+  event,
+  uid,
+  rsvps,
+  canRespond = false,
+  reason,
+  onRespond,
+}: {
+  event: WaEventInfo;
+  uid: string;
+  rsvps?: WaEventRsvps | null;
+  canRespond?: boolean;
+  reason?: string;
+  onRespond?: (response: WaEventResponse) => Promise<boolean>;
+}) {
   const tw = useTranslations('groups.wa');
   const locale = useLocale();
+  const reasonId = `${useId()}-why`;
+  // Lo provisorio mientras sale la respuesta propia. Lo que llega del servidor después (la respuesta de la ruta o el
+  // aviso en vivo) lo reemplaza; si no salió, vuelve a lo que dice el servidor.
+  const [local, setLocal] = useState<WaEventRsvps | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inflight = useRef(false);
+  const latest = useRef(rsvps);
+  latest.current = rsvps;
+  useEffect(() => {
+    if (!inflight.current) setLocal(null);
+  }, [rsvps]);
+  const shown = local ?? rsvps ?? null;
+  const mine = myEventResponse(shown);
+  const enabled = canRespond && Boolean(onRespond) && !event.canceled;
+  async function respond(response: WaEventResponse) {
+    if (!enabled || !onRespond || inflight.current || response === mine) return;
+    inflight.current = true;
+    setBusy(true);
+    const before = latest.current;
+    setLocal(withMyEventResponse(before, response));
+    const ok = await onRespond(response).catch(() => false);
+    inflight.current = false;
+    setBusy(false);
+    // Salió y la tarjeta ya llegó actualizada: queda esa. Salió sin novedades todavía: lo provisorio sigue hasta la
+    // próxima. No salió: vuelve.
+    if (!ok || latest.current !== before) setLocal(null);
+  }
   const place = eventPlace(event);
   const loc = event.location;
   const mapHref = loc && typeof loc.lat === 'number' && typeof loc.lng === 'number' ? `https://www.openstreetmap.org/?mlat=${loc.lat}&mlon=${loc.lng}#map=16/${loc.lat}/${loc.lng}` : '';
@@ -166,7 +222,40 @@ export function EventCard({ event, uid, rsvps }: { event: WaEventInfo; uid: stri
           {event.description}
         </p>
       )}
-      {rsvps && <EventRsvps rsvps={rsvps} />}
+      {shown && <EventRsvps rsvps={shown} />}
+      {!event.canceled && (
+        <>
+          <div
+            className="wa-event-respond"
+            role="group"
+            aria-label={tw('eventRespondLabel')}
+            aria-describedby={!enabled && reason ? reasonId : undefined}
+            aria-busy={busy || undefined}
+            data-testid="wa-event-respond"
+            data-mine={mine ?? ''}
+          >
+            {EVENT_RESPONSES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`wa-event-respond-opt${mine === r ? ' is-on' : ''}`}
+                aria-pressed={mine === r}
+                aria-disabled={!enabled || undefined}
+                onClick={() => void respond(r)}
+                data-testid={`wa-event-respond-${r}`}
+              >
+                {mine === r && <CheckIcon size={14} />}
+                <span>{tw(ANSWER_KEY[r])}</span>
+              </button>
+            ))}
+          </div>
+          {!enabled && reason && (
+            <p id={reasonId} className="wa-poll-why" data-testid="wa-event-respond-why">
+              {reason}
+            </p>
+          )}
+        </>
+      )}
       {!event.canceled && (
         <span className="wa-contact-actions wa-event-actions">
           <button type="button" onClick={download} data-testid="wa-event-ics">

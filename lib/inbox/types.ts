@@ -300,6 +300,8 @@ export interface MessageDto {
   poll?: import('../groups-polls').PollDto;
   /** Quién va a un evento de WhatsApp (meta.waEvent), si alguien respondió (lib/wa-event-rsvps.ts). */
   eventRsvps?: import('../wa-event-rsvps').WaEventRsvps;
+  /** Si la cuenta responde al evento desde acá (Voy, Quizás, No voy; lib/inbox/wa-polls.ts). */
+  eventCanRespond?: boolean;
 }
 
 /** Una página de mensajes de WhatsApp trae, aparte, a quién son las menciones ("@<dígitos>" → nombre y teléfono). */

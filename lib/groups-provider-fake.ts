@@ -91,7 +91,7 @@ interface FakeGroup extends GroupInfo {
 export interface FakeSent {
   chatId: string;
   text: string;
-  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'contact' | 'event' | 'read' | 'block' | 'archive';
+  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'rsvp' | 'contact' | 'event' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
   media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
@@ -99,6 +99,8 @@ export interface FakeSent {
   mentions?: string[];
   /** Voto en una encuesta: el id de la encuesta y las opciones, como los recibiría WAHA (sendPollVote). */
   vote?: { pollId: string; options: string[] };
+  /** Respuesta a un evento: el id del evento y la respuesta, como la recibiría Evolution con el parche 0020. */
+  rsvp?: { eventId: string; response: string };
   /** Reenvío: la marca que pidió la app (score y, si va, el original), como la recibe el gateway (tests). */
   forward?: { score: number; key?: { id: string; remoteJid: string; fromMe: boolean } };
   /**
@@ -699,6 +701,17 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       requireConnected();
       if (ev.name.startsWith('noevent')) throw new ProviderError('unsupported', 404);
       return send(chatId, [ev.name, ev.start, ev.end ?? '', ev.location?.name ?? ''].join(' | '), 'event');
+    },
+    // Como Evolution con el parche 0020: sale y no vuelve eco ({ confirmed }). Un id de evento que empieza con "norsvp"
+    // falla como un Evolution sin el parche (404); uno que empieza con "goneevent", como un evento que el servidor no
+    // tiene (llegó antes de vincular la línea: 400).
+    sendEventResponse: async (chatId, eventId, response) => {
+      requireConnected();
+      if (eventId.startsWith('norsvp')) throw new ProviderError('unsupported', 404);
+      if (eventId.startsWith('goneevent')) throw new ProviderError('not_found', 400);
+      send(chatId, response, 'rsvp');
+      s.sent[s.sent.length - 1].rsvp = { eventId, response };
+      return { confirmed: true as const };
     },
     sendContact: async (chatId, contacts) => send(chatId, contacts.map((c) => `${c.name} +${c.phone}`).join(' | '), 'contact'),
     markRead: async (chatId, ids) => {

@@ -181,7 +181,7 @@ export function AccessPanel({
 // Log de auditoría (del chat o del workspace)
 // ======================================================================
 
-const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted'];
+const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted', 'event_responded'];
 
 export function AuditLog({ chatId, people, compact = false }: { chatId?: string; people: GroupsPerson[]; compact?: boolean }) {
   const t = useTranslations('groups');
