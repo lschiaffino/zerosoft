@@ -4,7 +4,7 @@
  *
  *   info, responder, reaccionar, descargar, destacar, fijar, reenviar, copiar, editar, sticker a favoritos
  *   | responder en privado, mensaje a quien lo mandó
- *   | reportar, eliminar, seleccionar
+ *   | reportar, borrar para mí, borrar para todos, seleccionar
  *   | lo del equipo (ticket, tarea), solo en Lines.
  *
  * Cada app arma los ítems que corresponden al mensaje; esto los ordena y pone las rayas entre secciones, así las dos
@@ -14,7 +14,7 @@
 const SECTIONS: readonly (readonly string[])[] = [
   ['retry', 'info', 'reply', 'react', 'download', 'star', 'pin', 'forward', 'copy', 'edit', 'stickerFav'],
   ['replyPrivately', 'messageSender'],
-  ['report', 'delete', 'hide', 'deleteAll', 'select'],
+  ['report', 'hide', 'delete', 'deleteAll', 'select'],
   ['ticket', 'task'],
 ];
 

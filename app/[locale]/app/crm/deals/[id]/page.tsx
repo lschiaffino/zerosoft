@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -61,6 +62,9 @@ import RecordFollowButton from '@/components/crm/RecordFollowButton';
 import { isFollowing } from '@/lib/crm-follows';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
+import { resolveRecordLayout } from '@/lib/crm-record-layout';
+import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 import RecordWorkflows from '@/components/crm/RecordWorkflows';
 import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
@@ -368,6 +372,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     dealQuotes,
     contactRows,
     allCompanies,
+    recordLayout,
   ] = await Promise.all([
     buildRecordTimeline(user, { kind: 'deal', id }, { ownerScope: scope, chatReader }),
     listEmailTemplates(user.id),
@@ -394,6 +399,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         `SELECT id, name, domain FROM crm_companies WHERE user_id = ?${companyScope.sql} ORDER BY name ASC LIMIT 200`,
       )
       .all(user.id, ...companyScope.args) as Promise<Array<{ id: string; name: string; domain: string }>>,
+    // La ficha que arma el admin (Ajustes › Datos › Ficha de registro): la de su equipo o la de por defecto.
+    resolveRecordLayout(sessionFieldViewer(user), 'deals'),
   ]);
   // Con alcance restringido (ver la ficha de contacto): próxima tarea, resumen y score de IA
   // solo si corresponden a lo que la persona ve. Los emails salen solo de los contactos del deal que
@@ -477,31 +484,37 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     { key: 'recordId', label: t('recordId.label'), type: 'text', value: deal.id, readOnly: true },
     ...customFields,
   ];
-  const sections: Array<PropSection & { id: string }> = [
-    {
-      id: 'about',
-      title: t('deals.detail.aboutSection'),
-      keys: ['name', 'amount', 'currency', 'closeDate', 'priority', 'dealType', 'source', 'nextStep', 'description', 'wonReason'],
-    },
+  // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
+  // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
+  const restSections: Array<PropSection & { id: string }> = [
     { id: 'ownership', title: t('deals.detail.ownershipSection'), keys: ['ownerId', 'recordId'] },
     // Una tarjeta por grupo de propiedades (Ajustes › Datos); las sin grupo, en la de siempre.
     ...customFieldSections(customFieldDefs, customFields, t('deals.detail.customFieldsSection')),
   ];
-
-  const about = (
-    <>
-      {sectionsWithVisibleFields(sections, conditions, custom).map((s) => (
-        <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
-          <PropertiesPanel
-            endpoint={`/api/crm/deals/${deal.id}`}
-            fields={fields.filter((f) => s.keys.includes(f.key))}
-            custom={custom}
-            conditions={conditions}
-          />
-        </RecordCard>
-      ))}
-    </>
-  );
+  const sections = recordPropertySections('deals', recordLayout.about, restSections, {
+    about: t('deals.detail.aboutSection'),
+    more: t('recordLayout.moreSection'),
+  });
+  const fieldByKey = new Map(fields.map((f) => [f.key, f]));
+  const cards: Record<string, ReactNode[]> = {};
+  const put = (card: string, node: ReactNode) => (cards[card] ??= []).push(node);
+  for (const s of sectionsWithVisibleFields(sections, conditions, custom)) {
+    put(
+      sectionCard(s.id),
+      <RecordCard key={s.id} id={`deal.${s.id}`} label={s.title} tour={s.id === 'about' ? 'crm-record-about' : undefined}>
+        <PropertiesPanel
+          endpoint={`/api/crm/deals/${deal.id}`}
+          fields={
+            s.id === 'about'
+              ? s.keys.map((k) => fieldByKey.get(k)).filter((f): f is PropField => !!f)
+              : fields.filter((f) => s.keys.includes(f.key))
+          }
+          custom={custom}
+          conditions={conditions}
+        />
+      </RecordCard>,
+    );
+  }
 
   // ---------- Medio: Resumen y Actividad ----------
   const nextTaskBanner = (
@@ -663,15 +676,18 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   // La persona ya ve el deal (notFound arriba si no): sus inscripciones en workflows.
   const workflowEnrollments = await listRecordEnrollments(user.id, 'deal', deal.id, 20, sessionFieldViewer(user));
 
-  const right = (
-    <>
+  const rightCards: RecordCardNodes = {
+    ai: (
       <RecordCard id="deal.ai" label={t('ai.summary.title')} bare>
         <AiSummaryCard entity="deal" id={deal.id} locale={locale} initial={aiSummary} available={aiAvailable} />
       </RecordCard>
+    ),
+    insight: (
       <RecordCard id="deal.insight" label={t('ai.score.title')} bare>
         <DealInsightCard dealId={deal.id} locale={locale} initial={aiScore} available={aiAvailable} closed={!!(detail.stage?.is_won || detail.stage?.is_lost)} />
       </RecordCard>
-
+    ),
+    contacts: (
       <RecordCard
         id="deal.contacts"
         label={t('deals.detail.contacts')}
@@ -699,7 +715,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           emptyLabel={t('deals.detail.noContacts')}
         />
       </RecordCard>
-
+    ),
+    companies: (
       <RecordCard
         id="deal.companies"
         label={t('deals.detail.companies')}
@@ -726,7 +743,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           emptyLabel={t('deals.detail.noCompany')}
         />
       </RecordCard>
-
+    ),
+    splits: (
       <RecordCard id="deal.splits" label={t('splits.title')} bare>
         <DealSplitsPanel
           key={splits.map((s) => `${s.ownerId}:${s.percent}`).join(',')}
@@ -739,17 +757,22 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           splits={splits}
         />
       </RecordCard>
-
+    ),
+    files: (
       <RecordCard id="deal.files" label={t('files.title')} count={recordFiles.length}>
         <FilesPanel endpoint={`/api/crm/deals/${deal.id}/files`} files={recordFiles} />
       </RecordCard>
-
-      <RelatedObjectRecords workspaceId={user.id} entity="deal" entityId={deal.id} scope={scope} locale={locale} />
+    ),
+    objects: <RelatedObjectRecords workspaceId={user.id} entity="deal" entityId={deal.id} scope={scope} locale={locale} />,
+    workflows: (
       <RecordCard id="deal.workflows" label={t('workflows.recordCard.title')} count={workflowEnrollments.length}>
         <RecordWorkflows enrollments={workflowEnrollments} canEdit={isWorkspaceAdmin(user)} />
       </RecordCard>
-    </>
-  );
+    ),
+  };
+
+  // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
+  const allCards: RecordCardNodes = { ...cards, ...rightCards };
 
   return (
     <RecordColumns
@@ -789,12 +812,12 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           }
         />
       }
-      about={about}
+      about={placeRecordCards(recordLayout.left, allCards)}
       aboutLabel={t('record.layoutTabs.properties')}
       lead={stagePanel}
       overview={overview}
       activity={activity}
-      right={right}
+      right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
     />
   );

@@ -284,6 +284,19 @@ export async function starMessage(ws: string, messageId: string, star: boolean):
 }
 
 /**
+ * "Borrar para mí" de WhatsApp: el mensaje deja de verse solo para `member` (en el hilo y en la búsqueda del chat).
+ * El resto del equipo lo sigue viendo y en WhatsApp no cambia nada. Mensajes de WhatsApp (recibidos o enviados), no
+ * notas internas ni avisos del grupo: una nota se borra para todos con su propia acción.
+ */
+export async function hideMessageForMember(ws: string, member: string, messageId: string): Promise<void> {
+  const msg = await getMessageRow(ws, messageId);
+  if (!msg || (msg.direction !== 'in' && msg.direction !== 'out')) throw new GroupsError('not_found', 404);
+  await getDb()
+    .prepare('INSERT OR IGNORE INTO groups_message_hidden (member_id, message_id, user_id, hidden_at) VALUES (?, ?, ?, ?)')
+    .run(member, msg.id, ws, nowIso());
+}
+
+/**
  * "Reportar" de WhatsApp: el mensaje recibido queda marcado (meta.reported, con
  * quién y cuándo) y en el log del chat. Ningún proveedor de la línea (Evolution,
  * WAHA, Cloud API) expone el reporte a WhatsApp, así que no sale de acá. Como en

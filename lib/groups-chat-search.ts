@@ -70,6 +70,11 @@ export async function searchChatMessages(
   const limit = Math.min(Math.max(opts.limit ?? 30, 1), 60);
   const where = [`m.chat_id IN (${ids.map(() => '?').join(',')})`, 'm.user_id = ?', "m.direction != 'system'", 'm.deleted_at IS NULL'];
   const args: Array<string | number> = [...ids, ws];
+  // Lo que quien busca borró para sí ("Borrar para mí") no aparece.
+  if (viewer?.me) {
+    where.push('NOT EXISTS (SELECT 1 FROM groups_message_hidden h WHERE h.member_id = ? AND h.message_id = m.id)');
+    args.push(viewer.me);
+  }
   for (const t of terms) {
     where.push("(m.body LIKE ? ESCAPE '\\' OR m.media_name LIKE ? ESCAPE '\\')");
     args.push(like(t), like(t));

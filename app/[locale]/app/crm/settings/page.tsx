@@ -41,6 +41,8 @@ import VoicePanel from '@/components/crm/VoicePanel';
 import EmailTrackingSetting from '@/components/crm/EmailTrackingSetting';
 import NeverLogSetting from '@/components/crm/NeverLogSetting';
 import { getNeverLog } from '@/lib/crm-email-never-log';
+import BccAddressSetting from '@/components/crm/BccAddressSetting';
+import { getBccUnknown, getCrmBccAddress } from '@/lib/crm-bcc';
 import ExtensionPanel from '@/components/crm/ExtensionPanel';
 import TagsManager from '@/components/crm/TagsManager';
 import CurrencySettings from '@/components/crm/CurrencySettings';
@@ -77,6 +79,9 @@ import CrmDataSettingsLive from '@/components/crm/CrmDataSettingsLive';
 import { listApps } from '@/lib/crm-apps';
 import { parseDbUtc } from '@/lib/utils';
 import { CardLayoutPanel, PreviewLayoutPanel } from '@/components/crm/LayoutSettings';
+import RecordLayoutPanel from '@/components/crm/RecordLayoutSettings';
+import { recordLayoutConfigFor } from '@/lib/crm-record-layout';
+import { RECORD_LAYOUT_ENTITIES, isRecordLayoutEntity } from '@/lib/crm-record-layout-shared';
 import { resolveLeadCardLayout, resolveCardLayout, resolvePreviewLayout } from '@/lib/crm-layouts';
 import { isLayoutEntity, LAYOUT_ENTITIES } from '@/lib/crm-layouts-shared';
 
@@ -295,6 +300,7 @@ export default async function CrmSettingsPage(props: {
     const [contactPreview, companyPreview, dealPreview, leadPreview] = await Promise.all(
       LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
     );
+    const [contactRecord, companyRecord, dealRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
     // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
     const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
     const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
@@ -359,6 +365,16 @@ export default async function CrmSettingsPage(props: {
               .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}
             canEdit={admin}
             initialEntity={isLayoutEntity(sp.object) ? sp.object : undefined}
+          />
+        </FormSection>
+        <FormSection id="record-layout" setting="crm-record-layout" title={t('recordLayout.title')} description={t('recordLayout.desc')}>
+          <RecordLayoutPanel
+            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord }}
+            teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
+            customFields={customFields
+              .filter((f) => isRecordLayoutEntity(f.entity))
+              .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}
+            canEdit={admin}
           />
         </FormSection>
         <FormSection setting="crm-field-permissions" title={t('fieldPerms.title')} description={t('fieldPerms.desc')}>
@@ -433,13 +449,16 @@ export default async function CrmSettingsPage(props: {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');
     const outlook = await getIntegration(realUserId(user), OUTLOOK_PROVIDER);
-    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog] = await Promise.all([
+    const [mailbox, emailSettings, apps, outlookSync, voiceSettings, neverLog, bcc, bccUnknown] = await Promise.all([
       gmail ? getMailboxSync(user.id, realUserId(user)) : Promise.resolve(null),
       getEmailSettings(user.id),
       listApps(user.id),
       outlook ? getOutlookSync(user.id, realUserId(user)) : Promise.resolve(null),
       getVoiceSettings(user.id),
       getNeverLog(user.id),
+      // La dirección BCC es personal, como Gmail: la de la persona logueada.
+      getCrmBccAddress(user.id, realUserId(user)),
+      getBccUnknown(user.id),
     ]);
     const voiceMissing = missingVoiceEnv();
     const formatSync = (raw: string | null | undefined) =>
@@ -488,6 +507,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection setting="crm-never-log" title={t('settings.neverLogTitle')} description={t('settings.neverLogDesc')}>
           <NeverLogSetting initial={neverLog} canEdit={admin} />
+        </FormSection>
+        <FormSection setting="crm-bcc" title={t('settings.bccTitle')} description={t('settings.bccDesc')}>
+          <BccAddressSetting address={bcc.address} unknown={bccUnknown} canEdit={admin} />
         </FormSection>
         <FormSection setting="crm-voice" title={t('voice.settings.title')} description={t('voice.settings.desc')}>
           <VoicePanel

@@ -323,6 +323,10 @@ async function ingestMessage(account: AccountRow, e: MessageEvent, history: bool
   if (added && !e.fromMe && !history && !e.history) {
     const msg = { threadId: thread.id, sentAt: e.timestamp ?? new Date().toISOString(), body, kind, sender: e.senderName || senderPhone };
     await afterResponse(() => import('./push').then((p) => p.notifyInboxMessage(account.owner_id, msg)));
+    // Etiquetas por IA (lib/inbox/ai-labels.ts): a la cola, si la persona tiene alguna; el cron la vacía.
+    await import('./ai-labels')
+      .then((l) => l.enqueueIncomingChat(thread, msg.sentAt))
+      .catch((err) => console.error('[inbox] ai labels enqueue', (err as Error)?.name ?? 'error'));
   }
   // Fleet: lo que escribiste en tu propio chat citando el aviso de un agente va a la cola de ese agente.
   if (added && e.fromMe && e.replyToProviderId && !history && !e.history) {

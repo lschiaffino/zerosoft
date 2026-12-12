@@ -1,0 +1,559 @@
+'use client';
+
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import { KeyList, StatusLine, type LayoutCustomField, type Status } from './LayoutSettings';
+import {
+  ABOUT_PROPERTIES,
+  defaultRecordLayout,
+  MAX_ABOUT_PROPERTIES,
+  MAX_TEAM_VIEWS,
+  MAX_VIEW_NAME,
+  RECORD_CARDS,
+  RECORD_LAYOUT_ENTITIES,
+  recordCardLabelKey,
+  recordPropertyLabelKey,
+  REQUIRED_CARDS,
+  type RecordColumn,
+  type RecordLayout,
+  type RecordLayoutConfig,
+  type RecordLayoutEntity,
+} from '@/lib/crm-record-layout-shared';
+
+const DEFAULT_VIEW = 'default';
+
+function newViewId(): string {
+  return `v_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
+
+/**
+ * Ajustes › Datos › Ficha de registro, como "Record customization" de
+ * HubSpot: por objeto, una vista por defecto y vistas para equipos de ventas.
+ * En cada vista, qué tarjetas van en la columna izquierda y en la derecha, en
+ * qué orden, cuáles se ocultan y qué propiedades muestra "Acerca de". Se
+ * guarda con cada cambio. Solo owner y admins lo cambian; a los demás se les
+ * muestra tal cual.
+ */
+export default function RecordLayoutPanel({
+  initial,
+  teams,
+  customFields,
+  canEdit,
+}: {
+  initial: Record<RecordLayoutEntity, RecordLayoutConfig>;
+  teams: Array<{ id: string; name: string }>;
+  customFields: LayoutCustomField[];
+  canEdit: boolean;
+}) {
+  const t = useTranslations('crm');
+  const [entity, setEntity] = useState<RecordLayoutEntity>('contacts');
+  const [busy, setBusy] = useState(false);
+  // Estado propio, sin tomar lo que traen los refrescos de Ajustes: cada guardado manda la configuración
+  // entera del objeto, y un refresco armado antes del último guardado la pisaría con una vieja.
+  const [configs, setConfigs] = useState(initial);
+  const [viewId, setViewId] = useState(DEFAULT_VIEW);
+  const [status, setStatus] = useState<Status>(null);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [nameError, setNameError] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const config = configs[entity];
+  const view = viewId === DEFAULT_VIEW ? null : (config.views.find((v) => v.id === viewId) ?? null);
+  const layout = view ? view.layout : config.default;
+  const viewIndex = view ? config.views.indexOf(view) : -1;
+
+  const customs = customFields.filter((f) => f.entity === entity);
+  const customLabel = new Map(customs.map((f) => [`custom.${f.name}`, f.label]));
+  const propLabel = (k: string) =>
+    customLabel.get(k) ?? (t.has(recordPropertyLabelKey(entity, k)) ? t(recordPropertyLabelKey(entity, k)) : k);
+  const cardLabel = (c: string) => t(recordCardLabelKey(entity, c));
+  const availableProps = [...ABOUT_PROPERTIES[entity], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.about.includes(k));
+  const teamName = new Map(teams.map((x) => [x.id, x.name]));
+  const viewLabel = (v: { name: string }) => v.name || t('recordLayout.untitled');
+
+  async function save(next: RecordLayoutConfig) {
+    const prev = configs[entity];
+    setConfigs((c) => ({ ...c, [entity]: next }));
+    setBusy(true);
+    setStatus(null);
+    const res = await fetch('/api/crm/record-layouts', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity, ...next }),
+    }).catch(() => null);
+    const saved = res?.ok ? ((await res.json().catch(() => null)) as { config?: RecordLayoutConfig } | null) : null;
+    setBusy(false);
+    if (!res?.ok) {
+      setConfigs((c) => ({ ...c, [entity]: prev }));
+      setStatus({ kind: 'error', text: t('errors.generic') });
+      return false;
+    }
+    if (saved?.config) setConfigs((c) => ({ ...c, [entity]: saved.config! }));
+    setStatus({ kind: 'saved', text: t('createForm.saved') });
+    return true;
+  }
+
+  const setLayout = (next: RecordLayout) =>
+    void save(view ? { ...config, views: config.views.map((v) => (v.id === view.id ? { ...v, layout: next } : v)) } : { ...config, default: next });
+
+  const patchView = (patch: Partial<{ name: string; teamIds: string[] }>) => {
+    if (!view) return;
+    void save({ ...config, views: config.views.map((v) => (v.id === view.id ? { ...v, ...patch } : v)) });
+  };
+
+  async function createView() {
+    const name = newName.trim();
+    if (!name) {
+      setNameError(true);
+      return;
+    }
+    const id = newViewId();
+    // Arranca como copia de la vista por defecto: el admin cambia solo lo que el equipo necesita distinto.
+    const ok = await save({ ...config, views: [...config.views, { id, name, teamIds: [], layout: structuredClone(config.default) }] });
+    if (!ok) return;
+    setViewId(id);
+    setCreating(false);
+    setNewName('');
+  }
+
+  function moveView(delta: number) {
+    if (!view) return;
+    const next = [...config.views];
+    const j = viewIndex + delta;
+    if (j < 0 || j >= next.length) return;
+    [next[viewIndex], next[j]] = [next[j], next[viewIndex]];
+    void save({ ...config, views: next });
+  }
+
+  async function deleteView() {
+    if (!view) return;
+    const ok = await save({ ...config, views: config.views.filter((v) => v.id !== view.id) });
+    if (!ok) return;
+    setConfirmDelete(false);
+    setViewId(DEFAULT_VIEW);
+  }
+
+  function moveCard(column: RecordColumn, i: number, delta: number) {
+    const list = [...layout[column]];
+    const j = i + delta;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    setLayout({ ...layout, [column]: list });
+  }
+
+  function switchColumn(column: RecordColumn, card: string) {
+    const other: RecordColumn = column === 'left' ? 'right' : 'left';
+    setLayout({ ...layout, [column]: layout[column].filter((c) => c !== card), [other]: [...layout[other], card] });
+  }
+
+  function hideCard(column: RecordColumn, card: string) {
+    setLayout({ ...layout, [column]: layout[column].filter((c) => c !== card), hidden: [...layout.hidden, card] });
+  }
+
+  function showCard(card: string) {
+    // Vuelve a su columna de siempre, al final.
+    const column: RecordColumn = RECORD_CARDS[entity].left.includes(card) ? 'left' : 'right';
+    setLayout({ ...layout, hidden: layout.hidden.filter((c) => c !== card), [column]: [...layout[column], card] });
+  }
+
+  const column = (col: RecordColumn) => (
+    <section className="rl-column" aria-labelledby={`rl-col-${col}`} data-testid={`record-layout-${col}`}>
+      <h3 className="layout-sub" id={`rl-col-${col}`}>
+        {t(`recordLayout.${col}`)}
+      </h3>
+      {layout[col].length === 0 ? (
+        <p className="muted layout-empty">{t('recordLayout.empty')}</p>
+      ) : (
+        <ol className="create-form-list">
+          {layout[col].map((card, i) => {
+            const label = cardLabel(card);
+            const required = REQUIRED_CARDS.includes(card);
+            return (
+              <li key={card} className="create-form-row layout-row" data-testid={`record-layout-card-${card}`}>
+                <span className="create-form-name">
+                  {label}
+                  {required && <span className="muted create-form-note">{t('recordLayout.required')}</span>}
+                </span>
+                {canEdit && (
+                  <span className="create-form-tools">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-icon"
+                      onClick={() => moveCard(col, i, -1)}
+                      disabled={busy || i === 0}
+                      aria-label={`${t('settings.moveUp')}: ${label}`}
+                      title={t('settings.moveUp')}
+                      data-testid={`record-layout-up-${card}`}
+                    >
+                      <span aria-hidden="true">↑</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-icon"
+                      onClick={() => moveCard(col, i, 1)}
+                      disabled={busy || i === layout[col].length - 1}
+                      aria-label={`${t('settings.moveDown')}: ${label}`}
+                      title={t('settings.moveDown')}
+                      data-testid={`record-layout-down-${card}`}
+                    >
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-icon"
+                      onClick={() => switchColumn(col, card)}
+                      disabled={busy}
+                      aria-label={`${t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}: ${label}`}
+                      title={t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}
+                      data-testid={`record-layout-switch-${card}`}
+                    >
+                      <span aria-hidden="true">{col === 'left' ? '→' : '←'}</span>
+                    </button>
+                    {!required && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm layout-hide"
+                        onClick={() => hideCard(col, card)}
+                        disabled={busy}
+                        aria-label={`${t('layouts.hide')}: ${label}`}
+                        data-testid={`record-layout-hide-${card}`}
+                      >
+                        {t('layouts.hide')}
+                      </button>
+                    )}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+
+  return (
+    <div className="create-form layout-panel rl-panel" data-testid="record-layout-panel">
+      <div className="rl-pickers">
+        <div className="ui-field">
+          <label className="label" htmlFor="record-layout-entity">
+            {t('recordLayout.object')}
+          </label>
+          <select
+            id="record-layout-entity"
+            className="select"
+            value={entity}
+            onChange={(e) => {
+              setEntity(e.target.value as RecordLayoutEntity);
+              setViewId(DEFAULT_VIEW);
+              setConfirmDelete(false);
+              setStatus(null);
+            }}
+          >
+            {RECORD_LAYOUT_ENTITIES.map((en) => (
+              <option key={en} value={en}>
+                {t(`settings.entities.${en}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="ui-field">
+          <label className="label" htmlFor="record-layout-view">
+            {t('recordLayout.view')}
+          </label>
+          <select
+            id="record-layout-view"
+            className="select"
+            value={view ? view.id : DEFAULT_VIEW}
+            onChange={(e) => {
+              setViewId(e.target.value);
+              setConfirmDelete(false);
+              setStatus(null);
+            }}
+          >
+            <option value={DEFAULT_VIEW}>{t('recordLayout.defaultView')}</option>
+            {config.views.map((v) => (
+              <option key={v.id} value={v.id}>
+                {viewLabel(v)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {canEdit && !creating && config.views.length < MAX_TEAM_VIEWS && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm rl-new"
+            onClick={() => {
+              setCreating(true);
+              setNameError(false);
+            }}
+            disabled={busy}
+            data-testid="record-layout-new-view"
+          >
+            {t('recordLayout.newView')}
+          </button>
+        )}
+      </div>
+
+      {creating && (
+        <form
+          className="rl-create"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createView();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setCreating(false);
+              setNewName('');
+            }
+          }}
+        >
+          <label className="label" htmlFor="record-layout-new-name">
+            {t('recordLayout.viewName')}
+          </label>
+          <div className="rl-create-row">
+            <input
+              id="record-layout-new-name"
+              className="input"
+              value={newName}
+              maxLength={MAX_VIEW_NAME}
+              autoFocus
+              onChange={(e) => {
+                setNewName(e.target.value);
+                setNameError(false);
+              }}
+              aria-invalid={nameError || undefined}
+              aria-describedby={nameError ? 'record-layout-new-name-error' : undefined}
+              data-testid="record-layout-new-name"
+            />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy} data-testid="record-layout-create">
+              {t('recordLayout.create')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setCreating(false);
+                setNewName('');
+              }}
+            >
+              {t('recordLayout.cancel')}
+            </button>
+          </div>
+          {nameError && (
+            <p className="ui-error" id="record-layout-new-name-error" role="alert">
+              {t('recordLayout.nameRequired')}
+            </p>
+          )}
+        </form>
+      )}
+
+      {view ? (
+        <div className="rl-view" data-testid="record-layout-view-meta">
+          <div className="ui-field rl-view-name">
+            <label className="label" htmlFor={`record-layout-name-${view.id}`}>
+              {t('recordLayout.viewName')}
+            </label>
+            <input
+              key={view.id}
+              id={`record-layout-name-${view.id}`}
+              className="input"
+              defaultValue={view.name}
+              maxLength={MAX_VIEW_NAME}
+              disabled={!canEdit || busy}
+              onBlur={(e) => {
+                const name = e.target.value.trim();
+                if (name && name !== view.name) patchView({ name });
+                else e.target.value = view.name;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') {
+                  e.currentTarget.value = view.name;
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          </div>
+          <fieldset className="rl-teams" data-testid="record-layout-teams">
+            <legend className="label">{t('recordLayout.teams')}</legend>
+            {teams.length === 0 ? (
+              <p className="ui-help">
+                {t.rich('recordLayout.noSalesTeams', {
+                  link: (chunks) => <Link href="/app/crm/settings?tab=access">{chunks}</Link>,
+                })}
+              </p>
+            ) : (
+              <div className="rl-team-list">
+                {teams.map((team) => (
+                  <label key={team.id} className="fb-check">
+                    <input
+                      type="checkbox"
+                      checked={view.teamIds.includes(team.id)}
+                      disabled={!canEdit || busy}
+                      onChange={(e) =>
+                        patchView({ teamIds: e.target.checked ? [...view.teamIds, team.id] : view.teamIds.filter((x) => x !== team.id) })
+                      }
+                      data-testid={`record-layout-team-${team.id}`}
+                    />
+                    {team.name}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="ui-help">
+              {view.teamIds.length === 0 && teams.length > 0 ? t('recordLayout.noTeamsPicked') : t('recordLayout.teamsHelp')}
+            </p>
+          </fieldset>
+          <div className="rl-view-tools">
+            <span className="muted rl-priority">{t('recordLayout.priority', { n: viewIndex + 1, total: config.views.length })}</span>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon"
+                  onClick={() => moveView(-1)}
+                  disabled={busy || viewIndex === 0}
+                  aria-label={t('recordLayout.moveUp')}
+                  title={t('recordLayout.moveUp')}
+                  data-testid="record-layout-view-up"
+                >
+                  <span aria-hidden="true">↑</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm btn-icon"
+                  onClick={() => moveView(1)}
+                  disabled={busy || viewIndex === config.views.length - 1}
+                  aria-label={t('recordLayout.moveDown')}
+                  title={t('recordLayout.moveDown')}
+                  data-testid="record-layout-view-down"
+                >
+                  <span aria-hidden="true">↓</span>
+                </button>
+                {confirmDelete ? (
+                  <span
+                    className="rl-confirm"
+                    role="group"
+                    aria-label={t('recordLayout.deleteView')}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setConfirmDelete(false);
+                      }
+                    }}
+                  >
+                    <span className="ui-help">{t('recordLayout.deleteConfirm', { name: viewLabel(view) })}</span>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => void deleteView()}
+                      disabled={busy}
+                      autoFocus
+                      data-testid="record-layout-delete-confirm"
+                    >
+                      {t('recordLayout.deleteView')}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>
+                      {t('recordLayout.cancel')}
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-danger btn-sm rl-delete"
+                    onClick={() => setConfirmDelete(true)}
+                    disabled={busy}
+                    data-testid="record-layout-delete-view"
+                  >
+                    {t('recordLayout.deleteView')}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="ui-help rl-default-help">
+          {t('recordLayout.defaultHelp')}
+          {config.views.length > 0 && (
+            <>
+              {' '}
+              {config.views
+                .map((v) => `${viewLabel(v)}${v.teamIds.length ? ` (${v.teamIds.map((x) => teamName.get(x) ?? '').filter(Boolean).join(', ')})` : ''}`)
+                .join(' · ')}
+            </>
+          )}
+        </p>
+      )}
+
+      <div className="rl-columns">
+        {column('left')}
+        {column('right')}
+      </div>
+      <p className="ui-help rl-middle-note">{t('recordLayout.middleNote')}</p>
+
+      {layout.hidden.length > 0 && (
+        <div className="layout-hidden" data-testid="record-layout-hidden">
+          <span className="ui-help">{t('recordLayout.hiddenCards')}</span>
+          <ul className="layout-hidden-list">
+            {layout.hidden.map((card) => (
+              <li key={card}>
+                <span>{cardLabel(card)}</span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => showCard(card)}
+                    disabled={busy}
+                    aria-label={`${t('layouts.show')}: ${cardLabel(card)}`}
+                    data-testid={`record-layout-show-${card}`}
+                  >
+                    {t('layouts.show')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <h3 className="layout-sub">{t('recordLayout.aboutTitle')}</h3>
+      <p className="ui-help layout-sub-help">{t('recordLayout.aboutHelp')}</p>
+      <KeyList
+        key={`about-${entity}-${view?.id ?? DEFAULT_VIEW}`}
+        id="record-layout-about"
+        keys={layout.about}
+        available={availableProps}
+        labelOf={propLabel}
+        max={MAX_ABOUT_PROPERTIES}
+        min={1}
+        minLabel={t('recordLayout.lastAbout')}
+        canEdit={canEdit}
+        busy={busy}
+        onChange={(about) => setLayout({ ...layout, about })}
+      />
+
+      {canEdit ? (
+        <div className="layout-foot">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setLayout(defaultRecordLayout(entity))}
+            disabled={busy}
+            data-testid="record-layout-reset"
+          >
+            {t('recordLayout.reset')}
+          </button>
+          <p className="ui-help">{t('recordLayout.privacyHelp')}</p>
+        </div>
+      ) : (
+        <p className="ui-help">{t('common.adminOnly')}</p>
+      )}
+      <StatusLine status={status} />
+    </div>
+  );
+}

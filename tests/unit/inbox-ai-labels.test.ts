@@ -4,14 +4,18 @@
  * alguna lo pide, sale de la bandeja o queda leído. Una corrección a mano no se pisa, la IA que falla deja todo como
  * estaba y dos corridas a la vez no clasifican dos veces. Datos inventados.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
-import { applyThreadAction, createAccount, createFolder, listFolders, listThreads, updateFolder } from '@/lib/inbox/core';
+import { applyThreadAction, createAccount, createFolder, listFolders, listThreads, updateFolder, type AccountRow } from '@/lib/inbox/core';
 import { applyGmailThread } from '@/lib/inbox/gmail';
+import { connectWhatsapp, ingestWhatsappEvents } from '@/lib/inbox/whatsapp';
+import { resetFakeProvider } from '@/lib/groups-provider-fake';
+import { getArchivePush } from '@/lib/wa-archive-sync';
 import {
   AI_LABEL_LIMITS,
   aiLabelPrompt,
   backfillAiLabels,
+  chatForLabels,
   classifyThread,
   fakeClassify,
   processAiLabelQueue,
@@ -186,5 +190,157 @@ describe('Inbox: etiquetas por IA', () => {
     expect(await queued(t.id)).toBeTruthy();
     await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
     expect((await listThreads(u.id, { folderId: folder.id })).map((x) => x.id)).toEqual([t.id]);
+  });
+});
+
+describe('Inbox: etiquetas por IA en los chats de WhatsApp', () => {
+  beforeEach(() => {
+    vi.stubEnv('GROUPS_FAKE', '1');
+    vi.stubEnv('INBOX_FAKE', '1');
+    vi.stubEnv('RATE_LIMIT_DISABLED', 'true');
+    resetFakeProvider();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const phone = () => `54911${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
+  const inbound = (chatId: string, body: string, over: Record<string, unknown> = {}) => ({
+    type: 'message' as const,
+    chatId,
+    isGroup: false,
+    fromMe: false,
+    senderPhone: chatId.replace(/@.*/, ''),
+    senderName: 'Persona Prueba',
+    providerMessageId: `m-${Math.random().toString(36).slice(2)}`,
+    body,
+    timestamp: new Date(Date.now() - 60_000).toISOString(),
+    ...over,
+  });
+
+  async function waSetup(name: string, ai = { prompt: 'reclamos de clientes por pedidos', skipInbox: false, markRead: false }) {
+    const u = await makeUser(name);
+    const { account: acc } = await connectWhatsapp(u.id);
+    await getDb().prepare("UPDATE inbox_accounts SET status = 'connected' WHERE id = ?").run(acc.id);
+    const account: AccountRow = { ...acc, status: 'connected' };
+    const folder = await createFolder(u.id, { name: 'Carpeta', ai });
+    const chat = async (body: string, over: Record<string, unknown> = {}) => {
+      const jid = `${phone()}@s.whatsapp.net`;
+      await ingestWhatsappEvents(account, [inbound(jid, body, over)]);
+      const row = (await getDb().prepare('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?').get(account.id, jid)) as { id: string };
+      return { jid, id: row.id };
+    };
+    return { u, account, folder, chat };
+  }
+
+  it('un mensaje que llega se encola y el cron pone el chat en la carpeta; el historial y lo mío no', async () => {
+    const { u, account, folder, chat } = await waSetup('ail-wa-flow');
+    const claim = await chat('Hola, tengo un reclamo: el pedido llegó roto');
+    const plain = await chat('¿Venís el sábado al asado?');
+    expect(await queued(claim.id)).toBeTruthy();
+    expect(await queued(plain.id)).toBeTruthy();
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
+    expect((await listThreads(u.id, { folderId: folder.id })).map((t) => t.id)).toEqual([claim.id]);
+    // Sigue en la bandeja: la carpeta no pide saltearla.
+    expect((await listThreads(u.id, { view: 'inbox' })).map((t) => t.id)).toContain(claim.id);
+
+    // El historial y lo que mando yo no pasan por la IA.
+    const jid = `${phone()}@s.whatsapp.net`;
+    await ingestWhatsappEvents(account, [inbound(jid, 'reclamo viejo', { history: true })]);
+    await ingestWhatsappEvents(account, [inbound(jid, 'mi reclamo', { fromMe: true })]);
+    const quiet = (await getDb().prepare('SELECT id FROM inbox_threads WHERE account_id = ? AND external_id = ?').get(account.id, jid)) as { id: string };
+    expect(await queued(quiet.id)).toBeUndefined();
+  });
+
+  it('la IA ve los últimos mensajes de la otra parte como datos, con el nombre del chat', async () => {
+    const { u, chat } = await waSetup('ail-wa-text');
+    const c = await chat('primero');
+    const seen: Array<{ from: string; subject: string; text: string }> = [];
+    const spy: AiLabelClassifier = async (_o, email, labels) => {
+      seen.push(email);
+      return fakeClassify(email, labels);
+    };
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, spy);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].subject).toBe('WhatsApp chat');
+    expect(seen[0].from).toBe('Persona Prueba');
+    expect(seen[0].text).toBe('primero');
+    const row = await chatForLabels(u.id, { id: c.id, kind: 'group', title: 'Grupo', handle: '' });
+    expect(row?.subject).toBe('WhatsApp group');
+    expect(row?.text).toBe('Persona Prueba: primero');
+  });
+
+  it('la IA mira el mismo chat como mucho una vez cada tanto; lo que llega entre medio no la llama', async () => {
+    const { u, account, folder, chat } = await waSetup('ail-wa-throttle');
+    const c = await chat('¿Venís el sábado?');
+    let calls = 0;
+    const counting: AiLabelClassifier = async (_o, email, labels) => {
+      calls++;
+      return fakeClassify(email, labels);
+    };
+    const t0 = new Date();
+    await processAiLabelQueue(t0, Date.now() + 10_000, counting);
+    expect(calls).toBe(1);
+    await ingestWhatsappEvents(account, [inbound(c.jid, 'ahora un reclamo del pedido', { timestamp: new Date().toISOString() })]);
+    await processAiLabelQueue(new Date(t0.getTime() + 60_000), Date.now() + 10_000, counting);
+    expect(calls).toBe(1);
+    expect(await listThreads(u.id, { folderId: folder.id })).toEqual([]);
+    // Pasado el intervalo, el próximo mensaje la vuelve a llamar con lo último del chat.
+    await ingestWhatsappEvents(account, [inbound(c.jid, 'sigo con el reclamo', { timestamp: new Date().toISOString() })]);
+    await processAiLabelQueue(new Date(t0.getTime() + AI_LABEL_LIMITS.chatEveryMs + 60_000), Date.now() + 10_000, counting);
+    expect(calls).toBe(2);
+    expect((await listThreads(u.id, { folderId: folder.id })).map((t) => t.id)).toEqual([c.id]);
+  });
+
+  it('saltear la bandeja archiva el chat, también en el teléfono, y cada mensaje nuevo lo vuelve a archivar sin la IA', async () => {
+    const { u, folder, chat, account } = await waSetup('ail-wa-skip', { prompt: 'promociones y ofertas', skipInbox: true, markRead: true });
+    const c = await chat('Ofertas de la semana: 2x1 en promociones');
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
+    const inbox = async () => (await listThreads(u.id, { view: 'inbox' })).map((t) => t.id);
+    expect(await inbox()).not.toContain(c.id);
+    expect((await listThreads(u.id, { folderId: folder.id })).map((t) => t.id)).toEqual([c.id]);
+    const row = (await getDb().prepare('SELECT unread, done_at FROM inbox_threads WHERE id = ?').get(c.id)) as { unread: number; done_at: string | null };
+    expect(row.unread).toBe(0);
+    expect(row.done_at).toBeTruthy();
+    expect(await getArchivePush('inbox', c.id)).toMatchObject({ archived: 1 });
+
+    // Llega otro mensaje: WhatsApp lo saca de Archivados; el cron lo vuelve a archivar sin preguntarle a la IA.
+    await ingestWhatsappEvents(account, [inbound(c.jid, 'hola', { timestamp: new Date().toISOString() })]);
+    expect(await inbox()).toContain(c.id);
+    let calls = 0;
+    const never: AiLabelClassifier = async () => {
+      calls++;
+      return [];
+    };
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, never);
+    expect(calls).toBe(0);
+    expect(await inbox()).not.toContain(c.id);
+  });
+
+  it('sacarlo de la carpeta a mano es una corrección: no vuelve ni se archiva', async () => {
+    const { u, folder, chat, account } = await waSetup('ail-wa-fix', { prompt: 'promociones', skipInbox: true, markRead: false });
+    const c = await chat('promociones de hoy');
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
+    await applyThreadAction(u.id, [c.id], { action: 'removeFolder', folderId: folder.id });
+    await applyThreadAction(u.id, [c.id], { action: 'undone' });
+    await ingestWhatsappEvents(account, [inbound(c.jid, 'más promociones', { timestamp: new Date().toISOString() })]);
+    await processAiLabelQueue(new Date(Date.now() + AI_LABEL_LIMITS.chatEveryMs + 60_000), Date.now() + 10_000, fake);
+    expect(await listThreads(u.id, { folderId: folder.id })).toEqual([]);
+    expect((await listThreads(u.id, { view: 'inbox' })).map((t) => t.id)).toContain(c.id);
+  });
+
+  it('"aplicar a la bandeja" también encola los chats, aunque la IA los haya mirado hace poco', async () => {
+    const { u, folder, chat } = await waSetup('ail-wa-backfill');
+    const c = await chat('un reclamo del pedido');
+    // La etiqueta no encajaba antes (otra descripción): la IA ya miró el chat.
+    await updateFolder(u.id, folder.id, { ai: { prompt: 'facturas', skipInbox: false, markRead: false } });
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
+    expect(await listThreads(u.id, { folderId: folder.id })).toEqual([]);
+    await updateFolder(u.id, folder.id, { ai: { prompt: 'reclamos de pedidos', skipInbox: false, markRead: false } });
+    expect(await backfillAiLabels(u.id)).toBeGreaterThanOrEqual(1);
+    await processAiLabelQueue(new Date(), Date.now() + 10_000, fake);
+    expect((await listThreads(u.id, { folderId: folder.id })).map((t) => t.id)).toEqual([c.id]);
   });
 });

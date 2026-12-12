@@ -30,7 +30,8 @@ function sharedUrl(id: string | null): string {
  * Inbox › Compartidos conmigo (/app/inbox/shared[/<hilo>]): los hilos de correo y chats de WhatsApp que compañeros
  * del workspace compartieron con vos (lib/inbox/team.ts). Se leen (con sus fotos, archivos y el correo con formato;
  * SharedMedia), se comentan con @menciones y se deja un borrador de respuesta que la dueña manda desde su cuenta
- * (ThreadTeam, lib/inbox/team-drafts.ts). Dos paneles en escritorio, uno por vez en el teléfono.
+ * (ThreadTeam, lib/inbox/team-drafts.ts); con "puede responder", se le responde al cliente desde la cuenta de la
+ * dueña. Dos paneles en escritorio, uno por vez en el teléfono.
  */
 export default function InboxShared({ initial, openId: firstOpen }: { initial: SharedItem[]; openId: string | null }) {
   const t = useTranslations('inbox.shared');
@@ -81,7 +82,7 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
       if (!id) return;
       const r = await api<View>(`/api/inbox/team?view=${encodeURIComponent(id)}`);
       // Otro hilo abierto mientras tanto, o ya no se puede ver (lo resuelve la pestaña Equipo): se deja lo que hay.
-      if (r.ok && openRef.current === id) setView((v) => (v && v.thread.id === id ? { ...v, thread: r.data.thread, messages: r.data.messages } : v));
+      if (r.ok && openRef.current === id) setView((v) => (v && v.thread.id === id ? { ...v, thread: r.data.thread, messages: r.data.messages, team: r.data.team } : v));
     },
     LIVE_MS,
     { unfocusedMs: 60_000 },
@@ -182,7 +183,7 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                   </p>
                 </div>
               </header>
-              <p className="ib-help ib-shared-note">{t('readOnly')}</p>
+              <p className="ib-help ib-shared-note">{view.team.canReply ? t('canReplyNote', { name: personName(view.thread.owner) }) : t('readOnly')}</p>
               <ol className="ib-shared-msgs" data-testid="inbox-shared-messages">
                 {view.messages.map((m) => (
                   <li key={m.id} className={`ib-shared-msg${m.fromMe ? ' is-me' : ''}`} data-testid="inbox-shared-message">
@@ -215,6 +216,13 @@ export default function InboxShared({ initial, openId: firstOpen }: { initial: S
                 threadId={view.thread.id}
                 initial={view.team}
                 onError={(code) => setToast({ text: errText(code) })}
+                onSent={() => {
+                  // La respuesta recién mandada (desde la cuenta de la dueña) aparece en el hilo sin esperar la relectura.
+                  const id = view.thread.id;
+                  void api<View>(`/api/inbox/team?view=${encodeURIComponent(id)}`).then((r) => {
+                    if (r.ok && openRef.current === id) setView((v) => (v && v.thread.id === id ? { ...v, thread: r.data.thread, messages: r.data.messages, team: r.data.team } : v));
+                  });
+                }}
                 onLeft={(why) => {
                   if (why === 'revoked') setToast({ text: t('revoked', { name: personName(view.thread.owner) }), revoked: true });
                   setItems((xs) => xs.filter((x) => x.threadId !== view.thread.id));

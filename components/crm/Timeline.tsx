@@ -1332,7 +1332,11 @@ export default function Timeline({
             </span>
             {!open && preview && <span className="atl-preview">{preview}</span>}
           </button>
-          {item.external && item.thread ? <span className="badge">{item.thread.messages[0]?.source === 'outlook' ? 'Outlook' : 'Gmail'}</span> : null}
+          {item.external && item.thread ? (
+            <span className="badge" data-testid="timeline-email-source" data-source={item.thread.messages[0]?.source ?? ''}>
+              {item.thread.messages[0]?.source === 'outlook' ? 'Outlook' : item.thread.messages[0]?.source === 'bcc' ? tl('viaBcc') : 'Gmail'}
+            </span>
+          ) : null}
           {!item.external && item.type === 'email' && item.direction === 'outbound' ? <span className="badge">{t('common.sent')}</span> : null}
           {item.pinned ? <span className="badge" data-testid="timeline-item-pinned">{t('common.pinned')}</span> : null}
           {item.rollup ? <span className="atl-from" data-testid="timeline-item-from">{rollupFrom(item)}</span> : null}

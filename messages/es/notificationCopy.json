@@ -8,6 +8,7 @@
   "inboxComment": "{actor} comentó en {title}",
   "inboxDraft": "{actor} dejó un borrador de respuesta en {title}",
   "inboxDraftSent": "{actor} mandó tu borrador en {title}",
+  "inboxTeamReply": "{actor} respondió en {title} desde tu cuenta",
   "quoteAccepted": "Aceptaron la cotización {number}",
   "quoteAcceptedBody": "{signer} aceptó {title} ({money})",
   "quoteDeclined": "Rechazaron la cotización {number}",

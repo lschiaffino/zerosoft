@@ -1512,5 +1512,61 @@
       "too_long": "This answer is too long."
     },
     "captcha": "I'm not a robot"
+  },
+  "runChat": {
+    "open": "Open as chat",
+    "openRun": "Open the run of {flow} as a chat",
+    "title": "Run of {flow}",
+    "close": "Close",
+    "loading": "Loading the run",
+    "loadError": "Couldn't load this run.",
+    "retry": "Try again",
+    "live": "Live",
+    "dryRun": "Dry run",
+    "start": "The run started",
+    "startBy": "{who} started the run",
+    "flow": "Flow",
+    "agent": "Agent",
+    "you": "You",
+    "working": "Working",
+    "tools": "Used {tools}",
+    "noReply": "No reply",
+    "input": "Input",
+    "output": "Output",
+    "approval": {
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "expired": "The approval expired",
+      "closed": "The approval closed",
+      "sentTo": "Sent to {count, plural, one {# person} other {# people}}",
+      "comment": "Comment: {comment}"
+    },
+    "endSuccess": "The run finished",
+    "endFailed": "The run failed",
+    "hidden": "Only the person who started this run sees what it did. Here you see each step and its status.",
+    "placeholderAgent": "Message {agent}",
+    "placeholder": "Ask about this run",
+    "send": "Send",
+    "modeAgent": "Replies come from {agent}, with its tools and memory.",
+    "modeAssistant": "Replies come from Flow's AI and only use what this run did.",
+    "blocked": {
+      "data_hidden": "Only the person who started this run can write to its agent.",
+      "not_allowed": "Only people who can run this flow can write to its agent.",
+      "running": "You can write when the run finishes or waits for approval.",
+      "held": "This run is on hold. Release it in Flow to run it."
+    },
+    "errors": {
+      "rate_limited": "Too many messages. Try again in a while.",
+      "ai_disabled": "AI is off in this workspace.",
+      "forbidden": "You can't write to this run.",
+      "run_busy": "The run is still going. Write when it finishes.",
+      "generic": "Couldn't send the message. Try again."
+    },
+    "issueRuns": {
+      "title": "Flow runs",
+      "hidden": "Started by someone else",
+      "more": "Show {count} more"
+    }
   }
 }

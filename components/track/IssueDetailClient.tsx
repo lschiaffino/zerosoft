@@ -10,6 +10,7 @@ import { formatDate, relDate } from '@/lib/utils';
 import type { CommandAction } from '@/lib/cmdk-context';
 import { openCommandMenu } from '@/lib/cmdk-context';
 import IssueActivityTimeline from './IssueActivityTimeline';
+import IssueFlowRuns from './IssueFlowRuns';
 import InlineCommentComposer from './InlineCommentComposer';
 import { normalizeQuote, useInlineHighlights, type InlineAnchor } from './inlineComments';
 import IssueAttachments from './IssueAttachments';
@@ -1746,6 +1747,9 @@ export default function IssueDetailClient({
             summarizeSignal={summarizeSignal}
             requestSignal={requestSignal}
           />
+
+          {/* Corridas de flows sobre el issue: cada una se abre como chat con su agente. */}
+          <IssueFlowRuns issueId={issue.id} locale={locale} />
 
           <section className="track-detail-section track-detail-activity">
             <h2 className="track-section-title">

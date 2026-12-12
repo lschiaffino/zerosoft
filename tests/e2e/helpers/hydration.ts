@@ -49,6 +49,10 @@ export async function recordHydration(page: Page): Promise<void> {
     // fiber (__reactFiber$…). En lo que saca después del error, el primer nodo sin fiber después
     // del último que lo tiene es donde el árbol del cliente dejó de coincidir.
     const keyed = (n: Node) => Object.keys(n).some((k) => k.startsWith('__reactFiber$'));
+    // El cargador de chunks de webpack pone un <script> en head por cada chunk y lo saca al cargar: no
+    // es React. Contaban como tandas y llenaban el tope de 30 antes del error (CI 2026-12-11, wa-favorites
+    // a 390: solo "script[-]" de head, el observador ya apagado cuando React rehízo el árbol).
+    const chunkScript = (n: Node) => n.nodeType === 1 && (n as Element).tagName === 'SCRIPT' && !keyed(n);
     const nodeLabel = (n: Node) =>
       n.nodeType === 1 ? label(n as Element) : n.nodeType === 3 ? `#text(${JSON.stringify((n.textContent ?? '').slice(0, 30))})` : n.nodeType === 8 ? `<!--${(n as Comment).data.slice(0, 12)}-->` : `#${n.nodeType}`;
     const frontier = (root: Element): string[] => {
@@ -73,7 +77,7 @@ export async function recordHydration(page: Page): Promise<void> {
       for (let i = last + 1; i < Math.min(all.length, last + 5); i++) out.push(`siguiente sin hidratar: ${where(all[i])}`);
       return out;
     };
-    const observer = new MutationObserver((records) => {
+    const observer = new MutationObserver((batch) => {
       if (performance.now() - t0 > 15_000 || log.length >= 30) {
         observer.disconnect();
         return;
@@ -81,6 +85,8 @@ export async function recordHydration(page: Page): Promise<void> {
       // Si el error es en la raíz (body o head), cada hijo directo sale entero: con fiber en
       // todo (H), en parte (P) o en nada (-). El primero sin fiber es donde paró React. React
       // los saca de a uno (un registro por nodo): se juntan en una línea por padre.
+      const records = batch.filter((r) => !(r.addedNodes.length === 0 && r.removedNodes.length > 0 && Array.from(r.removedNodes).every(chunkScript)));
+      if (!records.length) return;
       const rootMarks = new Map<Element, string[]>();
       for (const r of records) {
         for (const n of Array.from(r.removedNodes)) {

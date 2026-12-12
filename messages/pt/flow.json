@@ -1512,5 +1512,61 @@
       "too_long": "Esta resposta é longa demais."
     },
     "captcha": "Não sou um robô"
+  },
+  "runChat": {
+    "open": "Abrir como chat",
+    "openRun": "Abrir a execução de {flow} como chat",
+    "title": "Execução de {flow}",
+    "close": "Fechar",
+    "loading": "Carregando a execução",
+    "loadError": "Não foi possível carregar esta execução.",
+    "retry": "Tentar de novo",
+    "live": "Ao vivo",
+    "dryRun": "A seco",
+    "start": "A execução começou",
+    "startBy": "{who} começou a execução",
+    "flow": "Flow",
+    "agent": "Agente",
+    "you": "Você",
+    "working": "Trabalhando",
+    "tools": "Usou {tools}",
+    "noReply": "Sem resposta",
+    "input": "Entrada",
+    "output": "Saída",
+    "approval": {
+      "pending": "Aguardando aprovação",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "expired": "A aprovação expirou",
+      "closed": "A aprovação foi encerrada",
+      "sentTo": "Enviada para {count, plural, one {# pessoa} other {# pessoas}}",
+      "comment": "Comentário: {comment}"
+    },
+    "endSuccess": "A execução terminou",
+    "endFailed": "A execução falhou",
+    "hidden": "Só quem começou esta execução vê o que ela fez. Aqui você vê cada passo e o status.",
+    "placeholderAgent": "Escreva para {agent}",
+    "placeholder": "Pergunte sobre esta execução",
+    "send": "Enviar",
+    "modeAgent": "Quem responde é {agent}, com as ferramentas e a memória dele.",
+    "modeAssistant": "Quem responde é a IA do Flow, usando só o que esta execução fez.",
+    "blocked": {
+      "data_hidden": "Só quem começou esta execução pode escrever para o agente dela.",
+      "not_allowed": "Só quem pode rodar este flow pode escrever para o agente dele.",
+      "running": "Você vai poder escrever quando a execução terminar ou aguardar uma aprovação.",
+      "held": "Esta execução está retida. Libere-a no Flow para que rode."
+    },
+    "errors": {
+      "rate_limited": "Mensagens demais. Tente de novo daqui a pouco.",
+      "ai_disabled": "A IA está desligada neste workspace.",
+      "forbidden": "Você não pode escrever para esta execução.",
+      "run_busy": "A execução ainda está rodando. Escreva quando terminar.",
+      "generic": "Não foi possível enviar a mensagem. Tente de novo."
+    },
+    "issueRuns": {
+      "title": "Execuções de flows",
+      "hidden": "Outra pessoa começou",
+      "more": "Ver mais {count}"
+    }
   }
 }

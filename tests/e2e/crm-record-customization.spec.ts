@@ -1,0 +1,188 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { e2eDb } from './helpers/db';
+
+/**
+ * CRM: los admins ordenan las tarjetas y las propiedades de la ficha, con una
+ * vista por defecto y vistas por equipo (HubSpot "Record customization"). La
+ * ficha respeta la vista del equipo de cada persona, una propiedad oculta por
+ * permisos no aparece aunque la vista la liste y un member no cambia nada.
+ * Corre en un workspace propio (la base es compartida). Datos inventados.
+ */
+const uid = () => Math.random().toString(36).slice(2, 8);
+
+async function ok<T>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), await r.text()).toBe(true);
+  return (await r.json()) as T;
+}
+
+async function sql(statement: string, args: Array<string | number | null> = []) {
+  const db = e2eDb();
+  try {
+    return (await db.execute({ sql: statement, args })).rows as unknown as Array<Record<string, unknown>>;
+  } finally {
+    db.close();
+  }
+}
+
+async function personContext(browser: Browser, email: string, width = 1280) {
+  const baseURL = test.info().project.use.baseURL as string;
+  const ctx = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL }]);
+  return ctx;
+}
+
+/** Workspace nuevo con un owner, un member en el equipo "Ventas" y una propiedad de contacto oculta para members. */
+async function teamWorkspace(browser: Browser) {
+  const ownerEmail = `rl-owner-${uid()}@crm-rl-e2e.test`;
+  const memberEmail = `rl-member-${uid()}@crm-rl-e2e.test`;
+  const owner = await personContext(browser, ownerEmail);
+  await ok(owner.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+  await owner.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  const hidden = `hid_${uid()}`;
+  const f = await ok<{ id: string }>(owner.request.post('/api/crm/custom-fields', { data: { entity: 'contacts', name: hidden, label: 'Margin note', type: 'text' } }));
+  await ok(owner.request.put(`/api/crm/field-permissions/${f.id}`, { data: { rules: [{ subject: 'role:member', access: 'hidden' }] } }));
+  await ok(owner.request.post('/api/teams/invites', { data: { emails: [memberEmail], role: 'member' } }));
+  const token = String((await sql("SELECT token FROM team_invites WHERE email = ? AND status = 'pending'", [memberEmail]))[0]?.token);
+  const member = await personContext(browser, memberEmail);
+  await ok(member.request.post('/api/teams/accept', { data: { token } }));
+  await sql("UPDATE users SET onboarded_at = datetime('now') WHERE email = ?", [memberEmail]);
+  await member.request.post('/api/tours', { data: { kind: 'off', off: true } });
+  const memberId = String((await sql('SELECT id FROM users WHERE email = ?', [memberEmail]))[0]?.id);
+  const team = await ok<{ id: string }>(owner.request.post('/api/crm/sales-teams', { data: { name: 'Ventas', members: [memberId] } }));
+  const contact = await ok<{ id: string }>(
+    owner.request.post('/api/crm/contacts', { data: { firstName: 'Ada', lastName: `Rl ${uid()}`, email: `ada-${uid()}@rl-e2e.test`, custom: { [hidden]: 'm-secret' } } }),
+  );
+  return { owner, member, hidden, team, contact };
+}
+
+/** Ids de catálogo de las tarjetas de una columna de la ficha, en orden (data-card = `contact.<tarjeta>`). */
+async function columnCards(page: Page, column: 'record-about' | 'record-right') {
+  return page
+    .getByTestId(column)
+    .locator('[data-card]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-card')));
+}
+
+test('el admin arma la ficha por defecto y una vista para un equipo; cada persona ve la suya', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const { owner, member, hidden, team, contact } = await teamWorkspace(browser);
+  const ctxs: BrowserContext[] = [owner, member];
+  try {
+    const page = await owner.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    await expect(panel.locator('#record-layout-entity')).toHaveValue('contacts');
+
+    // Vista por defecto: Archivos oculta, Empresas pasa a la izquierda, "Acerca de" sin sitio web y con la oculta.
+    await panel.getByTestId('record-layout-hide-files').click();
+    await expect(panel.getByTestId('record-layout-show-files')).toBeVisible();
+    await panel.getByTestId('record-layout-switch-companies').click();
+    await expect(panel.getByTestId('record-layout-left').getByTestId('record-layout-card-companies')).toBeVisible();
+    await panel.getByTestId('record-layout-about-remove-website').click();
+    await expect(panel.getByTestId('record-layout-about-row-website')).toHaveCount(0);
+    await panel.getByTestId('record-layout-about-add-select').selectOption(`custom.${hidden}`);
+    await panel.getByTestId('record-layout-about-add').click();
+    await expect(panel.getByTestId(`record-layout-about-row-custom.${hidden}`)).toBeVisible();
+    // "Acerca de" no se puede ocultar.
+    await expect(panel.getByTestId('record-layout-hide-about')).toHaveCount(0);
+
+    // Vista para Ventas: arranca como copia de la de por defecto; además oculta Deals y sube Listas.
+    await panel.getByTestId('record-layout-new-view').click();
+    const name = panel.getByTestId('record-layout-new-name');
+    await expect(name).toBeFocused();
+    // Esc cancela sin crear nada.
+    await name.press('Escape');
+    await expect(name).toHaveCount(0);
+    await panel.getByTestId('record-layout-new-view').click();
+    // Sin nombre no se crea.
+    await panel.getByTestId('record-layout-create').click();
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await panel.getByTestId('record-layout-new-name').fill('Ventas');
+    await panel.getByTestId('record-layout-new-name').press('Enter');
+    const meta = panel.getByTestId('record-layout-view-meta');
+    await expect(meta).toBeVisible();
+    await expect(panel.getByTestId('record-layout-show-files')).toBeVisible();
+    await meta.getByTestId(`record-layout-team-${team.id}`).check();
+    await expect(meta.getByTestId(`record-layout-team-${team.id}`)).toBeChecked();
+    await panel.getByTestId('record-layout-hide-deals').click();
+    await expect(panel.getByTestId('record-layout-show-deals')).toBeVisible();
+    await panel.getByTestId('record-layout-up-lists').click();
+    await expect(panel.getByRole('status')).toBeVisible();
+
+    // El owner (sin equipo) ve la vista por defecto.
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    const ownerLeft = await columnCards(page, 'record-about');
+    const ownerRight = await columnCards(page, 'record-right');
+    expect(ownerLeft).toContain('contact.companies');
+    expect(ownerRight).not.toContain('contact.companies');
+    expect(ownerRight).not.toContain('contact.files');
+    expect(ownerRight).toContain('contact.deals');
+    const about = page.getByTestId('record-about').locator('[data-card="contact.about"]');
+    await expect(about.locator(`[data-prop="custom.${hidden}"]`)).toBeVisible();
+    await expect(about.locator('[data-prop="website"]')).toHaveCount(0);
+    // Lo que salió de "Acerca de" sigue editable en "Otras propiedades".
+    await expect(page.locator('[data-card="contact.more"] [data-prop="website"]')).toHaveCount(1);
+
+    // El member está en Ventas: sin Deals, Listas más arriba y sin la propiedad que tiene oculta.
+    const mPage = await member.newPage();
+    await mPage.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    const memberRight = await columnCards(mPage, 'record-right');
+    expect(memberRight).not.toContain('contact.deals');
+    expect(memberRight).not.toContain('contact.files');
+    expect(memberRight.indexOf('contact.lists')).toBeLessThan(ownerRight.indexOf('contact.lists'));
+    await expect(mPage.getByTestId('record-about').locator('[data-card="contact.companies"]')).toHaveCount(1);
+    await expect(mPage.locator(`[data-prop="custom.${hidden}"]`)).toHaveCount(0);
+    await expect(mPage.locator('body')).not.toContainText('m-secret');
+
+    // El member ve la configuración pero no la cambia (sin botones; la API responde 403).
+    await mPage.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const mPanel = mPage.getByTestId('record-layout-panel');
+    await expect(mPanel).toBeVisible();
+    await expect(mPanel.getByTestId('record-layout-new-view')).toHaveCount(0);
+    await expect(mPanel.getByTestId('record-layout-hide-ai')).toHaveCount(0);
+    const put = await member.request.put('/api/crm/record-layouts', { data: { entity: 'contacts', default: { left: [], right: [], hidden: [], about: [] }, views: [] } });
+    expect(put.status()).toBe(403);
+
+    // Borrar la vista: el member vuelve a la de por defecto (con Deals).
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    await panel.locator('#record-layout-view').selectOption({ label: 'Ventas' });
+    await panel.getByTestId('record-layout-delete-view').click();
+    await panel.getByTestId('record-layout-delete-confirm').click();
+    await expect(panel.locator('#record-layout-view')).toHaveValue('default');
+    await expect(panel.getByTestId('record-layout-view-meta')).toHaveCount(0);
+    await mPage.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    expect(await columnCards(mPage, 'record-right')).toContain('contact.deals');
+  } finally {
+    for (const c of ctxs) await c.close();
+  }
+});
+
+test('390 px: la pantalla de ajustes y la ficha no se desbordan', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const email = `rl-mobile-${uid()}@crm-rl-e2e.test`;
+  const ctx = await personContext(browser, email, 390);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    await ok(ctx.request.post('/api/crm/sales-teams', { data: { name: 'Equipo con un nombre bastante largo para el teléfono' } }));
+    const contact = await ok<{ id: string }>(ctx.request.post('/api/crm/contacts', { data: { firstName: 'Bea', lastName: `Rl ${uid()}` } }));
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    await panel.locator('#record-layout-entity').selectOption('deals');
+    await panel.getByTestId('record-layout-new-view').click();
+    await panel.getByTestId('record-layout-new-name').fill('Mobile');
+    await panel.getByTestId('record-layout-create').click();
+    await expect(panel.getByTestId('record-layout-view-meta')).toBeVisible({ timeout: 60_000 });
+    await panel.getByTestId('record-layout-view-meta').scrollIntoViewIfNeeded();
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sw).toBeLessThanOrEqual(0);
+    await page.goto(`/en/app/crm/contacts/${contact.id}?tab=properties`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('record-about').locator('[data-card="contact.about"]')).toBeVisible();
+    const sw2 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(sw2).toBeLessThanOrEqual(0);
+  } finally {
+    await ctx.close();
+  }
+});

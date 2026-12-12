@@ -151,54 +151,60 @@ test('un member sin CRM no recibe herramientas del CRM', async ({ browser, page 
   }
 });
 
-test('historial a página completa: preguntar, renombrar, buscar y borrar', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/en/app/assistant', { waitUntil: 'networkidle' });
-  const question = `Who is in this workspace ${uid()}`;
-  const input = page.getByTestId('assistant-page').getByRole('textbox', { name: 'Ask anything or describe a change' });
-  await input.fill(question);
-  await input.press('Enter');
-  await expect(page).toHaveURL(/\/en\/app\/assistant/);
-  // Shell de la plataforma (no el de Link) con el ítem del asistente marcado.
-  await expect(page.locator('#app-side .side-stop[href$="/app/assistant"]')).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.band-product-name')).not.toHaveText('Link');
-  const assistantPage = page.getByTestId('assistant-page');
-  await expect(assistantPage.getByTestId('assistant-msg-assistant').last()).toContainText('Members:');
-  await expect(page).toHaveURL(/\?c=/);
-  const history = assistantPage.getByTestId('assistant-history');
-  await expect(history.getByRole('link', { name: question })).toHaveAttribute('aria-current', 'page');
+// Workspace propio por lo mismo que el catálogo (abajo): en el demo, los specs del asistente que corren antes en el
+// mismo shard (assistant-folders, assistant-requests) llenaban el tope por minuto de llamadas al modelo y la
+// pregunta volvía "Too many requests" (PR #1249, dos corridas seguidas).
+test.describe('own workspace: historial', () => {
+  ownWorkspace('assistant-history');
+  test('historial a página completa: preguntar, renombrar, buscar y borrar', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/en/app/assistant', { waitUntil: 'networkidle' });
+    const question = `Who is in this workspace ${uid()}`;
+    const input = page.getByTestId('assistant-page').getByRole('textbox', { name: 'Ask anything or describe a change' });
+    await input.fill(question);
+    await input.press('Enter');
+    await expect(page).toHaveURL(/\/en\/app\/assistant/);
+    // Shell de la plataforma (no el de Link) con el ítem del asistente marcado.
+    await expect(page.locator('#app-side .side-stop[href$="/app/assistant"]')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('.band-product-name')).not.toHaveText('Link');
+    const assistantPage = page.getByTestId('assistant-page');
+    await expect(assistantPage.getByTestId('assistant-msg-assistant').last()).toContainText('Members:');
+    await expect(page).toHaveURL(/\?c=/);
+    const history = assistantPage.getByTestId('assistant-history');
+    await expect(history.getByRole('link', { name: question })).toHaveAttribute('aria-current', 'page');
 
-  // Renombrar (Enter confirma).
-  const renamed = `Team check ${uid()}`;
-  // Renombrar y Borrar aparecen al pasar el mouse (o con foco) por la fila.
-  await history.getByRole('link', { name: question }).hover();
-  await history.getByRole('button', { name: `Rename: ${question}` }).click();
-  const field = history.getByRole('textbox', { name: 'Chat name' });
-  await field.fill(renamed);
-  await field.press('Enter');
-  await expect(history.getByRole('link', { name: renamed })).toBeVisible();
-  await page.reload({ waitUntil: 'networkidle' });
-  await expect(history.getByRole('link', { name: renamed })).toBeVisible();
-  // Recargar abre la misma charla con sus mensajes.
-  await expect(assistantPage.getByTestId('assistant-msg-user').first()).toContainText(question);
+    // Renombrar (Enter confirma).
+    const renamed = `Team check ${uid()}`;
+    // Renombrar y Borrar aparecen al pasar el mouse (o con foco) por la fila.
+    await history.getByRole('link', { name: question }).hover();
+    await history.getByRole('button', { name: `Rename: ${question}` }).click();
+    const field = history.getByRole('textbox', { name: 'Chat name' });
+    await field.fill(renamed);
+    await field.press('Enter');
+    await expect(history.getByRole('link', { name: renamed })).toBeVisible();
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(history.getByRole('link', { name: renamed })).toBeVisible();
+    // Recargar abre la misma charla con sus mensajes.
+    await expect(assistantPage.getByTestId('assistant-msg-user').first()).toContainText(question);
 
-  // Buscar.
-  await assistantPage.getByRole('searchbox', { name: 'Search chats' }).fill('zzz-no-match');
-  await expect(assistantPage.getByText('No chats match.')).toBeVisible();
-  await assistantPage.getByRole('searchbox', { name: 'Search chats' }).fill('');
+    // Buscar.
+    await assistantPage.getByRole('searchbox', { name: 'Search chats' }).fill('zzz-no-match');
+    await expect(assistantPage.getByText('No chats match.')).toBeVisible();
+    await assistantPage.getByRole('searchbox', { name: 'Search chats' }).fill('');
 
-  // Borrar con confirmación.
-  await history.getByRole('link', { name: renamed }).hover();
-  await history.getByRole('button', { name: `Delete: ${renamed}` }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Delete this chat?' });
-  await dialog.getByRole('button', { name: 'Delete' }).click();
-  await expect(history.getByRole('link', { name: renamed })).toHaveCount(0);
-  await expect(assistantPage.getByText('What do you need?')).toBeVisible();
+    // Borrar con confirmación.
+    await history.getByRole('link', { name: renamed }).hover();
+    await history.getByRole('button', { name: `Delete: ${renamed}` }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete this chat?' });
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await expect(history.getByRole('link', { name: renamed })).toHaveCount(0);
+    await expect(assistantPage.getByText('What do you need?')).toBeVisible();
 
-  // Nueva charla: estado vacío con sugerencias.
-  await assistantPage.getByRole('button', { name: 'New chat' }).click();
-  await expect(assistantPage.getByRole('list', { name: 'Suggested questions' })).toBeVisible();
-  expect(errors, errors.join('\n')).toEqual([]);
+    // Nueva charla: estado vacío con sugerencias.
+    await assistantPage.getByRole('button', { name: 'New chat' }).click();
+    await expect(assistantPage.getByRole('list', { name: 'Suggested questions' })).toBeVisible();
+    expect(errors, errors.join('\n')).toEqual([]);
+  });
 });
 
 test('390px: el panel es una hoja a pantalla completa y no hay scroll horizontal', async ({ page }) => {

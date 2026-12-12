@@ -8,6 +8,7 @@
   "inboxComment": "{actor} comentou em {title}",
   "inboxDraft": "{actor} deixou um rascunho de resposta em {title}",
   "inboxDraftSent": "{actor} enviou seu rascunho em {title}",
+  "inboxTeamReply": "{actor} respondeu em {title} pela sua conta",
   "quoteAccepted": "Orçamento {number} aceito",
   "quoteAcceptedBody": "{signer} aceitou {title} ({money})",
   "quoteDeclined": "Orçamento {number} recusado",

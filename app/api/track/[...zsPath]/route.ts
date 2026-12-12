@@ -41,63 +41,64 @@ import * as m35 from '@/lib/routes/track/issues/[id]/customer-requests/route';
 import * as m36 from '@/lib/routes/track/issues/[id]/duplicate-of/route';
 import * as m37 from '@/lib/routes/track/issues/[id]/duplicates/route';
 import * as m38 from '@/lib/routes/track/issues/[id]/favorite/route';
-import * as m39 from '@/lib/routes/track/issues/[id]/github/route';
-import * as m40 from '@/lib/routes/track/issues/[id]/insights/route';
-import * as m41 from '@/lib/routes/track/issues/[id]/links/route';
-import * as m42 from '@/lib/routes/track/issues/[id]/move/route';
-import * as m43 from '@/lib/routes/track/issues/[id]/relations/route';
-import * as m44 from '@/lib/routes/track/issues/[id]/reminder/route';
-import * as m45 from '@/lib/routes/track/issues/[id]/snooze/route';
-import * as m46 from '@/lib/routes/track/issues/[id]/subscription/route';
-import * as m47 from '@/lib/routes/track/issues/[id]/triage/route';
-import * as m48 from '@/lib/routes/track/labels/[id]/route';
-import * as m49 from '@/lib/routes/track/milestones/[id]/route';
-import * as m50 from '@/lib/routes/track/plan-milestones/[id]/route';
-import * as m51 from '@/lib/routes/track/plan-statuses/[id]/route';
-import * as m52 from '@/lib/routes/track/plan-templates/[id]/route';
-import * as m53 from '@/lib/routes/track/plan-updates/[id]/route';
-import * as m54 from '@/lib/routes/track/plan-updates/[id]/comments/route';
-import * as m55 from '@/lib/routes/track/plans/[id]/route';
-import * as m56 from '@/lib/routes/track/plans/[id]/comments/route';
-import * as m57 from '@/lib/routes/track/plans/[id]/comments/[commentId]/route';
-import * as m58 from '@/lib/routes/track/plans/[id]/comments/[commentId]/reactions/route';
-import * as m59 from '@/lib/routes/track/plans/[id]/comments/[commentId]/resolve/route';
-import * as m60 from '@/lib/routes/track/plans/[id]/documents/route';
-import * as m61 from '@/lib/routes/track/plans/[id]/documents/[pageId]/route';
-import * as m62 from '@/lib/routes/track/plans/[id]/follow/route';
-import * as m63 from '@/lib/routes/track/plans/[id]/issues/route';
-import * as m64 from '@/lib/routes/track/plans/[id]/milestones/route';
-import * as m65 from '@/lib/routes/track/plans/[id]/updates/route';
-import * as m66 from '@/lib/routes/track/projects/[id]/route';
-import * as m67 from '@/lib/routes/track/projects/[id]/access/route';
-import * as m68 from '@/lib/routes/track/projects/[id]/ai/issue-from-text/route';
-import * as m69 from '@/lib/routes/track/projects/[id]/ai/summary/route';
-import * as m70 from '@/lib/routes/track/projects/[id]/automation/route';
-import * as m71 from '@/lib/routes/track/projects/[id]/cycles/route';
-import * as m72 from '@/lib/routes/track/projects/[id]/email-intake/route';
-import * as m73 from '@/lib/routes/track/projects/[id]/issues/route';
-import * as m74 from '@/lib/routes/track/projects/[id]/members/route';
-import * as m75 from '@/lib/routes/track/projects/[id]/milestones/route';
-import * as m76 from '@/lib/routes/track/projects/[id]/recurring/route';
-import * as m77 from '@/lib/routes/track/projects/[id]/statuses/route';
-import * as m78 from '@/lib/routes/track/projects/[id]/statuses/reorder/route';
-import * as m79 from '@/lib/routes/track/projects/[id]/templates/route';
-import * as m80 from '@/lib/routes/track/projects/[id]/triage/route';
-import * as m81 from '@/lib/routes/track/projects/[id]/triage-rules/route';
-import * as m82 from '@/lib/routes/track/projects/[id]/triage-settings/route';
-import * as m83 from '@/lib/routes/track/projects/[id]/views/route';
-import * as m84 from '@/lib/routes/track/pulse-feeds/[id]/route';
-import * as m85 from '@/lib/routes/track/recurring/[id]/route';
-import * as m86 from '@/lib/routes/track/releases/[id]/route';
-import * as m87 from '@/lib/routes/track/releases/[id]/issues/route';
-import * as m88 from '@/lib/routes/track/sentry/webhook/[id]/route';
-import * as m89 from '@/lib/routes/track/statuses/[id]/route';
-import * as m90 from '@/lib/routes/track/templates/[id]/route';
-import * as m91 from '@/lib/routes/track/templates/[id]/submit/route';
-import * as m92 from '@/lib/routes/track/triage-rules/[id]/route';
-import * as m93 from '@/lib/routes/track/views/[id]/route';
-import * as m94 from '@/lib/routes/track/views/[id]/default/route';
-import * as m95 from '@/lib/routes/track/views/[id]/favorite/route';
+import * as m39 from '@/lib/routes/track/issues/[id]/flow-runs/route';
+import * as m40 from '@/lib/routes/track/issues/[id]/github/route';
+import * as m41 from '@/lib/routes/track/issues/[id]/insights/route';
+import * as m42 from '@/lib/routes/track/issues/[id]/links/route';
+import * as m43 from '@/lib/routes/track/issues/[id]/move/route';
+import * as m44 from '@/lib/routes/track/issues/[id]/relations/route';
+import * as m45 from '@/lib/routes/track/issues/[id]/reminder/route';
+import * as m46 from '@/lib/routes/track/issues/[id]/snooze/route';
+import * as m47 from '@/lib/routes/track/issues/[id]/subscription/route';
+import * as m48 from '@/lib/routes/track/issues/[id]/triage/route';
+import * as m49 from '@/lib/routes/track/labels/[id]/route';
+import * as m50 from '@/lib/routes/track/milestones/[id]/route';
+import * as m51 from '@/lib/routes/track/plan-milestones/[id]/route';
+import * as m52 from '@/lib/routes/track/plan-statuses/[id]/route';
+import * as m53 from '@/lib/routes/track/plan-templates/[id]/route';
+import * as m54 from '@/lib/routes/track/plan-updates/[id]/route';
+import * as m55 from '@/lib/routes/track/plan-updates/[id]/comments/route';
+import * as m56 from '@/lib/routes/track/plans/[id]/route';
+import * as m57 from '@/lib/routes/track/plans/[id]/comments/route';
+import * as m58 from '@/lib/routes/track/plans/[id]/comments/[commentId]/route';
+import * as m59 from '@/lib/routes/track/plans/[id]/comments/[commentId]/reactions/route';
+import * as m60 from '@/lib/routes/track/plans/[id]/comments/[commentId]/resolve/route';
+import * as m61 from '@/lib/routes/track/plans/[id]/documents/route';
+import * as m62 from '@/lib/routes/track/plans/[id]/documents/[pageId]/route';
+import * as m63 from '@/lib/routes/track/plans/[id]/follow/route';
+import * as m64 from '@/lib/routes/track/plans/[id]/issues/route';
+import * as m65 from '@/lib/routes/track/plans/[id]/milestones/route';
+import * as m66 from '@/lib/routes/track/plans/[id]/updates/route';
+import * as m67 from '@/lib/routes/track/projects/[id]/route';
+import * as m68 from '@/lib/routes/track/projects/[id]/access/route';
+import * as m69 from '@/lib/routes/track/projects/[id]/ai/issue-from-text/route';
+import * as m70 from '@/lib/routes/track/projects/[id]/ai/summary/route';
+import * as m71 from '@/lib/routes/track/projects/[id]/automation/route';
+import * as m72 from '@/lib/routes/track/projects/[id]/cycles/route';
+import * as m73 from '@/lib/routes/track/projects/[id]/email-intake/route';
+import * as m74 from '@/lib/routes/track/projects/[id]/issues/route';
+import * as m75 from '@/lib/routes/track/projects/[id]/members/route';
+import * as m76 from '@/lib/routes/track/projects/[id]/milestones/route';
+import * as m77 from '@/lib/routes/track/projects/[id]/recurring/route';
+import * as m78 from '@/lib/routes/track/projects/[id]/statuses/route';
+import * as m79 from '@/lib/routes/track/projects/[id]/statuses/reorder/route';
+import * as m80 from '@/lib/routes/track/projects/[id]/templates/route';
+import * as m81 from '@/lib/routes/track/projects/[id]/triage/route';
+import * as m82 from '@/lib/routes/track/projects/[id]/triage-rules/route';
+import * as m83 from '@/lib/routes/track/projects/[id]/triage-settings/route';
+import * as m84 from '@/lib/routes/track/projects/[id]/views/route';
+import * as m85 from '@/lib/routes/track/pulse-feeds/[id]/route';
+import * as m86 from '@/lib/routes/track/recurring/[id]/route';
+import * as m87 from '@/lib/routes/track/releases/[id]/route';
+import * as m88 from '@/lib/routes/track/releases/[id]/issues/route';
+import * as m89 from '@/lib/routes/track/sentry/webhook/[id]/route';
+import * as m90 from '@/lib/routes/track/statuses/[id]/route';
+import * as m91 from '@/lib/routes/track/templates/[id]/route';
+import * as m92 from '@/lib/routes/track/templates/[id]/submit/route';
+import * as m93 from '@/lib/routes/track/triage-rules/[id]/route';
+import * as m94 from '@/lib/routes/track/views/[id]/route';
+import * as m95 from '@/lib/routes/track/views/[id]/default/route';
+import * as m96 from '@/lib/routes/track/views/[id]/favorite/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -142,63 +143,64 @@ const d = createDispatcher('zsPath', [
   { pattern: 'issues/[id]/duplicate-of', mod: m36 }, // lib/routes/track/issues/[id]/duplicate-of
   { pattern: 'issues/[id]/duplicates', mod: m37 }, // lib/routes/track/issues/[id]/duplicates
   { pattern: 'issues/[id]/favorite', mod: m38 }, // lib/routes/track/issues/[id]/favorite
-  { pattern: 'issues/[id]/github', mod: m39 }, // lib/routes/track/issues/[id]/github
-  { pattern: 'issues/[id]/insights', mod: m40 }, // lib/routes/track/issues/[id]/insights
-  { pattern: 'issues/[id]/links', mod: m41 }, // lib/routes/track/issues/[id]/links
-  { pattern: 'issues/[id]/move', mod: m42 }, // lib/routes/track/issues/[id]/move
-  { pattern: 'issues/[id]/relations', mod: m43 }, // lib/routes/track/issues/[id]/relations
-  { pattern: 'issues/[id]/reminder', mod: m44 }, // lib/routes/track/issues/[id]/reminder
-  { pattern: 'issues/[id]/snooze', mod: m45 }, // lib/routes/track/issues/[id]/snooze
-  { pattern: 'issues/[id]/subscription', mod: m46 }, // lib/routes/track/issues/[id]/subscription
-  { pattern: 'issues/[id]/triage', mod: m47 }, // lib/routes/track/issues/[id]/triage
-  { pattern: 'labels/[id]', mod: m48 }, // lib/routes/track/labels/[id]
-  { pattern: 'milestones/[id]', mod: m49 }, // lib/routes/track/milestones/[id]
-  { pattern: 'plan-milestones/[id]', mod: m50 }, // lib/routes/track/plan-milestones/[id]
-  { pattern: 'plan-statuses/[id]', mod: m51 }, // lib/routes/track/plan-statuses/[id]
-  { pattern: 'plan-templates/[id]', mod: m52 }, // lib/routes/track/plan-templates/[id]
-  { pattern: 'plan-updates/[id]', mod: m53 }, // lib/routes/track/plan-updates/[id]
-  { pattern: 'plan-updates/[id]/comments', mod: m54 }, // lib/routes/track/plan-updates/[id]/comments
-  { pattern: 'plans/[id]', mod: m55 }, // lib/routes/track/plans/[id]
-  { pattern: 'plans/[id]/comments', mod: m56 }, // lib/routes/track/plans/[id]/comments
-  { pattern: 'plans/[id]/comments/[commentId]', mod: m57 }, // lib/routes/track/plans/[id]/comments/[commentId]
-  { pattern: 'plans/[id]/comments/[commentId]/reactions', mod: m58 }, // lib/routes/track/plans/[id]/comments/[commentId]/reactions
-  { pattern: 'plans/[id]/comments/[commentId]/resolve', mod: m59 }, // lib/routes/track/plans/[id]/comments/[commentId]/resolve
-  { pattern: 'plans/[id]/documents', mod: m60 }, // lib/routes/track/plans/[id]/documents
-  { pattern: 'plans/[id]/documents/[pageId]', mod: m61 }, // lib/routes/track/plans/[id]/documents/[pageId]
-  { pattern: 'plans/[id]/follow', mod: m62 }, // lib/routes/track/plans/[id]/follow
-  { pattern: 'plans/[id]/issues', mod: m63 }, // lib/routes/track/plans/[id]/issues
-  { pattern: 'plans/[id]/milestones', mod: m64 }, // lib/routes/track/plans/[id]/milestones
-  { pattern: 'plans/[id]/updates', mod: m65 }, // lib/routes/track/plans/[id]/updates
-  { pattern: 'projects/[id]', mod: m66 }, // lib/routes/track/projects/[id]
-  { pattern: 'projects/[id]/access', mod: m67 }, // lib/routes/track/projects/[id]/access
-  { pattern: 'projects/[id]/ai/issue-from-text', mod: m68 }, // lib/routes/track/projects/[id]/ai/issue-from-text
-  { pattern: 'projects/[id]/ai/summary', mod: m69 }, // lib/routes/track/projects/[id]/ai/summary
-  { pattern: 'projects/[id]/automation', mod: m70 }, // lib/routes/track/projects/[id]/automation
-  { pattern: 'projects/[id]/cycles', mod: m71 }, // lib/routes/track/projects/[id]/cycles
-  { pattern: 'projects/[id]/email-intake', mod: m72 }, // lib/routes/track/projects/[id]/email-intake
-  { pattern: 'projects/[id]/issues', mod: m73 }, // lib/routes/track/projects/[id]/issues
-  { pattern: 'projects/[id]/members', mod: m74 }, // lib/routes/track/projects/[id]/members
-  { pattern: 'projects/[id]/milestones', mod: m75 }, // lib/routes/track/projects/[id]/milestones
-  { pattern: 'projects/[id]/recurring', mod: m76 }, // lib/routes/track/projects/[id]/recurring
-  { pattern: 'projects/[id]/statuses', mod: m77 }, // lib/routes/track/projects/[id]/statuses
-  { pattern: 'projects/[id]/statuses/reorder', mod: m78 }, // lib/routes/track/projects/[id]/statuses/reorder
-  { pattern: 'projects/[id]/templates', mod: m79 }, // lib/routes/track/projects/[id]/templates
-  { pattern: 'projects/[id]/triage', mod: m80 }, // lib/routes/track/projects/[id]/triage
-  { pattern: 'projects/[id]/triage-rules', mod: m81 }, // lib/routes/track/projects/[id]/triage-rules
-  { pattern: 'projects/[id]/triage-settings', mod: m82 }, // lib/routes/track/projects/[id]/triage-settings
-  { pattern: 'projects/[id]/views', mod: m83 }, // lib/routes/track/projects/[id]/views
-  { pattern: 'pulse-feeds/[id]', mod: m84 }, // lib/routes/track/pulse-feeds/[id]
-  { pattern: 'recurring/[id]', mod: m85 }, // lib/routes/track/recurring/[id]
-  { pattern: 'releases/[id]', mod: m86 }, // lib/routes/track/releases/[id]
-  { pattern: 'releases/[id]/issues', mod: m87 }, // lib/routes/track/releases/[id]/issues
-  { pattern: 'sentry/webhook/[id]', mod: m88 }, // lib/routes/track/sentry/webhook/[id]
-  { pattern: 'statuses/[id]', mod: m89 }, // lib/routes/track/statuses/[id]
-  { pattern: 'templates/[id]', mod: m90 }, // lib/routes/track/templates/[id]
-  { pattern: 'templates/[id]/submit', mod: m91 }, // lib/routes/track/templates/[id]/submit
-  { pattern: 'triage-rules/[id]', mod: m92 }, // lib/routes/track/triage-rules/[id]
-  { pattern: 'views/[id]', mod: m93 }, // lib/routes/track/views/[id]
-  { pattern: 'views/[id]/default', mod: m94 }, // lib/routes/track/views/[id]/default
-  { pattern: 'views/[id]/favorite', mod: m95 }, // lib/routes/track/views/[id]/favorite
+  { pattern: 'issues/[id]/flow-runs', mod: m39 }, // lib/routes/track/issues/[id]/flow-runs
+  { pattern: 'issues/[id]/github', mod: m40 }, // lib/routes/track/issues/[id]/github
+  { pattern: 'issues/[id]/insights', mod: m41 }, // lib/routes/track/issues/[id]/insights
+  { pattern: 'issues/[id]/links', mod: m42 }, // lib/routes/track/issues/[id]/links
+  { pattern: 'issues/[id]/move', mod: m43 }, // lib/routes/track/issues/[id]/move
+  { pattern: 'issues/[id]/relations', mod: m44 }, // lib/routes/track/issues/[id]/relations
+  { pattern: 'issues/[id]/reminder', mod: m45 }, // lib/routes/track/issues/[id]/reminder
+  { pattern: 'issues/[id]/snooze', mod: m46 }, // lib/routes/track/issues/[id]/snooze
+  { pattern: 'issues/[id]/subscription', mod: m47 }, // lib/routes/track/issues/[id]/subscription
+  { pattern: 'issues/[id]/triage', mod: m48 }, // lib/routes/track/issues/[id]/triage
+  { pattern: 'labels/[id]', mod: m49 }, // lib/routes/track/labels/[id]
+  { pattern: 'milestones/[id]', mod: m50 }, // lib/routes/track/milestones/[id]
+  { pattern: 'plan-milestones/[id]', mod: m51 }, // lib/routes/track/plan-milestones/[id]
+  { pattern: 'plan-statuses/[id]', mod: m52 }, // lib/routes/track/plan-statuses/[id]
+  { pattern: 'plan-templates/[id]', mod: m53 }, // lib/routes/track/plan-templates/[id]
+  { pattern: 'plan-updates/[id]', mod: m54 }, // lib/routes/track/plan-updates/[id]
+  { pattern: 'plan-updates/[id]/comments', mod: m55 }, // lib/routes/track/plan-updates/[id]/comments
+  { pattern: 'plans/[id]', mod: m56 }, // lib/routes/track/plans/[id]
+  { pattern: 'plans/[id]/comments', mod: m57 }, // lib/routes/track/plans/[id]/comments
+  { pattern: 'plans/[id]/comments/[commentId]', mod: m58 }, // lib/routes/track/plans/[id]/comments/[commentId]
+  { pattern: 'plans/[id]/comments/[commentId]/reactions', mod: m59 }, // lib/routes/track/plans/[id]/comments/[commentId]/reactions
+  { pattern: 'plans/[id]/comments/[commentId]/resolve', mod: m60 }, // lib/routes/track/plans/[id]/comments/[commentId]/resolve
+  { pattern: 'plans/[id]/documents', mod: m61 }, // lib/routes/track/plans/[id]/documents
+  { pattern: 'plans/[id]/documents/[pageId]', mod: m62 }, // lib/routes/track/plans/[id]/documents/[pageId]
+  { pattern: 'plans/[id]/follow', mod: m63 }, // lib/routes/track/plans/[id]/follow
+  { pattern: 'plans/[id]/issues', mod: m64 }, // lib/routes/track/plans/[id]/issues
+  { pattern: 'plans/[id]/milestones', mod: m65 }, // lib/routes/track/plans/[id]/milestones
+  { pattern: 'plans/[id]/updates', mod: m66 }, // lib/routes/track/plans/[id]/updates
+  { pattern: 'projects/[id]', mod: m67 }, // lib/routes/track/projects/[id]
+  { pattern: 'projects/[id]/access', mod: m68 }, // lib/routes/track/projects/[id]/access
+  { pattern: 'projects/[id]/ai/issue-from-text', mod: m69 }, // lib/routes/track/projects/[id]/ai/issue-from-text
+  { pattern: 'projects/[id]/ai/summary', mod: m70 }, // lib/routes/track/projects/[id]/ai/summary
+  { pattern: 'projects/[id]/automation', mod: m71 }, // lib/routes/track/projects/[id]/automation
+  { pattern: 'projects/[id]/cycles', mod: m72 }, // lib/routes/track/projects/[id]/cycles
+  { pattern: 'projects/[id]/email-intake', mod: m73 }, // lib/routes/track/projects/[id]/email-intake
+  { pattern: 'projects/[id]/issues', mod: m74 }, // lib/routes/track/projects/[id]/issues
+  { pattern: 'projects/[id]/members', mod: m75 }, // lib/routes/track/projects/[id]/members
+  { pattern: 'projects/[id]/milestones', mod: m76 }, // lib/routes/track/projects/[id]/milestones
+  { pattern: 'projects/[id]/recurring', mod: m77 }, // lib/routes/track/projects/[id]/recurring
+  { pattern: 'projects/[id]/statuses', mod: m78 }, // lib/routes/track/projects/[id]/statuses
+  { pattern: 'projects/[id]/statuses/reorder', mod: m79 }, // lib/routes/track/projects/[id]/statuses/reorder
+  { pattern: 'projects/[id]/templates', mod: m80 }, // lib/routes/track/projects/[id]/templates
+  { pattern: 'projects/[id]/triage', mod: m81 }, // lib/routes/track/projects/[id]/triage
+  { pattern: 'projects/[id]/triage-rules', mod: m82 }, // lib/routes/track/projects/[id]/triage-rules
+  { pattern: 'projects/[id]/triage-settings', mod: m83 }, // lib/routes/track/projects/[id]/triage-settings
+  { pattern: 'projects/[id]/views', mod: m84 }, // lib/routes/track/projects/[id]/views
+  { pattern: 'pulse-feeds/[id]', mod: m85 }, // lib/routes/track/pulse-feeds/[id]
+  { pattern: 'recurring/[id]', mod: m86 }, // lib/routes/track/recurring/[id]
+  { pattern: 'releases/[id]', mod: m87 }, // lib/routes/track/releases/[id]
+  { pattern: 'releases/[id]/issues', mod: m88 }, // lib/routes/track/releases/[id]/issues
+  { pattern: 'sentry/webhook/[id]', mod: m89 }, // lib/routes/track/sentry/webhook/[id]
+  { pattern: 'statuses/[id]', mod: m90 }, // lib/routes/track/statuses/[id]
+  { pattern: 'templates/[id]', mod: m91 }, // lib/routes/track/templates/[id]
+  { pattern: 'templates/[id]/submit', mod: m92 }, // lib/routes/track/templates/[id]/submit
+  { pattern: 'triage-rules/[id]', mod: m93 }, // lib/routes/track/triage-rules/[id]
+  { pattern: 'views/[id]', mod: m94 }, // lib/routes/track/views/[id]
+  { pattern: 'views/[id]/default', mod: m95 }, // lib/routes/track/views/[id]/default
+  { pattern: 'views/[id]/favorite', mod: m96 }, // lib/routes/track/views/[id]/favorite
 ]);
 
 export const GET = d.GET;

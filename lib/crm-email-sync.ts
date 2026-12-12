@@ -127,6 +127,13 @@ export async function storeGmailMessage(
       .run(msg.threadId, msg.messageId, existing.id);
     return false;
   }
+  // Ya registrado por la dirección BCC del CRM (lib/crm-bcc.ts), con el mismo Message-ID: no se duplica.
+  if (msg.messageId) {
+    const viaBcc = await getDb()
+      .prepare("SELECT 1 AS x FROM crm_emails WHERE user_id = ? AND message_id = ? AND source = 'bcc' LIMIT 1")
+      .get(userId, msg.messageId.slice(0, 500));
+    if (viaBcc) return false;
+  }
 
   // Lista "Nunca registrar" del workspace: sin esas direcciones (o nada, si el remitente está).
   const participants = neverLogFilter(

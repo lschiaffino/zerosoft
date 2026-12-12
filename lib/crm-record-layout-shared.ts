@@ -1,0 +1,261 @@
+/**
+ * CRM — ficha de registro configurable por los admins (HubSpot "Record
+ * customization"). Puro, sin server: lo usan Ajustes, las fichas y
+ * lib/crm-record-layout.ts.
+ *
+ * Por objeto (contactos, empresas, deals) hay una vista por defecto y, si el
+ * admin las crea, vistas asignadas a equipos de ventas. Cada vista dice:
+ * - `left` / `right`: qué tarjetas van en la columna izquierda y en la
+ *   derecha de la ficha, en orden (las del medio, Resumen y Actividad, no se
+ *   mueven);
+ * - `hidden`: las tarjetas que no se muestran ("Acerca de" no se oculta);
+ * - `about`: qué propiedades muestra la tarjeta "Acerca de", en orden. Las de
+ *   fábrica que salen de ella quedan en "Otras propiedades", así nada deja de
+ *   poder editarse.
+ *
+ * Una persona ve la primera vista de equipo (en el orden de Ajustes) que
+ * incluye a uno de sus equipos; si ninguna, la de por defecto. Una tarjeta
+ * nueva del catálogo que una vista guardada no conoce aparece en su columna de
+ * siempre, al final. Las propiedades personalizadas que la persona tiene
+ * ocultas por permisos no le llegan (lib/crm-record-layout.ts las saca).
+ */
+import { customLayoutName, sanitizeKeys } from './crm-layouts-shared';
+
+export const RECORD_LAYOUT_ENTITIES = ['contacts', 'companies', 'deals'] as const;
+export type RecordLayoutEntity = (typeof RECORD_LAYOUT_ENTITIES)[number];
+
+export function isRecordLayoutEntity(v: unknown): v is RecordLayoutEntity {
+  return typeof v === 'string' && (RECORD_LAYOUT_ENTITIES as readonly string[]).includes(v);
+}
+
+export type RecordColumn = 'left' | 'right';
+
+/** Tarjetas de cada ficha, en su columna y orden de siempre. */
+export const RECORD_CARDS: Record<RecordLayoutEntity, Record<RecordColumn, readonly string[]>> = {
+  contacts: {
+    left: ['about', 'address', 'lifecycle', 'ownership', 'customProps', 'scores'],
+    right: ['ai', 'companies', 'deals', 'files', 'sequences', 'lists', 'leads', 'objects', 'groups', 'track', 'workflows'],
+  },
+  companies: {
+    left: ['about', 'socials', 'lifecycle', 'ownership', 'customProps', 'rollup'],
+    right: ['ai', 'contacts', 'deals', 'parent', 'children', 'files', 'leads', 'objects', 'groups', 'track', 'workflows'],
+  },
+  deals: {
+    left: ['about', 'ownership', 'customProps'],
+    right: ['ai', 'insight', 'contacts', 'companies', 'splits', 'files', 'objects', 'workflows'],
+  },
+};
+
+/** Tarjetas que no se pueden ocultar: sin "Acerca de" la ficha no tendría dónde editar lo básico. */
+export const REQUIRED_CARDS: readonly string[] = ['about'];
+
+/** Propiedades de fábrica que puede mostrar "Acerca de": todas las de la ficha. */
+export const ABOUT_PROPERTIES: Record<RecordLayoutEntity, readonly string[]> = {
+  contacts: [
+    'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone',
+    'streetAddress', 'city', 'state', 'postalCode', 'country', 'lifecycleStage', 'leadStatus', 'source', 'companyId', 'ownerId', 'recordId',
+  ],
+  companies: [
+    'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear',
+    'linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl', 'lifecycleStage', 'ownerId', 'recordId',
+  ],
+  deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason', 'ownerId', 'recordId'],
+};
+
+/** Lo que mostraba "Acerca de" antes de poder configurarlo (y su orden en pantalla). */
+export const DEFAULT_ABOUT: Record<RecordLayoutEntity, readonly string[]> = {
+  contacts: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone'],
+  companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear'],
+  deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason'],
+};
+
+export const MAX_ABOUT_PROPERTIES = 40;
+export const MAX_TEAM_VIEWS = 20;
+export const MAX_VIEW_NAME = 60;
+
+export interface RecordLayout {
+  left: string[];
+  right: string[];
+  hidden: string[];
+  about: string[];
+}
+
+export interface RecordTeamView {
+  id: string;
+  name: string;
+  teamIds: string[];
+  layout: RecordLayout;
+}
+
+export interface RecordLayoutConfig {
+  default: RecordLayout;
+  views: RecordTeamView[];
+}
+
+export function defaultRecordLayout(entity: RecordLayoutEntity): RecordLayout {
+  return {
+    left: [...RECORD_CARDS[entity].left],
+    right: [...RECORD_CARDS[entity].right],
+    hidden: [],
+    about: [...DEFAULT_ABOUT[entity]],
+  };
+}
+
+export function defaultRecordConfig(entity: RecordLayoutEntity): RecordLayoutConfig {
+  return { default: defaultRecordLayout(entity), views: [] };
+}
+
+function strings(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
+/**
+ * Limpia una vista: solo tarjetas del catálogo, cada una en un solo lugar,
+ * "Acerca de" siempre visible, las que falten en su columna de siempre y
+ * "Acerca de" con propiedades que existen (sin ninguna, la de siempre).
+ */
+export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, customNames: ReadonlySet<string>): RecordLayout {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const catalog = RECORD_CARDS[entity];
+  const known = new Set([...catalog.left, ...catalog.right]);
+  const seen = new Set<string>();
+  const take = (list: unknown[]): string[] => {
+    const out: string[] = [];
+    for (const id of list) {
+      if (typeof id !== 'string' || !known.has(id) || seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+    }
+    return out;
+  };
+  const left = take(strings(r.left));
+  const right = take(strings(r.right));
+  let hidden = take(strings(r.hidden));
+  for (const req of REQUIRED_CARDS) {
+    if (!known.has(req) || !hidden.includes(req)) continue;
+    hidden = hidden.filter((x) => x !== req);
+    const column = catalog.left.includes(req) ? left : right;
+    column.unshift(req);
+  }
+  // Tarjetas que la vista guardada no conoce (nuevas en el catálogo): en su columna de siempre.
+  for (const id of catalog.left) if (!seen.has(id)) left.push(id);
+  for (const id of catalog.right) if (!seen.has(id)) right.push(id);
+  const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[entity], customNames, MAX_ABOUT_PROPERTIES);
+  return { left, right, hidden, about: about.length ? about : [...DEFAULT_ABOUT[entity]] };
+}
+
+const VIEW_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+
+function newViewId(): string {
+  return `v_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
+
+/**
+ * Limpia la configuración de un objeto. `teamIds` son los equipos de ventas del
+ * workspace: un equipo que no existe se descarta. Ids de vista repetidos o
+ * inválidos se reemplazan.
+ */
+export function sanitizeRecordConfig(
+  entity: RecordLayoutEntity,
+  raw: unknown,
+  customNames: ReadonlySet<string>,
+  teamIds: ReadonlySet<string>,
+): RecordLayoutConfig {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const ids = new Set<string>();
+  const views: RecordTeamView[] = [];
+  for (const v of strings(r.views)) {
+    if (!v || typeof v !== 'object') continue;
+    const view = v as Record<string, unknown>;
+    let id = typeof view.id === 'string' && VIEW_ID_RE.test(view.id) ? view.id : newViewId();
+    while (ids.has(id)) id = newViewId();
+    ids.add(id);
+    const teams: string[] = [];
+    for (const t of strings(view.teamIds)) if (typeof t === 'string' && teamIds.has(t) && !teams.includes(t)) teams.push(t);
+    views.push({
+      id,
+      name: typeof view.name === 'string' ? view.name.trim().slice(0, MAX_VIEW_NAME) : '',
+      teamIds: teams,
+      layout: sanitizeRecordLayout(entity, view.layout, customNames),
+    });
+    if (views.length >= MAX_TEAM_VIEWS) break;
+  }
+  return { default: sanitizeRecordLayout(entity, r.default, customNames), views };
+}
+
+/** La vista que le toca a quien está en estos equipos: la primera de equipo que lo incluye, o la de por defecto. */
+export function pickRecordView(config: RecordLayoutConfig, personTeams: ReadonlySet<string>): { layout: RecordLayout; viewId: string | null } {
+  const view = config.views.find((v) => v.teamIds.some((t) => personTeams.has(t)));
+  return view ? { layout: view.layout, viewId: view.id } : { layout: config.default, viewId: null };
+}
+
+/** Saca de "Acerca de" las personalizadas que la persona no ve. */
+export function recordLayoutWithoutHidden(layout: RecordLayout, hidden: ReadonlySet<string>): RecordLayout {
+  if (!hidden.size) return layout;
+  return { ...layout, about: layout.about.filter((k) => !hidden.has(customLayoutName(k) ?? '')) };
+}
+
+export function recordConfigWithoutHidden(config: RecordLayoutConfig, hidden: ReadonlySet<string>): RecordLayoutConfig {
+  if (!hidden.size) return config;
+  return {
+    default: recordLayoutWithoutHidden(config.default, hidden),
+    views: config.views.map((v) => ({ ...v, layout: recordLayoutWithoutHidden(v.layout, hidden) })),
+  };
+}
+
+/** Tarjeta (del catálogo) en la que se dibuja cada sección de propiedades de la ficha. */
+export function sectionCard(sectionId: string): string {
+  if (sectionId === 'about' || sectionId === 'more') return 'about';
+  if (sectionId === 'custom' || sectionId.startsWith('custom.') || sectionId.startsWith('custom-')) return 'customProps';
+  return sectionId;
+}
+
+/**
+ * Secciones de propiedades de la ficha según la vista: "Acerca de" con las
+ * suyas en su orden, "Otras propiedades" con las de fábrica que salieron de
+ * ella, y el resto de las secciones sin lo que ya está en "Acerca de" (las que
+ * quedan vacías no se muestran). `rest` trae las secciones de siempre menos
+ * "Acerca de" (dirección, ciclo de vida, grupos de personalizadas...).
+ */
+export function recordPropertySections<S extends { id: string; title: string; keys: string[] }>(
+  entity: RecordLayoutEntity,
+  about: readonly string[],
+  rest: readonly S[],
+  titles: { about: string; more: string },
+): Array<{ id: string; title: string; keys: string[] }> {
+  const inAbout = new Set(about);
+  const more = DEFAULT_ABOUT[entity].filter((k) => !inAbout.has(k));
+  const out: Array<{ id: string; title: string; keys: string[] }> = [{ id: 'about', title: titles.about, keys: [...about] }];
+  if (more.length) out.push({ id: 'more', title: titles.more, keys: more });
+  for (const s of rest) {
+    const keys = s.keys.filter((k) => !inAbout.has(k));
+    if (keys.length) out.push({ ...s, keys });
+  }
+  return out;
+}
+
+/** Clave de traducción (namespace crm) del nombre de una tarjeta de la ficha. */
+export function recordCardLabelKey(entity: RecordLayoutEntity, card: string): string {
+  return `recordLayout.cards.${entity}.${card}`;
+}
+
+/** Clave de traducción de una propiedad de fábrica de la ficha. */
+export function recordPropertyLabelKey(entity: RecordLayoutEntity, key: string): string {
+  if (key === 'recordId') return 'recordId.label';
+  if (entity === 'contacts') {
+    if (key === 'lifecycleStage') return 'contacts.form.lifecycle';
+    if (key === 'ownerId') return 'contacts.form.owner';
+    if (key === 'companyId') return 'contacts.form.company';
+    return `contacts.form.${key}`;
+  }
+  if (entity === 'companies') {
+    if (key === 'lifecycleStage') return 'companies.form.lifecycle';
+    if (key === 'ownerId') return 'companies.form.owner';
+    if (key === 'description' || key === 'foundedYear') return `companiesEnrich.${key}`;
+    const social = /^(linkedin|twitter|facebook|instagram)Url$/.exec(key);
+    if (social) return `companiesEnrich.${social[1]}`;
+    return `companies.form.${key}`;
+  }
+  if (key === 'ownerId') return 'deals.form.owner';
+  return `deals.form.${key}`;
+}

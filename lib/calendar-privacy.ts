@@ -215,6 +215,7 @@ export async function deleteInviteeData(workspaceId: string, rawEmail: string, a
     names,
   );
   await scrub('flow_jobs', 'id', ['payload'], { sql: 'run_id IN (SELECT id FROM flow_runs WHERE user_id = ?)', args: [workspaceId] }, email, names);
+  await scrub('flow_run_messages', 'id', ['text', 'meta'], ws, email, names);
   // El log de apps solo se toca si tiene el email (Cal no guarda ahí el nombre del invitado).
   await scrub('crm_app_log', 'id', ['detail'], ws, email, names);
   if (bookingIds.length > 0) {
