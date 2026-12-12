@@ -1,4 +1,4 @@
-import type { ListLinksParams } from '@/lib/links';
+import { parseLinkListState, type ListLinksParams } from '@/lib/links';
 
 /**
  * Filtros de GET /api/v1/links a partir de la query string. Valores que no
@@ -17,6 +17,7 @@ export function parseLinkListQuery(sp: URLSearchParams): ListLinksParams {
     folder: text('folder', 64),
     creator: text('creator', 64),
     archived: archivedRaw === 'true' ? '1' : archivedRaw === 'false' ? '0' : 'all',
+    state: parseLinkListState(sp.get('state')),
     sort: sp.get('sort') === 'clicks' ? 'clicks' : 'created',
     page: Number(sp.get('page') ?? '1') || 1,
     pageSize: Number(sp.get('pageSize') ?? '10') || 10,

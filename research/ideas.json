@@ -3827,5 +3827,37 @@
     "description": "Superhuman shows an AI summary line on long threads so you can decide before opening them (https://help.superhuman.com). Our AI summary in lib/inbox/wa-summary.ts and the daily brief cover WhatsApp chats only, and the brief says email threads stay out. First scope: an on-demand Summarize button on an open email thread that returns two or three sentences and the open questions for you, not stored, using the same model path as lib/inbox/ai.ts and a fake behind the existing test flag.",
     "product": "inbox",
     "kind": "idea"
+  },
+  {
+    "title": "Link: Filter the links list by state (expired, limit reached, blocked, protected)",
+    "description": "Dub lets you filter the links dashboard by tag, domain, folder and archived state, and the API list endpoint takes the same filters (https://dub.co/docs/api-reference/endpoint/list-links). Our list in app/[locale]/app/links/(home)/page.tsx had no way to find the links that stopped redirecting; each row only shows a status badge. A small team needs this to clean up expired campaign links and links that hit their click limit. First scope: a state filter in the list and a state query parameter in GET /api/v1/links.",
+    "product": "link",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-12-1216-link-state-filter"
+  },
+  {
+    "title": "Link: Count unique visitors next to total clicks",
+    "description": "Dub deduplicates repeat clicks and reports unique clicks beside total clicks in its analytics (https://dub.co/changelog/deduplicate-clicks-tracking). Our recordClick in lib/track.ts stores every request as a click with no visitor key, so a person who reloads a link three times counts three times and analytics in lib/link-analytics.ts has no unique figure. A team comparing two campaigns needs reach, not just volume. First scope: a short-lived hashed visitor key per click (no raw IP stored) and a Unique visitors tile and column beside Clicks.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Email the owner when a link expires or reaches its click limit",
+    "description": "Bitly and Dub both send link owners notifications about link events, and Dub documents expiration as a link setting that sends the visitor to a fallback (https://dub.co/help/article/link-expiration). Our links in lib/links.ts stop redirecting at expires_at or max_clicks and nothing tells the person who made them: the cron in app/api/cron/tick/route.ts only handles the weekly digest and safety checks. A broken campaign link can stay dead for days unnoticed. First scope: one email to the creator the first time the link goes expired or limit reached, and a heads-up 3 days before an expiry date, claimed once per link with a compare-and-set column.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Pin important links to the top of the list",
+    "description": "Bitly lets you keep key links within reach and Dub shows favorites and recent activity on its dashboard (https://dub.co/help/article/dashboard-overview). Our list in lib/links.ts orders only by created_at or clicks, so the five links a team uses daily sink as new ones are added. First scope: a pinned flag on a link, a Pin action in the row menu, and pinned links shown first in the default sort with the pin marked, with a migration, the v1 API field and i18n in en, es and pt.",
+    "product": "link",
+    "kind": "idea"
+  },
+  {
+    "title": "Link: Show a small clicks trend in each row of the links list",
+    "description": "Bitly shows a click sparkline per link in its list view, so you spot which links are alive without opening each one (https://bitly.com/pages/features/analytics). Our rows in components/link/LinksTable.tsx show only a total click count and the date. Seeing the last 14 days at a glance tells a small team which links to keep and which to retire. First scope: one grouped query for the visible page returning daily clicks for the last 14 days, rendered as an inline SVG sparkline with a text alternative, using chart tokens for light and dark.",
+    "product": "link",
+    "kind": "idea"
   }
 ]

@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { requireUser } from '@/lib/session';
-import { linkCreators, linkStatus, listLinks, parseTags, userTags, type ArchivedFilter } from '@/lib/links';
+import { parseLinkListState, linkCreators, linkStatus, listLinks, parseTags, userTags, type ArchivedFilter } from '@/lib/links';
 import { formatDate, formatNumber, shortDomain, shortUrl } from '@/lib/utils';
 import { listDomains } from '@/lib/link-domains';
 import { listFolders, viewerOf } from '@/lib/link-folders';
@@ -36,6 +36,7 @@ export default async function LinksPage(props: LinksPageProps) {
   const archivedParam = one(searchParams.archived);
   const archived: ArchivedFilter = archivedParam === '1' || archivedParam === 'all' ? archivedParam : '0';
   const sort = one(searchParams.sort) === 'clicks' ? 'clicks' : 'created';
+  const state = parseLinkListState(one(searchParams.state));
   const page = Number(one(searchParams.page) ?? '1') || 1;
   const creator = one(searchParams.creator) ?? null;
   const folder = one(searchParams.folder) ?? null;
@@ -47,6 +48,7 @@ export default async function LinksPage(props: LinksPageProps) {
       tag: tag ?? undefined,
       archived,
       sort,
+      state,
       creator: creator ?? undefined,
       folder: folder ?? undefined,
       viewer,
@@ -83,10 +85,11 @@ export default async function LinksPage(props: LinksPageProps) {
   if (tag) query.tag = tag;
   if (archived !== '0') query.archived = archived;
   if (sort !== 'created') query.sort = sort;
+  if (state) query.state = state;
   if (creator) query.creator = creator;
   if (folder) query.folder = folder;
 
-  const hasFilters = !!q || !!tag || archived !== '0' || !!creator || !!folder;
+  const hasFilters = !!q || !!tag || archived !== '0' || !!state || !!creator || !!folder;
   // Sin filtros y sin filas puede ser que solo haya archivados: eso no es "todavía no hay links".
   const neverCreated =
     rows.length === 0 && !hasFilters && (await listLinks(user.id, { archived: 'all', viewer })).total === 0;
@@ -127,6 +130,7 @@ export default async function LinksPage(props: LinksPageProps) {
             tag={tag}
             archived={archived}
             sort={sort}
+            state={state ?? null}
             tags={tags}
             creator={creator}
             creators={creators.map((c) => ({ id: c.id, name: c.name || c.email }))}

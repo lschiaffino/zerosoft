@@ -88,7 +88,15 @@
     "creatorLabel": "Creado por",
     "allCreators": "Cualquiera",
     "byCreator": "por {name}",
-    "statusBlocked": "Bloqueado"
+    "statusBlocked": "Bloqueado",
+    "stateLabel": "Filtrar por estado",
+    "stateAll": "Cualquier estado",
+    "state": {
+      "expired": "Vencidos",
+      "limit": "Límite alcanzado",
+      "blocked": "Bloqueados",
+      "protected": "Con contraseña"
+    }
   },
   "new": {
     "title": "Nuevo link",

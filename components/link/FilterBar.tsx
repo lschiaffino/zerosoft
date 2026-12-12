@@ -4,11 +4,16 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
 
+const STATES = ['expired', 'limit', 'blocked', 'protected'] as const;
+type LinkListState = (typeof STATES)[number];
+
 interface FilterBarProps {
   q: string;
   tag: string | null;
   archived: '0' | '1' | 'all';
   sort: 'created' | 'clicks';
+  /** Filtro por estado: expirados, límite alcanzado, bloqueados o con contraseña. */
+  state?: LinkListState | null;
   tags: string[];
   /** Filtro "Creado por" (id real de la persona). */
   creator?: string | null;
@@ -24,6 +29,7 @@ export default function FilterBar({
   tag,
   archived,
   sort,
+  state = null,
   tags,
   creator = null,
   creators = [],
@@ -42,6 +48,7 @@ export default function FilterBar({
       tag: tag ?? undefined,
       archived: archived !== '0' ? archived : undefined,
       sort: sort !== 'created' ? sort : undefined,
+      state: state ?? undefined,
       creator: creator ?? undefined,
       folder: folder ?? undefined,
       ...patch,
@@ -110,6 +117,21 @@ export default function FilterBar({
           </button>
         ))}
       </div>
+
+      <select
+        className="select lk-select-auto"
+        value={state ?? ''}
+        onChange={(e) => go({ state: e.target.value || undefined })}
+        aria-label={t('table.stateLabel')}
+        data-testid="links-state-filter"
+      >
+        <option value="">{t('table.stateAll')}</option>
+        {STATES.map((value) => (
+          <option key={value} value={value}>
+            {t(`table.state.${value}`)}
+          </option>
+        ))}
+      </select>
 
       {tags.length > 0 && (
         <select
