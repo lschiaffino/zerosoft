@@ -590,6 +590,18 @@ export function wahaProvider(
         throw err;
       }
     },
+    /**
+     * /api/contacts/block y /api/contacts/unblock: bloquea o desbloquea el contacto en WhatsApp, como "Bloquear" en
+     * el teléfono. Un motor de WAHA que no lo tiene responde 501: "no se puede" (la info lo dice, nada queda marcado).
+     */
+    async blockContact(chatId, block) {
+      try {
+        await api(`/api/contacts/${block ? 'block' : 'unblock'}`, 'POST', { contactId: chatId, session: cfg.session || 'default' });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 501) throw new ProviderError('unsupported', 501);
+        throw err;
+      }
+    },
     sendTemplate: async () => {
       throw new ProviderError('unsupported');
     },
