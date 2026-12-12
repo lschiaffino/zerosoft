@@ -3,7 +3,7 @@
  * customization"). Puro, sin server: lo usan Ajustes, las fichas y
  * lib/crm-record-layout.ts.
  *
- * Por objeto (contactos, empresas, deals, leads) hay una vista por defecto y, si el
+ * Por objeto (contactos, empresas, deals, leads y cada objeto propio) hay una vista por defecto y, si el
  * admin las crea, vistas asignadas a equipos de ventas. Cada vista dice:
  * - `left` / `right`: qué tarjetas van en la columna izquierda y en la
  *   derecha de la ficha, en orden;
@@ -25,11 +25,26 @@
  */
 import { customLayoutName, sanitizeKeys } from './crm-layouts-shared';
 
+/** Objetos de fábrica con ficha configurable. Los objetos propios se suman como `obj:<id>`. */
 export const RECORD_LAYOUT_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
-export type RecordLayoutEntity = (typeof RECORD_LAYOUT_ENTITIES)[number];
+export type StandardRecordEntity = (typeof RECORD_LAYOUT_ENTITIES)[number];
+/** Un objeto de fábrica o un objeto propio (`obj:<id>`, el mismo entity que sus propiedades). */
+export type RecordLayoutEntity = StandardRecordEntity | `obj:${string}`;
+/** Catálogo de tarjetas y propiedades: el del objeto de fábrica, o uno solo para todos los objetos propios. */
+export type RecordLayoutKind = StandardRecordEntity | 'objects';
+
+const OBJECT_ENTITY_RE = /^obj:[A-Za-z0-9-]{1,64}$/;
+
+export function isObjectRecordEntity(v: unknown): v is `obj:${string}` {
+  return typeof v === 'string' && OBJECT_ENTITY_RE.test(v);
+}
 
 export function isRecordLayoutEntity(v: unknown): v is RecordLayoutEntity {
-  return typeof v === 'string' && (RECORD_LAYOUT_ENTITIES as readonly string[]).includes(v);
+  return typeof v === 'string' && ((RECORD_LAYOUT_ENTITIES as readonly string[]).includes(v) || OBJECT_ENTITY_RE.test(v));
+}
+
+export function recordLayoutKind(entity: RecordLayoutEntity): RecordLayoutKind {
+  return isObjectRecordEntity(entity) ? 'objects' : entity;
 }
 
 export type RecordColumn = 'left' | 'right';
@@ -42,15 +57,16 @@ export type MiddleTab = (typeof MIDDLE_TABS)[number];
  * Tarjetas del Resumen (columna del medio), en su orden de siempre. Los ids no
  * se repiten con los de las columnas de los costados: `hidden` las mezcla.
  */
-export const OVERVIEW_CARDS: Record<RecordLayoutEntity, readonly string[]> = {
+export const OVERVIEW_CARDS: Record<RecordLayoutKind, readonly string[]> = {
   contacts: ['highlights', 'communications', 'summaryCompanies', 'summaryDeals'],
   companies: ['highlights', 'communications', 'summaryContacts', 'summaryDeals'],
   deals: ['highlights', 'lineItems', 'quotes', 'communications', 'summaryContacts', 'summaryCompanies'],
   leads: ['highlights', 'communications'],
+  objects: ['highlights', 'communications', 'summaryContacts', 'summaryCompanies', 'summaryDeals'],
 };
 
 /** Tarjetas de cada ficha, en su columna y orden de siempre. */
-export const RECORD_CARDS: Record<RecordLayoutEntity, Record<RecordColumn, readonly string[]>> = {
+export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonly string[]>> = {
   contacts: {
     left: ['about', 'address', 'lifecycle', 'ownership', 'customProps', 'scores'],
     right: ['ai', 'companies', 'deals', 'files', 'sequences', 'lists', 'leads', 'objects', 'groups', 'track', 'workflows'],
@@ -67,13 +83,17 @@ export const RECORD_CARDS: Record<RecordLayoutEntity, Record<RecordColumn, reado
     left: ['about', 'ownership', 'customProps'],
     right: ['contact', 'company', 'deal'],
   },
+  objects: {
+    left: ['about', 'ownership', 'customProps'],
+    right: ['contacts', 'companies', 'deals'],
+  },
 };
 
 /** Tarjetas que no se pueden ocultar: sin "Acerca de" la ficha no tendría dónde editar lo básico. */
 export const REQUIRED_CARDS: readonly string[] = ['about'];
 
 /** Propiedades de fábrica que puede mostrar "Acerca de": todas las de la ficha. */
-export const ABOUT_PROPERTIES: Record<RecordLayoutEntity, readonly string[]> = {
+export const ABOUT_PROPERTIES: Record<RecordLayoutKind, readonly string[]> = {
   contacts: [
     'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone',
     'streetAddress', 'city', 'state', 'postalCode', 'country', 'lifecycleStage', 'leadStatus', 'source', 'companyId', 'ownerId', 'recordId',
@@ -84,14 +104,16 @@ export const ABOUT_PROPERTIES: Record<RecordLayoutEntity, readonly string[]> = {
   ],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason', 'ownerId', 'recordId'],
   leads: ['name', 'stageId', 'source', 'disqualifyReason', 'ownerId', 'recordId'],
+  objects: ['name', 'ownerId', 'recordId'],
 };
 
 /** Lo que mostraba "Acerca de" antes de poder configurarlo (y su orden en pantalla). */
-export const DEFAULT_ABOUT: Record<RecordLayoutEntity, readonly string[]> = {
+export const DEFAULT_ABOUT: Record<RecordLayoutKind, readonly string[]> = {
   contacts: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone'],
   companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear'],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason'],
   leads: ['name', 'stageId', 'source', 'disqualifyReason'],
+  objects: ['name'],
 };
 
 export const MAX_ABOUT_PROPERTIES = 40;
@@ -122,13 +144,14 @@ export interface RecordLayoutConfig {
 }
 
 export function defaultRecordLayout(entity: RecordLayoutEntity): RecordLayout {
+  const kind = recordLayoutKind(entity);
   return {
-    left: [...RECORD_CARDS[entity].left],
-    right: [...RECORD_CARDS[entity].right],
-    overview: [...OVERVIEW_CARDS[entity]],
+    left: [...RECORD_CARDS[kind].left],
+    right: [...RECORD_CARDS[kind].right],
+    overview: [...OVERVIEW_CARDS[kind]],
     tabs: [...MIDDLE_TABS],
     hidden: [],
-    about: [...DEFAULT_ABOUT[entity]],
+    about: [...DEFAULT_ABOUT[kind]],
   };
 }
 
@@ -147,8 +170,9 @@ function strings(v: unknown): unknown[] {
  */
 export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, customNames: ReadonlySet<string>): RecordLayout {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const catalog = RECORD_CARDS[entity];
-  const overviewCatalog = OVERVIEW_CARDS[entity];
+  const kind = recordLayoutKind(entity);
+  const catalog = RECORD_CARDS[kind];
+  const overviewCatalog = OVERVIEW_CARDS[kind];
   const sides = new Set([...catalog.left, ...catalog.right]);
   const middle = new Set(overviewCatalog);
   const all = new Set([...sides, ...middle]);
@@ -181,14 +205,15 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
     if (typeof tab === 'string' && (MIDDLE_TABS as readonly string[]).includes(tab) && !tabs.includes(tab as MiddleTab)) tabs.push(tab as MiddleTab);
   }
   for (const tab of MIDDLE_TABS) if (!tabs.includes(tab)) tabs.push(tab);
-  const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[entity], customNames, MAX_ABOUT_PROPERTIES);
-  return { left, right, overview, tabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[entity]] };
+  const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[kind], customNames, MAX_ABOUT_PROPERTIES);
+  return { left, right, overview, tabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[kind]] };
 }
 
 /** Columna de siempre de una tarjeta: la izquierda, la derecha o el Resumen. */
 export function homeColumn(entity: RecordLayoutEntity, card: string): RecordColumn | 'overview' {
-  if (OVERVIEW_CARDS[entity].includes(card)) return 'overview';
-  return RECORD_CARDS[entity].left.includes(card) ? 'left' : 'right';
+  const kind = recordLayoutKind(entity);
+  if (OVERVIEW_CARDS[kind].includes(card)) return 'overview';
+  return RECORD_CARDS[kind].left.includes(card) ? 'left' : 'right';
 }
 
 const VIEW_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -271,7 +296,7 @@ export function recordPropertySections<S extends { id: string; title: string; ke
   titles: { about: string; more: string },
 ): Array<{ id: string; title: string; keys: string[] }> {
   const inAbout = new Set(about);
-  const more = DEFAULT_ABOUT[entity].filter((k) => !inAbout.has(k));
+  const more = DEFAULT_ABOUT[recordLayoutKind(entity)].filter((k) => !inAbout.has(k));
   const out: Array<{ id: string; title: string; keys: string[] }> = [{ id: 'about', title: titles.about, keys: [...about] }];
   if (more.length) out.push({ id: 'more', title: titles.more, keys: more });
   for (const s of rest) {
@@ -283,12 +308,14 @@ export function recordPropertySections<S extends { id: string; title: string; ke
 
 /** Clave de traducción (namespace crm) del nombre de una tarjeta de la ficha. */
 export function recordCardLabelKey(entity: RecordLayoutEntity, card: string): string {
-  return `recordLayout.cards.${entity}.${card}`;
+  return `recordLayout.cards.${recordLayoutKind(entity)}.${card}`;
 }
 
 /** Clave de traducción de una propiedad de fábrica de la ficha. */
 export function recordPropertyLabelKey(entity: RecordLayoutEntity, key: string): string {
   if (key === 'recordId') return 'recordId.label';
+  // El nombre de un objeto propio lleva la etiqueta que eligió el admin: la pone quien llama.
+  if (isObjectRecordEntity(entity)) return key === 'ownerId' ? 'objects.owner' : 'objects.defaultPrimary';
   if (entity === 'contacts') {
     if (key === 'lifecycleStage') return 'contacts.form.lifecycle';
     if (key === 'ownerId') return 'contacts.form.owner';

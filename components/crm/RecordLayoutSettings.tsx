@@ -12,6 +12,7 @@ import {
   MAX_TEAM_VIEWS,
   MAX_VIEW_NAME,
   RECORD_LAYOUT_ENTITIES,
+  recordLayoutKind,
   recordCardLabelKey,
   recordPropertyLabelKey,
   REQUIRED_CARDS,
@@ -44,11 +45,14 @@ export default function RecordLayoutPanel({
   teams,
   customFields,
   canEdit,
+  objects = [],
 }: {
-  initial: Record<RecordLayoutEntity, RecordLayoutConfig>;
+  initial: Partial<Record<RecordLayoutEntity, RecordLayoutConfig>>;
   teams: Array<{ id: string; name: string }>;
   customFields: LayoutCustomField[];
   canEdit: boolean;
+  /** Objetos propios del workspace: cada uno tiene su ficha (`obj:<id>`). */
+  objects?: Array<{ entity: string; name: string; primaryLabel: string }>;
 }) {
   const t = useTranslations('crm');
   const [entity, setEntity] = useState<RecordLayoutEntity>('contacts');
@@ -63,7 +67,8 @@ export default function RecordLayoutPanel({
   const [nameError, setNameError] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const config = configs[entity];
+  const config = configs[entity] ?? { default: defaultRecordLayout(entity), views: [] };
+  const object = objects.find((o) => o.entity === entity);
   const view = viewId === DEFAULT_VIEW ? null : (config.views.find((v) => v.id === viewId) ?? null);
   const layout = view ? view.layout : config.default;
   const viewIndex = view ? config.views.indexOf(view) : -1;
@@ -71,9 +76,11 @@ export default function RecordLayoutPanel({
   const customs = customFields.filter((f) => f.entity === entity);
   const customLabel = new Map(customs.map((f) => [`custom.${f.name}`, f.label]));
   const propLabel = (k: string) =>
-    customLabel.get(k) ?? (t.has(recordPropertyLabelKey(entity, k)) ? t(recordPropertyLabelKey(entity, k)) : k);
+    customLabel.get(k) ??
+    (object && k === 'name' ? object.primaryLabel || t('objects.defaultPrimary') : null) ??
+    (t.has(recordPropertyLabelKey(entity, k)) ? t(recordPropertyLabelKey(entity, k)) : k);
   const cardLabel = (c: string) => t(recordCardLabelKey(entity, c));
-  const availableProps = [...ABOUT_PROPERTIES[entity], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.about.includes(k));
+  const availableProps = [...ABOUT_PROPERTIES[recordLayoutKind(entity)], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.about.includes(k));
   const teamName = new Map(teams.map((x) => [x.id, x.name]));
   const viewLabel = (v: { name: string }) => v.name || t('recordLayout.untitled');
 
@@ -268,6 +275,11 @@ export default function RecordLayoutPanel({
             {RECORD_LAYOUT_ENTITIES.map((en) => (
               <option key={en} value={en}>
                 {t(`settings.entities.${en}`)}
+              </option>
+            ))}
+            {objects.map((o) => (
+              <option key={o.entity} value={o.entity}>
+                {o.name}
               </option>
             ))}
           </select>
