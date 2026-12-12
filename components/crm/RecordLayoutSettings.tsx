@@ -623,7 +623,7 @@ export default function RecordLayoutPanel({
         {layout.customCards.map((card) => (
           <div key={card.id} className="rl-ctab" data-testid={`record-layout-ccard-${card.id}`}>
             <div className="rl-ctab-head">
-              <label className="label" htmlFor={`rl-ccard-name-${card.id}`}>
+              <label className="label rl-ccard-label" htmlFor={`rl-ccard-name-${card.id}`}>
                 {t('recordLayout.cardName')}
                 <span className="muted create-form-note">{t(`recordLayout.cardTypes.${card.type}`)}</span>
               </label>
