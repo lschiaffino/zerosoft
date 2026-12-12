@@ -1,8 +1,9 @@
 import { getTranslations } from 'next-intl/server';
-import { ACTIVITY_DATE_COLUMNS, ACTIVITY_DATE_FIELDS, formatActivityDate } from '@/lib/crm-activity-dates';
+import { ACTIVITY_DATE_COLUMNS, ACTIVITY_DATE_FIELDS, formatActivityDate, type ActivityDates } from '@/lib/crm-activity-dates';
 
 interface ActivityDateFactsProps {
-  record: { last_activity_at?: string | null; last_contacted_at?: string | null; next_activity_at?: string | null };
+  /** Solo las tres fechas (`pickActivityDates(row)`), no la fila entera. */
+  record: ActivityDates;
   locale: string;
 }
 

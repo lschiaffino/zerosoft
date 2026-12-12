@@ -217,10 +217,20 @@ describe('Tildes azules, tope de envíos, líneas caídas y grupos grandes', () 
     await ingestEvents(row, [inbound('5491100000006@s.whatsapp.net', 'L-1', 'hola')]);
     const [c] = (await listChats(user.id, user.id)).rows;
     await getDb().prepare('DELETE FROM rate_limits WHERE key = ?').run(`groups-send:${row.id}`);
-    for (let i = 0; i < 40; i++) await sendMessage(user.id, user.id, c.id, { body: `m${i}` });
-    await expect(sendMessage(user.id, user.id, c.id, { body: 'uno más' })).rejects.toMatchObject({ code: 'send_rate_limited' });
-    // Las notas internas no cuentan.
-    await expect(sendMessage(user.id, user.id, c.id, { body: 'nota', note: true })).resolves.toMatchObject({ direction: 'note' });
+    // La ventana es fija por minuto: corremos el reloj al arranque de la próxima para que los 41 envíos
+    // caigan en la misma ventana (si no, el test falla cuando cruza el cambio de minuto).
+    const realNow = Date.now.bind(Date);
+    const start = realNow();
+    const offset = (Math.floor(start / 60_000) + 1) * 60_000 + 1_000 - start;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+    try {
+      for (let i = 0; i < 40; i++) await sendMessage(user.id, user.id, c.id, { body: `m${i}` });
+      await expect(sendMessage(user.id, user.id, c.id, { body: 'uno más' })).rejects.toMatchObject({ code: 'send_rate_limited' });
+      // Las notas internas no cuentan.
+      await expect(sendMessage(user.id, user.id, c.id, { body: 'nota', note: true })).resolves.toMatchObject({ direction: 'note' });
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('línea caída: solo las que tenían chats', async () => {

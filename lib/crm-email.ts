@@ -858,6 +858,8 @@ export interface EmailMessageView {
   clickCount: number;
   lastOpenedAt: string | null;
   clicks: Array<{ url: string; count: number }>;
+  /** Adjuntos guardados (los de la dirección BCC, en los archivos de su actividad). */
+  files?: Array<{ id: string; filename: string; content_type: string; size: number; url: string }>;
 }
 
 export interface EmailThreadView {
@@ -923,8 +925,12 @@ export async function listEmailThreads(
     clicksBy.set(c.email_id, list);
   }
 
+  const activityOf = rows.map((r) => r.activity_id).filter((v): v is string => Boolean(v));
+  const filesBy = activityOf.length ? await (await import('./crm-files')).listActivityFiles(activityOf) : new Map<string, never[]>();
+
   const byThread = new Map<string, EmailThreadView>();
   for (const e of rows) {
+    const files = e.activity_id ? filesBy.get(e.activity_id) : undefined;
     const key = e.thread_id || e.id;
     const msg: EmailMessageView = {
       id: e.id,
@@ -942,6 +948,9 @@ export async function listEmailThreads(
       clickCount: Number(e.click_count ?? 0),
       lastOpenedAt: e.last_opened_at ?? null,
       clicks: clicksBy.get(e.id) ?? [],
+      ...(files?.length
+        ? { files: files.map((f) => ({ id: f.id, filename: f.filename, content_type: f.content_type, size: Number(f.size), url: f.url })) }
+        : {}),
     };
     const t = byThread.get(key);
     if (t) {

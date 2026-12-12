@@ -31,23 +31,50 @@
  */
 import { createHash, randomBytes } from 'crypto';
 import { getDb, type CrmContactRow } from './db';
-import { inboundDomain, parseFrom, rejectReason, type InboundAuth } from './chat-email';
+import { inboundDomain, parseFrom, rejectReason, type InboundAttachment, type InboundAuth } from './chat-email';
 import { rateLimit } from './rate-limit';
 import { createContact } from './crm';
 import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow } from './crm-email';
 import { getNeverLog, neverLogFilter } from './crm-email-never-log';
 import { linkActivity, usableThreadId, visibleContactsByEmail, type ExtensionActor } from './crm-extension';
-import { ownerScopeFor } from './crm-visibility';
+import { ownerScopeFor, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
-import { parseForwarded, splitAddresses, splitName, stripSubjectPrefixes, type BccUnknownMode, type ParsedAddress } from './crm-bcc-parse';
+import { parseForwarded, splitAddresses, splitName, stripSubjectPrefixes, type BccDealMode, type BccUnknownMode, type ParsedAddress } from './crm-bcc-parse';
 
 /** Emails por dirección y día. */
 export const CRM_BCC_DAILY = 500;
 /** Contactos nuevos por email, como mucho. */
 export const CRM_BCC_MAX_NEW_CONTACTS = 20;
+/** Adjuntos que se guardan por email, como mucho (el resto se cuenta como no guardado). */
+export const CRM_BCC_MAX_ATTACHMENTS = 10;
 
-export { BCC_UNKNOWN_MODES, type BccUnknownMode } from './crm-bcc-parse';
+export { BCC_DEAL_MODES, BCC_UNKNOWN_MODES, type BccDealMode, type BccUnknownMode } from './crm-bcc-parse';
+
+/**
+ * Días que se guarda el id de Resend de cada email recibido (crm_bcc_received). Alcanza para los
+ * reintentos del webhook; pasado eso, el dedupe sigue por Message-ID y huella en crm_emails.
+ */
+export const CRM_BCC_RECEIVED_KEEP_DAYS = 30;
+const PRUNE_BATCH = 2000;
+
+/**
+ * Borra de crm_bcc_received los ids de más de CRM_BCC_RECEIVED_KEEP_DAYS días (lo corre el tick
+ * horario, por tandas y con un tope). Borrar es idempotente: dos corridas a la vez no rompen nada.
+ */
+export async function pruneBccReceived(now = new Date(), maxBatches = 10): Promise<number> {
+  const cutoff = dbNow(new Date(now.getTime() - CRM_BCC_RECEIVED_KEEP_DAYS * 86_400_000));
+  const db = getDb();
+  let total = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const r = await db
+      .prepare('DELETE FROM crm_bcc_received WHERE email_id IN (SELECT email_id FROM crm_bcc_received WHERE created_at < ? LIMIT ?)')
+      .run(cutoff, PRUNE_BATCH);
+    total += r.changes;
+    if (r.changes < PRUNE_BATCH) break;
+  }
+  return total;
+}
 
 const ADDRESS_RE = /crm\+([a-z0-9]{32})@([a-z0-9.-]+)/;
 
@@ -115,6 +142,44 @@ export async function setBccUnknown(workspaceId: string, mode: BccUnknownMode): 
     .run(workspaceId, mode);
 }
 
+/** A qué negocio se asocia el email (por defecto, al abierto más reciente del contacto, como HubSpot). */
+export async function getBccDeal(workspaceId: string): Promise<BccDealMode> {
+  const row = (await getDb()
+    .prepare('SELECT bcc_deal FROM crm_email_settings WHERE user_id = ?')
+    .get(workspaceId)) as { bcc_deal: string | null } | undefined;
+  return row?.bcc_deal === 'none' ? 'none' : 'recent_open';
+}
+
+export async function setBccDeal(workspaceId: string, mode: BccDealMode): Promise<void> {
+  await getDb()
+    .prepare(
+      `INSERT INTO crm_email_settings (user_id, bcc_deal, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT (user_id) DO UPDATE SET bcc_deal = excluded.bcc_deal, updated_at = excluded.updated_at`,
+    )
+    .run(workspaceId, mode);
+}
+
+/**
+ * El negocio abierto (etapa ni ganada ni perdida) creado más recientemente entre los de los
+ * contactos, en su orden (el principal primero), que la persona ve (su alcance: dueños y
+ * pipelines ocultos). null si ninguno tiene uno.
+ */
+export async function recentOpenDeal(workspaceId: string, contactIds: string[], scope: OwnerScope): Promise<string | null> {
+  const vis = scopeAnd('d', scope);
+  const stmt = getDb().prepare(
+    `SELECT d.id FROM crm_deals d
+     JOIN crm_deal_contacts dc ON dc.deal_id = d.id
+     JOIN crm_stages s ON s.id = d.stage_id
+     WHERE d.user_id = ? AND dc.contact_id = ? AND s.is_won = 0 AND s.is_lost = 0${vis.sql}
+     ORDER BY d.created_at DESC, d.id DESC LIMIT 1`,
+  );
+  for (const contactId of contactIds) {
+    const row = (await stmt.get(workspaceId, contactId, ...vis.args)) as { id: string } | undefined;
+    if (row) return row.id;
+  }
+  return null;
+}
+
 export interface CrmBccInboundEmail {
   emailId: string;
   from: string;
@@ -126,10 +191,25 @@ export interface CrmBccInboundEmail {
   messageId: string | null;
   headers: Record<string, string>;
   authentication: InboundAuth | null;
+  /** Adjuntos ya descargados (lib/chat-email.ts fetchReceivedAttachments: tipos permitidos y hasta 10 MB). */
+  attachments?: InboundAttachment[];
+  /** Adjuntos que no se pudieron traer (tipo, tamaño o descarga). */
+  skippedAttachments?: number;
 }
 
 export type CrmBccResult =
-  | { status: 'logged'; emailId: string; contactIds: string[]; createdContacts: number; direction: 'in' | 'out'; kind: 'bcc' | 'forward' }
+  | {
+      status: 'logged';
+      emailId: string;
+      contactIds: string[];
+      createdContacts: number;
+      direction: 'in' | 'out';
+      kind: 'bcc' | 'forward';
+      /** El negocio al que quedó asociado (ajuste bcc_deal); null si a ninguno. */
+      dealId: string | null;
+      /** Adjuntos guardados y no guardados (no permitidos, muy grandes, de más o sin descargar). */
+      attachments: { saved: number; skipped: number };
+    }
   | { status: 'skipped'; reason: string };
 
 /** Los emails de la persona: el de su cuenta y los de su Gmail y Outlook conectados. */
@@ -330,10 +410,52 @@ export async function processCrmBccInbound(token: string, email: CrmBccInboundEm
   for (const contactId of contactIds) {
     await db.prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)').run(emailId, contactId, workspaceId);
   }
-  await linkActivity(actor, emailId, { subject: msg.subject, body: msg.body, outbound: msg.outbound, contactId: primary });
+  const ordered = [primary, ...contactIds.filter((id) => id !== primary)];
+  const dealId = (await getBccDeal(workspaceId)) === 'recent_open' ? await recentOpenDeal(workspaceId, ordered, scope) : null;
+  await linkActivity(actor, emailId, { subject: msg.subject, body: msg.body, outbound: msg.outbound, contactId: primary, dealId });
+  const attachments = await saveAttachments(workspaceId, personId, emailId, email.attachments ?? []);
+  attachments.skipped += email.skippedAttachments ?? 0;
   const event = msg.outbound ? 'email.sent' : 'email.received';
   const payload = { email: { id: emailId, subject: msg.subject, from: msg.fromRaw, to: msg.toRaw, threadId: threadId ?? '', via: 'bcc' }, contactIds };
   const { crmEventOptions } = await import('./crm-event-privacy');
   await emitEvent(workspaceId, event, payload, await crmEventOptions(workspaceId, event, payload));
-  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind };
+  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind, dealId, attachments };
+}
+
+/**
+ * Guarda los adjuntos del email en los archivos de su actividad (crm_task_files, el mismo
+ * almacenamiento privado que los adjuntos de tareas y notas del CRM: /api/files, con permiso del
+ * CRM). Hasta CRM_BCC_MAX_ATTACHMENTS, de los tipos permitidos y de hasta MAX_UPLOAD_SIZE. Sin
+ * actividad (no se pudo crear) no se guarda ninguno. Un archivo que falla no frena el resto.
+ */
+async function saveAttachments(
+  workspaceId: string,
+  personId: string,
+  emailId: string,
+  files: InboundAttachment[],
+): Promise<{ saved: number; skipped: number }> {
+  if (!files.length) return { saved: 0, skipped: 0 };
+  const row = (await getDb().prepare('SELECT activity_id FROM crm_emails WHERE id = ?').get(emailId)) as { activity_id: string | null } | undefined;
+  const activityId = row?.activity_id;
+  if (!activityId) return { saved: 0, skipped: files.length };
+  const { isAllowedUpload, MAX_UPLOAD_SIZE, saveUpload } = await import('./uploads');
+  const { createTaskFile } = await import('./crm');
+  let saved = 0;
+  let skipped = Math.max(0, files.length - CRM_BCC_MAX_ATTACHMENTS);
+  for (const f of files.slice(0, CRM_BCC_MAX_ATTACHMENTS)) {
+    const filename = (f.filename || 'file').slice(0, 200);
+    if (!f.data.length || f.data.length > MAX_UPLOAD_SIZE || !isAllowedUpload(filename, f.contentType)) {
+      skipped++;
+      continue;
+    }
+    try {
+      const url = await saveUpload('tasks', filename, f.contentType, f.data, { workspaceId, userId: personId, app: 'crm' });
+      await createTaskFile(activityId, { filename, contentType: f.contentType, size: f.data.length, url });
+      saved++;
+    } catch (err) {
+      console.error('[crm-bcc] attachment', err instanceof Error ? err.message : 'error');
+      skipped++;
+    }
+  }
+  return { saved, skipped };
 }
