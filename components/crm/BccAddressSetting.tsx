@@ -2,25 +2,28 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { BCC_UNKNOWN_MODES, type BccUnknownMode } from '@/lib/crm-bcc-parse';
+import { BCC_DEAL_MODES, BCC_UNKNOWN_MODES, type BccDealMode, type BccUnknownMode } from '@/lib/crm-bcc-parse';
 
 /**
  * Ajustes › Integraciones › Dirección BCC y de reenvío (lib/crm-bcc.ts): cada
  * persona ve, copia y rota su dirección; el admin elige qué pasa con los
- * destinatarios que no son contactos.
+ * destinatarios que no son contactos y a qué negocio se asocia el email.
  */
 export default function BccAddressSetting({
   address: initialAddress,
   unknown: initialUnknown,
+  deal: initialDeal,
   canEdit,
 }: {
   address: string | null;
   unknown: BccUnknownMode;
+  deal: BccDealMode;
   canEdit: boolean;
 }) {
   const t = useTranslations('crm');
   const [address, setAddress] = useState(initialAddress);
   const [unknown, setUnknown] = useState(initialUnknown);
+  const [deal, setDeal] = useState(initialDeal);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -39,19 +42,27 @@ export default function BccAddressSetting({
     setCopied(false);
   }
 
-  async function saveUnknown(next: BccUnknownMode) {
-    const prev = unknown;
-    setUnknown(next);
+  async function patch(body: { bccUnknown: BccUnknownMode } | { bccDeal: BccDealMode }): Promise<boolean> {
     setError(false);
     const res = await fetch('/api/crm/email-settings', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ bccUnknown: next }),
+      body: JSON.stringify(body),
     }).catch(() => null);
-    if (!res?.ok) {
-      setUnknown(prev);
-      setError(true);
-    }
+    if (!res?.ok) setError(true);
+    return Boolean(res?.ok);
+  }
+
+  async function saveUnknown(next: BccUnknownMode) {
+    const prev = unknown;
+    setUnknown(next);
+    if (!(await patch({ bccUnknown: next }))) setUnknown(prev);
+  }
+
+  async function saveDeal(next: BccDealMode) {
+    const prev = deal;
+    setDeal(next);
+    if (!(await patch({ bccDeal: next }))) setDeal(prev);
   }
 
   return (
@@ -118,6 +129,24 @@ export default function BccAddressSetting({
             <span>{mode === 'create' ? t('settings.bccUnknownCreate') : t('settings.bccUnknownIgnore')}</span>
           </label>
         ))}
+        {!canEdit && <p className="ui-help">{t('settings.trackingAdminOnly')}</p>}
+      </fieldset>
+      <fieldset className="access-vis" disabled={!canEdit} data-testid="crm-bcc-deal">
+        <legend className="section-label">{t('settings.bccDealLabel')}</legend>
+        {BCC_DEAL_MODES.map((mode) => (
+          <label key={mode} className="access-radio">
+            <input
+              type="radio"
+              name="crm-bcc-deal"
+              value={mode}
+              checked={deal === mode}
+              onChange={() => void saveDeal(mode)}
+              data-testid={`crm-bcc-deal-${mode}`}
+            />
+            <span>{mode === 'recent_open' ? t('settings.bccDealRecentOpen') : t('settings.bccDealNone')}</span>
+          </label>
+        ))}
+        <p className="ui-help">{t('settings.bccDealHelp')}</p>
         {!canEdit && <p className="ui-help">{t('settings.trackingAdminOnly')}</p>}
       </fieldset>
       {error && (

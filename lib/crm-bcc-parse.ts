@@ -9,6 +9,13 @@
 export const BCC_UNKNOWN_MODES = ['create', 'ignore'] as const;
 export type BccUnknownMode = (typeof BCC_UNKNOWN_MODES)[number];
 
+/**
+ * A qué negocio se asocia el email registrado (como HubSpot): al negocio abierto más reciente del
+ * contacto que la persona ve (por defecto) o a ninguno. Igual se ve en los negocios del contacto.
+ */
+export const BCC_DEAL_MODES = ['recent_open', 'none'] as const;
+export type BccDealMode = (typeof BCC_DEAL_MODES)[number];
+
 export interface ParsedAddress {
   email: string;
   name: string;

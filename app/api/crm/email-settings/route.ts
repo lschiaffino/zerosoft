@@ -4,13 +4,13 @@ import { getEmailSettings, setEmailSettings } from '@/lib/crm-email';
 import { emailSettingsSchema } from '@/lib/crm-email-schema';
 import { getNeverLog, NEVER_LOG_MAX, normalizeNeverLog, setNeverLog } from '@/lib/crm-email-never-log';
 import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
-import { getBccUnknown, setBccUnknown } from '@/lib/crm-bcc';
+import { getBccDeal, getBccUnknown, setBccDeal, setBccUnknown } from '@/lib/crm-bcc';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 async function settings(userId: string) {
-  return { ...(await getEmailSettings(userId)), neverLog: await getNeverLog(userId), bccUnknown: await getBccUnknown(userId) };
+  return { ...(await getEmailSettings(userId)), neverLog: await getNeverLog(userId), bccUnknown: await getBccUnknown(userId), bccDeal: await getBccDeal(userId) };
 }
 
 export async function GET() {
@@ -19,7 +19,7 @@ export async function GET() {
   return NextResponse.json(await settings(user.id));
 }
 
-/** Tracking de aperturas/clicks, lista "Nunca registrar" y desconocidos de la dirección BCC (solo admins). */
+/** Tracking de aperturas/clicks, lista "Nunca registrar", desconocidos y negocio de la dirección BCC (solo admins). */
 export async function PATCH(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
@@ -34,6 +34,7 @@ export async function PATCH(req: NextRequest) {
     await setNeverLog(user.id, entries);
   }
   if (parsed.data.bccUnknown !== undefined) await setBccUnknown(user.id, parsed.data.bccUnknown);
+  if (parsed.data.bccDeal !== undefined) await setBccDeal(user.id, parsed.data.bccDeal);
   if (parsed.data.trackingEnabled !== undefined) await setEmailSettings(user.id, { trackingEnabled: parsed.data.trackingEnabled });
   return NextResponse.json(await settings(user.id));
 }

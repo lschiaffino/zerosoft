@@ -38,9 +38,9 @@ import { catchEmailTaken, ContactEmailTakenError } from './crm-contact-email';
 import { BODY_TEXT_MAX, dbNow } from './crm-email';
 import { getNeverLog, neverLogFilter } from './crm-email-never-log';
 import { linkActivity, usableThreadId, visibleContactsByEmail, type ExtensionActor } from './crm-extension';
-import { ownerScopeFor } from './crm-visibility';
+import { ownerScopeFor, scopeAnd, type OwnerScope } from './crm-visibility';
 import { emitEvent } from './events';
-import { parseForwarded, splitAddresses, splitName, stripSubjectPrefixes, type BccUnknownMode, type ParsedAddress } from './crm-bcc-parse';
+import { parseForwarded, splitAddresses, splitName, stripSubjectPrefixes, type BccDealMode, type BccUnknownMode, type ParsedAddress } from './crm-bcc-parse';
 
 /** Emails por dirección y día. */
 export const CRM_BCC_DAILY = 500;
@@ -49,7 +49,7 @@ export const CRM_BCC_MAX_NEW_CONTACTS = 20;
 /** Adjuntos que se guardan por email, como mucho (el resto se cuenta como no guardado). */
 export const CRM_BCC_MAX_ATTACHMENTS = 10;
 
-export { BCC_UNKNOWN_MODES, type BccUnknownMode } from './crm-bcc-parse';
+export { BCC_DEAL_MODES, BCC_UNKNOWN_MODES, type BccDealMode, type BccUnknownMode } from './crm-bcc-parse';
 
 /**
  * Días que se guarda el id de Resend de cada email recibido (crm_bcc_received). Alcanza para los
@@ -142,6 +142,44 @@ export async function setBccUnknown(workspaceId: string, mode: BccUnknownMode): 
     .run(workspaceId, mode);
 }
 
+/** A qué negocio se asocia el email (por defecto, al abierto más reciente del contacto, como HubSpot). */
+export async function getBccDeal(workspaceId: string): Promise<BccDealMode> {
+  const row = (await getDb()
+    .prepare('SELECT bcc_deal FROM crm_email_settings WHERE user_id = ?')
+    .get(workspaceId)) as { bcc_deal: string | null } | undefined;
+  return row?.bcc_deal === 'none' ? 'none' : 'recent_open';
+}
+
+export async function setBccDeal(workspaceId: string, mode: BccDealMode): Promise<void> {
+  await getDb()
+    .prepare(
+      `INSERT INTO crm_email_settings (user_id, bcc_deal, updated_at) VALUES (?, ?, datetime('now'))
+       ON CONFLICT (user_id) DO UPDATE SET bcc_deal = excluded.bcc_deal, updated_at = excluded.updated_at`,
+    )
+    .run(workspaceId, mode);
+}
+
+/**
+ * El negocio abierto (etapa ni ganada ni perdida) creado más recientemente entre los de los
+ * contactos, en su orden (el principal primero), que la persona ve (su alcance: dueños y
+ * pipelines ocultos). null si ninguno tiene uno.
+ */
+export async function recentOpenDeal(workspaceId: string, contactIds: string[], scope: OwnerScope): Promise<string | null> {
+  const vis = scopeAnd('d', scope);
+  const stmt = getDb().prepare(
+    `SELECT d.id FROM crm_deals d
+     JOIN crm_deal_contacts dc ON dc.deal_id = d.id
+     JOIN crm_stages s ON s.id = d.stage_id
+     WHERE d.user_id = ? AND dc.contact_id = ? AND s.is_won = 0 AND s.is_lost = 0${vis.sql}
+     ORDER BY d.created_at DESC, d.id DESC LIMIT 1`,
+  );
+  for (const contactId of contactIds) {
+    const row = (await stmt.get(workspaceId, contactId, ...vis.args)) as { id: string } | undefined;
+    if (row) return row.id;
+  }
+  return null;
+}
+
 export interface CrmBccInboundEmail {
   emailId: string;
   from: string;
@@ -167,6 +205,8 @@ export type CrmBccResult =
       createdContacts: number;
       direction: 'in' | 'out';
       kind: 'bcc' | 'forward';
+      /** El negocio al que quedó asociado (ajuste bcc_deal); null si a ninguno. */
+      dealId: string | null;
       /** Adjuntos guardados y no guardados (no permitidos, muy grandes, de más o sin descargar). */
       attachments: { saved: number; skipped: number };
     }
@@ -370,14 +410,16 @@ export async function processCrmBccInbound(token: string, email: CrmBccInboundEm
   for (const contactId of contactIds) {
     await db.prepare('INSERT OR IGNORE INTO crm_email_contacts (email_id, contact_id, user_id) VALUES (?, ?, ?)').run(emailId, contactId, workspaceId);
   }
-  await linkActivity(actor, emailId, { subject: msg.subject, body: msg.body, outbound: msg.outbound, contactId: primary });
+  const ordered = [primary, ...contactIds.filter((id) => id !== primary)];
+  const dealId = (await getBccDeal(workspaceId)) === 'recent_open' ? await recentOpenDeal(workspaceId, ordered, scope) : null;
+  await linkActivity(actor, emailId, { subject: msg.subject, body: msg.body, outbound: msg.outbound, contactId: primary, dealId });
   const attachments = await saveAttachments(workspaceId, personId, emailId, email.attachments ?? []);
   attachments.skipped += email.skippedAttachments ?? 0;
   const event = msg.outbound ? 'email.sent' : 'email.received';
   const payload = { email: { id: emailId, subject: msg.subject, from: msg.fromRaw, to: msg.toRaw, threadId: threadId ?? '', via: 'bcc' }, contactIds };
   const { crmEventOptions } = await import('./crm-event-privacy');
   await emitEvent(workspaceId, event, payload, await crmEventOptions(workspaceId, event, payload));
-  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind, attachments };
+  return { status: 'logged', emailId, contactIds, createdContacts, direction: msg.outbound ? 'out' : 'in', kind: msg.kind, dealId, attachments };
 }
 
 /**

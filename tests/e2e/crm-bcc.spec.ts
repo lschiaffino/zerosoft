@@ -55,15 +55,20 @@ async function openSection(page: Page) {
 }
 
 let original: 'create' | 'ignore' = 'create';
+let originalDeal: 'recent_open' | 'none' = 'recent_open';
 test.beforeAll(async ({ playwright }) => {
   const req = await playwright.request.newContext({ baseURL: `http://localhost:${Number(process.env.E2E_PORT) || 3210}` });
   const res = await req.get('/api/crm/email-settings');
-  if (res.ok()) original = ((await res.json()) as { bccUnknown?: 'create' | 'ignore' }).bccUnknown ?? 'create';
+  if (res.ok()) {
+    const body = (await res.json()) as { bccUnknown?: 'create' | 'ignore'; bccDeal?: 'recent_open' | 'none' };
+    original = body.bccUnknown ?? 'create';
+    originalDeal = body.bccDeal ?? 'recent_open';
+  }
   await req.dispose();
 });
 test.afterAll(async ({ playwright }) => {
   const req = await playwright.request.newContext({ baseURL: `http://localhost:${Number(process.env.E2E_PORT) || 3210}` });
-  await req.patch('/api/crm/email-settings', { data: { bccUnknown: original } });
+  await req.patch('/api/crm/email-settings', { data: { bccUnknown: original, bccDeal: originalDeal } });
   await req.dispose();
 });
 
@@ -119,5 +124,33 @@ for (const width of [1280, 390] as const) {
     const back = page.waitForResponse((r) => r.url().endsWith('/api/crm/email-settings') && r.request().method() === 'PATCH');
     await again.getByTestId(`crm-bcc-unknown-${original}`).check();
     expect((await back).ok()).toBe(true);
+  });
+}
+
+for (const width of [1280, 390] as const) {
+  test(`admin: elige a qué negocio se asocia el email (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const section = await openSection(page);
+    const group = section.getByTestId('crm-bcc-deal');
+    await expect(group.getByRole('radio')).toHaveCount(2);
+    await expect(group.getByTestId(`crm-bcc-deal-${originalDeal}`)).toBeChecked();
+    const target = originalDeal === 'none' ? 'recent_open' : 'none';
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/crm/email-settings') && r.request().method() === 'PATCH');
+    await group.getByTestId(`crm-bcc-deal-${target}`).check();
+    const res = await saved;
+    expect(res.ok()).toBe(true);
+    expect(((await res.json()) as { bccDeal: string }).bccDeal).toBe(target);
+    await expect(section.getByTestId('crm-bcc-error')).toHaveCount(0);
+    expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
+
+    // Queda guardado al volver; y se puede volver al de antes con el teclado.
+    const again = await openSection(page);
+    const radio = again.getByTestId(`crm-bcc-deal-${target}`);
+    await expect(radio).toBeChecked();
+    const back = page.waitForResponse((r) => r.url().endsWith('/api/crm/email-settings') && r.request().method() === 'PATCH');
+    await again.getByTestId(`crm-bcc-deal-${originalDeal}`).focus();
+    await page.keyboard.press('Space');
+    expect((await back).ok()).toBe(true);
+    await expect(again.getByTestId(`crm-bcc-deal-${originalDeal}`)).toBeChecked();
   });
 }
