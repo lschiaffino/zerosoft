@@ -579,7 +579,25 @@ function pipeValue(key: string, def: FormDefinition, ctx: PipeContext): string {
  */
 export function pipe(text: string, def: FormDefinition, ctx: PipeContext): string {
   if (!text.includes('{{')) return text;
-  return text.replace(PIPE_RE, (_, key: string) => pipeValue(key, def, ctx));
+  let empty = false;
+  const out = text.replace(PIPE_RE, (_, key: string) => {
+    const v = pipeValue(key, def, ctx).replace(/\uFFFF/g, '');
+    if (v) return v;
+    empty = true;
+    return '\uFFFF';
+  });
+  return empty ? tidyEmptySlots(out) : out;
+}
+
+/**
+ * Un valor vacío (pregunta sin responder todavía, variable desconocida) no
+ * deja restos: "How can we help, {{name}}?" queda "How can we help?" en lugar
+ * de "How can we help, ?", y "Hi {{name}} there" queda con un solo espacio.
+ */
+function tidyEmptySlots(s: string): string {
+  return s
+    .replace(/[ \t]*,[ \t]*\uFFFF[ \t]*(?=[?!.,;:)]|$)/gm, '')
+    .replace(/([ \t]?)\uFFFF([ \t]?)/g, (_, a: string, b: string) => (a && b ? ' ' : ''));
 }
 
 /**

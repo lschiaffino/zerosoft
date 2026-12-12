@@ -194,12 +194,27 @@ describe('motor: piping y escape', () => {
     const def: FormDefinition = { ...emptyDefinition(), questions: [q({ id: 'q_name', ref: 'name', type: 'short_text' }), q({ id: 'q_c', ref: 'color', type: 'choice', choices: [{ id: 'r', label: 'Red' }] })], hidden: ['src'] };
     const evil = '<img src=x onerror=alert(1)>';
     const out = pipe('Hi {{name}}, you chose {{ color }} from {{src}} ({{score}}) {{unknown}}', def, { answers: { q_name: evil, q_c: 'r' }, vars: { score: 2 }, hidden: { src: 'ads' } });
-    expect(out).toBe(`Hi ${evil}, you chose Red from ads (2) `);
+    expect(out).toBe(`Hi ${evil}, you chose Red from ads (2)`);
     // En HTML (emails) se escapa: nada se interpreta.
     expect(escapeHtml(out)).not.toMatch(/<img/);
     expect(escapeHtml(out)).toContain('&lt;img src=x onerror=alert(1)&gt;');
     // Cada valor insertado se corta en 200 caracteres.
     expect(pipe('{{name}}', def, { answers: { q_name: 'x'.repeat(500) } })).toHaveLength(200);
+  });
+
+  it('una respuesta vacía no deja coma ni espacios sueltos', () => {
+    const def: FormDefinition = { ...emptyDefinition(), questions: [q({ id: 'q_name', ref: 'name', type: 'short_text' })] };
+    const none = { answers: {} };
+    expect(pipe('How can we help, {{name}}?', def, none)).toBe('How can we help?');
+    expect(pipe('¡Gracias, {{name}}!', def, none)).toBe('¡Gracias!');
+    expect(pipe('Thanks, {{name}}. Someone from sales will email you today.', def, none)).toBe('Thanks. Someone from sales will email you today.');
+    expect(pipe('Thanks, {{ name }}', def, none)).toBe('Thanks');
+    expect(pipe('Hi {{name}}, welcome', def, none)).toBe('Hi, welcome');
+    expect(pipe('Hi {{name}} there', def, none)).toBe('Hi there');
+    expect(pipe('{{name}} {{nope}}', def, none)).toBe('');
+    expect(pipe('Line one, {{name}}\nLine two', def, none)).toBe('Line one\nLine two');
+    // Con respuesta, nada cambia.
+    expect(pipe('How can we help, {{name}}?', def, { answers: { q_name: 'Ana' } })).toBe('How can we help, Ana?');
   });
 
   it('traducciones: lo traducido reemplaza al base y lo vacío queda en el base', () => {
