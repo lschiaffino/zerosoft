@@ -34,7 +34,7 @@
   "composer": {
     "receiptToggle": {"label": "Confirmação de leitura", "on": "Confirmação de leitura ligada para este e-mail: você vê quando ele é aberto. Clique para desligar", "off": "Confirmação de leitura desligada para este e-mail. Clique para ligar"},
     "formatting": "Formatação",
-    "format": { "bold": "Negrito", "italic": "Itálico", "link": "Link", "list": "Lista", "boldHint": "Negrito (⌘B)", "italicHint": "Itálico (⌘I)", "linkHint": "Link: o texto selecionado leva ao endereço que você escrever", "listHint": "Lista: cada linha selecionada vira um item" },
+    "format": { "bold": "Negrito", "italic": "Itálico", "link": "Link", "list": "Lista", "boldHint": "Negrito (⌘B)", "italicHint": "Itálico (⌘I)", "linkHint": "Link: o texto selecionado leva ao endereço que você escrever", "listHint": "Lista: cada linha selecionada vira um item" , "underline": "Sublinhado", "strike": "Tachado", "quote": "Citação", "underlineHint": "Sublinhado (⌘U)", "strikeHint": "Tachado (⌘⇧X)", "quoteHint": "Citação: cada linha selecionada vai em um bloco citado" },
     "snippets": "Snippets",
     "label": "Mensagem",
     "labelEmail": "Resposta",
@@ -48,12 +48,13 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envia · Shift+Enter quebra linha · ⌘J ajude-me a escrever · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envia · ⌘B negrito · ⌘I itálico · ⌘J ajude-me a escrever · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envia · ⌘B negrito · ⌘I itálico · ⌘U sublinhado · ⌘J ajude-me a escrever · ; snippets · / comandos",
     "attach": "Anexar arquivos",
     "attachments": "Arquivos para enviar",
     "attachmentUploading": "Enviando…",
     "attachmentFailed": "Não foi enviado",
-    "attachmentRemove": "Tirar {name}"
+    "attachmentRemove": "Tirar {name}",
+    "inlineImages": "Imagens no e-mail", "inlineImageUploading": "Adicionando imagem…", "inlineImageHint": "Cole ou arraste uma imagem no texto para colocá-la dentro do e-mail"
   },
   "message": {
     "forward": "Encaminhar",
@@ -280,6 +281,7 @@
     "too_many": "Você chegou ao limite. Apague um primeiro.",
     "attachments_too_large": "Os arquivos somam mais de 17 MB, o máximo que um e-mail leva. Envie menos ou arquivos menores.",
     "attachments_too_many": "Um e-mail leva até 10 arquivos. Os outros ficaram de fora.",
+    "inline_image_invalid": "Dentro de um e-mail vão imagens PNG, JPEG, GIF ou WebP de até 3 MB. Envie como anexo.",
     "attachment_gone": "Um arquivo não está mais disponível. Anexe de novo.",
     "too_large": "O arquivo é grande demais para uma etapa.",
     "ai_disabled": "A IA está desligada neste workspace.",

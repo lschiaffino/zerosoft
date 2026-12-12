@@ -34,7 +34,7 @@
   "composer": {
     "receiptToggle": {"label": "Read receipt", "on": "Read receipt on for this email: you see when it is opened. Click to turn it off", "off": "Read receipt off for this email. Click to turn it on"},
     "formatting": "Formatting",
-    "format": { "bold": "Bold", "italic": "Italic", "link": "Link", "list": "List", "boldHint": "Bold (⌘B)", "italicHint": "Italic (⌘I)", "linkHint": "Link: the selected text points to the address you type", "listHint": "List: each selected line becomes an item" },
+    "format": { "bold": "Bold", "italic": "Italic", "link": "Link", "list": "List", "boldHint": "Bold (⌘B)", "italicHint": "Italic (⌘I)", "linkHint": "Link: the selected text points to the address you type", "listHint": "List: each selected line becomes an item" , "underline": "Underline", "strike": "Strikethrough", "quote": "Quote", "underlineHint": "Underline (⌘U)", "strikeHint": "Strikethrough (⌘⇧X)", "quoteHint": "Quote: each selected line goes in a quote block" },
     "snippets": "Snippets",
     "label": "Message",
     "labelEmail": "Reply",
@@ -48,12 +48,13 @@
     "sending": "Sending…",
     "send": "Send",
     "hint": "Enter sends · Shift+Enter new line · ⌘J help me write · ; snippets · / commands",
-    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘J help me write · ; snippets · / commands",
+    "hintEmail": "⌘Enter sends · ⌘B bold · ⌘I italic · ⌘U underline · ⌘J help me write · ; snippets · / commands",
     "attach": "Attach files",
     "attachments": "Files to send",
     "attachmentUploading": "Uploading…",
     "attachmentFailed": "Did not upload",
-    "attachmentRemove": "Remove {name}"
+    "attachmentRemove": "Remove {name}",
+    "inlineImages": "Images in the email", "inlineImageUploading": "Adding image…", "inlineImageHint": "Paste or drop an image in the text to put it inside the email"
   },
   "message": {
     "forward": "Forward",
@@ -280,6 +281,7 @@
     "too_many": "You reached the limit. Delete one first.",
     "attachments_too_large": "The files add up to more than 17 MB, the most an email can carry. Send fewer or smaller files.",
     "attachments_too_many": "An email takes up to 10 files. The rest were left out.",
+    "inline_image_invalid": "Only PNG, JPEG, GIF or WebP images up to 3 MB go inside an email. Attach it as a file instead.",
     "attachment_gone": "A file is no longer available. Attach it again.",
     "too_large": "The file is too large for one step.",
     "ai_disabled": "AI is off in this workspace.",

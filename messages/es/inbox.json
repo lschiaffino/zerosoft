@@ -34,7 +34,7 @@
   "composer": {
     "receiptToggle": {"label": "Confirmación de lectura", "on": "Confirmación de lectura prendida para este correo: ves cuándo lo abren. Click para apagarla", "off": "Confirmación de lectura apagada para este correo. Click para prenderla"},
     "formatting": "Formato",
-    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" },
+    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" , "underline": "Subrayado", "strike": "Tachado", "quote": "Cita", "underlineHint": "Subrayado (⌘U)", "strikeHint": "Tachado (⌘⇧X)", "quoteHint": "Cita: cada renglón seleccionado va en un bloque citado" },
     "snippets": "Snippets",
     "label": "Mensaje",
     "labelEmail": "Respuesta",
@@ -48,12 +48,13 @@
     "sending": "Enviando…",
     "send": "Enviar",
     "hint": "Enter envía · Shift+Enter baja de línea · ⌘J ayudame a escribir · ; snippets · / comandos",
-    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘J ayudame a escribir · ; snippets · / comandos",
+    "hintEmail": "⌘Enter envía · ⌘B negrita · ⌘I cursiva · ⌘U subrayado · ⌘J ayudame a escribir · ; snippets · / comandos",
     "attach": "Adjuntar archivos",
     "attachments": "Archivos para mandar",
     "attachmentUploading": "Subiendo…",
     "attachmentFailed": "No se subió",
-    "attachmentRemove": "Sacar {name}"
+    "attachmentRemove": "Sacar {name}",
+    "inlineImages": "Imágenes en el correo", "inlineImageUploading": "Agregando imagen…", "inlineImageHint": "Pegá o arrastrá una imagen en el texto para ponerla dentro del correo"
   },
   "message": {
     "forward": "Reenviar",
@@ -280,6 +281,7 @@
     "too_many": "Llegaste al límite. Borrá uno primero.",
     "attachments_too_large": "Los archivos suman más de 17 MB, lo máximo que lleva un correo. Mandá menos o más livianos.",
     "attachments_too_many": "Un correo lleva hasta 10 archivos. Los demás quedaron afuera.",
+    "inline_image_invalid": "Dentro de un correo van imágenes PNG, JPEG, GIF o WebP de hasta 3 MB. Mandala como adjunto.",
     "attachment_gone": "Un archivo ya no está disponible. Adjuntalo de nuevo.",
     "too_large": "El archivo es demasiado grande para un paso.",
     "ai_disabled": "La IA está apagada en este workspace.",
