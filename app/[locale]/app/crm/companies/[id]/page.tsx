@@ -78,7 +78,6 @@ interface CompanyDetailPageProps {
 
 export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   const [{ locale, id }, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const tab = parseLayoutTab(searchParams.tab);
   const compose = parseCompose(searchParams.compose);
 
   const user = await requireUser(locale);
@@ -320,6 +319,9 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     name: [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email,
   }));
 
+  // Sin `?tab=` abre la primera pestaña del medio de la vista.
+  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0]);
+
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
   const custom = parseCustom(redactCustomJson(company.custom, fieldAccess.hidden));
@@ -452,9 +454,9 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       locale={locale}
     />
   );
-  const overview = (
-    <>
-      {nextTaskBanner}
+  // Las tarjetas del Resumen, en el orden y con las ocultas de la vista del admin.
+  const overviewCards: RecordCardNodes = {
+    highlights: (
       <section className="rec-overview-block" data-testid="record-highlights">
         <h2 className="rec-overview-title">{t('record.highlights')}</h2>
         {company.description && (
@@ -500,6 +502,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
           <ActivityDateFacts record={pickActivityDates(company)}locale={locale} />
         </dl>
       </section>
+    ),
+    communications: (
       <RecordRecentCommunications
         items={recentCommunications(timelineItems)}
         locale={locale}
@@ -509,6 +513,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
         moreHref={layoutTabHref(base, 'activity')}
         typeLabels={activityTypeLabels}
       />
+    ),
+    summaryContacts: (
       <RecordAssociationSummary
         testId="record-summary-contacts"
         title={t('companies.detail.contacts')}
@@ -521,6 +527,8 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
         emptyLabel={t('companies.detail.noContacts')}
         moreLabel={t('record.moreCount', { count: Math.max(contacts.length - 5, 0) })}
       />
+    ),
+    summaryDeals: (
       <RecordAssociationSummary
         testId="record-summary-deals"
         title={t('companies.detail.deals')}
@@ -533,6 +541,12 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
         emptyLabel={t('companies.detail.noDeals')}
         moreLabel={t('record.moreCount', { count: Math.max(deals.length - 5, 0) })}
       />
+    ),
+  };
+  const overview = (
+    <>
+      {nextTaskBanner}
+      {placeRecordCards(recordLayout.overview, overviewCards)}
     </>
   );
 
@@ -748,6 +762,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       activity={activity}
       right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
+      middleTabs={recordLayout.tabs}
     />
   );
 }

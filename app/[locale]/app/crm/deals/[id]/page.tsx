@@ -82,7 +82,6 @@ interface DealDetailPageProps {
 
 export default async function DealDetailPage(props: DealDetailPageProps) {
   const [{ locale, id }, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const tab = parseLayoutTab(searchParams.tab);
   const compose = parseCompose(searchParams.compose);
 
   const user = await requireUser(locale);
@@ -414,6 +413,9 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   const realPerson = user.actingUser ?? user;
   const associatedContactIds = new Set(contacts.map((c) => c.id));
 
+  // Sin `?tab=` abre la primera pestaña del medio de la vista.
+  const tab = parseLayoutTab(searchParams.tab, recordLayout.tabs[0]);
+
   // ---------- Izquierda: propiedades, editables en línea ----------
   const customFieldDefs = fieldAccess.visible;
   const custom = parseCustom(redactCustomJson(deal.custom, fieldAccess.hidden));
@@ -525,9 +527,9 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     />
   );
   // Productos y cotizaciones van en el medio: sus tablas no entran en una columna lateral.
-  const overview = (
-    <>
-      {nextTaskBanner}
+  // Las tarjetas del Resumen, en el orden y con las ocultas de la vista del admin.
+  const overviewCards: RecordCardNodes = {
+    highlights: (
       <section className="rec-overview-block" data-testid="record-highlights">
         <h2 className="rec-overview-title">{t('record.highlights')}</h2>
         <dl className="record-facts">
@@ -550,7 +552,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           <ActivityDateFacts record={pickActivityDates(deal)}locale={locale} />
         </dl>
       </section>
-
+    ),
+    lineItems: (
       <section className="rec-overview-block" id="line-items">
         <h2 className="rec-overview-title">
           {t('lineItems.title')}
@@ -588,7 +591,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           }))}
         />
       </section>
-
+    ),
+    quotes: (
       <section className="rec-overview-block" id="quotes">
         <h2 className="rec-overview-title">
           {t('quotes.title')}
@@ -614,7 +618,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
           }}
         />
       </section>
-
+    ),
+    communications: (
       <RecordRecentCommunications
         items={recentCommunications(timeline)}
         locale={locale}
@@ -624,6 +629,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         moreHref={layoutTabHref(base, 'activity')}
         typeLabels={activityTypeLabels}
       />
+    ),
+    summaryContacts: (
       <RecordAssociationSummary
         testId="record-summary-contacts"
         title={t('deals.detail.contacts')}
@@ -631,6 +638,8 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         emptyLabel={t('deals.detail.noContacts')}
         moreLabel={t('record.moreCount', { count: Math.max(contacts.length - 5, 0) })}
       />
+    ),
+    summaryCompanies: (
       <RecordAssociationSummary
         testId="record-summary-companies"
         title={t('deals.detail.companies')}
@@ -638,6 +647,12 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
         emptyLabel={t('deals.detail.noCompany')}
         moreLabel={t('record.moreCount', { count: Math.max(dealCompanies.length - 5, 0) })}
       />
+    ),
+  };
+  const overview = (
+    <>
+      {nextTaskBanner}
+      {placeRecordCards(recordLayout.overview, overviewCards)}
     </>
   );
 
@@ -820,6 +835,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       activity={activity}
       right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
+      middleTabs={recordLayout.tabs}
     />
   );
 }

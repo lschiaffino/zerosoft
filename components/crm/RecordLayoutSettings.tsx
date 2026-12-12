@@ -7,14 +7,15 @@ import { KeyList, StatusLine, type LayoutCustomField, type Status } from './Layo
 import {
   ABOUT_PROPERTIES,
   defaultRecordLayout,
+  homeColumn,
   MAX_ABOUT_PROPERTIES,
   MAX_TEAM_VIEWS,
   MAX_VIEW_NAME,
-  RECORD_CARDS,
   RECORD_LAYOUT_ENTITIES,
   recordCardLabelKey,
   recordPropertyLabelKey,
   REQUIRED_CARDS,
+  type MiddleTab,
   type RecordColumn,
   type RecordLayout,
   type RecordLayoutConfig,
@@ -22,6 +23,9 @@ import {
 } from '@/lib/crm-record-layout-shared';
 
 const DEFAULT_VIEW = 'default';
+
+/** Lista de tarjetas que se ordena en Ajustes: las dos columnas de los costados y el Resumen del medio. */
+type CardList = RecordColumn | 'overview';
 
 function newViewId(): string {
   return `v_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
@@ -135,7 +139,7 @@ export default function RecordLayoutPanel({
     setViewId(DEFAULT_VIEW);
   }
 
-  function moveCard(column: RecordColumn, i: number, delta: number) {
+  function moveCard(column: CardList, i: number, delta: number) {
     const list = [...layout[column]];
     const j = i + delta;
     if (j < 0 || j >= list.length) return;
@@ -148,20 +152,28 @@ export default function RecordLayoutPanel({
     setLayout({ ...layout, [column]: layout[column].filter((c) => c !== card), [other]: [...layout[other], card] });
   }
 
-  function hideCard(column: RecordColumn, card: string) {
+  function moveTab(i: number, delta: number) {
+    const list = [...layout.tabs];
+    const j = i + delta;
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    setLayout({ ...layout, tabs: list });
+  }
+
+  function hideCard(column: CardList, card: string) {
     setLayout({ ...layout, [column]: layout[column].filter((c) => c !== card), hidden: [...layout.hidden, card] });
   }
 
   function showCard(card: string) {
     // Vuelve a su columna de siempre, al final.
-    const column: RecordColumn = RECORD_CARDS[entity].left.includes(card) ? 'left' : 'right';
+    const column = homeColumn(entity, card);
     setLayout({ ...layout, hidden: layout.hidden.filter((c) => c !== card), [column]: [...layout[column], card] });
   }
 
-  const column = (col: RecordColumn) => (
+  const column = (col: CardList) => (
     <section className="rl-column" aria-labelledby={`rl-col-${col}`} data-testid={`record-layout-${col}`}>
       <h3 className="layout-sub" id={`rl-col-${col}`}>
-        {t(`recordLayout.${col}`)}
+        {t(col === 'overview' ? 'recordLayout.overviewCards' : `recordLayout.${col}`)}
       </h3>
       {layout[col].length === 0 ? (
         <p className="muted layout-empty">{t('recordLayout.empty')}</p>
@@ -200,17 +212,19 @@ export default function RecordLayoutPanel({
                     >
                       <span aria-hidden="true">↓</span>
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm btn-icon"
-                      onClick={() => switchColumn(col, card)}
-                      disabled={busy}
-                      aria-label={`${t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}: ${label}`}
-                      title={t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}
-                      data-testid={`record-layout-switch-${card}`}
-                    >
-                      <span aria-hidden="true">{col === 'left' ? '→' : '←'}</span>
-                    </button>
+                    {col !== 'overview' && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm btn-icon"
+                        onClick={() => switchColumn(col, card)}
+                        disabled={busy}
+                        aria-label={`${t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}: ${label}`}
+                        title={t(col === 'left' ? 'recordLayout.toRight' : 'recordLayout.toLeft')}
+                        data-testid={`record-layout-switch-${card}`}
+                      >
+                        <span aria-hidden="true">{col === 'left' ? '→' : '←'}</span>
+                      </button>
+                    )}
                     {!required && (
                       <button
                         type="button"
@@ -494,7 +508,58 @@ export default function RecordLayoutPanel({
         {column('left')}
         {column('right')}
       </div>
-      <p className="ui-help rl-middle-note">{t('recordLayout.middleNote')}</p>
+
+      <div className="rl-middle" data-testid="record-layout-middle">
+        <h3 className="layout-sub">{t('recordLayout.middleTitle')}</h3>
+        <p className="ui-help layout-sub-help">{t('recordLayout.middleHelp')}</p>
+        <div className="rl-columns">
+          <section className="rl-column" aria-labelledby="rl-col-tabs" data-testid="record-layout-tabs">
+            <h3 className="layout-sub" id="rl-col-tabs">
+              {t('recordLayout.tabsTitle')}
+            </h3>
+            <ol className="create-form-list">
+              {layout.tabs.map((tab: MiddleTab, i) => {
+                const label = t(`record.layoutTabs.${tab}`);
+                return (
+                  <li key={tab} className="create-form-row layout-row" data-testid={`record-layout-tab-${tab}`}>
+                    <span className="create-form-name">
+                      {label}
+                      {i === 0 && <span className="muted create-form-note">{t('recordLayout.opensFirst')}</span>}
+                    </span>
+                    {canEdit && (
+                      <span className="create-form-tools">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm btn-icon"
+                          onClick={() => moveTab(i, -1)}
+                          disabled={busy || i === 0}
+                          aria-label={`${t('settings.moveUp')}: ${label}`}
+                          title={t('settings.moveUp')}
+                          data-testid={`record-layout-tab-up-${tab}`}
+                        >
+                          <span aria-hidden="true">↑</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm btn-icon"
+                          onClick={() => moveTab(i, 1)}
+                          disabled={busy || i === layout.tabs.length - 1}
+                          aria-label={`${t('settings.moveDown')}: ${label}`}
+                          title={t('settings.moveDown')}
+                          data-testid={`record-layout-tab-down-${tab}`}
+                        >
+                          <span aria-hidden="true">↓</span>
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+          {column('overview')}
+        </div>
+      </div>
 
       {layout.hidden.length > 0 && (
         <div className="layout-hidden" data-testid="record-layout-hidden">

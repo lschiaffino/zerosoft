@@ -4,7 +4,7 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { crmError, forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { recordLayoutConfigFor, resolveRecordLayout, setRecordLayoutConfig } from '@/lib/crm-record-layout';
-import { isRecordLayoutEntity, MAX_ABOUT_PROPERTIES, MAX_TEAM_VIEWS, MAX_VIEW_NAME, RECORD_LAYOUT_ENTITIES } from '@/lib/crm-record-layout-shared';
+import { isRecordLayoutEntity, MAX_ABOUT_PROPERTIES, MAX_TEAM_VIEWS, MAX_VIEW_NAME, MIDDLE_TABS, RECORD_LAYOUT_ENTITIES } from '@/lib/crm-record-layout-shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,11 @@ const key = z.string().min(1).max(120);
 const layout = z.object({
   left: z.array(key).max(40),
   right: z.array(key).max(40),
-  hidden: z.array(key).max(40),
+  // Columna del medio: tarjetas del Resumen en orden y orden de las pestañas (la primera abre la ficha).
+  // Opcionales: sin ellas, las de siempre.
+  overview: z.array(key).max(40).optional(),
+  tabs: z.array(z.enum(MIDDLE_TABS)).max(MIDDLE_TABS.length).optional(),
+  hidden: z.array(key).max(60),
   about: z.array(key).max(MAX_ABOUT_PROPERTIES + 10),
 });
 const putSchema = z.object({
