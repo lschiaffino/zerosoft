@@ -295,3 +295,44 @@ test('ficha del lead en tres columnas, armada desde la misma configuración', as
     await member.close();
   }
 });
+
+test('objetos propios: cada uno tiene su ficha en tres columnas, armada desde Ajustes', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const email = `rl-obj-${uid()}@crm-rl-e2e.test`;
+  const ctx = await personContext(browser, email);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const tag = uid();
+    const obj = await ok<{ id: string; slug: string }>(
+      ctx.request.post('/api/crm/objects', { data: { singular: `Vehicle ${tag}`, plural: `Vehicles ${tag}`, primaryLabel: 'Plate' } }),
+    );
+    const rec = await ok<{ id: string }>(ctx.request.post(`/api/crm/objects/${obj.id}/records`, { data: { name: `AB-${tag}` } }));
+
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    await panel.locator('#record-layout-entity').selectOption(`obj:${obj.id}`);
+    await expect(panel.getByTestId('record-layout-card-deals')).toBeVisible();
+    await panel.getByTestId('record-layout-hide-companies').click();
+    await expect(panel.getByTestId('record-layout-show-companies')).toBeVisible();
+    await panel.getByTestId('record-layout-up-deals').click();
+    await expect(panel.getByTestId('record-layout-up-deals')).toBeDisabled();
+    // El nombre del registro lleva la etiqueta del objeto.
+    await expect(panel.getByTestId('record-layout-about-row-name')).toContainText('Plate');
+
+    await page.goto(`/en/app/crm/objects/${obj.slug}/${rec.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('record-columns')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(`AB-${tag}`);
+    expect(await columnCards(page, 'record-right')).toEqual(['object.deals', 'object.contacts']);
+    await expect(page.locator('[data-card="object.about"] [data-prop="name"]')).toBeVisible();
+    await expect(page.getByTestId('record-highlights')).toBeVisible();
+
+    // Los contactos y otros objetos siguen con su ficha de siempre.
+    const contact = await ok<{ id: string }>(ctx.request.post('/api/crm/contacts', { data: { firstName: 'Obj', lastName: tag } }));
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    expect(await columnCards(page, 'record-right')).toContain('contact.companies');
+  } finally {
+    await ctx.close();
+  }
+});

@@ -6273,7 +6273,7 @@
   },
   "recordLayout": {
     "title": "Página do registro",
-    "desc": "Escolha quais cartões vão em cada coluna do registro de um contato, uma empresa, um negócio ou um lead, em que ordem, qual aba da coluna do meio abre primeiro e quais propriedades o cartão Sobre mostra. Adicione visualizações para equipes de vendas: cada pessoa vê a primeira visualização que inclui uma das suas equipes, ou a visualização padrão.",
+    "desc": "Escolha quais cartões vão em cada coluna do registro de um contato, uma empresa, um negócio, um lead ou um objeto personalizado, em que ordem, qual aba da coluna do meio abre primeiro e quais propriedades o cartão Sobre mostra. Adicione visualizações para equipes de vendas: cada pessoa vê a primeira visualização que inclui uma das suas equipes, ou a visualização padrão.",
     "moreSection": "Outras propriedades",
     "object": "Objeto",
     "view": "Visualização",
@@ -6381,6 +6381,19 @@
         "deal": "Negócio",
         "highlights": "Destaques",
         "communications": "Comunicações recentes"
+      },
+      "objects": {
+        "about": "Dados",
+        "ownership": "Responsável",
+        "customProps": "Propriedades",
+        "contacts": "Contatos",
+        "companies": "Empresas",
+        "deals": "Negócios",
+        "highlights": "Destaques",
+        "communications": "Comunicações recentes",
+        "summaryContacts": "Resumo de contatos",
+        "summaryCompanies": "Resumo de empresas",
+        "summaryDeals": "Resumo de negócios"
       }
     },
     "middleTitle": "Coluna do meio",

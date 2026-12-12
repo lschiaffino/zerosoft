@@ -301,6 +301,10 @@ export default async function CrmSettingsPage(props: {
       LAYOUT_ENTITIES.map((e) => resolvePreviewLayout(viewer, e)),
     );
     const [contactRecord, companyRecord, dealRecord, leadRecord] = await Promise.all(RECORD_LAYOUT_ENTITIES.map((e) => recordLayoutConfigFor(viewer, e)));
+    // Cada objeto propio tiene su ficha configurable (entity `obj:<id>`, como sus propiedades).
+    const objectRecordConfigs = Object.fromEntries(
+      await Promise.all(objects.map(async (o) => [objectEntity(o.id), await recordLayoutConfigFor(viewer, objectEntity(o.id) as `obj:${string}`)] as const)),
+    );
     // Lógica condicional: quien no es admin ve solo las reglas de propiedades que puede ver.
     const conditionFields = customFields.filter((f) => (CONDITION_ENTITIES as readonly string[]).includes(f.entity));
     const seesField = (entity: string, name: string) => conditionFields.some((f) => f.entity === entity && f.name === name);
@@ -369,7 +373,8 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
         <FormSection id="record-layout" setting="crm-record-layout" title={t('recordLayout.title')} description={t('recordLayout.desc')}>
           <RecordLayoutPanel
-            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord, leads: leadRecord }}
+            initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord, leads: leadRecord, ...objectRecordConfigs }}
+            objects={objects.map((o) => ({ entity: objectEntity(o.id), name: o.plural, primaryLabel: o.primary_label }))}
             teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
             customFields={customFields
               .filter((f) => isRecordLayoutEntity(f.entity))

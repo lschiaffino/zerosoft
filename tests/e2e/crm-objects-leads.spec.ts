@@ -58,17 +58,18 @@ test('objetos propios: definir, propiedad, registro, asociación, sidebar y Cmd+
   await rec.getByLabel('Model').fill('Hilux');
   await rec.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `AB ${tag}` })).toBeVisible();
-  await expect(page.locator('.record-summary')).toContainText('Hilux');
+  // Ficha en tres columnas: la propiedad sale en los destacados del Resumen y en la columna de propiedades.
+  await expect(page.getByTestId('record-highlights')).toContainText('Hilux');
+  await expect(page.getByTestId('record-about')).toContainText('Model');
 
-  // Asociar un contacto desde Relacionados.
+  // Asociar un contacto desde la tarjeta de contactos de la derecha.
   const contact = await (await request.post('/api/crm/contacts', { data: { firstName: 'Assoc', lastName: tag, email: `a-${tag}@obj.io` } })).json();
-  await page.locator('.record-tabs').getByRole('link', { name: 'Related', exact: true }).click();
-  // "+ Agregar" abre el selector con búsqueda (como en HubSpot).
-  const related = page.locator('.association-panel').filter({ has: page.getByTestId('assoc-add') }).first();
-  await related.getByTestId('assoc-add').click();
-  await related.getByRole('combobox', { name: 'Associate a contact' }).fill(`Assoc ${tag}`);
-  await related.getByRole('option', { name: new RegExp(`Assoc ${tag}`) }).click();
-  await expect(page.locator('.record-related')).toContainText(`Assoc ${tag}`);
+  // "+ Agregar" en el encabezado abre el selector con búsqueda (como en HubSpot).
+  const card = page.getByTestId('record-right').locator('[data-card="object.contacts"]');
+  await card.getByTestId('record-card-add').click();
+  await card.getByTestId('assoc-picker-search').fill(`Assoc ${tag}`);
+  await card.getByRole('option', { name: new RegExp(`Assoc ${tag}`) }).click();
+  await expect(card.getByRole('link', { name: `Assoc ${tag}` })).toBeVisible();
   // Y se ve desde el contacto.
   await page.goto(`/en/app/crm/contacts/${contact.id}?tab=related`, { waitUntil: 'networkidle' });
   await expect(page.locator('.record-related')).toContainText(`AB ${tag}`);

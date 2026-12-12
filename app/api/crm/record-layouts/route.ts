@@ -4,7 +4,17 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { crmError, forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { recordLayoutConfigFor, resolveRecordLayout, setRecordLayoutConfig } from '@/lib/crm-record-layout';
-import { isRecordLayoutEntity, MAX_ABOUT_PROPERTIES, MAX_TEAM_VIEWS, MAX_VIEW_NAME, MIDDLE_TABS, RECORD_LAYOUT_ENTITIES } from '@/lib/crm-record-layout-shared';
+import { getObject } from '@/lib/crm-objects';
+import {
+  isObjectRecordEntity,
+  isRecordLayoutEntity,
+  MAX_ABOUT_PROPERTIES,
+  MAX_TEAM_VIEWS,
+  MAX_VIEW_NAME,
+  MIDDLE_TABS,
+  RECORD_LAYOUT_ENTITIES,
+  type RecordLayoutEntity,
+} from '@/lib/crm-record-layout-shared';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,7 +31,8 @@ const layout = z.object({
   about: z.array(key).max(MAX_ABOUT_PROPERTIES + 10),
 });
 const putSchema = z.object({
-  entity: z.enum(RECORD_LAYOUT_ENTITIES),
+  // Un objeto de fábrica o un objeto propio del workspace (`obj:<id>`).
+  entity: z.union([z.enum(RECORD_LAYOUT_ENTITIES), z.string().regex(/^obj:[A-Za-z0-9-]{1,64}$/)]),
   default: layout,
   views: z
     .array(
@@ -35,8 +46,14 @@ const putSchema = z.object({
     .max(MAX_TEAM_VIEWS),
 });
 
+/** Un objeto propio cuenta solo si es de este workspace. */
+async function entityExists(workspaceId: string, entity: RecordLayoutEntity): Promise<boolean> {
+  if (!isObjectRecordEntity(entity)) return true;
+  return !!(await getObject(workspaceId, entity.slice(4)));
+}
+
 /**
- * GET ?entity=contacts|companies|deals → la ficha que le toca a quien pregunta
+ * GET ?entity=contacts|companies|deals|leads|obj:<id> → la ficha que le toca a quien pregunta
  * (`layout`, con `viewId` de la vista de su equipo o null) y la configuración
  * entera del objeto (`config`: vista por defecto y vistas por equipo, en orden).
  * Las propiedades personalizadas que la persona tiene ocultas no salen.
@@ -47,6 +64,7 @@ export async function GET(req: NextRequest) {
   if (!user) return unauthorized();
   const entity = req.nextUrl.searchParams.get('entity');
   if (!isRecordLayoutEntity(entity)) return crmError(400, 'invalid_input');
+  if (!(await entityExists(user.id, entity))) return crmError(404, 'not_found');
   const viewer = sessionFieldViewer(user);
   const [resolved, config] = await Promise.all([resolveRecordLayout(viewer, entity), recordLayoutConfigFor(viewer, entity)]);
   const { viewId, ...mine } = resolved;
@@ -64,7 +82,9 @@ export async function PUT(req: NextRequest) {
   if (!isWorkspaceAdmin(user)) return forbidden();
   const parsed = putSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return invalidBody(parsed.error);
-  const { entity, ...input } = parsed.data;
+  const { entity: rawEntity, ...input } = parsed.data;
+  const entity = rawEntity as RecordLayoutEntity;
+  if (!(await entityExists(user.id, entity))) return crmError(404, 'not_found');
   const config = await setRecordLayoutConfig(user.id, entity, input);
   return NextResponse.json({ entity, config });
 }

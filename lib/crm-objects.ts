@@ -142,6 +142,8 @@ export async function deleteObject(workspaceId: string, id: string, db: Db = get
     .all(workspaceId, objectEntity(id))) as Array<{ id: string }>;
   await deleteFieldPermissions(workspaceId, fields.map((f) => f.id), db);
   await db.prepare('DELETE FROM crm_custom_fields WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
+  // La ficha configurada para el objeto (Ajustes › Datos › Ficha de registro) se va con él.
+  await db.prepare('DELETE FROM crm_record_layouts WHERE user_id = ? AND entity = ?').run(workspaceId, objectEntity(id));
   await db
     .prepare(
       `DELETE FROM crm_activities WHERE user_id = ? AND object_record_id IN

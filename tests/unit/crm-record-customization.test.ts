@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { createCustomField } from '@/lib/crm';
+import { createObject } from '@/lib/crm-objects';
 import { MEMBER_SUBJECT, sessionFieldViewer, setFieldPermissions } from '@/lib/crm-field-perms';
 import { createSalesTeam } from '@/lib/crm-visibility';
 import { getRecordLayoutConfig, resolveRecordLayout } from '@/lib/crm-record-layout';
@@ -297,5 +298,38 @@ describe('ficha configurable: acceso', () => {
     const both = config.views.map((v) => (v.id === 'v-support' ? { ...v, teamIds: [s.support.id, s.sales.id] } : v));
     expect((await route.PUT(req(URL_, 'PUT', { entity: 'contacts', default: config.default, views: both }))).status).toBe(200);
     expect((await resolveRecordLayout(sessionFieldViewer(asMember(s.w.owner, s.w.member)), 'contacts')).viewId).toBe('v-support');
+  });
+  it('objetos propios: su ficha se guarda por objeto; uno de otro workspace o que no existe, 404; la propiedad oculta no sale', async () => {
+    const s = await setup('rl-obj');
+    const made = await createObject(s.ws, { singular: 'Vehicle', plural: 'Vehicles', primaryLabel: 'Plate' });
+    if (!made.ok) throw new Error('object');
+    const entity = `obj:${made.object.id}`;
+    const vin = await createCustomField(s.ws, { entity, name: 'vin', label: 'VIN', type: 'text' });
+    await setFieldPermissions(s.ws, vin.id, [{ subject: MEMBER_SUBJECT, access: 'hidden' }]);
+    session.user = asOwner(s.w.owner);
+    const d = defaultRecordLayout(entity as `obj:${string}`);
+    expect(d.right).toEqual(['contacts', 'companies', 'deals']);
+    const put = await route.PUT(
+      req(URL_, 'PUT', { entity, default: { ...d, right: ['deals', 'contacts'], hidden: ['companies'], about: ['name', 'custom.vin', 'custom.gone'] }, views: [] }),
+    );
+    expect(put.status).toBe(200);
+    const saved = await getRecordLayoutConfig(s.ws, entity as `obj:${string}`);
+    expect(saved.default.right).toEqual(['deals', 'contacts']);
+    expect(saved.default.about).toEqual(['name', 'custom.vin']);
+    // Contactos, empresas y deals tienen la suya aparte.
+    expect((await getRecordLayoutConfig(s.ws, 'contacts')).default.hidden).toEqual([]);
+
+    session.user = asMember(s.w.owner, s.w.member);
+    const text = await (await route.GET(req(`${URL_}?entity=${entity}`))).text();
+    expect(text).not.toContain('custom.vin');
+    expect((JSON.parse(text) as { layout: RecordLayout }).layout.about).toEqual(['name']);
+
+    // Otro workspace no la ve ni la cambia; un objeto que no existe tampoco.
+    session.user = asOwner(s.w.stranger);
+    expect((await route.GET(req(`${URL_}?entity=${entity}`))).status).toBe(404);
+    expect((await route.PUT(req(URL_, 'PUT', { entity, default: d, views: [] }))).status).toBe(404);
+    session.user = asOwner(s.w.owner);
+    expect((await route.GET(req(`${URL_}?entity=obj:nope`))).status).toBe(404);
+    expect((await route.GET(req(`${URL_}?entity=obj:bad id`))).status).toBe(400);
   });
 });

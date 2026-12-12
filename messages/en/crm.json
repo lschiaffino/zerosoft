@@ -6273,7 +6273,7 @@
   },
   "recordLayout": {
     "title": "Record page",
-    "desc": "Choose which cards go in each column of a contact, company, deal or lead record, in what order, which tab of the middle column opens first, and which properties the About card shows. Add views for sales teams: each person sees the first view that includes one of their teams, or the default view.",
+    "desc": "Choose which cards go in each column of a contact, company, deal, lead or custom object record, in what order, which tab of the middle column opens first, and which properties the About card shows. Add views for sales teams: each person sees the first view that includes one of their teams, or the default view.",
     "moreSection": "Other properties",
     "object": "Object",
     "view": "View",
@@ -6381,6 +6381,19 @@
         "deal": "Deal",
         "highlights": "Highlights",
         "communications": "Recent communications"
+      },
+      "objects": {
+        "about": "About",
+        "ownership": "Ownership",
+        "customProps": "Properties",
+        "contacts": "Contacts",
+        "companies": "Companies",
+        "deals": "Deals",
+        "highlights": "Highlights",
+        "communications": "Recent communications",
+        "summaryContacts": "Contacts summary",
+        "summaryCompanies": "Companies summary",
+        "summaryDeals": "Deals summary"
       }
     },
     "middleTitle": "Middle column",
