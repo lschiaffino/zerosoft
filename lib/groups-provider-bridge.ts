@@ -1956,6 +1956,21 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       if (!id) throw new ProviderError('provider_error');
       return { id };
     },
+    /**
+     * /message/sendPollVote (parche 0017 de infra/evolution): el gateway cifra el voto con el secreto de la encuesta
+     * que tiene guardado y lo manda como el teléfono. Sin el parche responde 404: 'unsupported', y la app vuelve a la
+     * nota de votar desde el teléfono. Una encuesta que el gateway no tiene (o sin su secreto) responde 400.
+     */
+    async sendPollVote(chatId, pollMessageId, options) {
+      try {
+        await api(`/message/sendPollVote/${instance}`, 'POST', { number: chatId, pollMessageId, options });
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
+      // El gateway lo manda con relayMessage: no vuelve como eco por el webhook.
+      return { confirmed: true as const };
+    },
     /** /message/sendContact: una vCard por contacto (Evolution arma el waid con los dígitos). */
     async sendContact(chatId, contacts) {
       const r = (await api(`/message/sendContact/${instance}`, 'POST', {

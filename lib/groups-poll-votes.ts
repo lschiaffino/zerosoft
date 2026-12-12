@@ -9,7 +9,7 @@ import { emitEventSoon } from './events';
 import { recordAudit } from './groups-audit';
 import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
 import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
-import { castOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
+import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
 import { namesByPhone } from './wa-contacts';
 import {
   GroupsError,
@@ -118,7 +118,8 @@ export async function voteOnPoll(ws: string, actor: string | null, messageId: st
   await sendGate(number.id);
   const undo = await castOwnVote('groups_poll_votes', msg.id, options, actor);
   try {
-    await provider.sendPollVote(chat.provider_chat_id, msg.provider_message_id, options);
+    const sent = await provider.sendPollVote(chat.provider_chat_id, msg.provider_message_id, options);
+    if (sent && sent.confirmed) await confirmOwnVote('groups_poll_votes', msg.id, undo).catch(() => null);
   } catch (err) {
     await undoOwnVote('groups_poll_votes', msg.id, undo).catch(() => null);
     const code = providerErrorCode(err);

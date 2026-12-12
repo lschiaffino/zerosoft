@@ -81,8 +81,8 @@ export interface ProviderCaps {
   polls: boolean;
   /**
    * Votar desde la app en una encuesta del chat (sendPollVote). WAHA tiene POST /api/sendPollVote (los motores
-   * GOWS y WEBJS; NOWEB responde que no lo implementa); Evolution 2.3.7 no tiene endpoint para votar; la Cloud API
-   * no tiene encuestas. Sin esto se vota desde el teléfono.
+   * GOWS y WEBJS; NOWEB responde que no lo implementa); Evolution con el parche 0017 de infra/evolution (sin él
+   * responde 404 y la app vuelve a la nota de votar desde el teléfono); la Cloud API no tiene encuestas.
    */
   pollVote: boolean;
   /** Mandar tarjetas de contacto (vCard). */
@@ -102,8 +102,8 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  evolution: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  managed: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
   fake: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
@@ -557,9 +557,10 @@ export interface GroupsProvider {
   sendPoll?(chatId: string, poll: { question: string; options: string[]; multi: boolean }): Promise<SendResult>;
   /**
    * Vota en una encuesta del chat como la cuenta (solo si caps.pollVote). `options`: los nombres elegidos; vacío
-   * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp.
+   * saca el voto. El voto nuevo reemplaza al anterior, como en WhatsApp. `{ confirmed: true }`: ya salió y no va a
+   * volver un eco por el webhook (Evolution con el parche 0017), así que el voto deja de estar "mandándose".
    */
-  sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void>;
+  sendPollVote?(chatId: string, pollProviderMessageId: string, options: string[]): Promise<void | { confirmed: true }>;
   /** Evento de WhatsApp (solo si caps.events): nombre, cuándo, dónde y descripción (lib/wa-event.ts). */
   sendEvent?(chatId: string, event: WaEventInfo): Promise<SendResult>;
   /** Tarjeta de contacto (vCard) nativa de WhatsApp. */

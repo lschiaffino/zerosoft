@@ -583,7 +583,19 @@ const WaConversation = forwardRef<
   );
 
   // Votar en una encuesta como la cuenta (lib/inbox/wa-polls.ts): la encuesta ya lo muestra; si no salió, vuelve atrás.
-  const vote = (m: MessageDto, options: string[]) => act(m, { action: 'vote', options });
+  // Un servidor de WhatsApp que todavía no sabe votar (sin el parche 0017): las encuestas de este chat quedan como antes,
+  // con la nota de votar desde el teléfono.
+  const [voteGone, setVoteGone] = useState(false);
+  const vote = async (m: MessageDto, options: string[]) => {
+    const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'vote', options } });
+    if (!r.ok) {
+      if (r.data.error === 'poll_vote_unsupported') setVoteGone(true);
+      onError(r.data.error ?? 'generic');
+      return false;
+    }
+    onRefresh();
+    return true;
+  };
 
   const react = async (m: MessageDto, emoji: string) => {
     setPickerFor(null);
@@ -1188,8 +1200,8 @@ const WaConversation = forwardRef<
           {poll && !hidden && (
             <PollCard
               poll={m.poll ?? pollWithVotes({ question: poll.question, options: poll.options, multi: !!poll.multi }, [])}
-              canVote={m.poll?.canVote === true && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'}
-              reason={m.poll?.canVote === false ? tp('voteFromPhoneAccount') : undefined}
+              canVote={m.poll?.canVote === true && !voteGone && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'}
+              reason={m.poll?.canVote === false || voteGone ? tp('voteFromPhoneAccount') : undefined}
               onVote={(options) => vote(m, options)}
             />
           )}
