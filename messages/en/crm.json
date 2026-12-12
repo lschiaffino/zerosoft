@@ -5960,7 +5960,8 @@
       "custom": "Custom properties"
     },
     "teamOwn": "This team view has its own preview.",
-    "teamInherits": "This team view uses the default preview until you change something here."
+    "teamInherits": "This team view uses the default preview until you change something here.",
+    "aboutObject": "About this record"
   },
   "previewActions": {
     "logged": {

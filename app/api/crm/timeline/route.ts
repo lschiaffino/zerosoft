@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/session';
-import { canSeeActivity, canSeeOwnedRow, canSeeRecord, sessionScope } from '@/lib/crm-visibility';
+import { canSeeActivity, canSeeOwnedRow, canSeeOwner, canSeeRecord, sessionScope } from '@/lib/crm-visibility';
+import { getRecord } from '@/lib/crm-objects';
 import { listTimeline } from '@/lib/crm';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { buildRecordTimeline, pinOnRecord, type TimelineRecordKind } from '@/lib/crm-timeline';
@@ -29,6 +30,22 @@ export async function GET(req: NextRequest) {
     if (!(await canSeeOwnedRow(user.id, 'crm_leads', id, scope))) return notFound();
     const chatReader = await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')));
     const items = await listTimeline(user.id, { leadId: id, limit: 20, chatReader, ownerScope: scope });
+    return NextResponse.json({ items, hasMore: false, nextOffset: items.length });
+  }
+  // Registro de objeto propio (vista previa): sus últimas actividades, como el timeline de su ficha.
+  if (sp.get('kind') === 'objectRecord') {
+    if (!id) return crmError(400, 'invalid_input');
+    const scope = await sessionScope(user);
+    const record = await getRecord(user.id, id);
+    if (!record || !canSeeOwner(scope, record.owner_id, user.id)) return notFound();
+    const chatReader = await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')));
+    // Sin la cola ni el recordatorio de las tareas, como la ficha (la cola puede ser privada de otra persona).
+    const items = (await listTimeline(user.id, { objectRecordId: id, limit: 20, chatReader, ownerScope: scope })).map((a) => ({
+      ...a,
+      queue_id: null,
+      reminder_at: null,
+      reminder_sent_at: null,
+    }));
     return NextResponse.json({ items, hasMore: false, nextOffset: items.length });
   }
   if (!kind.success || !id || !Number.isInteger(offset) || offset < 0 || offset > 100_000) return crmError(400, 'invalid_input');

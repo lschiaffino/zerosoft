@@ -18,6 +18,7 @@ import CrmPager from '@/components/crm/CrmPager';
 import FilterBuilder, { type FilterBuilderField } from '@/components/crm/FilterBuilder';
 import ListToolbar from '@/components/crm/ListToolbar';
 import ObjectRecordCreate from '@/components/crm/ObjectRecordCreate';
+import { ObjectPreviewHost, ObjectRecordNameCell } from '@/components/crm/ObjectRecordsPreview';
 import CustomFieldsPanel from '@/components/crm/CustomFieldsPanel';
 import DangerDelete from '@/components/crm/DangerDelete';
 import { ObjectDefinitionForm, ObjectImport } from '@/components/crm/ObjectSettings';
@@ -38,7 +39,8 @@ function one(v: string | string[] | undefined): string | undefined {
 
 /**
  * Lista de registros de un objeto propio: búsqueda, owner, orden, filtro
- * avanzado por propiedades y paginación. Con ?settings=1 (admins) muestra la
+ * avanzado por propiedades y paginación. Un clic en el nombre abre la vista
+ * previa lateral (ObjectRecordsPreview.tsx). Con ?settings=1 (admins) muestra la
  * definición del objeto, sus propiedades, el import CSV y el borrado.
  */
 export default async function ObjectRecordsPage(props: {
@@ -225,7 +227,12 @@ export default async function ObjectRecordsPage(props: {
           />
         )
       ) : (
-        <>
+        <ObjectPreviewHost
+          ids={rows.map((r) => r.id)}
+          object={{ id: object.id, slug: object.slug, singular: object.singular, primaryLabel: object.primary_label }}
+          locale={locale}
+          owners={owners}
+        >
           <div className="table-wrap table-stack">
             <table className="table crm-table" data-testid="object-records">
               <caption className="sr-only">{object.plural}</caption>
@@ -250,11 +257,7 @@ export default async function ObjectRecordsPage(props: {
                   const cells = customCells(columns, parseCustom(r.custom), cellCtx);
                   return (
                     <tr key={r.id}>
-                      <td>
-                        <Link href={`${base}/${r.id}`} className="cell-name">
-                          {r.name}
-                        </Link>
-                      </td>
+                      <ObjectRecordNameCell id={r.id} href={`${base}/${r.id}`} name={r.name} />
                       {columns.map((c) => {
                         const cell = cells[`custom:${c.name}`];
                         return (
@@ -282,7 +285,7 @@ export default async function ObjectRecordsPage(props: {
             </table>
           </div>
           <CrmPager pathname={base} query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
-        </>
+        </ObjectPreviewHost>
       )}
     </div>
   );

@@ -16,6 +16,9 @@ import {
   MAX_PREVIEW_PROPERTIES,
   PREVIEW_PROPERTIES,
   PREVIEW_SECTIONS,
+  defaultPreviewLayout,
+  isStandardLayoutEntity,
+  previewKind,
   previewLabelKey,
   sectionLabelKey,
   type CardLayout,
@@ -182,16 +185,22 @@ export function PreviewLayoutPanel({
   canEdit,
   initialEntity = 'contacts',
   teamViews,
+  objects = [],
 }: {
-  initial: Record<LayoutEntity, PreviewLayout>;
+  /** La vista previa por defecto de cada objeto (un objeto propio sin ella usa la de siempre). */
+  initial: Partial<Record<LayoutEntity, PreviewLayout>>;
   customFields: LayoutCustomField[];
   canEdit: boolean;
   initialEntity?: LayoutEntity;
   /** Vistas de equipo de la ficha de cada objeto: cada una puede tener su vista previa. */
   teamViews?: Partial<Record<LayoutEntity, Array<{ id: string; name: string }>>>;
+  /** Objetos propios del workspace (`obj:<id>`): cada uno tiene su vista previa. */
+  objects?: Array<{ entity: `obj:${string}`; name: string; primaryLabel: string }>;
 }) {
   const t = useTranslations('crm');
-  const [entity, setEntity] = useState<LayoutEntity>(initialEntity);
+  const [entity, setEntity] = useState<LayoutEntity>(
+    isStandardLayoutEntity(initialEntity) || objects.some((o) => o.entity === initialEntity) ? initialEntity : 'contacts',
+  );
   const [layouts, setLayouts] = useSyncedState(initial);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
@@ -208,7 +217,7 @@ export function PreviewLayoutPanel({
     if (!viewId || teamLayouts[teamKey]) return;
     let cancelled = false;
     setLoadError(false);
-    fetch(`/api/crm/layouts?kind=preview&entity=${entity}&view=${encodeURIComponent(viewId)}`)
+    fetch(`/api/crm/layouts?kind=preview&entity=${encodeURIComponent(entity)}&view=${encodeURIComponent(viewId)}`)
       .then((r) => (r.ok ? (r.json() as Promise<{ layout: PreviewLayout; own: boolean }>) : null))
       .catch(() => null)
       .then((d) => {
@@ -221,13 +230,18 @@ export function PreviewLayoutPanel({
     };
   }, [entity, viewId, teamKey, teamLayouts]);
 
-  const layout = viewId ? (team?.layout ?? layouts[entity]) : layouts[entity];
+  const base = layouts[entity] ?? defaultPreviewLayout(entity);
+  const layout = viewId ? (team?.layout ?? base) : base;
   const loading = !!viewId && !team;
   const customs = customFields.filter((f) => f.entity === entity);
   const customLabel = new Map(customs.map((f) => [`custom.${f.name}`, f.label]));
-  const labelOf = (k: string) => customLabel.get(k) ?? (t.has(previewLabelKey(entity, k)) ? t(previewLabelKey(entity, k)) : k);
-  const available = [...PREVIEW_PROPERTIES[entity], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.properties.includes(k));
-  const hiddenSections = PREVIEW_SECTIONS[entity].filter((s) => !layout.sections.includes(s));
+  const objectDef = objects.find((o) => o.entity === entity);
+  const labelOf = (k: string) =>
+    customLabel.get(k) ??
+    (objectDef && k === 'name' && objectDef.primaryLabel ? objectDef.primaryLabel : t.has(previewLabelKey(entity, k)) ? t(previewLabelKey(entity, k)) : k);
+  const kind = previewKind(entity);
+  const available = [...PREVIEW_PROPERTIES[kind], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.properties.includes(k));
+  const hiddenSections = PREVIEW_SECTIONS[kind].filter((s) => !layout.sections.includes(s));
 
   async function save(next: PreviewLayout) {
     const prev = layouts[entity];
@@ -244,7 +258,7 @@ export function PreviewLayoutPanel({
     setBusy(false);
     if (!res?.ok) {
       if (viewId) setTeamLayouts((m) => (prevTeam ? { ...m, [teamKey]: prevTeam } : m));
-      else setLayouts((l) => ({ ...l, [entity]: prev }));
+      else setLayouts((l) => ({ ...l, [entity]: prev ?? defaultPreviewLayout(entity) }));
       setStatus({ kind: 'error', text: t('errors.generic') });
       return;
     }
@@ -259,7 +273,7 @@ export function PreviewLayoutPanel({
   async function reset() {
     setBusy(true);
     setStatus(null);
-    const query = `kind=preview&entity=${entity}&view=${encodeURIComponent(viewId)}`;
+    const query = `kind=preview&entity=${encodeURIComponent(entity)}&view=${encodeURIComponent(viewId)}`;
     const res = await fetch(`/api/crm/layouts?${query}`, { method: 'DELETE' }).catch(() => null);
     const fresh = res?.ok
       ? await fetch(`/api/crm/layouts?${query}`)
@@ -305,6 +319,11 @@ export function PreviewLayoutPanel({
               {t(`settings.entities.${en}`)}
             </option>
           ))}
+          {objects.map((o) => (
+            <option key={o.entity} value={o.entity}>
+              {o.name}
+            </option>
+          ))}
         </select>
       </div>
       {views.length > 0 && (
@@ -336,7 +355,7 @@ export function PreviewLayoutPanel({
         </p>
       )}
 
-      <h3 className="layout-sub">{t(`layouts.about.${entity}`)}</h3>
+      <h3 className="layout-sub">{isStandardLayoutEntity(entity) ? t(`layouts.about.${entity}`) : t('layouts.aboutObject')}</h3>
       <p className="ui-help layout-sub-help">{t('layouts.aboutHelp')}</p>
       <KeyList
         key={`props-${entity}-${viewId}-${loading ? 'l' : 'r'}`}
