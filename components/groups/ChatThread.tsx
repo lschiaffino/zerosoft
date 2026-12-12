@@ -18,6 +18,7 @@ import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
+import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
 import { SEND_TIMEOUT_MS, byArrival, cidOf, discardLinesSend, linesDraftKey, linesQueue, restoreLinesPreviews, sendLinesMedia, sendLinesText, unsentLines, withLocalMedia, withUnsent } from './optimistic';
 import ChatDetails from './ChatDetails';
@@ -776,6 +777,8 @@ export default function ChatThread(props: ThreadProps) {
       setPresence(res.data.presence ?? null);
       const fresh = res.data.messages.filter((m) => !knownIds.current.has(m.id));
       merge(res.data.messages);
+      // Un pin hecho en el teléfono o por otra persona del chat: la franja de arriba también (lib/wa-pins.ts).
+      setPinned((list) => syncPinned(list, res.data.messages));
       // Con el chat abierto y a la vista, lo que llega queda leído (como en WhatsApp).
       if (fresh.some((m) => m.direction === 'in') && document.hasFocus()) {
         void api(`/api/groups/chats/${chat.id}`, { method: 'PATCH', body: { read: true } }).then(() => refresh());

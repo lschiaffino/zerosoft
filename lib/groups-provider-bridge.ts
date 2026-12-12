@@ -64,6 +64,7 @@ import {
   type ParticipantAction,
   type PrivacySettings,
   type ParticipantResult,
+  type PinKey,
   type ProviderKind,
   type WebhookRequest,
 } from './groups-provider';
@@ -1042,6 +1043,37 @@ function storedStatus(m: Json): 'sent' | 'delivered' | 'read' | undefined {
  * Un mensaje de Evolution (webhook messages.upsert / messages.set, o un
  * registro de findMessages) → eventos. `history`: viene del historial.
  */
+/** Cuánto dura un pin en WhatsApp: 30 días, lo más que deja el teléfono (lo mismo que se le pide a WAHA). */
+export const WA_PIN_SECONDS = 2592000;
+
+/**
+ * Cuerpo de /message/sendPin (parche 0016). El gateway busca la key del mensaje en su base; `fromMe` y `participant`
+ * (quien lo mandó en un grupo, como jid) sirven si no lo tiene guardado.
+ */
+export function evolutionPinBody(chatId: string, messageId: string, pin: boolean, key?: PinKey): Json {
+  const sender = key && !key.fromMe && isGroupJid(chatId) ? String(key.sender ?? '') : '';
+  const participant = /@lid$/.test(sender) ? sender : /^\d{5,20}$/.test(sender) ? `${sender}@s.whatsapp.net` : '';
+  return {
+    number: chatId,
+    key: { id: messageId, ...(key ? { fromMe: key.fromMe } : {}), ...(participant ? { participant } : {}) },
+    pin,
+    ...(pin ? { duration: WA_PIN_SECONDS } : {}),
+  };
+}
+
+/**
+ * Un pin hecho en el teléfono (o por otra persona del chat): pinInChatMessage con la key del mensaje y el tipo
+ * (1 o PIN_FOR_ALL fija, 2 o UNPIN_FOR_ALL desfija). null si no es un pin.
+ */
+export function pinInChatOf(message: Json): { target: string; pinned: boolean } | null {
+  const p = message.pinInChatMessage as Json | undefined;
+  if (!p || typeof p !== 'object') return null;
+  const target = String(((p.key ?? {}) as Json).id ?? '');
+  const type = String(p.type ?? '').toUpperCase();
+  const pinned = type === '1' || type === 'PIN_FOR_ALL' ? true : type === '2' || type === 'UNPIN_FOR_ALL' ? false : null;
+  return target && pinned !== null ? { target, pinned } : null;
+}
+
 export function evolutionMessageEvents(m: Json, history = false): InboundEvent[] {
   const key = (m.key ?? {}) as Json;
   // Chats con id "@lid": se usa el id con teléfono cuando Evolution lo da.
@@ -1079,6 +1111,21 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
         voterName: pushName,
         ...(voterLid ? { voterLid } : {}),
         options: selected,
+      },
+    ];
+  }
+  // Un pin hecho en el teléfono o por otra persona del chat (el del historial no: puede haber vencido).
+  const pinIn = pinInChatOf(unwrapBaileys((m.message ?? {}) as Json).message);
+  if (pinIn) {
+    if (history) return [];
+    const pinTs = Number(m.messageTimestamp);
+    return [
+      {
+        type: 'pin',
+        chatId,
+        providerMessageId: pinIn.target,
+        pinned: pinIn.pinned,
+        ...(Number.isFinite(pinTs) && pinTs > 0 ? { at: new Date(pinTs > 1e12 ? pinTs : pinTs * 1000).toISOString() } : {}),
       },
     ];
   }
@@ -1997,8 +2044,17 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     async deleteMessage(chatId, messageId) {
       await api(`/chat/deleteMessageForEveryone/${instance}`, 'DELETE', { id: messageId, remoteJid: chatId, fromMe: true });
     },
-    pinMessage: async () => {
-      throw new ProviderError('unsupported');
+    /**
+     * /message/sendPin (parche 0016 de infra/evolution): el pin sale al chat de WhatsApp como desde el teléfono. Un
+     * Evolution sin el parche responde 404: 'unsupported', y el mensaje queda fijado solo en zerosoft.
+     */
+    async pinMessage(chatId, messageId, pin, key) {
+      try {
+        await api(`/message/sendPin/${instance}`, 'POST', evolutionPinBody(chatId, messageId, pin, key));
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        throw err;
+      }
     },
     forwardMessage: async () => {
       throw new ProviderError('unsupported');

@@ -66,7 +66,10 @@ export interface ProviderCaps {
   edit: boolean;
   /** Borrar para todos un mensaje que mandamos. */
   deleteForAll: boolean;
-  /** Fijar mensajes en el chat de WhatsApp (si no, se fijan solo en Groups). */
+  /**
+   * Fijar mensajes en el chat de WhatsApp (si no, se fijan solo en Groups). WAHA siempre; Evolution con el parche 0016
+   * de infra/evolution (sin él responde 404 y el mensaje queda fijado solo acá).
+   */
   pin: boolean;
   /** Reenvío nativo (con la marca "Reenviado"); si no, se manda una copia. */
   forward: boolean;
@@ -99,8 +102,8 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: false, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  evolution: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  managed: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
   fake: { events: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
@@ -303,6 +306,11 @@ export type InboundEvent =
   | { type: 'edit'; chatId: string; providerMessageId: string; body: string; at?: string }
   /** Alguien borró un mensaje para todos. */
   | { type: 'revoke'; chatId: string; providerMessageId: string }
+  /**
+   * Alguien fijó o desfijó un mensaje en el chat de WhatsApp (desde el teléfono, otra persona del chat o el eco de uno
+   * de zerosoft): pinInChatMessage. `at`: cuándo, si el proveedor lo dice.
+   */
+  | { type: 'pin'; chatId: string; providerMessageId: string; pinned: boolean; at?: string }
   /**
    * WhatsApp entregó un mensaje que no se pudo descifrar (Evolution con el
    * parche 0002: MESSAGES_UPSERT con `zsUndecryptable`). Falta en el chat
@@ -591,8 +599,12 @@ export interface GroupsProvider {
   editMessage(chatId: string, providerMessageId: string, text: string): Promise<void>;
   /** Borra para todos un mensaje propio (caps.deleteForAll). */
   deleteMessage(chatId: string, providerMessageId: string): Promise<void>;
-  /** Fija o desfija un mensaje en WhatsApp (caps.pin). */
-  pinMessage(chatId: string, providerMessageId: string, pin: boolean): Promise<void>;
+  /**
+   * Fija o desfija un mensaje en WhatsApp (caps.pin). `key`: de quién es el mensaje (propio, o el teléfono o lid de
+   * quien lo mandó en un grupo), para el gateway que lo necesita si no lo tiene guardado (Evolution). Un gateway que
+   * no sabe fijar (Evolution sin el parche 0016) tira ProviderError('unsupported') y el mensaje queda fijado solo acá.
+   */
+  pinMessage(chatId: string, providerMessageId: string, pin: boolean, key?: PinKey): Promise<void>;
   /** Reenvío nativo a otro chat (caps.forward). */
   forwardMessage(toChatId: string, fromChatId: string, providerMessageId: string): Promise<SendResult>;
   /** Solo admins escriben, solo admins editan, mensajes temporales. */
@@ -621,6 +633,12 @@ export type ProviderErrorCode =
   /** La línea no puede mandar cambios de app-state (archivar): le falta la clave o su estado se rompió. Se vuelve a vincular. */
   | 'app_state_unavailable'
   | 'unreachable';
+
+/** De quién es el mensaje que se fija: propio, o en un grupo el teléfono (dígitos) o "<dígitos>@lid" de quien lo mandó. */
+export interface PinKey {
+  fromMe: boolean;
+  sender?: string;
+}
 
 export class ProviderError extends Error {
   constructor(

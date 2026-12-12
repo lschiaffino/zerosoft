@@ -197,6 +197,21 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   (`sendEvent` en lib/groups-provider-bridge.ts); un Evolution sin este parche responde 404 y la app avisa que hace
   falta el servidor actualizado.
 
+- `0016-pin-message.patch`: fijar y desfijar mensajes en el chat de WhatsApp, como el teléfono. Evolution 2.3.7 no
+  tenía endpoint; Baileys 7.0.0-rc.9 ya arma el `pinInChatMessage` (`sendMessage(jid, { pin: key, type, time })`).
+  Ahora:
+  - `POST /message/sendPin/{instance}` (mismo `apikey`) con `{ number, key: { id, fromMe?, participant? }, pin,
+    duration? }`. `pin: true` fija por `duration` segundos (86400, 604800 o 2592000, las opciones del teléfono; 7
+    días si no dice) y `false` desfija. Responde el mensaje del pin;
+  - WhatsApp necesita la key completa del mensaje fijado (en un grupo, quién lo mandó): se busca por id en la tabla
+    `Message` de la instancia, y si no está (llegó antes de volver a vincular la línea) se usa `fromMe` y
+    `participant` del pedido. Un mensaje de otra persona en un grupo sin `participant` responde 400.
+
+  Los pins que llegan (del teléfono o de otra persona del chat) ya salían por `MESSAGES_UPSERT` como un mensaje con
+  `pinInChatMessage`; zerosoft los lee en `parseEvolutionWebhook` (`{ type: 'pin' }`). zerosoft fija desde el menú del
+  mensaje de Lines e Inbox (`pinMessage` en lib/groups-provider-bridge.ts, 30 días como en WAHA); un Evolution sin
+  este parche responde 404 y el mensaje queda fijado solo en zerosoft, como antes.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`
