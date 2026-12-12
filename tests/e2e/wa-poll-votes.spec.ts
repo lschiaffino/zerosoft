@@ -337,34 +337,6 @@ test('Inbox: votar con varias respuestas, el eco y quién votó, a 1280 y a 390'
   await ctx.close();
 });
 
-test('Inbox: una cuenta que no vota desde acá deja las opciones deshabilitadas con el motivo', async ({ browser }) => {
-  test.setTimeout(180_000);
-  // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
-  test.slow(process.env.E2E_DEV === '1');
-  const { ctx, page, email } = await person(browser);
-  const errors = watchErrors(page);
-  // Un chat 1:1: los ajustes de un grupo le preguntan al servidor qué deja hacer, y en las pruebas no hay Evolution.
-  const p = await inboxPoll(ctx, email, { dm: true });
-  // Como el Evolution administrado (sin endpoint para votar). Desconectada: en las pruebas no hay servidor de Evolution,
-  // y con la cuenta conectada abrir el chat le pediría datos (privacidad, fotos) y daría "no conectada".
-  await sql("UPDATE inbox_accounts SET provider = 'managed', status = 'disconnected' WHERE id = ?", [p.accountId]);
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    const poll = await openInboxChat(page, p.threadId);
-    await poll.scrollIntoViewIfNeeded();
-    await expect(poll.getByTestId('wa-poll-why')).toHaveText('Vote from the phone: this WhatsApp can’t vote from here.');
-    const opt = poll.getByRole('checkbox', { name: /^10:00/ });
-    await expect(opt).toHaveAttribute('aria-disabled', 'true');
-    await opt.click({ force: true });
-    await expect(opt).toHaveAttribute('aria-checked', 'false');
-    await noSideScroll(page);
-    await shot(poll, `inbox-disabled-${width}`);
-  }
-  expect((await sql("SELECT COUNT(*) AS n FROM inbox_poll_votes v JOIN inbox_messages m ON m.id = v.message_id WHERE m.external_id = ? AND v.voter = 'me'", [p.pid]))[0].n).toBe(0);
-  expect(errors, errors.join('\n')).toEqual([]);
-  await ctx.close();
-});
-
 test('Inbox: si el servidor de WhatsApp no sabe votar, el voto vuelve atrás y queda la nota', async ({ browser }) => {
   test.setTimeout(180_000);
   // Local con next dev cada ruta se compila al primer pedido: más margen (en CI corre el build).
@@ -383,8 +355,17 @@ test('Inbox: si el servidor de WhatsApp no sabe votar, el voto vuelve atrás y q
   await expect(ten).toHaveAttribute('aria-checked', 'false');
   await expect(poll.getByTestId('wa-poll-why')).toBeVisible();
   await expect(ten).toHaveAttribute('aria-disabled', 'true');
+  await expect(poll.getByTestId('wa-poll-why')).toHaveText('Vote from the phone: this WhatsApp can’t vote from here.');
   await noSideScroll(page);
   await shot(poll, 'inbox-vote-unsupported-1280');
+  // Deshabilitada (aria-disabled, sigue en el teclado para leerla): tocarla no manda otro voto.
+  let more = 0;
+  page.on('request', (r) => {
+    if (r.method() === 'PATCH' && /\/api\/inbox\/messages\//.test(r.url())) more++;
+  });
+  await ten.click({ force: true });
+  await expect(ten).toHaveAttribute('aria-checked', 'false');
+  expect(more).toBe(0);
   expect((await sql("SELECT COUNT(*) AS n FROM inbox_poll_votes v JOIN inbox_messages m ON m.id = v.message_id WHERE m.external_id = ? AND v.voter = 'me'", [p.pid]))[0].n).toBe(0);
   expect(errors, errors.join('\n')).toEqual([]);
   await ctx.close();
