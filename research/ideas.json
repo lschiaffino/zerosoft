@@ -3734,7 +3734,9 @@
     "title": "Forms: Show a character counter on text questions with a maximum",
     "description": "Typeform's Short and Long Text questions accept a maximum length (https://help.typeform.com/hc/en-us/articles/360052409312). Forms validates min and max length in lib/forms/engine.ts (checkAnswer) but the field in components/forms/QuestionInputs.tsx gives no feedback until the answer is rejected. A person writing a short bio would rather see the count than guess. First scope: a small counter under short and long text when max is set, announced politely to screen readers.",
     "product": "forms",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-12-forms-char-counter"
   },
   {
     "title": "Lines: Add or remove a label on the selected chats from the inbox",

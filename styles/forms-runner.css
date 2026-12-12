@@ -143,6 +143,8 @@
 .fr-input:focus-visible { box-shadow: 0 2px 0 0 var(--fr-accent); }
 .fr-input[aria-invalid='true'] { border-bottom-color: #d93a3a; }
 .fr-textarea { resize: vertical; min-height: 96px; line-height: 1.45; }
+.fr-count { margin: 6px 0 0; text-align: right; font-size: 0.8rem; color: var(--fr-dim); font-variant-numeric: tabular-nums; }
+.fr-count[data-near] { color: var(--fr-fg); font-weight: 600; }
 .fr-select { font-size: 1.1rem; background: var(--fr-bg); border: 1px solid var(--fr-line); border-radius: 3px; padding: 10px; }
 .fr-date { max-width: 260px; }
 
