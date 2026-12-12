@@ -35,6 +35,11 @@ async function workspaceTeams(workspaceId: string, db: Db): Promise<Set<string>>
   return new Set(rows.map((r) => r.id));
 }
 
+async function workspaceReports(workspaceId: string, db: Db): Promise<Set<string>> {
+  const rows = (await db.prepare('SELECT id FROM crm_custom_reports WHERE user_id = ?').all(workspaceId)) as Array<{ id: string }>;
+  return new Set(rows.map((r) => r.id));
+}
+
 function parse(json: string | null | undefined): unknown {
   try {
     return JSON.parse(json || '{}');
@@ -60,8 +65,13 @@ export async function setRecordLayoutConfig(
   input: unknown,
   db: Db = getDb(),
 ): Promise<RecordLayoutConfig> {
-  const [names, teams] = await Promise.all([customNames(workspaceId, entity, db), workspaceTeams(workspaceId, db)]);
-  const clean = sanitizeRecordConfig(entity, input, names, teams);
+  const [names, teams, reports] = await Promise.all([
+    customNames(workspaceId, entity, db),
+    workspaceTeams(workspaceId, db),
+    workspaceReports(workspaceId, db),
+  ]);
+  // Una tarjeta de reporte con un reporte que no es de este workspace queda sin reporte.
+  const clean = sanitizeRecordConfig(entity, input, names, teams, { reportIds: reports });
   await db
     .prepare(
       `INSERT INTO crm_record_layouts (user_id, kind, entity, scope, config, updated_at) VALUES (?, ?, ?, '', ?, datetime('now'))

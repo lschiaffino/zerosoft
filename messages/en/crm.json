@@ -6419,6 +6419,39 @@
     "newTab": "New tab",
     "tabNamePlaceholder": "For example: Service",
     "addTab": "Add tab",
-    "tabNameRequired": "Give the tab a name."
+    "tabNameRequired": "Give the tab a name.",
+    "customCardNote": "Custom",
+    "customCardsTitle": "Custom cards",
+    "customCardsHelp": "Build cards with the properties you pick or with a custom report filtered to the open record. They show up in the columns above and can also go in a custom tab.",
+    "customCardsHelpNoReports": "Build cards with the properties you pick. They show up in the columns above and can also go in a custom tab.",
+    "noCustomCards": "No custom cards yet.",
+    "cardName": "Card name",
+    "cardType": "Card type",
+    "cardTypes": {
+      "properties": "Properties",
+      "report": "Report"
+    },
+    "deleteCard": "Delete card",
+    "deleteCardConfirm": "Delete the card \"{name}\"? It leaves the record and any tabs it is in.",
+    "cardReport": "Report",
+    "pickReport": "Pick a report",
+    "reportCardHelp": "It shows only what is associated with the open record, and only what each person can see.",
+    "reportMissing": "The report no longer exists. Pick another one or delete the card.",
+    "newCard": "New card",
+    "cardNamePlaceholder": "For example: Billing details",
+    "noReports": "There are no custom reports yet. <link>Build one</link> to use it in a card.",
+    "createCard": "Add card",
+    "cardNameRequired": "Give the card a name.",
+    "cardReportRequired": "Pick the report for the card.",
+    "customCardEmpty": "This card has no properties to show yet.",
+    "reportCard": {
+      "filtered": "Only what is associated with this record",
+      "open": "Open report",
+      "errors": {
+        "report_missing": "The report for this card no longer exists.",
+        "hidden_field": "This report uses properties you do not have permission to see.",
+        "report_failed": "The report could not be loaded. Try again later."
+      }
+    }
   }
 }

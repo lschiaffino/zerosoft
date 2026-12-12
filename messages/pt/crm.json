@@ -6419,6 +6419,39 @@
     "newTab": "Nova aba",
     "tabNamePlaceholder": "Por exemplo: Serviço",
     "addTab": "Adicionar aba",
-    "tabNameRequired": "Dê um nome à aba."
+    "tabNameRequired": "Dê um nome à aba.",
+    "customCardNote": "Própria",
+    "customCardsTitle": "Cartões próprios",
+    "customCardsHelp": "Monte cartões com as propriedades que escolher ou com um relatório próprio filtrado ao registro aberto. Eles aparecem nas colunas acima e também podem ir em uma aba própria.",
+    "customCardsHelpNoReports": "Monte cartões com as propriedades que escolher. Eles aparecem nas colunas acima e também podem ir em uma aba própria.",
+    "noCustomCards": "Ainda não há cartões próprios.",
+    "cardName": "Nome do cartão",
+    "cardType": "Tipo de cartão",
+    "cardTypes": {
+      "properties": "Propriedades",
+      "report": "Relatório"
+    },
+    "deleteCard": "Excluir cartão",
+    "deleteCardConfirm": "Excluir o cartão \"{name}\"? Ele sai da ficha e das abas onde estiver.",
+    "cardReport": "Relatório",
+    "pickReport": "Escolha um relatório",
+    "reportCardHelp": "Mostra só o que está associado ao registro aberto e o que cada pessoa pode ver.",
+    "reportMissing": "O relatório não existe mais. Escolha outro ou exclua o cartão.",
+    "newCard": "Novo cartão",
+    "cardNamePlaceholder": "Por exemplo: Dados de faturamento",
+    "noReports": "Ainda não há relatórios próprios. <link>Monte um</link> para usar em um cartão.",
+    "createCard": "Adicionar cartão",
+    "cardNameRequired": "Dê um nome ao cartão.",
+    "cardReportRequired": "Escolha o relatório do cartão.",
+    "customCardEmpty": "Este cartão ainda não tem propriedades para mostrar.",
+    "reportCard": {
+      "filtered": "Só o que está associado a este registro",
+      "open": "Abrir relatório",
+      "errors": {
+        "report_missing": "O relatório deste cartão não existe mais.",
+        "hidden_field": "Este relatório usa propriedades que você não tem permissão para ver.",
+        "report_failed": "Não foi possível carregar o relatório. Tente de novo mais tarde."
+      }
+    }
   }
 }

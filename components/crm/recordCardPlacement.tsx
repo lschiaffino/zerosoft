@@ -1,6 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
-import type { RecordCustomTab } from '@/lib/crm-record-layout-shared';
+import type { RecordCustomTab, RecordLayout } from '@/lib/crm-record-layout-shared';
+import { placedCustomCards } from '@/lib/crm-record-layout-shared';
+import type { ClientCondition } from '@/lib/crm-property-conditions-shared';
+import type { RecordReportCardData } from '@/lib/crm-record-report-cards';
 import type { CustomTabPanel } from './RecordShell';
+import RecordCard from './RecordCard';
+import PropertiesPanel, { type PropField } from './PropertiesPanel';
+import RecordReportCard from './RecordReportCard';
 
 /** Tarjetas de la ficha por id del catálogo (lib/crm-record-layout-shared.ts); una entrada puede dibujar varias. */
 export type RecordCardNodes = Partial<Record<string, ReactNode>>;
@@ -30,4 +36,53 @@ export function customTabPanels(tabs: readonly RecordCustomTab[], cards: RecordC
       ),
     };
   });
+}
+
+/**
+ * Tarjetas armadas por el admin que la vista muestra:
+ * - de propiedades: las elegidas que la persona puede ver (`fieldByKey` ya
+ *   viene sin las ocultas por permisos), editables en línea como "Acerca de";
+ *   sin ninguna visible, un vacío calmo;
+ * - de reporte: el reporte propio filtrado al registro (`reports`, de
+ *   lib/crm-record-report-cards.ts).
+ */
+export function customCardNodes(
+  layout: Pick<RecordLayout, 'customCards' | 'left' | 'right' | 'customTabs'>,
+  opts: {
+    /** Prefijo del estado plegado (`company`, `deal`...). */
+    prefix: string;
+    endpoint: string;
+    fieldByKey: ReadonlyMap<string, PropField>;
+    custom: Record<string, unknown>;
+    conditions?: ClientCondition[];
+    reports?: Record<string, RecordReportCardData>;
+    locale: string;
+    baseCurrency: string;
+    emptyLabel: string;
+  },
+): RecordCardNodes {
+  const out: RecordCardNodes = {};
+  for (const card of placedCustomCards(layout)) {
+    if (card.type === 'properties') {
+      const fields = card.properties.map((k) => opts.fieldByKey.get(k)).filter((f): f is PropField => !!f);
+      out[card.id] = (
+        <RecordCard id={`${opts.prefix}.${card.id}`} label={card.name} testId={`record-custom-card-${card.id}`} className="rec-custom-card">
+          {fields.length ? (
+            <PropertiesPanel endpoint={opts.endpoint} fields={fields} custom={opts.custom} conditions={opts.conditions} />
+          ) : (
+            <p className="muted rec-report-note" data-testid="record-custom-card-empty">
+              {opts.emptyLabel}
+            </p>
+          )}
+        </RecordCard>
+      );
+    } else if (opts.reports) {
+      out[card.id] = (
+        <RecordCard id={`${opts.prefix}.${card.id}`} label={card.name} testId={`record-custom-card-${card.id}`} className="rec-custom-card">
+          <RecordReportCard data={opts.reports[card.id]} locale={opts.locale} baseCurrency={opts.baseCurrency} />
+        </RecordCard>
+      );
+    }
+  }
+  return out;
 }

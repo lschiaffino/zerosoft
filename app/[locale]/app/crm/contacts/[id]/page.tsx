@@ -76,8 +76,10 @@ import { maskDetailRefs } from '@/lib/crm-record-scope';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
-import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { placedCustomCards, recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { customCardNodes, customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { recordReportCards } from '@/lib/crm-record-report-cards';
+import { getCrmSettings } from '@/lib/crm-currency';
 
 export const dynamic = 'force-dynamic';
 
@@ -760,6 +762,21 @@ export default async function ContactDetailPage(props: {
       </RecordCard>
     ),
   };
+
+  // Tarjetas armadas por el admin: de propiedades y de reportes propios filtrados a este contacto.
+  const ownPlaced = placedCustomCards(recordLayout);
+  const ownCards = customCardNodes(recordLayout, {
+    prefix: 'contact',
+    endpoint: `/api/crm/contacts/${contact.id}`,
+    fieldByKey,
+    custom,
+    conditions,
+    reports: await recordReportCards(user, ownPlaced, { object: 'contact', id: contact.id }, scope),
+    locale,
+    baseCurrency: ownPlaced.some((c) => c.type === 'report') ? (await getCrmSettings(user.id)).baseCurrency : 'USD',
+    emptyLabel: t('recordLayout.customCardEmpty'),
+  });
+  Object.assign(rightCards, ownCards);
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
   const allCards: RecordCardNodes = { ...cards, ...rightCards };

@@ -66,8 +66,9 @@ import CompanyDuplicatesPanel from '@/components/crm/CompanyDuplicatesPanel';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { crmTranslations } from '@/lib/crm-property-labels';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
-import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { placedCustomCards, recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { customCardNodes, customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { recordReportCards } from '@/lib/crm-record-report-cards';
 
 export const dynamic = 'force-dynamic';
 
@@ -713,6 +714,20 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       </RecordCard>
     ),
   };
+
+  // Tarjetas armadas por el admin: de propiedades y de reportes propios filtrados a esta empresa.
+  const ownCards = customCardNodes(recordLayout, {
+    prefix: 'company',
+    endpoint: `/api/crm/companies/${company.id}`,
+    fieldByKey,
+    custom,
+    conditions,
+    reports: await recordReportCards(user, placedCustomCards(recordLayout), { object: 'company', id: company.id }, scope),
+    locale,
+    baseCurrency: rollup.currency,
+    emptyLabel: t('recordLayout.customCardEmpty'),
+  });
+  Object.assign(rightCards, ownCards);
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
   const allCards: RecordCardNodes = { ...cards, ...rightCards };

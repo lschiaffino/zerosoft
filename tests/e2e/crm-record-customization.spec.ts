@@ -318,6 +318,124 @@ test('pestañas propias: el admin arma una con nombre y tarjetas, la pone primer
   }
 });
 
+/** Hace algo en Ajustes y espera a que el guardado de la ficha vuelva bien (next dev puede tardar en el primero). */
+async function putDone(page: Page, action: () => Promise<unknown>) {
+  const res = page.waitForResponse((r) => r.url().includes('/api/crm/record-layouts') && r.request().method() === 'PUT', { timeout: 120_000 });
+  await action();
+  expect((await res).ok()).toBe(true);
+}
+
+/** Ajustes › Ficha: pasa al objeto Empresas y espera a que el panel lo muestre (una tarjeta que solo tienen las empresas). */
+async function pickCompanies(panel: import('@playwright/test').Locator) {
+  await expect(async () => {
+    // Antes de hidratar, el select cambia sin avisarle al panel: se vuelve a elegir pasando por otro objeto.
+    await panel.locator('#record-layout-entity').selectOption('deals');
+    await panel.locator('#record-layout-entity').selectOption('companies');
+    await expect(panel.getByTestId('record-layout-card-rollup')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+test('tarjetas armadas: una de propiedades editable y una de reporte filtrada a la empresa', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const email = `rl-card-${uid()}@crm-rl-e2e.test`;
+  const ctx = await personContext(browser, email);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const company = await ok<{ id: string }>(ctx.request.post('/api/crm/companies', { data: { name: `Card Co ${uid()}`, domain: `card-${uid()}.test`, industry: 'Retail' } }));
+    const other = await ok<{ id: string }>(ctx.request.post('/api/crm/companies', { data: { name: `Other Co ${uid()}` } }));
+    const p = { ...(await ok<{ id: string }>(ctx.request.post('/api/crm/pipelines', { data: { name: `Cards ${uid()}` } }))), stages: [] as Array<{ id: string }> };
+    for (const name of ['Open', 'Demo', 'Won']) p.stages.push(await ok<{ id: string }>(ctx.request.post(`/api/crm/pipelines/${p.id}/stages`, { data: { name } })));
+    const deal = (name: string, stageId: string, companyId: string) =>
+      ok(ctx.request.post('/api/crm/deals', { data: { name, pipelineId: p.id, stageId, companyId, amount: 100 } }));
+    // Dos deals de la empresa en etapas distintas y uno de otra (no cuenta en la tarjeta).
+    await deal(`A ${uid()}`, p.stages[0].id, company.id);
+    await deal(`B ${uid()}`, p.stages[1].id, company.id);
+    await deal(`C ${uid()}`, p.stages[2].id, other.id);
+    const report = await ok<{ id: string }>(
+      ctx.request.post('/api/crm/custom-reports', {
+        data: { name: 'Deals by stage', config: { source: 'deals', dimensions: [{ field: 'deal.stage' }], viz: 'table' } },
+      }),
+    );
+
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    await pickCompanies(panel);
+    const cardsBox = panel.getByTestId('record-layout-custom-cards');
+    const saved = async () =>
+      (await ok<{ config: { default: { left: string[]; right: string[]; customCards: Array<{ id: string; type: string; properties: string[]; reportId: string | null }> } } }>(
+        ctx.request.get('/api/crm/record-layouts?entity=companies'),
+      )).config.default;
+
+    // Sin nombre no se crea.
+    await cardsBox.getByTestId('record-layout-ccard-add').click();
+    await expect(cardsBox.getByRole('alert')).toBeVisible();
+    // Tarjeta de propiedades con dominio e industria: va a la columna izquierda.
+    await cardsBox.getByTestId('record-layout-ccard-new-name').fill('Billing');
+    await putDone(page, () => cardsBox.getByTestId('record-layout-ccard-add').click());
+    await expect.poll(async () => (await saved()).customCards.length).toBe(1);
+    const propsId = (await saved()).customCards[0].id;
+    const propsBox = cardsBox.getByTestId(`record-layout-ccard-${propsId}`);
+    for (const key of ['domain', 'industry']) {
+      await propsBox.getByTestId(`record-layout-ccard-${propsId}-props-add-select`).selectOption(key);
+      await propsBox.getByTestId(`record-layout-ccard-${propsId}-props-add`).click();
+      await expect(propsBox.getByTestId(`record-layout-ccard-${propsId}-props-row-${key}`)).toBeVisible();
+    }
+    await expect.poll(async () => (await saved()).customCards[0].properties).toEqual(['domain', 'industry']);
+    expect((await saved()).left).toContain(propsId);
+    await expect(panel.getByTestId('record-layout-left').getByTestId(`record-layout-card-${propsId}`)).toBeVisible();
+
+    // Tarjeta de reporte: sin reporte elegido no se crea; con él, va a la derecha.
+    await cardsBox.getByTestId('record-layout-ccard-new-name').fill('Deals by stage');
+    await cardsBox.getByTestId('record-layout-ccard-new-type').selectOption('report');
+    await cardsBox.getByTestId('record-layout-ccard-add').click();
+    await expect(cardsBox.getByRole('alert')).toBeVisible();
+    await cardsBox.getByTestId('record-layout-ccard-new-report').selectOption(report.id);
+    await cardsBox.getByTestId('record-layout-ccard-add').click();
+    await expect.poll(async () => (await saved()).customCards.length).toBe(2);
+    const reportId = (await saved()).customCards[1].id;
+    expect((await saved()).customCards[1].reportId).toBe(report.id);
+    expect((await saved()).right).toContain(reportId);
+
+    // La ficha: la de propiedades a la izquierda, editable en línea; la de reporte a la derecha, solo con los deals de esta empresa.
+    await page.goto(`/en/app/crm/companies/${company.id}`, { waitUntil: 'networkidle' });
+    const propsCard = page.getByTestId('record-about').getByTestId(`record-custom-card-${propsId}`);
+    await expect(propsCard).toBeVisible();
+    await expect(propsCard.locator('dd')).toHaveCount(2);
+    await propsCard.locator('dd').nth(1).getByRole('button').click();
+    const input = propsCard.locator('dd').nth(1).getByRole('textbox');
+    await input.fill('Energy');
+    await input.press('Enter');
+    await expect
+      .poll(async () => (await ok<{ company: { industry: string } }>(ctx.request.get(`/api/crm/companies/${company.id}`))).company.industry)
+      .toBe('Energy');
+    const reportCard = page.getByTestId('record-right').getByTestId(`record-custom-card-${reportId}`);
+    await expect(reportCard.getByTestId('record-report-card-body')).toBeVisible();
+    await expect(reportCard.getByTestId('rb-table').locator('tbody tr')).toHaveCount(2);
+    await expect(reportCard.getByTestId('record-report-card-open')).toHaveAttribute('href', new RegExp(`/app/crm/reports/custom/${report.id}$`));
+
+    // 390 px: sin scroll lateral, con la tarjeta de reporte en la pestaña de asociaciones.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/en/app/crm/companies/${company.id}?tab=related`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId(`record-custom-card-${reportId}`)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // Borrar la tarjeta (con confirmación): sale de la ficha.
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    await pickCompanies(panel);
+    await cardsBox.getByTestId(`record-layout-ccard-delete-${reportId}`).click();
+    await putDone(page, () => cardsBox.getByTestId(`record-layout-ccard-delete-confirm-${reportId}`).click());
+    await expect.poll(async () => (await saved()).customCards.map((c) => c.id)).toEqual([propsId]);
+    expect((await saved()).right).not.toContain(reportId);
+    await page.goto(`/en/app/crm/companies/${company.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId(`record-custom-card-${reportId}`)).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('ficha del lead en tres columnas, armada desde la misma configuración', async ({ browser }) => {
   test.setTimeout(300_000);
   const { owner, member, team } = await teamWorkspace(browser);

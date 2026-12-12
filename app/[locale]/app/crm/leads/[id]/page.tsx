@@ -37,7 +37,7 @@ import PropertySearch from '@/components/crm/PropertySearch';
 import { COMPOSE_TYPES, layoutTabHref, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
 import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { customCardNodes, customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 
 export const dynamic = 'force-dynamic';
 
@@ -346,6 +346,19 @@ export default async function LeadPage(props: {
   };
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
+  // Tarjetas armadas por el admin (de propiedades: los reportes propios no conocen los leads).
+  Object.assign(
+    rightCards,
+    customCardNodes(recordLayout, {
+      prefix: 'lead',
+      endpoint: `/api/crm/leads/${lead.id}`,
+      fieldByKey,
+      custom,
+      locale,
+      baseCurrency: 'USD',
+      emptyLabel: t('recordLayout.customCardEmpty'),
+    }),
+  );
   const allCards: RecordCardNodes = { ...cards, ...rightCards };
 
   return (

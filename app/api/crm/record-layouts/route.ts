@@ -6,6 +6,10 @@ import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { recordLayoutConfigFor, resolveRecordLayout, setRecordLayoutConfig } from '@/lib/crm-record-layout';
 import { getObject } from '@/lib/crm-objects';
 import {
+  CUSTOM_CARD_TYPES,
+  MAX_CARD_NAME,
+  MAX_CARD_PROPERTIES,
+  MAX_CUSTOM_CARDS,
   isObjectRecordEntity,
   isRecordLayoutEntity,
   MAX_ABOUT_PROPERTIES,
@@ -37,6 +41,19 @@ const layout = z.object({
     .optional(),
   hidden: z.array(key).max(60),
   about: z.array(key).max(MAX_ABOUT_PROPERTIES + 10),
+  // Tarjetas armadas (de propiedades o de un reporte propio); lib/crm-record-layout-shared.ts las limpia.
+  customCards: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(40),
+        name: z.string().max(MAX_CARD_NAME * 2),
+        type: z.enum(CUSTOM_CARD_TYPES),
+        properties: z.array(key).max(MAX_CARD_PROPERTIES * 2).optional(),
+        reportId: z.string().max(64).nullable().optional(),
+      }),
+    )
+    .max(MAX_CUSTOM_CARDS)
+    .optional(),
 });
 const putSchema = z.object({
   // Un objeto de fábrica o un objeto propio del workspace (`obj:<id>`).

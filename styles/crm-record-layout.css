@@ -72,6 +72,11 @@
 .rec3-panel[hidden] { display: none; }
 /* Pestaña propia sin tarjetas todavía. */
 .rec-tab-empty { margin: 0; padding: 24px 0; }
+/* Tarjetas armadas: un reporte propio filtrado al registro y el aviso cuando no se puede mostrar. */
+.rec-report { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rec-report .rb-scroll { max-width: 100%; overflow-x: auto; }
+.rec-report-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 0.8125rem; }
+.rec-report-note { margin: 0; }
 .rec3-identity { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 @media (min-width: 1500px) {
