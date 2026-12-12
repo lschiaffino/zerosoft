@@ -11,6 +11,7 @@ import { PROVIDER_CAPS, type InboundEvent } from './groups-provider';
 import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } from './groups-polls';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
 import { namesByPhone } from './wa-contacts';
+import { isEventMeta } from './wa-event-rsvps';
 import {
   GroupsError,
   chatEventInfo,
@@ -44,8 +45,10 @@ export async function linesPollOf(msg: Pick<MessageRow, 'id' | 'poll' | 'number_
  */
 export async function withLinesVoterNames(rows: Array<Pick<MessageRow, 'number_id'>>, messages: MessageDto[]): Promise<void> {
   const byNumber = new Map<string, Set<string>>();
+  // Los votos de las encuestas y quién respondió a un evento (lib/wa-event-rsvps.ts).
+  const people = (m: MessageDto) => [...(m.poll?.votes ?? []), ...(m.eventRsvps?.people ?? [])];
   messages.forEach((m, i) => {
-    for (const v of m.poll?.votes ?? []) {
+    for (const v of people(m)) {
       if (v.name || !v.phone || v.me) continue;
       const n = rows[i]?.number_id;
       if (n) byNumber.set(n, (byNumber.get(n) ?? new Set()).add(v.phone));
@@ -56,7 +59,7 @@ export async function withLinesVoterNames(rows: Array<Pick<MessageRow, 'number_i
     if (!names.size) continue;
     messages.forEach((m, i) => {
       if (rows[i]?.number_id !== numberId) return;
-      for (const v of m.poll?.votes ?? []) if (!v.name && v.phone && names.has(v.phone)) v.name = names.get(v.phone)!;
+      for (const v of people(m)) if (!v.name && v.phone && names.has(v.phone)) v.name = names.get(v.phone)!;
     });
   }
 }
@@ -135,4 +138,22 @@ export async function voteOnPoll(ws: string, actor: string | null, messageId: st
     chat: chatEventInfo(chat),
   }).catch(() => null);
   return { ...toMessageDto(msg), poll: fresh };
+}
+
+type EventResponseEvent = Extract<InboundEvent, { type: 'event_response' }>;
+
+/**
+ * La respuesta a un evento de la línea (Voy, Quizás, No voy), que llegó por el webhook: una por persona, la última
+ * reemplaza a la anterior (lib/wa-event-rsvps.ts). 'ignored': no es de un evento de esta línea o no se sabe de quién.
+ */
+export async function ingestLinesEventResponse(number: NumberRow, ev: EventResponseEvent): Promise<'stored' | 'duplicate' | 'ignored'> {
+  const msg = (await getDb().prepare('SELECT id, meta FROM groups_messages WHERE number_id = ? AND provider_message_id = ?').get(number.id, ev.eventProviderMessageId)) as
+    | { id: string; meta: string | null }
+    | undefined;
+  if (!msg || !isEventMeta(msg.meta)) return 'ignored';
+  const voter = pollVoterKey(ev, number.phone, await lidVoterPhone('lines', number.id, ev));
+  if (!voter) return 'ignored';
+  const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response]);
+  await joinLidTwin('groups_poll_votes', { app: 'lines', accountId: number.id, userId: number.user_id }, msg.id, voter, ev.voterLid).catch(() => null);
+  return change === 'same' || change === 'confirmed' ? 'duplicate' : 'stored';
 }

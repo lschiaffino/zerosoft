@@ -710,6 +710,9 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 .wa-event-line a:focus-visible { outline: 2px solid var(--wa-link); outline-offset: 1px; border-radius: 2px; }
 .wa-event-desc { margin: 2px 0 0; font-size: var(--wa-fs-preview); line-height: 1.35; color: var(--wa-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wa-event .wa-event-actions { margin-top: 6px; }
+/* Quién va (Voy, Quizás, No voy): los conteos y la lista con los estilos de "Ver votos" de la encuesta. */
+.wa-event-rsvps { margin-top: 6px; }
+.wa-event-rsvps .wa-poll-total { overflow-wrap: anywhere; }
 /* "Evento" del menú + (components/groups/wa/EventDialog.tsx): fecha y hora lado a lado; a 390 se apilan. */
 .gr-event-when { display: flex; flex-wrap: wrap; gap: 6px; }
 .gr-event-when .input { flex: 1 1 140px; min-width: 0; }
