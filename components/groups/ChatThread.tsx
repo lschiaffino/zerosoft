@@ -76,6 +76,7 @@ import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
 import { chatLabel, colorIndex, dayLabel, extensionOf, linkify, localDayKey, onlyEmoji, previewUrl } from './wa/format';
 import { phoneLabel } from '@/components/inbox/wa/util';
+import { groupSenderName } from '@/lib/wa-sender-name';
 import { ContactCards, DocCard, GifView, ImageView, LocationCard, MissingMedia, StickerMissing, VideoView, VoicePlayer, type MediaRetryResult } from './wa/MediaParts';
 import { LottieSticker } from './wa/LottieSticker';
 import { stickerView } from '@/lib/wa-lottie';
@@ -485,6 +486,7 @@ export default function ChatThread(props: ThreadProps) {
   const outImage = useCallback((id: string | null | undefined) => (id && imageOf.get(id)) || imageOf.get(props.me) || undefined, [imageOf, props.me]);
   const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
   const memberNames = useMemo(() => new Map(props.members.filter((m) => m.name).map((m) => [m.phone, m.name])), [props.members]);
+  const memberBy = useMemo(() => new Map(props.members.filter((m) => !m.me).map((m) => [m.phone, m])), [props.members]);
   // "Info del contacto" de alguien del grupo (su foto o su nombre en un mensaje): la ficha de WhatsApp.
   const tsheet = useTranslations('groups.wa.contactSheet');
   const personSheet = useLinesPersonSheet(props.chat.id, (code) => showToast(errText(code), true), (text) => showToast(text));
@@ -2054,8 +2056,12 @@ export default function ChatThread(props: ThreadProps) {
     }
   }
 
+  // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil (con "~" arriba de la burbuja, lib/wa-sender-name.ts).
+  function senderOf(m: MessageDto): { name: string; push: boolean } {
+    return groupSenderName(chat.kind === 'group' ? memberBy.get(m.senderPhone) : undefined, m.senderName || '');
+  }
   function inName(m: MessageDto): string {
-    return m.senderName || memberNames.get(m.senderPhone) || phoneLabel(m.senderPhone) || t('wa.someone');
+    return senderOf(m).name || memberNames.get(m.senderPhone) || phoneLabel(m.senderPhone) || t('wa.someone');
   }
 
   // Las menciones se nombran antes de cortar: un corte en medio de "@<dígitos>" dejaría el número a la vista.
@@ -2315,6 +2321,11 @@ export default function ChatThread(props: ThreadProps) {
                 </>
               ) : (
                 <>
+                  {m.direction === 'in' && chat.kind === 'group' && senderOf(m).push && (
+                    <span className="wa-push-mark" aria-hidden="true" data-testid="wa-push-mark">
+                      ~
+                    </span>
+                  )}
                   {m.direction === 'in' && chat.kind === 'group' && m.senderPhone ? (
                     <button
                       type="button"

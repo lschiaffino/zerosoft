@@ -81,6 +81,7 @@ import { routeSelfChat } from './wa-self-chat';
 import { cleanEvent, type WaEventInfo } from './wa-event';
 import { EMPTY_INTERNAL_SET, internalPhoneSql, internalPhonesJson, isInternalHandle, lidOf, loadInternalSet } from './internal-contacts';
 import { PRESENCE_CHANGED_SQL, presenceRefreshCutoff } from './wa-presence-write';
+import { reactorName } from './wa-reactions';
 
 export { mediaKind, propertyText };
 
@@ -3650,24 +3651,39 @@ export interface MemberDto {
   me?: boolean;
   /** Es interno: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
+  /**
+   * El nombre es el de perfil (no está en la libreta del número ni se le puso nombre a su chat 1:1): WhatsApp lo
+   * muestra con "~" adelante. Solo si lo es.
+   */
+  pushName?: true;
 }
 
 export async function listMembers(ws: string, chatId: string): Promise<MemberDto[]> {
   const rows = (await getDb()
     .prepare(
       // Sin nombre guardado en el grupo: el de la libreta del número (contactos y nombres de perfil de todos sus chats).
+      // saved: el nombre agendado (la libreta del teléfono, o el que se le puso a su chat 1:1), que WhatsApp muestra
+      // tal cual y antes que el de perfil (lib/wa-reactions.ts, reactorName).
       `SELECT m.phone, CASE WHEN m.name <> '' THEN m.name ELSE COALESCE((
            SELECT CASE WHEN w.saved_name <> '' THEN w.saved_name ELSE w.push_name END FROM wa_contacts w
            WHERE w.app = 'lines' AND w.account_id = c.number_id AND w.phone = m.phone LIMIT 1), '') END AS name, m.role,
+         COALESCE((SELECT w.saved_name FROM wa_contacts w WHERE w.app = 'lines' AND w.account_id = c.number_id AND w.phone = m.phone AND w.saved_name <> '' LIMIT 1),
+           (SELECT d.name FROM groups_chats d WHERE d.number_id = c.number_id AND d.user_id = c.user_id AND d.kind = 'dm' AND d.phone = m.phone
+              AND d.name <> '' AND d.name <> d.phone LIMIT 1), '') AS saved,
          COALESCE((SELECT w.picture FROM wa_contacts w WHERE w.app = 'lines' AND w.account_id = c.number_id AND w.phone = m.phone LIMIT 1), '') AS picture,
          CASE WHEN n.phone IS NOT NULL AND n.phone <> '' AND n.phone = m.phone THEN 1 ELSE 0 END AS me
        FROM groups_members m JOIN groups_chats c ON c.id = m.chat_id LEFT JOIN groups_numbers n ON n.id = c.number_id
        WHERE m.chat_id = ? AND c.user_id = ? ORDER BY me DESC, CASE m.role WHEN 'superadmin' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, m.phone`,
     )
-    .all(chatId, ws)) as Array<MemberDto & { me: number | boolean }>;
+    .all(chatId, ws)) as Array<MemberDto & { me: number | boolean; saved: string }>;
   // Quién es interno (lib/internal-contacts.ts): "Interno" en la lista. La línea misma no (es "Vos").
   const internal = rows.length ? await loadInternalSet(ws) : EMPTY_INTERNAL_SET;
-  return rows.map(({ me, ...m }) => (me ? { ...m, me: true } : isInternalHandle(internal, m.phone) ? { ...m, internal: true } : m));
+  return rows.map(({ me, saved, ...row }) => {
+    if (me) return { ...row, me: true };
+    const { name, pushName } = reactorName({ saved: [saved], push: [row.name] });
+    const m: MemberDto = { ...row, name, ...(pushName ? { pushName: true as const } : {}) };
+    return isInternalHandle(internal, m.phone) ? { ...m, internal: true } : m;
+  });
 }
 
 /**

@@ -87,6 +87,7 @@ import { adminsOnlyFor, parseEvent } from '@/lib/wa-group-events';
 import { forwardedMany } from '@/lib/wa-forward';
 import type { WaMentionPick } from '@/lib/wa-compose-mentions';
 import { mentionAllWord } from '@/lib/wa-mention-all';
+import { groupSenderName } from '@/lib/wa-sender-name';
 import { unseenAfter, type UnreadMark } from '@/lib/wa-unread-mark';
 import { useChatCommands } from '@/components/ui/useChatCommands';
 
@@ -364,6 +365,7 @@ const WaConversation = forwardRef<
     return m;
   }, [wa, lidMembers, messages, w]);
 
+  const participantBy = useMemo(() => new Map((wa?.participants ?? []).filter((p) => !p.me).map((p) => [p.phone, p])), [wa]);
   // Fotos de perfil de los participantes (remitentes del grupo, visor, notas de voz).
   const avatars = useMemo(() => new Map((wa?.participants ?? []).filter((p) => p.avatar).map((p) => [p.phone, p.avatar])), [wa]);
   // "@" en un grupo (el campo del chat y el pie de los archivos): los participantes, sin la cuenta misma.
@@ -1005,7 +1007,9 @@ const WaConversation = forwardRef<
     const sticker = kind === 'sticker';
     const bigEmoji = !kind && !m.reply && !m.revoked && !meta.location && !meta.contacts && !meta.waEvent && onlyEmoji(m.body);
     const groupIn = group && !m.fromMe;
-    const author = groupIn ? names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle) : '';
+    // Como WhatsApp Web: el nombre agendado tal cual; si no, el de perfil con "~" adelante (lib/wa-sender-name.ts).
+    const sender = groupIn ? groupSenderName(participantBy.get(m.senderHandle), m.senderName || '') : null;
+    const author = groupIn ? (sender && !sender.push && sender.name) || names.get(m.senderHandle) || senderLabel(m.senderName, m.senderHandle) : '';
     const color = groupIn ? `wa-n${colorIndex(m.senderHandle || m.senderName)}` : '';
     const time = new Date(m.sentAt).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
     const allReactions = (album ?? [m]).flatMap((x) => x.reactions ?? []);
@@ -1076,6 +1080,11 @@ const WaConversation = forwardRef<
         <div className={`gr-bubble${flush ? ' is-media' : ''}`}>
           {groupIn && !cont && author && (
             <p className={`gr-msg-author ${color}`}>
+              {sender?.push && (
+                <span className="wa-push-mark" aria-hidden="true" data-testid="wa-push-mark">
+                  ~
+                </span>
+              )}
               <button type="button" className="wa-person wa-author-name" onClick={() => openPerson(m.senderHandle, author, avatars.get(m.senderHandle))} data-testid="wa-sender-name">
                 {author}
               </button>

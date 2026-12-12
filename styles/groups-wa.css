@@ -1116,6 +1116,8 @@ button.wa-doc.is-off .wa-doc-icon { opacity: 0.6; }
 /* Con poco ancho (burbuja angosta, panel abierto al costado) se achica primero el teléfono y el nombre se lee
    entero: antes el teléfono no cedía y el nombre quedaba en una letra. */
 .gr-inbox .gr-msg-author .wa-author-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* "~" antes del nombre de perfil de quien no está agendado, como WhatsApp Web (lib/wa-sender-name.ts). */
+.gr-inbox .gr-msg-author .wa-push-mark { flex: none; margin-right: 3px; }
 .gr-inbox .gr-msg-author .wa-phone { flex: 0 1000 auto; min-width: 0; margin-left: auto; padding-left: 12px; overflow: hidden; text-overflow: ellipsis; }
 /* El menú de la esquina (.wa-chevron, 28px) no tapa el número: el encabezado le deja su lugar, como WhatsApp. */
 .gr-inbox .gr-bubble > .gr-msg-author { padding-right: 22px; }
