@@ -13,7 +13,8 @@ import { GraphApiError, graphRequest, graphUploadChunk, type GraphMessage } from
 import { addMessage, findThread, upsertThread, type AccountRow, type ThreadRow } from './core';
 import { afterInlineSend, composeRecipients, loadInlineImages, outgoingFiles, splitAddress, type EmailUpload, type OutFile } from './gmail';
 import type { MimeInlineImage } from '../gmail';
-import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
+import { wantsReceipts, type EmailComposeInput, type EmailForward, type EmailSendOpts } from './email-provider';
+import type { InlineImageRef } from './email-format';
 import { replyRecipients } from './reply-recipients';
 import { outlookAccessToken } from './outlook';
 import { InboxError } from './types';
@@ -82,16 +83,20 @@ async function graphSend(token: string, input: { to: string; cc?: string; bcc?: 
   return { id: draft.id, conversationId: draft.conversationId ?? '' };
 }
 
-async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean }, thread: ThreadRow | null): Promise<ThreadRow> {
+async function sendOutlook(account: AccountRow, input: { to: string; cc?: string; bcc?: string; subject: string; text: string; replyToId: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; forward?: EmailForward }, thread: ThreadRow | null): Promise<ThreadRow> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const files = await outgoingFiles(account.owner_id, input.files, input.uploads);
-  const { emailParts } = await import('./email-format');
+  const { emailParts, forwardEmailParts } = await import('./email-format');
   const receipts = input.receipts ? await import('./read-receipts') : null;
   const openToken = receipts ? receipts.newOpenToken() : '';
-  const parts = emailParts(input.text, account.signature ?? '', !!receipts);
+  // Un reenvío arma el cuerpo con la nota y el original con su HTML (lib/inbox/forward.ts).
+  const parts: { text: string; html?: string; images: InlineImageRef[] } = input.forward ? forwardEmailParts(input.forward, account.signature ?? '') : emailParts(input.text, account.signature ?? '', !!receipts);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
   // Las imágenes pegadas o arrastradas en el texto: adjuntos en línea con su contentId (el HTML las usa por cid:).
-  const inline = parts.html ? await loadInlineImages(account.owner_id, parts.images, files.reduce((n, f) => n + f.data.length, 0)) : [];
+  // Las del original de un reenvío van después.
+  const fwdImages = input.forward?.images ?? [];
+  const used = files.reduce((n, f) => n + f.data.length, 0) + fwdImages.reduce((n, i) => n + i.data.length, 0);
+  const inline = parts.html ? [...(await loadInlineImages(account.owner_id, parts.images, used)), ...fwdImages] : [];
   const token = await outlookAccessToken(account);
   let sent: { id: string; conversationId: string };
   try {
@@ -131,11 +136,11 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
       return hit?.id ? [{ part: String(hit.id), name: img.filename, type: img.mimetype, size: img.data.length, cid: img.cid.toLowerCase() }] : [];
     });
   }
-  // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
-  const ownHtml = inline.length > 0;
+  // ownHtml: guardamos el HTML de este correo mío (con sus imágenes, o un reenvío): el hilo lo muestra con formato (lib/inbox/core.ts).
+  const ownHtml = inline.length > 0 || !!input.forward;
   const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
-  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url));
+  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.forward);
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);
@@ -166,5 +171,5 @@ export async function sendOutlookReply(account: AccountRow, thread: ThreadRow, t
 /** Correo nuevo: crea la conversación con lo que devuelve Graph. */
 export async function composeOutlook(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
   const { to, cc, bcc } = composeRecipients(input);
-  return sendOutlook(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input) }, null);
+  return sendOutlook(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, replyToId: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input), ...(input.forward ? { forward: input.forward } : {}) }, null);
 }

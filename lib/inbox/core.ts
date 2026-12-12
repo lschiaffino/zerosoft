@@ -1259,7 +1259,7 @@ export async function listMessages(
   // Lo que se le suma a la página va junto: cada paso toca un campo distinto de los mensajes.
   if (thread.channel === 'gmail' && page.messages.length) {
     const [{ messagesWithHtml }, { receiptsFor }] = await Promise.all([import('./email-html'), import('./read-receipts')]);
-    // Los míos solo si el HTML es nuestro (un correo con imágenes, ownHtml); los de Enviados de Gmail se ven en texto.
+    // Los míos solo si el HTML es nuestro (un correo con imágenes o un reenvío, ownHtml); los de Enviados de Gmail se ven en texto.
     // Los que mandé con confirmación de lectura: si se abrieron y cuándo (lib/inbox/read-receipts.ts).
     const [withHtml, receipts] = await Promise.all([
       messagesWithHtml(owner, page.messages.filter((m) => !m.fromMe || m.meta?.ownHtml).map((m) => m.id)).catch(() => new Set<string>()),

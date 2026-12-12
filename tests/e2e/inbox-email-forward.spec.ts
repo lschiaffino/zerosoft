@@ -120,3 +120,45 @@ test('forward an email with its attachments, or without them', async ({ page, re
   expect((await request.put('/api/profile/look', { data: { look: 'current' } })).ok()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('forward an email with formatting: its HTML and its own image go along', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await contractThread(request);
+  // fake-t2: el resumen del banco, con HTML y la firma como imagen propia (cid:).
+  const [bank] = await query<{ thread_id: string; id: string }>(
+    "SELECT m.thread_id, m.id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id JOIN users u ON u.id = t.owner_id WHERE u.email = ? AND t.external_id = 'fake-t2' ORDER BY m.sent_at LIMIT 1",
+    [email],
+  );
+  expect(bank, 'el correo del banco').toBeTruthy();
+  const dialog = page.getByRole('dialog');
+  await page.goto(`/en/app/inbox?t=${bank.thread_id}`, { waitUntil: 'networkidle' });
+  const forwardBtn = page.locator(`[data-msg="${bank.id}"]`).getByTestId('mail-forward');
+  await expect(forwardBtn).toBeVisible({ timeout: 90_000 });
+  await forwardBtn.click();
+  await expect(dialog).toBeVisible();
+  // La firma va dentro del HTML, no como adjunto: no hay interruptor de adjuntos.
+  await expect(dialog.getByTestId('inbox-forward-attachments')).toHaveCount(0);
+  await dialog.locator('#ib-to').fill('hana.demo@example.test');
+  await dialog.locator('#ib-body').fill(`FYI ${uid()}`);
+  const done = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/inbox/messages/${bank.id}`);
+  await dialog.locator('button[type="submit"]').click();
+  const res = await done;
+  expect(res.status(), await res.text()).toBe(201);
+  const newId = ((await res.json()) as { thread: { id: string } }).thread.id;
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+  const [own] = await query<{ id: string; html: string }>(
+    'SELECT m.id, h.html FROM inbox_messages m JOIN inbox_email_html h ON h.message_id = m.id WHERE m.thread_id = ? AND m.from_me = 1',
+    [newId],
+  );
+  expect(own, 'el reenvío con su HTML').toBeTruthy();
+  expect(String(own.html)).toContain('Forwarded message');
+  expect(String(own.html)).toContain('src="cid:fwd1.zs@zerosoft"');
+  expect(String(own.html)).not.toContain('<script');
+  // En el hilo nuevo se ve con su formato y la firma.
+  await page.goto(`/en/app/inbox?t=${newId}`, { waitUntil: 'networkidle' });
+  const frame = page.frameLocator(`[data-msg="${own.id}"] iframe`);
+  await expect(frame.locator('h1')).toHaveCount(1, { timeout: 60_000 });
+  await expect(frame.locator('img[src^="data:image/png"]')).toHaveCount(1, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});

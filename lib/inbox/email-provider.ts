@@ -7,6 +7,8 @@
 import type { GmailAttachmentRef } from '../gmail';
 import type { AccountRow, ThreadRow } from './core';
 import type { EmailUpload, OutFile } from './gmail';
+import type { MimeInlineImage } from '../gmail';
+import type { ForwardBody } from './email-format';
 
 export type EmailProviderId = 'gmail' | 'outlook';
 
@@ -29,6 +31,15 @@ export interface EmailComposeInput extends EmailSendOpts {
   uploads?: EmailUpload[];
   /** Archivos ya leídos (los adjuntos de un correo reenviado, lib/inbox/forward.ts), antes de los subidos. */
   files?: OutFile[];
+  /**
+   * Un reenvío (lib/inbox/forward.ts): la nota y el original con su HTML ya limpio, y las imágenes del original que
+   * van en línea. Con él, el cuerpo sale de acá (y `text` es solo la versión en texto de lo mismo).
+   */
+  forward?: EmailForward;
+}
+
+export interface EmailForward extends ForwardBody {
+  images: MimeInlineImage[];
 }
 
 /** ¿Este correo lleva el pixel de confirmación de lectura? La elección del correo, o la de la cuenta. */

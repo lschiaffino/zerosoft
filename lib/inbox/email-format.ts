@@ -199,3 +199,22 @@ export function emailParts(text: string, signature = '', html = false): { text: 
   if (!html && !hasFormatting(full) && !cleanSignature(signature)) return { text: full, images: [] };
   return { text: emailPlain(full), html: emailHtml(full), images: inlineImagesIn(full.replace(/\r\n?/g, '\n').replace(/\u0000/g, '')) };
 }
+
+/** Un reenvío: la nota propia y el bloque del original, en texto y en HTML (lib/inbox/forward-text.ts). */
+export interface ForwardBody {
+  note: string;
+  quotedText: string;
+  quotedHtml: string;
+}
+
+/**
+ * Las partes de un reenvío, como Gmail: la nota (con su formato, sus imágenes y la firma de la cuenta) y debajo el
+ * bloque del original; siempre con HTML (el original va con su formato).
+ */
+export function forwardEmailParts(fwd: ForwardBody, signature = ''): { text: string; html: string; images: InlineImageRef[] } {
+  const sig = cleanSignature(signature);
+  const top = fwd.note.replace(/\r\n?/g, '\n').replace(/\u0000/g, '').trim();
+  const note = top ? withSignature(top, sig) : sig ? `-- \n${sig}` : '';
+  const text = [note ? emailPlain(note) : '', fwd.quotedText].filter(Boolean).join('\n\n');
+  return { text, html: `${note ? emailHtml(note) : ''}<br>${fwd.quotedHtml}`, images: note ? inlineImagesIn(note) : [] };
+}

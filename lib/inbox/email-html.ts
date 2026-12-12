@@ -90,7 +90,8 @@ export function imageTypeOf(bytes: Buffer): string | null {
   return IMAGE_MAGIC.find(([, ok]) => ok(bytes))?.[0] ?? null;
 }
 
-const cidKey = (raw: string) => {
+/** Un Content-ID como lo compara el HTML: sin <>, decodificado y en minúsculas. */
+export const cidKey = (raw: string) => {
   let v = raw.trim();
   try {
     v = decodeURIComponent(v);
@@ -187,4 +188,44 @@ export function emailHtmlDocument(html: string, inline: Map<string, string> = ne
   });
   const head = '<meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html,body{margin:0;padding:8px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:14px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>';
   return `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+}
+
+/**
+ * El HTML de un correo para reenviarlo dentro de otro (lib/inbox/forward.ts): pasado por el mismo limpiador que el
+ * documento (sin scripts, formularios, marcos, <meta>, <link>, <base> ni manejadores on…), sin el <head> (ni su
+ * <title>) y sin nuestro pixel de confirmación de lectura (que no cuente como abierto por quien recibe el reenvío).
+ * Las imágenes del propio correo (cid:) quedan con el Content-ID nuevo de `cids` (Content-ID de antes → el nuevo, que
+ * sale como imagen en línea del reenvío); una que no está ahí queda sin src. Las de afuera (https) quedan: las carga o
+ * no el programa de quien lo recibe, como en Gmail.
+ */
+export function forwardableHtml(html: string, cids: Map<string, string> = new Map()): string {
+  const img = (tagName: string, attribs: Record<string, string>) => {
+    const src = attribs.src ?? '';
+    const { src: _drop, ...rest } = attribs;
+    void _drop;
+    if (OWN_PIXEL_RE.test(src)) return { tagName, attribs: rest };
+    if (!/^\s*cid:/i.test(src)) return { tagName, attribs };
+    const next = cids.get(cidKey(src.replace(/^\s*cid:/i, '')));
+    return next ? { tagName, attribs: { ...rest, src: `cid:${next}` } } : { tagName, attribs: rest };
+  };
+  return sanitizeHtml(html, {
+    allowedTags: ALLOWED_TAGS,
+    allowVulnerableTags: true,
+    nonTextTags: ['script', 'textarea', 'option', 'noscript', 'title', 'head'],
+    allowedAttributes: {
+      '*': COMMON_ATTRS,
+      a: ['href', 'name', 'target', 'rel', ...COMMON_ATTRS],
+      area: ['href', 'shape', 'coords', 'alt', 'target', 'rel', ...COMMON_ATTRS],
+      img: ['src', 'alt', 'usemap', ...COMMON_ATTRS],
+      map: ['name'],
+      font: ['face', 'size', 'color'],
+      td: ['colspan', 'rowspan', ...COMMON_ATTRS],
+      th: ['colspan', 'rowspan', ...COMMON_ATTRS],
+      ol: ['start', 'type', ...COMMON_ATTRS],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: { img: ['http', 'https', 'cid'] },
+    allowProtocolRelative: false,
+    transformTags: { img },
+  });
 }

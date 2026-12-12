@@ -6,7 +6,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { getAccount } from '@/lib/inbox/core';
-import { forwardEmail, forwardSubject, forwardText } from '@/lib/inbox/forward';
+import { forwardBlockHtml, forwardEmail, forwardSubject, forwardText } from '@/lib/inbox/forward';
+import { forwardableHtml } from '@/lib/inbox/email-html';
+import { forwardEmailParts } from '@/lib/inbox/email-format';
 import { connectFakeGmail, fakeGmailSent, syncGmail } from '@/lib/inbox/gmail';
 import { completeOutlookConnect, syncOutlook } from '@/lib/inbox/outlook';
 import { messageActionSchema } from '@/lib/inbox/schemas';
@@ -54,6 +56,30 @@ describe('el texto y el asunto', () => {
     expect(forwardText('', { senderName: '', senderHandle: '', fromMe: true, own: 'yo@example.test', sentAt: 'x', subject: 'S', emailTo: '', emailCc: '', body: 'b' })).toMatch(/^---------- Forwarded message ---------\nFrom: yo@example\.test\nDate: x\n/);
   });
 
+  it('el HTML del original: limpio, sin <head>, sin scripts ni manejadores, con sus cid: renombrados', () => {
+    const html = forwardableHtml(
+      '<html><head><title>secreto</title><meta http-equiv="refresh" content="0"></head><body><h1 onclick="x()">Hola</h1><script>alert(1)</script><img src="cid:Logo@Banco.test"><img src="cid:otra@x"><img src="https://img.example.test/a.png"><a href="javascript:alert(1)">x</a></body></html>',
+      new Map([['logo@banco.test', 'fwd1.zs@zerosoft']]),
+    );
+    expect(html).toContain('<h1>Hola</h1>');
+    expect(html).not.toMatch(/secreto|script|onclick|refresh|javascript/);
+    expect(html).toContain('<img src="cid:fwd1.zs@zerosoft" />');
+    expect(html).toContain('<img />');
+    expect(html).toContain('src="https://img.example.test/a.png"');
+  });
+
+  it('las partes: la nota con su formato y la firma arriba, el bloque del original abajo (texto y HTML)', () => {
+    const src = { senderName: 'Ana', senderHandle: 'ana@example.test', fromMe: false, own: 'yo@example.test', sentAt: '2026-12-01T10:00:00.000Z', subject: 'S <b>', emailTo: '', emailCc: '', body: 'texto' };
+    const parts = forwardEmailParts({ note: 'Mirá **esto**', quotedText: forwardText('', src), quotedHtml: forwardBlockHtml(src, '<p>original</p>') }, 'Yo');
+    expect(parts.text.split('\n').slice(0, 5)).toEqual(['Mirá esto', '', '-- ', 'Yo', '']);
+    expect(parts.text).toContain('---------- Forwarded message ---------\nFrom: Ana <ana@example.test>');
+    expect(parts.html.indexOf('<strong>esto</strong>')).toBeLessThan(parts.html.indexOf('Forwarded message'));
+    expect(parts.html).toContain('Subject: S &lt;b&gt;');
+    expect(parts.html).toContain('<p>original</p>');
+    // Sin HTML del original: su texto escapado.
+    expect(forwardBlockHtml({ ...src, body: '<i>x</i>' }, '')).toContain('&lt;i&gt;x&lt;/i&gt;');
+  });
+
   it('el esquema de la acción', () => {
     expect(messageActionSchema.parse({ action: 'forwardEmail', to: 'a@example.test' })).toMatchObject({ action: 'forwardEmail', body: '' });
   });
@@ -94,6 +120,28 @@ describe('Gmail de prueba', () => {
     const own = (await getDb().prepare('SELECT meta, email_cc FROM inbox_messages WHERE thread_id = ? AND from_me = 1').get(t.id)) as { meta: string; email_cc: string };
     expect(own.email_cc).toBe('eli@example.test');
     expect(JSON.parse(own.meta).attachments).toHaveLength(2);
+  });
+
+  it('un correo con formato se reenvía con su HTML limpio y su imagen propia en línea', async () => {
+    // fake-t2: el resumen del banco, con HTML, una imagen de afuera, la firma por cid: y un script.
+    const bank = (await getDb()
+      .prepare("SELECT m.id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.owner_id = ? AND t.account_id = ? AND t.external_id = 'fake-t2' ORDER BY m.sent_at LIMIT 1")
+      .get(w.member.id, accountId)) as { id: string };
+    vi.stubEnv('INBOX_FAKE', '1');
+    const t = await forwardEmail(w.member.id, bank.id, { to: 'dana@example.test', note: 'Mirá el **resumen**' });
+    const sent = fakeGmailSent().at(-1)!;
+    expect(sent.html).toContain('<strong>resumen</strong>');
+    expect(sent.html).toContain('---------- Forwarded message ---------');
+    expect(sent.html).toContain('<h1 style="color:#0a5">Tu resumen</h1>');
+    expect(sent.html).not.toContain('<script');
+    expect(sent.html).toContain('src="cid:fwd1.zs@zerosoft"');
+    expect(sent.inline).toEqual([{ cid: 'fwd1.zs@zerosoft', filename: 'firma.png', mimetype: 'image/png', size: 70 }]);
+    // La firma va en línea, no repetida como adjunto.
+    expect(sent.attachments).toBeUndefined();
+    expect(sent.text).toMatch(/^Mirá el resumen\n\n---------- Forwarded message ---------/);
+    // El reenvío propio se ve en el hilo con su formato.
+    const own = (await getDb().prepare('SELECT h.html FROM inbox_messages m JOIN inbox_email_html h ON h.message_id = m.id WHERE m.thread_id = ? AND m.from_me = 1').get(t.id)) as { html: string };
+    expect(own.html).toContain('Tu resumen');
   });
 
   it('sin los adjuntos y con otro asunto', async () => {
@@ -150,5 +198,18 @@ describe('Outlook (Graph simulado)', () => {
     expect(sent.toRecipients.map((r) => r.emailAddress.address)).toEqual(['hugo@example.test']);
     expect(sent.subject).toMatch(/^Fwd: /);
     expect(sent.attachments.map((a) => a.name)).toEqual(names);
+    expect(sent.body.contentType).toBe('HTML');
+    expect(sent.body.content).toContain('---------- Forwarded message ---------');
+  });
+
+  it('un correo con imagen en línea se reenvía con la imagen como adjunto en línea (contentId nuevo)', async () => {
+    const row = (await getDb()
+      .prepare("SELECT m.id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.owner_id = ? AND t.account_id = ? AND m.from_me = 0 AND m.meta LIKE '%logo@club%' ORDER BY m.sent_at LIMIT 1")
+      .get(w.member.id, accountId)) as { id: string } | undefined;
+    expect(row, 'el boletín del club con su logo en línea').toBeTruthy();
+    await forwardEmail(w.member.id, row!.id, { to: 'hugo@example.test', note: '' });
+    const sent = fakeOutlookSent().at(-1)!;
+    expect(sent.body.content).toContain('src="cid:fwd1.zs@zerosoft"');
+    expect(sent.attachments.filter((a) => a.isInline).map((a) => a.contentId)).toEqual(['fwd1.zs@zerosoft']);
   });
 });

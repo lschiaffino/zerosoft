@@ -1921,7 +1921,9 @@ export default function InboxApp(props: {
             mailAddress={detailAccount?.address}
             onForward={(m) => {
               setCompose(false);
-              setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: (m.meta?.attachments ?? []).map((a) => ({ name: String(a.name ?? '') })) });
+              // Las imágenes dentro del HTML (cid:) no cuentan como adjuntos: salen en línea con el original (lib/inbox/forward.ts).
+              const files = (m.meta?.attachments ?? []).filter((a) => !(m.hasHtml && (a as { cid?: string }).cid));
+              setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: files.map((a) => ({ name: String(a.name ?? '') })) });
             }}
           />
         ) : (
