@@ -1,16 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { KeyList, StatusLine, type LayoutCustomField, type Status } from './LayoutSettings';
 import {
   ABOUT_PROPERTIES,
+  customTabCards,
   defaultRecordLayout,
   homeColumn,
+  isCustomTabId,
   MAX_ABOUT_PROPERTIES,
+  MAX_CUSTOM_TABS,
+  MAX_TAB_CARDS,
+  MAX_TAB_NAME,
   MAX_TEAM_VIEWS,
   MAX_VIEW_NAME,
+  newCustomTabId,
   RECORD_LAYOUT_ENTITIES,
   recordLayoutKind,
   recordCardLabelKey,
@@ -66,6 +72,10 @@ export default function RecordLayoutPanel({
   const [newName, setNewName] = useState('');
   const [nameError, setNameError] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Pestaña propia nueva: su nombre, y cuál se está por borrar (pide confirmación).
+  const [tabName, setTabName] = useState('');
+  const [tabNameError, setTabNameError] = useState(false);
+  const [confirmTab, setConfirmTab] = useState<string | null>(null);
 
   const config = configs[entity] ?? { default: defaultRecordLayout(entity), views: [] };
   const object = objects.find((o) => o.entity === entity);
@@ -165,6 +175,30 @@ export default function RecordLayoutPanel({
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     setLayout({ ...layout, tabs: list });
+  }
+
+  const tabLabel = (tab: MiddleTab) =>
+    isCustomTabId(tab) ? (layout.customTabs.find((x) => x.id === tab)?.name ?? '') : t(`record.layoutTabs.${tab}`);
+
+  function addTab(e: FormEvent) {
+    e.preventDefault();
+    const name = tabName.trim();
+    if (!name) {
+      setTabNameError(true);
+      return;
+    }
+    const id = newCustomTabId();
+    setLayout({ ...layout, customTabs: [...layout.customTabs, { id, name, cards: [] }], tabs: [...layout.tabs, id] });
+    setTabName('');
+  }
+
+  function patchTab(id: string, patch: Partial<{ name: string; cards: string[] }>) {
+    setLayout({ ...layout, customTabs: layout.customTabs.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  }
+
+  function removeTab(id: string) {
+    setLayout({ ...layout, customTabs: layout.customTabs.filter((x) => x.id !== id), tabs: layout.tabs.filter((x) => x !== id) });
+    setConfirmTab(null);
   }
 
   function hideCard(column: CardList, card: string) {
@@ -531,11 +565,12 @@ export default function RecordLayoutPanel({
             </h3>
             <ol className="create-form-list">
               {layout.tabs.map((tab: MiddleTab, i) => {
-                const label = t(`record.layoutTabs.${tab}`);
+                const label = tabLabel(tab);
                 return (
                   <li key={tab} className="create-form-row layout-row" data-testid={`record-layout-tab-${tab}`}>
                     <span className="create-form-name">
                       {label}
+                      {isCustomTabId(tab) && <span className="muted create-form-note">{t('recordLayout.customTabNote')}</span>}
                       {i === 0 && <span className="muted create-form-note">{t('recordLayout.opensFirst')}</span>}
                     </span>
                     {canEdit && (
@@ -571,6 +606,146 @@ export default function RecordLayoutPanel({
           </section>
           {column('overview')}
         </div>
+
+        <section className="rl-ctabs" aria-labelledby="rl-ctabs-title" data-testid="record-layout-custom-tabs">
+          <h3 className="layout-sub" id="rl-ctabs-title">
+            {t('recordLayout.customTabsTitle')}
+          </h3>
+          <p className="ui-help layout-sub-help">{t('recordLayout.customTabsHelp')}</p>
+          {layout.customTabs.length === 0 && <p className="muted layout-empty">{t('recordLayout.noCustomTabs')}</p>}
+          {layout.customTabs.map((tab) => {
+            const available = customTabCards(entity).filter((c) => !tab.cards.includes(c));
+            return (
+              <div key={tab.id} className="rl-ctab" data-testid={`record-layout-ctab-${tab.id}`}>
+                <div className="rl-ctab-head">
+                  <label className="label" htmlFor={`rl-ctab-name-${tab.id}`}>
+                    {t('recordLayout.tabName')}
+                  </label>
+                  <div className="rl-create-row">
+                    <input
+                      key={`${view?.id ?? DEFAULT_VIEW}-${tab.id}-${tab.name}`}
+                      id={`rl-ctab-name-${tab.id}`}
+                      className="input"
+                      defaultValue={tab.name}
+                      maxLength={MAX_TAB_NAME}
+                      disabled={!canEdit || busy}
+                      data-testid={`record-layout-ctab-name-${tab.id}`}
+                      onBlur={(e) => {
+                        const name = e.target.value.trim();
+                        if (name && name !== tab.name) patchTab(tab.id, { name });
+                        else e.target.value = tab.name;
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') e.currentTarget.blur();
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          e.currentTarget.value = tab.name;
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                    {canEdit &&
+                      (confirmTab === tab.id ? (
+                        <span
+                          className="rl-confirm"
+                          role="group"
+                          aria-label={t('recordLayout.deleteTab')}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.stopPropagation();
+                              setConfirmTab(null);
+                            }
+                          }}
+                        >
+                          <span className="ui-help">{t('recordLayout.deleteTabConfirm', { name: tab.name })}</span>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => removeTab(tab.id)}
+                            disabled={busy}
+                            autoFocus
+                            data-testid={`record-layout-ctab-delete-confirm-${tab.id}`}
+                          >
+                            {t('recordLayout.deleteTab')}
+                          </button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmTab(null)}>
+                            {t('recordLayout.cancel')}
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-danger btn-sm"
+                          onClick={() => setConfirmTab(tab.id)}
+                          disabled={busy}
+                          data-testid={`record-layout-ctab-delete-${tab.id}`}
+                        >
+                          {t('recordLayout.deleteTab')}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+                <KeyList
+                  key={`ctab-${entity}-${view?.id ?? DEFAULT_VIEW}-${tab.id}`}
+                  id={`record-layout-ctab-${tab.id}-cards`}
+                  keys={tab.cards}
+                  available={available}
+                  labelOf={cardLabel}
+                  max={MAX_TAB_CARDS}
+                  canEdit={canEdit}
+                  busy={busy}
+                  onChange={(cards) => patchTab(tab.id, { cards })}
+                  labels={{
+                    empty: t('recordLayout.customTabEmpty'),
+                    pick: t('recordLayout.pickCard'),
+                    add: t('recordLayout.addCard'),
+                    allAdded: t('recordLayout.allCardsAdded'),
+                    full: t('recordLayout.tabFull', { max: MAX_TAB_CARDS }),
+                  }}
+                />
+              </div>
+            );
+          })}
+          {canEdit && layout.customTabs.length < MAX_CUSTOM_TABS && (
+            <form className="rl-create rl-ctab-new" onSubmit={addTab}>
+              <label className="label" htmlFor="rl-ctab-new-name">
+                {t('recordLayout.newTab')}
+              </label>
+              <div className="rl-create-row">
+                <input
+                  id="rl-ctab-new-name"
+                  className="input"
+                  value={tabName}
+                  maxLength={MAX_TAB_NAME}
+                  placeholder={t('recordLayout.tabNamePlaceholder')}
+                  onChange={(e) => {
+                    setTabName(e.target.value);
+                    setTabNameError(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setTabName('');
+                      setTabNameError(false);
+                    }
+                  }}
+                  aria-invalid={tabNameError || undefined}
+                  aria-describedby={tabNameError ? 'rl-ctab-new-name-error' : undefined}
+                  disabled={busy}
+                  data-testid="record-layout-ctab-new-name"
+                />
+                <button type="submit" className="btn btn-secondary btn-sm" disabled={busy} data-testid="record-layout-ctab-add">
+                  {t('recordLayout.addTab')}
+                </button>
+              </div>
+              {tabNameError && (
+                <p className="ui-error" id="rl-ctab-new-name-error" role="alert">
+                  {t('recordLayout.tabNameRequired')}
+                </p>
+              )}
+            </form>
+          )}
+        </section>
       </div>
 
       {layout.hidden.length > 0 && (

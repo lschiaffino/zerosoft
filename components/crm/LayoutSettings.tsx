@@ -48,6 +48,7 @@ export function KeyList({
   canEdit,
   busy,
   onChange,
+  labels,
 }: {
   id: string;
   keys: string[];
@@ -60,6 +61,8 @@ export function KeyList({
   canEdit: boolean;
   busy: boolean;
   onChange: (next: string[]) => void;
+  /** Textos de una lista que no es de propiedades (las tarjetas de una pestaña propia). */
+  labels?: { empty: string; pick: string; add: string; allAdded: string; full: string };
 }) {
   const t = useTranslations('crm');
   const [adding, setAdding] = useState('');
@@ -75,7 +78,7 @@ export function KeyList({
   return (
     <>
       {keys.length === 0 ? (
-        <p className="muted layout-empty">{t('layouts.noProps')}</p>
+        <p className="muted layout-empty">{labels?.empty ?? t('layouts.noProps')}</p>
       ) : (
         <ol className="create-form-list" data-testid={`${id}-list`}>
           {keys.map((k, i) => (
@@ -139,11 +142,13 @@ export function KeyList({
             className="select"
             value={adding}
             onChange={(e) => setAdding(e.target.value)}
-            aria-label={t('layouts.addLabel')}
+            aria-label={labels?.add ?? t('layouts.addLabel')}
             disabled={busy || !available.length || full}
             data-testid={`${id}-add-select`}
           >
-            <option value="">{full ? t('layouts.full', { max }) : available.length ? t('createForm.pick') : t('layouts.allAdded')}</option>
+            <option value="">
+              {full ? (labels?.full ?? t('layouts.full', { max })) : available.length ? (labels?.pick ?? t('createForm.pick')) : (labels?.allAdded ?? t('layouts.allAdded'))}
+            </option>
             {available.map((k) => (
               <option key={k} value={k}>
                 {labelOf(k)}

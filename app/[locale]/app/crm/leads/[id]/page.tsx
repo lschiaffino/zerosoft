@@ -37,7 +37,7 @@ import PropertySearch from '@/components/crm/PropertySearch';
 import { COMPOSE_TYPES, layoutTabHref, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
 import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,7 +86,7 @@ export default async function LeadPage(props: {
       .prepare(`SELECT id, name FROM crm_companies WHERE user_id = ?${scopeAnd('crm_companies', scope).sql} ORDER BY name COLLATE NOCASE LIMIT 300`)
       .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
   ]);
-  const tab = parseLayoutTab(sp.tab, recordLayout.tabs[0]);
+  const tab = parseLayoutTab(sp.tab, recordLayout.tabs[0], recordLayout.customTabs.map((x) => x.id));
   const ownerLabel = owners.find((o) => o.value === (lead.owner_id ?? user.id))?.label ?? '—';
   const stage = stages.find((s) => s.id === lead.stage_id);
   const kind = stage?.kind ?? 'open';
@@ -393,6 +393,8 @@ export default async function LeadPage(props: {
       right={placeRecordCards(recordLayout.right, allCards)}
       rightLabel={t('record.layoutTabs.related')}
       middleTabs={recordLayout.tabs}
+      // Pestañas propias de la vista: tarjetas del Resumen y de la columna derecha, en su orden.
+      customTabs={customTabPanels(recordLayout.customTabs, { ...overviewCards, ...rightCards }, t('recordLayout.customTabEmpty'))}
     />
   );
 }

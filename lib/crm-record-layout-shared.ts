@@ -7,8 +7,10 @@
  * admin las crea, vistas asignadas a equipos de ventas. Cada vista dice:
  * - `left` / `right`: qué tarjetas van en la columna izquierda y en la
  *   derecha de la ficha, en orden;
- * - `tabs`: el orden de las pestañas de la columna del medio (Resumen y
- *   Actividad); la primera es la que abre la ficha;
+ * - `tabs`: el orden de las pestañas de la columna del medio (Resumen,
+ *   Actividad y las propias); la primera es la que abre la ficha;
+ * - `customTabs`: pestañas propias, con nombre y las tarjetas que muestran
+ *   (del Resumen o de la columna derecha), como las tabs custom de HubSpot;
  * - `overview`: qué tarjetas muestra el Resumen y en qué orden (no pasan a
  *   las columnas de los costados ni al revés);
  * - `hidden`: las tarjetas que no se muestran, de cualquier columna ("Acerca
@@ -49,9 +51,35 @@ export function recordLayoutKind(entity: RecordLayoutEntity): RecordLayoutKind {
 
 export type RecordColumn = 'left' | 'right';
 
-/** Pestañas de la columna del medio. La primera de la vista es la que abre la ficha sin `?tab=`. */
+/** Pestañas de fábrica de la columna del medio. La primera de la vista es la que abre la ficha sin `?tab=`. */
 export const MIDDLE_TABS = ['overview', 'activity'] as const;
-export type MiddleTab = (typeof MIDDLE_TABS)[number];
+export type BuiltinMiddleTab = (typeof MIDDLE_TABS)[number];
+
+/**
+ * Pestaña propia del medio (las tabs custom de HubSpot): el admin le pone un
+ * nombre y elige qué tarjetas muestra, en orden. Su id va en `?tab=`.
+ */
+export type CustomTabId = `tab_${string}`;
+export interface RecordCustomTab {
+  id: CustomTabId;
+  name: string;
+  cards: string[];
+}
+/** Una pestaña del medio: Resumen, Actividad o una propia. */
+export type MiddleTab = BuiltinMiddleTab | CustomTabId;
+
+export const MAX_CUSTOM_TABS = 5;
+export const MAX_TAB_NAME = 40;
+export const MAX_TAB_CARDS = 12;
+const CUSTOM_TAB_RE = /^tab_[a-z0-9]{4,20}$/;
+
+export function isCustomTabId(v: unknown): v is CustomTabId {
+  return typeof v === 'string' && CUSTOM_TAB_RE.test(v);
+}
+
+export function newCustomTabId(): CustomTabId {
+  return `tab_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
 
 /**
  * Tarjetas del Resumen (columna del medio), en su orden de siempre. Los ids no
@@ -89,6 +117,17 @@ export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonl
   },
 };
 
+/**
+ * Tarjetas que puede llevar una pestaña propia: las del Resumen y las de la
+ * columna derecha (asociaciones, archivos...). Las de propiedades de la
+ * izquierda no: se editan en su columna. Una tarjeta puede estar en una
+ * pestaña propia y además en su lugar de siempre, como en HubSpot.
+ */
+export function customTabCards(entity: RecordLayoutEntity): string[] {
+  const kind = recordLayoutKind(entity);
+  return [...OVERVIEW_CARDS[kind], ...RECORD_CARDS[kind].right];
+}
+
 /** Tarjetas que no se pueden ocultar: sin "Acerca de" la ficha no tendría dónde editar lo básico. */
 export const REQUIRED_CARDS: readonly string[] = ['about'];
 
@@ -125,8 +164,10 @@ export interface RecordLayout {
   right: string[];
   /** Tarjetas del Resumen, en orden (las ocultas van en `hidden`). */
   overview: string[];
-  /** Pestañas del medio en orden; la primera abre la ficha. */
+  /** Pestañas del medio en orden (las de fábrica y las propias); la primera abre la ficha. */
   tabs: MiddleTab[];
+  /** Pestañas propias: nombre y tarjetas. Su lugar en la fila es el de `tabs`. */
+  customTabs: RecordCustomTab[];
   hidden: string[];
   about: string[];
 }
@@ -150,6 +191,7 @@ export function defaultRecordLayout(entity: RecordLayoutEntity): RecordLayout {
     right: [...RECORD_CARDS[kind].right],
     overview: [...OVERVIEW_CARDS[kind]],
     tabs: [...MIDDLE_TABS],
+    customTabs: [],
     hidden: [],
     about: [...DEFAULT_ABOUT[kind]],
   };
@@ -200,13 +242,41 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
   for (const id of catalog.left) if (!seen.has(id)) left.push(id);
   for (const id of catalog.right) if (!seen.has(id)) right.push(id);
   for (const id of overviewCatalog) if (!seen.has(id)) overview.push(id);
+  const customTabs = sanitizeCustomTabs(entity, r.customTabs);
+  const known = new Set<string>([...MIDDLE_TABS, ...customTabs.map((x) => x.id)]);
   const tabs: MiddleTab[] = [];
   for (const tab of strings(r.tabs)) {
-    if (typeof tab === 'string' && (MIDDLE_TABS as readonly string[]).includes(tab) && !tabs.includes(tab as MiddleTab)) tabs.push(tab as MiddleTab);
+    if (typeof tab === 'string' && known.has(tab) && !tabs.includes(tab as MiddleTab)) tabs.push(tab as MiddleTab);
   }
-  for (const tab of MIDDLE_TABS) if (!tabs.includes(tab)) tabs.push(tab);
+  // Las que falten en la fila (nuevas o mal guardadas): al final, las de fábrica primero.
+  for (const tab of [...MIDDLE_TABS, ...customTabs.map((x) => x.id)]) if (!tabs.includes(tab)) tabs.push(tab);
   const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[kind], customNames, MAX_ABOUT_PROPERTIES);
-  return { left, right, overview, tabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[kind]] };
+  return { left, right, overview, tabs, customTabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[kind]] };
+}
+
+/**
+ * Pestañas propias limpias: id válido y sin repetir, nombre de 1 a
+ * MAX_TAB_NAME caracteres (sin nombre se descarta), tarjetas del catálogo de
+ * pestañas sin repetir, como mucho MAX_CUSTOM_TABS.
+ */
+export function sanitizeCustomTabs(entity: RecordLayoutEntity, raw: unknown): RecordCustomTab[] {
+  const allowed = new Set(customTabCards(entity));
+  const out: RecordCustomTab[] = [];
+  for (const item of strings(raw)) {
+    if (!item || typeof item !== 'object') continue;
+    const tab = item as Record<string, unknown>;
+    if (!isCustomTabId(tab.id) || out.some((x) => x.id === tab.id)) continue;
+    const name = typeof tab.name === 'string' ? tab.name.trim().slice(0, MAX_TAB_NAME) : '';
+    if (!name) continue;
+    const cards: string[] = [];
+    for (const c of strings(tab.cards)) {
+      if (typeof c === 'string' && allowed.has(c) && !cards.includes(c)) cards.push(c);
+      if (cards.length >= MAX_TAB_CARDS) break;
+    }
+    out.push({ id: tab.id, name, cards });
+    if (out.length >= MAX_CUSTOM_TABS) break;
+  }
+  return out;
 }
 
 /** Columna de siempre de una tarjeta: la izquierda, la derecha o el Resumen. */

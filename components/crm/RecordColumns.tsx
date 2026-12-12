@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { parseDbUtc } from '@/lib/utils';
-import RecordShell from './RecordShell';
+import RecordShell, { type CustomTabPanel } from './RecordShell';
 import RecordQuickActions from './RecordQuickActions';
 import { RecordTopNav } from './RecordNav';
 import { recordInitials, type ComposeType, type LayoutTab, type MiddlePanel } from './recordLayout';
@@ -31,6 +31,7 @@ export default function RecordColumns({
   right,
   rightLabel,
   middleTabs,
+  customTabs,
 }: {
   tab: LayoutTab;
   /** Ruta del registro sin locale (`/app/crm/contacts/<id>`). */
@@ -51,6 +52,8 @@ export default function RecordColumns({
   rightLabel: string;
   /** Orden de las pestañas del medio de la vista del admin; la primera abre la ficha. */
   middleTabs?: readonly MiddlePanel[];
+  /** Pestañas propias de la vista, ya armadas (customTabPanels en recordCardPlacement.tsx). */
+  customTabs?: readonly CustomTabPanel[];
 }) {
   return (
     <div className="ui-page record-page rec3-page">
@@ -72,6 +75,7 @@ export default function RecordColumns({
         right={right}
         rightLabel={rightLabel}
         middleTabs={middleTabs}
+        customTabs={customTabs}
       />
     </div>
   );

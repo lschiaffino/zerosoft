@@ -9,6 +9,9 @@ import {
   isObjectRecordEntity,
   isRecordLayoutEntity,
   MAX_ABOUT_PROPERTIES,
+  MAX_CUSTOM_TABS,
+  MAX_TAB_CARDS,
+  MAX_TAB_NAME,
   MAX_TEAM_VIEWS,
   MAX_VIEW_NAME,
   MIDDLE_TABS,
@@ -26,7 +29,12 @@ const layout = z.object({
   // Columna del medio: tarjetas del Resumen en orden y orden de las pestañas (la primera abre la ficha).
   // Opcionales: sin ellas, las de siempre.
   overview: z.array(key).max(40).optional(),
-  tabs: z.array(z.enum(MIDDLE_TABS)).max(MIDDLE_TABS.length).optional(),
+  tabs: z.array(z.string().min(1).max(40)).max(MIDDLE_TABS.length + MAX_CUSTOM_TABS).optional(),
+  // Pestañas propias (nombre y tarjetas); lib/crm-record-layout-shared.ts las limpia.
+  customTabs: z
+    .array(z.object({ id: z.string().min(1).max(40), name: z.string().max(MAX_TAB_NAME * 2), cards: z.array(key).max(MAX_TAB_CARDS * 2) }))
+    .max(MAX_CUSTOM_TABS)
+    .optional(),
   hidden: z.array(key).max(60),
   about: z.array(key).max(MAX_ABOUT_PROPERTIES + 10),
 });

@@ -6403,6 +6403,22 @@
     "middleHelp": "La pestaña que va primera es la que abre la ficha. Las tarjetas del Resumen se muestran en este orden; las que ocultes pasan a Tarjetas ocultas.",
     "tabsTitle": "Pestañas",
     "opensFirst": "Abre primero",
-    "overviewCards": "Tarjetas del Resumen"
+    "overviewCards": "Tarjetas del Resumen",
+    "customTabNote": "Propia",
+    "customTabsTitle": "Pestañas propias",
+    "customTabsHelp": "Sumá pestañas propias al lado de Resumen y Actividad, con un nombre y las tarjetas que elijas, en orden. Ubicalas en la lista de pestañas de arriba.",
+    "noCustomTabs": "Todavía no hay pestañas propias.",
+    "tabName": "Nombre de la pestaña",
+    "deleteTab": "Borrar pestaña",
+    "deleteTabConfirm": "¿Borrar la pestaña \"{name}\"? Sus tarjetas siguen donde estaban.",
+    "customTabEmpty": "Esta pestaña todavía no tiene tarjetas.",
+    "pickCard": "Elegí una tarjeta",
+    "addCard": "Tarjeta para agregar",
+    "allCardsAdded": "Ya están todas las tarjetas en esta pestaña",
+    "tabFull": "Hasta {max} tarjetas",
+    "newTab": "Nueva pestaña",
+    "tabNamePlaceholder": "Por ejemplo: Servicio",
+    "addTab": "Agregar pestaña",
+    "tabNameRequired": "Ponele un nombre a la pestaña."
   }
 }
