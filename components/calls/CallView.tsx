@@ -8,6 +8,7 @@ import TitleInput from '@/components/ui/TitleInput';
 import type { CallDetail, ClipDto, CommentDto } from '@/lib/calls/core';
 import type { Speaker } from '@/lib/calls/types';
 import { api, CallsDialog, clock, MOVING, StatusBadge, useDate, useDuration, useErrorText, useToast } from './ui';
+import FollowUpDialog from './FollowUpDialog';
 
 type Tab = 'summary' | 'insights' | 'comments' | 'clips' | 'ask';
 
@@ -40,6 +41,7 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [followUpOpen, setFollowUpOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const clipEnd = useRef<number | null>(null);
@@ -222,6 +224,11 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
               {t('stop')}
             </button>
           )}
+          {call.status === 'ready' && call.canEdit && call.transcript.length > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={() => setFollowUpOpen(true)} data-testid="calls-followup-open-dialog">
+              {t('followUp')}
+            </button>
+          )}
           {call.status === 'ready' && call.canEdit && (
             <button type="button" className="btn btn-secondary" onClick={() => setShareOpen(true)} data-testid="calls-share">
               {t('share')}
@@ -362,6 +369,7 @@ export default function CallView({ initial, crmEnabled, initialSeconds, initialC
         onConfirm={() => void remove()}
         onCancel={() => setConfirmDelete(false)}
       />
+      {call.canEdit && <FollowUpDialog open={followUpOpen} callId={call.id} shared={call.shared} onClose={() => setFollowUpOpen(false)} />}
       <ConfirmDialog
         open={confirmStop}
         title={t('stopTitle')}

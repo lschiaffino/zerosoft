@@ -8,6 +8,7 @@ import * as r_calls_calls_id_clips_clipId_478ca6 from "@/lib/routes/calls/calls/
 import * as r_calls_calls_id_comments_2bbaf6 from "@/lib/routes/calls/calls/[id]/comments/route";
 import * as r_calls_calls_id_comments_commentId_cf8625 from "@/lib/routes/calls/calls/[id]/comments/[commentId]/route";
 import * as r_calls_calls_id_export_5a93f8 from "@/lib/routes/calls/calls/[id]/export/route";
+import * as r_calls_calls_id_followup_7f2b1e from "@/lib/routes/calls/calls/[id]/followup/route";
 import * as r_calls_calls_id_reanalyze_8ee621 from "@/lib/routes/calls/calls/[id]/reanalyze/route";
 import * as r_calls_calls_id_share_e0d99e from "@/lib/routes/calls/calls/[id]/share/route";
 import * as r_calls_calls_id_stop_10381e from "@/lib/routes/calls/calls/[id]/stop/route";
@@ -26,6 +27,7 @@ export const routes: Record<string, unknown> = {
   "/api/calls/calls/[id]/comments": r_calls_calls_id_comments_2bbaf6,
   "/api/calls/calls/[id]/comments/[commentId]": r_calls_calls_id_comments_commentId_cf8625,
   "/api/calls/calls/[id]/export": r_calls_calls_id_export_5a93f8,
+  "/api/calls/calls/[id]/followup": r_calls_calls_id_followup_7f2b1e,
   "/api/calls/calls/[id]/reanalyze": r_calls_calls_id_reanalyze_8ee621,
   "/api/calls/calls/[id]/share": r_calls_calls_id_share_e0d99e,
   "/api/calls/calls/[id]/stop": r_calls_calls_id_stop_10381e,

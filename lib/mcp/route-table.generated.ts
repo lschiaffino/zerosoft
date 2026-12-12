@@ -301,6 +301,7 @@ const PATHS: string[] = [
   "/api/calls/calls/[id]/comments",
   "/api/calls/calls/[id]/comments/[commentId]",
   "/api/calls/calls/[id]/export",
+  "/api/calls/calls/[id]/followup",
   "/api/calls/calls/[id]/reanalyze",
   "/api/calls/calls/[id]/share",
   "/api/calls/calls/[id]/stop",
