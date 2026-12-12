@@ -89,7 +89,7 @@ describe('lectura (puro)', () => {
     const o = parseForwarded(outlook)!;
     expect(o.from.email).toBe('casey@customer.test');
     expect(o.subject).toBe('Propuesta');
-    expect(o.date).toBeNull();
+    expect(o.date?.toISOString()).toBe('2026-12-07T10:00:00.000Z');
     expect(o.body).toBe('Hola');
     const apple = ['Início da mensagem encaminhada:', '', 'De: Casey <casey@customer.test>', 'Assunto: Pedido', 'Data: 7 de dezembro de 2026', 'Para: owner@acme.test', '', 'Olá'].join('\n');
     expect(parseForwarded(apple)?.subject).toBe('Pedido');

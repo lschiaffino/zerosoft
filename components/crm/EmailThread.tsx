@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { EmailThreadView } from '@/lib/crm-email';
 import { parseDbUtc } from '@/lib/utils';
+import { formatBytes } from './FilesPanel';
 
 function when(iso: string, locale: string): string {
   const d = parseDbUtc(iso);
@@ -65,6 +66,18 @@ export default function EmailThread({
               {open && count > 1 && <span className="em-date muted"><LocalText>{when(m.sentAt, locale)}</LocalText></span>}
             </div>
             <p className={`em-body${open ? '' : ' clamp'}`}>{open ? m.body : m.snippet || m.body}</p>
+            {m.files && m.files.length > 0 && (
+              <ul className="file-list em-files" aria-label={t('email.attachments')} data-testid="email-attachments">
+                {m.files.map((f) => (
+                  <li key={f.id} className="file-item" data-testid="email-attachment">
+                    <a href={f.url} target="_blank" rel="noreferrer" className="file-name">
+                      {f.filename}
+                    </a>
+                    <span className="file-meta muted">{formatBytes(f.size)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {m.direction === 'out' && m.tracked && (
               <p className="em-track mono">
                 {m.openCount > 0 ? t('email.opened', { n: m.openCount }) : t('email.notOpened')}

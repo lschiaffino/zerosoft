@@ -3,6 +3,7 @@ import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
+import { pickActivityDates } from '@/lib/crm-activity-dates';
 import { notFound } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
@@ -548,7 +549,7 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             <dt>{t('deals.form.priority')}</dt>
             <dd>{priorityLabel}</dd>
           </div>
-          <ActivityDateFacts record={deal} locale={locale} />
+          <ActivityDateFacts record={pickActivityDates(deal)}locale={locale} />
         </dl>
       </section>
     ),
