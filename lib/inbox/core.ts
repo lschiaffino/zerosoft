@@ -1182,7 +1182,8 @@ interface MessageRow {
 function publicMeta(meta: WaMessageMeta | null, id: string): WaMessageMeta | null {
   // Adjuntos de un correo: a la pantalla, sin la parte del mensaje de Gmail (eso queda en el servidor).
   if (Array.isArray(meta?.attachments)) {
-    meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0 })) };
+    // `inline`: una imagen que el HTML usa (cid:), como el logo de una firma (sin decir su Content-ID).
+    meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0, ...((a as { cid?: unknown }).cid ? { inline: true } : {}) })) };
   }
   if (!meta?.link) return meta;
   return { ...meta, link: publicLink(meta.link, `/api/inbox/media/${id}?link=1`) };

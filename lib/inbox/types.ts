@@ -131,7 +131,7 @@ export interface ThreadDto {
 /** Datos de presentación de un mensaje de WhatsApp (los que manda el servidor). */
 export interface WaMessageMeta {
   /** Correo: los adjuntos (nombre, tipo, tamaño en bytes). Se bajan por /api/inbox/media/<id>?att=<índice>. */
-  attachments?: Array<{ name: string; type: string; size: number }>;
+  attachments?: Array<{ name: string; type: string; size: number; inline?: boolean }>;
   /** Correo mío cuyo HTML guardó Inbox al mandarlo (con imágenes o un reenvío): se ve con formato en el hilo. */
   ownHtml?: boolean;
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */

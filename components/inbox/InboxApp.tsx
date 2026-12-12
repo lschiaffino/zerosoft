@@ -1922,7 +1922,7 @@ export default function InboxApp(props: {
             onForward={(m) => {
               setCompose(false);
               // Las imágenes dentro del HTML (cid:) no cuentan como adjuntos: salen en línea con el original (lib/inbox/forward.ts).
-              const files = (m.meta?.attachments ?? []).filter((a) => !(m.hasHtml && (a as { cid?: string }).cid));
+              const files = (m.meta?.attachments ?? []).filter((a) => !(m.hasHtml && a.inline));
               setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: files.map((a) => ({ name: String(a.name ?? '') })) });
             }}
           />
