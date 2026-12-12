@@ -462,6 +462,21 @@ export interface EmailUpload {
  * de ahora, con dueño): una URL vieja (/uploads, Blob público) no se acepta, porque esas no dicen de quién son. Uno
  * ajeno o que ya no está: attachment_gone (410). Más de 17 MB en total: attachments_too_large (413).
  */
+/** Un archivo que sale con un correo, ya leído. */
+export type OutFile = { filename: string; mimetype: string; data: Buffer };
+
+/**
+ * Los archivos de un correo que sale: los ya leídos (un reenvío) y los subidos. Hasta 10 y 17 MB entre todos:
+ * attachments_too_many o attachments_too_large.
+ */
+export async function outgoingFiles(owner: string, files: OutFile[] = [], uploads: EmailUpload[] = []): Promise<OutFile[]> {
+  const loaded = uploads.length ? await loadUploads(owner, uploads) : [];
+  const all = [...files, ...loaded];
+  if (all.length > 10) throw new InboxError('forward_attachments_too_many', 413);
+  if (all.reduce((n, f) => n + f.data.length, 0) > EMAIL_SEND_MAX_BYTES) throw new InboxError('attachments_too_large', 413);
+  return all;
+}
+
 export async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
   const { readInboxMedia } = await import('./schedule');
   const { isFileUrlPath } = await import('../files/url');
@@ -496,7 +511,7 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
 export async function composeGmail(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
   const { to, cc, bcc } = composeRecipients(input);
   const id = `pending-${Date.now()}`;
-  const threadExternal = await sendGmail(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null, id);
+  const threadExternal = await sendGmail(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input) }, null, id);
   return (await findThread(account.id, threadExternal))!;
 }
 
@@ -515,11 +530,11 @@ export function composeRecipients(input: { to: string; cc?: string; bcc?: string
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; receipts: boolean },
+  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
-  const files = input.uploads?.length ? await loadUploads(account.owner_id, input.uploads) : [];
+  const files = await outgoingFiles(account.owner_id, input.files, input.uploads);
   // Formato liviano (negrita, cursiva, links, listas) y la firma de la cuenta (lib/inbox/email-format.ts).
   const { emailParts } = await import('./email-format');
   // Confirmación de lectura (lib/inbox/read-receipts.ts): prendida para este correo (la opción de la cuenta, o lo que

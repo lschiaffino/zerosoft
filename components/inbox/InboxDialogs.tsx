@@ -16,6 +16,15 @@ import { canMoveFolder, depthOf, flattenTree, MAX_FOLDER_DEPTH } from '@/lib/inb
 import { TOUCH_QUERY, useBackLayer, useMediaQuery } from '@/components/groups/wa/backLayer';
 import FolderPickerDialog from '@/components/ui/FolderPickerDialog';
 import WaShortcutList from '@/components/groups/wa/WaShortcutList';
+import { forwardSubject } from '@/lib/inbox/forward-text';
+
+/** Reenviar un correo: de qué cuenta sale, qué correo y lo que se muestra de él (lib/inbox/forward.ts). */
+export interface ForwardTarget {
+  accountId: string;
+  messageId: string;
+  subject: string;
+  attachments: Array<{ name: string }>;
+}
 
 /** Modal (<dialog>): Esc y el telón cierran, el foco queda adentro. */
 export function Modal({ open, title, onClose, children, wide = false }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -174,6 +183,7 @@ export function ComposeDialog({
   onClose,
   onCreated,
   channel: initialChannel,
+  forward,
 }: {
   open: boolean;
   accounts: InboxAccountDto[];
@@ -181,6 +191,8 @@ export function ComposeDialog({
   onCreated: (t: ThreadDto) => void;
   /** Abrir directo en ese canal ("Correo nuevo" del panel de chat nuevo). */
   channel?: 'gmail';
+  /** Reenviar ese correo: sale desde su cuenta, con el asunto "Fwd: ..." y, si se quiere, sus adjuntos. */
+  forward?: ForwardTarget | null;
 }) {
   const t = useTranslations('inbox.compose');
   const te = useTranslations('inbox.errors');
@@ -191,7 +203,9 @@ export function ComposeDialog({
   // Las cuentas de correo conectadas (Gmail y Outlook): con más de una se elige desde cuál se escribe.
   const gmail = accounts.filter((a) => a.kind === 'gmail' && a.status === 'connected');
   const [mailId, setMailId] = useState('');
-  const mail = gmail.find((a) => a.id === mailId) ?? gmail[0];
+  const mail = forward ? accounts.find((a) => a.id === forward.accountId) : (gmail.find((a) => a.id === mailId) ?? gmail[0]);
+  // Reenviar: con los adjuntos del original salvo que se saquen.
+  const [withAtts, setWithAtts] = useState(true);
   // Confirmación de lectura de este correo: null es la de la cuenta elegida (cambiar de cuenta vuelve a esa).
   const [receipts, setReceipts] = useState<boolean | null>(null);
   const receiptsOn = receipts ?? !!mail?.readReceipts;
@@ -217,14 +231,15 @@ export function ComposeDialog({
       setCc('');
       setBcc('');
       setCopies(false);
-      setSubject('');
+      setWithAtts(true);
+      setSubject(forward ? forwardSubject(forward.subject) : '');
       setBody('');
       setErr('');
       setReceipts(null);
-      setChannel(wa && initialChannel !== 'gmail' ? 'whatsapp' : 'gmail');
+      setChannel(wa && initialChannel !== 'gmail' && !forward ? 'whatsapp' : 'gmail');
     }
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  const none = !wa && gmail.length === 0;
+  }, [open, forward?.messageId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const none = forward ? !mail : !wa && gmail.length === 0;
   // "Ayudame a escribir" para un mensaje que todavía no tiene chat: el modelo sabe el canal, a quién va y el asunto.
   const tc = useTranslations('common.aiCompose');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -253,7 +268,22 @@ export function ComposeDialog({
     setBusy(true);
     if (channel === 'gmail') att.sendingStart(att.payload.map((a) => a.url));
     setErr('');
-    const r = await api<{ thread: ThreadDto }>('/api/inbox/compose', {
+    const r = forward
+      ? await api<{ thread: ThreadDto }>(`/api/inbox/messages/${encodeURIComponent(forward.messageId)}`, {
+          method: 'PATCH',
+          json: {
+            action: 'forwardEmail',
+            to,
+            ...(copies && cc.trim() ? { cc } : {}),
+            ...(copies && bcc.trim() ? { bcc } : {}),
+            subject,
+            body,
+            ...(forward.attachments.length && !withAtts ? { includeAttachments: false } : {}),
+            ...(att.payload.length ? { attachments: att.payload } : {}),
+            ...(receipts !== null ? { receipts } : {}),
+          },
+        })
+      : await api<{ thread: ThreadDto }>('/api/inbox/compose', {
       method: 'POST',
       json:
         channel === 'whatsapp'
@@ -273,7 +303,7 @@ export function ComposeDialog({
     onCreated(r.data.thread);
   };
   return (
-    <Modal open={open} title={t('title')} onClose={onClose}>
+    <Modal open={open} title={forward ? t('forwardTitle') : t('title')} onClose={onClose}>
       {none ? (
         <div className="ui-modal-body">
           <p>{t('noAccounts')}</p>
@@ -286,7 +316,7 @@ export function ComposeDialog({
           }}
         >
           <div className="ui-modal-body ib-form">
-            {wa && gmail.length > 0 && (
+            {!forward && wa && gmail.length > 0 && (
               <div className="ui-tabs ib-tabs" role="tablist" aria-label={t('channel')}>
                 {(['whatsapp', 'gmail'] as const).map((c) => (
                   <button key={c} type="button" role="tab" aria-selected={channel === c} className={`ui-tab${channel === c ? ' is-active' : ''}`} onClick={() => setChannel(c)}>
@@ -309,7 +339,7 @@ export function ComposeDialog({
                 </select>
               </div>
             )}
-            {channel === 'gmail' && gmail.length > 1 && (
+            {!forward && channel === 'gmail' && gmail.length > 1 && (
               <div className="ui-field">
                 <label className="label" htmlFor="ib-from-mail">
                   {t('fromEmail')}
@@ -374,7 +404,7 @@ export function ComposeDialog({
             <div className="ui-field">
               <div className="ib-compose-label">
                 <label className="label" htmlFor="ib-body">
-                  {t('message')}
+                  {forward ? t('forwardNote') : t('message')}
                 </label>
                 <span className="ib-row ib-compose-label-tools">
                   {/* Correo: el mismo formato que el campo de respuesta (⌘B, ⌘I; ⌘Z lo deshace). */}
@@ -391,7 +421,7 @@ export function ComposeDialog({
                 rows={5}
                 value={body}
                 maxLength={8000}
-                required={channel === 'gmail' && att.payload.length === 0}
+                required={!forward && channel === 'gmail' && att.payload.length === 0}
                 onChange={(e) => setBody(e.target.value)}
                 onKeyDown={(e) => {
                   if (channel === 'gmail' && formatShortcut(e, setBody)) return;
@@ -404,6 +434,19 @@ export function ComposeDialog({
                 }}
               />
             </div>
+            {forward && forward.attachments.length > 0 && (
+              <label className="ib-row ib-forward-atts">
+                <span className="ui-switch">
+                  <input type="checkbox" role="switch" checked={withAtts} onChange={(e) => setWithAtts(e.target.checked)} data-testid="inbox-forward-attachments" />
+                </span>
+                <span className="ib-forward-atts-text">
+                  {t('forwardAttachments', { count: forward.attachments.length })}
+                  <span className="ib-dim ib-forward-att-names" title={forward.attachments.map((a) => a.name).join(', ')}>
+                    {forward.attachments.map((a) => a.name).join(', ')}
+                  </span>
+                </span>
+              </label>
+            )}
             {channel === 'gmail' && (
               <div className="ib-compose-attach">
                 <AttachmentList state={att} disabled={busy} />

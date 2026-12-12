@@ -6,7 +6,7 @@
  */
 import type { GmailAttachmentRef } from '../gmail';
 import type { AccountRow, ThreadRow } from './core';
-import type { EmailUpload } from './gmail';
+import type { EmailUpload, OutFile } from './gmail';
 
 export type EmailProviderId = 'gmail' | 'outlook';
 
@@ -27,6 +27,8 @@ export interface EmailComposeInput extends EmailSendOpts {
   subject: string;
   text: string;
   uploads?: EmailUpload[];
+  /** Archivos ya leídos (los adjuntos de un correo reenviado, lib/inbox/forward.ts), antes de los subidos. */
+  files?: OutFile[];
 }
 
 /** ¿Este correo lleva el pixel de confirmación de lectura? La elección del correo, o la de la cuenta. */

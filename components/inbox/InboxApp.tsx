@@ -47,7 +47,7 @@ import ImportBanner from './ImportBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
 import type { BriefPayload } from '@/lib/daily-brief';
 import RemovedList from './RemovedList';
-import { ComposeDialog, FolderDialog, HelpDialog, MoreDialog, MoveDialog, type MoreAction } from './InboxDialogs';
+import { ComposeDialog, FolderDialog, HelpDialog, MoreDialog, MoveDialog, type ForwardTarget, type MoreAction } from './InboxDialogs';
 import { WhatsappQrDialog } from './InboxSettings';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
 import '@/lib/ui/focus-on-open';
@@ -233,6 +233,8 @@ export default function InboxApp(props: {
     infoFor.current = null;
   }, [openId]);
   const [compose, setCompose] = useState<false | 'any' | 'gmail'>(false);
+  // Reenviar un correo del hilo abierto (el mismo diálogo de Mensaje nuevo, en modo reenviar).
+  const [forwardOf, setForwardOf] = useState<ForwardTarget | null>(null);
   // "Chat nuevo" de WhatsApp (el panel de WhatsApp Web, el mismo de Lines).
   const [newChat, setNewChat] = useState(false);
   // Respuesta en privado pendiente: el chat 1:1 que se abre la toma (una vez) y responde al mensaje del grupo.
@@ -1917,6 +1919,10 @@ export default function InboxApp(props: {
             mailProvider={detailAccount?.mail}
             readReceipts={!!detailAccount?.readReceipts}
             mailAddress={detailAccount?.address}
+            onForward={(m) => {
+              setCompose(false);
+              setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: (m.meta?.attachments ?? []).map((a) => ({ name: String(a.name ?? '') })) });
+            }}
           />
         ) : (
           <div className="ib-convo-blank">
@@ -2084,12 +2090,17 @@ export default function InboxApp(props: {
         }}
       />
       <ComposeDialog
-        open={!!compose}
-        channel={compose === 'gmail' ? 'gmail' : undefined}
+        open={!!compose || !!forwardOf}
+        channel={compose === 'gmail' || forwardOf ? 'gmail' : undefined}
+        forward={forwardOf}
         accounts={accounts}
-        onClose={() => setCompose(false)}
+        onClose={() => {
+          setCompose(false);
+          setForwardOf(null);
+        }}
         onCreated={(th) => {
           setCompose(false);
+          setForwardOf(null);
           setThreads((xs) => [th, ...xs.filter((x) => x.id !== th.id)]);
           setCursor(0);
           setOpenId(th.id);
