@@ -503,6 +503,50 @@ const HREF: Record<ReportObject, string> = {
   activity: '/app/crm/tasks/',
 };
 
+/** Registro al que se filtra un reporte (la tarjeta de reporte de una ficha). */
+export interface ReportRecordFilter {
+  object: 'contact' | 'company' | 'deal';
+  id: string;
+}
+
+/**
+ * Condición WHERE que deja solo lo asociado al registro, según el objeto
+ * principal del reporte: el registro mismo, o los asociados por las tablas de
+ * asociación (todas, no solo la principal: los deals de una empresa son todos
+ * los que la tienen asociada). Las actividades y tareas cuentan si están
+ * asociadas directo al registro. Va con EXISTS para no sumar filas a la
+ * métrica. Puro.
+ */
+export function recordCondition(base: ReportObject, record: ReportRecordFilter): { sql: string; args: string[] } {
+  const { object, id } = record;
+  if (base === object) return { sql: `${ALIAS[base]}.id = ?`, args: [id] };
+  if (base === 'activity') return { sql: `a.${object}_id = ?`, args: [id] };
+  const pair = `${base}:${object}`;
+  switch (pair) {
+    case 'contact:company':
+      return {
+        sql: '(c.company_id = ? OR EXISTS (SELECT 1 FROM crm_contact_companies x WHERE x.contact_id = c.id AND x.company_id = ?))',
+        args: [id, id],
+      };
+    case 'contact:deal':
+      return { sql: 'EXISTS (SELECT 1 FROM crm_deal_contacts x WHERE x.contact_id = c.id AND x.deal_id = ?)', args: [id] };
+    case 'company:contact':
+      return {
+        sql: '(EXISTS (SELECT 1 FROM crm_contact_companies x WHERE x.company_id = co.id AND x.contact_id = ?) OR co.id = (SELECT company_id FROM crm_contacts WHERE id = ? AND user_id = co.user_id))',
+        args: [id, id],
+      };
+    case 'company:deal':
+      return { sql: 'EXISTS (SELECT 1 FROM crm_deal_companies x WHERE x.company_id = co.id AND x.deal_id = ?)', args: [id] };
+    case 'deal:company':
+      return { sql: 'EXISTS (SELECT 1 FROM crm_deal_companies x WHERE x.deal_id = d.id AND x.company_id = ?)', args: [id] };
+    case 'deal:contact':
+      return { sql: 'EXISTS (SELECT 1 FROM crm_deal_contacts x WHERE x.deal_id = d.id AND x.contact_id = ?)', args: [id] };
+    default:
+      // No debería pasar: sin relación conocida, nada.
+      return { sql: '0', args: [] };
+  }
+}
+
 /** Ejecuta una config y devuelve filas listas para graficar o listar. */
 export async function runReport(
   workspaceId: string,
@@ -514,6 +558,8 @@ export async function runReport(
     viewer: FieldViewer;
     /** Rango de un dashboard (YYYY-MM-DD, incluidos): se aplica al campo de fecha del reporte (reportDateField). */
     range?: { from: string; to: string };
+    /** Tarjeta de reporte de una ficha: solo lo asociado a este registro (recordCondition). */
+    record?: ReportRecordFilter;
   },
   db: Db = getDb(),
 ): Promise<ReportResult> {
@@ -527,6 +573,11 @@ export async function runReport(
 
   const where = [...from.where];
   const whereArgs: Array<string | number> = [...from.whereArgs];
+  if (opts.record) {
+    const cond = recordCondition(base, opts.record);
+    where.push(cond.sql);
+    whereArgs.push(...cond.args);
+  }
   for (const rule of config.filters) {
     const field = resolveField(rule.f, config, defs);
     const cond = filterCondition(field, rule);

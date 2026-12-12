@@ -81,6 +81,7 @@ import { parseDbUtc } from '@/lib/utils';
 import { CardLayoutPanel, PreviewLayoutPanel } from '@/components/crm/LayoutSettings';
 import RecordLayoutPanel from '@/components/crm/RecordLayoutSettings';
 import { recordLayoutConfigFor } from '@/lib/crm-record-layout';
+import { listCustomReports } from '@/lib/crm-custom-reports';
 import { RECORD_LAYOUT_ENTITIES, isRecordLayoutEntity } from '@/lib/crm-record-layout-shared';
 import { previewLayoutFor, resolveLeadCardLayout, resolveCardLayout } from '@/lib/crm-layouts';
 import { isLayoutEntity, LAYOUT_ENTITIES } from '@/lib/crm-layouts-shared';
@@ -390,6 +391,8 @@ export default async function CrmSettingsPage(props: {
             initial={{ contacts: contactRecord, companies: companyRecord, deals: dealRecord, leads: leadRecord, ...objectRecordConfigs }}
             objects={objects.map((o) => ({ entity: objectEntity(o.id), name: o.plural, primaryLabel: o.primary_label }))}
             teams={salesTeams.map((x) => ({ id: x.id, name: x.name }))}
+            // Reportes propios para las tarjetas de reporte (todo el workspace los ve, como en Reportes).
+            reports={(await listCustomReports(user.id)).map((r) => ({ id: r.id, name: r.name }))}
             customFields={customFields
               .filter((f) => isRecordLayoutEntity(f.entity))
               .map((f) => ({ entity: f.entity, name: f.name, label: f.label, type: f.type }))}

@@ -17,7 +17,11 @@
  *   de" no se oculta);
  * - `about`: qué propiedades muestra la tarjeta "Acerca de", en orden. Las de
  *   fábrica que salen de ella quedan en "Otras propiedades", así nada deja de
- *   poder editarse.
+ *   poder editarse;
+ * - `customCards`: tarjetas armadas por el admin (las custom cards de HubSpot):
+ *   de propiedades elegidas o de un reporte propio filtrado al registro. Su id
+ *   (`card_<id>`) se ubica como cualquier otra tarjeta: en `left`, `right`,
+ *   `hidden` o en las tarjetas de una pestaña propia.
  *
  * Una persona ve la primera vista de equipo (en el orden de Ajustes) que
  * incluye a uno de sus equipos; si ninguna, la de por defecto. Una tarjeta
@@ -82,6 +86,52 @@ export function newCustomTabId(): CustomTabId {
 }
 
 /**
+ * Tarjeta armada por el admin, como las custom cards de HubSpot:
+ * - `properties`: un título y las propiedades elegidas del objeto, editables
+ *   en línea igual que en "Acerca de";
+ * - `report`: un reporte propio del CRM (Reportes › Propios) filtrado al
+ *   registro abierto (solo contactos, empresas y negocios: los objetos que
+ *   conocen los reportes).
+ */
+export type CustomCardId = `card_${string}`;
+export const CUSTOM_CARD_TYPES = ['properties', 'report'] as const;
+export type CustomCardType = (typeof CUSTOM_CARD_TYPES)[number];
+export interface RecordCustomCard {
+  id: CustomCardId;
+  name: string;
+  type: CustomCardType;
+  /** Propiedades de la tarjeta de propiedades, en orden (las de "Acerca de" y `custom.<name>`). */
+  properties: string[];
+  /** Reporte propio de la tarjeta de reporte; null si se borró o falta elegirlo. */
+  reportId: string | null;
+}
+
+export const MAX_CUSTOM_CARDS = 10;
+export const MAX_CARD_NAME = 40;
+export const MAX_CARD_PROPERTIES = 20;
+const CUSTOM_CARD_RE = /^card_[a-z0-9]{4,20}$/;
+const REPORT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function isCustomCardId(v: unknown): v is CustomCardId {
+  return typeof v === 'string' && CUSTOM_CARD_RE.test(v);
+}
+
+export function newCustomCardId(): CustomCardId {
+  return `card_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+}
+
+/** Objeto de los reportes propios que corresponde a cada ficha: solo estos tres tienen tarjetas de reporte. */
+export const RECORD_REPORT_OBJECT: Partial<Record<RecordLayoutKind, 'contact' | 'company' | 'deal'>> = {
+  contacts: 'contact',
+  companies: 'company',
+  deals: 'deal',
+};
+
+export function reportCardsAllowed(entity: RecordLayoutEntity): boolean {
+  return !!RECORD_REPORT_OBJECT[recordLayoutKind(entity)];
+}
+
+/**
  * Tarjetas del Resumen (columna del medio), en su orden de siempre. Los ids no
  * se repiten con los de las columnas de los costados: `hidden` las mezcla.
  */
@@ -123,9 +173,10 @@ export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonl
  * izquierda no: se editan en su columna. Una tarjeta puede estar en una
  * pestaña propia y además en su lugar de siempre, como en HubSpot.
  */
-export function customTabCards(entity: RecordLayoutEntity): string[] {
+export function customTabCards(entity: RecordLayoutEntity, customCards: readonly Pick<RecordCustomCard, 'id'>[] = []): string[] {
   const kind = recordLayoutKind(entity);
-  return [...OVERVIEW_CARDS[kind], ...RECORD_CARDS[kind].right];
+  // Las tarjetas armadas también pueden ir en una pestaña propia.
+  return [...OVERVIEW_CARDS[kind], ...RECORD_CARDS[kind].right, ...customCards.map((c) => c.id)];
 }
 
 /** Tarjetas que no se pueden ocultar: sin "Acerca de" la ficha no tendría dónde editar lo básico. */
@@ -170,6 +221,8 @@ export interface RecordLayout {
   customTabs: RecordCustomTab[];
   hidden: string[];
   about: string[];
+  /** Tarjetas armadas (de propiedades o de reporte). Su lugar lo dan `left`, `right`, `hidden` y las pestañas propias. */
+  customCards: RecordCustomCard[];
 }
 
 export interface RecordTeamView {
@@ -194,6 +247,7 @@ export function defaultRecordLayout(entity: RecordLayoutEntity): RecordLayout {
     customTabs: [],
     hidden: [],
     about: [...DEFAULT_ABOUT[kind]],
+    customCards: [],
   };
 }
 
@@ -210,12 +264,18 @@ function strings(v: unknown): unknown[] {
  * "Acerca de" siempre visible, las que falten en su columna de siempre y
  * "Acerca de" con propiedades que existen (sin ninguna, la de siempre).
  */
-export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, customNames: ReadonlySet<string>): RecordLayout {
+export function sanitizeRecordLayout(
+  entity: RecordLayoutEntity,
+  raw: unknown,
+  customNames: ReadonlySet<string>,
+  opts: SanitizeOptions = {},
+): RecordLayout {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const kind = recordLayoutKind(entity);
   const catalog = RECORD_CARDS[kind];
   const overviewCatalog = OVERVIEW_CARDS[kind];
-  const sides = new Set([...catalog.left, ...catalog.right]);
+  const customCards = sanitizeCustomCards(entity, r.customCards, customNames, opts.reportIds);
+  const sides = new Set([...catalog.left, ...catalog.right, ...customCards.map((c) => c.id)]);
   const middle = new Set(overviewCatalog);
   const all = new Set([...sides, ...middle]);
   const seen = new Set<string>();
@@ -242,7 +302,9 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
   for (const id of catalog.left) if (!seen.has(id)) left.push(id);
   for (const id of catalog.right) if (!seen.has(id)) right.push(id);
   for (const id of overviewCatalog) if (!seen.has(id)) overview.push(id);
-  const customTabs = sanitizeCustomTabs(entity, r.customTabs);
+  // Una tarjeta armada sin lugar: las de propiedades a la izquierda, las de reporte a la derecha.
+  for (const card of customCards) if (!seen.has(card.id)) (card.type === 'properties' ? left : right).push(card.id);
+  const customTabs = sanitizeCustomTabs(entity, r.customTabs, customCards);
   const known = new Set<string>([...MIDDLE_TABS, ...customTabs.map((x) => x.id)]);
   const tabs: MiddleTab[] = [];
   for (const tab of strings(r.tabs)) {
@@ -251,7 +313,54 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
   // Las que falten en la fila (nuevas o mal guardadas): al final, las de fábrica primero.
   for (const tab of [...MIDDLE_TABS, ...customTabs.map((x) => x.id)]) if (!tabs.includes(tab)) tabs.push(tab);
   const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[kind], customNames, MAX_ABOUT_PROPERTIES);
-  return { left, right, overview, tabs, customTabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[kind]] };
+  return { left, right, overview, tabs, customTabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[kind]], customCards };
+}
+
+export interface SanitizeOptions {
+  /**
+   * Reportes propios del workspace. Al guardar, una tarjeta de reporte con un
+   * reporte que no existe queda sin reporte (null). Al leer no se pasa: un
+   * reporte borrado después se muestra como faltante en la ficha.
+   */
+  reportIds?: ReadonlySet<string>;
+}
+
+/**
+ * Tarjetas armadas limpias: id válido y sin repetir, nombre de 1 a
+ * MAX_CARD_NAME caracteres, tipo conocido (las de reporte solo en contactos,
+ * empresas y negocios), propiedades que existen y sin repetir, como mucho
+ * MAX_CUSTOM_CARDS.
+ */
+export function sanitizeCustomCards(
+  entity: RecordLayoutEntity,
+  raw: unknown,
+  customNames: ReadonlySet<string>,
+  reportIds?: ReadonlySet<string>,
+): RecordCustomCard[] {
+  const kind = recordLayoutKind(entity);
+  const out: RecordCustomCard[] = [];
+  for (const item of strings(raw)) {
+    if (!item || typeof item !== 'object') continue;
+    const card = item as Record<string, unknown>;
+    if (!isCustomCardId(card.id) || out.some((x) => x.id === card.id)) continue;
+    const name = typeof card.name === 'string' ? card.name.trim().slice(0, MAX_CARD_NAME) : '';
+    if (!name) continue;
+    const type = (CUSTOM_CARD_TYPES as readonly unknown[]).includes(card.type) ? (card.type as CustomCardType) : null;
+    if (!type || (type === 'report' && !reportCardsAllowed(entity))) continue;
+    const properties =
+      type === 'properties' ? sanitizeKeys(strings(card.properties), ABOUT_PROPERTIES[kind], customNames, MAX_CARD_PROPERTIES) : [];
+    let reportId = type === 'report' && typeof card.reportId === 'string' && REPORT_ID_RE.test(card.reportId) ? card.reportId : null;
+    if (reportId && reportIds && !reportIds.has(reportId)) reportId = null;
+    out.push({ id: card.id, name, type, properties, reportId });
+    if (out.length >= MAX_CUSTOM_CARDS) break;
+  }
+  return out;
+}
+
+/** Tarjetas armadas que la vista muestra en algún lado (columnas o pestañas propias). */
+export function placedCustomCards(layout: Pick<RecordLayout, 'customCards' | 'left' | 'right' | 'customTabs'>): RecordCustomCard[] {
+  const placed = new Set([...layout.left, ...layout.right, ...layout.customTabs.flatMap((x) => x.cards)]);
+  return layout.customCards.filter((c) => placed.has(c.id));
 }
 
 /**
@@ -259,8 +368,12 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
  * MAX_TAB_NAME caracteres (sin nombre se descarta), tarjetas del catálogo de
  * pestañas sin repetir, como mucho MAX_CUSTOM_TABS.
  */
-export function sanitizeCustomTabs(entity: RecordLayoutEntity, raw: unknown): RecordCustomTab[] {
-  const allowed = new Set(customTabCards(entity));
+export function sanitizeCustomTabs(
+  entity: RecordLayoutEntity,
+  raw: unknown,
+  customCards: readonly Pick<RecordCustomCard, 'id'>[] = [],
+): RecordCustomTab[] {
+  const allowed = new Set(customTabCards(entity, customCards));
   const out: RecordCustomTab[] = [];
   for (const item of strings(raw)) {
     if (!item || typeof item !== 'object') continue;
@@ -279,8 +392,14 @@ export function sanitizeCustomTabs(entity: RecordLayoutEntity, raw: unknown): Re
   return out;
 }
 
-/** Columna de siempre de una tarjeta: la izquierda, la derecha o el Resumen. */
-export function homeColumn(entity: RecordLayoutEntity, card: string): RecordColumn | 'overview' {
+/** Columna de siempre de una tarjeta: la izquierda, la derecha o el Resumen (las armadas: según su tipo). */
+export function homeColumn(
+  entity: RecordLayoutEntity,
+  card: string,
+  customCards: readonly Pick<RecordCustomCard, 'id' | 'type'>[] = [],
+): RecordColumn | 'overview' {
+  const own = customCards.find((c) => c.id === card);
+  if (own) return own.type === 'properties' ? 'left' : 'right';
   const kind = recordLayoutKind(entity);
   if (OVERVIEW_CARDS[kind].includes(card)) return 'overview';
   return RECORD_CARDS[kind].left.includes(card) ? 'left' : 'right';
@@ -302,6 +421,7 @@ export function sanitizeRecordConfig(
   raw: unknown,
   customNames: ReadonlySet<string>,
   teamIds: ReadonlySet<string>,
+  opts: SanitizeOptions = {},
 ): RecordLayoutConfig {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const ids = new Set<string>();
@@ -318,11 +438,11 @@ export function sanitizeRecordConfig(
       id,
       name: typeof view.name === 'string' ? view.name.trim().slice(0, MAX_VIEW_NAME) : '',
       teamIds: teams,
-      layout: sanitizeRecordLayout(entity, view.layout, customNames),
+      layout: sanitizeRecordLayout(entity, view.layout, customNames, opts),
     });
     if (views.length >= MAX_TEAM_VIEWS) break;
   }
-  return { default: sanitizeRecordLayout(entity, r.default, customNames), views };
+  return { default: sanitizeRecordLayout(entity, r.default, customNames, opts), views };
 }
 
 /** La vista que le toca a quien está en estos equipos: la primera de equipo que lo incluye, o la de por defecto. */
@@ -331,10 +451,15 @@ export function pickRecordView(config: RecordLayoutConfig, personTeams: Readonly
   return view ? { layout: view.layout, viewId: view.id } : { layout: config.default, viewId: null };
 }
 
-/** Saca de "Acerca de" las personalizadas que la persona no ve. */
+/** Saca de "Acerca de" y de las tarjetas armadas las personalizadas que la persona no ve. */
 export function recordLayoutWithoutHidden(layout: RecordLayout, hidden: ReadonlySet<string>): RecordLayout {
   if (!hidden.size) return layout;
-  return { ...layout, about: layout.about.filter((k) => !hidden.has(customLayoutName(k) ?? '')) };
+  const visible = (k: string) => !hidden.has(customLayoutName(k) ?? '');
+  return {
+    ...layout,
+    about: layout.about.filter(visible),
+    customCards: layout.customCards.map((c) => ({ ...c, properties: c.properties.filter(visible) })),
+  };
 }
 
 export function recordConfigWithoutHidden(config: RecordLayoutConfig, hidden: ReadonlySet<string>): RecordLayoutConfig {

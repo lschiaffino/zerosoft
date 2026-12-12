@@ -175,6 +175,7 @@ describe('ficha configurable: limpieza pura', () => {
       customTabs: [],
       hidden: [],
       about: ['name', 'stageId', 'source', 'disqualifyReason'],
+      customCards: [],
     });
     const l = sanitizeRecordLayout('leads', { right: ['deal', 'contact'], hidden: ['company', 'about'], about: ['ownerId', 'amount', 'custom.tier'] }, new Set(['tier']));
     expect(l.right).toEqual(['deal', 'contact']);

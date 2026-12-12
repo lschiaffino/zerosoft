@@ -9,8 +9,16 @@ import {
   customTabCards,
   defaultRecordLayout,
   homeColumn,
+  isCustomCardId,
   isCustomTabId,
   MAX_ABOUT_PROPERTIES,
+  MAX_CARD_NAME,
+  MAX_CARD_PROPERTIES,
+  MAX_CUSTOM_CARDS,
+  newCustomCardId,
+  reportCardsAllowed,
+  type CustomCardType,
+  type RecordCustomCard,
   MAX_CUSTOM_TABS,
   MAX_TAB_CARDS,
   MAX_TAB_NAME,
@@ -52,6 +60,7 @@ export default function RecordLayoutPanel({
   customFields,
   canEdit,
   objects = [],
+  reports = [],
 }: {
   initial: Partial<Record<RecordLayoutEntity, RecordLayoutConfig>>;
   teams: Array<{ id: string; name: string }>;
@@ -59,6 +68,8 @@ export default function RecordLayoutPanel({
   canEdit: boolean;
   /** Objetos propios del workspace: cada uno tiene su ficha (`obj:<id>`). */
   objects?: Array<{ entity: string; name: string; primaryLabel: string }>;
+  /** Reportes propios del workspace, para las tarjetas de reporte. */
+  reports?: Array<{ id: string; name: string }>;
 }) {
   const t = useTranslations('crm');
   const [entity, setEntity] = useState<RecordLayoutEntity>('contacts');
@@ -76,6 +87,12 @@ export default function RecordLayoutPanel({
   const [tabName, setTabName] = useState('');
   const [tabNameError, setTabNameError] = useState(false);
   const [confirmTab, setConfirmTab] = useState<string | null>(null);
+  // Tarjeta armada nueva: nombre, tipo y reporte; y cuál se está por borrar (pide confirmación).
+  const [cardName, setCardName] = useState('');
+  const [cardType, setCardType] = useState<CustomCardType>('properties');
+  const [cardReport, setCardReport] = useState('');
+  const [cardError, setCardError] = useState<'name' | 'report' | null>(null);
+  const [confirmCard, setConfirmCard] = useState<string | null>(null);
 
   const config = configs[entity] ?? { default: defaultRecordLayout(entity), views: [] };
   const object = objects.find((o) => o.entity === entity);
@@ -89,8 +106,12 @@ export default function RecordLayoutPanel({
     customLabel.get(k) ??
     (object && k === 'name' ? object.primaryLabel || t('objects.defaultPrimary') : null) ??
     (t.has(recordPropertyLabelKey(entity, k)) ? t(recordPropertyLabelKey(entity, k)) : k);
-  const cardLabel = (c: string) => t(recordCardLabelKey(entity, c));
-  const availableProps = [...ABOUT_PROPERTIES[recordLayoutKind(entity)], ...customs.map((f) => `custom.${f.name}`)].filter((k) => !layout.about.includes(k));
+  const cardLabel = (c: string) =>
+    isCustomCardId(c) ? (layout.customCards.find((x) => x.id === c)?.name ?? '') : t(recordCardLabelKey(entity, c));
+  const allProps = [...ABOUT_PROPERTIES[recordLayoutKind(entity)], ...customs.map((f) => `custom.${f.name}`)];
+  const availableProps = allProps.filter((k) => !layout.about.includes(k));
+  const reportsAllowed = reportCardsAllowed(entity);
+  const reportName = new Map(reports.map((r) => [r.id, r.name]));
   const teamName = new Map(teams.map((x) => [x.id, x.name]));
   const viewLabel = (v: { name: string }) => v.name || t('recordLayout.untitled');
 
@@ -201,13 +222,50 @@ export default function RecordLayoutPanel({
     setConfirmTab(null);
   }
 
+  function addCard(e: FormEvent) {
+    e.preventDefault();
+    const name = cardName.trim();
+    const type: CustomCardType = reportsAllowed ? cardType : 'properties';
+    if (!name) {
+      setCardError('name');
+      return;
+    }
+    if (type === 'report' && !cardReport) {
+      setCardError('report');
+      return;
+    }
+    const card: RecordCustomCard = { id: newCustomCardId(), name, type, properties: [], reportId: type === 'report' ? cardReport : null };
+    // Las de propiedades arrancan a la izquierda, con las otras propiedades; las de reporte, a la derecha.
+    const column: RecordColumn = type === 'properties' ? 'left' : 'right';
+    setLayout({ ...layout, customCards: [...layout.customCards, card], [column]: [...layout[column], card.id] });
+    setCardName('');
+    setCardReport('');
+    setCardError(null);
+  }
+
+  function patchCard(id: string, patch: Partial<Pick<RecordCustomCard, 'name' | 'properties' | 'reportId'>>) {
+    setLayout({ ...layout, customCards: layout.customCards.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  }
+
+  function removeCard(id: string) {
+    setLayout({
+      ...layout,
+      customCards: layout.customCards.filter((x) => x.id !== id),
+      left: layout.left.filter((x) => x !== id),
+      right: layout.right.filter((x) => x !== id),
+      hidden: layout.hidden.filter((x) => x !== id),
+      customTabs: layout.customTabs.map((x) => ({ ...x, cards: x.cards.filter((c) => c !== id) })),
+    });
+    setConfirmCard(null);
+  }
+
   function hideCard(column: CardList, card: string) {
     setLayout({ ...layout, [column]: layout[column].filter((c) => c !== card), hidden: [...layout.hidden, card] });
   }
 
   function showCard(card: string) {
     // Vuelve a su columna de siempre, al final.
-    const column = homeColumn(entity, card);
+    const column = homeColumn(entity, card, layout.customCards);
     setLayout({ ...layout, hidden: layout.hidden.filter((c) => c !== card), [column]: [...layout[column], card] });
   }
 
@@ -227,6 +285,7 @@ export default function RecordLayoutPanel({
               <li key={card} className="create-form-row layout-row" data-testid={`record-layout-card-${card}`}>
                 <span className="create-form-name">
                   {label}
+                  {isCustomCardId(card) && <span className="muted create-form-note">{t('recordLayout.customCardNote')}</span>}
                   {required && <span className="muted create-form-note">{t('recordLayout.required')}</span>}
                 </span>
                 {canEdit && (
@@ -555,6 +614,216 @@ export default function RecordLayoutPanel({
         {column('right')}
       </div>
 
+      <section className="rl-ctabs rl-ccards" aria-labelledby="rl-ccards-title" data-testid="record-layout-custom-cards">
+        <h3 className="layout-sub" id="rl-ccards-title">
+          {t('recordLayout.customCardsTitle')}
+        </h3>
+        <p className="ui-help layout-sub-help">{t(reportsAllowed ? 'recordLayout.customCardsHelp' : 'recordLayout.customCardsHelpNoReports')}</p>
+        {layout.customCards.length === 0 && <p className="muted layout-empty">{t('recordLayout.noCustomCards')}</p>}
+        {layout.customCards.map((card) => (
+          <div key={card.id} className="rl-ctab" data-testid={`record-layout-ccard-${card.id}`}>
+            <div className="rl-ctab-head">
+              <label className="label rl-ccard-label" htmlFor={`rl-ccard-name-${card.id}`}>
+                {t('recordLayout.cardName')}
+                <span className="muted create-form-note">{t(`recordLayout.cardTypes.${card.type}`)}</span>
+              </label>
+              <div className="rl-create-row">
+                <input
+                  key={`${view?.id ?? DEFAULT_VIEW}-${card.id}-${card.name}`}
+                  id={`rl-ccard-name-${card.id}`}
+                  className="input"
+                  defaultValue={card.name}
+                  maxLength={MAX_CARD_NAME}
+                  disabled={!canEdit || busy}
+                  data-testid={`record-layout-ccard-name-${card.id}`}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim();
+                    if (name && name !== card.name) patchCard(card.id, { name });
+                    else e.target.value = card.name;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur();
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      e.currentTarget.value = card.name;
+                      e.currentTarget.blur();
+                    }
+                  }}
+                />
+                {canEdit &&
+                  (confirmCard === card.id ? (
+                    <span
+                      className="rl-confirm"
+                      role="group"
+                      aria-label={t('recordLayout.deleteCard')}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setConfirmCard(null);
+                        }
+                      }}
+                    >
+                      <span className="ui-help">{t('recordLayout.deleteCardConfirm', { name: card.name })}</span>
+                      <button
+                        type="button"
+                        className="btn btn-danger btn-sm"
+                        onClick={() => removeCard(card.id)}
+                        disabled={busy}
+                        autoFocus
+                        data-testid={`record-layout-ccard-delete-confirm-${card.id}`}
+                      >
+                        {t('recordLayout.deleteCard')}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmCard(null)}>
+                        {t('recordLayout.cancel')}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-danger btn-sm"
+                      onClick={() => setConfirmCard(card.id)}
+                      disabled={busy}
+                      data-testid={`record-layout-ccard-delete-${card.id}`}
+                    >
+                      {t('recordLayout.deleteCard')}
+                    </button>
+                  ))}
+              </div>
+            </div>
+            {card.type === 'properties' ? (
+              <KeyList
+                key={`ccard-${entity}-${view?.id ?? DEFAULT_VIEW}-${card.id}`}
+                id={`record-layout-ccard-${card.id}-props`}
+                keys={card.properties}
+                available={allProps.filter((k) => !card.properties.includes(k))}
+                labelOf={propLabel}
+                max={MAX_CARD_PROPERTIES}
+                canEdit={canEdit}
+                busy={busy}
+                onChange={(properties) => patchCard(card.id, { properties })}
+              />
+            ) : (
+              <div className="ui-field rl-ccard-report">
+                <label className="label" htmlFor={`rl-ccard-report-${card.id}`}>
+                  {t('recordLayout.cardReport')}
+                </label>
+                <select
+                  id={`rl-ccard-report-${card.id}`}
+                  className="select"
+                  value={card.reportId ?? ''}
+                  disabled={!canEdit || busy}
+                  onChange={(e) => e.target.value && patchCard(card.id, { reportId: e.target.value })}
+                  aria-invalid={!card.reportId || undefined}
+                  data-testid={`record-layout-ccard-report-${card.id}`}
+                >
+                  {!card.reportId && <option value="">{t('recordLayout.pickReport')}</option>}
+                  {reports.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="ui-help">
+                  {card.reportId && reportName.has(card.reportId) ? t('recordLayout.reportCardHelp') : t('recordLayout.reportMissing')}
+                </p>
+              </div>
+            )}
+          </div>
+        ))}
+        {canEdit && layout.customCards.length < MAX_CUSTOM_CARDS && (
+          <form className="rl-create rl-ctab-new" onSubmit={addCard} data-testid="record-layout-ccard-new">
+            <span className="label">{t('recordLayout.newCard')}</span>
+            <div className="rl-create-row">
+              <input
+                className="input"
+                value={cardName}
+                maxLength={MAX_CARD_NAME}
+                placeholder={t('recordLayout.cardNamePlaceholder')}
+                aria-label={t('recordLayout.cardName')}
+                onChange={(e) => {
+                  setCardName(e.target.value);
+                  setCardError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    setCardName('');
+                    setCardError(null);
+                  }
+                }}
+                aria-invalid={cardError === 'name' || undefined}
+                aria-describedby={cardError ? 'rl-ccard-new-error' : undefined}
+                disabled={busy}
+                data-testid="record-layout-ccard-new-name"
+              />
+              {reportsAllowed && (
+                <select
+                  className="select rl-ccard-type"
+                  value={cardType}
+                  aria-label={t('recordLayout.cardType')}
+                  onChange={(e) => {
+                    setCardType(e.target.value as CustomCardType);
+                    setCardError(null);
+                  }}
+                  disabled={busy}
+                  data-testid="record-layout-ccard-new-type"
+                >
+                  <option value="properties">{t('recordLayout.cardTypes.properties')}</option>
+                  <option value="report">{t('recordLayout.cardTypes.report')}</option>
+                </select>
+              )}
+            </div>
+            {reportsAllowed && cardType === 'report' && (
+              <div className="rl-create-row">
+                {reports.length ? (
+                  <select
+                    className="select rl-ccard-report-pick"
+                    value={cardReport}
+                    aria-label={t('recordLayout.cardReport')}
+                    aria-invalid={cardError === 'report' || undefined}
+                    onChange={(e) => {
+                      setCardReport(e.target.value);
+                      setCardError(null);
+                    }}
+                    disabled={busy}
+                    data-testid="record-layout-ccard-new-report"
+                  >
+                    <option value="">{t('recordLayout.pickReport')}</option>
+                    {reports.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="ui-help">
+                    {t.rich('recordLayout.noReports', {
+                      link: (chunks) => <Link href="/app/crm/reports/custom/new">{chunks}</Link>,
+                    })}
+                  </p>
+                )}
+              </div>
+            )}
+            <div className="rl-create-row">
+              <button
+                type="submit"
+                className="btn btn-secondary btn-sm"
+                disabled={busy || (reportsAllowed && cardType === 'report' && !reports.length)}
+                data-testid="record-layout-ccard-add"
+              >
+                {t('recordLayout.createCard')}
+              </button>
+            </div>
+            {cardError && (
+              <p className="ui-error" id="rl-ccard-new-error" role="alert">
+                {t(cardError === 'name' ? 'recordLayout.cardNameRequired' : 'recordLayout.cardReportRequired')}
+              </p>
+            )}
+          </form>
+        )}
+      </section>
+
       <div className="rl-middle" data-testid="record-layout-middle">
         <h3 className="layout-sub">{t('recordLayout.middleTitle')}</h3>
         <p className="ui-help layout-sub-help">{t('recordLayout.middleHelp')}</p>
@@ -614,7 +883,7 @@ export default function RecordLayoutPanel({
           <p className="ui-help layout-sub-help">{t('recordLayout.customTabsHelp')}</p>
           {layout.customTabs.length === 0 && <p className="muted layout-empty">{t('recordLayout.noCustomTabs')}</p>}
           {layout.customTabs.map((tab) => {
-            const available = customTabCards(entity).filter((c) => !tab.cards.includes(c));
+            const available = customTabCards(entity, layout.customCards).filter((c) => !tab.cards.includes(c));
             return (
               <div key={tab.id} className="rl-ctab" data-testid={`record-layout-ctab-${tab.id}`}>
                 <div className="rl-ctab-head">

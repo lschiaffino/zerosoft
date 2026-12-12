@@ -6419,6 +6419,39 @@
     "newTab": "Nueva pestaña",
     "tabNamePlaceholder": "Por ejemplo: Servicio",
     "addTab": "Agregar pestaña",
-    "tabNameRequired": "Ponele un nombre a la pestaña."
+    "tabNameRequired": "Ponele un nombre a la pestaña.",
+    "customCardNote": "Armada",
+    "customCardsTitle": "Tarjetas propias",
+    "customCardsHelp": "Armá tarjetas con las propiedades que elijas o con un reporte propio filtrado al registro abierto. Aparecen en las columnas de arriba y también se pueden sumar a una pestaña propia.",
+    "customCardsHelpNoReports": "Armá tarjetas con las propiedades que elijas. Aparecen en las columnas de arriba y también se pueden sumar a una pestaña propia.",
+    "noCustomCards": "Todavía no hay tarjetas propias.",
+    "cardName": "Nombre de la tarjeta",
+    "cardType": "Tipo de tarjeta",
+    "cardTypes": {
+      "properties": "Propiedades",
+      "report": "Reporte"
+    },
+    "deleteCard": "Borrar tarjeta",
+    "deleteCardConfirm": "¿Borrar la tarjeta \"{name}\"? Sale de la ficha y de las pestañas donde esté.",
+    "cardReport": "Reporte",
+    "pickReport": "Elegí un reporte",
+    "reportCardHelp": "Se muestra solo con lo asociado al registro abierto y con lo que cada persona puede ver.",
+    "reportMissing": "El reporte ya no existe. Elegí otro o borrá la tarjeta.",
+    "newCard": "Nueva tarjeta",
+    "cardNamePlaceholder": "Por ejemplo: Datos de facturación",
+    "noReports": "Todavía no hay reportes propios. <link>Armá uno</link> para usarlo en una tarjeta.",
+    "createCard": "Agregar tarjeta",
+    "cardNameRequired": "Ponele un nombre a la tarjeta.",
+    "cardReportRequired": "Elegí el reporte de la tarjeta.",
+    "customCardEmpty": "Esta tarjeta todavía no tiene propiedades para mostrar.",
+    "reportCard": {
+      "filtered": "Solo lo asociado a este registro",
+      "open": "Abrir reporte",
+      "errors": {
+        "report_missing": "El reporte de esta tarjeta ya no existe.",
+        "hidden_field": "Este reporte usa propiedades que no tenés permiso para ver.",
+        "report_failed": "No se pudo cargar el reporte. Probá de nuevo más tarde."
+      }
+    }
   }
 }

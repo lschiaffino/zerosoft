@@ -2799,7 +2799,9 @@
     "description": "HubSpot admins customize record layouts under Settings > Objects > Record Customization, adding cards and choosing which properties show in the About card, and each user can reorder cards (https://knowledge.hubspot.com/object-settings/customize-records). In our CRM the contact, company and deal pages show a fixed set of panels under app/[locale]/app/crm. Teams with many custom fields end up scrolling past properties they never use. A first scope is a per-object list of visible properties and their order for the side panel, stored per workspace, with a reset to default.",
     "product": "crm",
     "kind": "idea",
-    "parity": "record-customization"
+    "parity": "record-customization",
+    "status": "done",
+    "changelog": "2026-12-12-1850-crm-record-custom-cards"
   },
   {
     "title": "CRM: Group custom properties into named sections",

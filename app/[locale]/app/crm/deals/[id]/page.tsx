@@ -64,8 +64,9 @@ import { isFollowing } from '@/lib/crm-follows';
 import RecordColumns, { RecordAssociationSummary, RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
 import RecordCard from '@/components/crm/RecordCard';
 import { resolveRecordLayout } from '@/lib/crm-record-layout';
-import { recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
-import { customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { placedCustomCards, recordPropertySections, sectionCard } from '@/lib/crm-record-layout-shared';
+import { customCardNodes, customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
+import { recordReportCards } from '@/lib/crm-record-report-cards';
 import RecordWorkflows from '@/components/crm/RecordWorkflows';
 import { listRecordEnrollments } from '@/lib/crm-workflows';
 import { COMPOSE_TYPES, layoutTabHref, parseCompose, parseLayoutTab, recentCommunications } from '@/components/crm/recordLayout';
@@ -788,6 +789,20 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
   };
 
   // Cada tarjeta en la columna y el orden de la vista; las ocultas no se dibujan.
+  // Tarjetas armadas por el admin: de propiedades y de reportes propios filtrados a este negocio.
+  const ownCards = customCardNodes(recordLayout, {
+    prefix: 'deal',
+    endpoint: `/api/crm/deals/${deal.id}`,
+    fieldByKey,
+    custom,
+    conditions,
+    reports: await recordReportCards(user, placedCustomCards(recordLayout), { object: 'deal', id: deal.id }, scope),
+    locale,
+    baseCurrency: currencyCtx.base,
+    emptyLabel: t('recordLayout.customCardEmpty'),
+  });
+  Object.assign(rightCards, ownCards);
+
   const allCards: RecordCardNodes = { ...cards, ...rightCards };
 
   return (
