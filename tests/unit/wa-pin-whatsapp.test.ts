@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { PROVIDER_CAPS, type FetchLike } from '@/lib/groups-provider';
 import { evolutionPinBody, evolutionProvider, parseEvolutionWebhook, pinInChatOf, WA_PIN_SECONDS } from '@/lib/groups-provider-bridge';
-import { fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
+import { fakeProvider, fakeSent, resetFakeProvider } from '@/lib/groups-provider-fake';
 import { connectNumber, createNumber, getNumberRowById, ingestEvents, listChats, listMessages } from '@/lib/groups';
 import { listPinned, pinMessage } from '@/lib/groups-inbox';
 import { listMessages as listInboxMessages, listPinnedMessages, listThreads, type AccountRow } from '@/lib/inbox/core';
@@ -88,6 +88,13 @@ describe('Evolution: fijar en WhatsApp', () => {
     ]);
     expect(parseEvolutionWebhook(evolutionPin('M1', 2))).toMatchObject([{ type: 'pin', pinned: false }]);
     expect(parseEvolutionWebhook({ ...evolutionPin('M1', 1), event: 'messages.set' })).toEqual([]);
+  });
+});
+
+describe('WhatsApp falso', () => {
+  it('deja pasar los pins del webhook, como Evolution', () => {
+    const ev = { type: 'pin', chatId: '5490000000001@c.us', providerMessageId: 'fp-1', pinned: true };
+    expect(fakeProvider('pin-fake').parseWebhook({ events: [ev] })).toEqual([ev]);
   });
 });
 
