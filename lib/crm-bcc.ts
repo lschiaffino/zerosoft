@@ -49,6 +49,31 @@ export const CRM_BCC_MAX_NEW_CONTACTS = 20;
 
 export { BCC_UNKNOWN_MODES, type BccUnknownMode } from './crm-bcc-parse';
 
+/**
+ * Días que se guarda el id de Resend de cada email recibido (crm_bcc_received). Alcanza para los
+ * reintentos del webhook; pasado eso, el dedupe sigue por Message-ID y huella en crm_emails.
+ */
+export const CRM_BCC_RECEIVED_KEEP_DAYS = 30;
+const PRUNE_BATCH = 2000;
+
+/**
+ * Borra de crm_bcc_received los ids de más de CRM_BCC_RECEIVED_KEEP_DAYS días (lo corre el tick
+ * horario, por tandas y con un tope). Borrar es idempotente: dos corridas a la vez no rompen nada.
+ */
+export async function pruneBccReceived(now = new Date(), maxBatches = 10): Promise<number> {
+  const cutoff = dbNow(new Date(now.getTime() - CRM_BCC_RECEIVED_KEEP_DAYS * 86_400_000));
+  const db = getDb();
+  let total = 0;
+  for (let i = 0; i < maxBatches; i++) {
+    const r = await db
+      .prepare('DELETE FROM crm_bcc_received WHERE email_id IN (SELECT email_id FROM crm_bcc_received WHERE created_at < ? LIMIT ?)')
+      .run(cutoff, PRUNE_BATCH);
+    total += r.changes;
+    if (r.changes < PRUNE_BATCH) break;
+  }
+  return total;
+}
+
 const ADDRESS_RE = /crm\+([a-z0-9]{32})@([a-z0-9.-]+)/;
 
 /** El token de la primera dirección crm+… de nuestro dominio entre los destinatarios. */
