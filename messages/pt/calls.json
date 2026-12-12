@@ -238,6 +238,7 @@
     "done": "Pronto",
     "duration": "Duração",
     "date": "Data",
+    "followUp": "Email de acompanhamento",
     "trackers": "Trackers",
     "noTrackers": "Ainda não há trackers.",
     "setUpTrackers": "Configurar trackers",
@@ -443,5 +444,27 @@
     "removedRep": "Ex-membro",
     "emptyTitle": "Nenhuma chamada gravada neste período",
     "emptyBody": "Mande o bot para uma reunião ou envie uma gravação e os números aparecem aqui."
+  },
+  "followup": {
+    "title": "Email de acompanhamento",
+    "style": "Estilo",
+    "styles": {
+      "recap": "Resumo completo com próximos passos",
+      "short": "Nota curta"
+    },
+    "generate": "Escrever rascunho",
+    "regenerate": "Escrever de novo",
+    "writing": "Escrevendo o rascunho a partir da chamada…",
+    "to": "Para",
+    "toPlaceholder": "nome@empresa.com, separados por vírgulas",
+    "subject": "Assunto",
+    "body": "Email",
+    "help": "Nada é enviado nem salvo. Edite o rascunho e envie pelo seu email.",
+    "shareHint": "Ative o link público em Compartilhar e escreva de novo para incluir a gravação.",
+    "tooLong": "O email é longo demais para abrir no seu app de email. Copie e cole lá.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "open": "Abrir no email",
+    "close": "Fechar"
   }
 }

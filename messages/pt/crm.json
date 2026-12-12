@@ -5960,7 +5960,8 @@
       "custom": "Propriedades personalizadas"
     },
     "teamOwn": "Esta visão de equipe tem sua própria pré-visualização.",
-    "teamInherits": "Esta visão de equipe usa a pré-visualização padrão até você mudar algo aqui."
+    "teamInherits": "Esta visão de equipe usa a pré-visualização padrão até você mudar algo aqui.",
+    "aboutObject": "Sobre este registro"
   },
   "previewActions": {
     "logged": {

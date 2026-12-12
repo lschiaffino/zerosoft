@@ -531,6 +531,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           await ingestInboxVote(account, e);
           break;
         }
+        case 'event_response': {
+          // Quién va a un evento: una respuesta por persona, guardada como un voto (lib/wa-event-rsvps.ts).
+          const { ingestInboxEventResponse } = await import('./wa-polls');
+          await ingestInboxEventResponse(account, e);
+          break;
+        }
         case 'edit':
           await db
             .prepare('UPDATE inbox_messages SET body = ?, edited = 1 WHERE external_id = ? AND thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ? AND external_id IN (?, ?))')

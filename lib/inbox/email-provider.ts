@@ -10,9 +10,23 @@ import type { EmailUpload } from './gmail';
 
 export type EmailProviderId = 'gmail' | 'outlook';
 
-/** Opciones de un correo que sale: `receipts` pisa la confirmación de lectura de la cuenta solo para este correo. */
+/**
+ * Opciones de un correo que sale: `receipts` pisa la confirmación de lectura de la cuenta solo para este correo.
+ * `replyAll` (respuestas): false responde solo a quien escribió; sin él, a todos (lib/inbox/reply-recipients.ts).
+ */
 export interface EmailSendOpts {
   receipts?: boolean;
+  replyAll?: boolean;
+}
+
+/** Correo nuevo: Para, con copia (Cc) y con copia oculta (Bcc), cada uno una lista separada por comas. */
+export interface EmailComposeInput extends EmailSendOpts {
+  to: string;
+  cc?: string;
+  bcc?: string;
+  subject: string;
+  text: string;
+  uploads?: EmailUpload[];
 }
 
 /** ¿Este correo lleva el pixel de confirmación de lectura? La elección del correo, o la de la cuenta. */
@@ -27,12 +41,13 @@ export interface EmailProvider {
   /** Hecho / bandeja (INBOX) y leído / no leído (UNREAD), con los nombres de Gmail. Mejor esfuerzo. */
   pushLabels(account: AccountRow, threadExternalId: string, change: { add?: string[]; remove?: string[] }): Promise<void>;
   /**
-   * Responde en el hilo, con la firma y los adjuntos. Devuelve el id externo del hilo. `receipts` prende o apaga la
-   * confirmación de lectura de este correo; sin él, la de la cuenta.
+   * Responde en el hilo, con la firma y los adjuntos, a todos (quien escribió, el resto de Para y Cc) salvo
+   * `replyAll: false`. Devuelve el id externo del hilo. `receipts` prende o apaga la confirmación de lectura de este
+   * correo; sin él, la de la cuenta.
    */
   sendReply(account: AccountRow, thread: ThreadRow, text: string, uploads?: EmailUpload[], opts?: EmailSendOpts): Promise<string>;
   /** Correo nuevo: devuelve el hilo creado. */
-  compose(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] } & EmailSendOpts): Promise<ThreadRow>;
+  compose(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow>;
   /** Deja la cuenta sin credenciales (y las revoca si el proveedor deja). */
   disconnect(account: AccountRow): Promise<void>;
   attachmentBytes(account: AccountRow, messageExternalId: string, att: GmailAttachmentRef): Promise<Buffer>;

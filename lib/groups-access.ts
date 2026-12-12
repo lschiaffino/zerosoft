@@ -461,6 +461,10 @@ export function maskMessage(viewer: GroupsViewer | null | undefined, m: MessageD
     // Quién votó en una encuesta: el teléfono, enmascarado; el nombre también pasa por la máscara (un nombre de perfil
     // puede ser el número).
     ...(m.poll?.votes ? { poll: { ...m.poll, votes: m.poll.votes.map((v) => ({ ...v, name: maskPhoneText(v.name), phone: v.phone ? maskField(v.phone) : '' })) } } : {}),
+    // Quién respondió a un evento: lo mismo.
+    ...(m.eventRsvps
+      ? { eventRsvps: { ...m.eventRsvps, people: m.eventRsvps.people.map((v) => ({ ...v, name: maskPhoneText(v.name), phone: v.phone ? maskField(v.phone) : '' })) } }
+      : {}),
   };
 }
 

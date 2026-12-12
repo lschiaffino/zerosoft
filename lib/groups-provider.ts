@@ -25,6 +25,7 @@ import type { ForwardFlag } from './wa-forward';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { ContactCard, LocationInfo, MediaInfo, MediaKind } from './groups-media';
 import type { WaEventInfo } from './wa-event';
+import type { WaEventResponse } from './wa-event-rsvps';
 import type { GatewayReceipt } from './wa-receipts';
 
 export type ProviderKind = 'managed' | 'cloud' | 'waha' | 'evolution' | 'sample' | 'fake';
@@ -346,6 +347,21 @@ export type InboundEvent =
       fromMe?: boolean;
       /** Opciones elegidas (nombres o índices); vacío = sacó su voto. */
       options: Array<string | number>;
+    }
+  /**
+   * Respuesta a un evento de WhatsApp (Voy, Quizás, No voy), ya descifrada por el servidor (parche 0019 de
+   * infra/evolution). Los mismos campos de quién respondió que un voto (lib/wa-event-rsvps.ts).
+   */
+  | {
+      type: 'event_response';
+      chatId: string;
+      /** Id del mensaje del evento en el proveedor. */
+      eventProviderMessageId: string;
+      voterPhone: string;
+      voterName: string;
+      voterLid?: string;
+      fromMe?: boolean;
+      response: WaEventResponse;
     }
   /**
    * Cambio de participantes de un grupo. `author`: quién lo hizo (teléfono, "<dígitos>@lid" o vacío si

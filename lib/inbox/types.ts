@@ -298,6 +298,8 @@ export interface MessageDto {
   threadId?: string;
   /** Encuesta (meta.poll) con sus votos y si la cuenta vota desde acá (lib/inbox/wa-polls.ts). */
   poll?: import('../groups-polls').PollDto;
+  /** Quién va a un evento de WhatsApp (meta.waEvent), si alguien respondió (lib/wa-event-rsvps.ts). */
+  eventRsvps?: import('../wa-event-rsvps').WaEventRsvps;
 }
 
 /** Una página de mensajes de WhatsApp trae, aparte, a quién son las menciones ("@<dígitos>" → nombre y teléfono). */

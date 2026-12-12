@@ -238,6 +238,7 @@
     "done": "Done",
     "duration": "Duration",
     "date": "Date",
+    "followUp": "Follow-up email",
     "trackers": "Trackers",
     "noTrackers": "No trackers yet.",
     "setUpTrackers": "Set up trackers",
@@ -443,5 +444,27 @@
     "removedRep": "Former member",
     "emptyTitle": "No recorded calls in this period",
     "emptyBody": "Send the bot to a meeting or upload a recording and the numbers show up here."
+  },
+  "followup": {
+    "title": "Follow-up email",
+    "style": "Style",
+    "styles": {
+      "recap": "Full recap with next steps",
+      "short": "Short note"
+    },
+    "generate": "Write draft",
+    "regenerate": "Write again",
+    "writing": "Writing the draft from the call…",
+    "to": "To",
+    "toPlaceholder": "name@company.com, separated by commas",
+    "subject": "Subject",
+    "body": "Email",
+    "help": "Nothing is sent or saved. Edit the draft and send it from your email.",
+    "shareHint": "Turn on the public link in Share and write it again to include the recording.",
+    "tooLong": "This email is too long to open in your email app. Copy it and paste it there.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "open": "Open in email",
+    "close": "Close"
   }
 }

@@ -51,6 +51,8 @@ interface FakeMessage {
   from: { emailAddress: { address: string; name?: string } };
   toRecipients: Array<{ emailAddress: { address: string } }>;
   ccRecipients: Array<{ emailAddress: { address: string } }>;
+  /** Solo en lo que se manda (Graph no lo muestra a quien recibe). */
+  bccRecipients?: Array<{ emailAddress: { address: string } }>;
   receivedDateTime: string;
   sentDateTime: string;
   isDraft: boolean;
@@ -388,9 +390,11 @@ export function fakeOutlookMessage(id: string): FakeMessage | undefined {
 }
 
 /** Lo que entra al buzón falso mientras Inbox está conectado (tests: el delta lo trae en la próxima sincronización). */
-export function fakeOutlookReceive(input: { id: string; conversationId: string; from: string; subject: string; text: string }): void {
+export function fakeOutlookReceive(input: { id: string; conversationId: string; from: string; subject: string; text: string; to?: string[]; cc?: string[] }): void {
   const s = state();
   const m = msg(input.id, input.conversationId, input.from, FAKE_OUTLOOK_EMAIL, input.subject, input.text, new Date());
+  if (input.to) m.toRecipients = input.to.map((address) => ({ emailAddress: { address } }));
+  if (input.cc) m.ccRecipients = input.cc.map((address) => ({ emailAddress: { address } }));
   m.isRead = false;
   touch(s, m);
   s.inbox.push(m);
@@ -546,6 +550,8 @@ export async function fakeGraphFetch(input: string | URL | Request, init: Reques
       ...msg(id, `fake-conv-new-${s.seq}`, FAKE_OUTLOOK_EMAIL, '', body.subject ?? '', '', new Date()),
       body: (body.body as FakeMessage['body']) ?? { contentType: 'html', content: '' },
       toRecipients: (body.toRecipients as FakeMessage['toRecipients']) ?? [],
+      ccRecipients: (body.ccRecipients as FakeMessage['ccRecipients']) ?? [],
+      bccRecipients: (body.bccRecipients as FakeMessage['ccRecipients']) ?? [],
       isDraft: true,
     };
     s.drafts.set(id, draft);
@@ -583,6 +589,8 @@ export async function fakeGraphFetch(input: string | URL | Request, init: Reques
     const body = JSON.parse(String(init.body ?? '{}')) as Partial<FakeMessage>;
     if (body.body) draft.body = body.body as FakeMessage['body'];
     if (body.toRecipients) draft.toRecipients = body.toRecipients as FakeMessage['toRecipients'];
+    if (body.ccRecipients) draft.ccRecipients = body.ccRecipients as FakeMessage['ccRecipients'];
+    if (body.bccRecipients) draft.bccRecipients = body.bccRecipients as FakeMessage['ccRecipients'];
     if (typeof body.subject === 'string') draft.subject = body.subject;
     return json(wire(draft));
   }

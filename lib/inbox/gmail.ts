@@ -26,7 +26,8 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
-import { wantsReceipts, type EmailSendOpts } from './email-provider';
+import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
+import { replyRecipients } from './reply-recipients';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -440,7 +441,7 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
   }).catch(() => null);
 }
 
-const fakeSent: Array<{ to: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
+const fakeSent: Array<{ to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);
 
 /** Envíos de la cuenta falsa (tests). */
 export function fakeGmailSent(): ReadonlyArray<(typeof fakeSent)[number]> {
@@ -482,26 +483,39 @@ export async function loadUploads(owner: string, uploads: EmailUpload[]): Promis
 export async function sendGmailReply(account: AccountRow, thread: ThreadRow, text: string, uploads: EmailUpload[] = [], opts: EmailSendOpts = {}): Promise<string> {
   if (account.status !== 'connected') throw new InboxError('not_connected', 409);
   const last = (await getDb()
-    .prepare('SELECT from_me, sender_handle, subject, email_to, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
-    .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_message_id: string } | undefined;
-  const to = last ? (last.from_me ? last.email_to : last.sender_handle) : thread.handle;
-  if (!to) throw new InboxError('invalid_input', 400);
+    .prepare('SELECT from_me, sender_handle, subject, email_to, email_cc, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
+    .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; email_message_id: string } | undefined;
+  // A todos (quien escribió, el resto de Para y Cc) salvo que se pida responder solo a quien escribió.
+  const rcpt = replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle);
+  if (!rcpt.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to, subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
+  return sendGmail(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */
-export async function composeGmail(account: AccountRow, input: { to: string; subject: string; text: string; uploads?: EmailUpload[] } & EmailSendOpts): Promise<ThreadRow> {
+export async function composeGmail(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
+  const { to, cc, bcc } = composeRecipients(input);
+  const id = `pending-${Date.now()}`;
+  const threadExternal = await sendGmail(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null, id);
+  return (await findThread(account.id, threadExternal))!;
+}
+
+/**
+ * Para, Cc y Bcc de un correo nuevo: cada dirección una sola vez (Para gana a Cc, Cc a Bcc). Sin nadie en Para:
+ * invalid_email. Hasta 100 en total, como un correo de una persona (no un envío masivo).
+ */
+export function composeRecipients(input: { to: string; cc?: string; bcc?: string }): { to: string[]; cc: string[]; bcc: string[] } {
   const to = parseAddressList(input.to);
   if (!to.length) throw new InboxError('invalid_email', 400);
-  const id = `pending-${Date.now()}`;
-  const threadExternal = await sendGmail(account, { to: to.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], receipts: wantsReceipts(account, input) }, null, id);
-  return (await findThread(account.id, threadExternal))!;
+  const cc = parseAddressList(input.cc ?? '').filter((a) => !to.includes(a));
+  const bcc = parseAddressList(input.bcc ?? '').filter((a) => !to.includes(a) && !cc.includes(a));
+  if (to.length + cc.length + bcc.length > 100) throw new InboxError('too_many_recipients', 400);
+  return { to, cc, bcc };
 }
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; receipts: boolean },
+  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; receipts: boolean },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
@@ -521,12 +535,14 @@ async function sendGmail(
     subject: input.subject,
     text: parts.text,
     ...(parts.html ? { html: parts.html } : {}),
+    // Gmail manda a los de Bcc y saca el encabezado del correo que reciben los demás.
+    ...(input.cc || input.bcc ? { headers: { ...(input.cc ? { Cc: input.cc } : {}), ...(input.bcc ? { Bcc: input.bcc } : {}) } } : {}),
     ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
     ...(files.length ? { attachments: files } : {}),
   });
   let sent: { id: string; threadId: string };
   if (account.provider === 'fake') {
-    fakeSent.push({ to: input.to, subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
+    fakeSent.push({ to: input.to, ...(input.cc ? { cc: input.cc } : {}), ...(input.bcc ? { bcc: input.bcc } : {}), subject: input.subject, text: parts.text, ...(parts.html ? { html: parts.html } : {}), ...(files.length ? { attachments: files.map((f) => ({ filename: f.filename, mimetype: f.mimetype, size: f.data.length })) } : {}) });
     sent = { id: `fake-sent-${Date.now()}-${fakeSent.length}`, threadId: input.threadId || `fake-thread-${localId ?? Date.now()}` };
   } else {
     const token = await accessToken(account);
@@ -543,7 +559,7 @@ async function sendGmail(
   // buildMime), así se bajan igual desde Gmail.
   const meta: GmailAttachmentRef[] = files.map((f, i) => ({ part: String(i + 1), name: f.filename, type: f.mimetype, size: f.data.length }));
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
-  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
+  await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(meta.length ? { meta: JSON.stringify({ attachments: meta }) } : {}) });
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);

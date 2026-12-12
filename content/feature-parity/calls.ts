@@ -185,7 +185,13 @@ const parity: ProductParity = {
     row('ask-all-calls', 'ai', ['Ask across all calls', 'Preguntar sobre todas las llamadas', 'Perguntar sobre todas as chamadas'], 'partial', {
       detail: ['Answers say which calls they come from. Tested with a simulated model', 'Las respuestas dicen de qué llamadas salen. Probado con un modelo simulado', 'As respostas dizem de quais chamadas vêm. Testado com um modelo simulado'],
     }),
-    row('followup-email', 'ai', ['Follow-up email draft', 'Borrador del email de seguimiento', 'Rascunho do email de acompanhamento'], 'missing'),
+    row('followup-email', 'ai', ['Follow-up email draft', 'Borrador del email de seguimiento', 'Rascunho do email de acompanhamento'], 'partial', {
+      detail: [
+        'From the call page: a full recap or a short note, written from the transcript and the analysis in the language of the call, addressed to the external attendees and with the public link when the call is shared. You edit it and open it in your email or copy it. Tested with a simulated model',
+        'Desde la página de la llamada: un resumen completo o una nota corta, escritos a partir de la transcripción y el análisis en el idioma de la llamada, para los invitados de afuera y con el link público si la llamada está compartida. Lo editás y lo abrís en tu correo o lo copiás. Probado con un modelo simulado',
+        'Na página da chamada: um resumo completo ou uma nota curta, escritos a partir da transcrição e da análise no idioma da chamada, para os convidados de fora e com o link público se a chamada estiver compartilhada. Você edita e abre no seu email ou copia. Testado com um modelo simulado',
+      ],
+    }),
 
     // Métricas y coaching
     row('interaction-stats', 'metrics', ['Interaction stats per call', 'Métricas de interacción por llamada', 'Métricas de interação por chamada'], 'have', {

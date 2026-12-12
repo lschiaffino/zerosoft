@@ -236,6 +236,18 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   hace tiempo al mandar un GIF o reenviar uno (`sendMedia` en lib/groups-provider-bridge.ts, Lines e Inbox); un
   Evolution sin este parche lo ignora.
 
+- `0019-event-response.patch`: quién va a un evento (Voy, Quizás, No voy). Cada respuesta llega como
+  `encEventResponseMessage`, cifrada con el `messageSecret` del evento (como un voto de encuesta, con
+  `"Event Response"`). Baileys rc.9 la descifra solo si `getMessage` le da el secreto como bytes, y Evolution lo
+  guarda como texto; además el resultado salía por `messages.update` y Evolution no lo mandaba al webhook. Ahora, en
+  `messages.upsert`, se busca el evento en la tabla `Message`, se prueban los pares creador/quien responde (LID y
+  teléfono, como en los votos) con `decryptEventResponse` de Baileys y el resultado va en el mismo `MESSAGES_UPSERT`:
+  `message.encEventResponseMessage.zsResponse = { response: 'GOING' | 'NOT_GOING' | 'MAYBE', timestampMs,
+  extraGuestCount }`. Si no se puede descifrar (el evento llegó antes de vincular la línea, falta el secreto), sale
+  como antes y queda un aviso en el log. zerosoft lo lee en `parseEvolutionWebhook` (`{ type: 'event_response' }`,
+  lib/wa-event-rsvps.ts) y lo muestra en la tarjeta del evento en Lines e Inbox; un Evolution sin este parche manda la
+  respuesta cifrada y zerosoft la ignora, como antes.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

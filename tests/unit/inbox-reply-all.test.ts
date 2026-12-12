@@ -1,0 +1,170 @@
+/**
+ * Inbox, responder a todos, Cc y Bcc (lib/inbox/reply-recipients.ts): la respuesta va a quien escribió, el resto de
+ * Para y los de Cc, sin la propia dirección; "Responder" (replyAll: false) va solo a quien escribió. Un correo nuevo
+ * lleva Cc y Bcc. Con el Gmail de prueba (INBOX_FAKE=1) y el Graph simulado (MS_GRAPH_FAKE=1). Datos inventados.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDb } from '@/lib/db';
+import { getAccount, getThreadRow } from '@/lib/inbox/core';
+import { composeGmail, composeRecipients, connectFakeGmail, fakeGmailSent, sendGmailReply, syncGmail } from '@/lib/inbox/gmail';
+import { completeOutlookConnect, syncOutlook } from '@/lib/inbox/outlook';
+import { composeOutlook, sendOutlookReply } from '@/lib/inbox/outlook-send';
+import { addressList, replyAllAddsPeople, replyRecipients } from '@/lib/inbox/reply-recipients';
+import { composeSchema, sendSchema } from '@/lib/inbox/schemas';
+import { FAKE_OUTLOOK_EMAIL, fakeOutlookReceive, fakeOutlookSent, resetFakeOutlook } from '@/lib/microsoft-fake';
+import { asMember, workspaceWithMember, type AccessWorkspace } from './access-helpers';
+
+const session = vi.hoisted(() => ({ user: null as unknown }));
+vi.mock('@/lib/session', async (original) => ({
+  ...(await original<typeof import('@/lib/session')>()),
+  getCurrentUser: async () => session.user,
+}));
+
+const ME = 'yo@example.test';
+
+describe('a quién va la respuesta', () => {
+  const received = { fromMe: false, senderHandle: 'ana@example.test', emailTo: `Yo <${ME}>, Bruno <bruno@example.test>`, emailCc: 'carla@example.test, YO@example.test' };
+
+  it('a todos: quien escribió, el resto de Para y Cc, sin mí y sin repetir', () => {
+    expect(replyRecipients(received, ME, true)).toEqual({ to: ['ana@example.test', 'bruno@example.test'], cc: ['carla@example.test'] });
+  });
+
+  it('responder: solo a quien escribió', () => {
+    expect(replyRecipients(received, ME, false)).toEqual({ to: ['ana@example.test'], cc: [] });
+    expect(replyAllAddsPeople(received, ME)).toBe(true);
+  });
+
+  it('el último es mío: a los mismos Para, y Cc solo si es a todos', () => {
+    const mine = { fromMe: true, senderHandle: ME, emailTo: 'ana@example.test', emailCc: 'carla@example.test' };
+    expect(replyRecipients(mine, ME, true)).toEqual({ to: ['ana@example.test'], cc: ['carla@example.test'] });
+    expect(replyRecipients(mine, ME, false)).toEqual({ to: ['ana@example.test'], cc: [] });
+  });
+
+  it('un correo de una persona sola no ofrece elegir; sin correos, a la dirección del hilo', () => {
+    const one = { fromMe: false, senderHandle: 'ana@example.test', emailTo: ME, emailCc: '' };
+    expect(replyAllAddsPeople(one, ME)).toBe(false);
+    expect(replyRecipients(null, ME, true, 'Ana <ana@example.test>')).toEqual({ to: ['ana@example.test'], cc: [] });
+  });
+
+  it('un correo mío que solo tenía copia: la copia pasa a Para', () => {
+    expect(replyRecipients({ fromMe: true, senderHandle: ME, emailTo: '', emailCc: 'carla@example.test' }, ME, true)).toEqual({ to: ['carla@example.test'], cc: [] });
+  });
+
+  it('direcciones de un encabezado, en minúsculas y una vez', () => {
+    expect(addressList('"Pérez, Ana" <Ana@Example.test>, ana@example.test, nada')).toEqual(['ana@example.test']);
+  });
+
+  it('Para gana a Cc y Cc a Bcc; sin Para, invalid_email; más de 100, too_many_recipients', () => {
+    expect(composeRecipients({ to: 'a@example.test', cc: 'a@example.test, b@example.test', bcc: 'b@example.test, c@example.test' })).toEqual({ to: ['a@example.test'], cc: ['b@example.test'], bcc: ['c@example.test'] });
+    expect(() => composeRecipients({ to: '', cc: 'b@example.test' })).toThrow('invalid_email');
+    const many = Array.from({ length: 101 }, (_, i) => `p${i}@example.test`).join(', ');
+    expect(() => composeRecipients({ to: 'a@example.test', bcc: many })).toThrow('too_many_recipients');
+  });
+
+  it('los esquemas aceptan replyAll, cc y bcc', () => {
+    expect(sendSchema.parse({ body: 'hola', replyAll: false }).replyAll).toBe(false);
+    expect(composeSchema.parse({ channel: 'gmail', to: 'a@example.test', cc: 'b@example.test', bcc: 'c@example.test', body: 'x' })).toMatchObject({ cc: 'b@example.test', bcc: 'c@example.test' });
+  });
+});
+
+describe('Gmail de prueba', () => {
+  let w: AccessWorkspace;
+  let accountId = '';
+  let threadId = '';
+  let own = '';
+
+  beforeEach(() => vi.stubEnv('INBOX_FAKE', '1'));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    session.user = null;
+  });
+
+  beforeAll(async () => {
+    vi.stubEnv('INBOX_FAKE', '1');
+    w = await workspaceWithMember('ib-reply-all');
+    const created = await connectFakeGmail(w.member.id);
+    accountId = created.id;
+    own = created.address;
+    await syncGmail(await getAccount(w.member.id, accountId));
+    threadId = ((await getDb().prepare("SELECT id FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND external_id = 'fake-t1'").get(w.member.id, accountId)) as { id: string }).id;
+    // El último correo del hilo llegó a mí y a Bruno, con copia a Carla.
+    await getDb()
+      .prepare('UPDATE inbox_messages SET email_to = ?, email_cc = ? WHERE id = (SELECT id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1)')
+      .run(`${own}, Bruno <bruno@example.test>`, 'carla@example.test', threadId);
+    vi.unstubAllEnvs();
+  });
+
+  it('responde a todos por defecto, con Cc; el mensaje guardado lleva la copia', async () => {
+    const sender = ((await getDb().prepare('SELECT sender_handle FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1').get(threadId)) as { sender_handle: string }).sender_handle.toLowerCase();
+    await sendGmailReply(await getAccount(w.member.id, accountId), await getThreadRow(w.member.id, threadId), 'Respuesta para todos');
+    const sent = fakeGmailSent().at(-1)!;
+    expect(sent.to).toBe(`${sender}, bruno@example.test`);
+    expect(sent.cc).toBe('carla@example.test');
+    const mine = (await getDb().prepare('SELECT email_to, email_cc FROM inbox_messages WHERE thread_id = ? AND from_me = 1 ORDER BY sent_at DESC LIMIT 1').get(threadId)) as { email_to: string; email_cc: string };
+    expect(mine).toEqual({ email_to: `${sender}, bruno@example.test`, email_cc: 'carla@example.test' });
+  });
+
+  it('por la ruta, replyAll: false responde solo a los Para del último (mío) y sin copia', async () => {
+    const { POST } = await import('@/lib/routes/inbox/threads/[id]/messages/route');
+    session.user = asMember(w.owner, w.member);
+    const res = await POST(new Request(`http://localhost/api/inbox/threads/${threadId}/messages`, { method: 'POST', body: JSON.stringify({ body: 'Solo a vos', replyAll: false }), headers: { 'content-type': 'application/json' } }), {
+      params: Promise.resolve({ id: threadId }),
+    });
+    expect(res.status).toBe(201);
+    const sent = fakeGmailSent().at(-1)!;
+    expect(sent.text).toContain('Solo a vos');
+    expect(sent.cc).toBeUndefined();
+  });
+
+  it('un correo nuevo con Cc y Bcc', async () => {
+    await composeGmail(await getAccount(w.member.id, accountId), { to: 'dana@example.test', cc: 'eli@example.test', bcc: 'fede@example.test', subject: 'Hola', text: 'Con copia' });
+    expect(fakeGmailSent().at(-1)).toMatchObject({ to: 'dana@example.test', cc: 'eli@example.test', bcc: 'fede@example.test' });
+  });
+});
+
+describe('Outlook (Graph simulado)', () => {
+  let w: AccessWorkspace;
+  let accountId = '';
+
+  beforeEach(() => vi.stubEnv('MS_GRAPH_FAKE', '1'));
+  afterEach(() => vi.unstubAllEnvs());
+
+  beforeAll(async () => {
+    vi.stubEnv('MS_GRAPH_FAKE', '1');
+    resetFakeOutlook();
+    w = await workspaceWithMember('ib-reply-all-ol');
+    accountId = (await completeOutlookConnect(w.member.id, 'fake-code')).id;
+    await syncOutlook(await getAccount(w.member.id, accountId));
+    fakeOutlookReceive({ id: 'ra-in-1', conversationId: 'ra-conv-1', from: 'gina@example.test', subject: 'Reunión', text: 'Vamos todos', to: [FAKE_OUTLOOK_EMAIL, 'hugo@example.test'], cc: ['ines@example.test'] });
+    await syncOutlook(await getAccount(w.member.id, accountId));
+    vi.unstubAllEnvs();
+  });
+
+  const thread = async () => {
+    const row = (await getDb().prepare("SELECT id FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND external_id = 'ra-conv-1'").get(w.member.id, accountId)) as { id: string };
+    return getThreadRow(w.member.id, row.id);
+  };
+  const addrs = (list?: Array<{ emailAddress: { address: string } }>) => (list ?? []).map((r) => r.emailAddress.address);
+
+  it('responder a todos: Para y Cc explícitos en el borrador de Graph', async () => {
+    await sendOutlookReply(await getAccount(w.member.id, accountId), await thread(), 'Ahí estaremos');
+    const sent = fakeOutlookSent().at(-1)!;
+    expect(addrs(sent.toRecipients)).toEqual(['gina@example.test', 'hugo@example.test']);
+    expect(addrs(sent.ccRecipients)).toEqual(['ines@example.test']);
+  });
+
+  it('un correo nuevo con Cc y Bcc', async () => {
+    await composeOutlook(await getAccount(w.member.id, accountId), { to: 'jose@example.test', cc: 'kati@example.test', bcc: 'lu@example.test', subject: 'Hola', text: 'Con copia' });
+    const sent = fakeOutlookSent().at(-1)!;
+    expect(addrs(sent.toRecipients)).toEqual(['jose@example.test']);
+    expect(addrs(sent.ccRecipients)).toEqual(['kati@example.test']);
+    expect(addrs(sent.bccRecipients)).toEqual(['lu@example.test']);
+  });
+
+  it('responder solo a quien escribió (el último correo ahora es mío: a sus mismos Para, sin Cc)', async () => {
+    await sendOutlookReply(await getAccount(w.member.id, accountId), await thread(), 'Solo a Gina', [], { replyAll: false });
+    const sent = fakeOutlookSent().at(-1)!;
+    expect(addrs(sent.toRecipients)).toEqual(['gina@example.test', 'hugo@example.test']);
+    expect(addrs(sent.ccRecipients)).toEqual([]);
+  });
+});

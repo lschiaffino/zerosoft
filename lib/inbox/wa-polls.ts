@@ -8,6 +8,7 @@ import { getDb } from '../db';
 import { PROVIDER_CAPS, ProviderError, type InboundEvent, type ProviderKind } from '../groups-provider';
 import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput } from '../groups-polls';
 import { namesByPhone } from '../wa-contacts';
+import { eventRsvpsFrom, isEventMeta } from '../wa-event-rsvps';
 import { pokeLive } from '../wa-live';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
@@ -15,6 +16,7 @@ import { InboxError, type MessageDto, type WaMessageMeta } from './types';
 import { waProviderFor } from './whatsapp';
 
 type PollVoteEvent = Extract<InboundEvent, { type: 'poll_vote' }>;
+type EventResponseEvent = Extract<InboundEvent, { type: 'event_response' }>;
 
 function pollOfMeta(raw: string | null | undefined): PollInput | null {
   if (!raw) return null;
@@ -51,11 +53,55 @@ export async function ingestInboxVote(account: AccountRow, ev: PollVoteEvent): P
 }
 
 /**
+ * La respuesta a un evento de la cuenta (Voy, Quizás, No voy), que llegó por el webhook: una por persona, guardada
+ * como un voto (lib/wa-event-rsvps.ts). Devuelve si cambió algo.
+ */
+export async function ingestInboxEventResponse(account: AccountRow, ev: EventResponseEvent): Promise<boolean> {
+  const msg = (await getDb()
+    .prepare('SELECT m.id, m.meta FROM inbox_messages m WHERE m.owner_id = ? AND m.external_id = ? AND m.thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?) LIMIT 1')
+    .get(account.owner_id, ev.eventProviderMessageId, account.id)) as { id: string; meta: string } | undefined;
+  if (!msg || !isEventMeta(msg.meta)) return false;
+  const voter = pollVoterKey(ev, account.address, await lidVoterPhone('inbox', account.id, ev));
+  if (!voter) return false;
+  const change = await storeIncomingVote('inbox_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response]);
+  await joinLidTwin('inbox_poll_votes', { app: 'inbox', accountId: account.id, userId: account.owner_id }, msg.id, voter, ev.voterLid).catch(() => null);
+  return change !== 'same';
+}
+
+/**
+ * Quién va a cada evento de la página (meta.waEvent), con el nombre de la libreta para quien respondió sin nombre de
+ * perfil. Solo consulta si hay eventos en la página.
+ */
+async function withInboxEventRsvps(messages: MessageDto[], accountOf: (m: MessageDto) => string): Promise<void> {
+  const events = messages.filter((m) => m.meta?.waEvent && !m.meta?.poll);
+  if (!events.length) return;
+  const rows = await readVotes(
+    'inbox_poll_votes',
+    events.map((m) => m.id),
+  );
+  const nameless = new Map<string, Set<string>>();
+  for (const m of events) {
+    for (const r of rows.get(m.id) ?? []) {
+      if (r.voter_name || !/^\d{5,20}$/.test(r.voter)) continue;
+      const acc = accountOf(m);
+      nameless.set(acc, (nameless.get(acc) ?? new Set()).add(r.voter));
+    }
+  }
+  const names = new Map<string, Map<string, string>>();
+  for (const [acc, phones] of nameless) names.set(acc, await namesByPhone({ app: 'inbox', accountId: acc }, [...phones]).catch(() => new Map<string, string>()));
+  for (const m of events) {
+    const rsvps = eventRsvpsFrom(rows.get(m.id) ?? [], names.get(accountOf(m)));
+    if (rsvps) m.eventRsvps = rsvps;
+  }
+}
+
+/**
  * Las encuestas de una página de la conversación, con sus votos, el nombre de la libreta para quien votó sin
  * nombre de perfil y si la cuenta vota desde acá. `accountOf`: la cuenta de cada mensaje (varias, si el mismo chat
  * está en más de una). Solo consulta si hay encuestas en la página.
  */
 export async function withInboxPolls(owner: string, messages: MessageDto[], accountOf: (m: MessageDto) => string): Promise<void> {
+  await withInboxEventRsvps(messages, accountOf);
   const polls = messages.filter((m) => m.meta?.poll);
   if (!polls.length) return;
   const accountIds = [...new Set(polls.map(accountOf).filter(Boolean))];

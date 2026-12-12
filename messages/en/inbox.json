@@ -246,6 +246,7 @@
     "cancel": "Cancel"
   },
   "errors": {
+    "too_many_recipients": "An email goes to up to 100 people. Remove some addresses.",
     "not_in_workspace": "That person is not in this workspace.",
     "reply_not_allowed": "The owner no longer lets you reply in this conversation. You can still leave a draft.",
     "empty_comment": "Write something first.",
@@ -432,7 +433,18 @@
     "aiDraft": "Help me write",
     "delete": "Remove from Inbox"
   },
+  "reply": {
+    "to": "To:",
+    "cc": "Cc:",
+    "all": "Reply all",
+    "allHint": "Reply to everyone on the last email",
+    "onlySenderHint": "Reply only to the sender"
+  },
   "compose": {
+    "copies": "Cc / Bcc",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "bccHelp": "They get the email, but the others do not see their address.",
     "title": "New message",
     "noAccounts": "Connect WhatsApp, Gmail or Outlook in Inbox settings first.",
     "email": "Email",

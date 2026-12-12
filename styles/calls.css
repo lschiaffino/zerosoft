@@ -159,6 +159,16 @@
 /* El pie va dentro del <form> (que es el cuerpo): ocupa todo el ancho, como en el resto de los modales. */
 .cl-dialog .ui-modal-body > .ui-modal-foot { margin: 6px -20px -20px; }
 .cl-row > .input.cl-grow { width: auto; flex: 1 1 220px; }
+.cl-dialog.cl-dialog-wide { width: min(720px, calc(100vw - 24px)); }
+.cl-followup-style { align-items: flex-end; margin-bottom: 16px; }
+.cl-followup-style > .ui-field { flex: 1 1 220px; margin: 0; }
+.cl-followup-body { min-height: 240px; resize: vertical; font: inherit; line-height: 1.5; }
+/* Copiar y Abrir en el correo siempre a mano mientras el borrador se desplaza. */
+.cl-dialog .ui-modal-body > .cl-followup-foot { position: sticky; bottom: -20px; z-index: 1; }
+@media (max-width: 520px) {
+  .cl-followup-body { min-height: 160px; }
+  .cl-dialog .ui-modal-body > .cl-followup-foot { bottom: -16px; margin: 6px -16px -16px; }
+}
 
 /* Link compartido */
 .cl-share { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; display: grid; gap: 24px; align-content: start; }

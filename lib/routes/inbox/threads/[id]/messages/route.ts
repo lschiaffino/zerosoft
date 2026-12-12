@@ -48,7 +48,11 @@ export async function POST(req: Request, ctx: Ctx) {
     const noPreview = body.linkPreview === false ? { linkPreview: false } : {};
     if (body.replyTo || body.mentions?.length || body.linkPreview === false) {
       await sendWaMessage(owner, id, body.body, { replyTo: body.replyTo, mentions: body.mentions, clientId: body.clientId, ...noPreview });
-    } else await sendToThread(owner, id, body.body, body.clientId, uploads, typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {});
+    } else
+      await sendToThread(owner, id, body.body, body.clientId, uploads, {
+        ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}),
+        ...(body.replyAll === false ? { replyAll: false } : {}),
+      });
     const page = await listMessages(owner, id);
     return iJson({ messages: page.messages, more: page.more, cursor: page.cursor }, 201);
   } catch (err) {

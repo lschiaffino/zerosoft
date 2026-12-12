@@ -1196,7 +1196,7 @@ const WaConversation = forwardRef<
               }
             />
           )}
-          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} />}
+          {waEvent && !hidden && <EventCard event={waEvent} uid={m.id} rsvps={m.eventRsvps} />}
           {poll && !hidden && (
             <PollCard
               poll={m.poll ?? pollWithVotes({ question: poll.question, options: poll.options, multi: !!poll.multi }, [])}
