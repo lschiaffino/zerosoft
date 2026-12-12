@@ -134,11 +134,27 @@ function escapeLike(s: string): string {
 
 export type ArchivedFilter = '0' | '1' | 'all';
 
+export const LINK_LIST_STATES = ['expired', 'limit', 'blocked', 'protected'] as const;
+export type LinkListState = (typeof LINK_LIST_STATES)[number];
+
+export function parseLinkListState(value: string | null | undefined): LinkListState | undefined {
+  return (LINK_LIST_STATES as readonly string[]).includes(value ?? '') ? (value as LinkListState) : undefined;
+}
+
+const STATE_SQL: Record<LinkListState, string> = {
+  expired: "l.expires_at IS NOT NULL AND datetime(l.expires_at) <= datetime('now')",
+  limit: 'l.max_clicks IS NOT NULL AND l.clicks >= l.max_clicks',
+  blocked: "l.safety = 'blocked'",
+  protected: "l.password_hash IS NOT NULL AND l.password_hash <> ''",
+};
+
 export interface ListLinksParams {
   q?: string;
   tag?: string;
   archived?: ArchivedFilter;
   sort?: 'created' | 'clicks';
+  /** Solo los links en este estado (expirados, con el límite de clicks alcanzado, bloqueados o con contraseña). */
+  state?: LinkListState;
   /** Solo los links que creó esta persona (id real). */
   creator?: string;
   /** Carpeta: id, o 'none' para los links sin carpeta. */
@@ -177,6 +193,7 @@ export async function listLinks(
     where.push(`l.tags LIKE ? ESCAPE '\\'`);
     args.push(`%"${escapeLike(params.tag)}"%`);
   }
+  if (params.state && STATE_SQL[params.state]) where.push(`(${STATE_SQL[params.state]})`);
   if (params.creator) {
     where.push('l.created_by = ?');
     args.push(params.creator);
