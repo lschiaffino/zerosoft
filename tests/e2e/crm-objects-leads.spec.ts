@@ -106,8 +106,10 @@ test('leads: alta, tabla, board con cambio de etapa, conversión a deal', async 
   const leadUrl = page.url();
 
   // Camino de etapas: pasar a Connected.
-  await page.getByRole('button', { name: 'Connected' }).click();
-  await expect(page.getByRole('button', { name: 'Connected' })).toHaveAttribute('aria-current', 'step');
+  // (La etapa también sale como propiedad en Acerca de: el paso se busca en el camino.)
+  const connected = page.getByTestId('lead-path-step').filter({ hasText: 'Connected' });
+  await connected.click();
+  await expect(connected).toHaveAttribute('aria-current', 'step');
 
   // Board: mover con el select "Move to" (teclado) a Attempting.
   await page.goto('/en/app/crm/leads?view=board', { waitUntil: 'networkidle' });
