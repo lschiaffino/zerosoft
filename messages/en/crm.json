@@ -6268,7 +6268,7 @@
   },
   "recordLayout": {
     "title": "Record page",
-    "desc": "Choose which cards go in the left and right columns of a contact, company or deal record, in what order, and which properties the About card shows. Add views for sales teams: each person sees the first view that includes one of their teams, or the default view.",
+    "desc": "Choose which cards go in each column of a contact, company or deal record, in what order, which tab of the middle column opens first, and which properties the About card shows. Add views for sales teams: each person sees the first view that includes one of their teams, or the default view.",
     "moreSection": "Other properties",
     "object": "Object",
     "view": "View",
@@ -6319,7 +6319,11 @@
         "objects": "Custom objects",
         "groups": "WhatsApp groups",
         "track": "Track requests",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Highlights",
+        "communications": "Recent communications",
+        "summaryCompanies": "Companies summary",
+        "summaryDeals": "Deals summary"
       },
       "companies": {
         "about": "About",
@@ -6338,7 +6342,11 @@
         "objects": "Custom objects",
         "groups": "WhatsApp groups",
         "track": "Track requests",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Highlights",
+        "communications": "Recent communications",
+        "summaryContacts": "Contacts summary",
+        "summaryDeals": "Deals summary"
       },
       "deals": {
         "about": "About",
@@ -6351,9 +6359,19 @@
         "splits": "Deal splits",
         "files": "Files",
         "objects": "Custom objects",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Highlights",
+        "lineItems": "Line items",
+        "quotes": "Quotes",
+        "communications": "Recent communications",
+        "summaryContacts": "Contacts summary",
+        "summaryCompanies": "Companies summary"
       }
     },
-    "middleNote": "The middle column, with Overview and Activity, is the same in every view."
+    "middleTitle": "Middle column",
+    "middleHelp": "The tab listed first is the one the record opens on. Overview cards show in this order; hidden ones go to Hidden cards.",
+    "tabsTitle": "Tabs",
+    "opensFirst": "Opens first",
+    "overviewCards": "Overview cards"
   }
 }

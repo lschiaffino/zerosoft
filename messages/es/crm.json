@@ -6268,7 +6268,7 @@
   },
   "recordLayout": {
     "title": "Ficha de registro",
-    "desc": "Elegí qué tarjetas van en la columna izquierda y en la derecha de la ficha de un contacto, una empresa o un deal, en qué orden, y qué propiedades muestra Acerca de. Sumá vistas para equipos de ventas: cada persona ve la primera vista que incluye a uno de sus equipos, o la vista por defecto.",
+    "desc": "Elegí qué tarjetas van en cada columna de la ficha de un contacto, una empresa o un deal, en qué orden, qué pestaña de la columna del medio abre primero y qué propiedades muestra Acerca de. Sumá vistas para equipos de ventas: cada persona ve la primera vista que incluye a uno de sus equipos, o la vista por defecto.",
     "moreSection": "Otras propiedades",
     "object": "Objeto",
     "view": "Vista",
@@ -6319,7 +6319,11 @@
         "objects": "Objetos propios",
         "groups": "Grupos de WhatsApp",
         "track": "Pedidos de Track",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Datos destacados",
+        "communications": "Comunicaciones recientes",
+        "summaryCompanies": "Resumen de empresas",
+        "summaryDeals": "Resumen de deals"
       },
       "companies": {
         "about": "Acerca de",
@@ -6338,7 +6342,11 @@
         "objects": "Objetos propios",
         "groups": "Grupos de WhatsApp",
         "track": "Pedidos de Track",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Datos destacados",
+        "communications": "Comunicaciones recientes",
+        "summaryContacts": "Resumen de contactos",
+        "summaryDeals": "Resumen de deals"
       },
       "deals": {
         "about": "Acerca de",
@@ -6351,9 +6359,19 @@
         "splits": "Splits del deal",
         "files": "Archivos",
         "objects": "Objetos propios",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Datos destacados",
+        "lineItems": "Líneas",
+        "quotes": "Cotizaciones",
+        "communications": "Comunicaciones recientes",
+        "summaryContacts": "Resumen de contactos",
+        "summaryCompanies": "Resumen de empresas"
       }
     },
-    "middleNote": "La columna del medio, con Resumen y Actividad, es igual en todas las vistas."
+    "middleTitle": "Columna del medio",
+    "middleHelp": "La pestaña que va primera es la que abre la ficha. Las tarjetas del Resumen se muestran en este orden; las que ocultes pasan a Tarjetas ocultas.",
+    "tabsTitle": "Pestañas",
+    "opensFirst": "Abre primero",
+    "overviewCards": "Tarjetas del Resumen"
   }
 }

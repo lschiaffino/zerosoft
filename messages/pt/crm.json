@@ -6268,7 +6268,7 @@
   },
   "recordLayout": {
     "title": "Página do registro",
-    "desc": "Escolha quais cartões vão na coluna esquerda e na direita do registro de um contato, uma empresa ou um negócio, em que ordem, e quais propriedades o cartão Sobre mostra. Adicione visualizações para equipes de vendas: cada pessoa vê a primeira visualização que inclui uma das suas equipes, ou a visualização padrão.",
+    "desc": "Escolha quais cartões vão em cada coluna do registro de um contato, uma empresa ou um negócio, em que ordem, qual aba da coluna do meio abre primeiro e quais propriedades o cartão Sobre mostra. Adicione visualizações para equipes de vendas: cada pessoa vê a primeira visualização que inclui uma das suas equipes, ou a visualização padrão.",
     "moreSection": "Outras propriedades",
     "object": "Objeto",
     "view": "Visualização",
@@ -6319,7 +6319,11 @@
         "objects": "Objetos personalizados",
         "groups": "Grupos de WhatsApp",
         "track": "Pedidos do Track",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Destaques",
+        "communications": "Comunicações recentes",
+        "summaryCompanies": "Resumo de empresas",
+        "summaryDeals": "Resumo de negócios"
       },
       "companies": {
         "about": "Sobre",
@@ -6338,7 +6342,11 @@
         "objects": "Objetos personalizados",
         "groups": "Grupos de WhatsApp",
         "track": "Pedidos do Track",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Destaques",
+        "communications": "Comunicações recentes",
+        "summaryContacts": "Resumo de contatos",
+        "summaryDeals": "Resumo de negócios"
       },
       "deals": {
         "about": "Sobre",
@@ -6351,9 +6359,19 @@
         "splits": "Divisão do negócio",
         "files": "Arquivos",
         "objects": "Objetos personalizados",
-        "workflows": "Workflows"
+        "workflows": "Workflows",
+        "highlights": "Destaques",
+        "lineItems": "Itens",
+        "quotes": "Orçamentos",
+        "communications": "Comunicações recentes",
+        "summaryContacts": "Resumo de contatos",
+        "summaryCompanies": "Resumo de empresas"
       }
     },
-    "middleNote": "A coluna do meio, com Resumo e Atividade, é igual em todas as visualizações."
+    "middleTitle": "Coluna do meio",
+    "middleHelp": "A aba que vem primeiro é a que o registro abre. Os cartões da Visão geral aparecem nesta ordem; os que você ocultar vão para Cartões ocultos.",
+    "tabsTitle": "Abas",
+    "opensFirst": "Abre primeiro",
+    "overviewCards": "Cartões da Visão geral"
   }
 }

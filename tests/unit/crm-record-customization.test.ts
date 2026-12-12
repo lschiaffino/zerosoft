@@ -13,8 +13,11 @@ import { createSalesTeam } from '@/lib/crm-visibility';
 import { getRecordLayoutConfig, resolveRecordLayout } from '@/lib/crm-record-layout';
 import {
   DEFAULT_ABOUT,
+  MIDDLE_TABS,
+  OVERVIEW_CARDS,
   RECORD_CARDS,
   defaultRecordLayout,
+  homeColumn,
   pickRecordView,
   recordPropertySections,
   sanitizeRecordConfig,
@@ -127,6 +130,38 @@ describe('ficha configurable: limpieza pura', () => {
     expect(['about', 'more', 'address', 'custom', 'custom.billing', 'custom.billing-2'].map(sectionCard)).toEqual([
       'about', 'about', 'address', 'customProps', 'customProps', 'customProps',
     ]);
+  });
+
+  it('columna del medio: tarjetas del Resumen en orden, ocultables, sin pasar a los costados; pestañas sin repetir', () => {
+    const l = sanitizeRecordLayout(
+      'deals',
+      {
+        left: ['about', 'quotes'],
+        right: ['highlights', 'ai'],
+        overview: ['communications', 'lineItems', 'bogus', 'communications', 'ai'],
+        hidden: ['quotes', 'summaryContacts'],
+        tabs: ['activity', 'activity', 'nope'],
+      },
+      new Set(),
+    );
+    // Las del Resumen no entran en las columnas de los costados ni las de los costados en el Resumen.
+    expect(l.left).not.toContain('quotes');
+    expect(l.right).not.toContain('highlights');
+    expect(l.right).toContain('ai');
+    expect(l.overview.slice(0, 2)).toEqual(['communications', 'lineItems']);
+    // Las que la vista no nombraba vuelven al final del Resumen; las ocultas no.
+    expect(l.overview).toEqual(['communications', 'lineItems', 'highlights', 'summaryCompanies']);
+    expect(l.hidden).toEqual(['quotes', 'summaryContacts']);
+    expect(l.tabs).toEqual(['activity', 'overview']);
+    const all = [...l.overview, ...l.hidden.filter((h) => OVERVIEW_CARDS.deals.includes(h))];
+    expect(new Set(all)).toEqual(new Set(OVERVIEW_CARDS.deals));
+    // Una vista guardada antes de que existiera la columna del medio queda como siempre.
+    const old = sanitizeRecordLayout('contacts', { left: [], right: [], hidden: [], about: [] }, new Set());
+    expect(old.overview).toEqual([...OVERVIEW_CARDS.contacts]);
+    expect(old.tabs).toEqual([...MIDDLE_TABS]);
+    expect(homeColumn('deals', 'quotes')).toBe('overview');
+    expect(homeColumn('deals', 'ai')).toBe('right');
+    expect(homeColumn('contacts', 'address')).toBe('left');
   });
 });
 

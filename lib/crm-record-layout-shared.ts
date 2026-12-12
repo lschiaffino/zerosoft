@@ -6,9 +6,13 @@
  * Por objeto (contactos, empresas, deals) hay una vista por defecto y, si el
  * admin las crea, vistas asignadas a equipos de ventas. Cada vista dice:
  * - `left` / `right`: qué tarjetas van en la columna izquierda y en la
- *   derecha de la ficha, en orden (las del medio, Resumen y Actividad, no se
- *   mueven);
- * - `hidden`: las tarjetas que no se muestran ("Acerca de" no se oculta);
+ *   derecha de la ficha, en orden;
+ * - `tabs`: el orden de las pestañas de la columna del medio (Resumen y
+ *   Actividad); la primera es la que abre la ficha;
+ * - `overview`: qué tarjetas muestra el Resumen y en qué orden (no pasan a
+ *   las columnas de los costados ni al revés);
+ * - `hidden`: las tarjetas que no se muestran, de cualquier columna ("Acerca
+ *   de" no se oculta);
  * - `about`: qué propiedades muestra la tarjeta "Acerca de", en orden. Las de
  *   fábrica que salen de ella quedan en "Otras propiedades", así nada deja de
  *   poder editarse.
@@ -29,6 +33,20 @@ export function isRecordLayoutEntity(v: unknown): v is RecordLayoutEntity {
 }
 
 export type RecordColumn = 'left' | 'right';
+
+/** Pestañas de la columna del medio. La primera de la vista es la que abre la ficha sin `?tab=`. */
+export const MIDDLE_TABS = ['overview', 'activity'] as const;
+export type MiddleTab = (typeof MIDDLE_TABS)[number];
+
+/**
+ * Tarjetas del Resumen (columna del medio), en su orden de siempre. Los ids no
+ * se repiten con los de las columnas de los costados: `hidden` las mezcla.
+ */
+export const OVERVIEW_CARDS: Record<RecordLayoutEntity, readonly string[]> = {
+  contacts: ['highlights', 'communications', 'summaryCompanies', 'summaryDeals'],
+  companies: ['highlights', 'communications', 'summaryContacts', 'summaryDeals'],
+  deals: ['highlights', 'lineItems', 'quotes', 'communications', 'summaryContacts', 'summaryCompanies'],
+};
 
 /** Tarjetas de cada ficha, en su columna y orden de siempre. */
 export const RECORD_CARDS: Record<RecordLayoutEntity, Record<RecordColumn, readonly string[]>> = {
@@ -76,6 +94,10 @@ export const MAX_VIEW_NAME = 60;
 export interface RecordLayout {
   left: string[];
   right: string[];
+  /** Tarjetas del Resumen, en orden (las ocultas van en `hidden`). */
+  overview: string[];
+  /** Pestañas del medio en orden; la primera abre la ficha. */
+  tabs: MiddleTab[];
   hidden: string[];
   about: string[];
 }
@@ -96,6 +118,8 @@ export function defaultRecordLayout(entity: RecordLayoutEntity): RecordLayout {
   return {
     left: [...RECORD_CARDS[entity].left],
     right: [...RECORD_CARDS[entity].right],
+    overview: [...OVERVIEW_CARDS[entity]],
+    tabs: [...MIDDLE_TABS],
     hidden: [],
     about: [...DEFAULT_ABOUT[entity]],
   };
@@ -117,22 +141,26 @@ function strings(v: unknown): unknown[] {
 export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, customNames: ReadonlySet<string>): RecordLayout {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const catalog = RECORD_CARDS[entity];
-  const known = new Set([...catalog.left, ...catalog.right]);
+  const overviewCatalog = OVERVIEW_CARDS[entity];
+  const sides = new Set([...catalog.left, ...catalog.right]);
+  const middle = new Set(overviewCatalog);
+  const all = new Set([...sides, ...middle]);
   const seen = new Set<string>();
-  const take = (list: unknown[]): string[] => {
+  const take = (list: unknown[], allowed: ReadonlySet<string>): string[] => {
     const out: string[] = [];
     for (const id of list) {
-      if (typeof id !== 'string' || !known.has(id) || seen.has(id)) continue;
+      if (typeof id !== 'string' || !allowed.has(id) || seen.has(id)) continue;
       seen.add(id);
       out.push(id);
     }
     return out;
   };
-  const left = take(strings(r.left));
-  const right = take(strings(r.right));
-  let hidden = take(strings(r.hidden));
+  const left = take(strings(r.left), sides);
+  const right = take(strings(r.right), sides);
+  const overview = take(strings(r.overview), middle);
+  let hidden = take(strings(r.hidden), all);
   for (const req of REQUIRED_CARDS) {
-    if (!known.has(req) || !hidden.includes(req)) continue;
+    if (!sides.has(req) || !hidden.includes(req)) continue;
     hidden = hidden.filter((x) => x !== req);
     const column = catalog.left.includes(req) ? left : right;
     column.unshift(req);
@@ -140,8 +168,20 @@ export function sanitizeRecordLayout(entity: RecordLayoutEntity, raw: unknown, c
   // Tarjetas que la vista guardada no conoce (nuevas en el catálogo): en su columna de siempre.
   for (const id of catalog.left) if (!seen.has(id)) left.push(id);
   for (const id of catalog.right) if (!seen.has(id)) right.push(id);
+  for (const id of overviewCatalog) if (!seen.has(id)) overview.push(id);
+  const tabs: MiddleTab[] = [];
+  for (const tab of strings(r.tabs)) {
+    if (typeof tab === 'string' && (MIDDLE_TABS as readonly string[]).includes(tab) && !tabs.includes(tab as MiddleTab)) tabs.push(tab as MiddleTab);
+  }
+  for (const tab of MIDDLE_TABS) if (!tabs.includes(tab)) tabs.push(tab);
   const about = sanitizeKeys(strings(r.about), ABOUT_PROPERTIES[entity], customNames, MAX_ABOUT_PROPERTIES);
-  return { left, right, hidden, about: about.length ? about : [...DEFAULT_ABOUT[entity]] };
+  return { left, right, overview, tabs, hidden, about: about.length ? about : [...DEFAULT_ABOUT[entity]] };
+}
+
+/** Columna de siempre de una tarjeta: la izquierda, la derecha o el Resumen. */
+export function homeColumn(entity: RecordLayoutEntity, card: string): RecordColumn | 'overview' {
+  if (OVERVIEW_CARDS[entity].includes(card)) return 'overview';
+  return RECORD_CARDS[entity].left.includes(card) ? 'left' : 'right';
 }
 
 const VIEW_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;

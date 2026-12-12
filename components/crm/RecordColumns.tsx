@@ -4,7 +4,7 @@ import { parseDbUtc } from '@/lib/utils';
 import RecordShell from './RecordShell';
 import RecordQuickActions from './RecordQuickActions';
 import { RecordTopNav } from './RecordNav';
-import { recordInitials, type ComposeType, type LayoutTab } from './recordLayout';
+import { recordInitials, type ComposeType, type LayoutTab, type MiddlePanel } from './recordLayout';
 
 /**
  * Ficha de un registro en tres columnas, como la de HubSpot:
@@ -30,6 +30,7 @@ export default function RecordColumns({
   activity,
   right,
   rightLabel,
+  middleTabs,
 }: {
   tab: LayoutTab;
   /** Ruta del registro sin locale (`/app/crm/contacts/<id>`). */
@@ -48,6 +49,8 @@ export default function RecordColumns({
   activity: ReactNode;
   right: ReactNode;
   rightLabel: string;
+  /** Orden de las pestañas del medio de la vista del admin; la primera abre la ficha. */
+  middleTabs?: readonly MiddlePanel[];
 }) {
   return (
     <div className="ui-page record-page rec3-page">
@@ -68,6 +71,7 @@ export default function RecordColumns({
         activity={activity}
         right={right}
         rightLabel={rightLabel}
+        middleTabs={middleTabs}
       />
     </div>
   );

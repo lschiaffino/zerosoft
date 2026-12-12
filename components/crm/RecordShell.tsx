@@ -6,16 +6,17 @@ import { useLocale, useTranslations } from 'next-intl';
 import {
   COMPOSE_EVENT,
   COMPOSE_REQUEST_EVENT,
-  LAYOUT_TABS,
   NARROW_ONLY_TABS,
   WIDE_QUERY,
   layoutTabHref,
   middlePanelFor,
+  orderedLayoutTabs,
   parseLayoutTab,
   shownTab,
   tabForHash,
   type ComposeType,
   type LayoutTab,
+  type MiddlePanel,
 } from './recordLayout';
 
 /**
@@ -38,6 +39,7 @@ export default function RecordShell({
   activity,
   right,
   rightLabel,
+  middleTabs = ['overview', 'activity'],
 }: {
   tab: LayoutTab;
   base: string;
@@ -49,13 +51,17 @@ export default function RecordShell({
   activity: ReactNode;
   right: ReactNode;
   rightLabel: string;
+  /** Orden de las pestañas del medio según la vista; la primera abre la ficha sin `?tab=`. */
+  middleTabs?: readonly MiddlePanel[];
 }) {
   const t = useTranslations('crm.record');
+  const tabs = orderedLayoutTabs(middleTabs);
+  const first = tabs[0] as MiddlePanel;
   const locale = useLocale();
   // La pestaña es la de la URL. Next mantiene useSearchParams al día con history.replaceState,
   // así que un clic en una pestaña, un link a `?tab=` y atrás/adelante pasan todos por acá.
   const search = useSearchParams();
-  const tab: LayoutTab = search ? parseLayoutTab(search.get('tab') ?? undefined) : serverTab;
+  const tab: LayoutTab = search ? parseLayoutTab(search.get('tab') ?? undefined, first) : serverTab;
   const [wide, setWide] = useState(false);
   const [activityOpened, setActivityOpened] = useState(middlePanelFor(serverTab) === 'activity');
   const [pendingCompose, setPendingCompose] = useState<ComposeType | null>(null);
@@ -75,20 +81,20 @@ export default function RecordShell({
 
   const select = useCallback((next: LayoutTab, keepHash = false) => {
     const url = new URL(window.location.href);
-    if (next === 'overview') url.searchParams.delete('tab');
+    if (next === first) url.searchParams.delete('tab');
     else url.searchParams.set('tab', next);
     url.searchParams.delete('compose');
     if (!keepHash) url.hash = '';
     // Next sincroniza su router con history: la URL cambia sin pedir la página otra vez.
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+  }, [first]);
 
   // Links guardados de la ficha anterior (`?tab=related#line-items`): productos y
   // cotizaciones están en el Resumen, así que se abre esa pestaña y se va al ancla.
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash) return;
-    const current = parseLayoutTab(new URLSearchParams(window.location.search).get('tab') ?? undefined);
+    const current = parseLayoutTab(new URLSearchParams(window.location.search).get('tab') ?? undefined, first);
     const target = tabForHash(current, hash);
     if (target !== current) select(target, true);
     const frame = window.requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
@@ -133,10 +139,10 @@ export default function RecordShell({
       <div className="rec3-mid" data-testid="record-middle">
         {lead && <div className="rec3-lead">{lead}</div>}
         <nav className="ui-tabs rec3-tabs" aria-label={t('tabsLabel')}>
-          {LAYOUT_TABS.map((key) => (
+          {tabs.map((key) => (
             <a
               key={key}
-              href={`/${locale}${layoutTabHref(base, key)}`}
+              href={`/${locale}${layoutTabHref(base, key, first)}`}
               className={`ui-tab${NARROW_ONLY_TABS.includes(key) ? ' rec3-tab-narrow' : ''}`}
               aria-current={key === active ? 'page' : undefined}
               data-tab={key}

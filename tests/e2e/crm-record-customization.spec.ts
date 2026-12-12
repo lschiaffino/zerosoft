@@ -186,3 +186,54 @@ test('390 px: la pantalla de ajustes y la ficha no se desbordan', async ({ brows
     await ctx.close();
   }
 });
+
+test('columna del medio: el admin ordena el Resumen, oculta tarjetas y elige la pestaña que abre la ficha', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const email = `rl-mid-${uid()}@crm-rl-e2e.test`;
+  const ctx = await personContext(browser, email);
+  try {
+    await ok(ctx.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'RL', locale: 'en', apps: ['crm'] } }));
+    await ctx.request.post('/api/tours', { data: { kind: 'off', off: true } });
+    const contact = await ok<{ id: string }>(ctx.request.post('/api/crm/contacts', { data: { firstName: 'Cleo', lastName: `Rl ${uid()}` } }));
+    const page = await ctx.newPage();
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('record-layout-panel');
+    const middle = panel.getByTestId('record-layout-middle');
+    // Las tarjetas del Resumen no pasan a los costados.
+    await expect(middle.getByTestId('record-layout-card-highlights')).toBeVisible();
+    await expect(middle.getByTestId('record-layout-switch-highlights')).toHaveCount(0);
+    await middle.getByTestId('record-layout-hide-communications').click();
+    await expect(panel.getByTestId('record-layout-show-communications')).toBeVisible();
+    await middle.getByTestId('record-layout-up-summaryDeals').click();
+    await expect(middle.getByTestId('record-layout-up-summaryDeals')).toBeEnabled();
+    await middle.getByTestId('record-layout-tab-up-activity').click();
+    await expect(middle.getByTestId('record-layout-tab-up-activity')).toBeDisabled();
+    await expect(panel.getByRole('status')).toBeVisible();
+
+    // Sin ?tab= la ficha abre Actividad, que va primera en la nav.
+    await page.goto(`/en/app/crm/contacts/${contact.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('record-panel-activity')).toBeVisible();
+    await expect(page.getByTestId('record-tab-activity')).toHaveAttribute('aria-current', 'page');
+    const tabs = await page.locator('.rec3-tabs [data-tab]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab')));
+    expect(tabs.slice(0, 2)).toEqual(['activity', 'overview']);
+
+    // El Resumen: sin comunicaciones recientes y con deals antes que empresas.
+    await page.getByTestId('record-tab-overview').click();
+    await expect(page).toHaveURL(/tab=overview/);
+    const overview = page.getByTestId('record-panel-overview');
+    await expect(overview.getByTestId('record-highlights')).toBeVisible();
+    await expect(overview.getByTestId('record-recent-communications')).toHaveCount(0);
+    const order = await overview
+      .locator('[data-testid^="record-summary-"], [data-testid="record-highlights"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(order).toEqual(['record-highlights', 'record-summary-deals', 'record-summary-companies']);
+
+    // Volver a mostrarla la pone al final del Resumen.
+    await page.goto('/en/app/crm/settings?tab=data#record-layout', { waitUntil: 'networkidle' });
+    await panel.getByTestId('record-layout-show-communications').click();
+    await expect(middle.getByTestId('record-layout-card-communications')).toBeVisible();
+    await expect(panel.getByTestId('record-layout-show-communications')).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
