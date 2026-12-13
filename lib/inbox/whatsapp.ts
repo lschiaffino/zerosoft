@@ -451,9 +451,10 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // persona; va a ese chat y la libreta aprende el par (lib/wa-dedupe-run.ts).
   const resolved = slice;
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
-  // Las respuestas a eventos van al final: en el historial, el evento puede venir más adelante en la misma tanda (y si
-  // viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts).
-  if (slice.some((e) => e.type === 'event_response')) slice = [...slice.filter((e) => e.type !== 'event_response'), ...slice.filter((e) => e.type === 'event_response')];
+  // Las respuestas y los cambios a eventos van al final: en el historial, el evento puede venir más adelante en la
+  // misma tanda (y si viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts; cambios: lib/wa-event-edit.ts).
+  const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit';
+  if (slice.some(late)) slice = [...slice.filter((e) => !late(e)), ...slice.filter(late)];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
   const stored = new Set<string>();
   for (const e of slice) {
@@ -532,6 +533,12 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
           // Un voto por persona; el propio (también el eco de uno mandado desde acá) no cuenta dos veces (lib/inbox/wa-polls.ts).
           const { ingestInboxVote } = await import('./wa-polls');
           await ingestInboxVote(account, e);
+          break;
+        }
+        case 'event_edit': {
+          // Un evento cambiado o cancelado en el teléfono: la tarjeta pasa a ser el evento de ahora.
+          const { applyInboxEventEdit } = await import('../wa-event-edit');
+          await applyInboxEventEdit(account, e);
           break;
         }
         case 'event_response': {

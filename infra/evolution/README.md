@@ -270,6 +270,19 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   lib/groups-provider-bridge.ts, Lines e Inbox). Un Evolution sin este parche responde 404 y la app deja los botones
   deshabilitados con la nota de responder desde el teléfono.
 
+- `0021-event-edit.patch`: un evento cambiado o cancelado después de mandarlo (nombre, descripción, cuándo, dónde,
+  cancelado). WhatsApp manda un `secretEncryptedMessage { targetMessageKey, encPayload, encIv, secretEncType:
+  EVENT_EDIT }` cifrado con el `messageSecret` del evento, que Baileys 7.0.0-rc.9 no lee: el cambio se veía solo en el
+  teléfono. Ahora, en `messages.upsert` y en `messaging-history.set` (con el evento de la misma tanda si vino), se
+  busca el evento, se prueban los pares creador/quien lo cambió (LID y teléfono) y se descifra como whatsmeow
+  (`msgsecret.go`): HKDF-SHA256 del secreto con sal de 32 ceros e info `eventId + creador + quien lo cambió +
+  "Event Edit"`, AES-256-GCM sin AAD. El texto plano es un `Message` con el `eventMessage` nuevo entero, que sale en el
+  mismo webhook como `message.secretEncryptedMessage.zsEventEdit = { eventMessage }` (int64 como número). zerosoft lo
+  lee en `parseEvolutionWebhook` (`{ type: 'event_edit' }`, lib/wa-event-edit.ts) y actualiza la tarjeta en Lines e
+  Inbox (tachada si se canceló, sin los botones de responder). Si no se puede descifrar sale como antes, con un aviso
+  en el log; un Evolution sin este parche lo manda cifrado y zerosoft lo ignora. No toca la fila del evento en la
+  base de Evolution. Falta probarlo con un teléfono real.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

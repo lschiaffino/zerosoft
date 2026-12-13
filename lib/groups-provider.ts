@@ -371,6 +371,11 @@ export type InboundEvent =
       at?: string;
     }
   /**
+   * Un evento de WhatsApp cambiado o cancelado después de mandarlo, ya descifrado por el servidor (parche 0021 de
+   * infra/evolution): el evento nuevo entero (lib/wa-event-edit.ts). `at`: cuándo se cambió.
+   */
+  | { type: 'event_edit'; chatId: string; eventProviderMessageId: string; waEvent: WaEventInfo; at?: string }
+  /**
    * Cambio de participantes de un grupo. `author`: quién lo hizo (teléfono, "<dígitos>@lid" o vacío si
    * WhatsApp no lo dice). Remove de uno mismo es "salió"; add sin autor, "se unió con el link".
    */

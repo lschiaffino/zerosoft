@@ -3,9 +3,9 @@
  * de la llamada si es una llamada programada. Llegan como `eventMessage` de Baileys (Evolution y WAHA) y se guardan
  * en el meta del mensaje (`waEvent`) en Lines e Inbox; la burbuja es components/groups/wa/EventCard.tsx.
  *
- * Quién va llega aparte (lib/wa-event-rsvps.ts, con el parche 0019 de nuestro servidor de WhatsApp). Lo que no
- * llega: los cambios o la cancelación hechos después de mandarlo (cifrados). Un evento que llega ya cancelado sí lo
- * dice.
+ * Quién va llega aparte (lib/wa-event-rsvps.ts, con el parche 0019 de nuestro servidor de WhatsApp). Los cambios o la
+ * cancelación hechos después de mandarlo llegan cifrados y nuestro servidor los descifra con el parche 0021
+ * (lib/wa-event-edit.ts); un evento que llega ya cancelado lo dice en el mismo mensaje.
  *
  * Puro: sin base ni red; lo usan el servidor y el navegador.
  */
