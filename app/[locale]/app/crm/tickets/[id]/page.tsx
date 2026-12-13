@@ -1,0 +1,328 @@
+import { getTranslations } from 'next-intl/server';
+import { getUserTimeZone } from '@/lib/user-tz';
+import { notFound } from 'next/navigation';
+import { Link } from '@/i18n/navigation';
+import { requireUser } from '@/lib/session';
+import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
+import { sessionChatReader } from '@/lib/crm-chat-privacy';
+import { getDb } from '@/lib/db';
+import { ensureTicketStages, getTicket } from '@/lib/crm-tickets';
+import { listTimeline, parseCustom } from '@/lib/crm';
+import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
+import { ownerOptions } from '@/lib/crm-owners';
+import { withActivityFiles } from '@/lib/crm-files';
+import LocalDate from '@/components/ui/LocalDate';
+import RecordMoreMenu from '@/components/crm/RecordMoreMenu';
+import RecordTitle from '@/components/crm/RecordTitle';
+import DangerDelete from '@/components/crm/DangerDelete';
+import Timeline from '@/components/crm/Timeline';
+import NextTaskBanner from '@/components/crm/NextTaskBanner';
+import PropertiesPanel from '@/components/crm/PropertiesPanel';
+import AssociationPanel from '@/components/crm/AssociationPanel';
+import { LeadStagePath } from '@/components/crm/LeadActions';
+import { customFieldSections, customPropFields } from '@/components/crm/customPropFields';
+import {
+  clearTicketCompany,
+  clearTicketContact,
+  clearTicketDeal,
+  setTicketCompany,
+  setTicketContact,
+  setTicketDeal,
+} from '@/components/crm/ticketServerActions';
+import PrivateRecord from '@/components/crm/PrivateRecord';
+import RecordColumns, { RecordIdentity, RecordRecentCommunications } from '@/components/crm/RecordColumns';
+import RecordCard from '@/components/crm/RecordCard';
+import PropertySearch from '@/components/crm/PropertySearch';
+import { COMPOSE_TYPES, layoutTabHref, parseLayoutTab, recentCommunications, type ComposeType } from '@/components/crm/recordLayout';
+import { ticketPropFields } from '@/components/crm/ticketFields';
+
+export const dynamic = 'force-dynamic';
+
+/** Un ticket no manda emails desde su timeline (todavía): las acciones rápidas son las demás. */
+const TICKET_QUICK: readonly ComposeType[] = COMPOSE_TYPES.filter((x) => x !== 'email');
+
+/**
+ * Ficha de un ticket en tres columnas, como leads y negocios: propiedades a
+ * la izquierda, Resumen / Actividad en el medio (con el camino de etapas
+ * arriba) y contacto, empresa y negocio a la derecha.
+ */
+export default async function TicketPage(props: {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ locale, id }, sp] = await Promise.all([props.params, props.searchParams]);
+  const user = await requireUser(locale);
+  const t = await getTranslations({ locale, namespace: 'crm' });
+  const scope = await sessionScope(user);
+  const ticket = await getTicket(user.id, id, scope);
+  if (!ticket || !canSeeOwner(scope, ticket.owner_id, user.id)) notFound();
+
+  const base = `/app/crm/tickets/${ticket.id}`;
+  const endpoint = `/api/crm/tickets/${ticket.id}`;
+  const viewer = sessionFieldViewer(user);
+  const db = getDb();
+  const chatReader = await sessionChatReader(user, locale);
+  const [stages, owners, access, rawTimeline, contacts, companies, timeZone] = await Promise.all([
+    ensureTicketStages(user.id),
+    ownerOptions(user),
+    fieldAccessFor(viewer, 'tickets'),
+    listTimeline(user.id, { ticketId: ticket.id, limit: 100, chatReader, ownerScope: scope }),
+    db
+      .prepare(`SELECT id, first_name, last_name, email FROM crm_contacts WHERE user_id = ?${scopeAnd('crm_contacts', scope).sql} ORDER BY created_at DESC LIMIT 200`)
+      .all(user.id, ...scopeAnd('crm_contacts', scope).args) as Promise<Array<{ id: string; first_name: string; last_name: string; email: string }>>,
+    db
+      .prepare(`SELECT id, name FROM crm_companies WHERE user_id = ?${scopeAnd('crm_companies', scope).sql} ORDER BY name COLLATE NOCASE LIMIT 300`)
+      .all(user.id, ...scopeAnd('crm_companies', scope).args) as Promise<Array<{ id: string; name: string }>>,
+    getUserTimeZone(),
+  ]);
+  const tab = parseLayoutTab(sp.tab, 'overview');
+  const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
+  const stage = stages.find((s) => s.id === ticket.stage_id);
+  const kind = stage?.kind ?? 'open';
+  const stageOptions = stages.map((s) => ({ value: s.id, label: s.name }));
+  const priorityLabel = ticket.priority ? t(`tickets.priority.${ticket.priority}` as 'tickets.priority.low') : '';
+  const sourceLabel = ticket.source ? t(`tickets.source.${ticket.source}` as 'tickets.source.email') : '';
+
+  const actions = (
+    <RecordMoreMenu
+      items={[
+        {
+          key: 'delete',
+          label: t('tickets.deleteButton'),
+          title: t('tickets.deleteTitle'),
+          tone: 'danger',
+          content: (
+            <DangerDelete
+              bare
+              endpoint={endpoint}
+              confirmToken={ticket.name}
+              redirectTo="/app/crm/tickets"
+              title={t('tickets.deleteTitle')}
+              desc={t('tickets.deleteDesc')}
+              buttonLabel={t('tickets.deleteButton')}
+              confirmLabel={t('record.confirmType', { token: ticket.name })}
+              errorLabel={t('errors.generic')}
+            />
+          ),
+        },
+      ]}
+    />
+  );
+
+  const contactLink = ticket.contact_id ? (
+    <Link href={`/app/crm/contacts/${ticket.contact_id}`}>{ticket.contact_name ?? ticket.contact_email}</Link>
+  ) : ticket.contact_private ? (
+    <PrivateRecord label={t('common.privateRecord')} />
+  ) : null;
+  const companyLink = ticket.company_id ? (
+    <Link href={`/app/crm/companies/${ticket.company_id}`}>{ticket.company_name}</Link>
+  ) : ticket.company_private ? (
+    <PrivateRecord label={t('common.privateRecord')} />
+  ) : null;
+  const dealLink = ticket.deal_id ? (
+    <Link href={`/app/crm/deals/${ticket.deal_id}`}>{ticket.deal_name}</Link>
+  ) : ticket.deal_private ? (
+    <PrivateRecord label={t('common.privateRecord')} />
+  ) : null;
+
+  // ---------- Izquierda: propiedades, editables en línea ----------
+  const custom = parseCustom(redactCustomJson(ticket.custom, access.hidden));
+  const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone });
+  const fields = ticketPropFields(ticket, { t, stages: stageOptions, owners, workspaceId: user.id, locale, timeZone });
+  const about = fields.filter((f) => ['name', 'description', 'stageId', 'priority', 'source'].includes(f.key));
+  const ownership = fields.filter((f) => ['ownerId', 'createdAt', 'closedAt', 'recordId'].includes(f.key));
+  const customSections = customFieldSections(access.visible, customFields, t('tickets.customSection'));
+  const left = (
+    <PropertySearch>
+      <RecordCard id="ticket.about" label={t('tickets.aboutSection')}>
+        <PropertiesPanel endpoint={endpoint} fields={about} custom={custom} />
+      </RecordCard>
+      <RecordCard id="ticket.ownership" label={t('tickets.ownershipSection')}>
+        <PropertiesPanel endpoint={endpoint} fields={ownership} custom={custom} />
+      </RecordCard>
+      {customSections.map((s) => (
+        <RecordCard key={s.id} id={`ticket.${s.id}`} label={s.title}>
+          <PropertiesPanel endpoint={endpoint} fields={customFields.filter((f) => s.keys.includes(f.key))} custom={custom} />
+        </RecordCard>
+      ))}
+    </PropertySearch>
+  );
+
+  // ---------- Medio: Resumen y Actividad ----------
+  // Sin la cola ni el recordatorio de las tareas (la cola puede ser privada de otra persona).
+  const timeline = rawTimeline.map((a) => ({ ...a, queue_id: null, reminder_at: null, reminder_sent_at: null }));
+  const items = await withActivityFiles(timeline);
+  const open = timeline
+    .filter((a) => a.type === 'task' && !a.done)
+    .sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'))[0];
+  const nextTaskBanner = <NextTaskBanner task={open ? { id: open.id, subject: open.subject, due_at: open.due_at } : null} locale={locale} />;
+  const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
+  const overview = (
+    <>
+      {nextTaskBanner}
+      <section className="rec-overview-block" data-testid="record-highlights">
+        <h2 className="rec-overview-title">{t('record.highlights')}</h2>
+        <dl className="record-facts">
+          <div>
+            <dt>{t('tickets.form.stage')}</dt>
+            <dd>{stage?.name ?? '—'}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.form.priority')}</dt>
+            <dd>{priorityLabel || '—'}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.columns.owner')}</dt>
+            <dd>{ownerLabel}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.form.source')}</dt>
+            <dd>{sourceLabel || '—'}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.form.contact')}</dt>
+            <dd>{contactLink ?? t('tickets.none')}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.form.company')}</dt>
+            <dd>{companyLink ?? t('tickets.none')}</dd>
+          </div>
+          <div>
+            <dt>{t('tickets.columns.created')}</dt>
+            <dd>
+              <LocalDate value={ticket.created_at} locale={locale} kind="date" />
+            </dd>
+          </div>
+          <div>
+            <dt>{t('tickets.columns.closed')}</dt>
+            <dd>{ticket.closed_at ? <LocalDate value={ticket.closed_at} locale={locale} kind="date" /> : '—'}</dd>
+          </div>
+        </dl>
+        {ticket.description && (
+          <p className="ticket-description" data-testid="ticket-description">
+            {ticket.description}
+          </p>
+        )}
+      </section>
+      <RecordRecentCommunications
+        items={recentCommunications(items)}
+        locale={locale}
+        title={t('record.recentCommunications')}
+        emptyLabel={t('record.noCommunications')}
+        moreLabel={t('record.seeAllActivity')}
+        moreHref={layoutTabHref(base, 'activity')}
+        typeLabels={activityTypeLabels}
+      />
+    </>
+  );
+  const activity = (
+    <>
+      {nextTaskBanner}
+      <Timeline
+        recordType="ticket"
+        recordId={ticket.id}
+        items={items}
+        emptyLabel={t('tickets.emptyTimeline')}
+        mentionables={owners.map((o) => ({ id: o.value, name: o.label, email: '' }))}
+        locale={locale}
+        currentPersonId={user.actingUser?.id ?? user.id}
+      />
+    </>
+  );
+
+  // ---------- Derecha: contacto, empresa y negocio del ticket ----------
+  const contactName = (c: { first_name: string; last_name: string; email: string }) => [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
+  const contactFull = !!ticket.contact_id || !!ticket.contact_private;
+  const companyFull = !!ticket.company_id || !!ticket.company_private;
+  const dealFull = !!ticket.deal_id || !!ticket.deal_private;
+  const right = (
+    <>
+      <RecordCard id="ticket.contact" label={t('tickets.form.contact')} count={ticket.contact_id ? 1 : 0}>
+        <AssociationPanel
+          searchType={contactFull ? undefined : 'contact'}
+          records={
+            ticket.contact_id
+              ? [{ id: ticket.contact_id, name: ticket.contact_name ?? ticket.contact_email ?? '', href: `/app/crm/contacts/${ticket.contact_id}`, meta: ticket.contact_email ?? undefined }]
+              : []
+          }
+          options={contactFull ? [] : contacts.map((c) => ({ id: c.id, value: contactName(c) }))}
+          onAssociate={setTicketContact.bind(null, ticket.id)}
+          onRemove={clearTicketContact.bind(null, ticket.id)}
+          addLabel={t('assoc.pickContact')}
+          emptyLabel={ticket.contact_private ? t('common.privateRecord') : t('tickets.none')}
+          full={contactFull}
+          testId="ticket-assoc-contact"
+        />
+      </RecordCard>
+      <RecordCard id="ticket.company" label={t('tickets.form.company')} count={ticket.company_id ? 1 : 0}>
+        <AssociationPanel
+          searchType={companyFull ? undefined : 'company'}
+          records={ticket.company_id ? [{ id: ticket.company_id, name: ticket.company_name ?? '', href: `/app/crm/companies/${ticket.company_id}` }] : []}
+          options={companyFull ? [] : companies.map((c) => ({ id: c.id, value: c.name }))}
+          onAssociate={setTicketCompany.bind(null, ticket.id)}
+          onRemove={clearTicketCompany.bind(null, ticket.id)}
+          addLabel={t('objects.pickCompany')}
+          emptyLabel={ticket.company_private ? t('common.privateRecord') : t('tickets.none')}
+          full={companyFull}
+          testId="ticket-assoc-company"
+        />
+      </RecordCard>
+      <RecordCard id="ticket.deal" label={t('tickets.form.deal')} count={ticket.deal_id ? 1 : 0}>
+        <AssociationPanel
+          searchType={dealFull ? undefined : 'deal'}
+          records={ticket.deal_id ? [{ id: ticket.deal_id, name: ticket.deal_name ?? '', href: `/app/crm/deals/${ticket.deal_id}` }] : []}
+          options={[]}
+          onAssociate={setTicketDeal.bind(null, ticket.id)}
+          onRemove={clearTicketDeal.bind(null, ticket.id)}
+          addLabel={t('tickets.pickDeal')}
+          emptyLabel={ticket.deal_private ? t('common.privateRecord') : t('tickets.none')}
+          full={dealFull}
+          testId="ticket-assoc-deal"
+        />
+      </RecordCard>
+    </>
+  );
+
+  return (
+    <RecordColumns
+      tab={tab}
+      base={base}
+      back={{ href: '/app/crm/tickets', label: t('tickets.back') }}
+      actions={actions}
+      identity={
+        <RecordIdentity
+          name={ticket.name}
+          title={<RecordTitle name={ticket.name} endpoint={endpoint} />}
+          quick={TICKET_QUICK}
+          keyLine={
+            <>
+              <span className={`badge ticket-kind-${kind}`} data-testid="ticket-stage-badge">
+                {stage?.name ?? '—'}
+              </span>
+              {priorityLabel && <span className={`ticket-priority priority-${ticket.priority}`}>{priorityLabel}</span>}
+              {contactLink}
+              {companyLink}
+              {dealLink}
+              <span>{ownerLabel}</span>
+            </>
+          }
+        />
+      }
+      lead={
+        <LeadStagePath
+          leadId={ticket.id}
+          stages={stages.map((s) => ({ id: s.id, name: s.name, kind: s.kind }))}
+          current={ticket.stage_id}
+          endpoint="/api/crm/tickets"
+          label={t('tickets.stagePath')}
+        />
+      }
+      about={left}
+      aboutLabel={t('record.layoutTabs.properties')}
+      overview={overview}
+      activity={activity}
+      right={right}
+      rightLabel={t('record.layoutTabs.related')}
+    />
+  );
+}

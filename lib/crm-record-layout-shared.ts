@@ -147,15 +147,15 @@ export const OVERVIEW_CARDS: Record<RecordLayoutKind, readonly string[]> = {
 export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonly string[]>> = {
   contacts: {
     left: ['about', 'address', 'lifecycle', 'ownership', 'customProps', 'scores'],
-    right: ['ai', 'companies', 'deals', 'files', 'sequences', 'lists', 'leads', 'objects', 'groups', 'track', 'workflows'],
+    right: ['ai', 'companies', 'deals', 'files', 'sequences', 'lists', 'leads', 'tickets', 'objects', 'groups', 'track', 'workflows'],
   },
   companies: {
     left: ['about', 'address', 'socials', 'lifecycle', 'ownership', 'customProps', 'rollup'],
-    right: ['ai', 'contacts', 'deals', 'parent', 'children', 'files', 'leads', 'objects', 'groups', 'track', 'workflows'],
+    right: ['ai', 'contacts', 'deals', 'parent', 'children', 'files', 'leads', 'tickets', 'objects', 'groups', 'track', 'workflows'],
   },
   deals: {
     left: ['about', 'ownership', 'customProps'],
-    right: ['ai', 'insight', 'contacts', 'companies', 'splits', 'files', 'objects', 'workflows'],
+    right: ['ai', 'insight', 'contacts', 'companies', 'splits', 'files', 'tickets', 'objects', 'workflows'],
   },
   leads: {
     left: ['about', 'ownership', 'customProps'],

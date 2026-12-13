@@ -147,6 +147,7 @@
     "newCrmAgentRun": "New AI agent run (CRM)",
     "groupCrmAgentRuns": "AI agent runs",
     "groupLeads": "Leads",
+    "groupTickets": "Tickets",
     "groupRecords": "Custom objects",
     "groupPlaybooks": "Playbooks",
     "startQueue": "Start the task queue",

@@ -25,6 +25,7 @@ const NOTES_TEMPLATE_META = {
 import { searchApps } from '@/lib/app-search';
 import { searchRuns, sessionRunViewer } from '@/lib/crm-ai-agents';
 import { searchLeads } from '@/lib/crm-leads';
+import { searchTickets } from '@/lib/crm-tickets';
 import { listObjects, searchRecords } from '@/lib/crm-objects';
 import { searchCustomReports } from '@/lib/crm-custom-reports';
 import { searchDashboards } from '@/lib/crm-dashboards';
@@ -86,7 +87,7 @@ async function getPrivate(req: NextRequest) {
   const meetingsP = sessionChatReader(user, req.nextUrl.searchParams.get('locale'))
     .then((chatReader) => searchMeetings(q, { workspaceId: user.id, personId: realUserId(user), ownerScope: scope, chatReader, timeZone: 'UTC' }))
     .catch(() => []);
-  const [crm, links, docs, tasks, notes, apps, aiRuns, leads, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time] = await Promise.all([
+  const [crm, links, docs, tasks, notes, apps, aiRuns, leads, tickets, records, objects, reports, media, planning, rec, designs, shop, hiring, people, books, sign, forms, send, inbox, calls, fleet, time] = await Promise.all([
     searchAll(user.id, q, scope),
     // Links: con el acceso por carpeta de la persona, como la lista.
     listLinks(user.id, { q, pageSize: 8, archived: 'all', viewer: viewerOf(user) }),
@@ -106,6 +107,8 @@ async function getPrivate(req: NextRequest) {
     sessionRunViewer(user).then((v) => searchRuns(user.id, q, 5, v)),
     // CRM: leads (nombre, contacto, empresa) y registros de objetos propios (propiedad primaria).
     searchLeads(user.id, q, scope, 8),
+    // CRM: tickets (nombre, contacto, empresa), con la visibilidad por owner y equipos.
+    searchTickets(user.id, q, scope, 8),
     searchRecords(user.id, q, scope, 8),
     listObjects(user.id),
     // Reportes propios del CRM, por nombre.
@@ -182,6 +185,16 @@ async function getPrivate(req: NextRequest) {
       label: l.name,
       meta: [l.stage_name, l.contact_name ?? l.company_name].filter(Boolean).join(' · '),
       href: `/app/crm/leads/${l.id}`,
+    });
+  }
+
+  for (const tk of tickets) {
+    items.push({
+      id: tk.id,
+      group: 'tickets',
+      label: tk.name,
+      meta: [tk.stage_name, tk.contact_name ?? tk.company_name].filter(Boolean).join(' · '),
+      href: `/app/crm/tickets/${tk.id}`,
     });
   }
 

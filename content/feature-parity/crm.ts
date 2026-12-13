@@ -42,7 +42,12 @@ const parity: ProductParity = {
       id: 'tickets-object',
       area: 'objects',
       label: { en: 'Tickets object with its own pipeline', es: 'Objeto Tickets con su propio pipeline', pt: 'Objeto Tickets com pipeline próprio' },
-      status: 'missing',
+      detail: {
+        en: 'Tickets with name, description, priority, source, owner, create and close dates, and one contact, company and deal each. Their own pipeline (New, Waiting on contact, Waiting on us, Closed by default; open or closed stages, edited by admins). Table and board, side preview, record page with timeline (notes, tasks, calls), a Tickets card on contacts, companies and deals, custom properties with field permissions, the same record visibility and teams, and ⌘K. Missing: more than one ticket pipeline, several contacts or companies per ticket, emailing from the ticket, tickets created from inbox emails, forms or chat, saved views, export and import, reports, SLAs and the public API',
+        es: 'Tickets con nombre, descripción, prioridad, fuente, owner, fechas de creación y cierre, y un contacto, una empresa y un deal cada uno. Pipeline propio (Nuevo, Esperando al contacto, Esperando a nosotros, Cerrado de fábrica; etapas abiertas o cerradas, editables por admins). Tabla y tablero, vista previa lateral, ficha con timeline (notas, tareas, llamadas), tarjeta Tickets en contactos, empresas y deals, propiedades propias con permisos por campo, la misma visibilidad y equipos, y ⌘K. Falta: más de un pipeline de tickets, varios contactos o empresas por ticket, mandar emails desde el ticket, tickets creados desde emails del inbox, formularios o chat, vistas guardadas, export e import, reportes, SLAs y la API pública',
+        pt: 'Tickets com nome, descrição, prioridade, origem, responsável, datas de criação e fechamento, e um contato, uma empresa e um negócio cada. Pipeline próprio (Novo, Aguardando o contato, Aguardando a gente, Fechado por padrão; etapas abertas ou fechadas, editáveis por admins). Tabela e quadro, pré-visualização lateral, página do registro com timeline (notas, tarefas, ligações), cartão Tickets em contatos, empresas e negócios, propriedades personalizadas com permissões por campo, a mesma visibilidade e equipes, e ⌘K. Falta: mais de um pipeline de tickets, vários contatos ou empresas por ticket, enviar emails do ticket, tickets criados a partir de emails do inbox, formulários ou chat, visualizações salvas, exportação e importação, relatórios, SLAs e a API pública',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {

@@ -167,6 +167,7 @@ const crm = (tab: string) => `/app/crm/settings?tab=${tab}`;
 const crmDef = (id: string, tab: string, title: MsgRef, desc?: MsgRef, kw?: SettingDef['kw']): SettingDef => ({ id, area: 'crm', page: `crm:settings.tabs.${tab}`, href: crm(tab), title, desc, kw });
 const CRM_DEFS: SettingDef[] = [
   crmDef('crm-lead-stages', 'sales', 'crm:leads.stagesTitle', 'crm:leads.stagesDesc', { en: 'leads, lead status', es: 'leads, estados de lead, prospectos', pt: 'leads, status do lead' }),
+  crmDef('crm-ticket-stages', 'sales', 'crm:tickets.stagesTitle', 'crm:tickets.stagesDesc', { en: 'tickets, ticket pipeline, ticket status, support', es: 'tickets, pipeline de tickets, estado del ticket, soporte', pt: 'tickets, pipeline de tickets, status do ticket, suporte' }),
   crmDef('crm-pipelines', 'sales', 'crm:settings.pipelines', 'crm:settings.pipelinesDesc', { en: 'deal stages, funnel', es: 'etapas, embudo, negocios', pt: 'etapas, funil, negócios' }),
   crmDef('crm-pipeline-rules', 'sales', 'crm:pipelineRules.title', 'crm:pipelineRules.desc', { en: 'skip stages, move backwards, stage order', es: 'saltear etapas, volver atrás, orden de etapas', pt: 'pular etapas, voltar, ordem das etapas' }),
   crmDef('crm-board-cards', 'sales', 'crm:layouts.cardSettingsTitle', 'crm:layouts.cardSettingsDesc', { en: 'deal cards, kanban, board properties', es: 'tarjetas de deals, kanban, propiedades del board', pt: 'cartões de negócios, kanban, propriedades do quadro' }),

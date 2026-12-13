@@ -147,6 +147,7 @@
     "newCrmAgentRun": "Nova execução de agente de IA (CRM)",
     "groupCrmAgentRuns": "Execuções de agentes de IA",
     "groupLeads": "Leads",
+    "groupTickets": "Tickets",
     "groupRecords": "Objetos personalizados",
     "groupPlaybooks": "Playbooks",
     "startQueue": "Começar a fila de tarefas",

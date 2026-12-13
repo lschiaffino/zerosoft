@@ -270,6 +270,14 @@ const APPS: AppCase[] = [
     remove: async (request, i) => void (await ok(request.delete(`/api/crm/leads/${i.id}`))),
   },
   {
+    app: 'CRM tickets',
+    list: '/en/app/crm/tickets',
+    create: async (request, name) => ({ id: (await ok<{ id: string }>(request.post('/api/crm/tickets', { data: { name } }))).id, name }),
+    detail: (i) => `/en/app/crm/tickets/${i.id}`,
+    rename: async (request, i, name) => void (await ok(request.patch(`/api/crm/tickets/${i.id}`, { data: { name } }))),
+    remove: async (request, i) => void (await ok(request.delete(`/api/crm/tickets/${i.id}`))),
+  },
+  {
     // El objeto mismo: su lista es /app/crm/objects y cuelga en el sidebar del CRM. id = slug (la URL).
     app: 'CRM custom objects',
     list: '/en/app/crm/objects',

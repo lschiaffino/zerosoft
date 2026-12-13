@@ -10,6 +10,7 @@ export type IconName =
   | 'deals'
   | 'lists'
   | 'leads'
+  | 'tickets'
   | 'objects'
   | 'tasks'
   | 'myTasks'
@@ -137,6 +138,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+    </>
+  ),
+  tickets: (
+    <>
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z" />
+      <path d="M14 5v12" strokeDasharray="2 2" />
     </>
   ),
   objects: (

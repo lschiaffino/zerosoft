@@ -18,6 +18,7 @@
     "trash": "Recycle bin",
     "agents": "AI agents",
     "leads": "Leads",
+    "tickets": "Tickets",
     "objects": "Custom objects",
     "playbooks": "Playbooks",
     "forecast": "Forecast",
@@ -1415,7 +1416,8 @@
       "companies": "Companies",
       "deals": "Deals",
       "activities": "Activities",
-      "leads": "Leads"
+      "leads": "Leads",
+      "tickets": "Tickets"
     },
     "types": {
       "text": "Text",
@@ -1724,7 +1726,8 @@
     "folder_not_found": "That folder no longer exists. Reload the page.",
     "invalid_parent_folder": "That folder can't go there: pick one that isn't this folder or one inside it.",
     "folder_too_deep": "Folders can go up to 4 levels deep. Pick a folder higher up.",
-    "name_taken": "Another property of this object already uses that internal name."
+    "name_taken": "Another property of this object already uses that internal name.",
+    "invalid_ticket": "That ticket does not exist or you cannot see it."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -3532,6 +3535,95 @@
       "qualified": "Qualified",
       "disqualified": "Disqualified"
     }
+  },
+  "tickets": {
+    "title": "Tickets",
+    "subtitle": "Customer requests with their own pipeline, from new to closed.",
+    "newCta": "New ticket",
+    "newTitle": "New ticket",
+    "back": "Tickets",
+    "viewLabel": "Tickets view",
+    "search": "Search tickets",
+    "allStages": "All stages",
+    "allPriorities": "All priorities",
+    "allOwners": "All owners",
+    "clearFilters": "Clear filters",
+    "emptyTitle": "No tickets yet",
+    "emptyBody": "Log a customer request as a ticket, move it through the pipeline and keep its notes, tasks and calls in one place.",
+    "noMatchTitle": "No tickets match",
+    "noMatchBody": "Try another search or clear the filters.",
+    "boardEmpty": "No tickets",
+    "dragHint": "Drag a card to another column to change its stage.",
+    "touchHint": "Use \"Move to\" on a card to change its stage.",
+    "moveTo": "Move to",
+    "stagePath": "Ticket stages",
+    "aboutSection": "About this ticket",
+    "ownershipSection": "Ownership",
+    "customSection": "Other properties",
+    "associations": "Associations",
+    "none": "None",
+    "pickDeal": "Add deal",
+    "emptyTimeline": "No activity on this ticket yet. Log a note, a call or a task.",
+    "deleteButton": "Delete ticket",
+    "deleteTitle": "Delete this ticket",
+    "deleteDesc": "The ticket and its notes, tasks and calls are deleted. Its contact, company and deal stay.",
+    "stagesTitle": "Ticket pipeline",
+    "stagesDesc": "Stages a ticket goes through. Moving a ticket to a closed stage sets its close date; moving it back to an open one clears it.",
+    "stageKinds": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "status": {
+      "all": "All tickets",
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "defaultStages": {
+      "new": "New",
+      "waiting_contact": "Waiting on contact",
+      "waiting_us": "Waiting on us",
+      "closed": "Closed"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "source": {
+      "email": "Email",
+      "chat": "Chat",
+      "phone": "Phone",
+      "form": "Form",
+      "other": "Other"
+    },
+    "columns": {
+      "name": "Name",
+      "stage": "Stage",
+      "priority": "Priority",
+      "contact": "Contact or company",
+      "owner": "Owner",
+      "lastActivity": "Last activity",
+      "created": "Created",
+      "closed": "Closed"
+    },
+    "form": {
+      "name": "Ticket name",
+      "namePlaceholder": "What does the customer need?",
+      "needName": "Give the ticket a name.",
+      "description": "Description",
+      "contact": "Contact",
+      "company": "Company",
+      "deal": "Deal",
+      "stage": "Stage",
+      "priority": "Priority",
+      "noPriority": "No priority",
+      "owner": "Owner",
+      "source": "Source",
+      "noSource": "No source"
+    },
+    "createHere": "Create ticket",
+    "noTickets": "No tickets yet."
   },
   "fieldPerms": {
     "title": "Field permissions",
@@ -5555,7 +5647,8 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
-      "lead": "Lead"
+      "lead": "Lead",
+      "ticket": "Ticket"
     },
     "openRecord": "Open record",
     "allProps": "View all properties",
@@ -6369,7 +6462,8 @@
         "highlights": "Highlights",
         "communications": "Recent communications",
         "summaryCompanies": "Companies summary",
-        "summaryDeals": "Deals summary"
+        "summaryDeals": "Deals summary",
+        "tickets": "Tickets"
       },
       "companies": {
         "about": "About",
@@ -6393,7 +6487,8 @@
         "highlights": "Highlights",
         "communications": "Recent communications",
         "summaryContacts": "Contacts summary",
-        "summaryDeals": "Deals summary"
+        "summaryDeals": "Deals summary",
+        "tickets": "Tickets"
       },
       "deals": {
         "about": "About",
@@ -6412,7 +6507,8 @@
         "quotes": "Quotes",
         "communications": "Recent communications",
         "summaryContacts": "Contacts summary",
-        "summaryCompanies": "Companies summary"
+        "summaryCompanies": "Companies summary",
+        "tickets": "Tickets"
       },
       "leads": {
         "about": "About",

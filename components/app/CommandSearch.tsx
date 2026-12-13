@@ -135,6 +135,7 @@ function useGroupOrder() {
         'companies',
         'leads',
         'deals',
+        'tickets',
         'crmAgentRuns',
         'records',
         'crmDocuments',

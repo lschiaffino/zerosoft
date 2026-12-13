@@ -4,6 +4,7 @@ import { getUserTimeZone } from '@/lib/user-tz';
 import CrmTrackRequests from '@/components/track/triage/CrmTrackRequests';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
 import RelatedLeads from '@/components/crm/RelatedLeads';
+import RelatedTickets from '@/components/crm/RelatedTickets';
 import { fieldAccessFor, hiddenFieldsFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
 import { pickActivityDates } from '@/lib/crm-activity-dates';
@@ -735,6 +736,19 @@ export default async function ContactDetailPage(props: {
     leads: (
       <RecordCard id="contact.leads" label={t('leads.contactLeads')} bare>
         <RelatedLeads
+          workspaceId={user.id}
+          contactId={contact.id}
+          contactName={[contact.first_name, contact.last_name].filter(Boolean).join(' ') || contact.email}
+          scope={scope}
+          locale={locale}
+          owners={ownerOptions}
+          defaultOwner={realUserId(user)}
+        />
+      </RecordCard>
+    ),
+    tickets: (
+      <RecordCard id="contact.tickets" label={t('tickets.title')} bare>
+        <RelatedTickets
           workspaceId={user.id}
           contactId={contact.id}
           contactName={[contact.first_name, contact.last_name].filter(Boolean).join(' ') || contact.email}

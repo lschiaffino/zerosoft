@@ -3187,7 +3187,9 @@
     "description": "HubSpot: Tickets are a standard CRM object with a support pipeline (New, Waiting on contact, Waiting on us, Closed), a board and associations (https://knowledge.hubspot.com/object-settings/set-up-and-customize-pipelines). Today: No ticket table among the CRM tables (lib/crm-schema.ts, lib/schema/baseline.ts:69-380). Tickets exist only inside Lines (app/api/v1/groups/tickets). Teams that use HubSpot tickets for onboarding or support cannot leave without them. First scope: tickets with name, pipeline and status, priority, owner, source and description, a board and a table, associations with contacts, companies and deals, the timeline, and the HubSpot default support pipeline (New, Waiting on contact, Waiting on us, Closed).",
     "product": "crm",
     "kind": "idea",
-    "parity": "tickets-object"
+    "parity": "tickets-object",
+    "status": "done",
+    "changelog": "2026-12-13-1755-crm-tickets"
   },
   {
     "title": "CRM: Named task queues, a tasks table with views, and reminders",
