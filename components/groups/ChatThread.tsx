@@ -148,7 +148,7 @@ import { openMenuAt, pointerOf } from './wa/Menu';
 import { orderMessageMenu } from './wa/message-menu-order';
 import SelectionBar from './wa/SelectionBar';
 import { QuoteKindIcon, QuoteThumb } from './wa/QuoteParts';
-import { EventCard, waEventOf } from './wa/EventCard';
+import { EventCard, editDraftOf, waEventOf } from './wa/EventCard';
 import { quoteHasThumb, quoteKind, quoteName, quoteSnippet, type QuoteKind } from '@/lib/wa-quote';
 import { SelectCheck, useMessageSelection } from './wa/useMessageSelection';
 import { useBackLayer } from './wa/backLayer';
@@ -1397,6 +1397,25 @@ export default function ChatThread(props: ThreadProps) {
   // WAHA, la Cloud API, los datos de ejemplo o un Evolution sin el parche 0020: se responde desde el teléfono.
   const rsvpBlocked = !props.caps.eventRespond || Boolean(props.sample) || rsvpGone;
 
+  // "Editar evento" en un evento que mandó la línea: cambiarlo o cancelarlo, como el teléfono (lib/groups-poll-votes.ts
+  // editEvent). WAHA, la Cloud API, los datos de ejemplo o un Evolution sin el parche 0022: se cambia desde el teléfono.
+  const [editingEvent, setEditingEvent] = useState<MessageDto | null>(null);
+  const [eventEditGone, setEventEditGone] = useState(false);
+  const eventEditBlocked = !props.caps.eventEdit || Boolean(props.sample) || eventEditGone;
+  async function saveEventEdit(change: { event: EventDraft } | { cancel: true }): Promise<string> {
+    const m = editingEvent;
+    if (!m) return '';
+    const res = await api<MessageDto>(`/api/groups/messages/${m.id}`, { body: { action: 'event_edit', ...change } });
+    if (!res.data) {
+      if (res.error === 'event_edit_unsupported') setEventEditGone(true);
+      return res.error || 'send_failed';
+    }
+    merge([res.data]);
+    setEditingEvent(null);
+    showToast('cancel' in change ? t('wa.eventCanceledDone') : t('wa.eventEdited'));
+    return '';
+  }
+
   // Info del mensaje: quién lo recibió y lo leyó, con sus horas (enmascarado si esta persona no ve teléfonos).
   function openInfo(m: MessageDto) {
     const row = document.getElementById(`m-${m.id}`);
@@ -2532,6 +2551,11 @@ export default function ChatThread(props: ThreadProps) {
               canRespond={!rsvpBlocked && !isTempId(m.id) && !m.deletedAt && m.status !== 'failed' && !chat.leftAt && (m.direction === 'in' || m.direction === 'out')}
               reason={rsvpBlocked ? t('wa.eventRespondFromPhone') : undefined}
               onRespond={(response) => respondEvent(m, response)}
+              onEdit={
+                !eventEditBlocked && m.direction === 'out' && !waEvent.canceled && !isTempId(m.id) && !m.deletedAt && m.status !== 'failed' && !chat.leftAt
+                  ? () => setEditingEvent(m)
+                  : undefined
+              }
             />
           )}
           {m.poll && !hidden ? (
@@ -3631,6 +3655,13 @@ export default function ChatThread(props: ThreadProps) {
 
       <PollDialog open={pollOpen} supported={props.caps.polls} onClose={() => setPollOpen(false)} onSend={sendPoll} />
       <EventDialog open={eventOpen} supported={!!props.caps.events} onClose={() => setEventOpen(false)} onSend={sendEvent} />
+      <EventDialog
+        open={editingEvent !== null}
+        initial={editingEvent ? editDraftOf(editingEvent.meta) : null}
+        onClose={() => setEditingEvent(null)}
+        onSend={(event) => saveEventEdit({ event })}
+        onCancelEvent={() => saveEventEdit({ cancel: true })}
+      />
       <AvailabilityDialog
         open={availOpen}
         onClose={() => {

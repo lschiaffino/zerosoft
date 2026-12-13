@@ -10,6 +10,8 @@ import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput 
 import { namesByPhone } from '../wa-contacts';
 import { eventOfMeta, eventRsvpsFrom, isEventMeta, type WaEventResponse, type WaEventRsvps } from '../wa-event-rsvps';
 import { parkEventResponse, responseAt, takeWaitingResponses } from '../wa-event-waiting';
+import { editedEvent, eventInMeta, sameEvent, type WaEventInfo } from '../wa-event';
+import { applyInboxEventEdit } from '../wa-event-edit';
 import { pokeLive } from '../wa-live';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
@@ -40,6 +42,12 @@ export function inboxCanVote(provider: string): boolean {
 export function inboxCanRespond(provider: string): boolean {
   const kind: ProviderKind = provider === 'fake' ? 'fake' : 'managed';
   return provider !== '' && PROVIDER_CAPS[kind].eventRespond === true;
+}
+
+/** ¿La cuenta cambia o cancela sus eventos desde acá? Con el parche 0022 (sin él, la tarjeta avisa que se cambia desde el teléfono). */
+export function inboxCanEditEvent(provider: string): boolean {
+  const kind: ProviderKind = provider === 'fake' ? 'fake' : 'managed';
+  return provider !== '' && PROVIDER_CAPS[kind].eventEdit === true;
 }
 
 /**
@@ -122,6 +130,7 @@ async function withInboxEventRsvps(owner: string, messages: MessageDto[], accoun
     const rsvps = eventRsvpsFrom(rows.get(m.id) ?? [], names.get(accountOf(m)));
     if (rsvps) m.eventRsvps = rsvps;
     m.eventCanRespond = !m.revoked && inboxCanRespond(provider.get(accountOf(m)) ?? '');
+    if (m.fromMe) m.eventCanEdit = !m.revoked && inboxCanEditEvent(provider.get(accountOf(m)) ?? '');
   }
 }
 
@@ -235,4 +244,41 @@ export async function respondToInboxEvent(owner: string, messageId: string, resp
   pokeLive('inbox', owner);
   const rows = (await readVotes('inbox_poll_votes', [msg.id])).get(msg.id) ?? [];
   return eventRsvpsFrom(rows);
+}
+
+/**
+ * La cuenta cambia o cancela un evento que mandó ella (desde acá o desde el teléfono). `raw`: `{ cancel: true }` o
+ * `{ event: EventDraft }` (lib/wa-event.ts, editedEvent). Sale a WhatsApp y, si salió, la tarjeta pasa a ser el evento
+ * nuevo (lib/wa-event-edit.ts, como un cambio del teléfono). Devuelve el evento como quedó.
+ */
+export async function editInboxEvent(owner: string, messageId: string, raw: unknown): Promise<WaEventInfo> {
+  const msg = await getMessageRow(owner, messageId);
+  const thread = await getThreadRow(owner, msg.thread_id);
+  const current = eventInMeta(msg.meta);
+  if (thread.channel !== 'whatsapp' || !current) throw new InboxError('not_found', 404);
+  if (!msg.from_me) throw new InboxError('event_not_mine', 400);
+  if (msg.revoked_at || current.canceled) throw new InboxError('event_canceled', 400);
+  if (!msg.external_id) throw new InboxError('invalid_input', 400);
+  let next: WaEventInfo;
+  try {
+    next = editedEvent(current, raw);
+  } catch {
+    throw new InboxError('invalid_event', 400);
+  }
+  if (sameEvent(current, next)) return current;
+  const account = await getAccount(owner, thread.account_id);
+  if (!inboxCanEditEvent(account.provider)) throw new InboxError('event_edit_unsupported', 400);
+  if (account.status !== 'connected') throw new InboxError('not_connected', 409);
+  const provider = waProviderFor(account);
+  if (!provider.caps.eventEdit || !provider.editEvent) throw new InboxError('event_edit_unsupported', 400);
+  try {
+    await provider.editEvent(thread.external_id, msg.external_id, next);
+  } catch (err) {
+    if (err instanceof ProviderError && err.code === 'unsupported') throw new InboxError('event_edit_unsupported', 400);
+    if (err instanceof ProviderError && err.code === 'not_found') throw new InboxError('event_edit_unknown', 409);
+    throw new InboxError(err instanceof ProviderError && err.code === 'not_connected' ? 'not_connected' : 'send_failed', 502);
+  }
+  await applyInboxEventEdit(account, { type: 'event_edit', chatId: thread.external_id, eventProviderMessageId: msg.external_id, waEvent: next, at: new Date().toISOString() });
+  pokeLive('inbox', owner);
+  return next;
 }
