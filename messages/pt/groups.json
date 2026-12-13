@@ -464,7 +464,27 @@
     "cancelTitle": "Cancelar o que falta deste envio em massa?",
     "cancelBody": "{n} mensagens que ainda não saíram serão canceladas. O que já foi enviado continua enviado.",
     "failedN": "{n} falharam",
-    "noNumbersBody": "Conecte um número de WhatsApp para fazer envios aos seus grupos."
+    "noNumbersBody": "Conecte um número de WhatsApp para fazer envios aos seus grupos.",
+    "phoneCheck": {
+      "open": "Adicionar por número",
+      "title": "Verificar números no WhatsApp",
+      "phones": "Números de telefone",
+      "phonesHelp": "Um por linha, ou separados por vírgula, com o código do país. Até {max}. Nada é enviado a ninguém.",
+      "check": "Verificar",
+      "checking": "Verificando…",
+      "summary": "{on, plural, one {# tem WhatsApp} other {# têm WhatsApp}}, {off, plural, one {# não tem} other {# não têm}}",
+      "unknown": "{n, plural, one {O WhatsApp não respondeu por # número. Tente de novo mais tarde.} other {O WhatsApp não respondeu por # números. Tente de novo mais tarde.}}",
+      "invalid": "Não são números: {list}",
+      "statusOn": "WhatsApp",
+      "statusOff": "Sem WhatsApp",
+      "statusUnknown": "Sem resposta",
+      "results": "Resultados",
+      "copyOff": "Copiar os que não têm WhatsApp",
+      "copied": "Copiado",
+      "edit": "Editar a lista",
+      "add": "{n, plural, one {Adicionar # conversa aos destinatários} other {Adicionar # conversas aos destinatários}}",
+      "failed": "{n, plural, one {Não foi possível abrir # conversa.} other {Não foi possível abrir # conversas.}}"
+    }
   },
   "broadcastStatus": {
     "scheduled": "Agendado",
@@ -995,6 +1015,8 @@
     "not_a_group": "Esta é uma conversa 1:1, não um grupo.",
     "groups_unsupported": "Este número usa a API oficial, que aqui não gerencia grupos.",
     "invalid_phones": "Adicione pelo menos um telefone válido com código do país.",
+    "check_unsupported": "Esta linha não pode verificar números: a Cloud API da Meta e o WAHA não oferecem isso. As linhas conectadas por QR com Evolution sim.",
+    "too_many_phones": "Até 100 números de cada vez.",
     "empty": "O arquivo não tem linhas.",
     "too_many_groups": "Até 50 grupos por vez.",
     "missing_name_column": "O CSV precisa de uma coluna name.",

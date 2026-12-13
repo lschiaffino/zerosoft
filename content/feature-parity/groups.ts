@@ -491,6 +491,13 @@ const parity: ProductParity = {
 
     // Envíos
     row('broadcast', 'broadcasts', ['Broadcast to many groups and chats', 'Envío a muchos grupos y chats', 'Envio para muitos grupos e chats'], 'partial', { detail: ['Tested against a simulated gateway; not yet tried with real WhatsApp', 'Probado contra un gateway simulado; falta probarlo con WhatsApp real', 'Testado contra um gateway simulado; falta testar com WhatsApp real'], weight: 2 }),
+    row('check-numbers', 'broadcasts', ['Check which numbers in a list have WhatsApp', 'Comprobar qué números de una lista tienen WhatsApp', 'Verificar quais números de uma lista têm WhatsApp'], 'partial', {
+      detail: [
+        'Add by phone number in a new broadcast: paste up to 100 numbers, see which have WhatsApp on the chosen line without sending anything, copy the ones that do not and add the rest as recipients. Lines connected by QR with Evolution; WAHA and the Meta Cloud API do not offer it. Tested with the fake provider; not yet tried with real WhatsApp',
+        'Agregar por número en un envío masivo: pegar hasta 100 números, ver cuáles tienen WhatsApp en la línea elegida sin mandar nada, copiar los que no y sumar el resto como destinatarios. Líneas conectadas por QR con Evolution; WAHA y la Cloud API de Meta no lo ofrecen. Probado con el proveedor falso; falta probarlo con WhatsApp real',
+        'Adicionar por número em um envio em massa: colar até 100 números, ver quais têm WhatsApp na linha escolhida sem enviar nada, copiar os que não têm e somar o resto como destinatários. Linhas conectadas por QR com Evolution; o WAHA e a Cloud API da Meta não oferecem isso. Testado com o provedor falso; falta testar com WhatsApp real',
+      ],
+    }),
     row('variables', 'broadcasts', ['Variables in the message', 'Variables en el mensaje', 'Variáveis na mensagem'], 'have'),
     row('throttle', 'broadcasts', ['Pace between messages', 'Ritmo entre mensajes', 'Ritmo entre mensagens'], 'have', {
       detail: ['Per broadcast and a cap per number', 'Por envío y un tope por número', 'Por envio e um teto por número'],

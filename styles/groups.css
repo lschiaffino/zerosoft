@@ -426,6 +426,12 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-pick-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
 .gr-pick-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .gr-pick-list .gr-check-label { width: 100%; min-width: 0; }
+/* "Agregar por número" del envío masivo: el botón bajo la cabecera y la lista de resultados (número y si tiene WhatsApp). */
+.gr-phone-check-open { align-self: flex-start; }
+.gr-phone-check-list { max-height: 320px; }
+.gr-phone-check-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.gr-phone-check-list .gr-mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-phone-check-invalid { overflow-wrap: anywhere; }
 .gr-pick-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-vars { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .gr-preview { display: flex; flex-direction: column; gap: 6px; }

@@ -464,7 +464,27 @@
     "cancelTitle": "Cancel the rest of this broadcast?",
     "cancelBody": "{n} messages that have not gone out yet are cancelled. What was sent stays sent.",
     "failedN": "{n} failed",
-    "noNumbersBody": "Connect a WhatsApp number to send broadcasts to your groups."
+    "noNumbersBody": "Connect a WhatsApp number to send broadcasts to your groups.",
+    "phoneCheck": {
+      "open": "Add by phone number",
+      "title": "Check numbers on WhatsApp",
+      "phones": "Phone numbers",
+      "phonesHelp": "One per line, or separated by commas, with the country code. Up to {max}. Nothing is sent to anyone.",
+      "check": "Check",
+      "checking": "Checking…",
+      "summary": "{on, plural, one {# has WhatsApp} other {# have WhatsApp}}, {off, plural, one {# does not} other {# do not}}",
+      "unknown": "{n, plural, one {# number did not get an answer from WhatsApp. Try again later.} other {# numbers did not get an answer from WhatsApp. Try again later.}}",
+      "invalid": "Not phone numbers: {list}",
+      "statusOn": "WhatsApp",
+      "statusOff": "No WhatsApp",
+      "statusUnknown": "No answer",
+      "results": "Results",
+      "copyOff": "Copy the ones without WhatsApp",
+      "copied": "Copied",
+      "edit": "Edit the list",
+      "add": "{n, plural, one {Add # chat to the recipients} other {Add # chats to the recipients}}",
+      "failed": "{n, plural, one {# chat could not be opened.} other {# chats could not be opened.}}"
+    }
   },
   "broadcastStatus": {
     "scheduled": "Scheduled",
@@ -995,6 +1015,8 @@
     "not_a_group": "This is a 1:1 chat, not a group.",
     "groups_unsupported": "This number uses the official API, which does not manage groups here.",
     "invalid_phones": "Add at least one valid phone with country code.",
+    "check_unsupported": "This line cannot check numbers: the Meta Cloud API and WAHA do not offer it. Lines connected by QR with Evolution can.",
+    "too_many_phones": "Up to 100 numbers at a time.",
     "empty": "The file has no rows.",
     "too_many_groups": "Up to 50 groups at a time.",
     "missing_name_column": "The CSV needs a name column.",
