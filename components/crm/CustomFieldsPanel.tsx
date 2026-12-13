@@ -19,7 +19,7 @@ interface CustomFieldsPanelProps {
   canEditUnique?: boolean;
 }
 
-const FIXED_ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
+const FIXED_ENTITIES = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
 const TYPES = CRM_CUSTOM_FIELD_TYPES;
 /** Tipos con lista de opciones (separadas por coma). */
 const WITH_OPTIONS = new Set<string>(['select', 'multiselect']);

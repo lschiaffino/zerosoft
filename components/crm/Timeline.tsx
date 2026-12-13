@@ -46,7 +46,7 @@ interface MentionsReply {
 }
 
 /** lead y objectRecord: leads y registros de objetos propios (sin emails). */
-export type TimelineRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'objectRecord';
+export type TimelineRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'ticket' | 'objectRecord';
 
 export interface TimelineItem {
   id: string;
@@ -264,7 +264,7 @@ export default function Timeline({
   const crmOpts = useCrmOptions();
   const router = useRouter();
   const mounted = useMounted();
-  const canEmail = recordType !== 'lead' && recordType !== 'objectRecord';
+  const canEmail = recordType !== 'lead' && recordType !== 'ticket' && recordType !== 'objectRecord';
   const recordKind = recordType === 'contact' || recordType === 'company' || recordType === 'deal' ? recordType : null;
   const hasAssociated = recordType === 'company' || recordType === 'deal';
   // Notas con formato (C1) en contactos, empresas y deals: ahí las personas mencionables traen email.

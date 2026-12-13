@@ -10,7 +10,8 @@ import { RULE_ERRORS } from '@/lib/crm-pipeline-rules';
 interface Stage {
   id: string;
   name: string;
-  kind: 'open' | 'qualified' | 'disqualified';
+  /** Leads: open, qualified o disqualified; tickets: open o closed. */
+  kind: string;
 }
 
 interface Pipeline {
@@ -22,8 +23,8 @@ interface Pipeline {
 }
 
 /** PATCH del lead: null si salió bien; si no, el código de error (o 'generic'). */
-async function patchLead(id: string, body: Record<string, unknown>): Promise<string | null> {
-  const res = await fetch(`/api/crm/leads/${id}`, {
+async function patchLead(id: string, body: Record<string, unknown>, base = '/api/crm/leads'): Promise<string | null> {
+  const res = await fetch(`${base}/${id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -50,12 +51,18 @@ export function LeadStagePath({
   current,
   allowed = null,
   locked = false,
+  endpoint = '/api/crm/leads',
+  label,
 }: {
   leadId: string;
   stages: Stage[];
   current: string;
   allowed?: string[] | null;
   locked?: boolean;
+  /** Ruta del registro (los tickets usan /api/crm/tickets). */
+  endpoint?: string;
+  /** Nombre accesible del camino (por defecto, el de leads). */
+  label?: string;
 }) {
   const t = useTranslations('crm');
   const errorText = useLeadError();
@@ -64,7 +71,7 @@ export function LeadStagePath({
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="lead-path-wrap">
-      <ol className="lead-path" aria-label={t('leads.stagePath')}>
+      <ol className="lead-path" aria-label={label ?? t('leads.stagePath')}>
         {stages.map((s) => {
           const blocked = s.id !== current && (locked || (allowed !== null && !allowed.includes(s.id)));
           return (
@@ -80,7 +87,7 @@ export function LeadStagePath({
                 onClick={async () => {
                   setBusy(s.id);
                   setError(null);
-                  const code = await patchLead(leadId, { stageId: s.id });
+                  const code = await patchLead(leadId, { stageId: s.id }, endpoint);
                   setBusy(null);
                   if (!code) router.refresh();
                   else setError(errorText(code));

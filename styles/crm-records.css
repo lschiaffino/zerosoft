@@ -677,6 +677,14 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge.lead-kind-qualified { border-color: var(--ok); color: var(--ok); }
 .badge.lead-kind-disqualified { color: var(--dim); }
 .lead-col.kind-disqualified .kb-card { opacity: 0.75; }
+/* Tickets: badge de etapa cerrada, prioridad con color (como las tareas) y la descripción del resumen. */
+.badge.ticket-kind-closed { color: var(--dim); }
+.ticket-col.kind-closed .kb-card { opacity: 0.8; }
+.ticket-priority { font-weight: 500; white-space: nowrap; }
+.ticket-priority.priority-low { color: var(--dim); }
+.ticket-priority.priority-high { color: var(--warn-ink); }
+.ticket-priority.priority-urgent { color: var(--bad-ink); }
+.ticket-description { margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
 /* Convertir sin pipelines: el aviso y el botón para crear uno, en lugar del formulario. */
 .lead-convert-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .lead-convert-empty p { margin: 0; }

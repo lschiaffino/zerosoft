@@ -12,7 +12,7 @@ import { NOTE_MD_MAX, noteMarkdownToText } from '@/lib/crm-note-format';
 import NoteEditor from './RichNote';
 
 /** `objectRecord`: un registro de objeto propio (sin email, como su timeline). */
-export type PreviewRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'objectRecord';
+export type PreviewRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'ticket' | 'objectRecord';
 type ComposeKind = 'note' | 'email' | 'call' | 'task';
 
 const KINDS: ComposeKind[] = ['note', 'email', 'call', 'task'];
@@ -177,7 +177,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
     <div className="preview-quick-wrap">
       <div className="rec-quick preview-quick" role="group" aria-label={t('record.quickActions')}>
         {/* El email se registra en contactos, empresas y deals; el lead (como su timeline) anota, llama y agenda tareas. */}
-        {KINDS.filter((k) => !((type === 'lead' || type === 'objectRecord') && k === 'email')).map((k) => (
+        {KINDS.filter((k) => !((type === 'lead' || type === 'ticket' || type === 'objectRecord') && k === 'email')).map((k) => (
           <button
             key={k}
             ref={(el) => {
@@ -282,7 +282,7 @@ export default function PreviewActions({ type, id, locale, emailTo = '', meeting
       {notice && (
         <p className="ui-help preview-notice" role="status">
           {notice}{' '}
-          <Link href={`${detailHref ?? `/app/crm/${type === 'contact' ? 'contacts' : type === 'company' ? 'companies' : type === 'lead' ? 'leads' : 'deals'}/${id}`}?tab=activity`}>
+          <Link href={`${detailHref ?? `/app/crm/${type === 'contact' ? 'contacts' : type === 'company' ? 'companies' : type === 'lead' ? 'leads' : type === 'ticket' ? 'tickets' : 'deals'}/${id}`}?tab=activity`}>
             {t('previewActions.viewActivity')}
           </Link>
         </p>

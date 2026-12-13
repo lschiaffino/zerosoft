@@ -18,6 +18,7 @@
     "trash": "Lixeira",
     "agents": "Agentes de IA",
     "leads": "Leads",
+    "tickets": "Tickets",
     "objects": "Objetos personalizados",
     "playbooks": "Playbooks",
     "forecast": "Previsão",
@@ -1415,7 +1416,8 @@
       "companies": "Empresas",
       "deals": "Negócios",
       "activities": "Atividades",
-      "leads": "Leads"
+      "leads": "Leads",
+      "tickets": "Tickets"
     },
     "types": {
       "text": "Texto",
@@ -1724,7 +1726,8 @@
     "folder_not_found": "Essa pasta não existe mais. Recarregue a página.",
     "invalid_parent_folder": "Essa pasta não pode ir para lá: escolha uma que não seja ela mesma nem uma das subpastas dela.",
     "folder_too_deep": "As pastas vão até 4 níveis. Escolha uma pasta mais acima.",
-    "name_taken": "Outra propriedade deste objeto já usa esse nome interno."
+    "name_taken": "Outra propriedade deste objeto já usa esse nome interno.",
+    "invalid_ticket": "Esse ticket não existe ou você não pode vê-lo."
   },
   "filters": {
     "advanced": "Filtros avançados",
@@ -3532,6 +3535,95 @@
       "qualified": "Qualificado",
       "disqualified": "Desqualificado"
     }
+  },
+  "tickets": {
+    "title": "Tickets",
+    "subtitle": "Pedidos de clientes com pipeline próprio, de novo a fechado.",
+    "newCta": "Novo ticket",
+    "newTitle": "Novo ticket",
+    "back": "Tickets",
+    "viewLabel": "Visualização de tickets",
+    "search": "Buscar tickets",
+    "allStages": "Todas as etapas",
+    "allPriorities": "Todas as prioridades",
+    "allOwners": "Todos os responsáveis",
+    "clearFilters": "Limpar filtros",
+    "emptyTitle": "Ainda não há tickets",
+    "emptyBody": "Registre o pedido de um cliente como ticket, mova-o pelo pipeline e mantenha notas, tarefas e ligações em um só lugar.",
+    "noMatchTitle": "Nenhum ticket corresponde",
+    "noMatchBody": "Tente outra busca ou limpe os filtros.",
+    "boardEmpty": "Sem tickets",
+    "dragHint": "Arraste um cartão para outra coluna para mudar a etapa.",
+    "touchHint": "Use \"Mover para\" em um cartão para mudar a etapa.",
+    "moveTo": "Mover para",
+    "stagePath": "Etapas do ticket",
+    "aboutSection": "Sobre este ticket",
+    "ownershipSection": "Responsável",
+    "customSection": "Outras propriedades",
+    "associations": "Associações",
+    "none": "Nenhum",
+    "pickDeal": "Adicionar negócio",
+    "emptyTimeline": "Este ticket ainda não tem atividade. Registre uma nota, uma ligação ou uma tarefa.",
+    "deleteButton": "Excluir ticket",
+    "deleteTitle": "Excluir este ticket",
+    "deleteDesc": "O ticket e suas notas, tarefas e ligações são excluídos. O contato, a empresa e o negócio continuam.",
+    "stagesTitle": "Pipeline de tickets",
+    "stagesDesc": "As etapas pelas quais um ticket passa. Ao ir para uma etapa fechada, a data de fechamento é registrada; ao voltar para uma aberta, ela é apagada.",
+    "stageKinds": {
+      "open": "Aberta",
+      "closed": "Fechada"
+    },
+    "status": {
+      "all": "Todos os tickets",
+      "open": "Abertos",
+      "closed": "Fechados"
+    },
+    "defaultStages": {
+      "new": "Novo",
+      "waiting_contact": "Aguardando o contato",
+      "waiting_us": "Aguardando a gente",
+      "closed": "Fechado"
+    },
+    "priority": {
+      "low": "Baixa",
+      "medium": "Média",
+      "high": "Alta",
+      "urgent": "Urgente"
+    },
+    "source": {
+      "email": "Email",
+      "chat": "Chat",
+      "phone": "Telefone",
+      "form": "Formulário",
+      "other": "Outra"
+    },
+    "columns": {
+      "name": "Nome",
+      "stage": "Etapa",
+      "priority": "Prioridade",
+      "contact": "Contato ou empresa",
+      "owner": "Responsável",
+      "lastActivity": "Última atividade",
+      "created": "Criado",
+      "closed": "Fechado"
+    },
+    "form": {
+      "name": "Nome do ticket",
+      "namePlaceholder": "Do que o cliente precisa?",
+      "needName": "Dê um nome ao ticket.",
+      "description": "Descrição",
+      "contact": "Contato",
+      "company": "Empresa",
+      "deal": "Negócio",
+      "stage": "Etapa",
+      "priority": "Prioridade",
+      "noPriority": "Sem prioridade",
+      "owner": "Responsável",
+      "source": "Origem",
+      "noSource": "Sem origem"
+    },
+    "createHere": "Criar ticket",
+    "noTickets": "Ainda não há tickets."
   },
   "fieldPerms": {
     "title": "Permissões por campo",
@@ -5555,7 +5647,8 @@
       "contact": "Contato",
       "company": "Empresa",
       "deal": "Negócio",
-      "lead": "Lead"
+      "lead": "Lead",
+      "ticket": "Ticket"
     },
     "openRecord": "Abrir registro",
     "allProps": "Ver todas as propriedades",
@@ -6369,7 +6462,8 @@
         "highlights": "Destaques",
         "communications": "Comunicações recentes",
         "summaryCompanies": "Resumo de empresas",
-        "summaryDeals": "Resumo de negócios"
+        "summaryDeals": "Resumo de negócios",
+        "tickets": "Tickets"
       },
       "companies": {
         "about": "Sobre",
@@ -6393,7 +6487,8 @@
         "highlights": "Destaques",
         "communications": "Comunicações recentes",
         "summaryContacts": "Resumo de contatos",
-        "summaryDeals": "Resumo de negócios"
+        "summaryDeals": "Resumo de negócios",
+        "tickets": "Tickets"
       },
       "deals": {
         "about": "Sobre",
@@ -6412,7 +6507,8 @@
         "quotes": "Orçamentos",
         "communications": "Comunicações recentes",
         "summaryContacts": "Resumo de contatos",
-        "summaryCompanies": "Resumo de empresas"
+        "summaryCompanies": "Resumo de empresas",
+        "tickets": "Tickets"
       },
       "leads": {
         "about": "Dados",

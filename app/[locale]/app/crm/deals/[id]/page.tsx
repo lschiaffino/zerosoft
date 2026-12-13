@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import RelatedObjectRecords from '@/components/crm/RelatedObjectRecords';
+import RelatedTickets from '@/components/crm/RelatedTickets';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import ActivityDateFacts from '@/components/crm/ActivityDateFacts';
@@ -784,6 +785,18 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
     files: (
       <RecordCard id="deal.files" label={t('files.title')} count={recordFiles.length}>
         <FilesPanel endpoint={`/api/crm/deals/${deal.id}/files`} files={recordFiles} />
+      </RecordCard>
+    ),
+    tickets: (
+      <RecordCard id="deal.tickets" label={t('tickets.title')} bare>
+        <RelatedTickets
+          workspaceId={user.id}
+          dealId={deal.id}
+          scope={scope}
+          locale={locale}
+          owners={ownerOptions}
+          defaultOwner={realUserId(user)}
+        />
       </RecordCard>
     ),
     objects: <RelatedObjectRecords workspaceId={user.id} entity="deal" entityId={deal.id} scope={scope} locale={locale} />,

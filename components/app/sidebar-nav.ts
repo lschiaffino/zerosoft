@@ -85,6 +85,7 @@ export interface SidebarLabels {
     meetings: string;
     lists: string;
     leads: string;
+    tickets: string;
     objects: string;
     reports: string;
     forecast: string;
@@ -621,6 +622,7 @@ export function buildNav(
             { href: '/app/crm/companies', label: labels.crm.companies, active: at('/app/crm/companies'), icon: 'companies' },
             { href: '/app/crm/leads', label: labels.crm.leads, active: at('/app/crm/leads'), icon: 'leads' },
             { href: '/app/crm/deals', label: labels.crm.deals, active: at('/app/crm/deals'), icon: 'deals', tour: 'crm-deals' },
+            { href: '/app/crm/tickets', label: labels.crm.tickets, active: at('/app/crm/tickets'), icon: 'tickets' },
             { href: '/app/crm/lists', label: labels.crm.lists, active: at('/app/crm/lists'), icon: 'lists' },
             { href: '/app/crm/products', label: labels.crm.products, active: at('/app/crm/products'), icon: 'products' },
             { href: '/app/crm/quotes', label: labels.crm.quotes, active: at('/app/crm/quotes'), icon: 'quotes' },
