@@ -453,6 +453,30 @@
     "errorAction": "No funcionó. Probá de nuevo.",
     "close": "Cerrar"
   },
+  "zero": {
+    "button": "Llegar a cero: archivar lo viejo",
+    "title": "Llegar a cero",
+    "help": "Archivá todos los chats de {where} sin movimiento en ese tiempo. Deshacer los trae a todos de vuelta.",
+    "olderThan": "Más viejos que",
+    "ages": {
+      "day": "Más de un día",
+      "week": "Más de una semana",
+      "month": "Más de un mes",
+      "all": "Todos"
+    },
+    "counting": "Contando chats…",
+    "count": "{n, plural, one {Se archiva # chat.} other {Se archivan # chats.}}",
+    "countMore": "Se archivan {n} chats. Hay más: volvé a hacerlo para el resto.",
+    "none": "No hay chats tan viejos acá.",
+    "countError": "No se pudieron contar los chats.",
+    "pinnedStay": "Los fijados quedan.",
+    "error": "No se pudieron archivar. Probá de nuevo.",
+    "cancel": "Cancelar",
+    "confirm": "{n, plural, one {Archivar # chat} other {Archivar # chats}}",
+    "confirmNone": "Archivar",
+    "toast": "{n, plural, one {# chat archivado} other {# chats archivados}}",
+    "toastMore": "{n} chats archivados. Hay más: volvé a hacerlo."
+  },
   "summary": {
     "label": "Resumen",
     "hint": "Resumí este hilo en una línea",

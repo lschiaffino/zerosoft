@@ -453,6 +453,30 @@
     "errorAction": "That did not work. Try again.",
     "close": "Close"
   },
+  "zero": {
+    "button": "Get to zero: archive older chats",
+    "title": "Get to zero",
+    "help": "Archive every chat in {where} with no activity in that time. Undo brings them all back.",
+    "olderThan": "Older than",
+    "ages": {
+      "day": "Older than a day",
+      "week": "Older than a week",
+      "month": "Older than a month",
+      "all": "All of them"
+    },
+    "counting": "Counting chats…",
+    "count": "{n, plural, one {# chat will be archived.} other {# chats will be archived.}}",
+    "countMore": "{n} chats will be archived. There are more: run it again for the rest.",
+    "none": "No chats that old here.",
+    "countError": "Could not count the chats.",
+    "pinnedStay": "Pinned chats stay.",
+    "error": "Could not archive them. Try again.",
+    "cancel": "Cancel",
+    "confirm": "{n, plural, one {Archive # chat} other {Archive # chats}}",
+    "confirmNone": "Archive",
+    "toast": "{n, plural, one {# chat archived} other {# chats archived}}",
+    "toastMore": "{n} chats archived. There are more: run it again."
+  },
   "summary": {
     "label": "Summary",
     "hint": "Summarize this thread in one line",

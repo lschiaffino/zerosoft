@@ -1,7 +1,8 @@
 /** Inbox: esquemas de entrada de las rutas API. */
 import { z } from 'zod';
 import type { ThreadAction } from './core';
-import { LIMITS } from './types';
+import { INBOX_VIEWS, LIMITS } from './types';
+import { ZERO_AGES } from './zero-rules';
 
 const id = z.string().min(1).max(60);
 const iso = z.string().min(1).max(40);
@@ -21,6 +22,18 @@ export const actionSchema: z.ZodType<ThreadAction> = z.discriminatedUnion('actio
 ]) as z.ZodType<ThreadAction>;
 
 export const bulkActionSchema = z.object({ ids: z.array(id).min(1).max(500) }).and(actionSchema);
+
+/**
+ * Llegar a cero (lib/inbox/zero.ts): marcar Hecho los chats de una vista o carpeta más viejos que el corte. Con
+ * `dryRun`, solo cuántos serían.
+ */
+export const zeroSchema = z.object({
+  zero: z.enum(ZERO_AGES),
+  view: z.enum(INBOX_VIEWS),
+  folder: id.optional(),
+  account: id.optional(),
+  dryRun: z.boolean().optional(),
+});
 
 /** Sacar de Inbox, recuperar o borrar del todo uno sacado (lib/inbox/removed.ts). */
 export const removedActionSchema = z.object({ ids: z.array(id).min(1).max(500), action: z.enum(['remove', 'restore', 'purge']) });
