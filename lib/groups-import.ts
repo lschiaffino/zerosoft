@@ -407,7 +407,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
     }
   }
-  if (res.messages > 0) await adoptWaitingLinesResponses(number).catch(() => 0);
+  if (res.messages > 0 && events.some((e) => e.type === 'message' && e.waEvent)) await adoptWaitingLinesResponses(number).catch(() => 0);
   // Cada chat queda con su último mensaje (si lo importado es más nuevo que lo que tenía). Sin no leídos ni espera.
   for (const [chatId, l] of latest) {
     await db

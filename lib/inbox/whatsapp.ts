@@ -588,7 +588,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   const pastChats = slice.flatMap((e) => (e.type === 'message' && e.history ? [e.chatId] : []));
   if (pastChats.length) await import('../wa-history-gaps').then((g) => g.noteHistoryArrived('inbox', account.id, pastChats)).catch(() => null);
   // Respuestas a eventos que llegaron antes que su evento (lib/wa-event-waiting.ts): si la tanda guardó el evento, entran.
-  if (messages > 0) await import('./wa-polls').then((m) => m.adoptWaitingInboxResponses(account)).catch(() => 0);
+  // Solo si la tanda trajo un evento: el resto de los mensajes no paga ni una consulta más.
+  if (messages > 0 && slice.some((e) => e.type === 'message' && e.waEvent)) await import('./wa-polls').then((m) => m.adoptWaitingInboxResponses(account)).catch(() => 0);
   // Tildes, reacciones, ediciones, escribiendo: quien mira en esta instancia se entera ya.
   if (slice.length) pokeLive('inbox', account.owner_id);
   return failed ? { messages, failed } : { messages };

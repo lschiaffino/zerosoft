@@ -3482,7 +3482,8 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
   }
   if (learning) await learning;
   // Respuestas a eventos que llegaron antes que su evento (lib/wa-event-waiting.ts): si la tanda guardó el evento, entran.
-  if (res.messages > 0) await import('./groups-poll-votes').then((m) => m.adoptWaitingLinesResponses(number)).catch(() => 0);
+  // Solo si la tanda trajo un evento: el resto de los mensajes no paga ni una consulta más.
+  if (res.messages > 0 && events.some((e) => e.type === 'message' && e.waEvent)) await import('./groups-poll-votes').then((m) => m.adoptWaitingLinesResponses(number)).catch(() => 0);
   // La misma persona con dos chats (lid y teléfono): se juntan cuando la tanda enseñó el par o trajo un mensaje
   // recibido que ya estaba en el otro (lib/wa-dedupe.ts). Nunca frena la tanda: corre después de responder.
   await runAfter(() => dedupeLinesBatch(number, batch, dups));
