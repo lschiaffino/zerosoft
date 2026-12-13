@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
-import { createSalesTeam, listSalesTeams } from '@/lib/crm-visibility';
+import { createSalesTeam, listSalesTeams, SalesTeamError } from '@/lib/crm-visibility';
 import { salesTeamCreateSchema } from '@/lib/crm-schema';
-import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
+import { crmError, forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,5 +20,10 @@ export async function POST(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   const parsed = salesTeamCreateSchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
-  return NextResponse.json(await createSalesTeam(user.id, parsed.data), { status: 201 });
+  try {
+    return NextResponse.json(await createSalesTeam(user.id, parsed.data), { status: 201 });
+  } catch (err) {
+    if (err instanceof SalesTeamError) return crmError(400, err.code);
+    throw err;
+  }
 }

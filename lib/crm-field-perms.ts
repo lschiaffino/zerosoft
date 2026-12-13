@@ -18,6 +18,7 @@ import { getDb, type CrmCustomFieldRow, type CrmFieldPermissionRow, type Db } fr
 import { roleAtLeast, type TeamRole } from './teams';
 import { calcDependencies, isCalcEntity, isComputedField, parseCalcSpec, type CalcEntity } from './crm-calc-shared';
 import { hiddenPipelinesOf, ownerScopeFor, ownersRestricted } from './crm-visibility';
+import { governingSalesTeamIds } from './crm-team-tree';
 
 export type FieldAccess = 'edit' | 'read' | 'hidden';
 export type FieldRestriction = 'read' | 'hidden';
@@ -347,12 +348,14 @@ export function apiFieldViewer(auth: { user: { id: string }; personId: string; r
   return { workspaceId: auth.user.id, personId: auth.personId, role: auth.role };
 }
 
-/** Sujetos de la persona: el rol member y sus equipos de ventas. */
+/**
+ * Sujetos de la persona: el rol member, sus equipos de venta y los equipos
+ * padre de esos (una restricción para "Ventas" alcanza a "Ventas Norte"; la
+ * de un subequipo no sube al padre). lib/crm-team-tree.ts.
+ */
 export async function viewerSubjects(viewer: FieldViewer, db: Db = getDb()): Promise<Set<string>> {
-  const teams = (await db
-    .prepare('SELECT team_id FROM crm_sales_team_members WHERE user_id = ? AND person_id = ?')
-    .all(viewer.workspaceId, viewer.personId)) as Array<{ team_id: string }>;
-  return new Set([MEMBER_SUBJECT, ...teams.map((t) => `team:${t.team_id}`)]);
+  const teams = await governingSalesTeamIds(viewer.workspaceId, viewer.personId, db);
+  return new Set([MEMBER_SUBJECT, ...teams.map((t) => `team:${t}`)]);
 }
 
 export async function listFieldPermissions(workspaceId: string, db: Db = getDb()): Promise<CrmFieldPermissionRow[]> {

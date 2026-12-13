@@ -2579,17 +2579,24 @@
     "visDesc": {
       "all": "Todos os contatos, empresas e negócios do workspace",
       "mine": "Os registros pelos quais são responsáveis",
-      "team": "Os registros de qualquer pessoa das suas equipes de vendas"
+      "team": "Registros de qualquer pessoa das suas equipes de vendas e das subequipes abaixo delas"
     },
     "adminsSeeAll": "Vale para listas, fichas, busca, exportações, relatórios, dashboards e chaves de API criadas por membros.",
     "teams": "Equipes de vendas",
-    "teamsDesc": "Agrupe membros para que vejam os registros uns dos outros quando a visibilidade for por equipe.",
+    "teamsDesc": "Agrupe members para que vejam os registros uns dos outros quando a visibilidade é por equipe. Coloque uma equipe dentro de outra: quem está na equipe pai também vê os registros da subequipe, nunca o contrário.",
     "noTeams": "Nenhuma equipe de vendas ainda.",
     "teamName": "Nome da equipe",
     "teamNamePh": "ex. Enterprise",
     "createTeam": "Criar equipe de vendas",
     "deleteTeamConfirm": "Excluir esta equipe? Os membros mantêm os seus registros.",
-    "platformNote": "Os membros e os convites ficam em <members>Configurações › Membros</members>. As equipes de vendas são as equipes do workspace em <teams>Configurações › Equipes</teams>."
+    "platformNote": "Os membros e os convites ficam em <members>Configurações › Membros</members>. As equipes de vendas são as equipes do workspace em <teams>Configurações › Equipes</teams>.",
+    "parentTeam": "Dentro de",
+    "noParent": "Nenhuma (primeiro nível)",
+    "seesBelow": "Também vê os registros de {names}",
+    "errors": {
+      "invalid_parent": "Uma equipe não pode ficar dentro de si mesma nem de uma de suas subequipes.",
+      "too_deep": "As equipes podem ser aninhadas até 5 níveis."
+    }
   },
   "assignment": {
     "title": "Distribuição de leads",

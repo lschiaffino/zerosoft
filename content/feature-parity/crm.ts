@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-12',
+  lastReviewed: '2026-12-13',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -1212,7 +1212,7 @@ const parity: ProductParity = {
       id: 'record-visibility',
       area: 'admin',
       label: { en: 'Permissions per object: view, edit and delete by owned, team or all', es: 'Permisos por objeto: ver, editar y borrar por propios, equipo o todos', pt: 'Permissões por objeto: ver, editar e excluir por próprios, equipe ou todos' },
-      detail: { en: 'One setting for all members and all objects: see every record, only their own, or their own plus their team. Whoever sees a record can edit and delete it. Missing: separate view, edit and delete levels, a different level per object or per person, and switches for export, import and bulk delete', es: 'Un ajuste para todos los members y todos los objetos: ver todos los registros, solo los propios, o los propios y los de su equipo. Quien ve un registro lo puede editar y borrar. Falta: niveles separados para ver, editar y borrar, un nivel distinto por objeto o por persona, e interruptores para exportar, importar y borrar en masa', pt: 'Uma configuração para todos os members e todos os objetos: ver todos os registros, só os próprios, ou os próprios e os da equipe. Quem vê um registro pode editar e excluir. Falta: níveis separados para ver, editar e excluir, um nível diferente por objeto ou por pessoa, e chaves para exportar, importar e excluir em massa' },
+      detail: { en: 'One setting for all members and all objects: see every record, only their own, or their own plus their team and the sub-teams below it. Whoever sees a record can edit and delete it. Missing: separate view, edit and delete levels, a different level per object or per person, and switches for export, import and bulk delete', es: 'Un ajuste para todos los members y todos los objetos: ver todos los registros, solo los propios, o los propios y los de su equipo y de los subequipos que tiene debajo. Quien ve un registro lo puede editar y borrar. Falta: niveles separados para ver, editar y borrar, un nivel distinto por objeto o por persona, e interruptores para exportar, importar y borrar en masa', pt: 'Uma configuração para todos os members e todos os objetos: ver todos os registros, só os próprios, ou os próprios e os da equipe e das subequipes abaixo dela. Quem vê um registro pode editar e excluir. Falta: níveis separados para ver, editar e excluir, um nível diferente por objeto ou por pessoa, e chaves para exportar, importar e excluir em massa' },
       status: 'partial',
       competitorHas: true,
       weight: 2,
@@ -1221,7 +1221,7 @@ const parity: ProductParity = {
       id: 'field-permissions',
       area: 'admin',
       label: { en: 'Field-level permissions', es: 'Permisos por campo', pt: 'Permissões por campo' },
-      detail: { en: 'Custom properties can be read-only or hidden for members or for a sales team; applies to record pages, tables, filters, lists, bulk edit, CSV import, API v1 and the property list in Settings › Data. Built-in properties cannot be restricted', es: 'Las propiedades propias pueden ser de solo lectura u ocultas para members o para un equipo de ventas; aplica a fichas, tablas, filtros, listas, edición masiva, import CSV, API v1 y la lista de propiedades de Ajustes › Datos. Las propiedades de fábrica no se pueden restringir', pt: 'As propriedades próprias podem ser somente leitura ou ocultas para members ou para uma equipe de vendas; vale para páginas, tabelas, filtros, listas, edição em massa, importação CSV, API v1 e a lista de propriedades em Configurações › Dados. As propriedades de fábrica não podem ser restringidas' },
+      detail: { en: 'Custom properties can be read-only or hidden for members or for a sales team (a rule for a team also covers its sub-teams); applies to record pages, tables, filters, lists, bulk edit, CSV import, API v1 and the property list in Settings › Data. Built-in properties cannot be restricted', es: 'Las propiedades propias pueden ser de solo lectura u ocultas para members o para un equipo de ventas (la regla de un equipo alcanza a sus subequipos); aplica a fichas, tablas, filtros, listas, edición masiva, import CSV, API v1 y la lista de propiedades de Ajustes › Datos. Las propiedades de fábrica no se pueden restringir', pt: 'As propriedades próprias podem ser somente leitura ou ocultas para members ou para uma equipe de vendas (a regra de uma equipe vale para as subequipes); vale para páginas, tabelas, filtros, listas, edição em massa, importação CSV, API v1 e a lista de propriedades em Configurações › Dados. As propriedades de fábrica não podem ser restringidas' },
       status: 'partial',
       competitorHas: true,
     },
@@ -1229,7 +1229,8 @@ const parity: ProductParity = {
       id: 'team-hierarchy',
       area: 'admin',
       label: { en: 'Nested teams and extra teams per person', es: 'Equipos anidados y equipos extra por persona', pt: 'Equipes aninhadas e equipes extras por pessoa' },
-      status: 'missing',
+      detail: { en: 'Teams nest up to 5 levels, from Settings › Teams or CRM settings › Access. With team visibility, members of a parent team see the records of every sub-team below it; a sub-team never sees the parent or its sibling teams. Field restrictions for a team also cover its sub-teams, and the dashboard team filter includes them. A person can be on several teams. Missing: a main team versus extra teams (in HubSpot extra teams give access but stay out of reports and rotations), and pipeline access limited to a sub-team is not inherited by the parent team', es: 'Los equipos se anidan hasta 5 niveles, desde Ajustes › Equipos o Ajustes del CRM › Acceso. Con visibilidad por equipo, los del equipo padre ven los registros de todos los subequipos que tiene debajo; un subequipo nunca ve los del padre ni los de sus hermanos. Las restricciones de campos de un equipo alcanzan a sus subequipos, y el filtro por equipo de los dashboards los incluye. Una persona puede estar en varios equipos. Falta: equipo principal y equipos extra (en HubSpot los extra dan acceso pero no cuentan en reportes ni rotaciones), y el acceso a un pipeline limitado a un subequipo no lo hereda el equipo padre', pt: 'As equipes se aninham até 5 níveis, em Configurações › Equipes ou Configurações do CRM › Acesso. Com visibilidade por equipe, quem está na equipe pai vê os registros de todas as subequipes abaixo dela; uma subequipe nunca vê os da equipe pai nem os das equipes irmãs. As restrições de campos de uma equipe valem para as subequipes, e o filtro por equipe dos dashboards as inclui. Uma pessoa pode estar em várias equipes. Falta: equipe principal e equipes extras (no HubSpot as extras dão acesso mas não contam em relatórios nem rodízios), e o acesso a um pipeline limitado a uma subequipe não é herdado pela equipe pai' },
+      status: 'partial',
       competitorHas: true,
     },
     {

@@ -973,7 +973,9 @@
       "duplicate_name": "Ya hay un equipo con ese nombre.",
       "invalid_name": "Ponele un nombre al equipo.",
       "too_many_groups": "Llegaste al límite de 100 equipos.",
-      "forbidden": "Para eso tenés que ser admin de este workspace."
+      "forbidden": "Para eso tenés que ser admin de este workspace.",
+      "invalid_parent": "Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.",
+      "too_deep": "Los equipos se pueden anidar hasta 5 niveles."
     },
     "useIn": "Usar en",
     "useHelp": "Talk (@menciones) y Cal (pools de hosts) siempre lo pueden usar. CRM, Chat y Lines solo si los marcás acá.",
@@ -992,7 +994,11 @@
         "title": "Lines",
         "desc": "asignación de chats"
       }
-    }
+    },
+    "parent": "Dentro de",
+    "noParent": "Ninguno (primer nivel)",
+    "insideOf": "Dentro de {name}",
+    "parentHelp": "En el CRM, los del equipo padre ven también los registros de sus subequipos."
   },
   "workspaceForm": {
     "detailsTitle": "Workspace",

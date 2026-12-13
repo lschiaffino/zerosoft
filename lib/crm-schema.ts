@@ -762,6 +762,8 @@ export const visibilitySchema = z.object({ visibility: z.enum(['all', 'mine', 't
 export const salesTeamCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
   members: z.array(id).max(200).optional(),
+  /** Equipo de venta padre; null lo deja de primer nivel. */
+  parentId: id.nullable().optional(),
 });
 export const salesTeamUpdateSchema = salesTeamCreateSchema.partial();
 
