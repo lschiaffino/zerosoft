@@ -533,7 +533,7 @@ test('quien recibe el hilo ve las fotos, los audios, los documentos y el correo 
     await bp.goto(`/en/app/inbox/shared/${String(html.id)}`, { waitUntil: 'networkidle' });
     const frame = bp.getByTestId('inbox-shared-html');
     await expect(frame).toBeVisible();
-    await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+    await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     await expect(bp.frameLocator('[data-testid="inbox-shared-html"]').locator('h1')).toBeVisible();
     await shot(bp.getByTestId('inbox-shared-thread'), 'team-shared-media-html-1280');
 

@@ -78,7 +78,8 @@ for (const width of [1280, 390]) {
     });
     await connectGmail(page);
     const frame = await openBank(page);
-    await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+    await expect(frame).toHaveAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    await expect(frame).not.toHaveAttribute('sandbox', /allow-scripts/);
     const inner = page.frameLocator('[data-testid="mail-html"]');
     await expect(inner.getByRole('heading', { name: 'Tu resumen' })).toBeVisible();
     const link = inner.getByRole('link', { name: 'Ver resumen' });

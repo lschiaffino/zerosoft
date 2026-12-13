@@ -314,6 +314,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
   .ib-hide-sm { display: none; }
   .ib-convo-head { gap: 8px; padding: 8px 10px; }
   .ib-convo-head .ib-avatar { display: none; }
+  /* Las acciones dejan poco lugar al título: el renglón de abajo (canal, dirección, carpetas) va a todo el ancho, debajo
+     del título y las acciones, así no queda en "Gmail…". */
+  .ib-convo-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; }
+  .ib-convo-head > .ib-back { grid-column: 1; grid-row: 1; }
+  .ib-convo-title { display: contents; }
+  .ib-convo-title > :not(.ib-sub) { grid-column: 2; grid-row: 1; min-width: 0; }
+  .ib-convo-head > .ib-convo-actions { grid-column: 3; grid-row: 1; }
+  .ib-convo-title > .ib-sub { grid-column: 2 / -1; grid-row: 2; margin: 0; }
   .ib-composer { padding: 8px 10px; }
   .ib-composer-hint, .ib-keys-hint { display: none; }
   .ib-sched { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -364,10 +372,26 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-compose-label-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; margin-left: auto; }
 .ib-compose-label-tools .ib-format { border-left: 0; margin-left: 0; padding-left: 0; }
 .ib-compose-label { flex-wrap: wrap; }
+/* "Más formato" (EmailFormatBar compact): solo en el teléfono. Ahí subrayado, tachado y cita van al menú y "Ayudame a
+   escribir" queda como ícono (con su nombre para lectores de pantalla), así la fila de herramientas entra en un renglón. */
+.ib-format-more { display: none; position: relative; }
+.ib-format-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: var(--z-menu, 75); display: flex; flex-direction: column; min-width: 180px; max-width: calc(100vw - 32px); padding: 4px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-1); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
+.ib-format-menu-item { display: flex; align-items: center; gap: 10px; min-height: 40px; width: 100%; padding: 0 10px; background: none; border: 0; border-radius: var(--radius-1); font: inherit; font-size: 0.875rem; text-align: left; color: inherit; cursor: pointer; }
+.ib-format-menu-item:hover, .ib-format-menu-item:focus-visible { background: var(--ui-hover); }
+.ib-format-menu-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .ib-format.is-compact { flex-wrap: nowrap; }
+  .ib-format.is-compact .ib-format-extra { display: none; }
+  .ib-format.is-compact .ib-format-more { display: inline-flex; }
+  .ib-compose-label-tools { flex-wrap: nowrap; }
+  .ib-compose-label-tools .aic-open-label { min-width: 40px; min-height: 40px; justify-content: center; }
+  .ib-compose-label-tools .aic-open-label > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
 
-/* Correo recibido con formato: el HTML en un marco aislado (lib/inbox/email-html.ts), con alto propio y que se puede agrandar. */
+/* Correo recibido con formato: el HTML en un marco aislado (lib/inbox/email-html.ts) que toma el alto de su contenido
+   (MailFrame en components/inbox/Conversation.tsx; 160px hasta que carga). */
 .ib-mail-html { margin-top: 6px; display: grid; gap: 4px; min-width: 0; }
-.ib-mail-html iframe { width: 100%; max-width: 100%; height: 420px; min-height: 160px; border: 1px solid var(--line); border-radius: var(--radius-1); background: #fff; resize: vertical; display: block; }
+.ib-mail-html iframe { width: 100%; max-width: 100%; height: 160px; min-height: 48px; border: 1px solid var(--line); border-radius: var(--radius-1); background: #fff; display: block; }
 .ib-mail-html-bar { flex-wrap: wrap; gap: 4px; }
 .ib-mail-html-bar .btn { min-height: 40px; }
 

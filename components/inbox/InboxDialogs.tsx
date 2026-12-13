@@ -411,7 +411,7 @@ export function ComposeDialog({
                 </label>
                 <span className="ib-row ib-compose-label-tools">
                   {/* Correo: el mismo formato que el campo de respuesta (⌘B, ⌘I; ⌘Z lo deshace). */}
-                  {channel === 'gmail' && <EmailFormatBar target={bodyRef} setText={setBody} disabled={busy} />}
+                  {channel === 'gmail' && <EmailFormatBar target={bodyRef} setText={setBody} disabled={busy} compact />}
                   {channel === 'gmail' && <ReceiptToggle on={receiptsOn} onChange={setReceipts} disabled={busy} />}
                   <AiComposeButton ai={ai} className="btn btn-ghost btn-sm aic-open-label" showLabel size={15} />
                 </span>

@@ -1,7 +1,8 @@
 /**
  * Inbox: el HTML de un correo recibido, para verlo como en Gmail sin que pueda hacer nada en zerosoft. Se sirve como
- * un documento aparte (/api/inbox/media/<id>?html=1) adentro de un iframe con sandbox sin scripts, sin formularios y
- * sin el origen de zerosoft (ni cookies ni sesión). La política de contenido no deja cargar nada de afuera: las
+ * un documento aparte (/api/inbox/media/<id>?html=1) adentro de un iframe con sandbox sin scripts y sin formularios.
+ * Comparte el origen (allow-same-origin) solo para que la conversación mida su alto: sin scripts, nada adentro puede
+ * leer cookies ni sesión. La política de contenido no deja cargar nada de afuera: las
  * imágenes remotas solo con ?images=1 ("Cargar imágenes"), y los links abren en otra pestaña sin opener ni referrer.
  * Server-only.
  */
@@ -53,7 +54,9 @@ export function emailHtmlCsp(images: boolean): string {
     "base-uri 'none'",
     // Solo lo enmarca zerosoft (la conversación de Inbox).
     "frame-ancestors 'self'",
-    'sandbox allow-popups allow-popups-to-escape-sandbox',
+    // allow-same-origin: solo para que la conversación mida el alto del documento (MailFrame). Sin allow-scripts ni
+    // script-src no corre ningún script, así que el origen no le da al correo nada que usar.
+    'sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox',
   ].join('; ');
 }
 
@@ -66,8 +69,8 @@ const COMMON_ATTRS = ['style', 'class', 'id', 'align', 'valign', 'width', 'heigh
 
 /**
  * Las imágenes del propio correo (src="cid:…", como el logo de una firma): no son de afuera, así que se ven sin
- * "Cargar imágenes". El marco no tiene origen propio (sandbox sin allow-same-origin): no puede pedirlas a zerosoft con la
- * sesión, así que van dentro del documento como data: (la política ya deja img-src data:). Solo PNG, JPEG, GIF y WebP
+ * "Cargar imágenes". La política del marco no deja pedir nada a zerosoft (img-src solo data:, y https: con "Cargar
+ * imágenes"), así que van dentro del documento como data:. Solo PNG, JPEG, GIF y WebP
  * verificados por sus bytes, hasta 20, de 1 MB cada una y 2,5 MB en total; en el documento, cada <img> que usa una cuenta
  * (una imagen repetida no se copia sin fin): hasta INLINE_DOCUMENT_CHARS de data: (la respuesta entra en una función).
  */

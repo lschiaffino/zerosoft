@@ -1,6 +1,6 @@
 'use client';
 
-import type { KeyboardEvent, RefObject } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { applyEmailFormat, type EmailFormat } from './email-format-ui';
 
@@ -45,17 +45,23 @@ export function formatShortcut(e: KeyboardEvent<HTMLTextAreaElement>, setText: (
 }
 
 const BUTTONS: EmailFormat[] = ['bold', 'italic', 'underline', 'strike', 'link', 'list', 'quote'];
+/** Con `compact`, en el teléfono estos van al menú "Más formato" (la barra entra en un renglón). */
+const EXTRA: EmailFormat[] = ['underline', 'strike', 'quote'];
 
-/** Los botones de formato (negrita, cursiva, subrayado, tachado, link, lista, cita), sin robarle el foco ni la selección al campo. */
-export function EmailFormatBar({ target, setText, disabled }: { target: RefObject<HTMLTextAreaElement | null>; setText: (v: string) => void; disabled?: boolean }) {
+/**
+ * Los botones de formato (negrita, cursiva, subrayado, tachado, link, lista, cita), sin robarle el foco ni la selección
+ * al campo. Con `compact` ("Mensaje nuevo", donde comparten renglón con la confirmación de lectura y "Ayudame a
+ * escribir"), a 640 px o menos subrayado, tachado y cita pasan a un menú "Más formato" (styles/inbox.css).
+ */
+export function EmailFormatBar({ target, setText, disabled, compact = false }: { target: RefObject<HTMLTextAreaElement | null>; setText: (v: string) => void; disabled?: boolean; compact?: boolean }) {
   const t = useTranslations('inbox.composer');
   return (
-    <span className="ib-format" role="group" aria-label={t('formatting')}>
+    <span className={`ib-format${compact ? ' is-compact' : ''}`} role="group" aria-label={t('formatting')}>
       {BUTTONS.map((k) => (
         <button
           key={k}
           type="button"
-          className="btn btn-ghost btn-sm btn-icon ib-format-btn"
+          className={`btn btn-ghost btn-sm btn-icon ib-format-btn${compact && EXTRA.includes(k) ? ' ib-format-extra' : ''}`}
           aria-label={t(`format.${k}`)}
           data-testid={`email-format-${k}`}
           title={t(`format.${k}Hint`)}
@@ -66,6 +72,93 @@ export function EmailFormatBar({ target, setText, disabled }: { target: RefObjec
           <FormatIcon kind={k} />
         </button>
       ))}
+      {compact && <MoreFormats target={target} setText={setText} disabled={disabled} />}
+    </span>
+  );
+}
+
+/**
+ * "Más formato" (solo en el teléfono, con `compact`): un menú chico adentro de la barra (no en un portal: dentro de un
+ * <dialog> modal lo de afuera queda inerte). Flechas para moverse, Esc lo cierra sin cerrar el diálogo y devuelve el
+ * foco al botón, un toque afuera lo cierra.
+ */
+function MoreFormats({ target, setText, disabled }: { target: RefObject<HTMLTextAreaElement | null>; setText: (v: string) => void; disabled?: boolean }) {
+  const t = useTranslations('inbox.composer');
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const down = (e: PointerEvent) => {
+      if (!(e.target instanceof Node) || !wrap.current?.contains(e.target)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', down, true);
+    return () => window.removeEventListener('pointerdown', down, true);
+  }, [open]);
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      // Solo el menú: el diálogo de "Mensaje nuevo" sigue abierto.
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      btn.current?.focus({ preventScroll: true });
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus({ preventScroll: true });
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      items[e.key === 'Home' ? 0 : items.length - 1]?.focus({ preventScroll: true });
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+  return (
+    <span ref={wrap} className="ib-format-more">
+      <button
+        ref={btn}
+        type="button"
+        className="btn btn-ghost btn-sm btn-icon ib-format-btn"
+        aria-label={t('format.more')}
+        title={t('format.more')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="email-format-more"
+        disabled={disabled}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6" />
+          <circle cx="12" cy="12" r="1.6" />
+          <circle cx="19" cy="12" r="1.6" />
+        </svg>
+      </button>
+      {open && (
+        <div ref={menu} className="ib-format-menu" role="menu" aria-label={t('format.more')} data-testid="email-format-menu" onKeyDown={onKey}>
+          {EXTRA.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="ib-format-menu-item"
+              title={t(`format.${k}Hint`)}
+              data-testid={`email-format-menu-${k}`}
+              onClick={() => {
+                setOpen(false);
+                formatTextarea(target.current, k, setText);
+              }}
+            >
+              <FormatIcon kind={k} />
+              <span>{t(`format.${k}`)}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </span>
   );
 }

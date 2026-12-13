@@ -6,6 +6,7 @@ import type { SharedMessage } from '@/lib/inbox/team';
 import { DocCard, ImageView, VideoView, VoicePlayer } from '@/components/groups/wa/MediaParts';
 import { fileSize } from '@/components/groups/wa/format';
 import { EMAIL_ATTACHMENT_MAX_BYTES } from '@/lib/inbox/attachments-shared';
+import MailFrame from './MailFrame';
 
 const KINDS = ['image', 'video', 'audio', 'document', 'sticker'];
 
@@ -45,14 +46,8 @@ export default function SharedMedia({ m, owner }: { m: SharedMessage; owner: str
       {file}
       {m.hasHtml && (
         <div className="ib-mail-html">
-          <iframe
-            // Sin scripts, sin formularios y sin nuestro origen, como en el hilo de la dueña (Conversation.tsx).
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
-            referrerPolicy="no-referrer"
-            src={`${src}?html=1${images ? '&images=1' : ''}`}
-            title={t('htmlTitle', { from: m.senderName || '' })}
-            data-testid="inbox-shared-html"
-          />
+          {/* El mismo marco aislado del hilo de la dueña, con el alto de su contenido (MailFrame). */}
+          <MailFrame src={`${src}?html=1${images ? '&images=1' : ''}`} title={t('htmlTitle', { from: m.senderName || '' })} testId="inbox-shared-html" />
           {!images && (
             <div className="ib-row ib-mail-html-bar">
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImages(true)}>

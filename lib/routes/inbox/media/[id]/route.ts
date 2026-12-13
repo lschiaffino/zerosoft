@@ -69,7 +69,7 @@ export async function GET(req: Request, ctx: Ctx) {
       });
     }
     const thread = await getThreadRow(owner, msg.thread_id);
-    // ?html=1: el HTML de un correo recibido, como documento aislado (sin scripts, sin origen, sin cargas de afuera;
+    // ?html=1: el HTML de un correo recibido, como documento aislado (sin scripts ni formularios, sin cargas de afuera;
     // las imágenes remotas solo con ?images=1). Lo muestra un iframe con sandbox (lib/inbox/email-html.ts).
     if (new URL(req.url).searchParams.get('html') === '1') {
       if (thread.channel !== 'gmail') throw new InboxError('not_found', 404);

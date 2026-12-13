@@ -18,6 +18,7 @@ import { Forwarded, Person, Sparkle, UserPlus } from '@/components/groups/wa/ico
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { TEAM_TAB } from './ThreadTeam';
 import InviteCard from './InviteCard';
+import MailFrame from './MailFrame';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
 
@@ -218,14 +219,9 @@ function Bubble({ m, group, email, outlook = false, onForward, onUnsubscribe }: 
         {!m.fromMe && hasInvite(m.meta?.attachments) && <InviteCard messageId={m.id} />}
         {m.hasHtml && !asText ? (
           <div className="ib-mail-html">
-            <iframe
-              // Sin scripts, sin formularios y sin nuestro origen: el correo no puede hacer nada en zerosoft.
-              // allow-popups: los links abren en otra pestaña (target _blank, sin opener).
-              sandbox="allow-popups allow-popups-to-escape-sandbox"
-              referrerPolicy="no-referrer"
+            <MailFrame
               src={`/api/inbox/media/${encodeURIComponent(m.id)}?html=1${images ? '&images=1' : ''}`}
               title={t('htmlTitle', { from: m.senderName || m.senderHandle || '' })}
-              data-testid="mail-html"
             />
             <div className="ib-row ib-mail-html-bar">
               {!images && (
@@ -509,7 +505,7 @@ const Conversation = forwardRef<
               <h2 className="ib-h2">{displayName}</h2>
             </button>
           )}
-          <p className="ib-sub">
+          <p className="ib-sub" data-testid="inbox-thread-sub">
             <span className="ib-chan" data-testid="inbox-thread-channel">{thread.channel === 'gmail' ? (mailProvider === 'outlook' ? 'Outlook' : 'Gmail') : group ? t('list.group') : 'WhatsApp'}</span>
             {thread.handle && !(thread.channel === 'whatsapp' && group) && <span className="ib-dim"> {thread.channel === 'whatsapp' ? phoneLabel(thread.handle) : thread.handle}</span>}
             {folderNames.map((n) => (
