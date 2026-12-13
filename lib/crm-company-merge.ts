@@ -133,7 +133,7 @@ const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country
 export function companyMergeFillPatch(keep: CrmCompanyRow, drop: CrmCompanyRow): Array<[string, string | number]> {
   const out: Array<[string, string | number]> = [];
   for (const col of FILL_COLUMNS) {
-    if (!String(keep[col] ?? '').trim() && String(drop[col] ?? '').trim()) out.push([col, drop[col]]);
+    if (!String(keep[col] ?? '').trim() && String(drop[col] ?? '').trim()) out.push([col, String(drop[col])]);
   }
   if (keep.employees == null && drop.employees != null) out.push(['employees', drop.employees]);
   if (keep.annual_revenue == null && drop.annual_revenue != null) out.push(['annual_revenue', drop.annual_revenue]);
