@@ -553,3 +553,18 @@ test('Notes: 390 px en oscuro sin scroll horizontal, con selección y diálogos'
   const overflow2 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow2).toBeLessThanOrEqual(0);
 });
+
+test('Notes: ? y ⌘/ abren la hoja de atajos y Esc la cierra', async ({ page, request }) => {
+  await newNote(request, { title: `Atajos ${uid()}` });
+  await openNotes(page);
+  const sheet = page.getByTestId('note-shortcuts');
+  await page.keyboard.press('?');
+  await expect(sheet).toBeVisible();
+  await expect(page.getByTestId('note-shortcut-newNote')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+});
