@@ -27,7 +27,7 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
-import { wantsReceipts, type EmailComposeInput, type EmailSendOpts } from './email-provider';
+import { wantsReceipts, type EmailComposeInput, type EmailSendOpts, type QuotedEmail } from './email-provider';
 import { replyRecipients } from './reply-recipients';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
@@ -520,12 +520,35 @@ export function inlineRefs(images: MimeInlineImage[], parts: string[]): GmailAtt
  * Después de mandar: el HTML de un correo con imágenes propias queda guardado (el hilo lo muestra con ellas, como uno
  * recibido) y la copia subida de cada imagen se borra (la imagen queda en el correo del proveedor).
  */
-export async function afterInlineSend(owner: string, threadId: string, externalId: string, html: string, images: MimeInlineImage[], urls: string[]): Promise<void> {
-  if (!images.length) return;
+export async function afterInlineSend(owner: string, threadId: string, externalId: string, html: string, images: MimeInlineImage[], urls: string[], keepHtml = false): Promise<void> {
+  if (!images.length && !keepHtml) return;
   const { storeEmailHtml } = await import('./email-html');
   await storeEmailHtml(owner, threadId, externalId, html).catch(() => null);
+  if (!urls.length) return;
   const { deleteOwnedUploads } = await import('../uploads');
   await deleteOwnedUploads({ userId: owner }, urls, { folder: 'inbox' }).catch(() => null);
+}
+
+/**
+ * El cuerpo de un correo que sale: el texto plano, el HTML (si hace falta: formato, firma, confirmación de lectura o
+ * un correo citado) y las imágenes que van adentro (las pegadas en el texto y las del correo citado). Entre adjuntos
+ * (`files`) e imágenes, hasta 17 MB: attachments_too_large.
+ */
+export async function outgoingBody(
+  owner: string,
+  text: string,
+  signature: string,
+  forceHtml: boolean,
+  files: OutFile[],
+  quoted?: QuotedEmail,
+): Promise<{ parts: { text: string; html?: string; images: InlineImageRef[] }; inline: MimeInlineImage[] }> {
+  const { emailParts, emailPartsQuoted } = await import('./email-format');
+  const parts: { text: string; html?: string; images: InlineImageRef[] } = quoted ? emailPartsQuoted(text, signature, quoted) : emailParts(text, signature, forceHtml);
+  const used = files.reduce((n, f) => n + f.data.length, 0);
+  const own = parts.html ? await loadInlineImages(owner, parts.images, used) : [];
+  const inline = [...own, ...(quoted?.inline ?? [])];
+  if (used + inline.reduce((n, i) => n + i.data.length, 0) > EMAIL_SEND_MAX_BYTES) throw new InboxError('attachments_too_large', 413);
+  return { parts, inline };
 }
 
 export async function loadUploads(owner: string, uploads: EmailUpload[]): Promise<Array<{ filename: string; mimetype: string; data: Buffer }>> {
@@ -562,7 +585,7 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
 export async function composeGmail(account: AccountRow, input: EmailComposeInput): Promise<ThreadRow> {
   const { to, cc, bcc } = composeRecipients(input);
   const id = `pending-${Date.now()}`;
-  const threadExternal = await sendGmail(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input) }, null, id);
+  const threadExternal = await sendGmail(account, { to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: input.subject.slice(0, 300), text: input.text, threadId: '', inReplyTo: '', uploads: input.uploads ?? [], files: input.files ?? [], receipts: wantsReceipts(account, input), ...(input.quoted ? { quoted: input.quoted } : {}) }, null, id);
   return (await findThread(account.id, threadExternal))!;
 }
 
@@ -581,22 +604,21 @@ export function composeRecipients(input: { to: string; cc?: string; bcc?: string
 
 async function sendGmail(
   account: AccountRow,
-  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean },
+  input: { to: string; cc?: string; bcc?: string; subject: string; text: string; threadId: string; inReplyTo: string; uploads?: EmailUpload[]; files?: OutFile[]; receipts: boolean; quoted?: QuotedEmail },
   thread: ThreadRow | null,
   localId?: string,
 ): Promise<string> {
   const files = await outgoingFiles(account.owner_id, input.files, input.uploads);
-  // Formato liviano (negrita, cursiva, links, listas) y la firma de la cuenta (lib/inbox/email-format.ts).
-  const { emailParts } = await import('./email-format');
   // Confirmación de lectura (lib/inbox/read-receipts.ts): prendida para este correo (la opción de la cuenta, o lo que
   // eligió la persona al escribirlo), sale siempre con HTML y lleva el pixel al final. El token se guarda cuando el
   // correo ya salió.
   const receipts = input.receipts ? await import('./read-receipts') : null;
   const openToken = receipts ? receipts.newOpenToken() : '';
-  const parts = emailParts(input.text, account.signature ?? '', !!receipts);
+  // Formato liviano (negrita, cursiva, links, listas), la firma de la cuenta (lib/inbox/email-format.ts) y, en un
+  // reenvío, el original con su HTML. Las imágenes (pegadas en el texto o del original): multipart/related con su
+  // Content-ID (el HTML las usa por cid:).
+  const { parts, inline } = await outgoingBody(account.owner_id, input.text, account.signature ?? '', !!receipts, files, input.quoted);
   if (receipts && parts.html) parts.html = receipts.withOpenPixel(parts.html, openToken);
-  // Las imágenes pegadas o arrastradas en el texto: multipart/related con su Content-ID (el HTML las usa por cid:).
-  const inline = parts.html ? await loadInlineImages(account.owner_id, parts.images, files.reduce((n, f) => n + f.data.length, 0)) : [];
   const mime = buildMime({
     from: account.address,
     to: input.to,
@@ -630,11 +652,12 @@ async function sendGmail(
   // Las imágenes del HTML: partes "1", "2"... del multipart/related, o "0.1", "0.2"... si va dentro del mixed.
   const inlineMeta = inlineRefs(inline, inlinePartIds(inline.length, files.length > 0));
   // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
-  const ownHtml = inline.length > 0;
+  // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
+  const ownHtml = inline.length > 0 || !!input.quoted;
   const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
-  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url));
+  await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);
   if (receipts && parts.html) {
     const row = (await getDb().prepare('SELECT id FROM inbox_messages WHERE thread_id = ? AND external_id = ?').get(t.id, sent.id)) as { id: string } | undefined;
     if (row) await receipts.rememberOpenToken({ owner: account.owner_id, messageId: row.id, token: openToken, sentAt: new Date().toISOString(), senderIp: await receipts.senderIpHash() }).catch(() => null);
