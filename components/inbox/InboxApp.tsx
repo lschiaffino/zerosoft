@@ -1404,6 +1404,7 @@ export default function InboxApp(props: {
         data-thread-id={th.id}
         className={`ib-item${i === cursor ? ' is-cursor' : ''}${isOpen ? ' is-open' : ''}${th.unread ? ' is-unread' : ''}${isSel ? ' is-selected' : ''}`}
         data-testid="inbox-row"
+        data-thread={th.id}
         data-lines={th.lines?.length ? th.lines.length : undefined}
         data-overdue={th.woke ? 'true' : undefined}
         {...gestures.rowProps(th.id)}

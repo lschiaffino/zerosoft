@@ -375,3 +375,15 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-forward-atts { align-items: flex-start; min-width: 0; }
 .ib-forward-atts-text { display: grid; gap: 2px; min-width: 0; }
 .ib-forward-att-names { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Correo: el hilo en una línea (SummaryLine en components/inbox/Conversation.tsx), debajo de la cabecera; el texto se
+   corta con "…" (completo en el title) y el botón queda a la derecha. En la fila de la lista, el resumen con su ícono. */
+.ib-summary-line { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 14px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 0.8125rem; }
+.ib-summary-icon { display: inline-flex; flex: none; color: var(--c-inbox, var(--ink-2)); }
+.ib-summary-text { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-summary-btn { flex: none; }
+.wa-row-summary-icon { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: var(--c-inbox, var(--ink-2)); }
+@media (max-width: 640px) {
+  .ib-summary-line { padding: 2px 10px; }
+  .ib-summary-btn { min-height: 40px; }
+}

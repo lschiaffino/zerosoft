@@ -414,6 +414,14 @@
     "reverted": "Desfeito",
     "unsubscribed": "Inscrição cancelada em {name}"
   },
+  "summary": {
+    "label": "Resumo",
+    "hint": "Resuma esta conversa em uma linha",
+    "make": "Resumir",
+    "refresh": "Atualizar",
+    "busy": "Resumindo…",
+    "stale": "há e-mails novos"
+  },
   "unsubscribe": {
     "title": "Cancelar a inscrição em {name}?",
     "bodyOneClick": "O zerosoft pede a {name} que pare de mandar estes e-mails. A conversa fica em Feito.",
