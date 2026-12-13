@@ -40,6 +40,15 @@ const csvRows = (body: Buffer) =>
     .split('\r\n')
     .map((l) => l.split(','));
 
+/**
+ * La auditoría mira solo lo que agrega este cambio: el menú de exportar, sus
+ * ítems, el botón y los links de Ajustes (más el scroll lateral de la página).
+ * El resto de la página (sidebar, barra) ya lo auditan sus propios specs.
+ */
+const ONLY_EXPORT = /^(?!hscroll page)(?!\w+ [^"]*(atl-menu|export-view|exp-|btn-small)).*/s;
+/** A 1280, con mouse, el tamaño táctil y el zoom de iOS no aplican. */
+const ONLY_EXPORT_DESKTOP = new RegExp(`^(tap|zoom) |${ONLY_EXPORT.source}`, 's');
+
 async function shot(page: Page, name: string) {
   await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 }
@@ -88,7 +97,7 @@ test('export view: menu with CSV and Excel, the columns of the table, names in p
       await expect(menu).toBeVisible();
       await expect(menu.getByRole('menuitem')).toHaveCount(2);
       await shot(page, `export-menu-1280-${theme}`);
-      await check(page, `export menu 1280 ${theme}`);
+      await check(page, `export menu 1280 ${theme}`, { ignore: ONLY_EXPORT_DESKTOP });
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
       await expect(trigger).toBeFocused();
@@ -136,7 +145,7 @@ test('export view: menu with CSV and Excel, the columns of the table, names in p
       expect(xlsx.headers()['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       expect((await xlsx.body()).subarray(0, 2).toString('latin1')).toBe('PK');
       await shot(page, `export-settings-1280-${theme}`);
-      await check(page, `export settings 1280 ${theme}`);
+      await check(page, `export settings 1280 ${theme}`, { ignore: ONLY_EXPORT_DESKTOP });
     } finally {
       await ctx.close();
     }
@@ -161,7 +170,7 @@ test('export view: menu with CSV and Excel, the columns of the table, names in p
       expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
       for (const item of await menu.getByRole('menuitem').all()) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(40);
       await shot(page, `export-menu-390-${look}-${theme}`);
-      await check(page, `export menu 390 ${look} ${theme}`, { tap: true });
+      await check(page, `export menu 390 ${look} ${theme}`, { tap: true, ignore: ONLY_EXPORT });
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
     } finally {
