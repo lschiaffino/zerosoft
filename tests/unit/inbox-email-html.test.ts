@@ -51,8 +51,9 @@ describe('el documento del correo', () => {
   it('la política: sin scripts ni formularios ni cargas; imágenes remotas solo si se piden', () => {
     const csp = emailHtmlCsp(false);
     expect(csp).toContain("default-src 'none'");
-    expect(csp).not.toMatch(/script-src|allow-scripts|allow-same-origin|allow-forms/);
-    expect(csp).toContain('sandbox allow-popups allow-popups-to-escape-sandbox');
+    expect(csp).not.toMatch(/script-src|allow-scripts|allow-forms|allow-top-navigation|allow-modals/);
+    // El mismo origen solo para que la conversación mida el alto del correo: sin allow-scripts no corre nada adentro.
+    expect(csp).toContain('sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).not.toContain('https:');
     expect(emailHtmlCsp(true)).toContain('img-src data: https:');

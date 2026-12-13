@@ -34,7 +34,7 @@
   "composer": {
     "receiptToggle": {"label": "Confirmación de lectura", "on": "Confirmación de lectura prendida para este correo: ves cuándo lo abren. Click para apagarla", "off": "Confirmación de lectura apagada para este correo. Click para prenderla"},
     "formatting": "Formato",
-    "format": { "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" , "underline": "Subrayado", "strike": "Tachado", "quote": "Cita", "underlineHint": "Subrayado (⌘U)", "strikeHint": "Tachado (⌘⇧X)", "quoteHint": "Cita: cada renglón seleccionado va en un bloque citado" },
+    "format": { "more": "Más formato", "bold": "Negrita", "italic": "Cursiva", "link": "Link", "list": "Lista", "boldHint": "Negrita (⌘B)", "italicHint": "Cursiva (⌘I)", "linkHint": "Link: el texto seleccionado lleva a la dirección que escribas", "listHint": "Lista: cada renglón seleccionado pasa a ser un ítem" , "underline": "Subrayado", "strike": "Tachado", "quote": "Cita", "underlineHint": "Subrayado (⌘U)", "strikeHint": "Tachado (⌘⇧X)", "quoteHint": "Cita: cada renglón seleccionado va en un bloque citado" },
     "snippets": "Snippets",
     "label": "Mensaje",
     "labelEmail": "Respuesta",
