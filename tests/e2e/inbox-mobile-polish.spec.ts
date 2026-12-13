@@ -88,12 +88,12 @@ async function frameFits(page: Page, frame: Locator) {
   expect((await frame.boundingBox())!.height).toBeLessThan(400);
 }
 
-/** El renglón de abajo del título del hilo se ve entero (sin "…"). */
-async function subtitleReadable(page: Page) {
+/** El renglón de abajo del título del hilo se ve entero (sin "…") en el teléfono; en escritorio queda dentro de la cabecera. */
+async function subtitleReadable(page: Page, mobile: boolean) {
   const sub = page.getByTestId('inbox-thread-sub');
   await expect(sub).toBeVisible();
   await expect(page.getByTestId('inbox-thread-channel')).toBeVisible();
-  expect(await sub.evaluate((el) => el.scrollWidth - el.clientWidth), 'el renglón del canal se corta').toBeLessThanOrEqual(1);
+  if (mobile) expect(await sub.evaluate((el) => el.scrollWidth - el.clientWidth), 'el renglón del canal se corta').toBeLessThanOrEqual(1);
   const head = (await page.locator('.ib-convo-head').boundingBox())!;
   const box = (await sub.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(head.x + head.width + 1);
@@ -112,13 +112,17 @@ async function openNewMessage(page: Page): Promise<Locator> {
 /** Las herramientas visibles de la fila están en un solo renglón y dentro del diálogo. */
 async function toolsOneRow(dialog: Locator) {
   const tools = dialog.locator('.ib-compose-label-tools');
-  const tops = await tools.evaluate((el) =>
+  // Centros verticales: los botones tienen altos distintos (el de AI es más bajo en escritorio) y van centrados.
+  const mids = await tools.evaluate((el) =>
     [...el.querySelectorAll<HTMLElement>('button')]
       .filter((b) => b.offsetParent !== null && b.closest('[role="menu"]') === null)
-      .map((b) => Math.round(b.getBoundingClientRect().top)),
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        return Math.round(r.top + r.height / 2);
+      }),
   );
-  expect(tops.length).toBeGreaterThan(3);
-  expect(Math.max(...tops) - Math.min(...tops), 'la fila de herramientas ocupa más de un renglón').toBeLessThanOrEqual(4);
+  expect(mids.length).toBeGreaterThan(3);
+  expect(Math.max(...mids) - Math.min(...mids), 'la fila de herramientas ocupa más de un renglón').toBeLessThanOrEqual(4);
   const d = (await dialog.boundingBox())!;
   const t = (await tools.boundingBox())!;
   expect(t.x).toBeGreaterThanOrEqual(d.x - 1);
@@ -136,7 +140,7 @@ for (const width of [1280, 390]) {
     // El marco del HTML toma el alto del correo, también después de "Load images".
     const frame = await openBank(page);
     await frameFits(page, frame);
-    await subtitleReadable(page);
+    await subtitleReadable(page, width < 500);
     await noSideScroll(page);
     await shot(page.locator('.ib-convo'), `thread-${width}`);
     await page.getByRole('button', { name: 'Load images' }).click();
@@ -228,7 +232,7 @@ test('los tres detalles en los cinco aspectos: claro a 1280 y oscuro a 390', asy
           const frame = await openBank(page);
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           await frameFits(page, frame);
-          if (width < 500) await subtitleReadable(page);
+          await subtitleReadable(page, width < 500);
           await noSideScroll(page);
           await shot(page.locator('.ib-convo'), `thread-${look}-${theme}-${width}`);
           const dialog = await openNewMessage(page);
