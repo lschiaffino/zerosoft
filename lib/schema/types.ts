@@ -313,6 +313,8 @@ export interface CrmActivityRow {
   /** Lead y registro de objeto propio del timeline (072). */
   lead_id?: string | null;
   object_record_id?: string | null;
+  /** Ticket del timeline (lib/crm-tickets.ts). */
+  ticket_id?: string | null;
   /** Repetición de tareas (lib/crm-task-repeat.ts). */
   repeat?: 'none' | 'daily' | 'weekly' | 'monthly';
   /** Tipo de tarea (077): '' = to-do, 'call' o 'email'. Cuenta como contacto al completarse. */
@@ -480,6 +482,38 @@ export interface CrmLeadRow {
   deal_id: string | null;
   converted_at: string | null;
   custom: string; // JSON object
+  created_at: string;
+  updated_at: string;
+}
+
+/** Etapa del pipeline de tickets (lib/crm-tickets.ts). */
+export interface CrmTicketStageRow {
+  id: string;
+  user_id: string;
+  name: string;
+  position: number;
+  kind: 'open' | 'closed';
+}
+
+/** Ticket del CRM (lib/crm-tickets.ts). */
+export interface CrmTicketRow {
+  id: string;
+  user_id: string;
+  owner_id: string | null;
+  name: string;
+  description: string;
+  stage_id: string;
+  position: number;
+  /** '' (sin prioridad), low, medium, high o urgent. */
+  priority: string;
+  /** '' (sin fuente), email, chat, phone, form u other. */
+  source: string;
+  contact_id: string | null;
+  company_id: string | null;
+  deal_id: string | null;
+  custom: string; // JSON object
+  /** Cuándo pasó a una etapa cerrada (null si está abierto). */
+  closed_at: string | null;
   created_at: string;
   updated_at: string;
 }

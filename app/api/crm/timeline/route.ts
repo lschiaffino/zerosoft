@@ -32,6 +32,15 @@ export async function GET(req: NextRequest) {
     const items = await listTimeline(user.id, { leadId: id, limit: 20, chatReader, ownerScope: scope });
     return NextResponse.json({ items, hasMore: false, nextOffset: items.length });
   }
+  // Ticket (ficha y vista previa): sus últimas actividades propias.
+  if (sp.get('kind') === 'ticket') {
+    if (!id) return crmError(400, 'invalid_input');
+    const scope = await sessionScope(user);
+    if (!(await canSeeOwnedRow(user.id, 'crm_tickets', id, scope))) return notFound();
+    const chatReader = await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language')));
+    const items = await listTimeline(user.id, { ticketId: id, limit: 50, chatReader, ownerScope: scope });
+    return NextResponse.json({ items, hasMore: false, nextOffset: items.length });
+  }
   // Registro de objeto propio (vista previa): sus últimas actividades, como el timeline de su ficha.
   if (sp.get('kind') === 'objectRecord') {
     if (!id) return crmError(400, 'invalid_input');
