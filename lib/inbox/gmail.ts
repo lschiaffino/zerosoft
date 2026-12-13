@@ -239,7 +239,7 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       read: !m.labelIds.includes('UNREAD'),
       // Los adjuntos y las imágenes del HTML (cid:): solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide
       // a Gmail al bajarlo o al armar el documento del correo.
-      ...(m.attachments?.length || m.inline?.length ? { meta: JSON.stringify(storedRefs(m)) } : {}),
+      ...(m.attachments?.length || m.inline?.length || (mine && m.bcc) ? { meta: JSON.stringify(storedRefs(m, mine)) } : {}),
     });
     if (added && !mine && !opts.initial) incomingAt = m.internalDate;
     // El HTML del correo recibido, para verlo con formato (lib/inbox/email-html.ts). Lo mandado desde acá ya está como texto.
@@ -248,10 +248,10 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       await storeEmailHtml(account.owner_id, thread.id, m.id, m.html).catch(() => null);
     }
     // Un correo guardado antes de leer adjuntos: al volver a pasar por el hilo, se completan (solo si no tiene meta).
-    if (m.attachments?.length || m.inline?.length) {
+    if (m.attachments?.length || m.inline?.length || (mine && m.bcc)) {
       await getDb()
         .prepare("UPDATE inbox_messages SET meta = ? WHERE thread_id = ? AND external_id = ? AND (meta IS NULL OR meta = '')")
-        .run(JSON.stringify(storedRefs(m)), thread.id, m.id);
+        .run(JSON.stringify(storedRefs(m, mine)), thread.id, m.id);
     }
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
@@ -654,7 +654,8 @@ async function sendGmail(
   // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
   // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
   const ownHtml = inline.length > 0 || !!input.quoted;
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
+  // La copia oculta queda en el mensaje (solo en el nuestro: a los demás no les llega), como en Enviados de Gmail.
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}) };
   // Lo que se guarda es lo que leyó quien lo recibe en texto: sin las marcas y con la firma.
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);
@@ -690,9 +691,12 @@ export function emailAttachmentOf(meta: string | null | undefined, index: number
   }
 }
 
-/** Lo que se guarda de un correo: los adjuntos y, aparte, las imágenes del HTML sin nombre de archivo. */
-function storedRefs(m: Pick<ParsedGmailMessage, 'attachments' | 'inline'>): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[] } {
-  return { ...(m.attachments?.length ? { attachments: m.attachments } : {}), ...(m.inline?.length ? { inline: m.inline } : {}) };
+/**
+ * Lo que se guarda de un correo: los adjuntos y, aparte, las imágenes del HTML sin nombre de archivo. En uno mío, la
+ * copia oculta (Cco), que el proveedor solo deja en la copia de quien lo mandó.
+ */
+function storedRefs(m: Pick<ParsedGmailMessage, 'attachments' | 'inline' | 'bcc'>, mine = false): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[]; bcc?: string } {
+  return { ...(m.attachments?.length ? { attachments: m.attachments } : {}), ...(m.inline?.length ? { inline: m.inline } : {}), ...(mine && m.bcc ? { bcc: m.bcc.slice(0, 2000) } : {}) };
 }
 
 /** Las imágenes que el HTML de un correo guardado puede usar (cid:): los adjuntos con Content-ID y las de `inline`. */

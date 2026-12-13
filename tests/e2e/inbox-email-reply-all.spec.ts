@@ -97,8 +97,14 @@ test('reply all by default, reply only to the sender with the toggle, Cc and Bcc
   expect(JSON.parse(res.request().postData() ?? '{}')).toMatchObject({ cc: 'eli.demo@example.test', bcc: 'fede.demo@example.test' });
   await expect(dialog).toBeHidden({ timeout: 30_000 });
   const newId = ((await res.json()) as { thread: { id: string } }).thread.id;
-  const [saved] = await query<{ email_cc: string }>('SELECT email_cc FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [newId]);
+  const [saved] = await query<{ id: string; email_cc: string }>('SELECT id, email_cc FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [newId]);
   expect(saved.email_cc).toBe('eli.demo@example.test');
+  // En el hilo, el correo enviado muestra a quién fue en Cco (solo lo ve quien lo mandó).
+  await page.goto(`/en/app/inbox?t=${newId}`, { waitUntil: 'networkidle' });
+  const sentMail = page.locator(`[data-msg="${saved.id}"]`);
+  await expect(sentMail.getByTestId('mail-bcc')).toBeVisible({ timeout: 60_000 });
+  await expect(sentMail.getByTestId('mail-bcc')).toHaveAttribute('title', 'fede.demo@example.test');
+  await expect(sentMail.getByTestId('mail-cc')).toHaveAttribute('title', 'eli.demo@example.test');
 
   // A todos de nuevo por defecto: el correo sale con la copia guardada.
   await page.goto(`/en/app/inbox?t=${threadId}`, { waitUntil: 'networkidle' });

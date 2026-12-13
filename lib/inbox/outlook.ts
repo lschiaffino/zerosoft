@@ -183,6 +183,7 @@ const MESSAGE_SELECT = [
   'sender',
   'toRecipients',
   'ccRecipients',
+  'bccRecipients',
   'receivedDateTime',
   'sentDateTime',
   'isDraft',
@@ -257,6 +258,8 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
     from: addr(m.from ?? m.sender),
     to: (m.toRecipients ?? []).map(addr).filter(Boolean).join(', '),
     cc: (m.ccRecipients ?? []).map(addr).filter(Boolean).join(', '),
+    // Graph devuelve la copia oculta solo en la copia de quien lo mandó.
+    ...(mine && m.bccRecipients?.length ? { bcc: m.bccRecipients.map(addr).filter(Boolean).join(', ') } : {}),
     messageId: m.internetMessageId ?? '',
     inReplyTo: '',
     references: '',

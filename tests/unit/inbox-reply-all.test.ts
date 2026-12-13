@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/lib/db';
 import { getAccount, getThreadRow } from '@/lib/inbox/core';
-import { composeGmail, composeRecipients, connectFakeGmail, fakeGmailSent, sendGmailReply, syncGmail } from '@/lib/inbox/gmail';
+import { applyGmailThread, composeGmail, composeRecipients, connectFakeGmail, fakeGmailSent, sendGmailReply, syncGmail } from '@/lib/inbox/gmail';
 import { completeOutlookConnect, syncOutlook } from '@/lib/inbox/outlook';
 import { composeOutlook, sendOutlookReply } from '@/lib/inbox/outlook-send';
 import { addressList, replyAllAddsPeople, replyRecipients } from '@/lib/inbox/reply-recipients';
@@ -116,9 +116,32 @@ describe('Gmail de prueba', () => {
     expect(sent.cc).toBeUndefined();
   });
 
-  it('un correo nuevo con Cc y Bcc', async () => {
-    await composeGmail(await getAccount(w.member.id, accountId), { to: 'dana@example.test', cc: 'eli@example.test', bcc: 'fede@example.test', subject: 'Hola', text: 'Con copia' });
+  it('un correo nuevo con Cc y Bcc; el mensaje guardado recuerda el Bcc', async () => {
+    const t = await composeGmail(await getAccount(w.member.id, accountId), { to: 'dana@example.test', cc: 'eli@example.test', bcc: 'fede@example.test', subject: 'Hola', text: 'Con copia' });
     expect(fakeGmailSent().at(-1)).toMatchObject({ to: 'dana@example.test', cc: 'eli@example.test', bcc: 'fede@example.test' });
+    const own = (await getDb().prepare('SELECT meta FROM inbox_messages WHERE thread_id = ? AND from_me = 1').get(t.id)) as { meta: string };
+    expect(JSON.parse(own.meta)).toMatchObject({ bcc: 'fede@example.test' });
+    // Lo ve quien lo mandó, en el mensaje del hilo.
+    const { listMessages } = await import('@/lib/inbox/core');
+    const page = await listMessages(w.member.id, t.id);
+    expect(page.messages.find((m) => m.fromMe)?.meta?.bcc).toBe('fede@example.test');
+  });
+
+  it('sin Bcc no se guarda nada de más', async () => {
+    const t = await composeGmail(await getAccount(w.member.id, accountId), { to: 'dana@example.test', subject: 'Sin copia', text: 'Hola' });
+    const own = (await getDb().prepare('SELECT meta FROM inbox_messages WHERE thread_id = ? AND from_me = 1').get(t.id)) as { meta: string | null };
+    expect(own.meta ? JSON.parse(own.meta).bcc : undefined).toBeUndefined();
+  });
+
+  it('al sincronizar Enviados: el Bcc de un correo mío se guarda; el de uno recibido, no', async () => {
+    const account = await getAccount(w.member.id, accountId);
+    const base = { threadId: 'bcc-sync-1', subject: 'Presupuesto', cc: '', inReplyTo: '', references: '', snippet: '', text: 'Hola', html: '' };
+    const t = await applyGmailThread(account, 'bcc-sync-1', [
+      { ...base, id: 'bcc-sync-in', labelIds: ['INBOX'], from: 'Mara <mara@example.test>', to: account.address, bcc: 'oculto@example.test', messageId: '<a@example.test>', internalDate: '2026-12-01T10:00:00.000Z' },
+      { ...base, id: 'bcc-sync-out', labelIds: ['SENT'], from: account.address, to: 'mara@example.test', bcc: 'nico@example.test', messageId: '<b@example.test>', internalDate: '2026-12-01T11:00:00.000Z' },
+    ]);
+    const rows = (await getDb().prepare('SELECT external_id, meta FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at').all(t!.id)) as Array<{ external_id: string; meta: string | null }>;
+    expect(rows.map((r) => (r.meta ? JSON.parse(r.meta).bcc : undefined))).toEqual([undefined, 'nico@example.test']);
   });
 });
 
@@ -159,6 +182,8 @@ describe('Outlook (Graph simulado)', () => {
     expect(addrs(sent.toRecipients)).toEqual(['jose@example.test']);
     expect(addrs(sent.ccRecipients)).toEqual(['kati@example.test']);
     expect(addrs(sent.bccRecipients)).toEqual(['lu@example.test']);
+    const own = (await getDb().prepare("SELECT meta FROM inbox_messages WHERE owner_id = ? AND from_me = 1 AND subject = 'Hola' ORDER BY created_at DESC LIMIT 1").get(w.member.id)) as { meta: string };
+    expect(JSON.parse(own.meta)).toMatchObject({ bcc: 'lu@example.test' });
   });
 
   it('responder solo a quien escribió (el último correo ahora es mío: a sus mismos Para, sin Cc)', async () => {
