@@ -19,6 +19,6 @@ export async function POST(req: Request) {
   return withOwner(async (owner) => {
     const body = await parseBody(req, scheduledCreateSchema);
     if ('parts' in body) return iJson({ scheduled: await createBatch(owner, body) }, 201);
-    return iJson({ scheduled: await createScheduled(owner, body.threadId, body.body, body.sendAt) }, 201);
+    return iJson({ scheduled: await createScheduled(owner, body.threadId, body.body, body.sendAt, new Date(), body.replyAll === false ? { replyAll: false } : {}) }, 201);
   });
 }

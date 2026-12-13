@@ -59,7 +59,8 @@ const Composer = forwardRef<
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
     onSent: (messages: MessageDto[]) => void;
-    onSendLater: (text: string) => void;
+    /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió (lo elegido en el campo). */
+    onSendLater: (text: string, opts?: { replyAll?: boolean }) => void;
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
@@ -96,6 +97,8 @@ const Composer = forwardRef<
   const [replyAll, setReplyAll] = useState(true);
   const canChooseAll = email && !!reply && replyAllAddsPeople(reply.last, reply.own);
   const rcpt = email && reply ? replyRecipients(reply.last, reply.own, replyAll || !canChooseAll, thread.handle) : null;
+  // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
+  const laterOpts = email && canChooseAll && !replyAll ? { replyAll: false } : undefined;
   const tr = useTranslations('inbox.reply');
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
@@ -190,7 +193,7 @@ const Composer = forwardRef<
 
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   const fieldCommands = useInboxComposerCommands({
-    onLater: () => busy === '' && text.trim() && onSendLater(text.trim()),
+    onLater: () => busy === '' && text.trim() && onSendLater(text.trim(), laterOpts),
     dictate: () => {
       area.current?.focus();
       window.dispatchEvent(new Event('zs:voice-dictate'));
@@ -315,7 +318,7 @@ const Composer = forwardRef<
           // ⌘⇧Enter (Ctrl+Shift+Enter): enviar más tarde.
           if (e.key === 'Enter' && mod && e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (!disabled && busy === '' && text.trim()) onSendLater(text.trim());
+            if (!disabled && busy === '' && text.trim()) onSendLater(text.trim(), laterOpts);
             return;
           }
           if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
@@ -390,7 +393,7 @@ const Composer = forwardRef<
           </button>
         </div>
         <div className="ib-composer-send">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0} onClick={() => onSendLater(text.trim())}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0} onClick={() => onSendLater(text.trim(), laterOpts)}>
             {t('later')}
           </button>
           <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !canSend || busy !== ''} onClick={() => void send()}>

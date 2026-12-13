@@ -73,6 +73,12 @@ export default function ScheduledList({
               <span className="ib-sched-when">
                 {status === 'pending' || status === 'sending' ? t('at', { when: longWhen(head.sendAt, locale) }) : t(`status.${status}`)}
                 {g.length > 1 && <span className="ib-sched-count">{ts('count', { n: g.length })}</span>}
+                {/* Una respuesta de correo programada para solo quien escribió: sale así, no a todos. */}
+                {thread.channel === 'gmail' && !head.replyAll && (
+                  <span className="ib-sched-count" data-testid="scheduled-only-sender">
+                    {t('onlySender')}
+                  </span>
+                )}
               </span>
               <ol className="ib-sched-parts">
                 {g.map((s, i) => (

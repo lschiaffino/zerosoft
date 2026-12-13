@@ -145,6 +145,84 @@ describe('Gmail de prueba', () => {
   });
 });
 
+describe('respuesta programada: recuerda a quién', () => {
+  let w: AccessWorkspace;
+  let accountId = '';
+  let threadId = '';
+  let sender = '';
+  const later = () => new Date(Date.now() + 3_600_000).toISOString();
+
+  beforeEach(() => vi.stubEnv('INBOX_FAKE', '1'));
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    session.user = null;
+    // Cada caso parte del mismo último correo (de la otra persona, a mí y a Bruno, con copia a Carla).
+    await getDb().prepare('DELETE FROM inbox_messages WHERE thread_id = ? AND from_me = 1').run(threadId);
+  });
+
+  beforeAll(async () => {
+    vi.stubEnv('INBOX_FAKE', '1');
+    w = await workspaceWithMember('ib-sched-reply');
+    const created = await connectFakeGmail(w.member.id);
+    accountId = created.id;
+    await syncGmail(await getAccount(w.member.id, accountId));
+    threadId = ((await getDb().prepare("SELECT id FROM inbox_threads WHERE owner_id = ? AND account_id = ? AND external_id = 'fake-t1'").get(w.member.id, accountId)) as { id: string }).id;
+    await getDb()
+      .prepare('UPDATE inbox_messages SET email_to = ?, email_cc = ? WHERE id = (SELECT id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1)')
+      .run(`${created.address}, Bruno <bruno@example.test>`, 'carla@example.test', threadId);
+    sender = ((await getDb().prepare('SELECT sender_handle FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1').get(threadId)) as { sender_handle: string }).sender_handle.toLowerCase();
+    vi.unstubAllEnvs();
+  });
+
+  it('sin elegir, sale a todos como siempre', async () => {
+    const { createBatch } = await import('@/lib/inbox/schedule');
+    const { sendScheduled } = await import('@/lib/inbox/send');
+    const [s] = await createBatch(w.member.id, { threadId, sendAt: later(), parts: [{ body: 'Programada a todos' }] });
+    expect(s.replyAll).toBe(true);
+    expect(await sendScheduled(s.id, new Date(), true)).toBe('sent');
+    const sent = fakeGmailSent().at(-1)!;
+    expect(sent.text).toContain('Programada a todos');
+    expect(sent.to).toBe(`${sender}, bruno@example.test`);
+    expect(sent.cc).toBe('carla@example.test');
+  });
+
+  it('programada solo a quien escribió: sale solo a esa persona, sin copia', async () => {
+    const { createBatch } = await import('@/lib/inbox/schedule');
+    const { sendScheduled } = await import('@/lib/inbox/send');
+    const [s] = await createBatch(w.member.id, { threadId, sendAt: later(), parts: [{ body: 'Programada solo a vos' }], replyAll: false });
+    expect(s.replyAll).toBe(false);
+    expect(await sendScheduled(s.id, new Date(), true)).toBe('sent');
+    const sent = fakeGmailSent().at(-1)!;
+    expect(sent.text).toContain('Programada solo a vos');
+    expect(sent.to).toBe(sender);
+    expect(sent.cc).toBeUndefined();
+  });
+
+  it('editar el texto de lo programado no cambia la elección', async () => {
+    const { createBatch, replaceBatch, cancelBatch } = await import('@/lib/inbox/schedule');
+    const [s] = await createBatch(w.member.id, { threadId, sendAt: later(), parts: [{ body: 'Uno' }], replyAll: false });
+    const after = await replaceBatch(w.member.id, s.id, { sendAt: later(), parts: [{ body: 'Uno, corregido' }] });
+    const open = after.filter((x) => x.status === 'pending');
+    expect(open.map((x) => [x.body, x.replyAll])).toEqual([['Uno, corregido', false]]);
+    await cancelBatch(w.member.id, open[0].id);
+  });
+
+  it('por las rutas: replyAll false se guarda (uno solo y una secuencia)', async () => {
+    session.user = asMember(w.owner, w.member);
+    const { POST: sendPost } = await import('@/lib/routes/inbox/threads/[id]/messages/route');
+    const one = await sendPost(new Request(`http://localhost/api/inbox/threads/${threadId}/messages`, { method: 'POST', body: JSON.stringify({ body: 'Más tarde', sendAt: later(), replyAll: false }), headers: { 'content-type': 'application/json' } }), {
+      params: Promise.resolve({ id: threadId }),
+    });
+    expect(one.status).toBe(201);
+    expect(((await one.json()) as { scheduled: { replyAll: boolean } }).scheduled.replyAll).toBe(false);
+    const { POST: schedPost } = await import('@/app/api/inbox/scheduled/route');
+    const batch = await schedPost(new Request('http://localhost/api/inbox/scheduled', { method: 'POST', body: JSON.stringify({ threadId, sendAt: later(), parts: [{ body: 'Secuencia' }], replyAll: false }), headers: { 'content-type': 'application/json' } }));
+    expect(batch.status).toBe(201);
+    expect(((await batch.json()) as { scheduled: Array<{ replyAll: boolean }> }).scheduled.map((x) => x.replyAll)).toEqual([false]);
+    await getDb().prepare("UPDATE inbox_scheduled SET status = 'cancelled' WHERE thread_id = ?").run(threadId);
+  });
+});
+
 describe('Outlook (Graph simulado)', () => {
   let w: AccessWorkspace;
   let accountId = '';

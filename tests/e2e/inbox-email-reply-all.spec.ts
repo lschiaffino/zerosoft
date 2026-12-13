@@ -63,6 +63,25 @@ test('reply all by default, reply only to the sender with the toggle, Cc and Bcc
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(line.getByTestId('ib-reply-cc')).toHaveCount(0);
   await expect(line.getByTestId('ib-reply-to')).not.toHaveAttribute('title', /bruno\.demo/);
+
+  // Programarla con "solo a quien escribió": el pedido lo lleva y la lista de programados lo marca.
+  await field.fill(`Later only you ${uid()}`);
+  const scheduled = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inbox/scheduled');
+  await field.press('ControlOrMeta+Shift+Enter');
+  const later = page.getByRole('dialog');
+  await expect(later).toBeVisible();
+  await later.locator('[data-when-n="1"]').click();
+  const sres = await scheduled;
+  expect(sres.status(), await sres.text()).toBe(201);
+  expect(JSON.parse(sres.request().postData() ?? '{}')).toMatchObject({ replyAll: false });
+  await expect(later).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByTestId('scheduled-only-sender')).toBeVisible({ timeout: 30_000 });
+  const [plan] = ((await sres.json()) as { scheduled: Array<{ id: string; replyAll: boolean }> }).scheduled;
+  expect(plan.replyAll).toBe(false);
+  expect((await request.delete(`/api/inbox/scheduled/${plan.id}?all=1`)).ok()).toBe(true);
+  // La elección sigue en el campo después de programar.
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
   await field.fill(`Only you ${uid()}`);
   let sent = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/inbox/threads/${threadId}/messages`);
   await field.press('ControlOrMeta+Enter');
