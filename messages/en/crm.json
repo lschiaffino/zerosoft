@@ -5333,7 +5333,8 @@
     "desc": "Describe how records relate, like a billing contact at a company or the decision maker on a deal. People pick a label on the record's association cards.",
     "pairs": {
       "contact_company": "Contact to company",
-      "deal_contact": "Deal to contact"
+      "deal_contact": "Deal to contact",
+      "deal_company": "Deal to company"
     },
     "builtin": "Built in: {labels}.",
     "empty": "No labels of your own yet.",
@@ -5342,7 +5343,8 @@
     "delete": "Delete label",
     "placeholders": {
       "contact_company": "For example, Billing contact",
-      "deal_contact": "For example, Decision maker"
+      "deal_contact": "For example, Decision maker",
+      "deal_company": "For example, Reseller"
     }
   },
   "createForm": {

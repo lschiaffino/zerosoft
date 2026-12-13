@@ -4,7 +4,7 @@
  * - contact ↔ company: many-to-many con label (de fábrica o del workspace,
  *   lib/crm-assoc-labels.ts) y una primaria por contacto. crm_contacts.company_id es SIEMPRE el espejo de la
  *   primaria (compatibilidad con la API/listados existentes).
- * - deal ↔ company: many-to-many con una primaria por deal.
+ * - deal ↔ company: many-to-many con una primaria por deal y label del workspace.
  * - deal ↔ contact: la tabla de siempre (crm_deal_contacts), con label del workspace.
  * - company → parent company: jerarquía sin ciclos (parent_company_id).
  *
@@ -204,13 +204,14 @@ export async function setContactPrimaryCompany(
 // DEAL ↔ COMPANY / CONTACT
 // ============================================================
 
-export type DealCompanyRow = CrmCompanyRow & { is_primary: number };
-export type CompanyDealRow = CrmDealRow & { is_primary: number; stage_name: string | null; is_won: number; is_lost: number };
+/** `assoc_label`: label de la asociación deal ↔ empresa ('' = sin label). */
+export type DealCompanyRow = CrmCompanyRow & { is_primary: number; assoc_label: string };
+export type CompanyDealRow = CrmDealRow & { is_primary: number; stage_name: string | null; is_won: number; is_lost: number; assoc_label: string };
 
 export async function listDealCompanies(userId: string, dealId: string, db: Db = getDb()): Promise<DealCompanyRow[]> {
   return (await db
     .prepare(
-      `SELECT co.*, dc.is_primary FROM crm_deal_companies dc
+      `SELECT co.*, dc.is_primary, dc.label AS assoc_label FROM crm_deal_companies dc
        JOIN crm_companies co ON co.id = dc.company_id AND co.user_id = dc.user_id
        WHERE dc.deal_id = ? AND dc.user_id = ?
        ORDER BY dc.is_primary DESC, dc.created_at ASC, dc.rowid ASC`,
@@ -221,7 +222,7 @@ export async function listDealCompanies(userId: string, dealId: string, db: Db =
 export async function listCompanyDeals(userId: string, companyId: string, db: Db = getDb()): Promise<CompanyDealRow[]> {
   return (await db
     .prepare(
-      `SELECT d.*, dc.is_primary, s.name AS stage_name, COALESCE(s.is_won, 0) AS is_won, COALESCE(s.is_lost, 0) AS is_lost
+      `SELECT d.*, dc.is_primary, dc.label AS assoc_label, s.name AS stage_name, COALESCE(s.is_won, 0) AS is_won, COALESCE(s.is_lost, 0) AS is_lost
        FROM crm_deal_companies dc
        JOIN crm_deals d ON d.id = dc.deal_id AND d.user_id = dc.user_id
        LEFT JOIN crm_stages s ON s.id = d.stage_id
@@ -235,11 +236,12 @@ export async function associateDealCompany(
   userId: string,
   dealId: string,
   companyId: string,
-  opts: { primary?: boolean } = {},
+  opts: { primary?: boolean; label?: string | null } = {},
   db: Db = getDb(),
 ): Promise<void> {
   await assertOwned(db, 'deal', userId, dealId);
   await assertOwned(db, 'company', userId, companyId);
+  const label = opts.label === undefined ? undefined : await normalizeAssocLabel(userId, 'deal_company', opts.label, db);
   if (opts.primary) {
     await db
       .prepare('UPDATE crm_deal_companies SET is_primary = 0 WHERE deal_id = ? AND company_id != ?')
@@ -252,6 +254,11 @@ export async function associateDealCompany(
        ON CONFLICT(deal_id, company_id) DO UPDATE SET is_primary = MAX(is_primary, excluded.is_primary)`,
     )
     .run(dealId, companyId, userId, opts.primary ? 1 : 0, nowDb());
+  if (label !== undefined) {
+    await db
+      .prepare('UPDATE crm_deal_companies SET label = ? WHERE deal_id = ? AND company_id = ? AND user_id = ?')
+      .run(label, dealId, companyId, userId);
+  }
   await syncDealPrimary(dealId, db);
 }
 
@@ -370,8 +377,7 @@ export async function associate(userId: string, a: AssociationInput, db: Db = ge
   if (pair === 'contact-company') {
     await associateContactCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label }, db);
   } else if (pair === 'deal-company') {
-    if (a.label) throw new CrmRefError('invalid_label');
-    await associateDealCompany(userId, ids[0], ids[1], { primary: a.primary }, db);
+    await associateDealCompany(userId, ids[0], ids[1], { primary: a.primary, label: a.label }, db);
   } else {
     if (a.primary) throw new CrmRefError('invalid_association');
     await associateDealContact(userId, ids[0], ids[1], db, { label: a.label });
@@ -433,7 +439,7 @@ export async function listAssociations(
       )
       .all(id, userId)) as Array<{ id: string; first_name: string; last_name: string; email: string; label: string }>;
     return {
-      companies: companies.map((c) => ({ id: c.id, name: c.name, domain: c.domain, is_primary: !!c.is_primary })),
+      companies: companies.map((c) => ({ id: c.id, name: c.name, domain: c.domain, is_primary: !!c.is_primary, label: c.assoc_label })),
       contacts: contacts.map((c) => ({ id: c.id, name: personName(c), email: c.email, label: c.label })),
     };
   }
@@ -449,7 +455,7 @@ export async function listAssociations(
     : null;
   return {
     contacts: contacts.map((c) => ({ id: c.id, name: personName(c), email: c.email, is_primary: !!c.is_primary, label: c.label })),
-    deals: deals.map((d) => ({ id: d.id, name: d.name, amount: d.amount, currency: d.currency, is_primary: !!d.is_primary })),
+    deals: deals.map((d) => ({ id: d.id, name: d.name, amount: d.amount, currency: d.currency, is_primary: !!d.is_primary, label: d.assoc_label })),
     parent,
     children: (await listChildCompanies(userId, id, db)).map((c) => ({ id: c.id, name: c.name })),
   };

@@ -7,7 +7,7 @@ import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
 import { CONTACT_COMPANY_LABELS } from '@/lib/crm-constants';
 
-type Pair = 'contact_company' | 'deal_contact';
+type Pair = 'contact_company' | 'deal_contact' | 'deal_company';
 
 interface Label {
   id: string;
@@ -15,11 +15,12 @@ interface Label {
   name: string;
 }
 
-const PAIRS: Pair[] = ['contact_company', 'deal_contact'];
+const PAIRS: Pair[] = ['contact_company', 'deal_contact', 'deal_company'];
 
 /**
  * Labels de asociación del workspace (Ajustes › Datos), como en HubSpot:
- * contacto ↔ empresa ("Contacto de facturación") y deal ↔ contacto ("Decisor").
+ * contacto ↔ empresa ("Contacto de facturación"), deal ↔ contacto ("Decisor")
+ * y deal ↔ empresa ("Revendedor").
  * Solo owner y admins los crean, renombran y borran; la ficha los ofrece en
  * las tarjetas de asociaciones.
  */
@@ -27,7 +28,7 @@ export default function AssociationLabelsPanel({ initial, canEdit }: { initial: 
   const t = useTranslations('crm');
   const router = useRouter();
   const [labels, setLabels] = useSyncedState(initial);
-  const [drafts, setDrafts] = useState<Record<Pair, string>>({ contact_company: '', deal_contact: '' });
+  const [drafts, setDrafts] = useState<Record<Pair, string>>({ contact_company: '', deal_contact: '', deal_company: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

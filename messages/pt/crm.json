@@ -5333,7 +5333,8 @@
     "desc": "Descrevem como os registros se relacionam, como o contato de cobrança de uma empresa ou quem decide em um negócio. São escolhidos nos cartões de associações da ficha.",
     "pairs": {
       "contact_company": "Contato com empresa",
-      "deal_contact": "Negócio com contato"
+      "deal_contact": "Negócio com contato",
+      "deal_company": "Negócio com empresa"
     },
     "builtin": "Padrão: {labels}.",
     "empty": "Ainda não há rótulos próprios.",
@@ -5342,7 +5343,8 @@
     "delete": "Excluir rótulo",
     "placeholders": {
       "contact_company": "Por exemplo, Contato de cobrança",
-      "deal_contact": "Por exemplo, Decisor"
+      "deal_contact": "Por exemplo, Decisor",
+      "deal_company": "Por exemplo, Revendedor"
     }
   },
   "createForm": {

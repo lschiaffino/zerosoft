@@ -5333,7 +5333,8 @@
     "desc": "Describen cómo se relacionan los registros, como el contacto de facturación de una empresa o quien decide en un deal. Se eligen en las tarjetas de asociaciones de la ficha.",
     "pairs": {
       "contact_company": "Contacto con empresa",
-      "deal_contact": "Deal con contacto"
+      "deal_contact": "Deal con contacto",
+      "deal_company": "Deal con empresa"
     },
     "builtin": "De fábrica: {labels}.",
     "empty": "Todavía no hay labels propios.",
@@ -5342,7 +5343,8 @@
     "delete": "Borrar label",
     "placeholders": {
       "contact_company": "Por ejemplo, Contacto de facturación",
-      "deal_contact": "Por ejemplo, Decisor"
+      "deal_contact": "Por ejemplo, Decisor",
+      "deal_company": "Por ejemplo, Revendedor"
     }
   },
   "createForm": {

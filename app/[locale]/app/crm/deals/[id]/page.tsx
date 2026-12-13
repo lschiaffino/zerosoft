@@ -29,6 +29,7 @@ import {
   associateContactToDeal,
   removeContactFromDeal,
   setDealContactLabel,
+  setDealCompanyLabel,
 } from '@/components/crm/associationActions';
 import { assocLabelOptions, listAssociationLabels } from '@/lib/crm-assoc-labels';
 import DealStagePanel from '@/components/crm/DealStagePanel';
@@ -113,9 +114,11 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
       .all(deal.pipeline_id) as Promise<CrmStageRow[]>,
     listApprovals(user.id, { dealId: id, limit: 5 }),
     getSplits(user.id, id),
-    listAssociationLabels(user.id, 'deal_contact'),
+    // Los de deal ↔ contacto y deal ↔ empresa (assocLabelOptions filtra por par).
+    listAssociationLabels(user.id),
   ]);
   const contactLabelOptions = assocLabelOptions('deal_contact', assocLabels, (k) => k);
+  const companyLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k);
   // Monto en la moneda base del workspace (solo si es otra moneda y hay tipo de cambio).
   const baseAmount =
     deal.currency.toUpperCase() !== currencyCtx.base
@@ -749,7 +752,10 @@ export default async function DealDetailPage(props: DealDetailPageProps) {
             href: `/app/crm/companies/${c.id}`,
             meta: c.domain || undefined,
             primary: !!c.is_primary,
+            label: c.assoc_label,
           }))}
+          onSetLabel={companyLabelOptions.length ? setDealCompanyLabel.bind(null, deal.id) : undefined}
+          labelOptions={companyLabelOptions.length ? companyLabelOptions : undefined}
           options={allCompanies
             .filter((c) => !dealCompanies.some((dc) => dc.id === c.id))
             .map((c) => ({ id: c.id, value: c.name }))}
