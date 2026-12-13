@@ -49,6 +49,7 @@ import type { BriefPayload } from '@/lib/daily-brief';
 import RemovedList from './RemovedList';
 import { ComposeDialog, FolderDialog, HelpDialog, MoreDialog, MoveDialog, type ForwardTarget, type MoreAction } from './InboxDialogs';
 import { WhatsappQrDialog } from './InboxSettings';
+import SubscriptionsDialog from './SubscriptionsDialog';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
 import '@/lib/ui/focus-on-open';
 import { useOnChatSent } from '@/lib/ui/chat-sent';
@@ -97,6 +98,7 @@ const LEAVES: Partial<Record<InboxView, ThreadAction['action'][]>> = {
   favorites: ['unfavorite', 'done', 'snooze', 'archive'],
   vip: ['unvip', 'done', 'snooze', 'archive'],
   calendar: ['done', 'snooze', 'archive'],
+  newsletters: ['done', 'snooze', 'archive'],
   // Posponer archiva: en Archivados el chat pospuesto sigue ahí; sacarlo de Archivados cancela el pospuesto.
   archived: ['unarchive', 'undone'],
   snoozed: ['unsnooze', 'done', 'unarchive', 'undone'],
@@ -235,6 +237,8 @@ export default function InboxApp(props: {
   const [compose, setCompose] = useState<false | 'any' | 'gmail'>(false);
   // Reenviar un correo del hilo abierto (el mismo diálogo de Mensaje nuevo, en modo reenviar).
   const [forwardOf, setForwardOf] = useState<ForwardTarget | null>(null);
+  // "Administrar suscripciones" (vista Boletines): components/inbox/SubscriptionsDialog.tsx.
+  const [subsOpen, setSubsOpen] = useState(false);
   // "Chat nuevo" de WhatsApp (el panel de WhatsApp Web, el mismo de Lines).
   const [newChat, setNewChat] = useState(false);
   // Respuesta en privado pendiente: el chat 1:1 que se abre la toma (una vez) y responde al mensaje del grupo.
@@ -1079,7 +1083,7 @@ export default function InboxApp(props: {
     setThreads((xs) => [r.data.thread, ...xs.filter((x) => x.id !== r.data.thread.id)]);
     setOpenId(r.data.thread.id);
   };
-  const modalOpen = !!when || !!plan || !!moveIds || moreOpen || !!compose || newChat || help || qrOpen || !!folderEdit;
+  const modalOpen = !!when || !!plan || !!moveIds || moreOpen || !!compose || newChat || help || qrOpen || !!folderEdit || subsOpen;
 
   // Atajos de una letra (fuera de los campos y sin modales abiertos).
   useEffect(() => {
@@ -1242,9 +1246,10 @@ export default function InboxApp(props: {
   const detailAccount = detail ? accounts.find((a) => a.id === detail.thread.accountId) : null;
   // Las cuentas de correo de Outlook: su punto en la lista es azul y dice Outlook (las demás de correo son Gmail).
   const outlookIds = new Set(accounts.filter((a) => a.mail === 'outlook').map((a) => a.id));
-  // Calendario (los correos con una invitación) solo con una cuenta de Gmail.
+  // Calendario (los correos con una invitación) y Boletines (los de listas) solo con una cuenta de correo.
   const hasGmail = accounts.some((a) => a.kind === 'gmail');
-  const tabs: InboxView[] = hasGmail || view === 'calendar' ? [...TABS, 'calendar'] : TABS;
+  const mailTabs: InboxView[] = hasGmail ? ['calendar', 'newsletters'] : (['calendar', 'newsletters'] as InboxView[]).filter((v) => v === view);
+  const tabs: InboxView[] = [...TABS, ...mailTabs];
   const tabView = folder ? null : tabs.includes(view) ? view : null;
 
   // El botón de la barra de selección: desarchiva si todo lo elegido está en Archivados (archivado o "hecho"), también
@@ -1614,7 +1619,7 @@ export default function InboxApp(props: {
                 go(kind === 'f' ? { view: 'inbox', folderId: id } : { view: id as InboxView, folderId: null });
               }}
             >
-              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...(hasGmail || view === 'calendar' ? ['calendar'] : []), 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
+              {(['inbox', 'reply', 'waiting', 'unread', 'whatsapp', 'email', 'groups', 'favorites', 'vip', ...mailTabs, 'internal', 'pinned', 'snoozed', 'scheduled', 'archived', ...(view === 'removed' ? ['removed'] : [])] as InboxView[]).map((v) => (
                 <option key={v} value={`v:${v}`}>
                   {t(`views.${v}`)}
                 </option>
@@ -1627,6 +1632,14 @@ export default function InboxApp(props: {
               ))}
             </select>
           </div>
+          {/* Boletines: la lista de suscripciones (darse de baja, bloquear a quien sigue escribiendo). */}
+          {view === 'newsletters' && !folder && !q && hasGmail && (
+            <div className="ib-news-bar">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSubsOpen(true)} data-testid="inbox-subscriptions-open">
+                {t('subscriptions.open')}
+              </button>
+            </div>
+          )}
           {selected.size > 0 && (
             <div className="ib-bulk" role="toolbar" aria-label={t('list.bulk', { n: selected.size })}>
               <span>{t('list.bulk', { n: selected.size })}</span>
@@ -1927,6 +1940,19 @@ export default function InboxApp(props: {
                 toast(t('toast.unsubscribed', { name }), ok ? { undo: () => void runAction([id], { action: 'undone' }, { silent: true }) } : {}),
               );
             }}
+            onBlocked={(name, handle, ids) => {
+              // Como Superhuman: bloquear saca sus hilos de la bandeja (Hecho); Deshacer desbloquea y los devuelve.
+              void reloadList();
+              void reloadState();
+              toast(t('toast.blocked', { name }), {
+                undo: () =>
+                  void api('/api/inbox/subscriptions', { method: 'POST', json: { op: 'unblock', handle } }).then(async () => {
+                    if (ids.length) await runAction(ids, { action: 'undone' }, { silent: true });
+                    void reloadList();
+                    void reloadState();
+                  }),
+              });
+            }}
             onForward={(m) => {
               setCompose(false);
               setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: (m.meta?.attachments ?? []).map((a) => ({ name: String(a.name ?? '') })) });
@@ -2113,6 +2139,19 @@ export default function InboxApp(props: {
           setCursor(0);
           setOpenId(th.id);
           void reloadState();
+        }}
+      />
+      <SubscriptionsDialog
+        open={subsOpen}
+        connected={accounts.some((a) => a.kind === 'gmail' && a.status === 'connected')}
+        onClose={() => setSubsOpen(false)}
+        onChanged={() => {
+          void reloadList();
+          void reloadState();
+        }}
+        onOpenThread={(id) => {
+          setSubsOpen(false);
+          setOpenId(id);
         }}
       />
       <HelpDialog open={help} onClose={() => setHelp(false)} />

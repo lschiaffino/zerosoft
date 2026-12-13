@@ -3830,7 +3830,9 @@
     "title": "Inbox: Add a Newsletters split for bulk and marketing email",
     "description": "Superhuman can split off newsletters and promotions into their own tab so they do not mix with people (https://help.superhuman.com). Our split list in content/feature-parity/inbox.ts says plainly there is no newsletter split, and the fixed views in components/inbox/InboxApp.tsx are by channel, kind and state only. A person who gets mixed mail loses the real replies among receipts and promotions. First scope: tag a thread as bulk when its messages carry List-Unsubscribe, List-Id or Precedence: bulk, and add a Newsletters view with an unread count that the To reply view leaves out.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-13-1215-inbox-newsletters"
   },
   {
     "title": "Inbox: Summarize an email thread in one line in the list and the thread",

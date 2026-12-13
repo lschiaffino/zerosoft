@@ -13,6 +13,7 @@
     "favorites": "Favoritos",
     "vip": "VIP",
     "calendar": "Calendario",
+    "newsletters": "Boletines",
     "internal": "Internos",
     "pinned": "Fijados",
     "snoozed": "Pospuestos",
@@ -22,7 +23,7 @@
     "nofolder": "Sin carpeta",
     "removed": "Sacados de Inbox"
   },
-  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendario" },
+  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "Correo", "groups": "Grupos", "unread": "No leídos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendario", "newsletters": "Boletines" },
   "when": {
     "title": { "snooze": "Posponer hasta", "followUp": "Recordame si no contesta", "sendLater": "Enviar más tarde" },
     "followUpHelp": "Si para esa hora no te escribió, el chat vuelve arriba de la bandeja.",
@@ -59,6 +60,9 @@
   "message": {
     "unsubscribe": "Darse de baja",
     "unsubscribed": "Baja pedida",
+    "block": "Bloquear",
+    "blocked": "Bloqueado",
+    "blockHint": "Sigue escribiendo después de la baja: bloqueá a quien lo manda y sus correos van directo a Archivados",
     "forward": "Reenviar",
     "to": "Para:",
     "cc": "Cc:",
@@ -336,6 +340,7 @@
       "favorites": "Todavía no hay favoritos. Agregá un chat desde su menú o con clic derecho.",
       "vip": "Todavía no hay chats VIP. Marcá a una persona como VIP desde el menú del chat: sus chats de WhatsApp y sus correos aparecen acá.",
       "calendar": "No hay invitaciones. Los correos con una invitación de calendario aparecen acá.",
+      "newsletters": "No hay boletines. Los correos de listas (los que tienen Darse de baja) aparecen acá.",
       "internal": "No hay chats con contactos internos. Son las personas del equipo y los números o correos de la empresa que marcan los admins del workspace en Ajustes.",
       "pinned": "No hay nada fijado. Apretá P en un chat para fijarlo.",
       "snoozed": "No hay nada pospuesto. Apretá H en un chat para posponerlo.",
@@ -412,7 +417,41 @@
     "folderCreated": "Carpeta {name} creada",
     "undo": "Deshacer",
     "reverted": "Deshecho",
-    "unsubscribed": "Baja pedida a {name}"
+    "unsubscribed": "Baja pedida a {name}",
+    "blocked": "Bloqueaste a {name}. Sus correos van a Archivados",
+    "unblocked": "Desbloqueaste a {name}"
+  },
+  "block": {
+    "title": "¿Bloquear a {name}?",
+    "body": "Los correos de {address} no entran a tu bandeja y van a Archivados, los que ya tenés y los que lleguen. Podés desbloquear en Boletines › Administrar suscripciones.",
+    "confirm": "Bloquear",
+    "cancel": "Cancelar"
+  },
+  "subscriptions": {
+    "open": "Administrar suscripciones",
+    "title": "Suscripciones",
+    "help": "Quién te manda boletines y correos de listas. Date de baja, o bloqueá a quien sigue escribiendo: sus correos van directo a Archivados.",
+    "loading": "Cargando suscripciones…",
+    "error": "No se pudieron cargar tus suscripciones.",
+    "retry": "Reintentar",
+    "empty": "Todavía no hay suscripciones. Los correos que tienen Darse de baja aparecen acá.",
+    "count": "{n, plural, one {# correo} other {# correos}}",
+    "last": "el último {when}",
+    "openThread": "Abrir el último correo",
+    "statusUnsubscribed": "Baja pedida {when}",
+    "statusStillWriting": "{n, plural, one {Sigue escribiendo: # correo después de la baja} other {Sigue escribiendo: # correos después de la baja}}",
+    "statusBlocked": "Bloqueado: sus correos van a Archivados",
+    "unsubscribe": "Darse de baja",
+    "confirmAsk": "¿Darte de baja?",
+    "confirm": "Darme de baja",
+    "openPage": "Abrir la página",
+    "cancel": "Cancelar",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "errorNotConnected": "La cuenta de correo no está conectada.",
+    "errorFailed": "Quien lo manda no respondió. Probá más tarde.",
+    "errorAction": "No funcionó. Probá de nuevo.",
+    "close": "Cerrar"
   },
   "summary": {
     "label": "Resumen",

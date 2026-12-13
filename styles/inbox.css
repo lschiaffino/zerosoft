@@ -411,3 +411,27 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
   .ib-summary-line { padding: 2px 10px; }
   .ib-summary-btn { min-height: 40px; }
 }
+
+/* Boletines: "Administrar suscripciones" arriba de la lista, y el diálogo (components/inbox/SubscriptionsDialog.tsx):
+   una fila por remitente con su estado y las acciones a la derecha; en el teléfono las acciones bajan. */
+.ib-news-bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 2px; min-width: 0; }
+.ib-news-bar .btn { min-height: 36px; }
+.ib-subs { display: grid; gap: 10px; min-width: 0; }
+.ib-subs-state { margin: 0; padding: 16px 0; display: grid; justify-items: start; gap: 8px; }
+.ib-subs-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.ib-subs-row { display: flex; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.ib-subs-who { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.ib-subs-name { justify-self: start; max-width: 100%; padding: 0; background: none; border: 0; font: inherit; font-weight: 600; color: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-subs-name:hover { text-decoration: underline; text-decoration-color: var(--line); }
+.ib-subs-name:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ib-subs-handle, .ib-subs-meta { font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-subs-status { font-size: 0.75rem; color: var(--ink-2); }
+.ib-subs-status.is-late { color: var(--warn-ink, var(--bad-ink)); font-weight: 500; }
+.ib-subs-error { font-size: 0.75rem; color: var(--bad-ink); }
+.ib-subs-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; flex: none; }
+.ib-subs-ask { font-size: 0.8125rem; color: var(--ink-2); }
+@media (max-width: 640px) {
+  .ib-subs-row { flex-wrap: wrap; }
+  .ib-subs-actions { flex: 1 1 100%; justify-content: flex-start; }
+  .ib-subs-actions .btn, .ib-news-bar .btn { min-height: 40px; }
+}

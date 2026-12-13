@@ -4,7 +4,7 @@
 
 import type { QuoteKind } from '../wa-quote';
 import type { WaEventInfo } from '../wa-event';
-import type { PublicUnsub } from './unsubscribe-header';
+import type { PublicUnsub, UnsubMethod } from './unsubscribe-header';
 
 export type InboxChannel = 'whatsapp' | 'gmail';
 export type ThreadKind = 'dm' | 'group' | 'email';
@@ -14,9 +14,10 @@ export type AccountStatus = 'disconnected' | 'pending' | 'qr' | 'connected' | 'e
  * 'removed': los sacados de Inbox (se recuperan o se borran del todo; lib/inbox/removed.ts).
  * Vistas fijas de la barra (como los splits de Superhuman). Las carpetas propias van aparte.
  * `calendar` son los correos con una invitación de calendario (un adjunto .ics), como el split Calendario de Superhuman.
+ * `newsletters` son los correos de boletines y listas (alguno trae List-Unsubscribe); "Por responder" los deja afuera.
  * `nofolder` ("Sin carpeta") son los chats de la bandeja que no están en ninguna carpeta (ni a mano ni por regla).
  */
-export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'internal', 'pinned', 'snoozed', 'scheduled', 'done', 'archived', 'nofolder', 'removed'] as const;
+export const INBOX_VIEWS = ['inbox', 'unread', 'reply', 'waiting', 'whatsapp', 'email', 'groups', 'favorites', 'vip', 'calendar', 'newsletters', 'internal', 'pinned', 'snoozed', 'scheduled', 'done', 'archived', 'nofolder', 'removed'] as const;
 export type InboxView = (typeof INBOX_VIEWS)[number];
 
 export function isInboxView(v: unknown): v is InboxView {
@@ -80,6 +81,8 @@ export interface ThreadDto {
   summary?: string;
   /** Correo, chat abierto: llegaron correos después del resumen. */
   summaryStale?: boolean;
+  /** Correo: quien escribe está bloqueado (lib/inbox/subscriptions.ts). Solo en el chat abierto y solo si lo está. */
+  blocked?: boolean;
   /** La persona del chat (1:1 o correo) es interna: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
   done: boolean;
@@ -527,3 +530,25 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: 'z', id: 'undo' },
   { keys: '?', id: 'help' },
 ];
+
+/** Una suscripción de correo (boletín o lista) para "Administrar suscripciones" (lib/inbox/subscriptions.ts). */
+export interface SubscriptionDto {
+  /** La dirección (en minúsculas). */
+  handle: string;
+  name: string;
+  /** Correos de la lista que llegaron (los que se guardaron). */
+  count: number;
+  lastAt: string;
+  /** El hilo del último correo. */
+  threadId: string;
+  /** El correo con el que se pide la baja (el último que todavía no la tiene pedida, si no el último). */
+  messageId: string;
+  method: UnsubMethod | null;
+  /** El link de la baja, solo si hay que abrirlo en el navegador. */
+  url?: string;
+  /** Cuándo pediste la baja (el pedido más nuevo). */
+  unsubAt?: string;
+  /** Correos de esa dirección que llegaron después de la baja. */
+  after: number;
+  blocked: boolean;
+}

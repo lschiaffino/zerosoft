@@ -13,6 +13,7 @@
     "favorites": "Favorites",
     "vip": "VIP",
     "calendar": "Calendar",
+    "newsletters": "Newsletters",
     "internal": "Internal",
     "pinned": "Pinned",
     "snoozed": "Snoozed",
@@ -22,7 +23,7 @@
     "nofolder": "No folder",
     "removed": "Removed from Inbox"
   },
-  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar" },
+  "tabs": { "inbox": "All", "whatsapp": "WhatsApp", "email": "Email", "groups": "Groups", "unread": "Unread", "favorites": "Favorites", "vip": "VIP", "calendar": "Calendar", "newsletters": "Newsletters" },
   "when": {
     "title": { "snooze": "Snooze until", "followUp": "Remind me if there is no reply", "sendLater": "Send later" },
     "followUpHelp": "If they have not written back by then, the chat comes back to the top of your inbox.",
@@ -59,6 +60,9 @@
   "message": {
     "unsubscribe": "Unsubscribe",
     "unsubscribed": "Unsubscribed",
+    "block": "Block",
+    "blocked": "Blocked",
+    "blockHint": "Still writing after you unsubscribed: block the sender so their emails go straight to Archived",
     "forward": "Forward",
     "to": "To:",
     "cc": "Cc:",
@@ -336,6 +340,7 @@
       "favorites": "No favorites yet. Add a chat from its menu or with a right click.",
       "vip": "No VIP chats yet. Mark a person as VIP from the chat menu: their WhatsApp chats and emails show up here.",
       "calendar": "No invitations. Emails with a calendar invite show up here.",
+      "newsletters": "No newsletters. Emails from mailing lists (the ones with an Unsubscribe option) show up here.",
       "internal": "No chats with internal contacts. They are teammates and company numbers or addresses your workspace admins mark in Settings.",
       "pinned": "Nothing pinned. Press P on a chat to pin it.",
       "snoozed": "Nothing snoozed. Press H on a chat to snooze it.",
@@ -412,7 +417,41 @@
     "folderCreated": "Folder {name} created",
     "undo": "Undo",
     "reverted": "Undone",
-    "unsubscribed": "Unsubscribed from {name}"
+    "unsubscribed": "Unsubscribed from {name}",
+    "blocked": "Blocked {name}. Their emails go to Archived",
+    "unblocked": "Unblocked {name}"
+  },
+  "block": {
+    "title": "Block {name}?",
+    "body": "Emails from {address} skip your inbox and go to Archived, the ones you have and the ones that arrive later. You can unblock in Newsletters › Manage subscriptions.",
+    "confirm": "Block",
+    "cancel": "Cancel"
+  },
+  "subscriptions": {
+    "open": "Manage subscriptions",
+    "title": "Subscriptions",
+    "help": "Who sends you newsletters and list emails. Unsubscribe, or block a sender that keeps writing: their emails go straight to Archived.",
+    "loading": "Loading subscriptions…",
+    "error": "Could not load your subscriptions.",
+    "retry": "Retry",
+    "empty": "No subscriptions yet. Emails with an Unsubscribe option show up here.",
+    "count": "{n, plural, one {# email} other {# emails}}",
+    "last": "last {when}",
+    "openThread": "Open the latest email",
+    "statusUnsubscribed": "Unsubscribed {when}",
+    "statusStillWriting": "{n, plural, one {Still writing: # email after you unsubscribed} other {Still writing: # emails after you unsubscribed}}",
+    "statusBlocked": "Blocked: their emails go to Archived",
+    "unsubscribe": "Unsubscribe",
+    "confirmAsk": "Unsubscribe?",
+    "confirm": "Unsubscribe",
+    "openPage": "Open page",
+    "cancel": "Cancel",
+    "block": "Block",
+    "unblock": "Unblock",
+    "errorNotConnected": "The email account is not connected.",
+    "errorFailed": "The sender did not answer. Try again later.",
+    "errorAction": "That did not work. Try again.",
+    "close": "Close"
   },
   "summary": {
     "label": "Summary",
