@@ -3098,7 +3098,9 @@
     "description": "HubSpot: Export a view or all records to CSV, XLS or XLSX, choosing the view columns or all properties and including associations (https://knowledge.hubspot.com/import-and-export/export-records). Today: app/api/crm/export/route.ts:46-68 fixed COLUMNS per entity, csv or json. The export today has a fixed column list per object. First scope: export what the table shows (filters, columns incl. custom properties) or all properties, in CSV or XLSX, with the associated record names.",
     "product": "crm",
     "kind": "idea",
-    "parity": "export"
+    "parity": "export",
+    "status": "done",
+    "changelog": "2026-12-13-0330-crm-export-readable"
   },
   {
     "title": "CRM: Lists of companies and deals",

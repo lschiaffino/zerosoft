@@ -9,7 +9,11 @@ import { requestLocale } from '@/lib/request-locale';
 import { exportRows, type ExportEntity } from '@/lib/crm';
 import { crmError, unauthorized, forbidden } from '@/lib/crm-http';
 import { EXPORT_VIEW_CAP, resolveMatching } from '@/lib/crm-list-matching';
-import { redactRowsFor } from '@/lib/crm-field-perms';
+import { fieldAccessFor, redactRowsFor } from '@/lib/crm-field-perms';
+import { crmTranslations } from '@/lib/crm-property-labels';
+import { optionHelpersFor } from '@/lib/crm-property-options';
+import { loadReadableLookups, readableCsv, readablePlan, readableTable, MAX_VIEW_COLUMNS } from '@/lib/crm-export-readable';
+import { buildXlsx, XLSX_MIME } from '@/lib/xlsx-writer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,7 +58,20 @@ export async function GET(req: NextRequest) {
   const entity = sp.get('entity') as ExportEntity | null;
   const format = sp.get('format') ?? 'csv';
   if (!entity || !ENTITIES.includes(entity)) return crmError(400, 'invalid_input');
-  if (format !== 'csv' && format !== 'json') return crmError(400, 'invalid_input');
+  if (format !== 'csv' && format !== 'json' && format !== 'xlsx') return crmError(400, 'invalid_input');
+  // `layout`: 'raw' (ids y `custom` en JSON, el de siempre; default de CSV y JSON) o 'readable'
+  // (nombres, una columna por propiedad, fechas en la zona de quien exporta; Excel siempre).
+  // `columns`: las columnas de la vista (ids de la tabla, `custom:<name>`), en su orden; implica 'readable'.
+  const columnsParam = sp.get('columns');
+  const layout = sp.get('layout') ?? (format === 'xlsx' || columnsParam !== null ? 'readable' : 'raw');
+  if (layout !== 'raw' && layout !== 'readable') return crmError(400, 'invalid_input');
+  if (layout === 'raw' && (format === 'xlsx' || columnsParam !== null)) return crmError(400, 'invalid_input');
+  if (layout === 'readable' && format === 'json') return crmError(400, 'invalid_input');
+  let viewColumns: string[] | null = null;
+  if (columnsParam !== null) {
+    viewColumns = columnsParam.split(',').map((x) => x.trim()).filter(Boolean);
+    if (entity === 'activities' || viewColumns.length > MAX_VIEW_COLUMNS || viewColumns.some((x) => x.length > 80)) return crmError(400, 'invalid_input');
+  }
 
   // `filters`: el filtro avanzado del listado (contactos, empresas y deals). Uno inválido es 400, no un export completo.
   const filter =
@@ -97,6 +114,30 @@ export async function GET(req: NextRequest) {
     viewTotal !== null ? { 'x-export-total': String(viewTotal), 'x-export-count': String(rows.length), 'x-export-cap': String(EXPORT_VIEW_CAP) } : {};
   const date = new Date().toISOString().slice(0, 10);
   const filename = `crm-${entity}-${date}.${format}`;
+
+  if (layout === 'readable') {
+    const viewer = sessionFieldViewer(user);
+    const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
+    // Solo las propiedades propias que la persona ve (las ocultas no tienen columna).
+    const customFields = entity === 'activities' ? [] : (await fieldAccessFor(viewer, entity)).visible;
+    const t = await crmTranslations(locale, user.id);
+    const plan = readablePlan(entity, customFields, t, viewColumns);
+    const scope = await sessionScope(user);
+    const table = readableTable(entity, plan, rows, {
+      t,
+      options: await optionHelpersFor(user.id, t),
+      timeZone: await getUserTimeZone(),
+      lookups: await loadReadableLookups(user.id, entity, rows, customFields, scope),
+    });
+    const disposition = { 'content-disposition': `attachment; filename="${filename}"`, ...viewHeaders };
+    if (format === 'xlsx') {
+      const sheet = t.has(`settings.entities.${entity}`) ? t(`settings.entities.${entity}`) : entity;
+      return new NextResponse(Buffer.from(buildXlsx({ name: sheet, header: table.header, rows: table.rows, dateColumns: table.dateColumns })), {
+        headers: { 'content-type': XLSX_MIME, ...disposition },
+      });
+    }
+    return new NextResponse(readableCsv(table), { headers: { 'content-type': 'text/csv; charset=utf-8', ...disposition } });
+  }
 
   if (format === 'json') {
     return new NextResponse(JSON.stringify(rows, null, 2), {

@@ -391,6 +391,9 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
 
 /* "Exportar la vista": aviso cuando la vista pasa el tope de filas (o falla), debajo del botón. */
 .export-view-wrap { position: relative; display: inline-flex; }
+/* Formatos del menú (CSV, Excel): links de descarga con el aspecto de los ítems de menú. */
+.export-view-item { text-decoration: none; }
+.export-view-item:hover { text-decoration: none; }
 .export-view-notice {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: var(--z-dropdown);
   display: flex; align-items: flex-start; gap: 8px; width: min(320px, calc(100vw - 32px)); padding: 10px 8px 10px 12px;

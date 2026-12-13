@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import CrmIcon from './CrmIcon';
+import TimelineMenu from './TimelineMenu';
+import { useIndexColumns } from './EditColumns';
 
 /**
- * "Exportar la vista" (solo admins, como el export de siempre): baja en CSV
- * todo lo que el listado muestra con sus filtros y su orden, no solo la
- * página. Manda el estado del listado (la URL) y el server lo vuelve a
- * evaluar con el alcance y los permisos de quien exporta. La descarga pasa
- * por fetch para leer si la vista pasó el tope (10.000 filas) y avisarlo;
- * sin JavaScript, el link baja el archivo igual.
+ * "Exportar la vista" (solo admins, como el export de siempre): baja en CSV o
+ * en Excel todo lo que el listado muestra con sus filtros, su orden y sus
+ * columnas (en el orden de la tabla, con nombres en lugar de ids), no solo la
+ * página. Manda el estado del listado (la URL) y las columnas, y el server lo
+ * vuelve a evaluar con el alcance y los permisos de quien exporta. La descarga
+ * pasa por fetch para leer si la vista pasó el tope (10.000 filas) y avisarlo;
+ * sin JavaScript, el link baja el archivo igual. Reuniones tienen su propio
+ * export (un CSV con sus columnas).
  */
 export default function ExportViewButton({ entity }: { entity: 'contacts' | 'companies' | 'deals' | 'meetings' }) {
   const t = useTranslations('crm.listBar');
@@ -36,18 +40,23 @@ export default function ExportViewButton({ entity }: { entity: 'contacts' | 'com
       document.removeEventListener('pointerdown', onDown, true);
     };
   }, [notice]);
+  const cols = useIndexColumns();
   const list = new URLSearchParams(params.toString());
   list.delete('page');
   list.delete('per');
+  const hrefFor = (format: 'csv' | 'xlsx') =>
+    `/api/crm/export?${new URLSearchParams({ entity, format, list: list.toString(), ...(cols?.order.length ? { columns: cols.order.join(',') } : { layout: 'readable' }) }).toString()}`;
   // Reuniones tienen su propio export (sus columnas y sus filtros de fechas).
-  const href =
-    entity === 'meetings'
-      ? `/api/crm/meetings/export?${new URLSearchParams({ list: list.toString() }).toString()}`
-      : `/api/crm/export?${new URLSearchParams({ entity, format: 'csv', list: list.toString() }).toString()}`;
+  const href = entity === 'meetings' ? `/api/crm/meetings/export?${new URLSearchParams({ list: list.toString() }).toString()}` : hrefFor('csv');
 
-  async function download(e: React.MouseEvent<HTMLAnchorElement>) {
+  function onLinkClick(e: React.MouseEvent<HTMLAnchorElement>, target: string, after?: () => void) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    after?.();
+    void download(target);
+  }
+
+  async function download(href: string) {
     if (busy) return;
     setBusy(true);
     setNotice(null);
@@ -58,7 +67,7 @@ export default function ExportViewButton({ entity }: { entity: 'contacts' | 'com
       return;
     }
     const blob = await res.blob();
-    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `crm-${entity}.csv`;
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `crm-${entity}.${href.includes('format=xlsx') ? 'xlsx' : 'csv'}`;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -75,20 +84,49 @@ export default function ExportViewButton({ entity }: { entity: 'contacts' | 'com
     }
   }
 
+  const icon = (
+    <>
+      <CrmIcon name="download" size={13} />
+      <span>{busy ? t('exportPreparing') : t('exportView')}</span>
+    </>
+  );
+
   return (
     <span className="export-view-wrap" ref={wrapRef}>
-      <a
-        className="column-toggle-btn export-view-btn"
-        href={href}
-        download
-        onClick={download}
-        aria-busy={busy || undefined}
-        data-testid="export-view"
-        title={t('exportViewHint')}
-      >
-        <CrmIcon name="download" size={13} />
-        <span>{busy ? t('exportPreparing') : t('exportView')}</span>
-      </a>
+      {entity === 'meetings' ? (
+        <a
+          className="column-toggle-btn export-view-btn"
+          href={href}
+          download
+          onClick={(e) => onLinkClick(e, href)}
+          aria-busy={busy || undefined}
+          data-testid="export-view"
+          title={t('exportViewHint')}
+        >
+          {icon}
+        </a>
+      ) : (
+        <TimelineMenu label={t('exportView')} button={icon} buttonClassName="column-toggle-btn export-view-btn" align="end" testId="export-view">
+          {(close) =>
+            (['csv', 'xlsx'] as const).map((format) => (
+              <a
+                key={format}
+                role="menuitem"
+                className="atl-menu-item export-view-item"
+                href={hrefFor(format)}
+                download
+                onClick={(e) => onLinkClick(e, hrefFor(format), close)}
+                data-testid={`export-view-${format}`}
+              >
+                <span>
+                  {t(format === 'csv' ? 'exportCsv' : 'exportXlsx')}
+                  <span className="atl-menu-hint">{t(format === 'csv' ? 'exportCsvHint' : 'exportXlsxHint')}</span>
+                </span>
+              </a>
+            ))
+          }
+        </TimelineMenu>
+      )}
       {notice && (
         <span className={`export-view-notice${notice.kind === 'error' ? ' is-error' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="export-view-notice">
           <span>{notice.text}</span>

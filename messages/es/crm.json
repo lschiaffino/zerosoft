@@ -1349,7 +1349,7 @@
     "fieldOptions": "Opciones (separadas por coma)",
     "importExport": "Importar / Exportar",
     "importCta": "Importar CSV",
-    "exportCta": "Exportar CSV",
+    "exportCta": "Exportar",
     "integrations": "Integraciones",
     "gmailDesc": "Conectá Gmail para ver los hilos de email de cada contacto en el timeline y enviar emails y secuencias desde tu propia dirección.",
     "gmailConnect": "Conectar Gmail",
@@ -1480,7 +1480,11 @@
     "fieldUniqueHelp": "Dos registros de este objeto no pueden tener el mismo valor. Quien puede editar la propiedad se entera de que un valor ya está usado, aunque sea en registros que no ve",
     "fieldUniqueAdmin": "Solo los dueños y admins del workspace pueden cambiarlo",
     "fieldDescriptionHint": "Se ve debajo del nombre en la ficha",
-    "fieldGroupHint": "Ninguno"
+    "fieldGroupHint": "Ninguno",
+    "exportFormatsHelp": "Excel y CSV salen con nombres en lugar de ids y una columna por propiedad, listos para leer. JSON conserva los ids y los valores crudos para otros sistemas.",
+    "exportXlsx": "Excel",
+    "exportCsv": "CSV",
+    "exportJson": "JSON"
   },
   "importP": {
     "title": "Importar {entity}",
@@ -5481,11 +5485,15 @@
     "perPage": "{count} por página",
     "perPageLabel": "Filas por página",
     "exportView": "Exportar vista",
-    "exportViewHint": "Bajá en CSV todos los registros de esta vista, no solo esta página",
+    "exportViewHint": "Bajá todos los registros de esta vista con sus columnas, no solo esta página",
     "exportPreparing": "Preparando el export…",
     "exportTruncated": "Se exportaron los primeros {cap} de {total} registros. Acotá los filtros para exportar el resto.",
     "exportError": "No se pudo exportar esta vista. Revisá los filtros y probá de nuevo.",
-    "exportNoticeClose": "Cerrar"
+    "exportNoticeClose": "Cerrar",
+    "exportCsv": "CSV",
+    "exportCsvHint": "Se abre en cualquier planilla",
+    "exportXlsx": "Excel (.xlsx)",
+    "exportXlsxHint": "Fechas y números listos para ordenar y sumar"
   },
   "bulkBar": {
     "label": "Acciones en masa",
@@ -6455,5 +6463,25 @@
         "report_failed": "No se pudo cargar el reporte. Probá de nuevo más tarde."
       }
     }
+  },
+  "exportCols": {
+    "updated": "Última modificación",
+    "pipeline": "Pipeline",
+    "lostReason": "Motivo de pérdida",
+    "closedAt": "Cerrado el",
+    "activityType": "Tipo de actividad",
+    "subject": "Asunto",
+    "body": "Texto",
+    "owner": "Asignada a",
+    "due": "Vencimiento",
+    "done": "Completada",
+    "doneAt": "Completada el",
+    "direction": "Dirección",
+    "outcome": "Resultado",
+    "duration": "Duración (minutos)",
+    "contact": "Contacto",
+    "company": "Empresa",
+    "deal": "Deal",
+    "created": "Creación"
   }
 }
