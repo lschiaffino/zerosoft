@@ -20,7 +20,7 @@ import { alertWebhookHint, alertWebhookKind, cleanAlertWebhookUrl, postAlertWebh
 import { getInsight } from './records';
 import { runTrends } from './query';
 import type { ProjectRow } from './projects';
-import type { AlertDto, AlertInput, TrendsQuery } from './types';
+import type { AlertCheckDto, AlertCheckOutcome, AlertDto, AlertInput, TrendsQuery } from './types';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -30,6 +30,8 @@ export const ALERTS_PER_PROJECT = 50;
 export const ALERT_EMAILS_PER_HOUR = 60;
 /** Entregas a webhooks (disparos y pruebas) por workspace y por hora. */
 export const ALERT_WEBHOOKS_PER_HOUR = 120;
+/** Chequeos que se guardan por alerta en el historial. */
+export const ALERT_CHECKS_KEPT = 50;
 
 interface AlertRow {
   id: string;
@@ -209,6 +211,54 @@ export async function alertValues(project: ProjectRow, query: TrendsQuery, serie
   return { value: closed[closed.length - 1], previous: closed.length >= 2 ? closed[closed.length - 2] : null };
 }
 
+/** Lo que pasó en un chequeo, para el historial. */
+type CheckResult = Omit<AlertCheckDto, 'id' | 'checkedAt'>;
+
+const NO_DATA: CheckResult = { outcome: 'no_data', value: null, previous: null, notified: 0, emailed: 0, webhook: null };
+
+/** Guarda un chequeo y deja solo los últimos ALERT_CHECKS_KEPT de la alerta. */
+async function recordCheck(alertId: string, checkedAt: number, r: CheckResult): Promise<void> {
+  const db = getDb();
+  await db
+    .prepare('INSERT INTO analytics_alert_checks (id, alert_id, checked_at, outcome, value, previous, notified, emailed, webhook) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(`ac_${nanoid(12)}`, alertId, checkedAt, r.outcome, r.value, r.previous, r.notified, r.emailed, r.webhook);
+  await db
+    .prepare(
+      `DELETE FROM analytics_alert_checks WHERE alert_id = ? AND id NOT IN (
+         SELECT id FROM analytics_alert_checks WHERE alert_id = ? ORDER BY checked_at DESC, id DESC LIMIT ?)`,
+    )
+    .run(alertId, alertId, ALERT_CHECKS_KEPT);
+}
+
+/** Historial de una alerta del proyecto, el más nuevo primero. */
+export async function listAlertChecks(projectId: string, alertId: string): Promise<AlertCheckDto[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT c.* FROM analytics_alert_checks c JOIN analytics_alerts a ON a.id = c.alert_id
+       WHERE c.alert_id = ? AND a.project_id = ? ORDER BY c.checked_at DESC, c.id DESC LIMIT ?`,
+    )
+    .all(alertId, projectId, ALERT_CHECKS_KEPT)) as unknown as Array<{
+    id: string;
+    checked_at: number;
+    outcome: string;
+    value: number | null;
+    previous: number | null;
+    notified: number;
+    emailed: number;
+    webhook: string | null;
+  }>;
+  return rows.map((r) => ({
+    id: r.id,
+    checkedAt: Number(r.checked_at),
+    outcome: r.outcome as AlertCheckOutcome,
+    value: r.value === null ? null : Number(r.value),
+    previous: r.previous === null ? null : Number(r.previous),
+    notified: Number(r.notified),
+    emailed: Number(r.emailed),
+    webhook: r.webhook || null,
+  }));
+}
+
 export interface AlertsCronResult {
   checked: number;
   fired: number;
@@ -241,13 +291,21 @@ export async function runAlertsCron(opts: { budgetMs?: number; now?: number } = 
     const claim = await db.prepare('UPDATE analytics_alerts SET claimed_at = ? WHERE id = ? AND enabled = 1 AND (claimed_at IS NULL OR claimed_at < ?)').run(now, a.id, now - CLAIM_MS);
     if (claim.changes !== 1) continue;
     const every = a.frequency === 'hourly' ? HOUR : DAY;
+    let result: CheckResult;
     try {
-      const fired = await checkAlert(a, now);
+      result = await checkAlert(a, now);
       out.checked++;
-      if (fired) out.fired++;
+      if (result.outcome === 'fired') out.fired++;
     } catch (err) {
       console.error('[analytics alerts]', a.id, err instanceof Error ? err.message : 'error');
       await db.prepare("UPDATE analytics_alerts SET state = 'error', last_checked_at = ? WHERE id = ?").run(now, a.id);
+      result = { ...NO_DATA, outcome: 'error' };
+    }
+    try {
+      // El historial no frena el cron: si no se puede guardar, la alerta igual se controló.
+      await recordCheck(a.id, now, result);
+    } catch (err) {
+      console.error('[analytics alerts] history', a.id, err instanceof Error ? err.message : 'error');
     } finally {
       await db.prepare('UPDATE analytics_alerts SET claimed_at = NULL, next_check_at = ? WHERE id = ?').run(now + every, a.id);
     }
@@ -255,20 +313,21 @@ export async function runAlertsCron(opts: { budgetMs?: number; now?: number } = 
   return out;
 }
 
-async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): Promise<boolean> {
+async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): Promise<CheckResult> {
   const db = getDb();
   const project = (await db.prepare('SELECT * FROM analytics_projects WHERE id = ? AND deleted_at IS NULL').get(a.project_id)) as ProjectRow | undefined;
-  if (!project) return false;
+  if (!project) return NO_DATA;
   const insight = await getInsight(project.id, a.insight_id);
-  if (!insight || insight.query.kind !== 'trends') return false;
+  if (!insight || insight.query.kind !== 'trends') return NO_DATA;
   const v = await alertValues(project, insight.query, Number(a.series_index), a.frequency === 'hourly' ? 'hourly' : 'daily', now);
-  if (!v) return false;
+  if (!v) return NO_DATA;
   const firing = alertFires(a.condition as AlertDto['condition'], Number(a.threshold), v.value, v.previous);
   const wasFiring = a.state === 'firing';
   await db
     .prepare(`UPDATE analytics_alerts SET state = ?, last_value = ?, last_checked_at = ?${firing && !wasFiring ? ', last_fired_at = ?' : ''} WHERE id = ?`)
     .run(...(firing && !wasFiring ? [firing ? 'firing' : 'ok', v.value, now, now, a.id] : [firing ? 'firing' : 'ok', v.value, now, a.id]));
-  if (!firing || wasFiring) return false;
+  const result: CheckResult = { outcome: firing ? (wasFiring ? 'firing' : 'fired') : 'ok', value: v.value, previous: v.previous, notified: 0, emailed: 0, webhook: null };
+  if (!firing || wasFiring) return result;
   // Solo quienes hoy tienen la app en este workspace (alguien pudo perder el acceso desde que se suscribió).
   let subs: string[] = [];
   try {
@@ -291,16 +350,20 @@ async function checkAlert(a: AlertRow & { workspace_id: string }, now: number): 
       sourceType: 'analytics_alert',
       sourceId: a.id,
     });
+    result.notified++;
     if (Number(a.email ?? 0) === 1 && person.email) {
       // Un email que falla no frena el aviso a los demás ni deja la alerta en error.
-      await emailAlert(a.workspace_id, person.id, person.email, { title, body, insightId: insight.id }).catch((err) => {
+      const sent = await emailAlert(a.workspace_id, person.id, person.email, { title, body, insightId: insight.id }).catch((err) => {
         console.error('[analytics alerts] email', a.id, err instanceof Error ? err.message : 'error');
+        return false;
       });
+      if (sent) result.emailed++;
     }
   }
   // El webhook va una vez por disparo, no por persona. Si falla, la alerta sigue disparada y el error queda a la vista.
-  await deliverWebhook(a, 'pulse.alert.fired', { id: insight.id, name: insight.name }, v.value, v.previous, now);
-  return true;
+  const hook = await deliverWebhook(a, 'pulse.alert.fired', { id: insight.id, name: insight.name }, v.value, v.previous, now);
+  if (hook) result.webhook = hook.ok ? 'ok' : hook.error;
+  return result;
 }
 
 const WEBHOOK_TEXT: Record<'en' | 'es' | 'pt', { test: string }> = {

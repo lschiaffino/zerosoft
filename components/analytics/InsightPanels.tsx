@@ -3,9 +3,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import type { AlertDto, CorrelationResult, FunnelQuery, InsightResult } from '@/lib/analytics/types';
+import type { AlertCheckDto, AlertDto, CorrelationResult, FunnelQuery, InsightResult } from '@/lib/analytics/types';
 import { csvLines, resultRows } from '@/lib/analytics/compute-more';
-import { ApiError, api, fmtNumber, notifyChanged } from './client';
+import { ApiError, api, fmtNumber, fmtTime, notifyChanged } from './client';
 
 interface ShareRowDto {
   id: string;
@@ -260,6 +260,7 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<AlertDto | null>(null);
   const [hooking, setHooking] = useState<AlertDto | null>(null);
+  const [history, setHistory] = useState<AlertDto | null>(null);
 
   const load = () =>
     api<{ alerts: AlertDto[] }>(`/api/analytics/alerts?project=${encodeURIComponent(projectId)}&insight=${encodeURIComponent(insightId)}`)
@@ -349,6 +350,9 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
               <button type="button" className="btn btn-ghost btn-sm" data-testid="an-alert-webhook" onClick={() => setHooking(a)} aria-label={`${t('webhook')}: ${a.name}`}>
                 {t('webhook')}
               </button>
+              <button type="button" className="btn btn-ghost btn-sm" data-testid="an-alert-history" onClick={() => setHistory(a)} aria-label={`${t('history')}: ${a.name}`}>
+                {t('history')}
+              </button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => void patch(a, { enabled: !a.enabled })}>
                 {a.enabled ? t('pause') : t('resume')}
               </button>
@@ -413,6 +417,7 @@ export function AlertsPanel({ projectId, insightId, insightName, seriesLabels }:
           setHooking(next);
         }}
       />
+      <AlertHistoryDialog alert={history} onClose={() => setHistory(null)} />
       <ConfirmDialog
         open={deleting !== null}
         title={t('deleteTitle', { name: deleting?.name ?? '' })}
@@ -574,6 +579,117 @@ function AlertWebhookDialog({ alert, onClose, onChanged }: { alert: AlertDto | n
             </button>
           </div>
         </form>
+      )}
+    </dialog>
+  );
+}
+
+/**
+ * Historial de una alerta: los últimos 50 chequeos del cron, con el valor, si
+ * disparó y a quién se avisó (en la app, por email y al webhook).
+ */
+function AlertHistoryDialog({ alert, onClose }: { alert: AlertDto | null; onClose: () => void }) {
+  const t = useTranslations('analytics.alerts');
+  const tc = useTranslations('analytics.common');
+  const locale = useLocale();
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const [checks, setChecks] = useState<AlertCheckDto[] | null>(null);
+  const [error, setError] = useState(false);
+  const openId = alert?.id ?? null;
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (openId && !d.open) d.showModal();
+    if (!openId && d.open) d.close();
+    setChecks(null);
+    setError(false);
+    if (!openId) return;
+    const ctrl = new AbortController();
+    api<{ checks: AlertCheckDto[] }>(`/api/analytics/alerts/${encodeURIComponent(openId)}`, { signal: ctrl.signal })
+      .then((r) => setChecks(r.checks ?? []))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setError(true);
+      });
+    return () => ctrl.abort();
+  }, [openId]);
+
+  const hookKind = alert?.webhook ? t(`webhookKinds.${alert.webhook.kind}`) : t('webhookKinds.generic');
+
+  return (
+    <dialog
+      ref={ref}
+      className="ui-modal"
+      aria-labelledby={`${id}-t`}
+      data-testid="an-alert-history-dialog"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      {alert && (
+        <>
+          <div className="ui-modal-head">
+            <h2 className="ui-modal-title" id={`${id}-t`}>
+              {t('historyTitle', { name: alert.name })}
+            </h2>
+          </div>
+          <div className="ui-modal-body">
+            <p className="an-note">{t('historyHelp')}</p>
+            {error && (
+              <p className="ui-error" role="alert">
+                {tc('error')}
+              </p>
+            )}
+            {checks === null && !error && <span className="ui-skeleton ui-skeleton-block" aria-busy="true" />}
+            {checks?.length === 0 && (
+              <p className="an-muted an-small" data-testid="an-alert-history-empty">
+                {t('historyEmpty')}
+              </p>
+            )}
+            {checks && checks.length > 0 && (
+              <ol className="an-alert-checks" data-testid="an-alert-history-list">
+                {checks.map((c) => (
+                  <li key={c.id} data-testid="an-alert-check" data-outcome={c.outcome}>
+                    <div className="an-alert-check-head">
+                      <span className={`an-alert-state is-${c.outcome === 'fired' || c.outcome === 'firing' ? 'firing' : c.outcome === 'ok' ? 'ok' : c.outcome === 'error' ? 'error' : 'off'}`}>
+                        {t(`outcomes.${c.outcome}`)}
+                      </span>
+                      <time className="an-muted an-small" dateTime={new Date(c.checkedAt).toISOString()}>
+                        {fmtTime(c.checkedAt, locale)}
+                      </time>
+                    </div>
+                    {c.value !== null && (
+                      <p className="an-small an-flush">
+                        {c.previous !== null
+                          ? t('historyValuePrev', { value: fmtNumber(c.value, locale), previous: fmtNumber(c.previous, locale) })
+                          : t('historyValue', { value: fmtNumber(c.value, locale) })}
+                      </p>
+                    )}
+                    {c.outcome === 'fired' && (
+                      <p className="an-small an-muted an-flush" data-testid="an-alert-check-sent">
+                        {[
+                          t('historyNotified', { count: c.notified }),
+                          ...(c.emailed > 0 ? [t('historyEmailed', { count: c.emailed })] : []),
+                          ...(c.webhook ? [c.webhook === 'ok' ? t('historyHookOk', { kind: hookKind }) : t('historyHookFailed', { kind: hookKind, error: c.webhook })] : []),
+                        ].join(' · ')}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <div className="ui-modal-foot">
+            <button type="button" className="btn btn-sm" onClick={onClose} data-testid="an-alert-history-close">
+              {tc('close')}
+            </button>
+          </div>
+        </>
       )}
     </dialog>
   );

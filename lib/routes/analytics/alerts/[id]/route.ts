@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { alertPatchSchema } from '@/lib/analytics/types';
-import { AlertWebhookUrlError, deleteAlert, getAlert, sendAlertWebhookTest, updateAlert } from '@/lib/analytics/alerts';
+import { AlertWebhookUrlError, deleteAlert, getAlert, listAlertChecks, sendAlertWebhookTest, updateAlert } from '@/lib/analytics/alerts';
 import { aError, analyticsActor, isResponse, readJson, recordProject } from '@/lib/analytics/http';
 
 export const runtime = 'nodejs';
@@ -14,7 +14,9 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const project = await recordProject(actor, 'analytics_alerts', id);
   if (isResponse(project)) return project;
-  return NextResponse.json({ alert: await getAlert(project.id, id) });
+  // Con la alerta va su historial: los últimos chequeos del cron, el más nuevo primero.
+  const [alert, checks] = await Promise.all([getAlert(project.id, id), listAlertChecks(project.id, id)]);
+  return NextResponse.json({ alert, checks });
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
