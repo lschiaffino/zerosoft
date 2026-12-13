@@ -121,6 +121,12 @@
   .sg-detail { grid-template-columns: minmax(0, 1fr) 320px; }
 }
 .sg-detail-main, .sg-detail-side { min-width: 0; display: grid; gap: 8px; align-content: start; }
+/*
+ * Tarjetas de Sign (detalle del sobre, "sin plantillas"): usan .ui-section sin .ui-section-body, que es donde
+ * styles/ui.css pone el padding, y section.ui-section lo deja en 0. Sin esto el texto tocaba el borde.
+ */
+.sg-page .ui-section { padding: 16px; min-width: 0; }
+.sg-page .ui-section > :last-child { margin-bottom: 0; }
 .sg-rlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .sg-rcard { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); display: grid; gap: 4px; min-width: 0; }
 .sg-rcard.is-current { border-color: var(--accent); }

@@ -256,3 +256,29 @@ test('Sign: la firma pública se ve bien a 390px', async ({ request, browser, ba
   expect(scroll).toBeLessThanOrEqual(inner + 1);
   await ctx.close();
 });
+
+test('Sign: las tarjetas del detalle del sobre tienen margen interior (1280 y 390)', async ({ request, browser, baseURL }) => {
+  const s = { name: 'Elena Margen', email: `elena-${uid()}@example.com` };
+  const id = await apiEnvelope(request, { otp: false, order: 'sequential', signers: [s] });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+    const ctx = await browser.newContext({ baseURL, viewport });
+    const p = await ctx.newPage();
+    await p.goto(`/en/app/sign/envelopes/${id}`, { waitUntil: 'networkidle' });
+    const regions = p.locator('main').getByRole('region');
+    await expect(regions.first()).toBeVisible();
+    const count = await regions.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < count; i++) {
+      const region = regions.nth(i);
+      const heading = region.getByRole('heading').first();
+      if (!(await heading.count())) continue;
+      const [r, h] = await Promise.all([region.boundingBox(), heading.boundingBox()]);
+      // Antes el título tocaba el borde de la tarjeta (0 px): .ui-section sin .ui-section-body no tiene padding.
+      expect(h!.x - r!.x, `region ${i} a ${viewport.width}px`).toBeGreaterThanOrEqual(12);
+      expect(h!.y - r!.y, `region ${i} a ${viewport.width}px`).toBeGreaterThanOrEqual(12);
+    }
+    const { scroll, inner } = await p.evaluate(() => ({ scroll: document.scrollingElement!.scrollWidth, inner: window.innerWidth }));
+    expect(scroll).toBeLessThanOrEqual(inner + 1);
+    await ctx.close();
+  }
+});
