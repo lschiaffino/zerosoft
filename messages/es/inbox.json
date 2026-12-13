@@ -414,6 +414,14 @@
     "reverted": "Deshecho",
     "unsubscribed": "Baja pedida a {name}"
   },
+  "summary": {
+    "label": "Resumen",
+    "hint": "Resumí este hilo en una línea",
+    "make": "Resumir",
+    "refresh": "Actualizar",
+    "busy": "Resumiendo…",
+    "stale": "hay correos nuevos"
+  },
   "unsubscribe": {
     "title": "¿Darte de baja de {name}?",
     "bodyOneClick": "zerosoft le pide a {name} que deje de mandarte estos correos. El hilo queda en Hecho.",

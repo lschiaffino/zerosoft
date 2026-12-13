@@ -211,6 +211,8 @@ export interface ThreadRow {
   favorite_at?: string | null;
   /** Solo en la lista y en getThread: la persona del chat es VIP (inbox_vips). */
   vip_hit?: number | null;
+  /** Solo en la lista: el resumen de una línea de un correo, si sigue al día (LINE_SUMMARY_SQL). */
+  line_summary?: string | null;
   done_at: string | null;
   archived_at?: string | null;
   snoozed_until: string | null;
@@ -637,6 +639,12 @@ const LIST_COLS = [
   .map((c) => `t.${c}`)
   .join(', ');
 
+/**
+ * El resumen de una línea de un hilo de correo (lib/inbox/wa-summary.ts) para la fila de la lista: solo mientras no
+ * llegaron correos después (si no, ya no dice lo último). Corto, así la lista que se consulta seguido no pesa.
+ */
+const LINE_SUMMARY_SQL = "CASE WHEN t.channel = 'gmail' AND t.summary_at IS NOT NULL AND t.summary_at >= COALESCE(t.last_message_at, '') THEN substr(t.summary, 1, 200) END";
+
 const SORT_KEY = inboxSortKey('t');
 
 /** Tope de fijados que entran en la primera página (son pocos: se fijan a mano). */
@@ -646,6 +654,17 @@ const MAX_PINNED = 200;
  * también la invitación puesta en el cuerpo). Se mira el JSON de meta como texto: los adjuntos son lo único con
  * "type" y nombre de archivo ahí.
  */
+/**
+ * El resumen de una línea de un hilo de correo: en la lista, el que sigue al día (line_summary); en el chat abierto
+ * (getThread lee la fila entera), también uno viejo, marcado `summaryStale`.
+ */
+function emailSummary(r: ThreadRow): Pick<ThreadDto, 'summary' | 'summaryStale'> {
+  if (r.channel !== 'gmail') return {};
+  if (r.line_summary) return { summary: r.line_summary };
+  if (!r.summary || !r.summary_at) return {};
+  return { summary: r.summary.slice(0, 200), ...(r.last_message_at && r.last_message_at > r.summary_at ? { summaryStale: true } : {}) };
+}
+
 export const CALENDAR_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages cm WHERE cm.thread_id = t.id AND cm.meta IS NOT NULL AND (cm.meta LIKE '%"type":"text/calendar%' OR cm.meta LIKE '%"type":"application/ics%' OR lower(cm.meta) LIKE '%.ics"%'))`;
 
 interface ListCursor {
@@ -875,7 +894,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
          ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
-         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
+         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit,
+         ${LINE_SUMMARY_SQL} AS line_summary
        FROM inbox_threads t`;
   type Row = ThreadRow & { folder_ids: string | null; scheduled_count: number; sort_key: string | null };
   const db = getDb();
@@ -1011,6 +1031,7 @@ export function threadDto(
     pinned: !!r.pinned_at,
     ...(r.favorite_at ? { favorite: true } : {}),
     ...(r.vip_hit ? { vip: true } : {}),
+    ...emailSummary(r),
     done: !!r.done_at,
     archived: !!r.archived_at,
     keepArchived: r.keep_archived === 1,

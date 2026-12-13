@@ -6,7 +6,7 @@ import type { ThreadDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import { duration, listTime } from '@/components/groups/wa/format';
 import { plainWa } from '@/components/groups/wa/rich';
-import { ArchiveIcon, CalendarIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Ticks } from '@/components/groups/wa/icons';
+import { ArchiveIcon, CalendarIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Sparkle, Ticks } from '@/components/groups/wa/icons';
 import { chatName, formatPhone, nameOrPhone, previewKind, previewText, type PreviewKind } from './util';
 import { useDraft } from '@/components/ui/useDraft';
 import { useGroupEventText } from '@/components/groups/wa/GroupEvent';
@@ -51,6 +51,18 @@ export function PreviewLine({ th, thumb = true }: { th: ThreadDto; thumb?: boole
   const sys = th.lastKind === 'system' ? decodeSysPreview(th.preview) : null;
   const sysText = useGroupEventText();
   if (sys) return <span className="wa-row-text wa-row-sys">{sysText(sys)}</span>;
+  // Un correo resumido en una línea (y sin correos nuevos después): el resumen en lugar del último correo, como Superhuman.
+  if (th.channel === 'gmail' && th.summary && !th.summaryStale) {
+    return (
+      <span className="wa-row-text wa-row-summary" data-testid="row-summary" title={t('summary.label')}>
+        <span className="wa-row-summary-icon" aria-hidden="true">
+          <Sparkle size={13} />
+        </span>
+        <span className="sr-only">{t('summary.label')}: </span>
+        {th.summary}
+      </span>
+    );
+  }
   return (
     <>
       {th.channel === 'whatsapp' && th.lastFromMe && th.lastStatus && <Ticks status={th.lastStatus} label={t(th.lastStatus === 'read' && th.readHidden ? 'message.status.readHidden' : `message.status.${['sent', 'delivered', 'read', 'failed'].includes(th.lastStatus) ? th.lastStatus : 'sent'}`)} />}

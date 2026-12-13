@@ -130,6 +130,13 @@ const parity: ProductParity = {
         'Um e-mail de uma lista (Gmail ou Outlook) mostra Cancelar inscrição ao lado de quem enviou. Ao confirmar: o cancelamento com um clique da RFC 8058 quando a lista oferece (do nosso servidor, só para hosts públicos), senão o e-mail de cancelamento da sua conta, senão a página da lista em outra aba. A conversa fica em Feito com Desfazer e o e-mail mostra que você cancelou. Também pelo / e pelo Cmd+K. Sem uma lista de todas as suas inscrições nem bloqueio de quem continua escrevendo. Testado contra a API do Gmail e o Microsoft Graph simulados',
       ],
     }),
+    row('email-summary', 'triage', ['One-line summary of an email thread', 'Resumen de una línea de un hilo de correo', 'Resumo de uma linha de uma conversa de e-mail'], 'have', {
+      detail: [
+        'Under the header of an email thread, Summarize writes the thread in one line with AI: what it is about and what is waiting for you. It is saved; the row in the list shows it instead of the last email until new emails arrive, and then the thread marks it outdated with Update. On request only, never automatic. Tested with the fake model',
+        'Debajo de la cabecera de un hilo de correo, Resumir escribe el hilo en una línea con IA: de qué trata y qué te espera. Queda guardado; la fila de la lista lo muestra en lugar del último correo hasta que lleguen correos nuevos, y ahí el hilo lo marca viejo con Actualizar. Solo a pedido, nunca solo. Probado con el modelo falso',
+        'Embaixo do cabeçalho de uma conversa de e-mail, Resumir escreve a conversa em uma linha com IA: do que se trata e o que está esperando por você. Fica salvo; a linha da lista mostra o resumo no lugar do último e-mail até chegarem e-mails novos, e aí a conversa marca como antigo com Atualizar. Só quando você pede, nunca sozinho. Testado com o modelo falso',
+      ],
+    }),
     row('daily-brief', 'triage', ['Daily brief', 'Resumen del día', 'Resumo do dia'], 'have', {
       competitorHas: false,
       detail: [

@@ -3834,7 +3834,9 @@
     "title": "Inbox: Summarize an email thread in one line in the list and the thread",
     "description": "Superhuman shows an AI summary line on long threads so you can decide before opening them (https://help.superhuman.com). Our AI summary in lib/inbox/wa-summary.ts and the daily brief cover WhatsApp chats only, and the brief says email threads stay out. First scope: an on-demand Summarize button on an open email thread that returns two or three sentences and the open questions for you, not stored, using the same model path as lib/inbox/ai.ts and a fake behind the existing test flag.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-13-1216-inbox-email-summary"
   },
   {
     "title": "Link: Filter the links list by state (expired, limit reached, blocked, protected)",

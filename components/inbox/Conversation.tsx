@@ -14,7 +14,7 @@ import ScheduledList from './ScheduledList';
 import Composer, { type ComposerHandle, type ReplyContext } from './Composer';
 import { useInboxThreadCommands } from './slash-commands';
 import { useChatCommands } from '@/components/ui/useChatCommands';
-import { Forwarded, Person, UserPlus } from '@/components/groups/wa/icons';
+import { Forwarded, Person, Sparkle, UserPlus } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { TEAM_TAB } from './ThreadTeam';
 import InviteCard from './InviteCard';
@@ -115,6 +115,47 @@ function ReadReceipt({ receipt }: { receipt: NonNullable<MessageDto['receipt']> 
       <span>{label}</span>
       <span className="sr-only">{title}</span>
     </span>
+  );
+}
+
+/**
+ * Correo: el hilo en una línea (como el resumen de Superhuman), debajo de la cabecera. Se pide a mano ("Resumir en una
+ * línea") y queda guardado; si llegaron correos después dice que está viejo y se actualiza con un clic. La fila de la
+ * lista lo muestra mientras siga al día.
+ */
+function SummaryLine({ thread, onError }: { thread: ThreadDto; onError: (code: string) => void }) {
+  const t = useTranslations('inbox.summary');
+  const [busy, setBusy] = useState(false);
+  // Lo recién pedido se ve enseguida; cuando llega el hilo con el resumen guardado, manda ese.
+  const [fresh, setFresh] = useState<{ id: string; text: string } | null>(null);
+  const text = fresh?.id === thread.id ? fresh.text : thread.summary;
+  const stale = fresh?.id === thread.id ? false : !!thread.summaryStale;
+  const summarize = async () => {
+    setBusy(true);
+    const id = thread.id;
+    const r = await api<{ summary: { text: string } }>(`/api/inbox/threads/${encodeURIComponent(id)}/wa`, { method: 'POST', json: { action: 'summary' } });
+    setBusy(false);
+    if (!r.ok) onError(r.data.error ?? 'generic');
+    else setFresh({ id, text: r.data.summary.text });
+  };
+  return (
+    <div className="ib-summary-line" data-testid="mail-summary" aria-busy={busy || undefined}>
+      <span className="ib-summary-icon" aria-hidden="true">
+        <Sparkle size={14} />
+      </span>
+      {text ? (
+        <p className="ib-summary-text" dir="auto" title={text} data-testid="mail-summary-text">
+          <span className="sr-only">{t('label')}: </span>
+          {text}
+          {stale && <span className="ib-dim"> · {t('stale')}</span>}
+        </p>
+      ) : (
+        <p className="ib-summary-text ib-dim">{t('hint')}</p>
+      )}
+      <button type="button" className="btn btn-ghost btn-sm ib-summary-btn" onClick={() => void summarize()} disabled={busy} data-testid="mail-summarize">
+        {busy ? t('busy') : text ? t('refresh') : t('make')}
+      </button>
+    </div>
   );
 }
 
@@ -530,6 +571,7 @@ const Conversation = forwardRef<
           </button>
         </div>
       </header>
+      {email && <SummaryLine thread={thread} onError={onError} />}
       {notesOpen && (
         <div className="ib-notes">
           <label className="label" htmlFor="ib-notes-text">

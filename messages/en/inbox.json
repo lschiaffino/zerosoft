@@ -414,6 +414,14 @@
     "reverted": "Undone",
     "unsubscribed": "Unsubscribed from {name}"
   },
+  "summary": {
+    "label": "Summary",
+    "hint": "Summarize this thread in one line",
+    "make": "Summarize",
+    "refresh": "Update",
+    "busy": "Summarizing…",
+    "stale": "new emails since then"
+  },
   "unsubscribe": {
     "title": "Unsubscribe from {name}?",
     "bodyOneClick": "zerosoft asks {name} to stop sending you these emails. The thread is marked done.",

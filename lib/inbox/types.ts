@@ -76,6 +76,10 @@ export interface ThreadDto {
   favorite?: boolean;
   /** La persona del chat (1:1 o correo) es VIP: entra en la división VIP. Solo si lo es. */
   vip?: boolean;
+  /** Correo: el hilo en una línea (lib/inbox/wa-summary.ts). En la lista solo si sigue al día; en el chat abierto también uno viejo. */
+  summary?: string;
+  /** Correo, chat abierto: llegaron correos después del resumen. */
+  summaryStale?: boolean;
   /** La persona del chat (1:1 o correo) es interna: del equipo o de la empresa (lib/internal-contacts.ts). Solo si lo es. */
   internal?: boolean;
   done: boolean;
