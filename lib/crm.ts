@@ -2806,6 +2806,8 @@ export interface ActivityInput {
   dealId?: string | null;
   /** Lead (lib/crm-leads.ts) o registro de un objeto propio (lib/crm-objects.ts). */
   leadId?: string | null;
+  /** Ticket del CRM (lib/crm-tickets.ts). */
+  ticketId?: string | null;
   objectRecordId?: string | null;
   projectId?: string | null;
   ownerId?: string | null;
@@ -2883,6 +2885,9 @@ async function assertActivityRefs(userId: string, data: ActivityInput, db: Db): 
   );
   if (data.leadId && !(await db.prepare('SELECT 1 FROM crm_leads WHERE id = ? AND user_id = ?').get(data.leadId, userId))) {
     throw new CrmRefError('invalid_lead');
+  }
+  if (data.ticketId && !(await db.prepare('SELECT 1 FROM crm_tickets WHERE id = ? AND user_id = ?').get(data.ticketId, userId))) {
+    throw new CrmRefError('invalid_ticket');
   }
   if (
     data.objectRecordId &&
@@ -2989,9 +2994,9 @@ export async function createActivity(
     .prepare(
       `INSERT INTO crm_activities
        (id, user_id, owner_id, type, subject, body, body_format, due_at, direction, outcome, channel, duration_min,
-        contact_id, company_id, deal_id, lead_id, object_record_id, project_id, repeat, task_kind, priority, queue_id, reminder_at,
+        contact_id, company_id, deal_id, lead_id, ticket_id, object_record_id, project_id, repeat, task_kind, priority, queue_id, reminder_at,
         task_status, done, done_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -3010,6 +3015,7 @@ export async function createActivity(
       data.companyId ?? null,
       data.dealId ?? null,
       data.leadId ?? null,
+      data.ticketId ?? null,
       data.objectRecordId ?? null,
       data.projectId ?? null,
       (data.type ?? 'note') === 'task' ? (data.repeat ?? 'none') : 'none',
@@ -3335,6 +3341,7 @@ export interface TimelineFilter {
   companyId?: string;
   dealId?: string;
   leadId?: string;
+  ticketId?: string;
   objectRecordId?: string;
   type?: ActivityType;
   limit?: number;
@@ -3367,6 +3374,10 @@ export async function listTimeline(
   if (f.leadId) {
     where.push('a.lead_id = ?');
     args.push(f.leadId);
+  }
+  if (f.ticketId) {
+    where.push('a.ticket_id = ?');
+    args.push(f.ticketId);
   }
   if (f.objectRecordId) {
     where.push('a.object_record_id = ?');

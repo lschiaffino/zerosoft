@@ -21,6 +21,7 @@ import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared
 import { cleanTimeZone } from './crm-contact-props';
 import { COMPANY_TYPES } from './crm-company-props';
 import { TASK_PRIORITIES, TASK_STATUSES } from './tasks-shared';
+import { CRM_TICKET_PRIORITIES, CRM_TICKET_SOURCES, TICKET_STAGE_KINDS } from './crm-tickets-shared';
 
 // ---------- Primitivas compartidas ----------
 
@@ -344,6 +345,7 @@ export const activityCreateSchema = z.object({
   companyId: id.nullish(),
   dealId: id.nullish(),
   leadId: id.nullish(),
+  ticketId: id.nullish(),
   objectRecordId: id.nullish(),
   projectId: id.nullish(),
   ownerId: id.nullish(),
@@ -481,9 +483,9 @@ export const savedReportCreateSchema = z.object({
 
 // ---------- Custom fields ----------
 
-/** Entidad de un campo propio: las fijas, leads u `obj:<id>` (objeto propio; la ruta valida que exista). */
+/** Entidad de un campo propio: las fijas, leads, tickets u `obj:<id>` (objeto propio; la ruta valida que exista). */
 export const customFieldEntity = z.union([
-  z.enum(['contacts', 'companies', 'deals', 'leads']),
+  z.enum(['contacts', 'companies', 'deals', 'leads', 'tickets']),
   z.string().regex(/^obj:[A-Za-z0-9-]{1,64}$/),
 ]);
 
@@ -860,6 +862,31 @@ export const leadStageCreateSchema = z.object({ name, kind: leadStageKind.option
 export const leadStageUpdateSchema = z.object({
   name: name.optional(),
   kind: leadStageKind.optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+});
+
+// ---------- Tickets (lib/crm-tickets.ts) ----------
+
+export const ticketStageKind = z.enum(TICKET_STAGE_KINDS);
+
+export const ticketCreateSchema = z.object({
+  name,
+  description: longText.optional(),
+  ownerId: id.nullish(),
+  stageId: id.optional(),
+  priority: z.union([z.enum(CRM_TICKET_PRIORITIES), z.literal('')]).optional(),
+  source: z.union([z.enum(CRM_TICKET_SOURCES), z.literal('')]).optional(),
+  contactId: id.nullish(),
+  companyId: id.nullish(),
+  dealId: id.nullish(),
+  custom: custom.optional(),
+});
+export const ticketUpdateSchema = ticketCreateSchema.extend({ position: z.number().finite().optional() }).partial();
+
+export const ticketStageCreateSchema = z.object({ name, kind: ticketStageKind.optional() });
+export const ticketStageUpdateSchema = z.object({
+  name: name.optional(),
+  kind: ticketStageKind.optional(),
   position: z.number().int().min(0).max(1000).optional(),
 });
 

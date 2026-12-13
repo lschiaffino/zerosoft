@@ -260,11 +260,11 @@ export function filterByScope<T extends { owner_id: string | null; user_id: stri
 }
 
 /** Columnas de una actividad que la vinculan a un registro. */
-const ACTIVITY_REF_COLUMNS = ['contact_id', 'company_id', 'deal_id', 'lead_id', 'object_record_id'] as const;
+const ACTIVITY_REF_COLUMNS = ['contact_id', 'company_id', 'deal_id', 'lead_id', 'ticket_id', 'object_record_id'] as const;
 
 /**
  * Actividades visibles (tareas, notas, llamadas): si están vinculadas a
- * registros (contacto, empresa, deal, lead o registro de un objeto propio),
+ * registros (contacto, empresa, deal, lead, ticket o registro de un objeto propio),
  * todos esos registros deben verse y ser del mismo workspace; si no tienen
  * registro, cuenta su owner. Es la única regla: el índice de Tareas, la ficha
  * de la tarea, el email diario, los recordatorios, el timeline y la API la usan
@@ -299,6 +299,7 @@ export function activityScopeSql(alias: string, scope: OwnerScope | undefined): 
     AND ${linked('company_id', 'crm_companies', 'vsco')}
     AND ${linked('deal_id', 'crm_deals', 'vsd')}
     AND ${linked('lead_id', 'crm_leads', 'vsl')}
+    AND ${linked('ticket_id', 'crm_tickets', 'vst')}
     AND ${linked('object_record_id', 'crm_object_records', 'vsor')}
   )`;
   return { sql, args };
@@ -310,6 +311,7 @@ export interface ActivityRefs {
   company_id?: string | null;
   deal_id?: string | null;
   lead_id?: string | null;
+  ticket_id?: string | null;
   object_record_id?: string | null;
   owner_id?: string | null;
 }
@@ -345,12 +347,12 @@ export async function canSeeEntity(
 }
 
 /**
- * ¿Ve una fila con owner (lead, registro de objeto propio)? false si no
+ * ¿Ve una fila con owner (lead, ticket, registro de objeto propio)? false si no
  * existe en el workspace.
  */
 export async function canSeeOwnedRow(
   workspaceId: string,
-  table: 'crm_leads' | 'crm_object_records',
+  table: 'crm_leads' | 'crm_tickets' | 'crm_object_records',
   id: string,
   scope: OwnerScope | undefined,
   db: Db = getDb(),
@@ -374,6 +376,7 @@ export async function canSeeActivityRefs(
   if (refs.company_id && !(await canSeeRecord(workspaceId, 'crm_companies', refs.company_id, scope, db))) return false;
   if (refs.deal_id && !(await canSeeRecord(workspaceId, 'crm_deals', refs.deal_id, scope, db))) return false;
   if (refs.lead_id && !(await canSeeOwnedRow(workspaceId, 'crm_leads', refs.lead_id, scope, db))) return false;
+  if (refs.ticket_id && !(await canSeeOwnedRow(workspaceId, 'crm_tickets', refs.ticket_id, scope, db))) return false;
   if (refs.object_record_id && !(await canSeeOwnedRow(workspaceId, 'crm_object_records', refs.object_record_id, scope, db))) return false;
   if (!ACTIVITY_REF_COLUMNS.some((c) => refs[c])) return canSeeOwner(scope, refs.owner_id ?? null, workspaceId);
   return true;
@@ -475,7 +478,7 @@ export async function canSeeActivity(
   db: Db = getDb(),
 ): Promise<boolean> {
   const row = (await db
-    .prepare('SELECT contact_id, company_id, deal_id, lead_id, object_record_id, owner_id FROM crm_activities WHERE id = ? AND user_id = ?')
+    .prepare('SELECT contact_id, company_id, deal_id, lead_id, ticket_id, object_record_id, owner_id FROM crm_activities WHERE id = ? AND user_id = ?')
     .get(id, workspaceId)) as ActivityRefs | undefined;
   if (!row) return false;
   return canSeeActivityRefs(workspaceId, row, scope, db);
@@ -676,6 +679,7 @@ export interface WriteRefs {
   parentCompanyId?: string | null;
   dealId?: string | null;
   leadId?: string | null;
+  ticketId?: string | null;
   objectRecordId?: string | null;
   /** Pipeline / etapa de un deal: uno limitado a otras personas no se puede usar. */
   pipelineId?: string | null;
@@ -740,6 +744,7 @@ export async function assertVisibleRefs(
   await all('crm_companies', [refs.parentCompanyId], 'invalid_company');
   await all('crm_deals', [refs.dealId], 'invalid_deal');
   if (refs.leadId && !(await canSeeOwnedRow(workspaceId, 'crm_leads', refs.leadId, scope, db))) throw new CrmRefError('invalid_lead');
+  if (refs.ticketId && !(await canSeeOwnedRow(workspaceId, 'crm_tickets', refs.ticketId, scope, db))) throw new CrmRefError('invalid_ticket');
   if (refs.objectRecordId && !(await canSeeOwnedRow(workspaceId, 'crm_object_records', refs.objectRecordId, scope, db))) {
     throw new CrmRefError('invalid_record');
   }

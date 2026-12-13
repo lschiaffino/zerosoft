@@ -71,8 +71,9 @@ export async function POST(req: NextRequest) {
   if (!(await canSeeActivityRefs(user.id, { contact_id: parsed.data.contactId, company_id: parsed.data.companyId, deal_id: parsed.data.dealId, owner_id: realUserId(user) }, scope))) {
     return notFound();
   }
-  // Lead o registro de objeto propio: tiene que verse con la visibilidad por owner.
+  // Lead, ticket o registro de objeto propio: tiene que verse con la visibilidad por owner.
   if (parsed.data.leadId && !(await canSeeOwnedRow(user.id, 'crm_leads', parsed.data.leadId, scope))) return notFound();
+  if (parsed.data.ticketId && !(await canSeeOwnedRow(user.id, 'crm_tickets', parsed.data.ticketId, scope))) return notFound();
   if (parsed.data.objectRecordId && !(await canSeeOwnedRow(user.id, 'crm_object_records', parsed.data.objectRecordId, scope))) {
     return notFound();
   }

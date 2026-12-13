@@ -10,7 +10,7 @@ import { prepareCalcField } from '@/lib/crm-calc';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ENTITIES = ['contacts', 'companies', 'deals', 'leads'] as const;
+const ENTITIES = ['contacts', 'companies', 'deals', 'leads', 'tickets'] as const;
 
 /** ¿La entidad existe en el workspace? (las fijas siempre; `obj:<id>` si el objeto es suyo). */
 async function entityExists(workspaceId: string, entity: string): Promise<boolean> {
