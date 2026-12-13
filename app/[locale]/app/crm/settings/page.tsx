@@ -51,6 +51,8 @@ import QuoteSettings from '@/components/crm/QuoteSettings';
 import AccessPanel from '@/components/crm/AccessPanel';
 import AssignmentPanel from '@/components/crm/AssignmentPanel';
 import ScoringRulesPanel from '@/components/crm/ScoringRulesPanel';
+import NotifyPrefsPanel from '@/components/crm/NotifyPrefsPanel';
+import { getCrmNotifyPrefs } from '@/lib/crm-notify-prefs';
 import QuotasPanel from '@/components/crm/QuotasPanel';
 import ApprovalRulesPanel from '@/components/crm/ApprovalRulesPanel';
 import { listApprovalRules } from '@/lib/crm-approvals';
@@ -100,8 +102,8 @@ async function workspacePeople(user: SessionUser) {
 }
 
 /**
- * Ajustes del CRM en seis pestañas (?tab=): Equipo, Ventas, Datos,
- * Automatización, Integraciones e Importar y exportar. Cada pestaña carga
+ * Ajustes del CRM en siete pestañas (?tab=): Ventas, Datos, Acceso,
+ * Automatización, Avisos, Integraciones e Importar y exportar. Cada pestaña carga
  * solo lo suyo; cada bloque se guarda solo.
  */
 export default async function CrmSettingsPage(props: {
@@ -468,6 +470,9 @@ export default async function CrmSettingsPage(props: {
         </FormSection>
       </>
     );
+  } else if (tab === 'notifications') {
+    // Los avisos son de cada persona (no del workspace): los de quien está logueado.
+    body = <NotifyPrefsPanel initial={await getCrmNotifyPrefs(realUserId(user))} />;
   } else if (tab === 'integrations') {
     // Gmail es personal: el de la persona logueada (no el del dueño del workspace).
     const gmail = await getIntegration(realUserId(user), 'gmail');

@@ -480,6 +480,7 @@ const PATHS: string[] = [
   "/api/crm/meetings/bulk",
   "/api/crm/meetings/export",
   "/api/crm/mentionables",
+  "/api/crm/notify-prefs",
   "/api/crm/objects",
   "/api/crm/objects/[id]",
   "/api/crm/objects/[id]/import",

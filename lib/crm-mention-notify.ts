@@ -15,7 +15,7 @@
 import { getWorkspace, workspaceTeamId } from './workspace';
 import { getDb, type CrmActivityRow } from './db';
 import { escapeHtml, renderBrandedHtml, sendEmail } from './email';
-import { createNotification } from './notifications';
+import { createCrmNotification, getCrmNotifyPrefs } from './crm-notify-prefs';
 import { listMembers } from './teams';
 import { findMentions, newMentions, type Mentionable } from './crm-mentions';
 import { activityBodyText, noteMarkdownToText } from './crm-note-format';
@@ -211,7 +211,8 @@ export async function notifyMentionsDetailed(opts: NotifyOpts): Promise<{ notifi
     notified.push(id);
     // Una tarea de un chat de Lines: a quien se le ocultan los teléfonos, el aviso y el email tampoco los traen.
     const excerptFor = await excerptForPerson(opts.workspaceId, activity.id, person.id, excerpt, opts.locale);
-    await createNotification({
+    const prefs = (await getCrmNotifyPrefs(id)).mention;
+    await createCrmNotification('mention', {
       userId: id,
       type: 'mention',
       title: fill(L.subject, { actor: actorName, kind }),
@@ -221,6 +222,7 @@ export async function notifyMentionsDetailed(opts: NotifyOpts): Promise<{ notifi
       sourceId: activity.id,
       meta: { actorId: actor.id, actorName, record },
     }).catch(() => null);
+    if (!prefs.email) continue;
     const vars = { actor: escapeHtml(actorName), kind: escapeHtml(kind), record: escapeHtml(record) };
     await sendEmail({
       to: person.email,

@@ -1739,8 +1739,9 @@
     "allHelp": "Turns off everything above. Account emails still arrive.",
     "saveError": "Couldn't save your preferences. Try again.",
     "appsTitle": "App notifications",
-    "appsDesc": "Track has its own email notifications.",
+    "appsDesc": "Track and the CRM have their own notifications.",
     "track": "Track notifications",
+    "crm": "CRM notifications",
     "unsub": {
       "metaTitle": "Unsubscribe",
       "title": "Unsubscribe",

@@ -748,8 +748,8 @@ export async function submitForm(
       utm,
     });
     if (s.notifyOwner) {
-      const { createNotification } = await import('./notifications');
-      await createNotification({
+      const { createCrmNotification } = await import('./crm-notify-prefs');
+      await createCrmNotification('form', {
         userId: workspaceId,
         type: 'crm_form',
         title: localized('crmFormSubmitted', { who: email, name: form.name }),
@@ -845,8 +845,8 @@ export async function submitForm(
   // Avisos
   const contactName = `${contact.first_name} ${contact.last_name}`.trim() || contact.email || 'Someone';
   if (s.notifyOwner) {
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('form', {
       userId: contact.owner_id ?? workspaceId,
       type: 'crm_form',
       title: localized('crmFormSubmitted', { who: contactName, name: form.name }),

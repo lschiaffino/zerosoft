@@ -2260,6 +2260,14 @@ dialog.crm-af { width: min(460px, 100vw); }
   .crm-settings .stage-row { padding: 10px 0; }
 }
 
+/* Avisos (NotifyPrefsPanel): evento a la izquierda, un checkbox por canal. */
+.crm-notify-prefs { width: 100%; }
+.crm-notify-prefs th[scope='row'] { font-weight: 400; text-align: left; }
+.crm-notify-prefs-channel { width: 1%; white-space: nowrap; text-align: center; }
+.crm-notify-prefs td.crm-notify-prefs-channel { padding-top: 0; padding-bottom: 0; }
+.crm-notify-prefs-hit { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; cursor: pointer; }
+.crm-notify-prefs-hit input { width: 18px; height: 18px; margin: 0; }
+
 .crm-settings .stage-row .input,
 .crm-settings .cf-row .input,
 .crm-settings .cf-meta .input,

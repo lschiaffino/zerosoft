@@ -189,6 +189,7 @@ const CRM_DEFS: SettingDef[] = [
   { ...crmDef('crm-access', 'access', 'crm:access.title', 'crm:access.desc', { en: 'visibility, who sees what, sales teams', es: 'visibilidad, quién ve qué, equipos de ventas', pt: 'visibilidade, quem vê o quê, equipes de vendas' }) },
   crmDef('crm-assignment', 'automation', 'crm:assignment.title', 'crm:assignment.desc', { en: 'round robin, lead routing', es: 'reparto de leads, round robin', pt: 'rodízio, distribuição de leads' }),
   crmDef('crm-scoring', 'automation', 'crm:scoring.title', 'crm:scoring.desc', { en: 'lead score', es: 'puntaje de leads', pt: 'pontuação de leads' }),
+  crmDef('crm-notifications', 'notifications', 'crm:notifyPrefs.title', 'crm:notifyPrefs.desc', { en: 'alerts, email notifications, assigned to me', es: 'alertas, avisos por email, asignado a mí', pt: 'alertas, avisos por email, atribuído a mim' }),
   crmDef('crm-apps', 'integrations', 'crm:apps.title', 'crm:apps.desc'),
   crmDef('crm-gmail', 'integrations', 'crm:settings.gmailTitle', 'crm:settings.gmailDesc', { en: 'google mail, email sync', es: 'correo, sincronizar emails', pt: 'e-mail, sincronizar' }),
   crmDef('crm-outlook', 'integrations', 'crm:outlook.title', 'crm:outlook.desc', { en: 'microsoft, office 365', es: 'microsoft, office 365', pt: 'microsoft, office 365' }),

@@ -1739,8 +1739,9 @@
     "allHelp": "Apaga todo lo de arriba. Los emails de tu cuenta siguen llegando.",
     "saveError": "No se pudieron guardar tus preferencias. Probá de nuevo.",
     "appsTitle": "Avisos de las apps",
-    "appsDesc": "Track tiene sus propios avisos por email.",
+    "appsDesc": "Track y el CRM tienen sus propios avisos.",
     "track": "Avisos de Track",
+    "crm": "Avisos del CRM",
     "unsub": {
       "metaTitle": "Darte de baja",
       "title": "Darte de baja",
