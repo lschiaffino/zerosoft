@@ -154,7 +154,7 @@ describe('Lines: la línea cambia o cancela su evento', () => {
     const sent = fakeSent(p.row.id).find((x) => x.kind === 'event_edit')!;
     expect(sent.eventEdit).toMatchObject({ eventId: p.pid, event: { name: 'Cena nueva', start: LATER } });
     const listed = (await listMessages(p.ws, p.chatId)).find((m) => m.id === p.messageId)!;
-    expect(listed.meta?.waEvent?.name).toBe('Cena nueva');
+    expect(listed.meta?.waEvent).toMatchObject({ name: 'Cena nueva' });
     // Sin cambios: no sale otra vez.
     await editEvent(p.ws, p.ws, p.messageId, { event: { name: 'Cena nueva', start: LATER, place: 'Club' } });
     expect(fakeSent(p.row.id).filter((x) => x.kind === 'event_edit')).toHaveLength(1);
@@ -178,7 +178,7 @@ describe('Lines: la línea cambia o cancela su evento', () => {
     await expect(editEvent(p.ws, p.ws, p.messageId, { cancel: true })).rejects.toMatchObject({ code: 'event_edit_unknown' });
     const listed = (await listMessages(p.ws, p.chatId)).find((m) => m.id === p.messageId)!;
     expect(listed.meta?.waEvent).toMatchObject({ name: 'Cena ledit-fail' });
-    expect(listed.meta?.waEvent?.canceled).toBeUndefined();
+    expect(listed.meta?.waEvent).not.toHaveProperty('canceled');
     // Otro workspace no lo encuentra.
     const other = await makeUser('ledit-other');
     await expect(editEvent(other.id, other.id, p.messageId, { cancel: true })).rejects.toMatchObject({ code: 'not_found' });

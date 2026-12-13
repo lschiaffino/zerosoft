@@ -164,22 +164,23 @@ test('editar y cancelar un evento propio desde Lines e Inbox, en los cinco aspec
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     const openLines = async (title: string) => {
-      await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
-      // Con next dev la lista puede pintarse antes de hidratar: se vuelve a tocar hasta que el chat abre.
+      // Con next dev la lista puede pintarse antes de hidratar o fallar mientras compila: se vuelve a cargar y tocar
+      // hasta que el chat abre.
       const row = page.getByRole('link', { name: new RegExp(title) }).first();
       await expect(async () => {
-        await row.click();
-        await expect(page.locator('.gr-thread').first().getByTestId('wa-event')).toHaveCount(1, { timeout: 5_000 });
-      }).toPass({ timeout: 90_000 });
+        await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
+        await row.click({ timeout: 15_000 });
+        await expect(page.locator('.gr-thread').first().getByTestId('wa-event')).toHaveCount(1, { timeout: 10_000 });
+      }).toPass({ timeout: 180_000 });
       return page.locator('.gr-thread').first();
     };
     const openInbox = async (title: string) => {
-      await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
       const row = page.locator('.ib-item', { hasText: title }).locator('.ib-row-btn');
       await expect(async () => {
-        await row.click();
-        await expect(page.locator('.ib-wa-thread').getByTestId('wa-event')).toHaveCount(1, { timeout: 5_000 });
-      }).toPass({ timeout: 90_000 });
+        await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+        await row.click({ timeout: 15_000 });
+        await expect(page.locator('.ib-wa-thread').getByTestId('wa-event')).toHaveCount(1, { timeout: 10_000 });
+      }).toPass({ timeout: 180_000 });
       return page.locator('.ib-wa-thread');
     };
 
