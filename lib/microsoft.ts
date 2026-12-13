@@ -225,6 +225,8 @@ export interface GraphMessage {
   isRead?: boolean;
   parentFolderId?: string;
   hasAttachments?: boolean;
+  /** Inbox: los encabezados del correo (solo con $select); de acá sale List-Unsubscribe. */
+  internetMessageHeaders?: Array<{ name?: string; value?: string }>;
   '@removed'?: { reason: string };
 }
 

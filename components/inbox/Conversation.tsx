@@ -18,6 +18,7 @@ import { Forwarded, Person, UserPlus } from '@/components/groups/wa/icons';
 import { showDetailsTab } from '@/components/groups/wa/DetailsTabs';
 import { TEAM_TAB } from './ThreadTeam';
 import InviteCard from './InviteCard';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { hasInvite } from './invite-match';
 
 export interface ThreadDetail {
@@ -117,7 +118,7 @@ function ReadReceipt({ receipt }: { receipt: NonNullable<MessageDto['receipt']> 
   );
 }
 
-function Bubble({ m, group, email, outlook = false, onForward }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean; onForward?: (m: MessageDto) => void }) {
+function Bubble({ m, group, email, outlook = false, onForward, onUnsubscribe }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean; onForward?: (m: MessageDto) => void; onUnsubscribe?: (m: MessageDto) => void }) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
@@ -134,6 +135,16 @@ function Bubble({ m, group, email, outlook = false, onForward }: { m: MessageDto
         <header className="ib-mail-head">
           <strong>{m.fromMe ? t('me') : m.senderName || m.senderHandle}</strong>
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
+          {/* Un correo de una lista (List-Unsubscribe): darse de baja al lado de quien lo manda, como Gmail. */}
+          {!m.fromMe && m.meta?.unsub && (m.meta.unsub.at ? (
+            <span className="ib-dim ib-mail-unsub-done" data-testid="mail-unsubscribed">
+              {t('unsubscribed')}
+            </span>
+          ) : onUnsubscribe ? (
+            <button type="button" className="btn btn-ghost btn-sm ib-mail-unsub" data-testid="mail-unsubscribe" data-method={m.meta.unsub.method} onClick={() => onUnsubscribe(m)}>
+              {t('unsubscribe')}
+            </button>
+          ) : null)}
           <span className="ib-dim ib-mail-time">{longWhen(m.sentAt, locale)}</span>
           {m.fromMe && m.receipt && <ReadReceipt receipt={m.receipt} />}
           {onForward && m.status !== 'failed' && (
@@ -295,8 +306,10 @@ const Conversation = forwardRef<
     mailAddress?: string;
     /** Correo: reenviar uno de los correos del hilo (abre el diálogo de reenviar). */
     onForward?: (m: MessageDto) => void;
+    /** Correo: se pidió la baja de la lista de un correo del hilo (lib/inbox/unsubscribe.ts); el hilo pasa a Hecho. */
+    onUnsubscribed?: (name: string) => void;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward, onUnsubscribed }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -359,8 +372,31 @@ const Conversation = forwardRef<
     if (!renamingRef.current) setTitle(thread.title);
   }, [thread.title]);
 
+  // Darse de baja de una lista: el correo más nuevo del hilo que dice cómo (List-Unsubscribe) y todavía no se pidió.
+  const [unsubOf, setUnsubOf] = useState<MessageDto | null>(null);
+  const [unsubBusy, setUnsubBusy] = useState(false);
+  const unsubTarget = useMemo(() => (email && connected && onUnsubscribed ? ([...messages].reverse().find((m) => !m.fromMe && m.meta?.unsub && !m.meta.unsub.at) ?? null) : null), [email, connected, onUnsubscribed, messages]);
+  useEffect(() => {
+    setUnsubOf(null);
+    setUnsubBusy(false);
+  }, [thread.id]);
+  const unsubName = (m: MessageDto) => m.senderName || m.senderHandle || thread.title;
+  const confirmUnsub = async () => {
+    const m = unsubOf;
+    const info = m?.meta?.unsub;
+    if (!m || !info) return;
+    // La página de la baja se abre en el mismo clic (si no, el navegador la bloquea como ventana emergente).
+    if (info.method === 'link' && info.url) window.open(info.url, '_blank', 'noopener,noreferrer');
+    setUnsubBusy(true);
+    const r = await api(`/api/inbox/messages/${encodeURIComponent(m.id)}`, { method: 'PATCH', json: { action: 'unsubscribe' } });
+    setUnsubBusy(false);
+    setUnsubOf(null);
+    if (!r.ok) onError(r.data.error ?? 'generic');
+    else onUnsubscribed?.(unsubName(m));
+  };
+
   // Comandos "/" del campo: las mismas acciones de esta cabecera y de "Más acciones".
-  const slashCommands = useInboxThreadCommands({ thread, onAction, openNotes: () => void openNotes(), rename: () => setRenaming(true) });
+  const slashCommands = useInboxThreadCommands({ thread, onAction, openNotes: () => void openNotes(), rename: () => setRenaming(true), ...(unsubTarget ? { unsubscribe: () => setUnsubOf(unsubTarget) } : {}) });
   // Las mismas acciones también en ⌘K (como Superhuman).
   useChatCommands(thread.title, slashCommands, { prefix: 'inbox-chat' });
 
@@ -532,11 +568,27 @@ const Conversation = forwardRef<
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
                 </div>
               )}
-              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} onForward={email && connected ? onForward : undefined} />
+              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} onForward={email && connected ? onForward : undefined} onUnsubscribe={email && connected && onUnsubscribed ? setUnsubOf : undefined} />
             </div>
           );
         })}
       </div>
+      <ConfirmDialog
+        open={!!unsubOf}
+        title={unsubOf ? t('unsubscribe.title', { name: unsubName(unsubOf) }) : ''}
+        body={
+          unsubOf?.meta?.unsub
+            ? unsubOf.meta.unsub.method === 'mailto'
+              ? t('unsubscribe.bodyMailto', { to: unsubOf.meta.unsub.to ?? '', account: mailAddress })
+              : t(unsubOf.meta.unsub.method === 'link' ? 'unsubscribe.bodyLink' : 'unsubscribe.bodyOneClick', { name: unsubName(unsubOf) })
+            : undefined
+        }
+        confirmLabel={unsubOf?.meta?.unsub?.method === 'link' ? t('unsubscribe.openPage') : t('unsubscribe.confirm')}
+        cancelLabel={t('unsubscribe.cancel')}
+        busy={unsubBusy}
+        onConfirm={() => void confirmUnsub()}
+        onCancel={() => setUnsubOf(null)}
+      />
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
       <Composer
         key={thread.id}

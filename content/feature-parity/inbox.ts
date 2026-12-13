@@ -123,6 +123,13 @@ const parity: ProductParity = {
     row('read-state', 'triage', ['Read and unread', 'Leído y no leído', 'Lido e não lido'], 'have', {
       detail: ['U. Mirrored in Gmail; on WhatsApp it stays in Inbox', 'U. Se refleja en Gmail; en WhatsApp queda en Inbox', 'U. Espelhado no Gmail; no WhatsApp fica no Inbox'],
     }),
+    row('unsubscribe', 'triage', ['Unsubscribe from newsletters', 'Darse de baja de boletines', 'Cancelar inscrição em newsletters'], 'partial', {
+      detail: [
+        'An email from a list (Gmail or Outlook) shows Unsubscribe next to the sender. After you confirm: the one-click unsubscribe of RFC 8058 when the list offers it (sent from our server, only to public hosts), otherwise the unsubscribe email from your account, otherwise the list page in a new tab. The thread is marked done with Undo and the email shows that you unsubscribed. Also from / and Cmd+K. No list of all your subscriptions, and no blocking of a sender that keeps writing. Tested against a mocked Gmail API and Microsoft Graph',
+        'Un correo de una lista (Gmail u Outlook) muestra Darse de baja al lado de quien lo manda. Al confirmar: la baja en un clic de RFC 8058 cuando la lista la ofrece (desde nuestro servidor, solo a hosts públicos), si no el correo de baja desde tu cuenta, si no la página de la lista en otra pestaña. El hilo queda en Hecho con Deshacer y el correo muestra que pediste la baja. También desde / y Cmd+K. Sin una lista de todas tus suscripciones ni bloqueo de quien sigue escribiendo. Probado contra la API de Gmail y Microsoft Graph simulados',
+        'Um e-mail de uma lista (Gmail ou Outlook) mostra Cancelar inscrição ao lado de quem enviou. Ao confirmar: o cancelamento com um clique da RFC 8058 quando a lista oferece (do nosso servidor, só para hosts públicos), senão o e-mail de cancelamento da sua conta, senão a página da lista em outra aba. A conversa fica em Feito com Desfazer e o e-mail mostra que você cancelou. Também pelo / e pelo Cmd+K. Sem uma lista de todas as suas inscrições nem bloqueio de quem continua escrevendo. Testado contra a API do Gmail e o Microsoft Graph simulados',
+      ],
+    }),
     row('daily-brief', 'triage', ['Daily brief', 'Resumen del día', 'Resumo do dia'], 'have', {
       competitorHas: false,
       detail: [

@@ -19,6 +19,7 @@ import { cleanWaMentionPicks } from '../wa-compose-mentions';
 import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalSet } from '../internal-contacts';
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
 import { quoteKind, quoteSnippet } from '../wa-quote';
+import { publicUnsub, type UnsubInfo } from './unsubscribe-header';
 import {
   InboxError,
   LIMITS,
@@ -1185,6 +1186,12 @@ function publicMeta(meta: WaMessageMeta | null, id: string): WaMessageMeta | nul
   // Adjuntos de un correo: a la pantalla, sin la parte del mensaje de Gmail (eso queda en el servidor).
   if (Array.isArray(meta?.attachments)) {
     meta = { ...meta, attachments: meta.attachments.map((a) => ({ name: String(a.name ?? ''), type: String(a.type ?? ''), size: Number(a.size) || 0 })) };
+  }
+  // La baja de una lista: la forma y si ya se pidió (el link solo si lo abre el navegador; lib/inbox/unsubscribe.ts).
+  if (meta?.unsub) {
+    const { unsub, ...rest } = meta;
+    const pub = publicUnsub(unsub as unknown as UnsubInfo);
+    meta = pub ? { ...rest, unsub: pub } : rest;
   }
   if (!meta?.link) return meta;
   return { ...meta, link: publicLink(meta.link, `/api/inbox/media/${id}?link=1`) };

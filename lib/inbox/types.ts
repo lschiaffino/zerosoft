@@ -4,6 +4,7 @@
 
 import type { QuoteKind } from '../wa-quote';
 import type { WaEventInfo } from '../wa-event';
+import type { PublicUnsub } from './unsubscribe-header';
 
 export type InboxChannel = 'whatsapp' | 'gmail';
 export type ThreadKind = 'dm' | 'group' | 'email';
@@ -136,6 +137,8 @@ export interface WaMessageMeta {
   ownHtml?: boolean;
   /** Correo mío: a quién fue en copia oculta (Cco). Solo en los míos; lo ve quien lo mandó y su equipo en un hilo compartido. */
   bcc?: string;
+  /** Correo recibido de una lista: cómo darse de baja y si ya se pidió (List-Unsubscribe; lib/inbox/unsubscribe.ts). */
+  unsub?: PublicUnsub;
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;

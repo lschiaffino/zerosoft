@@ -1919,6 +1919,13 @@ export default function InboxApp(props: {
             mailProvider={detailAccount?.mail}
             readReceipts={!!detailAccount?.readReceipts}
             mailAddress={detailAccount?.address}
+            onUnsubscribed={(name) => {
+              // Como Superhuman: la baja también saca el hilo de la bandeja (Hecho), con Deshacer.
+              const id = detail.thread.id;
+              void runAction([id], { action: 'done' }, { silent: true }).then((ok) =>
+                toast(t('toast.unsubscribed', { name }), ok ? { undo: () => void runAction([id], { action: 'undone' }, { silent: true }) } : {}),
+              );
+            }}
             onForward={(m) => {
               setCompose(false);
               setForwardOf({ accountId: detail.thread.accountId, messageId: m.id, subject: m.subject || detail.thread.title, attachments: (m.meta?.attachments ?? []).map((a) => ({ name: String(a.name ?? '') })) });

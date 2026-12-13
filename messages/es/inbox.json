@@ -57,6 +57,8 @@
     "inlineImages": "Imágenes en el correo", "inlineImageUploading": "Agregando imagen…", "inlineImageHint": "Pegá o arrastrá una imagen en el texto para ponerla dentro del correo"
   },
   "message": {
+    "unsubscribe": "Darse de baja",
+    "unsubscribed": "Baja pedida",
     "forward": "Reenviar",
     "to": "Para:",
     "cc": "Cc:",
@@ -250,6 +252,7 @@
     "cancel": "Cancelar"
   },
   "errors": {
+    "unsubscribe_failed": "Quien lo manda no aceptó la baja. Probá más tarde, o usá el link del correo.",
     "forward_attachments_too_many": "Un correo lleva hasta 10 archivos. Reenvialo sin los adjuntos, o sumá menos archivos.",
     "forward_attachment_failed": "No se pudo traer un adjunto del original. Probá de nuevo, o reenvialo sin los adjuntos.",
     "too_many_recipients": "Un correo va a 100 personas como máximo. Sacá algunas direcciones.",
@@ -406,7 +409,17 @@
     "deleted": "Chat sacado de Inbox",
     "folderCreated": "Carpeta {name} creada",
     "undo": "Deshacer",
-    "reverted": "Deshecho"
+    "reverted": "Deshecho",
+    "unsubscribed": "Baja pedida a {name}"
+  },
+  "unsubscribe": {
+    "title": "¿Darte de baja de {name}?",
+    "bodyOneClick": "zerosoft le pide a {name} que deje de mandarte estos correos. El hilo queda en Hecho.",
+    "bodyMailto": "Sale un correo pidiendo la baja desde {account} a {to}. El hilo queda en Hecho.",
+    "bodyLink": "La página de baja de {name} se abre en otra pestaña. Terminá ahí si te lo pide. El hilo queda en Hecho.",
+    "confirm": "Darme de baja",
+    "openPage": "Abrir la página",
+    "cancel": "Cancelar"
   },
   "swipe": {
     "read": "Leído",
@@ -853,6 +866,11 @@
       "name": "después",
       "desc": "Enviar este mensaje más tarde",
       "keys": "programar hora mañana tarde"
+    },
+    "unsubscribe": {
+      "name": "baja",
+      "desc": "Dejar de recibir correos de esta lista",
+      "keys": "boletín newsletter lista desuscribir unsubscribe"
     },
     "attach": {
       "name": "adjuntar",

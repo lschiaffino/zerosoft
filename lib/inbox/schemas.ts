@@ -109,6 +109,8 @@ export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('vote'), options: z.array(z.string().max(100)).max(12) }),
   // Responder a un evento de WhatsApp (Voy, Quizás, No voy).
   z.object({ action: z.literal('rsvp'), response: z.enum(['going', 'maybe', 'not_going']) }),
+  // Darse de baja de la lista de un correo recibido (lib/inbox/unsubscribe.ts).
+  z.object({ action: z.literal('unsubscribe') }),
 ]);
 
 const rule = z

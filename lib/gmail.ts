@@ -5,6 +5,7 @@
  * Sin SDK: fetch directo, así los tests mockean `fetch` y nada sale a la red.
  * Server-only.
  */
+import { parseListUnsubscribe, type UnsubInfo } from './inbox/unsubscribe-header';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me';
@@ -148,6 +149,8 @@ export interface ParsedGmailMessage {
    * 20 lugares ni salen en la lista para bajar; el documento del correo las pone en su lugar. Hasta 20.
    */
   inline?: GmailAttachmentRef[];
+  /** Cómo darse de baja de la lista (List-Unsubscribe y List-Unsubscribe-Post), si el correo lo dice. */
+  unsub?: UnsubInfo;
 }
 
 function b64urlDecode(data: string): string {
@@ -201,6 +204,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
   const bodies = { text: [] as string[], html: [] as string[], attachments: [] as GmailAttachmentRef[], inline: [] as GmailAttachmentRef[] };
   collectBodies(data.payload, bodies);
   const internalMs = Number(data.internalDate ?? 0);
+  const unsub = parseListUnsubscribe(headers.get('list-unsubscribe'), headers.get('list-unsubscribe-post'));
   return {
     id: data.id,
     threadId: data.threadId ?? '',
@@ -219,6 +223,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     internalDate: internalMs ? new Date(internalMs).toISOString() : new Date().toISOString(),
     ...(bodies.attachments.length ? { attachments: bodies.attachments } : {}),
     ...(bodies.inline.length ? { inline: bodies.inline } : {}),
+    ...(unsub ? { unsub } : {}),
   };
 }
 

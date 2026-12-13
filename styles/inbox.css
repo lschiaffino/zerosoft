@@ -172,6 +172,10 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-mail-time { margin-left: auto; font-size: 0.6875rem; }
 /* Reenviar, al final de la cabecera del correo: no la hace más alta. */
 .ib-mail-forward { align-self: center; margin: -6px -6px -6px 0; }
+/* Darse de baja de una lista, al lado de quien lo manda (como Gmail): un link chico que no agranda la cabecera. */
+.ib-mail-unsub { align-self: center; margin: -6px 0; min-height: 0; padding: 2px 6px; font-size: 0.75rem; text-decoration: underline; text-underline-offset: 2px; color: var(--brand-gray-2); white-space: nowrap; }
+.ib-mail-unsub:hover { color: var(--text); }
+.ib-mail-unsub-done { font-size: 0.75rem; white-space: nowrap; }
 /* Confirmación de lectura de un correo que mandé (lib/inbox/read-receipts.ts): punto y texto chico, verde si se abrió. */
 .ib-receipt { display: inline-flex; align-items: center; gap: 5px; font-size: 0.6875rem; color: var(--brand-gray-2); white-space: nowrap; min-width: 0; }
 .ib-receipt-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid currentColor; }
