@@ -37,6 +37,8 @@ export interface ScheduleTarget {
   file?: File;
   /** Se programó (para cerrar la vista previa de donde vino el archivo). */
   onScheduled?: () => void;
+  /** Correo: false, la respuesta sale solo a quien escribió (lo elegido en el campo de respuesta). */
+  replyAll?: boolean;
 }
 
 /** Esperas que se ofrecen entre un mensaje y el siguiente, en segundos. */
@@ -148,7 +150,7 @@ export default function ScheduleDialog({ target, onClose, onDone }: { target: Sc
     const sendAt = at.toISOString();
     const r = editing
       ? await api<{ scheduled: ScheduledDto[] }>(`/api/inbox/scheduled/${target.edit![0].id}`, { method: 'PUT', json: { sendAt, parts: payload } })
-      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current } });
+      : await api<{ scheduled: ScheduledDto[] }>('/api/inbox/scheduled', { method: 'POST', json: { threadId: target.threadId, sendAt, parts: payload, key: key.current, ...(target.replyAll === false ? { replyAll: false } : {}) } });
     setBusy(false);
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));

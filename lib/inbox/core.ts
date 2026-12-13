@@ -2053,6 +2053,8 @@ export interface ScheduledRow {
   reply_to: string;
   /** Menciones, JSON `[{ phone, label }]` (lib/wa-compose-mentions.ts). */
   mentions?: string | null;
+  /** Correo: 0 sale solo a quien escribió, 1 (o sin la columna todavía) a todos. */
+  reply_all?: number | null;
 }
 
 export async function listScheduled(owner: string, threadId?: string): Promise<ScheduledDto[]> {
@@ -2082,19 +2084,24 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
     mediaDuration: Number(r.media_duration ?? 0),
     replyTo: r.reply_to ?? '',
     mentions: cleanWaMentionPicks(r.mentions),
+    replyAll: Number(r.reply_all ?? 1) !== 0,
   }));
 }
 
-export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date()): Promise<ScheduledDto> {
-  await getThreadRow(owner, threadId);
+/**
+ * Programa un mensaje. `opts.replyAll: false` (correo): sale solo a quien escribió, como se eligió en el campo de
+ * respuesta; sin él, a todos. En WhatsApp no cambia nada.
+ */
+export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean } = {}): Promise<ScheduledDto> {
+  const thread = await getThreadRow(owner, threadId);
   const text = body.trim().slice(0, LIMITS.message);
   if (!text) throw new InboxError('invalid_input', 400);
   const at = futureIso(sendAt, now);
   const id = newId('ibq');
   const nowS = nowIso(now);
   await getDb()
-    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)")
-    .run(id, owner, threadId, text, at, nowS, nowS);
+    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)")
+    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1);
   return (await listScheduled(owner, threadId)).find((s) => s.id === id)!;
 }
 

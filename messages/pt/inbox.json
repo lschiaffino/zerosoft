@@ -242,6 +242,7 @@
     }
   },
   "scheduled": {
+    "onlySender": "Só para quem escreveu",
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
     "status": { "pending": "Pendente", "sending": "Enviando", "sent": "Enviada", "failed": "Não saiu", "missed": "Passou do horário", "cancelled": "Cancelada" },

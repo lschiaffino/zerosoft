@@ -186,11 +186,14 @@ const part = z.object({
 });
 const parts = z.array(part).min(1).max(10);
 
+/** Correo: false programa la respuesta solo para quien escribió; sin el campo, a todos (lib/inbox/reply-recipients.ts). */
+const scheduledReplyAll = z.boolean().optional();
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional() }),
-  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll }),
+  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll }),
 ]);
-export const scheduledReplaceSchema = z.object({ sendAt: iso, parts });
+/** Sin replyAll, lo que falta de la secuencia sigue con la elección que tenía. */
+export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [

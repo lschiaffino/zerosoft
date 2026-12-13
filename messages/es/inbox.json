@@ -242,6 +242,7 @@
     }
   },
   "scheduled": {
+    "onlySender": "Solo a quien escribió",
     "title": "Mensajes programados",
     "at": "Sale {when}",
     "status": { "pending": "Pendiente", "sending": "Enviando", "sent": "Enviado", "failed": "No salió", "missed": "Se pasó la hora", "cancelled": "Cancelado" },
