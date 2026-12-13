@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { SubscriptionDto } from '@/lib/inbox/types';
 import { api, longWhen } from './api';
@@ -19,6 +19,12 @@ export default function SubscriptionsDialog({ open, connected, onClose, onChange
   const [confirming, setConfirming] = useState('');
   const [busy, setBusy] = useState('');
   const [rowError, setRowError] = useState<{ handle: string; code: string } | null>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  // Al pedir la confirmación, el foco pasa al botón que confirma (autoFocus no alcanza adentro del <dialog>).
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
 
   const load = useCallback(async () => {
     setError(false);
@@ -120,7 +126,7 @@ export default function SubscriptionsDialog({ open, connected, onClose, onChange
                     {confirming === s.handle ? (
                       <>
                         <span className="ib-subs-ask">{t('confirmAsk')}</span>
-                        <button type="button" className="btn btn-primary btn-sm" disabled={busy === s.handle} autoFocus onClick={() => void unsubscribe(s)} data-testid="inbox-subscription-confirm">
+                        <button type="button" className="btn btn-primary btn-sm" ref={confirmRef} disabled={busy === s.handle} onClick={() => void unsubscribe(s)} data-testid="inbox-subscription-confirm">
                           {s.method === 'link' ? t('openPage') : t('confirm')}
                         </button>
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirming('')}>
