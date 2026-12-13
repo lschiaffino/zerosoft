@@ -258,6 +258,7 @@
 .an-persons { display: flex; flex-direction: column; gap: 12px; }
 .an-person-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 .an-ids { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.an-person-cohorts { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .an-timeline { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .an-timeline li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .an-timeline .an-props { margin-top: 8px; }

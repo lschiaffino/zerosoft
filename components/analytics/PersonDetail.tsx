@@ -3,14 +3,27 @@
 import { useMounted } from '@/components/ui/useMounted';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { personLabel, type LiveEvent, type PersonRow } from '@/lib/analytics/types';
+import type { PersonCohort } from '@/lib/analytics/persons';
 import { api, fmtTime } from './client';
 
-/** Una persona: propiedades, distinct_ids, línea de tiempo de eventos y borrar (admins). */
-export default function PersonDetail({ person, events: initial, canDelete, recordings }: { person: PersonRow; events: LiveEvent[]; canDelete: boolean; recordings?: ReactNode }) {
+/** Una persona: propiedades, distinct_ids, cohortes, línea de tiempo de eventos y borrar (admins). */
+export default function PersonDetail({
+  person,
+  events: initial,
+  cohorts,
+  canDelete,
+  recordings,
+}: {
+  person: PersonRow;
+  events: LiveEvent[];
+  cohorts?: { cohorts: PersonCohort[]; truncated: boolean };
+  canDelete: boolean;
+  recordings?: ReactNode;
+}) {
   const t = useTranslations('analytics.persons');
   const tc = useTranslations('analytics.common');
   const locale = useLocale();
@@ -77,6 +90,30 @@ export default function PersonDetail({ person, events: initial, canDelete, recor
               </li>
             ))}
           </ul>
+          {cohorts && (
+            <>
+              <h3 className="an-h4" id="an-person-cohorts-h">
+                {t('cohorts')}
+              </h3>
+              {cohorts.cohorts.length === 0 ? (
+                <p className="an-muted an-small" data-testid="an-person-cohorts-empty">
+                  {t('noCohorts')}
+                </p>
+              ) : (
+                <ul className="an-person-cohorts" role="list" aria-labelledby="an-person-cohorts-h" data-testid="an-person-cohorts">
+                  {cohorts.cohorts.map((c) => (
+                    <li key={c.id}>
+                      <Link href={`/app/pulse/cohorts?open=${encodeURIComponent(c.id)}`} className="an-link" data-testid="an-person-cohort" data-cohort-id={c.id}>
+                        {c.name}
+                      </Link>
+                      <span className="an-muted an-small"> · {c.static ? t('cohortStatic') : t('cohortDynamic')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {cohorts.truncated && <p className="an-muted an-small">{t('cohortsTruncated', { count: 100 })}</p>}
+            </>
+          )}
           <p className="an-muted an-small">
             {t('firstSeen', { date: (mounted ? fmtTime(person.createdAt, locale) : '') })} · {t('lastSeenAt', { date: (mounted ? fmtTime(person.lastSeen, locale) : '') })}
           </p>

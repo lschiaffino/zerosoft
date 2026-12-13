@@ -4121,8 +4121,13 @@
         "es": "Pestaña de cohortes de la persona",
         "pt": "Aba de coortes da pessoa"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "The person page lists the cohorts they are in today, static by their list and dynamic by evaluating the definition when the page opens, each linking to the cohort. Up to 100 cohorts per project are checked; a section on the page rather than a tab",
+        "es": "La página de la persona lista las cohortes en las que está hoy, las estáticas por su lista y las dinámicas evaluando la definición al abrir la página, cada una con link a la cohorte. Se revisan hasta 100 cohortes por proyecto; es una sección de la página y no una pestaña",
+        "pt": "A página da pessoa lista as coortes em que ela está hoje, as estáticas pela lista e as dinâmicas avaliando a definição ao abrir a página, cada uma com link para a coorte. São verificadas até 100 coortes por projeto; é uma seção da página e não uma aba"
+      }
     },
     {
       "id": "person-tab-groups",
