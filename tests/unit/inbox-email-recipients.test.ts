@@ -28,5 +28,7 @@ describe('recipientLine', () => {
 
   it('muestra Para cuando hay varios', () => {
     expect(recipientLine('ana@example.test, bo@example.test', '')?.to).toHaveLength(2);
+    // La copia oculta de un correo mío también hace aparecer la línea.
+    expect(recipientLine('ana@example.test', '', 'Bo <bo@example.test>')).toEqual({ to: [{ name: '', email: 'ana@example.test' }], cc: [], bcc: [{ name: 'Bo', email: 'bo@example.test' }] });
   });
 });

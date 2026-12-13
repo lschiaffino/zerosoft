@@ -44,11 +44,12 @@ export function recipientLabel(r: Recipient): string {
 
 /**
  * Qué mostrar bajo el remitente. Con una sola persona en Para y nadie en copia no hay nada que aclarar (queda sin línea);
- * con más gente, o con copia, sí.
+ * con más gente, o con copia, sí. `bcc`: la copia oculta de un correo mío (solo la ve quien lo mandó, como en Gmail).
  */
-export function recipientLine(to: string, cc: string): { to: Recipient[]; cc: Recipient[] } | null {
+export function recipientLine(to: string, cc: string, bcc = ''): { to: Recipient[]; cc: Recipient[]; bcc: Recipient[] } | null {
   const toList = parseRecipients(to);
   const ccList = parseRecipients(cc);
-  if (!ccList.length && toList.length < 2) return null;
-  return { to: toList, cc: ccList };
+  const bccList = parseRecipients(bcc);
+  if (!ccList.length && !bccList.length && toList.length < 2) return null;
+  return { to: toList, cc: ccList, bcc: bccList };
 }

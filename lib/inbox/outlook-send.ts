@@ -133,7 +133,8 @@ async function sendOutlook(account: AccountRow, input: { to: string; cc?: string
   // ownHtml: guardamos el HTML de este correo mío (con sus imágenes): el hilo lo muestra con formato (lib/inbox/core.ts).
   // También un reenvío con el HTML del original (se ve como lo vio quien lo recibe).
   const ownHtml = inline.length > 0 || !!input.quoted;
-  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}) };
+  // La copia oculta queda en el mensaje (solo en el nuestro: a los demás no les llega), como en Enviados de Gmail.
+  const stored = { ...(meta.length ? { attachments: meta } : {}), ...(inlineMeta.length ? { inline: inlineMeta } : {}), ...(ownHtml ? { ownHtml: true } : {}), ...(input.bcc ? { bcc: input.bcc } : {}) };
   await addMessage(t, { externalId: sent.id, fromMe: true, subject: input.subject, body: parts.text, emailTo: input.to, emailCc: input.cc ?? '', status: 'sent', ...(Object.keys(stored).length ? { meta: JSON.stringify(stored) } : {}) });
   await afterInlineSend(account.owner_id, t.id, sent.id, parts.html ?? '', inline, parts.images.map((i) => i.url), !!input.quoted);
   if (receipts && parts.html) {

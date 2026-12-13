@@ -134,6 +134,8 @@ export interface WaMessageMeta {
   attachments?: Array<{ name: string; type: string; size: number }>;
   /** Correo mío cuyo HTML guardó Inbox al mandarlo (con imágenes o un reenvío): se ve con formato en el hilo. */
   ownHtml?: boolean;
+  /** Correo mío: a quién fue en copia oculta (Cco). Solo en los míos; lo ve quien lo mandó y su equipo en un hilo compartido. */
+  bcc?: string;
   /** Aviso del grupo (media_type 'system'; lib/wa-group-events.ts): "Creaste el grupo", "Ana te agregó". */
   sys?: unknown;
   width?: number;

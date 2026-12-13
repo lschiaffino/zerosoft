@@ -217,6 +217,7 @@ export interface GraphMessage {
   sender?: GraphAddress;
   toRecipients?: GraphAddress[];
   ccRecipients?: GraphAddress[];
+  bccRecipients?: GraphAddress[];
   receivedDateTime?: string;
   sentDateTime?: string;
   isDraft?: boolean;

@@ -132,6 +132,8 @@ export interface ParsedGmailMessage {
   from: string;
   to: string;
   cc: string;
+  /** Copia oculta: Gmail la deja solo en la copia de quien lo mandó (Enviados). */
+  bcc?: string;
   messageId: string;
   inReplyTo: string;
   references: string;
@@ -207,6 +209,7 @@ export function parseGmailMessage(data: GmailMessage): ParsedGmailMessage {
     from: headers.get('from') ?? '',
     to: headers.get('to') ?? '',
     cc: headers.get('cc') ?? '',
+    bcc: headers.get('bcc') ?? '',
     messageId: headers.get('message-id') ?? '',
     inReplyTo: headers.get('in-reply-to') ?? '',
     references: headers.get('references') ?? '',
