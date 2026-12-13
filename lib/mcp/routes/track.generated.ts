@@ -96,6 +96,8 @@ import * as r_track_projects_id_ai_issue_from_text_a50707 from "@/lib/routes/tra
 import * as r_track_projects_id_ai_summary_d4ee51 from "@/lib/routes/track/projects/[id]/ai/summary/route";
 import * as r_track_projects_id_automation_2554ba from "@/lib/routes/track/projects/[id]/automation/route";
 import * as r_track_projects_id_cycles_59db24 from "@/lib/routes/track/projects/[id]/cycles/route";
+import * as r_track_projects_id_documents_b01c31 from "@/lib/routes/track/projects/[id]/documents/route";
+import * as r_track_projects_id_documents_pageId_3ad26e from "@/lib/routes/track/projects/[id]/documents/[pageId]/route";
 import * as r_track_projects_id_email_intake_4b9d38 from "@/lib/routes/track/projects/[id]/email-intake/route";
 import * as r_track_projects_id_issues_e7b7e3 from "@/lib/routes/track/projects/[id]/issues/route";
 import * as r_track_projects_id_members_5de15b from "@/lib/routes/track/projects/[id]/members/route";
@@ -223,6 +225,8 @@ export const routes: Record<string, unknown> = {
   "/api/track/projects/[id]/ai/summary": r_track_projects_id_ai_summary_d4ee51,
   "/api/track/projects/[id]/automation": r_track_projects_id_automation_2554ba,
   "/api/track/projects/[id]/cycles": r_track_projects_id_cycles_59db24,
+  "/api/track/projects/[id]/documents": r_track_projects_id_documents_b01c31,
+  "/api/track/projects/[id]/documents/[pageId]": r_track_projects_id_documents_pageId_3ad26e,
   "/api/track/projects/[id]/email-intake": r_track_projects_id_email_intake_4b9d38,
   "/api/track/projects/[id]/issues": r_track_projects_id_issues_e7b7e3,
   "/api/track/projects/[id]/members": r_track_projects_id_members_5de15b,
