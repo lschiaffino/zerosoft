@@ -350,6 +350,15 @@
 .an-alert-hook-input { flex: 1 1 260px; min-width: 0; }
 .an-ok { margin: 0; color: var(--ok-ink); }
 .an-hook-foot { flex-wrap: wrap; }
+.an-alert-checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: min(60vh, 480px); overflow-y: auto; }
+.an-alert-checks li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.an-alert-checks li:last-child { border-bottom: 0; }
+.an-alert-check-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+/* En el teléfono las acciones de cada alerta (email, webhook, historial, pausar, borrar) entran en una fila. */
+@media (max-width: 640px) {
+  .an-alert-list li { gap: 4px; }
+  .an-alert-list li .btn-sm { --btn-px: 6px; }
+}
 .an-hook-foot .an-hook-remove { margin-right: auto; }
 .an-share-dialog { width: min(640px, calc(100vw - 32px)); }
 .an-share-row { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

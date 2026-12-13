@@ -972,7 +972,24 @@
     "webhookSaved": "Webhook saved. Send a test to check it.",
     "webhookRemoved": "Webhook removed.",
     "webhookInvalid": "Enter a full https URL.",
-    "webhookPrivate": "That URL points to a private network. Use a public URL."
+    "webhookPrivate": "That URL points to a private network. Use a public URL.",
+    "history": "History",
+    "historyTitle": "History of \"{name}\"",
+    "historyHelp": "The last 50 checks, newest first. A check that fires notifies once; while the alert stays firing, later checks do not notify again.",
+    "historyEmpty": "No checks yet. The first one runs within the hour.",
+    "historyValue": "Value {value}",
+    "historyValuePrev": "Value {value}, previous {previous}",
+    "historyNotified": "{count, plural, =0 {Nobody notified in the app} one {# person notified in the app} other {# people notified in the app}}",
+    "historyEmailed": "{count, plural, one {# email sent} other {# emails sent}}",
+    "historyHookOk": "{kind} delivered",
+    "historyHookFailed": "{kind} failed ({error})",
+    "outcomes": {
+      "ok": "OK",
+      "fired": "Fired",
+      "firing": "Still firing",
+      "no_data": "No data",
+      "error": "Error"
+    }
   },
   "correlation": {
     "title": "What drives conversion",

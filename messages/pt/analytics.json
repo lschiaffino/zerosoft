@@ -972,7 +972,24 @@
     "webhookSaved": "Webhook salvo. Envie um teste para conferir.",
     "webhookRemoved": "Webhook removido.",
     "webhookInvalid": "Digite uma URL https completa.",
-    "webhookPrivate": "Essa URL aponta para uma rede privada. Use uma URL pública."
+    "webhookPrivate": "Essa URL aponta para uma rede privada. Use uma URL pública.",
+    "history": "Histórico",
+    "historyTitle": "Histórico de \"{name}\"",
+    "historyHelp": "As últimas 50 verificações, a mais recente primeiro. Uma verificação que dispara avisa uma vez; enquanto o alerta continua disparado, as seguintes não avisam de novo.",
+    "historyEmpty": "Ainda não há verificações. A primeira roda dentro da próxima hora.",
+    "historyValue": "Valor {value}",
+    "historyValuePrev": "Valor {value}, anterior {previous}",
+    "historyNotified": "{count, plural, =0 {Ninguém avisado no app} one {# pessoa avisada no app} other {# pessoas avisadas no app}}",
+    "historyEmailed": "{count, plural, one {# email enviado} other {# emails enviados}}",
+    "historyHookOk": "{kind} entregue",
+    "historyHookFailed": "{kind} falhou ({error})",
+    "outcomes": {
+      "ok": "OK",
+      "fired": "Disparou",
+      "firing": "Continua disparado",
+      "no_data": "Sem dados",
+      "error": "Erro"
+    }
   },
   "correlation": {
     "title": "O que impulsa a conversão",

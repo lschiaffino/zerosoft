@@ -3986,8 +3986,13 @@
         "es": "Historial de entregas de alertas",
         "pt": "Histórico de entregas de alertas"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "History from each alert: the last 50 checks with the result (fired, still firing, OK, no data or error), the value and the previous one, and who was notified in the app, by email and on the webhook, with its error code if it failed",
+        "es": "Historial desde cada alerta: los últimos 50 chequeos con el resultado (disparó, sigue disparada, OK, sin datos o error), el valor y el anterior, y a quién se avisó en la app, por email y al webhook, con su código de error si falló",
+        "pt": "Histórico em cada alerta: as últimas 50 verificações com o resultado (disparou, continua disparado, OK, sem dados ou erro), o valor e o anterior, e quem foi avisado no app, por email e no webhook, com o código de erro se falhou"
+      }
     },
     {
       "id": "alert-check-failure",

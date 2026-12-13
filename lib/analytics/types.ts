@@ -804,6 +804,26 @@ export interface AlertDto extends Omit<AlertInput, 'webhookUrl'> {
   updatedAt: string;
 }
 
+/**
+ * Una mirada del cron a una alerta. fired: pasó a disparada y avisó. firing:
+ * seguía disparada, sin repetir el aviso. no_data: no hubo intervalo cerrado
+ * para comparar o el insight ya no es de tendencias.
+ */
+export type AlertCheckOutcome = 'ok' | 'fired' | 'firing' | 'no_data' | 'error';
+export interface AlertCheckDto {
+  id: string;
+  checkedAt: number;
+  outcome: AlertCheckOutcome;
+  value: number | null;
+  previous: number | null;
+  /** Personas avisadas en la app. */
+  notified: number;
+  /** Emails que salieron. */
+  emailed: number;
+  /** Entrega al webhook en ese chequeo: 'ok', el código de error, o null si no hubo entrega. */
+  webhook: string | null;
+}
+
 export const experimentMetricSchema = z.object({
   event: eventNameSchema,
   filters: filtersSchema,
