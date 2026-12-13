@@ -113,7 +113,7 @@ describe('avisos del CRM: guardar y la puerta', () => {
     expect(sent).toHaveLength(2);
 
     await setCrmNotifyPrefs(w.member.id, { mention: { email: true } });
-    await createCrmNotification('mention', { userId: w.member.id, type: 'crm_mention', title: 'Mentioned', sourceType: 'crm_note', sourceId: 'n1' });
+    await createCrmNotification('mention', { userId: w.member.id, type: 'mention', title: 'Mentioned', sourceType: 'crm_note', sourceId: 'n1' });
     expect(sent).toHaveLength(2);
   });
 });
