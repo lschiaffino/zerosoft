@@ -190,6 +190,8 @@ export const snippetCreateSchema = z.object({
   title: z.string().min(1).max(LIMITS.snippetTitle),
   body: z.string().min(1).max(LIMITS.snippetBody),
   shortcut: z.string().max(40).optional(),
+  /** Compartido con el equipo (las personas del workspace activo lo ven y lo usan; solo quien lo creó lo edita). */
+  shared: z.boolean().optional(),
 });
 
 export const snippetPatchSchema = snippetCreateSchema.partial();

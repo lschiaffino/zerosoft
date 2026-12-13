@@ -293,6 +293,9 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-snippet-list { list-style: none; margin: 0; padding: 0; }
 .ib-snippet-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); min-width: 0; }
 .ib-snippet-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; flex: 1; }
+/* Snippets del equipo: una marca chica (sin pill) y el título de la lista de los compañeros. */
+.ib-snippet-team { font-size: 0.75rem; color: var(--ink-2); padding: 0 5px; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.ib-snippet-team-h { margin: 16px 0 2px; }
 .ib-snippet-main .ib-snippet-body { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--brand-gray-2); font-size: 0.8125rem; }
 .ib-empty-line { margin: 0; padding: 12px 0; color: var(--brand-gray-2); font-size: 0.875rem; border-top: 1px solid var(--line); }
 .ib-import-summary { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-1); }

@@ -364,6 +364,12 @@ export interface SnippetDto {
   shortcut: string;
   title: string;
   body: string;
+  /** Compartido con el equipo del workspace activo. */
+  shared: boolean;
+  /** Lo creó quien mira (solo así se edita o se borra). */
+  mine: boolean;
+  /** De otra persona del equipo: su nombre (o email). */
+  author?: string;
 }
 
 export type ScheduledStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'missed' | 'cancelled';

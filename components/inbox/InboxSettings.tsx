@@ -444,6 +444,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
   const [title, setTitle] = useState('');
   const [shortcut, setShortcut] = useState('');
   const [body, setBody] = useState('');
+  const [shared, setShared] = useState(false);
   const [err, setErr] = useState('');
   const [delId, setDelId] = useState<string | null>(null);
   useEffect(() => {
@@ -451,10 +452,14 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
     setTitle(edit === 'new' ? '' : edit.title);
     setShortcut(edit === 'new' ? '' : edit.shortcut);
     setBody(edit === 'new' ? '' : edit.body);
+    setShared(edit === 'new' ? false : edit.shared);
     setErr('');
   }, [edit]);
+  // Los propios se editan; los del equipo (de otra persona) solo se usan.
+  const mine = snippets.filter((s) => s.mine);
+  const team = snippets.filter((s) => !s.mine);
   const save = async () => {
-    const json = { title: title.trim(), shortcut, body };
+    const json = { title: title.trim(), shortcut, body, shared };
     const r = edit === 'new' || !edit ? await api('/api/inbox/snippets', { method: 'POST', json }) : await api(`/api/inbox/snippets/${edit.id}`, { method: 'PATCH', json });
     if (!r.ok) {
       setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
@@ -476,24 +481,25 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
         <h2 className="ib-h2" id="ib-snippets-h">
           {t('title')}
         </h2>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdit('new')}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEdit('new')} data-testid="inbox-snippet-new">
           {t('new')}
         </button>
       </div>
       <p className="ib-help">{t('help')}</p>
-      {snippets.length === 0 ? (
+      {mine.length === 0 ? (
         <p className="ib-empty-line">{t('empty')}</p>
       ) : (
-        <ul className="ib-snippet-list">
-          {snippets.map((s) => (
-            <li key={s.id} className="ib-snippet-row">
+        <ul className="ib-snippet-list" aria-label={t('mineLabel')} data-testid="inbox-snippets-mine">
+          {mine.map((s) => (
+            <li key={s.id} className="ib-snippet-row" data-testid="inbox-snippet-row" data-shared={s.shared ? '1' : '0'}>
               <span className="ib-snippet-main">
                 <strong>{s.title}</strong>
                 {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
+                {s.shared && <span className="ib-snippet-team">{t('sharedBadge')}</span>}
                 <span className="ib-snippet-body">{s.body}</span>
               </span>
               <span className="ib-row">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(s)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(s)} data-testid="inbox-snippet-edit">
                   {t('edit')}
                 </button>
                 <button type="button" className="btn btn-ghost btn-sm ib-danger" onClick={() => setDelId(s.id)} aria-label={t('deleteNamed', { name: s.title })}>
@@ -503,6 +509,26 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
             </li>
           ))}
         </ul>
+      )}
+      {team.length > 0 && (
+        <>
+          <h3 className="ib-h3 ib-snippet-team-h" id="ib-snippets-team-h">
+            {t('teamTitle')}
+          </h3>
+          <p className="ib-help">{t('teamHelp')}</p>
+          <ul className="ib-snippet-list" aria-labelledby="ib-snippets-team-h" data-testid="inbox-snippets-team">
+            {team.map((s) => (
+              <li key={s.id} className="ib-snippet-row" data-testid="inbox-snippet-row" data-shared="1">
+                <span className="ib-snippet-main">
+                  <strong>{s.title}</strong>
+                  {s.shortcut && <span className="kbd">;{s.shortcut}</span>}
+                  {s.author && <span className="ib-snippet-team">{t('by', { name: s.author })}</span>}
+                  <span className="ib-snippet-body">{s.body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <Modal open={!!edit} title={edit === 'new' ? t('newTitle') : t('editTitle')} onClose={() => setEdit(null)}>
         <form
@@ -532,6 +558,13 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
               <textarea id="ib-sn-body" className="textarea" required rows={5} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} />
               <p className="ui-help">{t('variables')}</p>
             </div>
+            <label className="ib-row ib-hs-auto">
+              <span className="ui-switch">
+                <input type="checkbox" role="switch" checked={shared} onChange={(e) => setShared(e.target.checked)} data-testid="inbox-snippet-shared" />
+              </span>
+              <span>{t('shareTeam')}</span>
+            </label>
+            <p className="ib-help">{t('shareTeamHelp')}</p>
             {err && (
               <p className="ui-error" role="alert">
                 {err}
@@ -542,7 +575,7 @@ function SnippetsSection({ snippets, onChange }: { snippets: SnippetDto[]; onCha
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(null)}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || !body.trim()}>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!title.trim() || !body.trim()} data-testid="inbox-snippet-save">
               {t('save')}
             </button>
           </div>

@@ -730,6 +730,13 @@
       "variables": "'{nome}' e '{primeiro_nome}' são trocados pelo nome da conversa.",
       "cancel": "Cancelar",
       "save": "Salvar",
+      "mineLabel": "Seus snippets",
+      "sharedBadge": "Equipe",
+      "teamTitle": "Da sua equipe",
+      "teamHelp": "Os snippets que seus colegas compartilham neste workspace. Use com ; como os seus; só quem criou pode mudar.",
+      "by": "de {name}",
+      "shareTeam": "Compartilhar com a equipe",
+      "shareTeamHelp": "Todas as pessoas deste workspace podem usar no Inbox delas. Só você edita ou apaga.",
       "deleteTitle": "Apagar snippet",
       "deleteBody": "O snippet é apagado. As mensagens que você já enviou não mudam."
     },

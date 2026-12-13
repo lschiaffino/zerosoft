@@ -1,4 +1,4 @@
-import { accountDto, inboxCounts, listAccounts, listFolders, listSnippets } from '@/lib/inbox/core';
+import { accountDto, inboxCounts, listAccounts, listFolders, listSnippets, sharedSnippetsVersion } from '@/lib/inbox/core';
 import { gmailAvailable } from '@/lib/inbox/gmail';
 import { outlookAvailable } from '@/lib/inbox/outlook';
 import { withOwnerWs } from '@/lib/inbox/http';
@@ -13,9 +13,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   return withOwnerWs(async (owner, { ws }) => {
     // "Por responder" sin lo interno del workspace (lib/internal-contacts.ts); un cambio ahí cambia la versión.
+    // Los snippets que comparte el resto del equipo tampoco tocan la revisión de quien mira: van en la versión.
     const iv = await internalVersion(ws, { inboxOwner: owner });
-    return versioned(req, versionTag('s', await ownerRev(owner), iv), async () => {
-      const [accounts, folders, counts, snippets] = await Promise.all([listAccounts(owner), listFolders(owner), inboxCounts(owner, new Date(), await loadInternalSet(ws, { inboxOwner: owner })), listSnippets(owner)]);
+    const sv = await sharedSnippetsVersion(owner, ws);
+    return versioned(req, versionTag('s', await ownerRev(owner), `${sv}|${iv}`), async () => {
+      const [accounts, folders, counts, snippets] = await Promise.all([listAccounts(owner), listFolders(owner), inboxCounts(owner, new Date(), await loadInternalSet(ws, { inboxOwner: owner })), listSnippets(owner, ws)]);
       return {
         accounts: accounts.map(accountDto),
         folders,
