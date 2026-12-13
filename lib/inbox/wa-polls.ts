@@ -9,6 +9,7 @@ import { PROVIDER_CAPS, ProviderError, type InboundEvent, type ProviderKind } fr
 import { pollVoterKey, pollWithVotes, voteOptions, type PollDto, type PollInput } from '../groups-polls';
 import { namesByPhone } from '../wa-contacts';
 import { eventOfMeta, eventRsvpsFrom, isEventMeta, type WaEventResponse, type WaEventRsvps } from '../wa-event-rsvps';
+import { parkEventResponse, responseAt, takeWaitingResponses } from '../wa-event-waiting';
 import { pokeLive } from '../wa-live';
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from '../wa-poll-votes';
 import { getAccount, getMessageRow, getThreadRow, type AccountRow } from './core';
@@ -59,19 +60,40 @@ export async function ingestInboxVote(account: AccountRow, ev: PollVoteEvent): P
 }
 
 /**
- * La respuesta a un evento de la cuenta (Voy, Quizás, No voy), que llegó por el webhook: una por persona, guardada
- * como un voto (lib/wa-event-rsvps.ts). Devuelve si cambió algo.
+ * La respuesta a un evento de la cuenta (Voy, Quizás, No voy), que llegó por el webhook o el historial: una por
+ * persona, guardada como un voto, la más nueva gana (lib/wa-event-rsvps.ts). Si el evento todavía no está (llega en
+ * otra tanda del historial o después), espera en lib/wa-event-waiting.ts. Devuelve si cambió algo.
  */
 export async function ingestInboxEventResponse(account: AccountRow, ev: EventResponseEvent): Promise<boolean> {
   const msg = (await getDb()
     .prepare('SELECT m.id, m.meta FROM inbox_messages m WHERE m.owner_id = ? AND m.external_id = ? AND m.thread_id IN (SELECT id FROM inbox_threads WHERE account_id = ?) LIMIT 1')
     .get(account.owner_id, ev.eventProviderMessageId, account.id)) as { id: string; meta: string } | undefined;
-  if (!msg || !isEventMeta(msg.meta)) return false;
+  if (!msg) {
+    await parkEventResponse('inbox', account.id, ev);
+    return false;
+  }
+  if (!isEventMeta(msg.meta)) return false;
   const voter = pollVoterKey(ev, account.address, await lidVoterPhone('inbox', account.id, ev));
   if (!voter) return false;
-  const change = await storeIncomingVote('inbox_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response]);
+  const change = await storeIncomingVote('inbox_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response], responseAt(ev), { olderLoses: true });
   await joinLidTwin('inbox_poll_votes', { app: 'inbox', accountId: account.id, userId: account.owner_id }, msg.id, voter, ev.voterLid).catch(() => null);
   return change !== 'same';
+}
+
+/**
+ * Las respuestas que esperaban a un evento que ya se guardó (lib/wa-event-waiting.ts) pasan a quién va. Lo llama cada
+ * tanda que guarda mensajes. Devuelve cuántas cambiaron algo.
+ */
+export async function adoptWaitingInboxResponses(account: AccountRow): Promise<number> {
+  const evs = await takeWaitingResponses(
+    'inbox',
+    account.id,
+    'SELECT 1 FROM inbox_messages m WHERE m.owner_id = ? AND m.external_id = w.event_id AND m.thread_id IN (SELECT t.id FROM inbox_threads t WHERE t.account_id = w.account_id)',
+    [account.owner_id],
+  );
+  let n = 0;
+  for (const ev of evs) if (await ingestInboxEventResponse(account, ev).catch(() => false)) n++;
+  return n;
 }
 
 /**

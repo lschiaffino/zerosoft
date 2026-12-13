@@ -51,9 +51,9 @@ describe('respuestas que llegan por el webhook de Evolution', () => {
 
   it('la respuesta descifrada (grupo por lid con el teléfono aparte), la propia y una sin descifrar', () => {
     const ev = parseEvolutionWebhook(upsert({ fromMe: false, participant: '900000000000002@lid', participantAlt: `${ANA}@s.whatsapp.net` }, { response: 'GOING', timestampMs: 1764380000000, extraGuestCount: 0 }));
-    expect(ev).toEqual([{ type: 'event_response', chatId: GROUP, eventProviderMessageId: '3EB0EVENT', response: 'going', voterPhone: ANA, voterName: 'Ana Prueba', voterLid: '900000000000002' }]);
+    expect(ev).toEqual([{ type: 'event_response', chatId: GROUP, eventProviderMessageId: '3EB0EVENT', response: 'going', at: new Date(1764380000 * 1000).toISOString(), voterPhone: ANA, voterName: 'Ana Prueba', voterLid: '900000000000002' }]);
     const mine = parseEvolutionWebhook(upsert({ fromMe: true }, { response: 'MAYBE' }, ''));
-    expect(mine).toEqual([{ type: 'event_response', chatId: GROUP, eventProviderMessageId: '3EB0EVENT', response: 'maybe', voterPhone: '', voterName: '', fromMe: true }]);
+    expect(mine).toEqual([{ type: 'event_response', chatId: GROUP, eventProviderMessageId: '3EB0EVENT', response: 'maybe', at: new Date(1764380000 * 1000).toISOString(), voterPhone: '', voterName: '', fromMe: true }]);
     // Sin el parche (o sin poder descifrar) no trae zsResponse: no es un mensaje del chat ni una respuesta.
     expect(parseEvolutionWebhook(upsert({ fromMe: false, participant: `${ANA}@s.whatsapp.net` }, undefined))).toEqual([]);
     expect(parseEvolutionWebhook(upsert({ fromMe: false, participant: `${ANA}@s.whatsapp.net` }, { response: 'UNKNOWN' }))).toEqual([]);

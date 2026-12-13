@@ -57,7 +57,6 @@ import { defaultBridgeFetch } from './groups-provider-bridge';
 import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-wa-names';
 import { phoneForLid, resolveLidChats } from './wa-contacts';
 import { IMPORT_IDLE_MS } from './wa-import-notice';
-import { isEventMeta } from './wa-event-rsvps';
 import { routeSelfChat } from './wa-self-chat';
 
 export type ImportPhase = 'groups' | 'chats' | 'contacts' | 'messages' | 'pictures' | 'older' | 'done';
@@ -394,29 +393,21 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
     }
   }
-  // Quién va a cada evento (lib/wa-event-rsvps.ts), como en vivo pero sin avisos: una respuesta por persona, guardada
-  // como un voto. La propia pendiente (mandada desde la app, sin confirmar) no se pisa.
+  // Quién va a cada evento (lib/wa-event-rsvps.ts), como en vivo (no avisa nada): una respuesta por persona, la más
+  // nueva gana y la propia pendiente (mandada desde la app, sin confirmar) no se pisa. La que no encuentra su evento
+  // espera a la tanda que lo traiga (lib/wa-event-waiting.ts); y las que esperaban a un evento de esta tanda entran.
+  const { adoptWaitingLinesResponses, ingestLinesEventResponse } = await import('./groups-poll-votes');
   for (const ev of responses) {
     try {
-      const target = await messageId(ev.eventProviderMessageId);
-      const msg = target ? ((await db.prepare('SELECT id, meta FROM groups_messages WHERE id = ?').get(target.id)) as { id: string; meta: string | null } | undefined) : undefined;
-      const voter = pollVoterKey(ev, number.phone);
-      if (!msg || !isEventMeta(msg.meta) || !voter) {
-        res.ignored++;
-        continue;
-      }
-      await db
-        .prepare(
-          `INSERT INTO groups_poll_votes (message_id, voter, voter_name, options, updated_at) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(message_id, voter) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at WHERE groups_poll_votes.pending = 0`,
-        )
-        .run(msg.id, voter, voter === 'me' ? '' : (ev.voterName ?? '').slice(0, 120), JSON.stringify([ev.response]), nowIso());
+      const out = await ingestLinesEventResponse(number, ev);
+      if (out === 'ignored' || out === 'waiting') res.ignored++;
     } catch (err) {
       res.ignored++;
       // eslint-disable-next-line no-console
       console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
     }
   }
+  if (res.messages > 0) await adoptWaitingLinesResponses(number).catch(() => 0);
   // Cada chat queda con su último mensaje (si lo importado es más nuevo que lo que tenía). Sin no leídos ni espera.
   for (const [chatId, l] of latest) {
     await db
