@@ -23,6 +23,7 @@
  * (tests y demo) va contra el Graph simulado de lib/microsoft-fake.ts. Server-only.
  */
 import type { GmailAttachmentRef, ParsedGmailMessage } from '../gmail';
+import { parseListUnsubscribe } from './unsubscribe-header';
 import { getDb } from '../db';
 import { seal } from '../secret-box';
 import {
@@ -190,6 +191,8 @@ const MESSAGE_SELECT = [
   'isRead',
   'parentFolderId',
   'hasAttachments',
+  // Solo para List-Unsubscribe y List-Unsubscribe-Post (la baja de una lista, lib/inbox/unsubscribe.ts).
+  'internetMessageHeaders',
 ].join(',');
 
 interface GraphAttachment {
@@ -250,6 +253,8 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
   if (mine) labels.push('SENT');
   else if (m.isRead === false) labels.push('UNREAD');
   const refs = await attachmentRefs(token, m);
+  const header = (name: string) => m.internetMessageHeaders?.find((h) => (h.name ?? '').toLowerCase() === name)?.value ?? '';
+  const unsub = mine ? null : parseListUnsubscribe(header('list-unsubscribe'), header('list-unsubscribe-post'));
   return {
     id: m.id,
     threadId: m.conversationId ?? '',
@@ -269,6 +274,7 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
     internalDate: new Date(m.receivedDateTime || m.sentDateTime || Date.now()).toISOString(),
     ...(refs.attachments.length ? { attachments: refs.attachments } : {}),
     ...(refs.inline.length ? { inline: refs.inline } : {}),
+    ...(unsub ? { unsub } : {}),
   };
 }
 

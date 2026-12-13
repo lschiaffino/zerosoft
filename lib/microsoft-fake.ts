@@ -59,6 +59,8 @@ interface FakeMessage {
   isRead: boolean;
   parentFolderId: string;
   hasAttachments: boolean;
+  /** Encabezados del correo (Graph los da con $select=internetMessageHeaders): List-Unsubscribe en el boletín. */
+  internetMessageHeaders?: Array<{ name: string; value: string }>;
   attachments: FakeAttachment[];
   /** Versión del buzón en la que cambió por última vez (el delta devuelve lo que cambió después del cursor). */
   changedAt: number;
@@ -142,6 +144,8 @@ function inboxSeed(now: number): { inbox: FakeMessage[]; sent: FakeMessage[] } {
     contentType: 'html',
     content: '<h2>Novedades</h2><p>Este mes hay <b>torneo</b> y clase abierta.</p><p><img src="cid:logo@club.fake-outlook.test" alt="Logo del club" width="40" height="40"></p>',
   };
+  // Un boletín: se da de baja por correo (List-Unsubscribe con mailto, sin la baja en un clic).
+  news.internetMessageHeaders = [{ name: 'List-Unsubscribe', value: '<mailto:baja@club.fake-outlook.test?subject=Baja>' }];
   // Una imagen solo inline: Outlook dice hasAttachments=false igual.
   news.attachments = [{ id: 'fake-att-logo', name: 'logo.png', contentType: 'image/png', size: 70, isInline: true, contentId: 'logo@club.fake-outlook.test', bytes: FAKE_PNG }];
   const q1 = msg('fake-ol-in-4a', 'fake-ol-conv-4', 'bruno@fake-outlook.test', FAKE_OUTLOOK_EMAIL, 'Mudanza del sábado', '¿Te sirve que pasemos a las 10?', at(30));

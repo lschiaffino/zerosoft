@@ -8,6 +8,7 @@
  * (los tests lo mockean). En tests y demo (INBOX_FAKE=1) una cuenta falsa con
  * hilos de ejemplo y envíos en memoria.
  */
+import { parseListUnsubscribe, type UnsubInfo } from './unsubscribe-header';
 import { buildMime, gmailAttachmentBytes, gmailPartsBytes, gmailSend, inlinePartIds, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type MimeInlineImage, type ParsedGmailMessage } from '../gmail';
 import type { InlineImageRef } from './email-format';
 import { googleAuthUrl, gmailRedirectUri } from '../integrations';
@@ -239,7 +240,7 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       read: !m.labelIds.includes('UNREAD'),
       // Los adjuntos y las imágenes del HTML (cid:): solo la referencia (parte, nombre, tipo, tamaño); el archivo se pide
       // a Gmail al bajarlo o al armar el documento del correo.
-      ...(m.attachments?.length || m.inline?.length || (mine && m.bcc) ? { meta: JSON.stringify(storedRefs(m, mine)) } : {}),
+      ...(hasRefs(m, mine) ? { meta: JSON.stringify(storedRefs(m, mine)) } : {}),
     });
     if (added && !mine && !opts.initial) incomingAt = m.internalDate;
     // El HTML del correo recibido, para verlo con formato (lib/inbox/email-html.ts). Lo mandado desde acá ya está como texto.
@@ -248,10 +249,16 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       await storeEmailHtml(account.owner_id, thread.id, m.id, m.html).catch(() => null);
     }
     // Un correo guardado antes de leer adjuntos: al volver a pasar por el hilo, se completan (solo si no tiene meta).
-    if (m.attachments?.length || m.inline?.length || (mine && m.bcc)) {
+    if (hasRefs(m, mine)) {
       await getDb()
         .prepare("UPDATE inbox_messages SET meta = ? WHERE thread_id = ? AND external_id = ? AND (meta IS NULL OR meta = '')")
         .run(JSON.stringify(storedRefs(m, mine)), thread.id, m.id);
+      // Uno guardado antes de leer List-Unsubscribe (con meta de adjuntos): se le suma la baja, sin tocar lo demás.
+      if (!mine && m.unsub) {
+        await getDb()
+          .prepare("UPDATE inbox_messages SET meta = json_set(meta, '$.unsub', json(?)) WHERE thread_id = ? AND external_id = ? AND json_valid(meta) AND json_extract(meta, '$.unsub') IS NULL")
+          .run(JSON.stringify(m.unsub), thread.id, m.id);
+      }
     }
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
@@ -269,7 +276,7 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   return thread;
 }
 
-const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: string; html?: string; attachments?: GmailAttachmentRef[] }> = [
+const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: string; html?: string; attachments?: GmailAttachmentRef[]; listUnsubscribe?: [string, string] }> = [
   {
     id: 'fake-t1',
     from: 'Ana Pérez <ana@example.test>',
@@ -289,6 +296,8 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
     // (cid:) y un script (que no tiene que correr).
     html: '<h1 style="color:#0a5">Tu resumen</h1><p>Ya está disponible tu <b>resumen del mes</b>.</p><p><a href="https://banco.example.test/resumen" target="_self">Ver resumen</a></p><img src="https://img.example.test/logo.png" alt="Logo del banco" width="120"><p><img src="cid:firma@banco.example.test" alt="Firma del banco" width="48" height="48"></p><script>document.body.dataset.ran="1"</script>',
     attachments: [{ part: '2', name: 'firma.png', type: 'image/png', size: 70, cid: 'firma@banco.example.test' }],
+    // Avisos de una lista: la baja en un clic (RFC 8058) y por correo.
+    listUnsubscribe: ['<https://banco.example.test/baja?u=demo>, <mailto:baja@banco.example.test?subject=unsubscribe>', 'List-Unsubscribe=One-Click'],
   },
   { id: 'fake-t3', from: 'Martín <martin@example.test>', subject: 'Asado el sábado', text: '¿Venís el sábado? Confirmame así compro.' },
   // Una invitación de calendario (entra en la división Calendario).
@@ -315,7 +324,7 @@ async function syncFake(account: AccountRow): Promise<number> {
   for (const [i, t] of FAKE_THREADS.entries()) {
     const at = new Date(Date.now() - (i + 1) * 3600_000).toISOString();
     await applyGmailThread(account, t.id, [
-      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: t.html ?? '', internalDate: at, ...(t.attachments ? { attachments: t.attachments } : {}) },
+      { id: `${t.id}-m1`, threadId: t.id, labelIds: ['INBOX', 'UNREAD'], subject: t.subject, from: t.from, to: account.address, cc: '', messageId: `<${t.id}@example.test>`, inReplyTo: '', references: '', snippet: t.text, text: t.text, html: t.html ?? '', internalDate: at, ...(t.attachments ? { attachments: t.attachments } : {}), ...(t.listUnsubscribe ? { unsub: parseListUnsubscribe(...t.listUnsubscribe) ?? undefined } : {}) },
     ]);
     n++;
   }
@@ -695,8 +704,21 @@ export function emailAttachmentOf(meta: string | null | undefined, index: number
  * Lo que se guarda de un correo: los adjuntos y, aparte, las imágenes del HTML sin nombre de archivo. En uno mío, la
  * copia oculta (Cco), que el proveedor solo deja en la copia de quien lo mandó.
  */
-function storedRefs(m: Pick<ParsedGmailMessage, 'attachments' | 'inline' | 'bcc'>, mine = false): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[]; bcc?: string } {
-  return { ...(m.attachments?.length ? { attachments: m.attachments } : {}), ...(m.inline?.length ? { inline: m.inline } : {}), ...(mine && m.bcc ? { bcc: m.bcc.slice(0, 2000) } : {}) };
+type RefSource = Pick<ParsedGmailMessage, 'attachments' | 'inline' | 'bcc' | 'unsub'>;
+
+/** ¿El correo tiene algo para el meta? Adjuntos, imágenes del HTML, la copia oculta (los míos) o la baja de la lista (los recibidos). */
+function hasRefs(m: RefSource, mine: boolean): boolean {
+  return !!(m.attachments?.length || m.inline?.length || (mine && m.bcc) || (!mine && m.unsub));
+}
+
+function storedRefs(m: RefSource, mine = false): { attachments?: GmailAttachmentRef[]; inline?: GmailAttachmentRef[]; bcc?: string; unsub?: UnsubInfo } {
+  return {
+    ...(m.attachments?.length ? { attachments: m.attachments } : {}),
+    ...(m.inline?.length ? { inline: m.inline } : {}),
+    ...(mine && m.bcc ? { bcc: m.bcc.slice(0, 2000) } : {}),
+    // La baja de una lista (List-Unsubscribe): solo en los recibidos (lib/inbox/unsubscribe.ts).
+    ...(!mine && m.unsub ? { unsub: m.unsub } : {}),
+  };
 }
 
 /** Las imágenes que el HTML de un correo guardado puede usar (cid:): los adjuntos con Content-ID y las de `inline`. */

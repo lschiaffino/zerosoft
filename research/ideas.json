@@ -3818,7 +3818,9 @@
     "title": "Inbox: Unsubscribe from a newsletter in one click",
     "description": "Superhuman reads the List-Unsubscribe header and offers an Unsubscribe action on newsletters and marketing email (https://help.superhuman.com). We do not read that header: lib/inbox/gmail.ts stores no list headers and the thread has no unsubscribe action (grep for unsubscribe in lib/inbox and components/inbox finds nothing). Small teams get buried by vendor email and clean it by hand. First scope: keep the List-Unsubscribe and List-Unsubscribe-Post headers on synced messages, show an Unsubscribe button on the thread, send the mailto form from the account or the one-click POST form of RFC 8058, then mark the thread done with undo.",
     "product": "inbox",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-13-0652-inbox-unsubscribe"
   },
   {
     "title": "Inbox: Add a Newsletters split for bulk and marketing email",

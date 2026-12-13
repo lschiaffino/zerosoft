@@ -123,6 +123,8 @@ export const messageActionSchema = z.discriminatedUnion('action', [
       })
       .optional(),
   }),
+  // Darse de baja de la lista de un correo recibido (lib/inbox/unsubscribe.ts).
+  z.object({ action: z.literal('unsubscribe') }),
 ]);
 
 const rule = z

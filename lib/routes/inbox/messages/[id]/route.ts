@@ -26,7 +26,8 @@ export async function POST(req: Request, ctx: Ctx) {
 
 /**
  * Reaccionar, editar, destacar, fijar, borrar para mí, reenviar, reportar, votar en la encuesta o cambiar o cancelar
- * el evento propio de un mensaje de WhatsApp; o reenviar un correo (forwardEmail: devuelve el hilo nuevo).
+ * el evento propio de un mensaje de WhatsApp; reenviar un correo (forwardEmail: devuelve el hilo nuevo) o darse de
+ * baja de su lista (unsubscribe).
  */
 export async function PATCH(req: Request, ctx: Ctx) {
   const limited = await limitByIp(req, 'inbox-message-action', 240, 60).catch(() => null);
@@ -36,7 +37,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     .clone()
     .json()
     .catch(() => null)) as { action?: unknown } | null;
-  if (peek?.action === 'vote' || peek?.action === 'rsvp' || peek?.action === 'event_edit' || peek?.action === 'forwardEmail') {
+  if (peek?.action === 'vote' || peek?.action === 'rsvp' || peek?.action === 'event_edit' || peek?.action === 'forwardEmail' || peek?.action === 'unsubscribe') {
     const sendLimited = await limitByIp(req, 'inbox-send', 120, 60).catch(() => null);
     if (sendLimited) return sendLimited;
   }
@@ -82,6 +83,10 @@ export async function PATCH(req: Request, ctx: Ctx) {
       case 'vote': {
         const { voteOnInboxPoll } = await import('@/lib/inbox/wa-polls');
         return iJson({ ok: true, poll: await voteOnInboxPoll(owner, id, body.options) });
+      }
+      case 'unsubscribe': {
+        const { unsubscribeFromList } = await import('@/lib/inbox/unsubscribe');
+        return iJson({ ok: true, ...(await unsubscribeFromList(owner, id)) });
       }
       case 'rsvp': {
         const { respondToInboxEvent } = await import('@/lib/inbox/wa-polls');

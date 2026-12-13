@@ -57,6 +57,8 @@
     "inlineImages": "Images in the email", "inlineImageUploading": "Adding image…", "inlineImageHint": "Paste or drop an image in the text to put it inside the email"
   },
   "message": {
+    "unsubscribe": "Unsubscribe",
+    "unsubscribed": "Unsubscribed",
     "forward": "Forward",
     "to": "To:",
     "cc": "Cc:",
@@ -250,6 +252,7 @@
     "cancel": "Cancel"
   },
   "errors": {
+    "unsubscribe_failed": "The sender did not accept the unsubscribe. Try again later, or use the link in the email.",
     "forward_attachments_too_many": "An email carries up to 10 files. Forward it without the attachments, or attach fewer files.",
     "forward_attachment_failed": "An attachment of the original could not be fetched. Try again, or forward it without the attachments.",
     "too_many_recipients": "An email goes to up to 100 people. Remove some addresses.",
@@ -408,7 +411,17 @@
     "deleted": "Chat removed from Inbox",
     "folderCreated": "Folder {name} created",
     "undo": "Undo",
-    "reverted": "Undone"
+    "reverted": "Undone",
+    "unsubscribed": "Unsubscribed from {name}"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe from {name}?",
+    "bodyOneClick": "zerosoft asks {name} to stop sending you these emails. The thread is marked done.",
+    "bodyMailto": "An email asking to unsubscribe goes from {account} to {to}. The thread is marked done.",
+    "bodyLink": "The unsubscribe page of {name} opens in a new tab. Finish there if it asks you to. The thread is marked done.",
+    "confirm": "Unsubscribe",
+    "openPage": "Open the page",
+    "cancel": "Cancel"
   },
   "swipe": {
     "read": "Read",
@@ -855,6 +868,11 @@
       "name": "later",
       "desc": "Send this message later",
       "keys": "schedule time tomorrow"
+    },
+    "unsubscribe": {
+      "name": "unsubscribe",
+      "desc": "Stop getting emails from this list",
+      "keys": "newsletter list opt out stop"
     },
     "attach": {
       "name": "attach",

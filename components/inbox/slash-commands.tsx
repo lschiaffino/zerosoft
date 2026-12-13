@@ -33,6 +33,8 @@ export function useInboxThreadCommands(ctx: {
   rename?: () => void;
   /** Abre el selector de archivos (con WhatsApp conectado). */
   attach?: () => void;
+  /** Correo de una lista: darse de baja (abre la confirmación). */
+  unsubscribe?: () => void;
 }): SlashCommand[] {
   const { t, make } = useAdd();
   const { thread, onAction } = ctx;
@@ -66,6 +68,7 @@ export function useInboxThreadCommands(ctx: {
   if (ctx.openInfo) out.push(make('info', ctx.openInfo, { aliases: ['details', 'contact'], icon: <Person size={18} /> }));
   if (ctx.rename) out.push(make('rename', ctx.rename));
   if (ctx.attach) out.push(make('attach', ctx.attach, { aliases: ['file', 'photo', 'document'], icon: <DocIcon size={18} /> }));
+  if (ctx.unsubscribe) out.push(make('unsubscribe', ctx.unsubscribe, { aliases: ['optout', 'opt-out'] }));
   return out;
 }
 
