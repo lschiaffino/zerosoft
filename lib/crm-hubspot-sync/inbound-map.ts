@@ -23,6 +23,7 @@
  * entonces). Un vacío de HubSpot nunca borra un valor nuestro la primera vez.
  */
 import { cleanSourceTimeZone } from '../crm-contact-props';
+import { COMPANY_PROP_LIMITS, cleanCompanyType } from '../crm-company-props';
 import { coerceCustom } from '../crm-import';
 import { dbTimestamp, htmlToText } from '../crm-import-source';
 import { normalizeCompanyDomain } from '../crm-domain';
@@ -76,7 +77,11 @@ export const INBOUND_FIELDS: Record<InboundObject, readonly string[]> = {
     // normalizado (additionalEmailsText). No es una columna: la leen y escriben inbound.ts y conflicts.ts aparte.
     'additional_emails',
   ],
-  companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id'],
+  companies: [
+    'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id',
+    // Propiedades de fábrica de empresa que también tiene HubSpot (lib/crm-company-props.ts).
+    'annual_revenue', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone',
+  ],
   deals: ['name', 'stage_id', 'amount', 'currency', 'close_date', 'description', 'lost_reason', 'owner_id'],
   notes: ACTIVITY_FIELDS(),
   calls: ACTIVITY_FIELDS(),
@@ -96,7 +101,10 @@ export const INBOUND_PROPS: Record<InboundObject, readonly string[]> = {
     'firstname', 'lastname', 'email', 'phone', 'mobilephone', 'jobtitle', 'website', 'city', 'country', 'lifecyclestage', 'hs_lead_status', 'hubspot_owner_id',
     'address', 'state', 'zip', 'hs_timezone', 'hs_additional_emails', 'hs_merged_object_ids',
   ],
-  companies: ['name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country', 'lifecyclestage', 'hubspot_owner_id', 'hs_parent_company_id', 'hs_merged_object_ids'],
+  companies: [
+    'name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country', 'lifecyclestage', 'hubspot_owner_id',
+    'annualrevenue', 'type', 'address', 'state', 'zip', 'timezone', 'hs_parent_company_id', 'hs_merged_object_ids',
+  ],
   deals: ['dealname', 'pipeline', 'dealstage', 'amount', 'deal_currency_code', 'closedate', 'description', 'closed_lost_reason', 'hubspot_owner_id', 'hs_merged_object_ids'],
   notes: ['hs_note_body', 'hs_timestamp', 'hubspot_owner_id'],
   calls: ['hs_call_title', 'hs_call_body', 'hs_timestamp', 'hs_call_direction', 'hs_call_duration', 'hs_call_disposition', 'hubspot_owner_id'],
@@ -223,6 +231,18 @@ export function mapRecord(object: SyncObject, p: HsProps, plan: InboundPlan): Ma
     v.website = hs(p, 'website').slice(0, 300);
     v.city = hs(p, 'city').slice(0, 120);
     v.country = hs(p, 'country').slice(0, 120);
+    const revenue = numberText(hs(p, 'annualrevenue'));
+    v.annual_revenue = revenue && Number(revenue) < 0 ? '' : revenue;
+    // Tipo: las opciones de fábrica de HubSpot (PROSPECT, PARTNER...); una propia de esa cuenta no toca la nuestra.
+    const type = cleanCompanyType(hs(p, 'type'));
+    v.company_type = type ?? '';
+    if (type === null) skip.add('company_type');
+    v.street_address = hs(p, 'address').slice(0, COMPANY_PROP_LIMITS.street_address);
+    v.state = hs(p, 'state').slice(0, COMPANY_PROP_LIMITS.state);
+    v.postal_code = hs(p, 'zip').slice(0, COMPANY_PROP_LIMITS.postal_code);
+    const tz = cleanSourceTimeZone(hs(p, 'timezone'));
+    v.time_zone = tz ?? '';
+    if (tz === null) skip.add('time_zone');
     const lifecycle = lifecycleFromHubspot(hs(p, 'lifecyclestage'));
     v.lifecycle_stage = lifecycle ?? '';
     if (lifecycle === null) skip.add('lifecycle_stage');
@@ -259,11 +279,12 @@ export function localValues(object: InboundObject, row: Record<string, unknown>)
     // Los emails adicionales solo cuentan si se leyeron (localExtraSql): si no, que falten no es "se borraron".
     if (f === 'additional_emails' && !(f in row)) continue;
     const raw0 = text(row[f === 'at' ? 'created_at' : f]);
-    const raw = object === 'contacts' && CONTACT_PROP_LIMITS[f] ? raw0.slice(0, CONTACT_PROP_LIMITS[f]) : raw0;
+    const limit = object === 'contacts' ? CONTACT_PROP_LIMITS[f] : object === 'companies' ? COMPANY_PROP_LIMITS[f as keyof typeof COMPANY_PROP_LIMITS] : undefined;
+    const raw = limit ? raw0.slice(0, limit) : raw0;
     if (f === 'email') out[f] = raw.toLowerCase();
     else if (f === 'additional_emails') out[f] = additionalEmailsText(raw0.split(';'), text(row.email));
     else if (f === 'domain') out[f] = normalizeCompanyDomain(raw);
-    else if (f === 'employees' || f === 'amount') out[f] = numberText(raw);
+    else if (f === 'employees' || f === 'amount' || f === 'annual_revenue') out[f] = numberText(raw);
     else if (f === 'close_date') out[f] = ymdText(raw);
     else if (f === 'currency') out[f] = raw.toUpperCase();
     else if (f === 'done') out[f] = raw === '1' || raw === 'true' ? '1' : '0';

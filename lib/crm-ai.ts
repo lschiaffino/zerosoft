@@ -298,7 +298,11 @@ export async function buildRecordContext(
       co.domain && `domain ${co.domain}`,
       co.industry && `industry ${co.industry}`,
       co.employees != null ? `${co.employees} employees` : '',
-      [co.city, co.country].filter(Boolean).join(', '),
+      co.annual_revenue != null ? `annual revenue ${co.annual_revenue}` : '',
+      co.company_type && `type ${co.company_type}`,
+      // Ciudad, provincia y país; la calle y el código postal no van al modelo.
+      [co.city, co.state, co.country].filter(Boolean).join(', '),
+      co.time_zone && `time zone ${co.time_zone}`,
       co.lifecycle_stage && `lifecycle ${optName('lifecycle', co.lifecycle_stage)}`,
       `created ${day(co.created_at)}`,
     ].filter(Boolean);

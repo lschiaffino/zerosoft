@@ -29,7 +29,8 @@ const COLUMNS: Record<ExportEntity, string[]> = {
   ],
   companies: [
     'id', 'user_id', 'owner_id', 'owner_email', 'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city',
-    'country', 'lifecycle_stage', 'custom', 'created_at', 'updated_at',
+    'country', 'annual_revenue', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone',
+    'lifecycle_stage', 'custom', 'created_at', 'updated_at',
   ],
   deals: [
     'id', 'user_id', 'owner_id', 'owner_email', 'pipeline_id', 'stage_id', 'name', 'amount', 'currency', 'close_date',

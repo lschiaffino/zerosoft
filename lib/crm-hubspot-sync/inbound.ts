@@ -161,7 +161,7 @@ interface Cursors {
  * (resolve) los empareja: igual queda en el shadow, un vacío de un lado se
  * completa, distinto es conflicto.
  */
-const REREADS: Partial<Record<InboundObject, string>> = { contacts: 'c9-contact-props' };
+const REREADS: Partial<Record<InboundObject, string>> = { contacts: 'c9-contact-props', companies: 'company-default-props' };
 
 interface InboundRow {
   user_id: string;
@@ -692,6 +692,7 @@ function columnValue(field: string, v: string): string | number | null {
   if (field === 'owner_id' || field === 'close_date' || field === 'contact_id' || field === 'company_id' || field === 'deal_id' || field === 'due_at') return v || null;
   if (field === 'employees' || field === 'duration_min') return v ? Math.round(Number(v)) : null;
   if (field === 'amount') return v ? Number(v) : 0;
+  if (field === 'annual_revenue') return v ? Number(v) : null;
   if (field === 'done') return v === '1' ? 1 : 0;
   if (field === 'lifecycle_stage') return v || 'lead';
   if (field === 'lead_status') return v || 'new';

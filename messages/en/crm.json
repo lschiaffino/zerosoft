@@ -173,6 +173,13 @@
     "dealType": {
       "newbusiness": "New business",
       "existingbusiness": "Existing business"
+    },
+    "companyType": {
+      "prospect": "Prospect",
+      "partner": "Partner",
+      "reseller": "Reseller",
+      "vendor": "Vendor",
+      "other": "Other"
     }
   },
   "overview": {
@@ -387,6 +394,7 @@
       "newContact": "+ New contact",
       "newDeal": "+ New deal",
       "aboutSection": "About this company",
+      "addressSection": "Address",
       "lifecycleSection": "Lifecycle",
       "ownershipSection": "Ownership",
       "customFieldsSection": "Custom fields",
@@ -416,7 +424,13 @@
       "city": "City",
       "country": "Country",
       "lifecycle": "Lifecycle stage",
-      "owner": "Owner"
+      "owner": "Owner",
+      "annualRevenue": "Annual revenue",
+      "companyType": "Type",
+      "streetAddress": "Street address",
+      "state": "State/Region",
+      "postalCode": "Postal code",
+      "timeZone": "Time zone"
     },
     "newTitle": "New company",
     "dupes": {
@@ -1549,7 +1563,9 @@
       "dealType": "Deal type",
       "nextStep": "Next step",
       "wonReason": "Closed won reason",
-      "recordId": "Record ID (this CRM)"
+      "recordId": "Record ID (this CRM)",
+      "annualRevenue": "Annual revenue",
+      "companyType": "Company type"
     },
     "preset": "Mapping preset",
     "presetAuto": "Auto-detect",
@@ -3648,6 +3664,7 @@
       "companies": {
         "employees": "Number of employees",
         "foundedYear": "Year founded",
+        "annualRevenue": "Annual revenue",
         "createdAt": "Create date"
       },
       "deals": {
@@ -4901,7 +4918,9 @@
       "body": "Notes",
       "due_at": "Due date",
       "status": "Task status",
-      "task_status": "Task status"
+      "task_status": "Task status",
+      "annual_revenue": "Annual revenue",
+      "company_type": "Type"
     },
     "localFields": {
       "source": "Source",
@@ -6352,6 +6371,7 @@
       },
       "companies": {
         "about": "About",
+        "address": "Address",
         "socials": "Social profiles",
         "lifecycle": "Lifecycle",
         "ownership": "Ownership",

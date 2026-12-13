@@ -173,6 +173,13 @@
     "dealType": {
       "newbusiness": "Negocio nuevo",
       "existingbusiness": "Negocio existente"
+    },
+    "companyType": {
+      "prospect": "Prospecto",
+      "partner": "Socio",
+      "reseller": "Revendedor",
+      "vendor": "Proveedor",
+      "other": "Otro"
     }
   },
   "overview": {
@@ -387,6 +394,7 @@
       "newContact": "+ Nuevo contacto",
       "newDeal": "+ Nuevo deal",
       "aboutSection": "Sobre esta empresa",
+      "addressSection": "Dirección",
       "lifecycleSection": "Lifecycle",
       "ownershipSection": "Asignación",
       "customFieldsSection": "Campos personalizados",
@@ -416,7 +424,13 @@
       "city": "Ciudad",
       "country": "País",
       "lifecycle": "Etapa del lifecycle",
-      "owner": "Responsable"
+      "owner": "Responsable",
+      "annualRevenue": "Facturación anual",
+      "companyType": "Tipo",
+      "streetAddress": "Dirección",
+      "state": "Provincia o estado",
+      "postalCode": "Código postal",
+      "timeZone": "Zona horaria"
     },
     "newTitle": "Nueva empresa",
     "dupes": {
@@ -1549,7 +1563,9 @@
       "dealType": "Tipo de deal",
       "nextStep": "Próximo paso",
       "wonReason": "Motivo de ganado",
-      "recordId": "Record ID (de este CRM)"
+      "recordId": "Record ID (de este CRM)",
+      "annualRevenue": "Facturación anual",
+      "companyType": "Tipo de empresa"
     },
     "preset": "Mapeo guardado",
     "presetAuto": "Detección automática",
@@ -3648,6 +3664,7 @@
       "companies": {
         "employees": "Cantidad de empleados",
         "foundedYear": "Año de fundación",
+        "annualRevenue": "Facturación anual",
         "createdAt": "Fecha de creación"
       },
       "deals": {
@@ -4901,7 +4918,9 @@
       "body": "Notas",
       "due_at": "Vencimiento",
       "status": "Estado de la tarea",
-      "task_status": "Estado de la tarea"
+      "task_status": "Estado de la tarea",
+      "annual_revenue": "Facturación anual",
+      "company_type": "Tipo"
     },
     "localFields": {
       "source": "Fuente",
@@ -6352,6 +6371,7 @@
       },
       "companies": {
         "about": "Acerca de",
+        "address": "Dirección",
         "socials": "Redes",
         "lifecycle": "Lifecycle",
         "ownership": "Asignación",

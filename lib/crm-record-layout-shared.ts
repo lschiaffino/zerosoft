@@ -150,7 +150,7 @@ export const RECORD_CARDS: Record<RecordLayoutKind, Record<RecordColumn, readonl
     right: ['ai', 'companies', 'deals', 'files', 'sequences', 'lists', 'leads', 'objects', 'groups', 'track', 'workflows'],
   },
   companies: {
-    left: ['about', 'socials', 'lifecycle', 'ownership', 'customProps', 'rollup'],
+    left: ['about', 'address', 'socials', 'lifecycle', 'ownership', 'customProps', 'rollup'],
     right: ['ai', 'contacts', 'deals', 'parent', 'children', 'files', 'leads', 'objects', 'groups', 'track', 'workflows'],
   },
   deals: {
@@ -189,7 +189,8 @@ export const ABOUT_PROPERTIES: Record<RecordLayoutKind, readonly string[]> = {
     'streetAddress', 'city', 'state', 'postalCode', 'country', 'lifecycleStage', 'leadStatus', 'source', 'companyId', 'ownerId', 'recordId',
   ],
   companies: [
-    'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear',
+    'name', 'domain', 'industry', 'companyType', 'employees', 'annualRevenue', 'phone', 'website', 'timeZone', 'description', 'foundedYear',
+    'streetAddress', 'city', 'state', 'postalCode', 'country',
     'linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl', 'lifecycleStage', 'ownerId', 'recordId',
   ],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason', 'ownerId', 'recordId'],
@@ -200,7 +201,8 @@ export const ABOUT_PROPERTIES: Record<RecordLayoutKind, readonly string[]> = {
 /** Lo que mostraba "Acerca de" antes de poder configurarlo (y su orden en pantalla). */
 export const DEFAULT_ABOUT: Record<RecordLayoutKind, readonly string[]> = {
   contacts: ['firstName', 'lastName', 'email', 'phone', 'jobTitle', 'website', 'mobilePhone', 'linkedinUrl', 'timeZone'],
-  companies: ['name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'description', 'foundedYear'],
+  // Ciudad y país pasaron a la tarjeta Dirección con la calle, la provincia y el código postal.
+  companies: ['name', 'domain', 'industry', 'companyType', 'employees', 'annualRevenue', 'phone', 'website', 'timeZone', 'description', 'foundedYear'],
   deals: ['name', 'amount', 'currency', 'closeDate', 'priority', 'source', 'description', 'dealType', 'nextStep', 'wonReason'],
   leads: ['name', 'stageId', 'source', 'disqualifyReason'],
   objects: ['name'],

@@ -19,6 +19,7 @@ import { TASK_REPEATS } from './crm-task-repeat';
 import { MAX_OPTION_LABEL, OPTION_PROPERTIES, OPTION_VALUE_RE } from './crm-property-options-shared';
 import { LABEL_ENTITIES, MAX_PROPERTY_LABEL } from './crm-property-labels-shared';
 import { cleanTimeZone } from './crm-contact-props';
+import { COMPANY_TYPES } from './crm-company-props';
 import { TASK_PRIORITIES, TASK_STATUSES } from './tasks-shared';
 
 // ---------- Primitivas compartidas ----------
@@ -160,6 +161,20 @@ export const companyCreateSchema = z.object({
   facebookUrl: shortText.optional(),
   instagramUrl: shortText.optional(),
   foundedYear: z.number().int().min(1000).max(2100).nullish(),
+  // Propiedades de fábrica de HubSpot (lib/crm-company-props.ts).
+  annualRevenue: z.number().min(0).max(1e15).nullish(),
+  /** Tipo de empresa: '' lo deja sin elegir. */
+  companyType: z.union([z.enum(COMPANY_TYPES), z.literal('')]).optional(),
+  streetAddress: shortText.optional(),
+  state: shortText.optional(),
+  postalCode: shortText.optional(),
+  /** Zona horaria IANA ("America/New_York") o '' para sacarla. */
+  timeZone: z
+    .string()
+    .trim()
+    .max(64)
+    .refine((v) => cleanTimeZone(v) !== null, { message: 'invalid_time_zone' })
+    .optional(),
   custom: custom.optional(),
 });
 
@@ -680,6 +695,13 @@ export const importCompanyRowSchema = z.object({
   website: shortText.optional(),
   city: shortText.optional(),
   country: shortText.optional(),
+  /** Texto del archivo: lib/crm-import.ts los interpreta (uno que no se entiende se ignora con un aviso). */
+  annualRevenue: z.string().trim().max(60).optional(),
+  companyType: z.string().trim().max(60).optional(),
+  streetAddress: shortText.optional(),
+  state: shortText.optional(),
+  postalCode: shortText.optional(),
+  timeZone: z.string().trim().max(64).optional(),
   lifecycleStage: z.string().trim().max(80).optional(),
   ownerEmail: shortText.optional(),
   /** Empresa madre (solo si ya existe). */

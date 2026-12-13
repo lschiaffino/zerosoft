@@ -124,7 +124,7 @@ export function groupCompanyDuplicates<T extends DupCandidate>(rows: T[]): Compa
 }
 
 /** Columnas de texto que el merge completa si están vacías en la que queda. */
-const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country'] as const;
+const FILL_COLUMNS = ['domain', 'industry', 'phone', 'website', 'city', 'country', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone'] as const;
 
 /**
  * Pares [columna, valor] para completar en `keep` lo vacío con lo de `drop`:
@@ -136,6 +136,7 @@ export function companyMergeFillPatch(keep: CrmCompanyRow, drop: CrmCompanyRow):
     if (!String(keep[col] ?? '').trim() && String(drop[col] ?? '').trim()) out.push([col, drop[col]]);
   }
   if (keep.employees == null && drop.employees != null) out.push(['employees', drop.employees]);
+  if (keep.annual_revenue == null && drop.annual_revenue != null) out.push(['annual_revenue', drop.annual_revenue]);
   if (!keep.owner_id && drop.owner_id) out.push(['owner_id', drop.owner_id]);
   if (!keep.parent_company_id && drop.parent_company_id && drop.parent_company_id !== keep.id) {
     out.push(['parent_company_id', drop.parent_company_id]);

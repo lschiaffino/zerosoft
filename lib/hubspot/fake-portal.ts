@@ -1233,6 +1233,30 @@ export function seedSyncPortal(): FakeHubspotPortal {
   p.props.companies = [
     ...['name:Company name', 'domain:Company domain name', 'city:City', 'country:Country/Region'].map((x) => text(x.split(':')[0], x.split(':')[1], 'companyinformation')),
     { name: 'numberofemployees', label: 'Number of employees', type: 'number', fieldType: 'number', groupName: 'companyinformation', hubspotDefined: true },
+    // Facturación, tipo, dirección y zona horaria, de fábrica como en HubSpot (el sync de dos vías los lleva).
+    { name: 'annualrevenue', label: 'Annual revenue', type: 'number', fieldType: 'number', groupName: 'companyinformation', hubspotDefined: true, showCurrencySymbol: true },
+    {
+      name: 'type',
+      label: 'Type',
+      type: 'enumeration',
+      fieldType: 'select',
+      groupName: 'companyinformation',
+      hubspotDefined: true,
+      options: ['Prospect', 'Partner', 'Reseller', 'Vendor', 'Other'].map((l) => ({ label: l, value: l.toUpperCase() })),
+    },
+    ...['address:Street address', 'state:State/Region', 'zip:Postal code'].map((x) => text(x.split(':')[0], x.split(':')[1], 'companyinformation')),
+    {
+      name: 'timezone',
+      label: 'Time zone',
+      type: 'enumeration',
+      fieldType: 'select',
+      groupName: 'companyinformation',
+      hubspotDefined: true,
+      options: [
+        { label: '(GMT-05:00) America/New York', value: 'america_slash_new_york' },
+        { label: '(GMT+01:00) Europe/Madrid', value: 'europe_slash_madrid' },
+      ],
+    },
     { name: 'segment', label: 'Segment', type: 'enumeration', fieldType: 'select', groupName: 'companyinformation', options: [{ label: 'SMB', value: 'smb' }, { label: 'Mid-market', value: 'mid' }, { label: 'Enterprise', value: 'ent' }] },
     ...sys('companyinformation'),
   ];

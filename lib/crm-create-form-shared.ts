@@ -16,6 +16,7 @@
  */
 import { hiddenDependents, type ClientCondition } from './crm-property-conditions-shared';
 import { DEAL_TYPES, LEAD_STATUSES, LIFECYCLE_STAGES, PRIORITIES, SOURCES } from './crm-constants';
+import { COMPANY_TYPES } from './crm-company-props';
 
 export const CREATE_FORM_ENTITIES = ['contacts', 'companies', 'deals'] as const;
 export type CreateFormEntity = (typeof CREATE_FORM_ENTITIES)[number];
@@ -90,6 +91,11 @@ export const BUILTIN_FIELDS: Record<CreateFormEntity, readonly BuiltinField[]> =
     { key: 'lifecycleStage', input: 'select', options: LIFECYCLE_STAGES, enumKey: 'lifecycle', defaultValue: 'lead' },
     { key: 'city', input: 'text' },
     { key: 'country', input: 'text' },
+    { key: 'companyType', input: 'select', options: COMPANY_TYPES, enumKey: 'companyType' },
+    { key: 'annualRevenue', input: 'number' },
+    { key: 'streetAddress', input: 'text' },
+    { key: 'state', input: 'text' },
+    { key: 'postalCode', input: 'text' },
   ],
   deals: [
     { key: 'amount', input: 'number' },

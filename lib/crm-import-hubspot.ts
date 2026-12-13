@@ -107,6 +107,7 @@ const OBJECT: Record<string, string> = {
 const BASE_PROPS: Record<string, string[]> = {
   companies: [
     'name', 'domain', 'industry', 'numberofemployees', 'phone', 'website', 'city', 'country',
+    'annualrevenue', 'type', 'address', 'state', 'zip', 'timezone',
     'lifecyclestage', 'hubspot_owner_id', 'hs_parent_company_id',
   ],
   contacts: [
@@ -299,6 +300,12 @@ export function createHubspotSource(token: string, opts: HubspotOptions = {}): C
       website,
       city: val(o, 'city'),
       country: val(o, 'country'),
+      annualRevenue: num(val(o, 'annualrevenue')),
+      companyType: val(o, 'type'),
+      streetAddress: val(o, 'address'),
+      state: val(o, 'state'),
+      postalCode: val(o, 'zip'),
+      timeZone: val(o, 'timezone'),
       lifecycleStage: val(o, 'lifecyclestage'),
       ownerId: val(o, 'hubspot_owner_id'),
       parentId: val(o, 'hs_parent_company_id'),

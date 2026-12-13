@@ -1,6 +1,7 @@
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 import { fieldOptions, filterTypeFor } from '@/lib/crm-custom-fields';
 import { DEAL_TYPES } from '@/lib/crm-constants';
+import { COMPANY_TYPES } from '@/lib/crm-company-props';
 import { OWNER_ME, OWNER_UNASSIGNED, type FilterFieldShape, type FilterFieldType } from '@/lib/crm-filter-model';
 
 /**
@@ -153,6 +154,18 @@ export function companyFilterFields(
     { key: 'city', label: t('companies.form.city'), type: 'text', group },
     { key: 'country', label: t('companies.form.country'), type: 'text', group },
     { key: 'employees', label: t('companies.form.employees'), type: 'number', group },
+    {
+      key: 'companyType',
+      label: t('companies.form.companyType'),
+      type: 'select',
+      group,
+      options: COMPANY_TYPES.map((v) => ({ value: v, label: t(`enums.companyType.${v}`) })),
+    },
+    { key: 'annualRevenue', label: t('companies.form.annualRevenue'), type: 'number', group },
+    { key: 'streetAddress', label: t('companies.form.streetAddress'), type: 'text', group },
+    { key: 'state', label: t('companies.form.state'), type: 'text', group },
+    { key: 'postalCode', label: t('companies.form.postalCode'), type: 'text', group },
+    { key: 'timeZone', label: t('companies.form.timeZone'), type: 'text', group },
     { key: 'foundedYear', label: t('companiesEnrich.foundedYear'), type: 'number', group },
     { key: 'description', label: t('companiesEnrich.description'), type: 'text', group },
     { key: 'contactCount', label: t('filters.field.contactCount'), type: 'number', group, ops: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'] },

@@ -173,6 +173,13 @@
     "dealType": {
       "newbusiness": "Negócio novo",
       "existingbusiness": "Negócio existente"
+    },
+    "companyType": {
+      "prospect": "Prospect",
+      "partner": "Parceiro",
+      "reseller": "Revendedor",
+      "vendor": "Fornecedor",
+      "other": "Outro"
     }
   },
   "overview": {
@@ -387,6 +394,7 @@
       "newContact": "+ Novo contato",
       "newDeal": "+ Novo negócio",
       "aboutSection": "Sobre esta empresa",
+      "addressSection": "Endereço",
       "lifecycleSection": "Ciclo de vida",
       "ownershipSection": "Atribuição",
       "customFieldsSection": "Campos personalizados",
@@ -416,7 +424,13 @@
       "city": "Cidade",
       "country": "País",
       "lifecycle": "Estágio do ciclo de vida",
-      "owner": "Responsável"
+      "owner": "Responsável",
+      "annualRevenue": "Receita anual",
+      "companyType": "Tipo",
+      "streetAddress": "Endereço",
+      "state": "Estado ou região",
+      "postalCode": "CEP",
+      "timeZone": "Fuso horário"
     },
     "newTitle": "Nova empresa",
     "dupes": {
@@ -1549,7 +1563,9 @@
       "dealType": "Tipo de negócio",
       "nextStep": "Próximo passo",
       "wonReason": "Motivo de ganho",
-      "recordId": "Record ID (deste CRM)"
+      "recordId": "Record ID (deste CRM)",
+      "annualRevenue": "Receita anual",
+      "companyType": "Tipo de empresa"
     },
     "preset": "Mapeamento salvo",
     "presetAuto": "Detecção automática",
@@ -3648,6 +3664,7 @@
       "companies": {
         "employees": "Número de funcionários",
         "foundedYear": "Ano de fundação",
+        "annualRevenue": "Receita anual",
         "createdAt": "Data de criação"
       },
       "deals": {
@@ -4901,7 +4918,9 @@
       "body": "Notas",
       "due_at": "Vencimento",
       "status": "Status da tarefa",
-      "task_status": "Status da tarefa"
+      "task_status": "Status da tarefa",
+      "annual_revenue": "Receita anual",
+      "company_type": "Tipo"
     },
     "localFields": {
       "source": "Origem",
@@ -6352,6 +6371,7 @@
       },
       "companies": {
         "about": "Sobre",
+        "address": "Endereço",
         "socials": "Redes",
         "lifecycle": "Ciclo de vida",
         "ownership": "Atribuição",

@@ -32,6 +32,7 @@ import {
   updateCompany,
   updateContact,
   updateDeal,
+  type CompanyInput,
   type ContactWriteOpts,
 } from './crm';
 import {
@@ -45,6 +46,7 @@ import {
 } from './db';
 import { ownerScopeSql, type OwnerScope } from './crm-visibility';
 import { cleanTimeZone } from './crm-contact-props';
+import { cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 
 /**
  * Tipo de deal de un CSV: "New Business", "newbusiness", "Negocio nuevo"…
@@ -127,6 +129,26 @@ function rowTimeZone(raw: string | undefined, rowNo: number, errors: string[]): 
   return undefined;
 }
 
+/** Facturación anual de una fila: un número no negativo; otra cosa queda afuera con un aviso. */
+function rowAnnualRevenue(raw: string | number | null | undefined, rowNo: number, errors: string[]): number | undefined {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return undefined;
+  // "1.234.567,50", "$1,200,000", "USD 2 000 000": el mismo lector que los montos de deals.
+  const n = cleanAnnualRevenue(parseAmount(typeof raw === 'number' ? raw : String(raw)));
+  if (n !== null) return n;
+  errors.push(`Row ${rowNo}: annual revenue "${String(raw).slice(0, 60)}" is not a number, left out`);
+  return undefined;
+}
+
+/** Tipo de empresa de una fila ("Partner", "Socio"…); uno desconocido queda afuera con un aviso. */
+function rowCompanyType(raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
+  const v = (raw ?? '').trim();
+  if (!v) return undefined;
+  const t = cleanCompanyType(v);
+  if (t) return t;
+  errors.push(`Row ${rowNo}: company type "${v.slice(0, 60)}" is not a known type, left out`);
+  return undefined;
+}
+
 /** Prioridad de una fila → una opción activa del workspace (por clave o nombre); una desconocida o archivada queda afuera con un aviso. */
 function rowPriority(sets: OptionSets, raw: string | undefined, rowNo: number, errors: string[]): string | undefined {
   const v = (raw ?? '').trim();
@@ -181,6 +203,13 @@ export interface MappedCompanyRow {
   website?: string;
   city?: string;
   country?: string;
+  /** Propiedades de fábrica (lib/crm-company-props.ts): el texto del archivo, que importCompanies interpreta. */
+  annualRevenue?: string | number | null;
+  companyType?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  timeZone?: string;
   lifecycleStage?: string;
   ownerEmail?: string;
   parentCompanyName?: string;
@@ -873,8 +902,15 @@ export async function importCompanies(
       const ownerId = resolveOwner(people, ownerEmail, rowNo, result.errors);
       const customVals = coerceCustom(defs, rawCustom, rowNo, result.errors);
       row.lifecycleStage = rowOption(optionSets, 'lifecycle', row.lifecycleStage, rowNo, result.errors);
+      const { annualRevenue: rawRevenue, companyType: rawType, timeZone: rawTz, ...rest } = row;
+      const extras: CompanyInput = {
+        annualRevenue: rowAnnualRevenue(rawRevenue, rowNo, result.errors),
+        companyType: rowCompanyType(rawType, rowNo, result.errors),
+        timeZone: rowTimeZone(rawTz, rowNo, result.errors),
+      };
+      for (const k of Object.keys(extras) as Array<keyof CompanyInput>) if (extras[k] === undefined) delete extras[k];
       // Una fila por Record ID sin dominio no borra el de la empresa.
-      const data = { ...row, ...(domain || !existing ? { domain } : {}), ...(ownerId ? { ownerId } : {}) };
+      const data = { ...rest, ...extras, ...(domain || !existing ? { domain } : {}), ...(ownerId ? { ownerId } : {}) };
       let id: string;
       if (existing) {
         const custom = await mergedCustom(tdb, 'crm_companies', existing.id, customVals);
