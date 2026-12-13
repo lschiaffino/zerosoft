@@ -3,6 +3,7 @@ import { CONTACT_EXTRA_KEYS, CONTACT_PROP_SORTS } from '@/lib/crm-contact-props'
 import { fieldAccessFor, redactRow, scoreSqlRules, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { listsForViewer } from '@/lib/crm-list-access';
 import { PAGE_SIZES, parsePageSize } from '@/lib/crm-page-size';
 import PageSizeSelect from '@/components/crm/PageSizeSelect';
@@ -367,7 +368,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         activityTo={activityTo}
         noActivity={noActivity}
         qf={qf}
-        canExport={admin}
+        canExport={canExportCrm(user)}
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
@@ -427,7 +428,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
             owners={owners}
             lists={(await listsP).filter((l) => l.kind === 'static').map((l) => ({ id: l.id, name: l.name }))}
             canDelete={admin}
-            canExport={admin}
+            canExport={canExportCrm(user)}
             total={total}
           />
           <div className="hs-pager-row">

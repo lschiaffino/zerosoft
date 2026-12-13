@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { getCurrentUser, realUserId } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { sessionFieldViewer } from '@/lib/crm-field-perms';
 import { requestFilter } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -52,7 +53,8 @@ function csvCell(value: unknown): string {
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  if (!isWorkspaceAdmin(user)) return forbidden();
+  // Admins, o un member con el permiso de exportar del CRM: sale solo lo que ve.
+  if (!canExportCrm(user)) return forbidden();
 
   const sp = req.nextUrl.searchParams;
   const entity = sp.get('entity') as ExportEntity | null;
@@ -104,7 +106,7 @@ export async function GET(req: NextRequest) {
     await sessionChatReader(user, requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'))),
     ids,
   );
-  // Defensa extra: sin los campos propios ocultos para quien exporta (hoy solo admins, que los ven todos).
+  // Sin los campos propios ocultos para quien exporta (un member con el permiso de exportar no ve todos).
   const redacted: typeof rawRows = entity === 'activities' ? rawRows : ((await redactRowsFor(sessionFieldViewer(user), entity, rawRows as Array<{ custom: string }>)) as typeof rawRows);
   // La vista exportada sale en el orden de la vista (el de su columna de orden), no por fecha de creación.
   const order = viewTotal !== null && ids ? new Map(ids.map((id, i) => [id, i])) : null;

@@ -1,6 +1,7 @@
 import { fieldAccessFor, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { PAGE_SIZES, parsePageSize } from '@/lib/crm-page-size';
 import PageSizeSelect from '@/components/crm/PageSizeSelect';
 import { workspaceTeamId } from '@/lib/workspace';
@@ -338,7 +339,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
         activityTo={activityTo}
         noActivity={noActivity}
         qf={qf}
-        canExport={admin}
+        canExport={canExportCrm(user)}
         custom={custom}
         advanced={filtersParam || undefined}
         sort={sort}
@@ -389,7 +390,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
             bulkFields={bulkFields}
             owners={owners}
             canDelete={admin}
-            canExport={admin}
+            canExport={canExportCrm(user)}
             total={total}
           />
           <div className="hs-pager-row">

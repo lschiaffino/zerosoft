@@ -827,6 +827,11 @@
           "label": "Administra o Lines",
           "help": "Adiciona linhas e administra as suas; nas de outras pessoas que vê, só renomeia e traz os grupos. Muda campos de chats e tickets, regras de tickets e SLA. Não muda quem vê o quê, equipes, integrações, webhooks nem contatos internos, e não vê mais chats que antes.",
           "confirm": "Poderá mudar os ajustes do Lines, adicionar linhas e renomear as que vê. O que fizer fica no registro."
+        },
+        "crm_export": {
+          "label": "Pode exportar do CRM",
+          "help": "Baixa contatos, empresas, negócios, atividades e reuniões em CSV, Excel ou JSON: uma visualização de uma lista, os registros escolhidos numa tabela ou tudo nas configurações do CRM. Só sai o que a pessoa já vê: os registros dela e as propriedades que as permissões por campo mostram.",
+          "confirm": "A pessoa vai poder baixar para o computador os registros do CRM que vê, com as propriedades."
         }
       },
       "promoteTitle": "Tornar {name} admin?",

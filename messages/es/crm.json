@@ -1484,7 +1484,8 @@
     "exportFormatsHelp": "Excel y CSV salen con nombres en lugar de ids y una columna por propiedad, listos para leer. JSON conserva los ids y los valores crudos para otros sistemas.",
     "exportXlsx": "Excel",
     "exportCsv": "CSV",
-    "exportJson": "JSON"
+    "exportJson": "JSON",
+    "exportNoPermission": "Solo exportan los admins y las personas a las que un admin les dio el permiso de exportar (Ajustes › Miembros)."
   },
   "importP": {
     "title": "Importar {entity}",

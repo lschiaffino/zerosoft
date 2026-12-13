@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { workspaceTeamId } from '@/lib/workspace';
 import { getEmailSettings } from '@/lib/crm-email';
 import { getMailboxSync } from '@/lib/crm-email-sync';
@@ -566,7 +567,7 @@ export default async function CrmSettingsPage(props: {
           <ImportHistory />
         </FormSection>
         <FormSection setting="crm-export" title={t('settings.exportCta')} description={t('settings.exportTagline')}>
-          {admin ? <ExportPanel locale={locale} /> : <p className="ui-help">{t('common.adminOnly')}</p>}
+          {canExportCrm(user) ? <ExportPanel locale={locale} /> : <p className="ui-help">{t('settings.exportNoPermission')}</p>}
         </FormSection>
       </>
     );

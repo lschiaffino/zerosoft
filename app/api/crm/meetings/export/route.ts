@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
+import { getCurrentUser, realUserId } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { requestLocale } from '@/lib/request-locale';
@@ -38,15 +39,15 @@ function csvCell(value: unknown): string {
 }
 
 /**
- * Exportar reuniones en CSV (solo admins, como el resto de los exports del
- * CRM). `list`: la query de la lista (vista activa, fechas, filtros y orden),
+ * Exportar reuniones en CSV (admins, o un member con el permiso de exportar
+ * del CRM, como el resto de los exports del CRM). `list`: la query de la lista (vista activa, fechas, filtros y orden),
  * que se vuelve a evaluar acá con quien exporta; con tope, y los headers dicen
  * cuántas había. `ids`: solo las elegidas en la lista (hasta 500).
  */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();
-  if (!isWorkspaceAdmin(user)) return forbidden();
+  if (!canExportCrm(user)) return forbidden();
 
   const sp = req.nextUrl.searchParams;
   const idsParam = sp.get('ids');

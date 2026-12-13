@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
-import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { workspaceTeamId } from '@/lib/workspace';
 import { sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
@@ -185,7 +186,7 @@ export default async function MeetingsPage(props: MeetingsPageProps) {
         calendar={calendar}
         keep={keep}
         state={views.state}
-        canExport={isWorkspaceAdmin(user)}
+        canExport={canExportCrm(user)}
         tabs={
           <ViewTabs
             entity="meetings"
