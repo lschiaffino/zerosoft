@@ -14,7 +14,8 @@ interface Hit {
 }
 
 function base(type: DocumentEntityType, id: string): string {
-  return `/api/track/${type === 'plan' ? 'plans' : 'initiatives'}/${id}/documents`;
+  const kind = type === 'plan' ? 'plans' : type === 'team' ? 'projects' : 'initiatives';
+  return `/api/track/${kind}/${id}/documents`;
 }
 
 /**
@@ -29,7 +30,7 @@ export async function createEntityDoc(type: DocumentEntityType, id: string, titl
 }
 
 /**
- * Documentos de un project o una iniciativa, como en Linear: páginas de Docs
+ * Documentos de un project, una iniciativa o un team, como en Linear: páginas de Docs
  * enlazadas. "Nuevo documento" crea una página y la abre en Docs; "Agregar
  * existente" busca entre las páginas de Docs; quitar solo la saca de la lista.
  */
@@ -173,7 +174,7 @@ export default function EntityDocuments({ type, entityId }: { type: DocumentEnti
           </button>
         </p>
       )}
-      {rows && rows.length === 0 && !adding && <p className="ui-help">{t(type === 'plan' ? 'docs.emptyPlan' : 'docs.emptyInitiative')}</p>}
+      {rows && rows.length === 0 && !adding && <p className="ui-help">{t(type === 'plan' ? 'docs.emptyPlan' : type === 'team' ? 'docs.emptyTeam' : 'docs.emptyInitiative')}</p>}
       {rows && rows.length > 0 && (
         <ul className="tp-links" role="list" data-testid="tp-doc-list">
           {rows.map((d) => (

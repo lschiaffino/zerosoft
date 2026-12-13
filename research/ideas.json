@@ -2508,7 +2508,9 @@
     "title": "Track: Add team documents pinned to each project page",
     "description": "Linear lets a team pin shared documents to a team page, next to its issues (https://linear-web.pages.dev/changelog/2026-06-04-team-documents). Track projects have a description and updates but no place for specs, runbooks or onboarding pages, and the link from Track to Docs is only per issue (app/[locale]/app/track). A small team ends up with a doc per project that nobody finds. First scope: pin Docs pages to a project from its Overview tab, listed with title and last edit, opening in Docs.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-13-2327-track-team-documents"
   },
   {
     "title": "Track: Add sub-teams that roll up under a parent team",

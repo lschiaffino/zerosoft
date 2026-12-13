@@ -9,8 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { SessionUser } from '@/lib/session';
 import { getClient, getDb } from '@/lib/db';
-import { createProject } from '@/lib/track-data';
-import { runAsTrackViewer, setGuest } from '@/lib/track-access';
+import { createProject, deleteProject } from '@/lib/track-data';
+import { runAsTrackViewer, setGuest, setProjectVisibility } from '@/lib/track-access';
 import { createPlan, deletePlan } from '@/lib/track-plans';
 import { createInitiative, deleteInitiative } from '@/lib/track-initiatives';
 import { initiativeCreateSchema, planCreateSchema } from '@/lib/track-planning-schema';
@@ -160,5 +160,51 @@ describe('migración: los documentos que el importador dejó como links', () => 
     await migration.up(getClient());
     await migration.up(getClient());
     expect((await list(owner, w.owner.id, plan.id)).map((d) => d.id)).toEqual([page.id]);
+  });
+});
+
+const teamDocs = await import('@/lib/routes/track/projects/[id]/documents/route');
+const teamDoc = await import('@/lib/routes/track/projects/[id]/documents/[pageId]/route');
+
+describe('documentos de un team (como los team documents de Linear)', () => {
+  it('acceso: anónimo 401, otro workspace 404; la invitada solo ve su team; un team privado solo para sus miembros', async () => {
+    const { w, guest, owner, member, guestUser } = await setup('tdoc-t1');
+    const team = await createProject(w.owner.id, w.team.id, { name: 'Web' });
+    expect((await run(null, null, () => teamDocs.GET(req('GET'), P(team.id)))).status).toBe(401);
+    expect((await run(null, null, () => teamDoc.DELETE(req('DELETE'), P(team.id, 'x')))).status).toBe(401);
+    expect((await run(asOwner(w.stranger), w.stranger.id, () => teamDocs.GET(req('GET'), P(team.id)))).status).toBe(404);
+    expect((await run(asOwner(w.stranger), w.stranger.id, () => teamDocs.POST(req('POST', { title: 'x' }), P(team.id)))).status).toBe(404);
+    // La invitada de Track ve solo el team al que la invitaron (el de setup), no este.
+    expect((await run(guestUser, guest.id, () => teamDocs.GET(req('GET'), P(team.id)))).status).toBe(404);
+    // Privado: la compañera que no es miembro no lo ve.
+    await setProjectVisibility(team.id, 'private', w.owner.id);
+    expect((await run(member, w.member.id, () => teamDocs.GET(req('GET'), P(team.id)))).status).toBe(404);
+    expect((await run(member, w.member.id, () => teamDocs.POST(req('POST', { title: 'x' }), P(team.id)))).status).toBe(404);
+    expect((await run(owner, w.owner.id, () => teamDocs.GET(req('GET'), P(team.id)))).status).toBe(200);
+    const n = (await getDb().prepare("SELECT COUNT(*) AS n FROM docs_pages WHERE user_id = ? AND title = 'x'").get(w.owner.id)) as { n: number };
+    expect(Number(n.n)).toBe(0);
+  });
+
+  it('crear, sumar y quitar; la lista es del team y no se mezcla con la de un project; borrar el team la limpia', async () => {
+    const { w, plan, owner, member } = await setup('tdoc-t2');
+    const team = await createProject(w.owner.id, w.team.id, { name: 'Mobile' });
+    const created = await run(member, w.member.id, () => teamDocs.POST(req('POST', { title: 'Runbook' }), P(team.id)));
+    expect(created.status).toBe(201);
+    const doc = (await created.json()) as Doc;
+    const existing = await createDocPage(w.owner.id, { title: 'Onboarding' });
+    expect((await run(member, w.member.id, () => teamDocs.POST(req('POST', { pageId: existing.id }), P(team.id)))).status).toBe(201);
+    const rowsOf = async () => ((await (await run(owner, w.owner.id, () => teamDocs.GET(req('GET'), P(team.id)))).json()) as { rows: Doc[] }).rows;
+    expect((await rowsOf()).map((d) => d.title).sort()).toEqual(['Onboarding', 'Runbook']);
+    expect(await list(owner, w.owner.id, plan.id)).toEqual([]);
+
+    expect((await run(member, w.member.id, () => teamDoc.DELETE(req('DELETE'), P(team.id, existing.id)))).status).toBe(200);
+    expect((await run(member, w.member.id, () => teamDoc.DELETE(req('DELETE'), P(team.id, existing.id)))).status).toBe(404);
+    expect((await rowsOf()).map((d) => d.id)).toEqual([doc.id]);
+    expect(await getDb().prepare('SELECT id FROM docs_pages WHERE id = ?').get(existing.id)).toBeTruthy();
+
+    await deleteProject(team.id);
+    const left = (await getDb().prepare("SELECT COUNT(*) AS n FROM track_documents WHERE entity_type = 'team' AND entity_id = ?").get(team.id)) as { n: number };
+    expect(Number(left.n)).toBe(0);
+    expect(await getDb().prepare('SELECT id FROM docs_pages WHERE id = ?').get(doc.id)).toBeTruthy();
   });
 });

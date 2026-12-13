@@ -647,6 +647,11 @@ export async function deleteProject(id: string): Promise<boolean> {
       'SELECT a.url FROM track_issue_attachments a JOIN track_issues i ON i.id = a.issue_id WHERE i.project_id = ?',
     )
     .all(id)) as Array<{ url: string }>;
+  // Sus documentos (lib/track-documents) salen de la lista; las páginas siguen en Docs.
+  await db
+    .prepare("DELETE FROM track_documents WHERE entity_type = 'team' AND entity_id = ?")
+    .run(id)
+    .catch(() => undefined);
   // Sus sub-teams pasan a colgar del padre que tenía este team (o de ninguno).
   await db
     .prepare('UPDATE track_projects SET parent_id = (SELECT p.parent_id FROM track_projects p WHERE p.id = ?) WHERE parent_id = ?')
