@@ -47,6 +47,8 @@ import { decodeSysPreview } from '@/lib/wa-group-events';
 import { chatLabel, duration, listTime } from './wa/format';
 import { nameOrPhone } from '@/components/inbox/wa/util';
 import { plainWa } from './wa/rich';
+import { previewKind, withoutPollMark } from './wa/preview-kind';
+import { PREVIEW_KIND_ICON } from './wa/PreviewKindIcon';
 import { ArchiveIcon, ArrowLeft, Ban, Bell, CalendarIcon, CheckCircle, CheckIcon, Chevron, ClockIcon, Close, Download, FilterIcon, FolderIcon, HeartIcon, InfoIcon, VipIcon, Mic, MuteIcon, PinIcon, Plus, ReadIcon, Retry, Search, Ticks, Trash, UnreadIcon, UserPlus, WindowIcon } from './wa/icons';
 import { MessageMenu, type MenuItem } from './ThreadParts';
 import type { ImportStatus } from '@/lib/groups-import';
@@ -1073,6 +1075,8 @@ export default function InboxShell({
   function renderRow(c: ChatDto, opts: { snippet?: boolean } = {}) {
     // El chat que se deja muestra su borrador ya, desde el clic (sin esperar a que el otro termine de abrir).
     const draft = c.id !== (switchingTo ?? current) ? readDraft(me, c.id) : '';
+    const rowKind = previewKind(c.lastKind, c.lastMessagePreview);
+    const RowKindIcon = rowKind ? PREVIEW_KIND_ICON[rowKind] : null;
     const showCheck = selectMode || visibleSelected.length > 0;
     // El mismo chat en varias líneas es una sola fila: está abierta si el chat abierto es el de cualquiera de ellas.
     const isOpen = c.id === current || Boolean(current && c.lines?.some((l) => l.chatId === current));
@@ -1170,6 +1174,13 @@ export default function InboxShell({
                       // Un evento de WhatsApp: el ícono del calendario y su nombre, como WhatsApp Web (e Inbox).
                       <span className="gr-row-kind" data-testid="row-kind-event">
                         <CalendarIcon size={15} /> <span>{plainWa(c.lastMessagePreview)}</span>
+                      </span>
+                    ) : rowKind && RowKindIcon ? (
+                      // Foto, video, documento, sticker, ubicación, contacto o encuesta: su ícono y el texto, como
+                      // WhatsApp Web e Inbox (components/groups/wa/preview-kind.ts).
+                      <span className="gr-row-kind" data-testid="row-kind" data-kind={rowKind}>
+                        <RowKindIcon size={15} />{' '}
+                        <span>{rowKind === 'poll' ? plainWa(withoutPollMark(c.lastMessagePreview)) || t('media.poll') : plainWa(mediaText({ preview: c.lastMessagePreview }))}</span>
                       </span>
                     ) : (
                       <span>{plainWa(mediaText({ preview: c.lastMessagePreview }))}</span>
