@@ -95,6 +95,9 @@
 .gr-gt-sort:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 th[aria-sort] .gr-gt-sort { color: var(--ink); }
 .gr-gt-arrow { display: inline-block; min-width: 0.75em; }
+/* Columna de números (Miembros), alineada a la derecha: la flecha del orden va a la izquierda del título, así el
+   título termina en el mismo borde que los números de abajo, con o sin orden (como Linear y HubSpot). */
+.gr-gt-table th.num .gr-gt-sort { flex-direction: row-reverse; }
 .gr-gt-lines { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px; max-width: 100%; }
 .gr-gt-lines > .gr-gt-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; line-height: 22px; }
 .gr-gt-more { flex: none; padding: 0 4px; font-size: 0.8125rem; color: var(--dim); cursor: default; }
