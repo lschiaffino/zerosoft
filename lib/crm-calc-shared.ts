@@ -53,6 +53,7 @@ export const BUILTIN_CALC_PROPS: Record<CalcEntity, Record<string, { kind: Value
   companies: {
     employees: { kind: 'number', column: 'employees' },
     foundedYear: { kind: 'number', column: 'founded_year' },
+    annualRevenue: { kind: 'number', column: 'annual_revenue' },
     createdAt: { kind: 'date', column: 'created_at' },
   },
   deals: {

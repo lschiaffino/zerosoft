@@ -69,6 +69,12 @@ export const OUTBOUND_PROPS: Record<SyncObject, Record<string, string>> = {
     country: 'country',
     lifecycle_stage: 'lifecyclestage',
     owner_id: 'hubspot_owner_id',
+    annual_revenue: 'annualrevenue',
+    company_type: 'type',
+    street_address: 'address',
+    state: 'state',
+    postal_code: 'zip',
+    time_zone: 'timezone',
   },
   deals: {
     name: 'dealname',
@@ -251,11 +257,15 @@ export function toHubspot(object: SyncObject, field: string, value: string, ctx:
     if (!def) return { ok: false, code: 'property_missing' };
     if (def.readOnly) return { ok: false, code: 'read_only' };
     if (!value) return { ok: true, props: { [prop]: '' } };
+    // Una zona de texto libre (sin opciones) va con su nombre IANA.
+    if (!def.options?.length) return { ok: true, props: { [prop]: value } };
     const hit = timeZoneOptions(def).get(cleanSourceTimeZone(value) ?? value);
     return hit ? { ok: true, props: { [prop]: hit } } : { ok: false, code: 'value_not_accepted' };
   }
   if (field === 'lifecycle_stage') raw = value ? (LIFECYCLE_OUT[value] ?? ctx.optionLabels?.lifecycle?.[value] ?? value) : '';
   else if (field === 'lead_status') raw = ctx.optionLabels?.leadStatus?.[value] ?? value.toUpperCase();
+  // Tipo de empresa: las opciones de fábrica de HubSpot son PROSPECT, PARTNER, RESELLER, VENDOR y OTHER.
+  else if (field === 'company_type') raw = value.toUpperCase();
   const fit = fitProperty(ctx.defs[prop], raw);
   return fit.ok ? { ok: true, props: { [prop]: fit.value } } : fit;
 }

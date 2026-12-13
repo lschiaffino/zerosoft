@@ -78,11 +78,17 @@ const FULL: Record<ReadableEntity, readonly ColumnDef[]> = {
     col('name', 'companies.form.name'),
     col('domain', 'companies.form.domain'),
     col('industry', 'companies.form.industry'),
+    col('companyType', 'companies.form.companyType'),
     col('employees', 'companies.form.employees', 'number'),
+    col('annualRevenue', 'companies.form.annualRevenue', 'number'),
     col('phone', 'companies.form.phone'),
     col('website', 'companies.form.website'),
+    col('streetAddress', 'companies.form.streetAddress'),
     col('city', 'companies.form.city'),
+    col('state', 'companies.form.state'),
+    col('postalCode', 'companies.form.postalCode'),
     col('country', 'companies.form.country'),
+    col('timeZone', 'companies.form.timeZone'),
     col('lifecycle', 'companies.form.lifecycle'),
     col('owner', 'companies.form.owner'),
     col('parent', 'companies.detail.parent'),
@@ -490,6 +496,18 @@ function builtinValue(entity: ReadableEntity, id: string, row: AnyRow, ctx: Read
         return s(id);
       case 'employees':
         return typeof r.employees === 'number' ? r.employees : r.employees ? Number(r.employees) : null;
+      case 'annualRevenue':
+        return typeof r.annual_revenue === 'number' ? r.annual_revenue : r.annual_revenue ? Number(r.annual_revenue) : null;
+      case 'companyType':
+        return s('company_type') && ctx.t.has(`enums.companyType.${s('company_type')}`) ? ctx.t(`enums.companyType.${s('company_type')}`) : s('company_type');
+      case 'streetAddress':
+        return s('street_address');
+      case 'state':
+        return s('state');
+      case 'postalCode':
+        return s('postal_code');
+      case 'timeZone':
+        return s('time_zone');
       case 'location':
         return [s('city'), s('country')].filter(Boolean).join(', ');
       case 'lifecycle':

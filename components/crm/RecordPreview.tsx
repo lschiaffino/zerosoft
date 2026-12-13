@@ -20,6 +20,7 @@ import { customFieldSections, customPropFields, sectionsWithVisibleFields } from
 import type { ClientCondition } from '@/lib/crm-property-conditions-shared';
 import { formatPhoneDisplay } from '@/lib/crm-calls';
 import { timeZoneOptions } from '@/lib/crm-contact-props';
+import { COMPANY_TYPES } from '@/lib/crm-company-props';
 import type { CrmCustomFieldRow } from '@/lib/schema/types';
 
 export type PreviewType = 'contact' | 'company' | 'deal' | 'lead' | 'object';
@@ -69,6 +70,12 @@ interface PreviewCompany {
   country: string;
   lifecycle_stage: string;
   description?: string | null;
+  annual_revenue?: number | null;
+  company_type?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  time_zone?: string;
   owner_id: string | null;
   user_id?: string;
   custom: string;
@@ -604,6 +611,23 @@ export default function RecordPreview({ type, id, locale, onClose, owners = [], 
         { key: 'employees', label: t('companies.form.employees'), type: 'number', value: c.employees === null ? '' : String(c.employees) },
         { key: 'website', label: t('companies.form.website'), type: 'text', value: c.website },
         { key: 'description', label: t('companiesEnrich.description'), type: 'textarea', value: c.description ?? '' },
+        {
+          key: 'companyType',
+          label: t('companies.form.companyType'),
+          type: 'select',
+          value: c.company_type ?? '',
+          options: [{ value: '', label: '—' }, ...COMPANY_TYPES.map((v) => ({ value: v, label: t(`enums.companyType.${v}`) }))],
+        },
+        {
+          key: 'annualRevenue',
+          label: t('companies.form.annualRevenue'),
+          type: 'number',
+          value: c.annual_revenue === null || c.annual_revenue === undefined ? '' : String(c.annual_revenue),
+        },
+        { key: 'timeZone', label: t('companies.form.timeZone'), type: 'select', value: c.time_zone ?? '', options: timeZoneOptions(c.time_zone ?? '') },
+        { key: 'streetAddress', label: t('companies.form.streetAddress'), type: 'text', value: c.street_address ?? '' },
+        { key: 'state', label: t('companies.form.state'), type: 'text', value: c.state ?? '' },
+        { key: 'postalCode', label: t('companies.form.postalCode'), type: 'text', value: c.postal_code ?? '' },
       ];
     }
     const d = (payload as DealPayload).deal;

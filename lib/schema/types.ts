@@ -203,6 +203,15 @@ export interface CrmCompanyRow {
   facebook_url?: string;
   instagram_url?: string;
   founded_year?: number | null;
+  /** Propiedades de fábrica de HubSpot (lib/crm-company-props.ts). NULL / '' = sin valor. */
+  annual_revenue?: number | null;
+  /** '' | COMPANY_TYPES. */
+  company_type?: string;
+  street_address?: string;
+  state?: string;
+  postal_code?: string;
+  /** Zona horaria IANA o ''. */
+  time_zone?: string;
   enriched_at?: string | null;
   custom: string; // JSON object
   created_at: string;

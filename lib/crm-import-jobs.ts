@@ -55,6 +55,7 @@ import {
 import { HUBSPOT_REQUIRED_SCOPES, HUBSPOT_SCOPES, createHubspotSource } from './crm-import-hubspot';
 import { createPipedriveSource } from './crm-import-pipedrive';
 import { cleanSourceTimeZone } from './crm-contact-props';
+import { COMPANY_PROP_LIMITS, cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 import { fakeDatasetFromToken, fakeHubspotFetch, fakeImportAllowed, fakePipedriveFetch, isFakeToken } from './crm-import-fake';
 import {
   ensureMigrated,
@@ -841,6 +842,12 @@ async function writeCompany(ctx: WriteCtx, src: SrcCompany, extMap: Map<string, 
     ['website', src.website.slice(0, 300)],
     ['city', src.city.slice(0, 120)],
     ['country', src.country.slice(0, 120)],
+    ['annual_revenue', cleanAnnualRevenue(src.annualRevenue ?? null)],
+    ['company_type', cleanCompanyType(src.companyType ?? '') ?? ''],
+    ['street_address', (src.streetAddress ?? '').slice(0, COMPANY_PROP_LIMITS.street_address)],
+    ['state', (src.state ?? '').slice(0, COMPANY_PROP_LIMITS.state)],
+    ['postal_code', (src.postalCode ?? '').slice(0, COMPANY_PROP_LIMITS.postal_code)],
+    ['time_zone', cleanSourceTimeZone(src.timeZone ?? '') ?? ''],
     ['lifecycle_stage', lifecycle ?? ''],
     ['owner_id', ownerFor(ctx, src.ownerId)],
   ];

@@ -132,8 +132,8 @@ export async function crmUpdateNode(ws: string, cfg: Cfg, tctx: Ctx, actorEmail 
     const key = crmFieldKey(rawKey);
     if (!allowed.includes(key)) throw new StepError(`unknown_property (${rawKey.slice(0, 40)})`);
     const str = stringify(value).trim();
-    if (key === 'amount' || key === 'employees') {
-      if (str === '' && key === 'employees') patch[key] = null;
+    if (key === 'amount' || key === 'employees' || key === 'annualRevenue') {
+      if (str === '' && key !== 'amount') patch[key] = null;
       else {
         const n = Number(str.replace(/,/g, ''));
         if (!Number.isFinite(n)) throw new StepError(`invalid_value (${key})`);

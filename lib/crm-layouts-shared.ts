@@ -52,7 +52,10 @@ export const PREVIEW_PROPERTIES: Record<PreviewKind, readonly string[]> = {
     'firstName', 'lastName', 'email', 'phone', 'jobTitle', 'lifecycleStage', 'leadStatus', 'ownerId', 'source', 'website', 'city', 'country',
     'mobilePhone', 'linkedinUrl', 'timeZone', 'streetAddress', 'state', 'postalCode',
   ],
-  companies: ['name', 'domain', 'industry', 'phone', 'lifecycleStage', 'ownerId', 'city', 'country', 'employees', 'website', 'description'],
+  companies: [
+    'name', 'domain', 'industry', 'phone', 'lifecycleStage', 'ownerId', 'city', 'country', 'employees', 'website', 'description',
+    'companyType', 'annualRevenue', 'timeZone', 'streetAddress', 'state', 'postalCode',
+  ],
   deals: ['name', 'amount', 'closeDate', 'ownerId', 'priority', 'dealType', 'nextStep', 'source', 'currency', 'description'],
   leads: ['name', 'stageId', 'ownerId', 'source', 'disqualifyReason'],
   // Un objeto propio tiene nombre y propietario; el resto son sus propiedades (`custom.<name>`).

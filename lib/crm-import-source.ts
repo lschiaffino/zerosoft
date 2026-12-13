@@ -78,6 +78,15 @@ export interface SrcCompany {
   website: string;
   city: string;
   country: string;
+  /** Propiedades de fábrica de empresa (lib/crm-company-props.ts), si la fuente las trae. */
+  annualRevenue?: number | null;
+  /** Tipo tal como lo manda la fuente ("PARTNER"); el import lo normaliza. */
+  companyType?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  /** Zona horaria (IANA o el formato de la fuente; el import la normaliza). */
+  timeZone?: string;
   lifecycleStage: string;
   ownerId: string;
   parentId: string;

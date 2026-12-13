@@ -71,6 +71,9 @@ import { placedCustomCards, recordPropertySections, sectionCard } from '@/lib/cr
 import { customCardNodes, customTabPanels, placeRecordCards, type RecordCardNodes } from '@/components/crm/recordCardPlacement';
 import { recordReportCards } from '@/lib/crm-record-report-cards';
 
+import { timeZoneOptions } from '@/lib/crm-contact-props';
+import { COMPANY_TYPES } from '@/lib/crm-company-props';
+
 export const dynamic = 'force-dynamic';
 
 interface CompanyDetailPageProps {
@@ -166,9 +169,17 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     twitter_url: t('companiesEnrich.twitter'),
     facebook_url: t('companiesEnrich.facebook'),
     instagram_url: t('companiesEnrich.instagram'),
+    annual_revenue: t('companies.form.annualRevenue'),
+    company_type: t('companies.form.companyType'),
+    street_address: t('companies.form.streetAddress'),
+    state: t('companies.form.state'),
+    postal_code: t('companies.form.postalCode'),
+    time_zone: t('companies.form.timeZone'),
   };
+  const companyTypeLabels = Object.fromEntries(COMPANY_TYPES.map((v) => [v, t(`enums.companyType.${v}`)]));
   const historyValues: Record<string, Record<string, string>> = {
     lifecycle_stage: crmOpts.labelMap('lifecycle'),
+    company_type: companyTypeLabels,
   };
 
   const activityTypeLabels = Object.fromEntries(COMPOSE_TYPES.map((v) => [v, t(`enums.activityType.${v}`)]));
@@ -351,7 +362,31 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
     },
     { key: 'phone', label: t('companies.form.phone'), type: 'text', value: company.phone, display: formatPhoneDisplay(company.phone) },
     { key: 'website', label: t('companies.form.website'), type: 'text', value: company.website },
+    {
+      key: 'companyType',
+      label: t('companies.form.companyType'),
+      type: 'select',
+      value: company.company_type ?? '',
+      options: [{ value: '', label: '—' }, ...COMPANY_TYPES.map((v) => ({ value: v, label: companyTypeLabels[v] }))],
+    },
+    {
+      key: 'annualRevenue',
+      label: t('companies.form.annualRevenue'),
+      type: 'number',
+      value: company.annual_revenue === null || company.annual_revenue === undefined ? '' : String(company.annual_revenue),
+      display: company.annual_revenue === null || company.annual_revenue === undefined ? undefined : fmtBase(company.annual_revenue),
+    },
+    {
+      key: 'timeZone',
+      label: t('companies.form.timeZone'),
+      type: 'select',
+      value: company.time_zone ?? '',
+      options: timeZoneOptions(company.time_zone ?? ''),
+    },
+    { key: 'streetAddress', label: t('companies.form.streetAddress'), type: 'text', value: company.street_address ?? '' },
     { key: 'city', label: t('companies.form.city'), type: 'text', value: company.city },
+    { key: 'state', label: t('companies.form.state'), type: 'text', value: company.state ?? '' },
+    { key: 'postalCode', label: t('companies.form.postalCode'), type: 'text', value: company.postal_code ?? '' },
     { key: 'country', label: t('companies.form.country'), type: 'text', value: company.country },
     { key: 'description', label: t('companiesEnrich.description'), type: 'textarea', value: company.description ?? '' },
     {
@@ -385,6 +420,7 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
   // "Acerca de" muestra lo que eligió el admin, en su orden; lo de fábrica que sale de ahí queda en
   // "Otras propiedades" y cada sección pierde lo que ya está en "Acerca de".
   const restSections: Array<PropSection & { id: string }> = [
+    { id: 'address', title: t('companies.detail.addressSection'), keys: ['streetAddress', 'city', 'state', 'postalCode', 'country'] },
     { id: 'socials', title: t('companiesEnrich.socials'), keys: ['linkedinUrl', 'twitterUrl', 'facebookUrl', 'instagramUrl'] },
     { id: 'lifecycle', title: t('companies.detail.lifecycleSection'), keys: ['lifecycleStage'] },
     { id: 'ownership', title: t('companies.detail.ownershipSection'), keys: ['ownerId', 'recordId'] },
@@ -477,6 +513,12 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             <dt>{t('companies.form.employees')}</dt>
             <dd className="num">{company.employees ?? '—'}</dd>
           </div>
+          {company.annual_revenue !== null && company.annual_revenue !== undefined ? (
+            <div>
+              <dt>{t('companies.form.annualRevenue')}</dt>
+              <dd className="num">{fmtBase(company.annual_revenue)}</dd>
+            </div>
+          ) : null}
           {company.founded_year ? (
             <div>
               <dt>{t('companiesEnrich.foundedYear')}</dt>

@@ -40,6 +40,12 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'website',
     'city',
     'country',
+    'companyType',
+    'annualRevenue',
+    'streetAddress',
+    'state',
+    'postalCode',
+    'timeZone',
     'lifecycleStage',
     'ownerEmail',
     'parentCompanyName',
@@ -75,7 +81,7 @@ export function normHeader(h: string): string {
 }
 
 /** Propiedades de fábrica de contacto nuevas (C8): una propia con el mismo nombre gana el auto-mapeo. */
-const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl']);
+const NEW_BUILTINS = new Set(['mobilePhone', 'streetAddress', 'state', 'postalCode', 'timeZone', 'linkedinUrl', 'annualRevenue', 'companyType']);
 
 /** Aliases normalizados (lower, sin nada que no sea [a-z0-9]) → campo destino. */
 const ALIASES: Record<string, string> = {
@@ -243,6 +249,17 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
     parentcompany: 'parentCompanyName',
     parent: 'parentCompanyName',
     parentdomain: 'parentCompanyDomain',
+    annualrevenue: 'annualRevenue',
+    revenue: 'annualRevenue',
+    facturacion: 'annualRevenue',
+    facturacionanual: 'annualRevenue',
+    ingresosanuales: 'annualRevenue',
+    receita: 'annualRevenue',
+    receitaanual: 'annualRevenue',
+    type: 'companyType',
+    companytype: 'companyType',
+    tipo: 'companyType',
+    tipodeempresa: 'companyType',
   },
   deals: {
     name: 'name',
@@ -375,6 +392,12 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     lifecyclestage: 'lifecycleStage',
     companyowner: 'ownerEmail',
     websiteurl: 'website',
+    annualrevenue: 'annualRevenue',
+    type: 'companyType',
+    streetaddress: 'streetAddress',
+    stateregion: 'state',
+    postalcode: 'postalCode',
+    timezone: 'timeZone',
     parentcompany: 'parentCompanyName',
     createdate: null,
   },
@@ -447,6 +470,14 @@ const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = 
     phone: 'phone',
     billingcity: 'city',
     billingcountry: 'country',
+    billingstreet: 'streetAddress',
+    billingstate: 'state',
+    billingstateprovince: 'state',
+    billingpostalcode: 'postalCode',
+    billingzippostalcode: 'postalCode',
+    annualrevenue: 'annualRevenue',
+    type: 'companyType',
+    accounttype: 'companyType',
     accountowner: 'ownerEmail',
     parentaccount: 'parentCompanyName',
     createddate: null,

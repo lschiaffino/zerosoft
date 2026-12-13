@@ -304,6 +304,7 @@ const CHANGE_FIELDS: Record<TimelineRecordKind, ReadonlySet<string>> = {
   company: new Set([
     'name', 'domain', 'industry', 'employees', 'phone', 'website', 'city', 'country', 'lifecycle_stage', 'owner_id', 'parent_company_id',
     'description', 'founded_year', 'linkedin_url', 'twitter_url', 'facebook_url', 'instagram_url',
+    'annual_revenue', 'company_type', 'street_address', 'state', 'postal_code', 'time_zone',
   ]),
   deal: new Set([
     'name', 'amount', 'currency', 'close_date', 'priority', 'source', 'description', 'lost_reason', 'deal_type', 'next_step', 'won_reason',

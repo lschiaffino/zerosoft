@@ -124,6 +124,7 @@ import {
 
 import { assertOptionValues, defaultOptionValue, listOptionSets } from './crm-property-options';
 import { CONTACT_EXTRA_COL_OF, cleanTimeZone, contactPropOrders, type ContactPropSort } from './crm-contact-props';
+import { COMPANY_EXTRA_COL_OF, cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 import { companyDomainFromEmailDomain, companyNameFromDomain } from './crm-auto-company';
 
 import {
@@ -1411,6 +1412,12 @@ const COMPANY_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   description: { expr: 'co.description', type: 'text' },
   employees: { expr: 'co.employees', type: 'number' },
   foundedYear: { expr: 'co.founded_year', type: 'number' },
+  annualRevenue: { expr: 'co.annual_revenue', type: 'number' },
+  companyType: { expr: 'co.company_type', type: 'select' },
+  streetAddress: { expr: 'co.street_address', type: 'text' },
+  state: { expr: 'co.state', type: 'text' },
+  postalCode: { expr: 'co.postal_code', type: 'text' },
+  timeZone: { expr: 'co.time_zone', type: 'text' },
   contactCount: { expr: '(SELECT COUNT(*) FROM crm_contact_companies xct WHERE xct.company_id = co.id)', type: 'number' },
   ...activityDateAdvFields('co'),
 };
@@ -1584,10 +1591,22 @@ export interface CompanyInput {
   facebookUrl?: string;
   instagramUrl?: string;
   foundedYear?: number | null;
+  /** Propiedades de fábrica de HubSpot (lib/crm-company-props.ts). */
+  annualRevenue?: number | null;
+  /** '' | COMPANY_TYPES (otro: invalid_option). */
+  companyType?: string;
+  streetAddress?: string;
+  state?: string;
+  postalCode?: string;
+  /** Zona horaria IANA o '' (otra: invalid_option). */
+  timeZone?: string;
   custom?: Record<string, unknown>;
 }
 
-/** Columnas de datos del sitio (072), que el alta guarda con un UPDATE aparte. */
+/**
+ * Columnas que el alta guarda con un UPDATE aparte: los datos del sitio (072)
+ * y las propiedades de fábrica de HubSpot (lib/crm-company-props.ts).
+ */
 const COMPANY_SITE_COLS: Record<string, string> = {
   description: 'description',
   linkedinUrl: 'linkedin_url',
@@ -1595,7 +1614,28 @@ const COMPANY_SITE_COLS: Record<string, string> = {
   facebookUrl: 'facebook_url',
   instagramUrl: 'instagram_url',
   foundedYear: 'founded_year',
+  ...COMPANY_EXTRA_COL_OF,
 };
+
+/**
+ * El tipo, la zona horaria y la facturación de una empresa, limpios. Un tipo o
+ * una zona que no existen no se guardan (invalid_option, como una opción).
+ */
+function cleanCompanyExtras(data: CompanyInput): CompanyInput {
+  const out: CompanyInput = { ...data };
+  if (data.companyType !== undefined) {
+    const t = cleanCompanyType(String(data.companyType));
+    if (t === null) throw new CrmRefError('invalid_option');
+    out.companyType = t;
+  }
+  if (data.timeZone !== undefined) {
+    const tz = cleanTimeZone(String(data.timeZone));
+    if (tz === null) throw new CrmRefError('invalid_option');
+    out.timeZone = tz;
+  }
+  if (data.annualRevenue !== undefined) out.annualRevenue = data.annualRevenue === null ? null : cleanAnnualRevenue(data.annualRevenue);
+  return out;
+}
 
 const COMPANY_COLS: Record<string, string> = {
   ...COMPANY_SITE_COLS,
@@ -1614,9 +1654,10 @@ const COMPANY_COLS: Record<string, string> = {
 
 export async function createCompany(
   userId: string,
-  data: CompanyInput,
+  input: CompanyInput,
   db: Db = getDb(),
 ): Promise<CrmCompanyRow> {
+  const data = cleanCompanyExtras(input);
   await assertRefs(userId, { ownerId: data.ownerId }, db);
   await assertUniqueCustom(userId, 'companies', null, data.custom, {}, db);
   const optionSets = await listOptionSets(userId, db);
@@ -1659,10 +1700,11 @@ export async function createCompany(
 export async function updateCompany(
   userId: string,
   id: string,
-  data: CompanyInput,
+  input: CompanyInput,
   db: Db = getDb(),
   actorEmail = '',
 ): Promise<CrmCompanyRow | null> {
+  const data = cleanCompanyExtras(input);
   const existing = (await db
     .prepare('SELECT * FROM crm_companies WHERE id = ? AND user_id = ?')
     .get(id, userId)) as CrmCompanyRow | undefined;
