@@ -3,6 +3,7 @@ import ScoreDealsButton from '@/components/crm/ScoreDealsButton';
 import { fieldAccessFor, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { Link } from '@/i18n/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { workspaceTeamId } from '@/lib/workspace';
 import { countPendingFor } from '@/lib/crm-approvals';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
@@ -379,7 +380,7 @@ export default async function DealsPage(props: DealsPageProps) {
         activityTo={activityTo}
         noActivity={noActivity}
         qf={qf}
-        canExport={isWorkspaceAdmin(user)}
+        canExport={canExportCrm(user)}
         locale={locale}
         trailing={trailing}
         custom={custom}
@@ -544,7 +545,7 @@ export default async function DealsPage(props: DealsPageProps) {
               bulkFields={bulkFields}
               owners={owners}
               canDelete={isWorkspaceAdmin(user)}
-              canExport={isWorkspaceAdmin(user)}
+              canExport={canExportCrm(user)}
               total={total}
             />
             <CrmPager pathname="/app/crm/deals" query={query} page={currentPage} pages={pages} total={total} locale={locale} />

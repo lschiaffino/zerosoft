@@ -59,6 +59,17 @@ const CUSTOM = [
     kind: 'custom',
     confirmGrant: true,
   },
+  {
+    /**
+     * Exportar del CRM sin ser admin (app/api/crm/export y la de reuniones): los listados, la vista y lo
+     * elegido en la tabla, en CSV, Excel o JSON. Solo sale lo que la persona ve: su alcance de registros
+     * y las propiedades que su permiso por campo le deja ver.
+     */
+    key: 'crm.export',
+    app: 'crm',
+    kind: 'custom',
+    confirmGrant: true,
+  },
 ] as const satisfies ReadonlyArray<{ key: string; app: DelegableApp; kind: 'custom'; confirmGrant: boolean }>;
 
 export type Capability = `${AppSlug}.${(typeof CAPABILITY_KINDS)[number]}` | (typeof CUSTOM)[number]['key'];
