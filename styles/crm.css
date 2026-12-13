@@ -2825,8 +2825,15 @@ button.cell-name.link-btn:hover { text-decoration: underline; }
 /* Equipo padre: etiqueta chica al lado del selector, sin caja extra. */
 .access-parent { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; }
 .access-parent .ui-help { margin: 0; white-space: nowrap; }
-.access-parent select.input { width: auto; min-width: 0; max-width: 220px; }
+/* Ancho fijo: el botón Borrar queda en la misma columna en todas las filas. */
+.access-parent select.input { width: 200px; min-width: 0; }
 .access-below { margin: 0; }
+@media (max-width: 560px) {
+  /* Mobile: el nombre ocupa su renglón; debajo, "Dentro de" con el selector y Borrar en la misma línea. */
+  .access-team-head > .input { flex-basis: 100%; max-width: none; }
+  .access-parent { flex: 1 1 0; }
+  .access-parent select.input { width: auto; flex: 1 1 auto; }
+}
 .access-members { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .access-new { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; }
 .access-new > .input { flex: 1 1 180px; min-width: 0; }
