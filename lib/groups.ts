@@ -1189,7 +1189,7 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
            WHEN c.kind = 'dm' AND c.provider_chat_id LIKE '%@lid' THEN
              (SELECT w.picture FROM wa_contacts w WHERE w.app = 'lines' AND w.account_id = c.number_id AND w.lid = substr(c.provider_chat_id, 1, instr(c.provider_chat_id, '@') - 1) AND w.picture <> '' LIMIT 1)
            END AS contact_picture,
-         (SELECT m.direction || '|' || m.status || '|' || COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.duration'), '') || '|' || CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' WHEN json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.waEvent.name') IS NOT NULL THEN 'event' ELSE COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.kind'), '') END || '|' || CASE WHEN m.sender_name != '' THEN m.sender_name WHEN m.sender_phone != '' THEN '+' || m.sender_phone ELSE '' END FROM groups_messages m WHERE m.chat_id = c.id AND m.direction IN ('in', 'out')
+         (SELECT m.direction || '|' || m.status || '|' || COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.duration'), '') || '|' || CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' WHEN json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.waEvent.name') IS NOT NULL THEN 'event' WHEN COALESCE(m.poll, '') != '' THEN 'poll' WHEN json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.location') IS NOT NULL THEN 'location' WHEN json_array_length(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.contacts') > 0 THEN 'contact' ELSE COALESCE(json_extract(CASE WHEN json_valid(m.meta) THEN m.meta END, '$.media.kind'), '') END || '|' || CASE WHEN m.sender_name != '' THEN m.sender_name WHEN m.sender_phone != '' THEN '+' || m.sender_phone ELSE '' END FROM groups_messages m WHERE m.chat_id = c.id AND m.direction IN ('in', 'out')
            ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS last_info,
          (SELECT zhl.name FROM groups_hubspot_links zhl JOIN groups_hubspot zh ON zh.user_id = zhl.user_id AND zh.token != ''
            WHERE zhl.chat_id = c.id AND zhl.object_type IN ('company', 'deal') ORDER BY zhl.object_type LIMIT 1) AS hubspot_name`;
@@ -3261,7 +3261,8 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
             meta,
             poll: ev.poll && ev.poll.options.length >= 2 ? ev.poll : null,
           },
-          previewOf(body.slice(0, 8000), media?.type ?? '', (media?.name ?? '').slice(0, 200), meta ?? {}),
+          // Una encuesta que llega de WhatsApp: "📊 Pregunta", como la que se manda desde Lines (antes quedaba vacía).
+          ev.poll && ev.poll.options.length >= 2 ? pollPreview(ev.poll) : previewOf(body.slice(0, 8000), media?.type ?? '', (media?.name ?? '').slice(0, 200), meta ?? {}),
           settings === null,
           // Quien escribe con su lid (en un grupo, o el chat 1:1 que llegó como "@lid").
           ev.fromMe ? '' : isGroup ? (ev.senderLid ?? '') : (lidOf(ev.chatId) ?? ev.chatLid ?? ev.senderLid ?? ''),

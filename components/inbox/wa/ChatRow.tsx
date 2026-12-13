@@ -6,25 +6,14 @@ import type { ThreadDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import { duration, listTime } from '@/components/groups/wa/format';
 import { plainWa } from '@/components/groups/wa/rich';
-import { ArchiveIcon, CalendarIcon, CameraIcon, DocIcon, MapPin, Mic, MusicIcon, MuteIcon, Person, PhotoIcon, PinIcon, PollIcon, Smiley, Sparkle, Ticks } from '@/components/groups/wa/icons';
-import { chatName, formatPhone, nameOrPhone, previewKind, previewText, type PreviewKind } from './util';
+import { ArchiveIcon, MuteIcon, PinIcon, Sparkle, Ticks } from '@/components/groups/wa/icons';
+import { PREVIEW_KIND_ICON } from '@/components/groups/wa/PreviewKindIcon';
+import { chatName, formatPhone, nameOrPhone, previewKind, previewText } from './util';
 import { useDraft } from '@/components/ui/useDraft';
 import { useGroupEventText } from '@/components/groups/wa/GroupEvent';
 import { decodeSysPreview } from '@/lib/wa-group-events';
 
-const KIND_ICON: Record<Exclude<PreviewKind, ''>, (p: { size?: number }) => ReactNode> = {
-  image: PhotoIcon,
-  video: CameraIcon,
-  gif: CameraIcon,
-  voice: Mic,
-  audio: MusicIcon,
-  document: DocIcon,
-  sticker: Smiley,
-  location: MapPin,
-  contact: Person,
-  poll: PollIcon,
-  event: CalendarIcon,
-};
+const KIND_ICON = PREVIEW_KIND_ICON;
 
 /** Miniatura de la foto o el video del último mensaje (la que mandó WhatsApp; si no hay, no se ve). */
 function RowThumb({ id }: { id: string }) {
