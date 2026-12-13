@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { ownWorkspace } from './helpers/own-workspace';
 
 /**
  * IA del CRM de punta a punta contra el modelo falso (CRM_AI_FAKE=1 en
@@ -7,6 +8,11 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
  * prospección, paso de IA en workflows y el error claro sin IA
  * (cookie crm_ai_fake=off).
  */
+// Workspace propio: el tope de IA es por minuto y por workspace (lib/ai.ts assertAiRate, 30). Con el workspace
+// compartido, los specs del asistente que caen antes en el mismo shard lo gastaban y acá volvía "Too many AI
+// requests" (main rojo el 13/12 cuando el reparto por duración los juntó).
+ownWorkspace('crm-ai');
+
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
