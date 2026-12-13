@@ -66,6 +66,8 @@ export interface GroupDto {
   slug: string;
   color: string;
   description: string;
+  /** Equipo padre (null = de primer nivel). */
+  parentId: string | null;
   memberIds: string[];
   leadIds: string[];
   /** Apps que lo usan (opt-in): crm, chat, groups. */
@@ -197,6 +199,7 @@ export async function loadDirectory(
       slug: g.slug,
       color: g.color,
       description: g.description,
+      parentId: g.parent_id,
       memberIds: g.members.map((m) => m.user_id),
       leadIds: g.members.filter((m) => m.role === 'lead').map((m) => m.user_id),
       apps: g.apps,

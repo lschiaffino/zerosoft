@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import FormSection from '@/components/ui/FormSection';
 import QuickModal from '@/components/app/QuickModal';
 import type { GroupDto, MemberDto } from '@/lib/workspace-directory';
+import { treeOrder, withDescendants } from '@/lib/crm-team-tree-shared';
 
 const GROUP_APPS = ['crm', 'chat', 'groups'] as const;
 
@@ -31,6 +32,40 @@ function AppsUse({ value, onChange, idPrefix }: { value: string[]; onChange: (v:
       ))}
       <p className="ui-help">{t('useHelp')}</p>
     </fieldset>
+  );
+}
+
+/** Equipo padre: de primer nivel o dentro de otro (en el CRM, el padre ve lo de sus subequipos). */
+function ParentPicker({
+  groups,
+  value,
+  onChange,
+  exclude,
+  id,
+}: {
+  groups: Array<GroupDto & { depth: number }>;
+  value: string;
+  onChange: (v: string) => void;
+  exclude?: ReadonlySet<string>;
+  id: string;
+}) {
+  const t = useTranslations('settings.teamsForm');
+  const options = groups.filter((g) => !exclude?.has(g.id));
+  return (
+    <div className="ui-field">
+      <label className="label" htmlFor={id}>
+        {t('parent')}
+      </label>
+      <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)} data-testid="group-parent">
+        <option value="">{t('noParent')}</option>
+        {options.map((g) => (
+          <option key={g.id} value={g.id}>
+            {`${'   '.repeat(g.depth)}${g.name}`}
+          </option>
+        ))}
+      </select>
+      <p className="ui-help">{t('parentHelp')}</p>
+    </div>
   );
 }
 
@@ -112,18 +147,30 @@ export default function TeamsPanel({
   const [name, setName] = useState('');
   const [members, setMembers] = useState<string[]>([]);
   const [apps, setApps] = useState<string[]>([]);
+  const [parentId, setParentId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<GroupDto | null>(null);
-  const [edit, setEdit] = useState<{ name: string; description: string; memberIds: string[]; leadIds: string[]; apps: string[] }>({
+  const [edit, setEdit] = useState<{
+    name: string;
+    description: string;
+    memberIds: string[];
+    leadIds: string[];
+    apps: string[];
+    parentId: string;
+  }>({
     name: '',
     description: '',
     memberIds: [],
     leadIds: [],
     apps: [],
+    parentId: '',
   });
   const [deleting, setDeleting] = useState<GroupDto | null>(null);
   const roster = people.filter((p) => p.role !== 'guest');
+  const ordered = treeOrder(groups);
+  const parents = new Map(groups.map((g) => [g.id, g.parentId]));
+  const groupName = (id: string | null) => (id ? (groups.find((g) => g.id === id)?.name ?? null) : null);
   const nameOf = (id: string) => {
     const p = roster.find((x) => x.userId === id);
     return p ? p.name || p.email.split('@')[0] : null;
@@ -150,22 +197,23 @@ export default function TeamsPanel({
   async function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || busy) return;
-    if (await call('/api/teams/groups', { method: 'POST', body: JSON.stringify({ name: name.trim(), memberIds: members, apps }) })) {
+    if (await call('/api/teams/groups', { method: 'POST', body: JSON.stringify({ name: name.trim(), memberIds: members, apps, parentId: parentId || null }) })) {
       setName('');
       setMembers([]);
       setApps([]);
+      setParentId('');
       await refresh();
     }
   }
 
   function openEdit(g: GroupDto) {
     setEditing(g);
-    setEdit({ name: g.name, description: g.description, memberIds: g.memberIds, leadIds: g.leadIds, apps: g.apps });
+    setEdit({ name: g.name, description: g.description, memberIds: g.memberIds, leadIds: g.leadIds, apps: g.apps, parentId: g.parentId ?? '' });
   }
 
   async function saveEdit() {
     if (!editing || !edit.name.trim()) return;
-    if (await call(`/api/teams/groups/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(edit) })) {
+    if (await call(`/api/teams/groups/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify({ ...edit, parentId: edit.parentId || null }) })) {
       setEditing(null);
       await refresh();
     }
@@ -198,6 +246,7 @@ export default function TeamsPanel({
               />
             </div>
             {roster.length > 1 && <PeoplePicker people={roster} value={members} onChange={setMembers} idPrefix="ws-new-grp" />}
+            {groups.length > 0 && <ParentPicker groups={ordered} value={parentId} onChange={setParentId} id="ws-new-group-parent" />}
             <AppsUse value={apps} onChange={setApps} idPrefix="ws-new-use" />
             <div className="st-form-foot">
               <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy} aria-busy={busy || undefined}>
@@ -218,12 +267,24 @@ export default function TeamsPanel({
           <EmptyState quiet title={t('emptyTitle')} body={t('emptyBody')} />
         ) : (
           <ul className="ws-groups" aria-label={t('listTitle', { count: groups.length })}>
-            {groups.map((g) => (
-              <li key={g.id} className="ws-group" data-testid="group-row">
+            {ordered.map((g) => (
+              <li
+                key={g.id}
+                className="ws-group"
+                data-testid="group-row"
+                data-group-id={g.id}
+                data-depth={g.depth}
+                style={g.depth ? { paddingInlineStart: `${Math.min(g.depth, 4) * 24}px` } : undefined}
+              >
                 <div className="ws-group-main">
                   <p className="ws-group-name">
                     <span className="st-strong">{g.name}</span> <span className="data st-muted">@{g.slug}</span>
                   </p>
+                  {groupName(g.parentId) && (
+                    <p className="ws-cell-muted" data-testid="group-parent-name">
+                      {t('insideOf', { name: groupName(g.parentId) ?? '' })}
+                    </p>
+                  )}
                   {g.description && <p className="ui-help">{g.description}</p>}
                   <p className="ws-cell-muted">
                     {g.apps.length ? t('usedIn', { apps: g.apps.map((a) => t(`useApps.${a}.title`)).join(', ') }) : t('usedInNone')}
@@ -310,6 +371,15 @@ export default function TeamsPanel({
           onLeads={(leadIds) => setEdit((p) => ({ ...p, leadIds }))}
           idPrefix="ws-edit-grp"
         />
+        {editing && groups.length > 1 && (
+          <ParentPicker
+            groups={ordered}
+            value={edit.parentId}
+            onChange={(v) => setEdit((p) => ({ ...p, parentId: v }))}
+            exclude={withDescendants([editing.id], parents)}
+            id="ws-edit-group-parent"
+          />
+        )}
         <AppsUse value={edit.apps} onChange={(a) => setEdit((p) => ({ ...p, apps: a }))} idPrefix="ws-edit-use" />
       </QuickModal>
 

@@ -17,6 +17,7 @@
  */
 import { getDb, type CrmDashboardRow, type CrmDashboardWidgetRow, type Db } from './db';
 import { canSeePipeline, hiddenPipelinesOf, makeScope, scopeHasOwner, type OwnerScope, type Viewer } from './crm-visibility';
+import { salesTeamParents, withDescendants } from './crm-team-tree';
 import type { FieldViewer } from './crm-field-perms';
 import { listMembers, roleAtLeast } from './teams';
 import { drillReport, getCustomReport, reportForViewer, runReport, ReportError } from './crm-custom-reports';
@@ -606,12 +607,16 @@ export async function reportContext(tv: TileViewer, filters: DashboardFilters, d
   // Un owner guardado que la persona no puede nombrar (fuera de su alcance) no filtra: ve lo suyo, sin pantallas en cero sin explicación.
   if (filters.ownerId && scopeHasOwner(tv.scope, filters.ownerId)) ownerIds = [filters.ownerId];
   else if (filters.teamId && !filters.ownerId) {
-    const rows = (await db
-      .prepare(
-        `SELECT m.person_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id
-         WHERE t.id = ? AND t.user_id = ? AND m.user_id = ?`,
-      )
-      .all(filters.teamId, ws, ws)) as Array<{ person_id: string }>;
+    // El equipo con sus subequipos (como el filtro por equipo de HubSpot). Sigue cruzándose con el alcance.
+    const teams = [...withDescendants([filters.teamId], await salesTeamParents(ws, db))];
+    const rows = teams.length
+      ? ((await db
+          .prepare(
+            `SELECT DISTINCT m.person_id FROM crm_sales_team_members m JOIN crm_sales_teams t ON t.id = m.team_id
+             WHERE t.id IN (${teams.map(() => '?').join(',')}) AND t.user_id = ? AND m.user_id = ?`,
+          )
+          .all(...teams, ws, ws)) as Array<{ person_id: string }>)
+      : [];
     ownerIds = rows.map((r) => r.person_id);
   }
   return {

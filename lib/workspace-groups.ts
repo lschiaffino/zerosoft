@@ -14,6 +14,7 @@ import { getDb, type Db } from './db';
 import { MIRROR_APPS, mirrorGroups, unmirrorGroup, type MirrorApp } from './workspace-groups-mirror';
 import { slugifyName } from './schema/workspace-migrations';
 import { workspaceMemberSql } from './workspace';
+import { depthOf, withDescendants, wouldCycle } from './crm-team-tree-shared';
 
 export interface WorkspaceGroup {
   id: string;
@@ -22,6 +23,8 @@ export interface WorkspaceGroup {
   slug: string;
   color: string;
   description: string;
+  /** Equipo padre (del mismo workspace); null = de primer nivel. */
+  parent_id: string | null;
   /** Apps que lo usan (opt-in): crm, chat, groups. Talk y Cal los ven siempre. */
   apps: MirrorApp[];
   created_at: string;
@@ -36,6 +39,8 @@ export class WorkspaceGroupError extends Error {
 }
 
 const MAX_GROUPS = 100;
+/** Niveles de equipos anidados (HubSpot permite varios; con 5 alcanza para región › país › célula). */
+export const MAX_DEPTH = 5;
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 function exec(db: Db) {
@@ -57,6 +62,7 @@ export async function listGroups(workspaceId: string, db: Db = getDb()): Promise
     .all(workspaceId)) as Array<{ group_id: string; user_id: string; role: string; name: string | null; email: string }>;
   return groups.map((g) => ({
     ...g,
+    parent_id: (g as { parent_id?: string | null }).parent_id ?? null,
     apps: parseGroupApps((g as unknown as { apps: unknown }).apps),
     members: members
       .filter((m) => m.group_id === g.id)
@@ -115,6 +121,47 @@ async function nameTaken(workspaceId: string, name: string, exceptId: string | n
   );
 }
 
+/** Padres de todos los equipos del workspace (id → parent_id). */
+export async function groupParents(workspaceId: string, db: Db = getDb()): Promise<Map<string, string | null>> {
+  const rows = (await db.prepare('SELECT id, parent_id FROM workspace_groups WHERE workspace_id = ?').all(workspaceId)) as Array<{
+    id: string;
+    parent_id: string | null;
+  }>;
+  return new Map(rows.map((r) => [r.id, r.parent_id ?? null]));
+}
+
+async function validNewParent(workspaceId: string, raw: unknown, db: Db): Promise<string | null> {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string') throw new WorkspaceGroupError('invalid_parent');
+  const parents = await groupParents(workspaceId, db);
+  if (!parents.has(raw)) throw new WorkspaceGroupError('invalid_parent');
+  if (depthOf(raw, parents) >= MAX_DEPTH) throw new WorkspaceGroupError('too_deep');
+  return raw;
+}
+
+/**
+ * Pone a `id` bajo `parentId` (null = primer nivel). El padre tiene que ser
+ * otro equipo del mismo workspace y no uno de sus subequipos (sin ciclos);
+ * si no, WorkspaceGroupError('invalid_parent').
+ */
+export async function setGroupParent(workspaceId: string, id: string, parentId: unknown, db: Db = getDb()): Promise<void> {
+  const parent = typeof parentId === 'string' && parentId ? parentId : null;
+  if (parentId !== null && parentId !== undefined && parentId !== '' && typeof parentId !== 'string') throw new WorkspaceGroupError('invalid_parent');
+  const parents = await groupParents(workspaceId, db);
+  if (!parents.has(id)) throw new WorkspaceGroupError('not_found', 404);
+  if (parent) {
+    if (!parents.has(parent) || wouldCycle(id, parent, parents)) throw new WorkspaceGroupError('invalid_parent');
+    // El equipo baja con todos sus subequipos: el más hondo no puede pasar del tope.
+    const base = depthOf(id, parents);
+    let height = 1;
+    for (const d of withDescendants([id], parents)) height = Math.max(height, depthOf(d, parents) - base + 1);
+    if (depthOf(parent, parents) + height > MAX_DEPTH) throw new WorkspaceGroupError('too_deep');
+  }
+  await db
+    .prepare("UPDATE workspace_groups SET parent_id = ?, updated_at = datetime('now') WHERE id = ? AND workspace_id = ?")
+    .run(parent, id, workspaceId);
+}
+
 async function writeMembers(groupId: string, members: string[], leads: string[], db: Db): Promise<void> {
   await db.prepare('DELETE FROM workspace_group_members WHERE group_id = ?').run(groupId);
   for (const id of members) {
@@ -126,13 +173,15 @@ async function writeMembers(groupId: string, members: string[], leads: string[],
 
 export async function createGroup(
   workspaceId: string,
-  input: { name: unknown; description?: unknown; color?: unknown; memberIds?: unknown; leadIds?: unknown; apps?: unknown },
+  input: { name: unknown; description?: unknown; color?: unknown; memberIds?: unknown; leadIds?: unknown; apps?: unknown; parentId?: unknown },
   db: Db = getDb(),
 ): Promise<WorkspaceGroup> {
   const name = cleanName(input.name);
   const count = (await db.prepare('SELECT COUNT(*) AS c FROM workspace_groups WHERE workspace_id = ?').get(workspaceId)) as { c: number };
   if (Number(count.c) >= MAX_GROUPS) throw new WorkspaceGroupError('too_many_groups');
   if (await nameTaken(workspaceId, name, null, db)) throw new WorkspaceGroupError('duplicate_name', 409);
+  // Un padre inválido corta antes de crear nada (uno nuevo no puede armar un ciclo).
+  const parentId = await validNewParent(workspaceId, input.parentId, db);
   const id = crypto.randomUUID();
   const color = typeof input.color === 'string' && COLOR_RE.test(input.color) ? input.color : '';
   await db
@@ -141,6 +190,7 @@ export async function createGroup(
   const members = await validPeople(workspaceId, input.memberIds, db);
   const leads = await validPeople(workspaceId, input.leadIds, db);
   await writeMembers(id, members, leads, db);
+  if (parentId) await db.prepare('UPDATE workspace_groups SET parent_id = ? WHERE id = ?').run(parentId, id);
   await mirrorGroups(exec(db), { groupId: id });
   return (await getGroup(workspaceId, id, db))!;
 }
@@ -148,11 +198,13 @@ export async function createGroup(
 export async function updateGroup(
   workspaceId: string,
   id: string,
-  input: { name?: unknown; description?: unknown; color?: unknown; memberIds?: unknown; leadIds?: unknown; apps?: unknown },
+  input: { name?: unknown; description?: unknown; color?: unknown; memberIds?: unknown; leadIds?: unknown; apps?: unknown; parentId?: unknown },
   db: Db = getDb(),
 ): Promise<WorkspaceGroup | null> {
   const existing = await getGroup(workspaceId, id, db);
   if (!existing) return null;
+  // Primero lo que puede fallar, así un padre inválido no deja cambios a medias.
+  if (input.parentId !== undefined) await setGroupParent(workspaceId, id, input.parentId, db);
   if (input.apps !== undefined) {
     await db.prepare("UPDATE workspace_groups SET apps = ?, updated_at = datetime('now') WHERE id = ?").run(cleanApps(input.apps), id);
   }
@@ -189,6 +241,8 @@ export async function updateGroup(
 export async function deleteGroup(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
   const res = await db.prepare('DELETE FROM workspace_groups WHERE id = ? AND workspace_id = ?').run(id, workspaceId);
   if (res.changes === 0) return false;
+  // Sus subequipos quedan de primer nivel: nadie gana visibilidad por el borrado.
+  await db.prepare('UPDATE workspace_groups SET parent_id = NULL WHERE workspace_id = ? AND parent_id = ?').run(workspaceId, id);
   const run = exec(db);
   const safe = async (sql: string, args: Array<string | number | null>) => {
     try {

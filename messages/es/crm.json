@@ -2579,17 +2579,24 @@
     "visDesc": {
       "all": "Todos los contactos, empresas y deals del workspace",
       "mine": "Los registros de los que son owner",
-      "team": "Los registros de cualquiera de sus equipos de venta"
+      "team": "Los registros de cualquiera de sus equipos de venta y de los subequipos que tienen debajo"
     },
     "adminsSeeAll": "Aplica a listas, fichas, búsqueda, exports, reportes, dashboards y a las API keys que crean los members.",
     "teams": "Equipos de venta",
-    "teamsDesc": "Agrupá members para que vean los registros entre sí cuando la visibilidad es por equipo.",
+    "teamsDesc": "Agrupá members para que vean los registros entre sí cuando la visibilidad es por equipo. Poné un equipo dentro de otro: los del equipo padre ven también los registros del subequipo, nunca al revés.",
     "noTeams": "Todavía no hay equipos de venta.",
     "teamName": "Nombre del equipo",
     "teamNamePh": "ej. Enterprise",
     "createTeam": "Crear equipo de venta",
     "deleteTeamConfirm": "¿Borrar este equipo? Sus members conservan sus registros.",
-    "platformNote": "Los miembros y las invitaciones se gestionan en <members>Ajustes › Miembros</members>. Los equipos de venta son los equipos del workspace de <teams>Ajustes › Equipos</teams>."
+    "platformNote": "Los miembros y las invitaciones se gestionan en <members>Ajustes › Miembros</members>. Los equipos de venta son los equipos del workspace de <teams>Ajustes › Equipos</teams>.",
+    "parentTeam": "Dentro de",
+    "noParent": "Ninguno (primer nivel)",
+    "seesBelow": "Ve también los registros de {names}",
+    "errors": {
+      "invalid_parent": "Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.",
+      "too_deep": "Los equipos se pueden anidar hasta 5 niveles."
+    }
   },
   "assignment": {
     "title": "Asignación de leads",

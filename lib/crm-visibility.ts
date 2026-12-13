@@ -4,7 +4,8 @@
  * Setting del workspace para el rol member (admins y owner ven todo):
  *   'all'  → todos los registros
  *   'mine' → solo los registros cuyo owner es la persona
- *   'team' → los suyos + los de sus compañeros de equipo (crm_sales_teams)
+ *   'team' → los suyos + los de sus compañeros de equipo (crm_sales_teams) y
+ *            los de los miembros de sus subequipos (lib/crm-team-tree.ts)
  *
  * Un "scope" es la lista de owners visibles (null = sin restricción). Los
  * listados, búsquedas, exports, reportes y la API v1 (la key actúa como la
@@ -16,6 +17,7 @@ import { getDb, type CrmSalesTeamRow, type Db } from './db';
 import { CrmRefError, isWorkspacePerson } from './crm-refs';
 import { roleAtLeast, type TeamRole } from './teams';
 import { accessRuleOf, canAccessPipeline } from './crm-pipeline-rules';
+import { salesTeamParents, visibleSalesTeamIds, wouldCycle } from './crm-team-tree';
 
 export const MEMBER_VISIBILITIES = ['all', 'mine', 'team'] as const;
 export type MemberVisibility = (typeof MEMBER_VISIBILITIES)[number];
@@ -101,15 +103,17 @@ export async function setMemberVisibility(
   return v;
 }
 
-/** Compañeros de equipo de la persona (incluida ella), en todos sus equipos. */
+/**
+ * Personas cuyos registros ve con visibilidad "del equipo" (incluida ella):
+ * los miembros de sus equipos y de todos sus subequipos, nunca los del equipo
+ * padre ni los de equipos hermanos.
+ */
 export async function teammatesOf(workspaceId: string, personId: string, db: Db = getDb()): Promise<string[]> {
+  const teams = await visibleSalesTeamIds(workspaceId, personId, db);
+  if (!teams.length) return [personId];
   const rows = (await db
-    .prepare(
-      `SELECT DISTINCT m2.person_id FROM crm_sales_team_members m1
-       JOIN crm_sales_team_members m2 ON m2.team_id = m1.team_id
-       WHERE m1.user_id = ? AND m1.person_id = ?`,
-    )
-    .all(workspaceId, personId)) as Array<{ person_id: string }>;
+    .prepare(`SELECT DISTINCT person_id FROM crm_sales_team_members WHERE user_id = ? AND team_id IN (${teams.map(() => '?').join(',')})`)
+    .all(workspaceId, ...teams)) as Array<{ person_id: string }>;
   return [...new Set([personId, ...rows.map((r) => r.person_id)])];
 }
 
@@ -481,6 +485,8 @@ export async function canSeeActivity(
 
 export interface SalesTeam extends CrmSalesTeamRow {
   members: string[];
+  /** Equipo de venta padre (null = de primer nivel). Sus miembros ven lo de este equipo. */
+  parentId: string | null;
 }
 
 export async function listSalesTeams(workspaceId: string, db: Db = getDb()): Promise<SalesTeam[]> {
@@ -491,7 +497,12 @@ export async function listSalesTeams(workspaceId: string, db: Db = getDb()): Pro
   const members = (await db
     .prepare('SELECT team_id, person_id FROM crm_sales_team_members WHERE user_id = ?')
     .all(workspaceId)) as Array<{ team_id: string; person_id: string }>;
-  return teams.map((t) => ({ ...t, members: members.filter((m) => m.team_id === t.id).map((m) => m.person_id) }));
+  const parents = await salesTeamParents(workspaceId, db);
+  return teams.map((t) => ({
+    ...t,
+    members: members.filter((m) => m.team_id === t.id).map((m) => m.person_id),
+    parentId: parents.get(t.id) ?? null,
+  }));
 }
 
 export async function getSalesTeam(workspaceId: string, id: string, db: Db = getDb()): Promise<SalesTeam | null> {
@@ -507,28 +518,68 @@ async function validPeople(workspaceId: string, ids: string[], db: Db): Promise<
   return out;
 }
 
+/** Error de una escritura de equipo de venta (padre inválido, demasiados niveles). */
+export class SalesTeamError extends Error {
+  constructor(public code: 'invalid_parent' | 'too_deep') {
+    super(code);
+  }
+}
+
+/**
+ * El padre de un equipo de venta tiene que ser otro equipo de venta del
+ * workspace, sin ciclos ni más niveles que el tope (lib/workspace-groups.ts).
+ */
+async function applySalesTeamParent(workspaceId: string, id: string, parentId: string | null, db: Db): Promise<void> {
+  const { setGroupParent, WorkspaceGroupError } = await import('./workspace-groups');
+  if (parentId) {
+    const parents = await salesTeamParents(workspaceId, db);
+    if (!parents.has(parentId) || wouldCycle(id, parentId, parents)) throw new SalesTeamError('invalid_parent');
+  }
+  try {
+    await setGroupParent(workspaceId, id, parentId, db);
+  } catch (err) {
+    if (err instanceof WorkspaceGroupError) throw new SalesTeamError(err.code === 'too_deep' ? 'too_deep' : 'invalid_parent');
+    throw err;
+  }
+}
+
 export async function createSalesTeam(
   workspaceId: string,
-  input: { name: string; members?: string[] },
+  input: { name: string; members?: string[]; parentId?: string | null },
   db: Db = getDb(),
 ): Promise<SalesTeam> {
+  if (input.parentId && !(await salesTeamParents(workspaceId, db)).has(input.parentId)) throw new SalesTeamError('invalid_parent');
   const id = crypto.randomUUID();
   await db
     .prepare('INSERT INTO crm_sales_teams (id, user_id, name) VALUES (?, ?, ?)')
     .run(id, workspaceId, input.name.trim().slice(0, 80));
   if (input.members) await setSalesTeamMembers(workspaceId, id, input.members, db);
   await syncWorkspaceGroup(workspaceId, id, db);
+  if (input.parentId) {
+    try {
+      await applySalesTeamParent(workspaceId, id, input.parentId, db);
+    } catch (err) {
+      // Un padre inválido no deja el equipo creado a medias.
+      await deleteSalesTeam(workspaceId, id, db);
+      throw err;
+    }
+  }
   return (await getSalesTeam(workspaceId, id, db))!;
 }
 
 export async function updateSalesTeam(
   workspaceId: string,
   id: string,
-  input: { name?: string; members?: string[] },
+  input: { name?: string; members?: string[]; parentId?: string | null },
   db: Db = getDb(),
 ): Promise<SalesTeam | null> {
   const existing = await getSalesTeam(workspaceId, id, db);
   if (!existing) return null;
+  // Primero el padre (lo único que puede fallar): sin cambios a medias. El equipo ya está en el directorio.
+  if (input.parentId !== undefined) {
+    await syncWorkspaceGroup(workspaceId, id, db);
+    await applySalesTeamParent(workspaceId, id, input.parentId, db);
+  }
   if (input.name !== undefined) {
     await db
       .prepare('UPDATE crm_sales_teams SET name = ? WHERE id = ? AND user_id = ?')

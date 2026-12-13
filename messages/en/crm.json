@@ -2579,17 +2579,24 @@
     "visDesc": {
       "all": "Every contact, company and deal in the workspace",
       "mine": "Records they own",
-      "team": "Records owned by anyone on their sales teams"
+      "team": "Records owned by anyone on their sales teams or on the sub-teams below them"
     },
     "adminsSeeAll": "Applies to lists, record pages, search, exports, reports, dashboards and API keys created by members.",
     "teams": "Sales teams",
-    "teamsDesc": "Group members so they can see each other’s records when visibility is set to team.",
+    "teamsDesc": "Group members so they can see each other’s records when visibility is set to team. Put a team inside another: members of the parent team also see the sub-team’s records, never the other way round.",
     "noTeams": "No sales teams yet.",
     "teamName": "Team name",
     "teamNamePh": "e.g. Enterprise",
     "createTeam": "Create sales team",
     "deleteTeamConfirm": "Delete this team? Its members keep their records.",
-    "platformNote": "Members and invitations are managed in <members>Settings › Members</members>. Sales teams are the workspace teams in <teams>Settings › Teams</teams>."
+    "platformNote": "Members and invitations are managed in <members>Settings › Members</members>. Sales teams are the workspace teams in <teams>Settings › Teams</teams>.",
+    "parentTeam": "Inside",
+    "noParent": "None (top level)",
+    "seesBelow": "Also sees records of {names}",
+    "errors": {
+      "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
+      "too_deep": "Teams can be nested up to 5 levels."
+    }
   },
   "assignment": {
     "title": "Lead assignment",

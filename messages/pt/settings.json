@@ -973,7 +973,9 @@
       "duplicate_name": "Já existe uma equipe com esse nome.",
       "invalid_name": "Dê um nome à equipe.",
       "too_many_groups": "Você chegou ao limite de 100 equipes.",
-      "forbidden": "Para isso você precisa ser admin deste workspace."
+      "forbidden": "Para isso você precisa ser admin deste workspace.",
+      "invalid_parent": "Uma equipe não pode ficar dentro de si mesma nem de uma de suas subequipes.",
+      "too_deep": "As equipes podem ser aninhadas até 5 níveis."
     },
     "useIn": "Usar em",
     "useHelp": "O Talk (@menções) e o Cal (pools de hosts) sempre podem usar. CRM, Chat e Lines só se você marcar aqui.",
@@ -992,7 +994,11 @@
         "title": "Lines",
         "desc": "atribuição de chats"
       }
-    }
+    },
+    "parent": "Dentro de",
+    "noParent": "Nenhuma (primeiro nível)",
+    "insideOf": "Dentro de {name}",
+    "parentHelp": "No CRM, quem está na equipe pai também vê os registros das subequipes."
   },
   "workspaceForm": {
     "detailsTitle": "Workspace",

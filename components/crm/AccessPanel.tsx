@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
+import { treeOrder, withDescendants } from '@/lib/crm-team-tree-shared';
 
 interface Person {
   id: string;
@@ -13,6 +14,8 @@ interface Team {
   id: string;
   name: string;
   members: string[];
+  /** Equipo padre (null = de primer nivel). */
+  parentId: string | null;
 }
 
 interface Props {
@@ -25,6 +28,8 @@ interface Props {
 /**
  * Visibilidad de registros para members (todos / solo los suyos / los de su
  * equipo) y equipos de venta (grupos de members que comparten visibilidad).
+ * Los equipos se anidan como en HubSpot: los de un equipo ven también lo de
+ * sus subequipos (lib/crm-team-tree.ts), nunca lo del padre.
  */
 export default function AccessPanel({ visibility: initialVisibility, teams: initialTeams, people, canEdit }: Props) {
   const t = useTranslations('crm');
@@ -32,6 +37,10 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
   const [visibility, setVisibility] = useState(initialVisibility);
   const [teams, setTeams] = useState<Team[]>(initialTeams);
   const [newName, setNewName] = useState('');
+  const [newParent, setNewParent] = useState('');
+  const parents = new Map(teams.map((x) => [x.id, x.parentId]));
+  const ordered = treeOrder(teams);
+  const nameOf = (id: string) => teams.find((x) => x.id === id)?.name ?? '';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,24 +62,36 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
     const res = await fetch('/api/crm/sales-teams', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: newName.trim(), members: [] }),
+      body: JSON.stringify({ name: newName.trim(), members: [], parentId: newParent || null }),
     }).catch(() => null);
     setBusy(false);
     if (res?.ok) {
       const team = (await res.json()) as Team;
       setTeams((prev) => [...prev, team]);
       setNewName('');
-    } else setError(t('errors.generic'));
+      setNewParent('');
+      setError(null);
+    } else setError(await errorOf(res));
   }
 
-  async function patchTeam(id: string, patch: Partial<Pick<Team, 'name' | 'members'>>) {
+  async function errorOf(res: Response | null): Promise<string> {
+    const code = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
+    return code === 'invalid_parent' || code === 'too_deep' ? t(`access.errors.${code}`) : t('errors.generic');
+  }
+
+  async function patchTeam(id: string, patch: Partial<Pick<Team, 'name' | 'members' | 'parentId'>>) {
+    const before = teams;
     setTeams((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     const res = await fetch(`/api/crm/sales-teams/${id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(patch),
     }).catch(() => null);
-    if (!res?.ok) setError(t('errors.generic'));
+    if (!res?.ok) {
+      setError(await errorOf(res));
+      // Lo que el servidor no guardó no queda en pantalla (un padre rechazado, sobre todo).
+      if (patch.parentId !== undefined) setTeams(before);
+    } else setError(null);
   }
 
   async function deleteTeam(id: string) {
@@ -78,7 +99,8 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
     const res = await fetch(`/api/crm/sales-teams/${id}`, {
       method: 'DELETE',
     }).catch(() => null);
-    if (res?.ok) setTeams((prev) => prev.filter((x) => x.id !== id));
+    // Sus subequipos quedan de primer nivel (como en el servidor).
+    if (res?.ok) setTeams((prev) => prev.filter((x) => x.id !== id).map((x) => (x.parentId === id ? { ...x, parentId: null } : x)));
   }
 
   return (
@@ -109,9 +131,20 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
         <p className="muted access-note">{t('access.teamsDesc')}</p>
         {teams.length === 0 && <p className="ui-help">{t('access.noTeams')}</p>}
         {teams.length > 0 && (
-          <ul className="access-team-list">
-            {teams.map((team) => (
-              <li key={team.id} className="access-team">
+          <ul className="access-team-list" data-testid="crm-team-tree">
+            {ordered.map((team) => {
+              // Un equipo no puede quedar dentro de sí mismo ni de uno de sus subequipos.
+              const blocked = withDescendants([team.id], parents);
+              const below = [...blocked].filter((id) => id !== team.id).map(nameOf).sort((a, b) => a.localeCompare(b));
+              return (
+              <li
+                key={team.id}
+                className="access-team"
+                data-testid="crm-team-row"
+                data-team-id={team.id}
+                data-depth={team.depth}
+                style={team.depth ? { paddingInlineStart: `${Math.min(team.depth, 4) * 24}px` } : undefined}
+              >
                 <div className="access-team-head">
                   <input
                     className="input"
@@ -122,12 +155,36 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
                     aria-label={t('access.teamName')}
                     disabled={!canEdit}
                   />
+                  <label className="access-parent">
+                    <span className="ui-help">{t('access.parentTeam')}</span>
+                    <select
+                      className="input"
+                      value={team.parentId ?? ''}
+                      onChange={(e) => patchTeam(team.id, { parentId: e.target.value || null })}
+                      disabled={!canEdit}
+                      data-testid="crm-team-parent"
+                    >
+                      <option value="">{t('access.noParent')}</option>
+                      {ordered
+                        .filter((o) => !blocked.has(o.id))
+                        .map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
                   {canEdit && (
                     <button type="button" className="btn btn-ghost btn-danger btn-sm" onClick={() => deleteTeam(team.id)}>
                       {t('common.delete')}
                     </button>
                   )}
                 </div>
+                {below.length > 0 && (
+                  <p className="ui-help access-below" data-testid="crm-team-sees-below">
+                    {t('access.seesBelow', { names: below.join(', ') })}
+                  </p>
+                )}
                 <div className="access-members">
                   {people.map((p) => (
                     <label key={p.id} className="fb-check">
@@ -146,7 +203,8 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
                   ))}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {canEdit && (
@@ -159,6 +217,22 @@ export default function AccessPanel({ visibility: initialVisibility, teams: init
               placeholder={t('access.teamNamePh')}
               aria-label={t('access.teamName')}
             />
+            {teams.length > 0 && (
+              <select
+                className="input"
+                value={newParent}
+                onChange={(e) => setNewParent(e.target.value)}
+                aria-label={t('access.parentTeam')}
+                data-testid="crm-new-team-parent"
+              >
+                <option value="">{t('access.noParent')}</option>
+                {ordered.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <button type="button" className="btn btn-secondary btn-sm" onClick={createTeam} disabled={busy || !newName.trim()}>
               {t('access.createTeam')}
             </button>
