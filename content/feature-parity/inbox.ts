@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-12',
+  lastReviewed: '2026-12-13',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -195,9 +195,9 @@ const parity: ProductParity = {
     }),
     row('forward', 'writing', ['Forward an email', 'Reenviar un correo', 'Encaminhar um e-mail'], 'have', {
       detail: [
-        'The arrow on an email opens Forward: To, Cc and Bcc, a note on top, the subject as Fwd: (editable) and the attachments of the original included (a switch leaves them out), plus files of your own. It goes out from the account of the thread with the original From, Date, Subject, To and Cc on top of its text, and opens as a new thread. The original goes as text, not with its formatting. Up to 10 files and 17 MB together. Gmail and Outlook; tested with the test Gmail account and a mocked Microsoft Graph',
-        'La flecha de un correo abre Reenviar: Para, Cc y Cco, una nota arriba, el asunto como Fwd: (se puede cambiar) y los adjuntos del original incluidos (un interruptor los saca), más archivos propios. Sale desde la cuenta del hilo con De, Fecha, Asunto, Para y Cc del original arriba de su texto, y se abre como un hilo nuevo. El original va como texto, sin su formato. Hasta 10 archivos y 17 MB entre todos. Gmail y Outlook; probado con la cuenta de Gmail de prueba y Microsoft Graph simulado',
-        'A seta de um e-mail abre Encaminhar: Para, Cc e Cco, uma nota em cima, o assunto como Fwd: (dá para mudar) e os anexos do original incluídos (um interruptor os tira), mais arquivos seus. Sai da conta da conversa com De, Data, Assunto, Para e Cc do original em cima do texto dele, e abre como uma conversa nova. O original vai como texto, sem a formatação. Até 10 arquivos e 17 MB no total. Gmail e Outlook; testado com a conta de Gmail de teste e o Microsoft Graph simulado',
+        'The arrow on an email opens Forward: To, Cc and Bcc, a note on top, the subject as Fwd: (editable) and the attachments of the original included (a switch leaves them out), plus files of your own. It goes out from the account of the thread with the original From, Date, Subject, To and Cc on top, and opens as a new thread. An email that came with formatting goes with it: its HTML, links and the images inside it (the ones it carries go inside the forward, not as attachments; images from the web stay links); one without formatting goes as text. Up to 10 files and 17 MB together. Gmail and Outlook; tested with the test Gmail account and a mocked Microsoft Graph',
+        'La flecha de un correo abre Reenviar: Para, Cc y Cco, una nota arriba, el asunto como Fwd: (se puede cambiar) y los adjuntos del original incluidos (un interruptor los saca), más archivos propios. Sale desde la cuenta del hilo con De, Fecha, Asunto, Para y Cc del original arriba, y se abre como un hilo nuevo. Un correo que llegó con formato sale con él: su HTML, sus links y las imágenes de adentro (las que trae van dentro del reenvío, no como adjuntos; las de la web siguen siendo links); uno sin formato va como texto. Hasta 10 archivos y 17 MB entre todos. Gmail y Outlook; probado con la cuenta de Gmail de prueba y Microsoft Graph simulado',
+        'A seta de um e-mail abre Encaminhar: Para, Cc e Cco, uma nota em cima, o assunto como Fwd: (dá para mudar) e os anexos do original incluídos (um interruptor os tira), mais arquivos seus. Sai da conta da conversa com De, Data, Assunto, Para e Cc do original em cima, e abre como uma conversa nova. Um e-mail que chegou com formatação sai com ela: o HTML, os links e as imagens de dentro (as que ele traz vão dentro do encaminhamento, não como anexos; as da web continuam sendo links); um sem formatação vai como texto. Até 10 arquivos e 17 MB no total. Gmail e Outlook; testado com a conta de Gmail de teste e o Microsoft Graph simulado',
       ],
     }),
 

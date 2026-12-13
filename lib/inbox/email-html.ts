@@ -90,7 +90,8 @@ export function imageTypeOf(bytes: Buffer): string | null {
   return IMAGE_MAGIC.find(([, ok]) => ok(bytes))?.[0] ?? null;
 }
 
-const cidKey = (raw: string) => {
+/** Un Content-ID normalizado (sin <>, decodificado, en minúsculas), para comparar el del HTML con el de la parte. */
+export const cidKey = (raw: string) => {
   let v = raw.trim();
   try {
     v = decodeURIComponent(v);
@@ -187,4 +188,41 @@ export function emailHtmlDocument(html: string, inline: Map<string, string> = ne
   });
   const head = '<meta charset="utf-8"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html,body{margin:0;padding:8px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:14px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}</style>';
   return `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+}
+
+/**
+ * El HTML de un correo para reenviarlo (lib/inbox/forward.ts): pasado por el mismo parser (sin scripts, formularios,
+ * marcos, <meta>, <link> ni <base>), sin nuestro pixel de confirmación de lectura y con cada imagen del propio correo
+ * (cid:) apuntando al Content-ID nuevo con el que sale (`cids`: el de antes, normalizado con cidKey, al nuevo). Una
+ * cid: sin el suyo queda sin src (se ve su texto alternativo). Los links quedan como venían. Puro.
+ */
+export function forwardableHtml(html: string, cids: Map<string, string> = new Map()): string {
+  const img = (tagName: string, attribs: Record<string, string>) => {
+    const src = attribs.src ?? '';
+    const { src: _drop, ...rest } = attribs;
+    void _drop;
+    if (OWN_PIXEL_RE.test(src)) return { tagName, attribs: rest };
+    if (!/^\s*cid:/i.test(src)) return { tagName, attribs };
+    const next = cids.get(cidKey(src.replace(/^\s*cid:/i, '')));
+    return { tagName, attribs: next ? { ...rest, src: `cid:${next}` } : rest };
+  };
+  return sanitizeHtml(html, {
+    allowedTags: ALLOWED_TAGS,
+    allowVulnerableTags: true,
+    allowedAttributes: {
+      '*': COMMON_ATTRS,
+      a: ['href', 'name', 'target', 'rel', ...COMMON_ATTRS],
+      area: ['href', 'shape', 'coords', 'alt', 'target', 'rel', ...COMMON_ATTRS],
+      img: ['src', 'alt', 'usemap', ...COMMON_ATTRS],
+      map: ['name'],
+      font: ['face', 'size', 'color'],
+      td: ['colspan', 'rowspan', ...COMMON_ATTRS],
+      th: ['colspan', 'rowspan', ...COMMON_ATTRS],
+      ol: ['start', 'type', ...COMMON_ATTRS],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowedSchemesByTag: { img: ['http', 'https', 'data', 'cid'] },
+    allowProtocolRelative: false,
+    transformTags: { img },
+  });
 }
