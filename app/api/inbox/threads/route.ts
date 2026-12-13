@@ -1,8 +1,10 @@
 import { after } from 'next/server';
 import { listThreadsPage } from '@/lib/inbox/core';
 import { refreshVisible } from '@/lib/inbox/wa-meta';
-import { bulkActionSchema, removedActionSchema } from '@/lib/inbox/schemas';
-import { iJson, withOwner, withOwnerWs } from '@/lib/inbox/http';
+import { bulkActionSchema, removedActionSchema, zeroSchema } from '@/lib/inbox/schemas';
+import { getToZero, zeroCandidates } from '@/lib/inbox/zero';
+import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
+import { iJson, withOwnerWs } from '@/lib/inbox/http';
 import { internalVersion, loadInternalSet, type InternalSet } from '@/lib/internal-contacts';
 import { threadAction } from '@/lib/inbox/send';
 import { isInboxView } from '@/lib/inbox/types';
@@ -69,8 +71,17 @@ async function buildList(owner: string, sp: URLSearchParams, internal: InternalS
  * ('restore') y borrar del todo uno ya sacado ('purge'; lib/inbox/removed.ts).
  */
 export async function POST(req: Request) {
-  return withOwner(async (owner) => {
+  return withOwnerWs(async (owner, { ws }) => {
     const raw: unknown = await req.json().catch(() => null);
+    // Llegar a cero: Hecho a los chats de la vista o carpeta más viejos que el corte (con dryRun, cuántos serían).
+    const zero = zeroSchema.safeParse(raw);
+    if (zero.success) {
+      const { zero: age, view, folder, account, dryRun } = zero.data;
+      if (!folder && !ZERO_VIEWS.has(view)) throw new InboxError('invalid_input', 400);
+      const scope = { view: folder ? ('inbox' as const) : view, folderId: folder, accountId: account, internal: await loadInternalSet(ws, { inboxOwner: owner }) };
+      const res = dryRun ? await zeroCandidates(owner, age, scope) : await getToZero(owner, age, scope);
+      return iJson(dryRun ? { n: res.ids.length, more: res.more } : { changed: res.ids, more: res.more });
+    }
     const removed = removedActionSchema.safeParse(raw);
     if (removed.success) {
       const { ids, action } = removed.data;

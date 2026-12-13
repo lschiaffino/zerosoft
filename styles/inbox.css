@@ -435,3 +435,17 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
   .ib-subs-actions { flex: 1 1 100%; justify-content: flex-start; }
   .ib-subs-actions .btn, .ib-news-bar .btn { min-height: 40px; }
 }
+
+/* Llegar a cero (components/inbox/ZeroDialog.tsx): las cuatro opciones de antigüedad, una por renglón, y cuántos chats
+   serían. Sin pills: el renglón marca la elegida con el borde y el fondo de hover del tema. */
+.ib-zero { display: grid; gap: 10px; min-width: 0; }
+.ib-zero-ages { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.ib-zero-age { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); cursor: pointer; font-size: 0.875rem; }
+.ib-zero-age:hover { background: var(--ui-hover); }
+.ib-zero-age:has(input:checked) { border-color: var(--ink-2); background: var(--ui-hover); font-weight: 500; }
+.ib-zero-age:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ib-zero-age input { margin: 0; accent-color: var(--ink); }
+.ib-zero-count { margin: 0; font-size: 0.875rem; font-weight: 500; min-height: 1.3em; }
+@media (max-width: 640px) {
+  .ib-zero-age { min-height: 44px; }
+}

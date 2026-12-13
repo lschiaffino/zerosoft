@@ -50,6 +50,8 @@ import RemovedList from './RemovedList';
 import { ComposeDialog, FolderDialog, HelpDialog, MoreDialog, MoveDialog, type ForwardTarget, type MoreAction } from './InboxDialogs';
 import { WhatsappQrDialog } from './InboxSettings';
 import SubscriptionsDialog from './SubscriptionsDialog';
+import ZeroDialog from './ZeroDialog';
+import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
 import '@/lib/ui/focus-on-open';
 import { useOnChatSent } from '@/lib/ui/chat-sent';
@@ -239,6 +241,8 @@ export default function InboxApp(props: {
   const [forwardOf, setForwardOf] = useState<ForwardTarget | null>(null);
   // "Administrar suscripciones" (vista Boletines): components/inbox/SubscriptionsDialog.tsx.
   const [subsOpen, setSubsOpen] = useState(false);
+  // Llegar a cero (components/inbox/ZeroDialog.tsx): Hecho a lo viejo de la vista o carpeta abierta.
+  const [zeroOpen, setZeroOpen] = useState(false);
   // "Chat nuevo" de WhatsApp (el panel de WhatsApp Web, el mismo de Lines).
   const [newChat, setNewChat] = useState(false);
   // Respuesta en privado pendiente: el chat 1:1 que se abre la toma (una vez) y responde al mensaje del grupo.
@@ -1083,7 +1087,7 @@ export default function InboxApp(props: {
     setThreads((xs) => [r.data.thread, ...xs.filter((x) => x.id !== r.data.thread.id)]);
     setOpenId(r.data.thread.id);
   };
-  const modalOpen = !!when || !!plan || !!moveIds || moreOpen || !!compose || newChat || help || qrOpen || !!folderEdit || subsOpen;
+  const modalOpen = !!when || !!plan || !!moveIds || moreOpen || !!compose || newChat || help || qrOpen || !!folderEdit || subsOpen || zeroOpen;
 
   // Atajos de una letra (fuera de los campos y sin modales abiertos).
   useEffect(() => {
@@ -1262,6 +1266,7 @@ export default function InboxApp(props: {
         })
       : view === 'archived';
   const viewTitle = folder ? folder.name : q ? t('list.searchResults') : t(`views.${view}`);
+  const canZero = !noAccounts && !q && (!!folder || ZERO_VIEWS.has(view));
   const loading = switching;
   // El título de la pestaña sigue a la vista (la página no se vuelve a pedir al cambiarla).
   const tabTitle = folder ? folder.name : t(`views.${view}`);
@@ -1592,6 +1597,14 @@ export default function InboxApp(props: {
                 }}
               />
             </div>
+            {/* Llegar a cero: en las vistas de pendientes y en las carpetas, sin búsqueda. */}
+            {canZero && (
+              <button type="button" className="btn btn-ghost btn-sm ib-agenda-btn" onClick={() => setZeroOpen(true)} aria-haspopup="dialog" aria-label={t('zero.button')} title={t('zero.button')} data-testid="inbox-zero-button">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M1.5 8.5l3 3 6-7M8 11.5l.5.5 6-7" />
+                </svg>
+              </button>
+            )}
             {/* La agenda del día (los calendarios conectados en Cal): components/inbox/InboxAgenda.tsx. */}
             <AgendaButton />
             </div>
@@ -2152,6 +2165,27 @@ export default function InboxApp(props: {
         onOpenThread={(id) => {
           setSubsOpen(false);
           setOpenId(id);
+        }}
+      />
+      <ZeroDialog
+        open={zeroOpen && canZero}
+        scope={{ view: folder ? 'inbox' : view, ...(folder ? { folder: folder.id } : {}), ...(waNumber ? { account: waNumber } : {}) }}
+        where={viewTitle}
+        onClose={() => setZeroOpen(false)}
+        onDone={(ids, more) => {
+          setZeroOpen(false);
+          setSelected(new Set());
+          const refresh = () => {
+            void reloadList();
+            void reloadState();
+            notifyInboxChanged();
+          };
+          refresh();
+          if (openId && ids.includes(openId)) void loadDetail(openId, true);
+          const undo = ids.length
+            ? () => void api('/api/inbox/threads', { method: 'POST', json: { ids, action: 'undone' } }).then(refresh)
+            : undefined;
+          toast(t(more ? 'zero.toastMore' : 'zero.toast', { n: ids.length }), { undo });
         }}
       />
       <HelpDialog open={help} onClose={() => setHelp(false)} />

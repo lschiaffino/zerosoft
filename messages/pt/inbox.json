@@ -453,6 +453,30 @@
     "errorAction": "Não funcionou. Tente de novo.",
     "close": "Fechar"
   },
+  "zero": {
+    "button": "Zerar a caixa: arquivar o antigo",
+    "title": "Zerar a caixa",
+    "help": "Arquive todas as conversas de {where} sem movimento nesse tempo. Desfazer traz todas de volta.",
+    "olderThan": "Mais antigas que",
+    "ages": {
+      "day": "Mais de um dia",
+      "week": "Mais de uma semana",
+      "month": "Mais de um mês",
+      "all": "Todas"
+    },
+    "counting": "Contando conversas…",
+    "count": "{n, plural, one {# conversa será arquivada.} other {# conversas serão arquivadas.}}",
+    "countMore": "{n} conversas serão arquivadas. Há mais: faça de novo para o resto.",
+    "none": "Não há conversas tão antigas aqui.",
+    "countError": "Não foi possível contar as conversas.",
+    "pinnedStay": "As fixadas ficam.",
+    "error": "Não foi possível arquivar. Tente de novo.",
+    "cancel": "Cancelar",
+    "confirm": "{n, plural, one {Arquivar # conversa} other {Arquivar # conversas}}",
+    "confirmNone": "Arquivar",
+    "toast": "{n, plural, one {# conversa arquivada} other {# conversas arquivadas}}",
+    "toastMore": "{n} conversas arquivadas. Há mais: faça de novo."
+  },
   "summary": {
     "label": "Resumo",
     "hint": "Resuma esta conversa em uma linha",

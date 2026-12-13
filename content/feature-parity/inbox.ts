@@ -117,6 +117,13 @@ const parity: ProductParity = {
     row('bulk', 'triage', ['Act on several at once', 'Varios a la vez', 'Vários de uma vez'], 'have', {
       detail: ['X or Shift+click to select, then done, snooze or folder', 'X o Shift+clic para elegir, después hecho, posponer o carpeta', 'X ou Shift+clique para selecionar, depois concluir, adiar ou pasta'],
     }),
+    row('get-to-zero', 'triage', ['Get to zero (archive older chats at once)', 'Llegar a cero (archivar lo viejo de una vez)', 'Zerar a caixa (arquivar o antigo de uma vez)'], 'have', {
+      detail: [
+        'The button next to the search archives every chat of the open view or folder older than a day, a week or a month, or all of them, saying how many first. Pinned chats stay; emails leave the Gmail or Outlook inbox too, as with E. Up to 500 per run, with Undo. Tested with the fake providers',
+        'El botón al lado de la búsqueda archiva todos los chats de la vista o carpeta abierta más viejos que un día, una semana o un mes, o todos, y antes dice cuántos. Los fijados quedan; los correos salen también de la bandeja de Gmail u Outlook, como con E. Hasta 500 por vez, con Deshacer. Probado con los proveedores falsos',
+        'O botão ao lado da busca arquiva todas as conversas da visão ou pasta aberta mais antigas que um dia, uma semana ou um mês, ou todas, e antes diz quantas. As fixadas ficam; os e-mails também saem da caixa do Gmail ou do Outlook, como com E. Até 500 por vez, com Desfazer. Testado com os provedores falsos',
+      ],
+    }),
     row('undo', 'triage', ['Undo', 'Deshacer', 'Desfazer'], 'have', {
       detail: ['Z or the toast button undoes the last action', 'Z o el botón del aviso deshace lo último', 'Z ou o botão do aviso desfaz a última ação'],
     }),
