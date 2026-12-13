@@ -398,7 +398,7 @@ const MESSAGE_TAIL_MARKS = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
  * ese momento: last_message_at vacío o anterior o igual a la hora del mensaje.
  */
 function threadTouch(m: NewMessage, sentAt: string, where: string, whereArgs: string[], fromHere = false): BatchStatement {
-  const preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType);
+  const preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType, m.mediaName);
   const newer = '(last_message_at IS NULL OR last_message_at <= ?)';
   const live = !m.fromMe && !m.history ? 1 : 0;
   // Un mensaje mío en vivo (desde acá, programado, por la API o desde el teléfono) saca el chat de WhatsApp de
@@ -494,7 +494,7 @@ function unarchiveMark(m: NewMessage, sentAt: string, messageId: string, fromHer
 function noteNewest(thread: ThreadRow, m: NewMessage, sentAt: string): void {
   if (thread.last_message_at && sentAt < thread.last_message_at) return;
   thread.last_message_at = sentAt;
-  thread.preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType);
+  thread.preview = previewOf(m.subject ? `${m.subject} · ${m.body}` : m.body, m.mediaType, m.mediaName);
   thread.last_from_me = m.fromMe ? 1 : 0;
   if (outgoingLive(m) && thread.channel === 'whatsapp') {
     thread.archived_at = null;

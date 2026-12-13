@@ -423,9 +423,12 @@ export const LIMITS = {
 } as const;
 
 /** Texto plano corto para la vista previa de la lista. */
-export function previewOf(body: string, mediaType = ''): string {
+export function previewOf(body: string, mediaType = '', mediaName = ''): string {
   const clean = body.replace(/\s+/g, ' ').trim();
   if (clean) return clean.slice(0, 160);
+  // Un documento sin texto: su nombre, como WhatsApp Web y Lines ("📄 informe.pdf"), no solo "Documento".
+  const name = mediaType === 'document' ? mediaName.replace(/\s+/g, ' ').trim() : '';
+  if (name) return name.slice(0, 160);
   return mediaType ? `[${mediaType}]` : '';
 }
 
