@@ -2,9 +2,10 @@
  * CRM — labels de asociación propios del workspace (como los de HubSpot:
  * "Contacto de facturación", "Decisor"). Server-only salvo lo puro de arriba.
  *
- * - Pares con label: contacto ↔ empresa y deal ↔ contacto.
+ * - Pares con label: contacto ↔ empresa, deal ↔ contacto y deal ↔ empresa.
  * - contacto ↔ empresa trae labels de fábrica (CONTACT_COMPANY_LABELS); el
- *   workspace suma los suyos. deal ↔ contacto solo usa los del workspace.
+ *   workspace suma los suyos. deal ↔ contacto y deal ↔ empresa solo usan los
+ *   del workspace.
  * - En las asociaciones el label se guarda como la clave de fábrica o como
  *   `custom:<id>`. Al borrar un label, las asociaciones que lo usaban quedan
  *   sin label.
@@ -15,7 +16,7 @@ import { CONTACT_COMPANY_LABELS } from './crm-constants';
 import { CrmRefError } from './crm-refs';
 import { getDb, type Db } from './db';
 
-export const ASSOC_LABEL_PAIRS = ['contact_company', 'deal_contact'] as const;
+export const ASSOC_LABEL_PAIRS = ['contact_company', 'deal_contact', 'deal_company'] as const;
 export type AssocLabelPair = (typeof ASSOC_LABEL_PAIRS)[number];
 
 export const CUSTOM_LABEL_PREFIX = 'custom:';
@@ -181,6 +182,8 @@ export async function deleteAssociationLabel(workspaceId: string, id: string, db
   const value = customLabelValue(id);
   if (row.pair === 'contact_company') {
     await db.prepare("UPDATE crm_contact_companies SET label = '' WHERE user_id = ? AND label = ?").run(workspaceId, value);
+  } else if (row.pair === 'deal_company') {
+    await db.prepare("UPDATE crm_deal_companies SET label = '' WHERE user_id = ? AND label = ?").run(workspaceId, value);
   } else {
     await db
       .prepare(

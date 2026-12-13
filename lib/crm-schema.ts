@@ -515,7 +515,7 @@ export const associationSchema = z.object({
   /** Empresa primaria (contact ↔ company, deal ↔ company). */
   primary: z.boolean().optional(),
   /**
-   * Label de contact ↔ company o deal ↔ contact ('' o null = sin label): una
+   * Label de contact ↔ company, deal ↔ contact o deal ↔ company ('' o null = sin label): una
    * clave de fábrica o `custom:<id>` (lib/crm-assoc-labels.ts lo valida).
    */
   label: z.string().trim().max(80).nullish(),

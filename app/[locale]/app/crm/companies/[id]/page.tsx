@@ -25,6 +25,7 @@ import {
   removeDealFromCompany,
   setCompanyContactLabel,
   setCompanyAsDealPrimary,
+  setCompanyDealLabel,
   setCompanyParent,
   clearCompanyParent,
   addChildCompany,
@@ -117,8 +118,10 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
       : Promise.resolve([{ user_id: user.id, email: user.email, name: user.name ?? null, role: 'owner', created_at: '' }]),
     // Nombres de stage para los deals relacionados.
     getDb().prepare('SELECT id, name FROM crm_stages').all() as Promise<Array<{ id: string; name: string }>>,
-    listAssociationLabels(user.id, 'contact_company'),
+    // Los de contacto ↔ empresa y deal ↔ empresa (assocLabelOptions filtra por par).
+    listAssociationLabels(user.id),
   ]);
+  const dealLabelOptions = assocLabelOptions('deal_company', assocLabels, (k) => k);
   const ownerOptions = teamMembers.map((m) => ({ value: m.user_id, label: m.name ?? m.email }));
   const ownerLabel = ownerOptions.find((o) => o.value === (company.owner_id ?? user.id))?.label ?? '—';
   const stageName = new Map(stageRows.map((s) => [s.id, s.name]));
@@ -626,7 +629,10 @@ export default async function CompanyDetailPage(props: CompanyDetailPageProps) {
             href: `/app/crm/deals/${d.id}`,
             meta: `${stageName.get(d.stage_id) ?? '—'} · ${fmtAmount(d.amount, d.currency)}`,
             primary: !!d.is_primary,
+            label: d.assoc_label,
           }))}
+          onSetLabel={dealLabelOptions.length ? setCompanyDealLabel.bind(null, company.id) : undefined}
+          labelOptions={dealLabelOptions.length ? dealLabelOptions : undefined}
           onSetPrimary={setCompanyAsDealPrimary.bind(null, company.id)}
           options={allDeals
             .filter((d) => !deals.some((dd) => dd.id === d.id))

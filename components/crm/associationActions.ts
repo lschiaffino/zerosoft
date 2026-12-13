@@ -42,6 +42,13 @@ async function dealHasContact(workspaceId: string, dealId: string, contactId: st
     .get(dealId, contactId, workspaceId));
 }
 
+/** ¿El deal ya tiene a la empresa? Cambiar el label no crea la asociación. */
+async function dealHasCompany(workspaceId: string, dealId: string, companyId: string): Promise<boolean> {
+  return !!(await getDb()
+    .prepare('SELECT 1 FROM crm_deal_companies WHERE deal_id = ? AND company_id = ? AND user_id = ?')
+    .get(dealId, companyId, workspaceId));
+}
+
 async function requireActor() {
   const user = await getCurrentUser();
   if (!user) throw new Error('unauthorized');
@@ -103,6 +110,19 @@ export async function setDealCompanyPrimary(dealId: string, companyId: string) {
   const user = await requireActor();
   await guardVisible(user, [['deal', dealId], ['company', companyId]]);
   await associateDealCompany(user.id, dealId, companyId, { primary: true });
+}
+
+/** Label de la asociación deal ↔ empresa ('' = sin label). */
+export async function setDealCompanyLabel(dealId: string, companyId: string, label: string) {
+  const user = await requireActor();
+  await guardVisible(user, [['deal', dealId], ['company', companyId]]);
+  if (!(await dealHasCompany(user.id, dealId, companyId))) throw new Error('not_found');
+  await associateDealCompany(user.id, dealId, companyId, { label });
+}
+
+/** Desde la ficha de la empresa: label de su asociación con el deal. */
+export async function setCompanyDealLabel(companyId: string, dealId: string, label: string) {
+  return setDealCompanyLabel(dealId, companyId, label);
 }
 
 export async function setTaskContact(taskId: string, contactId: string | null) {

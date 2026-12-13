@@ -9,7 +9,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'HubSpot',
   alsoCompared: ['Pipedrive', 'Attio'],
-  lastReviewed: '2026-12-12',
+  lastReviewed: '2026-12-13',
   areas: [
     { id: 'objects', label: { en: 'Objects and records', es: 'Objetos y registros', pt: 'Objetos e registros' } },
     { id: 'properties', label: { en: 'Properties', es: 'Propiedades', pt: 'Propriedades' } },
@@ -338,7 +338,7 @@ const parity: ProductParity = {
       id: 'association-labels',
       area: 'associations',
       label: { en: 'Association labels', es: 'Etiquetas de asociación', pt: 'Rótulos de associação' },
-      detail: { en: 'Owners and admins create their own labels in Settings › Data for contact to company and deal to contact links, on top of six built-in contact to company labels; people set them on the association cards of the record and through the API. One label per link, no paired labels, and deal to company links or custom objects carry none', es: 'Los owners y admins crean sus propias etiquetas en Ajustes › Datos para los vínculos contacto a empresa y deal a contacto, además de seis etiquetas de fábrica de contacto a empresa; se eligen en las tarjetas de asociaciones de la ficha y por la API. Una etiqueta por vínculo, sin etiquetas pareadas, y los vínculos deal a empresa u objetos propios no llevan ninguna', pt: 'Os owners e admins criam seus próprios rótulos em Configurações › Dados para os vínculos contato a empresa e negócio a contato, além de seis rótulos padrão de contato a empresa; eles são escolhidos nos cartões de associações do registro e pela API. Um rótulo por vínculo, sem rótulos pareados, e os vínculos negócio a empresa ou objetos próprios não levam nenhum' },
+      detail: { en: 'Owners and admins create their own labels in Settings › Data for contact to company, deal to contact and deal to company links, on top of six built-in contact to company labels; people set them on the association cards of the record (from either side) and through the API. One label per link, no paired labels, and custom objects carry none', es: 'Los owners y admins crean sus propias etiquetas en Ajustes › Datos para los vínculos contacto a empresa, deal a contacto y deal a empresa, además de seis etiquetas de fábrica de contacto a empresa; se eligen en las tarjetas de asociaciones de la ficha (desde cualquiera de las dos puntas) y por la API. Una etiqueta por vínculo, sin etiquetas pareadas, y los objetos propios no llevan ninguna', pt: 'Os owners e admins criam seus próprios rótulos em Configurações › Dados para os vínculos contato a empresa, negócio a contato e negócio a empresa, além de seis rótulos padrão de contato a empresa; eles são escolhidos nos cartões de associações do registro (de qualquer um dos lados) e pela API. Um rótulo por vínculo, sem rótulos pareados, e os objetos próprios não levam nenhum' },
       status: 'partial',
       competitorHas: true,
     },
