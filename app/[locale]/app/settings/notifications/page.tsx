@@ -47,6 +47,13 @@ export default async function NotificationsSettingsPage(props: { params: Promise
               {t('track')}
             </Link>
           </li>
+          {userCanUseApp(user, 'crm') && (
+            <li>
+              <Link href="/app/crm/settings?tab=notifications" className="st-link" prefetch={false} data-testid="notifications-crm-link">
+                {t('crm')}
+              </Link>
+            </li>
+          )}
         </ul>
       </FormSection>
     </div>

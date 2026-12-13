@@ -1460,6 +1460,7 @@
       "data": "Dados",
       "access": "Acesso",
       "automation": "Automação",
+      "notifications": "Avisos",
       "integrations": "Integrações",
       "import": "Importar e exportar"
     },
@@ -6490,5 +6491,27 @@
     "company": "Empresa",
     "deal": "Negócio",
     "created": "Criação"
+  },
+  "notifyPrefs": {
+    "title": "Seus avisos do CRM",
+    "desc": "Para cada evento, escolha se ele chega à sua caixa de avisos, ao seu email ou aos dois. Só você vê e muda isso.",
+    "note": "Menções e lembretes de tarefas mandam o próprio email. Os outros eventos mandam um curto se você ativar o email.",
+    "event": "Evento",
+    "error": "Não foi possível salvar seus avisos. Tente de novo.",
+    "channels": {
+      "inbox": "Caixa de avisos",
+      "email": "Email"
+    },
+    "events": {
+      "assigned": "Alguém torna você responsável por um contato, uma empresa ou um negócio",
+      "mention": "Alguém menciona você numa nota ou num comentário",
+      "taskDue": "Uma tarefa sua vence",
+      "form": "Um formulário recebe uma resposta",
+      "quote": "Uma cotação é aceita, recusada ou paga",
+      "approval": "Pedem uma aprovação a você ou respondem a sua",
+      "documentView": "Alguém abre um documento ou assiste a um vídeo que você mandou",
+      "sequence": "Uma sequência sua é pausada",
+      "follow": "Atividade num registro que você segue"
+    }
   }
 }

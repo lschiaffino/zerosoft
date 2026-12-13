@@ -12,7 +12,7 @@ import { getDb, type Db } from './db';
 import { isWorkspacePerson } from './crm-refs';
 import { maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import type { OwnerScope } from './crm-visibility';
-import { createNotification } from './notifications';
+import { createCrmNotification } from './crm-notify-prefs';
 
 export const ASSIGNMENT_SOURCES = ['form', 'chat', 'cal', 'import', 'api'] as const;
 export type AssignmentSource = (typeof ASSIGNMENT_SOURCES)[number];
@@ -152,7 +152,7 @@ export async function assignNewLead(
       .prepare('SELECT first_name, last_name, email FROM crm_contacts WHERE id = ?')
       .get(contactId)) as { first_name: string; last_name: string; email: string } | undefined;
     const name = contact ? `${contact.first_name} ${contact.last_name}`.trim() || contact.email : '';
-    await createNotification({
+    await createCrmNotification('assigned', {
       userId: personId,
       type: 'crm_lead',
       title: name ? localized('leadAssigned', { name }) : localized('leadAssignedContact'),

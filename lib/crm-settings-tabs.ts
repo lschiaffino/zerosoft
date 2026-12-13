@@ -3,7 +3,7 @@
  * miembros e invitaciones ya no viven acá: ?tab=team lleva a Ajustes ›
  * Miembros (un solo lugar para todas las apps).
  */
-export const CRM_SETTINGS_TABS = ['sales', 'data', 'access', 'automation', 'integrations', 'import'] as const;
+export const CRM_SETTINGS_TABS = ['sales', 'data', 'access', 'automation', 'notifications', 'integrations', 'import'] as const;
 export type CrmSettingsTab = (typeof CRM_SETTINGS_TABS)[number];
 
 /**

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { notifyOwnerAssigned, recordOwner } from '@/lib/crm-owner-notify';
 import { guardRecordCustomWrite, hiddenFieldsFor, redactRecordDetail, redactRow, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { getCurrentUser, isWorkspaceAdmin, realUserId } from '@/lib/session';
 import { dealIdStageLocked, deleteDeal, getDeal, updateDeal } from '@/lib/crm';
@@ -45,9 +46,14 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   // No se vincula un registro que la persona no ve (mismo error que un id que no existe).
   const refsHidden = await catchRef(assertVisibleRefs(user.id, parsed.data, await sessionScope(user)));
   if (refsHidden instanceof CrmRefError) return crmError(400, refsHidden.code);
+  const ownerBefore = parsed.data.ownerId !== undefined ? await recordOwner(user.id, 'deal', params.id) : undefined;
   const deal = await catchRef(updateDeal(user.id, params.id, { ...parsed.data, custom: fp.custom }, user.actingUser?.email ?? user.email));
   if (deal instanceof CrmRefError) return crmError(400, deal.code);
   if (!deal) return notFound();
+  if (parsed.data.ownerId !== undefined) {
+    const actor = user.actingUser ?? user;
+    await notifyOwnerAssigned({ workspaceId: user.id, entity: 'deal', recordId: params.id, before: ownerBefore, after: parsed.data.ownerId, actor: { id: realUserId(user), name: actor.name, email: actor.email } });
+  }
   return NextResponse.json(redactRow(deal, await hiddenFieldsFor(fieldViewer, 'deals')));
 }
 

@@ -1460,6 +1460,7 @@
       "data": "Data",
       "access": "Access",
       "automation": "Automation",
+      "notifications": "Notifications",
       "integrations": "Integrations",
       "import": "Import and export"
     },
@@ -6490,5 +6491,27 @@
     "company": "Company",
     "deal": "Deal",
     "created": "Created"
+  },
+  "notifyPrefs": {
+    "title": "Your CRM notifications",
+    "desc": "For each event, choose whether it reaches your notification inbox, your email, or both. Only you see and change these.",
+    "note": "Mentions and task reminders send their own email. The other events send a short one when you turn email on.",
+    "event": "Event",
+    "error": "Couldn't save your notifications. Try again.",
+    "channels": {
+      "inbox": "Inbox",
+      "email": "Email"
+    },
+    "events": {
+      "assigned": "Someone makes you the owner of a contact, company or deal",
+      "mention": "Someone mentions you in a note or comment",
+      "taskDue": "A task of yours is due",
+      "form": "A form gets a new submission",
+      "quote": "A quote is accepted, declined or paid",
+      "approval": "An approval is requested from you or answered",
+      "documentView": "Someone opens a document or watches a video you sent",
+      "sequence": "A sequence of yours pauses",
+      "follow": "Activity on a record you follow"
+    }
   }
 }

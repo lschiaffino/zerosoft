@@ -605,9 +605,9 @@ export const SENDER_LEFT = 'sender_left';
  */
 async function notifySenderLeft(workspaceId: string, sequence: CrmSequenceRow): Promise<void> {
   try {
-    const { createNotificationUnlessUnread } = await import('./notifications');
+    const { createCrmNotification } = await import('./crm-notify-prefs');
     const { localized } = await import('./notification-copy');
-    await createNotificationUnlessUnread({
+    await createCrmNotification('sequence', {
       userId: workspaceId,
       type: 'crm_sequence',
       title: localized('sequenceSenderLeft', { sequence: sequence.name }),
@@ -616,7 +616,7 @@ async function notifySenderLeft(workspaceId: string, sequence: CrmSequenceRow): 
       sourceType: 'crm_sequence',
       sourceId: sequence.id,
       meta: { reason: SENDER_LEFT },
-    });
+    }, { unlessUnread: true });
   } catch {
     /* sin aviso la inscripción igual queda pausada */
   }

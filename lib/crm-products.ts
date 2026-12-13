@@ -857,8 +857,8 @@ async function onQuoteResponded(
     /* sin actividad no se pierde la respuesta */
   }
   try {
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('quote', {
       userId: deal?.owner_id ?? userId,
       type: 'crm_quote',
       title: localized(outcome === 'accepted' ? 'quoteAccepted' : 'quoteDeclined', { number: q.number }),

@@ -22,7 +22,7 @@
  * de propiedades, así que no filtra campos ocultos ni teléfonos de un chat.
  */
 import { getDb, type CrmActivityRow, type Db } from './db';
-import { createNotification, createNotificationUnlessUnread } from './notifications';
+import { createCrmNotification } from './crm-notify-prefs';
 import { localized, type NotificationCopyKey } from './notification-copy';
 import { canSeeDeal, canSeeOwnedRow, canSeeRecord, ownerScopeFor, type OwnerScope } from './crm-visibility';
 import { personSeesActivity, type MentionablePerson } from './crm-mention-notify';
@@ -225,8 +225,8 @@ export async function notifyFollowers(opts: NotifyFollowersOpts): Promise<string
     const meta = { actorId: actor.id, actorName, record: name, entity: record.entity, recordId: record.id, following: true };
     const created =
       event.kind === 'stage'
-        ? await createNotification({ userId: personId, type: 'crm_follow', title, href, sourceType: `crm_${record.entity}`, sourceId: record.id, meta })
-        : await createNotificationUnlessUnread({
+        ? await createCrmNotification('follow', { userId: personId, type: 'crm_follow', title, href, sourceType: `crm_${record.entity}`, sourceId: record.id, meta })
+        : await createCrmNotification('follow', {
             userId: personId,
             type: 'crm_follow',
             title,
@@ -234,7 +234,7 @@ export async function notifyFollowers(opts: NotifyFollowersOpts): Promise<string
             sourceType: event.kind === 'comment' ? 'crm_activity_comment' : 'crm_activity',
             sourceId: event.kind === 'comment' ? event.commentId : event.activity.id,
             meta,
-          });
+          }, { unlessUnread: true });
     if (created) notified.push(personId);
   }
   return notified;

@@ -327,9 +327,9 @@ export async function requestApproval(
     )
     .run(id, workspaceId, dealId, check.ruleId, stageId, deal.stage_id, requester.id, note.slice(0, 2000), JSON.stringify(check.approverIds), ts, ts);
   const approval = (await getApproval(workspaceId, id, db))!;
-  const { createNotification } = await import('./notifications');
+  const { createCrmNotification } = await import('./crm-notify-prefs');
   for (const approverId of check.approverIds) {
-    await createNotification({
+    await createCrmNotification('approval', {
       userId: approverId,
       type: 'crm_approval',
       title: localized('approvalRequested', { actor: requester.name || undefined, deal: deal.name, stage: approval.stage_name }),
@@ -389,8 +389,8 @@ export async function decideApproval(
     }
   }
   if (approval.requested_by) {
-    const { createNotification } = await import('./notifications');
-    await createNotification({
+    const { createCrmNotification } = await import('./crm-notify-prefs');
+    await createCrmNotification('approval', {
       userId: approval.requested_by,
       type: 'crm_approval',
       title: localized(decision === 'approve' ? 'approvalApproved' : 'approvalRejected', {

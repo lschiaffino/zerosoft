@@ -1734,8 +1734,9 @@
     "allHelp": "Desliga tudo acima. Os emails da sua conta continuam chegando.",
     "saveError": "Não foi possível salvar suas preferências. Tente de novo.",
     "appsTitle": "Avisos dos apps",
-    "appsDesc": "O Track tem seus próprios avisos por email.",
+    "appsDesc": "O Track e o CRM têm seus próprios avisos.",
     "track": "Avisos do Track",
+    "crm": "Avisos do CRM",
     "unsub": {
       "metaTitle": "Cancelar inscrição",
       "title": "Cancelar inscrição",

@@ -120,6 +120,7 @@ import * as r_crm_meeting_links_0d84b5 from "@/app/api/crm/meeting-links/route";
 import * as r_crm_meetings_bulk_7c8334 from "@/app/api/crm/meetings/bulk/route";
 import * as r_crm_meetings_export_eafc21 from "@/app/api/crm/meetings/export/route";
 import * as r_crm_mentionables_8c3bf3 from "@/app/api/crm/mentionables/route";
+import * as r_crm_notify_prefs_fe0495 from "@/app/api/crm/notify-prefs/route";
 import * as r_crm_objects_542f1c from "@/app/api/crm/objects/route";
 import * as r_crm_objects_id_b74e1c from "@/lib/routes/crm/objects/[id]/route";
 import * as r_crm_objects_id_import_a2c12e from "@/lib/routes/crm/objects/[id]/import/route";
@@ -322,6 +323,7 @@ export const routes: Record<string, unknown> = {
   "/api/crm/meetings/bulk": r_crm_meetings_bulk_7c8334,
   "/api/crm/meetings/export": r_crm_meetings_export_eafc21,
   "/api/crm/mentionables": r_crm_mentionables_8c3bf3,
+  "/api/crm/notify-prefs": r_crm_notify_prefs_fe0495,
   "/api/crm/objects": r_crm_objects_542f1c,
   "/api/crm/objects/[id]": r_crm_objects_id_b74e1c,
   "/api/crm/objects/[id]/import": r_crm_objects_id_import_a2c12e,
