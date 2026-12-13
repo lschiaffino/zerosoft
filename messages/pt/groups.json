@@ -1058,6 +1058,9 @@
     "event_rsvp_unsupported": "Esta linha não pode responder eventos daqui. Responda pelo celular.",
     "event_unknown": "Este evento chegou antes de vincular a linha e o WhatsApp não o tem aqui. Responda pelo celular.",
     "event_canceled": "Este evento foi cancelado.",
+    "event_edit_unsupported": "Esta linha não pode mudar eventos daqui. Mude pelo celular.",
+    "event_edit_unknown": "Este evento foi enviado antes de vincular a linha e não pode ser mudado daqui. Mude pelo celular.",
+    "event_not_mine": "Só dá para mudar os eventos que esta linha enviou.",
     "invalid_event_response": "Escolha Vou, Talvez ou Não vou.",
     "invalid_recurrence": "Escolha como repete.",
     "invalid_time": "Hora inválida.",
@@ -1505,6 +1508,7 @@
       "reported": "Denunciadas",
       "poll_voted": "Votos em enquetes",
       "event_responded": "Respostas a eventos",
+      "event_edited": "Mudanças de eventos",
       "hubspot_company": "Empresa do HubSpot"
     },
     "actions": {
@@ -1532,6 +1536,8 @@
       "poll_voted": "votou numa enquete pela linha",
       "poll_unvoted": "tirou o voto da linha numa enquete",
       "event_responded": "respondeu a um evento pela linha",
+      "event_edited": "mudou um evento pela linha",
+      "event_canceled": "cancelou um evento pela linha",
       "reportedBlocked": "denunciou uma mensagem e bloqueou o contato",
       "reportedLeft": "denunciou uma mensagem e saiu do grupo",
       "imported": "importou do Periskope: {kind}, {applied} linhas"
@@ -1990,6 +1996,11 @@
     "eventRespondLabel": "Sua resposta",
     "eventRespondFromPhone": "Responda pelo celular: esta linha não pode responder eventos daqui.",
     "eventRespondFromPhoneAccount": "Responda pelo celular: este WhatsApp não pode responder eventos daqui.",
+    "eventEdit": "Editar evento",
+    "eventEditFromPhone": "Mude pelo celular: esta linha não pode mudar eventos daqui.",
+    "eventEditFromPhoneAccount": "Mude pelo celular: este WhatsApp não pode mudar eventos daqui.",
+    "eventEdited": "Evento atualizado",
+    "eventCanceledDone": "Evento cancelado",
     "retry": "Tentar enviar de novo",
     "unsent": "Uma mensagem para {name} não foi enviada. Abra a conversa para tentar de novo.",
     "deleteQueued": "Apagar antes de enviar",
@@ -3332,6 +3343,12 @@
     "place": "Local (opcional)",
     "placePlaceholder": "Endereço ou lugar",
     "hint": "Os horários estão no seu fuso horário. No WhatsApp, cada pessoa vê no fuso dela.",
+    "editTitle": "Editar evento",
+    "save": "Salvar",
+    "cancelEvent": "Cancelar evento",
+    "cancelConfirm": "Cancelar este evento? Todos na conversa vão vê-lo como cancelado, e não dá para desfazer.",
+    "keepEvent": "Manter evento",
+    "editHint": "Os horários são do seu fuso. Todos na conversa veem a mudança no WhatsApp.",
     "unsupported": "Esta linha não pode enviar eventos. É preciso uma linha conectada por QR code."
   }
 }

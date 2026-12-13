@@ -2048,6 +2048,32 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
       // Como el voto: sale con relayMessage y no vuelve como eco por el webhook.
       return { confirmed: true as const };
     },
+    /**
+     * /message/sendEventEdit (parche 0022 de infra/evolution): el gateway cifra el evento nuevo con el secreto del
+     * evento y lo manda como el teléfono. Sin el parche responde 404: 'unsupported'. Un evento que el gateway no tiene,
+     * que no es de la línea o que ya se canceló responde 400: 'not_found'.
+     */
+    async editEvent(chatId, eventMessageId, ev) {
+      const seconds = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+      const body = ev.canceled
+        ? { number: chatId, eventMessageId, isCanceled: true }
+        : {
+            number: chatId,
+            eventMessageId,
+            name: ev.name,
+            ...(ev.description ? { description: ev.description } : {}),
+            startTime: seconds(ev.start),
+            ...(ev.end ? { endTime: seconds(ev.end) } : {}),
+            ...(ev.location?.name ? { location: { name: ev.location.name } } : {}),
+          };
+      try {
+        await api(`/message/sendEventEdit/${instance}`, 'POST', body);
+      } catch (err) {
+        if (err instanceof ProviderError && err.httpStatus === 404) throw new ProviderError('unsupported', 404);
+        if (err instanceof ProviderError && err.httpStatus === 400) throw new ProviderError('not_found', 400);
+        throw err;
+      }
+    },
     /** /message/sendContact: una vCard por contacto (Evolution arma el waid con los dígitos). */
     async sendContact(chatId, contacts) {
       const r = (await api(`/message/sendContact/${instance}`, 'POST', {

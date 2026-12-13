@@ -219,3 +219,48 @@ export function normalizeEventDraft(raw: unknown): WaEventInfo {
   });
   return ev ?? fail();
 }
+
+/** El evento entero del meta guardado de un mensaje (JSON, Lines e Inbox), o null. */
+export function eventInMeta(raw: string | null | undefined): WaEventInfo | null {
+  if (!raw) return null;
+  try {
+    return cleanEvent((JSON.parse(raw) as { waEvent?: unknown } | null)?.waEvent);
+  } catch {
+    return null;
+  }
+}
+
+/** El evento guardado como lo muestra el formulario de "Editar evento" (el lugar es un texto, como en el teléfono). */
+export function eventDraftOf(ev: WaEventInfo): EventDraft {
+  const place = ev.location?.name ?? ev.location?.address ?? '';
+  return {
+    name: ev.name,
+    start: ev.start,
+    ...(ev.end ? { end: ev.end } : {}),
+    ...(ev.description ? { description: ev.description } : {}),
+    ...(place ? { place } : {}),
+  };
+}
+
+/**
+ * El evento nuevo de un cambio pedido desde la app (Lines e Inbox): `{ cancel: true }` lo cancela tal cual está, o
+ * `{ event: EventDraft }` lo reemplaza. Lo que el formulario no edita se queda: el link de la llamada y, si el lugar
+ * no cambió, su dirección y su punto del mapa. Error 'invalid_event' como normalizeEventDraft.
+ */
+export function editedEvent(current: WaEventInfo, raw: unknown): WaEventInfo {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as { cancel?: unknown; event?: unknown };
+  if (r.cancel === true) return { ...current, canceled: true };
+  const next = normalizeEventDraft(r.event);
+  const before = current.location ? (current.location.name ?? current.location.address ?? '') : '';
+  const samePlace = !!before && next.location?.name === before;
+  return {
+    ...next,
+    ...(samePlace ? { location: current.location } : {}),
+    ...(current.joinLink ? { joinLink: current.joinLink } : {}),
+  };
+}
+
+/** ¿Quedó igual? Para no mandar a WhatsApp un cambio que no cambia nada. */
+export function sameEvent(a: WaEventInfo, b: WaEventInfo): boolean {
+  return JSON.stringify(cleanEvent(a)) === JSON.stringify(cleanEvent(b));
+}

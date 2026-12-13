@@ -1,0 +1,260 @@
+diff --git a/src/api/controllers/sendMessage.controller.ts b/src/api/controllers/sendMessage.controller.ts
+index 8f043d5..c90c56e 100644
+--- a/src/api/controllers/sendMessage.controller.ts
++++ b/src/api/controllers/sendMessage.controller.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventEditDto,
+   SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+@@ -137,6 +138,14 @@ export class SendMessageController {
+     return await this.waMonitor.waInstances[instanceName].eventResponseMessage(data);
+   }
+ 
++  // zerosoft: cambiar o cancelar un evento que mandó la cuenta (solo Baileys).
++  public async sendEventEdit({ instanceName }: InstanceDto, data: SendEventEditDto) {
++    if (typeof this.waMonitor.waInstances[instanceName]?.eventEditMessage !== 'function') {
++      throw new BadRequestException('Event edits are not available for this instance');
++    }
++    return await this.waMonitor.waInstances[instanceName].eventEditMessage(data);
++  }
++
+   public async sendStatus({ instanceName }: InstanceDto, data: SendStatusDto, file?: any) {
+     return await this.waMonitor.waInstances[instanceName].statusMessage(data, file);
+   }
+diff --git a/src/api/dto/sendMessage.dto.ts b/src/api/dto/sendMessage.dto.ts
+index 80b99ef..f6a8e05 100644
+--- a/src/api/dto/sendMessage.dto.ts
++++ b/src/api/dto/sendMessage.dto.ts
+@@ -116,6 +116,18 @@ export class SendEventResponseDto {
+   response: 'GOING' | 'NOT_GOING' | 'MAYBE';
+ }
+ 
++// zerosoft: el evento nuevo entero (segundos Unix), o isCanceled para cancelarlo. Solo eventos que mandó la cuenta.
++export class SendEventEditDto {
++  number: string;
++  eventMessageId: string;
++  isCanceled?: boolean;
++  name?: string;
++  description?: string;
++  startTime?: number;
++  endTime?: number;
++  location?: { name: string };
++}
++
+ export type MediaType = 'image' | 'document' | 'video' | 'audio' | 'ptv';
+ 
+ export class SendMediaDto extends Metadata {
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 8e3c699..0d4ee78 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -46,6 +46,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventEditDto,
+   SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+@@ -3116,6 +3117,127 @@ export class BaileysStartupService extends ChannelStartupService {
+     return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, response: name };
+   }
+ 
++  // zerosoft (patches/0022): cambiar o cancelar un evento que mandó la cuenta, como el teléfono. Baileys 7.0.0-rc.9 no
++  // lo arma. Es lo que lee el parche 0021: un secretEncryptedMessage { targetMessageKey, encPayload, encIv,
++  // secretEncType: EVENT_EDIT } con un Message { eventMessage } entero adentro (el evento nuevo, o el mismo con
++  // isCanceled), cifrado con el messageSecret del evento: AES-256-GCM sin AAD, clave HKDF-SHA256 con sal de 32 ceros e
++  // info `<id del evento><quién lo creó><quién lo cambió>Event Edit` (los dos somos nosotros). La stanza va como la de
++  // whatsmeow (send.go): type="event", edit="1" y <meta event_type="edit"/>. Solo quien lo creó puede cambiarlo, y un
++  // evento cancelado ya no vuelve. El LID o el teléfono propio, con la misma regla que las respuestas (patches/0020).
++  public async eventEditMessage(data: SendEventEditDto) {
++    const id = String(data?.eventMessageId ?? '');
++    if (!id || id.length > 128) throw new BadRequestException('eventMessageId is required');
++    const canceled = data?.isCanceled === true;
++    const name = String(data?.name ?? '').trim();
++    const startTime = Number(data?.startTime ?? 0);
++    const endTime = Number(data?.endTime ?? 0);
++    if (!canceled && (!name || !Number.isInteger(startTime) || startTime <= 0)) throw new BadRequestException('invalid_event');
++    if (!canceled && endTime && endTime <= startTime) throw new BadRequestException('endTime must be after startTime');
++    const row = (await this.getMessage({ id }, true)) as any;
++    if (!row?.key || !row?.message) throw new BadRequestException('event_not_found');
++    const raw = this.zsRevive(row.message);
++    const event = raw.eventMessage;
++    if (!event) throw new BadRequestException('event_not_found');
++    if (row.key.fromMe !== true) throw new BadRequestException('event_not_mine');
++    if (event.isCanceled) throw new BadRequestException('event_canceled');
++
++    let secret: any = raw.messageContextInfo?.messageSecret ?? row.messageContextInfo?.messageSecret;
++    if (typeof secret === 'string') secret = Buffer.from(secret, 'base64');
++    if (secret instanceof Uint8Array && secret.length === 44) secret = Buffer.from(Buffer.from(secret).toString('utf8'), 'base64');
++    if (!(secret instanceof Uint8Array) || secret.length !== 32) throw new BadRequestException('event_secret_missing');
++
++    const k = row.key as { remoteJid: string; remoteJidAlt?: string };
++    const remoteJid = String(k.remoteJid ?? '');
++    const group = isJidGroup(remoteJid);
++    const asked = createJid(data.number);
++    const sameChat = asked === remoteJid || (!group && (remoteJid.endsWith('@lid') || k.remoteJidAlt === asked));
++    if (!remoteJid || !sameChat) throw new BadRequestException('event_not_in_chat');
++    const mePn = jidNormalizedUser(this.client.user?.id ?? this.instance.wuid);
++    const meLid = this.client.user?.lid ? jidNormalizedUser(this.client.user.lid) : '';
++    // Un evento propio en un grupo cuenta como de LID, igual que en patches/0020.
++    const lidChat = group ? true : remoteJid.endsWith('@lid');
++    const me = lidChat && meLid ? meLid : mePn;
++    if (!me) throw new BadRequestException('event_creator_unknown');
++
++    // Los int64 guardados pueden venir como número, texto o { low, high }.
++    const int = (v: any): number | undefined => {
++      if (v == null) return undefined;
++      if (typeof v === 'object' && typeof v.low === 'number') return (v.low >>> 0) + (Number(v.high) || 0) * 2 ** 32;
++      const x = Number(v);
++      return Number.isFinite(x) && x > 0 ? x : undefined;
++    };
++    const loc = event.location ?? null;
++    const before: any = {
++      isCanceled: false,
++      name: event.name ?? '',
++      description: event.description || undefined,
++      location: loc
++        ? {
++            name: loc.name || undefined,
++            address: loc.address || undefined,
++            degreesLatitude: Number(loc.degreesLatitude ?? 0) || 0,
++            degreesLongitude: Number(loc.degreesLongitude ?? 0) || 0,
++          }
++        : undefined,
++      joinLink: event.joinLink || undefined,
++      startTime: int(event.startTime),
++      endTime: int(event.endTime),
++      extraGuestsAllowed: event.extraGuestsAllowed ?? undefined,
++      isScheduleCall: event.isScheduleCall ?? undefined,
++    };
++    const placeName = String(data?.location?.name ?? '').trim();
++    // El lugar es un texto, como en el teléfono: si no cambió se queda con su dirección y su punto del mapa.
++    const keepPlace = !!loc && !!placeName && placeName === String(loc.name || loc.address || '').trim();
++    const next: any = canceled
++      ? { ...before, isCanceled: true }
++      : {
++          ...before,
++          name,
++          description: data?.description ? String(data.description) : undefined,
++          startTime,
++          endTime: endTime || undefined,
++          location: keepPlace ? before.location : placeName ? { name: placeName, degreesLatitude: 0, degreesLongitude: 0 } : undefined,
++        };
++
++    const plaintext = proto.Message.encode({ eventMessage: next }).finish();
++    const encKey = Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(32), Buffer.from(`${id}${me}${me}Event Edit`), 32));
++    const encIv = randomBytes(12);
++    const cipher = createCipheriv('aes-256-gcm', encKey, encIv);
++    const encPayload = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
++
++    const message: proto.IMessage = {
++      secretEncryptedMessage: {
++        targetMessageKey: { remoteJid, fromMe: true, id },
++        encPayload,
++        encIv,
++        secretEncType: proto.Message.SecretEncryptedMessage.SecretEncType.EVENT_EDIT,
++      },
++    };
++    const messageId = generateMessageIDV2(this.client.user?.id);
++    await this.client.relayMessage(remoteJid, message, {
++      messageId,
++      additionalAttributes: { type: 'event', edit: '1' },
++      additionalNodes: [{ tag: 'meta', attrs: { event_type: 'edit' } }],
++      ...(group ? { useCachedGroupMetadata: true } : {}),
++    });
++
++    // El evento guardado pasa a ser el nuevo (como JSON plano): la próxima respuesta o el próximo cambio parten de acá.
++    const plain = JSON.parse(JSON.stringify(next));
++    try {
++      if (row.id) {
++        const stored = { ...row.message, eventMessage: { ...(row.message.eventMessage ?? {}), ...plain } };
++        if (!next.description) delete stored.eventMessage.description;
++        if (!next.endTime) delete stored.eventMessage.endTime;
++        if (!next.location) delete stored.eventMessage.location;
++        await this.prismaRepository.message.update({ where: { id: row.id }, data: { message: stored } });
++      }
++    } catch (error) {
++      this.logger.warn(`zerosoft event edit: could not store the change to ${id}: ${error?.message ?? error}`);
++    }
++
++    return { key: { remoteJid, fromMe: true, id: messageId }, eventMessageId: id, eventMessage: plain };
++  }
++
+   private async formatStatusMessage(status: StatusMessage) {
+     if (!status.type) {
+       throw new BadRequestException('Type is required');
+diff --git a/src/api/routes/sendMessage.router.ts b/src/api/routes/sendMessage.router.ts
+index 98d657a..e3d7fe2 100644
+--- a/src/api/routes/sendMessage.router.ts
++++ b/src/api/routes/sendMessage.router.ts
+@@ -7,6 +7,7 @@ import {
+   SendLocationDto,
+   SendMediaDto,
+   SendEventDto,
++  SendEventEditDto,
+   SendEventResponseDto,
+   SendPinDto,
+   SendPollDto,
+@@ -27,6 +28,7 @@ import {
+   locationMessageSchema,
+   mediaMessageSchema,
+   eventMessageSchema,
++  eventEditMessageSchema,
+   eventResponseMessageSchema,
+   pinMessageSchema,
+   pollMessageSchema,
+@@ -214,6 +216,17 @@ export class MessageRouter extends RouterBroker {
+ 
+         return res.status(HttpStatus.CREATED).json(response);
+       })
++      // zerosoft: cambiar o cancelar un evento propio.
++      .post(this.routerPath('sendEventEdit'), ...guards, async (req, res) => {
++        const response = await this.dataValidate<SendEventEditDto>({
++          request: req,
++          schema: eventEditMessageSchema,
++          ClassRef: SendEventEditDto,
++          execute: (instance, data) => sendMessageController.sendEventEdit(instance, data),
++        });
++
++        return res.status(HttpStatus.CREATED).json(response);
++      })
+       .post(this.routerPath('sendList'), ...guards, async (req, res) => {
+         const response = await this.dataValidate<SendListDto>({
+           request: req,
+diff --git a/src/validate/message.schema.ts b/src/validate/message.schema.ts
+index fe14a84..5d56733 100644
+--- a/src/validate/message.schema.ts
++++ b/src/validate/message.schema.ts
+@@ -421,6 +421,27 @@ export const eventResponseMessageSchema: JSONSchema7 = {
+   required: ['number', 'eventMessageId', 'response'],
+ };
+ 
++// zerosoft: cambiar o cancelar un evento propio (POST /message/sendEventEdit). Sin isCanceled, el evento nuevo entero.
++export const eventEditMessageSchema: JSONSchema7 = {
++  $id: v4(),
++  type: 'object',
++  properties: {
++    number: { ...numberDefinition },
++    eventMessageId: { type: 'string', minLength: 1, maxLength: 128 },
++    isCanceled: { type: 'boolean' },
++    name: { type: 'string', minLength: 1, maxLength: 300 },
++    description: { type: 'string', maxLength: 2048 },
++    startTime: { type: 'integer', minimum: 946684800, maximum: 4102444800 },
++    endTime: { type: 'integer', minimum: 946684800, maximum: 4102444800 },
++    location: {
++      type: 'object',
++      properties: { name: { type: 'string', minLength: 1, maxLength: 300 } },
++      required: ['name'],
++    },
++  },
++  required: ['number', 'eventMessageId'],
++};
++
+ export const listMessageSchema: JSONSchema7 = {
+   $id: v4(),
+   type: 'object',

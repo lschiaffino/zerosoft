@@ -62,7 +62,7 @@ import RefreshMissingBar, { useRefreshMissing, type RefreshProgress, type Refres
 import { AttachButton, discardInboxMedia, retryInboxMedia, useSendTray, VoiceBar } from './media-send';
 import { inboxMediaUrl, pendingSends } from './pending';
 import { QuoteKindIcon, QuoteThumb } from '@/components/groups/wa/QuoteParts';
-import { EventCard, waEventOf } from '@/components/groups/wa/EventCard';
+import { EventCard, editDraftOf, waEventOf } from '@/components/groups/wa/EventCard';
 import { quoteHasThumb, quoteKind, type QuoteKind } from '@/lib/wa-quote';
 import { discardInboxText, queuedText, retryInboxText } from './outbox';
 import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
@@ -611,6 +611,23 @@ const WaConversation = forwardRef<
     }
     onRefresh();
     return true;
+  };
+
+  // "Editar evento" en un evento propio: cambiarlo o cancelarlo, como el teléfono (lib/inbox/wa-polls.ts editInboxEvent).
+  const [editingEvent, setEditingEvent] = useState<MessageDto | null>(null);
+  const [eventEditGone, setEventEditGone] = useState(false);
+  const saveEventEdit = async (change: { event: EventDraft } | { cancel: true }): Promise<string> => {
+    const m = editingEvent;
+    if (!m) return '';
+    const r = await api(`/api/inbox/messages/${m.id}`, { method: 'PATCH', json: { action: 'event_edit', ...change } });
+    if (!r.ok) {
+      if (r.data.error === 'event_edit_unsupported') setEventEditGone(true);
+      return r.data.error ?? 'send_failed';
+    }
+    setEditingEvent(null);
+    props.onToast('cancel' in change ? gw('eventCanceledDone') : gw('eventEdited'));
+    onRefresh();
+    return '';
   };
 
   const react = async (m: MessageDto, emoji: string) => {
@@ -1227,6 +1244,11 @@ const WaConversation = forwardRef<
               canRespond={m.eventCanRespond === true && !rsvpGone && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'}
               reason={m.eventCanRespond === false || rsvpGone ? gw('eventRespondFromPhoneAccount') : undefined}
               onRespond={(response) => respondEvent(m, response)}
+              onEdit={
+                m.fromMe && m.eventCanEdit === true && !eventEditGone && !waEvent.canceled && !m.revoked && !isTempId(m.id) && !left && m.status !== 'failed'
+                  ? () => setEditingEvent(m)
+                  : undefined
+              }
             />
           )}
           {poll && !hidden && (
@@ -1652,6 +1674,14 @@ const WaConversation = forwardRef<
           if (!err) setEventOpen(false);
           return err;
         }}
+      />
+      <EventDialog
+        open={editingEvent !== null}
+        initial={editingEvent ? editDraftOf(editingEvent.meta) : null}
+        onClose={() => setEditingEvent(null)}
+        onSend={(event) => saveEventEdit({ event })}
+        onCancelEvent={() => saveEventEdit({ cancel: true })}
+        errorText={(code) => (t.has(`errors.${code}`) ? t(`errors.${code}`) : null)}
       />
       <PollDialog
         open={pollOpen}

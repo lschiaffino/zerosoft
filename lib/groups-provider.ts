@@ -95,6 +95,11 @@ export interface ProviderCaps {
    * infra/evolution (sin él responde 404 y la app deja la nota de responder desde el teléfono); WAHA y la Cloud API no.
    */
   eventRespond?: boolean;
+  /**
+   * Cambiar o cancelar un evento que mandó la línea (sendEventEdit). Evolution con el parche 0022 de infra/evolution
+   * (sin él responde 404 y la app avisa que se cambia desde el teléfono); WAHA y la Cloud API no.
+   */
+  eventEdit?: boolean;
   /** Pedirle al teléfono el historial de un chat (los mensajes que no llegaron). Evolution con los parches de infra/evolution. */
   fetchHistory?: boolean;
   /** "@all" en grupos: mencionar a todos los participantes (lib/wa-mention-all.ts). Evolution y WAHA; la Cloud API no tiene grupos. */
@@ -108,10 +113,10 @@ export const PROVIDER_CAPS: Record<ProviderKind, ProviderCaps> = {
   cloud: { groups: false, qr: false, templates: true, ephemeral: false, polls: false, pollVote: false, edit: false, deleteForAll: false, pin: false, forward: false, calls: true, contacts: false, mentionAll: false },
   waha: { groups: true, qr: true, templates: false, ephemeral: false, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: false, mentionAll: true, pictureRemove: true },
   // Evolution API v2 edita y borra; no tiene endpoint para fijar ni reenviar.
-  evolution: { events: true, eventRespond: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
-  managed: { events: true, eventRespond: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  evolution: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
+  managed: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: false, calls: true, contacts: true, fetchHistory: true, mentionAll: true },
   sample: { events: true, groups: true, qr: false, templates: false, ephemeral: true, polls: true, pollVote: false, edit: true, deleteForAll: true, pin: true, forward: true, calls: false, contacts: true, mentionAll: true, pictureRemove: true },
-  fake: { events: true, eventRespond: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
+  fake: { events: true, eventRespond: true, eventEdit: true, groups: true, qr: true, templates: false, ephemeral: true, polls: true, pollVote: true, edit: true, deleteForAll: true, pin: true, forward: true, calls: true, contacts: true, fetchHistory: true, mentionAll: true, pictureRemove: true },
 };
 
 export type ConnectStatus = 'pending' | 'qr' | 'connected' | 'disconnected' | 'error';
@@ -597,6 +602,12 @@ export interface GroupsProvider {
    * 'not_found': el servidor no tiene el evento (llegó antes de vincular la línea).
    */
   sendEventResponse?(chatId: string, eventProviderMessageId: string, response: WaEventResponse): Promise<void | { confirmed: true }>;
+  /**
+   * Cambia o cancela (`event.canceled`) un evento que mandó la cuenta (solo si caps.eventEdit): `event` es el evento
+   * nuevo entero (lib/wa-event.ts, editedEvent). Sale y no vuelve eco. ProviderError 'unsupported': el servidor no lo
+   * sabe hacer (Evolution sin el parche 0022); 'not_found': el servidor no tiene el evento o ya no se puede cambiar.
+   */
+  editEvent?(chatId: string, eventProviderMessageId: string, event: WaEventInfo): Promise<void>;
   /** Tarjeta de contacto (vCard) nativa de WhatsApp. */
   sendContact?(chatId: string, contacts: Array<{ name: string; phone: string }>): Promise<SendResult>;
   /**

@@ -13,8 +13,11 @@ import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readV
 import { namesByPhone } from './wa-contacts';
 import { eventOfMeta, eventRsvpsFrom, isEventMeta, isEventResponse, type WaEventRsvps } from './wa-event-rsvps';
 import { parkEventResponse, responseAt, takeWaitingResponses } from './wa-event-waiting';
+import { editedEvent, eventInMeta, sameEvent, type WaEventInfo } from './wa-event';
+import { applyLinesEventEdit } from './wa-event-edit';
 import {
   GroupsError,
+  refreshChatPreview,
   chatEventInfo,
   getChatRow,
   getMessageRow,
@@ -222,5 +225,62 @@ export async function respondToEvent(ws: string, actor: string | null, messageId
   }
   // Quién respondió por la línea, en el registro del chat (sin la respuesta).
   await recordAudit(ws, { chatId: chat.id, chatName: chat.name, actorId: actor, action: 'event_responded', detail: { messageId: msg.id } });
+  return fresh();
+}
+
+/**
+ * La línea cambia o cancela un evento que mandó ella (desde la app o desde el teléfono), por una persona que ve el
+ * chat (la ruta lo revisa). `raw`: `{ cancel: true }` o `{ event: EventDraft }` (lib/wa-event.ts, editedEvent). Sale a
+ * WhatsApp y, si salió, la tarjeta pasa a ser el evento nuevo (lib/wa-event-edit.ts, como un cambio del teléfono).
+ * Un evento cancelado ya no se cambia, como en WhatsApp. Devuelve el mensaje actualizado.
+ */
+export async function editEvent(ws: string, actor: string | null, messageId: string, raw: unknown): Promise<MessageDto> {
+  const msg = await getMessageRow(ws, messageId);
+  const current = msg ? eventInMeta(msg.meta) : null;
+  if (!msg || !current) throw new GroupsError('not_found', 404);
+  if (msg.direction !== 'out') throw new GroupsError('event_not_mine');
+  if (msg.deleted_at || current.canceled) throw new GroupsError('event_canceled');
+  if (!msg.provider_message_id) throw new GroupsError('not_sent');
+  let next: WaEventInfo;
+  try {
+    next = editedEvent(current, raw);
+  } catch {
+    throw new GroupsError('invalid_event');
+  }
+  const chat = await getChatRow(ws, msg.chat_id);
+  const number = chat ? await getNumberRow(ws, chat.number_id) : null;
+  if (!chat || !number) throw new GroupsError('not_found', 404);
+  const fresh = async (): Promise<MessageDto> => {
+    const row = (await getMessageRow(ws, msg.id)) ?? msg;
+    const dto = toMessageDto(row);
+    const rsvps = await linesEventRsvpsOf(row);
+    if (rsvps) dto.eventRsvps = rsvps;
+    else delete dto.eventRsvps;
+    return dto;
+  };
+  // Sin cambios: no sale nada.
+  if (sameEvent(current, next)) return fresh();
+  if (!PROVIDER_CAPS[number.provider]?.eventEdit) throw new GroupsError('event_edit_unsupported');
+  const provider = providerFor(number);
+  if (!provider.caps.eventEdit || !provider.editEvent) throw new GroupsError('event_edit_unsupported');
+  if (chat.left_at) throw new GroupsError('group_left');
+  // Sale a WhatsApp como un mensaje: cuenta en el tope de envíos de la línea.
+  await sendGate(number.id);
+  try {
+    await provider.editEvent(chat.provider_chat_id, msg.provider_message_id, next);
+  } catch (err) {
+    const code = providerErrorCode(err);
+    throw new GroupsError(code === 'unsupported' ? 'event_edit_unsupported' : code === 'not_found' ? 'event_edit_unknown' : code, 502);
+  }
+  const changed = await applyLinesEventEdit(number, {
+    type: 'event_edit',
+    chatId: chat.provider_chat_id,
+    eventProviderMessageId: msg.provider_message_id,
+    waEvent: next,
+    at: new Date().toISOString(),
+  });
+  if (changed) await refreshChatPreview(changed).catch(() => null);
+  // Quién cambió o canceló el evento por la línea, en el registro del chat.
+  await recordAudit(ws, { chatId: chat.id, chatName: chat.name, actorId: actor, action: 'event_edited', detail: { messageId: msg.id, canceled: next.canceled === true } });
   return fresh();
 }

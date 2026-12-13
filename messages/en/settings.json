@@ -973,7 +973,9 @@
       "duplicate_name": "There is already a team with that name.",
       "invalid_name": "Give the team a name.",
       "too_many_groups": "You reached the limit of 100 teams.",
-      "forbidden": "You need to be an admin of this workspace to do that."
+      "forbidden": "You need to be an admin of this workspace to do that.",
+      "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
+      "too_deep": "Teams can be nested up to 5 levels."
     },
     "useIn": "Use in",
     "useHelp": "Talk (@mentions) and Cal (host pools) can always use it. CRM, Chat and Lines only if you check them here.",
@@ -992,7 +994,11 @@
         "title": "Lines",
         "desc": "chat assignment"
       }
-    }
+    },
+    "parent": "Inside",
+    "noParent": "None (top level)",
+    "insideOf": "Inside {name}",
+    "parentHelp": "In the CRM, members of the parent team also see the records of its sub-teams."
   },
   "workspaceForm": {
     "detailsTitle": "Workspace",

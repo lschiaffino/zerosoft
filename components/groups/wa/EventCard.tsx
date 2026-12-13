@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { phoneLabel } from '@/components/inbox/wa/util';
-import { eventIcs, eventPlace, eventWhen, type WaEventInfo } from '@/lib/wa-event';
+import { eventDraftOf, eventIcs, eventPlace, eventWhen, type EventDraft, type WaEventInfo } from '@/lib/wa-event';
 import { EVENT_RESPONSES, myEventResponse, withMyEventResponse, type WaEventResponse, type WaEventRsvp, type WaEventRsvps } from '@/lib/wa-event-rsvps';
 import { CalendarIcon, CheckIcon, ClockIcon, MapPin, VideoCallIcon } from './icons';
 
@@ -93,6 +93,12 @@ export function waEventOf(meta: unknown): WaEventInfo | null {
   return typeof e.name === 'string' && typeof e.start === 'string' ? e : null;
 }
 
+/** El evento del meta como lo arranca "Editar evento" (components/groups/wa/EventDialog.tsx), o null. */
+export function editDraftOf(meta: unknown): EventDraft | null {
+  const ev = waEventOf(meta);
+  return ev ? eventDraftOf(ev) : null;
+}
+
 function fileName(name: string): string {
   const base = name
     .normalize('NFKD')
@@ -113,6 +119,9 @@ function fileName(name: string): string {
  * Voy, Quizás y No voy responden como la línea o la cuenta (`onRespond`, que devuelve si salió; quien llama muestra
  * el error). La respuesta propia se ve al instante, con los conteos rehechos, y vuelve atrás si no salió. Sin
  * `canRespond` los botones quedan deshabilitados con el motivo debajo (`reason`, solo si es de la línea o la cuenta).
+ *
+ * `onEdit`: un evento que mandó la línea o la cuenta y que se puede cambiar desde acá; muestra "Editar evento", que
+ * abre el formulario (components/groups/wa/EventDialog.tsx). Un evento cancelado ya no se edita.
  */
 export function EventCard({
   event,
@@ -121,6 +130,7 @@ export function EventCard({
   canRespond = false,
   reason,
   onRespond,
+  onEdit,
 }: {
   event: WaEventInfo;
   uid: string;
@@ -128,6 +138,7 @@ export function EventCard({
   canRespond?: boolean;
   reason?: string;
   onRespond?: (response: WaEventResponse) => Promise<boolean>;
+  onEdit?: () => void;
 }) {
   const tw = useTranslations('groups.wa');
   const locale = useLocale();
@@ -261,6 +272,11 @@ export function EventCard({
           <button type="button" onClick={download} data-testid="wa-event-ics">
             {tw('eventAddToCalendar')}
           </button>
+          {onEdit && (
+            <button type="button" onClick={onEdit} data-testid="wa-event-edit">
+              {tw('eventEdit')}
+            </button>
+          )}
         </span>
       )}
     </div>

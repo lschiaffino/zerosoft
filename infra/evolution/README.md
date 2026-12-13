@@ -283,6 +283,20 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   en el log; un Evolution sin este parche lo manda cifrado y zerosoft lo ignora. No toca la fila del evento en la
   base de Evolution. Falta probarlo con un teléfono real.
 
+- `0022-event-edit-send.patch`: cambiar o cancelar desde zerosoft un evento que mandó la línea, como el teléfono.
+  `POST /message/sendEventEdit/{instance}` con `{ number, eventMessageId, name, description?, startTime, endTime?,
+  location? }` (el evento nuevo entero, segundos Unix) o `{ number, eventMessageId, isCanceled: true }`. Arma lo que
+  lee 0021 al revés: un `Message { eventMessage }` con el evento nuevo (lo que no se edita, como la dirección y el
+  punto del mapa de un lugar que no cambió, el link de la llamada o los invitados extra, sale del evento guardado),
+  cifrado con el `messageSecret` del evento (HKDF-SHA256, sal de 32 ceros, info `eventId + yo + yo + "Event Edit"`,
+  AES-256-GCM sin AAD; el LID propio en grupos y chats por LID, el teléfono en los demás, como 0020) y mandado como
+  `secretEncryptedMessage { secretEncType: EVENT_EDIT }` con la stanza de whatsmeow (`type="event"`, `edit="1"`,
+  `<meta event_type="edit"/>`). Después guarda el evento nuevo en la fila del mensaje, así la próxima respuesta o el
+  próximo cambio parten de ahí. Solo eventos con `fromMe` y que no estén cancelados (400 si no; 400 también si el
+  evento no está guardado o no tiene secreto). No vuelve eco por el webhook: zerosoft actualiza la tarjeta cuando el
+  endpoint responde bien (`editEvent` en lib/groups-provider-bridge.ts). Un Evolution sin el parche responde 404 y la
+  app avisa que hay que cambiarlo desde el teléfono. Falta probarlo con un teléfono real.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

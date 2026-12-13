@@ -311,6 +311,8 @@ export interface MessageDto {
   eventRsvps?: import('../wa-event-rsvps').WaEventRsvps;
   /** Si la cuenta responde al evento desde acá (Voy, Quizás, No voy; lib/inbox/wa-polls.ts). */
   eventCanRespond?: boolean;
+  /** En un evento propio: si la cuenta lo cambia o cancela desde acá (lib/inbox/wa-polls.ts, editInboxEvent). */
+  eventCanEdit?: boolean;
 }
 
 /** Una página de mensajes de WhatsApp trae, aparte, a quién son las menciones ("@<dígitos>" → nombre y teléfono). */
