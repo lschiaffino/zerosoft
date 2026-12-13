@@ -451,8 +451,8 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // persona; va a ese chat y la libreta aprende el par (lib/wa-dedupe-run.ts).
   const resolved = slice;
   slice = await routeLidByKnownMessages('inbox', { ...inboxScope(account), ownerId: account.owner_id }, slice).catch(() => resolved);
-  // Las respuestas a eventos van al final: en el historial, el evento puede venir más adelante en la misma tanda.
-  // Lo mismo con los cambios a eventos (lib/wa-event-edit.ts).
+  // Las respuestas y los cambios a eventos van al final: en el historial, el evento puede venir más adelante en la
+  // misma tanda (y si viene en otra, la respuesta lo espera: lib/wa-event-waiting.ts; cambios: lib/wa-event-edit.ts).
   const late = (e: InboundEvent) => e.type === 'event_response' || e.type === 'event_edit';
   if (slice.some(late)) slice = [...slice.filter((e) => !late(e)), ...slice.filter(late)];
   // Mensajes ya guardados: lo que falle después de guardarlos (el nombre del chat) no pide reintento.
@@ -594,6 +594,9 @@ export async function ingestWhatsappEvents(account: AccountRow, events: InboundE
   // Llegó historial de estos chats: si se había pedido "Traer mensajes que faltan", el teléfono respondió.
   const pastChats = slice.flatMap((e) => (e.type === 'message' && e.history ? [e.chatId] : []));
   if (pastChats.length) await import('../wa-history-gaps').then((g) => g.noteHistoryArrived('inbox', account.id, pastChats)).catch(() => null);
+  // Respuestas a eventos que llegaron antes que su evento (lib/wa-event-waiting.ts): si la tanda guardó el evento, entran.
+  // Solo si la tanda trajo un evento: el resto de los mensajes no paga ni una consulta más.
+  if (messages > 0 && slice.some((e) => e.type === 'message' && e.waEvent)) await import('./wa-polls').then((m) => m.adoptWaitingInboxResponses(account)).catch(() => 0);
   // Tildes, reacciones, ediciones, escribiendo: quien mira en esta instancia se entera ya.
   if (slice.length) pokeLive('inbox', account.owner_id);
   return failed ? { messages, failed } : { messages };

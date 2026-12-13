@@ -25,7 +25,7 @@ async function query<T>(sql: string, args: string[]): Promise<T[]> {
 }
 
 /** Conecta el Gmail de prueba y devuelve el hilo del contrato (un correo con dos adjuntos) y ese correo. */
-async function contractThread(request: APIRequestContext): Promise<{ threadId: string; messageId: string }> {
+async function contractThread(request: APIRequestContext, externalId = 'fake-t1'): Promise<{ threadId: string; messageId: string }> {
   const connect = await request.get('/api/inbox/gmail', { maxRedirects: 0 });
   expect(connect.status(), await connect.text()).toBeLessThan(400);
   const [account] = await query<{ id: string }>("SELECT a.id FROM inbox_accounts a JOIN users u ON u.id = a.owner_id WHERE a.kind = 'gmail' AND u.email = ?", [email]);
@@ -33,8 +33,8 @@ async function contractThread(request: APIRequestContext): Promise<{ threadId: s
   const sync = await request.post('/api/inbox/gmail', { data: { accountId: String(account.id) } });
   expect(sync.ok(), await sync.text()).toBe(true);
   const [row] = await query<{ thread_id: string; id: string }>(
-    "SELECT m.thread_id, m.id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = 'fake-t1' ORDER BY m.sent_at LIMIT 1",
-    [String(account.id)],
+    "SELECT m.thread_id, m.id FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = ? ORDER BY m.sent_at LIMIT 1",
+    [String(account.id), externalId],
   );
   expect(row, 'el correo del contrato').toBeTruthy();
   return { threadId: String(row.thread_id), messageId: String(row.id) };
@@ -118,5 +118,27 @@ test('forward an email with its attachments, or without them', async ({ page, re
     }
   }
   expect((await request.put('/api/profile/look', { data: { look: 'current' } })).ok()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a forwarded email with formatting shows with it in its new thread', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  // fake-t2: un correo con HTML y una imagen del propio correo (cid:).
+  const { messageId } = await contractThread(request, 'fake-t2');
+  const res = await request.patch(`/api/inbox/messages/${messageId}`, { data: { action: 'forwardEmail', to: 'dana.demo@example.test', body: `FYI ${uid()}` } });
+  expect(res.status(), await res.text()).toBe(201);
+  const newId = ((await res.json()) as { thread: { id: string } }).thread.id;
+  const [own] = await query<{ id: string; meta: string }>('SELECT id, meta FROM inbox_messages WHERE thread_id = ? AND from_me = 1', [newId]);
+  expect(JSON.parse(String(own.meta))).toMatchObject({ ownHtml: true });
+  await page.goto(`/en/app/inbox?t=${newId}`, { waitUntil: 'networkidle' });
+  const frame = page.locator(`[data-msg="${own.id}"]`).getByTestId('mail-html');
+  await expect(frame).toBeVisible({ timeout: 90_000 });
+  const inner = page.frameLocator(`[data-msg="${own.id}"] [data-testid="mail-html"]`);
+  await expect(inner.locator('h1')).toHaveCount(1);
+  await expect(inner.locator('script')).toHaveCount(0);
+  // La imagen del original viajó dentro del reenvío y se ve sin pedir nada afuera.
+  const img = inner.locator('img[src^="data:image/png;base64,"]');
+  await expect(img).toHaveCount(1, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });

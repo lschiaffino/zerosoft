@@ -367,6 +367,8 @@ export type InboundEvent =
       voterLid?: string;
       fromMe?: boolean;
       response: WaEventResponse;
+      /** Cuándo respondió (la hora de WhatsApp): una respuesta vieja (del historial) no pisa una más nueva. */
+      at?: string;
     }
   /**
    * Un evento de WhatsApp cambiado o cancelado después de mandarlo, ya descifrado por el servidor (parche 0021 de

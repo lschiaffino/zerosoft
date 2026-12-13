@@ -4,7 +4,7 @@
  * Microsoft 365 por Graph, lib/inbox/outlook.ts). Todo lo que habla con el proveedor pasa por acá; lo que Inbox hace
  * con el hilo guardado (lista, carpetas, búsqueda, IA, firma) es igual para los dos.
  */
-import type { GmailAttachmentRef } from '../gmail';
+import type { GmailAttachmentRef, MimeInlineImage } from '../gmail';
 import type { AccountRow, ThreadRow } from './core';
 import type { EmailUpload, OutFile } from './gmail';
 
@@ -29,6 +29,17 @@ export interface EmailComposeInput extends EmailSendOpts {
   uploads?: EmailUpload[];
   /** Archivos ya leídos (los adjuntos de un correo reenviado, lib/inbox/forward.ts), antes de los subidos. */
   files?: OutFile[];
+  /**
+   * Un correo citado adentro con su formato (el original de un reenvío, lib/inbox/forward.ts): `text` va después de la
+   * nota en el texto plano, `html` en el HTML, y sus imágenes (`inline`) con el Content-ID que usa ese HTML.
+   */
+  quoted?: QuotedEmail;
+}
+
+export interface QuotedEmail {
+  text: string;
+  html: string;
+  inline: MimeInlineImage[];
 }
 
 /** ¿Este correo lleva el pixel de confirmación de lectura? La elección del correo, o la de la cuenta. */

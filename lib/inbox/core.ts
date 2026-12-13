@@ -183,6 +183,8 @@ export async function deleteAccountRow(owner: string, id: string): Promise<void>
   const r = await getDb().prepare('DELETE FROM inbox_accounts WHERE id = ? AND owner_id = ?').run(id, owner);
   // La libreta de WhatsApp de la cuenta se va con ella.
   if (r.changes > 0) await import('../wa-contacts').then((m) => m.forgetContacts('inbox', id)).catch(() => null);
+  // Y las respuestas a eventos que esperaban a su evento (lib/wa-event-waiting.ts).
+  if (r.changes > 0) await import('../wa-event-waiting').then((m) => m.forgetWaitingResponses('inbox', id)).catch(() => null);
 }
 
 // ---------------------------------------------------------------------------

@@ -199,3 +199,17 @@ export function emailParts(text: string, signature = '', html = false): { text: 
   if (!html && !hasFormatting(full) && !cleanSignature(signature)) return { text: full, images: [] };
   return { text: emailPlain(full), html: emailHtml(full), images: inlineImagesIn(full.replace(/\r\n?/g, '\n').replace(/\u0000/g, '')) };
 }
+
+/**
+ * Un correo que lleva otro adentro (un reenvío con el HTML del original, lib/inbox/forward.ts): la nota con la firma
+ * arriba, siempre con HTML, y después el bloque citado (`quoted.text` en el texto plano, `quoted.html` en el HTML).
+ */
+export function emailPartsQuoted(note: string, signature: string, quoted: { text: string; html: string }): { text: string; html: string; images: InlineImageRef[] } {
+  const full = withSignature(note, signature);
+  const own = full.trim() ? full : '';
+  return {
+    text: own ? `${emailPlain(own).trim()}\n\n${quoted.text}` : quoted.text,
+    html: `${own ? emailHtml(own) : ''}<br>${quoted.html}`,
+    images: own ? inlineImagesIn(own.replace(/\r\n?/g, '\n').replace(/\u0000/g, '')) : [],
+  };
+}

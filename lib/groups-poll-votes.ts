@@ -12,6 +12,7 @@ import { parsePoll, pollVoterKey, pollWithVotes, voteOptions, type PollDto } fro
 import { castOwnVote, confirmOwnVote, joinLidTwin, lidVoterPhone, ownVote, readVotes, storeIncomingVote, undoOwnVote } from './wa-poll-votes';
 import { namesByPhone } from './wa-contacts';
 import { eventOfMeta, eventRsvpsFrom, isEventMeta, isEventResponse, type WaEventRsvps } from './wa-event-rsvps';
+import { parkEventResponse, responseAt, takeWaitingResponses } from './wa-event-waiting';
 import {
   GroupsError,
   chatEventInfo,
@@ -151,19 +152,32 @@ export async function voteOnPoll(ws: string, actor: string | null, messageId: st
 type EventResponseEvent = Extract<InboundEvent, { type: 'event_response' }>;
 
 /**
- * La respuesta a un evento de la línea (Voy, Quizás, No voy), que llegó por el webhook: una por persona, la última
- * reemplaza a la anterior (lib/wa-event-rsvps.ts). 'ignored': no es de un evento de esta línea o no se sabe de quién.
+ * La respuesta a un evento de la línea (Voy, Quizás, No voy), que llegó por el webhook o el historial: una por persona,
+ * la más nueva gana (lib/wa-event-rsvps.ts). 'waiting': el evento todavía no está (llega en otra tanda del historial o
+ * después); espera en lib/wa-event-waiting.ts hasta que se guarde. 'ignored': no es de un evento o no se sabe de quién.
  */
-export async function ingestLinesEventResponse(number: NumberRow, ev: EventResponseEvent): Promise<'stored' | 'duplicate' | 'ignored'> {
+export async function ingestLinesEventResponse(number: NumberRow, ev: EventResponseEvent): Promise<'stored' | 'duplicate' | 'waiting' | 'ignored'> {
   const msg = (await getDb().prepare('SELECT id, meta FROM groups_messages WHERE number_id = ? AND provider_message_id = ?').get(number.id, ev.eventProviderMessageId)) as
     | { id: string; meta: string | null }
     | undefined;
-  if (!msg || !isEventMeta(msg.meta)) return 'ignored';
+  if (!msg) return (await parkEventResponse('lines', number.id, ev)) ? 'waiting' : 'ignored';
+  if (!isEventMeta(msg.meta)) return 'ignored';
   const voter = pollVoterKey(ev, number.phone, await lidVoterPhone('lines', number.id, ev));
   if (!voter) return 'ignored';
-  const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response]);
+  const change = await storeIncomingVote('groups_poll_votes', msg.id, voter, ev.voterName ?? '', [ev.response], responseAt(ev), { olderLoses: true });
   await joinLidTwin('groups_poll_votes', { app: 'lines', accountId: number.id, userId: number.user_id }, msg.id, voter, ev.voterLid).catch(() => null);
   return change === 'same' || change === 'confirmed' ? 'duplicate' : 'stored';
+}
+
+/**
+ * Las respuestas que esperaban a un evento que ya se guardó (lib/wa-event-waiting.ts) pasan a quién va. Lo llaman las
+ * tandas que guardan mensajes (webhook e historial). Devuelve cuántas cambiaron algo.
+ */
+export async function adoptWaitingLinesResponses(number: NumberRow): Promise<number> {
+  const evs = await takeWaitingResponses('lines', number.id, 'SELECT 1 FROM groups_messages m WHERE m.number_id = w.account_id AND m.provider_message_id = w.event_id');
+  let n = 0;
+  for (const ev of evs) if ((await ingestLinesEventResponse(number, ev).catch(() => 'ignored')) === 'stored') n++;
+  return n;
 }
 
 /**

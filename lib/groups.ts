@@ -422,6 +422,8 @@ export async function deleteNumber(ws: string, id: string): Promise<boolean> {
   if (r.changes > 0) await deleteStoredFiles(files);
   // La libreta de WhatsApp del número se va con él.
   if (r.changes > 0) await import('./wa-contacts').then((m) => m.forgetContacts('lines', id)).catch(() => null);
+  // Y las respuestas a eventos que esperaban a su evento (lib/wa-event-waiting.ts).
+  if (r.changes > 0) await import('./wa-event-waiting').then((m) => m.forgetWaitingResponses('lines', id)).catch(() => null);
   return r.changes > 0;
 }
 
@@ -3380,8 +3382,9 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
       } else if (ev.type === 'event_response') {
         // Quién va a un evento: una respuesta por persona, guardada como un voto (lib/wa-event-rsvps.ts).
         const { ingestLinesEventResponse } = await import('./groups-poll-votes');
+        // Si el evento todavía no llegó, la respuesta espera (lib/wa-event-waiting.ts) y entra con él.
         const out = await ingestLinesEventResponse(number, ev);
-        if (out === 'ignored') res.ignored++;
+        if (out === 'ignored' || out === 'waiting') res.ignored++;
         else if (out === 'duplicate') res.duplicates++;
       } else if (ev.type === 'event_edit') {
         // Un evento cambiado o cancelado en el teléfono: la tarjeta pasa a ser el evento de ahora (lib/wa-event-edit.ts).
@@ -3484,6 +3487,9 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
     }
   }
   if (learning) await learning;
+  // Respuestas a eventos que llegaron antes que su evento (lib/wa-event-waiting.ts): si la tanda guardó el evento, entran.
+  // Solo si la tanda trajo un evento: el resto de los mensajes no paga ni una consulta más.
+  if (res.messages > 0 && events.some((e) => e.type === 'message' && e.waEvent)) await import('./groups-poll-votes').then((m) => m.adoptWaitingLinesResponses(number)).catch(() => 0);
   // La misma persona con dos chats (lid y teléfono): se juntan cuando la tanda enseñó el par o trajo un mensaje
   // recibido que ya estaba en el otro (lib/wa-dedupe.ts). Nunca frena la tanda: corre después de responder.
   await runAfter(() => dedupeLinesBatch(number, batch, dups));
