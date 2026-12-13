@@ -31,6 +31,7 @@ import NotesIcon from './NotesIcon';
 import NotesTemplatesDialog from './NotesTemplatesDialog';
 import { NotebooksNav, SavedSearchesNav, TagsNav } from './NotesNavSections';
 import { PromptDialog } from './NotesModal';
+import NoteShortcutsDialog from './NoteShortcutsDialog';
 import { usePopover } from './usePopover';
 import {
   SEARCH_OPERATORS,
@@ -975,6 +976,7 @@ export default function NotesApp({
     [filter, t],
   );
 
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   // Atajos: N = nueva nota, / = buscar (fuera de campos de texto); Esc sale del modo foco o de la selección.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -989,9 +991,17 @@ export default function NotesApp({
           return;
         }
       }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.repeat && e.key === '/' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return;
       if (document.querySelector('dialog[open]')) return;
-      if (e.key === 'n' || e.key === 'N') {
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         void createNote();
       } else if (e.key === '/') {
@@ -2130,6 +2140,7 @@ export default function NotesApp({
               setToast(msg ?? t('editor.actionError'));
             }}
             onNotice={setOkToast}
+            onShowShortcuts={() => setShortcutsOpen(true)}
             onOpenNote={openLinkedNote}
             onCreated={addLinkedNote}
             onReload={(id) => void reloadNote(id)}
@@ -2277,6 +2288,8 @@ export default function NotesApp({
         }}
         onCancel={() => setConfirmState(null)}
       />
+
+      {shortcutsOpen && <NoteShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
       <div className="ui-toasts" role="status" aria-live="polite">
         {toast && (

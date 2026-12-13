@@ -682,5 +682,32 @@
     "private": "Só você",
     "people": "Compartilhada com {count, plural, one {# pessoa} other {# pessoas}}",
     "link": "Compartilhada por link"
+  },
+  "shortcuts": {
+    "open": "Atalhos de teclado",
+    "title": "Atalhos de teclado",
+    "close": "Fechar",
+    "groups": {
+      "general": "Notas",
+      "text": "Escrita",
+      "blocks": "Blocos"
+    },
+    "items": {
+      "newNote": "Nova nota",
+      "search": "Buscar notas",
+      "searchAll": "Buscar em tudo",
+      "shortcuts": "Mostrar esta lista",
+      "exitFocus": "Sair do modo foco ou da seleção",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "underline": "Sublinhado",
+      "link": "Linkar o texto selecionado",
+      "slash": "Inserir um bloco",
+      "selectBlock": "Selecionar o bloco",
+      "extendSelection": "Selecionar mais blocos",
+      "moveBlock": "Mover o bloco para cima ou para baixo",
+      "duplicateBlock": "Duplicar o bloco",
+      "indent": "Recuar ou avançar o recuo"
+    }
   }
 }
