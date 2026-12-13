@@ -70,6 +70,7 @@ import {
   type Participant,
 } from './groups-provider';
 import type { GatewayReceipt } from './wa-receipts';
+import type { WaEventInfo } from './wa-event';
 
 export function fakeProviderAllowed(): boolean {
   if (process.env.GROUPS_FAKE !== '1') return false;
@@ -91,7 +92,7 @@ interface FakeGroup extends GroupInfo {
 export interface FakeSent {
   chatId: string;
   text: string;
-  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'rsvp' | 'contact' | 'event' | 'read' | 'block' | 'archive';
+  kind: 'text' | 'media' | 'reaction' | 'edit' | 'delete' | 'pin' | 'unpin' | 'forward' | 'poll' | 'vote' | 'rsvp' | 'contact' | 'event' | 'event_edit' | 'read' | 'block' | 'archive';
   at: number;
   /** Media: el tipo de mensaje de WhatsApp, el mimetype y si fue en base64 (tests). */
   media?: { kind: string; mimetype: string; base64: boolean; gifPlayback?: boolean; filename?: string };
@@ -101,6 +102,7 @@ export interface FakeSent {
   vote?: { pollId: string; options: string[] };
   /** Respuesta a un evento: el id del evento y la respuesta, como la recibiría Evolution con el parche 0020. */
   rsvp?: { eventId: string; response: string };
+  eventEdit?: { eventId: string; event: WaEventInfo };
   /** Reenvío: la marca que pidió la app (score y, si va, el original), como la recibe el gateway (tests). */
   forward?: { score: number; key?: { id: string; remoteJid: string; fromMe: boolean } };
   /**
@@ -712,6 +714,15 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       send(chatId, response, 'rsvp');
       s.sent[s.sent.length - 1].rsvp = { eventId, response };
       return { confirmed: true as const };
+    },
+    // Como Evolution con el parche 0022: sale y no vuelve eco. Un id que empieza con "noedit" falla como un Evolution
+    // sin el parche (404); uno que empieza con "goneevent", como un evento que el servidor no tiene (400).
+    editEvent: async (chatId, eventId, ev) => {
+      requireConnected();
+      if (eventId.startsWith('noedit')) throw new ProviderError('unsupported', 404);
+      if (eventId.startsWith('goneevent')) throw new ProviderError('not_found', 400);
+      send(chatId, ev.canceled ? 'canceled' : [ev.name, ev.start, ev.end ?? '', ev.location?.name ?? ''].join(' | '), 'event_edit');
+      s.sent[s.sent.length - 1].eventEdit = { eventId, event: { ...ev } };
     },
     sendContact: async (chatId, contacts) => send(chatId, contacts.map((c) => `${c.name} +${c.phone}`).join(' | '), 'contact'),
     markRead: async (chatId, ids) => {

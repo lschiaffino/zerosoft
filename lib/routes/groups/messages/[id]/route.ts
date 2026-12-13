@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic';
  * { action: 'edit', body } (nota o mensaje propio), { action: 'pin' | 'unpin' },
  * { action: 'forward', chatIds }, { action: 'report', block?, leave? } y
  * { action: 'vote', options } (la línea vota en la encuesta; vacío saca el voto), { action: 'rsvp', response } (la
- * línea responde a un evento: 'going' | 'maybe' | 'not_going') y { action: 'hide' } ("Borrar para mí": deja de verlo
+ * línea responde a un evento: 'going' | 'maybe' | 'not_going'), { action: 'event_edit', event } o
+ * { action: 'event_edit', cancel: true } (la línea cambia o cancela un evento que mandó) y { action: 'hide' } ("Borrar para mí": deja de verlo
  * solo quien lo pide).
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -41,6 +42,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       // Como el voto: quien ve el chat responde por la línea.
       const { respondToEvent } = await import('@/lib/groups-poll-votes');
       return NextResponse.json(maskMessage(guard.viewer, await respondToEvent(s.ws, s.me, id, b.response)));
+    }
+    if (b.action === 'event_edit') {
+      // Como responder: quien ve el chat cambia o cancela un evento que mandó la línea.
+      const { editEvent } = await import('@/lib/groups-poll-votes');
+      return NextResponse.json(maskMessage(guard.viewer, await editEvent(s.ws, s.me, id, b.cancel === true ? { cancel: true } : { event: b.event })));
     }
     if (b.action === 'ticket') {
       const msg = await getMessageRow(s.ws, id);

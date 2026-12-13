@@ -109,6 +109,20 @@ export const messageActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('vote'), options: z.array(z.string().max(100)).max(12) }),
   // Responder a un evento de WhatsApp (Voy, Quizás, No voy).
   z.object({ action: z.literal('rsvp'), response: z.enum(['going', 'maybe', 'not_going']) }),
+  // Cambiar (el evento nuevo entero) o cancelar un evento de WhatsApp que mandó la cuenta.
+  z.object({
+    action: z.literal('event_edit'),
+    cancel: z.boolean().optional(),
+    event: z
+      .object({
+        name: z.string().max(300),
+        start: z.string().max(40),
+        end: z.string().max(40).optional(),
+        description: z.string().max(2048).optional(),
+        place: z.string().max(300).optional(),
+      })
+      .optional(),
+  }),
 ]);
 
 const rule = z
