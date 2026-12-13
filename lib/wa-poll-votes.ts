@@ -54,9 +54,22 @@ async function stored(table: VoteTable, messageId: string, voter: string): Promi
  * El eco del voto propio mientras hay uno pendiente con otras opciones es el de un voto anterior (tocar dos
  * opciones seguidas manda dos votos, y sus ecos pueden llegar tarde o al revés): no pisa al pendiente. Pasado
  * POLL_PENDING_MS sin eco, lo que llega del teléfono vuelve a mandar.
+ *
+ * `at`: cuándo votó. Con `olderLoses` (las respuestas a eventos, que traen la hora de WhatsApp), lo más viejo que lo
+ * guardado no lo pisa: el historial que vuelve a llegar al re-vincular no deshace una respuesta más nueva.
  */
-export async function storeIncomingVote(table: VoteTable, messageId: string, voter: string, name: string, options: string[], at = new Date().toISOString()): Promise<VoteChange> {
+export async function storeIncomingVote(
+  table: VoteTable,
+  messageId: string,
+  voter: string,
+  name: string,
+  options: string[],
+  at = new Date().toISOString(),
+  opts: { olderLoses?: boolean } = {},
+): Promise<VoteChange> {
   const prev = await stored(table, messageId, voter);
+  // Con la hora de WhatsApp (`olderLoses`): lo que llega del historial o tarde, más viejo que lo guardado, no lo pisa.
+  if (opts.olderLoses && prev && !prev.pending && Date.parse(at) < Date.parse(prev.updated_at)) return 'same';
   const json = JSON.stringify(options);
   const cleanName = (voter === POLL_ME ? '' : name).slice(0, MAX_NAME);
   if (!prev && !options.length) return 'same';

@@ -367,6 +367,8 @@ export type InboundEvent =
       voterLid?: string;
       fromMe?: boolean;
       response: WaEventResponse;
+      /** Cuándo respondió (la hora de WhatsApp): una respuesta vieja (del historial) no pisa una más nueva. */
+      at?: string;
     }
   /**
    * Cambio de participantes de un grupo. `author`: quién lo hizo (teléfono, "<dígitos>@lid" o vacío si

@@ -1101,7 +1101,9 @@ export function eventResponseEvent(
   const target = String(((enc.eventCreationMessageKey ?? {}) as Json).id ?? '');
   const response = eventResponseOf(((enc.zsResponse ?? {}) as Json).response);
   if (!target || !response) return null;
-  const base = { type: 'event_response' as const, chatId, eventProviderMessageId: target, response };
+  const ts = Number(m.messageTimestamp);
+  const at = Number.isFinite(ts) && ts > 0 ? { at: new Date(ts > 1e12 ? ts : ts * 1000).toISOString() } : {};
+  const base = { type: 'event_response' as const, chatId, eventProviderMessageId: target, response, ...at };
   if (who.fromMe) return { ...base, voterPhone: '', voterName: '', fromMe: true };
   const voterPhone = phoneDigits(who.isGroup ? who.participant : chatId);
   const voterLid = who.senderLid || lidDigits(who.isGroup ? who.participant : chatId);
