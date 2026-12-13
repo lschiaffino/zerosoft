@@ -5,6 +5,9 @@ import { LIMITS } from './types';
 
 const id = z.string().min(1).max(60);
 const iso = z.string().min(1).max(40);
+
+/** Bloquear o desbloquear a un remitente de correo (lib/inbox/subscriptions.ts). */
+export const subscriptionOpSchema = z.object({ op: z.enum(['block', 'unblock']), handle: z.string().trim().min(3).max(254) });
 /** Una mención: teléfono (dígitos), "<lid>@lid" (quien en el grupo solo se ve por su lid) o "all" (todo el grupo). */
 const MENTION_ID = /^(\d{6,16}|\d{5,20}@lid|all)$/;
 

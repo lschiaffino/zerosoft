@@ -213,6 +213,8 @@ export interface ThreadRow {
   vip_hit?: number | null;
   /** Solo en la lista: el resumen de una línea de un correo, si sigue al día (LINE_SUMMARY_SQL). */
   line_summary?: string | null;
+  /** Solo en getThread: quien escribe el correo está bloqueado (inbox_blocked_senders). */
+  blocked_hit?: number | null;
   done_at: string | null;
   archived_at?: string | null;
   snoozed_until: string | null;
@@ -664,6 +666,8 @@ function emailSummary(r: ThreadRow): Pick<ThreadDto, 'summary' | 'summaryStale'>
   if (!r.summary || !r.summary_at) return {};
   return { summary: r.summary.slice(0, 200), ...(r.last_message_at && r.last_message_at > r.summary_at ? { summaryStale: true } : {}) };
 }
+/** Correos de boletines y listas: alguno recibido trae List-Unsubscribe (guardado como `unsub` en el meta; lib/inbox/unsubscribe-header.ts). */
+export const NEWSLETTER_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages nm WHERE nm.thread_id = t.id AND nm.from_me = 0 AND nm.meta IS NOT NULL AND nm.meta LIKE '%"unsub":%')`;
 
 export const CALENDAR_THREAD_SQL = `EXISTS (SELECT 1 FROM inbox_messages cm WHERE cm.thread_id = t.id AND cm.meta IS NOT NULL AND (cm.meta LIKE '%"type":"text/calendar%' OR cm.meta LIKE '%"type":"application/ics%' OR lower(cm.meta) LIKE '%.ics"%'))`;
 
@@ -796,7 +800,8 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
         args.push(nowS);
         break;
       case 'reply':
-        where.push(active, 't.last_from_me = 0', "t.kind <> 'group'", 't.last_message_at IS NOT NULL');
+        // Un boletín no espera respuesta: va en Boletines, no acá.
+        where.push(active, 't.last_from_me = 0', "t.kind <> 'group'", 't.last_message_at IS NOT NULL', `NOT ${NEWSLETTER_THREAD_SQL}`);
         args.push(nowS);
         notInternal();
         break;
@@ -840,6 +845,11 @@ export async function listThreadsPage(owner: string, opts: ListOptions = {}): Pr
       // División Calendario (como la de Superhuman): los correos con una invitación (un adjunto .ics o text/calendar).
       case 'calendar':
         where.push(active, "t.channel = 'gmail'", CALENDAR_THREAD_SQL);
+        args.push(nowS);
+        break;
+      // Boletines (como el split de newsletters de Superhuman): los correos de listas, con la baja y el bloqueo a mano.
+      case 'newsletters':
+        where.push(active, "t.channel = 'gmail'", NEWSLETTER_THREAD_SQL);
         args.push(nowS);
         break;
       case 'snoozed':
@@ -1032,6 +1042,7 @@ export function threadDto(
     ...(r.favorite_at ? { favorite: true } : {}),
     ...(r.vip_hit ? { vip: true } : {}),
     ...emailSummary(r),
+    ...(r.blocked_hit ? { blocked: true } : {}),
     done: !!r.done_at,
     archived: !!r.archived_at,
     keepArchived: r.keep_archived === 1,
@@ -1075,7 +1086,8 @@ export async function getThread(owner: string, id: string, internal?: InternalSe
          CASE WHEN t.last_kind IN ('image', 'video') THEN (SELECT m.id FROM inbox_messages m WHERE m.thread_id = t.id AND m.hidden_at IS NULL ORDER BY m.sent_at DESC LIMIT 1) END AS last_media_id,
          ${LAST_DURATION_SQL} AS last_duration,
          CASE WHEN t.channel = 'whatsapp' AND t.kind != 'group' THEN (SELECT a.read_receipts FROM inbox_accounts a WHERE a.id = t.account_id) END AS account_receipts,
-         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit
+         CASE WHEN t.kind <> 'group' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_vips v WHERE v.owner_id = t.owner_id AND v.handle = lower(t.handle)) END AS vip_hit,
+         CASE WHEN t.channel = 'gmail' AND t.handle <> '' THEN EXISTS (SELECT 1 FROM inbox_blocked_senders b WHERE b.owner_id = t.owner_id AND b.handle = lower(t.handle)) END AS blocked_hit
        FROM inbox_threads t WHERE t.id = ? AND t.owner_id = ? AND t.removed_at IS NULL`,
     )
     .get(id, owner)) as (ThreadRow & { folder_ids: string | null; scheduled_count: number }) | undefined;
@@ -1734,7 +1746,7 @@ export async function inboxCounts(owner: string, now = new Date(), internal?: In
       `SELECT
          (SELECT COUNT(*) FROM inbox_threads INDEXED BY idx_inbox_threads_unread WHERE owner_id = ? AND removed_at IS NULL AND unread > 0 AND done_at IS NULL AND archived_at IS NULL AND (snoozed_until IS NULL OR snoozed_until <= ?)) AS inbox,
          (SELECT COUNT(*) FROM inbox_threads t INDEXED BY idx_inbox_threads_reply WHERE owner_id = ? AND removed_at IS NULL AND done_at IS NULL AND archived_at IS NULL AND last_from_me = 0 AND kind <> 'group' AND last_message_at IS NOT NULL
-            AND (snoozed_until IS NULL OR snoozed_until <= ?)${notInternal ? ` AND NOT ${notInternal.sql}` : ''}) AS reply,
+            AND (snoozed_until IS NULL OR snoozed_until <= ?)${notInternal ? ` AND NOT ${notInternal.sql}` : ''} AND NOT ${NEWSLETTER_THREAD_SQL}) AS reply,
          (SELECT COUNT(*) FROM inbox_threads WHERE owner_id = ? AND snoozed_until > ? AND removed_at IS NULL) AS snoozed,
          (SELECT COUNT(*) FROM inbox_threads WHERE owner_id = ? AND (archived_at IS NOT NULL OR done_at IS NOT NULL) AND removed_at IS NULL) AS archived,
          (SELECT COUNT(*) FROM inbox_scheduled s WHERE s.owner_id = ? AND s.status IN ('pending','failed','missed')

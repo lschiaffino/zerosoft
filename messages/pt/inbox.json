@@ -13,6 +13,7 @@
     "favorites": "Favoritos",
     "vip": "VIP",
     "calendar": "Calendário",
+    "newsletters": "Newsletters",
     "internal": "Internos",
     "pinned": "Fixados",
     "snoozed": "Adiados",
@@ -22,7 +23,7 @@
     "nofolder": "Sem pasta",
     "removed": "Removidos do Inbox"
   },
-  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendário" },
+  "tabs": { "inbox": "Todos", "whatsapp": "WhatsApp", "email": "E-mail", "groups": "Grupos", "unread": "Não lidos", "favorites": "Favoritos", "vip": "VIP", "calendar": "Calendário", "newsletters": "Newsletters" },
   "when": {
     "title": { "snooze": "Adiar até", "followUp": "Lembrar se não responder", "sendLater": "Enviar mais tarde" },
     "followUpHelp": "Se até lá a pessoa não responder, a conversa volta para o topo da caixa.",
@@ -59,6 +60,9 @@
   "message": {
     "unsubscribe": "Cancelar inscrição",
     "unsubscribed": "Inscrição cancelada",
+    "block": "Bloquear",
+    "blocked": "Bloqueado",
+    "blockHint": "Continua escrevendo depois do cancelamento: bloqueie quem envia e os e-mails vão direto para Arquivados",
     "forward": "Encaminhar",
     "to": "Para:",
     "cc": "Cc:",
@@ -336,6 +340,7 @@
       "favorites": "Ainda não há favoritos. Adicione uma conversa pelo menu dela ou com o clique direito.",
       "vip": "Ainda não há conversas VIP. Marque uma pessoa como VIP pelo menu da conversa: as conversas de WhatsApp e os e-mails dela aparecem aqui.",
       "calendar": "Nenhum convite. Os e-mails com um convite de calendário aparecem aqui.",
+      "newsletters": "Nenhuma newsletter. Os e-mails de listas (os que têm Cancelar inscrição) aparecem aqui.",
       "internal": "Não há conversas com contatos internos. São as pessoas da equipe e os números ou e-mails da empresa que os admins do workspace marcam em Ajustes.",
       "pinned": "Nada fixado. Aperte P em uma conversa para fixar.",
       "snoozed": "Nada adiado. Aperte H em uma conversa para adiar.",
@@ -412,7 +417,41 @@
     "folderCreated": "Pasta {name} criada",
     "undo": "Desfazer",
     "reverted": "Desfeito",
-    "unsubscribed": "Inscrição cancelada em {name}"
+    "unsubscribed": "Inscrição cancelada em {name}",
+    "blocked": "Você bloqueou {name}. Os e-mails vão para Arquivados",
+    "unblocked": "Você desbloqueou {name}"
+  },
+  "block": {
+    "title": "Bloquear {name}?",
+    "body": "Os e-mails de {address} não entram na sua caixa e vão para Arquivados, os que você já tem e os que chegarem. Você pode desbloquear em Newsletters › Gerenciar inscrições.",
+    "confirm": "Bloquear",
+    "cancel": "Cancelar"
+  },
+  "subscriptions": {
+    "open": "Gerenciar inscrições",
+    "title": "Inscrições",
+    "help": "Quem te manda newsletters e e-mails de listas. Cancele a inscrição, ou bloqueie quem continua escrevendo: os e-mails vão direto para Arquivados.",
+    "loading": "Carregando inscrições…",
+    "error": "Não foi possível carregar suas inscrições.",
+    "retry": "Tentar de novo",
+    "empty": "Ainda não há inscrições. Os e-mails que têm Cancelar inscrição aparecem aqui.",
+    "count": "{n, plural, one {# e-mail} other {# e-mails}}",
+    "last": "o último {when}",
+    "openThread": "Abrir o último e-mail",
+    "statusUnsubscribed": "Inscrição cancelada {when}",
+    "statusStillWriting": "{n, plural, one {Continua escrevendo: # e-mail depois do cancelamento} other {Continua escrevendo: # e-mails depois do cancelamento}}",
+    "statusBlocked": "Bloqueado: os e-mails vão para Arquivados",
+    "unsubscribe": "Cancelar inscrição",
+    "confirmAsk": "Cancelar a inscrição?",
+    "confirm": "Cancelar inscrição",
+    "openPage": "Abrir a página",
+    "cancel": "Voltar",
+    "block": "Bloquear",
+    "unblock": "Desbloquear",
+    "errorNotConnected": "A conta de e-mail não está conectada.",
+    "errorFailed": "Quem envia não respondeu. Tente mais tarde.",
+    "errorAction": "Não funcionou. Tente de novo.",
+    "close": "Fechar"
   },
   "summary": {
     "label": "Resumo",

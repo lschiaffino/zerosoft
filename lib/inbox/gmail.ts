@@ -8,7 +8,7 @@
  * (los tests lo mockean). En tests y demo (INBOX_FAKE=1) una cuenta falsa con
  * hilos de ejemplo y envíos en memoria.
  */
-import { parseListUnsubscribe, type UnsubInfo } from './unsubscribe-header';
+import { parseListUnsubscribe, unsubOfMeta, type UnsubInfo } from './unsubscribe-header';
 import { buildMime, gmailAttachmentBytes, gmailPartsBytes, gmailSend, inlinePartIds, parseAddressList, parseGmailMessage, type GmailAttachmentRef, type MimeInlineImage, type ParsedGmailMessage } from '../gmail';
 import type { InlineImageRef } from './email-format';
 import { googleAuthUrl, gmailRedirectUri } from '../integrations';
@@ -269,6 +269,20 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
       `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
     )
     .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
+  // Un remitente bloqueado (lib/inbox/subscriptions.ts): si lo último del hilo es suyo, va a Hecho y leído, también en
+  // el proveedor (así la próxima sincronización no lo vuelve a la bandeja), y no pasa por las etiquetas por IA.
+  const newest = sorted[sorted.length - 1];
+  if (!isMine(newest)) {
+    const { isSenderBlocked } = await import('./subscriptions');
+    if (await isSenderBlocked(account.owner_id, splitAddress(newest.from).email)) {
+      await getDb().prepare('UPDATE inbox_threads SET done_at = COALESCE(done_at, ?), unread = 0 WHERE id = ?').run(nowIso(), thread.id);
+      if (inInbox || unread) {
+        const { emailProvider } = await import('./email-provider');
+        await emailProvider(account).pushLabels(account, threadId, { remove: ['INBOX', 'UNREAD'] }).catch(() => null);
+      }
+      incomingAt = '';
+    }
+  }
   if (incomingAt) {
     const { enqueueIncomingEmail } = await import('./ai-labels');
     await enqueueIncomingEmail(thread, incomingAt).catch(() => null);
@@ -317,9 +331,36 @@ const FAKE_THREADS: Array<{ id: string; from: string; subject: string; text: str
   },
 ];
 
-/** Hilos falsos de la cuenta de prueba (una vez). */
+/**
+ * La cuenta de prueba, después de la primera vez: el banco (una lista) sigue escribiendo después de la baja. Si se
+ * pidió la baja de su aviso llega otro, y si además se lo bloqueó, uno más (que tiene que quedar en Hecho). Sirve para
+ * probar "sigue escribiendo" y Bloquear (lib/inbox/subscriptions.ts) sin una cuenta real.
+ */
+async function syncFakeFollowUps(account: AccountRow): Promise<number> {
+  const rows = (await getDb()
+    .prepare("SELECT m.external_id, m.meta FROM inbox_messages m JOIN inbox_threads t ON t.id = m.thread_id WHERE t.account_id = ? AND t.external_id = 'fake-t2'")
+    .all(account.id)) as Array<{ external_id: string; meta: string | null }>;
+  const has = (id: string) => rows.some((r) => r.external_id === id);
+  const unsubAt = unsubOfMeta(rows.find((r) => r.external_id === 'fake-t2-m1')?.meta)?.at;
+  if (!unsubAt) return 0;
+  const bank = FAKE_THREADS.find((t) => t.id === 'fake-t2')!;
+  let next = '';
+  if (!has('fake-t2-m2')) next = 'fake-t2-m2';
+  else if (!has('fake-t2-m3')) {
+    const { isSenderBlocked } = await import('./subscriptions');
+    if (await isSenderBlocked(account.owner_id, splitAddress(bank.from).email)) next = 'fake-t2-m3';
+  }
+  if (!next) return 0;
+  const text = next === 'fake-t2-m2' ? 'Tenemos nuevas promociones para vos.' : 'Última oportunidad: promociones de fin de mes.';
+  await applyGmailThread(account, bank.id, [
+    { id: next, threadId: bank.id, labelIds: ['INBOX', 'UNREAD'], subject: 'Promociones', from: bank.from, to: account.address, cc: '', messageId: `<${next}@example.test>`, inReplyTo: '', references: '', snippet: text, text, html: '', internalDate: new Date(Math.max(Date.now(), Date.parse(unsubAt) + (next === 'fake-t2-m2' ? 1000 : 2000))).toISOString(), ...(bank.listUnsubscribe ? { unsub: parseListUnsubscribe(...bank.listUnsubscribe) ?? undefined } : {}) },
+  ]);
+  return 1;
+}
+
+/** Hilos falsos de la cuenta de prueba (una vez; después, solo lo de syncFakeFollowUps). */
 async function syncFake(account: AccountRow): Promise<number> {
-  if (account.sync_cursor) return 0;
+  if (account.sync_cursor) return syncFakeFollowUps(account);
   let n = 0;
   for (const [i, t] of FAKE_THREADS.entries()) {
     const at = new Date(Date.now() - (i + 1) * 3600_000).toISOString();

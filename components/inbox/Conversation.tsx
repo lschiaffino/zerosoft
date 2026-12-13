@@ -159,7 +159,29 @@ function SummaryLine({ thread, onError }: { thread: ThreadDto; onError: (code: s
   );
 }
 
-function Bubble({ m, group, email, outlook = false, onForward, onUnsubscribe }: { m: MessageDto; group: boolean; email: boolean; outlook?: boolean; onForward?: (m: MessageDto) => void; onUnsubscribe?: (m: MessageDto) => void }) {
+function Bubble({
+  m,
+  group,
+  email,
+  outlook = false,
+  onForward,
+  onUnsubscribe,
+  late = false,
+  blocked = false,
+  onBlock,
+}: {
+  m: MessageDto;
+  group: boolean;
+  email: boolean;
+  outlook?: boolean;
+  onForward?: (m: MessageDto) => void;
+  onUnsubscribe?: (m: MessageDto) => void;
+  /** Correo que la misma dirección mandó después de que pediste la baja: "sigue escribiendo". */
+  late?: boolean;
+  /** Quien lo manda está bloqueado (lib/inbox/subscriptions.ts). */
+  blocked?: boolean;
+  onBlock?: (m: MessageDto) => void;
+}) {
   const t = useTranslations('inbox.message');
   const locale = useLocale();
   const [showQuote, setShowQuote] = useState(false);
@@ -177,7 +199,17 @@ function Bubble({ m, group, email, outlook = false, onForward, onUnsubscribe }: 
           <strong>{m.fromMe ? t('me') : m.senderName || m.senderHandle}</strong>
           {!m.fromMe && m.senderHandle && m.senderName && <span className="ib-dim"> {m.senderHandle}</span>}
           {/* Un correo de una lista (List-Unsubscribe): darse de baja al lado de quien lo manda, como Gmail. */}
-          {!m.fromMe && m.meta?.unsub && (m.meta.unsub.at ? (
+          {/* Sigue escribiendo después de la baja: Bloquear (sus correos van directo a Hecho), o "Bloqueado". */}
+          {!m.fromMe && late && (blocked ? (
+            <span className="ib-dim ib-mail-unsub-done" data-testid="mail-blocked">
+              {t('blocked')}
+            </span>
+          ) : onBlock ? (
+            <button type="button" className="btn btn-ghost btn-sm ib-mail-unsub" data-testid="mail-block" title={t('blockHint')} onClick={() => onBlock(m)}>
+              {t('block')}
+            </button>
+          ) : null)}
+          {!m.fromMe && !late && m.meta?.unsub && (m.meta.unsub.at ? (
             <span className="ib-dim ib-mail-unsub-done" data-testid="mail-unsubscribed">
               {t('unsubscribed')}
             </span>
@@ -349,8 +381,10 @@ const Conversation = forwardRef<
     onForward?: (m: MessageDto) => void;
     /** Correo: se pidió la baja de la lista de un correo del hilo (lib/inbox/unsubscribe.ts); el hilo pasa a Hecho. */
     onUnsubscribed?: (name: string) => void;
+    /** Correo: se bloqueó a quien sigue escribiendo después de la baja; `threadIds`, los hilos que pasaron a Hecho. */
+    onBlocked?: (name: string, handle: string, threadIds: string[]) => void;
   }
->(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward, onUnsubscribed }, composerRef) {
+>(function Conversation({ detail, folders, snippets, connected, paused, onBack, onAction, onSent, onSendLater, onScheduledChange, onRename, onError, loadOlder, infoOpen, onToggleInfo, mailProvider, readReceipts = false, mailAddress = '', onForward, onUnsubscribed, onBlocked }, composerRef) {
   const t = useTranslations('inbox');
   const locale = useLocale();
   const { thread, messages, scheduled } = detail;
@@ -416,7 +450,12 @@ const Conversation = forwardRef<
   // Darse de baja de una lista: el correo más nuevo del hilo que dice cómo (List-Unsubscribe) y todavía no se pidió.
   const [unsubOf, setUnsubOf] = useState<MessageDto | null>(null);
   const [unsubBusy, setUnsubBusy] = useState(false);
-  const unsubTarget = useMemo(() => (email && connected && onUnsubscribed ? ([...messages].reverse().find((m) => !m.fromMe && m.meta?.unsub && !m.meta.unsub.at) ?? null) : null), [email, connected, onUnsubscribed, messages]);
+  // Uno de quien ya se pidió la baja no cuenta (para ese está Bloquear).
+  const unsubTarget = useMemo(() => {
+    if (!email || !connected || !onUnsubscribed) return null;
+    const asked = new Set(messages.filter((x) => !x.fromMe && x.meta?.unsub?.at).map((x) => (x.senderHandle || '').toLowerCase()));
+    return [...messages].reverse().find((m) => !m.fromMe && m.meta?.unsub && !m.meta.unsub.at && !asked.has((m.senderHandle || '').toLowerCase())) ?? null;
+  }, [email, connected, onUnsubscribed, messages]);
   useEffect(() => {
     setUnsubOf(null);
     setUnsubBusy(false);
@@ -434,6 +473,38 @@ const Conversation = forwardRef<
     setUnsubOf(null);
     if (!r.ok) onError(r.data.error ?? 'generic');
     else onUnsubscribed?.(unsubName(m));
+  };
+
+  // Quien sigue escribiendo después de la baja: por dirección, la baja más vieja; lo que mandó después se puede bloquear.
+  const unsubSince = useMemo(() => {
+    const out = new Map<string, string>();
+    for (const x of messages) {
+      const at = x.meta?.unsub?.at;
+      const h = (x.senderHandle || '').toLowerCase();
+      if (!x.fromMe && at && h && (!out.has(h) || at < out.get(h)!)) out.set(h, at);
+    }
+    return out;
+  }, [messages]);
+  const isLate = (m: MessageDto) => {
+    if (!email || m.fromMe) return false;
+    const since = unsubSince.get((m.senderHandle || '').toLowerCase());
+    return !!since && m.sentAt > since;
+  };
+  const [blockOf, setBlockOf] = useState<MessageDto | null>(null);
+  const [blockBusy, setBlockBusy] = useState(false);
+  useEffect(() => {
+    setBlockOf(null);
+    setBlockBusy(false);
+  }, [thread.id]);
+  const confirmBlock = async () => {
+    const m = blockOf;
+    if (!m) return;
+    setBlockBusy(true);
+    const r = await api<{ handle: string; threadIds: string[] }>('/api/inbox/subscriptions', { method: 'POST', json: { op: 'block', handle: m.senderHandle } });
+    setBlockBusy(false);
+    setBlockOf(null);
+    if (!r.ok) onError(r.data.error ?? 'generic');
+    else onBlocked?.(unsubName(m), r.data.handle, r.data.threadIds ?? []);
   };
 
   // Comandos "/" del campo: las mismas acciones de esta cabecera y de "Más acciones".
@@ -610,7 +681,17 @@ const Conversation = forwardRef<
                   <span>{dayLabel(m.sentAt, locale, t('message.today'), t('message.yesterday'))}</span>
                 </div>
               )}
-              <Bubble m={m} group={group} email={email} outlook={mailProvider === 'outlook'} onForward={email && connected ? onForward : undefined} onUnsubscribe={email && connected && onUnsubscribed ? setUnsubOf : undefined} />
+              <Bubble
+                m={m}
+                group={group}
+                email={email}
+                outlook={mailProvider === 'outlook'}
+                onForward={email && connected ? onForward : undefined}
+                onUnsubscribe={email && connected && onUnsubscribed ? setUnsubOf : undefined}
+                late={isLate(m)}
+                blocked={!!thread.blocked}
+                onBlock={email && onBlocked ? setBlockOf : undefined}
+              />
             </div>
           );
         })}
@@ -630,6 +711,16 @@ const Conversation = forwardRef<
         busy={unsubBusy}
         onConfirm={() => void confirmUnsub()}
         onCancel={() => setUnsubOf(null)}
+      />
+      <ConfirmDialog
+        open={!!blockOf}
+        title={blockOf ? t('block.title', { name: unsubName(blockOf) }) : ''}
+        body={blockOf ? t('block.body', { address: blockOf.senderHandle }) : undefined}
+        confirmLabel={t('block.confirm')}
+        cancelLabel={t('block.cancel')}
+        busy={blockBusy}
+        onConfirm={() => void confirmBlock()}
+        onCancel={() => setBlockOf(null)}
       />
       <ScheduledList thread={thread} scheduled={scheduled} connected={connected} onChange={onScheduledChange} onError={onError} />
       <Composer
