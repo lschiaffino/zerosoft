@@ -672,7 +672,7 @@ export default function GroupsTable({
                   <td className="gr-grid-pin gr-grid-pin-last" data-col="name">
                     <Link href={`/app/lines/list/${r.chatId}`} className="gr-table-name">
                       <ChatPlate name={r.name} kind="group" />
-                      <span className="gr-gt-name">{r.name}</span>
+                      <span className="gr-gt-name" title={r.name} data-testid="groups-name">{r.name}</span>
                       {r.leftAt ? (
                         <span className="badge badge-outline">{t('groupSettings.leftTag')}</span>
                       ) : (

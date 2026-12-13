@@ -226,6 +226,11 @@ th[aria-sort] .gr-gt-sort { color: var(--ink); }
   .gr-grid tbody tr:hover > .gr-grid-pin { background: var(--grid-hover-bg); }
   :root[data-look='retro'] .gr-grid tbody tr:hover > .gr-grid-pin { background: var(--ui-selected); }
   .gr-grid tbody .gr-grid-pin-last { max-width: 320px; }
+  /* Un nombre de grupo largo termina en "…" dentro de su columna fija, en vez de cortarse seco contra el filete
+     (el enlace es flex: el text-overflow de la celda no le llega). La foto y las etiquetas no se achican. */
+  .gr-gt-table .gr-table-name { display: flex; max-width: 100%; min-width: 0; }
+  .gr-gt-table .gr-table-name > * { flex: none; }
+  .gr-gt-table .gr-table-name > .gr-gt-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 /* La celda con el foco del teclado (una de solo lectura no tiene control propio). */
 .gr-grid td:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
