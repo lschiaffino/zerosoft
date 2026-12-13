@@ -78,7 +78,8 @@ export default async function InboxPage(props: Props) {
     listAccounts(owner),
     listFolders(owner),
     inboxCounts(owner, new Date(), internal),
-    listSnippets(owner),
+    // Los propios y los que compartió el equipo del workspace activo.
+    listSnippets(owner, user.id),
     mirrorSummary(user, 'inbox'),
     getTranslations({ locale, namespace: 'fleet' }),
   ]);
