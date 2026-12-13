@@ -1,0 +1,151 @@
+diff --git a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+index 6a6e91e..8e3c699 100644
+--- a/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
++++ b/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
+@@ -145,7 +145,7 @@ import { Label } from 'baileys/lib/Types/Label';
+ import { LabelAssociation } from 'baileys/lib/Types/LabelAssociation';
+ import { spawn } from 'child_process';
+ import { isArray, isBase64, isURL } from 'class-validator';
+-import { createCipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
++import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'crypto';
+ import EventEmitter2 from 'eventemitter2';
+ import ffmpeg from 'fluent-ffmpeg';
+ import FormData from 'form-data';
+@@ -1155,6 +1155,7 @@ export class BaileysStartupService extends ChannelStartupService {
+ 
+         const messagesRaw: any[] = [];
+         const zsResponses: Array<[any, proto.IWebMessageInfo]> = [];
++        const zsEdits: Array<[any, proto.IWebMessageInfo]> = [];
+ 
+         const messagesRepository: Set<string> = new Set(
+           (!onDemand && chatwootImport.getRepositoryMessagesCache(instance)) ||
+@@ -1212,6 +1213,10 @@ export class BaileysStartupService extends ChannelStartupService {
+           if (messagesRaw[messagesRaw.length - 1].messageType === 'encEventResponseMessage') {
+             zsResponses.push([messagesRaw[messagesRaw.length - 1], m]);
+           }
++          // zerosoft (patches/0021): y los cambios a eventos del historial.
++          if (messagesRaw[messagesRaw.length - 1].messageType === 'secretEncryptedMessage') {
++            zsEdits.push([messagesRaw[messagesRaw.length - 1], m]);
++          }
+         }
+ 
+         // zerosoft (patches/0020): quién va a un evento, también en el historial (al vincular, o lo que llegó antes de
+@@ -1224,6 +1229,15 @@ export class BaileysStartupService extends ChannelStartupService {
+           for (const [raw, m] of zsResponses) await this.zsEventResponse(raw, m, zsEvents);
+         }
+ 
++        // zerosoft (patches/0021): los cambios a eventos del historial, con el evento de la misma tanda si vino.
++        if (zsEdits.length) {
++          const zsEvents = new Map<string, proto.IWebMessageInfo>();
++          for (const m of messages) {
++            if (m?.key?.id && m.message?.eventMessage) zsEvents.set(m.key.id, m);
++          }
++          for (const [raw, m] of zsEdits) await this.zsEventEdit(raw, m, zsEvents);
++        }
++
+         this.sendDataWebhook(Events.MESSAGES_SET, [...messagesRaw], true, undefined, {
+           isLatest,
+           progress,
+@@ -1507,6 +1521,11 @@ export class BaileysStartupService extends ChannelStartupService {
+             await this.zsEventResponse(messageRaw, received);
+           }
+ 
++          // zerosoft (patches/0021): un evento cambiado o cancelado después de mandarlo. Llega cifrado con su secreto.
++          if (messageRaw.messageType === 'secretEncryptedMessage') {
++            await this.zsEventEdit(messageRaw, received);
++          }
++
+           const isMedia =
+             received?.message?.imageMessage ||
+             received?.message?.videoMessage ||
+@@ -5499,6 +5518,90 @@ export class BaileysStartupService extends ChannelStartupService {
+     }
+   }
+ 
++  // zerosoft (patches/0021): un evento cambiado o cancelado después de mandarlo. WhatsApp manda un
++  // secretEncryptedMessage { targetMessageKey, encPayload, encIv, secretEncType: EVENT_EDIT } cifrado con el
++  // messageSecret del evento: AES-256-GCM sin AAD, clave HKDF-SHA256 con sal de 32 ceros e info `<id del evento><quién
++  // lo creó><quién lo cambió>Event Edit` (como whatsmeow, msgsecret.go). El texto plano es un Message con el
++  // eventMessage nuevo entero. Baileys 7.0.0-rc.9 no lo lee. Se prueban los pares LID/teléfono como en las respuestas
++  // y el resultado va en `secretEncryptedMessage.zsEventEdit = { eventMessage }` del MESSAGES_UPSERT (o MESSAGES_SET),
++  // con los int64 como número. Si no se puede descifrar, el mensaje sale como antes.
++  private async zsEventEdit(messageRaw: any, received: proto.IWebMessageInfo, batch?: Map<string, proto.IWebMessageInfo>) {
++    try {
++      const enc = received?.message?.secretEncryptedMessage;
++      const out = messageRaw?.message?.secretEncryptedMessage;
++      const target = enc?.targetMessageKey;
++      if (!enc?.encPayload || !enc?.encIv || !target?.id || !out) return;
++      if (Number(enc.secretEncType ?? 0) !== proto.Message.SecretEncryptedMessage.SecretEncType.EVENT_EDIT) return;
++      const row = (batch?.get(target.id) ?? (await this.getMessage(target, true))) as any;
++      if (!row?.key || !row?.message) return;
++      const raw = this.zsRevive(row.message);
++      if (!raw.eventMessage) return;
++      let secret: any = raw.messageContextInfo?.messageSecret ?? row.messageContextInfo?.messageSecret;
++      if (typeof secret === 'string') secret = Buffer.from(secret, 'base64');
++      if (secret instanceof Uint8Array && secret.length === 44) secret = Buffer.from(Buffer.from(secret).toString('utf8'), 'base64');
++      if (!(secret instanceof Uint8Array) || secret.length !== 32) return;
++
++      const me = [this.instance.wuid, this.client.user?.id, this.client.user?.lid];
++      const ids = (list: Array<string | null | undefined>) => [
++        ...new Set(
++          list
++            .filter((x): x is string => typeof x === 'string' && x.length > 0 && !isJidGroup(x))
++            .map((x) => jidNormalizedUser(x)),
++        ),
++      ];
++      const ek = row.key as any;
++      const rk = received.key as any;
++      const creators = ids(ek.fromMe ? me : [ek.participant, ek.participantAlt, ek.remoteJid, ek.remoteJidAlt]);
++      const editors = ids(rk.fromMe ? me : [rk.participant, rk.participantAlt, rk.remoteJid, rk.remoteJidAlt]);
++      const payload = Buffer.from(this.zsRevive(enc.encPayload));
++      const iv = Buffer.from(this.zsRevive(enc.encIv));
++      if (payload.length <= 16 || iv.length !== 12) return;
++
++      for (const creator of creators) {
++        for (const editor of editors) {
++          let plain: Buffer;
++          try {
++            const info = Buffer.from(`${target.id}${creator}${editor}Event Edit`);
++            const key = Buffer.from(hkdfSync('sha256', Buffer.from(secret), Buffer.alloc(32), info, 32));
++            const decipher = createDecipheriv('aes-256-gcm', key, iv);
++            decipher.setAuthTag(payload.subarray(payload.length - 16));
++            plain = Buffer.concat([decipher.update(payload.subarray(0, payload.length - 16)), decipher.final()]);
++          } catch {
++            continue;
++          }
++          const ev = proto.Message.decode(plain)?.eventMessage;
++          if (!ev) return;
++          const n = (v: any) => (v == null ? undefined : Number(v.toString()) || 0);
++          const loc = ev.location;
++          out.zsEventEdit = {
++            eventMessage: {
++              name: ev.name ?? '',
++              description: ev.description ?? '',
++              startTime: n(ev.startTime),
++              endTime: n(ev.endTime),
++              isCanceled: ev.isCanceled === true,
++              joinLink: ev.joinLink ?? '',
++              ...(loc
++                ? {
++                    location: {
++                      name: loc.name ?? '',
++                      address: loc.address ?? '',
++                      degreesLatitude: Number(loc.degreesLatitude ?? 0) || 0,
++                      degreesLongitude: Number(loc.degreesLongitude ?? 0) || 0,
++                    },
++                  }
++                : {}),
++            },
++          };
++          return;
++        }
++      }
++      this.logger.warn(`zerosoft event edit: could not decrypt the change to ${target.id}`);
++    } catch (error) {
++      this.logger.warn(`zerosoft event edit: ${error?.message ?? error}`);
++    }
++  }
++
+   /**
+    * El original de un reenvío, si está guardado en esta instancia y es lo mismo que se pide mandar (mismo tipo, mismo
+    * texto o pie, nota de voz o no). Un archivo solo si tiene su clave y su ruta en WhatsApp y es de los últimos 7 días

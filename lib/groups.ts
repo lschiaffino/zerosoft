@@ -3383,6 +3383,12 @@ export async function ingestEvents(number: NumberRow, events: InboundEvent[], op
         const out = await ingestLinesEventResponse(number, ev);
         if (out === 'ignored') res.ignored++;
         else if (out === 'duplicate') res.duplicates++;
+      } else if (ev.type === 'event_edit') {
+        // Un evento cambiado o cancelado en el teléfono: la tarjeta pasa a ser el evento de ahora (lib/wa-event-edit.ts).
+        const { applyLinesEventEdit } = await import('./wa-event-edit');
+        const changed = await applyLinesEventEdit(number, ev);
+        if (changed) await refreshChatPreview(changed);
+        else res.ignored++;
       } else if (ev.type === 'status') {
         // Nunca vuelve atrás (read no pasa a delivered).
         const rank: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };

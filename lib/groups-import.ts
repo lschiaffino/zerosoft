@@ -290,6 +290,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
   }
 
   const responses: Array<Extract<InboundEvent, { type: 'event_response' }>> = [];
+  const edits: Array<Extract<InboundEvent, { type: 'event_edit' }>> = [];
   for (const ev of events.slice(0, 2000)) {
     try {
       if (ev.type === 'message') {
@@ -384,6 +385,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       } else if (ev.type === 'event_response') {
         // Al final: el evento puede venir más adelante en la misma tanda.
         responses.push(ev);
+      } else if (ev.type === 'event_edit') {
+        // También al final, por lo mismo.
+        edits.push(ev);
       } else if (ev.type === 'contact') {
         await applyContact(number, ev);
       } else res.ignored++;
@@ -392,6 +396,19 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       res.ignored++;
       // eslint-disable-next-line no-console
       console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
+    }
+  }
+  // Los eventos cambiados o cancelados después de mandarlos (lib/wa-event-edit.ts), como en vivo.
+  if (edits.length) {
+    const { applyLinesEventEdit } = await import('./wa-event-edit');
+    for (const ev of edits) {
+      try {
+        if (!(await applyLinesEventEdit(number, ev))) res.ignored++;
+      } catch (err) {
+        res.ignored++;
+        // eslint-disable-next-line no-console
+        console.error('[groups] history event failed', ev.type, (err as Error)?.name ?? 'error');
+      }
     }
   }
   // Quién va a cada evento (lib/wa-event-rsvps.ts), como en vivo pero sin avisos: una respuesta por persona, guardada

@@ -1109,6 +1109,22 @@ export function eventResponseEvent(
   return { ...base, voterPhone, voterName: who.pushName, ...(voterLid ? { voterLid } : {}) };
 }
 
+/**
+ * secretEncryptedMessage de Evolution → event_edit. undefined: no es un mensaje cifrado con el secreto de otro; null:
+ * lo es pero no se sabe qué dice (sin el parche 0021, otro tipo de cambio, o no se pudo descifrar).
+ */
+export function eventEditEvent(m: Json, chatId: string): InboundEvent | null | undefined {
+  const enc = unwrapBaileys((m.message ?? {}) as Json).message.secretEncryptedMessage as Json | undefined;
+  if (!enc || typeof enc !== 'object') return undefined;
+  const target = String(((enc.targetMessageKey ?? {}) as Json).id ?? '');
+  const edited = ((enc.zsEventEdit ?? {}) as Json).eventMessage as Json | undefined;
+  const waEvent = edited && typeof edited === 'object' ? eventFrom(edited) : null;
+  if (!target || !waEvent) return null;
+  const ts = Number(m.messageTimestamp);
+  const at = Number.isFinite(ts) && ts > 0 ? { at: new Date(ts > 1e12 ? ts : ts * 1000).toISOString() } : {};
+  return { type: 'event_edit', chatId, eventProviderMessageId: target, waEvent, ...at };
+}
+
 export function evolutionMessageEvents(m: Json, history = false): InboundEvent[] {
   const key = (m.key ?? {}) as Json;
   // Chats con id "@lid": se usa el id con teléfono cuando Evolution lo da.
@@ -1153,6 +1169,9 @@ export function evolutionMessageEvents(m: Json, history = false): InboundEvent[]
   // el servidor no la pudo descifrar) no dice nada y no es un mensaje del chat.
   const rsvp = eventResponseEvent(m, chatId, { fromMe, isGroup, participant, pushName, senderLid });
   if (rsvp !== undefined) return rsvp ? [rsvp] : [];
+  // Un evento cambiado o cancelado después de mandarlo: con el parche 0021 llega descifrado en zsEventEdit.
+  const evEdit = eventEditEvent(m, chatId);
+  if (evEdit !== undefined) return evEdit ? [evEdit] : [];
   // Un pin hecho en el teléfono o por otra persona del chat (el del historial no: puede haber vencido).
   const pinIn = pinInChatOf(unwrapBaileys((m.message ?? {}) as Json).message);
   if (pinIn) {
