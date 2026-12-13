@@ -7,7 +7,7 @@ import PersonRecordings from '@/components/analytics/replay/PersonRecordings';
 import { analyticsPage } from '@/lib/analytics/page';
 import { recordProjectId } from '@/lib/analytics/guard';
 import { requireUser } from '@/lib/session';
-import { getPerson, personEvents } from '@/lib/analytics/persons';
+import { getPerson, personCohorts, personEvents } from '@/lib/analytics/persons';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,14 +17,14 @@ export async function generateMetadata(props: { params: Promise<{ locale: string
   return { title: `${t('sidebar.persons')} · Pulse` };
 }
 
-/** Una persona con su línea de tiempo. */
+/** Una persona con su línea de tiempo y las cohortes en las que está. */
 export default async function AnalyticsPersonPage(props: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await props.params;
   const ownerProject = await recordProjectId('persons', id, (await requireUser(locale)).id);
   if (!ownerProject) notFound();
   const ctx = await analyticsPage(locale, ownerProject);
   if (!ctx.project || ctx.project.id !== ownerProject) notFound();
-  const [person, events] = await Promise.all([getPerson(ctx.project.id, id), personEvents(ctx.project.id, id)]);
+  const [person, events, cohorts] = await Promise.all([getPerson(ctx.project.id, id), personEvents(ctx.project.id, id), personCohorts(ctx.project.id, id)]);
   if (!person) notFound();
   const cookieProject = (await analyticsPage(locale)).project?.id ?? null;
   return (
@@ -33,6 +33,7 @@ export default async function AnalyticsPersonPage(props: { params: Promise<{ loc
       <PersonDetail
         person={person}
         events={events}
+        cohorts={cohorts}
         canDelete={ctx.canManage}
         recordings={!ctx.canManage ? null : <PersonRecordings projectId={ctx.project.id} personId={person.id} replayEnabled={ctx.project.replay_enabled === 1} canManage={ctx.canManage} />}
       />

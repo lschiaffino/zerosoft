@@ -8,7 +8,7 @@ import { likeContains } from '../track-views';
 import { cohortSql, type Arg } from './sql-build';
 import { toLiveEvent } from './query';
 import { deleteRecordingsOf } from './replay';
-import type { CohortDefinition, LiveEvent, PersonRow } from './types';
+import { cohortDefinitionSchema, type CohortDefinition, type LiveEvent, type PersonRow } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -77,6 +77,42 @@ export async function countPersons(projectId: string, cohort: CohortDefinition, 
   const sub = cohortSql(projectId, cohort, now, cohortId);
   const row = (await getDb().prepare(`SELECT COUNT(*) AS n FROM (${sub.sql})`).get(...sub.args)) as { n: number } | undefined;
   return Number(row?.n ?? 0);
+}
+
+/** Cohortes que se miran por persona: cada una es una consulta. */
+export const PERSON_COHORTS_CHECKED = 100;
+
+export interface PersonCohort {
+  id: string;
+  name: string;
+  static: boolean;
+}
+
+/**
+ * Cohortes del proyecto en las que está la persona hoy: las estáticas por su
+ * lista y las dinámicas evaluando su definición ahora. Se miran las primeras
+ * PERSON_COHORTS_CHECKED por nombre; `truncated` avisa si había más.
+ */
+export async function personCohorts(projectId: string, personId: string, now = Date.now()): Promise<{ cohorts: PersonCohort[]; truncated: boolean }> {
+  const db = getDb();
+  const rows = (await db
+    .prepare('SELECT id, name, definition FROM analytics_cohorts WHERE project_id = ? ORDER BY name COLLATE NOCASE, id LIMIT ?')
+    .all(projectId, PERSON_COHORTS_CHECKED + 1)) as Array<{ id: string; name: string; definition: string }>;
+  const cohorts: PersonCohort[] = [];
+  for (const r of rows.slice(0, PERSON_COHORTS_CHECKED)) {
+    let raw: unknown = {};
+    try {
+      raw = JSON.parse(String(r.definition ?? '{}'));
+    } catch {
+      continue;
+    }
+    const def = cohortDefinitionSchema.safeParse(raw);
+    if (!def.success) continue;
+    const sub = cohortSql(projectId, def.data, now, r.id);
+    const hit = await db.prepare(`SELECT 1 AS ok WHERE ? IN (${sub.sql})`).get(personId, ...sub.args);
+    if (hit) cohorts.push({ id: String(r.id), name: String(r.name), static: def.data.type === 'static' });
+  }
+  return { cohorts, truncated: rows.length > PERSON_COHORTS_CHECKED };
 }
 
 export async function getPerson(projectId: string, id: string): Promise<PersonRow | null> {

@@ -687,7 +687,12 @@
     "fromRetention": "{count, plural, one {# persona en esta celda de retención} other {# personas en esta celda de retención}}.",
     "fromReached": "{count, plural, one {# persona que llegó a este paso} other {# personas que llegaron a este paso}}.",
     "fromTrends": "{count, plural, one {# persona detrás de este punto} other {# personas detrás de este punto}}, primero las que tienen más eventos.",
-    "exportCsv": "Exportar CSV"
+    "exportCsv": "Exportar CSV",
+    "cohorts": "Cohortes",
+    "noCohorts": "No está en ninguna cohorte de este proyecto.",
+    "cohortStatic": "estática",
+    "cohortDynamic": "dinámica",
+    "cohortsTruncated": "Solo se revisan las primeras {count} cohortes por nombre."
   },
   "cohorts": {
     "title": "Cohortes",
