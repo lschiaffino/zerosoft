@@ -165,7 +165,11 @@ const parity: ProductParity = {
       ],
     }),
     row('snippets', 'writing', ['Snippets', 'Snippets', 'Snippets'], 'have', {
-      detail: ['; and the shortcut (or / and the shortcut), with the chat name as a variable. Not shared with a team', '; y el atajo (o / y el atajo), con el nombre del chat como variable. Sin compartir con un equipo', '; e o atalho (ou / e o atalho), com o nome da conversa como variável. Sem compartilhar com uma equipe'],
+      detail: [
+        '; and the shortcut (or / and the shortcut), with the chat name as a variable. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
+        '; y el atajo (o / y el atajo), con el nombre del chat como variable. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
+        '; e o atalho (ou / e o atalho), com o nome da conversa como variável. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
+      ],
     }),
     row('ai-write', 'writing', ['Write with AI', 'Escribir con IA', 'Escrever com IA'], 'partial', {
       weight: 2,

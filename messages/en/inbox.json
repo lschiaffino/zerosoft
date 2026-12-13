@@ -706,6 +706,13 @@
       "variables": "'{name}' and '{first_name}' are replaced with the chat name.",
       "cancel": "Cancel",
       "save": "Save",
+      "mineLabel": "Your snippets",
+      "sharedBadge": "Team",
+      "teamTitle": "From your team",
+      "teamHelp": "Snippets your teammates share in this workspace. Use them with ; like yours; only the person who made one can change it.",
+      "by": "by {name}",
+      "shareTeam": "Share with the team",
+      "shareTeamHelp": "Everyone in this workspace can use it in their Inbox. Only you can edit or delete it.",
       "deleteTitle": "Delete snippet",
       "deleteBody": "The snippet is deleted. Messages you already sent do not change."
     },

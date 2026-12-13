@@ -2023,12 +2023,39 @@ export async function deleteFolder(owner: string, id: string): Promise<void> {
 // Snippets
 // ---------------------------------------------------------------------------
 
-export async function listSnippets(owner: string): Promise<SnippetDto[]> {
-  const rows = (await getDb().prepare('SELECT id, shortcut, title, body FROM inbox_snippets WHERE owner_id = ? ORDER BY title COLLATE NOCASE').all(owner)) as unknown as SnippetDto[];
-  return rows.map((r) => ({ id: r.id, shortcut: r.shortcut, title: r.title, body: r.body }));
+type SnippetRow = { id: string; owner_id: string; shortcut: string; title: string; body: string; shared: number; author_name: string | null; author_email: string | null };
+
+/**
+ * Los snippets de la persona y, con `ws`, los que compartieron las demás personas de ese workspace (solo para usar:
+ * se editan y se borran desde la cuenta de quien los creó). Los propios primero, después los del equipo.
+ */
+export async function listSnippets(owner: string, ws?: string): Promise<SnippetDto[]> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT s.id, s.owner_id, s.shortcut, s.title, s.body, s.shared, u.name AS author_name, u.email AS author_email
+         FROM inbox_snippets s LEFT JOIN users u ON u.id = s.owner_id
+        WHERE s.owner_id = ?${ws ? " OR (s.shared = 1 AND s.workspace_id = ? AND s.workspace_id != '')" : ''}
+        ORDER BY CASE WHEN s.owner_id = ? THEN 0 ELSE 1 END, s.title COLLATE NOCASE`,
+    )
+    .all(...(ws ? [owner, ws, owner] : [owner, owner]))) as unknown as SnippetRow[];
+  return rows.map((r) => {
+    const mine = r.owner_id === owner;
+    return { id: r.id, shortcut: r.shortcut, title: r.title, body: r.body, shared: Number(r.shared) === 1, mine, ...(mine ? {} : { author: r.author_name || r.author_email || '' }) };
+  });
 }
 
-export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string }): Promise<SnippetDto> {
+/**
+ * Versión de los snippets que comparte el resto del equipo en `ws` (entra en la versión del estado de Inbox: un cambio
+ * de otra persona no toca la revisión de quien mira).
+ */
+export async function sharedSnippetsVersion(owner: string, ws: string): Promise<string> {
+  const r = (await getDb()
+    .prepare("SELECT COUNT(*) AS n, MAX(updated_at) AS at FROM inbox_snippets WHERE shared = 1 AND workspace_id = ? AND workspace_id != '' AND owner_id != ?")
+    .get(ws, owner)) as { n: number; at: string | null } | undefined;
+  return `${Number(r?.n ?? 0)}.${r?.at ?? ''}`;
+}
+
+export async function createSnippet(owner: string, input: { title: string; body: string; shortcut?: string; shared?: boolean }, ws = ''): Promise<SnippetDto> {
   const title = input.title.trim().slice(0, LIMITS.snippetTitle);
   const body = input.body.slice(0, LIMITS.snippetBody);
   if (!title || !body.trim()) throw new InboxError('invalid_input', 400);
@@ -2038,13 +2065,16 @@ export async function createSnippet(owner: string, input: { title: string; body:
   const id = newId('ibs');
   const now = nowIso();
   const shortcut = cleanShortcut(input.shortcut ?? '');
-  await db.prepare('INSERT INTO inbox_snippets (id, owner_id, shortcut, title, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, owner, shortcut, title, body, now, now);
-  return { id, shortcut, title, body };
+  const shared = !!input.shared && !!ws;
+  await db
+    .prepare('INSERT INTO inbox_snippets (id, owner_id, shortcut, title, body, shared, workspace_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id, owner, shortcut, title, body, shared ? 1 : 0, shared ? ws : '', now, now);
+  return { id, shortcut, title, body, shared, mine: true };
 }
 
-export async function updateSnippet(owner: string, id: string, input: { title?: string; body?: string; shortcut?: string }): Promise<void> {
+export async function updateSnippet(owner: string, id: string, input: { title?: string; body?: string; shortcut?: string; shared?: boolean }, ws = ''): Promise<void> {
   const sets: string[] = [];
-  const args: string[] = [];
+  const args: Array<string | number> = [];
   if (input.title !== undefined) {
     const t = input.title.trim().slice(0, LIMITS.snippetTitle);
     if (!t) throw new InboxError('invalid_input', 400);
@@ -2059,6 +2089,12 @@ export async function updateSnippet(owner: string, id: string, input: { title?: 
   if (input.shortcut !== undefined) {
     sets.push('shortcut = ?');
     args.push(cleanShortcut(input.shortcut));
+  }
+  if (input.shared !== undefined) {
+    // Compartir lo deja en el workspace activo; dejar de compartir lo saca del equipo.
+    const on = input.shared && !!ws;
+    sets.push('shared = ?', 'workspace_id = ?');
+    args.push(on ? 1 : 0, on ? ws : '');
   }
   if (!sets.length) return;
   const res = await getDb().prepare(`UPDATE inbox_snippets SET ${sets.join(', ')}, updated_at = ? WHERE id = ? AND owner_id = ?`).run(...args, nowIso(), id, owner);
