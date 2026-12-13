@@ -1349,7 +1349,7 @@
     "fieldOptions": "Options (comma separated)",
     "importExport": "Import / Export",
     "importCta": "Import CSV",
-    "exportCta": "Export CSV",
+    "exportCta": "Export",
     "integrations": "Integrations",
     "gmailDesc": "Connect Gmail to see each contact's email threads in the timeline and to send emails and sequences from your own address.",
     "gmailConnect": "Connect Gmail",
@@ -1480,7 +1480,11 @@
     "fieldUniqueHelp": "Two records of this object cannot have the same value. Whoever can edit the property learns when a value is already used, even on records they cannot see",
     "fieldUniqueAdmin": "Only workspace owners and admins can change this",
     "fieldDescriptionHint": "Shown under the name on the record",
-    "fieldGroupHint": "None"
+    "fieldGroupHint": "None",
+    "exportFormatsHelp": "Excel and CSV come with names in place of ids and one column per property, ready to read. JSON keeps ids and raw values for other systems.",
+    "exportXlsx": "Excel",
+    "exportCsv": "CSV",
+    "exportJson": "JSON"
   },
   "importP": {
     "title": "Import {entity}",
@@ -5488,11 +5492,15 @@
     "perPage": "{count} per page",
     "perPageLabel": "Rows per page",
     "exportView": "Export view",
-    "exportViewHint": "Download every record in this view as CSV, not only this page",
+    "exportViewHint": "Download every record in this view with its columns, not only this page",
     "exportPreparing": "Preparing export…",
     "exportTruncated": "Exported the first {cap} of {total} records. Narrow the filters to export the rest.",
     "exportError": "Couldn't export this view. Check the filters and try again.",
-    "exportNoticeClose": "Close"
+    "exportNoticeClose": "Close",
+    "exportCsv": "CSV",
+    "exportCsvHint": "Opens in any spreadsheet",
+    "exportXlsx": "Excel (.xlsx)",
+    "exportXlsxHint": "Dates and numbers ready to sort and add up"
   },
   "bulkBar": {
     "label": "Bulk actions",
@@ -6462,5 +6470,25 @@
         "report_failed": "The report could not be loaded. Try again later."
       }
     }
+  },
+  "exportCols": {
+    "updated": "Last modified",
+    "pipeline": "Pipeline",
+    "lostReason": "Closed lost reason",
+    "closedAt": "Closed on",
+    "activityType": "Activity type",
+    "subject": "Subject",
+    "body": "Body",
+    "owner": "Assigned to",
+    "due": "Due date",
+    "done": "Completed",
+    "doneAt": "Completed on",
+    "direction": "Direction",
+    "outcome": "Outcome",
+    "duration": "Duration (minutes)",
+    "contact": "Contact",
+    "company": "Company",
+    "deal": "Deal",
+    "created": "Created"
   }
 }

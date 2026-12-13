@@ -1349,7 +1349,7 @@
     "fieldOptions": "Opções (separadas por vírgula)",
     "importExport": "Importar / Exportar",
     "importCta": "Importar CSV",
-    "exportCta": "Exportar CSV",
+    "exportCta": "Exportar",
     "integrations": "Integrações",
     "gmailDesc": "Conecte o Gmail para ver as conversas de email de cada contato na timeline e enviar emails e sequências do seu próprio endereço.",
     "gmailConnect": "Conectar Gmail",
@@ -1480,7 +1480,11 @@
     "fieldUniqueHelp": "Dois registros deste objeto não podem ter o mesmo valor. Quem pode editar a propriedade fica sabendo que um valor já está em uso, mesmo em registros que não vê",
     "fieldUniqueAdmin": "Só os donos e admins do workspace podem alterar isso",
     "fieldDescriptionHint": "Aparece abaixo do nome no registro",
-    "fieldGroupHint": "Nenhum"
+    "fieldGroupHint": "Nenhum",
+    "exportFormatsHelp": "Excel e CSV saem com nomes no lugar de ids e uma coluna por propriedade, prontos para ler. JSON mantém os ids e os valores brutos para outros sistemas.",
+    "exportXlsx": "Excel",
+    "exportCsv": "CSV",
+    "exportJson": "JSON"
   },
   "importP": {
     "title": "Importar {entity}",
@@ -5488,11 +5492,15 @@
     "perPage": "{count} por página",
     "perPageLabel": "Linhas por página",
     "exportView": "Exportar visualização",
-    "exportViewHint": "Baixe em CSV todos os registros desta visualização, não só esta página",
+    "exportViewHint": "Baixe todos os registros desta visualização com suas colunas, não só esta página",
     "exportPreparing": "Preparando a exportação…",
     "exportTruncated": "Exportamos os primeiros {cap} de {total} registros. Restrinja os filtros para exportar o resto.",
     "exportError": "Não foi possível exportar esta visualização. Revise os filtros e tente de novo.",
-    "exportNoticeClose": "Fechar"
+    "exportNoticeClose": "Fechar",
+    "exportCsv": "CSV",
+    "exportCsvHint": "Abre em qualquer planilha",
+    "exportXlsx": "Excel (.xlsx)",
+    "exportXlsxHint": "Datas e números prontos para ordenar e somar"
   },
   "bulkBar": {
     "label": "Ações em massa",
@@ -6462,5 +6470,25 @@
         "report_failed": "Não foi possível carregar o relatório. Tente de novo mais tarde."
       }
     }
+  },
+  "exportCols": {
+    "updated": "Última modificação",
+    "pipeline": "Pipeline",
+    "lostReason": "Motivo da perda",
+    "closedAt": "Fechado em",
+    "activityType": "Tipo de atividade",
+    "subject": "Assunto",
+    "body": "Texto",
+    "owner": "Atribuída a",
+    "due": "Vencimento",
+    "done": "Concluída",
+    "doneAt": "Concluída em",
+    "direction": "Direção",
+    "outcome": "Resultado",
+    "duration": "Duração (minutos)",
+    "contact": "Contato",
+    "company": "Empresa",
+    "deal": "Negócio",
+    "created": "Criação"
   }
 }

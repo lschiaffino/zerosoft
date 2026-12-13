@@ -111,7 +111,9 @@ test.describe('toolbar', () => {
     const tag = uid();
     await seedContacts(request, tag, 27);
     await page.goto(`/en/app/crm/contacts?q=${tag}`, { waitUntil: 'networkidle' });
-    const href = await page.getByTestId('export-view').getAttribute('href');
+    // El botón abre el menú de formatos; el link de CSV lleva la vista y sus columnas.
+    await page.getByTestId('export-view').click();
+    const href = await page.getByTestId('export-view-csv').getAttribute('href');
     expect(href).toContain('list=');
     const csv = await (await request.get(href!)).text();
     expect(csv.trim().split('\n')).toHaveLength(28);
