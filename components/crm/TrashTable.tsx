@@ -29,6 +29,8 @@ const RECORD_PATH: Record<TrashEntity, string> = {
   contact: '/app/crm/contacts',
   company: '/app/crm/companies',
   deal: '/app/crm/deals',
+  lead: '/app/crm/leads',
+  ticket: '/app/crm/tickets',
   activity: '/app/crm/tasks',
 };
 
@@ -138,7 +140,7 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined}>
+              <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined} data-testid="trash-row" data-entity={row.entity}>
                 <td className="cell-name">
                   {row.label || t('trash.untitled')}
                   {row.mergedInto && (
@@ -183,6 +185,7 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
                         className="btn btn-secondary btn-sm"
                         disabled={busyId !== null}
                         onClick={() => restore(row)}
+                        data-testid="trash-restore"
                       >
                         {t('trash.restore')}
                       </button>

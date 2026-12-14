@@ -15,6 +15,7 @@
  */
 import { getDb, type CrmTicketRow, type CrmTicketStageRow, type Db } from './db';
 import { assertRefs, CrmRefError } from './crm-refs';
+import { trashRecords } from './crm-trash';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import {
@@ -466,10 +467,9 @@ export async function updateTicket(
   return (await db.prepare('SELECT * FROM crm_tickets WHERE id = ?').get(id)) as CrmTicketRow;
 }
 
-export async function deleteTicket(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
-  const ok = (await db.prepare('DELETE FROM crm_tickets WHERE id = ? AND user_id = ?').run(id, workspaceId)).changes > 0;
-  if (ok) await db.prepare('DELETE FROM crm_activities WHERE user_id = ? AND ticket_id = ?').run(workspaceId, id);
-  return ok;
+/** Borra un ticket: va a la papelera (lib/crm-trash.ts) con sus notas, tareas y llamadas. */
+export async function deleteTicket(workspaceId: string, id: string, actorEmail = '', db: Db = getDb()): Promise<boolean> {
+  return (await trashRecords(workspaceId, 'ticket', [id], actorEmail, db)) > 0;
 }
 
 /** Cmd+K: tickets por nombre, contacto o empresa. */

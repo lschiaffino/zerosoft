@@ -136,7 +136,7 @@ export default async function LeadPage(props: {
                 redirectTo="/app/crm/leads"
                 title={t('leads.deleteTitle')}
                 desc={t('leads.deleteDesc')}
-                buttonLabel={t('leads.deleteButton')}
+                buttonLabel={t('trash.moveButton')}
                 confirmLabel={t('record.confirmType', { token: lead.name })}
                 errorLabel={t('errors.generic')}
               />

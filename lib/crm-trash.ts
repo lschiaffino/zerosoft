@@ -1,7 +1,7 @@
 /**
  * CRM — papelera. Server-only.
  *
- * Borrar un contacto, empresa, deal o actividad guarda antes un snapshot del
+ * Borrar un contacto, empresa, deal, lead, ticket o actividad guarda antes un snapshot del
  * registro y de todo lo que su borrado se lleva puesto, y recién después borra
  * la fila. Así ninguna query existente (listas, búsqueda, reportes,
  * dashboards, API) tiene que filtrar borrados: el registro simplemente no está.
@@ -43,13 +43,15 @@ import {
 
 export const TRASH_RETENTION_DAYS = 90;
 
-export const TRASH_ENTITIES = ['contact', 'company', 'deal', 'activity'] as const;
+export const TRASH_ENTITIES = ['contact', 'company', 'deal', 'lead', 'ticket', 'activity'] as const;
 export type TrashEntity = (typeof TRASH_ENTITIES)[number];
 
 const ENTITY_TABLE: Record<TrashEntity, string> = {
   contact: 'crm_contacts',
   company: 'crm_companies',
   deal: 'crm_deals',
+  lead: 'crm_leads',
+  ticket: 'crm_tickets',
   activity: 'crm_activities',
 };
 
@@ -57,6 +59,25 @@ const ACTIVITY_REF: Record<Exclude<TrashEntity, 'activity'>, string> = {
   contact: 'contact_id',
   company: 'company_id',
   deal: 'deal_id',
+  lead: 'lead_id',
+  ticket: 'ticket_id',
+};
+
+/**
+ * Leads y tickets: sus notas, tareas y llamadas se van todas con ellos (como
+ * cuando se borraban sin papelera), aunque además nombren un contacto o una
+ * empresa. Los otros registros se llevan solo las actividades propias.
+ */
+const TAKES_ALL_ACTIVITIES: Partial<Record<TrashEntity, true>> = { lead: true, ticket: true };
+
+/** Registros con etapa propia: al restaurar, si su etapa ya no existe, van a la primera abierta. */
+const STAGE_TABLE: Partial<Record<TrashEntity, string>> = { lead: 'crm_lead_stages', ticket: 'crm_ticket_stages' };
+
+/** Eventos de webhooks al borrar (leads y tickets no tienen todavía). */
+const DELETE_EVENT: Partial<Record<TrashEntity, 'contact.deleted' | 'company.deleted' | 'deal.deleted'>> = {
+  contact: 'contact.deleted',
+  company: 'company.deleted',
+  deal: 'deal.deleted',
 };
 
 export type TrashSnapshot = RowSnapshot;
@@ -140,6 +161,8 @@ async function trashOwner(db: Db, entity: TrashEntity, row: Row): Promise<string
     ['contact_id', 'crm_contacts'],
     ['deal_id', 'crm_deals'],
     ['company_id', 'crm_companies'],
+    ['lead_id', 'crm_leads'],
+    ['ticket_id', 'crm_tickets'],
   ] as const) {
     if (!row[col]) continue;
     const ref = (await db.prepare(`SELECT owner_id, user_id FROM ${table} WHERE id = ?`).get(row[col] as string)) as
@@ -176,7 +199,18 @@ export async function trashRecords(
   }
   if (!present.length) return 0;
   const presentIds = present.map((r) => String(r.id));
-  const ownActs = entity === 'activity' ? [] : await ownActivityIds(db, userId, { [ACTIVITY_REF[entity]]: presentIds });
+  let ownActs: string[] = [];
+  if (entity !== 'activity' && TAKES_ALL_ACTIVITIES[entity]) {
+    const col = ACTIVITY_REF[entity];
+    for (const part of chunks(presentIds)) {
+      const rows = (await db
+        .prepare(`SELECT id FROM crm_activities WHERE user_id = ? AND ${col} IN (${part.map(() => '?').join(',')})`)
+        .all(userId, ...part)) as Array<{ id: string }>;
+      ownActs.push(...rows.map((r) => r.id));
+    }
+  } else if (entity !== 'activity') {
+    ownActs = await ownActivityIds(db, userId, { [ACTIVITY_REF[entity]]: presentIds });
+  }
   const ts = nowDb();
 
   for (const row of present) {
@@ -238,11 +272,11 @@ export async function trashRecords(
       .run(userId, ...part);
   }
   // contact/company/deal.deleted para webhooks y apps (las actividades no tienen evento propio).
-  if (entity !== 'activity') {
+  const event = DELETE_EVENT[entity];
+  if (event) {
     const { emitCrmHookSoon } = await import('./crm-hooks');
     const { crmPersonalizer } = await import('./crm-event-privacy');
     for (const row of present) {
-      const event = `${entity}.deleted` as const;
       const data = {
         id: String(row.id),
         label: labelOf(entity, row),
@@ -386,6 +420,23 @@ export async function restoreTrash(
            AND parent_company_id NOT IN (SELECT id FROM crm_companies WHERE user_id = ?)`,
       )
       .run(entry.record_id, userId);
+  }
+  const stageTable = STAGE_TABLE[entry.entity];
+  if (stageTable) {
+    // Si mientras estuvo en la papelera se borró su etapa, vuelve a la primera abierta
+    // (un ticket que estaba cerrado pierde su fecha de cierre).
+    const recordTable = ENTITY_TABLE[entry.entity];
+    const first = (await db
+      .prepare(`SELECT id FROM ${stageTable} WHERE user_id = ? ORDER BY CASE WHEN kind = 'open' THEN 0 ELSE 1 END, position, name LIMIT 1`)
+      .get(userId)) as { id: string } | undefined;
+    if (first) {
+      await db
+        .prepare(
+          `UPDATE ${recordTable} SET stage_id = ?${entry.entity === 'ticket' ? ', closed_at = NULL' : ''}
+           WHERE id = ? AND user_id = ? AND stage_id NOT IN (SELECT id FROM ${stageTable} WHERE user_id = ?)`,
+        )
+        .run(first.id, entry.record_id, userId, userId);
+    }
   }
   // Las fechas de actividad guardadas pueden haber quedado viejas.
   for (const [t, ids] of Object.entries(dated) as Array<[ActivityDateTable, Set<string>]>) {

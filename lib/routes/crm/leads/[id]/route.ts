@@ -71,6 +71,6 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   if (!lead) return notFound();
   // "Limitar quién edita leads en estas etapas": tampoco los borra.
   if (!isWorkspaceAdmin(user) && (await leadChangeBlock(user.id, lead.stage_id, null, realUserId(user)))) return crmError(403, 'lead_stage_locked');
-  await deleteLead(user.id, id);
+  await deleteLead(user.id, id, user.actingUser?.email ?? user.email);
   return new NextResponse(null, { status: 204 });
 }
