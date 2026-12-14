@@ -175,13 +175,18 @@ export function mergePeople(sightings: PersonSighting[], book: BookEntry[], skip
   });
 }
 
-/** Búsqueda en la lista: por nombre (sin acentos) o, si se puede ver el teléfono, por sus dígitos. */
+/**
+ * Búsqueda en la lista: por nombre (sin acentos) o, si se puede ver el teléfono, por sus dígitos.
+ * Por teléfono solo si lo escrito parece un teléfono (dígitos y + ( ) - . espacios): "57ng3p" no
+ * busca "573" en los teléfonos.
+ */
 export function personMatches(p: Pick<Person, 'name' | 'phone'>, q: string, canSeePhone: boolean): boolean {
   const query = fold(q.trim());
   if (!query) return true;
   if (fold(p.name).includes(query)) return true;
+  if (!canSeePhone || !/^[\d\s+().-]+$/.test(q.trim())) return false;
   const digits = q.replace(/\D/g, '');
-  return canSeePhone && digits.length >= 3 && p.phone.includes(digits);
+  return digits.length >= 3 && p.phone.includes(digits);
 }
 
 function fold(s: string): string {
