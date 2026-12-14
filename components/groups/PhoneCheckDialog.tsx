@@ -100,9 +100,15 @@ export default function PhoneCheckDialog({
           {copied ? t('copied') : t('copyOff')}
         </button>
       )}
-      <button type="submit" className="btn btn-primary" disabled={busy || on.length === 0} aria-busy={busy || undefined} data-testid="phone-check-add">
-        {t('add', { n: on.length })}
-      </button>
+      {on.length > 0 ? (
+        <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy || undefined} data-testid="phone-check-add">
+          {t('add', { n: on.length })}
+        </button>
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={close}>
+          {tc('close')}
+        </button>
+      )}
     </>
   ) : (
     <>
@@ -119,7 +125,7 @@ export default function PhoneCheckDialog({
     <Modal open={open} title={t('title')} onClose={close} onSubmit={() => void (rows ? add() : check())} foot={foot} busy={busy}>
       {rows ? (
         <div className="ui-fields" data-testid="phone-check-results">
-          <p role="status">{t('summary', { on: on.length, off: off.length })}</p>
+          {on.length + off.length > 0 && <p role="status">{t('summary', { on: on.length, off: off.length })}</p>}
           {unknown.length > 0 && <p className="ui-help">{t('unknown', { n: unknown.length })}</p>}
           {invalid.length > 0 && <p className="ui-help gr-phone-check-invalid">{t('invalid', { list: invalid.join(', ') })}</p>}
           <ul className="gr-pick-list gr-phone-check-list" aria-label={t('results')}>
