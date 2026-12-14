@@ -957,6 +957,8 @@ export interface ChatConversationListRow extends ChatConversationRow, SlaCompute
   last_sender_type?: string | null;
   /** Con búsqueda (q): fragmento del mensaje más reciente que coincide. */
   match_snippet?: string | null;
+  /** Desde cuándo espera respuesta el visitante (la misma regla que el orden "waiting"); null si contestó el equipo. */
+  waiting_since?: string | null;
 }
 
 export interface ChatConversationWithVisitor extends ChatConversationRow, SlaComputedFields {
@@ -1021,6 +1023,7 @@ export async function listChatConversations(
         (SELECT name FROM chat_teams ct WHERE ct.id = c.team_id) AS team_name,
         (SELECT sender_type FROM chat_messages m WHERE m.conversation_id = c.id AND m.is_note = 0 AND m.deleted_at IS NULL AND m.sender_type != 'system' ORDER BY m.created_at DESC LIMIT 1) AS last_sender_type,
         (SELECT body FROM chat_messages m WHERE m.conversation_id = c.id AND m.is_note = 0 AND m.deleted_at IS NULL AND m.sender_type != 'system' ORDER BY m.created_at DESC LIMIT 1) AS last_message_body,
+        ${WAITING_SINCE_SQL} AS waiting_since,
         (SELECT GROUP_CONCAT(tag, ',') FROM (SELECT tag FROM chat_conversation_tags t WHERE t.conversation_id = c.id ORDER BY tag)) AS tags${
           options.q
             ? `,

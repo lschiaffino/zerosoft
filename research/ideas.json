@@ -2886,7 +2886,9 @@
     "title": "Chat: Show how long each visitor has been waiting in the inbox rows",
     "description": "Intercom shows a waiting-since time on each conversation row so the team sees at a glance who is overdue (https://www.intercom.com/help/en/articles/6989006-inbox-sorting). Our rows in components/chat/ConversationList.tsx show the last message and SLA badges only when a policy exists, so a team without SLA policies cannot see who waits longest. First scope: a short relative label such as 12m or 3h on rows where the last message is from the visitor, computed from the same waiting-since rule used for the Waiting longest sort.",
     "product": "chat",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-1720-chat-waiting-time"
   },
   {
     "title": "Chat: Combine priority and waiting time in one inbox sort",

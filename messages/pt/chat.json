@@ -190,7 +190,9 @@
       "recent": "Atividade mais recente",
       "oldest": "Atividade mais antiga",
       "waiting": "Espera mais longa"
-    }
+    },
+    "waiting": "Aguarda {age}",
+    "waitingTitle": "Aguarda uma resposta há {age}"
   },
   "conversation": {
     "open": "Aberta",
