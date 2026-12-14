@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { expectSenderRows, ROW_LONG_BODY, ROW_LONG_NAME } from './helpers/row-sender';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Groups, arreglos de la QA de int-4 (contra el proveedor falso): desconectar
@@ -80,6 +81,7 @@ test('desconectar un número pide confirmación', async ({ page, request }) => {
   const n = await fakeNumber(request);
   await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
   const card = page.locator('.gr-number', { hasText: n.name });
+  await openLine(card);
   await card.getByRole('button', { name: 'Disconnect' }).click();
   const confirm = page.getByRole('alertdialog', { name: `Disconnect ${n.name}?` });
   await expect(confirm).toBeVisible();

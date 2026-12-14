@@ -70,9 +70,9 @@ const parity: ProductParity = {
     }),
     row('numbers-table', 'inbox', ['Lines table with status, last message and open chats', 'Tabla de líneas con estado, último mensaje y chats abiertos', 'Tabela de linhas com status, última mensagem e conversas abertas'], 'have', {
       detail: [
-        'Settings › Numbers lists every line with its status and since when, the time of its last message (no content) and how many chats it has open. On a phone the rows stack',
-        'Ajustes › Números lista cada línea con su estado y desde cuándo, la hora de su último mensaje (sin contenido) y cuántos chats tiene abiertos. En el teléfono las filas se apilan',
-        'Configurações › Números lista cada linha com o status e desde quando, a hora da última mensagem (sem conteúdo) e quantas conversas estão abertas. No celular as linhas se empilham',
+        'Settings › Numbers lists every line in one row: name, number, owner, status, the time of its last message (no content) and how many chats it has open, with a header that stays in place while the table scrolls. Search and sort by any column, rename a line in its row, pick the owner there (admins) and open a row for its details, warnings and actions. On a phone each line is a compact row',
+        'Ajustes › Números lista cada línea en una fila: nombre, número, dueño, estado, la hora de su último mensaje (sin contenido) y cuántos chats tiene abiertos, con la cabecera fija mientras la tabla scrollea. Buscá y ordená por cualquier columna, cambiá el nombre de una línea en su fila, elegí ahí el dueño (admins) y abrí una fila para ver su detalle, avisos y acciones. En el teléfono cada línea es un renglón compacto',
+        'Configurações › Números lista cada linha em uma fileira: nome, número, dono, status, a hora da última mensagem (sem conteúdo) e quantas conversas estão abertas, com o cabeçalho fixo enquanto a tabela rola. Busque e ordene por qualquer coluna, renomeie uma linha na própria fileira, escolha ali o dono (admins) e abra uma fileira para ver detalhes, avisos e ações. No celular cada linha é uma fileira compacta',
       ],
     }),
     row('shared-folders', 'organize', ['Team and personal chat folders', 'Carpetas de chats del equipo y personales', 'Pastas de conversas da equipe e pessoais'], 'have', {

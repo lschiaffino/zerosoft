@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { setTheme } from './responsive-audit';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Números de Lines para una member con "Administra Lines" (`lines.admin`) que no es admin del workspace: en la línea
@@ -52,9 +53,10 @@ const overflow = (p: Page) => p.evaluate(() => document.documentElement.scrollWi
 const lineRow = (p: Page, name: string): Locator => p.locator('tbody', { has: p.getByTestId('line-name').filter({ hasText: name }) });
 
 async function ownerOnlyHidden(row: Locator) {
-  await expect(row.getByTestId('line-edit-btn')).toBeVisible();
+  await openLine(row);
+  await expect(row.getByTestId('line-rename-detail')).toBeVisible();
   await expect(row.getByTestId('line-owner-only-note')).toBeVisible();
-  for (const id of ['line-connect-btn', 'line-disconnect-btn', 'line-delete-btn', 'line-access-btn']) await expect(row.getByTestId(id), id).toHaveCount(0);
+  for (const id of ['line-connect-btn', 'line-disconnect-btn', 'line-delete-btn', 'line-access-btn', 'line-edit-btn']) await expect(row.getByTestId(id), id).toHaveCount(0);
 }
 
 test('Administra Lines: en la línea de otra persona, sin QR, conectar, compartir ni borrar; en la suya, todo', async ({ browser, page }) => {
@@ -88,22 +90,21 @@ test('Administra Lines: en la línea de otra persona, sin QR, conectar, comparti
     await expect(theirs.getByTestId('line-color-select')).toBeVisible();
     // En la suya, todo.
     const ours = lineRow(lp, mine);
+    await openLine(ours);
     await expect(ours.getByTestId('line-connect-btn')).toBeVisible();
     await expect(ours.getByTestId('line-access-btn')).toBeVisible();
     await expect(ours.getByTestId('line-delete-btn')).toBeVisible();
     await expect(ours.getByTestId('line-owner-only-note')).toHaveCount(0);
 
-    // Cambiar el nombre de la ajena: solo el nombre (sin campos del servidor), y se guarda.
-    await theirs.getByTestId('line-edit-btn').click();
-    const dialog = lp.getByRole('dialog', { name: 'Rename line' });
-    await expect(dialog).toBeVisible();
-    // Solo el nombre: ningún campo de conexión (servidor, sesión, credenciales).
-    await expect(dialog.locator('input')).toHaveCount(1);
-    await expect(dialog.getByText(/Base URL|API key|Session|Phone number ID|Access token/i)).toHaveCount(0);
+    // Cambiar el nombre de la ajena en su fila: solo el nombre (sin campos del servidor), y se guarda.
+    await theirs.getByTestId('line-rename-detail').click();
+    // Mientras se escribe, la fila muestra el campo en lugar del nombre: se busca en la página (hay uno solo).
+    const input = lp.getByTestId('line-name-input');
+    await expect(input).toBeFocused();
     const renamed = `${ownerLine} norte`;
-    await dialog.locator('input').fill(renamed);
+    await input.fill(renamed);
     const saved = lp.waitForResponse((r) => r.url().includes(`/api/groups/numbers/${ownerLineId}`) && r.request().method() === 'PATCH');
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await input.press('Enter');
     const res = await saved;
     expect(res.status()).toBe(200);
     expect(JSON.parse(res.request().postData() ?? '{}')).toEqual({ name: renamed });
@@ -116,6 +117,7 @@ test('Administra Lines: en la línea de otra persona, sin QR, conectar, comparti
 
     // El owner sigue viendo todo en su línea.
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
+    await openLine(lineRow(page, renamed));
     await expect(lineRow(page, renamed).getByTestId('line-connect-btn')).toBeVisible();
     await expect(lineRow(page, renamed).getByTestId('line-owner-only-note')).toHaveCount(0);
 

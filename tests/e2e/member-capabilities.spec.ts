@@ -1,5 +1,6 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Permisos extra por persona: el owner le da a un member "Puede conectar
@@ -119,9 +120,13 @@ test('el owner da el permiso, el member conecta su número privado, otro member 
     const mine = (await sql('SELECT id, owner_id, visibility, created_by FROM groups_numbers WHERE name = ?', [lineName]))[0] as Record<string, string>;
     expect(mine).toMatchObject({ owner_id: marta.id, visibility: 'restricted', created_by: marta.id });
     const item = mp.locator('.gr-number', { hasText: lineName });
+    await openLine(item);
     await expect(item.getByRole('button', { name: 'Delete' })).toBeVisible();
     // La línea del owner la ve (es de todo el workspace) pero sin controles de administrar.
-    await expect(mp.locator('.gr-number', { hasText: 'Soporte' }).first().getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    const support = mp.locator('.gr-number', { hasText: 'Soporte' }).first();
+    await openLine(support);
+    await expect(support.getByTestId('line-detail')).toBeVisible();
+    await expect(support.getByRole('button', { name: 'Delete' })).toHaveCount(0);
     // Comparte su línea, pero el dueño no lo cambia.
     await item.getByTestId('line-access-btn').click();
     await expect(mp.getByTestId('line-owner-fixed')).toBeVisible();
@@ -170,6 +175,8 @@ test('el owner da el permiso, el member conecta su número privado, otro member 
     // Sigue viendo su línea (es la dueña), ya sin controles.
     await mp.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
     await expect(mp.locator('.gr-number', { hasText: lineName })).toBeVisible();
+    await openLine(mp.locator('.gr-number', { hasText: lineName }));
+    await expect(mp.locator('.gr-number', { hasText: lineName }).getByTestId('line-detail')).toBeVisible();
     await expect(mp.locator('.gr-number', { hasText: lineName }).getByRole('button', { name: 'Delete' })).toHaveCount(0);
 
     await sql('DELETE FROM groups_numbers WHERE id IN (?, ?)', [mine.id, ownerLineId]);

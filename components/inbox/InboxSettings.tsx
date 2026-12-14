@@ -141,7 +141,20 @@ export function WhatsappQrDialog({
  * Un número de WhatsApp de la persona (puede vincular varios, hasta MAX_WHATSAPP_ACCOUNTS). `canAdd`: el último
  * número conectado ofrece "Vincular otro número".
  */
-function WhatsappCard({ account, available, canAdd = false, onChange }: { account: InboxAccountDto | undefined; available: boolean; canAdd?: boolean; onChange: () => void }) {
+function WhatsappCard({
+  account,
+  available,
+  canAdd = false,
+  showPrivacy = true,
+  onChange,
+}: {
+  account: InboxAccountDto | undefined;
+  available: boolean;
+  canAdd?: boolean;
+  /** La nota de privacidad va una vez, en el primer número: es la misma para todos. */
+  showPrivacy?: boolean;
+  onChange: () => void;
+}) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
@@ -174,12 +187,19 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
             {connected && account?.backfilling ? ` · ${t('backfilling')}` : ''}
           </p>
         </div>
-        <span className={`badge ${connected ? 'badge-ok' : 'badge-warn'}`}>{connected ? t('statusOn') : t('statusOff')}</span>
+        <span className="gr-status ib-wa-status" data-tone={connected ? 'ok' : 'warn'}>
+          <span className="gr-status-mark" aria-hidden="true" />
+          <span>{connected ? t('statusOn') : t('statusOff')}</span>
+        </span>
       </div>
+      {/* El aviso en una línea; el porqué y cómo arreglarlo, al abrirlo. */}
       {connected && account?.archiveSyncBroken && (
-        <p className="ui-error" role="status" data-testid="inbox-wa-archive-broken">
-          {t('archiveBroken')}
-        </p>
+        <details className="ib-wa-warn" data-testid="inbox-wa-archive-broken">
+          <summary>
+            {t('archiveShort')} <span className="ib-wa-warn-why">{t('archiveWhy')}</span>
+          </summary>
+          <p className="ib-help">{t('archiveBroken')}</p>
+        </details>
       )}
       {!available ? (
         <p className="ib-help">{t('unavailable')}</p>
@@ -217,7 +237,11 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
           {err}
         </p>
       )}
-      <p className="ib-help">{t('privacy')}</p>
+      {showPrivacy && (
+        <p className="ib-help" data-testid="inbox-wa-privacy">
+          {t('privacy')}
+        </p>
+      )}
       <WhatsappQrDialog
         // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
         key={linking === 'add' ? 'add' : 'own'}
@@ -712,8 +736,8 @@ export default function InboxSettings({
         </h2>
         <div className="ib-cards">
           {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
-          {was.map((a) => (
-            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} onChange={() => void reload()} />
+          {was.map((a, i) => (
+            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} showPrivacy={i === 0} onChange={() => void reload()} />
           ))}
           <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />
