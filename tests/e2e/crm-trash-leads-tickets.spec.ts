@@ -30,7 +30,9 @@ async function deleteFromRecord(page: Page, path: string, name: string) {
   await page.getByRole('menuitem').last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill(name);
-  await dialog.locator('.danger-delete').getByRole('button').click();
+  const confirm = dialog.locator('.danger-delete').getByRole('button');
+  await expect(confirm).toBeEnabled();
+  await Promise.all([page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().includes(path.replace('/en/app', '/api')), NAV), confirm.click()]);
 }
 
 for (const kind of ['ticket', 'lead'] as const) {
