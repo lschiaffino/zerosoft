@@ -10,7 +10,7 @@ import {
   listChatConversations,
   parseConversationSort,
 } from '@/lib/chat-data';
-import { inboxQuery } from '@/components/chat/inbox-model';
+import { inboxQuery, waitingMinutes } from '@/components/chat/inbox-model';
 import { makeUser } from './helpers';
 
 describe('orden de la bandeja de Chat', () => {
@@ -62,9 +62,25 @@ describe('orden de la bandeja de Chat', () => {
 
     const waiting = await listChatConversations([widget.id], { sort: 'waiting' });
     expect(waiting.map((r) => r.id)).toEqual([waitingLong.id, waitingShort.id, answered.id]);
+    // La fila trae desde cuándo espera, con la misma regla del orden (la nota no corta la espera).
+    expect(waiting.map((r) => r.waiting_since)).toEqual(['2026-01-01T10:00:00.000Z', '2026-01-01T12:00:00.000Z', null]);
     const recent = await listChatConversations([widget.id]);
     expect(recent.map((r) => r.id)).toEqual([answered.id, waitingShort.id, waitingLong.id]);
     const oldest = await listChatConversations([widget.id], { sort: 'oldest' });
     expect(oldest.map((r) => r.id)).toEqual([waitingLong.id, waitingShort.id, answered.id]);
+  });
+
+  it('waitingMinutes: minutos de espera solo en conversaciones activas', () => {
+    const now = new Date('2026-01-01T12:30:00.000Z');
+    const since = '2026-01-01T10:00:00.000Z';
+    expect(waitingMinutes({ status: 'open', waiting_since: since }, now)).toBe(150);
+    expect(waitingMinutes({ status: 'pending', waiting_since: since }, now)).toBe(150);
+    expect(waitingMinutes({ status: 'open', waiting_since: null }, now)).toBeNull();
+    expect(waitingMinutes({ status: 'open' }, now)).toBeNull();
+    expect(waitingMinutes({ status: 'resolved', waiting_since: since }, now)).toBeNull();
+    expect(waitingMinutes({ status: 'snoozed', waiting_since: since }, now)).toBeNull();
+    // Reloj del navegador un poco atrasado: nunca negativo.
+    expect(waitingMinutes({ status: 'open', waiting_since: '2026-01-01T12:31:00.000Z' }, now)).toBe(0);
+    expect(waitingMinutes({ status: 'open', waiting_since: 'no-es-fecha' }, now)).toBeNull();
   });
 });

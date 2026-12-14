@@ -98,6 +98,18 @@ export function conversationIdFromPath(pathname: string): string | undefined {
   return pathname.match(/\/app\/chat\/inbox\/([^/?#]+)/)?.[1];
 }
 
+/**
+ * Minutos que lleva esperando respuesta el visitante (waiting_since, la regla
+ * del orden "Espera más larga"). Null si no espera o si la conversación no está
+ * activa: resuelta o pospuesta ya muestra su estado en la fila.
+ */
+export function waitingMinutes(c: { status: string; waiting_since?: string | null }, now: Date): number | null {
+  if (!c.waiting_since || c.status === 'resolved' || c.status === 'snoozed') return null;
+  const since = Date.parse(c.waiting_since);
+  if (Number.isNaN(since)) return null;
+  return Math.max(0, Math.floor((now.getTime() - since) / 60_000));
+}
+
 /** "12m", "3h", "2d": cuánto hace que venció un SLA, corto para la fila. */
 export function formatSlaAge(minutes: number): string {
   if (minutes < 60) return `${minutes}m`;
