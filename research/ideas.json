@@ -3760,7 +3760,9 @@
     "title": "Lines: Update labels and properties of many chats from a CSV",
     "description": "Periskope has an Upload Labels / Properties action that takes a CSV with chat ids and label names or property values (https://docs.periskope.app/features/custom-properties and https://docs.periskope.app/features/bulk-actions). Lines can create many groups from a CSV (parseGroupsCsv in lib/groups.ts) and import from Periskope (lib/groups-periskope.ts), but there is no way to tag or fill properties on existing chats from a spreadsheet. A team that keeps its client list in a sheet has to copy values chat by chat. First scope: a CSV with chat id or phone, labels separated by commas and one column per property key, with a preview that shows what changes and what is skipped.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0856-lines-csv-changes"
   },
   {
     "title": "Lines: Check which phone numbers in a list are on WhatsApp",
