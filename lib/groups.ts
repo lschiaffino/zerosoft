@@ -857,12 +857,11 @@ export async function getChat(ws: string, id: string, locale?: string, known?: C
   if (!row) return null;
   const dm = row.kind === 'dm';
   const lidKey = dm && !row.phone && isLidJid(row.provider_chat_id);
-  const [picturesMod, vipMod, contactsMod, phoneMod, privacyMod, blockMod] = await Promise.all([
+  const [picturesMod, vipMod, contactsMod, phoneMod, blockMod] = await Promise.all([
     dm ? import('./wa-contact-pictures') : null,
     dm && row.phone ? import('./groups-vip') : null,
     import('./wa-contacts'),
     lidKey ? import('./wa-contact-phone') : null,
-    dm ? import('./wa-privacy') : null,
     dm ? import('./groups-block') : null,
   ]);
   const scope = { app: 'lines' as const, accountId: row.number_id };
@@ -899,12 +898,13 @@ export async function getChat(ws: string, id: string, locale?: string, known?: C
   if (internal && isInternalHandle(internal, row.phone || row.provider_chat_id)) dto.internal = true;
   if (lidKey && phoneMod) dto.phone = phoneMod.contactPhone({ phone: '', chatId: row.provider_chat_id, lidPhone });
   if (preview != null) dto.lastMessagePreview = preview;
-  if (number && privacyMod && blockMod) {
+  if (number && blockMod) {
     // "Bloquear a X" en la info del chat: si la línea está conectada y su proveedor bloquea.
     if (blockMod.blockProvider(number)) dto.canBlock = true;
     // Las confirmaciones de lectura de la línea (y, si el dato tiene más de un día, se vuelve a leer después de responder).
-    if (privacyMod.readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
-    if (number.status === 'connected') await privacyMod.refreshPrivacyIfStale('lines', number, () => providerFor(number));
+    const { readHiddenInWhatsapp, refreshPrivacyIfStale } = await import('./wa-privacy');
+    if (readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
+    if (number.status === 'connected') await refreshPrivacyIfStale('lines', number, () => providerFor(number));
   }
   if (about) dto.about = about;
   if (row.kind === 'group') dto.selfRole = selfRole;
