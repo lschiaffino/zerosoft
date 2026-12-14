@@ -2504,7 +2504,10 @@
     "title": "Track: Notify and create issues from Microsoft Teams channels",
     "description": "Linear for Microsoft Teams lets people mention @Linear in a channel to create work and get issue notifications (https://linear-web.pages.dev/changelog/2026-04-16-linear-for-microsoft-teams). Track only reaches Teams through Flow, and the Slack integration (lib/track-slack.ts) has no Teams equivalent. Teams are common in small companies that already pay for Microsoft 365. First scope: an incoming webhook per project for activity notices to a Teams channel, then a bot command to create an issue from a message.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "parity": "msteams",
+    "status": "done",
+    "changelog": "2026-12-14-1509-track-msteams"
   },
   {
     "title": "Track: Add team documents pinned to each project page",

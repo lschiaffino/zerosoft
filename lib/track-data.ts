@@ -1576,6 +1576,7 @@ export type TrackIssueSource =
   | 'import'
   | 'mcp'
   | 'slack'
+  | 'msteams'
   | 'sentry'
   | 'support'
   | 'form'
