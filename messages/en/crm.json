@@ -3623,7 +3623,16 @@
       "noSource": "No source"
     },
     "createHere": "Create ticket",
-    "noTickets": "No tickets yet."
+    "noTickets": "No tickets yet.",
+    "sortLabel": "Sort",
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "name": "Name A to Z",
+      "last_activity": "Last activity",
+      "priority": "Priority"
+    },
+    "ownerMe": "Me"
   },
   "fieldPerms": {
     "title": "Field permissions",
@@ -5547,7 +5556,10 @@
       "meetingsToday": "Today",
       "meetingsThisWeek": "This week",
       "pastMeetings": "Past",
-      "allMeetings": "All meetings"
+      "allMeetings": "All meetings",
+      "allTickets": "All tickets",
+      "myOpenTickets": "My open tickets",
+      "openTickets": "Open tickets"
     },
     "columns": {
       "button": "Edit columns",
@@ -5574,7 +5586,8 @@
         "companies": "Companies",
         "deals": "Deals",
         "tasks": "Tasks",
-        "meetings": "Meetings"
+        "meetings": "Meetings",
+        "tickets": "Tickets"
       },
       "you": "You",
       "formerMember": "Former member",

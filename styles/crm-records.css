@@ -681,6 +681,11 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .badge.ticket-kind-closed { color: var(--dim); }
 .ticket-col.kind-closed .kb-card { opacity: 0.8; }
 .ticket-priority { font-weight: 500; white-space: nowrap; }
+/* Editar columnas y Exportar la vista, arriba a la derecha de la tabla de tickets. */
+.tickets-table-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin: 8px 0; }
+@media (max-width: 640px) {
+  .tickets-table-tools > * { flex: 1 1 0; justify-content: center; min-height: 40px; }
+}
 .ticket-priority.priority-low { color: var(--dim); }
 .ticket-priority.priority-high { color: var(--warn-ink); }
 .ticket-priority.priority-urgent { color: var(--bad-ink); }
