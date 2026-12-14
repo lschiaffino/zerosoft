@@ -88,6 +88,7 @@ import * as r_track_plans_id_documents_pageId_574a8e from "@/lib/routes/track/pl
 import * as r_track_plans_id_follow_9d4061 from "@/lib/routes/track/plans/[id]/follow/route";
 import * as r_track_plans_id_issues_17db28 from "@/lib/routes/track/plans/[id]/issues/route";
 import * as r_track_plans_id_milestones_3f4006 from "@/lib/routes/track/plans/[id]/milestones/route";
+import * as r_track_plans_id_slack_527b92 from "@/lib/routes/track/plans/[id]/slack/route";
 import * as r_track_plans_id_updates_6e0202 from "@/lib/routes/track/plans/[id]/updates/route";
 import * as r_track_projects_720e2f from "@/app/api/track/projects/route";
 import * as r_track_projects_id_9ec354 from "@/lib/routes/track/projects/[id]/route";
@@ -217,6 +218,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/plans/[id]/follow": r_track_plans_id_follow_9d4061,
   "/api/track/plans/[id]/issues": r_track_plans_id_issues_17db28,
   "/api/track/plans/[id]/milestones": r_track_plans_id_milestones_3f4006,
+  "/api/track/plans/[id]/slack": r_track_plans_id_slack_527b92,
   "/api/track/plans/[id]/updates": r_track_plans_id_updates_6e0202,
   "/api/track/projects": r_track_projects_720e2f,
   "/api/track/projects/[id]": r_track_projects_id_9ec354,

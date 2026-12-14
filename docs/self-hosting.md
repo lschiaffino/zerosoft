@@ -94,8 +94,8 @@ personal notifications by direct message) uses your own Slack app:
 2. **OAuth & Permissions:** redirect URL `<NEXTAUTH_URL>/api/track/slack/callback`
    and the bot scopes `commands`, `chat:write`, `chat:write.public`,
    `links:read`, `links:write`, `channels:read`, `groups:read`,
-   `channels:history`, `groups:history`, `users:read`, `users:read.email` and
-   `reactions:read`.
+   `channels:history`, `groups:history`, `users:read`, `users:read.email`,
+   `reactions:read` and `channels:manage` (creating a project's channel).
 3. **Slash command** `/track` pointing at `<NEXTAUTH_URL>/api/track/slack/commands`,
    **Interactivity** at `<NEXTAUTH_URL>/api/track/slack/interactions` (with a
    message shortcut for "Create Track issue" and another one, "Send a
@@ -125,6 +125,12 @@ the emoji, with or without a zerosoft account. The request lands in the team's
 triage, and status changes and comments are posted in the message thread.
 Workspaces that connected Slack before this need to reconnect it once so the
 app gets `reactions:read`; the team settings say so while it's missing.
+
+A project can have a Slack channel: from the project's sidebar, create one
+named after the project or pick an existing one, and every project update is
+posted there. Creating the channel needs `channels:manage`; workspaces that
+connected Slack before it need to reconnect once (linking an existing channel
+works without it).
 
 If several zerosoft workspaces connect the same Slack, each channel takes
 requests for one of them only: the second one can't pick it, and a channel set
