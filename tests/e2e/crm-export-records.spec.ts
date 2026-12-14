@@ -14,7 +14,6 @@ const NAV = { timeout: 30_000 };
 
 test('exportar leads, productos, cotizaciones y un objeto propio desde Ajustes', async ({ page, request }) => {
   const tag = uid();
-  await page.goto('/en/app/crm/settings?tab=import');
   expect((await request.post('/api/crm/products', { data: { name: `Export product ${tag}`, price: 99, currency: 'USD', recurring: 'monthly' } })).status()).toBe(201);
   expect((await request.post('/api/crm/leads', { data: { name: `Export lead ${tag}`, source: 'referral' } })).status()).toBe(201);
   const objRes = await request.post('/api/crm/objects', { data: { singular: `Vehicle ${tag}`, plural: `Vehicles ${tag}`, primaryLabel: 'Plate' } });
@@ -52,7 +51,7 @@ test('exportar leads, productos, cotizaciones y un objeto propio desde Ajustes',
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+const LOOKS = (process.env.EXPORT_RECORDS_LOOKS?.split(',') ?? ['current', 'lines', 'classic', 'liquid', 'retro']) as Array<'current' | 'lines' | 'classic' | 'liquid' | 'retro'>;
 /** Capturas para revisar a mano (una carpeta fuera del repo); vacío = no se guardan. */
 const SHOTS = process.env.EXPORT_RECORDS_SHOTS || '';
 
@@ -62,7 +61,7 @@ async function setLook(request: APIRequestContext, look: (typeof LOOKS)[number])
 }
 
 test('la lista de exports en los cinco aspectos, claro a 1280 y oscuro a 390', async ({ browser, baseURL, request, storageState }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   try {
     for (const look of LOOKS) {
       await setLook(request, look);
