@@ -25,6 +25,12 @@ vi.mock('@/lib/session', () => ({
 const settingsRoute = await import('@/app/api/track/integrations/msteams/route');
 const outgoingRoute = await import('@/app/api/track/msteams/outgoing/route');
 
+async function postSettings(req: NextRequest): Promise<Response> {
+  const res = await settingsRoute.POST(req);
+  if (!res) throw new Error('no response');
+  return res;
+}
+
 const HOOK = 'https://acme.webhook.office.com/webhookb2/abc@def/IncomingWebhook/123/456';
 const TOKEN = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
 
@@ -132,19 +138,19 @@ describe('Microsoft Teams: ajustes y entrada', () => {
   it('solo admins, URL validada y nunca devuelta', async () => {
     const s = await setup();
     session.user = { ...s.member, id: s.owner.id, actingUser: s.member, team: s.team, role: 'member' };
-    expect((await settingsRoute.POST(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: HOOK, events: ['issue_created'] }))).status).toBe(403);
+    expect((await postSettings(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: HOOK, events: ['issue_created'] }))).status).toBe(403);
     session.user = { ...s.owner, team: s.team, role: 'owner' };
-    const bad = await settingsRoute.POST(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: 'https://evil.example/hook', events: ['issue_created'] }));
+    const bad = await postSettings(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: 'https://evil.example/hook', events: ['issue_created'] }));
     expect(bad.status).toBe(400);
     expect(((await bad.json()) as { error: string }).error).toBe('invalid_webhook');
-    const ok = await settingsRoute.POST(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: HOOK, events: ['issue_created'], locale: 'en' }));
+    const ok = await postSettings(settings({ action: 'addChannel', projectId: s.project.id, name: 'Eng', webhookUrl: HOOK, events: ['issue_created'], locale: 'en' }));
     expect(ok.status).toBe(200);
     const text = await ok.text();
     expect(text).not.toContain('webhookb2');
     const data = JSON.parse(text) as { channels: Array<{ id: string; host: string; name: string }> };
     expect(data.channels).toHaveLength(1);
     expect(data.channels[0].host).toBe('acme.webhook.office.com');
-    const test = await settingsRoute.POST(settings({ action: 'testChannel', id: data.channels[0].id }));
+    const test = await postSettings(settings({ action: 'testChannel', id: data.channels[0].id }));
     expect(test.status).toBe(200);
     expect(fakeMsteamsPosts.some((p) => p.channelId === data.channels[0].id && JSON.stringify(p.card).includes('Track is connected'))).toBe(true);
     session.user = null;
@@ -153,7 +159,7 @@ describe('Microsoft Teams: ajustes y entrada', () => {
   it('una mención firmada crea el issue en el team por defecto y responde con el link', async () => {
     const s = await setup();
     session.user = { ...s.owner, team: s.team, role: 'owner' };
-    const enabled = (await (await settingsRoute.POST(settings({ action: 'outgoing', defaultProjectId: s.project.id, locale: 'en' }))).json()) as {
+    const enabled = (await (await postSettings(settings({ action: 'outgoing', defaultProjectId: s.project.id, locale: 'en' }))).json()) as {
       outgoing: { id: string; callbackUrl: string; hasSecret: boolean };
     };
     expect(enabled.outgoing.hasSecret).toBe(false);
@@ -165,8 +171,8 @@ describe('Microsoft Teams: ajustes y entrada', () => {
     const pending = await outgoingRoute.POST(new NextRequest(callback, { method: 'POST', body, headers: { authorization: signMsteamsBody(TOKEN, body) } }));
     expect(((await pending.json()) as { text: string }).text).toContain('security token');
 
-    expect((await settingsRoute.POST(settings({ action: 'outgoing', token: 'nope' }))).status).toBe(400);
-    expect((await settingsRoute.POST(settings({ action: 'outgoing', token: TOKEN }))).status).toBe(200);
+    expect((await postSettings(settings({ action: 'outgoing', token: 'nope' }))).status).toBe(400);
+    expect((await postSettings(settings({ action: 'outgoing', token: TOKEN }))).status).toBe(200);
     session.user = null;
 
     const forged = await outgoingRoute.POST(new NextRequest(callback, { method: 'POST', body, headers: { authorization: signMsteamsBody(Buffer.from('x'.repeat(32)).toString('base64'), body) } }));
