@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslations } from 'next-intl';
 import { mediaKind, previewToken } from '@/lib/groups-rules';
 import { mentionLabels, replaceMentions, type MentionMap } from '@/lib/wa-mentions';
+import { lineLabelText } from '@/lib/line-label';
+import { useLineLabelWords } from './useLineLabel';
 
 export { Modal, api, useErrorText } from './dialog-kit';
 
@@ -17,12 +19,13 @@ export function defaultNumberId(numbers: ReadonlyArray<{ id: string; status: str
 /** Opciones de "Desde el número": los no conectados se ven, con su estado, pero no se pueden elegir. */
 export function NumberOptions({ numbers }: { numbers: ReadonlyArray<{ id: string; name: string; phone: string; status: string }> }) {
   const t = useTranslations('groups');
+  const words = useLineLabelWords();
   return (
     <>
       {numbers.map((n) => (
         <option key={n.id} value={n.id} disabled={n.status !== 'connected'}>
-          {n.name}
-          {n.phone ? ` +${n.phone}` : ''}
+          {/* Como en el selector de la bandeja (lib/line-label.ts); el estado va aparte, entre paréntesis. */}
+          {lineLabelText({ name: n.name, phone: n.phone, status: 'connected' }, words)}
           {n.status !== 'connected' ? ` (${t(`numberStatus.${n.status}`)})` : ''}
         </option>
       ))}

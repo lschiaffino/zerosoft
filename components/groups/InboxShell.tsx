@@ -56,6 +56,7 @@ import LinesImportNotices from './LinesImportNotices';
 import DailyBrief, { useDailyBrief } from './DailyBrief';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { EMPTY_FOLDERS, FOLDERS_CHANGED, FolderSelect, LineBadge, LineDot, LineSelector, MoveToFolderModal, lineGroupOf, notifyFoldersChanged, type LineFoldersResponse, type LineGroupOption, type LineOption } from './LineFolders';
+import { useLineLabel } from './useLineLabel';
 import { useChatGestures, type SwipeActions } from '@/components/ui/chat-gestures';
 import { ContextMenu, openInNewWindow, useRowContextMenu, type ContextMenuItem } from '@/components/ui/ContextMenu';
 import { requestChatInfo } from '@/lib/chat-info-request';
@@ -298,7 +299,9 @@ export default function InboxShell({
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
   // La pregunta antes de sacar chats de una carpeta del equipo (para todos).
   const [unfileAsk, setUnfileAsk] = useState<{ ids: string[]; team: boolean; name: string } | null>(null);
-  const lineNames = useMemo(() => new Map(numbers.map((n) => [n.id, n.name])), [numbers]);
+  // El nombre de cada línea como en el selector (lib/line-label.ts): "Lauta ···3736", el teléfono o "Sin conectar".
+  const lineText = useLineLabel();
+  const lineNames = useMemo(() => new Map(numbers.map((n) => [n.id, lineText(n)])), [numbers, lineText]);
   const lineColors = useMemo(() => new Map(numbers.map((n) => [n.id, n.color ?? ''])), [numbers]);
   // Los filtros de la lista (pestañas y panel) y, aparte, lo escrito en la búsqueda.
   const [filters, setFilters] = useState<LinesFilters>({});
@@ -1328,7 +1331,7 @@ export default function InboxShell({
         category: 'channel',
         label: t('fp.lines'),
         keywords: t('fp.kw.lines'),
-        options: numbers.map((n) => ({ id: n.id, label: n.name, hint: n.ownerName || undefined })),
+        options: numbers.map((n) => ({ id: n.id, label: lineNames.get(n.id) ?? n.name, hint: n.ownerName || undefined })),
       });
     }
     out.push(
@@ -1391,7 +1394,7 @@ export default function InboxShell({
       });
     }
     return out;
-  }, [t, people, me, teams, numbers, labels, properties, hubspotOn, filters.teams, filters.lines, filters.props, filters.hubspot, filters.hsProps]);
+  }, [t, people, me, teams, numbers, lineNames, labels, properties, hubspotOn, filters.teams, filters.lines, filters.props, filters.hubspot, filters.hsProps]);
   const values = useMemo(() => filtersToValues(filters, propKinds), [filters, propKinds]);
   const chipStrings = useMemo<ChipStrings>(() => {
     const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -1742,7 +1745,7 @@ export default function InboxShell({
           {/* Con una línea elegida, solo sus avisos: los de otra línea no son de esta vista. */}
           {dropped.filter((n) => inLine(n.id) && !importsClosed.includes(`drop:${n.id}`)).map((n) => (
             <div key={n.id} className="wa-import is-bad wa-dropped" role="alert">
-              <span>{t('wa.lineDropped', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) })}</span>
+              <span>{t('wa.lineDropped', { name: lineText({ name: n.name, phone: n.phone, status: 'connected' }) || t('wa.line') })}</span>
               <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&reconnect=${n.id}`}>
                 {n.qr ? t('wa.rescan') : t('wa.reconnect')}
               </Link>
