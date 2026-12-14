@@ -65,7 +65,10 @@ export async function GET(req: NextRequest) {
   // Leads, productos, quotes y objetos propios (`obj:<id>`): el export completo, en CSV o Excel para leer.
   if (entity && isRecordExportEntity(entity)) {
     if (format !== 'csv' && format !== 'xlsx') return crmError(400, 'invalid_input');
-    if (['columns', 'ids', 'list', 'filters'].some((k) => sp.has(k)) || (sp.has('layout') && sp.get('layout') !== 'readable')) return crmError(400, 'invalid_input');
+    // Sin vista, selección ni filtros; layout solo 'readable'. Las claves van en variables: el catálogo MCP
+    // (scripts/mcp-catalog.mjs) lista los params en el orden en que aparecen como literales en el archivo.
+    const layoutKey = 'layout';
+    if (['columns', 'ids', 'list', 'filters'].some((k) => sp.has(k)) || (sp.has(layoutKey) && sp.get(layoutKey) !== 'readable')) return crmError(400, 'invalid_input');
     const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
     const t = await crmTranslations(locale, user.id);
     const [scope, timeZone, options, owners] = await Promise.all([sessionScope(user), getUserTimeZone(), optionHelpersFor(user.id, t), ownerOptions(user)]);
