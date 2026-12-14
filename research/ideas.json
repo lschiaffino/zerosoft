@@ -2516,7 +2516,10 @@
     "title": "Track: Add sub-teams that roll up under a parent team",
     "description": "Linear supports multi-level sub-teams so teams mirror the org structure, with issues and views rolling up to the parent (https://linear-web.pages.dev/changelog/2026-04-09-multi-level-sub-teams). Track has a flat list of teams that hold the key, statuses and cycles (lib/track-data.ts), with no parent. Teams of 10 to 20 people start splitting into groups such as web and mobile and want one view of both. First scope: an optional parent team, and a team issues view that includes the issues of its children.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0517-track-subteam-issues",
+    "parity": "project-statuses-lead-team"
   },
   {
     "title": "Track: Create projects from a project template",
