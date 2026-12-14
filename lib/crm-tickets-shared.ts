@@ -15,6 +15,9 @@ export type CrmTicketPriority = (typeof CRM_TICKET_PRIORITIES)[number];
 export const CRM_TICKET_SOURCES = ['email', 'chat', 'phone', 'form', 'other'] as const;
 export type CrmTicketSource = (typeof CRM_TICKET_SOURCES)[number];
 
+/** Órdenes del listado de tickets (el primero es el de siempre). */
+export const TICKET_SORTS = ['newest', 'oldest', 'name', 'last_activity', 'priority'] as const;
+
 /** Etapas con las que arranca un workspace (las de HubSpot). */
 export const DEFAULT_TICKET_STAGES: ReadonlyArray<{ key: string; kind: TicketStageKind }> = [
   { key: 'new', kind: 'open' },

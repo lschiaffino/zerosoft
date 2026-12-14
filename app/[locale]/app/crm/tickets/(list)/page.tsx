@@ -3,8 +3,9 @@ import { Link } from '@/i18n/navigation';
 import { realUserId, requireUser } from '@/lib/session';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
-import { CRM_TICKET_PRIORITIES, ensureTicketStages, listTickets, listTicketsForBoard, TICKET_STAGE_KINDS, type TicketListRow } from '@/lib/crm-tickets';
+import { CRM_TICKET_PRIORITIES, TICKET_SORTS, ensureTicketStages, listTickets, listTicketsForBoard, TICKET_STAGE_KINDS, type TicketListRow } from '@/lib/crm-tickets';
 import { ownerOptions } from '@/lib/crm-owners';
+import { canExportCrm } from '@/lib/crm-export-access';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { parseCustom } from '@/lib/crm';
 import { MODIFIED_PARAM, SAVED_VIEW_PARAM } from '@/lib/crm-views-shared';
@@ -24,7 +25,7 @@ import { customCells, customColumns } from '@/components/crm/customFieldViews';
 export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 25;
-const SORTS = ['newest', 'oldest', 'name', 'last_activity', 'priority'] as const;
+const SORTS = TICKET_SORTS;
 
 function one(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -196,7 +197,7 @@ export default async function TicketsPage(props: {
         )
       ) : (
         <>
-          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} />
+          <TicketsTable rows={tableRows(rows)} locale={locale} customColumns={customColumns(access.visible)} viewCols={state.cols} viewFreeze={state.freeze === '1' ? true : undefined} canExport={canExportCrm(user)} />
           <CrmPager pathname="/app/crm/tickets" query={query} page={Math.min(page, pages)} pages={pages} total={total} locale={locale} />
         </>
       );

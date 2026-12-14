@@ -3632,7 +3632,24 @@
       "last_activity": "Última atividade",
       "priority": "Prioridade"
     },
-    "ownerMe": "Eu"
+    "ownerMe": "Eu",
+    "export": {
+      "id": "ID do ticket",
+      "name": "Nome do ticket",
+      "description": "Descrição",
+      "stage": "Etapa",
+      "status": "Status",
+      "priority": "Prioridade",
+      "source": "Origem",
+      "owner": "Responsável",
+      "contact": "Contato",
+      "contactEmail": "Email do contato",
+      "company": "Empresa",
+      "deal": "Negócio",
+      "created": "Criado",
+      "closed": "Fechado",
+      "lastActivity": "Última atividade"
+    }
   },
   "fieldPerms": {
     "title": "Permissões por campo",
