@@ -528,6 +528,8 @@
 .tp-doc-options:empty { display: none; }
 .tp-doc-option { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; color: var(--ink); cursor: pointer; min-width: 0; }
 .tp-doc-option[aria-selected='true'] { background: var(--ui-selected); }
+/* Pestaña Documentos de un team: la misma tarjeta, con aire y un ancho que se lee. */
+.track-team-docs { padding: 16px 0; max-width: 760px; min-width: 0; }
 /* En el teléfono cada opción se toca con el dedo: 40px de alto, como el resto de los objetivos. */
 @media (max-width: 767px), (pointer: coarse) {
   .tp-doc-option { min-height: 40px; }

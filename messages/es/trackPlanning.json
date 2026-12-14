@@ -684,6 +684,7 @@
     "noResults": "No hay páginas.",
     "emptyPlan": "Specs, briefs y notas de este project. Cada uno es una página de Docs.",
     "emptyInitiative": "Briefs y notas de esta iniciativa. Cada uno es una página de Docs.",
+    "emptyTeam": "Specs, runbooks y páginas de onboarding del team. Cada uno es una página de Docs.",
     "untitled": "Sin título",
     "edited": "Editado el {date}",
     "remove": "Quitar {name} de los documentos",

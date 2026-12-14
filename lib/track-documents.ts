@@ -14,7 +14,8 @@ import { createDocPage, getDocAccess, getDocPageRow } from './docs';
 import { canCreateDocPage } from './docs-guard';
 import type { SessionUser } from './session';
 
-export type DocumentEntityType = 'plan' | 'initiative';
+/** 'team' es un team de Track (track_projects en el código): documentos del team, como en Linear. */
+export type DocumentEntityType = 'plan' | 'initiative' | 'team';
 
 export interface TrackDocument {
   id: string;

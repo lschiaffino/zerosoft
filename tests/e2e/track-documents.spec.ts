@@ -6,7 +6,9 @@ import { PHONE, check, settle } from './responsive-audit';
  * enlazadas. Sumar una existente (buscador con teclado, Esc cierra), quitarla
  * sin borrar la página, "Nuevo documento" crea una página y la abre en Docs,
  * y `[[` en la descripción busca una página o crea una nueva que queda en la
- * lista del project. 1280 y 390, cinco aspectos, claro y oscuro.
+ * lista del project. Los teams también tienen documentos, en su pestaña
+ * Documentos (como los team documents de Linear). 1280 y 390, cinco
+ * aspectos, claro y oscuro.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -182,6 +184,91 @@ test('1280: documentos de un project en los cinco aspectos, claro y oscuro', asy
       await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
       await settle(page);
       await shot(page, `track-plan-documents-1280-${look}-${scheme}`);
+    }
+  }
+});
+
+test('1280: documentos de un team en su pestaña: sumar con el teclado, quitar, volver a la lista y la URL recuerda la pestaña', async ({ page, request }) => {
+  const tag = uid();
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Docs team ${tag}` } }));
+  const existing = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title: `Runbook ${tag}` } }));
+  await page.goto(`/en/app/track/team/${team.id}`, { waitUntil: 'networkidle' });
+  const tab = page.getByTestId('track-team-docs-tab');
+  await expect(tab).toBeVisible({ timeout: 120_000 });
+  await expect(tab).toHaveAttribute('aria-selected', 'false');
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(docs(page).locator('.ui-help')).toBeVisible({ timeout: 60_000 });
+  // La lista de issues se va mientras se miran los documentos.
+  await expect(page.getByTestId('track-scope-all')).toHaveAttribute('aria-selected', 'false');
+  await expect(page).toHaveURL(/[?&]tab=documents/);
+
+  // Buscar y elegir con Enter.
+  await docs(page).getByTestId('tp-doc-add').click();
+  await page.keyboard.type(`Runbook ${tag}`);
+  const option = docs(page).locator(`[data-testid="tp-doc-option"][data-doc-id="${existing.id}"]`);
+  await expect(option).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Enter');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first().getByRole('link')).toHaveAttribute('href', new RegExp(`/app/docs/${existing.id}$`));
+  await shot(page, 'track-team-documents-1280');
+
+  // Recargar vuelve a la pestaña con su documento.
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(rows(page)).toHaveCount(1, { timeout: 60_000 });
+  await expect(page.getByTestId('track-team-docs-tab')).toHaveAttribute('aria-selected', 'true');
+
+  // Quitar: sale de la lista, la página sigue en Docs.
+  await rows(page).first().getByTestId('tp-doc-remove').click();
+  await expect(rows(page)).toHaveCount(0);
+  expect((await request.get(`/api/docs/pages/${existing.id}`)).ok()).toBeTruthy();
+
+  // Volver a la lista de issues.
+  await page.getByTestId('track-scope-all').click();
+  await expect(docs(page)).toHaveCount(0);
+  await expect(page.getByTestId('track-team-docs-tab')).toHaveAttribute('aria-selected', 'false');
+});
+
+test('390: documentos de un team sin scroll lateral; cinco aspectos, claro y oscuro', async ({ browser, request, baseURL }) => {
+  const tag = uid();
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Phone team ${tag}` } }));
+  const p = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title: `A long onboarding page title for new people on the team ${tag}` } }));
+  await ok(request.post(`/api/track/projects/${team.id}/documents`, { data: { pageId: p.id } }));
+  const ctx = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto(`/en/app/track/team/${team.id}?tab=documents`, { waitUntil: 'networkidle' });
+  await expect(rows(page)).toHaveCount(1, { timeout: 120_000 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await shot(page, `track-team-documents-390-${look}-${scheme}`);
+    }
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('data-look'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await check(page, 'track team documents 390', { tap: true });
+  await ctx.close();
+});
+
+test('1280: documentos de un team en los cinco aspectos, claro y oscuro', async ({ page, request }) => {
+  test.skip(!SHOTS, 'solo capturas');
+  const tag = uid();
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Looks team ${tag}` } }));
+  for (const title of [`Runbook ${tag}`, `Onboarding ${tag}`]) {
+    const p = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title } }));
+    await ok(request.post(`/api/track/projects/${team.id}/documents`, { data: { pageId: p.id } }));
+  }
+  await page.goto(`/en/app/track/team/${team.id}?tab=documents`, { waitUntil: 'networkidle' });
+  await expect(rows(page)).toHaveCount(2, { timeout: 120_000 });
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const look of LOOKS) {
+      await page.evaluate((l) => document.documentElement.setAttribute('data-look', l), look);
+      await settle(page);
+      await shot(page, `track-team-documents-1280-${look}-${scheme}`);
     }
   }
 });

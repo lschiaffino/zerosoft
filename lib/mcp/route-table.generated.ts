@@ -1213,6 +1213,8 @@ const PATHS: string[] = [
   "/api/track/projects/[id]/ai/summary",
   "/api/track/projects/[id]/automation",
   "/api/track/projects/[id]/cycles",
+  "/api/track/projects/[id]/documents",
+  "/api/track/projects/[id]/documents/[pageId]",
   "/api/track/projects/[id]/email-intake",
   "/api/track/projects/[id]/issues",
   "/api/track/projects/[id]/members",

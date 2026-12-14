@@ -1,6 +1,7 @@
 /**
  * Rutas de los documentos de projects e iniciativas (lib/track-documents):
- * documents y documents/[pageId] en lib/routes/track/{plans,initiatives}/[id].
+ * documents y documents/[pageId] en lib/routes/track/{plans,initiatives}/[id],
+ * y los de un team en lib/routes/track/projects/[id].
  *
  * Acceso: quien ve el project o la iniciativa hoy (workspace de la sesión, y
  * no invitada de Track). Otro workspace, anónimo o invitado: 404/401. Las
@@ -10,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { planningContext, readJson } from './track-planning-http';
 import { getAccessiblePlan } from './track-plans';
 import { getAccessibleInitiative } from './track-initiatives';
+import { canAccessTrackProject, getProject } from './track-data';
 import { addEntityDocument, createEntityDocument, listEntityDocuments, removeEntityDocument, type DocumentEntityType } from './track-documents';
 import { entityDocumentSchema } from './track-planning-schema';
 import { invalidBody, notFound, trackError, unauthorized } from './track-http';
@@ -21,6 +23,12 @@ type Params = { params: Promise<{ id: string; pageId?: string }> };
 async function load(type: DocumentEntityType, id: string) {
   const ctx = await planningContext();
   if (!ctx) return { ok: false, error: unauthorized() } as const;
+  // Un team: quien lo ve (canAccessTrackProject: teams privados e invitadas a ese team).
+  if (type === 'team') {
+    const team = await getProject(id);
+    if (!team || !(await canAccessTrackProject(team, ctx.scope.teamId, ctx.scope.ownerId))) return { ok: false, error: notFound() } as const;
+    return { ok: true, ctx, entityId: team.id } as const;
+  }
   const row = type === 'plan' ? await getAccessiblePlan(id, ctx.scope) : await getAccessibleInitiative(id, ctx.scope);
   if (!row) return { ok: false, error: notFound() } as const;
   return { ok: true, ctx, entityId: row.id } as const;

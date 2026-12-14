@@ -34,6 +34,7 @@ const TriagePanel = dynamic(() => import('./TriagePanel'));
 const TriageSettingsPanel = dynamic(() => import('./triage/TriageSettingsPanel'));
 const EmailIntakeSettings = dynamic(() => import('./EmailIntakeSettings'));
 const CyclesPanel = dynamic(() => import('./CyclesPanel'));
+const EntityDocuments = dynamic(() => import('./planning/EntityDocuments'));
 
 interface ProjectPageClientProps {
   project: TrackProjectRow;
@@ -117,7 +118,11 @@ export default function ProjectPageClient({
     window.setTimeout(() => settingsButton.current?.focus(), 0);
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<'issues' | 'triage'>(() => (searchParams.get('tab') === 'triage' ? 'triage' : 'issues'));
+  // Pestañas propias del team junto a las de la lista: Triage y Documentos (como los team documents de Linear).
+  const [tab, setTab] = useState<'issues' | 'triage' | 'documents'>(() => {
+    const q = searchParams.get('tab');
+    return q === 'triage' || q === 'documents' ? q : 'issues';
+  });
 
   const reloadCycles = useCallback(async () => {
     const rows = await api<{ rows: CycleWithProgress[] }>(`/api/track/projects/${projectId}/cycles`).then((r) => r.rows).catch(() => null);
@@ -201,7 +206,7 @@ export default function ProjectPageClient({
     }),
     [projectId, href, cycles, milestones, templates, initialViews, project],
   );
-  const extraParams = useMemo(() => (tab === 'triage' ? { tab: 'triage' } : undefined), [tab]);
+  const extraParams = useMemo(() => (tab === 'issues' ? undefined : { tab }), [tab]);
 
   const current = activeCycle(cycles, today);
   const nextMilestone = upcomingMilestone(milestones, today);
@@ -288,7 +293,8 @@ export default function ProjectPageClient({
           refreshProgress();
         }}
         tabsEnd={
-          showTriageTab ? (
+          <>
+          {showTriageTab ? (
             <button
               type="button"
               role="tab"
@@ -300,10 +306,26 @@ export default function ProjectPageClient({
               {t('triage.tab')}
               {triageIssues.length > 0 && <span className="track-team-tab-count">{triageIssues.length}</span>}
             </button>
-          ) : undefined
+          ) : null}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'documents'}
+              className={`track-team-tab${tab === 'documents' ? ' is-on' : ''}`}
+              onClick={() => setTab('documents')}
+              data-testid="track-team-docs-tab"
+            >
+              <TrackIcon name="doc" size={12} />
+              {t('project.documentsTab')}
+            </button>
+          </>
         }
         override={
-          tab === 'triage' ? (
+          tab === 'documents' ? (
+            <div className="track-team-docs">
+              <EntityDocuments type="team" entityId={projectId} />
+            </div>
+          ) : tab === 'triage' ? (
             <TriagePanel
               projectId={projectId}
               issues={triageIssues}
