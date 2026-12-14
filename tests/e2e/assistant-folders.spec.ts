@@ -195,7 +195,7 @@ test('una planilla pegada (celdas de Google Sheets): el plan, confirmar y los ch
   await input.press('Enter');
   const reply = panel.getByTestId('assistant-msg-assistant').last();
   const card = reply.getByTestId('assistant-action');
-  await expect(card).toBeVisible({ timeout: 60_000 });
+  await expect(card).toBeVisible({ timeout: 30_000 });
   expect(await sql('SELECT id FROM inbox_folders WHERE name = ?', [folder])).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 
