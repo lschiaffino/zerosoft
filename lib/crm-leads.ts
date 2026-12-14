@@ -261,6 +261,13 @@ export async function listLeads(
   return { rows: await maskLeads(workspaceId, rows, f.ownerScope, db), total };
 }
 
+/** Todos los leads que la persona ve, para el export (lib/crm-export-records.ts), del más nuevo al más viejo. */
+export async function listLeadsForExport(workspaceId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<LeadListRow[]> {
+  const { where, args } = leadWhere(workspaceId, { ownerScope });
+  const rows = (await db.prepare(`${LEAD_SELECT} WHERE ${where} ORDER BY ${LEAD_ORDER.newest}`).all(...args)) as LeadListRow[];
+  return maskLeads(workspaceId, rows, ownerScope, db);
+}
+
 export interface LeadBoardStage extends CrmLeadStageRow {
   leads: LeadListRow[];
   count: number;

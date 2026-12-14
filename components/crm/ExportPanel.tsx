@@ -1,14 +1,30 @@
 import { getTranslations } from 'next-intl/server';
+import { listObjects } from '@/lib/crm-objects';
 
 const ENTITIES = ['contacts', 'companies', 'deals', 'activities'] as const;
+/** Sin JSON: CSV o Excel para leer (lib/crm-export-records.ts). */
+const RECORD_ENTITIES = ['leads', 'products', 'quotes'] as const;
 
 /**
  * Export directo por entidad: links <a> al endpoint, sin JS. Excel y CSV salen
  * para leer (nombres, una columna por propiedad, lib/crm-export-readable.ts);
  * JSON con los ids y los valores crudos.
  */
-export default async function ExportPanel({ locale }: { locale: string }) {
-  const t = await getTranslations({ locale, namespace: 'crm' });
+export default async function ExportPanel({ locale, workspaceId }: { locale: string; workspaceId: string }) {
+  const [t, objects] = await Promise.all([getTranslations({ locale, namespace: 'crm' }), listObjects(workspaceId)]);
+  const readableRow = (key: string, testId: string, label: string, href: string) => (
+    <div className="exp-row" key={key} data-testid={testId}>
+      <span className="exp-name">{label}</span>
+      <span className="exp-actions">
+        <a className="btn btn-small" href={`${href}format=xlsx`} data-testid="export-xlsx" download>
+          {t('settings.exportXlsx')}
+        </a>
+        <a className="btn btn-small" href={`${href}format=csv`} data-testid="export-csv" download>
+          {t('settings.exportCsv')}
+        </a>
+      </span>
+    </div>
+  );
 
   return (
     <div className="exp">
@@ -29,18 +45,11 @@ export default async function ExportPanel({ locale }: { locale: string }) {
           </span>
         </div>
       ))}
+      {RECORD_ENTITIES.map((entity) => readableRow(entity, `export-${entity}`, t(`settings.entities.${entity}`), `/api/crm/export?entity=${entity}&`))}
       {/* Tickets: su propio export (CSV o Excel para leer, con las propiedades que la persona ve). */}
-      <div className="exp-row" data-testid="export-tickets">
-        <span className="exp-name">{t('settings.entities.tickets')}</span>
-        <span className="exp-actions">
-          <a className="btn btn-small" href="/api/crm/tickets/export?format=xlsx" data-testid="export-xlsx" download>
-            {t('settings.exportXlsx')}
-          </a>
-          <a className="btn btn-small" href="/api/crm/tickets/export?format=csv" data-testid="export-csv" download>
-            {t('settings.exportCsv')}
-          </a>
-        </span>
-      </div>
+      {readableRow('tickets', 'export-tickets', t('settings.entities.tickets'), '/api/crm/tickets/export?')}
+      {/* Objetos propios: uno por fila, con su nombre en plural. */}
+      {objects.map((o) => readableRow(o.id, `export-obj-${o.slug}`, o.plural, `/api/crm/export?entity=${encodeURIComponent(`obj:${o.id}`)}&`))}
     </div>
   );
 }

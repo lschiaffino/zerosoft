@@ -219,6 +219,17 @@ export async function listRecords(
   return { rows, total };
 }
 
+/** Todos los registros del objeto que la persona ve, para el export (lib/crm-export-records.ts). */
+export async function listRecordsForExport(workspaceId: string, objectId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<CrmObjectRecordRow[]> {
+  const scope = ownerScopeSql('r', ownerScope);
+  return (await db
+    .prepare(
+      `SELECT r.* FROM crm_object_records r WHERE r.user_id = ? AND r.object_id = ?${scope.sql ? ` AND ${scope.sql}` : ''}
+       ORDER BY ${RECORD_ORDER.newest}`,
+    )
+    .all(workspaceId, objectId, ...scope.args)) as CrmObjectRecordRow[];
+}
+
 export async function getRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<CrmObjectRecordRow | null> {
   return ((await db.prepare('SELECT * FROM crm_object_records WHERE id = ? AND user_id = ?').get(id, workspaceId)) as
     | CrmObjectRecordRow
