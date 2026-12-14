@@ -89,6 +89,8 @@
     "openPr": "Abrir pull request",
     "openingPr": "Abriendo…",
     "cancel": "Cancelar tarea",
+    "rerun": "Correr de nuevo",
+    "rerunning": "Arrancando…",
     "rename": "Renombrar",
     "delete": "Borrar",
     "deleteTitle": "¿Borrar esta tarea?",

@@ -144,6 +144,27 @@ test('una tarea que falla muestra el error y no ofrece PR', async ({ page }) => 
   expect((await page.request.post(`/api/crew/tasks/${task.id}/pr`, { data: {} })).status()).toBe(409);
 });
 
+test('Correr de nuevo crea otra tarea con el mismo pedido y su propia rama', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const title = `Crew rerun ${uid()}`;
+  const task = await createTask(page.request, { title, prompt: 'Add a license section to the README.' });
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  // Mientras corre no se ofrece; al terminar sí.
+  await waitDone(page.request, task.id);
+  await page.reload({ waitUntil: 'networkidle' });
+  const branch = await page.getByTestId('crew-branch').innerText();
+  await page.getByTestId('crew-rerun').click();
+  await expect(page).toHaveURL(new RegExp(`/app/crew/t/(?!${task.id})[0-9a-f-]{36}$`));
+  const next = page.url().split('/').pop()!;
+  expect(next).not.toBe(task.id);
+  await expect(page.getByTestId('crew-title')).toHaveText(title);
+  // Mismo pedido y rama base, rama propia distinta.
+  await expect(page.getByTestId('crew-branch')).toContainText('main → crew/crew-rerun-');
+  expect(await page.getByTestId('crew-branch').innerText()).not.toBe(branch);
+  await waitDone(page.request, next);
+});
+
 test('privacidad: privada no se ve; compartida solo con el repo en Fleet y en solo lectura', async ({ page, browser, baseURL }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);

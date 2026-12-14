@@ -89,6 +89,8 @@
     "openPr": "Open pull request",
     "openingPr": "Opening…",
     "cancel": "Cancel task",
+    "rerun": "Run again",
+    "rerunning": "Starting…",
     "rename": "Rename",
     "delete": "Delete",
     "deleteTitle": "Delete this task?",
