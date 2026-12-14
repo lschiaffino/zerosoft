@@ -7,13 +7,15 @@ import {
   importCompanies,
   importContacts,
   importDeals,
+  importTickets,
   normalizeImportValue,
   type MappedCompanyRow,
   type MappedContactRow,
   type MappedDealRow,
+  type MappedTicketRow,
 } from '@/lib/crm-import';
 import { crmError, unauthorized, limitAction } from '@/lib/crm-http';
-import { importCompanyRowSchema, importContactRowSchema, importDealRowSchema } from '@/lib/crm-schema';
+import { importCompanyRowSchema, importContactRowSchema, importDealRowSchema, importTicketRowSchema } from '@/lib/crm-schema';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,7 +28,7 @@ export const dynamic = 'force-dynamic';
 // Qualified Lead", "In Progress"…) se traducen antes de validar, y las claves
 // `custom.<name>` pasan como texto: la lib las convierte según el tipo.
 const importSchema = z.object({
-  entity: z.enum(['contacts', 'companies', 'deals']),
+  entity: z.enum(['contacts', 'companies', 'deals', 'tickets']),
   mode: z.enum(['skip', 'update']),
   rows: z.array(z.record(z.string(), z.string())).min(1).max(5000),
   /**
@@ -42,7 +44,7 @@ const importSchema = z.object({
     .optional(),
 });
 
-type RowSchema = typeof importContactRowSchema | typeof importCompanyRowSchema | typeof importDealRowSchema;
+type RowSchema = typeof importContactRowSchema | typeof importCompanyRowSchema | typeof importDealRowSchema | typeof importTicketRowSchema;
 
 const CUSTOM_KEY = /^custom\.([A-Za-z0-9_-]{1,64})$/;
 
@@ -119,7 +121,9 @@ export async function POST(req: NextRequest) {
         ? await importContacts(user.id, allowed(sanitizeRows(rows, importContactRowSchema)) as MappedContactRow[], mode, { linkScope, source })
         : entity === 'companies'
           ? await importCompanies(user.id, allowed(sanitizeRows(rows, importCompanyRowSchema)) as MappedCompanyRow[], mode, { linkScope, source })
-          : await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source });
+          : entity === 'deals'
+            ? await importDeals(user.id, allowed(sanitizeRows(rows, importDealRowSchema)) as MappedDealRow[], mode, { linkScope, source })
+            : await importTickets(user.id, allowed(sanitizeRows(rows, importTicketRowSchema)) as MappedTicketRow[], mode, { linkScope, source });
     return NextResponse.json(result);
   } catch {
     return crmError(500, 'import_failed');

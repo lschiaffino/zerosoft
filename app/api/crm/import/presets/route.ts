@@ -7,7 +7,7 @@ import { crmError, invalidBody, unauthorized } from '@/lib/crm-http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** Presets de mapeo de columnas guardados por el workspace (?entity=contacts|companies|deals). */
+/** Presets de mapeo de columnas guardados por el workspace (?entity=contacts|companies|deals|tickets). */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return unauthorized();

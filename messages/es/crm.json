@@ -1584,7 +1584,8 @@
     "hint": {
       "contacts": "Los contactos se cruzan por email. Una columna de empresa la vincula (o la crea) como primaria; el owner acepta el email o el nombre completo de alguien del equipo.",
       "companies": "Las empresas se cruzan por dominio. Una columna de empresa madre la vincula a una empresa que ya exista.",
-      "deals": "El pipeline y la etapa se buscan por nombre (si no, el primer pipeline y su primera etapa). Las empresas se vinculan o se crean; los contactos se buscan por email y se crean si faltan."
+      "deals": "El pipeline y la etapa se buscan por nombre (si no, el primer pipeline y su primera etapa). Las empresas se vinculan o se crean; los contactos se buscan por email y se crean si faltan.",
+      "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. La etapa se busca por nombre en el pipeline de tickets (si no, la primera), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea."
     },
     "stepsLabel": "Pasos de la importación",
     "presets": {

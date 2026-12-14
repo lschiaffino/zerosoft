@@ -1584,7 +1584,8 @@
     "hint": {
       "contacts": "Contacts are matched by email. A company column links (or creates) the company as primary; owner accepts a teammate's email or full name.",
       "companies": "Companies are matched by domain. A parent company column links an existing company as parent.",
-      "deals": "Pipeline and stage are matched by name (defaults to the first pipeline and stage). Companies are linked or created; contacts are matched by email and created if missing."
+      "deals": "Pipeline and stage are matched by name (defaults to the first pipeline and stage). Companies are linked or created; contacts are matched by email and created if missing.",
+      "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The stage is matched by name in the ticket pipeline (defaults to the first stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created."
     },
     "stepsLabel": "Import steps",
     "presets": {
