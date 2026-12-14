@@ -1177,7 +1177,8 @@ const parity: ProductParity = {
       id: 'attribution-reports',
       area: 'reports',
       label: { en: 'Attribution reports', es: 'Reportes de atribución', pt: 'Relatórios de atribuição' },
-      status: 'missing',
+      detail: { en: 'Contact creation, deal creation and revenue attribution by source, campaign or form, with first touch, last touch, linear, U-shaped and time decay models side by side. Touchpoints are form submissions with their UTM parameters and referrer; a record without any counts with its source. No page view tracking, ad clicks, emails or meetings as touchpoints, and no W-shaped or full path models yet', es: 'Atribución de creación de contactos, creación de deals y revenue por fuente, campaña o formulario, con los modelos primer toque, último toque, lineal, en U y decaimiento temporal lado a lado. Los puntos de contacto son los envíos de formularios con sus UTM y referrer; un registro sin ninguno cuenta con su fuente. Todavía sin seguimiento de páginas vistas, clics en anuncios, emails ni reuniones como puntos de contacto, ni modelos en W o de recorrido completo', pt: 'Atribuição de criação de contatos, criação de negócios e receita por fonte, campanha ou formulário, com os modelos primeiro toque, último toque, linear, em U e decaimento temporal lado a lado. Os pontos de contato são os envios de formulários com seus UTM e referrer; um registro sem nenhum conta com sua fonte. Ainda sem rastreamento de páginas vistas, cliques em anúncios, emails nem reuniões como pontos de contato, nem modelos em W ou de jornada completa' },
+      status: 'partial',
       competitorHas: true,
     },
     {
