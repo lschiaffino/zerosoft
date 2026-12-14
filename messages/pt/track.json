@@ -1623,6 +1623,8 @@
       "project_visibility": "mudou quem vê",
       "access_member_added": "adicionou um membro a",
       "access_member_removed": "removeu um membro de",
+      "access_role_changed": "mudou o papel de um membro em",
+      "project_permissions": "mudou as permissões de",
       "access_guest_set": "configurou o acesso de convidado de",
       "access_guest_removed": "removeu o convidado",
       "integration_connected": "conectou",
