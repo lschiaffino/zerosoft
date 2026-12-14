@@ -16,6 +16,8 @@ export interface ListScope {
   mine?: MyIssuesTabKey;
   /** Un team (track_projects). */
   projectId?: string;
+  /** Con projectId: también los issues de sus sub-teams. */
+  subTeams?: boolean;
 }
 
 export type CompletedWindowValue = 'all' | 'week' | 'none';
@@ -36,6 +38,8 @@ export interface ListPrefs {
   props: DisplayProp[];
   /** Orden propio de grupos y columnas por campo (arrastrar encabezados), como Linear. */
   groupOrder?: GroupOrder;
+  /** Vista de un team padre: sumar los issues de sus sub-teams (Linear los muestra por defecto). */
+  subTeams?: boolean;
 }
 
 const PROP_KEYS = DISPLAY_PROPS;
@@ -57,6 +61,7 @@ export function listQuery(scope: ListScope, filters: FilterState, sort: IssueSor
   if (scope.planId) sp.set('planId', scope.planId);
   if (scope.mine) sp.set('mine', scope.mine);
   if (scope.projectId) sp.set('projectId', scope.projectId);
+  if (scope.projectId && scope.subTeams) sp.set('subTeams', '1');
   const encoded = encodeFilter(filters);
   if (encoded) sp.set('filter', encoded);
   if (filters.q) sp.set('q', filters.q);
@@ -92,6 +97,7 @@ export function parseListPrefs(raw: unknown, fallback: ListPrefs, groups: readon
     emptyGroups: typeof r.emptyGroups === 'boolean' ? r.emptyGroups : fallback.emptyGroups,
     props: Array.isArray(r.props) ? r.props.filter((p): p is ListPrefs['props'][number] => (PROP_KEYS as readonly string[]).includes(p as string)) : fallback.props,
     groupOrder: r.groupOrder !== undefined ? parseGroupOrder(r.groupOrder) : (fallback.groupOrder ?? {}),
+    subTeams: typeof r.subTeams === 'boolean' ? r.subTeams : fallback.subTeams,
   };
 }
 

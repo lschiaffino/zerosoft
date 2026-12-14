@@ -2123,7 +2123,8 @@
       "views": "Views",
       "tabs": "Issue views",
       "favorite": "Favorite view",
-      "settings": "Team settings"
+      "settings": "Team settings",
+      "subTeamIssues": "Sub-team issues"
     },
     "bulk": {
       "more": "More actions",

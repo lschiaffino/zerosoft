@@ -2123,7 +2123,8 @@
       "views": "Visualizações",
       "tabs": "Visualizações de issues",
       "favorite": "Visualização favorita",
-      "settings": "Ajustes da equipe"
+      "settings": "Ajustes da equipe",
+      "subTeamIssues": "Issues de sub-times"
     },
     "bulk": {
       "more": "Mais ações",
