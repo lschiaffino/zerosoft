@@ -689,5 +689,20 @@
     "edited": "Editado el {date}",
     "remove": "Quitar {name} de los documentos",
     "createForbidden": "Tu rol en Docs no puede crear páginas. Pedíselo a un admin, o agregá una página que ya exista."
+  },
+  "slack": {
+    "title": "Slack",
+    "help": "Publicá los updates de este project en un canal de Slack.",
+    "create": "Crear #{name}",
+    "pick": "Vincular un canal",
+    "pickPlaceholder": "Buscar canales…",
+    "noChannels": "No hay canales",
+    "unlink": "Desvincular",
+    "postsUpdates": "Los updates del project se publican en este canal.",
+    "notConnected": "Slack no está conectado.",
+    "connect": "Conectar Slack",
+    "missingScope": "Volvé a conectar Slack en los ajustes de Track para que la app pueda crear canales.",
+    "nameTaken": "Ya existe un canal con ese nombre. Vinculalo.",
+    "failed": "No se pudo hablar con Slack. Probá de nuevo."
   }
 }

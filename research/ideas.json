@@ -2496,7 +2496,9 @@
     "title": "Track: Create a Slack channel automatically for each new project",
     "description": "Linear can create and link a Slack channel when a project is created, and posts project updates there (https://linear-web.pages.dev/changelog/2026-05-21-project-slack-channels). Track lets a project post issue activity to a channel chosen by hand in lib/track-slack.ts, but it never creates the channel. A small team loses time setting up one channel per project and wiring the notifications. First scope: a project setting that creates a channel named after the project through the existing Slack connection, links it and posts the project updates there.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0918-track-project-slack-channel"
   },
   {
     "title": "Track: Notify and create issues from Microsoft Teams channels",

@@ -560,6 +560,14 @@
 .tp-side-ms-pct { font-family: var(--font-data); font-size: 0.75rem; color: var(--brand-gray-1); }
 .tp-side-health { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tp-side-sec > .btn { align-self: flex-start; }
+/* Canal de Slack del project: el canal y Desvincular en una línea, la ayuda abajo. */
+.tp-slack-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.tp-slack-linked .ui-help { flex-basis: 100%; margin: 0; }
+.tp-slack-channel { min-width: 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; text-underline-offset: 3px; }
+.tp-slack-actions { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tp-slack-actions .ui-help, .tp-side-slack .ui-help { margin: 0; }
+.tp-slack-actions .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-slack-error { color: var(--bad-ink); }
 .tp-reactions { margin-top: 2px; }
 
 @media (max-width: 767px) {

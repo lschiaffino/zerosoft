@@ -5,6 +5,7 @@
  * horario recuerda al lead que escriba el update (claim por compare-and-set
  * sobre next_reminder_at).
  */
+import { after } from 'next/server';
 import { getDb } from './db';
 import { createNotification } from './notifications';
 import { getPlan, listPlans, planRecipients, scheduleReminder, type TrackPlanRow, type WorkspaceScope } from './track-plans';
@@ -180,6 +181,13 @@ export async function createPlanUpdate(
       sourceId: plan.id,
       meta: { planName: plan.name, actorName: name, actorId: userId, health: payload.health, kind: 'update' },
     }).catch(() => undefined);
+  }
+  // Al canal de Slack del project, si tiene (lib/track-plan-slack), después de responder.
+  const toSlack = async () => (await import('./track-plan-slack')).postPlanUpdateToSlack(plan, id);
+  try {
+    after(toSlack);
+  } catch {
+    await toSlack();
   }
   return (await listPlanUpdates(plan.id)).find((u) => u.id === id) as PlanUpdate;
 }

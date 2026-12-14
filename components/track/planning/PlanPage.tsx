@@ -26,6 +26,7 @@ import { statusPatch, useStatusOptions, type PlansMeta } from './PlansList';
 import { PlanStatusGlyph, usePlanStatusLabel } from './planStatusUi';
 import { planLabelOptions, planLabelTeams } from '@/lib/track-plan-label-core';
 import PlanUpdates, { updateAuthor } from './PlanUpdates';
+import PlanSlack from './PlanSlack';
 import { SaveTemplateDialog } from './PlanTemplates';
 import TitleInput from '@/components/ui/TitleInput';
 import EntityComments from '../EntityComments';
@@ -547,6 +548,8 @@ function SidePanel({
           )}
         </div>
       </section>
+
+      <PlanSlack planId={plan.id} />
     </>
   );
 }

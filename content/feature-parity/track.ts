@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-13',
+  lastReviewed: '2026-12-14',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -258,7 +258,7 @@ const parity: ProductParity = {
       id: 'project-updates',
       area: 'collaboration',
       label: { en: 'Project updates with health and reminders', es: 'Project updates con health y recordatorios', pt: 'Project updates com health e lembretes' },
-      detail: { en: 'On track, at risk or off track with text, progress delta, comments, emoji reactions on updates and comments, history of date and lead changes, Update missing state; weekly or biweekly reminder to the lead in the Inbox; members and followers notified. No Slack posting', es: 'En camino, en riesgo o desviado con texto, cambio de progreso, comentarios, reacciones con emoji en updates y comentarios, historial de fechas y lead, estado Falta el update; recordatorio semanal o quincenal al lead en el Inbox; aviso a miembros y seguidores. Sin publicar en Slack', pt: 'No caminho, em risco ou fora do caminho com texto, variação de progresso, comentários, reações com emoji em updates e comentários, histórico de datas e lead, estado Falta o update; lembrete semanal ou quinzenal ao lead na Inbox; aviso a membros e seguidores. Sem publicar no Slack' },
+      detail: { en: 'On track, at risk or off track with text, progress delta, comments, emoji reactions on updates and comments, history of date and lead changes, Update missing state; weekly or biweekly reminder to the lead in the Inbox; members and followers notified; posted to the project's Slack channel (created from the project with its name, or an existing one)', es: 'En camino, en riesgo o desviado con texto, cambio de progreso, comentarios, reacciones con emoji en updates y comentarios, historial de fechas y lead, estado Falta el update; recordatorio semanal o quincenal al lead en el Inbox; aviso a miembros y seguidores; se publican en el canal de Slack del project (creado desde el project con su nombre, o uno existente)', pt: 'No caminho, em risco ou fora do caminho com texto, variação de progresso, comentários, reações com emoji em updates e comentários, histórico de datas e lead, estado Falta o update; lembrete semanal ou quinzenal ao lead na Inbox; aviso a membros e seguidores; publicados no canal do Slack do project (criado pelo project com o nome dele, ou um existente)' },
       status: 'have',
       competitorHas: true,
     },
