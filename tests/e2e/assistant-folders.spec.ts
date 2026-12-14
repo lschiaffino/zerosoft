@@ -175,6 +175,40 @@ test('pegar un JSON de carpetas: plan con tabla, confirmar con el botón y verla
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
+test('una planilla pegada (celdas de Google Sheets): el plan, confirmar y los chats en su carpeta, a 390 sin scroll lateral', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const errors = watchErrors(page);
+  const acc = await linkWhatsapp(request);
+  const tag = uid();
+  const eva = { phone: phone(), name: `Eva ${tag}` };
+  const fede = { phone: phone(), name: `Fede ${tag}` };
+  for (const c of [eva, fede]) await inbound(request, acc, c);
+  const folder = `Mayoristas ${tag}`;
+  // Celdas copiadas: tabulador entre columnas; uno por nombre, otro por teléfono y uno que no existe.
+  const sheet = [`Folder\tName\tPhone`, `${folder}\t${eva.name}\t`, `${folder} / Norte\t\t+${fede.phone}`, `${folder}\tNadie ${tag}\t`].join('\n');
+
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  await page.keyboard.press('ControlOrMeta+j');
+  const panel = page.getByTestId('assistant-panel');
+  const input = panel.getByRole('textbox', { name: /Ask anything/ });
+  await input.fill(`Create the folders from this sheet:\n${sheet}`);
+  await input.press('Enter');
+  const reply = panel.getByTestId('assistant-msg-assistant').last();
+  const card = reply.getByTestId('assistant-action');
+  await expect(card).toBeVisible({ timeout: 60_000 });
+  expect(await sql('SELECT id FROM inbox_folders WHERE name = ?', [folder])).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+
+  await card.getByRole('button', { name: 'Confirm' }).click();
+  await expect(card).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  const rows = await sql(
+    `SELECT f.name, t.title FROM inbox_thread_folders tf JOIN inbox_folders f ON f.id = tf.folder_id JOIN inbox_threads t ON t.id = tf.thread_id WHERE t.title LIKE ? ORDER BY t.title`,
+    [`%${tag}`],
+  );
+  expect(rows.map((r) => `${r.name}:${r.title}`)).toEqual([`${folder}:${eva.name}`, `Norte:${fede.name}`]);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
 test('un JSON largo pegado entra como archivo y Cancelar no cambia nada (390, oscuro)', async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.emulateMedia({ colorScheme: 'dark' });

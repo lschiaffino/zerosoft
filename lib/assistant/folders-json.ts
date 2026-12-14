@@ -17,9 +17,14 @@
  * - Etiquetas y reglas de un correo (Inbox Zero, Superhuman, filtros de
  *   Gmail): { labels, rules: [{ conditions: { from }, actions: [{ type:
  *   "LABEL", label }] }] }; los remitentes van como chats por email.
+ * - Una planilla (CSV con coma o punto y coma, o celdas copiadas de Excel o
+ *   Google Sheets, separadas por tabulador): una columna de carpeta (y
+ *   opcional de subcarpeta) y una del chat (nombre, teléfono, email o id);
+ *   csvToFolderRows la lleva a filas.
  * Un chat puede ser un nombre, un teléfono, un id de WhatsApp (JID) o un
  * email, suelto o como objeto { name, phone, jid, email }.
  */
+import { parseCsv } from '../csv-parse';
 import { metaSchema, EXPORT_FORMAT } from '../inbox/import';
 import { foldText, normalizeWaJid, waPhoneOf } from '../inbox/types';
 
@@ -126,6 +131,75 @@ function stripComments(s: string): string {
       continue;
     }
     out += c;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Planilla → filas
+// ---------------------------------------------------------------------------
+
+/** Encabezado comparable: "Teléfono" → "telefono", "Sub carpeta" → "subcarpeta". */
+const csvHeader = (h: string) => h.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const CSV_COLUMNS: Record<'folder' | 'subfolder' | 'name' | 'phone' | 'email' | 'jid', string[]> = {
+  folder: ['folder', 'folders', 'foldername', 'folderpath', 'path', 'carpeta', 'carpetas', 'ruta', 'pasta', 'pastas', 'caminho'],
+  subfolder: ['subfolder', 'subcarpeta', 'subpasta'],
+  name: ['chat', 'chatname', 'name', 'nombre', 'nome', 'contact', 'contactname', 'contacto', 'contato', 'cliente', 'client', 'customer', 'title', 'titulo'],
+  phone: ['phone', 'phonenumber', 'number', 'numero', 'tel', 'telefono', 'telefone', 'mobile', 'movil', 'cel', 'celular', 'whatsapp', 'wa'],
+  email: ['email', 'mail', 'correo', 'emailaddress'],
+  jid: ['jid', 'chatid', 'waid', 'whatsappid'],
+};
+
+/**
+ * Una planilla pegada o adjunta → filas { name, phone, email, jid, folders }
+ * para normalizeFoldersJson. Acepta coma, punto y coma o tabulador (celdas
+ * copiadas de una planilla). null si no parece una planilla de carpetas: hace
+ * falta una columna de carpeta y una que diga cuál es el chat. Varias carpetas
+ * en una celda van separadas por coma, punto y coma o |; "A/B" es una ruta.
+ */
+export function csvToFolderRows(text: string): Array<Record<string, unknown>> | null {
+  if (text.length > FOLDERS_JSON_LIMITS.bytes) throw new FoldersJsonError('too_large');
+  let src = text.replace(/^﻿/, '').trim();
+  const fence = /```[a-zA-Z]*\s*\n([\s\S]*?)```/.exec(src);
+  if (fence) src = fence[1].trim();
+  // Lo que se escribió antes de la planilla ("creá las carpetas con esto:") no es el encabezado.
+  const lines = src.split(/\r?\n/);
+  const start = lines.findIndex((l) => l.split(/[,;\t]/).some((c) => CSV_COLUMNS.folder.includes(csvHeader(c.replace(/"/g, '')))));
+  if (start < 0) return null;
+  src = lines.slice(start).join('\n');
+  const first = lines[start];
+  const count = (ch: string) => first.split(ch).length - 1;
+  const rows = count('\t') > 0
+    ? src.split(/\r?\n/).map((l) => l.split('\t')).filter((r) => r.some((c) => c.trim()))
+    : parseCsv(src, count(';') > count(',') ? ';' : ',');
+  if (rows.length < 2) return null;
+  const header = rows[0].map(csvHeader);
+  const col = (k: keyof typeof CSV_COLUMNS) => {
+    for (const alias of CSV_COLUMNS[k]) {
+      const i = header.indexOf(alias);
+      if (i >= 0) return i;
+    }
+    return -1;
+  };
+  const at = { folder: col('folder'), subfolder: col('subfolder'), name: col('name'), phone: col('phone'), email: col('email'), jid: col('jid') };
+  if (at.folder < 0 || (at.name < 0 && at.phone < 0 && at.email < 0 && at.jid < 0)) return null;
+  const cell = (r: string[], i: number) => (i < 0 ? '' : (r[i] ?? '').trim());
+  const out: Array<Record<string, unknown>> = [];
+  for (const r of rows.slice(1, FOLDERS_JSON_LIMITS.chats + 1)) {
+    const sub = cell(r, at.subfolder);
+    const folders = cell(r, at.folder)
+      .split(/\s*[,;|]\s*/)
+      .filter(Boolean)
+      .map((f) => (sub ? [...splitPath(f), ...splitPath(sub)] : splitPath(f)))
+      .filter((p) => p.length);
+    // El nombre va como `chat` (no `name`): { name, folders } se leería como una carpeta con subcarpetas.
+    const row: Record<string, unknown> = { folders };
+    for (const [k, key] of [['name', 'chat'], ['phone', 'phone'], ['email', 'email'], ['jid', 'jid']] as const) {
+      const v = cell(r, at[k]);
+      if (v) row[key] = v;
+    }
+    out.push(row);
   }
   return out;
 }
