@@ -1,5 +1,5 @@
 /**
- * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas y reuniones), como
+ * CRM, vistas guardadas de los listados (contactos, empresas, deals, tareas, reuniones y tickets), como
  * las de HubSpot. Puro: lo usan el server, los componentes y los unitarios.
  *
  * Una vista guarda el estado del listado, nunca resultados: los filtros
@@ -18,7 +18,7 @@ import { parseFilterModel, serializeFilterModel, type FilterModel } from './crm-
 import { parseCustomSort } from './crm-list-sort';
 import { serializeQuickFilters } from './crm-quick-filters';
 
-export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings'] as const;
+export const VIEW_ENTITIES = ['contacts', 'companies', 'deals', 'tasks', 'meetings', 'tickets'] as const;
 export type ViewEntity = (typeof VIEW_ENTITIES)[number];
 
 export function isViewEntity(v: unknown): v is ViewEntity {
@@ -48,6 +48,9 @@ export const VIEW_STATE_KEYS: Record<ViewEntity, readonly string[]> = {
   tasks: ['bucket', 'type', 'priority', 'status', 'owner', 'queue', 'project', 'q', 'sort', 'cols', 'freeze'],
   // Reuniones: fechas, owner, resultado, texto, orden y columnas (lib/crm-meetings-shared.ts). La lista o el calendario no son de la vista.
   meetings: ['range', 'owner', 'outcome', 'q', 'sort', 'cols', 'freeze'],
+  // Tickets: texto, estado (abierto o cerrado), etapa, prioridad, owner (`me` = quien mira), orden y columnas
+  // (lib/crm-tickets.ts). La tabla o el tablero no son de la vista.
+  tickets: ['q', 'status', 'stage', 'priority', 'owner', 'sort', 'cols', 'freeze'],
 };
 
 const CUSTOM_KEY = /^custom_([A-Za-z0-9_-]{1,100})$/;
@@ -103,6 +106,12 @@ export const DEFAULT_VIEWS: Record<ViewEntity, readonly DefaultView[]> = {
     { key: 'week', labelKey: 'meetingsThisWeek', query: { range: 'week' } },
     { key: 'past', labelKey: 'pastMeetings', query: { range: 'past' } },
     { key: 'all', labelKey: 'allMeetings', query: { range: 'all' } },
+  ],
+  // Las vistas por defecto del índice de Tickets de HubSpot: todos, mis tickets abiertos y los abiertos.
+  tickets: [
+    { key: 'all', labelKey: 'allTickets', query: {} },
+    { key: 'mine', labelKey: 'myOpenTickets', query: { owner: 'me', status: 'open' } },
+    { key: 'open', labelKey: 'openTickets', query: { status: 'open' } },
   ],
 };
 
