@@ -103,11 +103,14 @@ describe('atribución: reporte sobre la base', () => {
     await submitForm(form.token, { values: { email }, elapsedMs: 9000, utm: { utm_source: 'facebook', utm_medium: 'paid' } });
     const db = getDb();
     const contact = (await db.prepare('SELECT id FROM crm_contacts WHERE user_id = ? AND email = ?').get(u.id, email)) as { id: string };
-    const subs = (await db.prepare('SELECT id FROM crm_form_submissions WHERE contact_id = ? ORDER BY created_at, id').all(contact.id)) as Array<{ id: string }>;
+    const subs = (await db.prepare('SELECT id, utm FROM crm_form_submissions WHERE contact_id = ?').all(contact.id)) as Array<{ id: string; utm: string }>;
     expect(subs).toHaveLength(2);
+    // Los dos envíos caen en el mismo segundo y el id es un uuid al azar: no
+    // hay orden de inserción confiable, así que cada uno se busca por su utm.
+    const bySource = (source: string) => subs.find((s) => (JSON.parse(s.utm) as Record<string, string>).utm_source === source)!.id;
     // Orden claro: el email primero, el anuncio 7 días después.
-    await db.prepare("UPDATE crm_form_submissions SET created_at = datetime('now', '-10 days') WHERE id = ?").run(subs[0].id);
-    await db.prepare("UPDATE crm_form_submissions SET created_at = datetime('now', '-3 days') WHERE id = ?").run(subs[1].id);
+    await db.prepare("UPDATE crm_form_submissions SET created_at = datetime('now', '-10 days') WHERE id = ?").run(bySource('newsletter'));
+    await db.prepare("UPDATE crm_form_submissions SET created_at = datetime('now', '-3 days') WHERE id = ?").run(bySource('facebook'));
 
     const p = await createPipeline(u.id, `P ${uid()}`);
     const won = (await createStage(u.id, p.id, { name: 'Won', probability: 100 }))!;
