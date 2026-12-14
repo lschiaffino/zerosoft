@@ -449,7 +449,11 @@
     "pickPeer": "Escolha um par",
     "addPeerFor": "Adicionar um avaliador par para {name}",
     "removePeer": "Remover",
-    "peerAdded": "Par adicionado e avisado."
+    "peerAdded": "Par adicionado e avisado.",
+    "remind": "Enviar lembrete",
+    "reminded": "{count, plural, one {Lembrete enviado para # pessoa.} other {Lembrete enviado para # pessoas.}}",
+    "autoRemind": "Quem tem avaliações pendentes recebe um lembrete 7, 3 e 1 dias antes de {date} e no próprio dia, às 9 da manhã no seu horário.",
+    "autoRemindNoDue": "Defina um prazo e quem tiver avaliações pendentes recebe lembretes automáticos antes dele."
   },
   "reports": {
     "desc": "Quadro de pessoal, rotatividade, folgas e tempo de casa. Só o RH vê esta página.",
@@ -650,7 +654,10 @@
     "note_required": "Escreva a nota primeiro.",
     "note_too_long": "Uma nota pode ter até 5.000 caracteres.",
     "upload_limit": "Você enviou muitos documentos hoje. Tente de novo amanhã.",
-    "invalid_forecast_date": "Escolha uma data depois de hoje e até dois anos à frente."
+    "invalid_forecast_date": "Escolha uma data depois de hoje e até dois anos à frente.",
+    "already_reminded": "Um lembrete deste ciclo já saiu hoje. Você pode enviar outro amanhã.",
+    "nothing_pending": "Todas as avaliações deste ciclo já foram enviadas.",
+    "not_active": "Só um ciclo aberto pode enviar lembretes."
   },
   "home": {
     "inbox": "Aguardando você",

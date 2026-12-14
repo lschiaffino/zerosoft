@@ -887,6 +887,7 @@ const PATHS: string[] = [
   "/api/people/cycles/[id]",
   "/api/people/cycles/[id]/launch",
   "/api/people/cycles/[id]/peers",
+  "/api/people/cycles/[id]/remind",
   "/api/people/documents",
   "/api/people/documents/[id]",
   "/api/people/documents/[id]/ack",

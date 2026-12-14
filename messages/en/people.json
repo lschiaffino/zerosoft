@@ -449,7 +449,11 @@
     "pickPeer": "Choose a peer",
     "addPeerFor": "Add a peer reviewer for {name}",
     "removePeer": "Remove",
-    "peerAdded": "Peer added and notified."
+    "peerAdded": "Peer added and notified.",
+    "remind": "Send reminder",
+    "reminded": "{count, plural, one {Reminder sent to # person.} other {Reminder sent to # people.}}",
+    "autoRemind": "People with pending reviews get a reminder 7, 3 and 1 days before {date} and on that day, at 9 in the morning their time.",
+    "autoRemindNoDue": "Set a due date and people with pending reviews get automatic reminders before it."
   },
   "reports": {
     "desc": "Headcount, turnover, time off and tenure. Only HR sees this page.",
@@ -650,7 +654,10 @@
     "note_required": "Write the note first.",
     "note_too_long": "Notes can be up to 5,000 characters.",
     "upload_limit": "You uploaded many documents today. Try again tomorrow.",
-    "invalid_forecast_date": "Pick a date after today and up to two years ahead."
+    "invalid_forecast_date": "Pick a date after today and up to two years ahead.",
+    "already_reminded": "A reminder for this cycle already went out today. You can send another one tomorrow.",
+    "nothing_pending": "Every review in this cycle is already submitted.",
+    "not_active": "Only an open cycle can send reminders."
   },
   "home": {
     "inbox": "Waiting for you",

@@ -65,6 +65,7 @@
   "peopleDocRead": "Para ler: {title}",
   "peopleDocNew": "Novo documento: {title}",
   "reviewCycle": "Ciclo de avaliação iniciado: {name}",
+  "reviewReminder": "Lembrete: você tem avaliações pendentes em {name}",
   "peopleChangeRequested": "{name} pediu uma alteração nos dados",
   "peopleChangeApproved": "Sua alteração de dados foi aprovada",
   "peopleChangeDeclined": "Sua alteração de dados foi recusada",
