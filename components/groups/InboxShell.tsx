@@ -68,6 +68,7 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { chatRowPrefetch } from './chat-prefetch';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -1100,6 +1101,8 @@ export default function InboxShell({
         )}
         <Link
           href={`/app/lines/inbox/${c.id}${listSuffix}`}
+          // Con el puntero encima (o al apretar) se precarga el chat: el clic lo abre sin esperar al servidor.
+          {...(showCheck || isOpen ? {} : chatRowPrefetch(router, c.id, `/app/lines/inbox/${c.id}${listSuffix}`))}
           onClick={(e) => {
             if (showCheck) {
               e.preventDefault();

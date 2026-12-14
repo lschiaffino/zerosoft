@@ -17,6 +17,7 @@ import { MENTION_ALL, mentionAllWord } from '@/lib/wa-mention-all';
 import { TRANSLATE_LANGS, messageActions } from '@/lib/groups-inbox-rules';
 import { useGroupsInbox } from './InboxShell';
 import { fetchIfChanged, withTimeout } from '@/lib/conditional-fetch';
+import { chatPrefetchAge } from './chat-prefetch';
 import { coalesced, PRESENCE_EXPIRY_MS, useExpiry, useWaLiveChat } from '@/lib/wa-live-client';
 import { syncPinned } from '@/lib/wa-pins';
 import { isOffline, isTempId, localPreviews, mediaKindOf, TEMP_PREFIX, uploadProgress } from '@/lib/optimistic-send';
@@ -799,6 +800,18 @@ export default function ChatThread(props: ThreadProps) {
       window.removeEventListener('focus', onBack);
     };
   }, [chat.id, merge, refresh, liveOn]);
+
+  // Abierto con una precarga de hace más de un segundo (components/groups/chat-prefetch.ts): se ve en el acto y
+  // enseguida se trae lo de ahora (mensajes nuevos, y si cambió quién lo tiene, si está cerrado o esperando).
+  useEffect(() => {
+    const age = chatPrefetchAge(props.chat.id);
+    if (age === null || age < 1000) return;
+    pollNow.current();
+    void api<{ chat: ChatDto }>(`/api/groups/chats/${props.chat.id}`).then((res) => {
+      const fresh = res.data?.chat;
+      if (fresh && fresh.id === openChatId.current) setChat((c) => ({ ...c, ...fresh }));
+    });
+  }, [props.chat.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Traducción: lo que ya está en caché viene con el mensaje; lo demás se pide (una vez por mensaje).
   useEffect(() => {
