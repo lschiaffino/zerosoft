@@ -61,6 +61,17 @@ Cada app tiene su tabla de paridad en `content/feature-parity/<app>.ts` y su ben
 7. Grilla semanal: guardar las filas sin horas y copiarlas solas a la semana nueva, como Harvest.
 8. Con 3 hecho y el resto de 2 (editar horas de otra persona), sacar `coming_soon` y anunciarla.
 
+## Crew (Orca): en vista previa interna
+
+Primer corte el 2026-12-14: tareas de agentes de código (Claude Code o Codex) en paralelo, cada una en su VM de Vercel
+Sandbox y su rama `crew/…`, con terminal en vivo, diff y "Abrir pull request". Repos de las cuentas de GitHub de Fleet.
+Privadas por defecto; compartidas en solo lectura con quien tiene el repo. Benchmark y backlog priorizado:
+`docs/benchmark/crew.md`; paridad: `content/feature-parity/crew.ts`.
+
+Para correr agentes de verdad en producción falta `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`) en Vercel, y que el
+token de GitHub en Fleet tenga escritura en Contents y Pull requests. Próximo: seguir hablándole al agente en la misma
+tarea, notas en el diff y avisos al terminar.
+
 ## Mail (email marketing): sin empezar
 
 ## Sites (constructor de sitios): sin empezar

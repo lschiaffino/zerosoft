@@ -40,4 +40,5 @@ export const PRODUCT_FIGURES: Record<ProductKey, FigureRef> = {
   calls: ['paper', 'calls'],
   fleet: ['paper', 'fleet'],
   time: ['days', 'cal'],
+  crew: ['paper', 'fleet'],
 };

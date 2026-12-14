@@ -2546,6 +2546,92 @@
         "button": "Abrir Time"
       }
     },
+    "crew": {
+      "meta": {
+        "title": "Crew: agentes de código en paralelo, cada uno en su VM y su rama",
+        "description": "Dale una tarea a Claude Code o Codex sobre un repositorio de GitHub. Cada tarea corre en su propia VM y en su propia rama, con la salida en vivo, el diff y un pull request cuando termina."
+      },
+      "hero": {
+        "sub": "Escribí lo que necesitás, elegí un repositorio y arrancá todas las tareas que quieras. Cada agente trabaja en un clon nuevo y en su propia rama, mirás su terminal en vivo, leés el diff y abrís el pull request con un clic."
+      },
+      "featuresTitle": "Varios agentes a la vez.",
+      "featuresTitleDim": "Ninguno en el camino del otro.",
+      "f1": {
+        "t": "Una VM por tarea",
+        "d": "Cada tarea tiene su propia VM con un clon nuevo, la versión web de un worktree de git. Las tareas sobre el mismo repositorio nunca se pisan."
+      },
+      "f2": {
+        "t": "Su propia rama",
+        "d": "El agente trabaja en una rama crew/ desde la rama base que elegís. Tu rama principal queda como estaba."
+      },
+      "f3": {
+        "t": "Terminal en vivo",
+        "d": "Lo que dice el agente y cada comando que corre, mientras pasa. La lista de tareas muestra cuáles están en cola, corriendo, listas o con error."
+      },
+      "f4": {
+        "t": "El diff, archivo por archivo",
+        "d": "Cada archivo cambiado con los números de línea viejos y nuevos, las líneas agregadas y borradas, y los totales por tarea."
+      },
+      "f5": {
+        "t": "Pull request con un clic",
+        "d": "Crew crea el commit, sube la rama y abre el pull request con tu cuenta de GitHub, desde el servidor."
+      },
+      "f6": {
+        "t": "Privada por defecto",
+        "d": "Una tarea es solo tuya. Si la compartís, la puede leer la gente de tu workspace que también tiene ese repositorio. Los tokens y las claves nunca salen en la salida."
+      },
+      "steps": {
+        "s1": {
+          "t": "Conectá GitHub",
+          "d": "En Fleet, con un token que pueda escribir en los repositorios que elegís."
+        },
+        "s2": {
+          "t": "Arrancá tareas",
+          "d": "Un pedido, un repositorio y una rama base. Arrancá las que necesites."
+        },
+        "s3": {
+          "t": "Revisá y abrí el PR",
+          "d": "Leé el diff y abrí el pull request cuando esté bien."
+        }
+      },
+      "compare": {
+        "rival": "Orca",
+        "price": "$0",
+        "per": "open source (MIT), más la suscripción de tu agente",
+        "teamLabel": "Una persona corriendo agentes",
+        "team": "$0",
+        "zero": "$0",
+        "note": "Orca es gratis, open source y corre en tu computadora. Crew corre en el navegador y paga las VMs y la clave del modelo en el servidor."
+      },
+      "faq": {
+        "f1": {
+          "q": "¿Qué agentes corre?",
+          "a": "Claude Code y Codex, cada uno con una clave de modelo configurada solo para Crew en el servidor. Orca corre cualquier agente de terminal en tu computadora."
+        },
+        "f2": {
+          "q": "¿Dónde corre el código?",
+          "a": "En una VM de Vercel Sandbox por tarea, que se borra cuando la tarea termina. La VM sale a internet pero no a redes privadas."
+        },
+        "f3": {
+          "q": "¿El agente ve mi token de GitHub?",
+          "a": "No. El token se usa para clonar antes de que arranque el agente y después se borra de la VM. El pull request se crea desde el servidor."
+        },
+        "f4": {
+          "q": "¿Puedo hablarle al agente mientras trabaja?",
+          "a": "Todavía no. Cada tarea corre un pedido de principio a fin. Para cambiar de rumbo, cancelala y arrancá otra."
+        },
+        "f5": {
+          "q": "¿Qué le falta comparado con Orca?",
+          "a": "Chatear con un agente que corre, notas en líneas del diff que vuelven al agente, un navegador embebido, paneles divididos, una app para el teléfono, programaciones y un agente que coordina a otros, entre otras cosas. La tabla de paridad de arriba tiene la lista completa."
+        }
+      },
+      "cta": {
+        "title1": "Arrancá una tarea.",
+        "title2": "Abrí el PR.",
+        "sub": "Abrí Crew, elegí un repositorio y escribí qué tiene que hacer el agente.",
+        "button": "Abrir Crew"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: preguntas y tableros de código abierto sobre tus datos",
@@ -2746,7 +2832,8 @@
       "inbox": "fig. 0 · un chat y un correo en la misma lista",
       "calls": "fig. 0 · dos voces, transcriptas línea por línea",
       "fleet": "fig. 0 · tarjetas de agentes que pasan de trabajando a listas",
-      "time": "fig. 0 · una semana de horas, día por día"
+      "time": "fig. 0 · una semana de horas, día por día",
+      "crew": "fig. 0 · agentes trabajando lado a lado, cada uno en su rama"
     },
     "heroFigHint": "arrastrá para girar",
     "desktop": {
@@ -3364,6 +3451,21 @@
       "r3meta": "Interno · Reuniones",
       "r3time": "0:30",
       "running": "Corriendo"
+    },
+    "crew": {
+      "r1title": "Arreglar el loop del login",
+      "r1branch": "crew/fix-login-3fa1c2",
+      "r1status": "Corriendo",
+      "r2title": "Modo oscuro en ajustes",
+      "r2branch": "crew/dark-settings-9b07de",
+      "r2status": "Lista",
+      "r3title": "Actualizar el runner de tests",
+      "r3branch": "crew/test-runner-51ac0e",
+      "r3status": "En cola",
+      "term1": "$ Read src/auth/redirect.ts",
+      "term2": "El loop viene de la URL de callback. Lo arreglo.",
+      "term3": "$ npm test -- auth",
+      "pr": "Abrir pull request"
     }
   },
   "status": {

@@ -44,6 +44,7 @@ import HiringMockup from './mockups/HiringMockup';
 import PeopleMockup from './mockups/PeopleMockup';
 import BooksMockup from './mockups/BooksMockup';
 import TimeMockup from './mockups/TimeMockup';
+import CrewMockup from './mockups/CrewMockup';
 import SignMockup from './mockups/SignMockup';
 import FormsMockup from './mockups/FormsMockup';
 import SendMockup from './mockups/SendMockup';
@@ -87,6 +88,7 @@ const MOCKUPS: Record<ProductKey, ComponentType> = {
   calls: CallsMockup,
   fleet: FleetMockup,
   time: TimeMockup,
+  crew: CrewMockup,
 };
 
 const STEP_IDS = ['s1', 's2', 's3'] as const;

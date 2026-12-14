@@ -200,6 +200,11 @@
       "a": "¿Qué agentes me están esperando?",
       "b": "¿Qué pull requests tienen los checks en rojo?",
       "c": "¿Qué se está deployando ahora?"
+    },
+    "crew": {
+      "a": "¿Qué tareas siguen corriendo?",
+      "b": "¿Qué tareas fallaron y por qué?",
+      "c": "¿Qué tareas terminadas todavía no tienen pull request?"
     }
   },
   "page": {

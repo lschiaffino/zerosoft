@@ -1,0 +1,313 @@
+/**
+ * Crew: el corredor de tareas. Server-only.
+ *
+ * Cada tarea corre en su propia microVM de Vercel Sandbox (efímera, persistent: false), con el repo clonado por la
+ * plataforma (fuente git) en la rama base y una rama propia creada adentro: el equivalente web de un worktree.
+ *
+ * Privacidad y secretos:
+ * - El token de GitHub de la persona solo se usa para el clon (lo hace la plataforma) y para abrir el PR desde el
+ *   servidor. Antes de que corra el agente se borra todo rastro de credenciales en la VM, y si el token sigue
+ *   apareciendo en la config de git la tarea falla sin correr el agente (falla cerrado).
+ * - La clave del modelo es una dedicada a Crew (CREW_ANTHROPIC_API_KEY / CREW_OPENAI_API_KEY), nunca la del resto
+ *   de la app: el agente la puede leer dentro de su VM. Toda salida pasa por redact() antes de mostrarse o guardarse.
+ * - Red: la VM sale a internet (el modelo, npm) pero no a rangos privados; si el SDK no acepta la política, no corre.
+ *
+ * Base de datos: el corredor no escribe nada. La salida en vivo se lee de la VM (Command.logs) y el estado se
+ * consulta a la VM; core.ts escribe solo cuando algo cambia.
+ *
+ * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
+ * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error.
+ */
+import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, runScript, SETUP_SCRIPT } from './runner-scripts';
+import { CREW_AGENTS, CrewError, LIMITS, redact, type CrewAgent, type RunnerMissing, type RunnerState } from './types';
+
+type SandboxModule = typeof import('@vercel/sandbox');
+type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
+type CreateParams = Parameters<SandboxModule['Sandbox']['create']>[0];
+
+const IMAGE = 'vercel/sandbox/node:24';
+const PRIVATE_CIDRS = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16', '100.64.0.0/10', '0.0.0.0/8', '224.0.0.0/3', 'fc00::/7', 'fe80::/10', '::1/128'];
+
+export function crewFake(): boolean {
+  return process.env.CREW_RUNNER_FAKE === '1' || process.env.CREW_RUNNER_FAKE === 'true';
+}
+
+function sandboxCredentials(): Record<string, string> | null {
+  if (process.env.VERCEL_OIDC_TOKEN || process.env.VERCEL === '1') return {};
+  const { VERCEL_TOKEN: token, VERCEL_TEAM_ID: teamId, VERCEL_PROJECT_ID: projectId } = process.env;
+  return token && teamId && projectId ? { token, teamId, projectId } : null;
+}
+
+function agentEnv(agent: CrewAgent): Record<string, string> | null {
+  if (agent === 'codex') {
+    const key = process.env.CREW_OPENAI_API_KEY;
+    if (!key) return null;
+    return { OPENAI_API_KEY: key, ...(process.env.CREW_OPENAI_BASE_URL ? { OPENAI_BASE_URL: process.env.CREW_OPENAI_BASE_URL } : {}) };
+  }
+  const key = process.env.CREW_ANTHROPIC_API_KEY;
+  if (!key) return null;
+  return {
+    ANTHROPIC_API_KEY: key,
+    ...(process.env.CREW_ANTHROPIC_BASE_URL ? { ANTHROPIC_BASE_URL: process.env.CREW_ANTHROPIC_BASE_URL } : {}),
+    ...(process.env.CREW_CLAUDE_MODEL ? { ANTHROPIC_MODEL: process.env.CREW_CLAUDE_MODEL } : {}),
+    DISABLE_AUTOUPDATER: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  };
+}
+
+/** Secretos que nunca pueden salir en la salida de una tarea. */
+export function knownSecrets(extra: readonly string[] = []): string[] {
+  return [process.env.CREW_ANTHROPIC_API_KEY ?? '', process.env.CREW_OPENAI_API_KEY ?? '', process.env.VERCEL_TOKEN ?? '', process.env.VERCEL_OIDC_TOKEN ?? '', ...extra].filter(Boolean);
+}
+
+/** Qué agentes se pueden correr y, si ninguno, qué falta (sin decir nunca el valor de una variable). */
+export function runnerState(): RunnerState {
+  if (crewFake()) return { ready: true, fake: true, missing: [], agents: [...CREW_AGENTS] };
+  const missing: RunnerMissing[] = [];
+  if (!sandboxCredentials()) missing.push('sandbox');
+  const agents = CREW_AGENTS.filter((a) => agentEnv(a));
+  if (!agents.length) missing.push('agent_key');
+  return { ready: missing.length === 0, fake: false, missing, agents: missing.length ? [] : agents };
+}
+
+export interface RunHandle {
+  sandboxName: string;
+  commandId: string;
+  baseSha: string;
+}
+
+export interface RunTask {
+  id: string;
+  repo: string;
+  baseBranch: string;
+  branch: string;
+  prompt: string;
+  agent: CrewAgent;
+}
+
+async function sdk(): Promise<SandboxModule> {
+  return import('@vercel/sandbox');
+}
+
+function sandboxName(taskId: string): string {
+  return `crew-${taskId.replace(/[^a-z0-9-]/gi, '').slice(0, 40).toLowerCase()}`;
+}
+
+async function getSandbox(name: string): Promise<SandboxInstance> {
+  const { Sandbox } = await sdk();
+  return Sandbox.get({ name, ...(sandboxCredentials() ?? {}) } as Parameters<SandboxModule['Sandbox']['get']>[0]);
+}
+
+/** Crea la VM, clona, limpia credenciales, crea la rama y arranca el agente (sin esperarlo). */
+export async function startRun(task: RunTask, githubToken: string): Promise<RunHandle> {
+  if (crewFake()) return { sandboxName: `fake-${task.id}`, commandId: `fake:${Date.now()}`, baseSha: 'f'.repeat(40) };
+  const env = agentEnv(task.agent);
+  const creds = sandboxCredentials();
+  if (!env || !creds) throw new CrewError('runner_not_configured', 503);
+  const { Sandbox } = await sdk();
+  let sbx: Awaited<ReturnType<SandboxModule['Sandbox']['create']>>;
+  try {
+    sbx = await Sandbox.create({
+      ...creds,
+      name: sandboxName(task.id),
+      source: { type: 'git', url: `https://github.com/${task.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: task.baseBranch },
+      resources: { vcpus: 2 },
+      timeout: (LIMITS.runMinutes + 5) * 60_000,
+      persistent: false,
+      networkPolicy: { subnets: { allow: ['0.0.0.0/0', '::/0'], deny: PRIVATE_CIDRS } },
+    } as unknown as CreateParams);
+  } catch (err) {
+    const msg = redact(String(err instanceof Error ? err.message : err), [githubToken]);
+    if (/network|policy|subnet/i.test(msg)) throw new CrewError('network_policy_unavailable', 502);
+    if (/revision|not found|clone|git/i.test(msg)) throw new CrewError('clone_failed', 400);
+    throw new CrewError('sandbox_error', 502);
+  }
+  try {
+    const setup = await sbx.runCommand({ cmd: 'bash', args: ['-c', SETUP_SCRIPT, 'crew-setup', `https://github.com/${task.repo}.git`, task.branch], cwd: REPO_DIR });
+    const out = `${await setup.stdout().catch(() => '')}\n${await setup.stderr().catch(() => '')}`;
+    // Falla cerrado: si el token quedó en algún lado, el agente no corre.
+    if (out.includes(githubToken)) throw new CrewError('credential_scrub_failed', 500);
+    if (setup.exitCode !== 0) throw new CrewError('branch_failed', 400);
+    const baseSha = /BASE=([0-9a-f]{40})/.exec(out)?.[1];
+    if (!baseSha) throw new CrewError('branch_failed', 400);
+    await sbx.writeFiles([
+      { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent)) },
+      { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
+      { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
+      { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch)) },
+    ]);
+    const cmd = await sbx.runCommand({
+      cmd: 'bash',
+      args: [`${CREW_DIR}/run.sh`, baseSha],
+      cwd: REPO_DIR,
+      env,
+      detached: true,
+      timeoutMs: LIMITS.runMinutes * 60_000,
+    });
+    return { sandboxName: sbx.name, commandId: cmd.cmdId, baseSha };
+  } catch (err) {
+    await sbx.stop().catch(() => {});
+    if (err instanceof CrewError) throw err;
+    throw new CrewError('sandbox_error', 502);
+  }
+}
+
+// ---------- Corredor de mentira ----------
+
+const FAKE_LINES = [
+  '▸ Installing claude-code',
+  '▸ Working on {branch}',
+  "I'll start by reading the README to see how the project is described.",
+  '$ Read README.md',
+  '$ Edit README.md',
+  'Added a short "Getting started" section to the README.',
+  '▸ Agent finished after 3 turns',
+  '▸ Collecting changes',
+];
+const FAKE_MS = 2500;
+
+function fakeStarted(commandId: string): number {
+  return Number(commandId.split(':')[1]) || 0;
+}
+
+function fakeFailed(prompt: string): boolean {
+  return prompt.includes('[fail]');
+}
+
+function fakeLines(task: Pick<RunTask, 'branch' | 'prompt'>): string[] {
+  const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
+  return fakeFailed(task.prompt) ? [...lines.slice(0, 3), 'Error: the agent stopped before finishing.', '▸ Agent exited with code 1'] : [...lines, '▸ Agent exited with code 0'];
+}
+
+export const FAKE_PATCH = [
+  'diff --git a/README.md b/README.md',
+  'index 3b18e51..a1c2e3f 100644',
+  '--- a/README.md',
+  '+++ b/README.md',
+  '@@ -1,3 +1,7 @@',
+  ' # Project',
+  ' ',
+  ' A small example project.',
+  '+',
+  '+## Getting started',
+  '+',
+  '+Run `npm install` and then `npm run dev`.',
+  '',
+].join('\n');
+
+// ---------- Estado y salida ----------
+
+export interface RunStatus {
+  finished: boolean;
+  exitCode: number | null;
+  /** La VM ya no existe (venció o se detuvo). */
+  gone: boolean;
+}
+
+export async function runStatus(handle: Pick<RunHandle, 'sandboxName' | 'commandId'>, prompt = ''): Promise<RunStatus> {
+  if (crewFake() || handle.sandboxName.startsWith('fake-')) {
+    const finished = Date.now() - fakeStarted(handle.commandId) >= FAKE_MS;
+    return { finished, exitCode: finished ? (fakeFailed(prompt) ? 1 : 0) : null, gone: false };
+  }
+  try {
+    const sbx = await getSandbox(handle.sandboxName);
+    const cmd = await sbx.getCommand(handle.commandId);
+    return { finished: cmd.exitCode !== null, exitCode: cmd.exitCode, gone: false };
+  } catch (err) {
+    if (/not.?found|404|stopped|gone/i.test(String(err))) return { finished: true, exitCode: null, gone: true };
+    throw err;
+  }
+}
+
+/**
+ * La salida del agente en vivo, desde el principio, línea por línea y sin secretos. Termina cuando el comando
+ * termina o cuando se aborta la señal.
+ */
+export async function* runLogs(
+  task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string },
+  signal: AbortSignal,
+): AsyncGenerator<{ stream: 'stdout' | 'stderr'; data: string }> {
+  if (crewFake() || task.sandboxName.startsWith('fake-')) {
+    const lines = fakeLines(task);
+    const started = fakeStarted(task.commandId);
+    for (let i = 0; i < lines.length; i += 1) {
+      const at = started + Math.round(((i + 1) * FAKE_MS) / (lines.length + 1));
+      const wait = at - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      if (signal.aborted) return;
+      yield { stream: 'stdout', data: `${lines[i]}\n` };
+    }
+    return;
+  }
+  const secrets = knownSecrets();
+  const sbx = await getSandbox(task.sandboxName);
+  const cmd = await sbx.getCommand(task.commandId);
+  const it = cmd.logs({ signal });
+  try {
+    for await (const log of it) {
+      if (signal.aborted) return;
+      yield { stream: log.stream === 'stderr' ? 'stderr' : 'stdout', data: redact(String(log.data), secrets) };
+    }
+  } finally {
+    it.close();
+  }
+}
+
+export interface RunResult {
+  patch: string;
+  truncated: boolean;
+  files: unknown;
+  skipped: string[];
+  additions: number;
+  deletions: number;
+  filesChanged: number;
+  logTail: string;
+}
+
+/** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
+export async function collectRun(task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
+  if (crewFake() || task.sandboxName.startsWith('fake-')) {
+    const logTail = fakeLines(task).join('\n');
+    if (fakeFailed(task.prompt)) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+    const content = Buffer.from('# Project\n\nA small example project.\n\n## Getting started\n\nRun `npm install` and then `npm run dev`.\n').toString('base64');
+    return { patch: FAKE_PATCH, truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: 4, deletions: 0, filesChanged: 1, logTail };
+  }
+  const secrets = knownSecrets();
+  const sbx = await getSandbox(task.sandboxName);
+  let logTail = '';
+  try {
+    const cmd = await sbx.getCommand(task.commandId);
+    logTail = redact((await cmd.output('both').catch(() => '')).slice(-LIMITS.logTail), secrets);
+  } catch {
+    logTail = '';
+  }
+  const buf = await sbx.readFileToBuffer({ path: `${CREW_DIR}/result.json` }).catch(() => null);
+  if (!buf) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+  try {
+    const r = JSON.parse(buf.toString('utf8')) as Record<string, unknown>;
+    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+    return {
+      patch: redact(typeof r.patch === 'string' ? r.patch.slice(0, LIMITS.patch) : '', secrets),
+      truncated: r.truncated === true,
+      files: r.files,
+      skipped: Array.isArray(r.skipped) ? r.skipped.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
+      additions: n(r.additions),
+      deletions: n(r.deletions),
+      filesChanged: n(r.filesChanged),
+      logTail,
+    };
+  } catch {
+    return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
+  }
+}
+
+/** Detiene la VM (cancelar, terminar, borrar). Nunca falla. */
+export async function stopRun(handle: Pick<RunHandle, 'sandboxName'>): Promise<void> {
+  if (!handle.sandboxName || handle.sandboxName.startsWith('fake-') || crewFake()) return;
+  try {
+    const sbx = await getSandbox(handle.sandboxName);
+    await sbx.stop();
+  } catch {
+    // Ya no existe.
+  }
+}

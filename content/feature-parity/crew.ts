@@ -1,0 +1,100 @@
+import type { Localized, ParityRow, ParityStatus, ProductParity } from './types';
+
+type L = [en: string, es: string, pt: string];
+const loc = ([en, es, pt]: L): Localized => ({ en, es, pt });
+
+function row(id: string, area: string, label: L, status: ParityStatus, opts: { detail?: L; competitorHas?: boolean; weight?: 1 | 2 } = {}): ParityRow {
+  return {
+    id,
+    area,
+    label: loc(label),
+    ...(opts.detail ? { detail: loc(opts.detail) } : {}),
+    status,
+    competitorHas: opts.competitorHas ?? true,
+    ...(opts.weight ? { weight: opts.weight } : {}),
+  };
+}
+
+/**
+ * Crew contra Orca (Stably AI, github.com/stablyai/orca, MIT), el IDE de escritorio para correr muchos agentes de
+ * código en paralelo, cada uno en su worktree. También se miraron Conductor (Mac, agentes en worktrees) y los
+ * background agents de Cursor (agentes en VMs en la nube que abren PRs), que es lo más cercano a Crew por correr en
+ * la nube. Benchmark: docs/benchmark/crew.md. Revisado contra el código de main el 2026-12-14.
+ */
+const parity: ProductParity = {
+  competitor: 'Orca',
+  alsoCompared: ['Conductor', 'Cursor background agents'],
+  lastReviewed: '2026-12-14',
+  areas: [
+    { id: 'tasks', label: loc(['Parallel agents', 'Agentes en paralelo', 'Agentes em paralelo']) },
+    { id: 'review', label: loc(['Review and git', 'Revisión y git', 'Revisão e git']) },
+    { id: 'workspace', label: loc(['Workspace', 'Espacio de trabajo', 'Espaço de trabalho']) },
+    { id: 'automation', label: loc(['Bots and automation', 'Bots y automatización', 'Bots e automação']) },
+    { id: 'platform', label: loc(['Platform', 'Plataforma', 'Plataforma']) },
+  ],
+  rows: [
+    // Agentes en paralelo
+    row('parallel-isolated', 'tasks', ['Several agents at once, each isolated (worktree or VM)', 'Varios agentes a la vez, cada uno aislado (worktree o VM)', 'Vários agentes ao mesmo tempo, cada um isolado (worktree ou VM)'], 'have', {
+      weight: 2,
+      detail: ['A Vercel Sandbox VM per task with a fresh clone, up to 6 working per person', 'Una VM de Vercel Sandbox por tarea con un clon nuevo, hasta 6 trabajando por persona', 'Uma VM do Vercel Sandbox por tarefa com um clone novo, até 6 trabalhando por pessoa'],
+    }),
+    row('own-branch', 'tasks', ['Each agent on its own branch', 'Cada agente en su propia rama', 'Cada agente no seu próprio branch'], 'have', { weight: 2 }),
+    row('agents-supported', 'tasks', ['Choice of coding agent', 'Elegir el agente de código', 'Escolher o agente de código'], 'partial', {
+      weight: 2,
+      detail: ['Claude Code and Codex. Orca runs any CLI agent (Grok, Cursor, Copilot, OpenCode, Amp and more)', 'Claude Code y Codex. Orca corre cualquier agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp y más)', 'Claude Code e Codex. O Orca roda qualquer agente de terminal (Grok, Cursor, Copilot, OpenCode, Amp e mais)'],
+    }),
+    row('own-subscription', 'tasks', ['Use your own agent subscription', 'Usar tu propia suscripción del agente', 'Usar sua própria assinatura do agente'], 'missing', {
+      detail: ['Crew uses a model API key set on the server', 'Crew usa una clave de API de modelo configurada en el servidor', 'O Crew usa uma chave de API de modelo configurada no servidor'],
+    }),
+    row('live-status', 'tasks', ['Task list with live status', 'Lista de tareas con estado en vivo', 'Lista de tarefas com status ao vivo'], 'have', { weight: 2 }),
+    row('terminal', 'tasks', ["Live terminal output of each agent", 'Salida de la terminal de cada agente en vivo', 'Saída do terminal de cada agente ao vivo'], 'partial', {
+      weight: 2,
+      detail: ['Read-only stream of what the agent prints. You cannot type into it', 'Stream de solo lectura de lo que imprime el agente. No se puede escribir en ella', 'Stream só leitura do que o agente imprime. Não dá para digitar nele'],
+    }),
+    row('chat-agent', 'tasks', ['Talk to a running agent (chat or terminal input)', 'Hablarle a un agente que corre (chat o terminal)', 'Falar com um agente rodando (chat ou terminal)'], 'missing', { weight: 2 }),
+    row('follow-up', 'tasks', ['Follow-up prompts on the same workspace', 'Pedidos de seguimiento en el mismo espacio', 'Pedidos de acompanhamento no mesmo espaço'], 'missing', { weight: 2 }),
+    row('orchestration', 'tasks', ['A coordinator agent that splits work into workers', 'Un agente coordinador que reparte el trabajo en otros', 'Um agente coordenador que divide o trabalho em outros'], 'missing'),
+    row('needs-you', 'tasks', ['Notice when an agent needs you', 'Aviso cuando un agente te necesita', 'Aviso quando um agente precisa de você'], 'missing'),
+    row('usage', 'tasks', ['Agent usage and limits per account', 'Uso y límites del agente por cuenta', 'Uso e limites do agente por conta'], 'missing'),
+
+    // Revisión y git
+    row('diff', 'review', ['Diff of the changes, file by file', 'Diff de los cambios, archivo por archivo', 'Diff das alterações, arquivo por arquivo'], 'have', { weight: 2 }),
+    row('open-pr', 'review', ['Open a pull request from the app', 'Abrir un pull request desde la app', 'Abrir um pull request pelo app'], 'have', {
+      weight: 2,
+      detail: ['Commit, branch and PR created with your GitHub account from the server', 'Commit, rama y PR creados con tu cuenta de GitHub desde el servidor', 'Commit, branch e PR criados com sua conta do GitHub a partir do servidor'],
+    }),
+    row('diff-notes', 'review', ['Notes on diff lines sent back to the agent', 'Notas en líneas del diff que vuelven al agente', 'Notas em linhas do diff enviadas de volta ao agente'], 'missing', { weight: 2 }),
+    row('commit-message', 'review', ['Drafted commit message and PR description', 'Mensaje de commit y descripción del PR redactados', 'Mensagem de commit e descrição do PR redigidas'], 'partial', {
+      detail: ['The PR uses the task title and the prompt. Nothing is drafted from the diff yet', 'El PR usa el título de la tarea y el pedido. Todavía no se redacta desde el diff', 'O PR usa o título da tarefa e o pedido. Ainda não é redigido a partir do diff'],
+    }),
+    row('ci-feedback', 'review', ['Send failing checks or review comments back to the agent', 'Mandar checks en rojo o comentarios del review al agente', 'Enviar checks falhando ou comentários do review ao agente'], 'missing'),
+    row('edit-files', 'review', ['Edit files yourself in the workspace', 'Editar archivos vos mismo en el espacio', 'Editar arquivos você mesmo no espaço'], 'missing'),
+
+    // Espacio de trabajo
+    row('browser', 'workspace', ['Embedded browser and design mode', 'Navegador embebido y modo diseño', 'Navegador embutido e modo design'], 'missing'),
+    row('splits', 'workspace', ['Split panes for agents, terminals, browser and diffs', 'Paneles divididos para agentes, terminales, navegador y diffs', 'Painéis divididos para agentes, terminais, navegador e diffs'], 'missing'),
+    row('issues', 'workspace', ['Start a task from a GitHub or Linear issue', 'Arrancar una tarea desde un issue de GitHub o Linear', 'Iniciar uma tarefa a partir de uma issue do GitHub ou Linear'], 'missing'),
+    row('quick-open', 'workspace', ['Jump to any task', 'Saltar a cualquier tarea', 'Pular para qualquer tarefa'], 'have', { detail: ['With Cmd+K', 'Con Cmd+K', 'Com Cmd+K'] }),
+    row('previews', 'workspace', ['Previews of images, PDFs and Markdown', 'Vistas previas de imágenes, PDFs y Markdown', 'Pré-visualização de imagens, PDFs e Markdown'], 'missing'),
+    row('remote', 'workspace', ['Runs when your laptop sleeps', 'Sigue corriendo con la laptop dormida', 'Continua rodando com o laptop dormindo'], 'better', {
+      detail: ['Every task runs in the cloud. Orca needs a remote server or an SSH host for that', 'Toda tarea corre en la nube. Orca necesita un servidor remoto o un host SSH para eso', 'Toda tarefa roda na nuvem. O Orca precisa de um servidor remoto ou um host SSH para isso'],
+    }),
+
+    // Bots y automatización
+    row('bots', 'automation', ['Bots you ask from Slack, Linear or GitHub', 'Bots a los que pedís desde Slack, Linear o GitHub', 'Bots que você aciona pelo Slack, Linear ou GitHub'], 'missing'),
+    row('schedules', 'automation', ['Scheduled and triggered runs', 'Corridas programadas o por evento', 'Execuções agendadas ou por evento'], 'missing'),
+    row('cli', 'automation', ['CLI to drive everything', 'CLI para manejar todo', 'CLI para controlar tudo'], 'missing'),
+
+    // Plataforma
+    row('share', 'platform', ['Share a task with your team, read-only', 'Compartir una tarea con tu equipo, en solo lectura', 'Compartilhar uma tarefa com sua equipe, só leitura'], 'better', { competitorHas: false }),
+    row('secrets', 'platform', ['Your Git token never reaches the agent', 'Tu token de Git nunca llega al agente', 'Seu token do Git nunca chega ao agente'], 'better', { competitorHas: false }),
+    row('web', 'platform', ['Works in the browser, no install', 'Anda en el navegador, sin instalar', 'Funciona no navegador, sem instalar'], 'better', { competitorHas: false }),
+    row('mobile', 'platform', ['Mobile app with notifications', 'App para el teléfono con avisos', 'App de celular com notificações'], 'missing'),
+    row('plugins', 'platform', ['Plugins and themes', 'Plugins y temas', 'Plugins e temas'], 'partial', {
+      detail: ['The five zerosoft looks, light and dark. No plugins', 'Los cinco aspectos de zerosoft, claro y oscuro. Sin plugins', 'Os cinco visuais do zerosoft, claro e escuro. Sem plugins'],
+    }),
+    row('open-source', 'platform', ['Open source and self-hostable', 'Open source y para tu propio servidor', 'Open source e para seu próprio servidor'], 'have'),
+  ],
+};
+
+export default parity;

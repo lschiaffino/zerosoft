@@ -57,7 +57,8 @@
       "inbox": "Your WhatsApp and Gmail in one keyboard-first inbox",
       "calls": "Record sales calls and see what moves deals",
       "fleet": "See and answer your coding agents, PRs and deploys",
-      "time": "Track hours by project and see what you can bill"
+      "time": "Track hours by project and see what you can bill",
+      "crew": "Run coding agents in parallel, each in its own VM and branch"
     },
     "building": "Coming soon",
     "downloadMac": "Download for Mac",
@@ -241,6 +242,7 @@
     "groupCalls": "Calls",
     "groupFleet": "Agent sessions",
     "groupTimeProjects": "Time projects",
+    "groupCrew": "Crew tasks",
     "preview": "Preview",
     "comingSoon": "Coming soon",
     "disabledApps": "Turned off for this account",
@@ -357,6 +359,9 @@
     },
     "time": {
       "desc": "Track hours with a timer or by hand, by project and task, and report billable hours and amounts by client."
+    },
+    "crew": {
+      "desc": "Give Claude Code or Codex tasks on your GitHub repositories: each runs in its own VM on its own branch, with a live terminal, the diff and a pull request."
     }
   },
   "model": {
@@ -660,6 +665,9 @@
       },
       "time": {
         "line": "Track hours by project and see what you can bill."
+      },
+      "crew": {
+        "line": "Run coding agents in parallel and open their pull requests."
       },
       "analytics": {
         "line": "Questions, SQL and dashboards over your data."

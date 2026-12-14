@@ -1,0 +1,272 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useTranslations } from 'next-intl';
+import { Link, useRouter } from '@/i18n/navigation';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
+import { isActive, LIMITS, type CrewAgent, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
+import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
+import SetupChecklist from './SetupChecklist';
+
+type View = 'all' | 'active' | 'finished';
+const POLL_MS = 4000;
+
+/**
+ * Crew: las tareas en paralelo (las tuyas y las compartidas que podés ver), con su estado en vivo, y el formulario
+ * para una tarea nueva. Mientras alguna corre, la lista se vuelve a pedir cada pocos segundos con la pestaña visible
+ * (solo lecturas: el servidor no escribe nada hasta que algo cambia).
+ */
+export default function CrewHome({
+  initialTasks,
+  repos,
+  connections,
+  runner,
+  openNew,
+}: {
+  initialTasks: TaskDto[];
+  repos: RepoOption[];
+  connections: number;
+  runner: RunnerState;
+  openNew: boolean;
+}) {
+  const t = useTranslations('crew');
+  const router = useRouter();
+  const ago = useAgo();
+  const [tasks, setTasks] = useState(initialTasks);
+  const [view, setView] = useState<View>('all');
+  const [query, setQuery] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const canCreate = runner.ready && repos.length > 0;
+
+  useEffect(() => setTasks(initialTasks), [initialTasks]);
+  useEffect(() => {
+    if (openNew && canCreate) setFormOpen(true);
+  }, [openNew, canCreate]);
+
+  const anyActive = tasks.some((x) => isActive(x.status));
+  const refresh = useCallback(async () => {
+    const r = await api<{ tasks: TaskDto[] }>('/api/crew/tasks');
+    if (r.ok) {
+      setTasks(r.data.tasks);
+      setLoadError(false);
+    } else setLoadError(true);
+  }, []);
+
+  useEffect(() => {
+    if (!anyActive) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [anyActive, refresh]);
+
+  const counts = useMemo(
+    () => ({ all: tasks.length, active: tasks.filter((x) => isActive(x.status)).length, finished: tasks.filter((x) => !isActive(x.status)).length }),
+    [tasks],
+  );
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tasks.filter((x) => (view === 'all' || (view === 'active') === isActive(x.status)) && (!q || `${x.title} ${x.repo} ${x.branch}`.toLowerCase().includes(q)));
+  }, [tasks, view, query]);
+
+  const newButton = canCreate ? (
+    <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)} data-testid="crew-new">
+      {t('nav.newTask')}
+    </button>
+  ) : null;
+
+  return (
+    <div className="app-page ui-page cw-page">
+      <PageHeader title={t('nav.tasks')} description={t('home.desc')} actions={newButton} />
+      {!canCreate && <SetupChecklist runner={runner} connections={connections} repos={repos.length} compact={tasks.length > 0} />}
+      {loadError && (
+        <p className="ui-error" role="alert">
+          {t('home.loadError')}
+        </p>
+      )}
+      {tasks.length === 0 ? (
+        canCreate ? (
+          <EmptyState
+            product="crew"
+            title={t('home.emptyTitle')}
+            body={t('home.emptyBody')}
+            action={
+              <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+                {t('nav.newTask')}
+              </button>
+            }
+          />
+        ) : null
+      ) : (
+        <>
+          <div className="cw-toolbar">
+            <div className="ui-tabs cw-tabs" role="tablist" aria-label={t('nav.tasks')}>
+              {(['all', 'active', 'finished'] as const).map((v) => (
+                <button key={v} type="button" role="tab" className="ui-tab" aria-selected={view === v} onClick={() => setView(v)} data-testid={`crew-view-${v}`}>
+                  {t(`home.view.${v}`)}
+                  <span className="cw-count num">{counts[v]}</span>
+                </button>
+              ))}
+            </div>
+            <div role="search" className="cw-search">
+              <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('home.search')} aria-label={t('home.search')} />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <EmptyState compact body={t('home.noMatch')} />
+          ) : (
+            <ul className="cw-list" data-testid="crew-list" aria-live="polite">
+              {shown.map((x) => (
+                <li key={x.id} className="cw-row" data-testid="crew-row" data-status={x.status}>
+                  <Link href={`/app/crew/t/${x.id}`} className="cw-row-main">
+                    <span className="cw-row-title">{x.title}</span>
+                    <span className="cw-row-meta">
+                      <span className="cw-mono">{x.repo}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="cw-mono">{x.branch}</span>
+                    </span>
+                    <span className="cw-row-meta">
+                      {t(`agent.${x.agent}`)}
+                      <span aria-hidden="true"> · </span>
+                      {ago(x.createdAt)}
+                      {!x.mine && x.ownerName ? (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          {t('task.sharedBy', { name: x.ownerName })}
+                        </>
+                      ) : null}
+                    </span>
+                  </Link>
+                  <span className="cw-row-side">
+                    <StatusMark status={x.status} />
+                    {x.filesChanged > 0 && (
+                      <span className="cw-stat num" aria-label={t('task.statsLabel', { files: x.filesChanged, add: x.additions, del: x.deletions })}>
+                        <span className="cw-add">+{x.additions}</span> <span className="cw-del">−{x.deletions}</span>
+                      </span>
+                    )}
+                    {x.prNumber != null && <span className="cw-row-meta">{t('task.prShort', { n: x.prNumber })}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {formOpen && (
+        <NewTaskDialog
+          repos={repos}
+          agents={runner.agents}
+          onClose={() => setFormOpen(false)}
+          onCreated={(task) => {
+            setTasks((cur) => [task, ...cur]);
+            setFormOpen(false);
+            router.push(`/app/crew/t/${task.id}`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function NewTaskDialog({ repos, agents, onClose, onCreated }: { repos: RepoOption[]; agents: CrewAgent[]; onClose: () => void; onCreated: (t: TaskDto) => void }) {
+  const t = useTranslations('crew');
+  const errorText = useErrorText();
+  const [repo, setRepo] = useState(repos[0]?.repo ?? '');
+  const [baseBranch, setBaseBranch] = useState('');
+  const [agent, setAgent] = useState<CrewAgent>(agents[0] ?? 'claude-code');
+  const [title, setTitle] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (busy || !prompt.trim() || !repo) return;
+    setBusy(true);
+    setError('');
+    const r = await api<{ task: TaskDto }>('/api/crew/tasks', { method: 'POST', json: { repo, baseBranch: baseBranch.trim() || undefined, agent, title: title.trim() || undefined, prompt } });
+    setBusy(false);
+    if (!r.ok) {
+      setError(errorText(r.data.error));
+      return;
+    }
+    onCreated(r.data.task);
+  };
+
+  return (
+    <CrewDialog open title={t('form.title')} onClose={onClose} testId="crew-new-dialog">
+      <form onSubmit={submit}>
+        <div className="ui-modal-body ui-fields">
+          <label className="ui-field">
+            <span className="label">{t('form.repo')}</span>
+            <select className="input" value={repo} onChange={(e) => setRepo(e.target.value)} name="repo" data-testid="crew-repo">
+              {repos.map((r) => (
+                <option key={r.repo} value={r.repo}>
+                  {r.repo}
+                </option>
+              ))}
+            </select>
+            <span className="ui-help">{t('form.repoHint')}</span>
+          </label>
+          <div className="cw-field-row">
+            <label className="ui-field">
+              <span className="label">{t('form.base')}</span>
+              <input className="input cw-mono" value={baseBranch} onChange={(e) => setBaseBranch(e.target.value)} maxLength={LIMITS.branch} placeholder={t('form.basePlaceholder')} name="baseBranch" autoComplete="off" spellCheck={false} />
+            </label>
+            <label className="ui-field">
+              <span className="label">{t('form.agent')}</span>
+              <select className="input" value={agent} onChange={(e) => setAgent(e.target.value as CrewAgent)} name="agent" data-testid="crew-agent">
+                {agents.map((a) => (
+                  <option key={a} value={a}>
+                    {t(`agent.${a}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="ui-field">
+            <span className="label">{t('form.prompt')}</span>
+            <textarea
+              className="input cw-prompt"
+              required
+              rows={6}
+              maxLength={LIMITS.prompt}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
+              placeholder={t('form.promptPlaceholder')}
+              name="prompt"
+              autoFocus
+              data-testid="crew-prompt"
+            />
+            <span className="ui-help">{t('form.promptHint')}</span>
+          </label>
+          <label className="ui-field">
+            <span className="label">{t('form.titleLabel')}</span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={LIMITS.title} name="title" placeholder={t('form.titlePlaceholder')} />
+          </label>
+          {error && (
+            <p className="ui-error" role="alert" data-testid="crew-form-error">
+              {error}
+            </p>
+          )}
+        </div>
+        <div className="ui-modal-foot cw-dialog-foot">
+          <button type="button" className="btn" onClick={onClose}>
+            {t('form.cancel')}
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !prompt.trim() || !repo} data-testid="crew-start">
+            {busy ? t('form.starting') : t('form.start')}
+          </button>
+        </div>
+      </form>
+    </CrewDialog>
+  );
+}
