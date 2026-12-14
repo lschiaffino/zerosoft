@@ -302,16 +302,20 @@ export async function listNumbers(ws: string, viewer?: GroupsViewer): Promise<Nu
  * Líneas caídas: tenían chats (estuvieron conectadas) y ahora piden QR, se
  * desconectaron o dan error. La bandeja muestra un aviso para reconectarlas.
  */
-export async function droppedNumbers(ws: string, viewer?: GroupsViewer): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean }>> {
+export async function droppedNumbers(
+  ws: string,
+  viewer?: GroupsViewer,
+): Promise<Array<{ id: string; name: string; phone: string; status: string; qr: boolean; provider: ProviderKind; owner_id: string | null }>> {
   const access = numberAccessSql(viewer, 'n');
   const rows = (await getDb()
     .prepare(
-      `SELECT n.id, n.name, n.phone, n.status, n.provider FROM groups_numbers n
+      `SELECT n.id, n.name, n.phone, n.status, n.provider, n.owner_id FROM groups_numbers n
        WHERE n.user_id = ? AND n.status IN ('qr', 'disconnected', 'error')${access ? ` AND ${access.sql}` : ''}
          AND EXISTS (SELECT 1 FROM groups_chats c WHERE c.number_id = n.id) ORDER BY n.created_at`,
     )
-    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind }>;
-  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false }));
+    .all(ws, ...(access?.args ?? []))) as Array<{ id: string; name: string; phone: string; status: string; provider: ProviderKind; owner_id: string | null }>;
+  // provider y owner_id son para el servidor (lib/groups-line-twins.ts withElsewhere los saca antes de responder).
+  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, status: r.status, qr: PROVIDER_CAPS[r.provider]?.qr ?? false, provider: r.provider, owner_id: r.owner_id ?? null }));
 }
 
 export async function getNumberRow(ws: string, id: string): Promise<NumberRow | null> {
@@ -396,7 +400,11 @@ export async function updateNumber(
   return toNumberDto((await getNumberRow(ws, id)) as NumberRow);
 }
 
-export async function deleteNumber(ws: string, id: string): Promise<boolean> {
+/**
+ * Borra la línea con sus chats. Con `keepSession`, la sesión de WhatsApp no se cierra ni se borra: la tomó otra
+ * línea (lib/groups-line-twins.ts, "Mover acá").
+ */
+export async function deleteNumber(ws: string, id: string, opts: { keepSession?: boolean } = {}): Promise<boolean> {
   const row = await getNumberRow(ws, id);
   if (!row) return false;
   // El número de ejemplo se lleva todo lo suyo (tickets, tareas, etiquetas que creó).
@@ -404,7 +412,9 @@ export async function deleteNumber(ws: string, id: string): Promise<boolean> {
     const { clearSampleData } = await import('./groups-sample');
     return clearSampleData(ws);
   }
-  if (row.provider === 'managed') {
+  if (opts.keepSession) {
+    // Nada que cerrar: la sesión sigue viva en la línea que la tomó.
+  } else if (row.provider === 'managed') {
     // Sin la config del servidor no se puede borrar la instancia: no se borra el número a ciegas.
     if (!managedAvailable()) throw new GroupsError('bridge_unavailable', 503);
     const session = String(readConfig(row).session ?? '');

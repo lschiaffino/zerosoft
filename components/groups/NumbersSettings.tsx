@@ -10,6 +10,7 @@ import PersonPicker from './PersonPicker';
 import LineGroups from './LineGroups';
 import type { LineGroupDto } from '@/lib/groups-line-groups';
 import type { ConnectState, ProviderKind } from '@/lib/groups-provider';
+import type { LineElsewhere } from '@/lib/groups-line-twins';
 import { Modal, api, useErrorText, useToast } from './ui';
 import MenuSelect from '@/components/ui/MenuSelect';
 import { LINE_COLORS } from '@/lib/line-colors';
@@ -18,6 +19,9 @@ import { useRelativeTime } from './relative-time';
 import { parseDbUtc } from '@/lib/utils';
 import { useMounted } from '@/components/ui/useMounted';
 import { lineWarmup } from '@/lib/groups-warmup';
+
+/** Estado de la conexión y, si el número está conectado en otra línea, dónde (lib/groups-line-twins.ts). */
+type ConnectView = ConnectState & { elsewhere?: LineElsewhere };
 
 const FIELDS: Record<ProviderKind, Array<{ key: string; secret?: boolean; placeholder?: string; optional?: boolean }>> = {
   cloud: [
@@ -691,7 +695,10 @@ function ConnectModal({
   const t = useTranslations('groups');
   const router = useRouter();
   const errText = useErrorText();
-  const [state, setState] = useState<ConnectState | null>(null);
+  const [state, setState] = useState<ConnectView | null>(null);
+  const [twinBusy, setTwinBusy] = useState(false);
+  // Vincular igual aunque el número esté conectado en otra línea (la persona lo eligió).
+  const [force, setForce] = useState(false);
   const [error, setError] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [copied, setCopied] = useState(false);
@@ -714,6 +721,7 @@ function ConnectModal({
     if (!number) return;
     setWebhookUrl('');
     setCopied(false);
+    setForce(false);
     syncStarted.current = false;
     setSynced({ busy: false, n: null, error: '' });
     // El webhook del servidor administrado lo registramos nosotros: no hace falta mostrarlo.
@@ -737,21 +745,39 @@ function ConnectModal({
     setError('');
     setQrAt(null);
     setStartedAt(Date.now());
-    void api<ConnectState>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'connect' } }).then((r) => {
+    void api<ConnectView>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'connect', ...(force ? { force: true } : {}) } }).then((r) => {
       if (r.data) setState(r.data);
       else setError(errText(r.error));
     });
-  }, [number, errText, attempt]);
+  }, [number, errText, attempt, force]);
+
+  // El mismo número conectado en otra línea: traerla acá, borrar esta copia o (sin acceso a la otra) vincular igual.
+  async function moveHere() {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api<ConnectView>(`/api/groups/numbers/${number.id}/connect`, { body: { action: 'move_here' } });
+    setTwinBusy(false);
+    if (r.data) setState(r.data);
+    else setError(errText(r.error));
+  }
+  async function removeHere() {
+    if (!number) return;
+    setTwinBusy(true);
+    const r = await api(`/api/groups/numbers/${number.id}`, { method: 'DELETE' });
+    setTwinBusy(false);
+    if (r.error) return setError(errText(r.error));
+    close(false);
+  }
 
   // Mientras espera el escaneo, consulta el estado (y el QR nuevo) cada 2 s; con la pestaña oculta
   // no consulta y, al volver, consulta en el acto. Ya conectado (o con error), deja de consultar.
-  const waiting = !!number && !!state && state.status !== 'connected' && state.status !== 'error';
+  const waiting = !!number && !!state && state.status !== 'connected' && state.status !== 'error' && !state.elsewhere;
   useEffect(() => {
     if (!waiting || !number) return;
     let alive = true;
     const poll = async () => {
       if (document.visibilityState !== 'visible') return;
-      const r = await api<ConnectState>(`/api/groups/numbers/${number.id}/connect`);
+      const r = await api<ConnectView>(`/api/groups/numbers/${number.id}/connect`);
       if (!alive) return;
       if (r.data) setState(r.data);
       setNow(Date.now());
@@ -772,6 +798,13 @@ function ConnectModal({
   }, [qr]);
   const stale = state?.status === 'qr' && now - startedAt > QR_STALE_MS;
   const retry = () => setAttempt((n) => n + 1);
+  const scanAnyway = () => {
+    setForce(true);
+    retry();
+  };
+  const twin = state?.elsewhere;
+  const twinWs = twin ? (twin.personal ? t('wa.personalWorkspace') : (twin.workspace ?? '')) : '';
+  const twinNamed = !!twin && (twin.personal || twin.workspace !== null);
 
   return (
     <Modal
@@ -813,6 +846,41 @@ function ConnectModal({
           </div>
         ) : !state ? (
           <p className="ui-help">{t('numbers.connecting')}</p>
+        ) : twin ? (
+          <div className="ui-fields" data-testid="line-twin">
+            <p className="gr-banner is-warn" role="status">
+              {state.status === 'connected'
+                ? twinNamed
+                  ? t('numbers.twinConnected', { workspace: twinWs })
+                  : t('numbers.twinConnectedHidden')
+                : twin.canMove
+                  ? t('numbers.twinDropped', { workspace: twinWs })
+                  : twinNamed
+                    ? t('numbers.twinDroppedNoMove', { workspace: twinWs })
+                    : t('numbers.twinDroppedHidden')}
+            </p>
+            <div className="gr-twin-actions">
+              {twin.canMove && (
+                <button type="button" className="btn btn-primary btn-sm" disabled={twinBusy} onClick={() => void moveHere()}>
+                  {t('numbers.twinMoveHere')}
+                </button>
+              )}
+              {twin.canMove && state.status === 'connected' ? (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => void removeHere()}>
+                  {t('numbers.twinKeepThere', { workspace: twinWs })}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-sm" disabled={twinBusy} onClick={() => void removeHere()}>
+                  {t('numbers.twinRemoveHere')}
+                </button>
+              )}
+              {!twin.canMove && state.status !== 'connected' && (
+                <button type="button" className="btn btn-ghost btn-sm" disabled={twinBusy} onClick={scanAnyway}>
+                  {t('numbers.twinScanAnyway')}
+                </button>
+              )}
+            </div>
+          </div>
         ) : state.status === 'connected' ? (
           <div className="ui-fields">
             <p className="gr-banner is-ok" role="status">

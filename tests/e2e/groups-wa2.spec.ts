@@ -131,7 +131,7 @@ test('línea caída: aviso en la bandeja y el QR de nuevo desde Ajustes', async 
   await events(request, n, [{ type: 'session', status: 'qr' }]);
   await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
   const banner = page.locator('.wa-dropped').first();
-  await expect(banner).toContainText('lost its WhatsApp connection');
+  await expect(banner).toContainText('disconnected. Reconnect it to receive messages.');
   await banner.getByRole('link', { name: 'Scan the QR again' }).click();
   await expect(page).toHaveURL(/tab=numbers&reconnect=/);
   await expect(page.getByRole('dialog').first()).toBeVisible();

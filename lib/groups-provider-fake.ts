@@ -36,6 +36,12 @@
  *   chat lo devuelve como historial (fakeHistoryRequests() lista los pedidos).
  *   `fake_dropped` hace lo mismo sin aviso (un mensaje que se perdió con la
  *   línea caída): solo lo trae un pedido de historial anclado después de él.
+ * - Teléfono de la cuenta: todas las líneas falsas son el 15550000001
+ *   (FAKE_SELF_PHONE), salvo que un evento `{ type: 'fake_phone', phone }` en
+ *   el webhook le dé otro (como vincular otro teléfono). Con eso las pruebas de
+ *   "el mismo número en dos workspaces" (lib/groups-line-twins.ts) no chocan con
+ *   las demás líneas falsas. fakeHandOver(de, a) pasa la sesión de una línea a
+ *   otra (como cuando otra línea toma la instancia del gateway).
  * - Privacidad: `{ type: 'fake_privacy', readreceipts: 'all' | 'none' }` en el
  *   webhook cambia las "Confirmaciones de lectura" de la cuenta (como si se
  *   cambiaran en el teléfono). Las devuelve privacySettings. Marcar leído hace
@@ -120,6 +126,8 @@ export interface FakeSent {
 
 interface FakeState {
   connectedAt: number | null;
+  /** Teléfono de la cuenta (sin valor: FAKE_SELF_PHONE). */
+  phone?: string;
   groups: Map<string, FakeGroup>;
   sent: FakeSent[];
   /** Asuntos de grupos que llegaron por webhook (para chatInfo). */
@@ -234,6 +242,20 @@ function seedGroups(): Map<string, FakeGroup> {
   add('120363000000000001@g.us', 'Acme support', ['15550000001', '15550001001', '15550001002']);
   add('120363000000000002@g.us', 'Globex onboarding', ['15550000001', '15550002001']);
   return g;
+}
+
+/** El teléfono que tienen todas las líneas falsas mientras una prueba no les da otro (`fake_phone`). */
+export const FAKE_SELF_PHONE = '15550000001';
+
+/** La sesión de `fromId` pasa a `toId` (la de `toId`, si había, se descarta). */
+export function fakeHandOver(fromId: string, toId: string): void {
+  const s = store.get(fromId);
+  if (!s) {
+    store.delete(toId);
+    return;
+  }
+  store.set(toId, s);
+  store.delete(fromId);
 }
 
 function stateFor(numberId: string): FakeState {
@@ -585,7 +607,7 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
 
   async function state(): Promise<ConnectState> {
     if (s.connectedAt === null) return { status: 'disconnected' };
-    return connected() ? { status: 'connected', phone: '15550000001' } : { status: 'qr', qr: QR_SVG };
+    return connected() ? { status: 'connected', phone: s.phone ?? FAKE_SELF_PHONE } : { status: 'qr', qr: QR_SVG };
   }
 
   return {
@@ -925,6 +947,11 @@ export function fakeProvider(numberId: string, opts: { instantConnect?: boolean 
       for (const e of events) {
         const ev = (e ?? {}) as { type?: unknown; readreceipts?: unknown };
         if (ev.type === 'fake_privacy' && (ev.readreceipts === 'all' || ev.readreceipts === 'none')) s.readReceipts = ev.readreceipts;
+      }
+      // Otro teléfono para la cuenta (el próximo estado lo informa).
+      for (const e of events) {
+        const ev = (e ?? {}) as { type?: unknown; phone?: unknown };
+        if (ev.type === 'fake_phone' && typeof ev.phone === 'string' && /^\d{6,15}$/.test(ev.phone)) s.phone = ev.phone;
       }
       // Las confirmaciones por persona que el gateway guardó (parche 0014): no pasan por la app, se piden.
       for (const e of events) {

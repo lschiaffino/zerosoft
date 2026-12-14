@@ -428,6 +428,11 @@ export interface HistoryChat {
   archived?: boolean;
   /** Último mensaje (segundos). */
   lastAt: number;
+  /**
+   * El último mensaje del chat como lo trae la lista de chats del servidor (Evolution: lastMessage). Llega aunque el
+   * servidor no tenga guardado el resto del historial: con él la bandeja muestra la vista previa y la hora reales.
+   */
+  last?: Extract<InboundEvent, { type: 'message' }>;
 }
 
 export interface HistoryContact {

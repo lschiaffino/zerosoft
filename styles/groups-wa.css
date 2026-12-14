@@ -249,9 +249,14 @@
 .wa-import-notice, .wa-import-notice.is-done { flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 10px; }
 .wa-import-main { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; padding: 4px 0; overflow-wrap: anywhere; }
 .wa-import-notice .wa-import-close { margin-right: -4px; }
-.wa-dropped { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
-.wa-dropped .btn { flex: none; }
-.wa-dropped .wa-import-close { margin-left: -4px; }
+/* Línea caída: dos renglones a lo sumo, con la acción en línea con el texto (components/groups/LineDroppedBanner.tsx). */
+.wa-dropped { flex-direction: row; align-items: flex-start; gap: 4px; padding: 6px 4px 6px 10px; font-size: var(--wa-fs-small); line-height: 16px; }
+.wa-dropped-text { flex: 1; min-width: 0; margin: 2px 0; overflow-wrap: anywhere; }
+.wa-dropped-act { display: inline; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; background: none; border: 0; cursor: pointer; }
+.wa-dropped-act:hover { text-decoration-thickness: 2px; }
+.wa-dropped-act:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+.wa-dropped-act:disabled { opacity: 0.6; cursor: default; }
+.wa-dropped .wa-import-close { width: 24px; height: 24px; margin: -2px 0; }
 /* "Archivados": la fila arriba de la lista y el encabezado de su vista (como WhatsApp). */
 .wa-archived-row { display: grid; grid-template-columns: var(--wa-avatar) minmax(0, 1fr) auto; gap: var(--wa-row-gap); align-items: center; width: 100%; min-height: 44px; padding: 0 var(--wa-pad-x) 0 var(--wa-row-pad); font: inherit; text-align: left; color: var(--wa-text); background: var(--wa-panel); border: 0; cursor: pointer; }
 .wa-archived-row:hover { background: var(--wa-row-hover); }

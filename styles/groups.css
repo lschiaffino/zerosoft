@@ -566,6 +566,8 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-advanced > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .gr-advanced[open] > summary { margin-bottom: 8px; }
 .gr-qr-note { flex-basis: 100%; margin: 0; }
+/* El mismo número conectado en otra línea: las opciones del diálogo de conexión (lib/groups-line-twins.ts). */
+.gr-twin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Bandeja sin números: los dos caminos (QR o ejemplo). */
 .gr-start { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .gr-start-actions { display: flex; flex-wrap: wrap; gap: 8px; }
