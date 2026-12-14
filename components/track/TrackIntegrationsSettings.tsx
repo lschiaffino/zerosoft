@@ -14,6 +14,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import type { IntegrationEvent, IntegrationView } from '@/lib/track-integrations';
 import type { SlackChannelSub, SlackConnection } from '@/lib/track-slack';
 import type { AuditEntry } from '@/lib/track-audit';
+import { AUDIT_FILTER_ACTIONS, describeAuditData } from '@/lib/track-audit-describe';
 import type { TrackGuest, ProjectAccessMember } from '@/lib/track-access';
 import { CopyField } from './TrackSettingsClient';
 import WorkspaceInviteForm from './WorkspaceInviteForm';
@@ -1621,61 +1622,39 @@ export function AccessSettings({ isAdmin }: { isAdmin: boolean }) {
 
 // ---------- Audit log ----------
 
-const ACTION_KEYS = [
-  'issue.created',
-  'issue.updated',
-  'issue.deleted',
-  'comment.created',
-  'project.created',
-  'project.updated',
-  'project.deleted',
-  'project.visibility',
-  'access.member_added',
-  'access.member_removed',
-  'access.role_changed',
-  'project.permissions',
-  'access.guest_set',
-  'access.guest_removed',
-  'integration.connected',
-  'integration.updated',
-  'integration.disconnected',
-] as const;
-
-function describeData(data: Record<string, unknown>): string {
-  const parts: string[] = [];
-  for (const [k, v] of Object.entries(data)) {
-    if (v && typeof v === 'object' && 'from' in (v as object) && 'to' in (v as object)) {
-      const d = v as { from: unknown; to: unknown };
-      parts.push(`${k}: ${d.from ?? '∅'} → ${d.to ?? '∅'}`);
-    } else if (k === 'excerpt' || k === 'linked' || k === 'source' || k === 'visibility') {
-      parts.push(`${k}: ${String(v)}`);
-    }
-  }
-  return parts.join(' · ').slice(0, 300);
-}
-
 export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale: string }) {
   const t = useTranslations('track');
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [total, setTotal] = useState(0);
   const [failed, setFailed] = useState(false);
   const [action, setAction] = useState('');
+  const [actor, setActor] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [actors, setActors] = useState<Array<{ id: string; name: string }>>([]);
   const [q, setQ] = useState('');
   const [offset, setOffset] = useState(0);
+  const tr = t as unknown as (key: string) => string;
 
   const params = useMemo(() => {
     const sp = new URLSearchParams();
     if (action) sp.set('action', action);
+    if (actor) sp.set('actor', actor);
+    if (from) sp.set('from', from);
+    if (to) sp.set('to', to);
     if (q.trim()) sp.set('q', q.trim());
     return sp;
-  }, [action, q]);
+  }, [action, actor, from, to, q]);
 
   const load = useCallback(
     async (nextOffset: number) => {
       setFailed(false);
       const sp = new URLSearchParams(params);
       sp.set('offset', String(nextOffset));
-      const res = await send<{ rows: AuditEntry[]; total: number }>(`/api/track/audit?${sp}`, 'GET').catch(() => null);
+      const res = await send<{ rows: AuditEntry[]; total: number; actors?: Array<{ id: string; name: string }> }>(
+        `/api/track/audit?${sp}`,
+        'GET',
+      ).catch(() => null);
       if (!res?.ok) {
         setFailed(true);
         setRows([]);
@@ -1683,6 +1662,7 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
       }
       setRows((prev) => (nextOffset === 0 ? res.data.rows : [...(prev ?? []), ...res.data.rows]));
       setTotal(res.data.total);
+      if (res.data.actors) setActors(res.data.actors);
       setOffset(nextOffset);
     },
     [params],
@@ -1710,12 +1690,31 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
             <span className="label">{t('audit.action')}</span>
             <select className="select" value={action} onChange={(e) => setAction(e.target.value)} data-testid="track-audit-action">
               <option value="">{t('audit.allActions')}</option>
-              {ACTION_KEYS.map((a) => (
+              {AUDIT_FILTER_ACTIONS.map((a) => (
                 <option key={a} value={a}>
                   {t(`audit.actions.${a.replace('.', '_')}`)}
                 </option>
               ))}
             </select>
+          </label>
+          <label className="ui-field">
+            <span className="label">{t('audit.person')}</span>
+            <select className="select" value={actor} onChange={(e) => setActor(e.target.value)} data-testid="track-audit-actor">
+              <option value="">{t('audit.allPeople')}</option>
+              {actors.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="ui-field track-audit-date">
+            <span className="label">{t('audit.from')}</span>
+            <input className="input" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} data-testid="track-audit-from" />
+          </label>
+          <label className="ui-field track-audit-date">
+            <span className="label">{t('audit.to')}</span>
+            <input className="input" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} data-testid="track-audit-to" />
           </label>
           <label className="ui-field">
             <span className="label">{t('audit.search')}</span>
@@ -1746,14 +1745,18 @@ export function AuditLogSettings({ isAdmin, locale }: { isAdmin: boolean; locale
                 <li key={r.id} className="track-audit-row" data-testid="track-audit-row">
                   <div className="track-audit-main">
                     <strong>{r.actorName || r.actorEmail || t('audit.system')}</strong>{' '}
-                    <span>{t(`audit.actions.${r.action.replace('.', '_')}`)}</span>{' '}
+                    <span>{t.has(`audit.actions.${r.action.replace('.', '_')}`) ? t(`audit.actions.${r.action.replace('.', '_')}`) : r.action}</span>{' '}
                     {r.entityId && r.entityType === 'issue' ? (
                       <Link href={`/app/track/issues/${r.entityId}`}>{r.entityLabel}</Link>
                     ) : (
                       <span>{r.entityLabel}</span>
                     )}
                   </div>
-                  {describeData(r.data) ? <div className="track-audit-detail st-muted">{describeData(r.data)}</div> : null}
+                  {describeAuditData(r, tr) ? (
+                    <div className="track-audit-detail st-muted" data-testid="track-audit-detail">
+                      {describeAuditData(r, tr)}
+                    </div>
+                  ) : null}
                   <div className="track-audit-meta st-muted">
                     <LocalText>{fmtDate(r.createdAt, locale)}</LocalText> · {t(`audit.via.${r.via}`)}
                     {r.projectName ? ` · ${r.projectName}` : ''}
