@@ -13,7 +13,9 @@ import { listTicketsForExport, ticketFilterFromState } from '@/lib/crm-tickets';
 import { ownerOptions } from '@/lib/crm-owners';
 import { parseCustom } from '@/lib/crm';
 import { localDateTime, readableCsv } from '@/lib/crm-export-readable';
-import { customCells } from '@/components/crm/customFieldViews';
+// Del lib y no de components/crm/customFieldViews: esta ruta entra al catálogo MCP (y de ahí al asistente),
+// y ese archivo arrastra componentes cliente del CRM a rutas que no reciben sus mensajes.
+import { formatCustomFieldValue } from '@/lib/crm-custom-fields';
 import { buildXlsx, XLSX_MIME, type XlsxCell } from '@/lib/xlsx-writer';
 import { getUserTimeZone } from '@/lib/user-tz';
 
@@ -84,9 +86,12 @@ export async function GET(req: NextRequest) {
   const priv = t('common.privateRecord');
   const cellCtx = { locale, yes: t('common.yes'), no: t('common.no'), users: ownerName, timeZone };
   const body: XlsxCell[][] = rows.map((r) => {
-    const custom = customCells(visibleCustom, parseCustom(redactCustomJson(r.custom, access.hidden)), cellCtx);
+    const custom = parseCustom(redactCustomJson(r.custom, access.hidden));
     const value = (c: string): XlsxCell => {
-      if (c.startsWith('custom:')) return custom[c]?.text ?? '';
+      if (c.startsWith('custom:')) {
+        const cf = visibleCustom.find((f) => `custom:${f.name}` === c);
+        return cf ? formatCustomFieldValue(cf, custom[cf.name], cellCtx) : '';
+      }
       switch (c as Builtin) {
         case 'id':
           return r.id;
