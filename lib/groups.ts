@@ -847,58 +847,67 @@ export async function getChatRow(ws: string, id: string): Promise<ChatRow | null
   return ((await getDb().prepare('SELECT * FROM groups_chats WHERE id = ? AND user_id = ?').get(id, ws)) as ChatRow) ?? null;
 }
 
-export async function getChat(ws: string, id: string, locale?: string): Promise<ChatDto | null> {
-  const row = await getChatRow(ws, id);
+/**
+ * Un chat con todo lo que muestra su cabecera y su ficha. `known` es la fila si quien llama ya la leyó (no se
+ * vuelve a pedir). Lo que se le suma sale de lecturas que no dependen entre sí y van juntas: en Turso cada
+ * una es una ida y vuelta, y en serie eran hasta diez antes de poder mostrar el chat.
+ */
+export async function getChat(ws: string, id: string, locale?: string, known?: ChatRow | null): Promise<ChatDto | null> {
+  const row = known && known.id === id && known.user_id === ws ? { ...known } : await getChatRow(ws, id);
   if (!row) return null;
-  if (row.kind === 'dm') {
-    const { contactPictures, dmPerson } = await import('./wa-contact-pictures');
-    const who = dmPerson(row.phone, row.provider_chat_id);
-    const d = who.phone || who.lid;
-    const pic = d ? (await contactPictures({ app: 'lines', accountId: row.number_id }, [d])).get(d) : undefined;
-    if (pic) (row as ChatRow & { contact_picture?: string }).contact_picture = pic;
-  }
-  if (row.kind === 'dm' && row.phone) {
-    const { isVipPhone } = await import('./groups-vip');
-    if (await isVipPhone(ws, row.phone)) row.vip_hit = 1;
-  }
-  const dto = toChatDto(row, (await labelsFor([row.id])).get(row.id) ?? [], unnamedGroup(row) ? locale || (await viewerLocale(ws)) : undefined);
-  if (row.kind === 'dm' && isInternalHandle(await loadInternalSet(ws), row.phone || row.provider_chat_id)) dto.internal = true;
-  // Chat 1:1 guardado por lid: el teléfono para la ficha, si la libreta ya lo conoce (si no, ninguno: nunca el lid).
-  if (row.kind === 'dm' && !dto.phone && isLidJid(row.provider_chat_id)) {
-    const { phoneForLid } = await import('./wa-contacts');
-    const { contactPhone } = await import('./wa-contact-phone');
-    const lidPhone = await phoneForLid({ app: 'lines', accountId: row.number_id }, lidDigits(row.provider_chat_id)).catch(() => '');
-    dto.phone = contactPhone({ phone: '', chatId: row.provider_chat_id, lidPhone });
-  }
-  if (dto.lastMessagePreview.includes('@')) {
-    const { mentionSelf, resolveTextMentions, someoneWord } = await import('./wa-contacts');
-    dto.lastMessagePreview = (
-      await resolveTextMentions('lines', [{ accountId: row.number_id, text: dto.lastMessagePreview }], { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) }).catch(() => [
-        dto.lastMessagePreview,
-      ])
-    )[0];
-  }
-  if (row.kind === 'dm') {
-    // Las confirmaciones de lectura de la línea (y, si el dato tiene más de un día, se vuelve a leer después de responder).
-    const number = await getNumberRow(ws, row.number_id);
-    if (number) {
-      // "Bloquear a X" en la info del chat: si la línea está conectada y su proveedor bloquea.
-      const { blockProvider } = await import('./groups-block');
-      if (blockProvider(number)) dto.canBlock = true;
-      const { readHiddenInWhatsapp, refreshPrivacyIfStale } = await import('./wa-privacy');
-      if (readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
-      if (number.status === 'connected') await refreshPrivacyIfStale('lines', number, () => providerFor(number));
-    }
+  const dm = row.kind === 'dm';
+  const lidKey = dm && !row.phone && isLidJid(row.provider_chat_id);
+  const [picturesMod, vipMod, contactsMod, phoneMod, privacyMod, blockMod] = await Promise.all([
+    dm ? import('./wa-contact-pictures') : null,
+    dm && row.phone ? import('./groups-vip') : null,
+    import('./wa-contacts'),
+    lidKey ? import('./wa-contact-phone') : null,
+    dm ? import('./wa-privacy') : null,
+    dm ? import('./groups-block') : null,
+  ]);
+  const scope = { app: 'lines' as const, accountId: row.number_id };
+  const who = picturesMod ? picturesMod.dmPerson(row.phone, row.provider_chat_id) : null;
+  const picKey = who ? who.phone || who.lid : '';
+  const aboutKey = dm ? row.phone || lidDigits(row.provider_chat_id) : '';
+  const [pics, vip, labels, viewLocale, internal, lidPhone, preview, number, about, selfRole] = await Promise.all([
+    picturesMod && picKey ? picturesMod.contactPictures(scope, [picKey]) : null,
+    vipMod ? vipMod.isVipPhone(ws, row.phone) : false,
+    labelsFor([row.id]),
+    unnamedGroup(row) ? (locale ? Promise.resolve(locale) : viewerLocale(ws)) : Promise.resolve(undefined),
+    dm ? loadInternalSet(ws) : null,
+    // Chat 1:1 guardado por lid: el teléfono para la ficha, si la libreta ya lo conoce (si no, ninguno: nunca el lid).
+    lidKey ? contactsMod.phoneForLid(scope, lidDigits(row.provider_chat_id)).catch(() => '') : '',
+    (row.last_message_preview ?? '').includes('@')
+      ? contactsMod
+          .resolveTextMentions('lines', [{ accountId: row.number_id, text: row.last_message_preview ?? '' }], {
+            someone: () => contactsMod.someoneWord(ws),
+            self: contactsMod.mentionSelf('lines', ws),
+          })
+          .then((r) => r[0])
+          .catch(() => null)
+      : null,
+    dm ? getNumberRow(ws, row.number_id) : null,
     // La "info" del contacto: la trae el repaso diario a la libreta del número.
-    const key = row.phone || lidDigits(row.provider_chat_id);
-    if (key) {
-      const { lookupContacts } = await import('./wa-contacts');
-      const about = (await lookupContacts({ app: 'lines', accountId: row.number_id }, [key]).catch(() => new Map())).get(key)?.about ?? '';
-      if (about) dto.about = about;
-    }
+    aboutKey ? contactsMod.lookupContacts(scope, [aboutKey]).then((m) => m.get(aboutKey)?.about ?? '', () => '') : '',
+    // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
+    row.kind === 'group' ? selfGroupRole(ws, row.id) : null,
+  ]);
+  const pic = picKey ? pics?.get(picKey) : undefined;
+  if (pic) (row as ChatRow & { contact_picture?: string }).contact_picture = pic;
+  if (vip) row.vip_hit = 1;
+  const dto = toChatDto(row, labels.get(row.id) ?? [], viewLocale);
+  if (internal && isInternalHandle(internal, row.phone || row.provider_chat_id)) dto.internal = true;
+  if (lidKey && phoneMod) dto.phone = phoneMod.contactPhone({ phone: '', chatId: row.provider_chat_id, lidPhone });
+  if (preview != null) dto.lastMessagePreview = preview;
+  if (number && privacyMod && blockMod) {
+    // "Bloquear a X" en la info del chat: si la línea está conectada y su proveedor bloquea.
+    if (blockMod.blockProvider(number)) dto.canBlock = true;
+    // Las confirmaciones de lectura de la línea (y, si el dato tiene más de un día, se vuelve a leer después de responder).
+    if (privacyMod.readHiddenInWhatsapp(number.read_receipts, false)) dto.readHidden = true;
+    if (number.status === 'connected') await privacyMod.refreshPrivacyIfStale('lines', number, () => providerFor(number));
   }
-  // Grupo: el rol de la línea (solo admins escriben o editan; la pantalla saca el campo o apaga los ajustes).
-  if (row.kind === 'group') dto.selfRole = await selfGroupRole(ws, row.id);
+  if (about) dto.about = about;
+  if (row.kind === 'group') dto.selfRole = selfRole;
   return dto;
 }
 
@@ -1207,14 +1216,15 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     const keyArgs = rank?.args ?? [];
     const cursor = decodeChatCursor(query.cursor);
     const smallSet = Boolean(query.folderId && query.folderId !== 'none');
-    const pinned = cursor || rank
-      ? []
-      : ((await db
+    // Los fijados y la página van juntos (no dependen uno del otro): una ida y vuelta menos por cada lista.
+    const pinnedRead = cursor || rank
+      ? Promise.resolve([] as ListRow[])
+      : (db
           // Los fijados son pocos: se leen por su índice (sin él, el motor recorre la bandeja entera buscándolos).
           .prepare(
             `${select}, ${key} AS sort_key FROM groups_chats c INDEXED BY idx_groups_chats_pinned WHERE ${whereSql} AND c.pinned_at IS NOT NULL ORDER BY c.pinned_at DESC, ${key} DESC, c.id DESC LIMIT 100`,
           )
-          .all(...matchArgs, ...args)) as ListRow[]);
+          .all(...matchArgs, ...args) as Promise<ListRow[]>);
     const rest = rank ? [whereSql] : [whereSql, 'c.pinned_at IS NULL'];
     const restArgs: Array<string | number> = [...args];
     if (cursor) {
@@ -1222,9 +1232,12 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
       rest.push(`${keyRef} <= ?`, `(${keyRef} < ? OR c.id < ?)`);
       restArgs.push(cursor.k, cursor.k, cursor.id);
     }
-    const page = (await db
-      .prepare(`${select}, ${key} AS sort_key FROM groups_chats c WHERE ${rest.join(' AND ')} ORDER BY ${smallSet ? '+' : ''}${keyRef} DESC, c.id DESC LIMIT ?`)
-      .all(...matchArgs, ...keyArgs, ...restArgs, limit + 1)) as ListRow[];
+    const [pinned, page] = await Promise.all([
+      pinnedRead,
+      db
+        .prepare(`${select}, ${key} AS sort_key FROM groups_chats c WHERE ${rest.join(' AND ')} ORDER BY ${smallSet ? '+' : ''}${keyRef} DESC, c.id DESC LIMIT ?`)
+        .all(...matchArgs, ...keyArgs, ...restArgs, limit + 1) as Promise<ListRow[]>,
+    ]);
     const more = page.length > limit;
     const shown = more ? page.slice(0, limit) : page;
     const last = shown[shown.length - 1];
@@ -1281,36 +1294,42 @@ export async function listChats(ws: string, me: string, query: ChatQuery = {}): 
     );
     if (keyset) pinnedCount = rank ? 0 : rows.filter((r) => r.pinned_at).length;
   }
-  const labels = await labelsFor(rows.map((r) => r.id));
-  const presences = await presenceNames(rows);
-  // Líneas con las confirmaciones de lectura apagadas: solo si hay algún 1:1 cuyo último mensaje salió leído.
-  const { receiptsOffIds } = await import('./wa-privacy');
-  const receiptsOff = await receiptsOffIds(
-    'lines',
-    rows.filter((r) => r.kind === 'dm' && (r.last_info ?? '').startsWith('out|read|')).map((r) => r.number_id),
-  );
-  // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
-  const { mentionSelf, resolveTextMentions, someoneWord } = await import('./wa-contacts');
+  // Lo que acompaña a cada fila sale de lecturas que no dependen entre sí: van todas juntas (en Turso cada una es
+  // una ida y vuelta; en serie sumaban ocho por página de la lista).
+  const ids = rows.map((r) => r.id);
+  const [{ receiptsOffIds }, { mentionSelf, resolveTextMentions, someoneWord }, { chatFoldersFor, teamFoldersFor }, { unreadMentionChats }] = await Promise.all([
+    import('./wa-privacy'),
+    import('./wa-contacts'),
+    import('./groups-lines'),
+    import('./wa-unread-mentions'),
+  ]);
   const texts = rows.flatMap((r) => [r.last_message_preview ?? '', r.match ?? snippets?.get(r.id) ?? '']);
-  const named = await resolveTextMentions(
-    'lines',
-    texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })),
-    { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
-  ).catch(() => texts);
-  // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
-  const { chatFoldersFor, teamFoldersFor } = await import('./groups-lines');
-  const [myFolders, teamFolders] = rows.length
-    ? await Promise.all([chatFoldersFor(ws, me, rows.map((r) => r.id)), teamFoldersFor(ws, rows.map((r) => r.id))])
-    : [new Map<string, string>(), new Map<string, string>()];
-  const locale = rows.some(unnamedGroup) ? query.locale || (await viewerLocale(me)) : undefined;
-  // Chats 1:1 con alguien interno (lib/internal-contacts.ts): una lectura para la página.
-  const internal = rows.some((r) => r.kind === 'dm') ? await loadInternalSet(ws) : EMPTY_INTERNAL_SET;
-  // El "@" de WhatsApp: grupos con un no leído que menciona a la línea o responde a uno de sus mensajes.
-  const { unreadMentionChats } = await import('./wa-unread-mentions');
-  const mentioned = await unreadMentionChats(
-    'lines',
-    rows.filter((r) => r.kind === 'group' && r.unread_count > 0).map((r) => ({ id: r.id, accountId: r.number_id, unread: r.unread_count })),
-  ).catch(() => new Set<string>());
+  const [labels, presences, receiptsOff, named, myFolders, teamFolders, locale, internal, mentioned] = await Promise.all([
+    labelsFor(ids),
+    presenceNames(rows),
+    // Líneas con las confirmaciones de lectura apagadas: solo si hay algún 1:1 cuyo último mensaje salió leído.
+    receiptsOffIds(
+      'lines',
+      rows.filter((r) => r.kind === 'dm' && (r.last_info ?? '').startsWith('out|read|')).map((r) => r.number_id),
+    ),
+    // "@<dígitos>" (teléfono o lid) → "@Nombre" en la vista previa y en el fragmento de la búsqueda, con la libreta de cada número.
+    resolveTextMentions(
+      'lines',
+      texts.map((text, i) => ({ accountId: text.includes('@') ? rows[Math.floor(i / 2)].number_id : '', text })),
+      { someone: () => someoneWord(ws), self: mentionSelf('lines', ws) },
+    ).catch(() => texts),
+    // En qué carpeta tiene cada chat quien pide (nunca la de otra persona) y en cuál del equipo está.
+    rows.length ? chatFoldersFor(ws, me, ids) : Promise.resolve(new Map<string, string>()),
+    rows.length ? teamFoldersFor(ws, ids) : Promise.resolve(new Map<string, string>()),
+    rows.some(unnamedGroup) ? (query.locale ? Promise.resolve(query.locale) : viewerLocale(me)) : Promise.resolve(undefined),
+    // Chats 1:1 con alguien interno (lib/internal-contacts.ts): una lectura para la página.
+    rows.some((r) => r.kind === 'dm') ? loadInternalSet(ws) : Promise.resolve(EMPTY_INTERNAL_SET),
+    // El "@" de WhatsApp: grupos con un no leído que menciona a la línea o responde a uno de sus mensajes.
+    unreadMentionChats(
+      'lines',
+      rows.filter((r) => r.kind === 'group' && r.unread_count > 0).map((r) => ({ id: r.id, accountId: r.number_id, unread: r.unread_count })),
+    ).catch(() => new Set<string>()),
+  ]);
   // Los vínculos al CRM, solo los que quien mira ve en el CRM (lib/groups-access.ts scopeChatCrmRefs).
   return {
     rows: await scopeChatCrmRefs(query.viewer, rows.map((r, i) => {
