@@ -110,6 +110,16 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
     router.refresh();
   };
 
+  // Otra corrida con el mismo pedido, repo, rama base y agente: una tarea nueva con su propia rama.
+  const rerun = async () => {
+    const r = await act('rerun', '/api/crew/tasks', {
+      method: 'POST',
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt },
+    });
+    const next = (r?.data as { task?: TaskDto } | undefined)?.task;
+    if (next) router.push(`/app/crew/t/${next.id}`);
+  };
+
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
   const actions = task.mine ? (
     <div className="cw-actions">
@@ -125,6 +135,11 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
       {active && (
         <button type="button" className="btn" disabled={busy !== null} onClick={() => void act('cancel', `/api/crew/tasks/${task.id}/cancel`, { method: 'POST' })} data-testid="crew-cancel">
           {t('task.cancel')}
+        </button>
+      )}
+      {!active && (
+        <button type="button" className="btn" disabled={busy !== null} onClick={() => void rerun()} data-testid="crew-rerun">
+          {busy === 'rerun' ? t('task.rerunning') : t('task.rerun')}
         </button>
       )}
       <button type="button" className="btn" onClick={() => setRenaming(true)} data-testid="crew-rename">
