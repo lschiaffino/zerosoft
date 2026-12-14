@@ -172,6 +172,8 @@ export default function InboxApp(props: {
   initialThreads: ThreadDto[];
   /** El resumen del día de la bandeja, armado con la página (null fuera de la bandeja). */
   initialBrief?: BriefPayload | null;
+  /** La persona prendió la tarjeta "Hoy" (Ajustes › Avisos › Resumen del día › Avanzado). Apagada, no se pide. */
+  briefEnabled?: boolean;
   /** Cursor de la página que sigue a initialThreads (null si no hay más). */
   initialNext?: string | null;
   /** Cuántos de initialThreads son los fijados de adelante. */
@@ -218,7 +220,7 @@ export default function InboxApp(props: {
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
-  const brief = useDailyBrief('/api/inbox/brief', props.initialBrief);
+  const brief = useDailyBrief('/api/inbox/brief', props.initialBrief, props.briefEnabled ?? false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<{ kind: WhenKind; ids: string[]; text?: string } | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);

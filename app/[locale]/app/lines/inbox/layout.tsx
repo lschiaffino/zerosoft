@@ -22,6 +22,7 @@ import GetStarted from '@/components/groups/GetStarted';
 import { mirrorSummary } from '@/lib/fleet/link';
 import SampleBanner from '@/components/groups/SampleBanner';
 import { roleAtLeast } from '@/lib/teams';
+import { briefCardOn } from '@/lib/daily-brief';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
   const viewer = await pageViewer(user);
   // Admins, o members con permiso para conectar números: ven el camino para conectar uno.
   const canConnect = numberManager(user).canAdd;
-  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf] = await Promise.all([
+  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf, briefCard] = await Promise.all([
     listNumbers(user.id, viewer),
     // Solo los grupos donde ve alguna línea (lib/groups-line-groups.ts).
     listLineGroups(user.id, viewer),
@@ -45,6 +46,8 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
     listSavedLists(user.id, me, { viewer }),
     mirrorSummary(user, 'lines'),
     getTranslations({ locale, namespace: 'fleet' }),
+    // La tarjeta "Hoy" arranca apagada (lib/daily-brief.ts).
+    briefCardOn(me),
   ]);
 
   if (numbers.length === 0) {
@@ -96,6 +99,7 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
         lineGroups={lineGroups.map((g) => ({ id: g.id, name: g.name }))}
         initialLine={await getSelectedLine(viewer)}
         initialKanban={(await getKanbanPrefs(viewer).catch(() => null))?.on ?? false}
+        briefEnabled={briefCard}
         agentsRow={agents ? { href: '/app/lines/agents', label: tf('mirror.row'), unread: agents.unread, waiting: agents.waiting, waitingLabel: tf('mirror.waiting', { n: agents.waiting }) } : null}
       >
         {props.children}

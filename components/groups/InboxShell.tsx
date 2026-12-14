@@ -222,6 +222,7 @@ export default function InboxShell({
   banner = null,
   agentsRow = null,
   initialKanban = false,
+  briefEnabled = false,
   children,
 }: {
   labels: LabelDto[];
@@ -244,6 +245,8 @@ export default function InboxShell({
   agentsRow?: AgentsRowProps | null;
   /** La bandeja se ve como kanban (preferencia de la persona, lib/groups-kanban.ts). */
   initialKanban?: boolean;
+  /** La persona prendió la tarjeta "Hoy" (Ajustes › Avisos › Resumen del día › Avanzado). Apagada, no se pide. */
+  briefEnabled?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('groups');
@@ -277,7 +280,7 @@ export default function InboxShell({
   const pathname = usePathname();
   const router = useRouter();
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
-  const brief = useDailyBrief('/api/groups/brief');
+  const brief = useDailyBrief('/api/groups/brief', null, briefEnabled);
   const params = useSearchParams();
   const listId = params.get('list');
   const current = chatIdFromPath(pathname);
@@ -1470,7 +1473,7 @@ export default function InboxShell({
   }
 
   // En la bandeja, sin búsqueda; se cierra por hoy. En la lista, primer renglón; vacía o en tablero, arriba.
-  const briefOn = !archivedView && !deletedView && !debounced;
+  const briefOn = briefEnabled && !archivedView && !deletedView && !debounced;
   const briefCard = (as: 'li' | 'div', compact = false) =>
     briefOn ? (
       <DailyBrief

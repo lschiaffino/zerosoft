@@ -4,7 +4,8 @@ import { waLinkIp } from './helpers/wa-link';
 
 /**
  * Resumen del día (lib/daily-brief.ts) arriba de la bandeja de Lines y de
- * Inbox, con el WhatsApp falso: la tarjeta cuenta lo que espera, cada fila
+ * Inbox, con el WhatsApp falso: arranca apagada (no aparece ni se pide) y se
+ * prende en Ajustes › Avisos › Resumen del día › Avanzado; prendida, cuenta lo que espera, cada fila
  * lleva a lo suyo, se cierra hasta mañana (y sigue cerrada al recargar), y el
  * email de la mañana se prende en Ajustes › Avisos. A 1280 y a 390, sin
  * scroll lateral y con objetivos de 40 px. Nombres y números inventados.
@@ -75,6 +76,13 @@ async function demo(request: APIRequestContext): Promise<string> {
   return String(u.id);
 }
 
+/** Prende o apaga la tarjeta "Hoy" de la persona de prueba (arranca apagada). */
+async function briefCard(request: APIRequestContext, on: boolean) {
+  const res = await request.patch('/api/daily-brief', { data: { card: on } });
+  expect(res.ok(), await res.text()).toBe(true);
+  expect(((await res.json()) as { card: boolean }).card).toBe(on);
+}
+
 async function fakeLinesNumber(request: APIRequestContext) {
   const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Brief ${uid()}` } });
   expect(created.ok()).toBe(true);
@@ -97,6 +105,7 @@ for (const width of [1280, 390]) {
     const errors = watchErrors(page);
     const me = await demo(request);
     await sql("DELETE FROM daily_brief_dismissals WHERE user_id = ? AND app LIKE 'lines%'", [me]);
+    await briefCard(request, true);
     const n = await fakeLinesNumber(request);
     const tag = uid();
     const customer = phone();
@@ -145,6 +154,7 @@ for (const width of [1280, 390]) {
     const errors = watchErrors(page);
     const me = await demo(request);
     await sql("DELETE FROM daily_brief_dismissals WHERE user_id = ? AND app = 'inbox'", [me]);
+    await briefCard(request, true);
     await request.post('/api/inbox/whatsapp', waLinkIp());
     await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 10_000 }).toBe('connected');
     const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a WHERE a.owner_id = ? AND a.kind = 'whatsapp'", [me]);
@@ -185,6 +195,74 @@ for (const width of [1280, 390]) {
     expect(errors, errors.join('\n')).toEqual([]);
   });
 }
+
+test('Sin prenderla, la tarjeta no aparece en Lines ni en Inbox y no se pide', async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  const me = await demo(request);
+  // Como quien nunca tocó el ajuste (también quien ya tenía el email prendido).
+  await sql("INSERT INTO daily_brief_prefs (user_id, email, time_zone, updated_at) VALUES (?, 1, '', '2026-12-14') ON CONFLICT(user_id) DO UPDATE SET email = 1", [me]);
+  await sql('UPDATE daily_brief_prefs SET card = 0 WHERE user_id = ?', [me]);
+  await sql('DELETE FROM daily_brief_dismissals WHERE user_id = ?', [me]);
+  // Algo que esperaría en los dos, así prendida se vería.
+  const n = await fakeLinesNumber(request);
+  await n.post([message(`${phone()}@s.whatsapp.net`, { senderName: `Cliente ${uid()}` })]);
+  const [chat] = await sql('SELECT id FROM groups_chats WHERE number_id = ? AND kind = ?', [n.id, 'dm']);
+  expect((await request.patch(`/api/groups/chats/${chat.id}`, { data: { assignedTo: me } })).ok()).toBe(true);
+  await request.post('/api/inbox/whatsapp', waLinkIp());
+  await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 10_000 }).toBe('connected');
+  const [acc] = await sql("SELECT a.id, a.webhook_secret FROM inbox_accounts a WHERE a.owner_id = ? AND a.kind = 'whatsapp'", [me]);
+  expect((await request.post(`/api/inbox/webhook/${acc.id}/${acc.webhook_secret}`, { data: { events: [message(`${phone()}@s.whatsapp.net`)] } })).ok()).toBe(true);
+
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (/\/api\/(groups|inbox)\/brief/.test(r.url())) asked.push(r.url());
+  });
+  await page.goto('/en/app/lines/inbox', { waitUntil: 'networkidle' });
+  await expect(page.locator('.gr-row').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('daily-brief')).toHaveCount(0);
+  await page.goto('/en/app/inbox', { waitUntil: 'networkidle' });
+  await expect(page.locator('.ib-item').first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('daily-brief')).toHaveCount(0);
+  expect(await (await request.get('/en/app/inbox')).text()).not.toContain('data-testid="daily-brief"');
+  expect(asked).toEqual([]);
+  // La ruta tampoco arma nada ni pide IA.
+  const day = new Date().toISOString().slice(0, 10);
+  expect(await (await request.get(`/api/groups/brief?day=${day}`)).json()).toMatchObject({ off: true, brief: null });
+  expect((await request.post('/api/inbox/brief', { data: { action: 'digest', start: new Date().toISOString(), locale: 'en' } })).status()).toBe(403);
+  expect(errors, errors.join('\n')).toEqual([]);
+});
+
+test('Ajustes › Avisos: la tarjeta se prende bajo Avanzado y queda', async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const me = await demo(request);
+  await sql('DELETE FROM daily_brief_prefs WHERE user_id = ?', [me]);
+  await page.goto('/en/app/settings/notifications', { waitUntil: 'networkidle' });
+  await page.evaluate(() => localStorage.removeItem('zs-advanced:settings.daily-brief'));
+  await page.reload({ waitUntil: 'networkidle' });
+  const section = page.locator('[data-setting="notifications-daily-brief"]');
+  await expect(section).toBeVisible({ timeout: 60_000 });
+  // Escondida: hay que abrir Avanzado.
+  const box = page.getByTestId('daily-brief-card');
+  await expect(box).toBeHidden();
+  const advanced = section.getByRole('button', { name: 'Advanced' });
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  await advanced.click();
+  await expect(box).toBeVisible();
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await section.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => Number((await sql('SELECT card FROM daily_brief_prefs WHERE user_id = ?', [me]))[0]?.card ?? 0)).toBe(1);
+  // El email sigue como estaba.
+  expect(Number((await sql('SELECT email FROM daily_brief_prefs WHERE user_id = ?', [me]))[0]?.email ?? 0)).toBe(0);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByTestId('daily-brief-card')).toBeChecked();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width > 500 ? 800 : 844 });
+    await noSideScroll(page);
+    await shot(page, `settings-brief-card-${width}`);
+  }
+});
 
 test('Ajustes › Avisos: el email del resumen del día se prende y queda', async ({ page, request }) => {
   test.setTimeout(180_000);
