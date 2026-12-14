@@ -736,8 +736,22 @@ export const importDealRowSchema = z.object({
   contactEmail: shortText.optional(),
 });
 
+/** Fila de tickets del import CSV (lib/crm-import.ts importTickets): texto; la lib busca etapa, prioridad y fuente. */
+export const importTicketRowSchema = z.object({
+  recordId: z.string().trim().max(64).optional(),
+  name: shortText.optional(),
+  description: longText.optional(),
+  stage: shortText.optional(),
+  priority: z.string().trim().max(80).optional(),
+  source: z.string().trim().max(80).optional(),
+  ownerEmail: shortText.optional(),
+  contactEmail: shortText.optional(),
+  companyName: shortText.optional(),
+  companyDomain: shortText.optional(),
+});
+
 export const importPresetCreateSchema = z.object({
-  entity: z.enum(['contacts', 'companies', 'deals']),
+  entity: z.enum(['contacts', 'companies', 'deals', 'tickets']),
   name: z.string().trim().min(1).max(100),
   mapping: z.record(z.string().max(200), z.string().max(120)),
 });

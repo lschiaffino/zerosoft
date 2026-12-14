@@ -19,6 +19,7 @@
 import { getDb, type Db } from './db';
 import { scopeAnd, type OwnerScope } from './crm-visibility';
 import { bulkDeleteCompanies, bulkDeleteContacts, bulkDeleteDeals } from './crm';
+import { deleteTicket } from './crm-tickets';
 import { toCsv } from './crm-report-builder';
 import type { ImportErrorRow, ImportRecordEntity } from './crm-import';
 
@@ -73,14 +74,15 @@ interface ImportRow {
   undone_count: number;
 }
 
-const TABLE: Record<ImportRecordEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals'> = {
+const TABLE: Record<ImportRecordEntity, 'crm_contacts' | 'crm_companies' | 'crm_deals' | 'crm_tickets'> = {
   contact: 'crm_contacts',
   company: 'crm_companies',
   deal: 'crm_deals',
+  ticket: 'crm_tickets',
 };
 
-/** Deals primero, después contactos y por último empresas (las asociaciones se van antes que su empresa). */
-const UNDO_ORDER: ImportRecordEntity[] = ['deal', 'contact', 'company'];
+/** Tickets y deals primero, después contactos y por último empresas (las asociaciones se van antes que su empresa). */
+const UNDO_ORDER: ImportRecordEntity[] = ['ticket', 'deal', 'contact', 'company'];
 
 function parseList<T>(json: string): T[] {
   try {
@@ -120,7 +122,7 @@ async function visibleCreated(
       )
       .all(viewer.workspaceId, ...importIds, entity, ...scope.args)) as Array<{ import_id: string; id: string }>;
     for (const r of rows) {
-      const cur = out.get(r.import_id) ?? { contact: [], company: [], deal: [] };
+      const cur = out.get(r.import_id) ?? { contact: [], company: [], deal: [], ticket: [] };
       cur[entity].push(r.id);
       out.set(r.import_id, cur);
     }
@@ -129,7 +131,7 @@ async function visibleCreated(
 }
 
 function countOf(rec: Record<ImportRecordEntity, string[]> | undefined): number {
-  return rec ? rec.contact.length + rec.company.length + rec.deal.length : 0;
+  return rec ? rec.contact.length + rec.company.length + rec.deal.length + rec.ticket.length : 0;
 }
 
 /** Últimas importaciones CSV que la persona puede ver, de la más nueva a la más vieja. */
@@ -235,6 +237,8 @@ export async function undoImport(viewer: ImportHistoryViewer, id: string, db: Db
   let deleted = 0;
   const actor = viewer.email ?? '';
   if (ids) {
+    // Los tickets no van a la papelera (como al borrarlos desde la ficha).
+    for (const ticketId of ids.ticket) if (await deleteTicket(viewer.workspaceId, ticketId, db)) deleted++;
     if (ids.deal.length) deleted += await bulkDeleteDeals(viewer.workspaceId, ids.deal, actor);
     if (ids.contact.length) deleted += await bulkDeleteContacts(viewer.workspaceId, ids.contact, actor);
     if (ids.company.length) deleted += await bulkDeleteCompanies(viewer.workspaceId, ids.company, actor);

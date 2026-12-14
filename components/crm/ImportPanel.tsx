@@ -326,6 +326,7 @@ export default function ImportPanel() {
             <span className="label">{t('settings.fieldEntity')}</span>
             <select
               className="filter-select"
+              data-testid="imp-entity"
               value={entity}
               onChange={(e) => {
                 // La tabla leída queda; el mapeo se vuelve a sugerir con los campos del objeto nuevo.
@@ -336,6 +337,7 @@ export default function ImportPanel() {
               <option value="contacts">{t('settings.entities.contacts')}</option>
               <option value="companies">{t('settings.entities.companies')}</option>
               <option value="deals">{t('settings.entities.deals')}</option>
+              <option value="tickets">{t('settings.entities.tickets')}</option>
             </select>
           </div>
 

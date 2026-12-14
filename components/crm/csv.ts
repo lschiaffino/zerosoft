@@ -3,7 +3,7 @@
  * Lo usa ImportPanel; no importar desde server code.
  */
 
-export type ImportEntity = 'contacts' | 'companies' | 'deals';
+export type ImportEntity = 'contacts' | 'companies' | 'deals' | 'tickets';
 
 export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
   contacts: [
@@ -69,6 +69,20 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'companyName',
     'companyDomain',
     'contactEmail',
+  ],
+  // Tickets: nombre, descripción, etapa del pipeline de tickets (por nombre), prioridad, fuente, owner, y el
+  // contacto (por email) y la empresa a los que se asocia (lib/crm-import.ts importTickets).
+  tickets: [
+    'recordId',
+    'name',
+    'description',
+    'stage',
+    'priority',
+    'source',
+    'ownerEmail',
+    'contactEmail',
+    'companyName',
+    'companyDomain',
   ],
 };
 
@@ -301,6 +315,45 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
     contactemail: 'contactEmail',
     email: 'contactEmail',
   },
+  tickets: {
+    name: 'name',
+    ticketname: 'name',
+    ticket: 'name',
+    subject: 'name',
+    asunto: 'name',
+    assunto: 'name',
+    title: 'name',
+    description: 'description',
+    ticketdescription: 'description',
+    descripcion: 'description',
+    descricao: 'description',
+    content: 'description',
+    stage: 'stage',
+    ticketstatus: 'stage',
+    status: 'stage',
+    estado: 'stage',
+    pipelinestage: 'stage',
+    etapa: 'stage',
+    priority: 'priority',
+    prioridad: 'priority',
+    prioridade: 'priority',
+    source: 'source',
+    ticketsource: 'source',
+    fuente: 'source',
+    origen: 'source',
+    origem: 'source',
+    owner: 'ownerEmail',
+    owneremail: 'ownerEmail',
+    ticketowner: 'ownerEmail',
+    contact: 'contactEmail',
+    contactemail: 'contactEmail',
+    email: 'contactEmail',
+    company: 'companyName',
+    companyname: 'companyName',
+    empresa: 'companyName',
+    companydomain: 'companyDomain',
+    domain: 'companyDomain',
+  },
 };
 
 export interface MappableCustomField {
@@ -420,6 +473,22 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     closedwonreason: 'wonReason',
     createdate: null,
   },
+  // Export de tickets de HubSpot: "Ticket status" es la etapa del pipeline.
+  tickets: {
+    ticketid: null,
+    recordid: null,
+    ticketname: 'name',
+    ticketdescription: 'description',
+    ticketstatus: 'stage',
+    pipeline: null,
+    priority: 'priority',
+    source: 'source',
+    ticketowner: 'ownerEmail',
+    associatedcontact: 'contactEmail',
+    associatedcompany: 'companyName',
+    createdate: null,
+    closedate: null,
+  },
 };
 
 /**
@@ -430,7 +499,7 @@ export const CSV_PRESETS = ['hubspot', 'salesforce', 'zoho', 'pipedrive', 'attio
 export type CsvPreset = (typeof CSV_PRESETS)[number];
 
 /** Salesforce y Zoho exportan casi las mismas columnas (Account = empresa, Opportunity/Deal = deal). */
-const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = {
+const SALESFORCE_COLUMNS: Partial<Record<ImportEntity, Record<string, string | null>>> = {
   contacts: {
     contactid: null,
     leadid: null,
@@ -507,7 +576,8 @@ const SALESFORCE_COLUMNS: Record<ImportEntity, Record<string, string | null>> = 
   },
 };
 
-const PRESET_COLUMNS: Record<CsvPreset, Record<ImportEntity, Record<string, string | null>>> = {
+// Sin tabla para un objeto (tickets en los que no son HubSpot): auto-detect.
+const PRESET_COLUMNS: Record<CsvPreset, Partial<Record<ImportEntity, Record<string, string | null>>>> = {
   hubspot: HUBSPOT_COLUMNS,
   salesforce: SALESFORCE_COLUMNS,
   zoho: {
@@ -651,7 +721,7 @@ export function presetColumnsMapping(
   customFields: MappableCustomField[] = [],
 ): string[] {
   const fallback = guessMapping(headers, entity, customFields);
-  const table = PRESET_COLUMNS[preset][entity];
+  const table = PRESET_COLUMNS[preset][entity] ?? {};
   const valid = new Set(IMPORT_FIELDS[entity]);
   const used = new Set<string>();
   const out = headers.map((h) => {

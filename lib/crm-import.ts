@@ -45,6 +45,7 @@ import {
   type Db,
 } from './db';
 import { ownerScopeSql, type OwnerScope } from './crm-visibility';
+import { createTicket, ensureTicketStages, updateTicket, type CrmTicketPriority, type CrmTicketSource, type TicketInput } from './crm-tickets';
 import { cleanTimeZone } from './crm-contact-props';
 import { cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 
@@ -239,8 +240,24 @@ export interface MappedDealRow {
   custom?: Record<string, string>;
 }
 
+export interface MappedTicketRow {
+  /** Record ID de un ticket de este workspace: la fila actualiza ese ticket. */
+  recordId?: string;
+  name?: string;
+  description?: string;
+  stage?: string;
+  priority?: string;
+  source?: string;
+  ownerEmail?: string;
+  /** El contacto del ticket (el primer email de la celda). */
+  contactEmail?: string;
+  companyName?: string;
+  companyDomain?: string;
+  custom?: Record<string, string>;
+}
+
 export type ImportMode = 'skip' | 'update';
-export type ImportEntityName = 'contacts' | 'companies' | 'deals';
+export type ImportEntityName = 'contacts' | 'companies' | 'deals' | 'tickets';
 
 export interface ImportResult {
   total: number;
@@ -281,7 +298,7 @@ export interface ImportErrorRow {
   messages: string[];
 }
 
-export type ImportRecordEntity = 'contact' | 'company' | 'deal';
+export type ImportRecordEntity = 'contact' | 'company' | 'deal' | 'ticket';
 
 /** Lo que el import anota mientras corre: filas que entraron y registros que creó. */
 class ImportLog {
@@ -1168,9 +1185,159 @@ export async function importDeals(userId: string, rows: MappedDealRow[], mode: I
   return result;
 }
 
+// ---------- Tickets ----------
+
+const TICKET_PRIORITY_ALIASES: Record<string, CrmTicketPriority> = {
+  low: 'low', baja: 'low', baixa: 'low',
+  medium: 'medium', normal: 'medium', media: 'medium', mediana: 'medium',
+  high: 'high', alta: 'high',
+  urgent: 'urgent', urgente: 'urgent', critical: 'urgent', critica: 'urgent',
+};
+
+const TICKET_SOURCE_ALIASES: Record<string, CrmTicketSource> = {
+  email: 'email', mail: 'email', correo: 'email',
+  chat: 'chat', livechat: 'chat', whatsapp: 'chat',
+  phone: 'phone', telefono: 'phone', telefone: 'phone', call: 'phone', llamada: 'phone',
+  form: 'form', formulario: 'form', webform: 'form',
+  other: 'other', otro: 'other', otra: 'other', outro: 'other',
+};
+
+/**
+ * Importa tickets como el import de tickets de HubSpot: cada fila crea un ticket (no hay clave natural
+ * para cruzar); con Record ID de un ticket de este workspace que quien importa ve, la fila lo actualiza
+ * ("update") o se saltea ("skip"). La etapa se busca por nombre en el pipeline de tickets (si no, la
+ * primera); la prioridad y la fuente aceptan sus nombres; el owner, un email o nombre del equipo. El
+ * contacto se busca por email entre los que la persona ve y se crea si falta; la empresa, por dominio o
+ * nombre, igual que en deals. Los campos propios, según su tipo.
+ */
+export async function importTickets(userId: string, rows: MappedTicketRow[], mode: ImportMode, opts: ImportOpts = {}): Promise<ImportResult> {
+  const result = emptyResult(rows.length);
+  const log = new ImportLog();
+  const writeOpts: ContactWriteOpts = { linkScope: opts.linkScope, onCompanyCreated: (id) => log.add('company', id) };
+  const db = getDb();
+  const people = await workspacePeople(userId, db);
+  const defs = await listCustomFields(userId, 'tickets');
+  const stages = await ensureTicketStages(userId, {}, db);
+  const ticketScope = ownerScopeSql('crm_tickets', opts.linkScope);
+  const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
+
+  for (const [i, raw] of rows.entries()) {
+    const rowNo = i + 1;
+    try {
+      const recordId = (raw.recordId ?? '').trim();
+      const byId = recordId
+        ? ((await db
+            .prepare(`SELECT id, custom FROM crm_tickets WHERE user_id = ? AND id = ?${inTickets.sql}`)
+            .get(userId, recordId, ...inTickets.args)) as { id: string; custom: string } | undefined)
+        : undefined;
+      if (recordId && !byId) {
+        result.errors.push(recordIdNotFound(rowNo, recordId));
+        continue;
+      }
+      if (byId && mode === 'skip') {
+        result.skipped++;
+        log.done.add(rowNo);
+        continue;
+      }
+      const name = (raw.name ?? '').trim().slice(0, 200);
+      if (!name && !byId) {
+        result.errors.push(`Row ${rowNo}: missing ticket name`);
+        continue;
+      }
+      let stageId: string | undefined;
+      if (raw.stage?.trim()) {
+        const want = norm(raw.stage);
+        const hit = stages.find((s) => norm(s.name) === want);
+        if (hit) stageId = hit.id;
+        else result.errors.push(`Row ${rowNo}: stage "${raw.stage}" not found, used "${byId ? 'the current one' : stages[0]?.name ?? ''}"`);
+      }
+      let priority: CrmTicketPriority | undefined;
+      if (raw.priority?.trim()) {
+        priority = TICKET_PRIORITY_ALIASES[norm(raw.priority)];
+        if (!priority) result.errors.push(`Row ${rowNo}: priority "${raw.priority}" not found, skipped`);
+      }
+      let source: CrmTicketSource | undefined;
+      if (raw.source?.trim()) {
+        source = TICKET_SOURCE_ALIASES[norm(raw.source)];
+        if (!source) result.errors.push(`Row ${rowNo}: source "${raw.source}" not found, skipped`);
+      }
+      const ownerId = resolveOwner(people, raw.ownerEmail, rowNo, result.errors);
+      const customVals = coerceCustom(defs, raw.custom, rowNo, result.errors);
+
+      // Empresa (se crea si falta) y contacto por email (se crea si falta), solo entre los que la persona ve.
+      const company =
+        raw.companyName || raw.companyDomain
+          ? await findCompany(userId, { name: raw.companyName, domain: raw.companyDomain }, db, true, opts.linkScope)
+          : null;
+      if (company?.created) log.add('company', company.id);
+      let contactId: string | undefined;
+      const [first] = extractEmails(raw.contactEmail);
+      if (raw.contactEmail?.trim() && !first) result.errors.push(`Row ${rowNo}: no valid email in "${raw.contactEmail}", contact not linked`);
+      if (first) {
+        const contactScope = inScope('crm_contacts', opts.linkScope);
+        const found = (await db
+          .prepare(
+            `SELECT id FROM crm_contacts WHERE user_id = ? AND ${hasEmailSql('crm_contacts')}${contactScope.sql}
+             ORDER BY (lower(trim(email)) = lower(trim(?))) DESC, created_at ASC, id ASC LIMIT 1`,
+          )
+          .get(userId, first.email, first.email, ...contactScope.args, first.email)) as { id: string } | undefined;
+        if (found) contactId = found.id;
+        else {
+          const [firstName, ...rest] = first.name.split(/\s+/).filter(Boolean);
+          const contact = await catchEmailTaken(
+            createContact(userId, { email: first.email, firstName: firstName ?? '', lastName: rest.join(' '), ...(company ? { companyId: company.id } : {}) }, undefined, writeOpts),
+          );
+          if (contact instanceof ContactEmailTakenError) {
+            // El email es de un contacto que quien importa no ve: no se vincula (ni se crea otro).
+            if (opts.linkScope) result.errors.push(`Row ${rowNo}: contact "${first.email}" not linked`);
+            else contactId = contact.existing.id;
+          } else {
+            contactId = contact.id;
+            log.add('contact', contact.id);
+          }
+        }
+      }
+
+      const fields: TicketInput = {
+        ...(name ? { name } : {}),
+        ...(raw.description?.trim() ? { description: raw.description.trim().slice(0, 10_000) } : {}),
+        ...(stageId ? { stageId } : {}),
+        ...(priority ? { priority } : {}),
+        ...(source ? { source } : {}),
+        ...(ownerId ? { ownerId } : {}),
+        ...(contactId ? { contactId } : {}),
+        ...(company ? { companyId: company.id } : {}),
+      };
+      if (byId) {
+        const custom = Object.keys(customVals).length ? { ...parseCustom(byId.custom), ...customVals } : undefined;
+        await updateTicket(userId, byId.id, { ...fields, ...(custom ? { custom } : {}) }, db);
+        result.updated++;
+        log.done.add(rowNo);
+        continue;
+      }
+      const created = await createTicket(
+        userId,
+        { ...fields, name, ownerId: ownerId ?? opts.source?.actorId ?? null, custom: customVals },
+        db,
+      );
+      result.created++;
+      log.done.add(rowNo);
+      log.add('ticket', created.id);
+    } catch (e) {
+      if (e instanceof CrmRefError) {
+        result.errors.push(`Row ${rowNo}: ${e.code}`);
+        continue;
+      }
+      throw e;
+    }
+  }
+  await recordImport(userId, 'tickets', mode, result, log, opts.source, db);
+  return result;
+}
+
 // ---------- Presets de mapeo ----------
 
-export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals'];
+export const IMPORT_ENTITIES: readonly ImportEntityName[] = ['contacts', 'companies', 'deals', 'tickets'];
 
 export interface ImportPreset {
   id: string;
