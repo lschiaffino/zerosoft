@@ -32,7 +32,7 @@ describe('papelera del CRM: leads y tickets', () => {
   it('un ticket cuya etapa se borró mientras estaba en la papelera vuelve a la primera abierta', async () => {
     const u = await makeUser('trash-tk-stage');
     const stages = await ensureTicketStages(u.id);
-    const extra = await createTicketStage(u.id, { name: 'Escalated', kind: 'closed' });
+    const extra = (await createTicketStage(u.id, { name: 'Escalated', kind: 'closed' }))!;
     const t = await createTicket(u.id, { name: 'Old ticket', stageId: extra.id });
     expect(t.closed_at).not.toBeNull();
     await deleteTicket(u.id, t.id);
