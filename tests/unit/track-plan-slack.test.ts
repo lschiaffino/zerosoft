@@ -35,7 +35,8 @@ vi.mock('next/server', async (orig) => ({
 }));
 vi.mock('@/lib/events', () => ({ emitEvent: async () => {} }));
 
-const route = await import('@/lib/routes/track/plans/[id]/slack/route');
+type Handler = (req: NextRequest, props: { params: Promise<{ id: string }> }) => Promise<Response>;
+const route = (await import('@/lib/routes/track/plans/[id]/slack/route')) as unknown as { GET: Handler; POST: Handler; DELETE: Handler };
 
 async function flush() {
   while (pending.jobs.length) await Promise.all(pending.jobs.splice(0));
