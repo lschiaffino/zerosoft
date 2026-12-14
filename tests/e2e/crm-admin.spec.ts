@@ -13,7 +13,8 @@ test('ajustes: siete pestañas, cada una con lo suyo; la moneda ya no trae la re
   await expect(nav.getByRole('link')).toHaveCount(7);
   await expect(nav.getByRole('link', { name: 'Sales' })).toHaveAttribute('aria-current', 'page');
   await expect(nav.getByRole('link', { name: 'Team' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Pipelines' })).toBeVisible();
+  // exact: "Ticket pipelines" también es un título de esta pestaña.
+  await expect(page.getByRole('heading', { name: 'Pipelines', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Quotes' })).toBeVisible();
   await expect(page.getByTestId('quote-moves-deal')).toBeVisible();
 
