@@ -15,9 +15,9 @@ import { useIndexColumns } from './EditColumns';
  * vuelve a evaluar con el alcance y los permisos de quien exporta. La descarga
  * pasa por fetch para leer si la vista pasó el tope (10.000 filas) y avisarlo;
  * sin JavaScript, el link baja el archivo igual. Reuniones tienen su propio
- * export (un CSV con sus columnas).
+ * export (un CSV con sus columnas) y tickets el suyo (CSV o Excel).
  */
-export default function ExportViewButton({ entity }: { entity: 'contacts' | 'companies' | 'deals' | 'meetings' }) {
+export default function ExportViewButton({ entity, columns }: { entity: 'contacts' | 'companies' | 'deals' | 'meetings' | 'tickets'; columns?: string[] }) {
   const t = useTranslations('crm.listBar');
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
@@ -45,7 +45,10 @@ export default function ExportViewButton({ entity }: { entity: 'contacts' | 'com
   list.delete('page');
   list.delete('per');
   const hrefFor = (format: 'csv' | 'xlsx') =>
-    `/api/crm/export?${new URLSearchParams({ entity, format, list: list.toString(), ...(cols?.order.length ? { columns: cols.order.join(',') } : { layout: 'readable' }) }).toString()}`;
+    // Tickets tienen su propio export (sus columnas, en el orden de la tabla).
+    entity === 'tickets'
+      ? `/api/crm/tickets/export?${new URLSearchParams({ format, list: list.toString(), ...(columns?.length ? { columns: columns.join(',') } : {}) }).toString()}`
+      : `/api/crm/export?${new URLSearchParams({ entity, format, list: list.toString(), ...(cols?.order.length ? { columns: cols.order.join(',') } : { layout: 'readable' }) }).toString()}`;
   // Reuniones tienen su propio export (sus columnas y sus filtros de fechas).
   const href = entity === 'meetings' ? `/api/crm/meetings/export?${new URLSearchParams({ list: list.toString() }).toString()}` : hrefFor('csv');
 

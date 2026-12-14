@@ -3632,7 +3632,24 @@
       "last_activity": "Last activity",
       "priority": "Priority"
     },
-    "ownerMe": "Me"
+    "ownerMe": "Me",
+    "export": {
+      "id": "Ticket ID",
+      "name": "Ticket name",
+      "description": "Description",
+      "stage": "Stage",
+      "status": "Status",
+      "priority": "Priority",
+      "source": "Source",
+      "owner": "Owner",
+      "contact": "Contact",
+      "contactEmail": "Contact email",
+      "company": "Company",
+      "deal": "Deal",
+      "created": "Created",
+      "closed": "Closed",
+      "lastActivity": "Last activity"
+    }
   },
   "fieldPerms": {
     "title": "Field permissions",

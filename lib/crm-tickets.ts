@@ -18,7 +18,10 @@ import { assertRefs, CrmRefError } from './crm-refs';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import {
+  CRM_TICKET_PRIORITIES,
   DEFAULT_TICKET_STAGES,
+  TICKET_SORTS,
+  TICKET_STAGE_KINDS,
   type CrmTicketPriority,
   type CrmTicketSource,
   type TicketStageKind,
@@ -196,7 +199,7 @@ export interface TicketFilter {
   companyId?: string;
   dealId?: string;
   ownerScope?: OwnerScope;
-  sort?: 'newest' | 'oldest' | 'name' | 'last_activity' | 'priority';
+  sort?: (typeof TICKET_SORTS)[number];
   page?: number;
   pageSize?: number;
 }
@@ -280,6 +283,45 @@ export async function listTickets(
   const rows = (await db
     .prepare(`${TICKET_SELECT} WHERE ${where} ORDER BY ${TICKET_ORDER[f.sort ?? 'newest'] ?? TICKET_ORDER.newest} LIMIT ? OFFSET ?`)
     .all(...args, pageSize, (page - 1) * pageSize)) as TicketListRow[];
+  return { rows: await maskTickets(workspaceId, rows, f.ownerScope, db), total };
+}
+
+/**
+ * Filtro del listado a partir del estado de la vista (lib/crm-views-shared.ts): lo usan la página y
+ * "Exportar la vista", así el archivo trae lo mismo que la tabla. `owner=me` es quien mira.
+ */
+export function ticketFilterFromState(state: Record<string, string>, viewerId: string): Omit<TicketFilter, 'ownerScope' | 'page' | 'pageSize'> {
+  const pickOf = <T extends string>(list: readonly T[], v: string | undefined): T | undefined =>
+    (list as readonly string[]).includes(v ?? '') ? (v as T) : undefined;
+  const owner = state.owner === 'me' ? viewerId : state.owner;
+  return {
+    q: state.q || undefined,
+    stageId: state.stage || undefined,
+    owner: owner || undefined,
+    status: pickOf(TICKET_STAGE_KINDS, state.status),
+    priority: pickOf(CRM_TICKET_PRIORITIES, state.priority),
+    sort: pickOf(TICKET_SORTS, state.sort) ?? 'newest',
+  };
+}
+
+/**
+ * Tickets para exportar, en el orden del listado y con tope: los que la persona ve, con los asociados
+ * que no ve como privados. `ids`: solo esos (los elegidos en la tabla), dentro de lo que ve.
+ */
+export async function listTicketsForExport(
+  workspaceId: string,
+  f: TicketFilter,
+  cap: number,
+  ids?: readonly string[],
+  db: Db = getDb(),
+): Promise<{ rows: TicketListRow[]; total: number }> {
+  const { where, args } = ticketWhere(workspaceId, f);
+  const byIds = ids?.length ? ` AND t.id IN (${ids.map(() => '?').join(', ')})` : '';
+  const all = [...args, ...(ids ?? [])];
+  const total = ((await db.prepare(`SELECT COUNT(*) AS n ${COUNT_FROM} WHERE ${where}${byIds}`).get(...all)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`${TICKET_SELECT} WHERE ${where}${byIds} ORDER BY ${TICKET_ORDER[f.sort ?? 'newest'] ?? TICKET_ORDER.newest} LIMIT ?`)
+    .all(...all, cap)) as TicketListRow[];
   return { rows: await maskTickets(workspaceId, rows, f.ownerScope, db), total };
 }
 

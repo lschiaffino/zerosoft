@@ -29,6 +29,18 @@ export default async function ExportPanel({ locale }: { locale: string }) {
           </span>
         </div>
       ))}
+      {/* Tickets: su propio export (CSV o Excel para leer, con las propiedades que la persona ve). */}
+      <div className="exp-row" data-testid="export-tickets">
+        <span className="exp-name">{t('settings.entities.tickets')}</span>
+        <span className="exp-actions">
+          <a className="btn btn-small" href="/api/crm/tickets/export?format=xlsx" data-testid="export-xlsx" download>
+            {t('settings.exportXlsx')}
+          </a>
+          <a className="btn btn-small" href="/api/crm/tickets/export?format=csv" data-testid="export-csv" download>
+            {t('settings.exportCsv')}
+          </a>
+        </span>
+      </div>
     </div>
   );
 }

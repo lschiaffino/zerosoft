@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import LocalDate from '@/components/ui/LocalDate';
 import EditColumns, { useTableColumns, type ColumnDef } from './EditColumns';
+import ExportViewButton from './ExportViewButton';
 import PrivateRecord from './PrivateRecord';
 import { TicketNameLink } from './TicketsPreview';
 import type { CustomCell, CustomColumn } from './customFieldViews';
@@ -41,8 +42,8 @@ interface Props {
   /** Columnas de la vista activa o de la URL (`cols`, `freeze`). */
   viewCols?: string;
   viewFreeze?: boolean;
-  /** Herramientas al lado de "Editar columnas" (Exportar la vista). */
-  tools?: ReactNode;
+  /** "Exportar la vista" (admins o el permiso de exportar del CRM): el archivo sale con estas columnas. */
+  canExport?: boolean;
 }
 
 /**
@@ -50,7 +51,7 @@ interface Props {
  * nombre siempre primero; el resto se elige, se ordena y la vista guardada lo
  * recuerda (useTableColumns, igual que Reuniones).
  */
-export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, tools }: Props) {
+export default function TicketsTable({ rows, locale, customColumns, viewCols, viewFreeze, canExport }: Props) {
   const t = useTranslations('crm');
   const columnDefs: ColumnDef[] = [
     { id: 'name', label: t('tickets.columns.name') },
@@ -139,7 +140,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
     <>
       <div className="tickets-table-tools">
         <EditColumns columns={columnDefs} first="name" order={cols.order} freeze={cols.freeze} onApply={cols.apply} onReset={cols.reset} />
-        {tools}
+        {canExport && <ExportViewButton entity="tickets" columns={cols.order} />}
       </div>
       <div className="table-wrap table-stack">
         <table className={`table crm-table${cols.freeze ? ' is-frozen' : ''}`} data-testid="tickets-table">
