@@ -807,7 +807,16 @@
     "openInbox": "Ir a la bandeja",
     "deleteBodyManaged": "Sus chats, grupos, mensajes y tickets se borran de Lines y se cierra la sesión vinculada en el teléfono.",
     "adminOnly": "Solo los admins del workspace, o quien un admin habilitó para conectar números, agregan y conectan números.",
-    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso."
+    "memberNote": "Los números que agregás son tuyos y privados: sus chats los ven solo vos y los admins del workspace hasta que los compartas desde Acceso.",
+    "twinConnected": "Este número también está conectado en {workspace}. Quedate con una conexión para que los mensajes lleguen a un solo lugar.",
+    "twinConnectedHidden": "Este número también está conectado en otro workspace. Los mensajes van a llegar a los dos.",
+    "twinDropped": "Este número está conectado en {workspace}. Traé la línea acá en vez de escanear el QR de nuevo.",
+    "twinDroppedHidden": "Este número está conectado en otro workspace del que no sos parte. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos.",
+    "twinMoveHere": "Traer la línea acá",
+    "twinKeepThere": "Dejarla en {workspace}",
+    "twinRemoveHere": "Borrar esta copia",
+    "twinScanAnyway": "Escanear el QR acá también",
+    "twinDroppedNoMove": "Este número está conectado en {workspace}, donde no podés administrar líneas. Podés borrar esta copia, o escanear el QR acá también y recibir los mensajes en los dos."
   },
   "providers": {
     "cloud": {
@@ -1156,7 +1165,8 @@
     "join_no_access": "La línea entró al grupo, pero no tenés acceso a ese chat. Pedíselo a un admin.",
     "history_rate_limited": "Ya pediste los mensajes de este chat hace un momento. Probá de nuevo en un minuto.",
     "history_failed": "Tu teléfono no respondió. Fijate que tenga internet y probá de nuevo.",
-    "voice_too_short": "Grabá al menos un segundo para programarla."
+    "voice_too_short": "Grabá al menos un segundo para programarla.",
+    "line_not_elsewhere": "Este número ya no está conectado en otro lugar. Recargá la página."
   },
   "media": {
     "image": "Imagen",
@@ -2109,7 +2119,7 @@
     "deletedNote": "Los chats eliminados de Lines guardan su historial. Recuperar devuelve uno a la lista; un mensaje nuevo también lo trae de vuelta. Un admin puede borrarlo del todo desde su info.",
     "restoreChat": "Recuperar chat",
     "chatRestored": "Chat recuperado",
-    "lineDropped": "{name} perdió la conexión con WhatsApp. Los mensajes nuevos no llegan hasta que la reconectes.",
+    "lineDropped": "{name} se desconectó. Reconectala para recibir mensajes.",
     "archiveBroken": "El archivado de WhatsApp no se está sincronizando en esta línea: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Desconectá la línea y volvé a vincularla para arreglarlo.",
     "line": "Tu línea",
     "rescan": "Escanear el QR de nuevo",
@@ -2573,7 +2583,15 @@
       "error": "No se pudo cargar quién reaccionó.",
       "retry": "Reintentar",
       "more": "Más emojis"
-    }
+    },
+    "lineElsewhere": "{name} está conectada en {workspace}, así que los mensajes llegan allá.",
+    "lineElsewhereHidden": "{name} está conectada en otro workspace, así que los mensajes llegan allá.",
+    "personalWorkspace": "Personal",
+    "moveHere": "Traerla acá",
+    "lineOptions": "Ver opciones",
+    "moveTitle": "¿Traer {name} acá?",
+    "moveBody": "La conexión sale de {workspace} y los mensajes nuevos llegan a este workspace. Las conversaciones vuelven desde WhatsApp. Las notas, etiquetas y asignaciones hechas en {workspace} no se mueven.",
+    "moved": "{name} quedó conectada acá"
   },
   "swipe": {
     "read": "Leído",

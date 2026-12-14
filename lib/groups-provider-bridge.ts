@@ -1674,7 +1674,21 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
         const name = cleanPushName(c.pushName) || (!isGroup && lk.fromMe !== true ? cleanPushName(last.pushName) : '');
         const ts = Number(last.messageTimestamp);
         const pic = typeof c.profilePicUrl === 'string' && /^https:\/\//.test(c.profilePicUrl) ? c.profilePicUrl : '';
-        return [{ remoteJid, chatId, isGroup, name, pictureUrl: pic, unread: Math.max(0, Number(c.unreadCount) || 0), archived: c.archived === true || c.archive === true, lastAt: Number.isFinite(ts) ? ts : 0 }];
+        // El último mensaje, para la vista previa del chat aunque el servidor no guarde su historial.
+        const lastMsg = lk.id ? evolutionMessageEvents(last, true).find((e): e is Extract<InboundEvent, { type: 'message' }> => e.type === 'message') : undefined;
+        return [
+          {
+            remoteJid,
+            chatId,
+            isGroup,
+            name,
+            pictureUrl: pic,
+            unread: Math.max(0, Number(c.unreadCount) || 0),
+            archived: c.archived === true || c.archive === true,
+            lastAt: Number.isFinite(ts) ? ts : 0,
+            ...(lastMsg ? { last: lastMsg } : {}),
+          },
+        ];
       });
     },
     async messagePage(remoteJid, size, page) {

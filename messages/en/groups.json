@@ -807,7 +807,16 @@
     "openInbox": "Go to inbox",
     "deleteBodyManaged": "Its chats, groups, messages and tickets are deleted from Lines and the linked session on the phone is logged out.",
     "adminOnly": "Only workspace admins, or people an admin allowed to connect numbers, add and connect numbers.",
-    "memberNote": "The numbers you add are yours and private: only you and the workspace admins see their chats until you share them with Access."
+    "memberNote": "The numbers you add are yours and private: only you and the workspace admins see their chats until you share them with Access.",
+    "twinConnected": "This number is also connected in {workspace}. Keep one connection so messages arrive in one place.",
+    "twinConnectedHidden": "This number is also connected in another workspace. Messages will arrive in both.",
+    "twinDropped": "This number is connected in {workspace}. Move the line here instead of scanning the QR again.",
+    "twinDroppedHidden": "This number is connected in another workspace you are not part of. You can delete this copy, or scan the QR here too and get messages in both.",
+    "twinMoveHere": "Move the line here",
+    "twinKeepThere": "Keep it in {workspace}",
+    "twinRemoveHere": "Delete this copy",
+    "twinScanAnyway": "Scan the QR here too",
+    "twinDroppedNoMove": "This number is connected in {workspace}, where you can't manage lines. You can delete this copy, or scan the QR here too and get messages in both."
   },
   "providers": {
     "cloud": {
@@ -1156,7 +1165,8 @@
     "join_no_access": "The line joined the group, but you don’t have access to that chat. Ask an admin.",
     "history_rate_limited": "You already asked for this chat’s messages a moment ago. Try again in a minute.",
     "history_failed": "Your phone did not answer. Check that it is online and try again.",
-    "voice_too_short": "Record at least one second to schedule it."
+    "voice_too_short": "Record at least one second to schedule it.",
+    "line_not_elsewhere": "This number is no longer connected anywhere else. Reload the page."
   },
   "media": {
     "image": "Image",
@@ -2109,7 +2119,7 @@
     "deletedNote": "Chats deleted from Lines keep their history. Restore puts one back in the list; a new message also brings it back. An admin can delete a chat for good from its info.",
     "restoreChat": "Restore chat",
     "chatRestored": "Chat restored",
-    "lineDropped": "{name} lost its WhatsApp connection. New messages won’t arrive until you reconnect it.",
+    "lineDropped": "{name} disconnected. Reconnect it to receive messages.",
     "archiveBroken": "WhatsApp archiving is not syncing on this line: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Disconnect the line and link it again to fix it.",
     "line": "Your line",
     "rescan": "Scan the QR again",
@@ -2573,7 +2583,15 @@
       "error": "Couldn't load who reacted.",
       "retry": "Try again",
       "more": "More emoji"
-    }
+    },
+    "lineElsewhere": "{name} is connected in {workspace}, so messages arrive there.",
+    "lineElsewhereHidden": "{name} is connected in another workspace, so messages arrive there.",
+    "personalWorkspace": "Personal",
+    "moveHere": "Move it here",
+    "lineOptions": "See options",
+    "moveTitle": "Move {name} here?",
+    "moveBody": "The connection leaves {workspace} and new messages arrive in this workspace. Conversations come back from WhatsApp. Notes, labels and assignments made in {workspace} are not moved.",
+    "moved": "{name} is connected here"
   },
   "swipe": {
     "read": "Read",

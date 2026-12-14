@@ -51,7 +51,7 @@ import {
   type MessageRow,
   type NumberRow,
 } from './groups';
-import { isBotJid, isGroupJid, isLidJid, phoneDigits, type GroupsProvider, type InboundEvent } from './groups-provider';
+import { isBotJid, isGroupJid, isLidJid, phoneDigits, type GroupsProvider, type HistoryChat, type InboundEvent } from './groups-provider';
 import { parsePoll, pollPreview, pollVoterKey, voteOptions } from './groups-polls';
 import { defaultBridgeFetch } from './groups-provider-bridge';
 import { fillLinesNames, learnLinesContacts, learnLinesEvents } from './groups-wa-names';
@@ -509,6 +509,20 @@ async function setPicture(ws: string, chatId: string, url: string): Promise<void
 }
 
 /** Una fase: devuelve false si no quedó tiempo o hubo que cortar. */
+/** La hora y la vista previa de un chat sin mensajes, desde la lista de chats del servidor (nunca pisa lo que hay). */
+export async function seedChatPreview(chatId: string, c: Pick<HistoryChat, 'lastAt' | 'last'>): Promise<boolean> {
+  const sec = Number(c.last?.timestamp ? Date.parse(c.last.timestamp) / 1000 : c.lastAt);
+  if (!Number.isFinite(sec) || sec <= 0) return false;
+  const at = new Date(sec * 1000).toISOString();
+  const ev = c.last;
+  const poll = ev?.poll && ev.poll.options.length >= 2 ? ev.poll : null;
+  const preview = ev ? (poll ? pollPreview(poll) : previewOf(ev.body ?? '', ev.media?.type ?? '', ev.media?.name ?? '')) : '';
+  const r = await getDb()
+    .prepare('UPDATE groups_chats SET last_message_at = ?, last_message_preview = ? WHERE id = ? AND last_message_at IS NULL')
+    .run(at, preview.slice(0, 500), chatId);
+  return r.changes > 0;
+}
+
 async function step(job: ImportRow, number: NumberRow, provider: GroupsProvider, deadline: number): Promise<void> {
   const db = getDb();
   const history = provider.history!;
@@ -546,6 +560,10 @@ async function step(job: ImportRow, number: NumberRow, provider: GroupsProvider,
           .prepare('INSERT OR IGNORE INTO groups_import_chats (number_id, remote_jid, chat_id, last_at, done) VALUES (?, ?, ?, ?, 0)')
           .run(number.id, c.remoteJid, chat.id, Math.floor(c.lastAt));
         if (c.pictureUrl && !chat.picture_url && Date.now() < deadline) await setPicture(number.user_id, chat.id, c.pictureUrl);
+        // Sin mensajes todavía: la hora y la vista previa del último, de la lista del servidor. Si los mensajes no
+        // llegan a entrar (el servidor no los guardó, o la línea se cayó a mitad de la importación), el chat igual
+        // muestra lo último y no la fecha en que se importó.
+        if (!chat.last_message_at) await seedChatPreview(chat.id, c);
       }
       const total = ((await db.prepare('SELECT COUNT(DISTINCT chat_id) AS n FROM groups_import_chats WHERE number_id = ?').get(number.id)) as { n: number }).n;
       // La última página (o un tope de seguridad) pasa a los contactos.
