@@ -23,11 +23,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Columnas del export, en el orden de siempre; las de la tabla (`columns`) eligen y ordenan. */
-const BUILTIN = ['id', 'name', 'description', 'stage', 'status', 'priority', 'source', 'owner', 'contact', 'contactEmail', 'company', 'deal', 'created', 'closed', 'lastActivity'] as const;
+const BUILTIN = ['id', 'name', 'description', 'pipeline', 'stage', 'status', 'priority', 'source', 'owner', 'contact', 'contactEmail', 'company', 'deal', 'created', 'closed', 'lastActivity'] as const;
 type Builtin = (typeof BUILTIN)[number];
 /** Columna de la tabla → columnas del archivo (el contacto de la tabla sale como contacto, su email y la empresa). */
 const FROM_TABLE: Record<string, Builtin[]> = {
   name: ['id', 'name', 'description'],
+  pipeline: ['pipeline'],
   stage: ['stage', 'status'],
   priority: ['priority'],
   contact: ['contact', 'contactEmail'],
@@ -99,6 +100,8 @@ export async function GET(req: NextRequest) {
           return r.name;
         case 'description':
           return r.description;
+        case 'pipeline':
+          return r.pipeline_name ?? '';
         case 'stage':
           return r.stage_name ?? '';
         case 'status':

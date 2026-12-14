@@ -486,10 +486,20 @@ export interface CrmLeadRow {
   updated_at: string;
 }
 
-/** Etapa del pipeline de tickets (lib/crm-tickets.ts). */
+/** Pipeline de tickets (lib/crm-tickets.ts). */
+export interface CrmTicketPipelineRow {
+  id: string;
+  user_id: string;
+  name: string;
+  position: number;
+  created_at: string;
+}
+
+/** Etapa de un pipeline de tickets (lib/crm-tickets.ts). */
 export interface CrmTicketStageRow {
   id: string;
   user_id: string;
+  pipeline_id: string | null;
   name: string;
   position: number;
   kind: 'open' | 'closed';

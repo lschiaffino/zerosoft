@@ -85,6 +85,7 @@ export function TicketNameLink({ id, name }: { id: string; name: string }) {
 /** El ticket como lo devuelve GET /api/crm/tickets/<id> (asociados como columnas). */
 interface PreviewTicket extends TicketForProps {
   stage_name: string | null;
+  pipeline_id?: string | null;
   contact_id: string | null;
   contact_name: string | null;
   contact_email: string | null;
@@ -134,7 +135,7 @@ function TicketPreview({
   const t = useTranslations('crm');
   const titleId = useId();
   const [ticket, setTicket] = useState<PreviewTicket | null>(null);
-  const [stages, setStages] = useState<Option[]>([]);
+  const [pipelines, setPipelines] = useState<Array<Option & { stages: Option[] }>>([]);
   const [defs, setDefs] = useState<FieldDef[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -171,18 +172,20 @@ function TicketPreview({
     setError(false);
     Promise.all([
       fetch(endpoint, { cache: 'no-store' }).then((r) => (r.ok ? (r.json() as Promise<PreviewTicket>) : null)),
-      fetch('/api/crm/ticket-stages')
-        .then(async (r) => (r.ok ? ((await r.json()) as { rows: Array<{ id: string; name: string }> }).rows : []))
+      fetch('/api/crm/ticket-pipelines')
+        .then(async (r) =>
+          r.ok ? ((await r.json()) as { rows: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }> }).rows : [],
+        )
         .catch(() => []),
       // Definiciones con el acceso de la persona: las ocultas no llegan, las de solo lectura vienen marcadas.
       fetch('/api/crm/custom-fields?entity=tickets')
         .then((r) => (r.ok ? (r.json() as Promise<{ rows: FieldDef[] }>) : { rows: [] }))
         .catch(() => ({ rows: [] as FieldDef[] })),
     ])
-      .then(([data, stageRows, fieldRows]) => {
+      .then(([data, pipelineRows, fieldRows]) => {
         if (cancelled) return;
         setTicket(data);
-        setStages(stageRows.map((s) => ({ value: s.id, label: s.name })));
+        setPipelines(pipelineRows.map((p) => ({ value: p.id, label: p.name, stages: p.stages.map((s) => ({ value: s.id, label: s.name })) })));
         setDefs(fieldRows.rows ?? []);
         setError(!data);
         setLoading(false);
@@ -262,8 +265,10 @@ function TicketPreview({
 
   let body: ReactNode = null;
   if (ticket) {
+    // Las etapas del pipeline del ticket; con más de un pipeline, el pipeline es otra propiedad.
+    const stages = (pipelines.find((p) => p.value === ticket.pipeline_id) ?? pipelines.find((p) => p.stages.some((s) => s.value === ticket.stage_id)))?.stages ?? [];
     const fields = [
-      ...ticketPropFields(ticket, { t, stages, owners, locale }),
+      ...ticketPropFields(ticket, { t, pipelines, stages, owners, locale }),
       ...customPropFields(defs, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, calculated: t('calcProps.readOnlyNote') }),
     ];
     const stageName = stages.find((s) => s.value === ticket.stage_id)?.label ?? ticket.stage_name ?? '—';
@@ -297,7 +302,7 @@ function TicketPreview({
             endpoint={endpoint}
             fields={fields}
             custom={custom}
-            compactKeys={['stageId', 'priority', 'ownerId', 'source', 'description']}
+            compactKeys={['pipelineId', 'stageId', 'priority', 'ownerId', 'source', 'description']}
             viewAllLabel={t('preview.allProps')}
             optimistic
             onSaved={() => void reload()}

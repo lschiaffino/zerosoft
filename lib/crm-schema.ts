@@ -741,6 +741,7 @@ export const importTicketRowSchema = z.object({
   recordId: z.string().trim().max(64).optional(),
   name: shortText.optional(),
   description: longText.optional(),
+  pipeline: shortText.optional(),
   stage: shortText.optional(),
   priority: z.string().trim().max(80).optional(),
   source: z.string().trim().max(80).optional(),
@@ -887,6 +888,7 @@ export const ticketCreateSchema = z.object({
   name,
   description: longText.optional(),
   ownerId: id.nullish(),
+  pipelineId: id.optional(),
   stageId: id.optional(),
   priority: z.union([z.enum(CRM_TICKET_PRIORITIES), z.literal('')]).optional(),
   source: z.union([z.enum(CRM_TICKET_SOURCES), z.literal('')]).optional(),
@@ -897,7 +899,16 @@ export const ticketCreateSchema = z.object({
 });
 export const ticketUpdateSchema = ticketCreateSchema.extend({ position: z.number().finite().optional() }).partial();
 
-export const ticketStageCreateSchema = z.object({ name, kind: ticketStageKind.optional() });
+export const ticketStageCreateSchema = z.object({ name, kind: ticketStageKind.optional(), pipelineId: id.optional() });
+export const ticketPipelineCreateSchema = z.object({
+  name,
+  /** Etapas con las que nace (sin ellas, las de fábrica en inglés). */
+  stages: z.array(z.object({ name, kind: ticketStageKind.optional() })).min(1).max(30).optional(),
+});
+export const ticketPipelineUpdateSchema = z.object({
+  name: name.optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+});
 export const ticketStageUpdateSchema = z.object({
   name: name.optional(),
   kind: ticketStageKind.optional(),

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { RemoveIcon } from './RowTools';
@@ -25,6 +25,8 @@ export default function LeadStagesEditor({
   kinds = LEAD_KINDS,
   kindLabels = 'leads.stageKinds',
   testId = 'lead-stages',
+  createExtra,
+  onChange,
 }: {
   initial: Stage[];
   canEdit: boolean;
@@ -34,10 +36,24 @@ export default function LeadStagesEditor({
   kinds?: readonly string[];
   kindLabels?: string;
   testId?: string;
+  /** Lo que se suma al alta de una etapa (el pipeline de tickets al que va). */
+  createExtra?: Record<string, string>;
+  /** Avisa las etapas después de cada cambio (el editor de pipelines de tickets las guarda). */
+  onChange?: (stages: Stage[]) => void;
 }) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [stages, setStages] = useState(initial);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    onChangeRef.current?.(stages);
+  }, [stages]);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +99,7 @@ export default function LeadStagesEditor({
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    const res = await call(endpoint, 'POST', { name: name.trim() });
+    const res = await call(endpoint, 'POST', { ...createExtra, name: name.trim() });
     if (res) {
       const created = (await res.json()) as Stage;
       setStages((prev) => [...prev, created]);

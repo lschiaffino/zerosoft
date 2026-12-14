@@ -7,14 +7,18 @@ import { canSeeActivity, createSalesTeam, setMemberVisibility } from '@/lib/crm-
 import { setFieldPermissions } from '@/lib/crm-field-perms';
 import {
   createTicket,
+  createTicketPipeline,
   createTicketStage,
   deleteTicket,
+  deleteTicketPipeline,
   deleteTicketStage,
+  ensureTicketPipelines,
   ensureTicketStages,
   getTicket,
   listTickets,
   listTicketsForBoard,
   updateTicket,
+  updateTicketPipeline,
   updateTicketStage,
 } from '@/lib/crm-tickets';
 import { makeUser } from './helpers';
@@ -30,6 +34,8 @@ const ticketsRoute = await import('@/app/api/crm/tickets/route');
 const ticketRoute = await import('@/lib/routes/crm/tickets/[id]/route');
 const stagesRoute = await import('@/app/api/crm/ticket-stages/route');
 const stageRoute = await import('@/lib/routes/crm/ticket-stages/[id]/route');
+const pipelinesRoute = await import('@/app/api/crm/ticket-pipelines/route');
+const pipelineRoute = await import('@/lib/routes/crm/ticket-pipelines/[id]/route');
 const activitiesRoute = await import('@/app/api/crm/activities/route');
 const timelineRoute = await import('@/app/api/crm/timeline/route');
 
@@ -74,7 +80,7 @@ describe('pipeline de tickets', () => {
   it('una etapa con tickets o la última no se borran; cambiar el tipo mueve la fecha de cierre', async () => {
     const { owner } = await workspace();
     const stages = await ensureTicketStages(owner.id);
-    const extra = await createTicketStage(owner.id, { name: 'Escalated' });
+    const extra = (await createTicketStage(owner.id, { name: 'Escalated' }))!;
     expect(extra.kind).toBe('open');
     const t = await createTicket(owner.id, { name: 'Printer broken', stageId: extra.id });
     expect(t.closed_at).toBeNull();
@@ -94,7 +100,7 @@ describe('pipeline de tickets', () => {
     const other = await makeUser('tk-other');
     actAs(owner, m1, 'member');
     expect((await stagesRoute.POST(send('http://x', 'POST', { name: 'Hack' }))).status).toBe(403);
-    expect((await stagesRoute.GET()).status).toBe(200);
+    expect((await stagesRoute.GET(get('http://x'))).status).toBe(200);
     actAs(owner, owner, 'owner');
     const res = await stagesRoute.POST(send('http://x', 'POST', { name: 'On hold', kind: 'open' }));
     expect(res.status).toBe(201);
@@ -104,7 +110,103 @@ describe('pipeline de tickets', () => {
     expect((await stageRoute.PATCH(send('http://x', 'PATCH', { name: 'Mine' }), ctx({ id: stage.id }))).status).toBe(404);
     expect((await stageRoute.DELETE(get('http://x'), ctx({ id: stage.id }))).status).toBe(404);
     session.user = null;
-    expect((await stagesRoute.GET()).status).toBe(401);
+    expect((await stagesRoute.GET(get('http://x'))).status).toBe(401);
+  });
+});
+
+describe('varios pipelines de tickets', () => {
+  it('cada pipeline tiene sus etapas; un ticket se crea, se filtra y se mueve entre pipelines', async () => {
+    const { owner } = await workspace();
+    const [support] = await ensureTicketPipelines(owner.id, { pipeline: 'Soporte' });
+    expect(support.name).toBe('Soporte');
+    expect(support.stages).toHaveLength(4);
+    const billing = await createTicketPipeline(owner.id, {
+      name: 'Billing',
+      stages: [{ name: 'Triage', kind: 'open' }, { name: 'Refunded', kind: 'closed' }],
+    });
+    expect(billing.stages.map((s) => [s.name, s.kind])).toEqual([['Triage', 'open'], ['Refunded', 'closed']]);
+    expect((await ensureTicketPipelines(owner.id)).map((p) => p.name)).toEqual(['Soporte', 'Billing']);
+    // Las etapas de todos los pipelines, en orden de pipeline.
+    expect((await ensureTicketStages(owner.id)).map((s) => s.pipeline_id)).toEqual([...support.stages.map(() => support.id), billing.id, billing.id]);
+
+    const t = await createTicket(owner.id, { name: 'Double charge', pipelineId: billing.id });
+    expect(t.stage_id).toBe(billing.stages[0].id);
+    await expect(createTicket(owner.id, { name: 'x', pipelineId: billing.id, stageId: support.stages[0].id })).rejects.toThrow('invalid_stage');
+    await expect(createTicket(owner.id, { name: 'x', pipelineId: 'nope' })).rejects.toThrow('invalid_ticket_pipeline');
+    const s1 = await createTicket(owner.id, { name: 'Login', stageId: support.stages[3].id });
+    expect(s1.closed_at).not.toBeNull();
+
+    expect((await listTickets(owner.id, { pipelineId: billing.id })).rows.map((r) => r.id)).toEqual([t.id]);
+    expect((await getTicket(owner.id, t.id))!.pipeline_name).toBe('Billing');
+    const board = await listTicketsForBoard(owner.id, { pipelineId: billing.id });
+    expect(board.map((c) => c.name)).toEqual(['Triage', 'Refunded']);
+    expect((await listTicketsForBoard(owner.id)).map((c) => c.id)).toEqual(support.stages.map((s) => s.id));
+
+    // Mover de pipeline: sin etapa va a la primera abierta del otro (y se reabre); con etapa, tiene que ser de él.
+    const moved = (await updateTicket(owner.id, s1.id, { pipelineId: billing.id }))!;
+    expect(moved.stage_id).toBe(billing.stages[0].id);
+    expect(moved.closed_at).toBeNull();
+    await expect(updateTicket(owner.id, s1.id, { pipelineId: support.id, stageId: billing.stages[1].id })).rejects.toThrow('invalid_stage');
+    const back = (await updateTicket(owner.id, s1.id, { pipelineId: support.id, stageId: support.stages[1].id }))!;
+    expect(back.stage_id).toBe(support.stages[1].id);
+    // Ya en ese pipeline: no se mueve.
+    expect((await updateTicket(owner.id, s1.id, { pipelineId: support.id }))!.stage_id).toBe(support.stages[1].id);
+
+    // Renombrar; borrar solo sin tickets; siempre queda uno; la última etapa de un pipeline no se borra.
+    expect((await updateTicketPipeline(owner.id, billing.id, { name: 'Finance' }))!.name).toBe('Finance');
+    expect(await deleteTicketPipeline(owner.id, billing.id)).toEqual({ ok: false, reason: 'not_empty' });
+    await deleteTicketStage(owner.id, billing.stages[1].id);
+    expect(await deleteTicketStage(owner.id, billing.stages[0].id)).toEqual({ ok: false, reason: 'not_empty' });
+    await deleteTicket(owner.id, t.id);
+    expect(await deleteTicketStage(owner.id, billing.stages[0].id)).toEqual({ ok: false, reason: 'last' });
+    expect(await deleteTicketPipeline(owner.id, billing.id)).toEqual({ ok: true });
+    expect(await deleteTicketPipeline(owner.id, support.id)).toEqual({ ok: false, reason: 'not_empty' });
+    await deleteTicket(owner.id, s1.id);
+    expect(await deleteTicketPipeline(owner.id, support.id)).toEqual({ ok: false, reason: 'last' });
+    expect((await ensureTicketStages(owner.id)).every((s) => s.pipeline_id === support.id)).toBe(true);
+  });
+
+  it('las etapas de antes de los pipelines quedan en el pipeline de fábrica', async () => {
+    const { owner } = await workspace();
+    await getDb()
+      .prepare("INSERT INTO crm_ticket_stages (id, user_id, name, position, kind) VALUES (?, ?, 'Legacy', 0, 'open')")
+      .run(`${owner.id}:legacy`, owner.id);
+    const [p] = await ensureTicketPipelines(owner.id);
+    expect(p.stages.map((s) => s.name)).toEqual(['Legacy']);
+  });
+
+  it('rutas: solo admins editan, otro workspace no los toca, anónimo 401', async () => {
+    const { owner, m1 } = await workspace();
+    const other = await makeUser('tk-pl-other');
+    actAs(owner, m1, 'member');
+    expect((await pipelinesRoute.POST(send('http://x', 'POST', { name: 'Hack' }))).status).toBe(403);
+    expect((await pipelinesRoute.GET()).status).toBe(200);
+    actAs(owner, owner, 'owner');
+    const res = await pipelinesRoute.POST(send('http://x', 'POST', { name: 'Onboarding' }));
+    expect(res.status).toBe(201);
+    const created = (await res.json()) as { id: string; stages: unknown[] };
+    expect(created.stages).toHaveLength(4);
+    const stage = await stagesRoute.POST(send('http://x', 'POST', { name: 'Kickoff', pipelineId: created.id }));
+    expect(stage.status).toBe(201);
+    const onlyThis = (await (await stagesRoute.GET(get(`http://x/api/crm/ticket-stages?pipeline=${created.id}`))).json()) as { rows: Array<{ name: string }> };
+    expect(onlyThis.rows.map((r) => r.name)).toContain('Kickoff');
+    expect(onlyThis.rows).toHaveLength(5);
+    expect((await pipelineRoute.PATCH(send('http://x', 'PATCH', { name: 'Customer onboarding' }), ctx({ id: created.id }))).status).toBe(200);
+
+    actAs(other, other, 'owner');
+    expect((await pipelineRoute.PATCH(send('http://x', 'PATCH', { name: 'Mine' }), ctx({ id: created.id }))).status).toBe(404);
+    expect((await pipelineRoute.DELETE(get('http://x'), ctx({ id: created.id }))).status).toBe(404);
+    expect((await stagesRoute.POST(send('http://x', 'POST', { name: 'x', pipelineId: created.id }))).status).toBe(404);
+    expect((await ticketsRoute.POST(send('http://x', 'POST', { name: 'x', pipelineId: created.id }))).status).toBe(400);
+
+    actAs(owner, owner, 'owner');
+    expect((await pipelineRoute.DELETE(get('http://x'), ctx({ id: created.id }))).status).toBe(204);
+    const [only] = (await (await pipelinesRoute.GET()).json()).rows as Array<{ id: string }>;
+    const last = await pipelineRoute.DELETE(get('http://x'), ctx({ id: only.id }));
+    expect(last.status).toBe(409);
+    expect(((await last.json()) as { error: string }).error).toBe('last_ticket_pipeline');
+    session.user = null;
+    expect((await pipelinesRoute.GET()).status).toBe(401);
   });
 });
 

@@ -5,7 +5,7 @@ import { createContact, createCustomField } from '@/lib/crm';
 import { setFieldPermissions } from '@/lib/crm-field-perms';
 import { listImportHistory, undoImport, type ImportHistoryViewer } from '@/lib/crm-import-history';
 import { setMemberVisibility } from '@/lib/crm-visibility';
-import { createTicket, ensureTicketStages, getTicket, listTickets } from '@/lib/crm-tickets';
+import { createTicket, createTicketPipeline, ensureTicketStages, getTicket, listTickets } from '@/lib/crm-tickets';
 import { getDb } from '@/lib/db';
 import type { SessionUser } from '@/lib/session';
 import { guessMapping, hubspotMapping } from '@/components/crm/csv';
@@ -49,7 +49,7 @@ describe('mapeo de columnas de tickets', () => {
       '',
       'name',
       'stage',
-      '',
+      'pipeline',
       'ownerEmail',
       '',
     ]);
@@ -90,6 +90,37 @@ describe('import de tickets', () => {
     expect(bob.contact_email).toBe('bob@new.test');
     expect(bob.stage_id).toBe(stages[0].id);
     expect(bob.owner_id).toBe(w.owner.id);
+  });
+
+  it('el pipeline por nombre: la etapa se busca en él, o va a su primera abierta; mover con Record ID', async () => {
+    const w = await workspaceWithMember('tki-pipe');
+    await ensureTicketStages(w.owner.id);
+    const billing = await createTicketPipeline(w.owner.id, { name: 'Billing', stages: [{ name: 'Triage' }, { name: 'New' }, { name: 'Done', kind: 'closed' }] });
+    const t = await createTicket(w.owner.id, { name: 'Move me' });
+    session.user = asOwner(w.owner);
+    const res = (await (
+      await importRoute.POST(
+        post({
+          entity: 'tickets',
+          mode: 'update',
+          rows: [
+            { name: 'Refund', pipeline: 'billing', stage: 'Done' },
+            { name: 'Card', pipeline: 'Billing', stage: 'Nope' },
+            { name: 'Other', pipeline: 'Ghost' },
+            { recordId: t.id, pipeline: 'Billing' },
+          ],
+        }),
+      )
+    ).json()) as { created: number; updated: number; errors: string[] };
+    expect(res.created).toBe(3);
+    expect(res.updated).toBe(1);
+    expect(res.errors.join('\n')).toMatch(/Row 2: stage "Nope" not found/);
+    expect(res.errors.join('\n')).toMatch(/Row 3: pipeline "Ghost" not found/);
+    const byName = async (q: string) => (await listTickets(w.owner.id, { q })).rows[0];
+    expect((await byName('Refund')).stage_id).toBe(billing.stages[2].id);
+    expect((await byName('Card')).stage_id).toBe(billing.stages[0].id);
+    expect((await byName('Other')).pipeline_id).not.toBe(billing.id);
+    expect((await getTicket(w.owner.id, t.id))!.stage_id).toBe(billing.stages[0].id);
   });
 
   it('Record ID: "skip" no toca el ticket, "update" lo actualiza; un id de otro workspace no existe', async () => {

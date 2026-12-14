@@ -13,7 +13,7 @@
  * mensaje de un chat, con estados fijos y vencimientos. Estos son registros
  * del CRM con la misma visibilidad por owner y equipos que leads y negocios.
  */
-import { getDb, type CrmTicketRow, type CrmTicketStageRow, type Db } from './db';
+import { getDb, type CrmTicketPipelineRow, type CrmTicketRow, type CrmTicketStageRow, type Db } from './db';
 import { assertRefs, CrmRefError } from './crm-refs';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
@@ -35,6 +35,7 @@ const DEFAULT_NAMES: Record<string, string> = {
   waiting_us: 'Waiting on us',
   closed: 'Closed',
 };
+const DEFAULT_PIPELINE_NAME = 'Support';
 
 function now(): string {
   return new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -44,32 +45,65 @@ function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
 }
 
-// ---------- Etapas ----------
+// ---------- Pipelines y etapas ----------
+
+/** Pipeline con el que arranca un workspace (id determinístico: dos requests a la vez no siembran dos). */
+export function defaultTicketPipelineId(workspaceId: string): string {
+  return `${workspaceId}:ticket-pipeline:default`;
+}
+
+export type TicketPipeline = CrmTicketPipelineRow & { stages: CrmTicketStageRow[] };
+
+/** Nombres para sembrar: el del pipeline (`pipeline`) y los de las etapas de fábrica (por su clave). */
+export type TicketSeedNames = Partial<Record<string, string>>;
+
+const STAGES_ORDERED = `
+  SELECT s.* FROM crm_ticket_stages s
+  LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
+  WHERE s.user_id = ?
+  ORDER BY COALESCE(p.position, 0) ASC, p.created_at ASC, p.id ASC, s.position ASC, s.name ASC`;
+
+async function rawPipelines(workspaceId: string, db: Db): Promise<CrmTicketPipelineRow[]> {
+  return (await db
+    .prepare('SELECT * FROM crm_ticket_pipelines WHERE user_id = ? ORDER BY position ASC, created_at ASC, id ASC')
+    .all(workspaceId)) as CrmTicketPipelineRow[];
+}
 
 /**
- * Etapas del workspace; la primera vez siembra las de HubSpot con `names`
- * (traducidas por la página que las pide) o en inglés.
+ * Pipelines de tickets del workspace con sus etapas, en orden. La primera vez
+ * siembra el pipeline de fábrica con las etapas de HubSpot, con `names`
+ * (traducidos por la página que los pide) o en inglés.
  */
-export async function ensureTicketStages(
-  workspaceId: string,
-  names: Partial<Record<string, string>> = {},
-  db: Db = getDb(),
-): Promise<CrmTicketStageRow[]> {
-  const rows = await listTicketStages(workspaceId, db);
-  if (rows.length) return rows;
-  for (const [i, s] of DEFAULT_TICKET_STAGES.entries()) {
-    // id determinístico: dos requests a la vez no siembran dos veces.
+export async function ensureTicketPipelines(workspaceId: string, names: TicketSeedNames = {}, db: Db = getDb()): Promise<TicketPipeline[]> {
+  let pipelines = await rawPipelines(workspaceId, db);
+  let stages = (await db.prepare(STAGES_ORDERED).all(workspaceId)) as CrmTicketStageRow[];
+  if (!pipelines.length || !stages.length || stages.some((s) => !s.pipeline_id)) {
+    const def = defaultTicketPipelineId(workspaceId);
     await db
-      .prepare('INSERT OR IGNORE INTO crm_ticket_stages (id, user_id, name, position, kind) VALUES (?, ?, ?, ?, ?)')
-      .run(`${workspaceId}:ticket:${s.key}`, workspaceId, names[s.key] || DEFAULT_NAMES[s.key], i, s.kind);
+      .prepare('INSERT OR IGNORE INTO crm_ticket_pipelines (id, user_id, name, position) VALUES (?, ?, ?, 0)')
+      .run(def, workspaceId, names.pipeline || DEFAULT_PIPELINE_NAME);
+    // Etapas de antes de los pipelines (o sembradas sin él): al de fábrica.
+    await db.prepare('UPDATE crm_ticket_stages SET pipeline_id = ? WHERE user_id = ? AND pipeline_id IS NULL').run(def, workspaceId);
+    if (!stages.length) {
+      for (const [i, s] of DEFAULT_TICKET_STAGES.entries()) {
+        await db
+          .prepare('INSERT OR IGNORE INTO crm_ticket_stages (id, user_id, pipeline_id, name, position, kind) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(`${workspaceId}:ticket:${s.key}`, workspaceId, def, names[s.key] || DEFAULT_NAMES[s.key], i, s.kind);
+      }
+    }
+    pipelines = await rawPipelines(workspaceId, db);
+    stages = (await db.prepare(STAGES_ORDERED).all(workspaceId)) as CrmTicketStageRow[];
   }
-  return listTicketStages(workspaceId, db);
+  return pipelines.map((p) => ({ ...p, stages: stages.filter((s) => s.pipeline_id === p.id) }));
+}
+
+/** Todas las etapas del workspace (de todos los pipelines, en orden); siembra la primera vez. */
+export async function ensureTicketStages(workspaceId: string, names: TicketSeedNames = {}, db: Db = getDb()): Promise<CrmTicketStageRow[]> {
+  return (await ensureTicketPipelines(workspaceId, names, db)).flatMap((p) => p.stages);
 }
 
 export async function listTicketStages(workspaceId: string, db: Db = getDb()): Promise<CrmTicketStageRow[]> {
-  return (await db
-    .prepare('SELECT * FROM crm_ticket_stages WHERE user_id = ? ORDER BY position ASC, name ASC')
-    .all(workspaceId)) as CrmTicketStageRow[];
+  return (await db.prepare(STAGES_ORDERED).all(workspaceId)) as CrmTicketStageRow[];
 }
 
 async function getStage(workspaceId: string, id: string, db: Db): Promise<CrmTicketStageRow | null> {
@@ -78,20 +112,91 @@ async function getStage(workspaceId: string, id: string, db: Db): Promise<CrmTic
     | undefined) ?? null;
 }
 
-export async function createTicketStage(
+async function getPipeline(workspaceId: string, id: string, db: Db): Promise<CrmTicketPipelineRow | null> {
+  return ((await db.prepare('SELECT * FROM crm_ticket_pipelines WHERE id = ? AND user_id = ?').get(id, workspaceId)) as
+    | CrmTicketPipelineRow
+    | undefined) ?? null;
+}
+
+/**
+ * Pipeline nuevo (al final), con las etapas de fábrica o las que se pasen.
+ * Como en HubSpot, nace con etapas para poder usarse enseguida.
+ */
+export async function createTicketPipeline(
   workspaceId: string,
-  data: { name: string; kind?: TicketStageKind },
+  data: { name: string; stages?: Array<{ name: string; kind?: TicketStageKind }> },
   db: Db = getDb(),
-): Promise<CrmTicketStageRow> {
-  await ensureTicketStages(workspaceId, {}, db);
+): Promise<TicketPipeline> {
+  await ensureTicketPipelines(workspaceId, {}, db);
   const max = (await db
-    .prepare('SELECT COALESCE(MAX(position), -1) AS m FROM crm_ticket_stages WHERE user_id = ?')
+    .prepare('SELECT COALESCE(MAX(position), -1) AS m FROM crm_ticket_pipelines WHERE user_id = ?')
     .get(workspaceId)) as { m: number };
   const id = crypto.randomUUID();
   await db
-    .prepare('INSERT INTO crm_ticket_stages (id, user_id, name, position, kind) VALUES (?, ?, ?, ?, ?)')
-    .run(id, workspaceId, data.name, max.m + 1, data.kind ?? 'open');
-  return (await getStage(workspaceId, id, db))!;
+    .prepare('INSERT INTO crm_ticket_pipelines (id, user_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, workspaceId, data.name.trim(), max.m + 1, now());
+  const seed = data.stages?.length
+    ? data.stages
+    : DEFAULT_TICKET_STAGES.map((s) => ({ name: DEFAULT_NAMES[s.key], kind: s.kind }));
+  for (const [i, s] of seed.entries()) {
+    await db
+      .prepare('INSERT INTO crm_ticket_stages (id, user_id, pipeline_id, name, position, kind) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(crypto.randomUUID(), workspaceId, id, s.name.trim(), i, s.kind ?? 'open');
+  }
+  return (await ensureTicketPipelines(workspaceId, {}, db)).find((p) => p.id === id)!;
+}
+
+export async function updateTicketPipeline(
+  workspaceId: string,
+  id: string,
+  data: { name?: string; position?: number },
+  db: Db = getDb(),
+): Promise<CrmTicketPipelineRow | null> {
+  if (!(await getPipeline(workspaceId, id, db))) return null;
+  const sets: Array<[string, string | number]> = [];
+  if (data.name !== undefined) sets.push(['name', data.name.trim()]);
+  if (data.position !== undefined) sets.push(['position', data.position]);
+  if (sets.length) {
+    await db
+      .prepare(`UPDATE crm_ticket_pipelines SET ${sets.map(([c]) => `${c} = ?`).join(', ')} WHERE id = ? AND user_id = ?`)
+      .run(...sets.map(([, v]) => v), id, workspaceId);
+  }
+  return getPipeline(workspaceId, id, db);
+}
+
+export type DeleteTicketPipelineResult = { ok: true } | { ok: false; reason: 'not_found' | 'not_empty' | 'last' };
+
+/** Borra un pipeline sin tickets (como HubSpot: primero se mueven) y sus etapas. Siempre queda uno. */
+export async function deleteTicketPipeline(workspaceId: string, id: string, db: Db = getDb()): Promise<DeleteTicketPipelineResult> {
+  if (!(await getPipeline(workspaceId, id, db))) return { ok: false, reason: 'not_found' };
+  const used = await db
+    .prepare('SELECT 1 FROM crm_tickets t JOIN crm_ticket_stages s ON s.id = t.stage_id WHERE t.user_id = ? AND s.pipeline_id = ? LIMIT 1')
+    .get(workspaceId, id);
+  if (used) return { ok: false, reason: 'not_empty' };
+  const count = (await db.prepare('SELECT COUNT(*) AS n FROM crm_ticket_pipelines WHERE user_id = ?').get(workspaceId)) as { n: number };
+  if (count.n <= 1) return { ok: false, reason: 'last' };
+  await db.prepare('DELETE FROM crm_ticket_stages WHERE user_id = ? AND pipeline_id = ?').run(workspaceId, id);
+  await db.prepare('DELETE FROM crm_ticket_pipelines WHERE id = ? AND user_id = ?').run(id, workspaceId);
+  return { ok: true };
+}
+
+/** Etapa nueva al final de un pipeline (sin `pipelineId`, el primero). null si el pipeline no es del workspace. */
+export async function createTicketStage(
+  workspaceId: string,
+  data: { name: string; kind?: TicketStageKind; pipelineId?: string },
+  db: Db = getDb(),
+): Promise<CrmTicketStageRow | null> {
+  const pipelines = await ensureTicketPipelines(workspaceId, {}, db);
+  const pipeline = data.pipelineId ? pipelines.find((p) => p.id === data.pipelineId) : pipelines[0];
+  if (!pipeline) return null;
+  const max = (await db
+    .prepare('SELECT COALESCE(MAX(position), -1) AS m FROM crm_ticket_stages WHERE user_id = ? AND pipeline_id = ?')
+    .get(workspaceId, pipeline.id)) as { m: number };
+  const id = crypto.randomUUID();
+  await db
+    .prepare('INSERT INTO crm_ticket_stages (id, user_id, pipeline_id, name, position, kind) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, workspaceId, pipeline.id, data.name, max.m + 1, data.kind ?? 'open');
+  return getStage(workspaceId, id, db);
 }
 
 /**
@@ -134,15 +239,24 @@ export async function deleteTicketStage(workspaceId: string, id: string, db: Db 
   if (!(await getStage(workspaceId, id, db))) return { ok: false, reason: 'not_found' };
   const used = await db.prepare('SELECT 1 FROM crm_tickets WHERE stage_id = ? AND user_id = ? LIMIT 1').get(id, workspaceId);
   if (used) return { ok: false, reason: 'not_empty' };
-  const count = (await db.prepare('SELECT COUNT(*) AS n FROM crm_ticket_stages WHERE user_id = ?').get(workspaceId)) as { n: number };
+  // Cada pipeline conserva al menos una etapa.
+  const count = (await db
+    .prepare('SELECT COUNT(*) AS n FROM crm_ticket_stages WHERE user_id = ? AND pipeline_id IS (SELECT pipeline_id FROM crm_ticket_stages WHERE id = ?)')
+    .get(workspaceId, id)) as { n: number };
   if (count.n <= 1) return { ok: false, reason: 'last' };
   await db.prepare('DELETE FROM crm_ticket_stages WHERE id = ? AND user_id = ?').run(id, workspaceId);
   return { ok: true };
 }
 
+function firstOpenStage(stages: CrmTicketStageRow[]): CrmTicketStageRow {
+  return stages.find((s) => s.kind === 'open') ?? stages[0];
+}
+
 // ---------- Tickets ----------
 
 export type TicketListRow = CrmTicketRow & {
+  pipeline_id: string | null;
+  pipeline_name: string | null;
   stage_name: string | null;
   stage_kind: TicketStageKind | null;
   contact_name: string | null;
@@ -172,12 +286,13 @@ export async function maskTicketRefs<T extends CrmTicketRow>(
 }
 
 const TICKET_SELECT = `
-  SELECT t.*, s.name AS stage_name, s.kind AS stage_kind,
+  SELECT t.*, s.pipeline_id, p.name AS pipeline_name, s.name AS stage_name, s.kind AS stage_kind,
     NULLIF(trim(c.first_name || ' ' || c.last_name), '') AS contact_name, c.email AS contact_email,
     co.name AS company_name, co.domain AS company_domain, u.name AS owner_name, d.name AS deal_name,
     (SELECT MAX(CASE WHEN a.type = 'task' THEN a.done_at ELSE a.created_at END) FROM crm_activities a WHERE a.ticket_id = t.id) AS last_activity_at
   FROM crm_tickets t
   LEFT JOIN crm_ticket_stages s ON s.id = t.stage_id
+  LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id
   LEFT JOIN crm_contacts c ON c.id = t.contact_id
   LEFT JOIN crm_companies co ON co.id = t.company_id
   LEFT JOIN users u ON u.id = t.owner_id
@@ -191,6 +306,7 @@ const COUNT_FROM = `FROM crm_tickets t
 
 export interface TicketFilter {
   q?: string;
+  pipelineId?: string;
   stageId?: string;
   status?: TicketStageKind;
   priority?: CrmTicketPriority;
@@ -229,6 +345,10 @@ function ticketWhere(workspaceId: string, f: TicketFilter): { where: string; arg
         OR ((COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '')) LIKE ? ESCAPE '\\'${inC}))`,
     );
     args.push(like, like, ...cScope.args, like, ...coScope.args, like, ...cScope.args);
+  }
+  if (f.pipelineId) {
+    where.push('s.pipeline_id = ?');
+    args.push(f.pipelineId);
   }
   if (f.stageId) {
     where.push('t.stage_id = ?');
@@ -296,6 +416,7 @@ export function ticketFilterFromState(state: Record<string, string>, viewerId: s
   const owner = state.owner === 'me' ? viewerId : state.owner;
   return {
     q: state.q || undefined,
+    pipelineId: state.pipeline || undefined,
     stageId: state.stage || undefined,
     owner: owner || undefined,
     status: pickOf(TICKET_STAGE_KINDS, state.status),
@@ -330,13 +451,14 @@ export interface TicketBoardStage extends CrmTicketStageRow {
   count: number;
 }
 
-/** Tablero por etapa (hasta 100 tickets por columna, por posición). */
+/** Tablero de un pipeline (sin `pipelineId`, el primero) por etapa: hasta 100 tickets por columna, por posición. */
 export async function listTicketsForBoard(
   workspaceId: string,
-  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope'> = {},
+  f: Pick<TicketFilter, 'q' | 'owner' | 'priority' | 'ownerScope' | 'pipelineId'> = {},
   db: Db = getDb(),
 ): Promise<TicketBoardStage[]> {
-  const stages = await ensureTicketStages(workspaceId, {}, db);
+  const pipelines = await ensureTicketPipelines(workspaceId, {}, db);
+  const stages = (pipelines.find((p) => p.id === f.pipelineId) ?? pipelines[0])?.stages ?? [];
   return Promise.all(
     stages.map(async (s) => {
       const { where, args } = ticketWhere(workspaceId, { ...f, stageId: s.id });
@@ -370,6 +492,8 @@ export interface TicketInput {
   name?: string;
   description?: string;
   ownerId?: string | null;
+  /** Pipeline del ticket: sin `stageId`, va a su primera etapa abierta; con `stageId`, la etapa tiene que ser de él. */
+  pipelineId?: string;
   stageId?: string;
   priority?: CrmTicketPriority | '';
   source?: CrmTicketSource | '';
@@ -383,10 +507,13 @@ export async function createTicket(workspaceId: string, data: TicketInput, db: D
   await assertRefs(workspaceId, { contactId: data.contactId, companyId: data.companyId, dealId: data.dealId, ownerId: data.ownerId }, db);
   const name = (data.name ?? '').trim();
   if (!name) throw new CrmRefError('missing_name');
-  const stages = await ensureTicketStages(workspaceId, {}, db);
+  const pipelines = await ensureTicketPipelines(workspaceId, {}, db);
+  const pipeline = data.pipelineId ? pipelines.find((p) => p.id === data.pipelineId) : undefined;
+  if (data.pipelineId && !pipeline) throw new CrmRefError('invalid_ticket_pipeline');
+  const stages = pipeline ? pipeline.stages : pipelines.flatMap((p) => p.stages);
   let stageId = data.stageId;
   if (stageId && !stages.some((s) => s.id === stageId)) throw new CrmRefError('invalid_stage');
-  stageId ??= (stages.find((s) => s.kind === 'open') ?? stages[0]).id;
+  stageId ??= firstOpenStage((pipeline ?? pipelines[0]).stages).id;
   const closed = stages.find((s) => s.id === stageId)?.kind === 'closed';
   const id = crypto.randomUUID();
   const ts = now();
@@ -432,8 +559,15 @@ export async function updateTicket(
   if (!existing) return null;
   await assertRefs(workspaceId, { contactId: data.contactId, companyId: data.companyId, dealId: data.dealId, ownerId: data.ownerId }, db);
   if (data.name !== undefined && !data.name.trim()) throw new CrmRefError('missing_name');
-  const stage = data.stageId ? await getStage(workspaceId, data.stageId, db) : null;
+  let stage = data.stageId ? await getStage(workspaceId, data.stageId, db) : null;
   if (data.stageId && !stage) throw new CrmRefError('invalid_stage');
+  if (data.pipelineId) {
+    // Mover de pipeline (como HubSpot): la etapa elegida tiene que ser de él; sin etapa, su primera abierta.
+    const pipeline = (await ensureTicketPipelines(workspaceId, {}, db)).find((p) => p.id === data.pipelineId);
+    if (!pipeline) throw new CrmRefError('invalid_ticket_pipeline');
+    if (stage && stage.pipeline_id !== pipeline.id) throw new CrmRefError('invalid_stage');
+    if (!stage && !pipeline.stages.some((s) => s.id === existing.stage_id)) stage = firstOpenStage(pipeline.stages);
+  }
   const sets: Array<[string, string | number | null]> = [];
   if (data.name !== undefined) sets.push(['name', data.name.trim()]);
   if (data.description !== undefined) sets.push(['description', data.description]);

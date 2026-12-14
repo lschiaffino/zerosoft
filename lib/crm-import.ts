@@ -45,7 +45,7 @@ import {
   type Db,
 } from './db';
 import { ownerScopeSql, type OwnerScope } from './crm-visibility';
-import { createTicket, ensureTicketStages, updateTicket, type CrmTicketPriority, type CrmTicketSource, type TicketInput } from './crm-tickets';
+import { createTicket, ensureTicketPipelines, updateTicket, type CrmTicketPriority, type CrmTicketSource, type TicketInput } from './crm-tickets';
 import { cleanTimeZone } from './crm-contact-props';
 import { cleanAnnualRevenue, cleanCompanyType } from './crm-company-props';
 
@@ -245,6 +245,8 @@ export interface MappedTicketRow {
   recordId?: string;
   name?: string;
   description?: string;
+  /** Pipeline de tickets por nombre (la etapa se busca en él). */
+  pipeline?: string;
   stage?: string;
   priority?: string;
   source?: string;
@@ -1205,8 +1207,9 @@ const TICKET_SOURCE_ALIASES: Record<string, CrmTicketSource> = {
 /**
  * Importa tickets como el import de tickets de HubSpot: cada fila crea un ticket (no hay clave natural
  * para cruzar); con Record ID de un ticket de este workspace que quien importa ve, la fila lo actualiza
- * ("update") o se saltea ("skip"). La etapa se busca por nombre en el pipeline de tickets (si no, la
- * primera); la prioridad y la fuente aceptan sus nombres; el owner, un email o nombre del equipo. El
+ * ("update") o se saltea ("skip"). El pipeline se busca por nombre (como "Pipeline" del export de
+ * HubSpot) y la etapa por nombre dentro de él, o en todos si no hay pipeline (si no aparece, la primera
+ * abierta del pipeline); la prioridad y la fuente aceptan sus nombres; el owner, un email o nombre del equipo. El
  * contacto se busca por email entre los que la persona ve y se crea si falta; la empresa, por dominio o
  * nombre, igual que en deals. Los campos propios, según su tipo.
  */
@@ -1217,7 +1220,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
   const db = getDb();
   const people = await workspacePeople(userId, db);
   const defs = await listCustomFields(userId, 'tickets');
-  const stages = await ensureTicketStages(userId, {}, db);
+  const pipelines = await ensureTicketPipelines(userId, {}, db);
   const ticketScope = ownerScopeSql('crm_tickets', opts.linkScope);
   const inTickets = ticketScope.sql ? { sql: ` AND ${ticketScope.sql}`, args: ticketScope.args } : { sql: '', args: [] as string[] };
 
@@ -1244,12 +1247,20 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
         result.errors.push(`Row ${rowNo}: missing ticket name`);
         continue;
       }
+      let pipelineId: string | undefined;
+      if (raw.pipeline?.trim()) {
+        const want = norm(raw.pipeline);
+        const hit = pipelines.find((p) => norm(p.name) === want);
+        if (hit) pipelineId = hit.id;
+        else result.errors.push(`Row ${rowNo}: pipeline "${raw.pipeline}" not found, used "${byId ? 'the current one' : pipelines[0]?.name ?? ''}"`);
+      }
       let stageId: string | undefined;
       if (raw.stage?.trim()) {
         const want = norm(raw.stage);
-        const hit = stages.find((s) => norm(s.name) === want);
+        const among = pipelineId ? pipelines.find((p) => p.id === pipelineId)!.stages : pipelines.flatMap((p) => p.stages);
+        const hit = among.find((s) => norm(s.name) === want);
         if (hit) stageId = hit.id;
-        else result.errors.push(`Row ${rowNo}: stage "${raw.stage}" not found, used "${byId ? 'the current one' : stages[0]?.name ?? ''}"`);
+        else result.errors.push(`Row ${rowNo}: stage "${raw.stage}" not found, used "${byId && !pipelineId ? 'the current one' : 'the first open one'}"`);
       }
       let priority: CrmTicketPriority | undefined;
       if (raw.priority?.trim()) {
@@ -1301,6 +1312,7 @@ export async function importTickets(userId: string, rows: MappedTicketRow[], mod
       const fields: TicketInput = {
         ...(name ? { name } : {}),
         ...(raw.description?.trim() ? { description: raw.description.trim().slice(0, 10_000) } : {}),
+        ...(pipelineId ? { pipelineId } : {}),
         ...(stageId ? { stageId } : {}),
         ...(priority ? { priority } : {}),
         ...(source ? { source } : {}),
