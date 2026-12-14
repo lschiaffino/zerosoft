@@ -421,6 +421,7 @@
     "closed": "Fechado"
   },
   "broadcasts": {
+    "warmup": "Esta linha foi vinculada {days, plural, =0 {hoje} one {há # dia} other {há # dias}}. Por enquanto sugerimos até {n} mensagens em massa por dia, e este envio vai para {count}. Um número novo que envia muito de uma vez pode ser banido pelo WhatsApp: divida em vários dias.",
     "mentionAll": "Mencionar todos em cada grupo ({word})",
     "mentionAllHelp": "Todos os membros de cada grupo recebem o aviso. Nas conversas individuais a palavra não sai.",
     "title": "Envios em massa",
@@ -725,6 +726,7 @@
     }
   },
   "numbers": {
+    "warmup": "Número novo: sugerimos até {n} mensagens em massa por dia enquanto o WhatsApp o conhece (até {date}).",
     "rename": "Renomear",
     "renameTitle": "Renomear a linha",
     "ownerOnlyControls": "Conectar, compartilhar e excluir esta linha cabe ao dono ou a um admin do workspace.",

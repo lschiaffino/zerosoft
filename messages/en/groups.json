@@ -421,6 +421,7 @@
     "closed": "Closed"
   },
   "broadcasts": {
+    "warmup": "This line was linked {days, plural, =0 {today} one {# day ago} other {# days ago}}. We suggest up to {n} broadcast messages a day for now, and this one goes to {count}. A new number that sends a lot at once can be banned by WhatsApp: split it over several days.",
     "mentionAll": "Mention everyone in each group ({word})",
     "mentionAllHelp": "Every member of each group gets notified. In one-on-one chats the word is left out.",
     "title": "Broadcasts",
@@ -725,6 +726,7 @@
     }
   },
   "numbers": {
+    "warmup": "New number: we suggest up to {n} broadcast messages a day while WhatsApp gets to know it (until {date}).",
     "rename": "Rename",
     "renameTitle": "Rename line",
     "ownerOnlyControls": "Connecting, sharing and deleting this line are up to its owner or a workspace admin.",

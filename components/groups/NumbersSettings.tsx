@@ -17,6 +17,7 @@ import LineDot from './LineDot';
 import { useRelativeTime } from './relative-time';
 import { parseDbUtc } from '@/lib/utils';
 import { useMounted } from '@/components/ui/useMounted';
+import { lineWarmup } from '@/lib/groups-warmup';
 
 const FIELDS: Record<ProviderKind, Array<{ key: string; secret?: boolean; placeholder?: string; optional?: boolean }>> = {
   cloud: [
@@ -295,6 +296,15 @@ export default function NumbersSettings({
                           {t('wa.historyLinked')}
                         </span>
                       )}
+                      {/* Línea recién vinculada: cuántos mensajes masivos por día sugerimos mientras se calienta. */}
+                      {(() => {
+                        const w = mounted && n.status === 'connected' ? lineWarmup(n) : null;
+                        return w ? (
+                          <span className="ui-help gr-number-note gr-number-warmup" data-testid="line-warmup-note">
+                            {t('numbers.warmup', { n: w.perDay, date: shortDate(w.endsAt) })}
+                          </span>
+                        ) : null;
+                      })()}
                     </div>
                   </th>
                   <td className="gr-number-cell gr-number-owner" data-label={t('lines.owner')} data-testid="line-owner-cell">
