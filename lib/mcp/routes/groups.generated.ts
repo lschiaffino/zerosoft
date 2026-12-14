@@ -49,6 +49,7 @@ import * as r_groups_numbers_id_4d671a from "@/lib/routes/groups/numbers/[id]/ro
 import * as r_groups_numbers_id_connect_f07502 from "@/lib/routes/groups/numbers/[id]/connect/route";
 import * as r_groups_people_9dc092 from "@/app/api/groups/people/route";
 import * as r_groups_people_person_acb116 from "@/app/api/groups/people/person/route";
+import * as r_groups_phone_check_588093 from "@/app/api/groups/phone-check/route";
 import * as r_groups_prefs_5ff743 from "@/app/api/groups/prefs/route";
 import * as r_groups_properties_402189 from "@/app/api/groups/properties/route";
 import * as r_groups_push_d7ad63 from "@/app/api/groups/push/route";
@@ -125,6 +126,7 @@ export const routes: Record<string, unknown> = {
   "/api/groups/numbers/[id]/connect": r_groups_numbers_id_connect_f07502,
   "/api/groups/people": r_groups_people_9dc092,
   "/api/groups/people/person": r_groups_people_person_acb116,
+  "/api/groups/phone-check": r_groups_phone_check_588093,
   "/api/groups/prefs": r_groups_prefs_5ff743,
   "/api/groups/properties": r_groups_properties_402189,
   "/api/groups/push": r_groups_push_d7ad63,
