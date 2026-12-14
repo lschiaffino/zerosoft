@@ -92,7 +92,7 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
         me={me}
         canExport={roleAtLeast(viewer.role, 'admin')}
         initialLists={lists}
-        numbers={numbers.map((n) => ({ id: n.id, name: n.name || (n.phone ? `+${n.phone}` : ''), phone: n.phone, ownerId: n.ownerId, ownerName: n.ownerName, color: n.color, groupId: n.groupId }))}
+        numbers={numbers.map((n) => ({ id: n.id, name: n.name, phone: n.phone, status: n.status, ownerId: n.ownerId, ownerName: n.ownerName, color: n.color, groupId: n.groupId }))}
         lineGroups={lineGroups.map((g) => ({ id: g.id, name: g.name }))}
         initialLine={await getSelectedLine(viewer)}
         initialKanban={(await getKanbanPrefs(viewer).catch(() => null))?.on ?? false}

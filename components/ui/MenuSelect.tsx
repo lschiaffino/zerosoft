@@ -40,6 +40,7 @@ export default function MenuSelect({
   className,
   testId,
   tour,
+  hintInButton,
 }: {
   value: string;
   options: MenuSelectOption[];
@@ -50,6 +51,8 @@ export default function MenuSelect({
   testId?: string;
   /** Anclaje de un tour guiado (data-tour, ver lib/tours). */
   tour?: string;
+  /** El botón también muestra el `hint` de la opción elegida (p. ej. los últimos dígitos de la línea), que no se corta. */
+  hintInButton?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -158,7 +161,7 @@ export default function MenuSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label={`${label}: ${current?.label ?? ''}`}
+        aria-label={`${label}: ${current?.label ?? ''}${hintInButton && current?.hint ? ` ${current.hint}` : ''}`}
         data-testid={testId}
         data-tour={tour}
         onClick={() => (open ? close() : show())}
@@ -166,6 +169,7 @@ export default function MenuSelect({
       >
         {current?.lead}
         <span className="zs-msel-value">{current?.label}</span>
+        {hintInButton && current?.hint && <span className="zs-msel-hint" data-testid={testId ? `${testId}-hint` : undefined}>{current.hint}</span>}
         <svg className="zs-msel-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4.5 6.5 8 10l3.5-3.5" />
         </svg>
