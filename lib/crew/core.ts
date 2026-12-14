@@ -14,7 +14,7 @@
 import { randomUUID } from 'crypto';
 import { getDb } from '../db';
 import { open } from '../secret-box';
-import { branchExists, openPullRequest, repoInfo } from './github';
+import { branchExists, openPullRequest, pushToBranch, repoInfo } from './github';
 import { collectRun, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
 import {
   ACTIVE_STATUSES,
@@ -27,13 +27,16 @@ import {
   isActive,
   isBranchName,
   isRepoName,
+  parseTurns,
   redact,
+  tail,
   titleFromPrompt,
   type ChangedFile,
   type CrewAgent,
   type CrewStatus,
   type RepoOption,
   type TaskDto,
+  type TurnDto,
 } from './types';
 
 export interface CrewActor {
@@ -73,6 +76,11 @@ interface TaskRow {
   log_tail: string;
   pr_url: string;
   pr_number: number | null;
+  round: number;
+  follow_up: string;
+  turns?: string;
+  pr_round: number;
+  pr_sha: string;
   claimed_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -84,7 +92,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -113,6 +121,9 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     deletions: Number(r.deletions) || 0,
     prUrl: r.pr_url,
     prNumber: r.pr_number == null ? null : Number(r.pr_number),
+    round: Number(r.round) || 0,
+    currentPrompt: r.follow_up || r.prompt,
+    prRound: Number(r.pr_round) || 0,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     createdAt: r.created_at,
@@ -181,7 +192,7 @@ export async function listTasks(actor: CrewActor): Promise<TaskDto[]> {
 }
 
 async function loadRow(ws: string, id: string): Promise<TaskRow | undefined> {
-  return (await db().prepare(`SELECT ${COLS}, t.log_tail FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.id = ? AND t.workspace_id = ?`).get(id, ws)) as
+  return (await db().prepare(`SELECT ${COLS}, t.log_tail, t.turns FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.id = ? AND t.workspace_id = ?`).get(id, ws)) as
     | TaskRow
     | undefined;
 }
@@ -197,10 +208,10 @@ async function readable(actor: CrewActor, id: string, own = false): Promise<Task
   return row;
 }
 
-export async function getTask(actor: CrewActor, id: string): Promise<(TaskDto & { log: string }) | null> {
+export async function getTask(actor: CrewActor, id: string): Promise<(TaskDto & { log: string; turns: TurnDto[] }) | null> {
   try {
     const row = await readable(actor, id);
-    return { ...taskDto(row, actor), log: row.log_tail ?? '' };
+    return { ...taskDto(row, actor), log: row.log_tail ?? '', turns: parseTurns(row.turns) };
   } catch (err) {
     if (err instanceof CrewError && err.code === 'not_found') return null;
     throw err;
@@ -237,6 +248,23 @@ export async function searchTasks(actor: CrewActor, q: string): Promise<Array<{ 
     .map((t) => ({ id: t.id, label: t.title, meta: `${t.repo} · ${t.branch}`, href: `/app/crew/t/${t.id}` }));
 }
 
+/** Los archivos que dejó la última ronda (contra el commit base), ya validados. */
+async function savedFiles(taskId: string, ws: string): Promise<ChangedFile[]> {
+  const res = (await db().prepare('SELECT files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(taskId, ws)) as { files: string } | undefined;
+  try {
+    return cleanFiles(JSON.parse(res?.files ?? '[]')).files;
+  } catch {
+    return [];
+  }
+}
+
+async function activeCount(actor: CrewActor): Promise<number> {
+  const active = (await db()
+    .prepare(`SELECT COUNT(*) AS n FROM crew_tasks WHERE workspace_id = ? AND person_id = ? AND status IN (${ACTIVE_STATUSES.map(() => '?').join(',')})`)
+    .get(actor.ws, actor.person, ...ACTIVE_STATUSES)) as { n: number };
+  return Number(active.n) || 0;
+}
+
 // ---------- Crear y arrancar ----------
 
 export interface CreateInput {
@@ -259,11 +287,8 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === input.repo.toLowerCase()));
   // Solo repos elegidos en una cuenta propia: el acceso sigue a la integración de GitHub.
   if (!conn) throw new CrewError('repo_not_connected', 400);
-  const active = (await db()
-    .prepare(`SELECT COUNT(*) AS n FROM crew_tasks WHERE workspace_id = ? AND person_id = ? AND status IN (${ACTIVE_STATUSES.map(() => '?').join(',')})`)
-    .get(actor.ws, actor.person, ...ACTIVE_STATUSES)) as { n: number };
   // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
-  if (Number(active.n) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
+  if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
   const token = open(conn.token);
   const info = await repoInfo(token, input.repo);
   const baseBranch = (input.baseBranch ?? '').trim() || info.defaultBranch;
@@ -306,7 +331,25 @@ export async function startTask(id: string): Promise<void> {
       .get(row.connection_id, row.workspace_id, row.person_id)) as ConnRow | undefined;
     if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
     token = open(conn.token);
-    const handle = await startRun({ id: row.id, repo: row.repo, baseBranch: row.base_branch, branch: row.branch, prompt: row.prompt, agent: agentOf(row.agent) }, token);
+    // Un seguimiento arranca del mismo commit base con los archivos que dejó la ronda anterior y los pedidos previos.
+    const followUp = Number(row.round) > 0;
+    const restore = followUp ? await savedFiles(row.id, row.workspace_id) : [];
+    const history = followUp ? parseTurns(row.turns).map((x) => x.prompt) : [];
+    const handle = await startRun(
+      {
+        id: row.id,
+        repo: row.repo,
+        baseBranch: row.base_branch,
+        baseSha: followUp ? row.base_sha : '',
+        branch: row.branch,
+        prompt: row.follow_up || row.prompt,
+        agent: agentOf(row.agent),
+        round: Number(row.round) || 0,
+        history,
+        restore,
+      },
+      token,
+    );
     const done = nowIso();
     const up = await db()
       .prepare(
@@ -334,11 +377,13 @@ export async function startTask(id: string): Promise<void> {
 export async function settleTask(id: string): Promise<boolean> {
   const row = (await db().prepare('SELECT * FROM crew_tasks WHERE id = ?').get(id)) as TaskRow | undefined;
   if (!row || row.status !== 'running') return false;
+  const prompt = row.follow_up || row.prompt;
+  const round = Number(row.round) || 0;
   const startedAt = Date.parse(row.started_at ?? row.created_at);
   const overdue = Date.now() - startedAt > (LIMITS.runMinutes + 2) * 60_000;
   let status = { finished: false, exitCode: null as number | null, gone: false };
   try {
-    status = await runStatus({ sandboxName: row.sandbox_name, commandId: row.command_id }, row.prompt);
+    status = await runStatus({ sandboxName: row.sandbox_name, commandId: row.command_id }, prompt);
   } catch {
     if (!overdue) return false;
   }
@@ -349,7 +394,7 @@ export async function settleTask(id: string): Promise<boolean> {
     .prepare("UPDATE crew_tasks SET claimed_at = ? WHERE id = ? AND status = 'running' AND (claimed_at IS NULL OR claimed_at < ?)")
     .run(ts, id, stale);
   if (!claim.changes) return false;
-  const task = { branch: row.branch, prompt: row.prompt, sandboxName: row.sandbox_name, commandId: row.command_id };
+  const task = { branch: row.branch, prompt, round, sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
   const { files, dropped } = cleanFiles(result?.files);
   const incomplete = dropped > 0 || (result?.skipped.length ?? 0) > 0;
@@ -359,7 +404,9 @@ export async function settleTask(id: string): Promise<boolean> {
       ? 'timeout'
       : status.exitCode === 90
         ? 'agent_install_failed'
-        : status.exitCode !== 0
+        : status.exitCode === 91
+          ? 'restore_failed'
+          : status.exitCode !== 0
           ? 'agent_failed'
           : incomplete
             ? 'changes_too_large'
@@ -374,6 +421,8 @@ export async function settleTask(id: string): Promise<boolean> {
       )
       .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts);
   }
+  // Sin resultado (la VM se fue), quedan los números de la ronda anterior: sus cambios siguen guardados.
+  const keep = !result && round > 0;
   await db()
     .prepare(
       `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,
@@ -383,9 +432,9 @@ export async function settleTask(id: string): Promise<boolean> {
       final,
       error,
       status.exitCode,
-      result?.filesChanged ?? 0,
-      result?.additions ?? 0,
-      result?.deletions ?? 0,
+      keep ? row.files_changed : (result?.filesChanged ?? 0),
+      keep ? row.additions : (result?.additions ?? 0),
+      keep ? row.deletions : (result?.deletions ?? 0),
       result?.logTail ?? '',
       ts,
       ts,
@@ -436,6 +485,48 @@ export async function updateTask(actor: CrewActor, id: string, input: { title?: 
   return taskDto((await loadRow(actor.ws, id))!, actor);
 }
 
+/**
+ * Un pedido de seguimiento sobre una tarea terminada: la misma rama, los mismos cambios y el mismo agente. La ronda
+ * actual pasa a `turns` (pedido, estado y el final de su salida) y la tarea vuelve a la cola; startTask arranca una
+ * VM nueva en el mismo commit base, le pone los archivos que dejó el agente y le pasa los pedidos anteriores.
+ * Una escritura (compare-and-set sobre el estado y la ronda: dos clics no arrancan dos rondas).
+ */
+export async function followUpTask(actor: CrewActor, id: string, input: { prompt: string }): Promise<TaskDto & { log: string; turns: TurnDto[] }> {
+  const row = await readable(actor, id, true);
+  if (isActive(row.status)) throw new CrewError('still_running', 409);
+  const round = Number(row.round) || 0;
+  if (round >= LIMITS.followUps) throw new CrewError('too_many_follow_ups', 409);
+  const prompt = clip(input.prompt.trim(), LIMITS.prompt);
+  if (!prompt) throw new CrewError('prompt_required', 400);
+  const runner = runnerState();
+  if (!runner.ready) throw new CrewError('runner_not_configured', 503);
+  if (!runner.agents.includes(agentOf(row.agent))) throw new CrewError('agent_not_available', 400);
+  if ((await activeCount(actor)) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
+  const turns: TurnDto[] = [
+    ...parseTurns(row.turns),
+    {
+      prompt: row.follow_up || row.prompt,
+      status: statusOf(row.status),
+      error: row.error,
+      log: tail(row.log_tail ?? '', LIMITS.turnLog),
+      startedAt: row.started_at,
+      finishedAt: row.finished_at,
+    },
+  ];
+  const ts = nowIso();
+  const up = await db()
+    .prepare(
+      `UPDATE crew_tasks SET status = 'queued', round = ?, follow_up = ?, turns = ?, error = '', exit_code = NULL, log_tail = '',
+         sandbox_name = '', command_id = '', claimed_at = NULL, started_at = NULL, finished_at = NULL, updated_at = ?
+       WHERE id = ? AND workspace_id = ? AND person_id = ? AND round = ? AND status IN ('done', 'failed', 'canceled')`,
+    )
+    .run(round + 1, prompt, JSON.stringify(turns), ts, id, actor.ws, actor.person, round);
+  if (!up.changes) throw new CrewError('still_running', 409);
+  const task = await getTask(actor, id);
+  if (!task) throw new CrewError('not_found', 404);
+  return task;
+}
+
 export async function cancelTask(actor: CrewActor, id: string): Promise<TaskDto> {
   const row = await readable(actor, id, true);
   if (!isActive(row.status)) throw new CrewError('not_running', 409);
@@ -457,19 +548,17 @@ export async function deleteTask(actor: CrewActor, id: string): Promise<void> {
   await db().prepare('DELETE FROM crew_tasks WHERE id = ? AND workspace_id = ? AND person_id = ?').run(id, actor.ws, actor.person);
 }
 
-/** Abre el pull request con los cambios de la tarea, con el token de la cuenta de GitHub de la dueña. */
+/**
+ * Abre el pull request con los cambios de la tarea, con el token de la cuenta de GitHub de la dueña. Si ya está
+ * abierto y un seguimiento dejó cambios nuevos, los sube como un commit más a la misma rama.
+ */
 export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean } = {}): Promise<TaskDto> {
   const row = await readable(actor, id, true);
-  if (row.pr_url) throw new CrewError('pr_exists', 409);
+  const round = Number(row.round) || 0;
+  if (row.pr_url && round <= (Number(row.pr_round) || 0)) throw new CrewError('pr_exists', 409);
   if (row.status !== 'done') throw new CrewError('not_done', 409);
   if (!/^[0-9a-f]{40}$/.test(row.base_sha)) throw new CrewError('no_changes', 400);
-  const res = (await db().prepare('SELECT files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(id, actor.ws)) as { files: string } | undefined;
-  let files: ChangedFile[] = [];
-  try {
-    files = cleanFiles(JSON.parse(res?.files ?? '[]')).files;
-  } catch {
-    files = [];
-  }
+  const files = await savedFiles(id, actor.ws);
   if (!files.length) throw new CrewError('no_changes', 400);
   const conn = (await db()
     .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
@@ -480,6 +569,21 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     '',
     `Made by a ${row.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${row.branch}\` from \`${row.base_branch}\`.`,
   ].join('\n');
+  if (row.pr_url) {
+    // Ya hay PR: los cambios de los seguimientos van como un commit nuevo en la misma rama.
+    const pushed = await pushToBranch(open(conn.token), {
+      repo: row.repo,
+      baseSha: row.base_sha,
+      branch: row.branch,
+      parentSha: row.pr_sha,
+      message: titleFromPrompt(row.follow_up || row.title),
+      files,
+    });
+    await db()
+      .prepare('UPDATE crew_tasks SET pr_round = ?, pr_sha = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ? AND pr_sha = ?')
+      .run(round, pushed.sha, nowIso(), id, actor.ws, actor.person, row.pr_sha);
+    return taskDto((await loadRow(actor.ws, id))!, actor);
+  }
   const pr = await openPullRequest(open(conn.token), {
     repo: row.repo,
     baseBranch: row.base_branch,
@@ -491,8 +595,8 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     draft: opts.draft === true,
   });
   await db()
-    .prepare('UPDATE crew_tasks SET pr_url = ?, pr_number = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?')
-    .run(pr.url, pr.number, nowIso(), id, actor.ws, actor.person);
+    .prepare('UPDATE crew_tasks SET pr_url = ?, pr_number = ?, pr_round = ?, pr_sha = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?')
+    .run(pr.url, pr.number, round, pr.sha, nowIso(), id, actor.ws, actor.person);
   return taskDto((await loadRow(actor.ws, id))!, actor);
 }
 

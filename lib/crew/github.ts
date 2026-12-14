@@ -92,22 +92,29 @@ export interface PullInput {
   draft: boolean;
 }
 
-/** Crea el commit con los cambios sobre el commit base, la rama y el pull request. */
-export async function openPullRequest(token: string, input: PullInput): Promise<{ url: string; number: number }> {
-  if (!input.files.length) throw new CrewError('no_changes', 400);
-  if (isFake(token)) return { url: `https://github.com/${input.repo}/pull/101`, number: 101 };
-  const base = `/repos/${input.repo}`;
+/** Sube los archivos como blobs y arma un árbol sobre el del commit base (los cambios de la tarea, todos juntos). */
+async function treeWithChanges(token: string, repo: string, baseSha: string, files: ChangedFile[]): Promise<string> {
+  const base = `/repos/${repo}`;
   const tree: Array<{ path: string; mode: string; type: 'blob'; sha: string | null }> = [];
   // De a pocos en paralelo: GitHub limita los pedidos concurrentes que escriben.
-  for (let i = 0; i < input.files.length; i += 5) {
-    const chunk = input.files.slice(i, i + 5);
+  for (let i = 0; i < files.length; i += 5) {
+    const chunk = files.slice(i, i + 5);
     const shas = await Promise.all(
       chunk.map((f) => (f.status === 'deleted' ? Promise.resolve(null) : gh<{ sha: string }>(token, `${base}/git/blobs`, { method: 'POST', body: { content: f.content, encoding: 'base64' } }).then((b) => b.sha))),
     );
     chunk.forEach((f, j) => tree.push({ path: f.path, mode: f.mode, type: 'blob', sha: shas[j] }));
   }
-  const newTree = await gh<{ sha: string }>(token, `${base}/git/trees`, { method: 'POST', body: { base_tree: input.baseSha, tree } });
-  const commit = await gh<{ sha: string }>(token, `${base}/git/commits`, { method: 'POST', body: { message: input.title, tree: newTree.sha, parents: [input.baseSha] } });
+  const newTree = await gh<{ sha: string }>(token, `${base}/git/trees`, { method: 'POST', body: { base_tree: baseSha, tree } });
+  return newTree.sha;
+}
+
+/** Crea el commit con los cambios sobre el commit base, la rama y el pull request. */
+export async function openPullRequest(token: string, input: PullInput): Promise<{ url: string; number: number; sha: string }> {
+  if (!input.files.length) throw new CrewError('no_changes', 400);
+  if (isFake(token)) return { url: `https://github.com/${input.repo}/pull/101`, number: 101, sha: 'a'.repeat(40) };
+  const base = `/repos/${input.repo}`;
+  const tree = await treeWithChanges(token, input.repo, input.baseSha, input.files);
+  const commit = await gh<{ sha: string }>(token, `${base}/git/commits`, { method: 'POST', body: { message: input.title, tree, parents: [input.baseSha] } });
   try {
     await gh(token, `${base}/git/refs`, { method: 'POST', body: { ref: `refs/heads/${input.branch}`, sha: commit.sha } });
   } catch (err) {
@@ -119,5 +126,42 @@ export async function openPullRequest(token: string, input: PullInput): Promise<
     method: 'POST',
     body: { title: input.title, head: input.branch, base: input.baseBranch, body: input.body, draft: input.draft },
   });
-  return { url: pr.html_url, number: pr.number };
+  return { url: pr.html_url, number: pr.number, sha: commit.sha };
+}
+
+export interface PushInput {
+  repo: string;
+  baseSha: string;
+  branch: string;
+  /** El commit que subimos la última vez. Si la rama ya no está ahí (alguien empujó a mano), no se pisa. */
+  parentSha: string;
+  message: string;
+  files: ChangedFile[];
+}
+
+/**
+ * Sube los cambios de un seguimiento a la rama de un PR abierto: un commit nuevo encima del último que subió Crew,
+ * con el árbol completo de la tarea (commit base + todos los cambios). Nunca fuerza: si la rama se movió, falla con
+ * `branch_moved` y la rama queda como estaba.
+ */
+export async function pushToBranch(token: string, input: PushInput): Promise<{ sha: string }> {
+  if (!input.files.length) throw new CrewError('no_changes', 400);
+  if (!/^[0-9a-f]{40}$/.test(input.parentSha) || !input.branch.startsWith('crew/')) throw new CrewError('branch_moved', 409);
+  if (isFake(token)) return { sha: (input.parentSha === 'a'.repeat(40) ? 'b' : 'a').repeat(40) };
+  const base = `/repos/${input.repo}`;
+  const ref = await gh<{ object?: { sha?: string } }>(token, `${base}/git/ref/heads/${input.branch}`).catch((err) => {
+    if (err instanceof CrewError && err.code === 'repo_not_found') throw new CrewError('branch_moved', 409);
+    throw err;
+  });
+  if (ref.object?.sha !== input.parentSha) throw new CrewError('branch_moved', 409);
+  const tree = await treeWithChanges(token, input.repo, input.baseSha, input.files);
+  const commit = await gh<{ sha: string }>(token, `${base}/git/commits`, { method: 'POST', body: { message: input.message, tree, parents: [input.parentSha] } });
+  try {
+    await gh(token, `${base}/git/refs/heads/${input.branch}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
+  } catch (err) {
+    // 422: no es un avance directo (alguien empujó entre la lectura y ahora).
+    if (err instanceof CrewError && err.code === 'github_rejected') throw new CrewError('branch_moved', 409);
+    throw err;
+  }
+  return { sha: commit.sha };
 }

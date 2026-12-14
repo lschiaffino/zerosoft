@@ -165,6 +165,77 @@ test('Correr de nuevo crea otra tarea con el mismo pedido y su propia rama', asy
   await waitDone(page.request, next);
 });
 
+test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos al mismo PR', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew follow ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  // Mientras trabaja no hay seguimiento; al terminar, sí.
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  const branch = await page.getByTestId('crew-branch').innerText();
+  await page.getByTestId('crew-open-pr').click();
+  await expect(page.getByTestId('crew-pr-link')).toBeVisible();
+  await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
+
+  const form = page.getByTestId('crew-follow-up');
+  await expect(page.getByTestId('crew-follow-up-send')).toBeDisabled();
+  await page.getByTestId('crew-follow-up-input').fill('Also mention how to run the tests.');
+  // Ctrl + Enter lo manda: la misma tarea vuelve a trabajar en la misma rama.
+  await page.getByTestId('crew-follow-up-input').press('Control+Enter');
+  await expect(form).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/app/crew/t/${task.id}$`));
+  await expect(page.getByTestId('crew-branch')).toHaveText(branch);
+  await expect(page.getByTestId('crew-terminal')).toContainText('Restored 1 changed file', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Las rondas: el pedido original (con su salida) y el seguimiento actual.
+  const history = page.getByTestId('crew-history');
+  await history.locator('summary').first().click();
+  await expect(history.getByTestId('crew-turn')).toHaveCount(1);
+  await expect(history.getByTestId('crew-turn')).toHaveAttribute('data-status', 'done');
+  await expect(history.getByTestId('crew-turn-current')).toBeVisible();
+
+  // El diff tiene los cambios de las dos rondas.
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-diff-file')).toHaveCount(1);
+  const seen = await ok<{ task: { round: number; prRound: number; additions: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+  expect(seen.task).toMatchObject({ round: 1, prRound: 0, additions: 6 });
+
+  // El PR ya estaba abierto: los cambios nuevos suben a la misma rama.
+  await page.getByTestId('crew-push-pr').click();
+  await expect(page.getByTestId('crew-push-pr')).toHaveCount(0);
+  await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
+  const after = await ok<{ task: { prRound: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+  expect(after.task.prRound).toBe(1);
+
+  // A 390 tampoco hay scroll lateral con las rondas abiertas.
+  await page.setViewportSize(PHONE);
+  await page.getByTestId('crew-tab-terminal').click();
+  await settle(page);
+  await check(page, 'crew follow-up 390', { tap: true });
+});
+
+test('seguimientos: solo la dueña, y nunca mientras trabaja', async ({ page, browser, baseURL }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew follow access ${uid()}`, prompt: 'Private work' });
+  const busy = await page.request.post(`/api/crew/tasks/${task.id}/follow-up`, { data: { prompt: 'too early' } });
+  expect(busy.status()).toBe(409);
+  await waitDone(page.request, task.id);
+  await ok(page.request.patch(`/api/crew/tasks/${task.id}`, { data: { shared: true } }));
+  const ctx = await member(browser, baseURL!);
+  const other = await ctx.newPage();
+  try {
+    await connect(other.request);
+    expect((await other.request.post(`/api/crew/tasks/${task.id}/follow-up`, { data: { prompt: 'hijack' } })).status()).toBe(404);
+    await other.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+    await expect(other.getByTestId('crew-title')).toBeVisible();
+    await expect(other.getByTestId('crew-follow-up')).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('privacidad: privada no se ve; compartida solo con el repo en Fleet y en solo lectura', async ({ page, browser, baseURL }) => {
   await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
   await connect(page.request);
@@ -220,6 +291,8 @@ test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser,
   test.setTimeout(900_000);
   await connect(request);
   const done = await createTask(request, { title: `Looks task with a long title to see how it wraps on a phone ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(request, done.id);
+  await ok(request.post(`/api/crew/tasks/${done.id}/follow-up`, { data: { prompt: 'Also mention how to run the tests.' } }));
   await waitDone(request, done.id);
   const pages: Array<{ url: string; tab?: string }> = [
     { url: '/en/app/crew' },

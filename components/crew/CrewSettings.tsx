@@ -6,7 +6,7 @@ import type { RunnerState } from '@/lib/crew/types';
 import SetupChecklist from './SetupChecklist';
 
 const PRIVACY = ['private', 'shared', 'token', 'key', 'stored'] as const;
-const HOW = ['vm', 'branch', 'pr'] as const;
+const HOW = ['vm', 'branch', 'pr', 'followUp'] as const;
 
 /** Ajustes de Crew: qué falta para correr agentes, cómo funciona y qué se guarda. */
 export default function CrewSettings({ runner, connections, repos }: { runner: RunnerState; connections: number; repos: number }) {
