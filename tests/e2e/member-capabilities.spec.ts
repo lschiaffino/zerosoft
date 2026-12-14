@@ -127,7 +127,8 @@ test('el owner da el permiso, el member conecta su número privado, otro member 
     await openLine(support);
     await expect(support.getByTestId('line-detail')).toBeVisible();
     await expect(support.getByRole('button', { name: 'Delete' })).toHaveCount(0);
-    // Comparte su línea, pero el dueño no lo cambia.
+    // Comparte su línea, pero el dueño no lo cambia. Se abre un detalle a la vez: vuelve a abrir el de su línea.
+    await openLine(item);
     await item.getByTestId('line-access-btn').click();
     await expect(mp.getByTestId('line-owner-fixed')).toBeVisible();
     await expect(mp.getByTestId('line-owner')).toHaveCount(0);

@@ -565,7 +565,8 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
   .table-wrap.gr-numbers-wrap { overflow-x: visible; }
   .table-wrap.gr-numbers-wrap > .table.gr-numbers-table,
   .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > tbody { display: block; width: 100%; }
-  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* En el teléfono el orden se elige en su menú: la cabecera no está (oculta pero presente, sus botones contaban como toques chicos). */
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > thead { display: none; }
   .table-wrap.gr-numbers-wrap > .table.gr-numbers-table :is(th, td):first-child { position: static; min-width: 0; background: none; }
   /* Un renglón por número: nombre y estado arriba; número y dueño abajo; la flecha a la derecha. */
   .table.gr-numbers-table .gr-number-row {
