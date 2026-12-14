@@ -444,7 +444,14 @@ export default function NumbersSettings({
                           </div>
                         </th>
                         <td className="gr-number-cell gr-number-phone" data-testid="line-phone">
-                          {n.phone ? <span className="gr-number-phone-text">+{n.phone}</span> : <span className="ui-help">{t('numbers.noPhone')}</span>}
+                          {n.phone ? (
+                            <span className="gr-number-phone-text">+{n.phone}</span>
+                          ) : (
+                            <span className="ui-help" title={t('numbers.noPhone')}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t('numbers.noPhone')}</span>
+                            </span>
+                          )}
                         </td>
                         <td className="gr-number-cell gr-number-owner" data-testid="line-owner-cell">
                           {isAdmin ? (
@@ -486,7 +493,11 @@ export default function NumbersSettings({
                               {ago(n.stats.lastMessageAt)}
                             </time>
                           ) : (
-                            <span className="ui-help">{t('numbers.noMessages')}</span>
+                            // Una raya en vez de repetir "Sin mensajes" en cada fila: el texto queda en el título y para lectores.
+                            <span className="ui-help" title={t('numbers.noMessages')}>
+                              <span aria-hidden="true">—</span>
+                              <span className="sr-only">{t('numbers.noMessages')}</span>
+                            </span>
                           )}
                         </td>
                         <td className="gr-number-cell gr-number-chats num" data-testid="line-open-chats">

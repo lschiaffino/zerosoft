@@ -497,6 +497,15 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .table.gr-numbers-table tbody.gr-number-grouphead tr:hover,
 .table.gr-numbers-table .gr-number-detail-row:hover { background: none; }
 .gr-numbers-table .gr-numbers-col-name { width: 100%; }
+/* Al lado del menú de Ajustes la tabla tiene ~740 px a 1280: el nombre toma lo que sobra y termina en "…"
+   (no empuja Estado, Último mensaje y Chats fuera de la caja), y las cabeceras largas pasan a dos renglones. */
+@media (min-width: 641px) {
+  .table.gr-numbers-table :is(.gr-numbers-col-name, .gr-number-line) { max-width: 0; min-width: 160px; }
+  .gr-numbers-table .gr-number-main { max-width: none; }
+  .table.gr-numbers-table :is(.gr-numbers-col-open, .gr-number-open) { width: 40px; padding-left: 4px; padding-right: 4px; }
+  .table.gr-numbers-table thead th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .gr-numbers-table thead .gr-gt-sort { text-align: left; }
+}
 .gr-numbers-table .gr-numbers-col-open { width: 40px; padding: 0; }
 .gr-number-main { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 360px; font-weight: 400; }
 .gr-number-main .gr-number-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
@@ -568,6 +577,8 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
   /* En el teléfono el orden se elige en su menú: la cabecera no está (oculta pero presente, sus botones contaban como toques chicos). */
   .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > thead { display: none; }
   .table-wrap.gr-numbers-wrap > .table.gr-numbers-table :is(th, td):first-child { position: static; min-width: 0; background: none; }
+  /* Sin columna fija no va el tinte de la primera celda al pasar (ui.css): tras tocar la fila quedaba un bloque de otro color detrás del nombre. */
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table tbody tr:is(:hover, [aria-selected]) > :first-child { background: none; }
   /* Un renglón por número: nombre y estado arriba; número y dueño abajo; la flecha a la derecha. */
   .table.gr-numbers-table .gr-number-row {
     display: grid;

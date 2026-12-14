@@ -128,8 +128,9 @@ test('Números: cabecera fija, filas de una línea, el historial una sola vez y 
     expect(await wrap.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
     const headTop = async () => (await table.locator('thead th').first().boundingBox())!.y;
     const wrapTop = (await wrap.boundingBox())!.y;
-    await wrap.evaluate((el) => el.scrollTo({ top: 200 }));
-    await expect.poll(() => wrap.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+    // Diez filas en una caja de ~400 px: lo que sobra es poco, se va hasta el fondo.
+    await wrap.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect.poll(() => wrap.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
     expect(Math.abs((await headTop()) - wrapTop)).toBeLessThanOrEqual(2);
     await wrap.evaluate((el) => el.scrollTo({ top: 0 }));
 
