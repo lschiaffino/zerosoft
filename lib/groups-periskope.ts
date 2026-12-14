@@ -44,8 +44,8 @@ const MAX_CHAT_ROWS = 1500;
 /** Tope del archivo: lo que entra en un request (más grande, se divide en partes). */
 export const MAX_CSV_BYTES = 4 * 1024 * 1024;
 
-/** Encabezado normalizado: "Chat ID" → "chatid". */
-export const normHeader = (h: string) => h.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Encabezado normalizado: "Chat ID" → "chatid", "Teléfono" → "telefono". */
+export const normHeader = (h: string) => h.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Columnas conocidas por tipo de archivo (alias en inglés y castellano). */
 const ALIASES: Record<string, string[]> = {
@@ -55,7 +55,7 @@ const ALIASES: Record<string, string[]> = {
   orgPhone: ['orgphone', 'orgphonenumber', 'phonenumber', 'orgnumber', 'linea', 'line'],
   labels: ['labels', 'label', 'chatlabels', 'tags', 'etiquetas', 'contactlabels'],
   assignee: ['assignedto', 'assignee', 'assigned', 'owner', 'asignado'],
-  phone: ['phone', 'contactphone', 'number', 'contactnumber', 'contactid', 'mobile', 'telefono'],
+  phone: ['phone', 'contactphone', 'phonenumber', 'number', 'contactnumber', 'contactid', 'mobile', 'whatsapp', 'telefono', 'telefone', 'celular', 'movil', 'numero'],
   labelName: ['name', 'label', 'labelname', 'nombre', 'etiqueta'],
   color: ['color', 'colour'],
   command: ['command', 'shortcut', 'comando', 'atajo', 'quickreply'],
@@ -116,6 +116,27 @@ export interface ImportIssue {
   reason: string;
 }
 
+/**
+ * Lo que cambia una fila de chats o contactos, para la vista previa (y el
+ * resultado): sobre qué chats y qué les pone. Solo lo que de verdad cambia:
+ * una etiqueta que todos ya tienen o un valor igual al de hoy no se listan.
+ */
+export interface RowChange {
+  line: number;
+  /** Nombres de los chats que toca (hasta 3; el resto en `more`). */
+  chats: string[];
+  more: number;
+  labels: string[];
+  properties: Array<{ name: string; value: string }>;
+  /** Asignado nuevo (solo si el chat no tenía). */
+  assignee: string;
+  /** Nombre nuevo (solo si el chat no tenía). */
+  name: string;
+}
+
+/** Filas de cambios que se devuelven como mucho (el resto se cuenta en `changesMore`). */
+export const MAX_CHANGES = 200;
+
 export interface PeriskopeResult {
   kind: PeriskopeKind;
   dryRun: boolean;
@@ -126,11 +147,17 @@ export interface PeriskopeResult {
   /** Columnas del archivo que no se usaron. */
   ignoredColumns: string[];
   issues: ImportIssue[];
+  /** Chats y contactos: qué cambia en cada fila aplicada (hasta MAX_CHANGES). */
+  changes?: RowChange[];
+  /** Filas con cambios que no entraron en `changes`. */
+  changesMore?: number;
+  /** Filas que se cruzan con chats pero no cambian nada (ya tienen todo). */
+  unchanged?: number;
 }
 
 const FIELDS: Record<PeriskopeKind, string[]> = {
   chats: ['chatId', 'chatName', 'chatType', 'orgPhone', 'labels', 'assignee'],
-  contacts: ['phone', 'chatName', 'labels'],
+  contacts: ['phone', 'chatName', 'labels', 'assignee'],
   labels: ['labelName', 'color'],
   quick_replies: ['command', 'message'],
 };
@@ -246,13 +273,18 @@ export async function importPeriskopeRows(
   const people = await listPeople(ws);
   const byEmail = new Map(people.map((p) => [p.email.toLowerCase(), p.id]));
   const byName = new Map(people.filter((p) => p.name).map((p) => [p.name.toLowerCase(), p.id]));
-  // Propiedades propias: una columna con el nombre o la clave de la propiedad.
+  // Propiedades propias: una columna con el nombre o la clave de la propiedad (en
+  // chats y en contactos, así sirve cualquier planilla con teléfonos).
   const defs = await listPropertyDefs(ws);
-  const propCols = kind === 'chats' ? extra.flatMap((e) => {
+  const propCols = extra.flatMap((e) => {
     const d = defs.find((x) => normHeader(x.label) === normHeader(e.name) || normHeader(x.key) === normHeader(e.name));
     return d ? [{ index: e.index, key: d.key, type: d.type, options: d.options, name: e.name }] : [];
-  }) : [];
+  });
   const usedExtra = new Set(propCols.map((p) => p.index));
+  result.changes = [];
+  result.changesMore = 0;
+  result.unchanged = 0;
+  const personName = new Map(people.map((p) => [p.id, p.name || p.email]));
 
   for (const [i, r] of data.entries()) {
     const line = i + 2;
@@ -298,9 +330,13 @@ export async function importPeriskopeRows(
     const assignee = who ? (byEmail.get(who.toLowerCase()) ?? byName.get(who.toLowerCase()) ?? null) : null;
     if (who && !assignee) result.issues.push({ line, reason: 'unknown_assignee' });
     const labelIds: string[] = [];
+    const labelNames: string[] = [];
     for (const name of splitList(cell(r, 'labels'))) {
       const id = await ensureLabel(name);
-      if (id) labelIds.push(id);
+      if (id && !labelIds.includes(id)) {
+        labelIds.push(id);
+        labelNames.push(name.slice(0, 40));
+      }
     }
     const props: Record<string, unknown> = {};
     for (const p of propCols) {
@@ -321,6 +357,10 @@ export async function importPeriskopeRows(
     }
     const name = cell(r, 'chatName');
     result.applied++;
+    const change = await describeChange(db, line, chats, labelIds, labelNames, props, propCols, assignee ? (personName.get(assignee) ?? '') : '', assignee, name);
+    if (!change) result.unchanged!++;
+    else if (result.changes.length < MAX_CHANGES) result.changes.push(change);
+    else result.changesMore!++;
     if (dryRun) continue;
     for (const chat of chats) {
       if (labelIds.length) {
@@ -340,6 +380,55 @@ export async function importPeriskopeRows(
     }
   }
   return finish(ws, actor, result, opts.audit !== false, extra.filter((e) => !usedExtra.has(e.index)).map((e) => e.name));
+}
+
+/** Texto de un valor de propiedad para la vista previa. */
+function valueText(v: unknown): string {
+  return Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? '✓' : '✗') : String(v);
+}
+
+/** Qué cambia una fila sobre sus chats, o null si ya tienen todo. Lee, no escribe (se llama antes de aplicar). */
+async function describeChange(
+  db: ReturnType<typeof getDb>,
+  line: number,
+  chats: ChatRow[],
+  labelIds: string[],
+  labelNamesById: string[],
+  props: Record<string, unknown>,
+  propCols: Array<{ key: string; name: string }>,
+  assigneeName: string,
+  assigneeId: string | null,
+  name: string,
+): Promise<RowChange | null> {
+  const labels = new Set<string>();
+  const properties = new Map<string, string>();
+  let assign = false;
+  let rename = false;
+  for (const chat of chats) {
+    if (labelIds.length) {
+      const current = new Set(((await db.prepare('SELECT label_id FROM groups_chat_labels WHERE chat_id = ?').all(chat.id)) as Array<{ label_id: string }>).map((x) => x.label_id));
+      labelIds.forEach((id, i) => {
+        if (!current.has(id)) labels.add(labelNamesById[i]);
+      });
+    }
+    const now = JSON.parse(chat.properties || '{}') as Record<string, unknown>;
+    for (const [key, value] of Object.entries(props)) {
+      if (JSON.stringify(now[key]) !== JSON.stringify(value)) properties.set(propCols.find((p) => p.key === key)?.name ?? key, valueText(value));
+    }
+    if (assigneeId && !chat.assigned_to) assign = true;
+    if (name && !chat.name) rename = true;
+  }
+  if (!labels.size && !properties.size && !assign && !rename) return null;
+  const names = chats.map((c) => c.name || (c.phone ? `+${c.phone}` : '')).filter(Boolean);
+  return {
+    line,
+    chats: names.slice(0, 3),
+    more: Math.max(0, chats.length - 3),
+    labels: [...labels],
+    properties: [...properties].map(([n, value]) => ({ name: n, value })),
+    assignee: assign ? assigneeName : '',
+    name: rename ? name.slice(0, 200) : '',
+  };
 }
 
 async function finish(ws: string, actor: string, result: PeriskopeResult, audit: boolean, ignored: string[]): Promise<PeriskopeResult> {

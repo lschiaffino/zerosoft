@@ -3257,6 +3257,7 @@
     "until": "Adiada até {when}"
   },
   "migrate": {
+    "changes": {"titlePreview": "O que mudaria:", "titleDone": "O que mudou:", "row": "Linha", "chat": "Conversa", "what": "Mudanças", "more": "e mais {n}", "labels": "Etiquetas: {names}", "property": "{name}: {value}", "assignee": "Atribuído a {name}", "name": "Nome: {name}", "moreRows": "{n, plural, one {mais # linha com mudanças} other {mais # linhas com mudanças}}.", "unchanged": "{n, plural, one {# linha já coincide com as conversas e não muda nada} other {# linhas já coincidem com as conversas e não mudam nada}}."},
     "intro": "Traga o seu trabalho do Periskope para o Lines. As mensagens vêm do WhatsApp ao conectar cada linha por QR; esta importação soma o que o Periskope guarda por cima delas.",
     "csvTitle": "Importar arquivos CSV",
     "history": {"title": "Trazer o histórico de mensagens", "intro": "Traz todas as mensagens dos seus chats e grupos do Periskope, desde a primeira. Roda em segundo plano: você pode fechar esta tela e continua sozinho. Se parar, retoma de onde estava. O que já chegou pelo WhatsApp não é duplicado.", "what": "Traz texto, arquivos, fotos, áudios, respostas citadas, reações, quem escreveu e a data original, além das notas privadas de cada chat.", "private": "Os arquivos ficam no seu armazenamento privado do Lines. Nunca fica um link público. A chave é guardada criptografada e apagada ao terminar ou cancelar.", "limits": "Só entram os chats das linhas que você já conectou no Lines (o telefone da linha tem que ser o mesmo do Periskope). Mensagens apagadas para todos entram marcadas como apagadas. Se o Periskope mantém os arquivos privados e a chave não consegue baixá-los, a mensagem entra sem o arquivo.", "keyHelp": "Guardada criptografada só enquanto a importação roda.", "media": "Trazer também os arquivos (fotos, áudios, vídeos, documentos)", "start": "Trazer histórico", "resume": "Retomar", "cancel": "Cancelar", "progress": "Progresso do histórico", "state": {"queued": "Na fila", "running": "Importando histórico", "done": "Histórico importado", "error": "Parou", "cancelled": "Cancelado (o que foi importado fica)"}, "chats": "Chats: {done} de {total} ({skipped} sem linha no Lines)", "messages": "Mensagens: {n} novas, {dup} já estavam", "files": "Arquivos: {saved} salvos, {failed} sem arquivo", "extras": "Reações: {reactions}. Notas privadas: {notes}."},
@@ -3267,13 +3268,13 @@
     "kind": "O que o arquivo tem",
     "kinds": {
       "chats": "Chats (etiquetas, responsável, propriedades)",
-      "contacts": "Contatos (nomes e etiquetas)",
+      "contacts": "Contatos ou qualquer lista com telefones (etiquetas, responsável, propriedades)",
       "labels": "Etiquetas",
       "quick_replies": "Respostas rápidas"
     },
     "columns": {
       "chats": "Colunas: Chat ID (obrigatória), Chat Name, Chat Type, Org Phone, Labels, Assigned To (email) e uma coluna por propriedade com o seu nome.",
-      "contacts": "Colunas: Phone (obrigatória), Name, Labels. Vale para os chats 1:1 com esse telefone.",
+      "contacts": "Colunas: Phone (obrigatória; também WhatsApp, Celular ou Telefone), Name, Labels, Assigned To (email) e uma coluna por propriedade com o nome dela. Vale para os chats 1:1 com esse telefone, então serve qualquer planilha com os telefones dos seus clientes.",
       "labels": "Colunas: Name (obrigatória), Color (nome ou hex).",
       "quick_replies": "Colunas: Command (obrigatória, como /ola), Message (obrigatória)."
     },
@@ -3284,7 +3285,8 @@
     "import": "Importar",
     "previewResult": "{applied} de {rows} linhas seriam aplicadas.",
     "done": "Importado: {applied} de {rows} linhas.",
-    "created": "Etiquetas novas: {labels}. Respostas rápidas novas: {replies}.",
+    "createdLabels": "Etiquetas novas: {labels}.",
+    "createdReplies": "Respostas rápidas novas: {replies}.",
     "ignored": "Colunas não usadas: {cols}.",
     "issueLine": "Linha {line}: {reason}",
     "issues": {

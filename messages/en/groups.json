@@ -3257,6 +3257,7 @@
     "until": "Snoozed until {when}"
   },
   "migrate": {
+    "changes": {"titlePreview": "What would change:", "titleDone": "What changed:", "row": "Row", "chat": "Chat", "what": "Changes", "more": "and {n} more", "labels": "Labels: {names}", "property": "{name}: {value}", "assignee": "Assigned to {name}", "name": "Name: {name}", "moreRows": "{n, plural, one {# more row with changes} other {# more rows with changes}}.", "unchanged": "{n, plural, one {# row already matches its chats and changes nothing} other {# rows already match their chats and change nothing}}."},
     "intro": "Bring your work from Periskope into Lines. Messages come from WhatsApp when you connect each line by QR; this import adds what Periskope keeps on top of them.",
     "csvTitle": "Import CSV files",
     "history": {"title": "Bring over the message history", "intro": "Brings every message from your Periskope chats and groups, starting with the first one. It runs in the background: you can close this screen and it keeps going. If it stops, it resumes where it left off. Messages that already arrived through WhatsApp are not duplicated.", "what": "It brings text, files, photos, audio, quoted replies, reactions, who wrote each message and the original date, plus each chat's private notes.", "private": "Files are saved in your private Lines storage. A public link is never created. The key is stored encrypted and deleted when it finishes or when you cancel.", "limits": "Only chats from lines you already connected in Lines come in (the line's phone must match the one in Periskope). Messages deleted for everyone come in marked as deleted. If Periskope keeps files private and the key cannot download them, the message comes in without the file.", "keyHelp": "Stored encrypted only while the import runs.", "media": "Also bring the files (photos, audio, videos, documents)", "start": "Bring over history", "resume": "Resume", "cancel": "Cancel", "progress": "History progress", "state": {"queued": "Queued", "running": "Importing history", "done": "History imported", "error": "Stopped", "cancelled": "Cancelled (what was imported stays)"}, "chats": "Chats: {done} of {total} ({skipped} without a line in Lines)", "messages": "Messages: {n} new, {dup} already there", "files": "Files: {saved} saved, {failed} without file", "extras": "Reactions: {reactions}. Private notes: {notes}."},
@@ -3267,13 +3268,13 @@
     "kind": "What the file has",
     "kinds": {
       "chats": "Chats (labels, assignee, properties)",
-      "contacts": "Contacts (names and labels)",
+      "contacts": "Contacts or any list with phones (labels, assignee, properties)",
       "labels": "Labels",
       "quick_replies": "Quick replies"
     },
     "columns": {
       "chats": "Columns: Chat ID (required), Chat Name, Chat Type, Org Phone, Labels, Assigned To (email), and one column per custom property with its name.",
-      "contacts": "Columns: Phone (required), Name, Labels. Applies to the 1:1 chats with that phone.",
+      "contacts": "Columns: Phone (required; also WhatsApp, Mobile or Teléfono), Name, Labels, Assigned To (email), and one column per custom property with its name. Applies to the 1:1 chats with that phone, so any sheet with your clients' phones works.",
       "labels": "Columns: Name (required), Color (name or hex).",
       "quick_replies": "Columns: Command (required, like /hello), Message (required)."
     },
@@ -3284,7 +3285,8 @@
     "import": "Import",
     "previewResult": "{applied} of {rows} rows would be applied.",
     "done": "Imported: {applied} of {rows} rows.",
-    "created": "New labels: {labels}. New quick replies: {replies}.",
+    "createdLabels": "New labels: {labels}.",
+    "createdReplies": "New quick replies: {replies}.",
     "ignored": "Columns not used: {cols}.",
     "issueLine": "Row {line}: {reason}",
     "issues": {
