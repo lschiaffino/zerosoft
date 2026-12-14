@@ -213,7 +213,7 @@ export default function DailyBrief({
   const summary = items.length === 0 ? t('clear') : `${items[0].count} ${t(`kind.${items[0].kind}`, { n: items[0].count })}${items.length > 1 ? ` · +${items.length - 1}` : ''}`;
 
   return item(
-    <section className={`wa-brief${compact ? ' is-compact' : ''}${compact && expanded ? ' is-expanded' : ''}`} aria-labelledby={titleId} data-testid="daily-brief" data-app={data.brief.app}>
+    <section className={`wa-brief${compact ? ' is-compact' : ''}${compact && expanded ? ' is-expanded' : ''}`} aria-labelledby={titleId} data-testid="daily-brief" data-app={data.brief.app} data-day={data.day}>
       <div className="wa-brief-head">
         <h2 className="wa-brief-title" id={titleId}>
           {t('title')}

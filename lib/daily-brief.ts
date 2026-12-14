@@ -289,6 +289,18 @@ export async function inboxBriefPayload(owner: string, day: string, now = new Da
   return { day, dismissed: false, email, brief };
 }
 
+/**
+ * El día de la tarjeta que arma la página: el del navegador (la cookie `tz`, la misma zona con la que la tarjeta pide
+ * después) y desde su medianoche; sin cookie, el de la zona guardada. Antes se armaba con la zona guardada (UTC si no
+ * había) y a la noche en América la tarjeta decía mañana hasta que el navegador la volvía a pedir.
+ */
+export async function pageBriefDay(userId: string, now = new Date()): Promise<{ day: string; start?: Date }> {
+  const { getUserTimeZone, dayRangeUtc } = await import('./user-tz');
+  const tz = await getUserTimeZone();
+  if (tz === 'UTC') return { day: await serverLocalDay(userId, now) };
+  return { day: localDayIn(tz, now), start: new Date(`${dayRangeUtc(tz, now).start.replace(' ', 'T')}Z`) };
+}
+
 /** El día local de una persona en el servidor (la zona que guardó; si no, UTC). El navegador corrige si difiere. */
 export async function serverLocalDay(userId: string, now = new Date()): Promise<string> {
   const row = (await getDb()

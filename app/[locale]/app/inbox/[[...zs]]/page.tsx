@@ -20,7 +20,7 @@ import InboxContacts from '@/components/inbox/InboxContacts';
 import InboxShared from '@/components/inbox/InboxShared';
 import { loadInternalSet } from '@/lib/internal-contacts';
 import { roleAtLeast } from '@/lib/teams';
-import { inboxBriefPayload, serverLocalDay } from '@/lib/daily-brief';
+import { inboxBriefPayload, pageBriefDay } from '@/lib/daily-brief';
 
 export const dynamic = 'force-dynamic';
 
@@ -107,7 +107,7 @@ export default async function InboxPage(props: Props) {
   // así la tarjeta ya está al pintar y no corre la lista cuando llega (lib/daily-brief.ts).
   const [first, initialBrief] = await Promise.all([
     listThreadsPage(owner, { view, folderId: folder?.id, limit: 60, cursor: '', internal }),
-    view === 'inbox' && !folder ? serverLocalDay(owner).then((day) => inboxBriefPayload(owner, day, new Date(), internal)) : Promise.resolve(null),
+    view === 'inbox' && !folder ? pageBriefDay(owner).then(({ day, start }) => inboxBriefPayload(owner, day, new Date(), internal, start)) : Promise.resolve(null),
   ]);
   const openId = typeof sp.t === 'string' && /^ibt_[a-f0-9]{20}$/.test(sp.t) ? sp.t : null;
   return (
