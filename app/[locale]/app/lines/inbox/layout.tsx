@@ -34,7 +34,8 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
   const viewer = await pageViewer(user);
   // Admins, o members con permiso para conectar números: ven el camino para conectar uno.
   const canConnect = numberManager(user).canAdd;
-  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf] = await Promise.all([
+  // Todo junto, también la línea elegida y la vista de tablero (antes se esperaban una detrás de otra al final).
+  const [numbers, lineGroups, labels, people, teams, properties, lists, agents, tf, selectedLine, kanban, hdrs] = await Promise.all([
     listNumbers(user.id, viewer),
     // Solo los grupos donde ve alguna línea (lib/groups-line-groups.ts).
     listLineGroups(user.id, viewer),
@@ -45,12 +46,15 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
     listSavedLists(user.id, me, { viewer }),
     mirrorSummary(user, 'lines'),
     getTranslations({ locale, namespace: 'fleet' }),
+    getSelectedLine(viewer),
+    getKanbanPrefs(viewer).catch(() => null),
+    headers(),
   ]);
 
   if (numbers.length === 0) {
     // Sin números no se renderiza la página hija: un id en la ruta no puede existir. Da 404 con el aviso de
     // Groups dentro de la app (app/[locale]/app/lines/not-found.tsx), p. ej. un link viejo tras borrar el ejemplo.
-    if (/\/inbox\/[^/?#]+/.test((await headers()).get(RETURN_PATH_HEADER) ?? '')) notFound();
+    if (/\/inbox\/[^/?#]+/.test(hdrs.get(RETURN_PATH_HEADER) ?? '')) notFound();
     return (
       <div className="ui-page">
         <PageHeader title={t('inbox.title')} />
@@ -73,7 +77,7 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
   return (
     <>
       {/* Anchos de paneles guardados: se aplican antes del primer pintado. */}
-      <script nonce={(await headers()).get(CSP_NONCE_HEADER) ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: linesPanelsScript(me) }} />
+      <script nonce={hdrs.get(CSP_NONCE_HEADER) ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: linesPanelsScript(me) }} />
       <InboxShell
         banner={
           hasSample ? (
@@ -94,8 +98,8 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
         initialLists={lists}
         numbers={numbers.map((n) => ({ id: n.id, name: n.name || (n.phone ? `+${n.phone}` : ''), phone: n.phone, ownerId: n.ownerId, ownerName: n.ownerName, color: n.color, groupId: n.groupId }))}
         lineGroups={lineGroups.map((g) => ({ id: g.id, name: g.name }))}
-        initialLine={await getSelectedLine(viewer)}
-        initialKanban={(await getKanbanPrefs(viewer).catch(() => null))?.on ?? false}
+        initialLine={selectedLine}
+        initialKanban={kanban?.on ?? false}
         agentsRow={agents ? { href: '/app/lines/agents', label: tf('mirror.row'), unread: agents.unread, waiting: agents.waiting, waitingLabel: tf('mirror.waiting', { n: agents.waiting }) } : null}
       >
         {props.children}
