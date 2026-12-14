@@ -449,7 +449,11 @@
     "pickPeer": "Elegí un par",
     "addPeerFor": "Sumar un evaluador par para {name}",
     "removePeer": "Quitar",
-    "peerAdded": "Par sumado y avisado."
+    "peerAdded": "Par sumado y avisado.",
+    "remind": "Mandar recordatorio",
+    "reminded": "{count, plural, one {Recordatorio enviado a # persona.} other {Recordatorio enviado a # personas.}}",
+    "autoRemind": "Quienes tienen evaluaciones pendientes reciben un recordatorio 7, 3 y 1 días antes del {date} y ese mismo día, a las 9 de la mañana de su hora.",
+    "autoRemindNoDue": "Poné una fecha de vencimiento y quienes tengan evaluaciones pendientes reciben recordatorios automáticos antes."
   },
   "reports": {
     "desc": "Dotación, rotación, licencias y antigüedad. Esta página es solo para HR.",
@@ -650,7 +654,10 @@
     "note_required": "Escribí la nota primero.",
     "note_too_long": "Una nota puede tener hasta 5.000 caracteres.",
     "upload_limit": "Subiste muchos documentos hoy. Probá de nuevo mañana.",
-    "invalid_forecast_date": "Elegí una fecha posterior a hoy y hasta dos años adelante."
+    "invalid_forecast_date": "Elegí una fecha posterior a hoy y hasta dos años adelante.",
+    "already_reminded": "Hoy ya salió un recordatorio de este ciclo. Podés mandar otro mañana.",
+    "nothing_pending": "Todas las evaluaciones de este ciclo ya están enviadas.",
+    "not_active": "Solo un ciclo abierto puede mandar recordatorios."
   },
   "home": {
     "inbox": "Te esperan",

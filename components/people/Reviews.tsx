@@ -145,6 +145,7 @@ export function CycleDetail({ cycle, reviews, hr, focus, reports = [], people = 
   const router = useRouter();
   const errText = useErrorText();
   const [toast, push] = useToast();
+  const day = useDay();
   const [questions, setQuestions] = useState<Question[]>(cycle.questions);
   const [confirm, setConfirm] = useState(false);
   const draft = cycle.status === 'draft';
@@ -173,6 +174,11 @@ export function CycleDetail({ cycle, reviews, hr, focus, reports = [], people = 
     push(t('reviews.peerAdded'));
     router.refresh();
   };
+  const remind = async () => {
+    const res = await api<{ reminded: number }>(`/api/people/cycles/${cycle.id}/remind`, { method: 'POST', json: {} });
+    if (!res.ok) return push(errText(res.data.error), 'bad');
+    push(t('reviews.reminded', { count: res.data.reminded }));
+  };
   const removePeer = async (reviewId: string) => {
     const res = await api(`/api/people/cycles/${cycle.id}/peers?review=${encodeURIComponent(reviewId)}`, { method: 'DELETE' });
     if (!res.ok) return push(errText(res.data.error), 'bad');
@@ -197,6 +203,11 @@ export function CycleDetail({ cycle, reviews, hr, focus, reports = [], people = 
                   {t('reviews.launch')}
                 </button>
               )}
+              {cycle.status === 'active' && cycle.progress.submitted < cycle.progress.total && (
+                <button type="button" className="btn btn-secondary" onClick={() => void remind()} data-testid="people-cycle-remind">
+                  {t('reviews.remind')}
+                </button>
+              )}
               {cycle.status === 'active' && (
                 <button type="button" className="btn btn-secondary" onClick={() => patch({ status: 'closed' }, t('reviews.closed'))}>
                   {t('reviews.close')}
@@ -210,6 +221,29 @@ export function CycleDetail({ cycle, reviews, hr, focus, reports = [], people = 
         }
       />
       {cycle.status !== 'draft' && <Bar value={cycle.progress.submitted} max={cycle.progress.total} label={t('reviews.progress', { done: cycle.progress.submitted, total: cycle.progress.total })} />}
+      {hr && cycle.status !== 'closed' && (
+        <form
+          className="ppl-toolbar ppl-due-form"
+          data-testid="people-cycle-due"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void patch({ dueDate: String(new FormData(e.currentTarget).get('dueDate') ?? '') || null }, t('common.saved'));
+          }}
+        >
+          <label className="label" htmlFor="cy-due-edit">
+            {t('reviews.due')}
+          </label>
+          <input id="cy-due-edit" name="dueDate" type="date" className="input" defaultValue={cycle.dueDate ?? ''} key={cycle.dueDate ?? ''} />
+          <button type="submit" className="btn btn-secondary btn-sm">
+            {t('common.save')}
+          </button>
+        </form>
+      )}
+      {hr && cycle.status === 'active' && cycle.progress.submitted < cycle.progress.total && (
+        <p className="ppl-hint" data-testid="people-cycle-auto-remind">
+          {cycle.dueDate ? t('reviews.autoRemind', { date: day(cycle.dueDate) }) : t('reviews.autoRemindNoDue')}
+        </p>
+      )}
 
       {hr && draft && (
         <section className="ppl-panel">

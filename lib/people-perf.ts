@@ -13,9 +13,10 @@
 import { localized } from './notification-copy';
 import { getDb } from './db';
 import { canSeeOneOnOne, canSeeSensitive, isManagerOf, isSelf } from './people-access';
-import { isIsoDate } from './people-time';
+import { addDays, diffDays, isIsoDate, zonedToday } from './people-time';
 import { audit, getEmployeeRow, newId, nowIso, parseJson, PeopleError, requireHr, type PeopleCtx } from './people';
 import { notifyPeople } from './people-effects';
+import { emailPeople } from './people-email';
 import { seedLocale, type SeedLocale } from './seed-locale';
 
 const db = () => getDb();
@@ -168,7 +169,9 @@ export async function updateCycle(ctx: PeopleCtx, id: string, input: Record<stri
 
 export async function deleteCycle(ctx: PeopleCtx, id: string): Promise<boolean> {
   requireHr(ctx);
-  return (await db().prepare('DELETE FROM people_cycles WHERE id = ? AND workspace_id = ?').run(id, ctx.ws)).changes > 0;
+  const gone = (await db().prepare('DELETE FROM people_cycles WHERE id = ? AND workspace_id = ?').run(id, ctx.ws)).changes > 0;
+  if (gone) await db().prepare('DELETE FROM people_review_reminders WHERE cycle_id = ?').run(id);
+  return gone;
 }
 
 /**
@@ -211,6 +214,102 @@ export async function launchCycle(ctx: PeopleCtx, id: string, employeeIds?: stri
   }
   await notifyPeople([...reviewers], { title: localized('reviewCycle', { name: cycle.name }), href: '/app/people/reviews', sourceId: id });
   return (await getCycle(ctx, id))!;
+}
+
+// ---------- Recordatorios ----------
+
+/** Días antes del vencimiento en los que sale el recordatorio automático (0 = el día que vence). */
+export const REMINDER_DAYS = [7, 3, 1, 0] as const;
+/** Hora local desde la que sale el automático: llega a la mañana de cada persona. */
+export const REMINDER_LOCAL_HOUR = 9;
+
+/**
+ * Turno de recordatorio automático para una persona, o null. Sale una vez por
+ * turno ('d7', 'd3', 'd1', 'd0') desde las 9 de su hora local del día que toca.
+ */
+export function reviewReminderSlot(dueDate: string | null, localToday: string, localHour: number): string | null {
+  if (!dueDate || !isIsoDate(dueDate) || localHour < REMINDER_LOCAL_HOUR) return null;
+  const days = diffDays(localToday, dueDate);
+  return (REMINDER_DAYS as readonly number[]).includes(days) ? `d${days}` : null;
+}
+
+/** Hora local (0 a 23) en una zona IANA; la de UTC si la zona no es válida. */
+function localHour(tz: string, now: Date): number {
+  try {
+    return Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: '2-digit' }).format(now)) % 24;
+  } catch {
+    return now.getUTCHours();
+  }
+}
+
+interface PendingReviewer {
+  employeeId: string;
+  userId: string;
+}
+
+/** Quienes tienen evaluaciones sin enviar en un ciclo abierto (con cuenta y sin baja). */
+async function pendingReviewers(cycleId: string): Promise<PendingReviewer[]> {
+  const rows = (await db()
+    .prepare(
+      `SELECT DISTINCT e.id AS employee_id, e.user_id FROM people_reviews r JOIN people_employees e ON e.id = r.reviewer_id
+       WHERE r.cycle_id = ? AND r.status = 'pending' AND e.user_id IS NOT NULL AND e.status != 'terminated'`,
+    )
+    .all(cycleId)) as Array<{ employee_id: string; user_id: string }>;
+  return rows.map((r) => ({ employeeId: r.employee_id, userId: r.user_id }));
+}
+
+/** Reclama el turno: true si nadie lo mandó antes (la clave primaria evita el doble aviso). */
+async function claimReminder(cycleId: string, employeeId: string, slot: string): Promise<boolean> {
+  const res = await db().prepare('INSERT OR IGNORE INTO people_review_reminders (cycle_id, employee_id, slot, created_at) VALUES (?, ?, ?, ?)').run(cycleId, employeeId, slot, nowIso());
+  return res.changes > 0;
+}
+
+async function sendReminder(cycle: { id: string; name: string }, userIds: string[], eventId: string): Promise<void> {
+  await notifyPeople(userIds, { title: localized('reviewReminder', { name: cycle.name }), href: '/app/people/reviews', sourceId: cycle.id });
+  await emailPeople(userIds, 'review_reminder', eventId);
+}
+
+/**
+ * HR recuerda a mano a quienes tienen evaluaciones pendientes. Una vez por
+ * ciclo y por día (UTC) para no llenar bandejas. Devuelve a cuántas personas avisó.
+ */
+export async function remindCycle(ctx: PeopleCtx, id: string, now = new Date()): Promise<{ reminded: number }> {
+  requireHr(ctx);
+  const cycle = await getCycle(ctx, id);
+  if (!cycle) throw new PeopleError('not_found', 404);
+  if (cycle.status !== 'active') throw new PeopleError('not_active', 409);
+  const pending = await pendingReviewers(id);
+  if (!pending.length) throw new PeopleError('nothing_pending', 409);
+  const day = now.toISOString().slice(0, 10);
+  if (!(await claimReminder(id, '', `manual:${day}`))) throw new PeopleError('already_reminded', 409);
+  await sendReminder(cycle, pending.map((p) => p.userId), `${id}:manual:${day}`);
+  return { reminded: pending.length };
+}
+
+/**
+ * Cron (cada hora): recordatorio automático a quien tiene evaluaciones sin
+ * enviar, 7, 3 y 1 días antes del vencimiento del ciclo y el día que vence, a
+ * las 9 de su hora local. Cada (ciclo, persona, turno) se reclama antes de avisar.
+ */
+export async function reviewRemindersTick(now = new Date()): Promise<number> {
+  const utc = now.toISOString().slice(0, 10);
+  // Margen de un día por las zonas adelantadas o atrasadas respecto de UTC.
+  const cycles = (await db()
+    .prepare("SELECT id, name, due_date FROM people_cycles WHERE status = 'active' AND due_date IS NOT NULL AND due_date >= ? AND due_date <= ? LIMIT 200")
+    .all(addDays(utc, -1), addDays(utc, Math.max(...REMINDER_DAYS) + 1))) as Array<{ id: string; name: string; due_date: string }>;
+  const { personTz } = await import('./people-timeoff');
+  let sent = 0;
+  for (const c of cycles) {
+    for (const p of await pendingReviewers(c.id)) {
+      const tz = await personTz(p.userId);
+      const slot = reviewReminderSlot(c.due_date, zonedToday(tz, now), localHour(tz, now));
+      // El turno lleva la fecha: si HR corre el vencimiento, los avisos vuelven a salir.
+      if (!slot || !(await claimReminder(c.id, p.employeeId, `${c.due_date}:${slot}`))) continue;
+      await sendReminder(c, [p.userId], `${c.id}:${slot}:${p.employeeId}`);
+      sent++;
+    }
+  }
+  return sent;
 }
 
 export interface ReviewDto {
