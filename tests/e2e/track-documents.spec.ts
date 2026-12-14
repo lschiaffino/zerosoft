@@ -192,12 +192,17 @@ test('1280: documentos de un team en su pestaña: sumar con el teclado, quitar, 
   const tag = uid();
   const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Docs team ${tag}` } }));
   const existing = await ok<{ id: string }>(request.post('/api/docs/pages', { data: { title: `Runbook ${tag}` } }));
+  // La búsqueda de Docs lista para usar (con next dev compila en el primer pedido).
+  expect((await request.get('/api/docs/search?recent=1')).ok()).toBeTruthy();
   await page.goto(`/en/app/track/team/${team.id}`, { waitUntil: 'networkidle' });
   const tab = page.getByTestId('track-team-docs-tab');
   await expect(tab).toBeVisible({ timeout: 120_000 });
   await expect(tab).toHaveAttribute('aria-selected', 'false');
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  // Un clic antes de hidratar se pierde: se repite hasta que la pestaña queda elegida.
+  await expect(async () => {
+    if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
   await expect(docs(page).locator('.ui-help')).toBeVisible({ timeout: 60_000 });
   // La lista de issues se va mientras se miran los documentos.
   await expect(page.getByTestId('track-scope-all')).toHaveAttribute('aria-selected', 'false');
