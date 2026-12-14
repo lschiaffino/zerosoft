@@ -469,7 +469,7 @@
 .wa-n9 { color: var(--wa-n9) !important; } .wa-n10 { color: var(--wa-n10) !important; } .wa-n11 { color: var(--wa-n11) !important; }
 
 .gr-inbox .wa-text { margin: 0; color: var(--wa-text); word-break: break-word; }
-.gr-inbox .wa-text a { color: var(--wa-link); text-decoration: none; overflow-wrap: anywhere; word-break: break-all; }
+.gr-inbox .wa-text a { color: var(--wa-link); text-decoration: none; overflow-wrap: anywhere; }
 .gr-inbox .wa-text a:hover { text-decoration: underline; }
 .gr-inbox .wa-text .wa-read-more { display: inline; padding: 0; margin: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--wa-link); cursor: pointer; }
 .gr-inbox .wa-text .wa-read-more:hover { text-decoration: underline; }
