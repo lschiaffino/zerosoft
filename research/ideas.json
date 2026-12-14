@@ -3766,7 +3766,9 @@
     "title": "Lines: Check which phone numbers in a list are on WhatsApp",
     "description": "Periskope documents an endpoint that checks whether contacts exist on WhatsApp (https://docs.periskope.app/llms.txt, API reference). Lines only checks one number when you start a new chat (checkOnWhatsApp in lib/groups-new-chat.ts, provider.checkNumber in lib/groups-provider.ts). Before a broadcast to a list of customers, a small team wants to know which numbers will not receive anything. First scope: paste or upload up to 200 numbers, pick a line, and get a table of numbers with and without WhatsApp that can be copied or turned into a list of chats.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-13-2342-lines-check-numbers"
   },
   {
     "title": "Lines: Add a warm-up checklist for a newly connected number",

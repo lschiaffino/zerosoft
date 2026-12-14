@@ -464,7 +464,27 @@
     "cancelTitle": "¿Cancelar lo que falta de este envío masivo?",
     "cancelBody": "Se cancelan {n} mensajes que todavía no salieron. Lo que ya se envió queda enviado.",
     "failedN": "{n} fallaron",
-    "noNumbersBody": "Conectá un número de WhatsApp para mandar envíos a tus grupos."
+    "noNumbersBody": "Conectá un número de WhatsApp para mandar envíos a tus grupos.",
+    "phoneCheck": {
+      "open": "Agregar por número",
+      "title": "Comprobar números en WhatsApp",
+      "phones": "Números de teléfono",
+      "phonesHelp": "Uno por línea, o separados por coma, con el código de país. Hasta {max}. No se le manda nada a nadie.",
+      "check": "Comprobar",
+      "checking": "Comprobando…",
+      "summary": "{on, plural, one {# tiene WhatsApp} other {# tienen WhatsApp}}, {off, plural, one {# no tiene} other {# no tienen}}",
+      "unknown": "{n, plural, one {WhatsApp no contestó por # número. Probá de nuevo más tarde.} other {WhatsApp no contestó por # números. Probá de nuevo más tarde.}}",
+      "invalid": "No son números: {list}",
+      "statusOn": "WhatsApp",
+      "statusOff": "Sin WhatsApp",
+      "statusUnknown": "Sin respuesta",
+      "results": "Resultados",
+      "copyOff": "Copiar los que no tienen WhatsApp",
+      "copied": "Copiado",
+      "edit": "Editar la lista",
+      "add": "{n, plural, one {Agregar # chat a los destinatarios} other {Agregar # chats a los destinatarios}}",
+      "failed": "{n, plural, one {No se pudo abrir # chat.} other {No se pudieron abrir # chats.}}"
+    }
   },
   "broadcastStatus": {
     "scheduled": "Programado",
@@ -995,6 +1015,8 @@
     "not_a_group": "Este es un chat 1:1, no un grupo.",
     "groups_unsupported": "Este número usa la API oficial, que acá no administra grupos.",
     "invalid_phones": "Agregá al menos un teléfono válido con código de país.",
+    "check_unsupported": "Esta línea no puede comprobar números: la Cloud API de Meta y WAHA no lo ofrecen. Las líneas conectadas por QR con Evolution sí.",
+    "too_many_phones": "Hasta 100 números a la vez.",
     "empty": "El archivo no tiene filas.",
     "too_many_groups": "Hasta 50 grupos por vez.",
     "missing_name_column": "El CSV necesita una columna name.",
