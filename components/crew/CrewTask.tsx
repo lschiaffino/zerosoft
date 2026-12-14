@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { isActive, LIMITS, type TaskDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText } from './ui';
@@ -215,7 +216,7 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
         <div>
           <dt>{t('task.created')}</dt>
           <dd>
-            {ago(task.createdAt)}
+            <LocalText>{ago(task.createdAt)}</LocalText>
             {!task.mine && task.ownerName ? ` · ${t('task.sharedBy', { name: task.ownerName })}` : ''}
           </dd>
         </div>

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import LocalText from '@/components/ui/LocalText';
 import { isActive, LIMITS, type CrewAgent, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import SetupChecklist from './SetupChecklist';
@@ -130,7 +131,7 @@ export default function CrewHome({
                     <span className="cw-row-meta">
                       {t(`agent.${x.agent}`)}
                       <span aria-hidden="true"> · </span>
-                      {ago(x.createdAt)}
+                      <LocalText>{ago(x.createdAt)}</LocalText>
                       {!x.mine && x.ownerName ? (
                         <>
                           <span aria-hidden="true"> · </span>
