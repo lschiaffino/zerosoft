@@ -739,6 +739,8 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ticket-pipelines-edit { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; min-width: 0; }
 .ticket-pipelines-edit .input { flex: 1 1 auto; min-width: 0; }
 .ticket-pipelines-add { padding-top: 12px; border-top: 1px solid var(--line); }
+/* Tickets: el filtro de etapa con "Pipeline · Etapa" no se estira hasta el ancho de la opción más larga. */
+.crm-tickets-page [data-testid='tickets-filter-stage'] { max-width: 240px; }
 
 /* Ajustes: labels de asociación. */
 .assoc-labels { display: flex; flex-direction: column; gap: 18px; }
