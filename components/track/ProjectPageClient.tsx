@@ -54,10 +54,14 @@ interface ProjectPageClientProps {
   initialTemplates?: TrackIssueTemplateRow[];
   initialRecurring?: TrackRecurringIssueRow[];
   initialTriage?: TrackIssueWithStatus[];
+  /** Sub-teams (todos los niveles) que ve quien mira: sus issues suben a la lista, como en Linear. */
+  subTeams?: TrackProjectMeta[];
 }
 
-/** Agrupados de la lista de un team (por team no tiene sentido acá), como Linear. */
+/** Agrupados de la lista de un team (por team solo con sub-teams), como Linear. */
 const TEAM_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'priority', 'plan', 'cycle', 'label', 'release'];
+const PARENT_TEAM_GROUPS: readonly IssueGroupBy[] = ['none', 'status', 'assignee', 'priority', 'project', 'plan', 'cycle', 'label', 'release'];
+const NO_SUB_TEAMS: TrackProjectMeta[] = [];
 const TEAM_LAYOUTS: readonly ListLayout[] = ['list', 'board', 'calendar', 'gantt'];
 // Agrupada por estado y en orden Manual como el resto de las listas: el issue nuevo queda abajo de su grupo.
 const TEAM_DEFAULTS = { group: 'status' as const, sort: 'manual' as const, props: ['id', 'priority', 'labels', 'cycle', 'due', 'assignee'] as Array<'id' | 'priority' | 'labels' | 'cycle' | 'due' | 'assignee'> };
@@ -91,6 +95,7 @@ export default function ProjectPageClient({
   initialTemplates,
   initialRecurring,
   initialTriage,
+  subTeams = NO_SUB_TEAMS,
 }: ProjectPageClientProps) {
   const t = useTranslations('track');
   const tt = useTranslations('track.ux.team');
@@ -191,8 +196,8 @@ export default function ProjectPageClient({
   };
 
   const initialProjects = useMemo<TrackProjectMeta[]>(
-    () => [{ id: project.id, name: project.name, icon: project.icon, statuses, members }],
-    [project.id, project.name, project.icon, statuses, members],
+    () => [{ id: project.id, name: project.name, icon: project.icon, statuses, members }, ...subTeams],
+    [project.id, project.name, project.icon, statuses, members, subTeams],
   );
   const team = useMemo<TrackListTeam>(
     () => ({
@@ -203,8 +208,9 @@ export default function ProjectPageClient({
       templates,
       views: initialViews,
       estimateScale: (project as TrackProjectRow & { estimate_scale?: string }).estimate_scale,
+      subTeamIds: subTeams.map((s) => s.id),
     }),
-    [projectId, href, cycles, milestones, templates, initialViews, project],
+    [projectId, href, cycles, milestones, templates, initialViews, project, subTeams],
   );
   const extraParams = useMemo(() => (tab === 'issues' ? undefined : { tab }), [tab]);
 
@@ -277,7 +283,7 @@ export default function ProjectPageClient({
         scope={{ projectId }}
         viewKey={`team:${projectId}`}
         userId={userId}
-        groups={TEAM_GROUPS}
+        groups={subTeams.length ? PARENT_TEAM_GROUPS : TEAM_GROUPS}
         defaults={TEAM_DEFAULTS}
         layouts={TEAM_LAYOUTS}
         initialProjects={initialProjects}

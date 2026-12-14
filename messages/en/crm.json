@@ -1585,7 +1585,7 @@
       "contacts": "Contacts are matched by email. A company column links (or creates) the company as primary; owner accepts a teammate's email or full name.",
       "companies": "Companies are matched by domain. A parent company column links an existing company as parent.",
       "deals": "Pipeline and stage are matched by name (defaults to the first pipeline and stage). Companies are linked or created; contacts are matched by email and created if missing.",
-      "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The stage is matched by name in the ticket pipeline (defaults to the first stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created."
+      "tickets": "Each row creates a ticket; a Record ID updates that ticket instead. The pipeline is matched by name and the stage by name within it (defaults to its first open stage), and priority and source by name. The contact is matched by email and created if missing; the company is linked or created."
     },
     "stepsLabel": "Import steps",
     "presets": {
@@ -1728,7 +1728,12 @@
     "invalid_parent_folder": "That folder can't go there: pick one that isn't this folder or one inside it.",
     "folder_too_deep": "Folders can go up to 4 levels deep. Pick a folder higher up.",
     "name_taken": "Another property of this object already uses that internal name.",
-    "invalid_ticket": "That ticket does not exist or you cannot see it."
+    "invalid_ticket": "That ticket does not exist or you cannot see it.",
+    "ticket_pipeline_not_empty": "This pipeline has tickets. Move them to another pipeline first.",
+    "last_ticket_pipeline": "You need at least one ticket pipeline.",
+    "ticket_stage_not_empty": "This stage has tickets. Move them first.",
+    "last_ticket_stage": "Each ticket pipeline needs at least one stage.",
+    "invalid_ticket_pipeline": "That ticket pipeline doesn't exist."
   },
   "filters": {
     "advanced": "Advanced filters",
@@ -3571,8 +3576,8 @@
     "deleteButton": "Delete ticket",
     "deleteTitle": "Delete this ticket",
     "deleteDesc": "The ticket goes to the recycle bin with its notes, tasks and calls. Its contact, company and deal stay. You can restore it for 90 days.",
-    "stagesTitle": "Ticket pipeline",
-    "stagesDesc": "Stages a ticket goes through. Moving a ticket to a closed stage sets its close date; moving it back to an open one clears it.",
+    "stagesTitle": "Ticket pipelines",
+    "stagesDesc": "Each pipeline has its own stages. Moving a ticket to a closed stage sets its close date; moving it back to an open one clears it. A pipeline can be deleted once it has no tickets.",
     "stageKinds": {
       "open": "Open",
       "closed": "Closed"
@@ -3609,7 +3614,8 @@
       "owner": "Owner",
       "lastActivity": "Last activity",
       "created": "Created",
-      "closed": "Closed"
+      "closed": "Closed",
+      "pipeline": "Pipeline"
     },
     "form": {
       "name": "Ticket name",
@@ -3624,7 +3630,8 @@
       "noPriority": "No priority",
       "owner": "Owner",
       "source": "Source",
-      "noSource": "No source"
+      "noSource": "No source",
+      "pipeline": "Pipeline"
     },
     "createHere": "Create ticket",
     "noTickets": "No tickets yet.",
@@ -3652,7 +3659,17 @@
       "deal": "Deal",
       "created": "Created",
       "closed": "Closed",
-      "lastActivity": "Last activity"
+      "lastActivity": "Last activity",
+      "pipeline": "Pipeline"
+    },
+    "pipelines": {
+      "label": "Pipeline",
+      "name": "Pipeline name",
+      "delete": "Delete pipeline",
+      "add": "Add pipeline",
+      "newPlaceholder": "New pipeline name",
+      "defaultName": "Support",
+      "all": "All pipelines"
     }
   },
   "fieldPerms": {

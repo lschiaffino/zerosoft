@@ -161,6 +161,8 @@ export interface ListIssuesOptions {
 
 export interface ListAllIssuesOptions extends ListIssuesOptions {
   projectId?: string;
+  /** Con projectId: también los issues de sus sub-teams, de todos los niveles (como la vista de un team padre en Linear). */
+  subTeams?: boolean;
   /** Issues de un project (track_plans), como la pestaña Issues del project. */
   planId?: string;
   /** Mis issues: las pestañas Assigned, Created, Subscribed y Activity de esa persona. */
@@ -1145,7 +1147,11 @@ export async function allIssuesWhere(
   ];
   const args: Array<string | number> = [...scope.args];
 
-  if (options.projectId) {
+  if (options.projectId && options.subTeams) {
+    // El team y sus sub-teams; los que quien mira no ve (privados) ya quedan afuera por el alcance de arriba.
+    where.push(`i.project_id IN (${TEAM_SUBTREE_SQL})`);
+    args.push(options.projectId);
+  } else if (options.projectId) {
     where.push('i.project_id = ?');
     args.push(options.projectId);
   }
@@ -2245,16 +2251,31 @@ export interface TrackProjectMeta {
 /** Tope de seguridad de listProjectMetas (muy por encima de lo que tiene un workspace). */
 export const PROJECT_METAS_MAX = 2000;
 
-export async function listProjectMetas(teamId: string | null, ownerId: string): Promise<TrackProjectMeta[]> {
+/**
+ * Ids de un team y de sus sub-teams de todos los niveles (track_projects.parent_id),
+ * con un `?` para el id del team. UNION descarta repetidos y el tope de niveles
+ * corta un ciclo que no debería existir (setTeamParent no los deja crear).
+ */
+export const TEAM_SUBTREE_SQL =
+  'WITH RECURSIVE st(id, d) AS (SELECT ?, 0 UNION SELECT c.id, st.d + 1 FROM track_projects c JOIN st ON c.parent_id = st.id WHERE st.d < 10) SELECT id FROM st';
+
+export async function listProjectMetas(
+  teamId: string | null,
+  ownerId: string,
+  opts: { subTeamsOf?: string } = {},
+): Promise<TrackProjectMeta[]> {
   const db = getDb();
   const scope = await projectScope(teamId, ownerId);
+  // subTeamsOf: solo los sub-teams (todos los niveles) de ese team, sin él.
+  const within = opts.subTeamsOf ? ` AND p.id IN (${TEAM_SUBTREE_SQL}) AND p.id <> ?` : '';
+  const withinArgs = opts.subTeamsOf ? [opts.subTeamsOf, opts.subTeamsOf] : [];
   const projects = (await db
     .prepare(
       // Todos los teams activos (el selector de team de "Nuevo issue" los necesita a todos): con
       // LIMIT 100 los que venían después en el orden por nombre no se podían elegir.
-      `SELECT p.id, p.name, p.icon FROM track_projects p WHERE ${scope.where} AND p.status = 'active' ORDER BY p.name ASC LIMIT ${PROJECT_METAS_MAX}`,
+      `SELECT p.id, p.name, p.icon FROM track_projects p WHERE ${scope.where} AND p.status = 'active'${within} ORDER BY p.name ASC LIMIT ${PROJECT_METAS_MAX}`,
     )
-    .all(...scope.args)) as Array<{ id: string; name: string; icon: string | null }>;
+    .all(...scope.args, ...withinArgs)) as Array<{ id: string; name: string; icon: string | null }>;
   if (projects.length === 0) return [];
 
   const statuses = (await db

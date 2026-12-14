@@ -25,7 +25,10 @@ interface TicketCreateProps {
   contacts: Option[];
   companies: Option[];
   owners: Option[];
-  stages: Option[];
+  /** Pipelines de tickets con sus etapas (en orden). */
+  pipelines: Array<Option & { stages: Option[] }>;
+  /** El pipeline con el que abre (el del tablero o la lista); si no, el primero. */
+  defaultPipelineId?: string;
   defaultOwner: string;
   /** Contacto, empresa o negocio fijos (desde su ficha). */
   fixedContactId?: string;
@@ -44,7 +47,8 @@ export default function TicketCreate({
   contacts,
   companies,
   owners,
-  stages,
+  pipelines,
+  defaultPipelineId,
   defaultOwner,
   fixedContactId,
   fixedCompanyId,
@@ -63,7 +67,10 @@ export default function TicketCreate({
   const [contactId, setContactId] = useState(fixedContactId ?? '');
   const [companyId, setCompanyId] = useState(fixedCompanyId ?? '');
   const [ownerId, setOwnerId] = useState(defaultOwner);
-  const [stageId, setStageId] = useState(stages[0]?.value ?? '');
+  const startPipeline = pipelines.find((p) => p.value === defaultPipelineId) ?? pipelines[0];
+  const [pipelineId, setPipelineId] = useState(startPipeline?.value ?? '');
+  const stages = pipelines.find((p) => p.value === pipelineId)?.stages ?? [];
+  const [stageId, setStageId] = useState(startPipeline?.stages[0]?.value ?? '');
   const [priority, setPriority] = useState('');
   const [source, setSource] = useState('');
   const [busy, setBusy] = useState(false);
@@ -86,6 +93,8 @@ export default function TicketCreate({
     setDescription('');
     setPriority('');
     setSource('');
+    setPipelineId(startPipeline?.value ?? '');
+    setStageId(startPipeline?.stages[0]?.value ?? '');
     setError(null);
     if (!fixedContactId) setContactId('');
     if (!fixedCompanyId) setCompanyId('');
@@ -108,6 +117,7 @@ export default function TicketCreate({
         companyId: companyId || null,
         dealId: fixedDealId || null,
         ownerId: ownerId || null,
+        pipelineId: pipelineId || undefined,
         stageId: stageId || undefined,
         priority,
         source,
@@ -192,6 +202,27 @@ export default function TicketCreate({
             </select>
           </label>
         </div>
+        {pipelines.length > 1 && (
+          <div className="qm-row">
+            <label className="qm-field">
+              <span>{t('tickets.form.pipeline')}</span>
+              <select
+                value={pipelineId}
+                onChange={(e) => {
+                  setPipelineId(e.target.value);
+                  setStageId(pipelines.find((p) => p.value === e.target.value)?.stages[0]?.value ?? '');
+                }}
+                data-testid="ticket-form-pipeline"
+              >
+                {pipelines.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <div className="qm-row">
           <label className="qm-field">
             <span>{t('tickets.form.stage')}</span>

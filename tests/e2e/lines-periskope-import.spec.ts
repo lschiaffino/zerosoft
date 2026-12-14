@@ -81,7 +81,7 @@ test('a 390 px no hay scroll lateral', async ({ page }) => {
 });
 
 /** Un número falso conectado con un chat 1:1, para que la cuenta simulada de Periskope tenga sobre qué aplicarse. */
-async function seedChat(request: APIRequestContext) {
+async function seedChat(request: APIRequestContext): Promise<string> {
   const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Psk ${uid()}` } });
   expect(created.ok()).toBe(true);
   const { id } = (await created.json()) as { id: string };
@@ -99,7 +99,40 @@ async function seedChat(request: APIRequestContext) {
     },
   });
   expect(res.ok()).toBe(true);
+  return phone;
 }
+
+test('cualquier planilla con teléfonos: la vista previa lista qué cambia en cada chat y, repetida, que ya no cambia nada', async ({ page, request }) => {
+  test.slow();
+  const phone = await seedChat(request);
+  const tag = `Psk cambio ${uid()}`;
+  const prop = `Plan ${uid()}`;
+  expect((await request.post('/api/groups/properties', { data: { label: prop, type: 'text' } })).ok()).toBe(true);
+  // Encabezados de una planilla propia (con tilde), no los de Periskope.
+  const csv = `Teléfono,Etiquetas,${prop}\n+${phone},${tag},Oro\n`;
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openMigrate(page);
+    await paste(page, 'contacts', csv);
+    await run(page, 'periskope-preview');
+    const changes = page.getByTestId('periskope-changes');
+    await expect(changes).toBeVisible();
+    await expect(changes.getByTestId('periskope-change')).toHaveCount(1);
+    await expect(changes.getByTestId('periskope-change').locator('[data-kind="labels"]')).toContainText(tag);
+    await expect(changes.getByTestId('periskope-change').locator('[data-kind="property"]')).toHaveCount(1);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `${width}`).toBeLessThanOrEqual(0);
+  }
+  await run(page, 'periskope-import-run');
+  await expect(page.getByTestId('periskope-result')).toHaveAttribute('data-dry-run', '0');
+  await expect(page.getByTestId('periskope-change')).toHaveCount(1);
+
+  // El mismo archivo otra vez: el chat ya tiene la etiqueta.
+  await page.getByTestId('periskope-csv').fill(csv);
+  await run(page, 'periskope-preview');
+  await expect(page.getByTestId('periskope-unchanged')).toBeVisible();
+  await expect(page.getByTestId('periskope-change')).toHaveCount(0);
+});
 
 /** Aprieta un botón de la importación por API y espera la respuesta. */
 async function runApi(page: Page, testId: 'periskope-api-preview' | 'periskope-api-run') {

@@ -3018,8 +3018,10 @@ a.track-board-card-title:hover {
     flex: 1;
   }
 
+  /* En el teléfono el campo de búsqueda mide 40px de alto, como los demás campos que se tocan. */
   .app-frame .track-search .input {
     width: 100%;
+    min-height: 40px;
   }
 
   .track-search-kbd {

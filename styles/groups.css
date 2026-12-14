@@ -52,6 +52,14 @@
 .gr-banner.is-bad { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad-ink) 35%, var(--bg)); }
 .gr-import-result { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .gr-import-result ul { margin: 0; padding-left: 18px; font-size: 0.8125rem; }
+.gr-import-changes { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gr-import-changes-scroll { max-height: 320px; overflow: auto; border: 1px solid var(--line); background: var(--bg); }
+.gr-import-changes-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.gr-import-changes-table th, .gr-import-changes-table td { padding: 4px 8px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.gr-import-changes-table th { position: sticky; top: 0; background: var(--bg); font-weight: 600; }
+.gr-import-changes-table td.num { width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gr-import-changes-chat { overflow-wrap: anywhere; }
+.gr-import-result .gr-import-changes-list { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .gr-banner.is-ok { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok-ink) 35%, var(--bg)); }
 
 /* Placa cuadrada (iniciales o el ícono de grupo). */

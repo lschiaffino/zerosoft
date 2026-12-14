@@ -339,6 +339,10 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
   flex-direction: column;
   gap: 2px;
   min-height: 0;
+  /* Un valor largo (un nombre de pipeline) se corta con "…" en vez de pisar la columna de al lado
+     (la base alinea por baseline: sin stretch el valor medía lo que su texto). */
+  min-width: 0;
+  align-items: stretch;
   padding: 0;
   border: 0;
 }

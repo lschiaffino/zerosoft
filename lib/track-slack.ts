@@ -78,6 +78,8 @@ export const SLACK_SCOPES = [
   'users:read.email',
   // Pedidos con una reacción (reaction_added).
   'reactions:read',
+  // Crear el canal de un project (lib/track-plan-slack.ts).
+  'channels:manage',
 ];
 
 export const SLACK_CHANNEL_EVENTS = ['issue_created', 'status_changed', 'issue_done', 'comment_created'] as const;
@@ -283,6 +285,9 @@ export const fakeSlackFailures = new Map<string, string>();
 
 const fakePrivate = (id: string) => id === 'C_PRIVATE' || id.includes('PRIV');
 
+/** Con SLACK_FAKE=1: los canales creados con conversations.create (`<team>:<nombre>`), para responder name_taken. */
+export const fakeSlackCreatedChannels = new Set<string>();
+
 /** Con SLACK_FAKE=1: los permisos del token de un workspace (por id de workspace); sin fila, todos los de SLACK_SCOPES. */
 export const fakeSlackScopes = new Map<string, string[]>();
 
@@ -350,6 +355,14 @@ function fakeResponse(method: string, body: Record<string, unknown>, slackTeamId
     const id = `U${createHash('sha256').update(email).digest('hex').slice(0, 10).toUpperCase()}`;
     const handle = email.split('@')[0].replace(/[^a-z0-9._-]/g, '').slice(0, 21) || 'user';
     return { ok: true, user: { id, name: handle, deleted: email.includes('slackgone'), is_bot: false, profile: { display_name: handle } } };
+  }
+  if (method === 'conversations.create') {
+    // Como Slack: un nombre que ya existe en el workspace responde name_taken.
+    const name = String(body.name ?? '');
+    const key = `${slackTeamId}:${name}`;
+    if (!name || fakeSlackCreatedChannels.has(key) || name === 'general' || name === 'eng') return { ok: false, error: 'name_taken' };
+    fakeSlackCreatedChannels.add(key);
+    return { ok: true, channel: { id: `C${createHash('sha256').update(key).digest('hex').slice(0, 10).toUpperCase()}`, name, is_private: false } };
   }
   if (method === 'chat.postMessage' && String(body.channel ?? '').startsWith('UGONE')) return { ok: false, error: 'channel_not_found' };
   if (method === 'chat.postMessage') {
@@ -715,6 +728,11 @@ const COPY: Record<Lang, Record<string, string>> = {
     submit: 'Create',
     fromSlack: 'From Slack',
     viewEntered: 'New in the view {view}: {id} {title}',
+    planLinked: 'This channel is linked to the Track project {plan}. Its updates are posted here.',
+    planUpdate: '{name} posted an update on {plan}: {health}',
+    health_on_track: 'On track',
+    health_at_risk: 'At risk',
+    health_off_track: 'Off track',
   },
   es: {
     created: 'Nuevo issue {id}: {title}',
@@ -732,6 +750,11 @@ const COPY: Record<Lang, Record<string, string>> = {
     submit: 'Crear',
     fromSlack: 'Desde Slack',
     viewEntered: 'Entró a la vista {view}: {id} {title}',
+    planLinked: 'Este canal está vinculado al project de Track {plan}. Sus updates se publican acá.',
+    planUpdate: '{name} publicó un update en {plan}: {health}',
+    health_on_track: 'En camino',
+    health_at_risk: 'En riesgo',
+    health_off_track: 'Desviado',
   },
   pt: {
     created: 'Novo issue {id}: {title}',
@@ -749,6 +772,11 @@ const COPY: Record<Lang, Record<string, string>> = {
     submit: 'Criar',
     fromSlack: 'Do Slack',
     viewEntered: 'Entrou na visualização {view}: {id} {title}',
+    planLinked: 'Este canal está vinculado ao project do Track {plan}. Os updates dele são publicados aqui.',
+    planUpdate: '{name} publicou um update em {plan}: {health}',
+    health_on_track: 'No caminho',
+    health_at_risk: 'Em risco',
+    health_off_track: 'Fora do caminho',
   },
 };
 
@@ -896,6 +924,11 @@ export async function runSlackOutbox(workspaceId: string, kind: string, payload:
   if (kind === 'view_post') {
     // Una vista que publica en un canal: se arma y se vuelve a chequear al mandarlo (canal, vista, team abierto).
     await (await import('./track-view-slack-channels')).runViewChannelPost(workspaceId, payload);
+    return;
+  }
+  if (kind === 'plan_update') {
+    // El update de un project a su canal: se arma y se vuelve a chequear al mandarlo (canal vinculado, update).
+    await (await import('./track-plan-slack')).runPlanUpdatePost(workspaceId, payload);
     return;
   }
   if (kind === 'dm') {

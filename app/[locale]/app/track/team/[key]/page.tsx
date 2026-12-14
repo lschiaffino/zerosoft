@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { isWorkspaceAdmin, realUserId, requireUser } from '@/lib/session';
-import { getProject, getProjectBySlug, canAccessTrackProject, listProjectMembers, listStatuses } from '@/lib/track-data';
+import { getProject, getProjectBySlug, canAccessTrackProject, listProjectMembers, listProjectMetas, listStatuses } from '@/lib/track-data';
 import { listProjectViews } from '@/lib/track-ux';
 import { listCyclesWithProgress } from '@/lib/track-data';
 import { listMilestones } from '@/lib/track-milestones';
@@ -40,7 +40,7 @@ export default async function TeamPage(
   // Lo que la lista necesita para dibujarse sin esperar: status, miembros y vistas del team.
   const me = realUserId(user);
   // Todo lo del team en el servidor y en paralelo: la página no hace una docena de pedidos al abrir.
-  const [statuses, members, views, cycles, milestones, templates, recurring, triage] = await Promise.all([
+  const [statuses, members, views, cycles, milestones, templates, recurring, triage, subTeams] = await Promise.all([
     listStatuses(project.id),
     listProjectMembers(project.id, user.id),
     listProjectViews(project.id, me),
@@ -49,6 +49,8 @@ export default async function TeamPage(
     listTemplates(project.id),
     listRecurring(project.id),
     listTriageIssues(project.id, { snoozed: false }),
+    // Sub-teams que ve quien mira (todos los niveles): sus issues suben a la lista de este team.
+    listProjectMetas(user.team?.id ?? null, user.id, { subTeamsOf: project.id }),
   ]);
 
   // Roles del team (lib/track-team-roles): qué ajustes puede tocar quien mira.
@@ -69,6 +71,7 @@ export default async function TeamPage(
       initialTemplates={templates}
       initialRecurring={recurring}
       initialTriage={triage}
+      subTeams={subTeams}
     />
   );
 }

@@ -1623,6 +1623,8 @@
       "project_visibility": "cambió quién ve",
       "access_member_added": "sumó un miembro a",
       "access_member_removed": "sacó un miembro de",
+      "access_role_changed": "cambió el rol de un miembro en",
+      "project_permissions": "cambió los permisos de",
       "access_guest_set": "configuró el acceso de invitado de",
       "access_guest_removed": "quitó al invitado",
       "integration_connected": "conectó",
@@ -2123,7 +2125,8 @@
       "views": "Vistas",
       "tabs": "Vistas de issues",
       "favorite": "Vista favorita",
-      "settings": "Ajustes del equipo"
+      "settings": "Ajustes del equipo",
+      "subTeamIssues": "Issues de sub-teams"
     },
     "bulk": {
       "more": "Más acciones",

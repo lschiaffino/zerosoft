@@ -299,6 +299,8 @@ export interface SidebarLabels {
   time: { timesheet: string; projects: string; approvals: string; reports: string; track: string };
   /** Fleet: tablero de agentes, chats, PRs y deploys. */
   fleet: { now: string; chats: string; prs: string; deploys: string; connect: string };
+  /** Crew (Orca): tareas de agentes de código en paralelo, cada una en su VM y su rama. */
+  crew: { tasks: string; newTask: string };
   /** Sign (DocuSign): sobres, plantillas. */
   sign: {
     home: string;
@@ -378,7 +380,8 @@ export type AppProduct =
   | 'inbox'
   | 'calls'
   | 'time'
-  | 'fleet';
+  | 'fleet'
+  | 'crew';
 
 const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/crm', 'crm'],
@@ -410,6 +413,7 @@ const PRODUCT_PREFIXES: Array<[string, AppProduct]> = [
   ['/app/calls', 'calls'],
   ['/app/time', 'time'],
   ['/app/fleet', 'fleet'],
+  ['/app/crew', 'crew'],
 ];
 
 /** La app del shell para una clave de producto (Cal vive en /app/calendar). */
@@ -463,6 +467,7 @@ const APP_ICONS: Record<ProductKey, IconName> = {
   calls: 'calls',
   time: 'clock',
   fleet: 'fleet',
+  crew: 'crew',
 };
 
 /** Producto de la app según la ruta. /app (inicio) y /app/settings son la plataforma (neutro); /app/links es Link. */
@@ -1154,6 +1159,13 @@ export function buildNav(
         },
         appSettingsGroup('/app/fleet/settings'),
       ];
+    case 'crew':
+      return [
+        {
+          items: [{ href: '/app/crew', label: labels.crew.tasks, active: pathname === '/app/crew' || at('/app/crew/t'), icon: 'crew' }],
+        },
+        appSettingsGroup('/app/crew/settings'),
+      ];
     case 'calls':
       return [
         {
@@ -1397,6 +1409,8 @@ export function buildNewItems(product: AppProduct, labels: SidebarLabels, opts: 
       return [item('/app/calls?new=1', labels.calls.newCall, 'calls')];
     case 'fleet':
       return [item('/app/fleet/settings?new=1#agents', labels.fleet.connect, 'plug')];
+    case 'crew':
+      return [item('/app/crew?new=1', labels.crew.newTask, 'crew')];
     case 'sign':
       return [item('/app/sign/new', labels.sign.newEnvelope, 'sign')];
     case 'analytics':

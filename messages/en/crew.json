@@ -1,0 +1,177 @@
+{
+  "nav": {
+    "tasks": "Tasks",
+    "newTask": "New task"
+  },
+  "home": {
+    "desc": "Coding agents working in parallel, each in its own VM and its own branch.",
+    "emptyTitle": "No tasks yet",
+    "emptyBody": "Write what the agent should do, pick a repository and it starts working in its own branch. You can run several at once.",
+    "search": "Search by title, repository or branch",
+    "noMatch": "No task matches.",
+    "loadError": "We couldn't refresh the list. It will try again in a few seconds.",
+    "view": {
+      "all": "All",
+      "active": "Working",
+      "finished": "Finished"
+    }
+  },
+  "status": {
+    "queued": "Queued",
+    "starting": "Starting",
+    "running": "Running",
+    "done": "Done",
+    "failed": "Failed",
+    "canceled": "Canceled"
+  },
+  "agent": {
+    "claude-code": "Claude Code",
+    "codex": "Codex"
+  },
+  "time": {
+    "now": "just now",
+    "minutes": "{n} min ago",
+    "hours": "{n} h ago",
+    "days": "{n} d ago"
+  },
+  "form": {
+    "title": "New task",
+    "repo": "Repository",
+    "repoHint": "The repositories you picked for your GitHub accounts in Fleet settings.",
+    "base": "Base branch",
+    "basePlaceholder": "Default branch",
+    "agent": "Agent",
+    "prompt": "What should the agent do?",
+    "promptPlaceholder": "Fix the login redirect loop and add a test for it.",
+    "promptHint": "It works on a new branch from the base branch. Ctrl or ⌘ + Enter starts it.",
+    "titleLabel": "Title",
+    "titlePlaceholder": "The first line of the prompt",
+    "cancel": "Cancel",
+    "start": "Start task",
+    "starting": "Starting…"
+  },
+  "setup": {
+    "title": "Before the first task",
+    "lead": "Crew runs each task in its own VM with a copy of your repository and opens the pull request with your GitHub account.",
+    "done": "Done",
+    "todo": "To do",
+    "github": {
+      "title": "Connect a GitHub account",
+      "ok": "{n, plural, one {# account connected in Fleet} other {# accounts connected in Fleet}}",
+      "missing": "Crew uses the GitHub accounts you connect in Fleet. To open pull requests, the token needs write access to Contents and Pull requests.",
+      "action": "Connect in Fleet"
+    },
+    "repos": {
+      "title": "Pick repositories",
+      "ok": "{n, plural, one {# repository ready} other {# repositories ready}}",
+      "missing": "Tasks run only on the repositories you pick for your GitHub account in Fleet.",
+      "action": "Pick in Fleet"
+    },
+    "runner": {
+      "title": "A server that runs agents",
+      "ok": "This server can start a VM per task.",
+      "fake": "Test mode: tasks run a sample agent that edits the README, with no network.",
+      "sandbox": "This server has no access to Vercel Sandbox (it needs to run on Vercel, or VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID).",
+      "agent_key": "There is no model key for the agents yet. Whoever runs the server sets CREW_ANTHROPIC_API_KEY (Claude Code) or CREW_OPENAI_API_KEY (Codex), a key only for Crew."
+    }
+  },
+  "task": {
+    "state": "Status",
+    "repo": "Repository",
+    "branch": "Branch",
+    "agent": "Agent",
+    "created": "Created",
+    "changes": "Changes",
+    "stats": "{files, plural, one {# file} other {# files}} · +{add} −{del}",
+    "statsLabel": "{files, plural, one {# file changed} other {# files changed}}, {add} lines added, {del} removed",
+    "prShort": "PR #{n}",
+    "viewPr": "Pull request #{n}",
+    "openPr": "Open pull request",
+    "openingPr": "Opening…",
+    "cancel": "Cancel task",
+    "rerun": "Run again",
+    "rerunning": "Starting…",
+    "rename": "Rename",
+    "delete": "Delete",
+    "deleteTitle": "Delete this task?",
+    "deleteBody": "Its output and changes are deleted from Crew. If it is running, its VM stops. The branch and the pull request on GitHub stay.",
+    "share": "Share with the workspace",
+    "shareHint": "People in this workspace who also have this repository in Fleet can see it, read-only. Only you can open its pull request, cancel it or delete it.",
+    "sharedBy": "shared by {name}",
+    "prompt": "Prompt",
+    "terminal": "Terminal",
+    "live": "Live",
+    "waiting": "Waiting for a VM…",
+    "noOutput": "The agent has not printed anything yet.",
+    "noLog": "No output was saved for this task.",
+    "changesLater": "The changes show up here when the agent finishes.",
+    "loadingDiff": "Loading changes…",
+    "noChanges": "The agent didn't change any files."
+  },
+  "diff": {
+    "truncated": "The diff is too long to show whole: this is the start.",
+    "binary": "Binary file.",
+    "added": "Added:",
+    "removed": "Removed:",
+    "kind": {
+      "added": "new",
+      "modified": "changed",
+      "deleted": "deleted",
+      "renamed": "renamed"
+    }
+  },
+  "settings": {
+    "title": "Crew settings",
+    "desc": "What this server needs to run agents, how a task works and what Crew stores.",
+    "howTitle": "How a task works",
+    "how": {
+      "vm": "Each task gets its own VM with a fresh clone of the repository. Tasks never share files, so several can run on the same repository at once.",
+      "branch": "The agent works on its own branch (crew/…) from the base branch you pick, for up to 30 minutes.",
+      "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account."
+    },
+    "privacyTitle": "Privacy and secrets",
+    "privacy": {
+      "private": "A task is only yours. Owners and admins of the workspace do not see it either.",
+      "shared": "If you share it, people in the workspace who also have that repository in Fleet can read it. Nobody else.",
+      "token": "Your GitHub token is used to clone and to open the pull request, from the server. It is removed from the VM before the agent starts: if it is still there, the task stops.",
+      "key": "The agent uses a model key only for Crew. Keys and tokens are removed from the output before it is shown or saved.",
+      "stored": "Crew stores the prompt, the end of the output, the diff and the changed files until you delete the task."
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "network": "No connection. Try again.",
+    "runner_not_configured": "This server cannot run agents yet. Look at Crew settings.",
+    "agent_not_available": "That agent is not set up on this server.",
+    "prompt_required": "Write what the agent should do.",
+    "repo_not_found": "GitHub could not find that repository with your token.",
+    "repo_not_connected": "That repository is not in your GitHub accounts in Fleet.",
+    "too_many_active": "You have 6 tasks working. Wait for one to finish or cancel one.",
+    "invalid_branch": "That branch name is not valid.",
+    "branch_not_found": "That branch does not exist in the repository.",
+    "github_unauthorized": "GitHub rejected the token. Connect the account again in Fleet.",
+    "github_rate_limited": "GitHub asked us to wait. Try again in a few minutes.",
+    "github_no_write": "Your GitHub token cannot write to this repository. Give it write access to Contents and Pull requests.",
+    "github_workflow_scope": "The changes touch GitHub workflows, and your token cannot change them.",
+    "github_rejected": "GitHub rejected the change.",
+    "github_error": "GitHub did not answer. Try again.",
+    "pr_exists": "There is already a pull request for this branch.",
+    "not_done": "The task has to finish before you open a pull request.",
+    "no_changes": "There are no changes to open a pull request with.",
+    "not_running": "The task is not running anymore.",
+    "not_found": "That task does not exist or you cannot see it.",
+    "rate_limited": "Too many requests. Wait a moment.",
+    "invalid_input": "Check the fields and try again.",
+    "sandbox_error": "The VM for this task could not start.",
+    "clone_failed": "The repository could not be cloned. Check the branch and the token.",
+    "branch_failed": "The task's branch could not be created.",
+    "network_policy_unavailable": "The VM could not be started with its network limits, so it did not run.",
+    "credential_scrub_failed": "Your token could not be removed from the VM, so the agent did not run.",
+    "sandbox_gone": "The VM stopped before the agent finished.",
+    "timeout": "The agent took more than 30 minutes and was stopped.",
+    "agent_install_failed": "The agent could not be installed in the VM.",
+    "agent_failed": "The agent stopped with an error. Look at the terminal.",
+    "changes_too_large": "Some changes are too large for a pull request (over 300 files, a file over 1 MB or a symbolic link). You can still look at the diff.",
+    "stream_failed": "The live output was cut. Reload the page."
+  }
+}

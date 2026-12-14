@@ -51,6 +51,7 @@ export const RIVALS: Record<ProductKey, string> = {
   calls: 'Gong',
   fleet: 'GitHub · Vercel',
   time: 'Harvest',
+  crew: 'Orca',
 };
 
 /** Las seis apps de la tabla de costos del home (precio por usuario o plan fijo). */
@@ -176,4 +177,6 @@ export const PRODUCT_PAGES: Record<ProductKey, ProductPageSpec> = {
   fleet: { sections: ['shot', 'features', 'how', 'parity', 'faq'], features: 6, faqs: 5, featureLayout: 'columns' },
   // Precios de Harvest: cambiaron en 2026 y no se pudieron leer de su página; el bloque remite a getharvest.com/pricing.
   time: { sections: ['shot', 'features', 'parity', 'how', 'compare', 'model', 'faq'], features: 6, faqs: 5, featureLayout: 'columns' },
+  // Crew: Orca es gratis y open source (MIT), así que no hay bloque de precio; se compara con lo que hace.
+  crew: { sections: ['shot', 'features', 'how', 'parity', 'faq'], features: 6, faqs: 5, featureLayout: 'columns' },
 };

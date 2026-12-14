@@ -57,6 +57,8 @@ interface IssueDisplayOptionsProps {
   layout?: { value: ViewType; options: readonly ViewType[]; onChange: (v: ViewType) => void };
   /** "Sub-issues" (como Display options de Linear). */
   subIssues?: { show: boolean; onChange: (show: boolean) => void; label?: string };
+  /** Team padre: sumar los issues de sus sub-teams (solo si tiene). */
+  subTeams?: { show: boolean; onChange: (show: boolean) => void; label: string };
   /** "Completed issues": mostrar u ocultar lo terminado y cancelado. */
   completed?: { show: boolean; onChange: (show: boolean) => void };
   /** "Completed issues" con ventana (todos, la última semana, ninguno), como Linear. */
@@ -172,6 +174,7 @@ export default function IssueDisplayOptions({
   labels,
   layout,
   subIssues,
+  subTeams,
   completed,
   completedWindow,
   emptyGroups,
@@ -267,7 +270,7 @@ export default function IssueDisplayOptions({
             onChange={onSortChange}
             testId="track-sort-by"
           />
-          {(subIssues || completed || completedWindow || emptyGroups) && <div className="track-display-sep" />}
+          {(subIssues || subTeams || completed || completedWindow || emptyGroups) && <div className="track-display-sep" />}
           {completedWindow && (
             <Choice
               label={t('completedIssues')}
@@ -284,6 +287,7 @@ export default function IssueDisplayOptions({
           {subIssues && (
             <Switch label={subIssues.label ?? t('showSub')} on={subIssues.show} onChange={subIssues.onChange} testId="track-show-subissues" />
           )}
+          {subTeams && <Switch label={subTeams.label} on={subTeams.show} onChange={subTeams.onChange} testId="track-show-subteam-issues" />}
           {completed && <Switch label={t('showCompleted')} on={completed.show} onChange={completed.onChange} testId="track-show-completed" />}
           {properties && (
             <>

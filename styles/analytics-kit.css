@@ -25,6 +25,7 @@
 .la[data-product='calls'] { --la-accent: var(--c-calls); }
 .la[data-product='fleet'] { --la-accent: var(--c-fleet); }
 .la[data-product='time'] { --la-accent: var(--c-time); }
+.la[data-product='crew'] { --la-accent: var(--c-crew); }
 .la[data-product='crm'] { --la-accent: var(--c-crm); }
 .la[data-product='cal'] { --la-accent: var(--c-cal); }
 .la[data-product='link'] { --la-accent: var(--c-link); }

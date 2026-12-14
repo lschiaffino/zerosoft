@@ -424,10 +424,16 @@ export async function restoreTrash(
   const stageTable = STAGE_TABLE[entry.entity];
   if (stageTable) {
     // Si mientras estuvo en la papelera se borró su etapa, vuelve a la primera abierta
-    // (un ticket que estaba cerrado pierde su fecha de cierre).
+    // (un ticket que estaba cerrado pierde su fecha de cierre). Con varios pipelines
+    // de tickets, la primera abierta del primer pipeline.
     const recordTable = ENTITY_TABLE[entry.entity];
     const first = (await db
-      .prepare(`SELECT id FROM ${stageTable} WHERE user_id = ? ORDER BY CASE WHEN kind = 'open' THEN 0 ELSE 1 END, position, name LIMIT 1`)
+      .prepare(
+        entry.entity === 'ticket'
+          ? `SELECT s.id FROM crm_ticket_stages s LEFT JOIN crm_ticket_pipelines p ON p.id = s.pipeline_id WHERE s.user_id = ?
+             ORDER BY CASE WHEN s.kind = 'open' THEN 0 ELSE 1 END, COALESCE(p.position, 0), p.created_at, p.id, s.position, s.name LIMIT 1`
+          : `SELECT id FROM ${stageTable} WHERE user_id = ? ORDER BY CASE WHEN kind = 'open' THEN 0 ELSE 1 END, position, name LIMIT 1`,
+      )
       .get(userId)) as { id: string } | undefined;
     if (first) {
       await db

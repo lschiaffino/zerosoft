@@ -51,6 +51,14 @@ const STEPS: Step[] = [
     },
   },
   {
+    // Crew: las tareas son de la persona (con su token de GitHub): se van con ella y sus VMs se detienen.
+    name: 'crew',
+    run: async (e) => {
+      const { removePersonTasks } = await import('./crew/core');
+      await removePersonTasks(e.ownerId, e.userId);
+    },
+  },
+  {
     // Calls: el bot deja de ir a sus reuniones y su regla automática se apaga. Las grabadas quedan (son del workspace).
     name: 'calls',
     run: async (e) => {

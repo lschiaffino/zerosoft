@@ -18,6 +18,7 @@ export interface TicketTableRow {
   name: string;
   /** La empresa debajo del nombre cuando la fila muestra el contacto. */
   sub?: string;
+  pipelineName: string;
   stageName: string;
   stageKind: string;
   priority: string;
@@ -55,6 +56,7 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
   const t = useTranslations('crm');
   const columnDefs: ColumnDef[] = [
     { id: 'name', label: t('tickets.columns.name') },
+    { id: 'pipeline', label: t('tickets.columns.pipeline'), defaultVisible: false },
     { id: 'stage', label: t('tickets.columns.stage') },
     { id: 'priority', label: t('tickets.columns.priority') },
     { id: 'contact', label: t('tickets.columns.contact') },
@@ -98,6 +100,8 @@ export default function TicketsTable({ rows, locale, customColumns, viewCols, vi
             {r.stageName || '—'}
           </span>
         );
+      case 'pipeline':
+        return r.pipelineName || empty;
       case 'priority':
         return r.priority ? (
           <span className={`ticket-priority priority-${r.priority}`} data-testid="ticket-priority">

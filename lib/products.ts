@@ -67,6 +67,7 @@ export const PRODUCT_CONFIG = {
   calls: { name: 'Calls', launch: '/app/calls', path: 'calls', color: '#a61e4d', category: 'sell', audience: 'team' },
   time: { name: 'Time', launch: '/app/time', path: 'time', color: '#c05621', category: 'run', audience: 'team', status: 'coming_soon' },
   fleet: { name: FLEET_NAME, launch: '/app/fleet', path: 'fleet', color: '#2f9e44', category: 'build', audience: 'personal' },
+  crew: { name: 'Crew', launch: '/app/crew', path: 'crew', color: '#087f5b', category: 'build', audience: 'team', status: 'coming_soon' },
 } as const satisfies Record<string, ProductEntry>;
 
 /**
@@ -76,6 +77,7 @@ export const PRODUCT_CONFIG = {
 export const APP_SWITCHER_ORDER = [
   'track',
   'fleet',
+  'crew',
   'link',
   'crm',
   'shop',

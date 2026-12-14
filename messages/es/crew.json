@@ -1,0 +1,177 @@
+{
+  "nav": {
+    "tasks": "Tareas",
+    "newTask": "Tarea nueva"
+  },
+  "home": {
+    "desc": "Agentes de código trabajando en paralelo, cada uno en su propia VM y su propia rama.",
+    "emptyTitle": "Todavía no hay tareas",
+    "emptyBody": "Escribí qué tiene que hacer el agente, elegí un repositorio y empieza a trabajar en su propia rama. Podés correr varias a la vez.",
+    "search": "Buscar por título, repositorio o rama",
+    "noMatch": "Ninguna tarea coincide.",
+    "loadError": "No pudimos actualizar la lista. Lo intenta de nuevo en unos segundos.",
+    "view": {
+      "all": "Todas",
+      "active": "Trabajando",
+      "finished": "Terminadas"
+    }
+  },
+  "status": {
+    "queued": "En cola",
+    "starting": "Arrancando",
+    "running": "Corriendo",
+    "done": "Lista",
+    "failed": "Falló",
+    "canceled": "Cancelada"
+  },
+  "agent": {
+    "claude-code": "Claude Code",
+    "codex": "Codex"
+  },
+  "time": {
+    "now": "recién",
+    "minutes": "hace {n} min",
+    "hours": "hace {n} h",
+    "days": "hace {n} d"
+  },
+  "form": {
+    "title": "Tarea nueva",
+    "repo": "Repositorio",
+    "repoHint": "Los repositorios que elegiste para tus cuentas de GitHub en los ajustes de Fleet.",
+    "base": "Rama base",
+    "basePlaceholder": "Rama por defecto",
+    "agent": "Agente",
+    "prompt": "¿Qué tiene que hacer el agente?",
+    "promptPlaceholder": "Arreglá el loop de redirección del login y agregale un test.",
+    "promptHint": "Trabaja en una rama nueva desde la rama base. Ctrl o ⌘ + Enter la arranca.",
+    "titleLabel": "Título",
+    "titlePlaceholder": "La primera línea del pedido",
+    "cancel": "Cancelar",
+    "start": "Arrancar tarea",
+    "starting": "Arrancando…"
+  },
+  "setup": {
+    "title": "Antes de la primera tarea",
+    "lead": "Crew corre cada tarea en su propia VM con una copia de tu repositorio y abre el pull request con tu cuenta de GitHub.",
+    "done": "Hecho",
+    "todo": "Pendiente",
+    "github": {
+      "title": "Conectá una cuenta de GitHub",
+      "ok": "{n, plural, one {# cuenta conectada en Fleet} other {# cuentas conectadas en Fleet}}",
+      "missing": "Crew usa las cuentas de GitHub que conectás en Fleet. Para abrir pull requests, el token necesita permiso de escritura en Contents y Pull requests.",
+      "action": "Conectar en Fleet"
+    },
+    "repos": {
+      "title": "Elegí repositorios",
+      "ok": "{n, plural, one {# repositorio listo} other {# repositorios listos}}",
+      "missing": "Las tareas corren solo en los repositorios que elegís para tu cuenta de GitHub en Fleet.",
+      "action": "Elegir en Fleet"
+    },
+    "runner": {
+      "title": "Un servidor que corre agentes",
+      "ok": "Este servidor puede arrancar una VM por tarea.",
+      "fake": "Modo de prueba: las tareas corren un agente de ejemplo que edita el README, sin red.",
+      "sandbox": "Este servidor no tiene acceso a Vercel Sandbox (tiene que correr en Vercel, o tener VERCEL_TOKEN, VERCEL_TEAM_ID y VERCEL_PROJECT_ID).",
+      "agent_key": "Todavía no hay una clave de modelo para los agentes. Quien administra el servidor configura CREW_ANTHROPIC_API_KEY (Claude Code) o CREW_OPENAI_API_KEY (Codex), una clave solo para Crew."
+    }
+  },
+  "task": {
+    "state": "Estado",
+    "repo": "Repositorio",
+    "branch": "Rama",
+    "agent": "Agente",
+    "created": "Creada",
+    "changes": "Cambios",
+    "stats": "{files, plural, one {# archivo} other {# archivos}} · +{add} −{del}",
+    "statsLabel": "{files, plural, one {# archivo cambiado} other {# archivos cambiados}}, {add} líneas agregadas, {del} borradas",
+    "prShort": "PR #{n}",
+    "viewPr": "Pull request #{n}",
+    "openPr": "Abrir pull request",
+    "openingPr": "Abriendo…",
+    "cancel": "Cancelar tarea",
+    "rerun": "Correr de nuevo",
+    "rerunning": "Arrancando…",
+    "rename": "Renombrar",
+    "delete": "Borrar",
+    "deleteTitle": "¿Borrar esta tarea?",
+    "deleteBody": "Se borran de Crew su salida y sus cambios. Si está corriendo, su VM se detiene. La rama y el pull request en GitHub quedan.",
+    "share": "Compartir con el workspace",
+    "shareHint": "La ve, en solo lectura, la gente de este workspace que también tiene este repositorio en Fleet. Solo vos abrís su pull request, la cancelás o la borrás.",
+    "sharedBy": "compartida por {name}",
+    "prompt": "Pedido",
+    "terminal": "Terminal",
+    "live": "En vivo",
+    "waiting": "Esperando una VM…",
+    "noOutput": "El agente todavía no escribió nada.",
+    "noLog": "No quedó salida guardada de esta tarea.",
+    "changesLater": "Los cambios aparecen acá cuando el agente termina.",
+    "loadingDiff": "Cargando cambios…",
+    "noChanges": "El agente no cambió ningún archivo."
+  },
+  "diff": {
+    "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
+    "binary": "Archivo binario.",
+    "added": "Agregada:",
+    "removed": "Borrada:",
+    "kind": {
+      "added": "nuevo",
+      "modified": "cambiado",
+      "deleted": "borrado",
+      "renamed": "renombrado"
+    }
+  },
+  "settings": {
+    "title": "Ajustes de Crew",
+    "desc": "Lo que necesita este servidor para correr agentes, cómo funciona una tarea y qué guarda Crew.",
+    "howTitle": "Cómo funciona una tarea",
+    "how": {
+      "vm": "Cada tarea tiene su propia VM con un clon nuevo del repositorio. Las tareas nunca comparten archivos, así que varias pueden correr a la vez sobre el mismo repositorio.",
+      "branch": "El agente trabaja en su propia rama (crew/…) desde la rama base que elegís, hasta 30 minutos.",
+      "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub."
+    },
+    "privacyTitle": "Privacidad y secretos",
+    "privacy": {
+      "private": "Una tarea es solo tuya. Tampoco la ven los dueños ni los admins del workspace.",
+      "shared": "Si la compartís, la puede leer la gente del workspace que también tiene ese repositorio en Fleet. Nadie más.",
+      "token": "Tu token de GitHub se usa para clonar y para abrir el pull request, desde el servidor. Se borra de la VM antes de que arranque el agente: si sigue ahí, la tarea se corta.",
+      "key": "El agente usa una clave de modelo solo para Crew. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
+      "stored": "Crew guarda el pedido, el final de la salida, el diff y los archivos cambiados hasta que borrás la tarea."
+    }
+  },
+  "errors": {
+    "generic": "Algo salió mal. Probá de nuevo.",
+    "network": "Sin conexión. Probá de nuevo.",
+    "runner_not_configured": "Este servidor todavía no puede correr agentes. Mirá los ajustes de Crew.",
+    "agent_not_available": "Ese agente no está configurado en este servidor.",
+    "prompt_required": "Escribí qué tiene que hacer el agente.",
+    "repo_not_found": "GitHub no encontró ese repositorio con tu token.",
+    "repo_not_connected": "Ese repositorio no está en tus cuentas de GitHub de Fleet.",
+    "too_many_active": "Tenés 6 tareas trabajando. Esperá a que termine una o cancelá alguna.",
+    "invalid_branch": "Ese nombre de rama no es válido.",
+    "branch_not_found": "Esa rama no existe en el repositorio.",
+    "github_unauthorized": "GitHub rechazó el token. Volvé a conectar la cuenta en Fleet.",
+    "github_rate_limited": "GitHub pidió esperar. Probá de nuevo en unos minutos.",
+    "github_no_write": "Tu token de GitHub no puede escribir en este repositorio. Dale permiso de escritura en Contents y Pull requests.",
+    "github_workflow_scope": "Los cambios tocan workflows de GitHub y tu token no puede cambiarlos.",
+    "github_rejected": "GitHub rechazó el cambio.",
+    "github_error": "GitHub no respondió. Probá de nuevo.",
+    "pr_exists": "Ya hay un pull request para esta rama.",
+    "not_done": "La tarea tiene que terminar antes de abrir un pull request.",
+    "no_changes": "No hay cambios para abrir un pull request.",
+    "not_running": "La tarea ya no está corriendo.",
+    "not_found": "Esa tarea no existe o no la podés ver.",
+    "rate_limited": "Demasiados pedidos. Esperá un momento.",
+    "invalid_input": "Revisá los campos y probá de nuevo.",
+    "sandbox_error": "No se pudo arrancar la VM de esta tarea.",
+    "clone_failed": "No se pudo clonar el repositorio. Revisá la rama y el token.",
+    "branch_failed": "No se pudo crear la rama de la tarea.",
+    "network_policy_unavailable": "No se pudo arrancar la VM con sus límites de red, así que no corrió.",
+    "credential_scrub_failed": "No se pudo sacar tu token de la VM, así que el agente no corrió.",
+    "sandbox_gone": "La VM se detuvo antes de que terminara el agente.",
+    "timeout": "El agente tardó más de 30 minutos y se cortó.",
+    "agent_install_failed": "No se pudo instalar el agente en la VM.",
+    "agent_failed": "El agente terminó con un error. Mirá la terminal.",
+    "changes_too_large": "Algunos cambios son demasiado grandes para un pull request (más de 300 archivos, un archivo de más de 1 MB o un link simbólico). El diff se puede mirar igual.",
+    "stream_failed": "Se cortó la salida en vivo. Recargá la página."
+  }
+}

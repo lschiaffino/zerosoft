@@ -185,7 +185,7 @@ export default async function AppLayout(
   const tAnalyticsMore = await getTranslations({ locale, namespace: 'analyticsMore' });
   const tBi = await getTranslations({ locale, namespace: 'bi' });
   // Lecturas independientes en paralelo (en Turso cada query es un RTT).
-  const [tSettings, tSide, tLink, tCrm, tDocs, tCalendar, tTrack, tChat, tFlow, tNotes, tBoard, tAgents, tRobots, tGroups, tVoice, tRec, tTalk, tDesign, tShop, tAnalytics, tSocial, tHiring, tPeople, tBooks, tSign, tForms, tSend, tInbox, tCalls, tFleet, tTime, tasksDue, serverTz, tPlanning, mode, tCat, featuredApps] =
+  const [tSettings, tSide, tLink, tCrm, tDocs, tCalendar, tTrack, tChat, tFlow, tNotes, tBoard, tAgents, tRobots, tGroups, tVoice, tRec, tTalk, tDesign, tShop, tAnalytics, tSocial, tHiring, tPeople, tBooks, tSign, tForms, tSend, tInbox, tCalls, tFleet, tTime, tCrew, tasksDue, serverTz, tPlanning, mode, tCat, featuredApps] =
     await Promise.all([
       getTranslations({ locale, namespace: 'settings' }),
       getTranslations({ locale, namespace: 'common.sidebar' }),
@@ -218,6 +218,7 @@ export default async function AppLayout(
       getTranslations({ locale, namespace: 'calls' }),
       getTranslations({ locale, namespace: 'fleet' }),
       getTranslations({ locale, namespace: 'time' }),
+      getTranslations({ locale, namespace: 'crew' }),
       // El badge no puede tirar todas las páginas de la app: sin la tabla o con un error, 0.
       sessionScope(user).then((scope) => countDueTasks(user.id, scope)).catch((err) => {
         console.error('[app layout] countDueTasks', err);
@@ -313,6 +314,7 @@ export default async function AppLayout(
                 { href: '/app/calls/settings', label: tSide('appSettings') },
                 { href: '/app/fleet/settings', label: tSide('appSettings') },
                 { href: '/app/time/settings', label: tSide('appSettings') },
+                { href: '/app/crew/settings', label: tSide('appSettings') },
                 { href: '/app/crm', label: tCrm('tabs.overview') },
                 { href: '/app/crm/contacts', label: tCrm('tabs.contacts') },
                 { href: '/app/crm/contacts/duplicates', label: tCrm('contacts.dupes.title') },
@@ -521,6 +523,7 @@ export default async function AppLayout(
                 { href: '/app/calls/deals', label: tCalls('nav.deals') },
                 { href: '/app/calls/ask', label: tCalls('nav.ask') },
                 { href: '/app/calls/analytics', label: tCalls('nav.analytics') },
+                { href: '/app/crew', label: tCrew('nav.tasks') },
                 { href: '/app/fleet', label: tFleet('nav.now') },
                 { href: '/app/fleet/chats', label: tFleet('nav.chats') },
                 { href: '/app/fleet/prs', label: tFleet('nav.prs') },
@@ -789,6 +792,7 @@ export default async function AppLayout(
               shared: tInbox('nav.shared'),
             },
             time: { timesheet: tTime('nav.timesheet'), projects: tTime('nav.projects'), approvals: tTime('nav.approvals'), reports: tTime('nav.reports'), track: tTime('nav.track') },
+            crew: { tasks: tCrew('nav.tasks'), newTask: tCrew('nav.newTask') },
             fleet: { now: tFleet('nav.now'), chats: tFleet('nav.chats'), prs: tFleet('nav.prs'), deploys: tFleet('nav.deploys'), connect: tFleet('nav.connect') },
             calls: { library: tCalls('nav.library'), upcoming: tCalls('nav.upcoming'), deals: tCalls('nav.deals'), ask: tCalls('nav.ask'), newCall: tCalls('nav.new'), analytics: tCalls('nav.analytics') },
             forms: { forms: tForms('nav.forms'), templates: tForms('nav.templates'), newForm: tForms('list.new'), analytics: tForms('nav.analytics') },

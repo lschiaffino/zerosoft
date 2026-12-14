@@ -17,7 +17,7 @@ function pick<T extends string>(list: readonly T[], v: string | null): T | undef
 
 /**
  * Tickets del CRM que la persona ve (visibilidad por owner y equipos).
- * `view=board`: por etapa del pipeline de tickets. Filtros: q, stageId,
+ * `view=board`: por etapa de un pipeline de tickets (`pipelineId`, si no el primero). Filtros: q, pipelineId, stageId,
  * status (open | closed), priority, owner, contactId, companyId, dealId.
  */
 export async function GET(req: NextRequest) {
@@ -29,7 +29,13 @@ export async function GET(req: NextRequest) {
   const hidden = await hiddenFieldsFor(sessionFieldViewer(user), 'tickets');
   const priority = pick(CRM_TICKET_PRIORITIES, sp.get('priority'));
   if (sp.get('view') === 'board') {
-    const stages = await listTicketsForBoard(user.id, { ownerScope: scope, q: sp.get('q') ?? undefined, owner: sp.get('owner') ?? undefined, priority });
+    const stages = await listTicketsForBoard(user.id, {
+      ownerScope: scope,
+      pipelineId: sp.get('pipelineId') ?? undefined,
+      q: sp.get('q') ?? undefined,
+      owner: sp.get('owner') ?? undefined,
+      priority,
+    });
     return NextResponse.json({ stages: stages.map((s) => ({ ...s, tickets: s.tickets.map((t) => redactRow(t, hidden)) })) });
   }
   // Filtrar por un asociado que la persona no ve no lista nada (no dice qué tickets tiene).
@@ -46,6 +52,7 @@ export async function GET(req: NextRequest) {
   const { rows, total } = await listTickets(user.id, {
     ownerScope: scope,
     q: sp.get('q') ?? undefined,
+    pipelineId: sp.get('pipelineId') ?? undefined,
     stageId: sp.get('stageId') ?? undefined,
     owner: sp.get('owner') ?? undefined,
     contactId: contactId ?? undefined,

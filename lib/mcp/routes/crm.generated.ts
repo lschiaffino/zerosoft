@@ -176,6 +176,8 @@ import * as r_crm_tasks_projects_81012a from "@/app/api/crm/tasks/projects/route
 import * as r_crm_tasks_projects_id_6b028c from "@/lib/routes/crm/tasks/projects/[id]/route";
 import * as r_crm_tasks_queues_3457e4 from "@/app/api/crm/tasks/queues/route";
 import * as r_crm_tasks_queues_id_a77cf1 from "@/lib/routes/crm/tasks/queues/[id]/route";
+import * as r_crm_ticket_pipelines_026784 from "@/app/api/crm/ticket-pipelines/route";
+import * as r_crm_ticket_pipelines_id_8b6fe8 from "@/lib/routes/crm/ticket-pipelines/[id]/route";
 import * as r_crm_ticket_stages_0eae18 from "@/app/api/crm/ticket-stages/route";
 import * as r_crm_ticket_stages_id_5fa714 from "@/lib/routes/crm/ticket-stages/[id]/route";
 import * as r_crm_tickets_f7117d from "@/app/api/crm/tickets/route";
@@ -384,6 +386,8 @@ export const routes: Record<string, unknown> = {
   "/api/crm/tasks/projects/[id]": r_crm_tasks_projects_id_6b028c,
   "/api/crm/tasks/queues": r_crm_tasks_queues_3457e4,
   "/api/crm/tasks/queues/[id]": r_crm_tasks_queues_id_a77cf1,
+  "/api/crm/ticket-pipelines": r_crm_ticket_pipelines_026784,
+  "/api/crm/ticket-pipelines/[id]": r_crm_ticket_pipelines_id_8b6fe8,
   "/api/crm/ticket-stages": r_crm_ticket_stages_0eae18,
   "/api/crm/ticket-stages/[id]": r_crm_ticket_stages_id_5fa714,
   "/api/crm/tickets": r_crm_tickets_f7117d,

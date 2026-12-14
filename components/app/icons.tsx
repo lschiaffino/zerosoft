@@ -76,6 +76,7 @@ export type IconName =
   | 'send'
   | 'calls'
   | 'fleet'
+  | 'crew'
   | 'pullRequest'
   | 'deploy'
   | 'flag'
@@ -361,6 +362,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="3" y="13" width="8" height="7" rx="1.5" />
       <rect x="13" y="13" width="8" height="7" rx="1.5" />
       <path d="M5.5 8.5h3M15.5 17.5h3" />
+    </>
+  ),
+  crew: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="1.5" />
+      <path d="M7 9l3 3-3 3M12 15h5" />
     </>
   ),
   pullRequest: (

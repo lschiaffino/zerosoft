@@ -1623,6 +1623,8 @@
       "project_visibility": "changed who can see",
       "access_member_added": "added a member to",
       "access_member_removed": "removed a member from",
+      "access_role_changed": "changed a member's role in",
+      "project_permissions": "changed the permissions of",
       "access_guest_set": "set guest access for",
       "access_guest_removed": "removed the guest",
       "integration_connected": "connected",
@@ -2123,7 +2125,8 @@
       "views": "Views",
       "tabs": "Issue views",
       "favorite": "Favorite view",
-      "settings": "Team settings"
+      "settings": "Team settings",
+      "subTeamIssues": "Sub-team issues"
     },
     "bulk": {
       "more": "More actions",

@@ -42,7 +42,8 @@
       "inbox": "Inbox",
       "calls": "Calls",
       "fleet": "Fleet",
-      "time": "Time"
+      "time": "Time",
+      "crew": "Crew"
     },
     "messageLabel": "Message",
     "placeholder": {

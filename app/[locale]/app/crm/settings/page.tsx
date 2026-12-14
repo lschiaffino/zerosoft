@@ -58,13 +58,14 @@ import ApprovalRulesPanel from '@/components/crm/ApprovalRulesPanel';
 import { listApprovalRules } from '@/lib/crm-approvals';
 import LegacySettingsAnchor from '@/components/crm/LegacySettingsAnchor';
 import LeadStagesEditor from '@/components/crm/LeadStagesEditor';
+import TicketPipelinesEditor from '@/components/crm/TicketPipelinesEditor';
 import FieldPermissionsPanel from '@/components/crm/FieldPermissionsPanel';
 import PropertyConditionsPanel from '@/components/crm/PropertyConditionsPanel';
 import { listConditions } from '@/lib/crm-property-conditions';
 import { CONDITION_ENTITIES } from '@/lib/crm-property-conditions-shared';
 import { fieldOptions } from '@/lib/crm-custom-fields';
 import { ensureLeadStages } from '@/lib/crm-leads';
-import { ensureTicketStages, TICKET_STAGE_KINDS } from '@/lib/crm-tickets';
+import { DEFAULT_TICKET_STAGES, ensureTicketPipelines } from '@/lib/crm-tickets';
 import { listObjects, objectEntity } from '@/lib/crm-objects';
 import { fieldAccessFor, listFieldPermissions, sessionFieldViewer, visibleFieldDefinitions } from '@/lib/crm-field-perms';
 import AppsPanel from '@/components/crm/AppsPanel';
@@ -149,7 +150,7 @@ export default async function CrmSettingsPage(props: {
   } else if (tab === 'sales') {
     const people = await workspacePeople(user);
     const scope = await sessionScope(user);
-    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout, salesTeams, ticketStages] = await Promise.all([
+    const [pipelines, crmSettings, rates, missing, quotas, dealAccess, leadStages, approvalRules, leadFields, leadCardLayout, salesTeams, ticketPipelines] = await Promise.all([
       // Quien no es admin no ve los pipelines limitados a otras personas o equipos (ni acá).
       listPipelinesWithStages(user.id, scope),
       getCrmSettings(user.id),
@@ -168,7 +169,8 @@ export default async function CrmSettingsPage(props: {
       fieldAccessFor(sessionFieldViewer(user), 'leads').then((a) => a.visible),
       resolveLeadCardLayout(sessionFieldViewer(user)),
       admin ? listSalesTeams(user.id) : Promise.resolve([]),
-      ensureTicketStages(user.id, {
+      ensureTicketPipelines(user.id, {
+        pipeline: t('tickets.pipelines.defaultName'),
         new: t('tickets.defaultStages.new'),
         waiting_contact: t('tickets.defaultStages.waiting_contact'),
         waiting_us: t('tickets.defaultStages.waiting_us'),
@@ -218,13 +220,14 @@ export default async function CrmSettingsPage(props: {
           />
         </FormSection>
         <FormSection setting="crm-ticket-stages" title={t('tickets.stagesTitle')} description={t('tickets.stagesDesc')}>
-          <LeadStagesEditor
-            initial={ticketStages.map((s) => ({ id: s.id, name: s.name, kind: s.kind, position: s.position }))}
+          <TicketPipelinesEditor
+            initial={ticketPipelines.map((p) => ({
+              id: p.id,
+              name: p.name,
+              stages: p.stages.map((s) => ({ id: s.id, name: s.name, kind: s.kind, position: s.position })),
+            }))}
             canEdit={admin}
-            endpoint="/api/crm/ticket-stages"
-            kinds={TICKET_STAGE_KINDS}
-            kindLabels="tickets.stageKinds"
-            testId="ticket-stages"
+            defaultStageNames={DEFAULT_TICKET_STAGES.map((s) => ({ name: t(`tickets.defaultStages.${s.key}` as 'tickets.defaultStages.new'), kind: s.kind }))}
           />
         </FormSection>
         <FormSection id="pipeline-rules" setting="crm-pipeline-rules" title={t('pipelineRules.title')} description={t('pipelineRules.desc')}>

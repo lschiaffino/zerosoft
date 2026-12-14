@@ -63,7 +63,9 @@ for (const kind of ['ticket', 'lead'] as const) {
     await page.getByRole('status').getByRole('link').click();
     await page.waitForURL(new RegExp(`/app/crm/${base}/${created.id}`), NAV);
     expect((await page.request.get(`/api/crm/${base}/${created.id}`)).ok()).toBe(true);
-    await expect(page.getByText(`Note ${tag}`).first()).toBeVisible(NAV);
+    // La nota vive en la pestaña Actividades (la vista general solo muestra comunicaciones).
+    await page.goto(`/en/app/crm/${base}/${created.id}?tab=activity`, { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-testid="crm-timeline-item"][data-type="note"]')).toHaveCount(1, NAV);
 
     await page.request.delete(`/api/crm/${base}/${created.id}`);
     expect(errors, errors.join('\n')).toEqual([]);

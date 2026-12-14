@@ -2496,7 +2496,9 @@
     "title": "Track: Create a Slack channel automatically for each new project",
     "description": "Linear can create and link a Slack channel when a project is created, and posts project updates there (https://linear-web.pages.dev/changelog/2026-05-21-project-slack-channels). Track lets a project post issue activity to a channel chosen by hand in lib/track-slack.ts, but it never creates the channel. A small team loses time setting up one channel per project and wiring the notifications. First scope: a project setting that creates a channel named after the project through the existing Slack connection, links it and posts the project updates there.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0918-track-project-slack-channel"
   },
   {
     "title": "Track: Notify and create issues from Microsoft Teams channels",
@@ -2516,7 +2518,10 @@
     "title": "Track: Add sub-teams that roll up under a parent team",
     "description": "Linear supports multi-level sub-teams so teams mirror the org structure, with issues and views rolling up to the parent (https://linear-web.pages.dev/changelog/2026-04-09-multi-level-sub-teams). Track has a flat list of teams that hold the key, statuses and cycles (lib/track-data.ts), with no parent. Teams of 10 to 20 people start splitting into groups such as web and mobile and want one view of both. First scope: an optional parent team, and a team issues view that includes the issues of its children.",
     "product": "track",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0517-track-subteam-issues",
+    "parity": "project-statuses-lead-team"
   },
   {
     "title": "Track: Create projects from a project template",
@@ -3760,7 +3765,9 @@
     "title": "Lines: Update labels and properties of many chats from a CSV",
     "description": "Periskope has an Upload Labels / Properties action that takes a CSV with chat ids and label names or property values (https://docs.periskope.app/features/custom-properties and https://docs.periskope.app/features/bulk-actions). Lines can create many groups from a CSV (parseGroupsCsv in lib/groups.ts) and import from Periskope (lib/groups-periskope.ts), but there is no way to tag or fill properties on existing chats from a spreadsheet. A team that keeps its client list in a sheet has to copy values chat by chat. First scope: a CSV with chat id or phone, labels separated by commas and one column per property key, with a preview that shows what changes and what is skipped.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0856-lines-csv-changes"
   },
   {
     "title": "Lines: Check which phone numbers in a list are on WhatsApp",
@@ -3915,5 +3922,54 @@
     "description": "Evernote's Share menu can send a note by email with the content in the message body (https://help.evernote.com/hc/en-us/articles/209005567). Our share options are a public link and workspace teammates (components/notes/NoteSharePeople.tsx); lib/notes-email.ts only handles inbound mail, so there is no way to send the text itself to a client or a person without a zerosoft account. For small teams that is the common case: the recipient just wants to read it in their inbox. First scope: a 'Send by email' action with To and an optional message, sending the note as sanitized HTML plus a plain-text part from the workspace sender, no link back to the app, with images embedded as links and a per-person daily cap.\n\nPriority: medium. Effort: M. Compared with Evernote.",
     "product": "notes",
     "kind": "idea"
+  },
+  {
+    "title": "Crew: Send follow-up prompts to a finished task on the same branch",
+    "description": "Orca keeps each workspace alive so you keep talking to the same agent, in chat or in the terminal (https://orca.dev/docs). Conductor does the same per workspace (https://conductor.build). Today a Crew task is one prompt in one VM: when it ends you can only open the PR, and fixing what the agent got wrong means starting a new task from scratch (components/crew/CrewTask.tsx, lib/crew/core.ts createTask). A small team reviews the diff and almost always has a second request, so this is the next thing they ask for. First scope: a follow-up box on a finished task that starts a new run on the same branch, from the previous result, with the earlier prompt and the new one together.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "follow-up"
+  },
+  {
+    "title": "Crew: Leave notes on diff lines and send them back to the agent",
+    "description": "Orca lets you comment on lines of the agent's diff and sends those notes back to the agent as its next request (https://orca.dev/docs). Our Changes tab shows the diff file by file with line numbers but is read only (components/crew/DiffView.tsx). Without notes, a reviewer has to retype which file and line each correction is about. First scope: click a line number to write a note, list the notes in a panel, and a button that builds a follow-up prompt from them (path, line, text). It depends on follow-up prompts on the same branch.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "diff-notes"
+  },
+  {
+    "title": "Crew: Send failing checks and review comments from the PR back to the agent",
+    "description": "Orca can feed failing CI checks and pull request review comments back to the agent so it fixes them (https://orca.dev/docs). Cursor background agents also keep working on the branch after the PR opens (https://docs.cursor.com/background-agent). Crew opens the PR and stops there: nothing reads the checks or the comments afterwards (lib/crew/core.ts openTaskPr, lib/crew/github.ts). The PR is where a small team finds out what is wrong, so the loop stays open by hand. First scope: on a task with a PR, a button that reads the failing check names with their log tail and the unresolved review comments through the GitHub API and starts a follow-up task with them in the prompt.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "ci-feedback"
+  },
+  {
+    "title": "Crew: Start a task from a GitHub issue or a Track issue",
+    "description": "Orca starts a workspace from a GitHub or Linear issue, with the issue text as the first prompt (https://orca.dev/docs). In Crew the new task dialog only has a free text prompt and a repository (components/crew/CrewHome.tsx), so people copy the issue by hand and the PR does not link back to it. For a team that already tracks work in Track or GitHub issues this is the natural way in. First scope: an issue picker in the dialog that fills the title and prompt, and a closing reference to the issue in the PR body written by openTaskPr in lib/crew/core.ts.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "issues"
+  },
+  {
+    "title": "Crew: Notify the person when a task finishes or fails",
+    "description": "Orca marks the workspaces that need you and notifies you, including from its phone app (https://orca.dev/docs). Crew tasks can run for up to 30 minutes, and the only way to know one ended is to keep the list open (components/crew/CrewHome.tsx polls it; nothing in lib/crew sends a notification). Someone running several tasks at once should be able to leave and come back when something is ready. First scope: an in-app notification and an optional email when a task of yours ends, with its status and a link, sent once per task from settleTask in lib/crew/core.ts.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "needs-you"
+  },
+  {
+    "title": "Crew: Draft the commit message and PR description from the diff",
+    "description": "Orca drafts the commit message and the pull request description from the changes (https://orca.dev/docs). Crew builds the PR from the task title and the raw prompt, plus a line saying which agent made it (openTaskPr in lib/crew/core.ts), so the description says what was asked and not what changed. A reviewer on a small team reads that description first, so a vague one costs them time. First scope: when the agent finishes, ask the model for a one line summary and a short list of what changed from the stored patch, show it editable before Open pull request, and fall back to today's text if it fails.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "commit-message"
+  },
+  {
+    "title": "Crew: Show agent usage and VM minutes for each task",
+    "description": "Orca shows the usage and limits of each agent account so you know what a run costs (https://orca.dev/docs), and Cursor lists background agent usage per run (https://docs.cursor.com/background-agent). Crew stores when a task started and finished but not the tokens the agent used or the VM time, and the model key is set once on the server (lib/crew/runner.ts, lib/crew/types.ts LIMITS). Whoever pays for the key cannot tell which tasks are expensive. First scope: record the minutes of VM time and the tokens the agent reports at the end, show them on the task and the list, and a monthly total per person in Crew settings.",
+    "product": "crew",
+    "kind": "idea",
+    "parity": "usage"
   }
 ]

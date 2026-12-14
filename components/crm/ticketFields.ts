@@ -7,6 +7,7 @@ export interface TicketForProps {
   name: string;
   description: string;
   stage_id: string;
+  pipeline_id?: string | null;
   priority: string;
   source: string;
   owner_id: string | null;
@@ -38,16 +39,26 @@ export function ticketPropFields(
   ticket: TicketForProps,
   {
     t,
+    pipelines = [],
     stages,
     owners,
     workspaceId,
     locale,
     timeZone,
-  }: { t: T; stages: Array<{ value: string; label: string }>; owners: Array<{ value: string; label: string }>; workspaceId?: string; locale: string; timeZone?: string },
+  }: {
+    t: T;
+    /** Con más de uno, el pipeline es una propiedad más (cambiarlo lleva el ticket a la primera etapa abierta del otro). */
+    pipelines?: Array<{ value: string; label: string }>;
+    /** Las etapas del pipeline del ticket. */
+    stages: Array<{ value: string; label: string }>;
+    owners: Array<{ value: string; label: string }>; workspaceId?: string; locale: string; timeZone?: string },
 ): PropField[] {
   return [
     { key: 'name', label: t('tickets.form.name'), type: 'text', value: ticket.name },
     { key: 'description', label: t('tickets.form.description'), type: 'textarea', value: ticket.description },
+    ...(pipelines.length > 1 && ticket.pipeline_id
+      ? [{ key: 'pipelineId', label: t('tickets.form.pipeline'), type: 'select' as const, value: ticket.pipeline_id, options: pipelines }]
+      : []),
     ...(stages.length ? [{ key: 'stageId', label: t('tickets.form.stage'), type: 'select' as const, value: ticket.stage_id, options: stages }] : []),
     {
       key: 'priority',

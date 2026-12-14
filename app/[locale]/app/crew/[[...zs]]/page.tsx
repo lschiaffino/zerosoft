@@ -1,0 +1,52 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { requireUser } from '@/lib/session';
+import { userCanUseApp } from '@/lib/workspace';
+import { crewActorOf } from '@/lib/crew/http';
+import { getTask, listRepos, listTasks, settleTask } from '@/lib/crew/core';
+import { runnerState } from '@/lib/crew/runner';
+import CrewHome from '@/components/crew/CrewHome';
+import CrewTask from '@/components/crew/CrewTask';
+import CrewSettings from '@/components/crew/CrewSettings';
+
+export const dynamic = 'force-dynamic';
+
+type Props = { params: Promise<{ locale: string; zs?: string[] }>; searchParams: Promise<Record<string, string | undefined>> };
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { locale, zs = [] } = await props.params;
+  const t = await getTranslations({ locale, namespace: 'crew' });
+  return { title: `${t(zs[0] === 'settings' ? 'settings.title' : 'nav.tasks')} · Crew` };
+}
+
+/** Crew en una sola ruta (presupuesto de rutas): /app/crew (?new=1), /app/crew/t/<id> y /app/crew/settings. */
+export default async function CrewPage(props: Props) {
+  const { locale, zs = [] } = await props.params;
+  const sp = await props.searchParams;
+  setRequestLocale(locale);
+  const user = await requireUser(locale);
+  if (!userCanUseApp(user, 'crew') || user.role === 'guest') notFound();
+  const actor = crewActorOf(user);
+  const [section, id] = zs;
+
+  switch (section) {
+    case undefined: {
+      const [tasks, { repos, connections }] = await Promise.all([listTasks(actor), listRepos(actor)]);
+      return <CrewHome initialTasks={tasks} repos={repos} connections={connections} runner={runnerState()} openNew={sp.new === '1'} />;
+    }
+    case 't': {
+      let task = await getTask(actor, id ?? '');
+      if (!task) notFound();
+      if (task.status === 'running' && (await settleTask(task.id).catch(() => false))) task = await getTask(actor, task.id);
+      if (!task) notFound();
+      return <CrewTask key={task.id} initial={task} />;
+    }
+    case 'settings': {
+      const { repos, connections } = await listRepos(actor);
+      return <CrewSettings runner={runnerState()} connections={connections} repos={repos.length} />;
+    }
+    default:
+      notFound();
+  }
+}

@@ -6,7 +6,7 @@ import { requireUser } from '@/lib/session';
 import { canSeeOwner, scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { sessionChatReader } from '@/lib/crm-chat-privacy';
 import { getDb } from '@/lib/db';
-import { ensureTicketStages, getTicket } from '@/lib/crm-tickets';
+import { ensureTicketPipelines, getTicket } from '@/lib/crm-tickets';
 import { listTimeline, parseCustom } from '@/lib/crm';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
 import { ownerOptions } from '@/lib/crm-owners';
@@ -62,8 +62,8 @@ export default async function TicketPage(props: {
   const viewer = sessionFieldViewer(user);
   const db = getDb();
   const chatReader = await sessionChatReader(user, locale);
-  const [stages, owners, access, rawTimeline, contacts, companies, timeZone] = await Promise.all([
-    ensureTicketStages(user.id),
+  const [pipelines, owners, access, rawTimeline, contacts, companies, timeZone] = await Promise.all([
+    ensureTicketPipelines(user.id),
     ownerOptions(user),
     fieldAccessFor(viewer, 'tickets'),
     listTimeline(user.id, { ticketId: ticket.id, limit: 100, chatReader, ownerScope: scope }),
@@ -77,9 +77,13 @@ export default async function TicketPage(props: {
   ]);
   const tab = parseLayoutTab(sp.tab, 'overview');
   const ownerLabel = owners.find((o) => o.value === (ticket.owner_id ?? user.id))?.label ?? '—';
+  // Las etapas del pipeline del ticket (el camino y el selector de etapa); el pipeline se cambia aparte.
+  const pipeline = pipelines.find((p) => p.id === ticket.pipeline_id) ?? pipelines[0];
+  const stages = pipeline?.stages ?? [];
   const stage = stages.find((s) => s.id === ticket.stage_id);
   const kind = stage?.kind ?? 'open';
   const stageOptions = stages.map((s) => ({ value: s.id, label: s.name }));
+  const pipelineOptions = pipelines.map((p) => ({ value: p.id, label: p.name }));
   const priorityLabel = ticket.priority ? t(`tickets.priority.${ticket.priority}` as 'tickets.priority.low') : '';
   const sourceLabel = ticket.source ? t(`tickets.source.${ticket.source}` as 'tickets.source.email') : '';
 
@@ -128,8 +132,8 @@ export default async function TicketPage(props: {
   // ---------- Izquierda: propiedades, editables en línea ----------
   const custom = parseCustom(redactCustomJson(ticket.custom, access.hidden));
   const customFields = customPropFields(access.visible, custom, { yes: t('common.yes'), no: t('common.no'), locale, owners, timeZone });
-  const fields = ticketPropFields(ticket, { t, stages: stageOptions, owners, workspaceId: user.id, locale, timeZone });
-  const about = fields.filter((f) => ['name', 'description', 'stageId', 'priority', 'source'].includes(f.key));
+  const fields = ticketPropFields(ticket, { t, pipelines: pipelineOptions, stages: stageOptions, owners, workspaceId: user.id, locale, timeZone });
+  const about = fields.filter((f) => ['name', 'description', 'pipelineId', 'stageId', 'priority', 'source'].includes(f.key));
   const ownership = fields.filter((f) => ['ownerId', 'createdAt', 'closedAt', 'recordId'].includes(f.key));
   const customSections = customFieldSections(access.visible, customFields, t('tickets.customSection'));
   const left = (
@@ -163,6 +167,12 @@ export default async function TicketPage(props: {
       <section className="rec-overview-block" data-testid="record-highlights">
         <h2 className="rec-overview-title">{t('record.highlights')}</h2>
         <dl className="record-facts">
+          {pipelines.length > 1 && (
+            <div>
+              <dt>{t('tickets.form.pipeline')}</dt>
+              <dd data-testid="ticket-pipeline-fact">{pipeline?.name ?? '—'}</dd>
+            </div>
+          )}
           <div>
             <dt>{t('tickets.form.stage')}</dt>
             <dd>{stage?.name ?? '—'}</dd>
@@ -310,6 +320,7 @@ export default async function TicketPage(props: {
       }
       lead={
         <LeadStagePath
+          key={pipeline?.id}
           leadId={ticket.id}
           stages={stages.map((s) => ({ id: s.id, name: s.name, kind: s.kind }))}
           current={ticket.stage_id}

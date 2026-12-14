@@ -39,7 +39,8 @@ test('tickets: alta, ficha con etapas y cierre, tabla con vista previa, tablero 
   const errors = watchErrors(page);
   const tag = uid();
   const name = `Ticket ${tag}`;
-  const stages = ((await (await request.get('/api/crm/ticket-stages')).json()) as { rows: Stage[] }).rows;
+  // Las etapas del primer pipeline (el del tablero sin elegir y el de Ajustes al abrir).
+  const stages = ((await (await request.get('/api/crm/ticket-pipelines')).json()) as { rows: Array<{ stages: Stage[] }> }).rows[0].stages;
   const closed = stages.find((s) => s.kind === 'closed')!;
   const open = stages.filter((s) => s.kind === 'open');
   expect(open.length).toBeGreaterThan(0);

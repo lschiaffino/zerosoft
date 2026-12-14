@@ -3,7 +3,7 @@ import { Link } from '@/i18n/navigation';
 import { realUserId, requireUser } from '@/lib/session';
 import { scopeAnd, sessionScope } from '@/lib/crm-visibility';
 import { getDb } from '@/lib/db';
-import { CRM_TICKET_PRIORITIES, TICKET_SORTS, ensureTicketStages, listTickets, listTicketsForBoard, TICKET_STAGE_KINDS, type TicketListRow } from '@/lib/crm-tickets';
+import { CRM_TICKET_PRIORITIES, TICKET_SORTS, ensureTicketPipelines, listTickets, listTicketsForBoard, TICKET_STAGE_KINDS, type TicketListRow } from '@/lib/crm-tickets';
 import { ownerOptions } from '@/lib/crm-owners';
 import { canExportCrm } from '@/lib/crm-export-access';
 import { fieldAccessFor, redactCustomJson, sessionFieldViewer } from '@/lib/crm-field-perms';
@@ -15,6 +15,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import CrmPager from '@/components/crm/CrmPager';
 import ListToolbar from '@/components/crm/ListToolbar';
 import TicketCreate from '@/components/crm/TicketCreate';
+import PipelineMenu from '@/components/crm/PipelineMenu';
 import TicketsBoard, { type TicketBoardColumn } from '@/components/crm/TicketsBoard';
 import { TicketsPreviewProvider } from '@/components/crm/TicketsPreview';
 import TicketsTable, { type TicketRef, type TicketTableRow } from '@/components/crm/TicketsTable';
@@ -48,8 +49,9 @@ export default async function TicketsPage(props: {
   const user = await requireUser(locale);
   const t = await getTranslations({ locale, namespace: 'crm' });
   const scope = await sessionScope(user);
-  // La primera vez se siembran las etapas de HubSpot en el idioma de quien entra.
-  const stages = await ensureTicketStages(user.id, {
+  // La primera vez se siembran el pipeline y las etapas de HubSpot en el idioma de quien entra.
+  const pipelines = await ensureTicketPipelines(user.id, {
+    pipeline: t('tickets.pipelines.defaultName'),
     new: t('tickets.defaultStages.new'),
     waiting_contact: t('tickets.defaultStages.waiting_contact'),
     waiting_us: t('tickets.defaultStages.waiting_us'),
@@ -62,7 +64,15 @@ export default async function TicketsPage(props: {
   const state = views.state;
   const view = one(sp.view) === 'board' ? 'board' : 'table';
   const q = state.q ?? '';
-  const stageId = stages.some((s) => s.id === state.stage) ? (state.stage as string) : '';
+  // Pipeline (como en HubSpot): la tabla puede mostrar todos; el tablero, uno (si no se eligió, el primero).
+  const chosenPipeline = pipelines.find((p) => p.id === state.pipeline);
+  const pipeline = chosenPipeline ?? (view === 'board' ? pipelines[0] : undefined);
+  const multi = pipelines.length > 1;
+  // Etapas del filtro: las del pipeline elegido, o todas (con su pipeline si hay más de uno).
+  const stageOptions = (pipeline ? [pipeline] : pipelines).flatMap((p) =>
+    p.stages.map((s) => ({ value: s.id, label: multi && !pipeline ? `${p.name} · ${s.name}` : s.name })),
+  );
+  const stageId = stageOptions.some((s) => s.value === state.stage) ? (state.stage as string) : '';
   // `me` (la vista "Mis tickets abiertos" o una guardada así): quien mira, sea quien sea.
   const ownerParam = state.owner ?? '';
   const owner = ownerParam === 'me' ? realUserId(user) : ownerParam;
@@ -89,6 +99,7 @@ export default async function TicketsPage(props: {
       ...keep,
       view: view === 'board' ? 'board' : '',
       q,
+      pipeline: chosenPipeline?.id ?? '',
       stage: stageId,
       owner: ownerParam,
       status: status ?? '',
@@ -96,7 +107,7 @@ export default async function TicketsPage(props: {
       sort: sort === 'newest' ? '' : sort,
     }).filter(([, v]) => v),
   );
-  const hasFilters = !!(q || stageId || owner || status || priority) || views.activeKey !== views.defaultKey;
+  const hasFilters = !!(q || chosenPipeline || stageId || owner || status || priority) || views.activeKey !== views.defaultKey;
   const contactName = (c: { first_name: string; last_name: string; email: string }) =>
     [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email;
   const priorityLabel = (p: string) => (p ? t(`tickets.priority.${p}` as 'tickets.priority.low') : '');
@@ -110,10 +121,21 @@ export default async function TicketsPage(props: {
       contacts={contactRows.map((c) => ({ value: c.id, label: contactName(c) }))}
       companies={companyRows.map((c) => ({ value: c.id, label: c.name }))}
       owners={owners}
-      stages={stages.map((s) => ({ value: s.id, label: s.name }))}
+      pipelines={pipelines.map((p) => ({ value: p.id, label: p.name, stages: p.stages.map((s) => ({ value: s.id, label: s.name })) }))}
+      defaultPipelineId={pipeline?.id}
+      key={pipeline?.id ?? 'all'}
       defaultOwner={realUserId(user)}
     />
   );
+
+  /** Otro pipeline: sin la etapa (es de otro pipeline) ni la página. */
+  const pipelineQuery = (id: string): Record<string, string> => {
+    const next: Record<string, string> = { ...query, pipeline: id };
+    delete next.stage;
+    delete next.page;
+    if (!id) delete next.pipeline;
+    return next;
+  };
 
   const viewHref = (v: 'table' | 'board') => {
     const params = new URLSearchParams({ ...query, view: v === 'board' ? 'board' : '', page: '' });
@@ -132,6 +154,7 @@ export default async function TicketsPage(props: {
       id: r.id,
       name: r.name,
       sub: r.company_name && r.contact_id ? r.company_name : undefined,
+      pipelineName: r.pipeline_name ?? '',
       stageName: r.stage_name ?? '',
       stageKind: r.stage_kind ?? 'open',
       priority: r.priority ?? '',
@@ -157,7 +180,7 @@ export default async function TicketsPage(props: {
   // Tickets en pantalla, en orden: la vista previa los recorre con ‹ › y j / k.
   let previewIds: string[] = [];
   if (view === 'board') {
-    const board = await listTicketsForBoard(user.id, { q: q || undefined, owner: owner || undefined, priority, ownerScope: scope });
+    const board = await listTicketsForBoard(user.id, { pipelineId: pipeline?.id, q: q || undefined, owner: owner || undefined, priority, ownerScope: scope });
     const columns: TicketBoardColumn[] = board.map((s) => ({
       id: s.id,
       name: s.name,
@@ -177,6 +200,7 @@ export default async function TicketsPage(props: {
   } else {
     const { rows, total } = await listTickets(user.id, {
       q: q || undefined,
+      pipelineId: pipeline?.id,
       stageId: stageId || undefined,
       owner: owner || undefined,
       status,
@@ -219,6 +243,15 @@ export default async function TicketsPage(props: {
         teams={views.teams}
       />
       <div className="leads-bar">
+        <PipelineMenu
+          current={pipeline?.name ?? t('tickets.pipelines.all')}
+          currentId={pipeline?.id ?? ''}
+          canAddPipeline={false}
+          pipelines={[
+            ...(view === 'table' ? [{ id: '', name: t('tickets.pipelines.all') }] : []),
+            ...pipelines.map((p) => ({ id: p.id, name: p.name })),
+          ].map((p) => ({ ...p, href: { pathname: '/app/crm/tickets', query: pipelineQuery(p.id) } }))}
+        />
         <nav className="btn-group" aria-label={t('tickets.viewLabel')}>
           <Link href={viewHref('table')} className="btn btn-secondary btn-sm" aria-current={view === 'table' ? 'page' : undefined} data-testid="tickets-view-table">
             {t('leads.viewTable')}
@@ -246,7 +279,7 @@ export default async function TicketsPage(props: {
                     testId: 'tickets-filter-stage',
                     label: t('tickets.columns.stage'),
                     value: stageId,
-                    options: [{ value: '', label: t('tickets.allStages') }, ...stages.map((s) => ({ value: s.id, label: s.name }))],
+                    options: [{ value: '', label: t('tickets.allStages') }, ...stageOptions],
                   },
                 ]
               : []),

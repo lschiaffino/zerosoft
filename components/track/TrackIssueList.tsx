@@ -88,6 +88,8 @@ export interface TrackListTeam {
   /** Vistas del team (las mías y las de equipo), del server. */
   views: TrackSavedView[];
   estimateScale?: string;
+  /** Sub-teams del team (todos los niveles, los que ve quien mira): sus issues suben a la lista. */
+  subTeamIds?: string[];
 }
 
 export interface TrackIssueListProps {
@@ -398,19 +400,25 @@ export default function TrackIssueList({
     [setPrefs, tx],
   );
 
-  const teamStatuses = team ? (projectMap[team.projectId]?.statuses ?? []) : [];
+  // Team padre (como Linear): sus issues y los de sus sub-teams, salvo que Display lo apague.
+  const hasSubTeams = Boolean(team?.subTeamIds?.length);
+  const withSubTeams = hasSubTeams && prefs.subTeams !== false;
+  const listScope = useMemo<ListScope>(() => (withSubTeams ? { ...scope, subTeams: true } : scope), [scope, withSubTeams]);
+  const teamStatuses = team
+    ? [team.projectId, ...(withSubTeams ? (team.subTeamIds ?? []) : [])].flatMap((id) => projectMap[id]?.statuses ?? [])
+    : [];
   const scopeIds = team ? scopeStatusIds(teamStatuses, teamScope, true) : null;
   const scopeKey = scopeIds?.join(',') ?? '';
   const query = useMemo(
     () =>
-      listQuery(scope, { ...prefs.filters, rules: expandStatusFilter(prefs.filters.rules, allStatuses) }, prefs.sort, today, {
+      listQuery(listScope, { ...prefs.filters, rules: expandStatusFilter(prefs.filters.rules, allStatuses) }, prefs.sort, today, {
         statusIds: scopeKey ? scopeKey.split(',') : null,
         topLevel: !prefs.showSub,
         groupBy: countGroup,
         subGroupBy: subGroup,
         completed: prefs.completed,
       }),
-    [scope, prefs.filters, prefs.sort, prefs.showSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
+    [listScope, prefs.filters, prefs.sort, prefs.showSub, prefs.completed, allStatuses, today, scopeKey, countGroup, subGroup],
   );
   const issuesRef = useRef(store.issues);
   issuesRef.current = store.issues;
@@ -421,7 +429,8 @@ export default function TrackIssueList({
   const liveRef = useRef(onLiveChange);
   liveRef.current = onLiveChange;
   useTrackLive(
-    scope.projectId ? { projectId: scope.projectId } : { workspace: true },
+    // Con sub-teams los cambios pueden venir de cualquiera de ellos: se escucha el workspace.
+    scope.projectId && !withSubTeams ? { projectId: scope.projectId } : { workspace: true },
     () => {
       void reload();
       liveRef.current?.();
@@ -869,7 +878,8 @@ export default function TrackIssueList({
   };
   // Las que arrancan ocultas (created y las compactas) se muestran solo si están en Display.
   const shown = prefs.props.filter((p): p is OptionalColumn => p !== 'status');
-  const availableProps = team ? ALL_PROPS.filter((p) => p !== 'project' && p !== 'status') : ALL_PROPS;
+  // La columna Team solo tiene sentido en un team con sus sub-teams a la vista.
+  const availableProps = team ? ALL_PROPS.filter((p) => (p !== 'project' || withSubTeams) && p !== 'status') : ALL_PROPS;
   const hidden: OptionalColumn[] = (['id', 'priority', 'labels', 'cycle', 'due', 'assignee', 'project', 'created', ...ROW_PROPS] as const).filter(
     (p) => !prefs.props.includes(p),
   );
@@ -948,6 +958,7 @@ export default function TrackIssueList({
       onSortChange={(s) => setPrefs({ sort: (ISSUE_SORTS as readonly string[]).includes(s) ? s : 'manual' })}
       labels={ui.display}
       subIssues={{ show: prefs.showSub, onChange: (v) => setPrefs({ showSub: v }), label: tx('sub.show') }}
+      subTeams={hasSubTeams ? { show: withSubTeams, onChange: (v) => setPrefs({ subTeams: v }), label: tt('subTeamIssues') } : undefined}
       completedWindow={{ value: prefs.completed, onChange: (v: CompletedWindow) => setPrefs({ completed: v }) }}
       emptyGroups={prefs.layout === 'list' ? { show: prefs.emptyGroups, onChange: (v) => setPrefs({ emptyGroups: v }) } : undefined}
       properties={prefs.layout === 'list' || prefs.layout === 'board' ? { visible: prefs.props, available: availableProps, onChange: (p) => setPrefs({ props: p }) } : undefined}
