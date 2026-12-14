@@ -7,7 +7,8 @@ import { waLinkIp } from './helpers/wa-link';
  * si entra entero en un renglón pasa al siguiente sin partirse (antes `word-break: break-all` lo cortaba en
  * cualquier letra, "example.com/pe" y "dido" abajo), y un link más largo que la burbuja se corta para no
  * salirse de ella ni abrir scroll lateral. Cada mensaje lleva delante un texto de largo distinto, así alguno
- * deja el link justo al final del renglón. Nombres, números y links inventados.
+ * deja el link justo al final del renglón. Los links no llevan guiones: el navegador
+ * (y WhatsApp) corta después de un guion. Nombres, números y links inventados.
  */
 
 async function sql(statement: string, args: Array<string | number> = []): Promise<Array<Record<string, unknown>>> {
@@ -33,8 +34,8 @@ function watchErrors(page: Page): string[] {
 
 /** Mensajes con el link corto detrás de 1 a 14 palabras, y uno con un link más largo que la burbuja. */
 function bodies(tag: string) {
-  const short = Array.from({ length: 14 }, (_, i) => `${'ok '.repeat(i + 1)}https://example.com/p-${tag}-${i}`);
-  const long = `largo https://example.com/${'x'.repeat(120)}-${tag}`;
+  const short = Array.from({ length: 14 }, (_, i) => `${'ok '.repeat(i + 1)}https://example.com/p${tag}x${i}`);
+  const long = `largo https://example.com/${'x'.repeat(120)}${tag}z`;
   return { short, long };
 }
 
@@ -54,7 +55,7 @@ function dm(who: { phone: string; name: string }, body: string, i: number) {
 
 /** Cuántos renglones ocupa cada link, y si el link largo y su burbuja quedan dentro del ancho. */
 async function check(page: Page, thread: Locator, tag: string, count: number) {
-  const links = thread.locator('.wa-text').getByRole('link').filter({ hasText: `p-${tag}-` });
+  const links = thread.locator('.wa-text').getByRole('link').filter({ hasText: `p${tag}x` });
   await expect(links).toHaveCount(count, { timeout: 60_000 });
   const lines = await links.evaluateAll((els) =>
     els.map((a) => {
@@ -73,7 +74,7 @@ async function check(page: Page, thread: Locator, tag: string, count: number) {
   const broken = lines.filter((l) => l.fits && l.rects > 1);
   expect(broken, JSON.stringify(lines)).toEqual([]);
 
-  const long = thread.locator('.wa-text').getByRole('link').filter({ hasText: `-${tag}` }).filter({ hasNotText: `p-${tag}-` });
+  const long = thread.locator('.wa-text').getByRole('link').filter({ hasText: `${tag}z` });
   await expect(long).toHaveCount(1);
   const box = await long.evaluate((a) => {
     const bubble = a.closest('.gr-bubble') as HTMLElement;
