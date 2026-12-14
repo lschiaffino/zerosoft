@@ -15,7 +15,7 @@ export type MessagesByLocale = Record<SettingsLocale, Record<string, unknown>>;
 /** Archivos de mensajes que usa el registro. */
 export function registryFiles(defs: SettingDef[]): string[] {
   const files = new Set<string>(['settings']);
-  for (const d of defs) for (const ref of [d.title, d.desc, d.page, d.kwRef]) if (ref) files.add(ref.split(':')[0]);
+  for (const d of defs) for (const ref of [d.title, d.desc, d.page, d.kwRef, ...(d.more ?? [])]) if (ref) files.add(ref.split(':')[0]);
   return [...files];
 }
 
