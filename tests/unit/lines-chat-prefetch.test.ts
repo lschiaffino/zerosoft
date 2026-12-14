@@ -23,7 +23,7 @@ describe('chat prefetch (Lines)', () => {
     expect(chatPrefetchAge('c2', 6500)).toBeNull();
   });
 
-  it('la fila precarga con el puntero quieto o al apretar, no al pasar de largo ni con el dedo encima', () => {
+  it('la fila precarga con el puntero quieto o al apretar, no al pasar de largo ni con el dedo', () => {
     vi.useFakeTimers();
     try {
       const router = { prefetch: vi.fn() };
@@ -39,7 +39,9 @@ describe('chat prefetch (Lines)', () => {
       vi.advanceTimersByTime(INTENT_DWELL_MS + 10);
       expect(router.prefetch).toHaveBeenCalledTimes(1);
       const t = chatRowPrefetch(router, 'c4', '/app/lines/inbox/c4');
-      t.onPointerDown();
+      t.onPointerDown({ pointerType: 'touch' });
+      expect(router.prefetch).toHaveBeenCalledTimes(1);
+      t.onPointerDown({ pointerType: 'mouse' });
       expect(router.prefetch).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();

@@ -43,7 +43,7 @@ function cancelHover() {
 
 /**
  * Handlers para la fila: precarga después de INTENT_DWELL_MS con el puntero encima (pasar de largo no precarga)
- * y en el acto al apretar. Táctil precarga solo al apretar (no hay hover).
+ * y en el acto al apretar el botón. Con el dedo no precarga (no hay hover y apoyar es también deslizar la lista).
  */
 export function chatRowPrefetch(router: Prefetcher, chatId: string, href: string) {
   return {
@@ -56,7 +56,9 @@ export function chatRowPrefetch(router: Prefetcher, chatId: string, href: string
       }, INTENT_DWELL_MS);
     },
     onPointerLeave: cancelHover,
-    onPointerDown: () => {
+    onPointerDown: (e: { pointerType: string }) => {
+      // Con el dedo, apoyar es también empezar a deslizar la lista: no se precarga cada fila que se toca.
+      if (e.pointerType === 'touch') return;
       cancelHover();
       prefetchChat(router, chatId, href);
     },
