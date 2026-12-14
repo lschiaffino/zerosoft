@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { ownWorkspace } from './helpers/own-workspace';
 
 /**
@@ -50,4 +50,47 @@ test('exportar leads, productos, cotizaciones y un objeto propio desde Ajustes',
   await page.goto('/en/app/crm/settings?tab=import', { waitUntil: 'networkidle' });
   await expect(page.getByTestId('export-products')).toBeVisible(NAV);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+/** Capturas para revisar a mano (una carpeta fuera del repo); vacío = no se guardan. */
+const SHOTS = process.env.EXPORT_RECORDS_SHOTS || '';
+
+async function setLook(request: APIRequestContext, look: (typeof LOOKS)[number]) {
+  const res = await request.put('/api/profile/look', { data: { look } });
+  expect(res.ok(), await res.text()).toBe(true);
+}
+
+test('la lista de exports en los cinco aspectos, claro a 1280 y oscuro a 390', async ({ browser, baseURL, request, storageState }) => {
+  test.setTimeout(240_000);
+  try {
+    for (const look of LOOKS) {
+      await setLook(request, look);
+      for (const [theme, width] of [
+        ['light', 1280],
+        ['dark', 390],
+      ] as const) {
+        const context = await browser.newContext({ baseURL, storageState: storageState as never });
+        await context.addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        const page = await context.newPage();
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/en/app/crm/settings?tab=import', { waitUntil: 'networkidle' });
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        const row = page.getByTestId('export-quotes');
+        await expect(row).toBeVisible(NAV);
+        // Los botones entran en la fila y la fila en la pantalla.
+        const [box, csv] = await Promise.all([row.boundingBox(), row.getByTestId('export-csv').boundingBox()]);
+        expect(csv!.x + csv!.width).toBeLessThanOrEqual(box!.x + box!.width + 0.5);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        if (SHOTS) {
+          await row.scrollIntoViewIfNeeded();
+          await page.locator('.exp').screenshot({ path: `${SHOTS}/export-${look}-${theme}-${width}.png` });
+        }
+        await context.close();
+      }
+    }
+  } finally {
+    await setLook(request, 'current');
+  }
 });
