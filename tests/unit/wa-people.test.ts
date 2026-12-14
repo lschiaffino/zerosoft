@@ -98,6 +98,10 @@ describe('mergePeople', () => {
     expect(personMatches(p, '(11) 5555-0142', true)).toBe(true);
     // Letras y números mezclados no es un teléfono: no busca sus dígitos sueltos.
     expect(personMatches(p, '55ab55', true)).toBe(false);
+    // Varias palabras, en cualquier orden y sin acentos (como la búsqueda de chats).
+    expect(personMatches(p, 'perez jose', false)).toBe(true);
+    expect(personMatches(p, 'Pérez,  José', false)).toBe(true);
+    expect(personMatches(p, 'perez maria', false)).toBe(false);
     const id = personId('ws1', DANA);
     expect(id).toMatch(/^[a-f0-9]{24}$/);
     expect(id).not.toContain('5555');
