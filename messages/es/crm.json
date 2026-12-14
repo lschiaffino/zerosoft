@@ -1585,7 +1585,7 @@
       "contacts": "Los contactos se cruzan por email. Una columna de empresa la vincula (o la crea) como primaria; el owner acepta el email o el nombre completo de alguien del equipo.",
       "companies": "Las empresas se cruzan por dominio. Una columna de empresa madre la vincula a una empresa que ya exista.",
       "deals": "El pipeline y la etapa se buscan por nombre (si no, el primer pipeline y su primera etapa). Las empresas se vinculan o se crean; los contactos se buscan por email y se crean si faltan.",
-      "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. La etapa se busca por nombre en el pipeline de tickets (si no, la primera), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea."
+      "tickets": "Cada fila crea un ticket; con Record ID actualiza ese ticket. El pipeline se busca por nombre y la etapa por nombre dentro de él (si no, su primera etapa abierta), y la prioridad y la fuente por nombre. El contacto se busca por email y se crea si falta; la empresa se vincula o se crea."
     },
     "stepsLabel": "Pasos de la importación",
     "presets": {
@@ -1728,7 +1728,12 @@
     "invalid_parent_folder": "Esa carpeta no puede ir ahí: elegí una que no sea ella misma ni una de sus subcarpetas.",
     "folder_too_deep": "Las carpetas llegan hasta 4 niveles. Elegí una carpeta más arriba.",
     "name_taken": "Otra propiedad de este objeto ya usa ese nombre interno.",
-    "invalid_ticket": "Ese ticket no existe o no lo podés ver."
+    "invalid_ticket": "Ese ticket no existe o no lo podés ver.",
+    "ticket_pipeline_not_empty": "Este pipeline tiene tickets. Pasalos a otro pipeline primero.",
+    "last_ticket_pipeline": "Tiene que quedar al menos un pipeline de tickets.",
+    "ticket_stage_not_empty": "Esta etapa tiene tickets. Movelos primero.",
+    "last_ticket_stage": "Cada pipeline de tickets necesita al menos una etapa.",
+    "invalid_ticket_pipeline": "Ese pipeline de tickets no existe."
   },
   "filters": {
     "advanced": "Filtros avanzados",
@@ -3568,8 +3573,8 @@
     "deleteButton": "Borrar ticket",
     "deleteTitle": "Borrar este ticket",
     "deleteDesc": "Se borran el ticket y sus notas, tareas y llamadas. Su contacto, empresa y deal quedan.",
-    "stagesTitle": "Pipeline de tickets",
-    "stagesDesc": "Las etapas por las que pasa un ticket. Al pasar a una etapa cerrada se guarda la fecha de cierre; al volver a una abierta se borra.",
+    "stagesTitle": "Pipelines de tickets",
+    "stagesDesc": "Cada pipeline tiene sus etapas. Al pasar un ticket a una etapa cerrada se guarda su fecha de cierre; al volver a una abierta se borra. Un pipeline se puede borrar cuando no tiene tickets.",
     "stageKinds": {
       "open": "Abierta",
       "closed": "Cerrada"
@@ -3606,7 +3611,8 @@
       "owner": "Owner",
       "lastActivity": "Última actividad",
       "created": "Creado",
-      "closed": "Cerrado"
+      "closed": "Cerrado",
+      "pipeline": "Pipeline"
     },
     "form": {
       "name": "Nombre del ticket",
@@ -3621,7 +3627,8 @@
       "noPriority": "Sin prioridad",
       "owner": "Owner",
       "source": "Fuente",
-      "noSource": "Sin fuente"
+      "noSource": "Sin fuente",
+      "pipeline": "Pipeline"
     },
     "createHere": "Crear ticket",
     "noTickets": "Todavía no hay tickets.",
@@ -3649,7 +3656,17 @@
       "deal": "Deal",
       "created": "Creado",
       "closed": "Cerrado",
-      "lastActivity": "Última actividad"
+      "lastActivity": "Última actividad",
+      "pipeline": "Pipeline"
+    },
+    "pipelines": {
+      "label": "Pipeline",
+      "name": "Nombre del pipeline",
+      "delete": "Borrar pipeline",
+      "add": "Agregar pipeline",
+      "newPlaceholder": "Nombre del pipeline nuevo",
+      "defaultName": "Soporte",
+      "all": "Todos los pipelines"
     }
   },
   "fieldPerms": {

@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { ensureTicketStages, listTickets } from '@/lib/crm-tickets';
+import { ensureTicketPipelines, listTickets } from '@/lib/crm-tickets';
 import type { OwnerScope } from '@/lib/crm-visibility';
 import TicketCreate from './TicketCreate';
 
@@ -33,8 +33,8 @@ export default async function RelatedTickets({
   defaultOwner: string;
 }) {
   const t = await getTranslations({ locale, namespace: 'crm' });
-  const [stages, { rows, total }] = await Promise.all([
-    ensureTicketStages(workspaceId, {}),
+  const [pipelines, { rows, total }] = await Promise.all([
+    ensureTicketPipelines(workspaceId, {}),
     listTickets(workspaceId, { contactId, companyId, dealId, ownerScope: scope, pageSize: 50, sort: 'newest' }),
   ]);
   return (
@@ -49,7 +49,7 @@ export default async function RelatedTickets({
           contacts={contactId ? [{ value: contactId, label: contactName ?? '' }] : []}
           companies={companyId ? [{ value: companyId, label: companyName ?? '' }] : []}
           owners={owners}
-          stages={stages.map((s) => ({ value: s.id, label: s.name }))}
+          pipelines={pipelines.map((p) => ({ value: p.id, label: p.name, stages: p.stages.map((s) => ({ value: s.id, label: s.name })) }))}
           defaultOwner={defaultOwner}
           fixedContactId={contactId}
           fixedCompanyId={companyId}

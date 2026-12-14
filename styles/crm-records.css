@@ -731,6 +731,15 @@ a.assoc-name:hover { text-decoration: underline; text-underline-offset: 3px; }
   .lead-stage-row .filter-select { grid-column: 1; }
 }
 
+/* Ajustes: pipelines de tickets (elegir, renombrar, borrar y sumar; las etapas abajo). */
+.ticket-pipelines { display: flex; flex-direction: column; gap: 14px; }
+.ticket-pipelines-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ticket-pipelines-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 0 1 220px; }
+.ticket-pipelines-pick .filter-select { width: 100%; }
+.ticket-pipelines-edit { display: flex; gap: 4px; align-items: center; flex: 1 1 220px; min-width: 0; }
+.ticket-pipelines-edit .input { flex: 1 1 auto; min-width: 0; }
+.ticket-pipelines-add { padding-top: 12px; border-top: 1px solid var(--line); }
+
 /* Ajustes: labels de asociación. */
 .assoc-labels { display: flex; flex-direction: column; gap: 18px; }
 .assoc-labels-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

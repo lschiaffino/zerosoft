@@ -26,5 +26,5 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const res = await deleteTicketStage(user.id, id);
   if (res.ok) return new NextResponse(null, { status: 204 });
   if (res.reason === 'not_found') return notFound();
-  return crmError(409, res.reason === 'not_empty' ? 'stage_not_empty' : 'last_stage');
+  return crmError(409, res.reason === 'not_empty' ? 'ticket_stage_not_empty' : 'last_ticket_stage');
 }

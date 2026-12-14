@@ -70,12 +70,13 @@ export const IMPORT_FIELDS: Record<ImportEntity, string[]> = {
     'companyDomain',
     'contactEmail',
   ],
-  // Tickets: nombre, descripción, etapa del pipeline de tickets (por nombre), prioridad, fuente, owner, y el
+  // Tickets: nombre, descripción, pipeline y etapa (por nombre), prioridad, fuente, owner, y el
   // contacto (por email) y la empresa a los que se asocia (lib/crm-import.ts importTickets).
   tickets: [
     'recordId',
     'name',
     'description',
+    'pipeline',
     'stage',
     'priority',
     'source',
@@ -328,6 +329,8 @@ const ENTITY_ALIASES: Record<ImportEntity, Record<string, string>> = {
     descripcion: 'description',
     descricao: 'description',
     content: 'description',
+    pipeline: 'pipeline',
+    ticketpipeline: 'pipeline',
     stage: 'stage',
     ticketstatus: 'stage',
     status: 'stage',
@@ -480,7 +483,7 @@ export const HUBSPOT_COLUMNS: Record<ImportEntity, Record<string, string | null>
     ticketname: 'name',
     ticketdescription: 'description',
     ticketstatus: 'stage',
-    pipeline: null,
+    pipeline: 'pipeline',
     priority: 'priority',
     source: 'source',
     ticketowner: 'ownerEmail',
