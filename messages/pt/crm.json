@@ -4130,7 +4130,8 @@
     "nav": {
       "standard": "Relatórios padrão",
       "custom": "Relatórios personalizados",
-      "forecast": "Previsão"
+      "forecast": "Previsão",
+      "attribution": "Atribuição"
     },
     "listDesc": "Monte relatórios com contatos, empresas, negócios, atividades e tarefas, e adicione-os a um dashboard.",
     "newReport": "Novo relatório",
@@ -6678,5 +6679,63 @@
       "sequence": "Uma sequência sua é pausada",
       "follow": "Atividade num registro que você segue"
     }
+  },
+  "attribution": {
+    "typeLabel": "O que atribuir",
+    "types": {
+      "contact": "Criação de contatos",
+      "deal": "Criação de negócios",
+      "revenue": "Receita"
+    },
+    "typeDesc": {
+      "contact": "Quais fontes, campanhas e formulários trouxeram os contatos criados neste período.",
+      "deal": "Quais pontos de contato dos seus contatos vieram antes dos negócios criados neste período, com o valor do negócio.",
+      "revenue": "Como o valor dos negócios ganhos neste período se divide entre os pontos de contato que levaram a eles."
+    },
+    "model": "Modelo",
+    "dimension": "Agrupar por",
+    "models": {
+      "first": "Primeiro toque",
+      "last": "Último toque",
+      "linear": "Linear",
+      "u_shaped": "Em U",
+      "time_decay": "Decaimento temporal"
+    },
+    "modelsShort": {
+      "first": "Primeiro",
+      "last": "Último",
+      "linear": "Linear",
+      "u_shaped": "Em U",
+      "time_decay": "Decaim."
+    },
+    "modelDesc": {
+      "first": "Todo o crédito vai para o primeiro ponto de contato.",
+      "last": "Todo o crédito vai para o último ponto de contato antes da conversão.",
+      "linear": "Cada ponto de contato recebe a mesma parte do crédito.",
+      "u_shaped": "40% para o primeiro ponto de contato, 40% para o último e 20% divididos entre os do meio.",
+      "time_decay": "Os pontos de contato mais perto da conversão recebem mais crédito: a metade a cada 7 dias antes."
+    },
+    "dimensions": {
+      "channel": "Fonte",
+      "campaign": "Campanha",
+      "form": "Formulário"
+    },
+    "conversions": {
+      "contact": "Contatos criados",
+      "deal": "Negócios criados",
+      "revenue": "Negócios ganhos"
+    },
+    "totalAmount": "Valor dos negócios",
+    "totalRevenue": "Receita",
+    "trackedShare": "Com pontos de contato registrados",
+    "channelDirect": "Tráfego direto",
+    "noCampaign": "Sem campanha",
+    "noForm": "Sem formulário (fonte do registro)",
+    "deletedForm": "Formulário excluído",
+    "compare": "Comparar modelos",
+    "share": "Parte",
+    "empty": "Não há nada para atribuir neste período.",
+    "truncated": "Só as 5.000 conversões mais recentes são contadas.",
+    "howItWorks": "Os pontos de contato são os envios de formulários de cada contato, com seus parâmetros UTM e o referrer. Uma conversão sem nenhum conta uma vez com a fonte definida no registro."
   }
 }

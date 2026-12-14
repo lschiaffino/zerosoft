@@ -4130,7 +4130,8 @@
     "nav": {
       "standard": "Standard reports",
       "custom": "Custom reports",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "attribution": "Attribution"
     },
     "listDesc": "Build reports across contacts, companies, deals, activities and tasks, and add them to a dashboard.",
     "newReport": "New report",
@@ -6678,5 +6679,63 @@
       "sequence": "A sequence of yours pauses",
       "follow": "Activity on a record you follow"
     }
+  },
+  "attribution": {
+    "typeLabel": "What to attribute",
+    "types": {
+      "contact": "Contact creation",
+      "deal": "Deal creation",
+      "revenue": "Revenue"
+    },
+    "typeDesc": {
+      "contact": "Which sources, campaigns and forms brought in the contacts created in this period.",
+      "deal": "Which touchpoints of their contacts came before the deals created in this period, with the deal amount.",
+      "revenue": "How the amount of the deals won in this period splits across the touchpoints that led to them."
+    },
+    "model": "Model",
+    "dimension": "Group by",
+    "models": {
+      "first": "First touch",
+      "last": "Last touch",
+      "linear": "Linear",
+      "u_shaped": "U-shaped",
+      "time_decay": "Time decay"
+    },
+    "modelsShort": {
+      "first": "First",
+      "last": "Last",
+      "linear": "Linear",
+      "u_shaped": "U-shaped",
+      "time_decay": "Decay"
+    },
+    "modelDesc": {
+      "first": "All the credit goes to the first touchpoint.",
+      "last": "All the credit goes to the last touchpoint before the conversion.",
+      "linear": "Every touchpoint gets the same share of the credit.",
+      "u_shaped": "40% to the first touchpoint, 40% to the last and 20% split across the ones in between.",
+      "time_decay": "Touchpoints closer to the conversion get more credit: half as much for every 7 days earlier."
+    },
+    "dimensions": {
+      "channel": "Source",
+      "campaign": "Campaign",
+      "form": "Form"
+    },
+    "conversions": {
+      "contact": "Contacts created",
+      "deal": "Deals created",
+      "revenue": "Deals won"
+    },
+    "totalAmount": "Deal amount",
+    "totalRevenue": "Revenue",
+    "trackedShare": "With tracked touchpoints",
+    "channelDirect": "Direct traffic",
+    "noCampaign": "No campaign",
+    "noForm": "No form (record source)",
+    "deletedForm": "Deleted form",
+    "compare": "Compare models",
+    "share": "Share",
+    "empty": "Nothing to attribute in this period.",
+    "truncated": "Only the 5,000 most recent conversions are counted.",
+    "howItWorks": "Touchpoints are the form submissions of each contact, with their UTM parameters and referrer. A conversion without any counts once with the source set on the record."
   }
 }
