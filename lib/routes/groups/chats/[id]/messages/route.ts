@@ -49,7 +49,13 @@ export async function GET(req: Request, ctx: Ctx) {
     // Escribiendo, grabando o en línea (llega por webhook; dura unos segundos).
     presenceWithName(chat).catch(() => null),
   ]);
-  return conditionalJson(req, { messages: messages.map((m) => maskMessage(guard.viewer, m)), presence: maskPresence(guard.viewer, presence) });
+  return conditionalJson(req, {
+    messages: messages.map((m) => maskMessage(guard.viewer, m)),
+    presence: maskPresence(guard.viewer, presence),
+    // Si el chat espera respuesta: el aviso de arriba del hilo se actualiza con cada relectura (una respuesta desde el
+    // teléfono, de otra persona o de alguien del equipo lo saca sin volver a abrir el chat).
+    waiting: { awaitingSince: chat.awaiting_since, flagged: Boolean(chat.flagged_at) },
+  });
 }
 
 /** Manda texto, media (ver mediaFromBody), una encuesta ({ poll: { question, options, multi } }), contactos ({ contacts: [{ name, phone }] }), un evento ({ event: { name, start, end?, place?, description? } }) o una nota interna ({ note: true }). */
