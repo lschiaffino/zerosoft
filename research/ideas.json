@@ -3774,7 +3774,9 @@
     "title": "Lines: Add a warm-up checklist for a newly connected number",
     "description": "Periskope publishes guidance on warming up a number and avoiding bans when messaging at volume (https://docs.periskope.app/ and its blog). Lines has the hourly caps for history requests and some send limits, but nothing in Settings > Numbers (components/groups) tells a person how many broadcast messages a young number can send or warns when a new number is about to send a large broadcast. A team that links a fresh SIM and sends 300 messages on day one risks losing the number. First scope: a note on the numbers table for lines linked in the last 14 days, and a warning in the broadcast composer when recipients exceed a suggested daily amount for that line's age.",
     "product": "groups",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-14-0508-lines-number-warmup"
   },
   {
     "title": "Lines: Update a chat through the public API (assign, close, labels)",

@@ -421,6 +421,7 @@
     "closed": "Cerrado"
   },
   "broadcasts": {
+    "warmup": "Esta línea se vinculó {days, plural, =0 {hoy} one {hace # día} other {hace # días}}. Por ahora sugerimos hasta {n} mensajes masivos por día, y este envío va a {count}. Un número nuevo que manda mucho de golpe puede quedar bloqueado por WhatsApp: repartilo en varios días.",
     "mentionAll": "Mencionar a todos en cada grupo ({word})",
     "mentionAllHelp": "Les llega el aviso a todos los miembros de cada grupo. En los chats 1:1 la palabra no sale.",
     "title": "Envíos masivos",
@@ -725,6 +726,7 @@
     }
   },
   "numbers": {
+    "warmup": "Número nuevo: sugerimos hasta {n} mensajes masivos por día mientras WhatsApp lo conoce (hasta el {date}).",
     "rename": "Cambiar nombre",
     "renameTitle": "Cambiar el nombre de la línea",
     "ownerOnlyControls": "Conectar, compartir y borrar esta línea lo hace su dueño o un admin del workspace.",

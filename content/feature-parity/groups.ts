@@ -24,7 +24,7 @@ function row(
 /** Groups contra Periskope. Fuente: docs/benchmark/groups.md, revisado contra el código de esta rama. */
 const parity: ProductParity = {
   competitor: 'Periskope',
-  lastReviewed: '2026-12-13',
+  lastReviewed: '2026-12-14',
   areas: [
     { id: 'numbers', label: loc(['Numbers and connection', 'Números y conexión', 'Números e conexão']) },
     { id: 'inbox', label: loc(['Shared inbox', 'Bandeja compartida', 'Caixa compartilhada']) },
@@ -496,6 +496,14 @@ const parity: ProductParity = {
         'Add by phone number in a new broadcast: paste up to 100 numbers, see which have WhatsApp on the chosen line without sending anything, copy the ones that do not and add the rest as recipients. Lines connected by QR with Evolution; WAHA and the Meta Cloud API do not offer it. Tested with the fake provider; not yet tried with real WhatsApp',
         'Agregar por número en un envío masivo: pegar hasta 100 números, ver cuáles tienen WhatsApp en la línea elegida sin mandar nada, copiar los que no y sumar el resto como destinatarios. Líneas conectadas por QR con Evolution; WAHA y la Cloud API de Meta no lo ofrecen. Probado con el proveedor falso; falta probarlo con WhatsApp real',
         'Adicionar por número em um envio em massa: colar até 100 números, ver quais têm WhatsApp na linha escolhida sem enviar nada, copiar os que não têm e somar o resto como destinatários. Linhas conectadas por QR com Evolution; o WAHA e a Cloud API da Meta não oferecem isso. Testado com o provedor falso; falta testar com WhatsApp real',
+      ],
+    }),
+    row('warmup', 'broadcasts', ['Warm-up advice for a newly linked number', 'Consejo de calentamiento para un número recién vinculado', 'Conselho de aquecimento para um número recém-vinculado'], 'better', {
+      competitorHas: false,
+      detail: [
+        'For two weeks after a line is linked by QR, Numbers shows how many broadcast messages a day we suggest (20, then 50, then 100), and a new broadcast warns when it goes to more recipients than that. It is advice: nothing is blocked',
+        'Durante dos semanas desde que se vincula una línea por QR, Números muestra cuántos mensajes masivos por día sugerimos (20, después 50, después 100), y un envío masivo nuevo avisa si va a más destinatarios. Es un consejo: no frena nada',
+        'Durante duas semanas depois que uma linha é vinculada por QR, Números mostra quantas mensagens em massa por dia sugerimos (20, depois 50, depois 100), e um novo envio em massa avisa se vai para mais destinatários. É um conselho: nada é bloqueado',
       ],
     }),
     row('variables', 'broadcasts', ['Variables in the message', 'Variables en el mensaje', 'Variáveis na mensagem'], 'have'),

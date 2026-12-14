@@ -10,6 +10,8 @@ import { ChatPlate, LabelTag, NumberOptions, api, defaultNumberId, useErrorText 
 import { DEFAULT_RULE, PollFields, RecurrenceFields, browserTimezone, checkRule, endsIso } from './RecurringParts';
 import type { RecurrenceRule } from '@/lib/groups-recurrence';
 import PhoneCheckDialog from './PhoneCheckDialog';
+import { warmupOverLimit } from '@/lib/groups-warmup';
+import { useMounted } from '@/components/ui/useMounted';
 
 /**
  * Nuevo envío masivo: número de salida, destinatarios (grupos y chats, con
@@ -104,6 +106,10 @@ export default function BroadcastComposer({
 
   const number = numbers.find((n) => n.id === numberId);
   const pollsOk = number?.caps.polls ?? false;
+  // Línea recién vinculada que manda más de lo sugerido por día para su edad: aviso, sin frenar el envío.
+  // Depende del reloj: se calcula después de montar.
+  const mounted = useMounted();
+  const warmup = mounted ? warmupOverLimit(number, chosen.length) : null;
   // "@all" (o "@todos"): menciona a todos en cada grupo del envío (en un chat 1:1 la palabra no sale). Solo si la
   // línea lo puede mandar y hay algún grupo elegido.
   const allWord = mentionAllWord(locale);
@@ -280,6 +286,11 @@ export default function BroadcastComposer({
             <input className="input gr-narrow" type="number" min={1} max={60} value={perMinute} onChange={(e) => setPerMinute(Math.min(60, Math.max(1, Number(e.target.value) || 1)))} />
             <span className="ui-help">{t('broadcasts.perMinuteHelp', { minutes })}</span>
           </label>
+          {warmup && (
+            <p className="gr-banner is-warn" role="status" data-testid="broadcast-warmup-warning">
+              {t('broadcasts.warmup', { days: warmup.ageDays, n: warmup.perDay, count: chosen.length })}
+            </p>
+          )}
           <div className="gr-preview">
             <p className="label">{t('broadcasts.preview', { name: sample?.name ?? '' })}</p>
             <p className="gr-bubble gr-pre">{pollPayload ? `📊 ${pollPayload.question}\n${pollPayload.options.map((o) => `○ ${o}`).join('\n')}` : preview || t('broadcasts.previewEmpty')}</p>
