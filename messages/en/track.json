@@ -1617,6 +1617,8 @@
       "comment_created": "commented on",
       "comment_updated": "edited a comment on",
       "comment_deleted": "deleted a comment on",
+      "relation_created": "linked an issue to",
+      "relation_deleted": "removed an issue link from",
       "project_created": "created the team",
       "project_updated": "changed the team",
       "project_deleted": "deleted the team",
@@ -1630,7 +1632,7 @@
       "integration_connected": "connected",
       "integration_updated": "changed the integration",
       "integration_disconnected": "disconnected",
-      "import_started": "started an import"
+      "import_started": "started an import from"
     },
     "via": {
       "app": "app",
@@ -1648,6 +1650,38 @@
       "zendesk": "Zendesk",
       "intercom": "Intercom",
       "scim": "SCIM"
+    },
+    "person": "Person",
+    "allPeople": "Everyone",
+    "from": "From",
+    "to": "To",
+    "detail": {
+      "member": "Member",
+      "role": "Role",
+      "relation": "Relation",
+      "related": "Issue",
+      "withReplies": "Replies",
+      "withSubIssues": "Sub-issues",
+      "visibility": "Visibility",
+      "source": "Source",
+      "excerpt": "Text",
+      "linked": "Link",
+      "settings": "Settings",
+      "labels": "Labels",
+      "templates": "Templates",
+      "members": "Members",
+      "projects": "Teams"
+    },
+    "values": {
+      "owner": "Owner",
+      "member": "Member",
+      "members": "Members",
+      "owners": "Owners",
+      "blocks": "blocks",
+      "related": "related to",
+      "duplicates": "duplicates",
+      "private": "Private",
+      "workspace": "Workspace"
     }
   },
   "issueLinks": {

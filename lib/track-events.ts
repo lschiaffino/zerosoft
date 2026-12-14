@@ -1,6 +1,7 @@
 /**
  * Track — reparte cada cambio de issues, comentarios y proyectos a:
- *   1. el audit log (lib/track-audit),
+ *   1. el audit log (lib/track-audit): issues, comentarios (también
+ *      ediciones y borrados), relaciones entre issues y proyectos,
  *   2. los webhooks salientes (issue.created desde fuera de la app,
  *      issue.deleted, comment.created, project.*; issue.updated y
  *      issue.status_changed ya los emite updateIssue),
@@ -14,7 +15,7 @@
  * y nunca lanza.
  */
 import { after } from 'next/server';
-import type { TrackProjectRow } from './db';
+import { getDb, type TrackProjectRow } from './db';
 import type { TrackIssueWithStatus } from './track-data';
 import { currentTrackVia, currentTrackViewer, trackEventAudience, type TrackVia } from './track-access';
 import { recordAudit } from './track-audit';
@@ -33,11 +34,11 @@ export type TrackEventInput =
     }
   | { type: 'issue.deleted'; issue: TrackIssueWithStatus; actorId?: string | null; count: number; /** El issue y sus sub-issues borrados. */ ids?: string[] }
   | { type: 'comment.created'; issueId: string; commentId: string; actorId: string; body: string }
-  /** El autor editó el texto de un comentario: hoy solo lo usa la sincronización con Linear. */
+  /** El autor editó el texto de un comentario: audit log y sincronización con Linear. */
   | { type: 'comment.updated'; issueId: string; commentId: string; actorId: string }
-  /** Un comentario borrado (con sus respuestas, `commentIds`): hoy solo lo usa la sincronización con Linear. */
+  /** Un comentario borrado (con sus respuestas, `commentIds`): audit log y sincronización con Linear. */
   | { type: 'comment.deleted'; issueId: string; projectId: string; commentIds: string[]; actorId: string }
-  /** Una relación entre issues creada o borrada: hoy solo la usa la sincronización con Linear. */
+  /** Una relación entre issues creada o borrada: audit log y sincronización con Linear. */
   | { type: 'relation.created'; issueId: string; relationId: string; actorId: string }
   | { type: 'relation.deleted'; issueId: string; relatedIssueId: string; relationType: string; relationId: string; actorId: string }
   /** Un link (track_external_refs) agregado o quitado desde el panel del issue: hoy solo lo usa la sincronización con Linear. */
@@ -159,7 +160,26 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
   if (event.type === 'relation.created' || event.type === 'relation.deleted') {
     const from = await getIssue(event.issueId);
     const fromProject = from ? await getProject(from.project_id) : null;
-    if (!fromProject) return;
+    if (!from || !fromProject) return;
+    // El otro issue y el tipo: al crear se leen de la fila; al borrar vienen en el evento.
+    const rel =
+      event.type === 'relation.created'
+        ? ((await getDb()
+            .prepare('SELECT related_issue_id, type FROM track_issue_relations WHERE id = ?')
+            .get(event.relationId)) as { related_issue_id: string; type: string } | undefined)
+        : { related_issue_id: event.relatedIssueId, type: event.relationType };
+    const other = rel ? await getIssue(rel.related_issue_id) : null;
+    await recordAudit({
+      workspaceId: workspaceOf(fromProject),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: event.type,
+      entityType: 'issue',
+      entityId: from.id,
+      entityLabel: `${from.identifier} ${from.title}`,
+      projectId: fromProject.id,
+      data: rel ? { relation: rel.type, related: other ? other.identifier : rel.related_issue_id } : {},
+    });
     try {
       const { linearOnRelationEvent } = await import('./track-linear-sync');
       if ((await linearOnRelationEvent(workspaceOf(fromProject), event, ctx)) > 0) await drainNewOutbox(workspaceOf(fromProject));
@@ -187,6 +207,18 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
   if (event.type === 'comment.deleted') {
     const project = await getProject(event.projectId);
     if (!project) return;
+    const onIssue = await getIssue(event.issueId);
+    await recordAudit({
+      workspaceId: workspaceOf(project),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: 'comment.deleted',
+      entityType: 'comment',
+      entityId: event.commentIds[0] ?? null,
+      entityLabel: onIssue ? `${onIssue.identifier} ${onIssue.title}` : null,
+      projectId: project.id,
+      data: event.commentIds.length > 1 ? { withReplies: event.commentIds.length - 1 } : {},
+    });
     try {
       const { linearOnCommentDelete } = await import('./track-linear-sync');
       if ((await linearOnCommentDelete(workspaceOf(project), event.issueId, event.commentIds, ctx)) > 0) await drainNewOutbox(workspaceOf(project));
@@ -201,6 +233,16 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
     const edited = await getIssue(event.issueId);
     const editedProject = edited ? await getProject(edited.project_id) : null;
     if (!edited || !editedProject) return;
+    await recordAudit({
+      workspaceId: workspaceOf(editedProject),
+      actorId: event.actorId ?? viewer,
+      via: ctx.via,
+      action: 'comment.updated',
+      entityType: 'comment',
+      entityId: event.commentId,
+      entityLabel: `${edited.identifier} ${edited.title}`,
+      projectId: editedProject.id,
+    });
     try {
       const { linearOnTrackEvent } = await import('./track-linear-sync');
       if ((await linearOnTrackEvent(workspaceOf(editedProject), event, ctx, edited)) > 0) await drainNewOutbox(workspaceOf(editedProject));

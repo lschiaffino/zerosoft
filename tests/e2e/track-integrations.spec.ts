@@ -265,6 +265,16 @@ test('Acceso: proyecto privado con candado, invitado y audit log con export', as
     const csv = await request.get(href!);
     expect(csv.headers()['content-type']).toContain('text/csv');
     expect(await csv.text()).toContain('access.guest_set');
+    // Filtro por persona (quien hizo los cambios) y por días: un rango de hace años no trae nada.
+    const actor = page.getByTestId('track-audit-actor');
+    await expect(actor.locator('option')).toHaveCount(2);
+    await actor.selectOption({ index: 1 });
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(1);
+    await expect(page.getByTestId('track-audit-export')).toHaveAttribute('href', /actor=/);
+    await page.getByTestId('track-audit-to').fill('2001-01-31');
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(0);
+    await page.getByTestId('track-audit-to').fill('');
+    await expect(page.getByTestId('track-audit-row')).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await noHorizontalScroll(page);
     await request.delete(`/api/track/projects/${project.id}`);

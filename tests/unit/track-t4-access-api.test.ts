@@ -250,7 +250,7 @@ describe('Track T4: audit log y webhooks', () => {
     expect((entry?.data.title as { from: string; to: string }).to).toBe('=cmd|calc');
     expect((entry?.data.status as { to: string }).to).toBe(statuses.find((x) => x.category === 'done')!.name);
     const csv = auditToCsv(rows);
-    expect(csv.split('\n')[0]).toBe('created_at,actor,via,action,entity_type,entity,project,details,ip');
+    expect(csv.split('\n')[0]).toBe('created_at,actor,via,action,entity_type,entity,project,member,details,ip');
     expect(csv).toContain(`${before.identifier} =cmd|calc`);
     expect(auditCsvCell('=SUM(A1)')).toBe("'=SUM(A1)");
     expect(auditCsvCell('a,"b"')).toBe('"a,""b"""');

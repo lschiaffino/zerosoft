@@ -3935,3 +3935,7 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
     min-height: 40px;
   }
 }
+
+.track-audit-filters .ui-field.track-audit-date {
+  flex: 0 1 150px;
+}

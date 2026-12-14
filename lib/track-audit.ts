@@ -33,6 +33,8 @@ export interface AuditEntry {
   entityLabel: string | null;
   projectId: string | null;
   projectName: string | null;
+  /** La persona afectada en los cambios de acceso (sumada, sacada, con otro rol). */
+  targetName: string | null;
   data: Record<string, unknown>;
   ip: string | null;
   createdAt: string;
@@ -81,6 +83,9 @@ export interface AuditQuery {
   actorId?: string | null;
   entityType?: string | null;
   q?: string | null;
+  /** Días (AAAA-MM-DD, UTC) inclusive. */
+  from?: string | null;
+  to?: string | null;
   limit?: number;
   offset?: number;
   /** Quién mira: los issues y comentarios de equipos privados que no ve no aparecen. */
@@ -94,6 +99,8 @@ export const AUDIT_ACTIONS = [
   'comment.created',
   'comment.updated',
   'comment.deleted',
+  'relation.created',
+  'relation.deleted',
   'project.created',
   'project.updated',
   'project.deleted',
@@ -125,6 +132,15 @@ export async function listAudit(workspaceId: string, query: AuditQuery = {}): Pr
     where.push('a.actor_id = ?');
     args.push(query.actorId);
   }
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (query.from && day.test(query.from)) {
+    where.push('a.created_at >= ?');
+    args.push(`${query.from} 00:00:00`);
+  }
+  if (query.to && day.test(query.to)) {
+    where.push("a.created_at < datetime(?, '+1 day')");
+    args.push(`${query.to} 00:00:00`);
+  }
   if (query.q?.trim()) {
     const like = `%${query.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
     where.push("(a.entity_label LIKE ? ESCAPE '\\' OR a.data LIKE ? ESCAPE '\\')");
@@ -143,10 +159,12 @@ export async function listAudit(workspaceId: string, query: AuditQuery = {}): Pr
   const total = ((await db.prepare(`SELECT COUNT(*) AS c FROM track_audit_log a WHERE ${whereSql}`).get(...args)) as { c: number }).c;
   const rows = (await db
     .prepare(
-      `SELECT a.*, u.name AS actor_name, u.email AS actor_email, p.name AS project_name
+      `SELECT a.*, u.name AS actor_name, u.email AS actor_email, p.name AS project_name,
+              COALESCE(NULLIF(tu.name, ''), tu.email) AS target_name
        FROM track_audit_log a
        LEFT JOIN users u ON u.id = a.actor_id
        LEFT JOIN track_projects p ON p.id = a.project_id
+       LEFT JOIN users tu ON a.entity_type = 'access' AND tu.id = a.entity_id
        WHERE ${whereSql}
        ORDER BY a.created_at DESC, a.id DESC
        LIMIT ? OFFSET ?`,
@@ -164,6 +182,7 @@ export async function listAudit(workspaceId: string, query: AuditQuery = {}): Pr
     entity_label: string | null;
     project_id: string | null;
     project_name: string | null;
+    target_name: string | null;
     data: string;
     ip: string | null;
     created_at: string;
@@ -190,12 +209,26 @@ export async function listAudit(workspaceId: string, query: AuditQuery = {}): Pr
         entityLabel: r.entity_label,
         projectId: r.project_id,
         projectName: r.project_name,
+        targetName: r.target_name,
         data,
         ip: r.ip,
         createdAt: r.created_at,
       };
     }),
   };
+}
+
+/** Quiénes aparecen en el audit log del workspace (para el filtro por persona). */
+export async function listAuditActors(workspaceId: string): Promise<Array<{ id: string; name: string }>> {
+  const rows = (await getDb()
+    .prepare(
+      `SELECT DISTINCT a.actor_id AS id, COALESCE(NULLIF(u.name, ''), u.email, a.actor_id) AS name
+       FROM track_audit_log a LEFT JOIN users u ON u.id = a.actor_id
+       WHERE a.workspace_id = ? AND a.actor_id IS NOT NULL
+       ORDER BY name COLLATE NOCASE LIMIT 200`,
+    )
+    .all(workspaceId)) as Array<{ id: string; name: string }>;
+  return rows;
 }
 
 /** Celda CSV: neutraliza fórmulas (= + - @) y escapa comillas, comas y saltos. */
@@ -205,7 +238,7 @@ export function auditCsvCell(value: string): string {
 }
 
 export function auditToCsv(rows: AuditEntry[]): string {
-  const cols = ['created_at', 'actor', 'via', 'action', 'entity_type', 'entity', 'project', 'details', 'ip'];
+  const cols = ['created_at', 'actor', 'via', 'action', 'entity_type', 'entity', 'project', 'member', 'details', 'ip'];
   const lines = [cols.join(',')];
   for (const r of rows) {
     lines.push(
@@ -217,6 +250,7 @@ export function auditToCsv(rows: AuditEntry[]): string {
         r.entityType,
         r.entityLabel ?? r.entityId ?? '',
         r.projectName ?? '',
+        r.targetName ?? '',
         JSON.stringify(r.data),
         r.ip ?? '',
       ]
