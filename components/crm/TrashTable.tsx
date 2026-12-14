@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import type { TrashEntity } from '@/lib/crm-trash';
@@ -23,6 +23,11 @@ interface TrashTableProps {
   rows: TrashTableRow[];
   /** Borrar para siempre / vaciar: solo admins. */
   canPurge: boolean;
+  /**
+   * Lo que se ve sin filas. Va adentro de la tabla (no en la página) para que el
+   * aviso "Restaurado · Abrir" siga a la vista al restaurar la última fila.
+   */
+  empty?: ReactNode;
 }
 
 const RECORD_PATH: Record<TrashEntity, string> = {
@@ -35,7 +40,7 @@ const RECORD_PATH: Record<TrashEntity, string> = {
 };
 
 /** Tabla de la papelera: restaurar, borrar para siempre y vaciar. */
-export default function TrashTable({ rows, canPurge }: TrashTableProps) {
+export default function TrashTable({ rows, canPurge, empty = null }: TrashTableProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -89,7 +94,7 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
 
   return (
     <>
-      {(canPurge || notice) && (
+      {((canPurge && rows.length > 0) || notice) && (
         <div className="trash-bar">
           {notice ? (
             <p className="muted" role="status">
@@ -105,6 +110,7 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
             <span />
           )}
           {canPurge &&
+            rows.length > 0 &&
             (confirmAll ? (
               <span className="trash-confirm">
                 <span className="muted">{t('trash.emptyBinConfirm', { count: rows.length })}</span>
@@ -123,88 +129,92 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
         </div>
       )}
 
-      <div className="table-wrap">
-        <table className="table crm-table">
-          <thead>
-            <tr>
-              <th>{t('trash.col.name')}</th>
-              <th>{t('trash.col.type')}</th>
-              <th>{t('trash.col.owner')}</th>
-              <th>{t('trash.col.deletedBy')}</th>
-              <th className="num cell-date">{t('trash.col.deletedAt')}</th>
-              <th className="num">{t('trash.col.left')}</th>
-              <th className="cell-actions-head">
-                <span className="sr-only">{t('contacts.table.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined} data-testid="trash-row" data-entity={row.entity}>
-                <td>
-                  {/* .cell-name va en un span: en la celda la volvía inline-block y la sacaba de la fila. */}
-                  <span className="cell-name" title={row.label || undefined}>
-                    {row.label || t('trash.untitled')}
-                  </span>
-                  {row.mergedInto && (
-                    <span className="muted cell-sub trash-merged">
-                      {' '}
-                      {t('trash.mergedInto')}{' '}
-                      {row.mergedInto.private ? (
-                        <PrivateRecord label={t('common.privateRecord')} />
-                      ) : row.mergedInto.name && row.mergedInto.id ? (
-                        <Link href={`${RECORD_PATH[row.entity]}/${row.mergedInto.id}`}>{row.mergedInto.name}</Link>
-                      ) : (
-                        '—'
-                      )}
-                    </span>
-                  )}
-                </td>
-                <td className="muted">{t(`trash.entity.${row.entity}`)}</td>
-                <td className="muted cell-sub">{row.owner || '—'}</td>
-                <td className="muted cell-sub">{row.deletedBy || '—'}</td>
-                <td className="num muted cell-date">{row.deletedAt}</td>
-                <td className="num muted">{t('trash.daysLeft', { count: row.daysLeft })}</td>
-                <td className="cell-actions trash-actions">
-                  {confirmId === row.id ? (
-                    <>
-                      <span className="muted">{t('trash.purgeConfirm')}</span>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        disabled={busyId !== null}
-                        onClick={() => purge({ ids: [row.id] })}
-                      >
-                        {t('common.yes')}
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmId(null)}>
-                        {t('common.no')}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={busyId !== null}
-                        onClick={() => restore(row)}
-                        data-testid="trash-restore"
-                      >
-                        {t('trash.restore')}
-                      </button>
-                      {canPurge && (
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmId(row.id)}>
-                          {t('trash.purge')}
-                        </button>
-                      )}
-                    </>
-                  )}
-                </td>
+      {rows.length === 0 ? (
+        empty
+      ) : (
+        <div className="table-wrap">
+          <table className="table crm-table">
+            <thead>
+              <tr>
+                <th>{t('trash.col.name')}</th>
+                <th>{t('trash.col.type')}</th>
+                <th>{t('trash.col.owner')}</th>
+                <th>{t('trash.col.deletedBy')}</th>
+                <th className="num cell-date">{t('trash.col.deletedAt')}</th>
+                <th className="num">{t('trash.col.left')}</th>
+                <th className="cell-actions-head">
+                  <span className="sr-only">{t('contacts.table.actions')}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined} data-testid="trash-row" data-entity={row.entity}>
+                  <td>
+                    {/* .cell-name va en un span: en la celda la volvía inline-block y la sacaba de la fila. */}
+                    <span className="cell-name" title={row.label || undefined}>
+                      {row.label || t('trash.untitled')}
+                    </span>
+                    {row.mergedInto && (
+                      <span className="muted cell-sub trash-merged">
+                        {' '}
+                        {t('trash.mergedInto')}{' '}
+                        {row.mergedInto.private ? (
+                          <PrivateRecord label={t('common.privateRecord')} />
+                        ) : row.mergedInto.name && row.mergedInto.id ? (
+                          <Link href={`${RECORD_PATH[row.entity]}/${row.mergedInto.id}`}>{row.mergedInto.name}</Link>
+                        ) : (
+                          '—'
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  <td className="muted">{t(`trash.entity.${row.entity}`)}</td>
+                  <td className="muted cell-sub">{row.owner || '—'}</td>
+                  <td className="muted cell-sub">{row.deletedBy || '—'}</td>
+                  <td className="num muted cell-date">{row.deletedAt}</td>
+                  <td className="num muted">{t('trash.daysLeft', { count: row.daysLeft })}</td>
+                  <td className="cell-actions trash-actions">
+                    {confirmId === row.id ? (
+                      <>
+                        <span className="muted">{t('trash.purgeConfirm')}</span>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={busyId !== null}
+                          onClick={() => purge({ ids: [row.id] })}
+                        >
+                          {t('common.yes')}
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmId(null)}>
+                          {t('common.no')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busyId !== null}
+                          onClick={() => restore(row)}
+                          data-testid="trash-restore"
+                        >
+                          {t('trash.restore')}
+                        </button>
+                        {canPurge && (
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmId(row.id)}>
+                            {t('trash.purge')}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }

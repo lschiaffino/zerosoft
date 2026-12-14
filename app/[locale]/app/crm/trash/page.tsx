@@ -82,15 +82,17 @@ export default async function CrmTrashPage(props: TrashPageProps) {
         </form>
       </div>
 
-      {rows.length === 0 ? (
-        q || entity ? (
-          <EmptyState title={t('record.empty.noMatchTitle')} body={t('trash.noMatch')} action={{ label: t('common.clear'), href: '/app/crm/trash' }} />
-        ) : (
-          <EmptyState title={t('trash.empty')} body={t('trash.emptyBody')} />
-        )
-      ) : (
-        <TrashTable rows={rows} canPurge={isWorkspaceAdmin(user)} />
-      )}
+      <TrashTable
+        rows={rows}
+        canPurge={isWorkspaceAdmin(user)}
+        empty={
+          q || entity ? (
+            <EmptyState title={t('record.empty.noMatchTitle')} body={t('trash.noMatch')} action={{ label: t('common.clear'), href: '/app/crm/trash' }} />
+          ) : (
+            <EmptyState title={t('trash.empty')} body={t('trash.emptyBody')} />
+          )
+        }
+      />
     </div>
   );
 }
