@@ -21,13 +21,25 @@ async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/
   return (await r.json().catch(() => ({}))) as T;
 }
 
+type Pipeline = { id: string; stages: Array<{ id: string; name: string; is_won: number; is_lost: number }> };
+
+// Un workspace nuevo no trae pipelines (el de demo sí, lib/seed.ts): se arma uno con dos etapas abiertas.
+async function ensurePipeline(request: APIRequestContext): Promise<Pipeline> {
+  const list = async () => (await ok<{ rows: Pipeline[] }>(request.get('/api/crm/pipelines'))).rows.find((p) => p.stages.length >= 2);
+  const found = await list();
+  if (found) return found;
+  const p = await ok<{ id: string }>(request.post('/api/crm/pipelines', { data: { name: 'Sales' } }));
+  await ok(request.post(`/api/crm/pipelines/${p.id}/stages`, { data: { name: 'Qualified' } }));
+  await ok(request.post(`/api/crm/pipelines/${p.id}/stages`, { data: { name: 'Proposal' } }));
+  return (await list())!;
+}
+
 async function setup(request: APIRequestContext) {
   const tag = uid();
   const contact = await ok<{ id: string }>(
     request.post('/api/crm/contacts', { data: { firstName: 'Nora', lastName: `Quinn${tag}`, email: `nora.${tag}@quinnco.example.com` } }),
   );
-  const pipelines = await ok<{ rows: Array<{ id: string; stages: Array<{ id: string; name: string }> }> }>(request.get('/api/crm/pipelines'));
-  const pipeline = pipelines.rows[0];
+  const pipeline = await ensurePipeline(request);
   const deal = await ok<{ id: string; name: string }>(
     request.post('/api/crm/deals', {
       data: { name: `Quinn expansion ${tag}`, pipelineId: pipeline.id, stageId: pipeline.stages[0].id, amount: 12000, contactIds: [contact.id] },
@@ -147,8 +159,7 @@ test('asistente: busca, propone y aplica solo al confirmar; Esc cierra', async (
   expect(tasks.rows.map((r) => r.subject)).toContain('call the CFO');
 
   // Mover de etapa: la propuesta usa la API de mover deals.
-  const pipelines = await ok<{ rows: Array<{ id: string; stages: Array<{ id: string; name: string; is_won: number; is_lost: number }> }> }>(request.get('/api/crm/pipelines'));
-  const target = pipelines.rows[0].stages.find((st, i) => i > 0 && !st.is_won && !st.is_lost);
+  const target = (await ensurePipeline(request)).stages.find((st, i) => i > 0 && !st.is_won && !st.is_lost);
   if (target) {
     await input.fill(`move Quinn expansion ${s.tag} to ${target.name}`);
     await input.press('Enter');
