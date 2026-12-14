@@ -261,6 +261,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
   const byProvider = new Map<string, string>();
   const latest = new Map<string, { at: string; preview: string }>();
   const groupsTouched = new Set<string>();
+  // Chats con una posible respuesta del equipo en lo que llegó (desde el teléfono, o alguien en un grupo que puede ser
+  // del equipo): su espera se recalcula al final (lib/groups-waiting.ts). Lo importado nunca hace esperar a un chat.
+  const maybeAnswered = new Set<string>();
   let lidName: string | null = null;
 
   async function chatFor(ev: Extract<InboundEvent, { type: 'message' }>): Promise<ChatRow> {
@@ -323,6 +326,7 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
           continue;
         }
         res.messages++;
+        if (ev.fromMe || (chat.kind === 'group' && ev.senderPhone)) maybeAnswered.add(chat.id);
         // El archivo de un mensaje del historial se baja por la cola (solo lo reciente; lo más viejo, al abrirlo).
         if (row.media_url.startsWith('evo:') && eagerWorthy(at)) await queueMediaJob('lines', number.id, row.id).catch(() => null);
         byProvider.set(ev.providerMessageId, row.id);
@@ -431,6 +435,9 @@ export async function ingestHistory(number: NumberRow, incoming: InboundEvent[])
       .prepare('UPDATE groups_chats SET last_message_at = ?, last_message_preview = ? WHERE id = ? AND (last_message_at IS NULL OR last_message_at <= ?)')
       .run(l.at, l.preview, chatId, l.at);
   }
+  // Una respuesta que llegó por acá (el teléfono respondió y el mensaje entró tarde, como historial): el chat deja de
+  // esperar si respondía a lo que lo hacía esperar.
+  if (maybeAnswered.size) await import('./groups-waiting').then((w) => w.recomputeWaiting(ws, [...maybeAnswered])).catch(() => 0);
   for (const id of groupsTouched) await refreshMemberCount(id);
   // La misma persona con dos chats (lid y teléfono): se juntan (lib/wa-dedupe.ts).
   await dedupeLinesBatch(number, events, dups).catch(() => null);
