@@ -65,6 +65,7 @@
   "peopleDocRead": "Please read: {title}",
   "peopleDocNew": "New document: {title}",
   "reviewCycle": "Review cycle started: {name}",
+  "reviewReminder": "Reminder: reviews waiting for you in {name}",
   "peopleChangeRequested": "{name} requested a change to their data",
   "peopleChangeApproved": "Your data change was approved",
   "peopleChangeDeclined": "Your data change was declined",

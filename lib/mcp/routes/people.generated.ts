@@ -11,6 +11,7 @@ import * as r_people_cycles_0fc031 from "@/app/api/people/cycles/route";
 import * as r_people_cycles_id_efa1c3 from "@/lib/routes/people/cycles/[id]/route";
 import * as r_people_cycles_id_launch_0b6bbf from "@/lib/routes/people/cycles/[id]/launch/route";
 import * as r_people_cycles_id_peers_f99e91 from "@/lib/routes/people/cycles/[id]/peers/route";
+import * as r_people_cycles_id_remind_d918ba from "@/lib/routes/people/cycles/[id]/remind/route";
 import * as r_people_documents_c4a5a0 from "@/app/api/people/documents/route";
 import * as r_people_documents_id_b87e80 from "@/lib/routes/people/documents/[id]/route";
 import * as r_people_documents_id_ack_6a328b from "@/lib/routes/people/documents/[id]/ack/route";
@@ -67,6 +68,7 @@ export const routes: Record<string, unknown> = {
   "/api/people/cycles/[id]": r_people_cycles_id_efa1c3,
   "/api/people/cycles/[id]/launch": r_people_cycles_id_launch_0b6bbf,
   "/api/people/cycles/[id]/peers": r_people_cycles_id_peers_f99e91,
+  "/api/people/cycles/[id]/remind": r_people_cycles_id_remind_d918ba,
   "/api/people/documents": r_people_documents_c4a5a0,
   "/api/people/documents/[id]": r_people_documents_id_b87e80,
   "/api/people/documents/[id]/ack": r_people_documents_id_ack_6a328b,

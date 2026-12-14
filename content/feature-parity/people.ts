@@ -32,7 +32,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'BambooHR',
   alsoCompared: ['Workable (Hiring, app aparte)'],
-  lastReviewed: '2026-12-09',
+  lastReviewed: '2026-12-14',
   percentHidden: { note: loc(['This table lists everything BambooHR documents, feature by feature, including payroll, benefits, time tracking and global employment, so a percentage would not compare with other apps. Rows count as done only after being used end to end in a browser.', 'Esta tabla lista todo lo que BambooHR documenta, función por función, con nómina, beneficios, registro de horas y empleo global, así que un porcentaje no se compara con otras apps. Una fila cuenta como hecha solo después de usarla de punta a punta en el navegador.', 'Esta tabela lista tudo o que o BambooHR documenta, função por função, com folha, benefícios, registro de horas e emprego global, então uma porcentagem não se compara com outros apps. Uma linha conta como pronta só depois de usada de ponta a ponta no navegador.']) },
   areas: [
     { id: 'records', label: loc(['Employee records', 'Fichas de personas', 'Perfis de pessoas']) },
@@ -405,7 +405,13 @@ const parity: ProductParity = {
     }),
     row('review-skip-level', 'performance', ['Skip-level review', 'Evaluación de skip-level', 'Avaliação skip-level'], 'missing'),
     row('review-segmentation', 'performance', ['Review segmentation', 'Segmentar revisiones', 'Segmentação de avaliações'], 'missing'),
-    row('review-reminders', 'performance', ['Review reminders', 'Recordatorios de revisión', 'Lembretes de avaliação'], 'missing'),
+    row('review-reminders', 'performance', ['Review reminders', 'Recordatorios de revisión', 'Lembretes de avaliação'], 'have', {
+      detail: [
+        'In the app and by email to whoever has a review left, 7, 3 and 1 days before the due date and on the day, at 9 in the morning their time. HR also sends one by hand, once a day per cycle. BambooHR reminds 30, 10, 3 and 1 days before, at 7 in the morning company time',
+        'En la app y por email a quien tiene una evaluación sin escribir, 7, 3 y 1 días antes del vencimiento y ese día, a las 9 de la mañana de su hora. HR también manda uno a mano, una vez por día y por ciclo. BambooHR avisa 30, 10, 3 y 1 días antes, a las 7 de la mañana de la empresa',
+        'No app e por email para quem tem uma avaliação por escrever, 7, 3 e 1 dias antes do prazo e no dia, às 9 da manhã no seu horário. O RH também envia um manualmente, uma vez por dia e por ciclo. O BambooHR avisa 30, 10, 3 e 1 dias antes, às 7 da manhã no horário da empresa',
+      ],
+    }),
     row('review-notifications', 'performance', ['Review completion alerts', 'Avisos de revisión completa', 'Alertas de avaliação concluída'], 'missing'),
     row('review-scheduling', 'performance', ['Review scheduling', 'Programar revisiones', 'Agendamento de avaliações'], 'missing'),
     row('goals-cascading', 'performance', ['Cascading goals', 'Objetivos en cascada', 'Metas em cascata'], 'missing'),

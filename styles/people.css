@@ -16,6 +16,17 @@
   flex: 0 1 160px;
   min-width: 0;
 }
+.ppl-due-form {
+  margin: 12px 0 4px;
+}
+.ppl-due-form > .label {
+  margin: 0;
+}
+.ppl-due-form > .input {
+  width: auto;
+  flex: 0 1 180px;
+  min-width: 0;
+}
 .ppl-search {
   flex: 1 1 200px;
   min-width: 0;
