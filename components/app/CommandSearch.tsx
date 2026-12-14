@@ -173,6 +173,7 @@ function useGroupOrder() {
         'inbox',
         'calls',
         'fleet',
+        'crew',
         'timeProjects',
         'links',
         'docs',

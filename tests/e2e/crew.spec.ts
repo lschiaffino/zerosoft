@@ -1,0 +1,249 @@
+import { expect, test, type APIRequestContext, type Browser, type BrowserContext } from '@playwright/test';
+import { e2eDb } from './helpers/db';
+import { PHONE, check, setTheme, settle } from './responsive-audit';
+
+/**
+ * Crew: tareas de agentes de código con el corredor falso (CREW_RUNNER_FAKE=1: sin VM ni modelo, deja un cambio en
+ * README.md en ~2,5 s) y el GitHub falso de Fleet (FLEET_FAKE=1). Recorre crear desde el diálogo, la terminal en vivo,
+ * el diff, abrir el PR, compartir, renombrar y borrar; una tarea que falla; la privacidad entre dos personas del
+ * mismo workspace; y todas las pantallas en los cinco aspectos, claro y oscuro, a 1280 y 390.
+ * Sin textos visibles en los selectores: testids, roles y atributos data-*.
+ */
+test.setTimeout(180_000);
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), `${r.url()} → ${r.status()} ${await r.text().catch(() => '')}`).toBe(true);
+  return (await r.json().catch(() => ({}))) as T;
+}
+
+async function sql(statement: string, args: Array<string | number | null> = []) {
+  const db = e2eDb();
+  try {
+    return (await db.execute({ sql: statement, args })).rows as unknown as Array<Record<string, unknown>>;
+  } finally {
+    db.close();
+  }
+}
+
+/** Una cuenta de GitHub falsa en Fleet con `repo` elegido (la reusa si ya está). */
+async function connect(request: APIRequestContext, repo = 'acme/web') {
+  const { connections } = await ok<{ connections: Array<{ kind: string; selected: string[] }> }>(request.get('/api/fleet/connections'));
+  if (connections.some((c) => c.kind === 'github' && c.selected.includes(repo))) return;
+  await ok(request.post('/api/fleet/connections', { data: { kind: 'github', token: `fake-${uid()}`, repos: [repo] } }));
+}
+
+async function createTask(request: APIRequestContext, data: { title?: string; prompt: string; repo?: string }) {
+  const { task } = await ok<{ task: { id: string; status: string } }>(request.post('/api/crew/tasks', { data: { repo: 'acme/web', ...data } }));
+  return task;
+}
+
+async function waitDone(request: APIRequestContext, id: string, status = 'done') {
+  await expect
+    .poll(async () => ((await (await request.get(`/api/crew/tasks/${id}`)).json()) as { task?: { status: string } }).task?.status, { timeout: 30_000 })
+    .toBe(status);
+}
+
+/** Otra persona del workspace demo con todas las apps. */
+async function member(browser: Browser, baseURL: string): Promise<BrowserContext> {
+  const email = `crew-${uid()}@darwin-e2e.io`;
+  const ctx = await browser.newContext({ baseURL });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: email, url: baseURL }]);
+  const p = await ctx.newPage();
+  await p.goto('/en/app', { waitUntil: 'domcontentloaded' });
+  await p.close();
+  const id = String((await sql('SELECT id FROM users WHERE email = ?', [email]))[0].id);
+  let team = (await sql("SELECT id FROM teams WHERE owner_id = 'demo' ORDER BY created_at, id LIMIT 1"))[0]?.id as string | undefined;
+  if (!team) {
+    team = `team-${uid()}`;
+    await sql("INSERT INTO teams (id, name, owner_id) VALUES (?, 'Demo team', 'demo')", [team]);
+  }
+  await sql("UPDATE users SET onboarded_at = datetime('now'), active_team_id = ? WHERE id = ?", [team, id]);
+  await sql("INSERT INTO team_members (team_id, user_id, role, apps) VALUES (?, ?, 'member', '*')", [team, id]);
+  return ctx;
+}
+
+test('crear desde el diálogo, ver la terminal y el diff, abrir el PR, compartir, renombrar y borrar', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  await page.goto('/en/app/crew?new=1', { waitUntil: 'networkidle' });
+  const dialog = page.getByTestId('crew-new-dialog');
+  await expect(dialog).toBeVisible();
+  // Esc cierra el diálogo; ?new=1 lo vuelve a abrir.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByTestId('crew-new').click();
+  await expect(dialog).toBeVisible();
+  await page.getByTestId('crew-repo').selectOption('acme/web');
+  const title = `Crew flow ${uid()}`;
+  await dialog.locator('input[name="title"]').fill(title);
+  await page.getByTestId('crew-prompt').fill('Add a getting started section to the README.');
+  await page.getByTestId('crew-start').click();
+  await expect(page).toHaveURL(/\/app\/crew\/t\/[0-9a-f-]{36}$/);
+  const id = page.url().split('/').pop()!;
+
+  // Rama propia crew/… desde la rama por defecto; la terminal muestra la salida y la tarea termina.
+  await expect(page.getByTestId('crew-branch')).toContainText('main → crew/crew-flow-');
+  await expect(page.getByTestId('crew-terminal')).toContainText('Agent exited with code 0', { timeout: 30_000 });
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Diff archivo por archivo.
+  await page.getByTestId('crew-tab-changes').click();
+  await expect(page.getByTestId('crew-diff-file')).toHaveCount(1);
+  await expect(page.getByTestId('crew-diff-file')).toContainText('README.md');
+
+  // PR con la cuenta de GitHub de la persona.
+  await page.getByTestId('crew-open-pr').click();
+  await expect(page.getByTestId('crew-pr-link')).toHaveAttribute('href', 'https://github.com/acme/web/pull/101');
+
+  // Compartir queda guardado.
+  await page.getByTestId('crew-share').check();
+  await expect.poll(async () => ((await (await page.request.get(`/api/crew/tasks/${id}`)).json()) as { task: { shared: boolean } }).task.shared).toBe(true);
+
+  // Renombrar en el título: Enter guarda, Esc descarta.
+  await page.getByTestId('crew-rename').click();
+  await page.getByTestId('crew-rename-input').fill(`${title} renamed`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('crew-title')).toHaveText(`${title} renamed`);
+  await page.getByTestId('crew-rename').click();
+  await page.getByTestId('crew-rename-input').fill('Discarded');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('crew-title')).toHaveText(`${title} renamed`);
+
+  // En la lista con su estado y el PR.
+  await page.goto('/en/app/crew', { waitUntil: 'networkidle' });
+  const row = page.getByTestId('crew-row').filter({ hasText: `${title} renamed` });
+  await expect(row).toHaveAttribute('data-status', 'done');
+
+  // Borrar con confirmación: Esc cancela, confirmar la saca de la lista.
+  await row.getByRole('link').click();
+  await page.getByTestId('crew-delete').click();
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toBeHidden();
+  await page.getByTestId('crew-delete').click();
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect(page).toHaveURL(/\/app\/crew$/);
+  await expect(page.getByTestId('crew-row').filter({ hasText: title })).toHaveCount(0);
+  expect((await page.request.get(`/api/crew/tasks/${id}`)).status()).toBe(404);
+});
+
+test('una tarea que falla muestra el error y no ofrece PR', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const task = await createTask(page.request, { title: `Crew fail ${uid()}`, prompt: 'Break things [fail]' });
+  await waitDone(page.request, task.id, 'failed');
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('crew-status').first()).toHaveAttribute('data-status', 'failed');
+  await expect(page.getByTestId('crew-task-error')).toBeVisible();
+  await expect(page.getByTestId('crew-open-pr')).toHaveCount(0);
+  expect((await page.request.post(`/api/crew/tasks/${task.id}/pr`, { data: {} })).status()).toBe(409);
+});
+
+test('privacidad: privada no se ve; compartida solo con el repo en Fleet y en solo lectura', async ({ page, browser, baseURL }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const title = `Crew private ${uid()}`;
+  const task = await createTask(page.request, { title, prompt: 'Private work' });
+  await waitDone(page.request, task.id);
+  const ctx = await member(browser, baseURL!);
+  const other = await ctx.newPage();
+  try {
+    // Privada: ni por id, ni en la lista, ni el diff, ni el stream, ni la página.
+    expect((await other.request.get(`/api/crew/tasks/${task.id}`)).status()).toBe(404);
+    expect((await other.request.get(`/api/crew/tasks/${task.id}/diff`)).status()).toBe(404);
+    expect((await other.request.get(`/api/crew/stream?id=${task.id}`)).status()).toBe(404);
+    const list = await ok<{ tasks: Array<{ id: string }> }>(other.request.get('/api/crew/tasks'));
+    expect(list.tasks.map((x) => x.id)).not.toContain(task.id);
+    expect((await other.goto(`/en/app/crew/t/${task.id}`))?.status()).toBe(404);
+
+    // Compartida pero sin el repo en sus cuentas de GitHub: tampoco.
+    await ok(page.request.patch(`/api/crew/tasks/${task.id}`, { data: { shared: true } }));
+    expect((await other.request.get(`/api/crew/tasks/${task.id}`)).status()).toBe(404);
+
+    // Con el repo en Fleet: la lee, pero no la cambia, no abre el PR ni la borra.
+    await connect(other.request);
+    const seen = await ok<{ task: { mine: boolean; title: string } }>(other.request.get(`/api/crew/tasks/${task.id}`));
+    expect(seen.task.mine).toBe(false);
+    expect(seen.task.title).toBe(title);
+    expect((await other.request.patch(`/api/crew/tasks/${task.id}`, { data: { title: 'hijack' } })).status()).toBe(404);
+    expect((await other.request.post(`/api/crew/tasks/${task.id}/pr`, { data: {} })).status()).toBe(404);
+    expect((await other.request.post(`/api/crew/tasks/${task.id}/cancel`)).status()).toBe(404);
+    expect((await other.request.delete(`/api/crew/tasks/${task.id}`)).status()).toBe(404);
+    await other.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
+    await expect(other.getByTestId('crew-title')).toHaveText(title);
+    await expect(other.getByTestId('crew-delete')).toHaveCount(0);
+    await expect(other.getByTestId('crew-share')).toHaveCount(0);
+
+    // Deja de compartirla: desaparece.
+    await ok(page.request.patch(`/api/crew/tasks/${task.id}`, { data: { shared: false } }));
+    expect((await other.request.get(`/api/crew/tasks/${task.id}`)).status()).toBe(404);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('un repo que no está en tus cuentas de Fleet no corre', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const r = await page.request.post('/api/crew/tasks', { data: { repo: 'someone/else', prompt: 'nope' } });
+  expect(r.status()).toBe(400);
+  expect(((await r.json()) as { error: string }).error).toBe('repo_not_connected');
+});
+
+test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
+  test.setTimeout(900_000);
+  await connect(request);
+  const done = await createTask(request, { title: `Looks task with a long title to see how it wraps on a phone ${uid()}`, prompt: 'Add a getting started section to the README.' });
+  await waitDone(request, done.id);
+  const pages: Array<{ url: string; tab?: string }> = [
+    { url: '/en/app/crew' },
+    { url: `/en/app/crew/t/${done.id}` },
+    { url: `/en/app/crew/t/${done.id}`, tab: 'changes' },
+    { url: '/en/app/crew/settings' },
+  ];
+  const combos: Array<{ look: (typeof LOOKS)[number]; theme: 'light' | 'dark'; phone: boolean }> = [
+    { look: 'current', theme: 'light', phone: false },
+    { look: 'current', theme: 'dark', phone: false },
+    ...LOOKS.map((look, i) => ({ look, theme: i % 2 ? ('dark' as const) : ('light' as const), phone: true })),
+  ];
+  const errors: string[] = [];
+  try {
+    for (const { look, theme, phone } of combos) {
+      await ok(request.put('/api/profile/look', { data: { look } }));
+      const ctx = await browser.newContext({ baseURL, viewport: phone ? PHONE : { width: 1280, height: 860 }, ...(phone ? { hasTouch: true, isMobile: true } : {}) });
+      await setTheme(ctx, baseURL!, theme);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(`${page.url()} pageerror ${e.message}`));
+      page.on('response', (r) => {
+        if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`);
+      });
+      for (const { url, tab } of pages) {
+        await page.goto(url, { waitUntil: 'domcontentloaded' });
+        await settle(page);
+        if (tab) {
+          await page.getByTestId(`crew-tab-${tab}`).click();
+          await expect(page.getByTestId('crew-diff')).toBeVisible();
+          await settle(page);
+        }
+        await expect(page.locator('html')).toHaveAttribute('data-look', look);
+        await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} ${url}${tab ? ` ${tab}` : ''}`, { tap: phone });
+      }
+      // El diálogo de tarea nueva: también sin scroll lateral, y Esc lo cierra.
+      await page.goto('/en/app/crew?new=1', { waitUntil: 'domcontentloaded' });
+      await settle(page);
+      await expect(page.getByTestId('crew-new-dialog')).toBeVisible();
+      await check(page, `crew ${look} ${theme} ${phone ? 390 : 1280} new dialog`, { tap: phone });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('crew-new-dialog')).toBeHidden();
+      await ctx.close();
+    }
+  } finally {
+    await request.put('/api/profile/look', { data: { look: 'current' } });
+  }
+  expect(errors, errors.join('\n')).toEqual([]);
+});

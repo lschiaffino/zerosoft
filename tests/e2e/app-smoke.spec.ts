@@ -61,6 +61,18 @@ async function smokeObject(request: APIRequestContext): Promise<string> {
   return smokeObjectId;
 }
 
+/** Cuenta de GitHub falsa de Fleet (FLEET_FAKE=1) con acme/web elegido: la que usan las tareas de Crew del smoke. */
+let crewReady = false;
+async function crewRepo(request: APIRequestContext): Promise<string> {
+  if (crewReady) return 'acme/web';
+  const { connections } = await ok<{ connections: Array<{ kind: string; selected: string[] }> }>(request.get('/api/fleet/connections'));
+  if (!connections.some((c) => c.kind === 'github' && c.selected.includes('acme/web'))) {
+    await ok(request.post('/api/fleet/connections', { data: { kind: 'github', token: `fake-${uid()}`, repos: ['acme/web'] } }));
+  }
+  crewReady = true;
+  return 'acme/web';
+}
+
 /** Número de WhatsApp falso (GROUPS_FAKE=1) compartido por los grupos del smoke. */
 let groupsNumberId: string | null = null;
 async function groupsNumber(request: APIRequestContext): Promise<string> {
@@ -500,6 +512,18 @@ const APPS: AppCase[] = [
     detail: (i) => `/en/app/shop/discounts/${i.id}`,
     rename: async (request, i, name) => void (await ok(request.patch(`/api/shop/discounts/${i.id}`, { data: { code: name.replace(/\s+/g, '-').toUpperCase() } }))),
     remove: async (request, i) => void (await ok(request.delete(`/api/shop/discounts/${i.id}`))),
+  },
+  {
+    app: 'Crew tasks',
+    list: '/en/app/crew',
+    create: async (request, name) => {
+      const repo = await crewRepo(request);
+      const { task } = await ok<{ task: { id: string } }>(request.post('/api/crew/tasks', { data: { repo, title: name, prompt: `Smoke task ${name}` } }));
+      return { id: task.id, name };
+    },
+    detail: (i) => `/en/app/crew/t/${i.id}`,
+    rename: async (request, i, name) => void (await ok(request.patch(`/api/crew/tasks/${i.id}`, { data: { title: name } }))),
+    remove: async (request, i) => void (await ok(request.delete(`/api/crew/tasks/${i.id}`))),
   },
   {
     app: 'Time projects',

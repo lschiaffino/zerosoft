@@ -1,0 +1,507 @@
+/**
+ * Crew: tareas de agentes de código (base de datos y orquestación). Server-only.
+ *
+ * Permisos:
+ * - Una tarea es de quien la creó (workspace + persona). Solo esa persona la cancela, la comparte, la borra y abre su
+ *   PR (con su propio token de GitHub).
+ * - Compartida (`shared`), la ven en solo lectura las personas del mismo workspace que también tienen ese repo en una
+ *   de sus cuentas de GitHub de Fleet. Sin acceso al repo, no la ven (ni en la lista ni por id ni en Cmd+K).
+ * - Nadie más: ni dueños ni admins del workspace ven tareas privadas de otros.
+ *
+ * Base: se escribe al crear, al arrancar, al terminar, al abrir el PR y en las acciones de la persona. Nada por tick:
+ * el cron y el stream solo leen hasta que algo cambia, y cada cambio se toma con un compare-and-set.
+ */
+import { randomUUID } from 'crypto';
+import { getDb } from '../db';
+import { open } from '../secret-box';
+import { branchExists, openPullRequest, repoInfo } from './github';
+import { collectRun, knownSecrets, runStatus, runnerState, startRun, stopRun } from './runner';
+import {
+  ACTIVE_STATUSES,
+  CREW_AGENTS,
+  CrewError,
+  LIMITS,
+  branchFor,
+  clip,
+  cleanFiles,
+  isActive,
+  isBranchName,
+  isRepoName,
+  redact,
+  titleFromPrompt,
+  type ChangedFile,
+  type CrewAgent,
+  type CrewStatus,
+  type RepoOption,
+  type TaskDto,
+} from './types';
+
+export interface CrewActor {
+  ws: string;
+  person: string;
+  email: string;
+  name: string;
+}
+
+const db = () => getDb();
+const nowIso = () => new Date().toISOString();
+
+/** Una toma (claim) que no se liberó en este tiempo se da por perdida. */
+const CLAIM_STALE_MS = 5 * 60_000;
+
+interface TaskRow {
+  id: string;
+  workspace_id: string;
+  person_id: string;
+  connection_id: string;
+  repo: string;
+  base_branch: string;
+  base_sha: string;
+  branch: string;
+  title: string;
+  prompt: string;
+  agent: string;
+  status: string;
+  shared: number;
+  sandbox_name: string;
+  command_id: string;
+  exit_code: number | null;
+  error: string;
+  files_changed: number;
+  additions: number;
+  deletions: number;
+  log_tail: string;
+  pr_url: string;
+  pr_number: number | null;
+  claimed_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+  updated_at: string;
+  owner_name?: string | null;
+  owner_email?: string | null;
+}
+
+const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
+  t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
+  t.pr_number, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+
+function agentOf(v: string): CrewAgent {
+  return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
+}
+
+function statusOf(v: string): CrewStatus {
+  return (['queued', 'starting', 'running', 'done', 'failed', 'canceled'] as const).find((s) => s === v) ?? 'failed';
+}
+
+export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
+  return {
+    id: r.id,
+    repo: r.repo,
+    baseBranch: r.base_branch,
+    branch: r.branch,
+    title: r.title,
+    prompt: r.prompt,
+    agent: agentOf(r.agent),
+    status: statusOf(r.status),
+    shared: r.shared === 1,
+    mine: r.person_id === actor.person,
+    ownerName: r.owner_name || r.owner_email || '',
+    error: r.error,
+    filesChanged: Number(r.files_changed) || 0,
+    additions: Number(r.additions) || 0,
+    deletions: Number(r.deletions) || 0,
+    prUrl: r.pr_url,
+    prNumber: r.pr_number == null ? null : Number(r.pr_number),
+    startedAt: r.started_at,
+    finishedAt: r.finished_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+// ---------- Repos (las cuentas de GitHub de Fleet) ----------
+
+interface ConnRow {
+  id: string;
+  account: string;
+  token: string;
+  config: string;
+}
+
+async function githubConnections(ws: string, person: string): Promise<ConnRow[]> {
+  return (await db()
+    .prepare("SELECT id, account, token, config FROM fleet_connections WHERE workspace_id = ? AND person_id = ? AND kind = 'github' ORDER BY created_at")
+    .all(ws, person)) as ConnRow[];
+}
+
+function reposOf(c: Pick<ConnRow, 'config'>): string[] {
+  try {
+    const cfg = JSON.parse(c.config || '{}') as { repos?: unknown };
+    return Array.isArray(cfg.repos) ? cfg.repos.filter(isRepoName) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Repos elegidos en las cuentas de GitHub de la persona (Fleet › Ajustes), sin repetir. */
+export async function listRepos(actor: CrewActor): Promise<{ repos: RepoOption[]; connections: number }> {
+  const conns = await githubConnections(actor.ws, actor.person);
+  const seen = new Set<string>();
+  const repos: RepoOption[] = [];
+  for (const c of conns) {
+    for (const repo of reposOf(c)) {
+      if (seen.has(repo.toLowerCase())) continue;
+      seen.add(repo.toLowerCase());
+      repos.push({ repo, connectionId: c.id, account: c.account });
+    }
+  }
+  return { repos, connections: conns.length };
+}
+
+async function viewerRepos(actor: CrewActor): Promise<Set<string>> {
+  const { repos } = await listRepos(actor);
+  return new Set(repos.map((r) => r.repo.toLowerCase()));
+}
+
+// ---------- Lectura con permisos ----------
+
+/** Tareas de la persona y las compartidas de su workspace con un repo que ella también ve. */
+export async function listTasks(actor: CrewActor): Promise<TaskDto[]> {
+  const rows = (await db()
+    .prepare(
+      `SELECT ${COLS} FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id
+       WHERE t.workspace_id = ? AND (t.person_id = ? OR t.shared = 1)
+       ORDER BY t.created_at DESC LIMIT 200`,
+    )
+    .all(actor.ws, actor.person)) as TaskRow[];
+  const needRepos = rows.some((r) => r.person_id !== actor.person);
+  const repos = needRepos ? await viewerRepos(actor) : new Set<string>();
+  return rows.filter((r) => r.person_id === actor.person || repos.has(r.repo.toLowerCase())).map((r) => taskDto(r, actor));
+}
+
+async function loadRow(ws: string, id: string): Promise<TaskRow | undefined> {
+  return (await db().prepare(`SELECT ${COLS}, t.log_tail FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.id = ? AND t.workspace_id = ?`).get(id, ws)) as
+    | TaskRow
+    | undefined;
+}
+
+/** La fila si quien mira puede verla; con `own`, solo si es suya. 404 en cualquier otro caso (no se distingue). */
+async function readable(actor: CrewActor, id: string, own = false): Promise<TaskRow> {
+  if (typeof id !== 'string' || !id || id.length > 64) throw new CrewError('not_found', 404);
+  const row = await loadRow(actor.ws, id);
+  if (!row) throw new CrewError('not_found', 404);
+  if (row.person_id === actor.person) return row;
+  if (own || row.shared !== 1) throw new CrewError('not_found', 404);
+  if (!(await viewerRepos(actor)).has(row.repo.toLowerCase())) throw new CrewError('not_found', 404);
+  return row;
+}
+
+export async function getTask(actor: CrewActor, id: string): Promise<(TaskDto & { log: string }) | null> {
+  try {
+    const row = await readable(actor, id);
+    return { ...taskDto(row, actor), log: row.log_tail ?? '' };
+  } catch (err) {
+    if (err instanceof CrewError && err.code === 'not_found') return null;
+    throw err;
+  }
+}
+
+/** Para el stream: la fila con lo que hace falta para leer la VM, si quien mira puede verla. */
+export async function taskForStream(actor: CrewActor, id: string): Promise<TaskRow> {
+  return readable(actor, id);
+}
+
+export async function getDiff(actor: CrewActor, id: string): Promise<{ patch: string; truncated: boolean; files: Array<{ path: string; status: string }> }> {
+  const row = await readable(actor, id);
+  const res = (await db().prepare('SELECT patch, patch_truncated, files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(row.id, actor.ws)) as
+    | { patch: string; patch_truncated: number; files: string }
+    | undefined;
+  if (!res) return { patch: '', truncated: false, files: [] };
+  let files: Array<{ path: string; status: string }> = [];
+  try {
+    files = (JSON.parse(res.files) as ChangedFile[]).map((f) => ({ path: f.path, status: f.status }));
+  } catch {
+    files = [];
+  }
+  return { patch: res.patch, truncated: res.patch_truncated === 1, files };
+}
+
+export async function searchTasks(actor: CrewActor, q: string): Promise<Array<{ id: string; label: string; meta: string; href: string }>> {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return [];
+  const tasks = await listTasks(actor);
+  return tasks
+    .filter((t) => `${t.title} ${t.repo} ${t.branch}`.toLowerCase().includes(needle))
+    .slice(0, 8)
+    .map((t) => ({ id: t.id, label: t.title, meta: `${t.repo} · ${t.branch}`, href: `/app/crew/t/${t.id}` }));
+}
+
+// ---------- Crear y arrancar ----------
+
+export interface CreateInput {
+  repo: string;
+  baseBranch?: string;
+  prompt: string;
+  title?: string;
+  agent?: CrewAgent;
+}
+
+export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
+  const runner = runnerState();
+  if (!runner.ready) throw new CrewError('runner_not_configured', 503);
+  const agent = input.agent ?? runner.agents[0];
+  if (!runner.agents.includes(agent)) throw new CrewError('agent_not_available', 400);
+  const prompt = clip(input.prompt.trim(), LIMITS.prompt);
+  if (!prompt) throw new CrewError('prompt_required', 400);
+  if (!isRepoName(input.repo)) throw new CrewError('repo_not_found', 400);
+  const conns = await githubConnections(actor.ws, actor.person);
+  const conn = conns.find((c) => reposOf(c).some((r) => r.toLowerCase() === input.repo.toLowerCase()));
+  // Solo repos elegidos en una cuenta propia: el acceso sigue a la integración de GitHub.
+  if (!conn) throw new CrewError('repo_not_connected', 400);
+  const active = (await db()
+    .prepare(`SELECT COUNT(*) AS n FROM crew_tasks WHERE workspace_id = ? AND person_id = ? AND status IN (${ACTIVE_STATUSES.map(() => '?').join(',')})`)
+    .get(actor.ws, actor.person, ...ACTIVE_STATUSES)) as { n: number };
+  // El corredor de prueba (e2e) termina solo en segundos: el tope de tareas a la vez es el de producción solo con VMs.
+  if (Number(active.n) >= (runner.fake ? 50 : LIMITS.activePerPerson)) throw new CrewError('too_many_active', 429);
+  const token = open(conn.token);
+  const info = await repoInfo(token, input.repo);
+  const baseBranch = (input.baseBranch ?? '').trim() || info.defaultBranch;
+  if (!isBranchName(baseBranch)) throw new CrewError('invalid_branch', 400);
+  if (!(await branchExists(token, input.repo, baseBranch))) throw new CrewError('branch_not_found', 400);
+  const id = randomUUID();
+  const title = clip((input.title ?? '').trim(), LIMITS.title) || titleFromPrompt(prompt);
+  const branch = branchFor(title, id);
+  const ts = nowIso();
+  await db()
+    .prepare(
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
+    )
+    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, ts, ts);
+  const row = await loadRow(actor.ws, id);
+  return taskDto(row!, actor);
+}
+
+/**
+ * Toma una tarea en cola y arranca su VM. Compare-and-set: si otro ya la tomó (el after() del pedido y el cron), no
+ * hace nada. Si la cancelaron mientras arrancaba, detiene la VM.
+ */
+export async function startTask(id: string): Promise<void> {
+  const ts = nowIso();
+  const stale = new Date(Date.now() - CLAIM_STALE_MS).toISOString();
+  const claimed = await db()
+    .prepare(
+      `UPDATE crew_tasks SET status = 'starting', claimed_at = ?, updated_at = ?
+       WHERE id = ? AND (status = 'queued' OR (status = 'starting' AND claimed_at < ?))`,
+    )
+    .run(ts, ts, id, stale);
+  if (!claimed.changes) return;
+  const row = (await db().prepare('SELECT * FROM crew_tasks WHERE id = ?').get(id)) as TaskRow | undefined;
+  if (!row) return;
+  let token = '';
+  try {
+    const conn = (await db()
+      .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
+      .get(row.connection_id, row.workspace_id, row.person_id)) as ConnRow | undefined;
+    if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
+    token = open(conn.token);
+    const handle = await startRun({ id: row.id, repo: row.repo, baseBranch: row.base_branch, branch: row.branch, prompt: row.prompt, agent: agentOf(row.agent) }, token);
+    const done = nowIso();
+    const up = await db()
+      .prepare(
+        `UPDATE crew_tasks SET status = 'running', sandbox_name = ?, command_id = ?, base_sha = ?, started_at = ?, claimed_at = NULL, updated_at = ?
+         WHERE id = ? AND status = 'starting'`,
+      )
+      .run(handle.sandboxName, handle.commandId, handle.baseSha, done, done, id);
+    if (!up.changes) await stopRun(handle);
+  } catch (err) {
+    const code = err instanceof CrewError ? err.code : 'sandbox_error';
+    if (!(err instanceof CrewError)) console.error('[crew] start', redact(String(err), knownSecrets([token])));
+    const done = nowIso();
+    await db()
+      .prepare("UPDATE crew_tasks SET status = 'failed', error = ?, claimed_at = NULL, finished_at = ?, updated_at = ? WHERE id = ? AND status = 'starting'")
+      .run(code, done, done, id);
+  }
+}
+
+// ---------- Terminar ----------
+
+/**
+ * Mira la VM de una tarea que corre y, solo si terminó (o se pasó de tiempo), la cierra: guarda el resultado,
+ * el estado y la cola de la salida, y detiene la VM. Devuelve si cambió algo.
+ */
+export async function settleTask(id: string): Promise<boolean> {
+  const row = (await db().prepare('SELECT * FROM crew_tasks WHERE id = ?').get(id)) as TaskRow | undefined;
+  if (!row || row.status !== 'running') return false;
+  const startedAt = Date.parse(row.started_at ?? row.created_at);
+  const overdue = Date.now() - startedAt > (LIMITS.runMinutes + 2) * 60_000;
+  let status = { finished: false, exitCode: null as number | null, gone: false };
+  try {
+    status = await runStatus({ sandboxName: row.sandbox_name, commandId: row.command_id }, row.prompt);
+  } catch {
+    if (!overdue) return false;
+  }
+  if (!status.finished && !overdue) return false;
+  const ts = nowIso();
+  const stale = new Date(Date.now() - CLAIM_STALE_MS).toISOString();
+  const claim = await db()
+    .prepare("UPDATE crew_tasks SET claimed_at = ? WHERE id = ? AND status = 'running' AND (claimed_at IS NULL OR claimed_at < ?)")
+    .run(ts, id, stale);
+  if (!claim.changes) return false;
+  const task = { branch: row.branch, prompt: row.prompt, sandboxName: row.sandbox_name, commandId: row.command_id };
+  const result = status.gone ? null : await collectRun(task).catch(() => null);
+  const { files, dropped } = cleanFiles(result?.files);
+  const incomplete = dropped > 0 || (result?.skipped.length ?? 0) > 0;
+  const error = status.gone
+    ? 'sandbox_gone'
+    : !status.finished
+      ? 'timeout'
+      : status.exitCode === 90
+        ? 'agent_install_failed'
+        : status.exitCode !== 0
+          ? 'agent_failed'
+          : incomplete
+            ? 'changes_too_large'
+            : '';
+  // Un PR con archivos de menos sería peor que ninguno: si algo no entró, la tarea falla (el diff se puede mirar igual).
+  const final: CrewStatus = error ? 'failed' : 'done';
+  if (result && (result.patch || files.length)) {
+    await db()
+      .prepare(
+        `INSERT INTO crew_task_results (task_id, workspace_id, patch, patch_truncated, files, created_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (task_id) DO UPDATE SET patch = excluded.patch, patch_truncated = excluded.patch_truncated, files = excluded.files`,
+      )
+      .run(row.id, row.workspace_id, result.patch, result.truncated ? 1 : 0, JSON.stringify(files), ts);
+  }
+  await db()
+    .prepare(
+      `UPDATE crew_tasks SET status = ?, error = ?, exit_code = ?, files_changed = ?, additions = ?, deletions = ?, log_tail = ?, finished_at = ?,
+         claimed_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`,
+    )
+    .run(
+      final,
+      error,
+      status.exitCode,
+      result?.filesChanged ?? 0,
+      result?.additions ?? 0,
+      result?.deletions ?? 0,
+      result?.logTail ?? '',
+      ts,
+      ts,
+      row.id,
+    );
+  await stopRun({ sandboxName: row.sandbox_name });
+  return true;
+}
+
+/** Cron: arranca lo que quedó en cola (si el after() del pedido no llegó) y cierra lo que terminó. Solo lee si no hay cambios. */
+export async function tickCrew(opts: { limit?: number; deadline?: number } = {}): Promise<{ started: number; settled: number }> {
+  const limit = opts.limit ?? 20;
+  const deadline = opts.deadline ?? Date.now() + 30_000;
+  const queuedBefore = new Date(Date.now() - 20_000).toISOString();
+  const stale = new Date(Date.now() - CLAIM_STALE_MS).toISOString();
+  const rows = (await db()
+    .prepare(
+      `SELECT id, status FROM crew_tasks
+       WHERE (status = 'queued' AND created_at < ?) OR (status = 'starting' AND claimed_at < ?) OR status = 'running'
+       ORDER BY created_at LIMIT ?`,
+    )
+    .all(queuedBefore, stale, limit)) as Array<{ id: string; status: string }>;
+  let started = 0;
+  let settled = 0;
+  for (const r of rows) {
+    if (Date.now() > deadline) break;
+    if (r.status === 'running') {
+      if (await settleTask(r.id).catch(() => false)) settled += 1;
+    } else {
+      await startTask(r.id).catch(() => null);
+      started += 1;
+    }
+  }
+  return { started, settled };
+}
+
+// ---------- Acciones de la dueña ----------
+
+export async function updateTask(actor: CrewActor, id: string, input: { title?: string; shared?: boolean }): Promise<TaskDto> {
+  const row = await readable(actor, id, true);
+  const title = input.title !== undefined ? clip(input.title.trim(), LIMITS.title) || row.title : row.title;
+  const shared = input.shared !== undefined ? (input.shared ? 1 : 0) : row.shared;
+  if (title !== row.title || shared !== row.shared) {
+    await db()
+      .prepare('UPDATE crew_tasks SET title = ?, shared = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?')
+      .run(title, shared, nowIso(), id, actor.ws, actor.person);
+  }
+  return taskDto((await loadRow(actor.ws, id))!, actor);
+}
+
+export async function cancelTask(actor: CrewActor, id: string): Promise<TaskDto> {
+  const row = await readable(actor, id, true);
+  if (!isActive(row.status)) throw new CrewError('not_running', 409);
+  const ts = nowIso();
+  await db()
+    .prepare(
+      `UPDATE crew_tasks SET status = 'canceled', error = '', claimed_at = NULL, finished_at = ?, updated_at = ?
+       WHERE id = ? AND workspace_id = ? AND person_id = ? AND status IN ('queued', 'starting', 'running')`,
+    )
+    .run(ts, ts, id, actor.ws, actor.person);
+  await stopRun({ sandboxName: row.sandbox_name });
+  return taskDto((await loadRow(actor.ws, id))!, actor);
+}
+
+export async function deleteTask(actor: CrewActor, id: string): Promise<void> {
+  const row = await readable(actor, id, true);
+  if (isActive(row.status)) await stopRun({ sandboxName: row.sandbox_name });
+  await db().prepare('DELETE FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').run(id, actor.ws);
+  await db().prepare('DELETE FROM crew_tasks WHERE id = ? AND workspace_id = ? AND person_id = ?').run(id, actor.ws, actor.person);
+}
+
+/** Abre el pull request con los cambios de la tarea, con el token de la cuenta de GitHub de la dueña. */
+export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: boolean } = {}): Promise<TaskDto> {
+  const row = await readable(actor, id, true);
+  if (row.pr_url) throw new CrewError('pr_exists', 409);
+  if (row.status !== 'done') throw new CrewError('not_done', 409);
+  if (!/^[0-9a-f]{40}$/.test(row.base_sha)) throw new CrewError('no_changes', 400);
+  const res = (await db().prepare('SELECT files FROM crew_task_results WHERE task_id = ? AND workspace_id = ?').get(id, actor.ws)) as { files: string } | undefined;
+  let files: ChangedFile[] = [];
+  try {
+    files = cleanFiles(JSON.parse(res?.files ?? '[]')).files;
+  } catch {
+    files = [];
+  }
+  if (!files.length) throw new CrewError('no_changes', 400);
+  const conn = (await db()
+    .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
+    .get(row.connection_id, actor.ws, actor.person)) as ConnRow | undefined;
+  if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
+  const body = [
+    clip(row.prompt, 3000),
+    '',
+    `Made by a ${row.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${row.branch}\` from \`${row.base_branch}\`.`,
+  ].join('\n');
+  const pr = await openPullRequest(open(conn.token), {
+    repo: row.repo,
+    baseBranch: row.base_branch,
+    baseSha: row.base_sha,
+    branch: row.branch,
+    title: row.title,
+    body,
+    files,
+    draft: opts.draft === true,
+  });
+  await db()
+    .prepare('UPDATE crew_tasks SET pr_url = ?, pr_number = ?, updated_at = ? WHERE id = ? AND workspace_id = ? AND person_id = ?')
+    .run(pr.url, pr.number, nowIso(), id, actor.ws, actor.person);
+  return taskDto((await loadRow(actor.ws, id))!, actor);
+}
+
+/** Una persona sale del workspace: sus tareas (y sus VMs) se van con ella. */
+export async function removePersonTasks(ws: string, person: string): Promise<void> {
+  const rows = (await db()
+    .prepare(`SELECT id, sandbox_name, status FROM crew_tasks WHERE workspace_id = ? AND person_id = ?`)
+    .all(ws, person)) as Array<{ id: string; sandbox_name: string; status: string }>;
+  for (const r of rows) if (isActive(r.status)) await stopRun({ sandboxName: r.sandbox_name });
+  await db().prepare('DELETE FROM crew_task_results WHERE task_id IN (SELECT id FROM crew_tasks WHERE workspace_id = ? AND person_id = ?)').run(ws, person);
+  await db().prepare('DELETE FROM crew_tasks WHERE workspace_id = ? AND person_id = ?').run(ws, person);
+}

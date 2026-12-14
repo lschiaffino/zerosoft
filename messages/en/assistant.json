@@ -200,6 +200,11 @@
       "a": "Which agents are waiting for me?",
       "b": "Which pull requests have failing checks?",
       "c": "What is deploying right now?"
+    },
+    "crew": {
+      "a": "Which tasks are still running?",
+      "b": "Which tasks failed and why?",
+      "c": "Which finished tasks have no pull request yet?"
     }
   },
   "page": {

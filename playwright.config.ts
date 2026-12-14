@@ -172,6 +172,8 @@ export default defineConfig({
       // Fleet: GitHub y Vercel falsos (lib/fleet/fake.ts, tokens "fake…") y el tiempo real por consulta (un stream abierto no deja llegar a networkidle).
       FLEET_FAKE: '1',
       FLEET_REALTIME: 'poll',
+      // Crew: corredor de agentes falso (lib/crew/runner.ts): sin VM ni modelo, deja un cambio en README.md.
+      CREW_RUNNER_FAKE: '1',
       CALLS_AI_FAKE: '1',
       // Voice → Notion sin salir a internet (lib/voice-send.ts).
       VOICE_NOTION_FAKE: '1',

@@ -57,7 +57,8 @@
       "inbox": "Seu WhatsApp e seu Gmail em uma caixa guiada pelo teclado",
       "calls": "Grava chamadas de venda e mostra o que move os negócios",
       "fleet": "Veja e responda seus agentes de código, PRs e deploys",
-      "time": "Registre horas por projeto e veja quanto pode faturar"
+      "time": "Registre horas por projeto e veja quanto pode faturar",
+      "crew": "Rode agentes de código em paralelo, cada um na sua VM e no seu branch"
     },
     "building": "Em breve",
     "downloadMac": "Baixar para Mac",
@@ -241,6 +242,7 @@
     "groupCalls": "Chamadas",
     "groupFleet": "Sessões de agentes",
     "groupTimeProjects": "Projetos do Time",
+    "groupCrew": "Tarefas do Crew",
     "preview": "Prévia",
     "comingSoon": "Em breve",
     "disabledApps": "Desativados para esta conta",
@@ -357,6 +359,9 @@
     },
     "time": {
       "desc": "Registre horas com cronômetro ou à mão, por projeto e tarefa, e tire relatórios de horas e valores faturáveis por cliente."
+    },
+    "crew": {
+      "desc": "Dê tarefas ao Claude Code ou ao Codex nos seus repositórios do GitHub: cada uma roda na sua própria VM e no seu próprio branch, com terminal ao vivo, o diff e um pull request."
     }
   },
   "model": {
@@ -660,6 +665,9 @@
       },
       "time": {
         "line": "Registre horas por projeto e veja quanto pode faturar."
+      },
+      "crew": {
+        "line": "Rode agentes de código em paralelo e abra os pull requests deles."
       },
       "analytics": {
         "line": "Perguntas, SQL e painéis sobre seus dados."

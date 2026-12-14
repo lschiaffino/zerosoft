@@ -2546,6 +2546,92 @@
         "button": "Open Time"
       }
     },
+    "crew": {
+      "meta": {
+        "title": "Crew: coding agents in parallel, each in its own VM and branch",
+        "description": "Give Claude Code or Codex a task on one of your GitHub repositories. Each task runs in its own VM on its own branch, with live output, the diff and a pull request when it finishes."
+      },
+      "hero": {
+        "sub": "Write what you need, pick a repository and start as many tasks as you want. Each agent works in a fresh clone on its own branch, you watch its terminal live, read the diff and open the pull request with one click."
+      },
+      "featuresTitle": "Several agents at once.",
+      "featuresTitleDim": "None in your way.",
+      "f1": {
+        "t": "A VM per task",
+        "d": "Each task gets its own VM with a fresh clone, the web version of a git worktree. Tasks on the same repository never touch each other."
+      },
+      "f2": {
+        "t": "Its own branch",
+        "d": "The agent works on a crew/ branch from the base branch you pick. Your main branch stays as it was."
+      },
+      "f3": {
+        "t": "Live terminal",
+        "d": "What the agent says and every command it runs, as it happens. The list of tasks shows which are queued, running, done or failed."
+      },
+      "f4": {
+        "t": "The diff, file by file",
+        "d": "Every changed file with old and new line numbers, added and removed lines, and the totals per task."
+      },
+      "f5": {
+        "t": "Pull request in one click",
+        "d": "Crew creates the commit, pushes the branch and opens the pull request with your GitHub account, from the server."
+      },
+      "f6": {
+        "t": "Private by default",
+        "d": "A task is only yours. Share it and the people in your workspace who also have that repository can read it. Tokens and keys never show up in the output."
+      },
+      "steps": {
+        "s1": {
+          "t": "Connect GitHub",
+          "d": "In Fleet, with a token that can write to the repositories you pick."
+        },
+        "s2": {
+          "t": "Start tasks",
+          "d": "A prompt, a repository and a base branch. Start as many as you need."
+        },
+        "s3": {
+          "t": "Review and open the PR",
+          "d": "Read the diff and open the pull request when it looks right."
+        }
+      },
+      "compare": {
+        "rival": "Orca",
+        "price": "$0",
+        "per": "open source (MIT), plus your agent subscription",
+        "teamLabel": "One person running agents",
+        "team": "$0",
+        "zero": "$0",
+        "note": "Orca is free and open source and runs on your computer. Crew runs in the browser and pays for the VMs and the model key on the server."
+      },
+      "faq": {
+        "f1": {
+          "q": "Which agents does it run?",
+          "a": "Claude Code and Codex, each with a model key set only for Crew on the server. Orca runs any CLI agent on your own computer."
+        },
+        "f2": {
+          "q": "Where does the code run?",
+          "a": "In a Vercel Sandbox VM per task, which is deleted when the task ends. The VM can reach the internet but not private networks."
+        },
+        "f3": {
+          "q": "Does the agent see my GitHub token?",
+          "a": "No. The token is used to clone before the agent starts and is then removed from the VM. The pull request is created from the server."
+        },
+        "f4": {
+          "q": "Can I talk to the agent while it works?",
+          "a": "Not yet. Each task runs one prompt from start to finish. To change direction, cancel it and start another one."
+        },
+        "f5": {
+          "q": "What's missing compared to Orca?",
+          "a": "Chatting with a running agent, notes on diff lines sent back to the agent, an embedded browser, split panes, a mobile app, schedules and an agent that coordinates others, among others. The parity table above has the full list."
+        }
+      },
+      "cta": {
+        "title1": "Start a task.",
+        "title2": "Open the PR.",
+        "sub": "Open Crew, pick a repository and write what the agent should do.",
+        "button": "Open Crew"
+      }
+    },
     "analytics": {
       "meta": {
         "title": "Analytics: open-source questions and dashboards over your data",
@@ -2746,7 +2832,8 @@
       "inbox": "fig. 0 · a chat and an email in the same list",
       "calls": "fig. 0 · two voices, transcribed line by line",
       "fleet": "fig. 0 · agent cards that move from working to done",
-      "time": "fig. 0 · a week of hours, day by day"
+      "time": "fig. 0 · a week of hours, day by day",
+      "crew": "fig. 0 · agents working side by side, each on its own branch"
     },
     "heroFigHint": "drag to rotate",
     "desktop": {
@@ -3364,6 +3451,21 @@
       "r3meta": "Internal · Meetings",
       "r3time": "0:30",
       "running": "Running"
+    },
+    "crew": {
+      "r1title": "Fix the login redirect loop",
+      "r1branch": "crew/fix-login-3fa1c2",
+      "r1status": "Running",
+      "r2title": "Add dark mode to settings",
+      "r2branch": "crew/dark-settings-9b07de",
+      "r2status": "Done",
+      "r3title": "Bump the test runner",
+      "r3branch": "crew/test-runner-51ac0e",
+      "r3status": "Queued",
+      "term1": "$ Read src/auth/redirect.ts",
+      "term2": "The loop comes from the callback URL. Fixing it.",
+      "term3": "$ npm test -- auth",
+      "pr": "Open pull request"
     }
   },
   "status": {
