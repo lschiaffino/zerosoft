@@ -420,7 +420,7 @@
     "launch": "Launch",
     "launched": "Cycle launched. Reviewers got a notification.",
     "close": "Close cycle",
-    "closed": "Cycle closed. People now see their manager review.",
+    "closed": "Cycle closed. Everyone with a manager review can read it now and got a notification.",
     "deleteCycle": "Delete this cycle?",
     "deleteBody": "The cycle {name} and all its reviews are deleted.",
     "questions": "Questions",

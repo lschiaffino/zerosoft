@@ -420,7 +420,7 @@
     "launch": "Lanzar",
     "launched": "Ciclo lanzado. Les llegó el aviso a quienes evalúan.",
     "close": "Cerrar ciclo",
-    "closed": "Ciclo cerrado. Cada persona ya ve la evaluación de su manager.",
+    "closed": "Ciclo cerrado. Quien tiene evaluación del manager ya la puede leer y recibió un aviso.",
     "deleteCycle": "¿Borrar este ciclo?",
     "deleteBody": "Se borran el ciclo {name} y todas sus evaluaciones.",
     "questions": "Preguntas",

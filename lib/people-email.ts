@@ -9,12 +9,12 @@ import { getDb } from './db';
 import { rateLimit } from './rate-limit';
 import { seedLocale } from './seed-locale';
 
-type Kind = 'timeoff_request' | 'timeoff_approved' | 'timeoff_declined' | 'review_reminder';
+type Kind = 'timeoff_request' | 'timeoff_approved' | 'timeoff_declined' | 'review_reminder' | 'review_self_done' | 'review_manager_ready';
 
 const COPY: Record<'en' | 'es' | 'pt', Record<Kind, string>> = {
-  en: { timeoff_request: 'A time off request is waiting for your decision', timeoff_approved: 'Your time off request was approved', timeoff_declined: 'Your time off request was declined', review_reminder: 'You have reviews waiting to be written' },
-  es: { timeoff_request: 'Hay un pedido de licencia esperando tu decisión', timeoff_approved: 'Aprobaron tu pedido de licencia', timeoff_declined: 'Rechazaron tu pedido de licencia', review_reminder: 'Tenés evaluaciones pendientes de escribir' },
-  pt: { timeoff_request: 'Há um pedido de folga aguardando sua decisão', timeoff_approved: 'Seu pedido de folga foi aprovado', timeoff_declined: 'Seu pedido de folga foi recusado', review_reminder: 'Você tem avaliações pendentes para escrever' },
+  en: { timeoff_request: 'A time off request is waiting for your decision', timeoff_approved: 'Your time off request was approved', timeoff_declined: 'Your time off request was declined', review_reminder: 'You have reviews waiting to be written', review_self_done: 'One of your reports submitted their self review', review_manager_ready: 'Your manager review is ready to read' },
+  es: { timeoff_request: 'Hay un pedido de licencia esperando tu decisión', timeoff_approved: 'Aprobaron tu pedido de licencia', timeoff_declined: 'Rechazaron tu pedido de licencia', review_reminder: 'Tenés evaluaciones pendientes de escribir', review_self_done: 'Una persona de tu equipo envió su autoevaluación', review_manager_ready: 'Ya podés leer la evaluación de tu manager' },
+  pt: { timeoff_request: 'Há um pedido de folga aguardando sua decisão', timeoff_approved: 'Seu pedido de folga foi aprovado', timeoff_declined: 'Seu pedido de folga foi recusado', review_reminder: 'Você tem avaliações pendentes para escrever', review_self_done: 'Uma pessoa da sua equipe enviou a autoavaliação', review_manager_ready: 'A avaliação do seu gestor já pode ser lida' },
 };
 
 const OPEN: Record<'en' | 'es' | 'pt', string> = { en: 'Open it in People', es: 'Abrilo en People', pt: 'Abra no People' };
@@ -30,7 +30,7 @@ export async function emailPeople(userIds: Array<string | null | undefined>, kin
       if (!u?.email) continue;
       if (!(await rateLimit(`people:mail:${id}`, DAILY_CAP, 86_400)).ok) continue;
       const lang = await seedLocale();
-      const path = kind === 'review_reminder' ? 'reviews' : `time-off${kind === 'timeoff_request' ? '?tab=approvals' : ''}`;
+      const path = kind.startsWith('review_') ? 'reviews' : `time-off${kind === 'timeoff_request' ? '?tab=approvals' : ''}`;
       const href = `${base}/${lang}/app/people/${path}`;
       await sendEmail({
         to: u.email,
