@@ -13,6 +13,7 @@ import { getDb, type CrmLeadRow, type CrmLeadStageRow, type Db } from './db';
 import { createDeal, dealCreateStageAllowed, listPipelinesWithStages } from './crm';
 import { createRuleOf, creatableStageIds } from './crm-pipeline-rules';
 import { assertRefs, CrmRefError } from './crm-refs';
+import { trashRecords } from './crm-trash';
 import { ownerScopeSql, type OwnerScope, scopeAnd } from './crm-visibility';
 import { maskPrivateRef, maskPrivateRefs, PRIVATE_REFS, type PrivateRefFlags } from './crm-record-scope';
 import { SOURCES } from './crm-constants';
@@ -410,10 +411,9 @@ export async function updateLead(
   return (await db.prepare('SELECT * FROM crm_leads WHERE id = ?').get(id)) as CrmLeadRow;
 }
 
-export async function deleteLead(workspaceId: string, id: string, db: Db = getDb()): Promise<boolean> {
-  const ok = (await db.prepare('DELETE FROM crm_leads WHERE id = ? AND user_id = ?').run(id, workspaceId)).changes > 0;
-  if (ok) await db.prepare('DELETE FROM crm_activities WHERE user_id = ? AND lead_id = ?').run(workspaceId, id);
-  return ok;
+/** Borra un lead: va a la papelera (lib/crm-trash.ts) con sus notas, tareas y llamadas. */
+export async function deleteLead(workspaceId: string, id: string, actorEmail = '', db: Db = getDb()): Promise<boolean> {
+  return (await trashRecords(workspaceId, 'lead', [id], actorEmail, db)) > 0;
 }
 
 export interface ConvertLeadInput {

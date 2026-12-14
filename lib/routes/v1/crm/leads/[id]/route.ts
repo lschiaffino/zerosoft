@@ -56,6 +56,6 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
   const auth = await requireApiUser(req, 'crm:write');
   if ('res' in auth) return auth.res;
   if (!(await visibleLead(auth, id))) return notFound();
-  await deleteLead(auth.user.id, id);
+  await deleteLead(auth.user.id, id, auth.user.email);
   return new NextResponse(null, { status: 204 });
 }

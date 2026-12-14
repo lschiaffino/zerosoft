@@ -237,8 +237,7 @@ export async function undoImport(viewer: ImportHistoryViewer, id: string, db: Db
   let deleted = 0;
   const actor = viewer.email ?? '';
   if (ids) {
-    // Los tickets no van a la papelera (como al borrarlos desde la ficha).
-    for (const ticketId of ids.ticket) if (await deleteTicket(viewer.workspaceId, ticketId, db)) deleted++;
+    for (const ticketId of ids.ticket) if (await deleteTicket(viewer.workspaceId, ticketId, actor, db)) deleted++;
     if (ids.deal.length) deleted += await bulkDeleteDeals(viewer.workspaceId, ids.deal, actor);
     if (ids.contact.length) deleted += await bulkDeleteContacts(viewer.workspaceId, ids.contact, actor);
     if (ids.company.length) deleted += await bulkDeleteCompanies(viewer.workspaceId, ids.company, actor);

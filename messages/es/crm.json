@@ -2813,8 +2813,9 @@
   },
   "trash": {
     "title": "Papelera",
-    "description": "Los contactos, empresas, deals y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
+    "description": "Los contactos, empresas, deals, leads, tickets y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
     "movedNotice": "Movido a la papelera. Podés restaurarlo durante 90 días.",
+    "moveButton": "Mover a la papelera",
     "empty": "La papelera está vacía",
     "emptyBody": "Los registros borrados aparecen acá durante 90 días.",
     "noMatch": "Nada en la papelera coincide con esta búsqueda.",
@@ -2824,6 +2825,8 @@
       "contact": "Contacto",
       "company": "Empresa",
       "deal": "Deal",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Actividad"
     },
     "col": {
@@ -3518,7 +3521,7 @@
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "deleteTitle": "Borrar este lead",
-    "deleteDesc": "Borra el lead con sus notas y tareas. El contacto, la empresa y el deal quedan.",
+    "deleteDesc": "El lead va a la papelera con sus notas y tareas. El contacto, la empresa y el deal quedan. Podés restaurarlo durante 90 días.",
     "deleteButton": "Borrar lead",
     "emptyTimeline": "Todavía no hay notas, llamadas ni tareas.",
     "back": "Leads",
@@ -3572,7 +3575,7 @@
     "emptyTimeline": "Este ticket todavía no tiene actividad. Anotá una nota, una llamada o una tarea.",
     "deleteButton": "Borrar ticket",
     "deleteTitle": "Borrar este ticket",
-    "deleteDesc": "Se borran el ticket y sus notas, tareas y llamadas. Su contacto, empresa y deal quedan.",
+    "deleteDesc": "El ticket va a la papelera con sus notas, tareas y llamadas. Su contacto, empresa y deal quedan. Podés restaurarlo durante 90 días.",
     "stagesTitle": "Pipelines de tickets",
     "stagesDesc": "Cada pipeline tiene sus etapas. Al pasar un ticket a una etapa cerrada se guarda su fecha de cierre; al volver a una abierta se borra. Un pipeline se puede borrar cuando no tiene tickets.",
     "stageKinds": {

@@ -2813,8 +2813,9 @@
   },
   "trash": {
     "title": "Recycle bin",
-    "description": "Deleted contacts, companies, deals and activities stay here for {days} days. Restoring brings back their associations, tags and activities.",
+    "description": "Deleted contacts, companies, deals, leads, tickets and activities stay here for {days} days. Restoring brings back their associations, tags and activities.",
     "movedNotice": "Moved to the recycle bin. You can restore it for 90 days.",
+    "moveButton": "Move to recycle bin",
     "empty": "The recycle bin is empty",
     "emptyBody": "Deleted records show up here for 90 days.",
     "noMatch": "Nothing in the recycle bin matches this search.",
@@ -2824,6 +2825,8 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Activity"
     },
     "col": {
@@ -3518,7 +3521,7 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "deleteTitle": "Delete this lead",
-    "deleteDesc": "Deletes the lead with its notes and tasks. The contact, company and deal stay.",
+    "deleteDesc": "The lead goes to the recycle bin with its notes and tasks. The contact, company and deal stay. You can restore it for 90 days.",
     "deleteButton": "Delete lead",
     "emptyTimeline": "No notes, calls or tasks yet.",
     "back": "Leads",
@@ -3572,7 +3575,7 @@
     "emptyTimeline": "No activity on this ticket yet. Log a note, a call or a task.",
     "deleteButton": "Delete ticket",
     "deleteTitle": "Delete this ticket",
-    "deleteDesc": "The ticket and its notes, tasks and calls are deleted. Its contact, company and deal stay.",
+    "deleteDesc": "The ticket goes to the recycle bin with its notes, tasks and calls. Its contact, company and deal stay. You can restore it for 90 days.",
     "stagesTitle": "Ticket pipelines",
     "stagesDesc": "Each pipeline has its own stages. Moving a ticket to a closed stage sets its close date; moving it back to an open one clears it. A pipeline can be deleted once it has no tickets.",
     "stageKinds": {

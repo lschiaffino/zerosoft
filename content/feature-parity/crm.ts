@@ -164,7 +164,7 @@ const parity: ProductParity = {
       id: 'trash-restore',
       area: 'objects',
       label: { en: 'Recycle bin with restore', es: 'Papelera con restauración', pt: 'Lixeira com restauração' },
-      detail: { en: 'Deleted contacts, companies, deals and activities are kept for 90 days and can be restored. Leads, products, quotes and custom object records are deleted for good', es: 'Los contactos, empresas, deals y actividades borrados se guardan 90 días y se pueden restaurar. Los leads, productos, cotizaciones y registros de objetos propios se borran del todo', pt: 'Contatos, empresas, negócios e atividades excluídos ficam guardados 90 dias e podem ser restaurados. Leads, produtos, cotações e registros de objetos próprios são excluídos de vez' },
+      detail: { en: 'Deleted contacts, companies, deals, leads, tickets and activities are kept for 90 days and can be restored with their notes, tasks, associations and tags (admins can delete for good or empty the bin). Products, quotes and custom object records are deleted for good', es: 'Los contactos, empresas, deals, leads, tickets y actividades borrados se guardan 90 días y se pueden restaurar con sus notas, tareas, asociaciones y tags (los admins pueden borrarlos definitivamente o vaciar la papelera). Los productos, cotizaciones y registros de objetos propios se borran del todo', pt: 'Contatos, empresas, negócios, leads, tickets e atividades excluídos ficam guardados 90 dias e podem ser restaurados com suas notas, tarefas, associações e tags (os admins podem excluir de vez ou esvaziar a lixeira). Produtos, cotações e registros de objetos próprios são excluídos de vez' },
       status: 'partial',
       competitorHas: true,
     },

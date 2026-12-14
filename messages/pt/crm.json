@@ -2813,8 +2813,9 @@
   },
   "trash": {
     "title": "Lixeira",
-    "description": "Contatos, empresas, negócios e atividades excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
+    "description": "Contatos, empresas, negócios, leads, tickets e atividades excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
     "movedNotice": "Movido para a lixeira. Você pode restaurar por 90 dias.",
+    "moveButton": "Mover para a lixeira",
     "empty": "A lixeira está vazia",
     "emptyBody": "Os registros excluídos aparecem aqui por 90 dias.",
     "noMatch": "Nada na lixeira corresponde a esta busca.",
@@ -2824,6 +2825,8 @@
       "contact": "Contato",
       "company": "Empresa",
       "deal": "Negócio",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Atividade"
     },
     "col": {
@@ -3518,7 +3521,7 @@
     "moveUp": "Subir",
     "moveDown": "Descer",
     "deleteTitle": "Excluir este lead",
-    "deleteDesc": "Exclui o lead com suas notas e tarefas. O contato, a empresa e o negócio continuam.",
+    "deleteDesc": "O lead vai para a lixeira com suas notas e tarefas. O contato, a empresa e o negócio continuam. Você pode restaurar por 90 dias.",
     "deleteButton": "Excluir lead",
     "emptyTimeline": "Ainda não há notas, ligações nem tarefas.",
     "back": "Leads",
@@ -3572,7 +3575,7 @@
     "emptyTimeline": "Este ticket ainda não tem atividade. Registre uma nota, uma ligação ou uma tarefa.",
     "deleteButton": "Excluir ticket",
     "deleteTitle": "Excluir este ticket",
-    "deleteDesc": "O ticket e suas notas, tarefas e ligações são excluídos. O contato, a empresa e o negócio continuam.",
+    "deleteDesc": "O ticket vai para a lixeira com suas notas, tarefas e ligações. O contato, a empresa e o negócio continuam. Você pode restaurar por 90 dias.",
     "stagesTitle": "Pipelines de tickets",
     "stagesDesc": "Cada pipeline tem suas etapas. Ao passar um ticket para uma etapa fechada, a data de fechamento é salva; ao voltar para uma aberta, ela é apagada. Um pipeline pode ser excluído quando não tem tickets.",
     "stageKinds": {
