@@ -45,7 +45,16 @@ async function shot(page: Page, name: string) {
 }
 
 test.beforeAll(async ({ playwright }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
+  // Con `next dev` cada ruta se compila la primera vez que se pide: se piden una vez antes, con margen.
+  const warm = await playwright.request.newContext({ baseURL });
+  try {
+    for (const url of ['/api/groups/numbers', '/api/groups/numbers/warm', '/api/groups/numbers/warm/connect', '/api/groups/chats', '/api/groups/webhook/warm', '/api/teams/switch?id=warm', '/en/app/lines/inbox', '/en/app/lines/settings']) {
+      await warm.get(url, { timeout: 280_000 }).catch(() => null);
+    }
+  } finally {
+    await warm.dispose();
+  }
   for (const [email, mode] of [
     [MANU, 'personal'],
     [BOSS, 'team'],
