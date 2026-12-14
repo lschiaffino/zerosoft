@@ -141,8 +141,11 @@ export default function TrashTable({ rows, canPurge }: TrashTableProps) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className={busyId === row.id ? 'row-busy' : undefined} data-testid="trash-row" data-entity={row.entity}>
-                <td className="cell-name">
-                  {row.label || t('trash.untitled')}
+                <td>
+                  {/* .cell-name va en un span: en la celda la volvía inline-block y la sacaba de la fila. */}
+                  <span className="cell-name" title={row.label || undefined}>
+                    {row.label || t('trash.untitled')}
+                  </span>
                   {row.mergedInto && (
                     <span className="muted cell-sub trash-merged">
                       {' '}
