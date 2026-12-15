@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Keybo
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import PersonalLinesNotice, { type PersonalLine } from './PersonalLinesNotice';
 import type { GroupsPerson, NumberDto } from '@/lib/groups';
 import LineAccess from './LineAccess';
 import PersonPicker from './PersonPicker';
@@ -90,10 +91,10 @@ export default function NumbersSettings({
   me = '',
   initialGroups = [],
   scope = null,
-  strandedLines = 0,
+  strandedLines = [],
 }: {
   /** Líneas que quien mira dejó en su espacio personal, ahora oculto (lib/personal-space.ts). */
-  strandedLines?: number;
+  strandedLines?: PersonalLine[];
   /** Qué líneas ve quien mira, decidido en el servidor (espacio personal, admin o member del workspace). */
   scope?: LinesScope | null;
   /** Grupos de líneas: todos para un admin; para los demás, los que tienen alguna línea que ven. */
@@ -340,11 +341,7 @@ export default function NumbersSettings({
       <p className="ui-help" data-testid="lines-owner-help">
         {t(isAdmin ? 'lines.ownerExplainAdmin' : 'lines.ownerExplain')}
       </p>
-      {strandedLines > 0 && (
-        <p className="ui-help gr-lines-stranded" role="note" data-testid="lines-stranded-personal">
-          {t('lines.strandedPersonal', { count: strandedLines })}
-        </p>
-      )}
+      {strandedLines.length > 0 && <PersonalLinesNotice initial={strandedLines} canMove={canEdit} onMoved={() => void reload()} />}
       {scope && (
         <p className="gr-lines-scope" data-testid="lines-scope" data-scope={scope.kind}>
           {scope.kind === 'personal'

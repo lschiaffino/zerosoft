@@ -181,7 +181,7 @@ export function AccessPanel({
 // Log de auditoría (del chat o del workspace)
 // ======================================================================
 
-const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted', 'event_responded', 'event_edited'];
+const AUDIT_FILTERS = ['', 'assigned', 'unassigned', 'closed', 'reopened', 'labels', 'renamed', 'deleted', 'exported', 'members', 'ticket_created', 'ticket_updated', 'ticket_deleted', 'reported', 'poll_voted', 'event_responded', 'event_edited', 'line_moved'];
 
 export function AuditLog({ chatId, people, compact = false }: { chatId?: string; people: GroupsPerson[]; compact?: boolean }) {
   const t = useTranslations('groups');
@@ -226,7 +226,8 @@ export function AuditLog({ chatId, people, compact = false }: { chatId?: string;
       name: String(d.to ?? ''),
       n: String(d.number ?? ''),
       type: String(d.type ?? ''),
-      count: String(d.count ?? ''),
+      count: String(d.count ?? d.chats ?? ''),
+      line: String(d.line ?? ''),
       action: d.action ? t(`audit.memberActions.${String(d.action)}`) : '',
       status: d.status ? t(`ticketStatus.${String(d.status)}`) : '',
       previous: String(d.previousName || d.previousId || ''),

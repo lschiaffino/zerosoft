@@ -89,6 +89,19 @@ test('un miembro no ve su espacio personal y cae en el workspace; pedir el propi
     await page.goto('/en/app/lines/settings', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('lines-stranded-personal')).toContainText('You have 1 line in your personal space');
     expect((await sql('SELECT user_id FROM groups_numbers WHERE id = ?', [`psh-${id}`]))[0].user_id).toBe(id);
+    // Un member sin permiso para conectar números ve el aviso sin el botón; con el permiso, la puede pasar.
+    await expect(page.getByTestId('lines-stranded-move')).toHaveCount(0);
+    await expect(page.getByTestId('lines-stranded-personal')).toContainText('ask an admin');
+    await sql(`UPDATE team_members SET capabilities = '["lines.numbers.manage"]' WHERE team_id = ? AND user_id = ?`, [demoTeam, id]);
+    await page.reload({ waitUntil: 'networkidle' });
+    // "Pasar al workspace", con confirmación: la línea pasa, queda de la persona y restringida, y el aviso se va.
+    await page.getByTestId('lines-stranded-move').click();
+    const confirm = page.getByRole('alertdialog', { name: 'Move Personal line to this workspace?' });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole('button', { name: 'Move to workspace' }).click();
+    await expect(page.getByTestId('lines-stranded-personal')).toHaveCount(0);
+    expect((await sql('SELECT user_id, owner_id, visibility FROM groups_numbers WHERE id = ?', [`psh-${id}`]))[0]).toMatchObject({ user_id: 'demo', owner_id: id, visibility: 'restricted' });
+    expect((await sql("SELECT COUNT(*) AS n FROM groups_audit WHERE user_id = 'demo' AND action = 'line_moved' AND actor_id = ?", [id]))[0].n).toBe(1);
 
     // El menú en los cinco aspectos, claro y oscuro, a 1280 y 390.
     for (const [i, look] of LOOKS.entries()) {

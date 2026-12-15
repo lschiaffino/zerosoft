@@ -1535,6 +1535,7 @@
     "empty": "Ainda não há nada registrado.",
     "emptyFiltered": "Nada corresponde a estes filtros.",
     "filter": {
+      "line_moved": "Linha passada",
       "assigned": "Atribuído",
       "unassigned": "Sem responsável",
       "closed": "Fechado",
@@ -1554,6 +1555,7 @@
       "hubspot_company": "Empresa do HubSpot"
     },
     "actions": {
+      "line_moved": "passou a linha {line} para cá do espaço pessoal ({count} chats)",
       "assigned": "atribuiu o chat a {to}",
       "unassigned": "removeu o responsável",
       "closed": "fechou o chat",
@@ -2703,6 +2705,12 @@
     "scopePersonal": "Seu espaço pessoal: você vê as linhas adicionadas aqui. As de um workspace aparecem nesse workspace.",
     "scopeSolo": "Você vê todas as linhas adicionadas aqui.",
     "strandedPersonal": "{count, plural, one {Você tem # linha no seu espaço pessoal, que agora está oculto. Sua equipe não a vê aqui.} other {Você tem # linhas no seu espaço pessoal, que agora está oculto. Sua equipe não as vê aqui.}}",
+    "personalMove": "Passar para o workspace",
+    "personalMoveTitle": "Passar {line} para este workspace?",
+    "personalMoveBody": "A linha passa com os chats e mensagens, continua sendo sua e fica restrita: sua equipe não vê os chats até você ou um admin abrirem. Etiquetas, pastas, vínculos com o CRM e o HubSpot e os agentes de IA do seu espaço pessoal não passam. As transmissões agendadas e as mensagens recorrentes do seu espaço pessoal são interrompidas.",
+    "personalMoveError": "Não foi possível passar a linha. Tente de novo.",
+    "personalMoveNoPermission": "Para passá-las, peça a um admin permissão para conectar números.",
+    "personalLineUnnamed": "Linha sem nome",
     "scopeAdmin": "Você vê todas as linhas de {workspace}, como admin.",
     "scopeThisWorkspace": "este workspace",
     "scopeMember": "Você vê as linhas abertas a todos em {workspace}, as suas e as compartilhadas com você.",
