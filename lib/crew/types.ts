@@ -85,6 +85,8 @@ export interface TaskDto {
   currentPrompt: string;
   /** El pull request tiene los cambios hasta esta ronda (si es menor que `round`, hay cambios para subir). */
   prRound: number;
+  /** El issue de Track del que salió la tarea ('' si no salió de uno). */
+  trackIssueId: string;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -139,6 +141,39 @@ export function branchFor(title: string, id: string): string {
     .replace(/-+$/g, '');
   const short = id.replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase();
   return `crew/${slug ? `${slug}-` : ''}${short}`;
+}
+
+/** Una tarea nueva desde un issue de Track: el diálogo viene lleno con esto. */
+export interface CrewIssuePrefill {
+  issueId: string;
+  identifier: string;
+  title: string;
+  prompt: string;
+}
+
+/**
+ * Tarea desde un issue de Track: el identificador va adelante en el título (y así en la rama y en el PR), que es lo
+ * que la integración de GitHub de Track usa para vincular el PR al issue.
+ */
+export function issueTaskTitle(identifier: string, title: string): string {
+  return clip(`${identifier} ${title.replace(/\s+/g, ' ').trim()}`.trim(), LIMITS.title);
+}
+
+/** El pedido inicial de una tarea desde un issue: identificador y título, la descripción y el link al issue. */
+export function issueTaskPrompt(issue: { identifier: string; title: string; description: string; url: string }): string {
+  const parts = [`${issue.identifier}: ${issue.title.trim()}`, issue.description.trim(), `Track: ${issue.url}`].filter(Boolean);
+  return clip(parts.join('\n\n'), LIMITS.prompt);
+}
+
+/** Cuerpo del PR: el pedido, de dónde sale y, si la tarea salió de un issue de Track, "Fixes <id>" para que lo cierre. */
+export function prBodyFor(r: { prompt: string; agent: string; branch: string; baseBranch: string; closes?: string }): string {
+  const lines = [
+    clip(r.prompt, 3000),
+    '',
+    `Made by a ${r.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${r.branch}\` from \`${r.baseBranch}\`.`,
+  ];
+  if (r.closes && /^[A-Za-z0-9][A-Za-z0-9-]{0,40}-\d{1,9}$/.test(r.closes)) lines.push('', `Fixes ${r.closes}`);
+  return lines.join('\n');
 }
 
 /** Título por defecto: la primera línea del prompt, recortada. */

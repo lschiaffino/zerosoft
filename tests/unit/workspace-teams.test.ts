@@ -117,7 +117,8 @@ describe('128_workspace_teams: migración aditiva sobre datos de antes', () => {
     await workspaceTeamsUp(client);
     expect(await count()).toBe(n);
     expect((await exec("SELECT keyed_by FROM teams WHERE id = 'ws_c'")).rows[0].keyed_by).toBe('owner');
-  });
+    // Corre las 127 migraciones de antes sobre una base nueva: con el runner de CI cargado pasaba los 20 s por defecto.
+  }, 90_000);
 });
 
 describe('workspace: acceso por app y paths', () => {

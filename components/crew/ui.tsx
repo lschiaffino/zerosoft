@@ -40,6 +40,7 @@ const KNOWN_ERRORS = new Set([
   'no_changes',
   'not_running',
   'not_found',
+  'issue_not_found',
   'rate_limited',
   'invalid_input',
   'network',
