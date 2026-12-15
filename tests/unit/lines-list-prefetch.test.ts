@@ -54,9 +54,12 @@ describe('Lines: la lista pedida antes de hidratar', () => {
     const res = Promise.resolve(new Response(JSON.stringify({ chats: [1] }), { status: 200, headers: { etag: 'W/"a"' } }));
     (globalThis as Record<string, unknown>).window = { __zsLinesList: { url: '/api/groups/chats?&cursor=&limit=60', res } };
     expect(takeListPrefetch('/api/groups/chats?number=x&cursor=&limit=60')).toBeNull();
+    // No coincidía: su cuerpo se cancela (sin leer, el pedido quedaría abierto).
+    expect((await res).bodyUsed || (await res).body?.locked).toBe(true);
     // Ya se consumió (aunque no coincidiera): no queda para después.
     expect(takeListPrefetch('/api/groups/chats?&cursor=&limit=60')).toBeNull();
-    (globalThis as Record<string, unknown>).window = { __zsLinesList: { url: '/api/groups/chats?&cursor=&limit=60', res } };
+    const res2 = Promise.resolve(new Response(JSON.stringify({ chats: [1] }), { status: 200, headers: { etag: 'W/"a"' } }));
+    (globalThis as Record<string, unknown>).window = { __zsLinesList: { url: '/api/groups/chats?&cursor=&limit=60', res: res2 } };
     const pending = takeListPrefetch('/api/groups/chats?&cursor=&limit=60');
     expect(pending).not.toBeNull();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');

@@ -40,7 +40,9 @@ export function listPrefetchScript(line: string): string {
     `if(L.indexOf('g:')===0&&L.length>2)p.set('linegroup',L.slice(2));else if(L&&L!=='all')p.set('number',L);` +
     `var f=s.get('folder');if(f)p.set('folder',f);` +
     `var u='/api/groups/chats?'+p.toString()+'&cursor=&limit=${LIST_PAGE}';` +
-    `window.${GLOBAL}={url:u,res:fetch(u,{credentials:'same-origin'})}}}catch(e){}`
+    `var x={url:u,res:fetch(u,{credentials:'same-origin'})};window.${GLOBAL}=x;` +
+    // Nadie la tomó (otra vista que se armó distinto): se suelta, para no dejar el pedido abierto a medio leer.
+    `setTimeout(function(){if(window.${GLOBAL}===x){window.${GLOBAL}=undefined;x.res.then(function(r){r.body&&r.body.cancel()}).catch(function(){})}},15000)}}catch(e){}`
   );
 }
 
@@ -51,5 +53,15 @@ export function takeListPrefetch(url: string): Promise<Response> | null {
   const pre = w[GLOBAL];
   if (!pre) return null;
   w[GLOBAL] = undefined;
-  return pre.url === url ? pre.res : null;
+  if (pre.url === url) return pre.res;
+  releaseListPrefetch(pre.res);
+  return null;
+}
+
+/**
+ * Una respuesta pedida antes que al final no se usa: se cancela su cuerpo. Un fetch sin leer queda abierto (el
+ * navegador no termina de bajarlo) y ocupa la conexión.
+ */
+export function releaseListPrefetch(res: Promise<Response>): void {
+  void res.then((r) => r.body?.cancel()).catch(() => null);
 }

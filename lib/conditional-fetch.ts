@@ -25,7 +25,11 @@ export async function fetchIfChanged<T>(url: string, etag?: string | null, signa
     // `pending`: la misma consulta ya pedida antes (lib/groups-list-prefetch.ts); se usa su respuesta.
     const res = pending ? await pending : await fetch(url, { signal: withTimeout(signal, FETCH_TIMEOUT_MS), headers: etag ? { 'if-none-match': etag } : undefined });
     // La respuesta pedida antes no se corta con `signal`: si quien la pidió ya no la quiere, igual queda descartada.
-    if (pending && signal?.aborted) return { state: 'aborted' };
+    if (pending && signal?.aborted) {
+      // Sin leer, el pedido quedaría abierto: se cancela su cuerpo.
+      void res.body?.cancel().catch(() => null);
+      return { state: 'aborted' };
+    }
     if (res.status === 304) return { state: 'same' };
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };

@@ -63,7 +63,18 @@ test('celular lento: lista a la vista con y sin el pedido anticipado (medición)
     for (const mode of ['off', 'on'] as const) {
       const ctx = await browser.newContext();
       const page = await ctx.newPage();
-      if (mode === 'off') await page.addInitScript(() => Object.defineProperty(window, '__zsLinesList', { set() {}, get() { return undefined; } }));
+      // Sin el pedido anticipado: la bandeja no lo ve y pide como antes (el pedido del script igual sale y se suelta).
+      if (mode === 'off')
+        await page.addInitScript(() =>
+          Object.defineProperty(window, '__zsLinesList', {
+            set(v: { res: Promise<Response> }) {
+              void v.res.then((r) => r.body?.cancel()).catch(() => null);
+            },
+            get() {
+              return undefined;
+            },
+          }),
+        );
       await slowPhone(page);
       await page.goto('/en/app/lines/inbox', { waitUntil: 'commit' });
       await expect(page.locator('.gr-row', { hasText: name })).toBeVisible({ timeout: 60_000 });
