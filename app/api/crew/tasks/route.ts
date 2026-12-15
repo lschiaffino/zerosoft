@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { cJson, crewLimit, parseBody, withCrew } from '@/lib/crew/http';
 import { createTask, listTasks, startTask } from '@/lib/crew/core';
 import { CREW_AGENTS, CrewError, LIMITS } from '@/lib/crew/types';
-import { crewIssueFor } from '@/lib/crew-track';
+import { crewIssueFor, startIssueForCrew } from '@/lib/crew-track';
 import { runnerState } from '@/lib/crew/runner';
 
 export const runtime = 'nodejs';
@@ -28,24 +28,31 @@ export async function GET(req: NextRequest) {
 const createSchema = z.object({
   repo: z.string().min(3).max(141),
   baseBranch: z.string().max(LIMITS.branch).optional(),
-  prompt: z.string().min(1).max(LIMITS.prompt),
+  /** Sin pedido, con `trackIssueId`: el del issue (identificador, título, descripción y link), como al delegarle el issue. */
+  prompt: z.string().min(1).max(LIMITS.prompt).optional(),
   title: z.string().max(LIMITS.title).optional(),
   agent: z.enum(CREW_AGENTS).optional(),
   /** Issue de Track (UUID o identificador) del que sale la tarea. */
   trackIssueId: z.string().min(1).max(64).optional(),
 });
 
-/** POST: crea una tarea (en cola) y arranca su VM enseguida, en su propia rama. */
+/**
+ * POST: crea una tarea (en cola) y arranca su VM enseguida, en su propia rama. Desde un issue de Track, el issue queda
+ * asignado a quien la crea si no tenía a nadie y pasa a "en curso" si estaba en backlog, por hacer o triage.
+ */
 export async function POST(req: NextRequest) {
   return withCrew(async ({ actor, user }) => {
     // Con el corredor de prueba (e2e) no hay VMs que cuidar: sin tope por hora (cada tope escribe en la base).
     const limited = runnerState().fake ? null : await crewLimit(`create:${actor.person}`, 60, 3600);
     if (limited) return limited;
-    const { trackIssueId, ...input } = await parseBody(req, createSchema);
+    const { trackIssueId, prompt, title, ...input } = await parseBody(req, createSchema);
     // El issue tiene que verse en Track (privados e invitados incluidos); se guarda su UUID.
     const issue = trackIssueId ? await crewIssueFor(user, trackIssueId) : null;
     if (trackIssueId && !issue) throw new CrewError('issue_not_found', 404);
-    const task = await createTask(actor, { ...input, trackIssueId: issue?.issueId });
+    const ask = prompt ?? issue?.prompt;
+    if (!ask) throw new CrewError('prompt_required', 400);
+    const task = await createTask(actor, { ...input, prompt: ask, title: title ?? (prompt ? undefined : issue?.title), trackIssueId: issue?.issueId });
+    if (issue) await startIssueForCrew(issue.issueId, actor.person);
     after(() => startTask(task.id).catch(() => null));
     return cJson({ task }, 201);
   });

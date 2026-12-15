@@ -149,3 +149,88 @@ test('panel Crew del issue en los cinco aspectos, claro y oscuro, 1280 y 390', a
     await page.context().addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
   }
 });
+
+type IssueState = { assignee_id: string | null; status_category: string | null; project_id: string };
+
+test('delegar el issue a Crew desde la propiedad Agente: arranca la tarea, asigna y pasa a en curso', async ({ page, baseURL }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const issue = await newIssue(page.request);
+  const before = await ok<IssueState>(page.request.get(`/api/track/issues/${issue.id}`));
+  expect(before.assignee_id).toBeNull();
+  expect(before.status_category).not.toBe('in_progress');
+
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('track-issue-crew')).toHaveCount(0);
+  const trigger = page.getByTestId('track-agent-trigger');
+  const option = page.locator('[data-testid="track-agent-crew-option"][data-repo="acme/web"]');
+  await trigger.click();
+  await expect(option).toBeVisible();
+  await expect(option).toHaveAttribute('role', 'menuitemradio');
+  // Esc cierra el menú sin delegar.
+  await page.keyboard.press('Escape');
+  await expect(option).toBeHidden();
+  await expect(page.getByTestId('track-issue-crew')).toHaveCount(0);
+  await trigger.click();
+  await option.click();
+  await expect(option).toBeHidden();
+
+  // La tarea sale del issue sin pasar por el diálogo de Crew, con el identificador en el título y la rama.
+  const panel = page.getByTestId('track-issue-crew');
+  await expect(panel.getByTestId('track-crew-task')).toHaveCount(1);
+  const { tasks } = await ok<{ tasks: Array<{ branch: string; title: string; prompt: string; repo: string }> }>(
+    page.request.get(`/api/crew/tasks?issue=${issue.id}`),
+  );
+  expect(tasks).toHaveLength(1);
+  expect(tasks[0].repo).toBe('acme/web');
+  expect(tasks[0].title).toBe(`${issue.identifier} ${issue.title}`);
+  expect(tasks[0].prompt).toContain('It loops after signing in.');
+  expect(tasks[0].branch.startsWith(`crew/${issue.identifier.toLowerCase()}-`)).toBe(true);
+
+  // El issue quedó asignado a quien delegó y en curso, y la página lo muestra sin recargar.
+  const after = await ok<IssueState>(page.request.get(`/api/track/issues/${issue.id}`));
+  expect(after.assignee_id).toBeTruthy();
+  expect(after.status_category).toBe('in_progress');
+  await expect(page.getByTestId('track-side-assignee')).not.toHaveClass(/is-empty/);
+  await expect(panel.getByTestId('track-crew-task')).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+
+  // Un issue terminado no vuelve a "en curso" al delegarlo otra vez, y su responsable no cambia.
+  const { rows: statuses } = await ok<{ rows: Array<{ id: string; category: string }> }>(page.request.get(`/api/track/projects/${after.project_id}/statuses`));
+  const done = statuses.find((s) => s.category === 'done')!;
+  await ok(page.request.patch(`/api/track/issues/${issue.id}`, { data: { statusId: done.id } }));
+  await ok(page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', trackIssueId: issue.id } }));
+  const still = await ok<IssueState>(page.request.get(`/api/track/issues/${issue.id}`));
+  expect(still.status_category).toBe('done');
+  expect(still.assignee_id).toBe(after.assignee_id);
+
+  // Sin pedido y sin issue no hay tarea.
+  expect((await page.request.post('/api/crew/tasks', { data: { repo: 'acme/web' } })).status()).toBe(400);
+
+  // El menú en los cinco aspectos, claro y oscuro, a 1280 y 390: la opción de Crew entra y no hay scroll lateral.
+  try {
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+          const where = `${look} ${theme} ${size.width}`;
+          await page.setViewportSize(size);
+          await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+          await trigger.scrollIntoViewIfNeeded();
+          await trigger.click();
+          await expect(option, where).toBeVisible();
+          const box = await option.boundingBox();
+          expect(box!.x + box!.width, `${where}: la opción se sale`).toBeLessThanOrEqual(size.width);
+          expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+          await page.keyboard.press('Escape');
+          await expect(option, where).toBeHidden();
+        }
+      }
+    }
+  } finally {
+    await page.request.put('/api/profile/look', { data: { look: 'current' } });
+    await page.context().addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
+  }
+});
