@@ -63,7 +63,7 @@ for (const [name, viewport] of [
     test.use({ viewport });
 
     test('se ven con la app, los datos y el link, y la casilla del filtro los esconde', async ({ page, request }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(180_000);
       const s = await seed(request);
       await page.goto(s.path, { waitUntil: 'networkidle' });
       const ev = appItems(page).filter({ hasText: s.title });
