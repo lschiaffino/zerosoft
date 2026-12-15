@@ -2698,7 +2698,17 @@
         "delete": "Borrar"
       }
     },
-    "ownerFixed": "Sos el dueño de esta línea. Solo un admin la puede pasar a otra persona."
+    "ownerFixed": "Sos el dueño de esta línea. Solo un admin la puede pasar a otra persona.",
+    "scopePersonal": "Tu espacio personal: ves las líneas que agregaste acá. Las de un workspace se ven en ese workspace.",
+    "scopeAdmin": "Ves todas las líneas de {workspace}, como admin.",
+    "scopeThisWorkspace": "este workspace",
+    "scopeMember": "Ves las líneas abiertas a todo {workspace}, las tuyas y las que te compartieron.",
+    "bulkOwnerCount": "{count, plural, one {# línea no tiene dueño.} other {# líneas no tienen dueño.}}",
+    "bulkOwnerPick": "Dueño para las líneas sin dueño",
+    "bulkOwnerChoose": "Elegir persona",
+    "bulkOwnerApply": "{count, plural, one {Asignar dueño a # línea} other {Asignar dueño a # líneas}}",
+    "bulkOwnerSaving": "Asignando…",
+    "bulkOwnerSaved": "{count, plural, one {{name} ahora es dueño de # línea} other {{name} ahora es dueño de # líneas}}"
   },
   "lineGroups": {
     "title": "Grupos de líneas",

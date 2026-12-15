@@ -2698,7 +2698,17 @@
         "delete": "Delete"
       }
     },
-    "ownerFixed": "You are the owner of this line. Only an admin can pass it to someone else."
+    "ownerFixed": "You are the owner of this line. Only an admin can pass it to someone else.",
+    "scopePersonal": "Your personal space: you see the lines added here. Lines in a workspace are listed in that workspace.",
+    "scopeAdmin": "You see every line in {workspace}, as an admin.",
+    "scopeThisWorkspace": "this workspace",
+    "scopeMember": "You see the lines open to everyone in {workspace}, the ones you own and the ones shared with you.",
+    "bulkOwnerCount": "{count, plural, one {# line has no owner.} other {# lines have no owner.}}",
+    "bulkOwnerPick": "Owner for the lines without one",
+    "bulkOwnerChoose": "Choose a person",
+    "bulkOwnerApply": "{count, plural, one {Assign owner to # line} other {Assign owner to # lines}}",
+    "bulkOwnerSaving": "Assigning…",
+    "bulkOwnerSaved": "{count, plural, one {{name} now owns # line} other {{name} now owns # lines}}"
   },
   "lineGroups": {
     "title": "Line groups",
