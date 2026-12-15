@@ -60,17 +60,14 @@ import { FloatingReactPicker, ReactionChip, ReactionDetails } from './wa/Reactio
 import { useDismiss } from './wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
 import type { WaMessageInfo } from '@/lib/wa-receipts';
-import MessageInfo from './wa/MessageInfo';
 import MentionTextarea from './wa/MentionTextarea';
 import RichText from './wa/RichText';
 import LongText, { openReadMore } from './wa/LongText';
-import EmojiPicker from './wa/EmojiPicker';
 import { useEmojiSuggest } from './wa/useEmojiSuggest';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
-import MediaViewer from './wa/MediaViewer';
-import AttachPreview from './wa/AttachPreview';
+import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels, preloadEmoji } from './wa/lazy-panels';
 import type { GifItem } from './wa/GifPanel';
 import { MAX_TRAY, filesFrom, hasFiles, uploadWithProgress, useAttachTray } from './wa/attachments';
 import { linesVoicePayload, longEnough, recordedSoFar, recordedType } from './wa/voice-later';
@@ -268,6 +265,8 @@ export default function ChatThread(props: ThreadProps) {
   const { refresh } = useGroupsInbox();
   const [toast, showToast] = useToast();
   const router = useRouter();
+  // Los paneles que se abren a pedido (./wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
+  useEffect(() => preloadChatPanels(), []);
   // Toque largo (teléfono): el mensaje marcado, con la barra de reacciones y la hoja de acciones.
   const [held, setHeld] = useState<{ id: string; el: HTMLElement } | null>(null);
   const [deletingSel, setDeletingSel] = useState(false);
@@ -3200,6 +3199,8 @@ export default function ChatThread(props: ThreadProps) {
                   type="button"
                   className={`wa-icon-btn${emojiOpen ? ' is-on' : ''}`}
                   data-emoji-toggle
+                  onPointerEnter={preloadEmoji}
+                  onFocus={preloadEmoji}
                   onClick={() => setEmojiOpen((v) => !v)}
                   aria-haspopup="dialog"
                   aria-expanded={emojiOpen}

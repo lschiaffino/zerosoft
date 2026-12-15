@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ThreadDto, WaDetailsDto } from '@/lib/inbox/types';
 import Avatar from '@/components/groups/wa/Avatar';
 import RichText from '@/components/groups/wa/RichText';
-import MediaViewer from '@/components/groups/wa/MediaViewer';
+import { MediaViewer } from '@/components/groups/wa/lazy-panels';
 import DetailsTabs from '@/components/groups/wa/DetailsTabs';
 import SharedMedia from '@/components/groups/wa/SharedMedia';
 import type { SheetSharedItem } from '@/components/groups/wa/ContactSheet';
