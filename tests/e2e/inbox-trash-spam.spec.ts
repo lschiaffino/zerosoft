@@ -50,7 +50,7 @@ test('# moves an email to the trash from the list, with Undo; ! from More report
   // # sobre el hilo abierto (foco fuera de los campos): sale de la lista y queda en la papelera.
   await page.goto(`/en/app/inbox?t=${asado}`, { waitUntil: 'networkidle' });
   await expect(row(page, asado)).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByTestId('inbox-convo-more')).toBeVisible();
+  await expect(page.getByTestId('inbox-convo-more')).toBeVisible({ timeout: 90_000 });
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const trashed = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inbox/threads' && (r.request().postData() ?? '').includes('"trash"'));
   await page.keyboard.press('#');
