@@ -120,6 +120,9 @@
     "importPausedOutlook": "The import is paused because Outlook is not connected. It continues when you connect it again.",
     "importStalled": "The import is not moving right now. It retries by itself. If it stays like this, check it in Settings, under Imports.",
     "importFailed": "The import stopped. Resume it from Settings, under Imports.",
+    "waDelayed": "Your WhatsApp is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
+    "waDelayedNumber": "WhatsApp {phone} is receiving messages late: they arrive in batches, up to an hour behind, and reconnecting it automatically didn’t help. Link it again with the QR code.",
+    "waRelink": "Link again",
     "importProgress": "Import progress",
     "importClose": "Close this notice",
     "group": "Group",
@@ -359,6 +362,8 @@
     "close": "Close",
     "dictation": "Dictate into any field by holding Alt+Space (Voice). Change the shortcut in Voice settings.",
     "keys": {
+      "trash": "Move an email to the trash",
+      "spam": "Report an email as spam",
       "navigate": "Next or previous chat",
       "open": "Open the chat",
       "back": "Close the chat or clear the search",
@@ -389,6 +394,9 @@
     "keysSnooze": "snooze"
   },
   "toast": {
+    "trash": "{n, plural, one {Moved to the trash} other {# emails moved to the trash}}",
+    "spam": "{n, plural, one {Reported as spam} other {# emails reported as spam}}",
+    "binEmailOnly": "Trash and spam are for emails. To take a WhatsApp chat out of Inbox, use Remove from Inbox.",
     "autoReminder": "Reminder set for {when} if there is no reply",
     "done": "{n, plural, one {Archived} other {# chats archived}}",
     "undone": "{n, plural, one {Back in the inbox} other {# chats back in the inbox}}",
@@ -511,6 +519,8 @@
   },
   "move": { "title": "Add to folder", "filter": "Filter folders", "none": "No folders yet.", "remove": "Remove", "newFolder": "New folder", "close": "Close", "noFolder": "No folder", "noMatch": "No folder matches.", "current": "In it", "folderName": "Folder name", "create": "Create and add" },
   "more": {
+    "trash": "Move to trash",
+    "spam": "Report spam",
     "deleteConfirm": "The chat leaves Inbox and waits 30 days in Removed from Inbox (under Archived) in case you want it back. Nothing is deleted on WhatsApp or Gmail.",
     "cancel": "Cancel",
     "deleteYes": "Remove from Inbox",
@@ -862,6 +872,16 @@
     "count": "{n, plural, one {# message} other {# messages}}"
   },
   "slash": {
+    "trash": {
+      "name": "trash",
+      "desc": "Move this email to the trash",
+      "keys": "delete bin remove garbage"
+    },
+    "spam": {
+      "name": "spam",
+      "desc": "Report this email as spam",
+      "keys": "junk report phishing"
+    },
     "availability": {
       "name": "availability",
       "desc": "Share the times you are free",
@@ -1023,10 +1043,12 @@
     "emptyBody": "Connect WhatsApp or Gmail in Inbox settings and your numbers show up here."
   },
   "removed": {
+    "inTrash": "In the trash",
+    "inSpam": "Reported as spam",
     "title": "Removed from Inbox",
     "entry": "Removed from Inbox",
     "back": "Archived",
-    "note": "Chats you remove from Inbox stay here for {days} days and are then deleted for good. Restore puts a chat back where it was, with any messages that arrived meanwhile.",
+    "note": "Chats you remove from Inbox stay here for {days} days and are then deleted for good. Restore puts a chat back where it was, with any messages that arrived meanwhile. Restoring an email you sent to the trash or reported as spam takes it out of there in Gmail or Outlook too.",
     "removedAt": "Removed on {date}",
     "purgeAt": "Deleted on {date}",
     "restore": "Restore",

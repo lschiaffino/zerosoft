@@ -149,6 +149,8 @@ interface ListData {
   /** Eliminados con "Eliminar chat" (con historial) que ve quien mira. */
   hidden?: number;
   dropped?: DroppedNumber[];
+  /** Líneas conectadas que reciben en tandas atrasadas y no se curaron solas (lib/wa-delivery-delay.ts). */
+  delayed?: DelayedNumber[];
   hubspot?: boolean;
 }
 /** Una lista ya vista (por carpeta, línea, filtros y búsqueda): sus filas, el cursor para seguir y dónde quedó el scroll. */
@@ -171,6 +173,12 @@ interface DroppedNumber {
   phone: string;
   status: string;
   qr: boolean;
+}
+interface DelayedNumber {
+  id: string;
+  name: string;
+  phone: string;
+  maxMin: number;
 }
 export const useGroupsInbox = () => useContext(Ctx);
 
@@ -223,6 +231,7 @@ export default function InboxShell({
   banner = null,
   agentsRow = null,
   initialKanban = false,
+  briefEnabled = false,
   children,
 }: {
   labels: LabelDto[];
@@ -245,6 +254,8 @@ export default function InboxShell({
   agentsRow?: AgentsRowProps | null;
   /** La bandeja se ve como kanban (preferencia de la persona, lib/groups-kanban.ts). */
   initialKanban?: boolean;
+  /** La persona prendió la tarjeta "Hoy" (Ajustes › Avisos › Resumen del día › Avanzado). Apagada, no se pide. */
+  briefEnabled?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('groups');
@@ -269,6 +280,7 @@ export default function InboxShell({
   const [deletedView, setDeletedView] = useState(false);
   const [hiddenTotal, setHiddenTotal] = useState(0);
   const [dropped, setDropped] = useState<DroppedNumber[]>([]);
+  const [delayed, setDelayed] = useState<DelayedNumber[]>([]);
   const [hiding, setHiding] = useState<ChatDto | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
@@ -278,7 +290,7 @@ export default function InboxShell({
   const pathname = usePathname();
   const router = useRouter();
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
-  const brief = useDailyBrief('/api/groups/brief');
+  const brief = useDailyBrief('/api/groups/brief', null, briefEnabled);
   const params = useSearchParams();
   const listId = params.get('list');
   const current = chatIdFromPath(pathname);
@@ -351,9 +363,9 @@ export default function InboxShell({
   // Una línea que se reconecta saca su aviso cerrado de la lista: si se vuelve a caer, avisa de nuevo.
   useEffect(() => {
     if (!loaded) return;
-    const down = new Set(dropped.map((n) => `drop:${n.id}`));
+    const down = new Set([...dropped.map((n) => `drop:${n.id}`), ...delayed.map((n) => `late:${n.id}`)]);
     setImportsClosed((cur) => {
-      const next = cur.filter((k) => !k.startsWith('drop:') || down.has(k));
+      const next = cur.filter((k) => !(k.startsWith('drop:') || k.startsWith('late:')) || down.has(k));
       if (next.length === cur.length) return cur;
       try {
         window.localStorage.setItem(IMPORTS_CLOSED_KEY, JSON.stringify(next));
@@ -362,7 +374,7 @@ export default function InboxShell({
       }
       return next;
     });
-  }, [dropped, loaded]);
+  }, [dropped, delayed, loaded]);
   const closeImport = (key: string) => {
     const next = [...importsClosed.filter((k) => k !== key), key].slice(-50);
     setImportsClosed(next);
@@ -567,6 +579,7 @@ export default function InboxShell({
       if (data.archived) setArchivedInfo((cur) => (cur.total === data.archived!.total && cur.unread === data.archived!.unread ? cur : data.archived!));
       if (typeof data.hidden === 'number') setHiddenTotal(data.hidden);
       setDropped((cur) => (JSON.stringify(cur) === JSON.stringify(data.dropped ?? []) ? cur : (data.dropped ?? [])));
+      setDelayed((cur) => (JSON.stringify(cur) === JSON.stringify(data.delayed ?? []) ? cur : (data.delayed ?? [])));
       setHubspotOn(data.hubspot === true);
       if (typeof data.unreadChats === 'number') setUnreadTotal(data.unreadChats);
     },
@@ -1475,7 +1488,7 @@ export default function InboxShell({
   }
 
   // En la bandeja, sin búsqueda; se cierra por hoy. En la lista, primer renglón; vacía o en tablero, arriba.
-  const briefOn = !archivedView && !deletedView && !debounced;
+  const briefOn = briefEnabled && !archivedView && !deletedView && !debounced;
   const briefCard = (as: 'li' | 'div', compact = false) =>
     briefOn ? (
       <DailyBrief
@@ -1752,6 +1765,18 @@ export default function InboxShell({
                 {n.qr ? t('wa.rescan') : t('wa.reconnect')}
               </Link>
               <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`drop:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
+                <Close size={16} />
+              </button>
+            </div>
+          ))}
+          {/* Una línea conectada que recibe en tandas atrasadas y no se curó sola (lib/wa-delivery-delay.ts). */}
+          {delayed.filter((n) => inLine(n.id) && !importsClosed.includes(`late:${n.id}`)).map((n) => (
+            <div key={`late-${n.id}`} className="wa-import is-bad wa-dropped" role="alert" data-testid="lines-delay-banner">
+              <span>{t('wa.lineDelayed', { name: n.name || (n.phone ? `+${n.phone}` : t('wa.line')) })}</span>
+              <Link className="btn btn-secondary btn-sm" href={`/app/lines/settings?tab=numbers&relink=${n.id}`}>
+                {t('wa.relinkDelayed')}
+              </Link>
+              <button type="button" className="wa-icon-btn wa-import-close" onClick={() => closeImport(`late:${n.id}`)} aria-label={t('common.close')} title={t('common.close')}>
                 <Close size={16} />
               </button>
             </div>

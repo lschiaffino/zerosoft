@@ -40,6 +40,7 @@ import {
 import { createAccount, findThread, listAccounts, nowIso, readAccountConfig, setAccountState, writeAccountConfig, type AccountRow, type ThreadRow } from './core';
 import { applyGmailThread } from './gmail';
 import { InboxError } from './types';
+import type { EmailBin } from './email-bin';
 
 /** El `provider` de una cuenta de Outlook en inbox_accounts. */
 export const OUTLOOK_INBOX_PROVIDER = 'microsoft';
@@ -278,8 +279,11 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
   };
 }
 
-/** Los mensajes de una conversación (todas las carpetas menos Eliminados, Correo no deseado y Borradores). */
-async function conversationMessages(token: string, conversationId: string, folders: Folders): Promise<GraphMessage[]> {
+/**
+ * Los mensajes de una conversación (todas las carpetas menos Eliminados, Correo no deseado y Borradores). Con `only`,
+ * solo los de esa carpeta (sacar de la papelera o del spam).
+ */
+async function conversationMessages(token: string, conversationId: string, folders: Folders, only?: string): Promise<GraphMessage[]> {
   const filter = `conversationId eq '${conversationId.replace(/'/g, "''")}'`;
   let url: string | null = `/me/messages?${new URLSearchParams({ $filter: filter, $select: MESSAGE_SELECT, $top: '50' }).toString()}`;
   const out: GraphMessage[] = [];
@@ -288,6 +292,7 @@ async function conversationMessages(token: string, conversationId: string, folde
     out.push(...(data.value ?? []));
     url = data['@odata.nextLink'] ?? null;
   }
+  if (only) return out.filter((m) => m.id && !m.isDraft && m.parentFolderId === only);
   const skip = new Set([folders.deleteditems, folders.junkemail, folders.drafts].filter(Boolean));
   return out.filter((m) => m.id && !m.isDraft && !skip.has(m.parentFolderId ?? ''));
 }
@@ -297,7 +302,8 @@ async function applyConversation(account: AccountRow, token: string, conversatio
   const msgs = await conversationMessages(token, conversationId, folders);
   if (!msgs.length) {
     const existing = await findThread(account.id, conversationId);
-    if (existing && !existing.done_at) await getDb().prepare('UPDATE inbox_threads SET done_at = ?, unread = 0 WHERE id = ?').run(nowIso(), existing.id);
+    // Uno mandado a la papelera o al spam desde Inbox no pasa a Hecho: recuperarlo lo devuelve a donde estaba.
+    if (existing && !existing.done_at && !existing.email_bin) await getDb().prepare('UPDATE inbox_threads SET done_at = ?, unread = 0 WHERE id = ?').run(nowIso(), existing.id);
     return existing;
   }
   const me = account.address.toLowerCase();
@@ -502,6 +508,28 @@ export async function pushOutlookLabels(account: AccountRow, conversationId: str
   if (add.has('INBOX')) {
     const inArchive = msgs.filter((x) => !!folders.archive && x.parentFolderId === folders.archive && !fromMe(x, me, folders));
     for (const m of inArchive) await move(m, folders.inbox);
+  }
+}
+
+/**
+ * Papelera o spam en Outlook (lib/inbox/email-bin.ts): mueve la conversación a Elementos eliminados o a Correo no
+ * deseado. Con `back` la saca de ahí: lo enviado a Enviados y lo recibido a la Bandeja (`toInbox`) o al Archivo.
+ */
+export async function binOutlookConversation(account: AccountRow, conversationId: string, bin: EmailBin, opts: { back: boolean; toInbox?: boolean }): Promise<void> {
+  if (!isOutlookAccount(account) || account.status !== 'connected') return;
+  const token = await outlookAccessToken(account);
+  const folders = await folderIds(account, token);
+  const binFolder = bin === 'trash' ? folders.deleteditems || 'deleteditems' : folders.junkemail || 'junkemail';
+  const move = (m: GraphMessage, destinationId: string) =>
+    graphRequest(token, `/me/messages/${encodeURIComponent(m.id)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ destinationId }) }).catch(() => null);
+  if (!opts.back) {
+    for (const m of await conversationMessages(token, conversationId, folders)) await move(m, binFolder);
+    return;
+  }
+  const me = account.address.toLowerCase();
+  for (const m of await conversationMessages(token, conversationId, folders, binFolder)) {
+    const dest = fromMe(m, me, folders) ? folders.sentitems || 'sentitems' : opts.toInbox ? folders.inbox : folders.archive || 'archive';
+    await move(m, dest);
   }
 }
 

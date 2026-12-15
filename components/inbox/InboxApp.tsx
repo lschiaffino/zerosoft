@@ -44,6 +44,7 @@ import WhenDialog, { type WhenKind } from './WhenDialog';
 import ScheduleDialog, { type ScheduleTarget } from './ScheduleDialog';
 import InboxNewChat from './InboxNewChat';
 import ImportBanner from './ImportBanner';
+import WaDelayBanner from './WaDelayBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
 import type { BriefPayload } from '@/lib/daily-brief';
 import RemovedList from './RemovedList';
@@ -173,6 +174,8 @@ export default function InboxApp(props: {
   initialThreads: ThreadDto[];
   /** El resumen del día de la bandeja, armado con la página (null fuera de la bandeja). */
   initialBrief?: BriefPayload | null;
+  /** La persona prendió la tarjeta "Hoy" (Ajustes › Avisos › Resumen del día › Avanzado). Apagada, no se pide. */
+  briefEnabled?: boolean;
   /** Cursor de la página que sigue a initialThreads (null si no hay más). */
   initialNext?: string | null;
   /** Cuántos de initialThreads son los fijados de adelante. */
@@ -219,7 +222,7 @@ export default function InboxApp(props: {
   const [listErr, setListErr] = useState(false);
   const [q, setQ] = useState('');
   // Resumen del día (lib/daily-brief.ts): se pide una vez; la tarjeta va donde esté la lista.
-  const brief = useDailyBrief('/api/inbox/brief', props.initialBrief);
+  const brief = useDailyBrief('/api/inbox/brief', props.initialBrief, props.briefEnabled ?? false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [when, setWhen] = useState<{ kind: WhenKind; ids: string[]; text?: string } | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
@@ -906,6 +909,54 @@ export default function InboxApp(props: {
     [runAction, loadDetail, toast, t],
   );
 
+  /**
+   * Papelera (#) o spam (!) de correo, como Superhuman: sale de la lista ya, se mueve en Gmail u Outlook y espera en
+   * Sacados de Inbox; Deshacer (o Z) lo recupera también en el proveedor. Los chats de WhatsApp no tienen: se avisa.
+   */
+  const binThreads = useCallback(
+    async (ids: string[], bin: 'trash' | 'spam') => {
+      const known = ids.map((id) => threads.find((x) => x.id === id) ?? (detail?.thread.id === id ? detail.thread : null));
+      const mail = ids.filter((_, i) => known[i]?.channel === 'gmail');
+      if (!mail.length) {
+        toast(t('toast.binEmailOnly'), { bad: true });
+        return;
+      }
+      const gone = new Set(mail);
+      const idx = threads.findIndex((x) => gone.has(x.id));
+      const rest = threads.filter((x) => !gone.has(x.id));
+      setThreads(rest);
+      setSelected(new Set());
+      if (openId && gone.has(openId)) {
+        const next = rest[Math.min(Math.max(idx, 0), rest.length - 1)];
+        if (next) setOpenId(next.id);
+        else closeRef.current();
+      }
+      setCursor(Math.min(Math.max(idx, 0), Math.max(rest.length - 1, 0)));
+      const r = await api<{ changed: string[] }>('/api/inbox/threads', { method: 'POST', json: { ids: mail, action: bin } });
+      const refresh = () => {
+        void reloadList();
+        void reloadState();
+        notifyInboxChanged();
+      };
+      if (!r.ok) {
+        toast(errText(r.data.error), { bad: true });
+        refresh();
+        return;
+      }
+      refresh();
+      const changed = r.data.changed ?? [];
+      const undo = changed.length
+        ? () =>
+            void api('/api/inbox/threads', { method: 'POST', json: { ids: changed, action: 'restore' } }).then((u) => {
+              if (!u.ok) toast(errText(u.data.error), { bad: true });
+              refresh();
+            })
+        : undefined;
+      toast(t(`toast.${bin}`, { n: Math.max(changed.length, 1) }), { undo });
+    },
+    [threads, detail, openId, toast, t, errText, reloadList, reloadState],
+  );
+
   const act = useCallback(
     (name: string) => {
       const ids = targetIds();
@@ -972,9 +1023,13 @@ export default function InboxApp(props: {
         case 'vip':
           void runAction(ids, { action: th?.vip ? 'unvip' : 'vip' });
           break;
+        case 'trash':
+        case 'spam':
+          void binThreads(ids, name);
+          break;
       }
     },
-    [targetIds, threads, detail, runAction, keepArchived],
+    [targetIds, threads, detail, runAction, keepArchived, binThreads],
   );
 
   /**
@@ -1053,6 +1108,10 @@ export default function InboxApp(props: {
       toast(t('toast.deleted'), { undo });
       void reloadState();
       notifyInboxChanged();
+      return;
+    }
+    if (a === 'trash' || a === 'spam') {
+      await binThreads([th.id], a);
       return;
     }
     if (a === 'mute8h' || a === 'muteWeek' || a === 'unmute') {
@@ -1170,6 +1229,15 @@ export default function InboxApp(props: {
         case 'h':
           handled();
           act('snooze');
+          break;
+        // Superhuman: # a la papelera y ! reportar spam (solo correo).
+        case '#':
+          handled();
+          act('trash');
+          break;
+        case '!':
+          handled();
+          act('spam');
           break;
         case 'f':
           handled();
@@ -1377,11 +1445,18 @@ export default function InboxApp(props: {
         },
       });
     }
+    // Correo: papelera (#) y spam (!), como Superhuman.
+    if (th.channel === 'gmail') {
+      items.push(
+        { key: 'trash', label: t('more.trash'), divider: true, onSelect: () => void binThreads([id], 'trash') },
+        { key: 'spam', label: t('more.spam'), onSelect: () => void binThreads([id], 'spam') },
+      );
+    }
     items.push({
       key: 'delete',
       label: t('more.delete'),
       danger: true,
-      divider: th.channel !== 'whatsapp',
+      divider: th.channel === 'whatsapp',
       onSelect: () => {
         setMoreFor(id);
         setMoreConfirm(true);
@@ -1693,6 +1768,8 @@ export default function InboxApp(props: {
         </div>
         {/* El avance de la importación, como en Lines. */}
         {!q && <ImportBanner />}
+        {/* Un WhatsApp que recibe en tandas atrasadas y no se curó solo (lib/wa-delivery-delay.ts). */}
+        {!q && <WaDelayBanner accounts={accounts} onLinked={() => void reloadState()} />}
         {!q && !folder && view !== 'archived' && view !== 'nofolder' && (state.counts.archived ?? 0) > 0 && (
           <Link href={viewHref('archived')} prefetch={false} className="ib-archived-entry" data-testid="inbox-archived-entry">
             <ArchiveIcon size={20} />

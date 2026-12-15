@@ -120,6 +120,9 @@
     "importPausedOutlook": "La importación está en pausa porque Outlook no está conectado. Sigue cuando lo conectes de nuevo.",
     "importStalled": "La importación no está avanzando. Reintenta sola. Si sigue así, revisala en Ajustes, en Importaciones.",
     "importFailed": "La importación se cortó. Seguila desde Ajustes, en Importaciones.",
+    "waDelayed": "Tu WhatsApp está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarlo solo no alcanzó. Volvé a vincularlo con el QR.",
+    "waDelayedNumber": "El WhatsApp {phone} está recibiendo los mensajes con demora: llegan de a tandas, hasta una hora tarde, y reconectarlo solo no alcanzó. Volvé a vincularlo con el QR.",
+    "waRelink": "Volver a vincular",
     "importProgress": "Avance de la importación",
     "importClose": "Cerrar este aviso",
     "group": "Grupo",
@@ -359,6 +362,8 @@
     "close": "Cerrar",
     "dictation": "Dictá en cualquier campo manteniendo Alt+Espacio (Voice). El atajo se cambia en Ajustes de Voice.",
     "keys": {
+      "trash": "Enviar un correo a la papelera",
+      "spam": "Reportar un correo como spam",
       "navigate": "Chat siguiente o anterior",
       "open": "Abrir el chat",
       "back": "Cerrar el chat o limpiar la búsqueda",
@@ -389,6 +394,9 @@
     "keysSnooze": "posponer"
   },
   "toast": {
+    "trash": "{n, plural, one {Enviado a la papelera} other {# correos enviados a la papelera}}",
+    "spam": "{n, plural, one {Reportado como spam} other {# correos reportados como spam}}",
+    "binEmailOnly": "La papelera y el spam son para correos. Para sacar un chat de WhatsApp de Inbox, usá Sacar de Inbox.",
     "autoReminder": "Recordatorio para {when} si no contestan",
     "done": "{n, plural, one {Archivado} other {# chats archivados}}",
     "undone": "{n, plural, one {De vuelta en la bandeja} other {# chats de vuelta en la bandeja}}",
@@ -511,6 +519,8 @@
   },
   "move": { "title": "Sumar a carpeta", "filter": "Filtrar carpetas", "none": "Todavía no hay carpetas.", "remove": "Sacar", "newFolder": "Carpeta nueva", "close": "Cerrar", "noFolder": "Sin carpeta", "noMatch": "Ninguna carpeta coincide.", "current": "Está acá", "folderName": "Nombre de la carpeta", "create": "Crear y agregar" },
   "more": {
+    "trash": "Enviar a la papelera",
+    "spam": "Reportar spam",
     "deleteConfirm": "El chat sale de Inbox y queda 30 días en Sacados de Inbox (dentro de Archivados) por si lo querés recuperar. No se borra nada en WhatsApp ni en Gmail.",
     "cancel": "Cancelar",
     "deleteYes": "Sacar de Inbox",
@@ -862,6 +872,16 @@
     "count": "{n, plural, one {# mensaje} other {# mensajes}}"
   },
   "slash": {
+    "trash": {
+      "name": "papelera",
+      "desc": "Enviar este correo a la papelera",
+      "keys": "borrar eliminar basura tacho"
+    },
+    "spam": {
+      "name": "spam",
+      "desc": "Reportar este correo como spam",
+      "keys": "no deseado reportar phishing"
+    },
     "availability": {
       "name": "disponibilidad",
       "desc": "Compartir los horarios en que estás libre",
@@ -1023,10 +1043,12 @@
     "emptyBody": "Conectá WhatsApp o Gmail en los ajustes del Inbox y tus números aparecen acá."
   },
   "removed": {
+    "inTrash": "En la papelera",
+    "inSpam": "Reportado como spam",
     "title": "Sacados de Inbox",
     "entry": "Sacados de Inbox",
     "back": "Archivados",
-    "note": "Los chats que sacás de Inbox quedan acá {days} días y después se borran del todo. Recuperar devuelve el chat a donde estaba, con lo que llegó mientras tanto.",
+    "note": "Los chats que sacás de Inbox quedan acá {days} días y después se borran del todo. Recuperar devuelve el chat a donde estaba, con lo que llegó mientras tanto. Recuperar un correo que mandaste a la papelera o reportaste como spam también lo saca de ahí en Gmail u Outlook.",
     "removedAt": "Sacado el {date}",
     "purgeAt": "Se borra el {date}",
     "restore": "Recuperar",

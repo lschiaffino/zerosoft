@@ -49,7 +49,8 @@ import {
   type FilterRule,
 } from './crm-filters';
 import { filterTypeFor, UNIQUE_FIELD_TYPES } from './crm-custom-fields';
-import { OWNER_UNASSIGNED } from './crm-filter-model';
+import { ASSOC_FILTER_KEYS, OWNER_UNASSIGNED, type AssocFilterKind } from './crm-filter-model';
+export { ASSOC_FILTER_KEYS, type AssocFilterKind } from './crm-filter-model';
 import { assertUniqueCustom, hasDuplicateValues, isUniqueEntity } from './crm-unique';
 import { trashRecords } from './crm-trash';
 import { changedFields } from './crm-workflow-rules';
@@ -653,7 +654,7 @@ function buildContactWhere(
       args.push(value);
     }
   }
-  appendAdvancedFilters(where, args, 'c', scopedAssocCountFields(scopedCompanyNameFields(CONTACT_ADV_FIELDS, f.ownerScope), f.ownerScope), f.filters, f.customTypes, f.filtersMatch, {
+  appendAdvancedFilters(where, args, 'c', scopedFilterFields(CRM_FILTER_FIELDS.contacts.fields, f.ownerScope), f.filters, f.customTypes, f.filtersMatch, {
     ...f.filterEnv,
     scoreRules: f.scoreRules,
   });
@@ -1459,7 +1460,7 @@ function buildCompanyWhere(userId: string, f: CompanyFilter): { where: string; a
       args.push(value);
     }
   }
-  appendAdvancedFilters(where, args, 'co', scopedAssocCountFields(COMPANY_ADV_FIELDS, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
+  appendAdvancedFilters(where, args, 'co', scopedFilterFields(CRM_FILTER_FIELDS.companies.fields, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   appendOwnerScope(where, args, 'co', f.ownerScope);
   return { where: where.join(' AND '), args };
 }
@@ -2079,12 +2080,87 @@ const DEAL_ADV_FIELDS: Record<string, AdvancedFieldDef> = {
   ...activityDateAdvFields('d'),
 };
 
+/**
+ * Cómo se llega del registro del listado (alias de afuera) a cada objeto
+ * asociado (alias de adentro, el de su mapa de propiedades). La empresa de un
+ * contacto cuenta la principal y las demás asociadas.
+ */
+const ASSOC_LINKS: Record<'contacts' | 'companies' | 'deals', Partial<Record<AssocFilterKind, { alias: string; head: string }>>> = {
+  contacts: {
+    company: {
+      alias: 'co',
+      head: `EXISTS (SELECT 1 FROM crm_companies co WHERE co.user_id = c.user_id
+        AND (co.id = c.company_id OR co.id IN (SELECT xfa.company_id FROM crm_contact_companies xfa WHERE xfa.contact_id = c.id))`,
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.contact_id = c.id AND d.user_id = c.user_id',
+    },
+  },
+  companies: {
+    contact: {
+      alias: 'c',
+      head: `EXISTS (SELECT 1 FROM crm_contacts c WHERE c.user_id = co.user_id
+        AND (c.company_id = co.id OR c.id IN (SELECT xfa.contact_id FROM crm_contact_companies xfa WHERE xfa.company_id = co.id))`,
+    },
+    deal: {
+      alias: 'd',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_deals d ON d.id = xfa.deal_id WHERE xfa.company_id = co.id AND d.user_id = co.user_id',
+    },
+  },
+  deals: {
+    company: {
+      alias: 'co',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_companies xfa JOIN crm_companies co ON co.id = xfa.company_id WHERE xfa.deal_id = d.id AND co.user_id = d.user_id',
+    },
+    contact: {
+      alias: 'c',
+      head: 'EXISTS (SELECT 1 FROM crm_deal_contacts xfa JOIN crm_contacts c ON c.id = xfa.contact_id WHERE xfa.deal_id = d.id AND c.user_id = d.user_id',
+    },
+  },
+};
+
+const ASSOC_BASE_FIELDS: Record<AssocFilterKind, Record<string, AdvancedFieldDef>> = {
+  company: COMPANY_ADV_FIELDS,
+  contact: CONTACT_ADV_FIELDS,
+  deal: DEAL_ADV_FIELDS,
+};
+
+function assocFilterFields(entity: keyof typeof ASSOC_LINKS): Record<string, AdvancedFieldDef> {
+  const out: Record<string, AdvancedFieldDef> = {};
+  for (const [kind, link] of Object.entries(ASSOC_LINKS[entity]) as Array<[AssocFilterKind, { alias: string; head: string }]>) {
+    for (const key of ASSOC_FILTER_KEYS[kind]) {
+      const base = ASSOC_BASE_FIELDS[kind][key];
+      if (base) out[`assoc.${kind}.${key}`] = { ...base, exists: link.head, existsAlias: link.alias };
+    }
+  }
+  return out;
+}
+
 /** Propiedades de fábrica que admite el filtro avanzado de cada objeto (las propias van como `custom:<name>`). */
 export const CRM_FILTER_FIELDS = {
-  contacts: { alias: 'c', fields: CONTACT_ADV_FIELDS },
-  companies: { alias: 'co', fields: COMPANY_ADV_FIELDS },
-  deals: { alias: 'd', fields: DEAL_ADV_FIELDS },
+  contacts: { alias: 'c', fields: { ...CONTACT_ADV_FIELDS, ...assocFilterFields('contacts') } },
+  companies: { alias: 'co', fields: { ...COMPANY_ADV_FIELDS, ...assocFilterFields('companies') } },
+  deals: { alias: 'd', fields: { ...DEAL_ADV_FIELDS, ...assocFilterFields('deals') } },
 } as const;
+
+/**
+ * Las propiedades de asociados con el alcance de quien mira: solo cuentan los
+ * asociados que ve (si no, el filtro delataría un vínculo con un registro oculto).
+ */
+function scopedAssocFilterFields(fields: Record<string, AdvancedFieldDef>, scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  if (!scope) return fields;
+  const out = { ...fields };
+  for (const [key, def] of Object.entries(fields)) {
+    if (def.exists && def.existsAlias) out[key] = { ...def, exists: `${def.exists} AND ${inlineScopeSql(def.existsAlias, scope)}` };
+  }
+  return out;
+}
+
+/** El mapa de propiedades de un listado con todo lo que depende del alcance de quien mira. */
+function scopedFilterFields(fields: Record<string, AdvancedFieldDef>, scope: OwnerScope | undefined): Record<string, AdvancedFieldDef> {
+  return scopedAssocFilterFields(scopedAssocCountFields(scopedCompanyNameFields(fields, scope), scope), scope);
+}
 
 const DEAL_ORDER: Record<Exclude<NonNullable<DealFilter['sort']>, ExtraSort>, string> = {
   newest: 'd.created_at DESC, d.id',
@@ -2145,7 +2221,7 @@ function appendDealFilters(where: string[], args: Array<string | number>, f: Omi
       args.push(value);
     }
   }
-  appendAdvancedFilters(where, args, 'd', scopedCompanyNameFields(DEAL_ADV_FIELDS, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
+  appendAdvancedFilters(where, args, 'd', scopedFilterFields(CRM_FILTER_FIELDS.deals.fields, f.ownerScope), f.filters, f.customTypes, 'all', f.filterEnv);
   appendOwnerScope(where, args, 'd', f.ownerScope);
 }
 
@@ -4047,7 +4123,7 @@ export async function exportRows(
   if (filter && entity !== 'activities') {
     const cond = compileFilterModel(
       // Con el alcance de quien exporta, como los listados (hoy el export es de owner y admins).
-      { alias, fields: scopedAssocCountFields(scopedCompanyNameFields(CRM_FILTER_FIELDS[entity].fields, ownerScope), ownerScope), customTypes: filter.customTypes, ...filter.env },
+      { alias, fields: scopedFilterFields(CRM_FILTER_FIELDS[entity].fields, ownerScope), customTypes: filter.customTypes, ...filter.env },
       filter.model,
     );
     if (cond) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'next-intl';
-import { ALIASES, readRecent, saveRecent } from './EmojiPicker';
+import { ALIASES, readRecent, saveRecent } from './emoji-recent';
 import type { EmojiCategory } from './emoji-data';
 import { emojiQueryAt, rankEmoji } from './emoji-suggest';
 

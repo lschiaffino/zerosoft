@@ -244,6 +244,8 @@ export async function disconnectWhatsapp(account: AccountRow): Promise<void> {
   // La instancia y sus claves se borraron: la próxima vinculación arranca limpia y el aviso de archivado ya no vale.
   const { clearArchiveSyncError } = await import('../wa-archive-sync');
   await clearArchiveSyncError('inbox', account.id).catch(() => null);
+  const { clearDelay } = await import('../wa-delivery-delay');
+  await clearDelay('inbox', account.id).catch(() => null);
 }
 
 /**
