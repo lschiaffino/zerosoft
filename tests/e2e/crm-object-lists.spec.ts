@@ -67,14 +67,16 @@ async function person(browser: Browser, opts: { width?: number } = {}) {
 type Req = BrowserContext['request'];
 
 async function seed(page: Page, request: Req, tag: string) {
-  // Un workspace nuevo arma su pipeline de fábrica al abrir el CRM.
   await page.goto('/en/app/crm/deals', { waitUntil: 'networkidle' });
   const companies: Record<string, string> = {};
   for (const name of [`Andes Freight ${tag}`, `Bahia Labs ${tag}`, `Cordoba Steel ${tag}`]) {
     companies[name] = (await ok<{ id: string }>(request.post('/api/crm/companies', { data: { name } }), 201)).id;
   }
+  // Un workspace nuevo no tiene pipeline: el test arma el suyo con una etapa.
+  const created = await ok<{ id: string }>(request.post('/api/crm/pipelines', { data: { name: `Lists ${tag}` } }), 201);
+  await ok(request.post(`/api/crm/pipelines/${created.id}/stages`, { data: { name: 'Intro' } }), 201);
   const pipelines = await ok<{ rows: Array<{ id: string; stages: Array<{ id: string }> }> }>(request.get('/api/crm/pipelines'));
-  const p = pipelines.rows[0];
+  const p = pipelines.rows.find((r) => r.id === created.id)!;
   const deals: Record<string, string> = {};
   for (const [name, amount] of [[`Big renewal ${tag}`, 25000], [`Small upsell ${tag}`, 300]] as const) {
     deals[name] = (await ok<{ id: string }>(request.post('/api/crm/deals', { data: { name, amount, pipelineId: p.id, stageId: p.stages[0].id } }), 201)).id;
