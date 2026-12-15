@@ -1321,33 +1321,59 @@ export function toLiveEvent(r: Row): LiveEvent {
   };
 }
 
-/** Últimos eventos (o los posteriores al cursor `after`), lo más nuevo primero. */
-export async function liveEvents(
-  project: ProjectRow,
-  opts: { after?: number | null; before?: number | null; event?: string | null; distinctId?: string | null; limit?: number } = {},
-): Promise<LiveEvent[]> {
+export interface LiveEventsOpts {
+  after?: number | null;
+  before?: number | null;
+  event?: string | null;
+  distinctId?: string | null;
+  /** Filtros de propiedades del evento o de la persona (AND), como en los insights. */
+  filters?: ReadonlyArray<Pick<PropertyFilter, 'key' | 'op' | 'value' | 'type'>>;
+  /** Solo eventos desde este instante (ms, inclusive). */
+  since?: number | null;
+  /** Solo eventos hasta este instante (ms, inclusive): saltar a un momento. */
+  until?: number | null;
+  limit?: number;
+}
+
+/** Eventos del proyecto (la pestaña Actividad), lo más nuevo primero, con filtros opcionales. */
+export async function liveEvents(project: ProjectRow, opts: LiveEventsOpts = {}): Promise<LiveEvent[]> {
   const limit = Math.min(Math.max(opts.limit ?? 100, 1), 500);
-  const parts = ['project_id = ?'];
+  const parts = ['e.project_id = ?'];
   const args: Arg[] = [project.id];
   if (opts.after) {
-    parts.push('id > ?');
+    parts.push('e.id > ?');
     args.push(opts.after);
   }
   if (opts.before) {
-    parts.push('id < ?');
+    parts.push('e.id < ?');
     args.push(opts.before);
   }
   if (opts.event) {
-    parts.push('event = ?');
+    parts.push('e.event = ?');
     args.push(opts.event);
   }
   if (opts.distinctId) {
-    parts.push('distinct_id = ?');
+    parts.push('e.distinct_id = ?');
     args.push(opts.distinctId);
   }
+  if (opts.since != null) {
+    parts.push('e.ts >= ?');
+    args.push(opts.since);
+  }
+  if (opts.until != null) {
+    parts.push('e.ts <= ?');
+    args.push(opts.until);
+  }
+  const filters = opts.filters ?? [];
+  const f = filtersSql(filters);
+  if (f.sql) {
+    parts.push(`(${f.sql})`);
+    args.push(...f.args);
+  }
+  const joins = needsPerson(filters) ? personJoins(true) : '';
   const rows = await all(
-    `SELECT id, event, distinct_id, ts, url, pathname, browser, os, device, country, properties FROM analytics_events
-     WHERE ${parts.join(' AND ')} ORDER BY id DESC LIMIT ?`,
+    `SELECT e.id, e.event, e.distinct_id, e.ts, e.url, e.pathname, e.browser, e.os, e.device, e.country, e.properties FROM analytics_events e ${joins}
+     WHERE ${parts.join(' AND ')} ORDER BY e.id DESC LIMIT ?`,
     [...args, limit],
   );
   return rows.map(toLiveEvent);

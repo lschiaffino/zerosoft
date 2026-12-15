@@ -108,7 +108,21 @@
     "person": "Person",
     "url": "URL",
     "time": "Time",
-    "older": "Load older events"
+    "older": "Load older events",
+    "filters": "Filters",
+    "filtersCount": "Filters ({count})",
+    "since": "From",
+    "until": "Until",
+    "datesHint": "Times are in your browser's time zone. With an end time the list stops following new events.",
+    "clear": "Clear filters",
+    "invalidRange": "The start time is after the end time.",
+    "untilStatus": "Up to {date}",
+    "emptyFiltered": "No events match these filters.",
+    "detailView": "Event detail view",
+    "viewProps": "Properties",
+    "viewJson": "JSON",
+    "copyJson": "Copy JSON",
+    "copied": "Copied"
   },
   "result": {
     "other": "Other",

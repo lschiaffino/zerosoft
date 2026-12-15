@@ -486,3 +486,14 @@
 .an-drill-total:hover { text-decoration-style: solid; }
 .an-drill-total:focus-visible { outline: 2px solid var(--c-pulse); outline-offset: 2px; }
 .an-drill-total:disabled { cursor: progress; }
+
+/* ---------- Actividad: filtros y JSON del evento ---------- */
+.an-live-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.an-live-form > .an-toolbar { align-items: flex-end; }
+.an-live-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.an-live-dates { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.an-live-dates .an-inline-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.an-live-dates .input { width: auto; max-width: 100%; }
+.an-live-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.an-live-detail-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.an-live-json { max-height: 420px; overflow: auto; }
