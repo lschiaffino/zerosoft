@@ -7,9 +7,9 @@
  * público de Linear (los campos están revisados contra su schema.graphql en
  * tests/unit/track-linear-import.test.ts):
  *
- *   viewer → users → teams (con sus workflow states) → projects (con
- *   milestones y updates) → cycles → issues → comments → attachments →
- *   issueRelations
+ *   viewer → users → teams (con sus workflow states) → labels → projects
+ *   (con milestones y updates) → cycles → issues → comments → attachments →
+ *   issueRelations → customViews (vistas guardadas, lib/track-linear-views)
  *
  * Cada fase deja items normalizados en import_job_items; el writer
  * (lib/track-import.ts) los procesa en ese orden, así cuando llega un issue
@@ -36,6 +36,7 @@ import {
 import type { FetchStepResult } from './track-import-sources';
 import { fakeLinearGraphql, fakeLinearUpload, isLinearFakeToken, linearFakeAllowed } from './track-linear-fake';
 import { MAX_UPLOAD_SIZE } from './uploads';
+import { linearCustomViewToItem } from './track-linear-views';
 
 // ---------- Queries (solo campos del schema público de Linear) ----------
 
@@ -112,10 +113,24 @@ export const LINEAR_QUERIES = {
   relations: `query Relations($after: String) {
   issueRelations(first: 100, after: $after) { ${PAGE} nodes { id type issue { id identifier } relatedIssue { id identifier } } }
 }`,
+  labels: `query Labels($after: String) {
+  issueLabels(first: 100, after: $after) { ${PAGE} nodes { id name color isGroup team { key name } } }
+}`,
+  views: `query Views($after: String) {
+  customViews(first: 50, after: $after) {
+    ${PAGE}
+    nodes {
+      id name modelName shared filterData updatedAt
+      team { key name }
+      owner ${PERSON}
+      viewPreferencesValues { layout issueGrouping issueSubGrouping viewOrdering showSubIssues showCompletedIssues }
+    }
+  }
+}`,
 } as const;
 
 export type LinearPhase = keyof typeof LINEAR_QUERIES;
-export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'projects', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations'];
+export const LINEAR_PHASES: LinearPhase[] = ['viewer', 'users', 'teams', 'labels', 'projects', 'initiatives', 'documents', 'cycles', 'issues', 'comments', 'attachments', 'relations', 'views'];
 const ROOT_FIELD: Record<Exclude<LinearPhase, 'viewer'>, string> = {
   users: 'users',
   teams: 'teams',
@@ -127,6 +142,8 @@ const ROOT_FIELD: Record<Exclude<LinearPhase, 'viewer'>, string> = {
   comments: 'comments',
   attachments: 'attachments',
   relations: 'issueRelations',
+  labels: 'issueLabels',
+  views: 'customViews',
 };
 
 // ---------- Items normalizados ----------
@@ -138,6 +155,8 @@ export interface ImportPerson {
 
 export interface LinearTeamItem {
   extId: string;
+  /** Id de Linear (las vistas guardadas lo usan en sus filtros). */
+  linearId?: string;
   key: string;
   name: string;
   description: string;
@@ -146,7 +165,7 @@ export interface LinearTeamItem {
   triageEnabled: boolean;
   /** Emails de sus miembros (un team privado solo queda visible para ellos). */
   memberEmails: string[];
-  states: Array<{ name: string; category: ImportStatusCategory; color: string | null; position: number; triage: boolean }>;
+  states: Array<{ name: string; category: ImportStatusCategory; color: string | null; position: number; triage: boolean; linearId?: string }>;
 }
 
 export type PlanStatus = 'backlog' | 'planned' | 'in_progress' | 'paused' | 'completed' | 'canceled';
@@ -201,6 +220,8 @@ export interface LinearDocumentItem {
 }
 
 export interface LinearCycleItem {
+  /** Id de Linear (filtros de las vistas guardadas). */
+  linearId?: string;
   teamExtId: string;
   extId: string;
   name: string;
@@ -227,10 +248,20 @@ export interface LinearRelationItem {
 }
 
 export interface LinearUserItem {
+  /** Id de Linear (filtros de las vistas guardadas). */
+  extId?: string;
   email: string | null;
   name: string | null;
   active: boolean;
   guest: boolean;
+}
+
+/** Label de Linear: se crea en el workspace aunque ningún issue lo use (y las vistas lo filtran por su id). */
+export interface LinearLabelItem {
+  extId: string;
+  name: string;
+  color: string | null;
+  teamExtId: string | null;
 }
 
 /** Id externo del team: por nombre, como lo trae el CSV de Linear (columna Team). */
@@ -275,10 +306,12 @@ export function linearTeamToItem(n: any): LinearTeamItem {
       color: safeImportColor(s.color),
       position: i,
       triage: s.type === 'triage',
+      linearId: s.id ? String(s.id) : undefined,
     }))
     .filter((s) => s.name);
   return {
     extId: linearTeamExtId(n.name || n.key),
+    linearId: n.id ? String(n.id) : undefined,
     key: String(n.key ?? ''),
     name: clip(String(n.name || n.key).trim(), 200),
     description: clip(String(n.description ?? ''), 5000),
@@ -333,7 +366,7 @@ function cycleOf(teamName: string, c: any): NormalizedIssue['cycle'] {
 export function linearCycleToItem(n: any): LinearCycleItem | null {
   const teamName = n.team?.name || n.team?.key;
   const c = teamName ? cycleOf(teamName, n) : null;
-  return c ? { teamExtId: linearTeamExtId(teamName), ...c } : null;
+  return c ? { linearId: n.id ? String(n.id) : undefined, teamExtId: linearTeamExtId(teamName), ...c } : null;
 }
 
 export function linearIssueToItem(n: any): NormalizedIssue {
@@ -372,7 +405,7 @@ export function linearIssueToItem(n: any): NormalizedIssue {
 function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: unknown }> {
   switch (phase) {
     case 'users':
-      return [{ kind: 'user', data: { email: n.email?.toLowerCase() ?? null, name: n.name || n.displayName || null, active: n.active !== false, guest: !!n.guest } satisfies LinearUserItem }];
+      return [{ kind: 'user', data: { extId: n.id ? String(n.id) : undefined, email: n.email?.toLowerCase() ?? null, name: n.name || n.displayName || null, active: n.active !== false, guest: !!n.guest } satisfies LinearUserItem }];
     case 'teams':
       return [{ kind: 'team', data: linearTeamToItem(n) }];
     case 'projects':
@@ -454,6 +487,16 @@ function nodeToItems(phase: LinearPhase, n: any): Array<{ kind: string; data: un
           } satisfies LinearAttachmentItem,
         },
       ];
+    case 'labels': {
+      const name = clip(String(n.name ?? '').trim(), 50);
+      if (!n.id || !name || n.isGroup) return [];
+      const team = n.team?.name || n.team?.key;
+      return [{ kind: 'label', data: { extId: String(n.id), name, color: safeImportColor(n.color), teamExtId: team ? linearTeamExtId(team) : null } satisfies LinearLabelItem }];
+    }
+    case 'views': {
+      const view = linearCustomViewToItem(n, (t) => linearTeamExtId(t.name || t.key || ''));
+      return view ? [{ kind: 'view', data: view }] : [];
+    }
     case 'relations':
       if (!n.issue?.identifier || !n.relatedIssue?.identifier) return [];
       return [
@@ -558,6 +601,10 @@ export function filterLinearItems(items: Array<{ kind: string; data: unknown }>,
         return ((d.teamExtIds as string[]) ?? []).some((t) => ext.has(t));
       case 'cycle':
         return ext.has(String(d.teamExtId));
+      // Labels y vistas de un team: solo de los teams elegidos; los del workspace quedan.
+      case 'label':
+      case 'view':
+        return !d.teamExtId || ext.has(String(d.teamExtId));
       case 'issue':
         return ext.has(String((d.project as { extId?: string } | undefined)?.extId)) || keys.has(keyOf(d.extId));
       case 'comment':
@@ -604,5 +651,5 @@ export async function fetchLinearWorkspaceStep(token: string, cursor: Record<str
   const items = filterLinearItems(page.nodes.flatMap((n) => nodeToItems(phase, n)), teams);
   const more = page.pageInfo.hasNextPage && !!page.pageInfo.endCursor;
   const cursorNext = more ? { phase, after: page.pageInfo.endCursor } : nextPhase(phase);
-  return { items, cursor: cursorNext, done: !more && phase === 'relations', stage: `read:${phase}` };
+  return { items, cursor: cursorNext, done: !more && phase === LINEAR_PHASES[LINEAR_PHASES.length - 1], stage: `read:${phase}` };
 }

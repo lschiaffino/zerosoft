@@ -69,6 +69,7 @@ interface Preview {
   attachments?: number;
   initiatives?: number;
   documents?: number;
+  views?: number;
   triage?: number;
   archived?: number;
   projects: Array<{ name: string; issues: number; existing: string | null }>;
@@ -88,6 +89,8 @@ interface Report {
   plansCreated?: number;
   initiativesCreated?: number;
   documents?: number;
+  views?: number;
+  viewsPartial?: number;
   planUpdates?: number;
   relations?: number;
   attachments?: number;
@@ -505,6 +508,7 @@ function PreviewView({ job, onConfirm, onCancel }: { job: ImportJobView; onConfi
         {plans.length > 0 && <ImportStat value={plans.length} label={t('stat.plans')} />}
         {(p.initiatives ?? 0) > 0 && <ImportStat value={p.initiatives ?? 0} label={t('stat.initiatives')} />}
         {(p.documents ?? 0) > 0 && <ImportStat value={p.documents ?? 0} label={t('stat.documents')} />}
+        {(p.views ?? 0) > 0 && <ImportStat value={p.views ?? 0} label={t('stat.views')} />}
         <ImportStat value={p.labels.total} label={t('stat.labels')} />
         <ImportStat value={p.cycles} label={t('stat.cycles')} />
         <ImportStat value={p.milestones} label={t('stat.milestones')} />
@@ -718,6 +722,7 @@ function DoneView({ job, onAgain }: { job: ImportJobView; onAgain: () => void })
     ['plans', r.plansCreated ?? 0],
     ['initiatives', r.initiativesCreated ?? 0],
     ['documents', r.documents ?? 0],
+    ['views', r.views ?? 0],
     ['milestones', r.milestonesCreated],
   ] as const;
   const created = parts.filter(([, n]) => n > 0).map(([k, n]) => t(`createdPart.${k}`, { count: n }));
@@ -743,6 +748,11 @@ function DoneView({ job, onAgain }: { job: ImportJobView; onAgain: () => void })
       {(r.renumbered ?? []).length > 0 && (
         <p className="ximp-note" data-tone="warn" data-testid="track-import-renumbered">
           {t('doneRenumbered', { count: r.renumbered!.length, list: r.renumbered!.slice(0, 8).map((x) => `${x.from} → ${x.to}`).join(', ') })}
+        </p>
+      )}
+      {(r.viewsPartial ?? 0) > 0 && (
+        <p className="ximp-note" data-tone="warn" data-testid="track-import-views-partial">
+          {t('doneViewsPartial', { count: r.viewsPartial ?? 0 })}
         </p>
       )}
       {r.unassigned > 0 && (

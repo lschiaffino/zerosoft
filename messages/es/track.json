@@ -1212,7 +1212,8 @@
       "relations": "Relaciones",
       "attachments": "Links",
       "initiatives": "Initiatives",
-      "documents": "Documentos"
+      "documents": "Documentos",
+      "views": "Vistas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1255,12 +1256,15 @@
       "read_attachments": "Leyendo links",
       "read_relations": "Leyendo relaciones",
       "read_initiatives": "Leyendo initiatives",
-      "read_documents": "Leyendo documentos"
+      "read_documents": "Leyendo documentos",
+      "read_labels": "Leyendo labels",
+      "read_views": "Leyendo vistas guardadas"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
     "doneCreated": "{count, plural, one {Se creó {list}.} other {Se crearon {list}.}}",
     "doneUnassigned": "{count, plural, one {# issue tenía un responsable que no es miembro y quedó sin responsable.} other {# issues tenían un responsable que no es miembro y quedaron sin responsable.}}",
+    "doneViewsPartial": "{count, plural, one {# vista guardada usaba una condición que Track todavía no expresa y entró sin ella. Revisá sus filtros.} other {# vistas guardadas usaban condiciones que Track todavía no expresa y entraron sin ellas. Revisá sus filtros.}}",
     "openProject": "Abrir {name}",
     "again": "Importar más",
     "failedTitle": "El import se cortó.",
@@ -1276,7 +1280,8 @@
       "milestones": "{count, plural, one {# milestone} other {# milestones}}",
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
-      "documents": "{count, plural, one {# documento} other {# documentos}}"
+      "documents": "{count, plural, one {# documento} other {# documentos}}",
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",
