@@ -259,6 +259,13 @@
 .an-person-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
 .an-ids { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .an-person-cohorts { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+/* Feature flags de la persona. */
+.an-person-flags { margin: 0 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.an-person-flags li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; }
+.an-person-flags .an-link { min-width: 0; overflow-wrap: anywhere; }
+.an-person-flags .an-badge { margin-left: 0; max-width: 180px; min-width: 0; }
+.an-person-flag-variant { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-person-flags-note { margin: 0 0 8px; overflow-wrap: anywhere; }
 .an-timeline { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; }
 .an-timeline li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .an-timeline .an-props { margin-top: 8px; }

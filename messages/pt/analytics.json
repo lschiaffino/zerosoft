@@ -692,7 +692,14 @@
     "noCohorts": "Não está em nenhuma coorte deste projeto.",
     "cohortStatic": "estática",
     "cohortDynamic": "dinâmica",
-    "cohortsTruncated": "Só as primeiras {count} coortes por nome são verificadas."
+    "cohortsTruncated": "Só as primeiras {count} coortes por nome são verificadas.",
+    "flags": "Feature flags",
+    "noFlags": "Este projeto não tem feature flags.",
+    "flagOn": "Ativado",
+    "flagOff": "Desativado",
+    "flagDisabled": "Flag desligada",
+    "flagVariant": "Variante {variant}",
+    "flagsFor": "Valores para o distinct_id {id}, com as propriedades e coortes de hoje."
   },
   "cohorts": {
     "title": "Coortes",
