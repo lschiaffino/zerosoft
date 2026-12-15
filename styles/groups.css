@@ -522,6 +522,10 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-bulk-owner .gr-person-pick:hover,
 .gr-bulk-owner .gr-person-pick.is-open { border-color: var(--ink); background: var(--bg); }
 .gr-lines-scope { margin: 0; font-size: 0.8125rem; color: var(--ink); }
+.gr-lines-stranded-text { margin: 0; }
+.gr-lines-stranded-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.gr-lines-stranded-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.gr-lines-stranded-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-lines-stranded { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-1); color: var(--ink); }
 .gr-bulk-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); }
 .gr-bulk-owner-text { font-size: 0.8125rem; margin-right: auto; }

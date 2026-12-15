@@ -37,6 +37,8 @@ export const AUDIT_ACTIONS = [
   'event_responded',
   /** La línea cambió o canceló un evento propio desde la app (lib/groups-poll-votes.ts editEvent): detail { messageId, canceled }. */
   'event_edited',
+  /** Una línea pasó del espacio personal oculto de la persona a este workspace (lib/groups-line-move.ts): detail { numberId, line, chats, messages }. */
+  'line_moved',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

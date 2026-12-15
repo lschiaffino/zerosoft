@@ -1535,6 +1535,7 @@
     "empty": "Nothing logged yet.",
     "emptyFiltered": "Nothing matches these filters.",
     "filter": {
+      "line_moved": "Line moved",
       "assigned": "Assigned",
       "unassigned": "Unassigned",
       "closed": "Closed",
@@ -1554,6 +1555,7 @@
       "hubspot_company": "HubSpot company"
     },
     "actions": {
+      "line_moved": "moved the line {line} here from their personal space ({count} chats)",
       "assigned": "assigned the chat to {to}",
       "unassigned": "removed the assignee",
       "closed": "closed the chat",
@@ -2703,6 +2705,12 @@
     "scopePersonal": "Your personal space: you see the lines added here. Lines in a workspace are listed in that workspace.",
     "scopeSolo": "You see every line added here.",
     "strandedPersonal": "{count, plural, one {You have # line in your personal space, which is now hidden. Your team doesn't see it here.} other {You have # lines in your personal space, which is now hidden. Your team doesn't see them here.}}",
+    "personalMove": "Move to workspace",
+    "personalMoveTitle": "Move {line} to this workspace?",
+    "personalMoveBody": "The line moves with its chats and messages and stays yours and restricted: your team doesn't see its chats until you or an admin open it. Labels, folders, CRM and HubSpot links and AI agents from your personal space don't come along. Scheduled broadcasts and recurring messages from your personal space are stopped.",
+    "personalMoveError": "Couldn't move the line. Try again.",
+    "personalMoveNoPermission": "To move them, ask an admin for permission to connect numbers.",
+    "personalLineUnnamed": "Unnamed line",
     "scopeAdmin": "You see every line in {workspace}, as an admin.",
     "scopeThisWorkspace": "this workspace",
     "scopeMember": "You see the lines open to everyone in {workspace}, the ones you own and the ones shared with you.",
