@@ -358,7 +358,7 @@ const Conversation = forwardRef<
     paused?: boolean;
     onBack: () => void;
     onAction: (action: string) => void;
-    onSent: (messages: MessageDto[]) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
     onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onScheduledChange: () => void;
     onRename: (title: string) => void;
@@ -585,7 +585,7 @@ const Conversation = forwardRef<
               </span>
             ))}
             {thread.snoozedUntil && <span className="ib-tag">{t('list.snoozedUntil', { when: longWhen(thread.snoozedUntil, locale) })}</span>}
-            {thread.followUpAt && <span className="ib-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
+            {thread.followUpAt && <span className="ib-tag" data-testid="ib-follow-up-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
           </p>
         </div>
         <div className="ib-convo-actions" data-tour="inbox-triage">

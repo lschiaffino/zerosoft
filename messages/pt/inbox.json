@@ -389,6 +389,7 @@
     "keysSnooze": "adiar"
   },
   "toast": {
+    "autoReminder": "Lembrete para {when} se não responderem",
     "done": "{n, plural, one {Arquivada} other {# conversas arquivadas}}",
     "undone": "{n, plural, one {De volta na caixa} other {# conversas de volta na caixa}}",
     "read": "{n, plural, one {Marcada como lida} other {# conversas marcadas como lidas}}",
@@ -705,6 +706,10 @@
       "signatureSaved": "Assinatura salva",
       "readReceipts": "Confirmação de leitura",
       "readReceiptsHelp": "Os e-mails que você envia pelo Inbox com esta conta levam uma imagem minúscula. Quando o app de e-mail de quem recebe a carrega, a conversa mostra quando foi aberto, e a primeira abertura chega como aviso. Alguns apps carregam as imagens ao receber o e-mail (Proteção de Privacidade do Apple Mail), e com as imagens bloqueadas a abertura não aparece.",
+      "autoRemind": "Lembrar se não responderem",
+      "autoRemindHelp": "Quando um e-mail que você envia pelo Inbox com esta conta pergunta algo (uma pergunta, ou \"me avise\"), a conversa fica com um lembrete. Se ninguém responder até lá, ela volta para o topo da caixa. Uma resposta apaga o lembrete, e um lembrete que você pôs à mão fica.",
+      "autoRemindOff": "Desligado",
+      "autoRemindDays": "{n, plural, one {Depois de # dia} other {Depois de # dias}}",
       "intro": "Conecte o Gmail com o Google. Concluir também arquiva no Gmail e o status de leitura fica sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primeira sincronização em andamento",

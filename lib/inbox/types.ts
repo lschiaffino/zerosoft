@@ -55,6 +55,8 @@ export interface InboxAccountDto {
   signature?: string;
   /** Gmail: lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
   readReceipts?: boolean;
+  /** Correo: recordatorios automáticos, a los cuántos días (0 = apagados; lib/inbox/auto-remind.ts). */
+  autoRemindDays?: number;
 }
 
 export interface ThreadDto {

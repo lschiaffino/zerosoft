@@ -62,7 +62,8 @@ const Composer = forwardRef<
     disabled: boolean;
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
-    onSent: (messages: MessageDto[]) => void;
+    /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
     /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
     onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onError: (code: string) => void;
@@ -186,7 +187,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}) } });
+    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -201,7 +202,7 @@ const Composer = forwardRef<
     setBccPick('');
     saved.current = '';
     ai.clearUndo();
-    onSent(r.data.messages);
+    onSent(r.data.messages, r.data.autoReminder ? { autoReminder: r.data.autoReminder } : undefined);
   }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
