@@ -61,10 +61,11 @@ test('# moves an email to the trash from the list, with Undo; ! from More report
 
   // Deshacer en el aviso: vuelve a la lista y sale de la papelera.
   const toast = page.locator('.ib-toast').filter({ has: page.locator('button') }).last();
+  const restored = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inbox/threads' && (r.request().postData() ?? '').includes('"restore"'));
   await toast.getByRole('button').click();
+  expect(await (await restored).json()).toEqual({ changed: [asado] });
+  expect(await bin(asado)).toMatchObject({ email_bin: null, removed_at: null });
   await expect(row(page, asado)).toBeVisible({ timeout: 30_000 });
-  await expect.poll(async () => (await bin(asado)).email_bin, { timeout: 30_000 }).toBeNull();
-  expect((await bin(asado)).removed_at).toBeNull();
 
   // ! desde el menú Más del hilo abierto.
   await page.goto(`/en/app/inbox?t=${contract}`, { waitUntil: 'networkidle' });
