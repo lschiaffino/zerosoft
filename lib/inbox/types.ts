@@ -49,6 +49,11 @@ export interface InboxAccountDto {
   backfilling: boolean;
   /** WhatsApp: archivar no llega al teléfono y viceversa; hay que volver a vincular. */
   archiveSyncBroken?: boolean;
+  /**
+   * WhatsApp: recibe los mensajes en tandas atrasadas y reiniciar la conexión no lo arregló; hay que volver a
+   * vincularla (lib/wa-delivery-delay.ts). `maxMin`: el mayor atraso visto, en minutos. null si recibe bien.
+   */
+  deliveryDelay?: { maxMin: number } | null;
   /** Cuenta de correo: con quién habla ('gmail' o 'outlook'; lib/inbox/email-provider.ts). */
   mail?: 'gmail' | 'outlook';
   /** Gmail: la firma que va al final de lo que se manda. */
