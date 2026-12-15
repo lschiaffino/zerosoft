@@ -59,6 +59,8 @@ export const sendSchema = z.object({
   receipts: z.boolean().optional(),
   /** Correo: false responde solo a quien escribió; sin el campo, a todos (lib/inbox/reply-recipients.ts). */
   replyAll: z.boolean().optional(),
+  /** Correo: direcciones de la respuesta que salen en copia oculta (quien hizo una presentación; moveToBcc). */
+  bcc: z.array(z.string().trim().email().max(320)).max(20).optional(),
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */

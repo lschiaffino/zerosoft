@@ -533,7 +533,13 @@
     "cc": "Cc:",
     "all": "Responder a todos",
     "allHint": "Responder a todos do último e-mail",
-    "onlySenderHint": "Responder só a quem escreveu"
+    "onlySenderHint": "Responder só a quem escreveu",
+    "bcc": "Cco",
+    "bccNobody": "Ninguém",
+    "bccTo": "Cco: {name}",
+    "bccMenu": "Passar alguém para Cco",
+    "bccLine": "(Passando {name} para Cco)",
+    "bccLaterHint": "Envie agora para passar alguém para Cco. As respostas agendadas vão para todos em Para e Cc."
   },
   "compose": {
     "forwardTitle": "Encaminhar",

@@ -533,7 +533,13 @@
     "cc": "Cc:",
     "all": "Responder a todos",
     "allHint": "Responder a todos los del último correo",
-    "onlySenderHint": "Responder solo a quien escribió"
+    "onlySenderHint": "Responder solo a quien escribió",
+    "bcc": "Cco",
+    "bccNobody": "Nadie",
+    "bccTo": "Cco: {name}",
+    "bccMenu": "Pasar a alguien a Cco",
+    "bccLine": "(Paso a {name} a Cco)",
+    "bccLaterHint": "Mandalo ahora para pasar a alguien a Cco. Las respuestas programadas van a todos en Para y Cc."
   },
   "compose": {
     "forwardTitle": "Reenviar",
