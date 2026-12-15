@@ -5,10 +5,11 @@ import { useTranslations } from 'next-intl';
 import { api } from './api';
 
 /**
- * Inbox: respuestas rápidas para un correo, como Instant Reply de Superhuman. Al entrar al campo de respuesta vacío de
- * un hilo cuyo último correo es de otra persona, la IA propone tres respuestas cortas (POST /api/inbox/ai con
- * `action: 'quick'`); un clic pone una en el campo para revisarla antes de mandar (nada sale solo). Se piden una vez
- * por correo (la caché vive mientras la página está abierta). Sin IA configurada no se muestra nada.
+ * Inbox: respuestas rápidas para un correo o un chat de WhatsApp, como Instant Reply de Superhuman. Al entrar al campo
+ * de respuesta vacío de un hilo cuyo último mensaje es de otra persona, la IA propone tres respuestas cortas (POST
+ * /api/inbox/ai con `action: 'quick'`); un clic pone una en el campo para revisarla antes de mandar (nada sale solo).
+ * Se piden una vez por mensaje (la caché vive mientras la página está abierta). Sin IA configurada no se muestra nada.
+ * Con el teclado: flechas izquierda y derecha entre las opciones; Esc o flecha abajo vuelven al campo (`onExit`).
  */
 
 type State = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; options: string[] } | { kind: 'error' } | { kind: 'off' };
@@ -17,7 +18,22 @@ const cache = new Map<string, string[]>();
 // Sin IA en el servidor: no se vuelve a pedir hasta recargar.
 let aiOff = false;
 
-export default function InstantReplies({ threadId, lastKey, active, onPick }: { threadId: string; lastKey: string; active: boolean; onPick: (text: string) => void }) {
+export default function InstantReplies({
+  threadId,
+  lastKey,
+  active,
+  onPick,
+  onExit,
+  className = '',
+}: {
+  threadId: string;
+  lastKey: string;
+  active: boolean;
+  onPick: (text: string) => void;
+  /** Esc o flecha abajo sobre una opción: de vuelta al campo. */
+  onExit?: () => void;
+  className?: string;
+}) {
   const t = useTranslations('inbox.quickReplies');
   const key = `${threadId}:${lastKey}`;
   const [state, setState] = useState<State>(() => (aiOff ? { kind: 'off' } : cache.has(key) ? { kind: 'ready', options: cache.get(key)! } : { kind: 'idle' }));
@@ -55,7 +71,7 @@ export default function InstantReplies({ threadId, lastKey, active, onPick }: { 
   if (state.kind === 'ready' && state.options.length === 0) return null;
 
   return (
-    <div className="ib-quick" role="group" aria-label={t('label')} aria-busy={state.kind === 'loading' || undefined} data-testid="ib-quick-replies">
+    <div className={`ib-quick${className ? ` ${className}` : ''}`} role="group" aria-label={t('label')} aria-busy={state.kind === 'loading' || undefined} data-testid="ib-quick-replies">
       {state.kind === 'loading' && (
         <>
           <span className="sr-only" role="status">
@@ -68,7 +84,18 @@ export default function InstantReplies({ threadId, lastKey, active, onPick }: { 
       )}
       {state.kind === 'ready' &&
         state.options.map((o, i) => (
-          <button key={i} type="button" className="ib-quick-reply" data-testid="ib-quick-reply" title={t('pickHint')} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(o)}>
+          <button key={i} type="button" className="ib-quick-reply" data-testid="ib-quick-reply" title={t('pickHint')} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(o)} onKeyDown={(e) => {
+            const all = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[data-testid="ib-quick-reply"]') ?? [])];
+            const at = all.indexOf(e.currentTarget);
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              all[(at + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]?.focus();
+            } else if ((e.key === 'Escape' || e.key === 'ArrowDown') && onExit) {
+              e.preventDefault();
+              e.stopPropagation();
+              onExit();
+            }
+          }}>
             {o}
           </button>
         ))}

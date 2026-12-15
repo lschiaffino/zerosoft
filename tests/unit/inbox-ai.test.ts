@@ -258,6 +258,17 @@ describe('Inbox IA: respuestas rápidas (Instant Reply)', () => {
     expect(parseQuickReplies(b.fake)).toHaveLength(3);
   });
 
+  it('en un chat de WhatsApp: mensajes de chat; en un grupo, al último que escribió otra persona', () => {
+    const b = inboxAiPrompt({ action: 'quick', threadId: 't' }, wa);
+    expect(b.instructions).toContain('last message of this WhatsApp chat');
+    expect(b.instructions).toContain('short WhatsApp message');
+    expect(b.instructions).not.toContain('one or two short sentences');
+    expect(b.prompt).toContain('<conversation>\nWhatsApp chat with:');
+    const g = inboxAiPrompt({ action: 'quick', threadId: 't' }, { ...wa, group: true });
+    expect(g.instructions).toContain('someone else wrote in this WhatsApp group');
+    expect(parseQuickReplies(g.fake)).toHaveLength(3);
+  });
+
   it('el texto del modelo: sin números, viñetas ni comillas, sin repetir y hasta tres', () => {
     expect(parseQuickReplies('1. Sounds good!\n- "Can we talk tomorrow?"\n\n• sounds good!\n3) No, thanks.\nOne more')).toEqual(['Sounds good!', 'Can we talk tomorrow?', 'No, thanks.']);
     expect(parseQuickReplies(`${'x'.repeat(201)}\nOk`)).toEqual(['Ok']);

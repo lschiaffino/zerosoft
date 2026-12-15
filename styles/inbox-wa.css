@@ -165,6 +165,15 @@ li.ib-item:hover .wa-row-icons { margin-right: 24px; }
 /* Campo: la lista de snippets flota arriba. */
 .ib-wa-composer { position: relative; }
 .ib-wa-composer .ib-snippets { bottom: calc(100% + 4px); }
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx) sobre el campo de un chat, con los colores del chat. */
+.ib-wa-composer .ib-wa-quick { margin: 0 12px 6px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-reply {
+  color: var(--wa-text); background: var(--wa-panel); border-color: var(--wa-border); border-radius: 8px; font-size: var(--wa-fs-ui, 0.875rem);
+}
+.ib-wa-composer .ib-wa-quick .ib-quick-reply:hover { background: var(--wa-hover, var(--wa-row-active)); }
+.ib-wa-composer .ib-wa-quick .ib-quick-reply:focus-visible { outline: 2px solid var(--wa-primary); outline-offset: 1px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-skel { background: var(--wa-row-active); border-radius: 8px; }
+.ib-wa-composer .ib-wa-quick .ib-quick-error { color: var(--wa-text-2); }
 .ib-wa-info-body { margin: 0 0 12px; padding: 8px 10px; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg-soft); border-radius: var(--radius-1); }
 
 /* ---------- Info del contacto o del grupo (columna de la derecha) ---------- */
