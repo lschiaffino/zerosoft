@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { GroupsError, cleanContacts, getChatRow, getNumberRow, listMessages, messageByClientId, presenceWithName, sendGate, sendMessage, toMessageDto } from '@/lib/groups';
-import { chatGuard, groupsError, groupsSession, handleGroupsError, readJson, sessionViewer, str } from '@/lib/groups-http';
+import { groupsError, groupsSession, handleGroupsError, readJson, sessionViewer, str } from '@/lib/groups-http';
 import { canSeeChat, chatAccessSql, maskMessage, maskPresence } from '@/lib/groups-access';
 import { limitWrites } from '@/lib/write-limit';
 import { cleanClientId } from '@/lib/optimistic-send';
@@ -26,15 +26,18 @@ export async function GET(req: Request, ctx: Ctx) {
   const s = await groupsSession();
   if (s instanceof NextResponse) return s;
   const id = (await ctx.params).id;
-  const guard = await chatGuard(s, id);
-  if (guard instanceof NextResponse) return guard;
-  const chat = await getChatRow(s.ws, id);
+  // Quién mira y la fila del chat juntos; después el acceso y las filas del mismo chat en otras líneas, también
+  // juntos (es el pedido del hilo cada pocos segundos: en Turso cada consulta en serie es una ida y vuelta). Nada
+  // de lo leído sale si quien mira no ve el chat.
+  const [viewer, chat] = await Promise.all([sessionViewer(s), getChatRow(s.ws, id)]);
   if (!chat) return groupsError(404, 'not_found');
+  const [visible, chatIds] = await Promise.all([canSeeChat(viewer, id), sameChatIds(s.ws, viewer, chat)]);
+  if (!visible) return groupsError(404, 'not_found');
+  const guard = { viewer };
   const p = new URL(req.url).searchParams;
   // ?q=: buscar en el chat (la lupa de la cabecera). ?before= pagina con la fecha del último resultado.
   const q = p.get('q');
   if (q !== null) {
-    const chatIds = await sameChatIds(s.ws, guard.viewer, chat);
     const r = await searchChatMessages(s.ws, guard.viewer, chatIds, q, { before: p.get('before') || undefined, limit: Number(p.get('limit')) || 30 });
     return NextResponse.json({ hits: r.hits, more: r.more });
   }
@@ -42,8 +45,7 @@ export async function GET(req: Request, ctx: Ctx) {
   // ?before=<createdAt>: los anteriores (el hilo carga más al subir).
   const before = p.get('before') || undefined;
   const limit = Number(p.get('limit')) || undefined;
-  // El mismo chat en otras líneas que quien mira ve: el hilo junta los mensajes de todas.
-  const chatIds = await sameChatIds(s.ws, guard.viewer, chat);
+  // El mismo chat en otras líneas que quien mira ve (chatIds): el hilo junta los mensajes de todas.
   const [messages, presence] = await Promise.all([
     listMessages(s.ws, id, { after, before, limit, chatIds, hiddenFor: s.me }),
     // Escribiendo, grabando o en línea (llega por webhook; dura unos segundos).

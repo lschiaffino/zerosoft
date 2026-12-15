@@ -134,6 +134,28 @@ export async function withSameChatLines<T extends { id: string; unread: number; 
 }
 
 /**
+ * Abrir un chat: las líneas donde también está (con los no leídos sumados) y los ids de esas filas para el hilo,
+ * con una sola lectura de las filas hermanas (withSameChatLines y sameChatIds la hacían cada una). null si está
+ * en una sola línea.
+ */
+export async function sameChatOpen(
+  ws: string,
+  viewer: GroupsViewer | null | undefined,
+  row: KeyRow & { id: string },
+): Promise<{ lines: ChatLineRef[]; unread: number; chatIds: string[] } | null> {
+  const key = chatKey(row);
+  if (!key) return null;
+  const sibs = (await siblingsByKey(ws, viewer, [row])).get(key);
+  const lines = lineRefs(sibs, viewer);
+  if (!lines.length) return null;
+  return {
+    lines,
+    unread: mergedUnread(row.kind, lines),
+    chatIds: [row.id, ...(sibs ?? []).map((s) => s.id).filter((id) => id !== row.id)],
+  };
+}
+
+/**
  * Lo que se hace sobre la fila de la bandeja vale para todas sus líneas (leído, archivar, posponer, cerrar,
  * silenciar, eliminar): si no, la fila de otra línea volvería a aparecer sola. Marcar como no leído y fijar quedan
  * en la fila que se tocó (una vez alcanza).
