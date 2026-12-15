@@ -1752,6 +1752,7 @@ export default function IssueDetailClient({
           <IssueMainExtras
             issueId={issue.id}
             locale={locale}
+            issueDone={issue.status_category === 'done'}
             onIssueChange={() => void handleIssueChange()}
             hideEmpty
             summarizeSignal={summarizeSignal}
