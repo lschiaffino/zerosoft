@@ -1,6 +1,7 @@
 import http from 'http';
 import { e2eDb } from './helpers/db';
 import { expect, test, type Browser, type BrowserContext } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Groups, primer ingreso: una persona nueva llega a la bandeja vacía y tiene
@@ -186,6 +187,7 @@ test('QR administrado: escanear, traer grupos solo, recibir y responder, borrar 
 
     // Borrar el número cierra la sesión y borra la instancia del servidor.
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
+    await openLine(page.locator('.gr-number'));
     await page.locator('.gr-number').getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect.poll(() => hits.some((h) => h.method === 'DELETE' && h.path === `/instance/delete/${instance}` && h.apikey === GLOBAL_KEY)).toBe(true);

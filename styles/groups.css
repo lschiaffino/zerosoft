@@ -481,31 +481,131 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 
 /* ---------- Ajustes ---------- */
 
-/* Tabla de Números: cada línea es un <tbody> con su fila de datos y la de acciones debajo (la raya va
-   al pie de la línea, no entre las dos filas). En el teléfono, .table-stack la pasa a tarjetas. */
-.table.gr-numbers-table tbody tr:hover { background: none; }
-.table.gr-numbers-table .gr-number-row:has(+ .gr-number-actions-row) > * { border-bottom: 0; }
-.table.gr-numbers-table .gr-number-row > * { vertical-align: top; padding-top: 12px; padding-bottom: 10px; }
-.table.gr-numbers-table .gr-number-actions-row > td { height: auto; padding-top: 0; padding-bottom: 12px; }
-.gr-numbers-table .gr-number-cell { white-space: nowrap; }
-.gr-numbers-table thead th:first-child { width: 100%; }
-.gr-number-status { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-.gr-number-since { font-size: 0.75rem; }
-.gr-number-main { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; font-weight: 400; }
-.gr-number-main .gr-number-name { font-weight: 600; }
-@media (max-width: 640px) {
-  .table-wrap.table-stack .gr-numbers-table .gr-number-row { padding-bottom: 8px; }
-  .table-wrap.table-stack .gr-numbers-table .gr-number-row:has(+ .gr-number-actions-row) { border-bottom: 0; }
-  .table-wrap.table-stack .gr-numbers-table .gr-number-actions-row { padding-top: 0; }
-  .table-wrap.table-stack .gr-numbers-table .gr-number-row > *,
-  .table-wrap.table-stack .gr-numbers-table .gr-number-actions-row > td { padding: 0; }
-  .table-wrap.table-stack .gr-numbers-table .gr-number-cell { white-space: normal; }
-  .gr-number-status { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+/* Tabla de Números (components/groups/NumbersSettings.tsx): scrollea en su caja con la cabecera fija (.gr-grid-wrap,
+   styles/lines-groups-table.css), una fila de una línea por número y, al abrirla, el detalle debajo en el mismo
+   <tbody>. Los textos largos terminan en "…". En el teléfono cada fila es un renglón de dos líneas, sin cabecera. */
+.gr-numbers-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gr-numbers-toolbar > .gr-numbers-search { flex: 0 1 320px; min-width: 160px; }
+.gr-numbers-sort-mobile { display: none; }
+.table-wrap.gr-numbers-wrap { --grid-max-h: max(320px, calc(100dvh - 240px)); }
+.gr-numbers-table { table-layout: auto; }
+.table.gr-numbers-table .gr-number-row { cursor: pointer; }
+.table.gr-numbers-table .gr-number-row > * { height: 40px; padding-top: 0; padding-bottom: 0; white-space: nowrap; vertical-align: middle; }
+.table.gr-numbers-table .gr-number-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.table.gr-numbers-table .gr-number.is-open .gr-number-row { background: var(--ui-selected); }
+.table.gr-numbers-table .gr-number.is-open .gr-number-row > * { border-bottom-color: transparent; }
+.table.gr-numbers-table tbody.gr-number-grouphead tr:hover,
+.table.gr-numbers-table .gr-number-detail-row:hover { background: none; }
+.gr-numbers-table .gr-numbers-col-name { width: 100%; }
+/* Al lado del menú de Ajustes la tabla tiene ~740 px a 1280: el nombre toma lo que sobra y termina en "…"
+   (no empuja Estado, Último mensaje y Chats fuera de la caja), y las cabeceras largas pasan a dos renglones. */
+@media (min-width: 641px) {
+  .table.gr-numbers-table :is(.gr-numbers-col-name, .gr-number-line) { max-width: 0; min-width: 160px; }
+  .gr-numbers-table .gr-number-main { max-width: none; }
+  .table.gr-numbers-table :is(.gr-numbers-col-open, .gr-number-open) { width: 40px; padding-left: 4px; padding-right: 4px; }
+  .table.gr-numbers-table thead th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+  .gr-numbers-table thead .gr-gt-sort { text-align: left; }
 }
-/* Qué historial trae la conexión: en su propio renglón. */
-.gr-number-note { flex-basis: 100%; }
-/* Dueño de la línea: el botón muestra a la persona; "Sin dueño" va atenuado. La lista trae buscador y qué implica. */
+.gr-numbers-table .gr-numbers-col-open { width: 40px; padding: 0; }
+.gr-number-main { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 360px; font-weight: 400; }
+.gr-number-main .gr-number-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
+.gr-number-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-number-phone-text { font-family: var(--font-data); font-size: 0.8125rem; }
 .gr-numbers-table .gr-number-owner .gr-person-pick { margin-left: -8px; max-width: 200px; }
+.gr-number-owner-text { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.gr-number-iconbtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  cursor: pointer;
+}
+.gr-number-iconbtn:hover { color: var(--ink); border-color: var(--line); }
+.gr-number-iconbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* El lápiz se nota al pasar por la fila o con el foco; en pantallas táctiles queda a la vista. */
+.gr-number-rename { opacity: 0; }
+.gr-number-row:hover .gr-number-rename,
+.gr-number-row:focus-within .gr-number-rename,
+.gr-number.is-open .gr-number-rename,
+.gr-number-rename:focus-visible { opacity: 1; }
+@media (hover: none) { .gr-number-rename { opacity: 1; } }
+.gr-number-chevron svg { transition: transform var(--ui-dur, 160ms) ease; }
+.gr-number.is-open .gr-number-chevron svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .gr-number-chevron svg { transition: none; } }
+.gr-number-lock { display: inline-flex; flex: none; color: var(--dim); }
+.gr-number-rename-input { flex: 1 1 auto; min-width: 0; height: 30px; font-weight: 600; }
+/* Estado: un punto chico y el texto (sin placa). El aviso es un ícono con el detalle en el título y en el detalle. */
+.gr-status { display: inline-flex; align-items: center; gap: 6px; }
+.gr-status-mark { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--dim); }
+.gr-status[data-tone='ok'] .gr-status-mark { background: var(--ok); }
+.gr-status[data-tone='warn'] .gr-status-mark { background: var(--warn); }
+.gr-status[data-tone='bad'] .gr-status-mark { background: var(--bad); }
+.gr-status[data-tone='none'] .gr-status-mark { background: transparent; box-shadow: inset 0 0 0 1px var(--dim); }
+.gr-number-warn { display: inline-flex; margin-left: 6px; vertical-align: middle; color: var(--warn-ink); cursor: help; }
+.gr-number-warn[data-tone='bad'] { color: var(--bad-ink); }
+/* Detalle de la línea: datos en columnas, avisos, el historial que trae su conexión y las acciones. */
+.table.gr-numbers-table .gr-number-detail-row > td { height: auto; padding: 4px 12px 14px; white-space: normal; background: var(--ui-selected); }
+.gr-number-detail { display: grid; gap: 10px; max-width: 880px; }
+.gr-number-detail > p { margin: 0; }
+.gr-number-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px 16px; margin: 0; }
+.gr-number-facts > div { display: grid; gap: 2px; min-width: 0; }
+.gr-number-facts dt { font-size: 0.75rem; color: var(--dim); }
+.gr-number-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.gr-number-facts .zs-msel { max-width: 100%; }
+.gr-numbers-foot { margin-top: -4px; }
+.table.gr-numbers-table .gr-number-grouphead td { height: auto; padding-top: 16px; padding-bottom: 6px; font-size: 0.75rem; font-weight: 600; color: var(--dim); }
+.table.gr-numbers-table .gr-number-grouphead tr { border-bottom: 0; }
+@media (max-width: 1023px) {
+  .gr-numbers-toolbar > .gr-numbers-search { height: 40px; }
+  .gr-number-iconbtn { width: 40px; height: 40px; }
+  .gr-number-rename-input { height: 40px; }
+  .table.gr-numbers-table .gr-number-row > * { height: 48px; }
+}
+@media (max-width: 640px) {
+  .gr-numbers-sort-mobile { display: inline-flex; }
+  .gr-numbers-toolbar > .gr-numbers-search { flex: 1 1 100%; }
+  .table-wrap.gr-numbers-wrap { overflow-x: visible; }
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table,
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > tbody { display: block; width: 100%; }
+  /* En el teléfono el orden se elige en su menú: la cabecera no está (oculta pero presente, sus botones contaban como toques chicos). */
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table > thead { display: none; }
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table :is(th, td):first-child { position: static; min-width: 0; background: none; }
+  /* Sin columna fija no va el tinte de la primera celda al pasar (ui.css): tras tocar la fila quedaba un bloque de otro color detrás del nombre. */
+  .table-wrap.gr-numbers-wrap > .table.gr-numbers-table tbody tr:is(:hover, [aria-selected]) > :first-child { background: none; }
+  /* Un renglón por número: nombre y estado arriba; número y dueño abajo; la flecha a la derecha. */
+  .table.gr-numbers-table .gr-number-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 40px;
+    grid-template-areas: 'name status open' 'phone owner open';
+    align-items: center;
+    column-gap: 8px;
+    padding: 6px 0 6px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table.gr-numbers-table .gr-number-row > * { display: block; height: auto; min-height: 0; padding: 0; border: 0; }
+  .table.gr-numbers-table .gr-number-row > .gr-number-line { grid-area: name; }
+  .table.gr-numbers-table .gr-number-row > .gr-number-status-cell { grid-area: status; justify-self: end; }
+  .table.gr-numbers-table .gr-number-row > .gr-number-phone { grid-area: phone; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+  .table.gr-numbers-table .gr-number-row > .gr-number-owner { grid-area: owner; justify-self: end; min-width: 0; max-width: 55vw; }
+  .table.gr-numbers-table .gr-number-row > .gr-number-open { grid-area: open; }
+  .table.gr-numbers-table .gr-number-row > :is(.gr-number-last, .gr-number-chats) { display: none; }
+  .gr-numbers-table .gr-number-owner .gr-person-pick { margin-left: 0; max-width: 100%; }
+  .gr-number-main { max-width: none; }
+  .table.gr-numbers-table .gr-number-detail-row,
+  .table.gr-numbers-table .gr-number-detail-row > td,
+  .table.gr-numbers-table .gr-number-grouphead tr,
+  .table.gr-numbers-table .gr-number-grouphead td { display: block; }
+  .table.gr-numbers-table .gr-number-detail-row > td { padding: 8px 12px 14px; border-bottom: 1px solid var(--line); }
+  .gr-number-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Dueño de la línea: el botón muestra a la persona; "Sin dueño" va atenuado. La lista trae buscador y qué implica. */
 .gr-person-pick.is-none .zs-msel-value { color: var(--dim); font-weight: 400; }
 .gr-person-panel { display: flex; flex-direction: column; gap: 4px; padding: 6px; overflow: hidden; }
 .gr-person-search { flex: none; width: 100%; height: 32px; font-size: 0.8125rem; }
@@ -514,11 +614,9 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-person-empty { margin: 0; padding: 8px 10px; }
 /* Grupos de líneas (Ajustes › Números): la tabla lleva un renglón con el nombre de cada grupo; abajo, la lista
    de grupos con sus acciones y el acceso por persona. */
-.table.gr-numbers-table .gr-number-grouphead td { height: auto; padding-top: 16px; padding-bottom: 6px; font-size: 0.75rem; font-weight: 600; color: var(--dim); }
-.table.gr-numbers-table .gr-number-grouphead tr { border-bottom: 0; }
-.gr-number-main .gr-line-group-select { height: 24px; max-width: 180px; padding: 0 6px; font-size: 0.8125rem; font-weight: 400; border-color: var(--line); }
-.gr-number-main .gr-line-group-select.is-none .zs-msel-value { color: var(--dim); }
-@media (max-width: 1023px) { .gr-number-main .gr-line-group-select { height: 32px; } }
+.gr-number-facts .gr-line-group-select { height: 28px; max-width: 220px; padding: 0 6px; font-size: 0.8125rem; font-weight: 400; border-color: var(--line); }
+.gr-number-facts .gr-line-group-select.is-none .zs-msel-value { color: var(--dim); }
+@media (max-width: 1023px) { .gr-number-facts .gr-line-group-select { height: 32px; } }
 .gr-lgroup-name { font-size: 0.9375rem; }
 .gr-lgroups { display: grid; gap: 12px; margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
 .gr-lgroups-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
@@ -543,9 +641,6 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-paccess-foot { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .gr-lgroups .gr-check-label { flex-wrap: wrap; }
 .gr-person-help { flex: none; margin: 0; padding: 8px 10px 4px; border-top: 1px solid var(--line); font-size: 0.75rem; line-height: 1.45; }
-@media (max-width: 640px) {
-  .gr-numbers-table .gr-number-owner .gr-person-pick { margin-left: 0; justify-self: start; }
-}
 .gr-number-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .gr-provider-pick { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
 .gr-provider {

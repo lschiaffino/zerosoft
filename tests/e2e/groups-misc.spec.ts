@@ -1,5 +1,6 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Groups, pendientes menores de varias QA: hora del log de entregas en la zona
@@ -138,6 +139,7 @@ test('ConfirmDialog destructivo: el foco arranca en Cancelar (Enter no borra)', 
   const n = await fakeNumber(request);
   await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
   const card = page.locator('.gr-number', { hasText: n.name });
+  await openLine(card);
   await card.getByRole('button', { name: 'Disconnect' }).click();
   const confirm = page.getByRole('alertdialog', { name: `Disconnect ${n.name}?` });
   await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeFocused();

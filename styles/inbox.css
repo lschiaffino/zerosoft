@@ -283,6 +283,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .ib-card { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
 .ib-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ib-wa-status { flex: none; min-height: 22px; font-size: 0.8125rem; }
+/* El archivado que no sincroniza: una línea con el aviso; el porqué y cómo arreglarlo, al abrirla. */
+.ib-wa-warn > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 32px; color: var(--warn-ink); cursor: pointer; }
+.ib-wa-warn > summary::marker { color: var(--warn-ink); }
+.ib-wa-warn-why { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+.ib-wa-warn > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ib-wa-warn > p { margin: 4px 0 0; }
+@media (max-width: 1023px) { .ib-wa-warn > summary { min-height: 40px; } }
 .ib-accounts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ib-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ib-account-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

@@ -1,6 +1,7 @@
 import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { setTheme } from './responsive-audit';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Lines: grupos de líneas y acceso por grupo. Un admin crea el grupo Ventas,
@@ -128,6 +129,7 @@ test('un admin arma el grupo Ventas y se lo da a una persona, que ve solo esas l
 
     // La línea B entra al grupo desde su fila; sigue abierta a todos y el grupo lo avisa.
     const rowB = page.locator(`[data-number-id="${b.id}"].gr-number`);
+    await openLine(rowB);
     const groupMenu = page.getByRole('listbox', { name: `Group of Ventas B ${tag}` });
     await openMenu(rowB.getByTestId('line-group-select'), groupMenu);
     await groupMenu.getByRole('option', { name: `Ventas ${tag}` }).click();

@@ -679,7 +679,9 @@
       "resyncBody": "WhatsApp only sends chat history when a device is linked. To bring it in, Inbox ends the current session and shows a new QR code: scan it from WhatsApp › Linked devices. Chats already here stay. History can take a few minutes to show up.",
       "resyncYes": "Show new QR",
       "addAnother": "Link another number",
-      "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it."
+      "archiveBroken": "WhatsApp archiving is not syncing on this number: archiving here doesn't reach the phone, and archiving on the phone doesn't show up here. Use Sync again to link it again and fix it.",
+      "archiveShort": "Archiving is not syncing on this number",
+      "archiveWhy": "Why, and how to fix it"
     },
     "gmail": {
       "signature": "Signature",
