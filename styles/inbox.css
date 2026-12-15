@@ -218,6 +218,17 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-reply-all { flex: none; min-height: 32px; }
 .ib-reply-actions { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .ib-reply-bcc { min-height: 32px; max-width: 200px; font-size: 0.8125rem; }
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx): renglón de opciones sobre el campo, que bajan de línea. */
+.ib-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: 0.8125rem; line-height: 1.35; text-align: start;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-1); cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.ib-quick-reply:hover { background: var(--ui-hover); }
+.ib-quick-reply:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: var(--radius-1); background: var(--ui-hover); }
+.ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; }
 .ib-reply-all[aria-pressed='true'] { color: var(--ok-ink); }
 .ib-textarea { width: 100%; min-height: 40px; max-height: 240px; resize: none; line-height: 1.45; }
 .ib-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }

@@ -404,7 +404,7 @@ const Conversation = forwardRef<
       for (const r of [...parseRecipients(m.emailTo), ...parseRecipients(m.emailCc)]) if (r.name) names[r.email.toLowerCase()] ??= r.name;
     }
     const last = messages.length ? messages[messages.length - 1] : null;
-    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, own: mailAddress, names };
+    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, lastId: last?.id ?? '', own: mailAddress, names };
   }, [email, messages, mailAddress]);
 
   // Al abrir o al llegar uno nuevo: abajo de todo.

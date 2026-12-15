@@ -528,6 +528,13 @@
     "aiDraft": "Ajude-me a escrever",
     "delete": "Remover do Inbox"
   },
+  "quickReplies": {
+    "label": "Respostas rápidas",
+    "loading": "Sugerindo respostas",
+    "pickHint": "Colocar esta resposta no campo para revisar antes de enviar",
+    "error": "Não deu para sugerir respostas.",
+    "retry": "Tentar de novo"
+  },
   "reply": {
     "to": "Para:",
     "cc": "Cc:",

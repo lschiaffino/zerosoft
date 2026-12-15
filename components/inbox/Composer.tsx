@@ -25,11 +25,14 @@ import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
 import { moveToBcc, replyAllAddsPeople, replyRecipients, swapIntroLine, type ReplySource } from '@/lib/inbox/reply-recipients';
 import MenuSelect from '@/components/ui/MenuSelect';
+import InstantReplies from './InstantReplies';
 
 /** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
 export interface ReplyContext {
   /** El último correo del hilo. */
   last: ReplySource | null;
+  /** El id del último correo: las respuestas rápidas se piden una vez por correo. */
+  lastId?: string;
   /** La dirección de la cuenta (no se responde a una misma). */
   own: string;
   /** Nombres conocidos por dirección (en minúsculas), para mostrar "Ana" en vez de la dirección. */
@@ -126,6 +129,17 @@ const Composer = forwardRef<
     setText((v) => swapIntroLine(v, introLine(bccAddr), introLine(a)));
     setBccPick(a);
     requestAnimationFrame(() => area.current?.focus());
+  };
+  // Correo: respuestas rápidas (Instant Reply) desde que se entra al campo, si el último correo es de otra persona.
+  const [quickOn, setQuickOn] = useState(false);
+  const quickActive = email && quickOn && !!reply?.last && !reply.last.fromMe && text.trim() === '' && !disabled && !paused && busy === '';
+  const pickQuick = (value: string) => {
+    setText(value);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      el?.focus();
+      el?.setSelectionRange(value.length, value.length);
+    });
   };
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
@@ -315,6 +329,7 @@ const Composer = forwardRef<
           </span>
         </div>
       )}
+      {email && <InstantReplies key={reply?.lastId ?? ''} threadId={thread.id} lastKey={reply?.lastId ?? ''} active={quickActive} onPick={pickQuick} />}
       <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
         {email ? t('labelEmail') : t('label')}
       </label>
@@ -331,6 +346,7 @@ const Composer = forwardRef<
         placeholder={disabled ? t('disconnected') : email ? t('placeholderEmail') : t('placeholder')}
         onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
         onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+        onFocus={() => setQuickOn(true)}
         {...slash.inputProps}
         {...(email ? { onPaste: pics.onPaste, onDrop: pics.onDrop, onDragOver: pics.onDragOver } : {})}
         onKeyDown={(e) => {
