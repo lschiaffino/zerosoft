@@ -75,6 +75,9 @@ function statusTone(n: NumberDto): 'ok' | 'bad' | 'warn' | 'none' {
  * conectar con QR, ver la URL del webhook, traer los grupos, desconectar y
  * borrar. Las credenciales se escriben y no se vuelven a mostrar.
  */
+/** Qué líneas lista la tabla: lo decide el servidor, la lista no cambia por esto. */
+export type LinesScope = { kind: 'personal' } | { kind: 'admin'; workspace: string } | { kind: 'member'; workspace: string };
+
 export default function NumbersSettings({
   initial,
   providers,
@@ -86,7 +89,10 @@ export default function NumbersSettings({
   teams = [],
   me = '',
   initialGroups = [],
+  scope = null,
 }: {
+  /** Qué líneas ve quien mira, decidido en el servidor (espacio personal, admin o member del workspace). */
+  scope?: LinesScope | null;
   /** Grupos de líneas: todos para un admin; para los demás, los que tienen alguna línea que ven. */
   initialGroups?: LineGroupDto[];
   /** Quien mira: su nombre no hace falta en la columna Dueño ("Vos"). */
@@ -256,6 +262,27 @@ export default function NumbersSettings({
   }
   // Dueño de la línea: lo elige un admin en la misma fila y se guarda en el acto.
   const [ownerBusy, setOwnerBusy] = useState('');
+  // Asignar dueño de una vez a las líneas sin dueño: escribe solo al tocar el botón, una línea por pedido (mismos permisos y registro).
+  const unowned = useMemo(() => numbers.filter((n) => !n.ownerId), [numbers]);
+  const [bulkOwner, setBulkOwner] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  async function assignUnowned() {
+    const person = people.find((p) => p.id === bulkOwner);
+    if (!person || bulkBusy) return;
+    setBulkBusy(true);
+    let done = 0;
+    let failed: string | null = null;
+    for (const n of unowned) {
+      const res = await api<NumberDto>(`/api/groups/numbers/${n.id}`, { method: 'PATCH', body: { ownerId: person.id } });
+      if (res.data) done++;
+      else failed = res.error ?? 'error';
+    }
+    setBulkBusy(false);
+    setBulkOwner('');
+    await reload();
+    if (failed && !done) return showToast(errText(failed), true);
+    showToast(t('lines.bulkOwnerSaved', { name: person.name || person.email, count: done }), Boolean(failed));
+  }
   async function setOwner(n: NumberDto, ownerId: string) {
     setOwnerBusy(n.id);
     const res = await api<NumberDto>(`/api/groups/numbers/${n.id}`, { method: 'PATCH', body: { ownerId: ownerId || null } });
@@ -310,6 +337,33 @@ export default function NumbersSettings({
       <p className="ui-help" data-testid="lines-owner-help">
         {t(isAdmin ? 'lines.ownerExplainAdmin' : 'lines.ownerExplain')}
       </p>
+      {scope && (
+        <p className="gr-lines-scope" data-testid="lines-scope" data-scope={scope.kind}>
+          {scope.kind === 'personal'
+            ? t('lines.scopePersonal')
+            : scope.kind === 'admin'
+              ? t('lines.scopeAdmin', { workspace: scope.workspace })
+              : t('lines.scopeMember', { workspace: scope.workspace })}
+        </p>
+      )}
+      {isAdmin && unowned.length > 0 && people.length > 1 && (
+        <div className="gr-bulk-owner" data-testid="lines-bulk-owner">
+          <span className="gr-bulk-owner-text">{t('lines.bulkOwnerCount', { count: unowned.length })}</span>
+          <PersonPicker
+            testId="lines-bulk-owner-pick"
+            label={t('lines.bulkOwnerPick')}
+            value={bulkOwner}
+            people={people}
+            onChange={setBulkOwner}
+            noneLabel={t('lines.bulkOwnerChoose')}
+            searchLabel={t('lines.ownerSearch')}
+            emptyLabel={t('lines.ownerNoMatch')}
+          />
+          <button type="button" className="btn btn-sm" disabled={!bulkOwner || bulkBusy} onClick={() => void assignUnowned()} data-testid="lines-bulk-owner-apply">
+            {bulkBusy ? t('lines.bulkOwnerSaving') : t('lines.bulkOwnerApply', { count: unowned.length })}
+          </button>
+        </div>
+      )}
       {numbers.length > 0 && (
         <div className="gr-numbers-toolbar">
           <input

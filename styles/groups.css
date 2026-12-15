@@ -500,8 +500,10 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 /* Al lado del menú de Ajustes la tabla tiene ~740 px a 1280: el nombre toma lo que sobra y termina en "…"
    (no empuja Estado, Último mensaje y Chats fuera de la caja), y las cabeceras largas pasan a dos renglones. */
 @media (min-width: 641px) {
-  .table.gr-numbers-table :is(.gr-numbers-col-name, .gr-number-line) { max-width: 0; min-width: 160px; }
+  .table.gr-numbers-table :is(.gr-numbers-col-name, .gr-number-line) { max-width: 0; min-width: 150px; }
   .gr-numbers-table .gr-number-main { max-width: none; }
+  /* Un dueño con nombre largo no ensancha la columna: termina en "…" (el nombre completo está en el selector). */
+  .table.gr-numbers-table .gr-number-owner .gr-person-pick { max-width: 130px; }
   .table.gr-numbers-table :is(.gr-numbers-col-open, .gr-number-open) { width: 40px; padding-left: 4px; padding-right: 4px; }
   .table.gr-numbers-table thead th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
   .gr-numbers-table thead .gr-gt-sort { text-align: left; }
@@ -511,7 +513,23 @@ body:has(.gr-composer) #zs-chat-root { display: none !important; }
 .gr-number-main .gr-number-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; }
 .gr-number-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gr-number-phone-text { font-family: var(--font-data); font-size: 0.8125rem; }
-.gr-numbers-table .gr-number-owner .gr-person-pick { margin-left: -8px; max-width: 200px; }
+.gr-numbers-table .gr-number-owner .gr-person-pick { max-width: 200px; }
+/* El dueño se lee como un control: con borde, no como texto suelto ("Sin dueño" parecía un dato fijo). */
+.gr-numbers-table .gr-number-owner .gr-person-pick,
+.gr-bulk-owner .gr-person-pick { gap: 4px; padding: 0 6px; border-color: var(--line); background: var(--bg); }
+.gr-numbers-table .gr-number-owner .gr-person-pick:hover,
+.gr-numbers-table .gr-number-owner .gr-person-pick.is-open,
+.gr-bulk-owner .gr-person-pick:hover,
+.gr-bulk-owner .gr-person-pick.is-open { border-color: var(--ink); background: var(--bg); }
+.gr-lines-scope { margin: 0; font-size: 0.8125rem; color: var(--ink); }
+.gr-bulk-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-1); }
+.gr-bulk-owner-text { font-size: 0.8125rem; margin-right: auto; }
+@media (max-width: 1023px) { .gr-bulk-owner .gr-person-pick, .gr-bulk-owner .btn { min-height: 40px; } }
+/* Teléfono: la cuenta en su renglón; la persona y el botón, mitad y mitad debajo. */
+@media (max-width: 640px) {
+  .gr-bulk-owner-text { flex: 1 1 100%; margin-right: 0; }
+  .gr-bulk-owner .gr-person-pick, .gr-bulk-owner .btn { flex: 1 1 0; min-width: 0; max-width: none; }
+}
 .gr-number-owner-text { display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .gr-number-iconbtn {
   display: inline-flex;
