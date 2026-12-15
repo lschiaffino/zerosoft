@@ -496,13 +496,13 @@ export async function unenrollContact(userId: string, sequenceId: string, contac
 }
 
 /**
- * Salida automática (respuesta, reunión, baja). Con 'replied' marca además
+ * Salida automática (respuesta, reunión, baja, rebote). Con 'replied' marca además
  * el último email de la secuencia como respondido (stats por paso).
  */
 export async function exitEnrollmentsForContacts(
   userId: string,
   contactIds: string[],
-  reason: 'replied' | 'meeting_booked' | 'unsubscribed',
+  reason: 'replied' | 'meeting_booked' | 'unsubscribed' | 'bounced',
   now = new Date(),
 ): Promise<number> {
   if (!contactIds.length) return 0;

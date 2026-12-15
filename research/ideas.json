@@ -3980,5 +3980,43 @@
     "product": "crew",
     "kind": "idea",
     "parity": "usage"
+  },
+  {
+    "title": "CRM: Stop sequences and flag the contact when an email bounces",
+    "description": "HubSpot unenrolls a contact from sequences when an email bounces and keeps a bounced flag on the address, with an Unbounce button when it is confirmed valid (https://knowledge.hubspot.com/marketing-email/send-emails-to-contacts-who-previously-bounced). Our mailbox sync in lib/crm-email-sync.ts dropped delivery failure notices, so a sequence kept writing to a dead address. A bounce hurts the sender reputation of a small team that has one shared domain. First scope: recognize hard bounces and take the contact out of its sequences (done); next, a Bounced flag on the contact and a list filter.",
+    "product": "crm",
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-15-1230-crm-sequence-bounce-exit"
+  },
+  {
+    "title": "CRM: Find duplicate contacts by name, phone and company, with a Reject action",
+    "description": "HubSpot compares first and last name, email, phone, zip code and company name to suggest duplicates, and lets you reject a false match so it never shows again, with a 14 day rollback (https://knowledge.hubspot.com/records/manage-duplicate-records). Our Duplicates view (components/crm/DuplicatesPanel.tsx, lib/crm-contact-email.ts) only groups contacts with the same email, and the email rule already blocks new ones, so it is almost always empty. People who import from several sources end up with the same person under two emails. First scope: match on normalized phone, or on same full name plus company, show the reason for each pair, and store rejected pairs.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Show the days a deal has spent in its current stage on the card and table",
+    "description": "Pipedrive shows a stale indicator on deal cards and HubSpot exposes Time in current stage as a property, so reps see which deals stopped moving (https://support.pipedrive.com/en/article/deal-rotting). We already store every stage entry in crm_deal_stage_history (lib/crm-stage-history.ts) but only the dashboards use it; the board in components/crm/DealsBoard.tsx and the table show no age. A small team with 30 open deals needs to see stuck ones without opening a report. First scope: a days-in-stage label on the card and a sortable column in the table.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Add keyboard shortcuts on record pages and lists",
+    "description": "Pipedrive lets you press N for a note, T for a task, C for a call log and ? to list every shortcut (https://support.pipedrive.com/en/article/keyboard-shortcuts). Our CRM only has Cmd+K and Esc (components/crm has no shortcut handler), so logging a note after a call takes several clicks. Reps who work through a list of contacts benefit most. First scope: N, T and E on a record page, J and K to move through a list, and a ? overlay, off while typing in a field.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Add a Recently viewed list on the CRM home and in Cmd+K",
+    "description": "HubSpot lists the records you opened lately on the home page and at the top of its search (https://knowledge.hubspot.com/get-started/hubspot-home). The CRM here has no recent-records memory: Cmd+K starts empty (lib/cmdk-context.ts) and the CRM landing page lists nothing by recency. Going back to the deal you were just on is the most common move on a call. First scope: store the last 20 records opened per person and show them as the default Cmd+K suggestions.",
+    "product": "crm",
+    "kind": "idea"
+  },
+  {
+    "title": "CRM: Let people mark an email address as bounced and restore it",
+    "description": "HubSpot keeps the bounce on the email address and offers an Unbounce action once the address is confirmed correct, and a contact property with the hard bounce reason to build lists (https://www.hubspot.com/product-updates/unbounce-contacts). We now stop sequences on a bounce but keep no flag, so the same address can be enrolled again. First scope: a bounced state with its reason on the contact, enrollment blocked while it is set, an Unbounce action with a confirmation, and it clears when the email changes.",
+    "product": "crm",
+    "kind": "idea"
   }
 ]

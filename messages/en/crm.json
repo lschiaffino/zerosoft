@@ -2013,6 +2013,7 @@
       "replied": "Replied",
       "meeting_booked": "Booked a meeting",
       "unsubscribed": "Unsubscribed",
+      "bounced": "Email bounced",
       "manual": "Removed",
       "gmail_not_connected": "Mailbox disconnected",
       "sequence_deleted": "Sequence deleted",
