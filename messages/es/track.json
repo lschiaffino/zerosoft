@@ -2700,6 +2700,7 @@
       "done": "Lista",
       "failed": "Falló",
       "canceled": "Cancelada"
-    }
+    },
+    "delegateTo": "Crew · {repo}"
   }
 }

@@ -346,3 +346,9 @@ export function canFollowUp(task: Pick<TaskDto, 'mine' | 'status' | 'round'>): b
 export function canPushPr(task: Pick<TaskDto, 'mine' | 'status' | 'round' | 'prRound' | 'prUrl' | 'filesChanged'>): boolean {
   return task.mine && task.status === 'done' && !!task.prUrl && task.round > task.prRound && task.filesChanged > 0;
 }
+
+/** ¿Pasa el issue a "en curso" cuando Crew lo toma? Solo desde backlog, por hacer o triage (nunca hecho ni cancelado). */
+export function crewShouldStart(category: string, triage: boolean): boolean {
+  if (category === 'done' || category === 'cancelled' || category === 'in_progress') return false;
+  return triage || category === 'backlog' || category === 'todo' || !category;
+}
