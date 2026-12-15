@@ -23,6 +23,7 @@ import {
 } from './gmail';
 import { BODY_TEXT_MAX, dbNow, htmlToText, sanitizeEmailHtml } from './crm-email';
 import { emitEvent } from './events';
+import { parseBounce } from './crm-email-bounce';
 import { getNeverLog, neverLogFilter } from './crm-email-never-log';
 import { contactsByEmails } from './crm-contact-email';
 
@@ -133,6 +134,19 @@ export async function storeGmailMessage(
       .prepare("SELECT 1 AS x FROM crm_emails WHERE user_id = ? AND message_id = ? AND source = 'bcc' LIMIT 1")
       .get(userId, msg.messageId.slice(0, 500));
     if (viaBcc) return false;
+  }
+
+  // Aviso de rebote (MAILER-DAEMON): saca al contacto que rebotó de sus secuencias.
+  if (!outbound) {
+    const failed = parseBounce({ from: msg.from, subject: msg.subject, text: msg.text || msg.snippet });
+    if (failed) {
+      const bouncedId = (await contactsByEmail(userId, [failed])).get(failed);
+      if (bouncedId) {
+        const { exitEnrollmentsForContacts } = await import('./crm-sequences');
+        await exitEnrollmentsForContacts(userId, [bouncedId], 'bounced', now);
+      }
+      return false;
+    }
   }
 
   // Lista "Nunca registrar" del workspace: sin esas direcciones (o nada, si el remitente está).
