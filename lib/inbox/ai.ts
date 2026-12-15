@@ -4,9 +4,10 @@
  *   notas). Con `instruction` ("Describí tu mensaje") escribe eso.
  * - new: un mensaje nuevo, sin chat todavía (WhatsApp o un correo; el correo
  *   sin asunto escrito vuelve con "Subject: ..." en la primera línea).
- * - quick: tres respuestas cortas para el último correo, como Instant Reply
- *   de Superhuman (aceptar, preguntar o proponer, declinar); se eligen con un
- *   clic y quedan en el campo para revisarlas.
+ * - quick: tres respuestas cortas para el último mensaje (un correo o un chat
+ *   de WhatsApp), como Instant Reply de Superhuman (aceptar, preguntar o
+ *   proponer, declinar); se eligen con un clic y quedan en el campo para
+ *   revisarlas.
  * - rewrite: reescribe un texto (más corto, más largo, más formal, más casual,
  *   más cálido, corregir, o una instrucción propia). Con `threadId` también
  *   sirve para refinar un borrador de la IA con el contexto del chat.
@@ -230,12 +231,17 @@ export function inboxAiPrompt(req: InboxAiRequest, ctx: InboxAiContext | null): 
     };
   }
   if (req.action === 'quick') {
+    const chat = channel === 'whatsapp';
     return {
       feature: 'inbox_quick_reply',
       instructions: system([
-        'You suggest three short replies the user could send to the last message of this conversation, as Instant Reply does in an email client.',
+        chat
+          ? `You suggest three short replies the user could send to the last message ${ctx?.group ? 'someone else wrote in this WhatsApp group' : 'of this WhatsApp chat'}, as Instant Reply does in an email client.`
+          : 'You suggest three short replies the user could send to the last message of this conversation, as Instant Reply does in an email client.',
         'Make them different: the first one agrees or says yes, the second asks a question or proposes a next step, the third declines or puts it off politely. If one of those does not make sense for this message, write another useful reply instead.',
-        'Each reply is one or two short sentences, under 20 words, without greeting or sign-off.',
+        chat
+          ? 'Each reply is a short WhatsApp message, under 20 words, plain text, without greeting or sign-off unless the chat already uses them.'
+          : 'Each reply is one or two short sentences, under 20 words, without greeting or sign-off.',
         'Write exactly three lines, one reply per line, with no numbers, bullets, quotes or labels.',
         LANGUAGE_RULE,
         ...RULES.slice(0, 5),

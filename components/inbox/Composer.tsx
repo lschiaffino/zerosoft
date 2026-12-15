@@ -328,7 +328,7 @@ const Composer = forwardRef<
           </span>
         </div>
       )}
-      {email && <InstantReplies key={reply?.lastId ?? ''} threadId={thread.id} lastKey={reply?.lastId ?? ''} active={quickActive} onPick={pickQuick} />}
+      {email && <InstantReplies key={reply?.lastId ?? ''} threadId={thread.id} lastKey={reply?.lastId ?? ''} active={quickActive} onPick={pickQuick} onExit={() => area.current?.focus()} />}
       <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
         {email ? t('labelEmail') : t('label')}
       </label>
