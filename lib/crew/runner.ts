@@ -18,8 +18,8 @@
  * CREW_RUNNER_FAKE=1 (e2e y modo offline): un corredor de mentira, sin red, que "trabaja" unos segundos, imprime
  * unas líneas y deja un cambio en README.md. Un prompt con "[fail]" termina con error.
  */
-import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, runScript, SETUP_SCRIPT } from './runner-scripts';
-import { CREW_AGENTS, CrewError, LIMITS, redact, type CrewAgent, type RunnerMissing, type RunnerState } from './types';
+import { agentPrompt, COLLECT_SCRIPT, CREW_DIR, FMT_SCRIPT, REPO_DIR, RESTORE_SCRIPT, runScript, SETUP_SCRIPT } from './runner-scripts';
+import { CREW_AGENTS, CrewError, LIMITS, redact, type ChangedFile, type CrewAgent, type RunnerMissing, type RunnerState } from './types';
 
 type SandboxModule = typeof import('@vercel/sandbox');
 type SandboxInstance = Awaited<ReturnType<SandboxModule['Sandbox']['get']>>;
@@ -80,9 +80,18 @@ export interface RunTask {
   id: string;
   repo: string;
   baseBranch: string;
+  /** Seguimiento: el commit base de la tarea (la VM clona ese commit, no la punta de la rama base). */
+  baseSha?: string;
   branch: string;
+  /** El pedido de esta ronda. */
   prompt: string;
   agent: CrewAgent;
+  /** 0 = el pedido original; n = el seguimiento n. */
+  round?: number;
+  /** Los pedidos de las rondas anteriores, del más viejo al más nuevo. */
+  history?: string[];
+  /** Los archivos que dejaron las rondas anteriores (contra el commit base), para retomar desde ahí. */
+  restore?: ChangedFile[];
 }
 
 async function sdk(): Promise<SandboxModule> {
@@ -110,7 +119,7 @@ export async function startRun(task: RunTask, githubToken: string): Promise<RunH
     sbx = await Sandbox.create({
       ...creds,
       name: sandboxName(task.id),
-      source: { type: 'git', url: `https://github.com/${task.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: task.baseBranch },
+      source: { type: 'git', url: `https://github.com/${task.repo}.git`, username: 'x-access-token', password: githubToken, depth: 1, revision: task.baseSha || task.baseBranch },
       resources: { vcpus: 2 },
       timeout: (LIMITS.runMinutes + 5) * 60_000,
       persistent: false,
@@ -130,11 +139,20 @@ export async function startRun(task: RunTask, githubToken: string): Promise<RunH
     if (setup.exitCode !== 0) throw new CrewError('branch_failed', 400);
     const baseSha = /BASE=([0-9a-f]{40})/.exec(out)?.[1];
     if (!baseSha) throw new CrewError('branch_failed', 400);
+    // Un seguimiento tiene que retomar sobre el mismo commit: si no, los archivos guardados pisarían otro código.
+    if (task.baseSha && baseSha !== task.baseSha) throw new CrewError('branch_failed', 400);
+    const restore = task.restore ?? [];
     await sbx.writeFiles([
       { path: `${CREW_DIR}/run.sh`, content: Buffer.from(runScript(task.agent)) },
       { path: `${CREW_DIR}/fmt.cjs`, content: Buffer.from(FMT_SCRIPT) },
       { path: `${CREW_DIR}/collect.cjs`, content: Buffer.from(COLLECT_SCRIPT) },
-      { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch)) },
+      { path: `${CREW_DIR}/prompt.txt`, content: Buffer.from(agentPrompt(task.prompt, task.branch, task.history ?? [])) },
+      ...(restore.length
+        ? [
+            { path: `${CREW_DIR}/restore.cjs`, content: Buffer.from(RESTORE_SCRIPT) },
+            { path: `${CREW_DIR}/restore.json`, content: Buffer.from(JSON.stringify(restore)) },
+          ]
+        : []),
     ]);
     const cmd = await sbx.runCommand({
       cmd: 'bash',
@@ -174,26 +192,38 @@ function fakeFailed(prompt: string): boolean {
   return prompt.includes('[fail]');
 }
 
-function fakeLines(task: Pick<RunTask, 'branch' | 'prompt'>): string[] {
+type FakeTask = Pick<RunTask, 'branch' | 'prompt' | 'round'>;
+
+function fakeLines(task: FakeTask): string[] {
   const lines = FAKE_LINES.map((l) => l.replace('{branch}', task.branch));
+  if (task.round) lines.splice(1, 0, '▸ Restored 1 changed file from earlier rounds');
   return fakeFailed(task.prompt) ? [...lines.slice(0, 3), 'Error: the agent stopped before finishing.', '▸ Agent exited with code 1'] : [...lines, '▸ Agent exited with code 0'];
 }
 
-export const FAKE_PATCH = [
-  'diff --git a/README.md b/README.md',
-  'index 3b18e51..a1c2e3f 100644',
-  '--- a/README.md',
-  '+++ b/README.md',
-  '@@ -1,3 +1,7 @@',
-  ' # Project',
-  ' ',
-  ' A small example project.',
-  '+',
-  '+## Getting started',
-  '+',
-  '+Run `npm install` and then `npm run dev`.',
-  '',
-].join('\n');
+/** El README que deja el corredor de prueba: la sección del pedido original y una línea por seguimiento. */
+function fakeReadme(round: number): string[] {
+  const extra: string[] = [];
+  for (let r = 1; r <= round; r += 1) extra.push('', `Follow-up ${r}.`);
+  return ['## Getting started', '', 'Run `npm install` and then `npm run dev`.', ...extra];
+}
+
+export function fakePatch(round = 0): string {
+  const added = ['', ...fakeReadme(round)];
+  return [
+    'diff --git a/README.md b/README.md',
+    'index 3b18e51..a1c2e3f 100644',
+    '--- a/README.md',
+    '+++ b/README.md',
+    `@@ -1,3 +1,${3 + added.length} @@`,
+    ' # Project',
+    ' ',
+    ' A small example project.',
+    ...added.map((l) => `+${l}`),
+    '',
+  ].join('\n');
+}
+
+export const FAKE_PATCH = fakePatch(0);
 
 // ---------- Estado y salida ----------
 
@@ -224,7 +254,7 @@ export async function runStatus(handle: Pick<RunHandle, 'sandboxName' | 'command
  * termina o cuando se aborta la señal.
  */
 export async function* runLogs(
-  task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string },
+  task: FakeTask & { sandboxName: string; commandId: string },
   signal: AbortSignal,
 ): AsyncGenerator<{ stream: 'stdout' | 'stderr'; data: string }> {
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
@@ -265,12 +295,14 @@ export interface RunResult {
 }
 
 /** Lo que dejó el agente (result.json) y la cola de su salida. Null si no dejó nada. */
-export async function collectRun(task: Pick<RunTask, 'branch' | 'prompt'> & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
+export async function collectRun(task: FakeTask & { sandboxName: string; commandId: string }): Promise<RunResult | null> {
   if (crewFake() || task.sandboxName.startsWith('fake-')) {
     const logTail = fakeLines(task).join('\n');
     if (fakeFailed(task.prompt)) return { patch: '', truncated: false, files: [], skipped: [], additions: 0, deletions: 0, filesChanged: 0, logTail };
-    const content = Buffer.from('# Project\n\nA small example project.\n\n## Getting started\n\nRun `npm install` and then `npm run dev`.\n').toString('base64');
-    return { patch: FAKE_PATCH, truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: 4, deletions: 0, filesChanged: 1, logTail };
+    const round = task.round ?? 0;
+    const readme = fakeReadme(round);
+    const content = Buffer.from(['# Project', '', 'A small example project.', '', ...readme, ''].join('\n')).toString('base64');
+    return { patch: fakePatch(round), truncated: false, files: [{ path: 'README.md', status: 'modified', content, mode: '100644' }], skipped: [], additions: readme.length + 1, deletions: 0, filesChanged: 1, logTail };
   }
   const secrets = knownSecrets();
   const sbx = await getSandbox(task.sandboxName);

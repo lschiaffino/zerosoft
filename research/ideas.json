@@ -3930,7 +3930,9 @@
     "description": "Orca keeps each workspace alive so you keep talking to the same agent, in chat or in the terminal (https://orca.dev/docs). Conductor does the same per workspace (https://conductor.build). Today a Crew task is one prompt in one VM: when it ends you can only open the PR, and fixing what the agent got wrong means starting a new task from scratch (components/crew/CrewTask.tsx, lib/crew/core.ts createTask). A small team reviews the diff and almost always has a second request, so this is the next thing they ask for. First scope: a follow-up box on a finished task that starts a new run on the same branch, from the previous result, with the earlier prompt and the new one together.",
     "product": "crew",
     "kind": "idea",
-    "parity": "follow-up"
+    "parity": "follow-up",
+    "status": "done",
+    "changelog": "2026-12-14-2256-crew-follow-ups"
   },
   {
     "title": "Crew: Leave notes on diff lines and send them back to the agent",
