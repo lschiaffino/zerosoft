@@ -26,6 +26,8 @@ export interface ModelItem {
   from_email?: string;
   thread?: { subject?: string; messages: Array<{ subject?: string; snippet?: string; from?: string }> };
   wa?: { messages: Array<{ who: string; text: string }> };
+  /** Evento de una app (lib/crm-app-events.ts). */
+  app_event?: { app: string; details: Array<{ label: string; value: string }> };
 }
 
 export interface TimelineFilters {
@@ -39,6 +41,8 @@ export interface TimelineFilters {
   associated: boolean;
   /** Mostrar los cambios de propiedades (en "Toda la actividad"); sin el dato, se muestran. */
   changes?: boolean;
+  /** Mostrar los eventos de apps (en "Toda la actividad"); sin el dato, se muestran. */
+  apps?: boolean;
 }
 
 /** Minúsculas y sin acentos, para buscar "reunion" y encontrar "Reunión". */
@@ -50,6 +54,10 @@ function haystack(i: ModelItem): string {
   const parts = [i.subject, i.body, i.author_name, i.contact_name, i.company_name, i.deal_name, i.from_email];
   for (const m of i.thread?.messages ?? []) parts.push(m.subject, m.snippet, m.from);
   for (const m of i.wa?.messages ?? []) parts.push(m.who, m.text);
+  if (i.app_event) {
+    parts.push(i.app_event.app);
+    for (const d of i.app_event.details) parts.push(d.label, d.value);
+  }
   return normalize(parts.filter(Boolean).join('\n'));
 }
 
@@ -70,7 +78,9 @@ export function applyFilters<T extends ModelItem>(items: T[], f: TimelineFilters
     if (f.tab !== 'all' && i.type !== f.tab) return false;
     // Los cambios de propiedades van en "Toda la actividad", con su propia casilla en vez del filtro por tipo.
     if (i.type === 'change' && f.changes === false) return false;
-    if (f.tab === 'all' && i.type !== 'change' && !f.types.includes(i.type as TimelineType)) return false;
+    // Los eventos de apps también: solo en "Toda la actividad", con su casilla.
+    if (i.type === 'app' && f.apps === false) return false;
+    if (f.tab === 'all' && i.type !== 'change' && i.type !== 'app' && !f.types.includes(i.type as TimelineType)) return false;
     if (f.users && !(i.author_id && f.users.includes(i.author_id))) return false;
     return matchesQuery(i, f.query);
   });

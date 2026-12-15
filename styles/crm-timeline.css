@@ -191,6 +191,14 @@
 .atl-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 32px; font-size: 0.8125rem; }
 .atl-wa { display: flex; flex-direction: column; gap: 6px; }
 .atl-wa-messages { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.atl-app { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atl-app .atl-subject { margin: 0; overflow-wrap: anywhere; }
+.atl-app-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.atl-app-details { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 2px 12px; margin: 0; font-size: 0.8125rem; }
+.atl-app-detail { display: contents; }
+.atl-app-detail dt { color: var(--brand-gray-2); overflow-wrap: anywhere; max-width: 24ch; }
+.atl-app-detail dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.atl-app .atl-link { align-self: flex-start; }
 .atl-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .atl-more-row { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 

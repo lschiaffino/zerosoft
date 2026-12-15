@@ -50,7 +50,7 @@ export type TimelineRecordType = 'contact' | 'company' | 'deal' | 'lead' | 'tick
 
 export interface TimelineItem {
   id: string;
-  type: 'note' | 'task' | 'call' | 'meeting' | 'email' | 'whatsapp' | 'change';
+  type: 'note' | 'task' | 'call' | 'meeting' | 'email' | 'whatsapp' | 'change' | 'app';
   /** Tarea de llamada o email (077). */
   task_kind?: '' | 'call' | 'email';
   subject: string;
@@ -99,6 +99,8 @@ export interface TimelineItem {
   author_name?: string | null;
   /** Chat de Lines vinculado (lib/crm-timeline.ts listRecordChats). */
   wa?: { chatId: string; group: boolean; messages: Array<{ id: string; at: string; out: boolean; who: string; text: string }> };
+  /** Evento que escribió una app por la API (lib/crm-app-events.ts): read-only, con la app, sus datos y su link. */
+  app_event?: { app: string; eventType: string; url: string; details: Array<{ label: string; value: string }> };
   /** Cambio de una propiedad (lib/crm-timeline.ts listPropertyChanges): una línea, sin acciones. */
   change?: {
     field: string;
@@ -181,11 +183,13 @@ const TYPE_ICON: Record<string, CrmIconName> = {
   task: 'task',
   meeting: 'calendar',
   whatsapp: 'message',
+  app: 'plug',
 };
 
 const STORE_TYPES = 'zs:crm:timeline:types';
 const STORE_ASSOC = 'zs:crm:timeline:associated';
 const STORE_CHANGES = 'zs:crm:timeline:changes';
+const STORE_APPS = 'zs:crm:timeline:apps';
 
 function readStore(key: string): string | null {
   try {
@@ -351,6 +355,7 @@ export default function Timeline({
   const [query, setQuery] = useState('');
   const [associated, setAssociated] = useState(true);
   const [showChanges, setShowChanges] = useState(true);
+  const [showApps, setShowApps] = useState(true);
   useEffect(() => {
     const ty = readStore(STORE_TYPES);
     if (ty) {
@@ -359,6 +364,7 @@ export default function Timeline({
     }
     if (readStore(STORE_ASSOC) === '0') setAssociated(false);
     if (readStore(STORE_CHANGES) === '0') setShowChanges(false);
+    if (readStore(STORE_APPS) === '0') setShowApps(false);
   }, []);
   function chooseTypes(next: TimelineType[]) {
     setTypes(next);
@@ -372,19 +378,25 @@ export default function Timeline({
     setShowChanges(v);
     writeStore(STORE_CHANGES, v ? '1' : '0');
   }
+  function chooseApps(v: boolean) {
+    setShowApps(v);
+    writeStore(STORE_APPS, v ? '1' : '0');
+  }
 
   const showAssociated = hasAssociated ? associated : true;
   const counts = tabCounts(all, showAssociated);
   const hasWhatsapp = all.some((i) => i.type === 'whatsapp');
   const visibleTabs = hasWhatsapp ? [...tabs, 'whatsapp' as const] : tabs;
-  const filtered = applyFilters(all, { tab, types, users, query, associated: showAssociated, changes: showChanges });
+  const filtered = applyFilters(all, { tab, types, users, query, associated: showAssociated, changes: showChanges, apps: showApps });
   const hasChanges = all.some((i) => i.type === 'change');
+  const hasApps = all.some((i) => i.type === 'app');
   const authors = timelineAuthors(all.filter((i) => showAssociated || !i.rollup));
   const typeOptions = TIMELINE_TYPES.filter((v) => (v !== 'email' || canEmail) && (v !== 'whatsapp' || hasWhatsapp));
-  // "Seleccionar todo" también prende los cambios de propiedades (si hay).
-  const allTypesOn = typeOptions.every((v) => types.includes(v)) && (!hasChanges || showChanges);
+  // "Seleccionar todo" también prende los cambios de propiedades y los eventos de apps (si hay).
+  const allTypesOn = typeOptions.every((v) => types.includes(v)) && (!hasChanges || showChanges) && (!hasApps || showApps);
   const typesFiltered = tab === 'all' && !allTypesOn;
-  const typesOnCount = typeOptions.filter((v) => types.includes(v)).length + (hasChanges && showChanges ? 1 : 0);
+  const typesOnCount =
+    typeOptions.filter((v) => types.includes(v)).length + (hasChanges && showChanges ? 1 : 0) + (hasApps && showApps ? 1 : 0);
   const anyFilter = query.trim() !== '' || users !== null || typesFiltered;
   const now = useMemo(() => new Date(), [all]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = mounted ? groupTimeline(filtered, now) : [{ key: 'all', kind: 'month' as const, items: filtered }];
@@ -411,6 +423,7 @@ export default function Timeline({
     setUsers(null);
     chooseTypes([...TIMELINE_TYPES]);
     if (!showChanges) chooseChanges(true);
+    if (!showApps) chooseApps(true);
   }
 
   async function loadMore() {
@@ -816,6 +829,7 @@ export default function Timeline({
   // ---------- Textos ----------
   function typeLabel(item: TimelineItem): string {
     if (item.type === 'whatsapp') return item.wa?.group ? tl('waGroup') : tl('waChat');
+    if (item.type === 'app') return item.app_event?.app ?? tl('appEvents');
     if (item.type === 'call' && item.channel === 'whatsapp') return t('calls.whatsapp');
     if (item.type === 'call' && item.channel === 'browser') return t('voice.timelineType');
     if (item.type === 'task' && item.task_kind) return `${t('enums.activityType.task')} · ${t(`enums.activityType.${item.task_kind}`)}`;
@@ -1098,6 +1112,32 @@ export default function Timeline({
           <Link className="atl-link" href={`/app/lines/inbox/${item.wa.chatId}`}>
             {tl('openInLines')}
           </Link>
+        </div>
+      );
+    }
+    if (item.app_event) {
+      const ev = item.app_event;
+      return (
+        <div className="atl-app" data-testid="timeline-app-event-body">
+          <p className="atl-subject">
+            <strong>{item.subject}</strong>
+          </p>
+          {item.body ? <p className="tl-body atl-app-text">{item.body}</p> : null}
+          {ev.details.length > 0 && (
+            <dl className="atl-app-details" data-testid="timeline-app-event-details">
+              {ev.details.map((d, i) => (
+                <div key={`${i}-${d.label}`} className="atl-app-detail">
+                  <dt>{d.label}</dt>
+                  <dd>{d.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {ev.url ? (
+            <a className="atl-link" href={ev.url} target="_blank" rel="noopener noreferrer" data-testid="timeline-app-event-link">
+              {tl('openInApp', { app: ev.app })}
+            </a>
+          ) : null}
         </div>
       );
     }
@@ -1452,6 +1492,7 @@ export default function Timeline({
                       onClick={() => {
                         chooseTypes(allTypesOn ? [] : [...TIMELINE_TYPES]);
                         if (hasChanges) chooseChanges(!allTypesOn);
+                        if (hasApps) chooseApps(!allTypesOn);
                       }}
                     >
                       <Check on={allTypesOn} />
@@ -1482,6 +1523,19 @@ export default function Timeline({
                       >
                         <Check on={showChanges} />
                         {tl('changes')}
+                      </button>
+                    )}
+                    {hasApps && (
+                      <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={showApps}
+                        className="atl-menu-item atl-check"
+                        data-testid="timeline-filter-apps"
+                        onClick={() => chooseApps(!showApps)}
+                      >
+                        <Check on={showApps} />
+                        {tl('appEvents')}
                       </button>
                     )}
                   </>

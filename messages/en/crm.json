@@ -5554,6 +5554,8 @@
     "notePlaceholderSolo": "Start typing to leave a note",
     "noteTooLong": "The note is too long.",
     "changes": "Property changes",
+    "appEvents": "App events",
+    "openInApp": "Open in {app}",
     "change": {
       "changed": "{field} changed from {from} to {to}",
       "set": "{field} set to {to}",
