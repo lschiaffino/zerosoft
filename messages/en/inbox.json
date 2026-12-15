@@ -529,6 +529,13 @@
     "aiDraft": "Help me write",
     "delete": "Remove from Inbox"
   },
+  "quickReplies": {
+    "label": "Quick replies",
+    "loading": "Suggesting replies",
+    "pickHint": "Put this reply in the field to review it before sending",
+    "error": "Could not suggest replies.",
+    "retry": "Try again"
+  },
   "reply": {
     "to": "To:",
     "cc": "Cc:",

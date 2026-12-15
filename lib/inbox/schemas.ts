@@ -256,6 +256,8 @@ export const composeSchema = z.discriminatedUnion('channel', [
 
 export const aiSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('draft'), threadId: id, instruction: z.string().max(2000).optional(), stream: z.boolean().optional() }),
+  /** Tres respuestas cortas para el último mensaje (Instant Reply): responde { options }. */
+  z.object({ action: z.literal('quick'), threadId: id }),
   z.object({
     action: z.literal('new'),
     channel: z.enum(['whatsapp', 'gmail']),
