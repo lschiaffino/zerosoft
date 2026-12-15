@@ -47,6 +47,8 @@ test('responder en todos los chats vinculados desde el issue', async ({ page }) 
   const block = page.getByTestId('track-chat-reply');
   await expect(block).toBeVisible();
   await expect(block).not.toHaveAttribute('data-done', 'true');
+  // Dos visitantes sin email cuentan como dos clientes.
+  await expect(page.getByTestId('track-requests-count')).toHaveText('2');
 
   // Abrir con texto prellenado; Esc cierra y el foco vuelve al botón.
   const openBtn = page.getByTestId('track-chat-reply-open');
@@ -107,11 +109,13 @@ test('bloque de respuesta en los cinco aspectos, claro y oscuro, 1280 y 390', as
       await ok(page.request.put('/api/profile/look', { data: { look } }));
       for (const theme of ['light', 'dark'] as const) {
         await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        await page.setViewportSize({ width: 1280, height: 860 });
+        await page.goto(`/en/app/track/issues/${s.issueId}`, { waitUntil: 'networkidle' });
+        await expect(page.locator('html'), `${look} ${theme}`).toHaveAttribute('data-look', look);
+        // El tamaño cambia sin recargar (menos compilaciones bajo next dev).
         for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
           const where = `${look} ${theme} ${size.width}`;
           await page.setViewportSize(size);
-          await page.goto(`/en/app/track/issues/${s.issueId}`, { waitUntil: 'networkidle' });
-          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
           const section = page.getByTestId('track-requests');
           await expect(page.getByTestId('track-chat-reply'), where).toBeVisible();
           await page.getByTestId('track-chat-reply-open').click();

@@ -344,7 +344,8 @@ function RequestsBlock({
   if (!data) return null;
   const rows = data.requests;
   if (hideEmpty && rows.length === 0 && !adding) return null;
-  const count = new Set(rows.map((r) => r.companyId ?? r.contactId ?? r.email ?? r.customer)).size;
+  // Sin email (visitantes de Chat anónimos) el email llega vacío: cuenta por nombre, no como un solo cliente.
+  const count = new Set(rows.map((r) => r.companyId || r.contactId || r.email || r.customer || r.id)).size;
   const chats = chatConversations(rows);
 
   return (
@@ -352,7 +353,11 @@ function RequestsBlock({
       <div className="track-x-head">
         <h2 className="track-section-title">
           {t('title')}
-          {rows.length > 0 && <span className="ui-tab-count">{count}</span>}
+          {rows.length > 0 && (
+            <span className="ui-tab-count" data-testid="track-requests-count">
+              {count}
+            </span>
+          )}
         </h2>
         {!adding && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(true)} data-testid="track-request-add">
