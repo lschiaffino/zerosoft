@@ -216,6 +216,8 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-reply-to { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .ib-reply-to-list { margin: 0; font-size: 0.75rem; display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
 .ib-reply-all { flex: none; min-height: 32px; }
+.ib-reply-actions { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ib-reply-bcc { min-height: 32px; max-width: 200px; font-size: 0.8125rem; }
 .ib-reply-all[aria-pressed='true'] { color: var(--ok-ink); }
 .ib-textarea { width: 100%; min-height: 40px; max-height: 240px; resize: none; line-height: 1.45; }
 .ib-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }

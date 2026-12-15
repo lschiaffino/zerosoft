@@ -29,7 +29,7 @@ import {
 } from './core';
 import { InboxError } from './types';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts, type QuotedEmail } from './email-provider';
-import { replyRecipients } from './reply-recipients';
+import { moveToBcc, replyRecipients } from './reply-recipients';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -625,10 +625,11 @@ export async function sendGmailReply(account: AccountRow, thread: ThreadRow, tex
     .prepare('SELECT from_me, sender_handle, subject, email_to, email_cc, email_message_id FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1')
     .get(thread.id)) as { from_me: number; sender_handle: string; subject: string; email_to: string; email_cc: string; email_message_id: string } | undefined;
   // A todos (quien escribió, el resto de Para y Cc) salvo que se pida responder solo a quien escribió.
-  const rcpt = replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle);
-  if (!rcpt.to.length) throw new InboxError('invalid_input', 400);
+  // Quien se pasó a copia oculta sale de Para y Cc (lib/inbox/reply-recipients.ts › moveToBcc).
+  const rcpt = moveToBcc(replyRecipients(last ? { fromMe: !!last.from_me, senderHandle: last.sender_handle, emailTo: last.email_to, emailCc: last.email_cc ?? '' } : null, account.address, opts.replyAll !== false, thread.handle), opts.toBcc);
+  if (!rcpt?.to.length) throw new InboxError('invalid_input', 400);
   const subject = last?.subject ? (/^re:/i.test(last.subject) ? last.subject : `Re: ${last.subject}`) : '';
-  return sendGmail(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
+  return sendGmail(account, { to: rcpt.to.join(', '), cc: rcpt.cc.join(', '), ...(rcpt.bcc.length ? { bcc: rcpt.bcc.join(', ') } : {}), subject, text, threadId: thread.external_id, inReplyTo: last?.email_message_id ?? '', uploads, receipts: wantsReceipts(account, opts) }, thread);
 }
 
 /** Correo nuevo: crea el hilo con lo que devuelve Gmail. */

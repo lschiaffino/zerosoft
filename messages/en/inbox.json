@@ -533,7 +533,13 @@
     "cc": "Cc:",
     "all": "Reply all",
     "allHint": "Reply to everyone on the last email",
-    "onlySenderHint": "Reply only to the sender"
+    "onlySenderHint": "Reply only to the sender",
+    "bcc": "Bcc",
+    "bccNobody": "Nobody",
+    "bccTo": "Bcc: {name}",
+    "bccMenu": "Move someone to Bcc",
+    "bccLine": "(Moving {name} to Bcc)",
+    "bccLaterHint": "Send now to move someone to Bcc. Scheduled replies go to everyone in To and Cc."
   },
   "compose": {
     "forwardTitle": "Forward",

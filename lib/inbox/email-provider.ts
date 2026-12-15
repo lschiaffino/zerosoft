@@ -17,6 +17,8 @@ export type EmailProviderId = 'gmail' | 'outlook';
 export interface EmailSendOpts {
   receipts?: boolean;
   replyAll?: boolean;
+  /** Respuestas: direcciones de Para o Cc que salen en copia oculta (moveToBcc en lib/inbox/reply-recipients.ts). */
+  toBcc?: string[];
 }
 
 /** Correo nuevo: Para, con copia (Cc) y con copia oculta (Bcc), cada uno una lista separada por comas. */

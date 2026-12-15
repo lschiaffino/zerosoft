@@ -44,6 +44,8 @@ export async function POST(req: Request, ctx: Ctx) {
     // Sin texto solo un correo con adjuntos; programar con adjuntos de correo todavía no (sale ya).
     if (!body.body.trim() && !uploads.length) throw new InboxError('invalid_input', 400);
     if (uploads.length && (body.sendAt || body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
+    // Copia oculta: solo al mandar ya una respuesta de correo (programarla o mandarla por WhatsApp no la lleva).
+    if (body.bcc?.length && (body.sendAt || body.replyTo || body.mentions?.length || body.linkPreview === false)) throw new InboxError('invalid_input', 400);
     if (body.sendAt) return iJson({ scheduled: await createScheduled(owner, id, body.body, body.sendAt, new Date(), body.replyAll === false ? { replyAll: false } : {}) }, 201);
     const noPreview = body.linkPreview === false ? { linkPreview: false } : {};
     if (body.replyTo || body.mentions?.length || body.linkPreview === false) {
@@ -52,6 +54,7 @@ export async function POST(req: Request, ctx: Ctx) {
       await sendToThread(owner, id, body.body, body.clientId, uploads, {
         ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}),
         ...(body.replyAll === false ? { replyAll: false } : {}),
+        ...(body.bcc?.length ? { toBcc: body.bcc } : {}),
       });
     const page = await listMessages(owner, id);
     return iJson({ messages: page.messages, more: page.more, cursor: page.cursor }, 201);
