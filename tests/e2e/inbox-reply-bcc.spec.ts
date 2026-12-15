@@ -44,7 +44,7 @@ async function introThread(request: APIRequestContext): Promise<{ threadId: stri
     threadId,
   ]);
   // Con next dev (E2E_DEV) la ruta del hilo compila en el primer pedido: que no sea el de la pantalla.
-  expect((await request.get(`/api/inbox/threads/${threadId}`, { timeout: 180_000 })).ok()).toBe(true);
+  for (const url of [`/api/inbox/threads/${threadId}`, '/api/inbox/state', '/api/inbox/threads?view=inbox&cursor=&limit=60', '/api/inbox/scheduled']) expect((await request.get(url, { timeout: 180_000 })).ok(), url).toBe(true);
   const [last] = await query<{ sender_handle: string }>('SELECT sender_handle FROM inbox_messages WHERE thread_id = ? ORDER BY sent_at DESC LIMIT 1', [threadId]);
   return { threadId, sender: String(last.sender_handle).toLowerCase() };
 }
@@ -78,7 +78,7 @@ test('move the person who made the intro to Bcc: menu, line in the body, sent in
   await page.mouse.click(5, 5);
   await expect(menu).toBeHidden();
 
-  // Elegir a quien escribió: sale de Para, el renglón aparece arriba del texto y programar se apaga.
+  // Elegir a quien escribió: sale de Para y el renglón aparece arriba del texto.
   await field.fill(`Great to meet you ${uid()}`);
   await bcc.click();
   await menu.locator(`[data-value="${sender}"]`).click();
@@ -86,14 +86,12 @@ test('move the person who made the intro to Bcc: menu, line in the body, sent in
   await expect(line.getByTestId('ib-reply-to')).not.toHaveAttribute('title', new RegExp(sender.replace(/[.+]/g, '\\$&')));
   await expect(line.getByTestId('ib-reply-to')).toHaveAttribute('title', /bruno\.demo@example\.test/);
   await expect(field).toHaveValue(/^\(.+\)\n\nGreat to meet you/);
-  await expect(later).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath('bcc-picked.png') });
 
   // Volver a nadie saca el renglón; elegir otra vez lo pone.
   await bcc.click();
   await menu.getByRole('option').first().click();
   await expect(field).toHaveValue(/^Great to meet you/);
-  await expect(later).toBeEnabled();
   await bcc.click();
   await menu.locator(`[data-value="${sender}"]`).click();
   await expect(field).toHaveValue(/^\(.+\)\n\n/);
@@ -104,7 +102,25 @@ test('move the person who made the intro to Bcc: menu, line in the body, sent in
   await bcc.click();
   await expect(menu.locator(`[data-value="${sender}"]`)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
-  await expect(later).toBeDisabled();
+
+  // Programarla: el pedido lleva bcc, la lista de programados lo muestra, y la elección sigue en el campo.
+  const scheduled = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/inbox/scheduled');
+  await later.click();
+  const when = page.getByRole('dialog');
+  await expect(when).toBeVisible();
+  await when.locator('[data-when-n="1"]').click();
+  const sres = await scheduled;
+  expect(sres.status()).toBe(201);
+  expect(JSON.parse(sres.request().postData() ?? '{}')).toMatchObject({ bcc: [sender] });
+  await expect(when).toBeHidden({ timeout: 30_000 });
+  await expect(page.getByTestId('scheduled-bcc')).toHaveAttribute('title', sender, { timeout: 30_000 });
+  const [plan] = ((await sres.json()) as { scheduled: Array<{ id: string; bcc: string[] }> }).scheduled;
+  expect(plan.bcc).toEqual([sender]);
+  expect((await request.delete(`/api/inbox/scheduled/${plan.id}?all=1`)).ok()).toBe(true);
+  await bcc.click();
+  await expect(menu.locator(`[data-value="${sender}"]`)).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await field.fill(`Great to meet you ${uid()}`);
 
   // Mandar: el pedido lleva bcc y el correo guardado va a Bruno y Carla, con quien escribió en copia oculta.
   const sent = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/inbox/threads/${threadId}/messages`);

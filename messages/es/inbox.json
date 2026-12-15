@@ -249,6 +249,7 @@
   },
   "scheduled": {
     "onlySender": "Solo a quien escribió",
+    "bcc": "Cco: {list}",
     "title": "Mensajes programados",
     "at": "Sale {when}",
     "status": { "pending": "Pendiente", "sending": "Enviando", "sent": "Enviado", "failed": "No salió", "missed": "Se pasó la hora", "cancelled": "Cancelado" },
@@ -538,8 +539,7 @@
     "bccNobody": "Nadie",
     "bccTo": "Cco: {name}",
     "bccMenu": "Pasar a alguien a Cco",
-    "bccLine": "(Paso a {name} a Cco)",
-    "bccLaterHint": "Mandalo ahora para pasar a alguien a Cco. Las respuestas programadas van a todos en Para y Cc."
+    "bccLine": "(Paso a {name} a Cco)"
   },
   "compose": {
     "forwardTitle": "Reenviar",

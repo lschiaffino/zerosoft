@@ -60,8 +60,8 @@ const Composer = forwardRef<
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
     onSent: (messages: MessageDto[]) => void;
-    /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió (lo elegido en el campo). */
-    onSendLater: (text: string, opts?: { replyAll?: boolean }) => void;
+    /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
@@ -119,9 +119,8 @@ const Composer = forwardRef<
   const bccAddr = bccCandidates.length > 1 && bccCandidates.includes(bccPick) ? bccPick : '';
   const rcpt = allRcpt ? (moveToBcc(allRcpt, bccAddr ? [bccAddr] : []) ?? { ...allRcpt, bcc: [] }) : null;
   // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
-  const laterOpts = email && canChooseAll && !replyAll ? { replyAll: false } : undefined;
-  // La copia oculta sale solo al mandar ya: programar queda apagado mientras haya alguien en Cco.
-  const laterBlocked = !!bccAddr;
+  // Programar la respuesta también recuerda a quién se pasó a Cco.
+  const laterOpts = email && ((canChooseAll && !replyAll) || bccAddr) ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}) } : undefined;
   const pickBcc = (a: string) => {
     setText((v) => swapIntroLine(v, introLine(bccAddr), introLine(a)));
     setBccPick(a);
@@ -221,7 +220,7 @@ const Composer = forwardRef<
 
   // Comandos con "/": las acciones del chat (las pasa la conversación), las del campo, los snippets y la AI.
   const fieldCommands = useInboxComposerCommands({
-    onLater: () => busy === '' && !laterBlocked && text.trim() && onSendLater(text.trim(), laterOpts),
+    onLater: () => busy === '' && text.trim() && onSendLater(text.trim(), laterOpts),
     dictate: () => {
       area.current?.focus();
       window.dispatchEvent(new Event('zs:voice-dictate'));
@@ -365,7 +364,7 @@ const Composer = forwardRef<
           // ⌘⇧Enter (Ctrl+Shift+Enter): enviar más tarde.
           if (e.key === 'Enter' && mod && e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (!disabled && busy === '' && !laterBlocked && text.trim()) onSendLater(text.trim(), laterOpts);
+            if (!disabled && busy === '' && text.trim()) onSendLater(text.trim(), laterOpts);
             return;
           }
           if (e.key === 'Enter' && !e.nativeEvent.isComposing && ((mod && !e.shiftKey) || (!email && !mod && !e.shiftKey && !e.altKey))) {
@@ -444,8 +443,7 @@ const Composer = forwardRef<
             type="button"
             className="btn btn-secondary btn-sm"
             data-testid="ib-send-later"
-            title={laterBlocked ? tr('bccLaterHint') : undefined}
-            disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0 || laterBlocked}
+            disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0}
             onClick={() => onSendLater(text.trim(), laterOpts)}
           >
             {t('later')}

@@ -11,7 +11,7 @@ import { isFileUrlPath } from '../files/url';
 import { readFile } from 'fs/promises';
 import { getDb } from '../db';
 import { deleteOwnedUploads, localUploadPath } from '../uploads';
-import { futureIso, getScheduledOwned, getThreadRow, listScheduled, newId, nowIso, type ScheduledRow } from './core';
+import { futureIso, getScheduledOwned, getThreadRow, listScheduled, newId, scheduledBcc, nowIso, type ScheduledRow } from './core';
 import { InboxError, LIMITS, type ScheduledDto } from './types';
 import { cleanWaMentionPicks, type WaMentionPick } from '../wa-compose-mentions';
 
@@ -145,7 +145,7 @@ async function batchRows(owner: string, batchId: string): Promise<ScheduledRow[]
   return (await getDb().prepare('SELECT * FROM inbox_scheduled WHERE owner_id = ? AND batch_id = ? ORDER BY seq').all(owner, batchId)) as unknown as ScheduledRow[];
 }
 
-async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true) {
+async function insertParts(owner: string, threadId: string, batchId: string, firstSeq: number, sendAt: string, parts: ReturnType<typeof cleanParts>, now: Date, replyAll = true, bcc: string[] = []) {
   const db = getDb();
   const times = plannedTimes(new Date(sendAt), parts.map((p) => p.delaySec));
   const nowS = nowIso(now);
@@ -153,8 +153,8 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
     const p = parts[i];
     await db
       .prepare(
-        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, batch_id, seq, delay_s, media_url, media_name, media_type, media_kind, media_duration, reply_to, created_at, updated_at, mentions, reply_all, reply_bcc)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         newId('ibq'),
@@ -175,6 +175,7 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
         nowS,
         p.mentions.length ? JSON.stringify(p.mentions) : '',
         replyAll ? 1 : 0,
+        bcc.join(','),
       );
   }
 }
@@ -183,9 +184,10 @@ async function insertParts(owner: string, threadId: string, batchId: string, fir
  * Programa una secuencia. `key` (generado por la pantalla) la hace
  * idempotente: el mismo pedido dos veces (doble clic, reintento) no duplica.
  * `replyAll: false` (correo): cada parte sale solo a quien escribió, como se
- * eligió en el campo de respuesta; sin él, a todos.
+ * eligió en el campo de respuesta; sin él, a todos. `bcc` (correo): quienes
+ * salen en Cco.
  */
-export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
+export async function createBatch(owner: string, input: { threadId: string; sendAt: string; parts: PartInput[]; key?: string; replyAll?: boolean; bcc?: string[] }, now = new Date()): Promise<ScheduledDto[]> {
   const thread = await getThreadRow(owner, input.threadId);
   const parts = cleanParts(input.parts, thread.channel);
   await assertOwnedMedia(owner, parts);
@@ -199,7 +201,8 @@ export async function createBatch(owner: string, input: { threadId: string; send
   }
   const pending = (await getDb().prepare("SELECT COUNT(*) AS n FROM inbox_scheduled WHERE owner_id = ? AND status = 'pending'").get(owner)) as { n: number };
   if (Number(pending.n) + parts.length > 2000) throw new InboxError('too_many', 400);
-  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false));
+  const bcc = thread.channel === 'gmail' ? scheduledBcc((input.bcc ?? []).join(',')) : [];
+  await insertParts(owner, thread.id, key, 0, at, parts, now, !(thread.channel === 'gmail' && input.replyAll === false), bcc);
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === key);
 }
 
@@ -216,7 +219,7 @@ const OPEN = new Set(['pending', 'failed', 'missed']);
  * reemplazan por `parts` desde `sendAt`. Lo que ya salió queda. Los archivos
  * que dejan de usarse se borran.
  */
-export async function replaceBatch(owner: string, id: string, input: { sendAt: string; parts: PartInput[]; replyAll?: boolean }, now = new Date()): Promise<ScheduledDto[]> {
+export async function replaceBatch(owner: string, id: string, input: { sendAt: string; parts: PartInput[]; replyAll?: boolean; bcc?: string[] }, now = new Date()): Promise<ScheduledDto[]> {
   const { row, rows } = await batchOf(owner, id);
   if (rows.some((r) => r.status === 'sending')) throw new InboxError('busy', 409);
   const thread = await getThreadRow(owner, row.thread_id);
@@ -235,7 +238,8 @@ export async function replaceBatch(owner: string, id: string, input: { sendAt: s
   const nextSeq = Math.max(-1, ...rows.map((r) => Number(r.seq))) + 1;
   // Sin elección nueva, sigue la que tenía lo que faltaba (editar el texto no la cambia).
   const keepAll = typeof input.replyAll === 'boolean' ? input.replyAll : Number(open[0].reply_all ?? 1) !== 0;
-  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll);
+  const keepBcc = thread.channel !== 'gmail' ? [] : input.bcc ? scheduledBcc(input.bcc.join(',')) : scheduledBcc(open[0].reply_bcc);
+  await insertParts(owner, thread.id, batchId, row.batch_id ? nextSeq : 0, at, parts, now, thread.channel !== 'gmail' || keepAll, keepBcc);
   return (await listScheduled(owner, thread.id)).filter((s) => s.batchId === batchId);
 }
 

@@ -5,7 +5,7 @@
 import { getDb } from '../db';
 import { ProviderError } from '../groups-provider';
 import { deleteOwnedUploads } from '../uploads';
-import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
+import { addMessage, applyThreadAction, sentWithClientId, claimScheduled, finishScheduled, getAccount, getMessageRow, getThreadRow, saveDraft, scheduledBcc, type AccountRow, type ScheduledRow, type ThreadAction, type ThreadRow } from './core';
 import type { EmailUpload } from './gmail';
 import { emailProvider, type EmailSendOpts } from './email-provider';
 import { BLOCKED_SQL, readInboxMedia, scheduleNextPart } from './schedule';
@@ -175,7 +175,8 @@ async function sendScheduledPart(id: string, now: Date, force: boolean): Promise
       // Menciones guardadas: "@Nombre" sale como "@<teléfono>" con la lista, igual que al mandar en el momento.
       const out = thread.channel === 'whatsapp' && thread.kind === 'group' ? applyWaMentionPicks(row.body, row.mentions) : { body: row.body, mentions: [] };
       // Correo: a quien se eligió al programarlo (solo a quien escribió, o a todos).
-      await deliver(account, thread, out.body, undefined, out.mentions, [], Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {});
+      const bcc = scheduledBcc(row.reply_bcc);
+      await deliver(account, thread, out.body, undefined, out.mentions, [], { ...(Number(row.reply_all ?? 1) === 0 ? { replyAll: false } : {}), ...(bcc.length ? { toBcc: bcc } : {}) });
     }
     await finishScheduled(id, true);
     if (row.media_url) await deleteOwnedUploads({ userId: row.owner_id }, [row.media_url], { folder: 'inbox' });
