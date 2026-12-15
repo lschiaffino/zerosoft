@@ -65,13 +65,18 @@ export async function binEmailThreads(owner: string, list: string[], bin: EmailB
 export async function unbinRestored(owner: string, list: string[]): Promise<string[]> {
   const asked = clean(list);
   if (!asked.length) return [];
-  const rows = (await getDb()
+  // RETURNING da el valor nuevo (NULL): a dónde había ido se lee antes, y se limpia con compare-and-set.
+  const found = (await getDb()
     .prepare(
-      `UPDATE inbox_threads SET email_bin = NULL
-       WHERE owner_id = ? AND removed_at IS NULL AND email_bin IS NOT NULL AND id IN (${marks(asked.length)})
-       RETURNING id, external_id, account_id, done_at, email_bin`,
+      `SELECT id, external_id, account_id, done_at, email_bin FROM inbox_threads
+       WHERE owner_id = ? AND removed_at IS NULL AND email_bin IN ('trash', 'spam') AND id IN (${marks(asked.length)})`,
     )
     .all(owner, ...asked)) as unknown as BinRow[];
+  const rows: BinRow[] = [];
+  for (const r of found) {
+    const hit = await getDb().prepare('UPDATE inbox_threads SET email_bin = NULL WHERE id = ? AND email_bin = ? AND removed_at IS NULL RETURNING id').all(r.id, r.email_bin);
+    if (hit.length) rows.push(r);
+  }
   const accs = await accountsOf(owner, rows);
   for (const r of rows.slice(0, MAX_PROVIDER)) {
     const a = accs.get(r.account_id);

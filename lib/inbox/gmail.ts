@@ -266,13 +266,16 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   const inInbox = sorted.some((m) => m.labelIds.includes('INBOX'));
   // Uno mandado a la papelera o al spam desde acá que el proveedor volvió a poner en la bandeja (una respuesta nueva,
   // o se lo recuperó en Gmail u Outlook): vuelve a Inbox (lib/inbox/email-bin.ts).
-  if (existed?.email_bin && inInboxNow(sorted.map((m) => m.labelIds))) await backFromBin(thread.id);
+  // Mientras sigue en la papelera o el spam, Hecho no se toca: recuperarlo lo devuelve a donde estaba.
+  const inBin = !!existed?.email_bin && !(inInboxNow(sorted.map((m) => m.labelIds)) && (await backFromBin(thread.id)));
   const unread = sorted.filter((m) => m.labelIds.includes('UNREAD')).length;
-  await getDb()
-    .prepare(
-      `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
-    )
-    .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
+  if (inBin) await getDb().prepare('UPDATE inbox_threads SET unread = ? WHERE id = ?').run(unread, thread.id);
+  else
+    await getDb()
+      .prepare(
+        `UPDATE inbox_threads SET done_at = CASE WHEN ? = 1 THEN NULL WHEN done_at IS NULL THEN ? ELSE done_at END, unread = ? WHERE id = ?`,
+      )
+      .run(inInbox ? 1 : 0, nowIso(), unread, thread.id);
   // Un remitente bloqueado (lib/inbox/subscriptions.ts): si lo último del hilo es suyo, va a Hecho y leído, también en
   // el proveedor (así la próxima sincronización no lo vuelve a la bandeja), y no pasa por las etiquetas por IA.
   const newest = sorted[sorted.length - 1];

@@ -302,7 +302,8 @@ async function applyConversation(account: AccountRow, token: string, conversatio
   const msgs = await conversationMessages(token, conversationId, folders);
   if (!msgs.length) {
     const existing = await findThread(account.id, conversationId);
-    if (existing && !existing.done_at) await getDb().prepare('UPDATE inbox_threads SET done_at = ?, unread = 0 WHERE id = ?').run(nowIso(), existing.id);
+    // Uno mandado a la papelera o al spam desde Inbox no pasa a Hecho: recuperarlo lo devuelve a donde estaba.
+    if (existing && !existing.done_at && !existing.email_bin) await getDb().prepare('UPDATE inbox_threads SET done_at = ?, unread = 0 WHERE id = ?').run(nowIso(), existing.id);
     return existing;
   }
   const me = account.address.toLowerCase();
