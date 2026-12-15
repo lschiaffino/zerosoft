@@ -28,6 +28,7 @@ import { purgeThreads, removeThreads } from '@/lib/inbox/removed';
 import { InboxError } from '@/lib/inbox/types';
 import { SAME_CHAT_ACTIONS, inboxLineRefs, inboxSiblingsByKey, threadKey, withInboxSameChatIds } from '@/lib/inbox/same-chat';
 import { getDb } from '@/lib/db';
+import { recordSpeed } from '@/lib/speed/collector';
 import { mergedUnread, type ChatLineRef } from '@/lib/same-chat';
 
 export const runtime = 'nodejs';
@@ -56,6 +57,7 @@ function stepTimer() {
         steps[name] = Math.round(performance.now() - t0);
       }
     },
+    elapsed: () => performance.now() - t0,
     log(kind: string) {
       const total = Math.round(performance.now() - t0);
       if (total < SLOW_MS) return;
@@ -95,6 +97,8 @@ export async function GET(req: Request, ctx: Ctx) {
     const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}${shown ? `,p=${shown}` : ''}`);
     const res = await versioned(req, tag, () => buildDetail(owner, ws, key!, inboxLineRefs(siblings), around, timer));
     timer.log(res.status === 304 ? '304' : 'build');
+    // Velocidad (lib/speed/): abrir el chat, no las relecturas de fondo (esas traen If-None-Match).
+    if (!req.headers.get('if-none-match')) recordSpeed('inbox.open', timer.elapsed());
     return res;
   });
 }

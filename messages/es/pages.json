@@ -3535,7 +3535,67 @@
       "note": "Novedad"
     },
     "timeline": "Línea de tiempo",
-    "contact": "¿Algo roto que no aparece acá? Escribinos a hola@zerosoft.ai."
+    "contact": "¿Algo roto que no aparece acá? Escribinos a hola@zerosoft.ai.",
+    "speed": {
+      "title": "Velocidad",
+      "intro": "Cuánto tardan Lines, Inbox y la app: en el servidor, y en el navegador de una muestra de quienes la usan, en celular y en computadora por separado. Percentiles de los últimos 7 días contra el presupuesto de cada interacción.",
+      "apps": {
+        "lines": "Lines",
+        "inbox": "Inbox",
+        "shell": "La app (todas)"
+      },
+      "groups": {
+        "server": "En el servidor",
+        "mobile": "En el navegador, celular",
+        "desktop": "En el navegador, computadora"
+      },
+      "kinds": {
+        "server": "Servidor"
+      },
+      "devices": {
+        "mobile": "Celular",
+        "desktop": "Computadora"
+      },
+      "budget": "presupuesto {value}",
+      "state": {
+        "ok": "Dentro del presupuesto",
+        "over": "Pasado del presupuesto",
+        "none": "Sin datos"
+      },
+      "noData": "Todavía no hay mediciones suficientes.",
+      "unavailable": "Las mediciones no están disponibles en este momento.",
+      "trend": "p75 de cada uno de los últimos 30 días",
+      "trendDay": "p75: {value}",
+      "trendNone": "Sin mediciones suficientes ese día",
+      "ms": "{n} ms",
+      "s": "{n} s",
+      "overMax": "más de 15 s",
+      "logTitle": "Mejoras de velocidad",
+      "beforeAfter": "{before} → {after}",
+      "pr": "PR #{n}",
+      "how": "Cómo medimos: el servidor anota cuánto tarda cada pedido, y en una de cada diez sesiones el navegador manda cuánto tardó lo que se ve (sin la dirección de la página, sin ids y sin textos). Con \"Do Not Track\" o Global Privacy Control prendidos no se mide nada. Todo se suma en baldes por día; un número con menos de 20 mediciones no se publica.",
+      "metrics": {
+        "lines_list": "Traer la lista de chats",
+        "lines_open": "Abrir un chat",
+        "lines_poll": "Buscar mensajes nuevos del chat abierto",
+        "lines_send": "Mandar un mensaje",
+        "lines_folders": "Carpetas y contadores",
+        "inbox_list": "Traer la bandeja",
+        "inbox_open": "Abrir un chat",
+        "inbox_state": "Cuentas, carpetas y contadores",
+        "inbox_send": "Mandar un mensaje",
+        "lines_rum_list": "Lista a la vista al entrar",
+        "lines_rum_open": "Del toque al chat abierto",
+        "lines_rum_send": "De Enter al mensaje en pantalla",
+        "lines_rum_inp": "Respuesta a la interacción más lenta",
+        "inbox_rum_list": "Lista a la vista al entrar",
+        "inbox_rum_open": "Del toque al chat abierto",
+        "inbox_rum_send": "De Enter al mensaje en pantalla",
+        "inbox_rum_inp": "Respuesta a la interacción más lenta",
+        "shell_rum_ttfb": "Primer byte de la página",
+        "shell_rum_fcp": "Primer contenido en pantalla"
+      }
+    }
   },
   "docs": {
     "meta": {

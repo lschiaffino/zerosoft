@@ -61,6 +61,7 @@ import { useConversationZoom } from '@/components/groups/wa/useConversationZoom'
 import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
+import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -653,6 +654,13 @@ export default function InboxApp(props: {
   useExpiry(typing, detail?.thread, PRESENCE_EXPIRY_MS, () =>
     setDetail((d) => (d && (d.thread.presence === 'typing' || d.thread.presence === 'recording') ? { ...d, thread: { ...d.thread, presence: '' } } : d)),
   );
+  // Velocidad (lib/speed/client.ts): la lista a la vista en la primera carga (llega armada del servidor), y del toque
+  // en un chat a su conversación a la vista (la guardada o la del servidor, lo que llegue primero).
+  useEffect(() => speedSinceLoad('inbox.rum.list'), []);
+  const shownThreadId = detail?.thread.id ?? '';
+  useEffect(() => {
+    if (shownThreadId && shownThreadId === openId) speedSinceInput('inbox.rum.open');
+  }, [shownThreadId, openId]);
   useEffect(() => {
     if (!detail) return;
     const { focus: _focus, ...rest } = detail;
