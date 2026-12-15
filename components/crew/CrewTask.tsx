@@ -2,24 +2,32 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { isActive, LIMITS, type TaskDto } from '@/lib/crew/types';
+import { canFollowUp, canPushPr, isActive, LIMITS, type TaskDto, type TurnDto } from '@/lib/crew/types';
 import { api, StatusMark, useAgo, useErrorText } from './ui';
 import DiffView from './DiffView';
 
 type Tab = 'terminal' | 'changes';
 type Diff = { patch: string; truncated: boolean; files: Array<{ path: string; status: string }> };
+type FullTask = TaskDto & { log: string; turns: TurnDto[] };
 
 /**
  * Una tarea: la terminal (la salida del agente en vivo mientras corre, la cola guardada cuando terminó), los cambios
  * (diff contra la rama base) y las acciones de quien la creó: abrir el PR, cancelar, compartir, renombrar y borrar.
- * Quien la ve compartida la lee, nada más.
+ * Cuando termina, quien la creó le manda un pedido de seguimiento: retoma en la misma rama con los cambios que ya hizo,
+ * y las rondas anteriores quedan arriba, con su pedido y su salida. Quien la ve compartida la lee, nada más.
  */
-export default function CrewTask({ initial }: { initial: TaskDto & { log: string } }) {
+/** El issue de Track del que salió la tarea, si quien mira lo ve en Track (lo resuelve la página). */
+export interface CrewTrackIssue {
+  id: string;
+  identifier: string;
+}
+
+export default function CrewTask({ initial, trackIssue = null }: { initial: FullTask; trackIssue?: CrewTrackIssue | null }) {
   const t = useTranslations('crew');
   const router = useRouter();
   const errorText = useErrorText();
@@ -35,13 +43,16 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(initial.title);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [turns, setTurns] = useState<TurnDto[]>(initial.turns);
+  const [followUp, setFollowUp] = useState('');
   const termRef = useRef<HTMLPreElement>(null);
   const stick = useRef(true);
 
   const reload = useCallback(async () => {
-    const r = await api<{ task: TaskDto & { log: string } }>(`/api/crew/tasks/${initial.id}`);
+    const r = await api<{ task: FullTask }>(`/api/crew/tasks/${initial.id}`);
     if (r.ok) {
       setTask(r.data.task);
+      setTurns(r.data.task.turns);
       if (!isActive(r.data.task.status)) setLog(r.data.task.log);
     }
     return r.ok ? r.data.task : null;
@@ -115,17 +126,39 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
   const rerun = async () => {
     const r = await act('rerun', '/api/crew/tasks', {
       method: 'POST',
-      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt },
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id },
     });
     const next = (r?.data as { task?: TaskDto } | undefined)?.task;
     if (next) router.push(`/app/crew/t/${next.id}`);
   };
 
+  // Seguimiento: la tarea vuelve a la cola en la misma rama; la terminal arranca de cero y el diff se vuelve a pedir.
+  const sendFollowUp = async () => {
+    const prompt = followUp.trim();
+    if (!prompt || busy !== null) return;
+    const r = await act('followUp', `/api/crew/tasks/${task.id}/follow-up`, { method: 'POST', json: { prompt } });
+    const next = (r?.data as { task?: FullTask } | undefined)?.task;
+    if (!next) return;
+    setTurns(next.turns);
+    setLog('');
+    setDiff(null);
+    setDiffError('');
+    setTab('terminal');
+    setFollowUp('');
+    stick.current = true;
+  };
+
   const canPr = task.mine && task.status === 'done' && task.filesChanged > 0 && !task.prUrl;
+  const canPush = canPushPr(task);
   const actions = task.mine ? (
     <div className="cw-actions">
+      {canPush && (
+        <button type="button" className="btn btn-primary" disabled={busy !== null} onClick={() => void act('pr', `/api/crew/tasks/${task.id}/pr`, { method: 'POST', json: {} })} data-testid="crew-push-pr">
+          {busy === 'pr' ? t('task.pushingPr') : t('task.pushPr')}
+        </button>
+      )}
       {task.prUrl ? (
-        <a className="btn btn-primary" href={task.prUrl} target="_blank" rel="noopener noreferrer" data-testid="crew-pr-link">
+        <a className={canPush ? 'btn' : 'btn btn-primary'} href={task.prUrl} target="_blank" rel="noopener noreferrer" data-testid="crew-pr-link">
           {t('task.viewPr', { n: task.prNumber ?? 0 })}
         </a>
       ) : canPr ? (
@@ -220,6 +253,16 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
             {!task.mine && task.ownerName ? ` · ${t('task.sharedBy', { name: task.ownerName })}` : ''}
           </dd>
         </div>
+        {trackIssue && (
+          <div>
+            <dt>{t('task.trackIssue')}</dt>
+            <dd>
+              <Link href={`/app/track/issues/${encodeURIComponent(trackIssue.identifier)}`} className="cw-mono" data-testid="crew-track-issue">
+                {trackIssue.identifier}
+              </Link>
+            </dd>
+          </div>
+        )}
         {task.filesChanged > 0 && (
           <div>
             <dt>{t('task.changes')}</dt>
@@ -254,10 +297,41 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
           </span>
         </label>
       )}
-      <details className="cw-prompt-box">
-        <summary>{t('task.prompt')}</summary>
-        <p className="cw-prompt-text">{task.prompt}</p>
-      </details>
+      {turns.length === 0 ? (
+        <details className="cw-prompt-box">
+          <summary>{t('task.prompt')}</summary>
+          <p className="cw-prompt-text">{task.prompt}</p>
+        </details>
+      ) : (
+        <details className="cw-prompt-box" data-testid="crew-history">
+          <summary>{t('task.prompts', { n: turns.length + 1 })}</summary>
+          <ol className="cw-turns">
+            {turns.map((turn, i) => (
+              <li key={i} className="cw-turn" data-testid="crew-turn" data-status={turn.status}>
+                <div className="cw-turn-head">
+                  <span className="cw-turn-name">{i === 0 ? t('task.original') : t('task.followUpN', { n: i })}</span>
+                  <StatusMark status={turn.status} />
+                </div>
+                <p className="cw-prompt-text">{turn.prompt}</p>
+                {turn.error && <p className="cw-turn-error">{errorText(turn.error)}</p>}
+                <details className="cw-turn-log">
+                  <summary>{t('task.roundOutput')}</summary>
+                  <pre className="cw-term cw-term-small" tabIndex={0} aria-label={t('task.roundOutput')}>
+                    {turn.log || t('task.noLog')}
+                  </pre>
+                </details>
+              </li>
+            ))}
+            <li className="cw-turn is-current" data-testid="crew-turn-current">
+              <div className="cw-turn-head">
+                <span className="cw-turn-name">{t('task.followUpN', { n: turns.length })}</span>
+                <span className="cw-turn-now">{t('task.current')}</span>
+              </div>
+              <p className="cw-prompt-text">{task.currentPrompt}</p>
+            </li>
+          </ol>
+        </details>
+      )}
       <div className="ui-tabs cw-tabs" role="tablist" aria-label={task.title}>
         {(['terminal', 'changes'] as const).map((k) => (
           <button key={k} type="button" role="tab" className="ui-tab" aria-selected={tab === k} aria-controls={`cw-panel-${k}`} onClick={() => setTab(k)} data-testid={`crew-tab-${k}`}>
@@ -268,7 +342,10 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
       {tab === 'terminal' ? (
         <div id="cw-panel-terminal" role="tabpanel" className="cw-term-wrap">
           <div className="cw-term-bar">
-            <span className="cw-mono">{task.branch}</span>
+            <span className="cw-mono">
+              {task.branch}
+              {task.round > 0 ? ` · ${t('task.followUpN', { n: task.round })}` : ''}
+            </span>
             {live && <span className="cw-live">{t('task.live')}</span>}
           </div>
           <pre
@@ -304,6 +381,49 @@ export default function CrewTask({ initial }: { initial: TaskDto & { log: string
           )}
         </div>
       )}
+      {task.mine && !active && (canFollowUp(task) ? (
+        <form
+          className="cw-follow"
+          data-testid="crew-follow-up"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendFollowUp();
+          }}
+        >
+          <label className="ui-field">
+            <span className="label">{t('follow.label')}</span>
+            <textarea
+              className="input cw-follow-input"
+              rows={3}
+              maxLength={LIMITS.prompt}
+              value={followUp}
+              onChange={(e) => setFollowUp(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void sendFollowUp();
+                }
+              }}
+              placeholder={t('follow.placeholder')}
+              name="followUp"
+              data-testid="crew-follow-up-input"
+            />
+            <span className="ui-help">
+              {t('follow.hint', { branch: task.branch })}
+              {task.prUrl ? ` ${t('follow.hintPr')}` : ''}
+            </span>
+          </label>
+          <div className="cw-follow-foot">
+            <button type="submit" className="btn btn-primary" disabled={busy !== null || !followUp.trim()} data-testid="crew-follow-up-send">
+              {busy === 'followUp' ? t('follow.sending') : t('follow.send')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p className="ui-help cw-follow-limit" data-testid="crew-follow-up-limit">
+          {t('errors.too_many_follow_ups')}
+        </p>
+      ))}
       <ConfirmDialog
         open={confirmDelete}
         danger

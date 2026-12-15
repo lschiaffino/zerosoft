@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'crypto';
 import { nanoid } from 'nanoid';
 import { NextResponse } from 'next/server';
@@ -121,11 +122,29 @@ function withRetryAfter(res: NextResponse, resetAt: number): NextResponse {
 }
 
 /**
+ * Identidad ya validada de una llamada por lote: cada operación del lote corre
+ * el handler de siempre (mismos permisos, mismos errores) sin volver a validar
+ * la key ni gastar el límite por minuto. Solo lo entra runWithApiAuth, desde
+ * código del servidor que ya pasó por requireApiUser: no hay header ni
+ * parámetro que lo prenda desde afuera.
+ */
+const batchAuth = new AsyncLocalStorage<ApiKeyAuth>();
+
+export function runWithApiAuth<T>(auth: ApiKeyAuth, fn: () => Promise<T>): Promise<T> {
+  return batchAuth.run(auth, fn);
+}
+
+/**
  * Bearer auth + rate limit + scope for /api/v1/* handlers. Cada ruta pasa el
  * scope que necesita (crm:read para GET, crm:write para escribir, …); una key
  * sin ese scope recibe 403 insufficient_scope.
  */
 export async function requireApiUser(req: Request, scope: ApiScope): Promise<ApiAuth> {
+  // Dentro de un lote (lib/crm-api-batch.ts): la key ya se validó y se contó una vez para todo el lote.
+  const batch = batchAuth.getStore();
+  if (batch) {
+    return hasScope(batch.scopes, scope) ? batch : { res: apiError(403, 'insufficient_scope', `This API key is missing the "${scope}" scope.`) };
+  }
   const delegated = delegatedIdentity();
   if (delegated) return delegatedApiAuth(delegated, scope);
   const raw = extractBearer(req);

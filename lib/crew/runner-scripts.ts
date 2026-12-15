@@ -4,6 +4,8 @@
  * - run.sh: instala el agente fuera del repo, lo corre con el prompt (leído de un archivo, nunca interpolado en el
  *   shell) y al final junta los cambios. Sale con el código del agente.
  * - fmt.cjs: pasa el stream-json de Claude Code a líneas legibles (texto del agente y "$ herramienta …").
+ * - restore.cjs (solo en seguimientos): pone en el árbol los archivos que dejaron las rondas anteriores, sin commit,
+ *   así el agente los ve como cambios suyos (`git diff`) y collect.cjs junta todo contra el mismo commit base.
  * - collect.cjs: `git add -A` y, contra el commit base, la lista de archivos cambiados con su contenido (para el PR,
  *   que arma el servidor con la API de GitHub) y el diff para mirar. Nunca hace push: el token de GitHub no entra a
  *   la VM después del clon.
@@ -49,6 +51,9 @@ echo "▸ Installing ${agent}"
 mkdir -p ${TOOLS_DIR}
 if ! ${install}; then echo "▸ Could not install ${agent}"; exit 90; fi
 cd ${REPO_DIR}
+if [ -f ${CREW_DIR}/restore.json ]; then
+  if ! node ${CREW_DIR}/restore.cjs ${CREW_DIR}/restore.json; then echo "▸ Could not restore the earlier changes"; exit 91; fi
+fi
 echo "▸ Working on $(git rev-parse --abbrev-ref HEAD)"
 ${run}
 code=$?
@@ -111,14 +116,62 @@ if (truncated) patch = patch.slice(0, MAX_PATCH);
 fs.writeFileSync(out, JSON.stringify({ files, skipped, patch, truncated, additions, deletions, filesChanged: files.length + skipped.length }));
 `;
 
-/** Lo que va antes del pedido de la persona: dónde está y qué no hacer. */
-export function agentPrompt(prompt: string, branch: string): string {
-  return [
+/**
+ * Pone en el árbol los archivos de las rondas anteriores. Argumento: la ruta de restore.json ([{ path, status,
+ * content (base64), mode }], ya validado en el servidor). Vuelve a validar cada ruta: relativa, sin '..', fuera de
+ * .git y sin salir del repo por un link simbólico.
+ */
+export const RESTORE_SCRIPT = `'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = fs.realpathSync(process.cwd());
+const files = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+let n = 0;
+for (const f of files) {
+  const p = String(f.path || '');
+  const parts = p.split('/');
+  if (!p || p.startsWith('/') || p.includes('\\\\') || parts.some((x) => !x || x === '.' || x === '..') || parts[0] === '.git') throw new Error('bad path');
+  const abs = path.join(root, p);
+  const dir = path.dirname(abs);
+  fs.mkdirSync(dir, { recursive: true });
+  const real = fs.realpathSync(dir);
+  if (real !== root && !real.startsWith(root + path.sep)) throw new Error('bad path');
+  if (f.status === 'deleted') { fs.rmSync(abs, { force: true }); n += 1; continue; }
+  fs.rmSync(abs, { force: true });
+  fs.writeFileSync(abs, Buffer.from(String(f.content || ''), 'base64'));
+  fs.chmodSync(abs, f.mode === '100755' ? 0o755 : 0o644);
+  n += 1;
+}
+console.log('▸ Restored ' + n + ' changed ' + (n === 1 ? 'file' : 'files') + ' from earlier rounds');
+`;
+
+/** Cada pedido anterior va recortado: el agente necesita la idea, no el texto entero. */
+const HISTORY_ITEM = 2000;
+
+/**
+ * Lo que va antes del pedido de la persona: dónde está y qué no hacer. En un seguimiento, también qué se pidió antes
+ * y que el árbol ya tiene esos cambios.
+ */
+export function agentPrompt(prompt: string, branch: string, history: readonly string[] = []): string {
+  const head = [
     `You are working in a git repository, on the branch ${branch}. Make the changes the task asks for in this working tree.`,
     'Do not push, do not create pull requests, and do not change git remotes or credentials: the changes are collected from the working tree when you finish.',
     'When you are done, reply with a short summary of what you changed.',
     '',
-    'Task:',
+  ];
+  if (!history.length) return [...head, 'Task:', prompt].join('\n');
+  const earlier = history.map((h, i) => {
+    const text = h.length > HISTORY_ITEM ? `${h.slice(0, HISTORY_ITEM)}…` : h;
+    return `${i + 1}. ${text.replace(/\n/g, '\n   ')}`;
+  });
+  return [
+    ...head,
+    'This is a follow-up on the same branch. The working tree already has the uncommitted changes made for the earlier requests below: run `git status` and `git diff` to see them, and keep them unless the follow-up asks otherwise.',
+    '',
+    'Earlier requests, oldest first:',
+    ...earlier,
+    '',
+    'Follow-up request:',
     prompt,
   ].join('\n');
 }

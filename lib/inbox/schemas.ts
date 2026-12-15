@@ -50,6 +50,9 @@ const emailUploads = z
   .array(z.object({ url: z.string().min(1).max(2000), name: z.string().min(1).max(200), type: z.string().max(100).default('application/octet-stream') }))
   .max(10);
 
+/** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
+const replyBccSend = z.array(z.string().trim().email().max(320)).max(20).optional();
+
 export const sendSchema = z.object({
   /** Vacío solo en un correo con adjuntos. */
   body: z.string().max(LIMITS.message),
@@ -59,6 +62,8 @@ export const sendSchema = z.object({
   receipts: z.boolean().optional(),
   /** Correo: false responde solo a quien escribió; sin el campo, a todos (lib/inbox/reply-recipients.ts). */
   replyAll: z.boolean().optional(),
+  /** Correo: direcciones de la respuesta que salen en copia oculta (quien hizo una presentación; moveToBcc). */
+  bcc: replyBccSend,
   sendAt: iso.optional(),
   replyTo: id.optional(),
   /** Teléfonos mencionados, "<lid>@lid" (quien solo se ve por su lid) y "all" ("@all": todo el grupo; lib/wa-mention-all.ts). */
@@ -222,12 +227,14 @@ const parts = z.array(part).min(1).max(10);
 
 /** Correo: false programa la respuesta solo para quien escribió; sin el campo, a todos (lib/inbox/reply-recipients.ts). */
 const scheduledReplyAll = z.boolean().optional();
+/** Correo: direcciones de la respuesta que salen en Cco (moveToBcc). */
+const replyBcc = z.array(z.string().trim().email().max(320)).max(20).optional();
 export const scheduledCreateSchema = z.union([
-  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll }),
-  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll }),
+  z.object({ threadId: id, sendAt: iso, parts, key: z.string().max(64).optional(), replyAll: scheduledReplyAll, bcc: replyBcc }),
+  z.object({ threadId: id, body: z.string().min(1).max(LIMITS.message), sendAt: iso, replyAll: scheduledReplyAll, bcc: replyBcc }),
 ]);
-/** Sin replyAll, lo que falta de la secuencia sigue con la elección que tenía. */
-export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll });
+/** Sin replyAll ni bcc, lo que falta de la secuencia sigue con la elección que tenía. */
+export const scheduledReplaceSchema = z.object({ sendAt: iso, parts, replyAll: scheduledReplyAll, bcc: replyBcc });
 export const scheduledPatchSchema = z.object({ body: z.string().min(1).max(LIMITS.message).optional(), sendAt: iso.optional() });
 
 export const composeSchema = z.discriminatedUnion('channel', [
@@ -249,6 +256,8 @@ export const composeSchema = z.discriminatedUnion('channel', [
 
 export const aiSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('draft'), threadId: id, instruction: z.string().max(2000).optional(), stream: z.boolean().optional() }),
+  /** Tres respuestas cortas para el último mensaje (Instant Reply): responde { options }. */
+  z.object({ action: z.literal('quick'), threadId: id }),
   z.object({
     action: z.literal('new'),
     channel: z.enum(['whatsapp', 'gmail']),

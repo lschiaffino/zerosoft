@@ -79,6 +79,12 @@ export default function ScheduledList({
                     {t('onlySender')}
                   </span>
                 )}
+                {/* Quienes van en Cco (se eligieron en el campo de respuesta). */}
+                {thread.channel === 'gmail' && head.bcc.length > 0 && (
+                  <span className="ib-sched-count" data-testid="scheduled-bcc" title={head.bcc.join(', ')}>
+                    {t('bcc', { list: head.bcc.join(', ') })}
+                  </span>
+                )}
               </span>
               <ol className="ib-sched-parts">
                 {g.map((s, i) => (

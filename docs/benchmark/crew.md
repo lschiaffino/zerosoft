@@ -51,10 +51,22 @@ App nueva **Crew** (en vista previa interna: `coming_soon`, solo el staff la abr
 Qué falta para que corra de verdad en producción: `CREW_ANTHROPIC_API_KEY` (o `CREW_OPENAI_API_KEY`) en Vercel. El
 Sandbox usa el OIDC del proyecto. Sin la clave, la app muestra qué falta y no deja crear tareas.
 
+## Mejoras diarias
+
+- **2026-12-14 · Seguimientos.** Cuando una tarea termina, la dueña le manda otro pedido desde la misma página. La
+  tarea vuelve a la cola con la misma rama: una VM nueva clona el **mismo commit base** (no la punta de la rama base),
+  `restore.cjs` pone los archivos que dejaron las rondas anteriores (sin commit, así el agente los ve en `git diff`) y
+  el prompt lleva los pedidos anteriores. El diff y el PR siguen siendo contra el commit base, todo junto. Las rondas
+  anteriores quedan en `crew_tasks.turns` (pedido, estado, error y el final de su salida). Si el PR ya está abierto,
+  **Subir cambios al PR** crea un commit encima del último que subió Crew (`pr_sha`) y mueve la rama sin forzar: si
+  alguien empujó a mano, falla con `branch_moved` y no pisa nada. Base: una escritura por seguimiento y una por
+  subida, nada por tick. Diferencia con Orca: Orca sigue la misma sesión viva del agente; acá el agente no recuerda su
+  razonamiento, solo los pedidos y el árbol. Falta: VM persistente o guardar la sesión de Claude Code para `--resume`.
+
 ## Lo que falta, por prioridad (backlog de la mejora diaria)
 
-1. **Seguir hablándole al agente** (pedidos de seguimiento sobre la misma tarea y la misma rama). Necesita VM
-   persistente o snapshot por tarea y reanudar la sesión de Claude Code (`--resume`).
+1. ~~Pedidos de seguimiento sobre la misma tarea y la misma rama~~ (hecho el 2026-12-14). Pendiente: reanudar la
+   sesión de Claude Code (`--resume`) para que recuerde su razonamiento.
 2. **Notas en líneas del diff que vuelven al agente** (el corazón de la revisión de Orca), con un pedido de
    seguimiento armado con las notas.
 3. **Checks en rojo y comentarios del review al agente**: leer el PR (Fleet ya trae checks) y arrancar un seguimiento.

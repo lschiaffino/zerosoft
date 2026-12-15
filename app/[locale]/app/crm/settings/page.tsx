@@ -592,7 +592,7 @@ export default async function CrmSettingsPage(props: {
           <ImportHistory />
         </FormSection>
         <FormSection setting="crm-export" title={t('settings.exportCta')} description={t('settings.exportTagline')}>
-          {canExportCrm(user) ? <ExportPanel locale={locale} /> : <p className="ui-help">{t('settings.exportNoPermission')}</p>}
+          {canExportCrm(user) ? <ExportPanel locale={locale} workspaceId={user.id} /> : <p className="ui-help">{t('settings.exportNoPermission')}</p>}
         </FormSection>
       </>
     );

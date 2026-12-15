@@ -109,6 +109,7 @@
   "app/api/tools/ai/route.ts": "public by design",
   "app/api/tools/grade/route.ts": "public by design",
   "app/api/track/github/app/webhook/route.ts": "webhook: verified signature or secret",
+  "app/api/track/msteams/outgoing/route.ts": "webhook: Microsoft Teams outgoing webhook signed with HMAC (Authorization: HMAC)",
   "app/api/track/slack/commands/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/events/route.ts": "webhook: verified signature or secret",
   "app/api/track/slack/interactions/route.ts": "webhook: verified signature or secret",

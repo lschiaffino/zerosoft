@@ -39,6 +39,7 @@ import { phoneLabel } from './util';
 import UndoSendBar from '@/components/chat-style/UndoSendBar';
 import { useChatDisplay } from '@/components/chat-style/ChatStyle';
 import { holdSend, undoSendMs } from '@/lib/undo-send';
+import InstantReplies from '../InstantReplies';
 
 /**
  * Campo de WhatsApp como en WhatsApp Web: emoji, el campo que crece, y
@@ -88,8 +89,10 @@ const WaComposer = forwardRef<
     onTyping?: () => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
+    /** El último mensaje del chat (sin avisos del grupo): si es de otra persona, el campo vacío ofrece respuestas rápidas. */
+    quickLast?: { id: string; fromMe: boolean } | null;
   }
->(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands }, ref) {
+>(function WaComposer({ thread, via, stickerLine, snippets, disabled, paused, banner, above, editing, replyToId, attach, onCancelBanner, onSent, onSaveEdit, onSendLater, onError, onMic, onPasteFiles, mentionables, mentionAll, onTyping, commands, quickLast }, ref) {
   const t = useTranslations('inbox.composer');
   const w = useTranslations('inboxWa');
   const tav = useTranslations('groups.wa.availability');
@@ -117,7 +120,10 @@ const WaComposer = forwardRef<
   // Lo elegido de la lista: etiqueta escrita → teléfono (con dos personas del mismo nombre, gana esta).
   const picked = useRef(new Map<string, string>());
   const [pickedVersion, setPickedVersion] = useState(0);
-
+  // Respuestas rápidas (Instant Reply): se piden cuando la persona entra al campo (un clic o Tab), no cuando el chat lo
+  // enfoca solo al abrirse, así abrir chats no le pide nada a la IA.
+  const [quickOn, setQuickOn] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   // Vista previa del link que se está escribiendo (arriba del campo, con X para no mandarla).
   const linkPv = useComposerLinkPreview(text, { disabled: !!editing || !!disabled });
@@ -495,9 +501,18 @@ const WaComposer = forwardRef<
   ];
 
   const hasText = !!text.trim();
+  const quickActive = quickOn && !!quickLast && !quickLast.fromMe && !hasText && !editing && !disabled && !paused && busy === '' && !emoji;
+  const pickQuick = (value: string) => {
+    setText(value);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      el?.focus();
+      el?.setSelectionRange(value.length, value.length);
+    });
+  };
   return (
     // Con el chip de la AI ("Pulir", "Insertado · Deshacer") el composer se hace lugar arriba: nunca tapa la conversación.
-    <div className={`wa-composer ib-wa-composer`} data-tour="inbox-composer" aria-busy={busy !== '' || undefined}>
+    <div ref={rootRef} className={`wa-composer ib-wa-composer`} data-tour="inbox-composer" aria-busy={busy !== '' || undefined}>
       <UndoSendBar scope={`inbox:${thread.id}`} onUndone={() => area.current?.focus()} />
       {above}
       {banner}
@@ -558,6 +573,9 @@ const WaComposer = forwardRef<
       )}
       {!editing && <AiComposeBar ai={ai} floating />}
       {emojiSuggest.strip}
+      {quickLast && (
+        <InstantReplies key={quickLast.id} threadId={thread.id} lastKey={quickLast.id} active={quickActive} onPick={pickQuick} onExit={() => area.current?.focus()} className="ib-wa-quick" />
+      )}
       <div className="wa-bar">
         <span className="wa-emoji-wrap">
           <button type="button" className="wa-icon-btn" data-emoji-toggle aria-label={w('emoji')} title={w('emoji')} aria-expanded={emoji} onClick={() => setEmoji((v) => !v)} disabled={disabled}>
@@ -605,6 +623,10 @@ const WaComposer = forwardRef<
           // Tocar afuera cierra la lista del "@" (elegir una opción no saca el foco: onMouseDown la frena).
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
+          onPointerDown={() => setQuickOn(true)}
+          onKeyUp={(e) => {
+            if (e.key === 'Tab') setQuickOn(true);
+          }}
           onChange={(e) => {
             const v = e.target.value;
             setText(v);
@@ -664,6 +686,15 @@ const WaComposer = forwardRef<
                 e.preventDefault();
                 e.stopPropagation();
                 setSnipQ(null);
+                return;
+              }
+            }
+            // Flecha arriba con el campo vacío: a las respuestas rápidas, si están.
+            if (e.key === 'ArrowUp' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && quickActive && !text) {
+              const first = rootRef.current?.querySelector<HTMLButtonElement>('[data-testid="ib-quick-reply"]');
+              if (first) {
+                e.preventDefault();
+                first.focus();
                 return;
               }
             }

@@ -1417,7 +1417,9 @@
       "deals": "Deals",
       "activities": "Actividades",
       "leads": "Leads",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "products": "Productos",
+      "quotes": "Cotizaciones"
     },
     "types": {
       "text": "Texto",
@@ -2011,6 +2013,7 @@
       "replied": "Respondió",
       "meeting_booked": "Agendó una reunión",
       "unsubscribed": "Se dio de baja",
+      "bounced": "El email rebotó",
       "manual": "Quitado",
       "gmail_not_connected": "Casilla desconectada",
       "sequence_deleted": "Secuencia borrada",
@@ -2104,6 +2107,19 @@
       "recurring": "Facturación",
       "tax": "Impuesto",
       "status": "Estado"
+    },
+    "export": {
+      "id": "ID del producto",
+      "name": "Nombre",
+      "sku": "SKU",
+      "description": "Descripción",
+      "price": "Precio unitario",
+      "currency": "Moneda",
+      "recurring": "Frecuencia de cobro",
+      "tax": "Impuesto %",
+      "status": "Estado",
+      "created": "Creado",
+      "updated": "Última modificación"
     }
   },
   "lineItems": {
@@ -2203,7 +2219,30 @@
     "collectPaymentHint": "El cliente ve un botón de Pagar cuando firma. Pagar marca la cotización como pagada y el deal como ganado.",
     "collectPaymentNoStripe": "Conectá Stripe para cobrar las cotizaciones.",
     "connectStripe": "Conectar Stripe",
-    "paidNote": "Pagada con Stripe."
+    "paidNote": "Pagada con Stripe.",
+    "export": {
+      "id": "ID de la cotización",
+      "number": "Número",
+      "title": "Título",
+      "deal": "Deal",
+      "status": "Estado",
+      "currency": "Moneda",
+      "subtotal": "Subtotal",
+      "discount": "Descuento",
+      "tax": "Impuesto",
+      "total": "Total",
+      "items": "Líneas",
+      "recipientName": "Nombre del destinatario",
+      "recipientEmail": "Email del destinatario",
+      "recipientCompany": "Empresa del destinatario",
+      "createdBy": "Creada por",
+      "expires": "Vence",
+      "sent": "Enviada",
+      "accepted": "Aceptada",
+      "declined": "Rechazada",
+      "declineReason": "Motivo del rechazo",
+      "created": "Creada"
+    }
   },
   "quotePublic": {
     "quote": "Cotización",
@@ -3433,7 +3472,13 @@
       "parseError": "Ese archivo no se pudo leer como CSV.",
       "warnings": "Notas"
     },
-    "groupLabel": "Objetos propios"
+    "groupLabel": "Objetos propios",
+    "export": {
+      "id": "ID del registro",
+      "owner": "Responsable",
+      "created": "Creado",
+      "updated": "Última modificación"
+    }
   },
   "leads": {
     "title": "Leads",
@@ -3543,6 +3588,23 @@
       "connected": "Conectado",
       "qualified": "Calificado",
       "disqualified": "Descalificado"
+    },
+    "export": {
+      "id": "ID del lead",
+      "name": "Nombre del lead",
+      "stage": "Etapa",
+      "status": "Tipo de etapa",
+      "source": "Fuente",
+      "owner": "Responsable",
+      "contact": "Contacto",
+      "contactEmail": "Email del contacto",
+      "company": "Empresa",
+      "deal": "Deal",
+      "disqualifyReason": "Motivo de descalificación",
+      "converted": "Convertido",
+      "lastActivity": "Última actividad",
+      "created": "Creado",
+      "updated": "Última modificación"
     }
   },
   "tickets": {
@@ -5493,6 +5555,8 @@
     "notePlaceholderSolo": "Escribí una nota",
     "noteTooLong": "La nota es demasiado larga.",
     "changes": "Cambios de propiedades",
+    "appEvents": "Eventos de apps",
+    "openInApp": "Abrir en {app}",
     "change": {
       "changed": "{field} cambió de {from} a {to}",
       "set": "{field} pasó a {to}",

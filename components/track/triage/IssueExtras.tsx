@@ -201,7 +201,139 @@ function AddRequestForm({ issueId, onDone, onCancel }: { issueId: string; onDone
   );
 }
 
-function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { issueId: string; locale: string; hideEmpty?: boolean; addSignal?: number }) {
+/** Conversación de Chat de un pedido (el link que deja Chat › Track). */
+const CHAT_HREF = /^\/app\/chat\/inbox\/[A-Za-z0-9_-]+$/;
+function chatConversations(rows: CustomerRequestDto[]): number {
+  return new Set(rows.filter((r) => r.source === 'chat' && CHAT_HREF.test(r.sourceUrl)).map((r) => r.sourceUrl)).size;
+}
+
+/**
+ * Responder a todos (como los tracker tickets de Intercom): un mensaje del
+ * equipo a cada conversación de Chat vinculada al issue. Con el issue
+ * terminado, el aviso invita a contarles a los clientes que ya está.
+ */
+function ChatReply({ issueId, count, done }: { issueId: string; count: number; done: boolean }) {
+  const t = useTranslations('trackTriage.customers');
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [result, setResult] = useState<{ sent: number; skipped: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const close = () => {
+    setOpen(false);
+    setError(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+  const send = async () => {
+    const text = body.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setError(false);
+    const res = await call<{ sent: number; skipped: number }>(`/api/track/issues/${issueId}/customer-requests/reply`, { method: 'POST', json: { body: text } });
+    setBusy(false);
+    if (!res.ok) {
+      setError(true);
+      return;
+    }
+    setResult(res.data);
+    setOpen(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
+
+  return (
+    <div className="track-chat-reply" data-testid="track-chat-reply" data-done={done ? 'true' : undefined}>
+      {!open && (
+        <div className="track-chat-reply-bar">
+          {done && <p className="ui-help track-chat-reply-hint">{t('replyDoneHint', { count })}</p>}
+          <button
+            ref={buttonRef}
+            type="button"
+            className={done ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+            onClick={() => {
+              setBody((b) => b || t('replyDefault'));
+              setResult(null);
+              setOpen(true);
+            }}
+            data-testid="track-chat-reply-open"
+          >
+            {t('replyAll', { count })}
+          </button>
+        </div>
+      )}
+      {result && !open && (
+        <p className="ui-help" role="status" data-testid="track-chat-reply-result">
+          {t('replySent', { count: result.sent })}
+          {result.skipped > 0 && <> {t('replySkipped', { count: result.skipped })}</>}
+        </p>
+      )}
+      {open && (
+        <form
+          className="track-request-form"
+          aria-label={t('replyTitle')}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          data-testid="track-chat-reply-form"
+        >
+          <label className="label" htmlFor={`chat-reply-${issueId}`}>
+            {t('replyTitle')}
+          </label>
+          <textarea
+            id={`chat-reply-${issueId}`}
+            className="textarea"
+            rows={4}
+            maxLength={5000}
+            autoFocus
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            data-testid="track-chat-reply-body"
+          />
+          <p className="ui-help">{t('replyHelp')}</p>
+          {error && (
+            <p className="ui-error" role="alert">
+              {t('replyError')}
+            </p>
+          )}
+          <div className="track-inline-form-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
+              {t('cancel')}
+            </button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !body.trim()} aria-busy={busy} data-testid="track-chat-reply-send">
+              {t('replySend')}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function RequestsBlock({
+  issueId,
+  locale,
+  hideEmpty = false,
+  addSignal = 0,
+  issueDone = false,
+}: {
+  issueId: string;
+  locale: string;
+  hideEmpty?: boolean;
+  addSignal?: number;
+  issueDone?: boolean;
+}) {
   const t = useTranslations('trackTriage.customers');
   const { data, patch, error } = useIssueInsights(issueId);
   const [adding, setAdding] = useState(false);
@@ -212,14 +344,20 @@ function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { 
   if (!data) return null;
   const rows = data.requests;
   if (hideEmpty && rows.length === 0 && !adding) return null;
-  const count = new Set(rows.map((r) => r.companyId ?? r.contactId ?? r.email ?? r.customer)).size;
+  // Sin email (visitantes de Chat anónimos) el email llega vacío: cuenta por nombre, no como un solo cliente.
+  const count = new Set(rows.map((r) => r.companyId || r.contactId || r.email || r.customer || r.id)).size;
+  const chats = chatConversations(rows);
 
   return (
     <section className="track-detail-section track-requests" aria-label={t('title')} data-testid="track-requests">
       <div className="track-x-head">
         <h2 className="track-section-title">
           {t('title')}
-          {rows.length > 0 && <span className="ui-tab-count">{count}</span>}
+          {rows.length > 0 && (
+            <span className="ui-tab-count" data-testid="track-requests-count">
+              {count}
+            </span>
+          )}
         </h2>
         {!adding && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAdding(true)} data-testid="track-request-add">
@@ -242,6 +380,7 @@ function RequestsBlock({ issueId, locale, hideEmpty = false, addSignal = 0 }: { 
           ))}
         </ul>
       )}
+      {chats > 0 && !adding && <ChatReply issueId={issueId} count={chats} done={issueDone} />}
       {adding && (
         <AddRequestForm
           issueId={issueId}
@@ -407,9 +546,12 @@ export function IssueMainExtras({
   hideEmpty = false,
   summarizeSignal = 0,
   requestSignal = 0,
+  issueDone = false,
 }: {
   issueId: string;
   locale: string;
+  /** Issue terminado: el bloque de pedidos invita a avisar en los chats vinculados. */
+  issueDone?: boolean;
   onIssueChange?: () => void;
   /** Página del issue como Linear: sin resumen ni pedidos no se muestran (se agregan desde "+"). */
   hideEmpty?: boolean;
@@ -419,7 +561,7 @@ export function IssueMainExtras({
   return (
     <>
       <SummaryBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} runSignal={summarizeSignal} />
-      <RequestsBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} addSignal={requestSignal} />
+      <RequestsBlock issueId={issueId} locale={locale} hideEmpty={hideEmpty} addSignal={requestSignal} issueDone={issueDone} />
       <AgentBlock issueId={issueId} locale={locale} onIssueChange={onIssueChange} />
     </>
   );

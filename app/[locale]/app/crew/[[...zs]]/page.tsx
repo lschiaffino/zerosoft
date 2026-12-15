@@ -6,6 +6,7 @@ import { userCanUseApp } from '@/lib/workspace';
 import { crewActorOf } from '@/lib/crew/http';
 import { getTask, listRepos, listTasks, settleTask } from '@/lib/crew/core';
 import { runnerState } from '@/lib/crew/runner';
+import { crewIssueFor } from '@/lib/crew-track';
 import CrewHome from '@/components/crew/CrewHome';
 import CrewTask from '@/components/crew/CrewTask';
 import CrewSettings from '@/components/crew/CrewSettings';
@@ -20,7 +21,10 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   return { title: `${t(zs[0] === 'settings' ? 'settings.title' : 'nav.tasks')} · Crew` };
 }
 
-/** Crew en una sola ruta (presupuesto de rutas): /app/crew (?new=1), /app/crew/t/<id> y /app/crew/settings. */
+/**
+ * Crew en una sola ruta (presupuesto de rutas): /app/crew (?new=1, y ?issue=<id de Track> para empezar desde un issue),
+ * /app/crew/t/<id> y /app/crew/settings.
+ */
 export default async function CrewPage(props: Props) {
   const { locale, zs = [] } = await props.params;
   const sp = await props.searchParams;
@@ -32,15 +36,26 @@ export default async function CrewPage(props: Props) {
 
   switch (section) {
     case undefined: {
-      const [tasks, { repos, connections }] = await Promise.all([listTasks(actor), listRepos(actor)]);
-      return <CrewHome initialTasks={tasks} repos={repos} connections={connections} runner={runnerState()} openNew={sp.new === '1'} />;
+      const [tasks, { repos, connections }, fromIssue] = await Promise.all([listTasks(actor), listRepos(actor), sp.issue ? crewIssueFor(user, sp.issue) : null]);
+      return (
+        <CrewHome
+          initialTasks={tasks}
+          repos={repos}
+          connections={connections}
+          runner={runnerState()}
+          openNew={sp.new === '1' || !!fromIssue}
+          fromIssue={fromIssue}
+        />
+      );
     }
     case 't': {
       let task = await getTask(actor, id ?? '');
       if (!task) notFound();
       if (task.status === 'running' && (await settleTask(task.id).catch(() => false))) task = await getTask(actor, task.id);
       if (!task) notFound();
-      return <CrewTask key={task.id} initial={task} />;
+      // El issue de Track solo si quien mira lo ve (una tarea compartida puede venir de un team privado).
+      const issue = task.trackIssueId ? await crewIssueFor(user, task.trackIssueId) : null;
+      return <CrewTask key={task.id} initial={task} trackIssue={issue ? { id: issue.issueId, identifier: issue.identifier } : null} />;
     }
     case 'settings': {
       const { repos, connections } = await listRepos(actor);

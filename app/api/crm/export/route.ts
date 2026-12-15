@@ -15,6 +15,8 @@ import { crmTranslations } from '@/lib/crm-property-labels';
 import { optionHelpersFor } from '@/lib/crm-property-options';
 import { loadReadableLookups, readableCsv, readablePlan, readableTable, MAX_VIEW_COLUMNS } from '@/lib/crm-export-readable';
 import { buildXlsx, XLSX_MIME } from '@/lib/xlsx-writer';
+import { hasRecordViewExport, isRecordExportEntity, recordExportTable } from '@/lib/crm-export-records';
+import { ownerOptions } from '@/lib/crm-owners';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,6 +62,44 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const entity = sp.get('entity') as ExportEntity | null;
   const format = sp.get('format') ?? 'csv';
+  // Leads, productos, quotes y objetos propios (`obj:<id>`): el export completo, en CSV o Excel para leer.
+  if (entity && isRecordExportEntity(entity)) {
+    if (format !== 'csv' && format !== 'xlsx') return crmError(400, 'invalid_input');
+    // Sin selección ni filtros sueltos; layout solo 'readable'. `list` ("Exportar la vista") solo en leads y
+    // objetos propios. Las claves van en variables: el catálogo MCP (scripts/mcp-catalog.mjs) lista los
+    // params en el orden en que aparecen como literales en el archivo.
+    const layoutKey = 'layout';
+    const listKey = 'list';
+    if (['columns', 'ids', 'filters'].some((k) => sp.has(k)) || (sp.has(layoutKey) && sp.get(layoutKey) !== 'readable')) return crmError(400, 'invalid_input');
+    const listParam = sp.get(listKey);
+    if (listParam !== null && (!hasRecordViewExport(entity) || listParam.length > 4000)) return crmError(400, 'invalid_input');
+    const locale = requestLocale(req.cookies.get('NEXT_LOCALE')?.value, req.headers.get('accept-language'));
+    const t = await crmTranslations(locale, user.id);
+    const [scope, timeZone, options, owners] = await Promise.all([sessionScope(user), getUserTimeZone(), optionHelpersFor(user.id, t), ownerOptions(user)]);
+    const table = await recordExportTable(entity, {
+      workspaceId: user.id,
+      viewer: sessionFieldViewer(user),
+      scope,
+      t,
+      timeZone,
+      options,
+      users: new Map(owners.map((o) => [o.value, o.label])),
+    }, listParam !== null ? { list: new URLSearchParams(listParam), cap: EXPORT_VIEW_CAP } : undefined);
+    if (!table) return crmError(404, 'not_found');
+    const headers: Record<string, string> = {
+      'content-disposition': `attachment; filename="crm-${table.file}-${new Date().toISOString().slice(0, 10)}.${format}"`,
+      // Con tope: el cliente avisa que se exportaron los primeros EXPORT_VIEW_CAP de `total`.
+      ...(table.viewTotal !== undefined
+        ? { 'x-export-total': String(table.viewTotal), 'x-export-count': String(table.rows.length), 'x-export-cap': String(EXPORT_VIEW_CAP) }
+        : {}),
+    };
+    if (format === 'xlsx') {
+      return new NextResponse(Buffer.from(buildXlsx({ name: table.sheet, header: table.header, rows: table.rows, dateColumns: table.dateColumns })), {
+        headers: { 'content-type': XLSX_MIME, ...headers },
+      });
+    }
+    return new NextResponse(readableCsv(table), { headers: { 'content-type': 'text/csv; charset=utf-8', ...headers } });
+  }
   if (!entity || !ENTITIES.includes(entity)) return crmError(400, 'invalid_input');
   if (format !== 'csv' && format !== 'json' && format !== 'xlsx') return crmError(400, 'invalid_input');
   // `layout`: 'raw' (ids y `custom` en JSON, el de siempre; default de CSV y JSON) o 'readable'

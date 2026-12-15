@@ -639,6 +639,15 @@ export default function InboxApp(props: {
    * envío pudo haber empezado con ese chat abierto y terminar con otro a la vista, así que va con su id.
    */
   const sentTo = (threadId: string) => (messages: MessageDto[]) => pendingSends.emit({ type: 'sent', threadId, messages });
+  /**
+   * Recordatorio automático (lib/inbox/auto-remind.ts): el correo que salió pedía respuesta y el hilo quedó con
+   * "Recordame si no contesta". Se avisa con Deshacer, que lo saca; el hilo abierto muestra la etiqueta enseguida.
+   */
+  const autoReminderToast = (threadId: string, at: string) => {
+    if (openIdRef.current === threadId) void loadDetail(threadId, true);
+    void reloadList();
+    toast(t('toast.autoReminder', { when: longWhen(at, locale) }), { undo: () => void runAction([threadId], { action: 'clearFollowUp' }, { silent: true }) });
+  };
   // Mandar un mensaje desde un chat encontrado con la búsqueda vuelve a la bandeja (como WhatsApp).
   useOnChatSent(() => setQ(''));
   // "Escribiendo…" no queda pegado si la otra persona deja de escribir sin más avisos.
@@ -1928,8 +1937,12 @@ export default function InboxApp(props: {
             paused={!!openId && detail.thread.id !== openId}
             onBack={closeConvo}
             onAction={act}
-            onSent={sentTo(detail.thread.id)}
-            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}) })}
+            onSent={(messages, info) => {
+              const id = detail.thread.id;
+              sentTo(id)(messages);
+              if (info?.autoReminder) autoReminderToast(id, info.autoReminder);
+            }}
+            onSendLater={(text, opts) => setPlan({ threadId: detail.thread.id, channel: detail.thread.channel, text, ...(opts?.replyAll === false ? { replyAll: false } : {}), ...(opts?.bcc?.length ? { bcc: opts.bcc } : {}) })}
             onScheduledChange={() => {
               void loadDetail(detail.thread.id, true);
               void reloadState();
@@ -2154,6 +2167,8 @@ export default function InboxApp(props: {
           setCursor(0);
           setOpenId(th.id);
           void reloadState();
+          // Un correo nuevo que pide respuesta llega con su recordatorio automático puesto (un reenvío, nunca).
+          if (th.channel === 'gmail' && th.followUpAt && !forwardOf) autoReminderToast(th.id, th.followUpAt);
         }}
       />
       <SubscriptionsDialog

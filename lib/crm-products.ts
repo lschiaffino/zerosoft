@@ -583,6 +583,29 @@ export async function listQuotes(
   return { rows, total };
 }
 
+/** Todo el catálogo para el export (lib/crm-export-records.ts): activos primero, por nombre. */
+export async function listProductsForExport(userId: string, db: Db = getDb()): Promise<CrmProductRow[]> {
+  return (await db
+    .prepare('SELECT * FROM crm_products WHERE user_id = ? ORDER BY active DESC, name COLLATE NOCASE ASC, id')
+    .all(userId)) as CrmProductRow[];
+}
+
+/** Todos los quotes de deals que la persona ve, para el export, del más nuevo al más viejo. */
+export async function listQuotesForExport(
+  userId: string,
+  ownerScope: OwnerScope | undefined,
+  db: Db = getDb(),
+): Promise<Array<CrmQuoteRow & { deal_name: string | null }>> {
+  await expireQuotes(db, 'user_id = ?', [userId]);
+  const vis = dealScopeSql('q.deal_id', ownerScope);
+  return (await db
+    .prepare(
+      `SELECT q.*, d.name AS deal_name FROM crm_quotes q LEFT JOIN crm_deals d ON d.id = q.deal_id
+       WHERE q.user_id = ?${vis.sql ? ` AND ${vis.sql}` : ''} ORDER BY q.created_at DESC, q.id`,
+    )
+    .all(userId, ...vis.args)) as Array<CrmQuoteRow & { deal_name: string | null }>;
+}
+
 export type QuoteUpdateResult =
   | { ok: true; quote: QuoteView }
   | { ok: false; error: 'not_found' | 'not_draft' | 'no_line_items' };

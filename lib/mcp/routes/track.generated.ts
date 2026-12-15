@@ -32,6 +32,7 @@ import * as r_track_initiatives_id_updates_b987a4 from "@/lib/routes/track/initi
 import * as r_track_insights_2ad2f5 from "@/app/api/track/insights/route";
 import * as r_track_integrations_5e00b3 from "@/app/api/track/integrations/route";
 import * as r_track_integrations_linear_88c9f3 from "@/app/api/track/integrations/linear/route";
+import * as r_track_integrations_msteams_152480 from "@/app/api/track/integrations/msteams/route";
 import * as r_track_integrations_slack_asks_d2f41d from "@/app/api/track/integrations/slack/asks/route";
 import * as r_track_integrations_slack_channels_3a7533 from "@/app/api/track/integrations/slack/channels/route";
 import * as r_track_issues_58b997 from "@/app/api/track/issues/route";
@@ -48,6 +49,7 @@ import * as r_track_issues_id_comments_commentId_9a4d95 from "@/lib/routes/track
 import * as r_track_issues_id_comments_commentId_reactions_687c84 from "@/lib/routes/track/issues/[id]/comments/[commentId]/reactions/route";
 import * as r_track_issues_id_comments_commentId_resolve_43a7cd from "@/lib/routes/track/issues/[id]/comments/[commentId]/resolve/route";
 import * as r_track_issues_id_customer_requests_e56b2f from "@/lib/routes/track/issues/[id]/customer-requests/route";
+import * as r_track_issues_id_customer_requests_reply_2bf90b from "@/lib/routes/track/issues/[id]/customer-requests/reply/route";
 import * as r_track_issues_id_duplicate_of_99d6e8 from "@/lib/routes/track/issues/[id]/duplicate-of/route";
 import * as r_track_issues_id_duplicates_30f0b7 from "@/lib/routes/track/issues/[id]/duplicates/route";
 import * as r_track_issues_id_favorite_cff566 from "@/lib/routes/track/issues/[id]/favorite/route";
@@ -162,6 +164,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/insights": r_track_insights_2ad2f5,
   "/api/track/integrations": r_track_integrations_5e00b3,
   "/api/track/integrations/linear": r_track_integrations_linear_88c9f3,
+  "/api/track/integrations/msteams": r_track_integrations_msteams_152480,
   "/api/track/integrations/slack/asks": r_track_integrations_slack_asks_d2f41d,
   "/api/track/integrations/slack/channels": r_track_integrations_slack_channels_3a7533,
   "/api/track/issues": r_track_issues_58b997,
@@ -178,6 +181,7 @@ export const routes: Record<string, unknown> = {
   "/api/track/issues/[id]/comments/[commentId]/reactions": r_track_issues_id_comments_commentId_reactions_687c84,
   "/api/track/issues/[id]/comments/[commentId]/resolve": r_track_issues_id_comments_commentId_resolve_43a7cd,
   "/api/track/issues/[id]/customer-requests": r_track_issues_id_customer_requests_e56b2f,
+  "/api/track/issues/[id]/customer-requests/reply": r_track_issues_id_customer_requests_reply_2bf90b,
   "/api/track/issues/[id]/duplicate-of": r_track_issues_id_duplicate_of_99d6e8,
   "/api/track/issues/[id]/duplicates": r_track_issues_id_duplicates_30f0b7,
   "/api/track/issues/[id]/favorite": r_track_issues_id_favorite_cff566,

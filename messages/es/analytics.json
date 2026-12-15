@@ -108,7 +108,21 @@
     "person": "Persona",
     "url": "URL",
     "time": "Hora",
-    "older": "Cargar eventos anteriores"
+    "older": "Cargar eventos anteriores",
+    "filters": "Filtros",
+    "filtersCount": "Filtros ({count})",
+    "since": "Desde",
+    "until": "Hasta",
+    "datesHint": "Las horas son las de tu navegador. Con una hora de fin la lista deja de seguir los eventos nuevos.",
+    "clear": "Quitar filtros",
+    "invalidRange": "La hora de inicio es posterior a la de fin.",
+    "untilStatus": "Hasta {date}",
+    "emptyFiltered": "Ningún evento cumple estos filtros.",
+    "detailView": "Vista del detalle del evento",
+    "viewProps": "Propiedades",
+    "viewJson": "JSON",
+    "copyJson": "Copiar JSON",
+    "copied": "Copiado"
   },
   "result": {
     "other": "Otros",
@@ -692,7 +706,14 @@
     "noCohorts": "No está en ninguna cohorte de este proyecto.",
     "cohortStatic": "estática",
     "cohortDynamic": "dinámica",
-    "cohortsTruncated": "Solo se revisan las primeras {count} cohortes por nombre."
+    "cohortsTruncated": "Solo se revisan las primeras {count} cohortes por nombre.",
+    "flags": "Feature flags",
+    "noFlags": "Este proyecto no tiene feature flags.",
+    "flagOn": "Activado",
+    "flagOff": "Desactivado",
+    "flagDisabled": "Flag apagado",
+    "flagVariant": "Variante {variant}",
+    "flagsFor": "Valores para el distinct_id {id}, con sus propiedades y cohortes de hoy."
   },
   "cohorts": {
     "title": "Cohortes",

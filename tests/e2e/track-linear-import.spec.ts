@@ -86,4 +86,10 @@ test('Linear: workspace entero con vista previa, import y reimport que actualiza
   expect(await found('Offline sync for the mobile app (v2)')).toBe(1);
   expect(await found('Offline sync for the mobile app')).toBe(0);
   expect(await found('Retry failed uploads')).toBe(1);
+
+  // Las vistas guardadas de Linear: la compartida del workspace aparece en Issues con sus dos condiciones (prioridad o project).
+  await page.goto('/en/app/track/issues');
+  await page.getByTestId('track-saved-views').click();
+  await page.getByTestId('track-saved-view').filter({ hasText: 'Urgent or mobile' }).first().getByRole('button').first().click();
+  await expect(page.getByTestId('track-filter-chip')).toHaveCount(2);
 });

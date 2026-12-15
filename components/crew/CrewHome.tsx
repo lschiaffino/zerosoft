@@ -6,7 +6,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
-import { isActive, LIMITS, type CrewAgent, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
+import { isActive, LIMITS, type CrewAgent, type CrewIssuePrefill, type RepoOption, type RunnerState, type TaskDto } from '@/lib/crew/types';
 import { api, CrewDialog, StatusMark, useAgo, useErrorText } from './ui';
 import SetupChecklist from './SetupChecklist';
 
@@ -24,12 +24,15 @@ export default function CrewHome({
   connections,
   runner,
   openNew,
+  fromIssue = null,
 }: {
   initialTasks: TaskDto[];
   repos: RepoOption[];
   connections: number;
   runner: RunnerState;
   openNew: boolean;
+  /** Empezar desde un issue de Track (?issue=): el diálogo viene lleno con su título y su descripción. */
+  fromIssue?: CrewIssuePrefill | null;
 }) {
   const t = useTranslations('crew');
   const router = useRouter();
@@ -38,6 +41,7 @@ export default function CrewHome({
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [issue, setIssue] = useState(fromIssue);
   const [loadError, setLoadError] = useState(false);
   const canCreate = runner.ready && repos.length > 0;
 
@@ -159,7 +163,12 @@ export default function CrewHome({
         <NewTaskDialog
           repos={repos}
           agents={runner.agents}
-          onClose={() => setFormOpen(false)}
+          fromIssue={issue}
+          onClose={() => {
+            setFormOpen(false);
+            // Cerrar sin crear suelta el issue: "Nueva tarea" después arranca en blanco.
+            setIssue(null);
+          }}
           onCreated={(task) => {
             setTasks((cur) => [task, ...cur]);
             setFormOpen(false);
@@ -171,14 +180,26 @@ export default function CrewHome({
   );
 }
 
-function NewTaskDialog({ repos, agents, onClose, onCreated }: { repos: RepoOption[]; agents: CrewAgent[]; onClose: () => void; onCreated: (t: TaskDto) => void }) {
+function NewTaskDialog({
+  repos,
+  agents,
+  fromIssue,
+  onClose,
+  onCreated,
+}: {
+  repos: RepoOption[];
+  agents: CrewAgent[];
+  fromIssue: CrewIssuePrefill | null;
+  onClose: () => void;
+  onCreated: (t: TaskDto) => void;
+}) {
   const t = useTranslations('crew');
   const errorText = useErrorText();
   const [repo, setRepo] = useState(repos[0]?.repo ?? '');
   const [baseBranch, setBaseBranch] = useState('');
   const [agent, setAgent] = useState<CrewAgent>(agents[0] ?? 'claude-code');
-  const [title, setTitle] = useState('');
-  const [prompt, setPrompt] = useState('');
+  const [title, setTitle] = useState(fromIssue?.title ?? '');
+  const [prompt, setPrompt] = useState(fromIssue?.prompt ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -187,7 +208,10 @@ function NewTaskDialog({ repos, agents, onClose, onCreated }: { repos: RepoOptio
     if (busy || !prompt.trim() || !repo) return;
     setBusy(true);
     setError('');
-    const r = await api<{ task: TaskDto }>('/api/crew/tasks', { method: 'POST', json: { repo, baseBranch: baseBranch.trim() || undefined, agent, title: title.trim() || undefined, prompt } });
+    const r = await api<{ task: TaskDto }>('/api/crew/tasks', {
+      method: 'POST',
+      json: { repo, baseBranch: baseBranch.trim() || undefined, agent, title: title.trim() || undefined, prompt, trackIssueId: fromIssue?.issueId },
+    });
     setBusy(false);
     if (!r.ok) {
       setError(errorText(r.data.error));
@@ -200,6 +224,11 @@ function NewTaskDialog({ repos, agents, onClose, onCreated }: { repos: RepoOptio
     <CrewDialog open title={t('form.title')} onClose={onClose} testId="crew-new-dialog">
       <form onSubmit={submit}>
         <div className="ui-modal-body ui-fields">
+          {fromIssue && (
+            <p className="ui-help cw-from-issue" data-testid="crew-from-issue">
+              {t('form.fromIssue', { identifier: fromIssue.identifier })}
+            </p>
+          )}
           <label className="ui-field">
             <span className="label">{t('form.repo')}</span>
             <select className="input" value={repo} onChange={(e) => setRepo(e.target.value)} name="repo" data-testid="crew-repo">

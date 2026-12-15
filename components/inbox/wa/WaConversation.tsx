@@ -475,6 +475,15 @@ const WaConversation = forwardRef<
   // El número del botón para ir al final: lo que entró después del último mensaje que se vio abajo de todo.
   const [seenId, setSeenId] = useState('');
   const lastId = messages[messages.length - 1]?.id ?? '';
+  // Respuestas rápidas del campo: el último mensaje sin contar los avisos del grupo; uno borrado o que todavía sale no.
+  const quickLast = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m.mediaType === 'system') continue;
+      return isTempId(m.id) || m.revoked ? null : { id: m.id, fromMe: m.fromMe };
+    }
+    return null;
+  }, [messages]);
   useEffect(() => {
     if (atBottom) setSeenId(lastId);
   }, [atBottom, lastId]);
@@ -1615,6 +1624,7 @@ const WaConversation = forwardRef<
           mentionAll={mentionAllOpt}
           onTyping={() => presence('composing')}
           commands={slashCommands}
+          quickLast={quickLast}
           onCancelBanner={() => {
             setEditing(null);
             setReplyTo(null);

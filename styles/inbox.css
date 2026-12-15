@@ -216,6 +216,19 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-reply-to { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .ib-reply-to-list { margin: 0; font-size: 0.75rem; display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; overflow-wrap: anywhere; }
 .ib-reply-all { flex: none; min-height: 32px; }
+.ib-reply-actions { flex: none; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ib-reply-bcc { min-height: 32px; max-width: 200px; font-size: 0.8125rem; }
+/* Respuestas rápidas (components/inbox/InstantReplies.tsx): renglón de opciones sobre el campo, que bajan de línea. */
+.ib-quick { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ib-quick-reply {
+  max-width: 100%; min-height: 32px; padding: 5px 10px; font: inherit; font-size: 0.8125rem; line-height: 1.35; text-align: start;
+  color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-1); cursor: pointer;
+  overflow-wrap: anywhere; transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.ib-quick-reply:hover { background: var(--ui-hover); }
+.ib-quick-reply:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.ib-quick-skel { width: 140px; max-width: 30%; height: 32px; border-radius: var(--radius-1); background: var(--ui-hover); }
+.ib-quick-error { margin: 0; font-size: 0.75rem; display: flex; align-items: center; gap: 4px; }
 .ib-reply-all[aria-pressed='true'] { color: var(--ok-ink); }
 .ib-textarea { width: 100%; min-height: 40px; max-height: 240px; resize: none; line-height: 1.45; }
 .ib-composer-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
@@ -283,6 +296,14 @@ li.ib-item.is-unread .ib-row-when { color: var(--ib-ink); font-weight: 600; }
 .ib-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .ib-card { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-1); min-width: 0; }
 .ib-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.ib-wa-status { flex: none; min-height: 22px; font-size: 0.8125rem; }
+/* El archivado que no sincroniza: una línea con el aviso; el porqué y cómo arreglarlo, al abrirla. */
+.ib-wa-warn > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 32px; color: var(--warn-ink); cursor: pointer; }
+.ib-wa-warn > summary::marker { color: var(--warn-ink); }
+.ib-wa-warn-why { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
+.ib-wa-warn > summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ib-wa-warn > p { margin: 4px 0 0; }
+@media (max-width: 1023px) { .ib-wa-warn > summary { min-height: 40px; } }
 .ib-accounts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .ib-account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ib-account-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
@@ -371,6 +392,7 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 .ib-receipt-toggle.is-on { color: var(--ok-ink); }
 .ib-signature { flex: 1 1 100%; display: grid; gap: 6px; margin-top: 6px; min-width: 0; }
 .ib-signature .textarea { width: 100%; max-width: 60ch; font-size: 0.8125rem; }
+.ib-signature .ib-auto-remind { width: auto; max-width: 100%; justify-self: start; }
 /* "Mensaje nuevo": formato y "Ayudame a escribir" en la misma fila del rótulo; en el teléfono bajan a otra fila. */
 .ib-compose-label-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; margin-left: auto; }
 .ib-compose-label-tools .ib-format { border-left: 0; margin-left: 0; padding-left: 0; }

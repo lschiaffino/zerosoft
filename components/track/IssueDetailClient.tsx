@@ -16,6 +16,7 @@ import { normalizeQuote, useInlineHighlights, type InlineAnchor } from './inline
 import IssueAttachments from './IssueAttachments';
 import dynamic from 'next/dynamic';
 import { IssueGithubPanel, useIssueGithub } from './IssueGithub';
+import IssueCrew, { crewStartHref } from './IssueCrew';
 import { IssueLinksPanel } from './IssueLinks';
 import { IssueRequesterPanel } from './IssueRequester';
 import { Popover, TrackToast, useToday } from './InlineEditors';
@@ -201,6 +202,8 @@ interface IssueDetailClientProps {
   ui: TrackUiLabels;
   /** Borrar es solo para owner/admin (igual que el borrado masivo). */
   canDelete?: boolean;
+  /** Puede usar Crew: "Empezar en Crew" en el menú y las tareas que salieron del issue. */
+  crew?: boolean;
   /**
    * Abierto en el panel de la bandeja, al lado de la lista: J/K son de la
    * lista, Esc y la cruz vuelven a la bandeja.
@@ -272,6 +275,7 @@ export default function IssueDetailClient({
   labels,
   ui,
   canDelete = false,
+  crew = false,
   panel = false,
 }: IssueDetailClientProps) {
   const t = useTranslations('track');
@@ -1417,6 +1421,11 @@ export default function IssueDetailClient({
                     <span className="track-menu-label is-fixed">{labels.edit.copyBranch}</span>
                     <span className="track-menu-meta track-menu-meta-trunc data">{branchName}</span>
                   </button>
+                  {crew &&
+                    moreItem('crew', t('crew.start'), () => {
+                      close();
+                      router.push(crewStartHref(issue.identifier));
+                    }, undefined, { testId: 'track-start-crew' })}
                   {!issue.archived_at &&
                     moreItem('archive', tc('archive'), () => {
                       close();
@@ -1696,6 +1705,7 @@ export default function IssueDetailClient({
           )}
 
           <IssueGithubPanel data={github} />
+          {crew && <IssueCrew issueId={issue.id} identifier={issue.identifier} />}
           <IssueLinksPanel issueId={issue.id} hideEmpty addSignal={linksSignal} refreshKey={linksRefresh} />
           <IssueRequesterPanel issueId={issue.id} onSent={() => void refreshActivities()} />
 
@@ -1742,6 +1752,7 @@ export default function IssueDetailClient({
           <IssueMainExtras
             issueId={issue.id}
             locale={locale}
+            issueDone={issue.status_category === 'done'}
             onIssueChange={() => void handleIssueChange()}
             hideEmpty
             summarizeSignal={summarizeSignal}

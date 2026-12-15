@@ -40,6 +40,7 @@ const KNOWN_ERRORS = new Set([
   'no_changes',
   'not_running',
   'not_found',
+  'issue_not_found',
   'rate_limited',
   'invalid_input',
   'network',
@@ -54,6 +55,10 @@ const KNOWN_ERRORS = new Set([
   'agent_failed',
   'changes_too_large',
   'stream_failed',
+  'still_running',
+  'too_many_follow_ups',
+  'branch_moved',
+  'restore_failed',
 ]);
 
 /** Texto de un código de error de Crew en el idioma de la UI. */

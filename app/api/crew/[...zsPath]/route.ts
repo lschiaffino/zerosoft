@@ -5,7 +5,8 @@ import { createDispatcher } from '@/lib/routes/dispatch';
 import * as m0 from '@/lib/routes/crew/tasks/[id]/route';
 import * as m1 from '@/lib/routes/crew/tasks/[id]/cancel/route';
 import * as m2 from '@/lib/routes/crew/tasks/[id]/diff/route';
-import * as m3 from '@/lib/routes/crew/tasks/[id]/pr/route';
+import * as m3 from '@/lib/routes/crew/tasks/[id]/follow-up/route';
+import * as m4 from '@/lib/routes/crew/tasks/[id]/pr/route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,8 @@ const d = createDispatcher('zsPath', [
   { pattern: 'tasks/[id]', mod: m0 }, // lib/routes/crew/tasks/[id]
   { pattern: 'tasks/[id]/cancel', mod: m1 }, // lib/routes/crew/tasks/[id]/cancel
   { pattern: 'tasks/[id]/diff', mod: m2 }, // lib/routes/crew/tasks/[id]/diff
-  { pattern: 'tasks/[id]/pr', mod: m3 }, // lib/routes/crew/tasks/[id]/pr
+  { pattern: 'tasks/[id]/follow-up', mod: m3 }, // lib/routes/crew/tasks/[id]/follow-up
+  { pattern: 'tasks/[id]/pr', mod: m4 }, // lib/routes/crew/tasks/[id]/pr
 ]);
 
 export const GET = d.GET;

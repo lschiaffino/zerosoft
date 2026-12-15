@@ -23,12 +23,16 @@ import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
-import { replyAllAddsPeople, replyRecipients, type ReplySource } from '@/lib/inbox/reply-recipients';
+import { moveToBcc, replyAllAddsPeople, replyRecipients, swapIntroLine, type ReplySource } from '@/lib/inbox/reply-recipients';
+import MenuSelect from '@/components/ui/MenuSelect';
+import InstantReplies from './InstantReplies';
 
 /** Correo: lo que hace falta para mostrar a quién va la respuesta (lo arma la conversación). */
 export interface ReplyContext {
   /** El último correo del hilo. */
   last: ReplySource | null;
+  /** El id del último correo: las respuestas rápidas se piden una vez por correo. */
+  lastId?: string;
   /** La dirección de la cuenta (no se responde a una misma). */
   own: string;
   /** Nombres conocidos por dirección (en minúsculas), para mostrar "Ana" en vez de la dirección. */
@@ -58,9 +62,10 @@ const Composer = forwardRef<
     disabled: boolean;
     /** Se está abriendo otro chat: lo que se escriba ahora no va a este (el campo queda quieto hasta que abre). */
     paused?: boolean;
-    onSent: (messages: MessageDto[]) => void;
-    /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió (lo elegido en el campo). */
-    onSendLater: (text: string, opts?: { replyAll?: boolean }) => void;
+    /** `info.autoReminder`: el correo pedía respuesta y dejó un recordatorio a esa hora (lib/inbox/auto-remind.ts). */
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    /** `opts.replyAll: false`: la respuesta programada sale solo a quien escribió; `opts.bcc`: quienes van en Cco (lo elegido en el campo). */
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onError: (code: string) => void;
     /** Comandos "/" del chat (los arma la conversación con las acciones de su cabecera). */
     commands?: SlashCommand[];
@@ -96,10 +101,46 @@ const Composer = forwardRef<
   // Correo: responder a todos (como Superhuman) o solo a quien escribió. Vuelve a todos después de mandar.
   const [replyAll, setReplyAll] = useState(true);
   const canChooseAll = email && !!reply && replyAllAddsPeople(reply.last, reply.own);
-  const rcpt = email && reply ? replyRecipients(reply.last, reply.own, replyAll || !canChooseAll, thread.handle) : null;
-  // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
-  const laterOpts = email && canChooseAll && !replyAll ? { replyAll: false } : undefined;
+  const allRcpt = email && reply ? replyRecipients(reply.last, reply.own, replyAll || !canChooseAll, thread.handle) : null;
+  // Correo: pasar a alguien a copia oculta (como el Instant Intro de Superhuman: quien presentó a dos personas deja de
+  // recibir el resto del hilo). Solo con dos o más personas en la respuesta; si deja de estar (responder solo a quien
+  // escribió), la elección no cuenta.
+  const bccCandidates = allRcpt ? [...allRcpt.to, ...allRcpt.cc] : [];
   const tr = useTranslations('inbox.reply');
+  const nameOf = (a: string) => reply?.names[a] || a;
+  const introLine = (a: string) => (a ? tr('bccLine', { name: nameOf(a).split(/\s+/)[0] || a }) : '');
+  const [bccPick, setBccPick] = useState('');
+  // Un borrador guardado que empieza con el renglón de alguien vuelve con esa persona en Cco (una vez, cuando se
+  // sabe a quién va la respuesta).
+  const bccRestored = useRef(false);
+  const bccKey = bccCandidates.join(',');
+  useEffect(() => {
+    if (bccRestored.current || !bccKey) return;
+    bccRestored.current = true;
+    const hit = bccKey.split(',').find((a) => text.startsWith(introLine(a)));
+    if (hit && bccKey.includes(',')) setBccPick(hit);
+  }, [bccKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bccAddr = bccCandidates.length > 1 && bccCandidates.includes(bccPick) ? bccPick : '';
+  const rcpt = allRcpt ? (moveToBcc(allRcpt, bccAddr ? [bccAddr] : []) ?? { ...allRcpt, bcc: [] }) : null;
+  // Programar la respuesta recuerda la elección: solo a quien escribió sale así a la hora elegida.
+  // Programar la respuesta también recuerda a quién se pasó a Cco.
+  const laterOpts = email && ((canChooseAll && !replyAll) || bccAddr) ? { ...(canChooseAll && !replyAll ? { replyAll: false } : {}), ...(bccAddr ? { bcc: [bccAddr] } : {}) } : undefined;
+  const pickBcc = (a: string) => {
+    setText((v) => swapIntroLine(v, introLine(bccAddr), introLine(a)));
+    setBccPick(a);
+    requestAnimationFrame(() => area.current?.focus());
+  };
+  // Correo: respuestas rápidas (Instant Reply) desde que se entra al campo, si el último correo es de otra persona.
+  const [quickOn, setQuickOn] = useState(false);
+  const quickActive = email && quickOn && !!reply?.last && !reply.last.fromMe && text.trim() === '' && !disabled && !paused && busy === '';
+  const pickQuick = (value: string) => {
+    setText(value);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      el?.focus();
+      el?.setSelectionRange(value.length, value.length);
+    });
+  };
 
   // "Ayudame a escribir": el borrador sale con el contexto de este chat y vuelve al campo para revisarlo.
   const aiAdapter = useMemo<ComposeAdapter>(
@@ -146,7 +187,7 @@ const Composer = forwardRef<
       area.current?.focus();
       return;
     }
-    const r = await api<{ messages: MessageDto[] }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}) } });
+    const r = await api<{ messages: MessageDto[]; autoReminder?: string }>(`/api/inbox/threads/${thread.id}/messages`, { method: 'POST', json: { body, ...(attachments.length ? { attachments } : {}), ...(email && receipts !== null ? { receipts } : {}), ...(email && canChooseAll && !replyAll ? { replyAll: false } : {}), ...(email && bccAddr ? { bcc: [bccAddr] } : {}) } });
     setBusy('');
     att.sendingEnd();
     if (!r.ok) {
@@ -158,10 +199,11 @@ const Composer = forwardRef<
     att.clear();
     setReceipts(null);
     setReplyAll(true);
+    setBccPick('');
     saved.current = '';
     ai.clearUndo();
-    onSent(r.data.messages);
-  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    onSent(r.data.messages, r.data.autoReminder ? { autoReminder: r.data.autoReminder } : undefined);
+  }, [text, att.payload, att.uploading, att.failed, pics.uploading, email, busy, disabled, thread.id, onSent, onError, ai.clearUndo, undoMs, receipts, replyAll, canChooseAll, bccAddr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useImperativeHandle(
     ref,
@@ -253,21 +295,41 @@ const Composer = forwardRef<
               </span>
             )}
           </p>
-          {canChooseAll && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm ib-reply-all"
-              data-testid="ib-reply-all-toggle"
-              aria-pressed={replyAll}
-              title={replyAll ? tr('onlySenderHint') : tr('allHint')}
-              disabled={disabled || busy !== ''}
-              onClick={() => setReplyAll((v) => !v)}
-            >
-              {tr('all')}
-            </button>
-          )}
+          <span className="ib-reply-actions">
+            {bccCandidates.length > 1 && (
+              <MenuSelect
+                value={bccAddr}
+                label={tr('bccMenu')}
+                testId="ib-reply-bcc"
+                className="ib-reply-bcc"
+                options={[
+                  { value: '', label: tr('bcc'), hint: tr('bccNobody') },
+                  ...bccCandidates.map((a) => ({ value: a, label: tr('bccTo', { name: nameOf(a) }) })),
+                ]}
+                onChange={pickBcc}
+              />
+            )}
+            {canChooseAll && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm ib-reply-all"
+                data-testid="ib-reply-all-toggle"
+                aria-pressed={replyAll}
+                title={replyAll ? tr('onlySenderHint') : tr('allHint')}
+                disabled={disabled || busy !== ''}
+                onClick={() => {
+                  // Solo a quien escribió: quien estaba en Cco deja de estar en la respuesta, y su renglón se va.
+                  if (bccAddr && replyAll) pickBcc('');
+                  setReplyAll((v) => !v);
+                }}
+              >
+                {tr('all')}
+              </button>
+            )}
+          </span>
         </div>
       )}
+      {email && <InstantReplies key={reply?.lastId ?? ''} threadId={thread.id} lastKey={reply?.lastId ?? ''} active={quickActive} onPick={pickQuick} onExit={() => area.current?.focus()} />}
       <label className="sr-only" htmlFor={`ib-compose-${thread.id}`}>
         {email ? t('labelEmail') : t('label')}
       </label>
@@ -284,6 +346,7 @@ const Composer = forwardRef<
         placeholder={disabled ? t('disconnected') : email ? t('placeholderEmail') : t('placeholder')}
         onChange={(e) => onChange(e.target.value, e.target.selectionStart)}
         onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
+        onFocus={() => setQuickOn(true)}
         {...slash.inputProps}
         {...(email ? { onPaste: pics.onPaste, onDrop: pics.onDrop, onDragOver: pics.onDragOver } : {})}
         onKeyDown={(e) => {
@@ -393,7 +456,13 @@ const Composer = forwardRef<
           </button>
         </div>
         <div className="ib-composer-send">
-          <button type="button" className="btn btn-secondary btn-sm" disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0} onClick={() => onSendLater(text.trim(), laterOpts)}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="ib-send-later"
+            disabled={disabled || !text.trim() || busy !== '' || att.files.length > 0}
+            onClick={() => onSendLater(text.trim(), laterOpts)}
+          >
             {t('later')}
           </button>
           <button type="button" className="btn btn-primary btn-sm" disabled={disabled || !canSend || busy !== ''} onClick={() => void send()}>

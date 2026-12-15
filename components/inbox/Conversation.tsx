@@ -358,8 +358,8 @@ const Conversation = forwardRef<
     paused?: boolean;
     onBack: () => void;
     onAction: (action: string) => void;
-    onSent: (messages: MessageDto[]) => void;
-    onSendLater: (text: string, opts?: { replyAll?: boolean }) => void;
+    onSent: (messages: MessageDto[], info?: { autoReminder?: string }) => void;
+    onSendLater: (text: string, opts?: { replyAll?: boolean; bcc?: string[] }) => void;
     onScheduledChange: () => void;
     onRename: (title: string) => void;
     onError: (code: string) => void;
@@ -404,7 +404,7 @@ const Conversation = forwardRef<
       for (const r of [...parseRecipients(m.emailTo), ...parseRecipients(m.emailCc)]) if (r.name) names[r.email.toLowerCase()] ??= r.name;
     }
     const last = messages.length ? messages[messages.length - 1] : null;
-    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, own: mailAddress, names };
+    return { last: last ? { fromMe: last.fromMe, senderHandle: last.senderHandle, emailTo: last.emailTo, emailCc: last.emailCc } : null, lastId: last?.id ?? '', own: mailAddress, names };
   }, [email, messages, mailAddress]);
 
   // Al abrir o al llegar uno nuevo: abajo de todo.
@@ -585,7 +585,7 @@ const Conversation = forwardRef<
               </span>
             ))}
             {thread.snoozedUntil && <span className="ib-tag">{t('list.snoozedUntil', { when: longWhen(thread.snoozedUntil, locale) })}</span>}
-            {thread.followUpAt && <span className="ib-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
+            {thread.followUpAt && <span className="ib-tag" data-testid="ib-follow-up-tag">{t('list.followUpAt', { when: longWhen(thread.followUpAt, locale) })}</span>}
           </p>
         </div>
         <div className="ib-convo-actions" data-tour="inbox-triage">

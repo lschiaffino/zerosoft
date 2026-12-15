@@ -765,7 +765,8 @@
       "import": "import",
       "recurring": "recurring issue",
       "form": "a request form",
-      "email": "email"
+      "email": "email",
+      "msteams": "Microsoft Teams"
     },
     "emptyBody": "Issues from the API, Chat, Flow or GitHub wait here until someone accepts them.",
     "createdInApp": "Created in app"
@@ -1211,7 +1212,8 @@
       "relations": "Relations",
       "attachments": "Links",
       "initiatives": "Initiatives",
-      "documents": "Documents"
+      "documents": "Documents",
+      "views": "Views"
     },
     "already": "{count, plural, one {# issue was imported before and will be skipped.} other {# issues were imported before and will be skipped.}}",
     "truncated": "The source has more issues than one import accepts. The rest were left out.",
@@ -1254,12 +1256,15 @@
       "read_attachments": "Reading links",
       "read_relations": "Reading relations",
       "read_initiatives": "Reading initiatives",
-      "read_documents": "Reading documents"
+      "read_documents": "Reading documents",
+      "read_labels": "Reading labels",
+      "read_views": "Reading saved views"
     },
     "doneTitle": "Import finished.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} and {comments, plural, one {# comment} other {# comments}} imported, {skipped, number} skipped.",
     "doneCreated": "Created {list}.",
     "doneUnassigned": "{count, plural, one {# issue had an assignee who is not a member and was left unassigned.} other {# issues had an assignee who is not a member and were left unassigned.}}",
+    "doneViewsPartial": "{count, plural, one {# saved view used a condition Track can't express yet and came in without it. Check its filters.} other {# saved views used conditions Track can't express yet and came in without them. Check their filters.}}",
     "openProject": "Open {name}",
     "again": "Import more",
     "failedTitle": "The import stopped.",
@@ -1275,7 +1280,8 @@
       "milestones": "{count, plural, one {# milestone} other {# milestones}}",
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
-      "documents": "{count, plural, one {# document} other {# documents}}"
+      "documents": "{count, plural, one {# document} other {# documents}}",
+      "views": "{count, plural, one {# saved view} other {# saved views}}"
     },
     "jiraSite": "Jira site",
     "jiraEmail": "Atlassian account email",
@@ -1523,6 +1529,41 @@
       },
       "deletes": "Copy deletions both ways",
       "deletesHelp": "An issue deleted in Track goes to the Linear trash, where it can be restored. An issue in the Linear trash is deleted in Track. Deleted comments are deleted on the other side too."
+    },
+    "msteams": {
+      "help": "Post issue activity from a team to a Microsoft Teams channel, and create issues by mentioning Track in a channel.",
+      "channels": "Channel notifications",
+      "noChannels": "No Teams channels yet.",
+      "addChannel": "Add channel",
+      "addChannelForm": "Add Microsoft Teams channel",
+      "added": "Channel added.",
+      "webhookHowTo": "In the Teams channel, open Workflows, pick \"Post to a channel when a webhook request is received\" and paste the URL it gives you here. The URL stays encrypted in Track.",
+      "channelName": "Channel name",
+      "channelNamePlaceholder": "Engineering, General",
+      "webhookUrl": "Webhook URL",
+      "invalidWebhook": "That is not a Teams webhook URL. It should start with https:// and end in webhook.office.com, logic.azure.com or powerplatform.com.",
+      "invalidToken": "That is not a Teams security token. Copy the whole token Teams showed when you created the outgoing webhook.",
+      "test": "Send test",
+      "testSent": "Test sent to {channel}.",
+      "testFailed": "Teams did not accept the test ({error}). Check the webhook URL.",
+      "createTitle": "Create issues from Teams",
+      "createHelp": "Mention Track in a channel with the issue title, for example \"@Track Login fails on Safari\", and Track replies in the thread with the link. Teams does not share the author's email: the issue is created by whoever set this up, with the Teams author in the description.",
+      "enable": "Set up",
+      "pending": "Waiting for the security token from Teams.",
+      "ready": "Ready: mentions in Teams create issues.",
+      "lastMessage": "Last message:",
+      "callbackUrl": "Callback URL",
+      "defaultProject": "Team for new issues",
+      "noDefault": "Choose a team",
+      "token": "Security token",
+      "saveToken": "Save token",
+      "tokenSaved": "Token saved.",
+      "setupTitle": "How to set it up in Teams",
+      "setupHint": "An owner of the Teams team does this once",
+      "step1": "In Teams, open the team, then Manage team, Apps, and \"Create an outgoing webhook\".",
+      "step2": "Name it Track and paste the callback URL above.",
+      "step3": "Teams shows a security token once: paste it here and save.",
+      "disconnectConfirm": "Stop creating issues from Teams? Channel notifications keep working."
     }
   },
   "apiSettings": {
@@ -1649,7 +1690,8 @@
       "email": "email",
       "zendesk": "Zendesk",
       "intercom": "Intercom",
-      "scim": "SCIM"
+      "scim": "SCIM",
+      "msteams": "Microsoft Teams"
     },
     "person": "Person",
     "allPeople": "Everyone",
@@ -2645,5 +2687,19 @@
     "loading": "Loading…",
     "loadError": "Could not load your drafts.",
     "retry": "Retry"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Start in Crew",
+    "again": "New task",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "Queued",
+      "starting": "Starting",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    }
   }
 }

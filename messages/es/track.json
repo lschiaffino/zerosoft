@@ -765,7 +765,8 @@
       "import": "import",
       "recurring": "issue recurrente",
       "form": "un formulario de pedidos",
-      "email": "email"
+      "email": "email",
+      "msteams": "Microsoft Teams"
     },
     "emptyBody": "Los issues que llegan por API, Chat, Flow o GitHub esperan acá hasta que alguien los acepte.",
     "createdInApp": "Creado en la app"
@@ -1211,7 +1212,8 @@
       "relations": "Relaciones",
       "attachments": "Links",
       "initiatives": "Initiatives",
-      "documents": "Documentos"
+      "documents": "Documentos",
+      "views": "Vistas"
     },
     "already": "{count, plural, one {# issue ya se importó antes y se va a saltear.} other {# issues ya se importaron antes y se van a saltear.}}",
     "truncated": "La fuente tiene más issues de los que entran en un import. El resto quedó afuera.",
@@ -1254,12 +1256,15 @@
       "read_attachments": "Leyendo links",
       "read_relations": "Leyendo relaciones",
       "read_initiatives": "Leyendo initiatives",
-      "read_documents": "Leyendo documentos"
+      "read_documents": "Leyendo documentos",
+      "read_labels": "Leyendo labels",
+      "read_views": "Leyendo vistas guardadas"
     },
     "doneTitle": "Import terminado.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} y {comments, plural, one {# comentario} other {# comentarios}} importados, {skipped, number} salteados.",
     "doneCreated": "{count, plural, one {Se creó {list}.} other {Se crearon {list}.}}",
     "doneUnassigned": "{count, plural, one {# issue tenía un responsable que no es miembro y quedó sin responsable.} other {# issues tenían un responsable que no es miembro y quedaron sin responsable.}}",
+    "doneViewsPartial": "{count, plural, one {# vista guardada usaba una condición que Track todavía no expresa y entró sin ella. Revisá sus filtros.} other {# vistas guardadas usaban condiciones que Track todavía no expresa y entraron sin ellas. Revisá sus filtros.}}",
     "openProject": "Abrir {name}",
     "again": "Importar más",
     "failedTitle": "El import se cortó.",
@@ -1275,7 +1280,8 @@
       "milestones": "{count, plural, one {# milestone} other {# milestones}}",
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
-      "documents": "{count, plural, one {# documento} other {# documentos}}"
+      "documents": "{count, plural, one {# documento} other {# documentos}}",
+      "views": "{count, plural, one {# vista guardada} other {# vistas guardadas}}"
     },
     "jiraSite": "Sitio de Jira",
     "jiraEmail": "Email de la cuenta de Atlassian",
@@ -1523,6 +1529,41 @@
       },
       "deletes": "Copiar los borrados en los dos sentidos",
       "deletesHelp": "Un issue borrado en Track va a la papelera de Linear, desde donde se puede restaurar. Un issue en la papelera de Linear se borra en Track. Los comentarios borrados se borran también del otro lado."
+    },
+    "msteams": {
+      "help": "Publicá la actividad de issues de un team en un canal de Microsoft Teams y creá issues mencionando a Track en un canal.",
+      "channels": "Avisos a canales",
+      "noChannels": "Todavía no hay canales de Teams.",
+      "addChannel": "Agregar canal",
+      "addChannelForm": "Agregar canal de Microsoft Teams",
+      "added": "Canal agregado.",
+      "webhookHowTo": "En el canal de Teams, abrí Workflows, elegí \"Post to a channel when a webhook request is received\" y pegá acá la URL que te da. La URL queda cifrada en Track.",
+      "channelName": "Nombre del canal",
+      "channelNamePlaceholder": "Ingeniería, General",
+      "webhookUrl": "URL del webhook",
+      "invalidWebhook": "Esa no es una URL de webhook de Teams. Tiene que empezar con https:// y terminar en webhook.office.com, logic.azure.com o powerplatform.com.",
+      "invalidToken": "Ese no es un token de seguridad de Teams. Copiá el token entero que mostró Teams al crear el outgoing webhook.",
+      "test": "Mandar prueba",
+      "testSent": "Prueba enviada a {channel}.",
+      "testFailed": "Teams no aceptó la prueba ({error}). Revisá la URL del webhook.",
+      "createTitle": "Crear issues desde Teams",
+      "createHelp": "Mencioná a Track en un canal con el título del issue, por ejemplo \"@Track Falla el login en Safari\", y Track responde en el hilo con el link. Teams no comparte el email de quien escribe: el issue queda a nombre de quien lo configuró, con el autor de Teams en la descripción.",
+      "enable": "Configurar",
+      "pending": "Falta el token de seguridad de Teams.",
+      "ready": "Listo: las menciones en Teams crean issues.",
+      "lastMessage": "Último mensaje:",
+      "callbackUrl": "URL de callback",
+      "defaultProject": "Team de los issues nuevos",
+      "noDefault": "Elegí un team",
+      "token": "Token de seguridad",
+      "saveToken": "Guardar token",
+      "tokenSaved": "Token guardado.",
+      "setupTitle": "Cómo configurarlo en Teams",
+      "setupHint": "Lo hace una vez un dueño del team de Teams",
+      "step1": "En Teams, abrí el team, después Administrar equipo, Aplicaciones y \"Crear un webhook saliente\".",
+      "step2": "Ponele de nombre Track y pegá la URL de callback de arriba.",
+      "step3": "Teams muestra un token de seguridad una sola vez: pegalo acá y guardalo.",
+      "disconnectConfirm": "¿Dejar de crear issues desde Teams? Los avisos a canales siguen andando."
     }
   },
   "apiSettings": {
@@ -1649,7 +1690,8 @@
       "email": "email",
       "zendesk": "Zendesk",
       "intercom": "Intercom",
-      "scim": "SCIM"
+      "scim": "SCIM",
+      "msteams": "Microsoft Teams"
     },
     "person": "Persona",
     "allPeople": "Todos",
@@ -2645,5 +2687,19 @@
     "loading": "Cargando…",
     "loadError": "No se pudieron cargar tus borradores.",
     "retry": "Reintentar"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Empezar en Crew",
+    "again": "Nueva tarea",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "En cola",
+      "starting": "Arrancando",
+      "running": "Corriendo",
+      "done": "Lista",
+      "failed": "Falló",
+      "canceled": "Cancelada"
+    }
   }
 }

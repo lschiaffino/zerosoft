@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
 import { Link, useRouter } from '@/i18n/navigation';
+import { AUTO_REMIND_DAYS } from '@/lib/inbox/auto-remind-days';
 import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
@@ -141,7 +142,20 @@ export function WhatsappQrDialog({
  * Un número de WhatsApp de la persona (puede vincular varios, hasta MAX_WHATSAPP_ACCOUNTS). `canAdd`: el último
  * número conectado ofrece "Vincular otro número".
  */
-function WhatsappCard({ account, available, canAdd = false, onChange }: { account: InboxAccountDto | undefined; available: boolean; canAdd?: boolean; onChange: () => void }) {
+function WhatsappCard({
+  account,
+  available,
+  canAdd = false,
+  showPrivacy = true,
+  onChange,
+}: {
+  account: InboxAccountDto | undefined;
+  available: boolean;
+  canAdd?: boolean;
+  /** La nota de privacidad va una vez, en el primer número: es la misma para todos. */
+  showPrivacy?: boolean;
+  onChange: () => void;
+}) {
   const t = useTranslations('inbox.settings.whatsapp');
   const te = useTranslations('inbox.errors');
   const [linking, setLinking] = useState<false | 'link' | 'resync' | 'add'>(false);
@@ -174,12 +188,19 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
             {connected && account?.backfilling ? ` · ${t('backfilling')}` : ''}
           </p>
         </div>
-        <span className={`badge ${connected ? 'badge-ok' : 'badge-warn'}`}>{connected ? t('statusOn') : t('statusOff')}</span>
+        <span className="gr-status ib-wa-status" data-tone={connected ? 'ok' : 'warn'}>
+          <span className="gr-status-mark" aria-hidden="true" />
+          <span>{connected ? t('statusOn') : t('statusOff')}</span>
+        </span>
       </div>
+      {/* El aviso en una línea; el porqué y cómo arreglarlo, al abrirlo. */}
       {connected && account?.archiveSyncBroken && (
-        <p className="ui-error" role="status" data-testid="inbox-wa-archive-broken">
-          {t('archiveBroken')}
-        </p>
+        <details className="ib-wa-warn" data-testid="inbox-wa-archive-broken">
+          <summary>
+            {t('archiveShort')} <span className="ib-wa-warn-why">{t('archiveWhy')}</span>
+          </summary>
+          <p className="ib-help">{t('archiveBroken')}</p>
+        </details>
       )}
       {!available ? (
         <p className="ib-help">{t('unavailable')}</p>
@@ -217,7 +238,11 @@ function WhatsappCard({ account, available, canAdd = false, onChange }: { accoun
           {err}
         </p>
       )}
-      <p className="ib-help">{t('privacy')}</p>
+      {showPrivacy && (
+        <p className="ib-help" data-testid="inbox-wa-privacy">
+          {t('privacy')}
+        </p>
+      )}
       <WhatsappQrDialog
         // Una sesión por cuenta: agregar un número no reusa el estado del QR de este.
         key={linking === 'add' ? 'add' : 'own'}
@@ -398,6 +423,7 @@ function EmailCard({ provider, accounts, available, onChange }: { provider: 'gma
               </span>
               <SignatureField account={a} onSaved={onChange} />
               <ReadReceiptsField account={a} onSaved={onChange} />
+              <AutoRemindField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -712,8 +738,8 @@ export default function InboxSettings({
         </h2>
         <div className="ib-cards">
           {was.length === 0 && <WhatsappCard account={undefined} available={state.available.whatsapp} onChange={() => void reload()} />}
-          {was.map((a) => (
-            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} onChange={() => void reload()} />
+          {was.map((a, i) => (
+            <WhatsappCard key={a.id} account={a} available={state.available.whatsapp} canAdd={canAddWa && a.id === lastLinked?.id} showPrivacy={i === 0} onChange={() => void reload()} />
           ))}
           <EmailCard provider="gmail" accounts={gmail} available={state.available.gmail} onChange={() => void reload()} />
           <EmailCard provider="outlook" accounts={outlookAccounts} available={!!state.available.outlook} onChange={() => void reload()} />
@@ -800,6 +826,55 @@ function ReadReceiptsField({ account, onSaved }: { account: InboxAccountDto; onS
         <span>{t('readReceipts')}</span>
       </label>
       <p className="ib-help">{t('readReceiptsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Recordatorios automáticos de una cuenta de correo (lib/inbox/auto-remind.ts): apagados por defecto. Con días, un
+ * correo mandado que pide respuesta deja el hilo con "Recordame si no contesta".
+ */
+function AutoRemindField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const saved = account.autoRemindDays ?? 0;
+  const [value, setValue] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+  const change = async (next: number) => {
+    const prev = value;
+    setValue(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, autoRemindDays: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setValue(prev);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-ar-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="label" htmlFor={id}>
+        {t('autoRemind')}
+      </label>
+      <select id={id} className="select ib-auto-remind" value={value} disabled={busy} onChange={(e) => void change(Number(e.target.value))} data-testid="email-auto-remind">
+        {AUTO_REMIND_DAYS.map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? t('autoRemindOff') : t('autoRemindDays', { n })}
+          </option>
+        ))}
+      </select>
+      <p className="ib-help">{t('autoRemindHelp')}</p>
       {err && (
         <p className="ui-error" role="alert">
           {te('generic')}

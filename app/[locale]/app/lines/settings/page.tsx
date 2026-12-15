@@ -24,7 +24,8 @@ import PlatformSettingsLink from '@/components/app/PlatformSettingsLink';
 import SettingsTabs from '@/components/ui/SettingsTabs';
 import ChatStyleSection from '@/components/chat-style/ChatStyleSection';
 import DisplaySection from '@/components/chat-style/DisplaySection';
-import NumbersSettings from '@/components/groups/NumbersSettings';
+import NumbersSettings, { type LinesScope } from '@/components/groups/NumbersSettings';
+import { getWorkspaceMode } from '@/lib/home';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
 import PeriskopeImport from '@/components/groups/PeriskopeImport';
 import { LabelsPanel, PropertiesPanel, QuickRepliesPanel, TicketRulesPanel } from '@/components/groups/SettingsPanels';
@@ -94,10 +95,21 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
   if (tab === 'numbers') {
     // Admins administran todas las líneas; un member con permiso para conectar números, las suyas.
     const manager = numberManager(user);
+    const viewer = await pageViewer(user);
+    const people = await listPeople(user.id);
+    // Qué líneas ve, para decirlo arriba de la tabla. Solo explica: la lista sale igual de listNumbers.
+    const workspaceName = user.workspace?.name || t('lines.scopeThisWorkspace');
+    const scope: LinesScope =
+      (await getWorkspaceMode(user)) === 'personal' || people.length <= 1
+        ? { kind: 'personal' }
+        : viewer.linesScoped
+          ? { kind: 'member', workspace: workspaceName }
+          : { kind: 'admin', workspace: workspaceName };
     body = (
       <NumbersSettings
-        initial={await withNumberStats(user.id, await pageViewer(user), withManage(manager, await listNumbers(user.id, await pageViewer(user))))}
-        people={await listPeople(user.id)}
+        initial={await withNumberStats(user.id, viewer, withManage(manager, await listNumbers(user.id, viewer)))}
+        people={people}
+        scope={scope}
         teams={(await listTeams(user.id)).map((tm) => ({ id: tm.id, name: tm.name }))}
         providers={availableProviders()}
         canEdit={manager.canAdd}

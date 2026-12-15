@@ -274,6 +274,8 @@ test('Inbox: WhatsApp a 390 y correo a 1280, el mismo diálogo', async ({ browse
   await expect(dialog(desk.page)).toBeVisible();
   await expect(desk.page.getByTestId('availability-loading')).toHaveCount(0, { timeout: 30_000 });
   await looksRight(desk.page);
+  // El segundo día, como a 390: a última hora (UTC) el día de hoy ya no tiene horarios libres.
+  await desk.page.getByTestId('availability-day').nth(1).click();
   await dialog(desk.page).getByTestId('availability-slot').first().click();
   await shot(desk.page, 'inbox-1280-email');
   await desk.page.getByTestId('availability-insert').click();

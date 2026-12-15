@@ -182,12 +182,7 @@ const RECORD_ORDER: Record<NonNullable<RecordFilter['sort']>, string> = {
   name_desc: 'r.name COLLATE NOCASE DESC, r.id',
 };
 
-export async function listRecords(
-  workspaceId: string,
-  objectId: string,
-  f: RecordFilter = {},
-  db: Db = getDb(),
-): Promise<{ rows: RecordListRow[]; total: number }> {
+function recordWhere(workspaceId: string, objectId: string, f: RecordFilter): { w: string; args: Array<string | number> } {
   const where: string[] = ['r.user_id = ?', 'r.object_id = ?'];
   const args: Array<string | number> = [workspaceId, objectId];
   if (f.q) {
@@ -204,7 +199,16 @@ export async function listRecords(
     where.push(scope.sql);
     args.push(...scope.args);
   }
-  const w = where.join(' AND ');
+  return { w: where.join(' AND '), args };
+}
+
+export async function listRecords(
+  workspaceId: string,
+  objectId: string,
+  f: RecordFilter = {},
+  db: Db = getDb(),
+): Promise<{ rows: RecordListRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
   const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
   const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 100);
   const pages = Math.max(Math.ceil(total / pageSize), 1);
@@ -217,6 +221,36 @@ export async function listRecords(
     )
     .all(...args, pageSize, (page - 1) * pageSize)) as RecordListRow[];
   return { rows, total };
+}
+
+/**
+ * "Exportar la vista" del listado de un objeto: los registros que la persona ve con la búsqueda, el owner, el
+ * filtro avanzado y el orden del listado, hasta `cap`, y cuántos son en total (puede pasar el tope).
+ */
+export async function listRecordsView(
+  workspaceId: string,
+  objectId: string,
+  f: Omit<RecordFilter, 'page' | 'pageSize'>,
+  cap: number,
+  db: Db = getDb(),
+): Promise<{ rows: CrmObjectRecordRow[]; total: number }> {
+  const { w, args } = recordWhere(workspaceId, objectId, f);
+  const total = ((await db.prepare(`SELECT COUNT(*) AS n FROM crm_object_records r WHERE ${w}`).get(...args)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`SELECT r.* FROM crm_object_records r WHERE ${w} ORDER BY ${RECORD_ORDER[f.sort ?? 'newest'] ?? RECORD_ORDER.newest} LIMIT ?`)
+    .all(...args, cap)) as CrmObjectRecordRow[];
+  return { rows, total };
+}
+
+/** Todos los registros del objeto que la persona ve, para el export (lib/crm-export-records.ts). */
+export async function listRecordsForExport(workspaceId: string, objectId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<CrmObjectRecordRow[]> {
+  const scope = ownerScopeSql('r', ownerScope);
+  return (await db
+    .prepare(
+      `SELECT r.* FROM crm_object_records r WHERE r.user_id = ? AND r.object_id = ?${scope.sql ? ` AND ${scope.sql}` : ''}
+       ORDER BY ${RECORD_ORDER.newest}`,
+    )
+    .all(workspaceId, objectId, ...scope.args)) as CrmObjectRecordRow[];
 }
 
 export async function getRecord(workspaceId: string, id: string, db: Db = getDb()): Promise<CrmObjectRecordRow | null> {

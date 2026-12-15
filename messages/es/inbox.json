@@ -249,6 +249,7 @@
   },
   "scheduled": {
     "onlySender": "Solo a quien escribió",
+    "bcc": "Cco: {list}",
     "title": "Mensajes programados",
     "at": "Sale {when}",
     "status": { "pending": "Pendiente", "sending": "Enviando", "sent": "Enviado", "failed": "No salió", "missed": "Se pasó la hora", "cancelled": "Cancelado" },
@@ -388,6 +389,7 @@
     "keysSnooze": "posponer"
   },
   "toast": {
+    "autoReminder": "Recordatorio para {when} si no contestan",
     "done": "{n, plural, one {Archivado} other {# chats archivados}}",
     "undone": "{n, plural, one {De vuelta en la bandeja} other {# chats de vuelta en la bandeja}}",
     "read": "{n, plural, one {Marcado como leído} other {# chats marcados como leídos}}",
@@ -528,12 +530,24 @@
     "aiDraft": "Ayudame a escribir",
     "delete": "Sacar de Inbox"
   },
+  "quickReplies": {
+    "label": "Respuestas rápidas",
+    "loading": "Sugiriendo respuestas",
+    "pickHint": "Poner esta respuesta en el campo para revisarla antes de mandar",
+    "error": "No se pudieron sugerir respuestas.",
+    "retry": "Reintentar"
+  },
   "reply": {
     "to": "Para:",
     "cc": "Cc:",
     "all": "Responder a todos",
     "allHint": "Responder a todos los del último correo",
-    "onlySenderHint": "Responder solo a quien escribió"
+    "onlySenderHint": "Responder solo a quien escribió",
+    "bcc": "Cco",
+    "bccNobody": "Nadie",
+    "bccTo": "Cco: {name}",
+    "bccMenu": "Pasar a alguien a Cco",
+    "bccLine": "(Paso a {name} a Cco)"
   },
   "compose": {
     "forwardTitle": "Reenviar",
@@ -679,7 +693,9 @@
       "resyncBody": "WhatsApp manda el historial de chats solo cuando se vincula un dispositivo. Para traerlo, Inbox cierra la sesión actual y te muestra un QR nuevo: escanealo desde WhatsApp › Dispositivos vinculados. Los chats que ya están acá quedan. El historial puede tardar unos minutos en aparecer.",
       "resyncYes": "Mostrar QR nuevo",
       "addAnother": "Vincular otro número",
-      "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo."
+      "archiveBroken": "El archivado de WhatsApp no se está sincronizando en este número: lo que archivás acá no llega al teléfono y lo que archivás en el teléfono no aparece acá. Usá Volver a sincronizar para vincularlo de nuevo y arreglarlo.",
+      "archiveShort": "El archivado no se sincroniza en este número",
+      "archiveWhy": "Por qué y cómo arreglarlo"
     },
     "gmail": {
       "signature": "Firma",
@@ -690,6 +706,10 @@
       "signatureSaved": "Firma guardada",
       "readReceipts": "Confirmación de lectura",
       "readReceiptsHelp": "Los correos que mandás desde Inbox con esta cuenta llevan una imagen diminuta. Cuando la app de correo de quien lo recibe la carga, el hilo muestra cuándo se abrió, y la primera apertura te llega como aviso. Algunas apps cargan las imágenes al recibir el correo (Protección de privacidad de Apple Mail), y con las imágenes bloqueadas no se ve la apertura.",
+      "autoRemind": "Recordarme si no contestan",
+      "autoRemindHelp": "Cuando un correo que mandás desde Inbox con esta cuenta pregunta algo (una pregunta, o \"avisame\"), el hilo queda con un recordatorio. Si nadie contesta para entonces, vuelve arriba de la bandeja. Una respuesta lo borra, y un recordatorio que pusiste a mano queda.",
+      "autoRemindOff": "Apagado",
+      "autoRemindDays": "{n, plural, one {A los # día} other {A los # días}}",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",

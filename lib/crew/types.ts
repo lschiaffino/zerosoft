@@ -43,7 +43,22 @@ export const LIMITS = {
   filesBytes: 1_500_000,
   /** Minutos que puede correr un agente antes de que se corte. */
   runMinutes: 30,
+  /** Pedidos de seguimiento por tarea. */
+  followUps: 20,
+  /** Salida que se guarda de cada ronda anterior (el final), en caracteres. */
+  turnLog: 20_000,
 } as const;
+
+/** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
+export interface TurnDto {
+  prompt: string;
+  status: CrewStatus;
+  error: string;
+  /** El final de su salida (sin secretos: viene de la salida ya limpia). */
+  log: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
 
 export interface TaskDto {
   id: string;
@@ -64,6 +79,14 @@ export interface TaskDto {
   deletions: number;
   prUrl: string;
   prNumber: number | null;
+  /** Seguimientos que lleva (0 = solo el pedido original). */
+  round: number;
+  /** El pedido de la ronda actual: el seguimiento, o el pedido original en la ronda 0. */
+  currentPrompt: string;
+  /** El pull request tiene los cambios hasta esta ronda (si es menor que `round`, hay cambios para subir). */
+  prRound: number;
+  /** El issue de Track del que salió la tarea ('' si no salió de uno). */
+  trackIssueId: string;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -118,6 +141,39 @@ export function branchFor(title: string, id: string): string {
     .replace(/-+$/g, '');
   const short = id.replace(/[^a-z0-9]/gi, '').slice(0, 6).toLowerCase();
   return `crew/${slug ? `${slug}-` : ''}${short}`;
+}
+
+/** Una tarea nueva desde un issue de Track: el diálogo viene lleno con esto. */
+export interface CrewIssuePrefill {
+  issueId: string;
+  identifier: string;
+  title: string;
+  prompt: string;
+}
+
+/**
+ * Tarea desde un issue de Track: el identificador va adelante en el título (y así en la rama y en el PR), que es lo
+ * que la integración de GitHub de Track usa para vincular el PR al issue.
+ */
+export function issueTaskTitle(identifier: string, title: string): string {
+  return clip(`${identifier} ${title.replace(/\s+/g, ' ').trim()}`.trim(), LIMITS.title);
+}
+
+/** El pedido inicial de una tarea desde un issue: identificador y título, la descripción y el link al issue. */
+export function issueTaskPrompt(issue: { identifier: string; title: string; description: string; url: string }): string {
+  const parts = [`${issue.identifier}: ${issue.title.trim()}`, issue.description.trim(), `Track: ${issue.url}`].filter(Boolean);
+  return clip(parts.join('\n\n'), LIMITS.prompt);
+}
+
+/** Cuerpo del PR: el pedido, de dónde sale y, si la tarea salió de un issue de Track, "Fixes <id>" para que lo cierre. */
+export function prBodyFor(r: { prompt: string; agent: string; branch: string; baseBranch: string; closes?: string }): string {
+  const lines = [
+    clip(r.prompt, 3000),
+    '',
+    `Made by a ${r.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${r.branch}\` from \`${r.baseBranch}\`.`,
+  ];
+  if (r.closes && /^[A-Za-z0-9][A-Za-z0-9-]{0,40}-\d{1,9}$/.test(r.closes)) lines.push('', `Fixes ${r.closes}`);
+  return lines.join('\n');
 }
 
 /** Título por defecto: la primera línea del prompt, recortada. */
@@ -245,4 +301,48 @@ export function parsePatch(patch: string): DiffFile[] {
     }
   }
   return files;
+}
+
+// ---------- Seguimientos ----------
+
+/** El final de un texto (la salida importa por cómo terminó). */
+export function tail(text: unknown, max: number): string {
+  if (typeof text !== 'string') return '';
+  return text.length <= max ? text : text.slice(text.length - max);
+}
+
+/** Las rondas anteriores guardadas en crew_tasks.turns. Lo que no tiene forma de ronda, afuera. */
+export function parseTurns(raw: unknown): TurnDto[] {
+  let list: unknown;
+  try {
+    list = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  const out: TurnDto[] = [];
+  for (const r of list) {
+    const o = r && typeof r === 'object' ? (r as Record<string, unknown>) : null;
+    if (!o || typeof o.prompt !== 'string') continue;
+    const status = CREW_STATUSES.find((s) => s === o.status) ?? 'failed';
+    out.push({
+      prompt: clip(o.prompt, LIMITS.prompt),
+      status: isActive(status) ? 'failed' : status,
+      error: typeof o.error === 'string' ? clip(o.error, 80) : '',
+      log: tail(o.log, LIMITS.turnLog),
+      startedAt: typeof o.startedAt === 'string' ? o.startedAt : null,
+      finishedAt: typeof o.finishedAt === 'string' ? o.finishedAt : null,
+    });
+  }
+  return out.slice(-LIMITS.followUps);
+}
+
+/** Se le puede mandar un seguimiento: es tuya, terminó y no se pasó del tope. */
+export function canFollowUp(task: Pick<TaskDto, 'mine' | 'status' | 'round'>): boolean {
+  return task.mine && !isActive(task.status) && task.round < LIMITS.followUps;
+}
+
+/** El PR ya existe y un seguimiento dejó cambios que todavía no subieron. */
+export function canPushPr(task: Pick<TaskDto, 'mine' | 'status' | 'round' | 'prRound' | 'prUrl' | 'filesChanged'>): boolean {
+  return task.mine && task.status === 'done' && !!task.prUrl && task.round > task.prRound && task.filesChanged > 0;
 }

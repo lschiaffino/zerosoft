@@ -48,7 +48,8 @@
     "titlePlaceholder": "A primeira linha do pedido",
     "cancel": "Cancelar",
     "start": "Iniciar tarefa",
-    "starting": "Iniciando…"
+    "starting": "Iniciando…",
+    "fromIssue": "A partir de {identifier} no Track. O pull request vai fechá-lo."
   },
   "setup": {
     "title": "Antes da primeira tarefa",
@@ -106,7 +107,15 @@
     "noLog": "Nenhuma saída foi salva para esta tarefa.",
     "changesLater": "As alterações aparecem aqui quando o agente termina.",
     "loadingDiff": "Carregando alterações…",
-    "noChanges": "O agente não alterou nenhum arquivo."
+    "noChanges": "O agente não alterou nenhum arquivo.",
+    "prompts": "Pedidos ({n})",
+    "original": "Pedido original",
+    "followUpN": "Continuação {n}",
+    "current": "Atual",
+    "roundOutput": "Saída desta rodada",
+    "pushPr": "Enviar mudanças ao PR",
+    "pushingPr": "Enviando…",
+    "trackIssue": "Issue do Track"
   },
   "diff": {
     "truncated": "O diff é longo demais para mostrar inteiro: este é o começo.",
@@ -127,7 +136,8 @@
     "how": {
       "vm": "Cada tarefa tem sua própria VM com um clone novo do repositório. As tarefas nunca compartilham arquivos, então várias podem rodar ao mesmo tempo no mesmo repositório.",
       "branch": "O agente trabalha no seu próprio branch (crew/…) a partir do branch base que você escolhe, por até 30 minutos.",
-      "pr": "Quando termina você vê o diff, e Abrir pull request cria o commit, envia o branch e abre o PR com sua conta do GitHub."
+      "pr": "Quando termina você vê o diff, e Abrir pull request cria o commit, envia o branch e abre o PR com sua conta do GitHub.",
+      "followUp": "Quando terminar, você pode pedir mais na mesma tarefa. O agente retoma na mesma branch, numa VM nova, com as mudanças dele e os pedidos anteriores. Se o pull request já estiver aberto, as novas mudanças sobem como outro commit."
     },
     "privacyTitle": "Privacidade e segredos",
     "privacy": {
@@ -135,7 +145,7 @@
       "shared": "Se você compartilhar, as pessoas do workspace que também têm esse repositório no Fleet podem lê-la. Mais ninguém.",
       "token": "Seu token do GitHub é usado para clonar e para abrir o pull request, a partir do servidor. Ele sai da VM antes de o agente começar: se continuar lá, a tarefa para.",
       "key": "O agente usa uma chave de modelo só para o Crew. Chaves e tokens são removidos da saída antes de ela ser mostrada ou salva.",
-      "stored": "O Crew guarda o pedido, o final da saída, o diff e os arquivos alterados até você excluir a tarefa."
+      "stored": "O Crew guarda os pedidos, o final da saída de cada rodada, o diff e os arquivos alterados até você apagar a tarefa."
     }
   },
   "errors": {
@@ -172,6 +182,19 @@
     "agent_install_failed": "Não foi possível instalar o agente na VM.",
     "agent_failed": "O agente terminou com um erro. Veja o terminal.",
     "changes_too_large": "Algumas alterações são grandes demais para um pull request (mais de 300 arquivos, um arquivo de mais de 1 MB ou um link simbólico). Dá para ver o diff mesmo assim.",
-    "stream_failed": "A saída ao vivo foi cortada. Recarregue a página."
+    "stream_failed": "A saída ao vivo foi cortada. Recarregue a página.",
+    "still_running": "O agente ainda está trabalhando nesta tarefa. Espere terminar.",
+    "too_many_follow_ups": "Esta tarefa chegou a 20 continuações. Comece uma tarefa nova para seguir.",
+    "branch_moved": "Alguém enviou commits a esta branch fora do Crew, então o Crew não a sobrescreveu.",
+    "restore_failed": "Não foi possível recolocar na VM as mudanças das rodadas anteriores.",
+    "issue_not_found": "Esse issue do Track não existe ou você não pode vê-lo."
+  },
+  "follow": {
+    "label": "Continuar com o agente",
+    "placeholder": "Adicione também um teste para o estado vazio.",
+    "hint": "O agente retoma em {branch} com as mudanças que já fez. Ctrl ou ⌘ + Enter envia.",
+    "hintPr": "Quando terminar, você envia as novas mudanças ao mesmo pull request.",
+    "send": "Enviar",
+    "sending": "Enviando…"
   }
 }

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { openLine } from './helpers/lines-numbers';
 
 /**
  * Lines: dueño y visibilidad por línea, selector de línea ("Todas las líneas"),
@@ -137,6 +138,7 @@ test('ajustes: dueño y acceso de una línea', async ({ page, request }) => {
   const n = await fakeNumber(request, `Linea Acceso ${tag}`);
   await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
   const card = page.locator('.gr-number', { hasText: `Linea Acceso ${tag}` });
+  await openLine(card);
   await card.getByTestId('line-access-btn').click();
   await expect(page.getByTestId('line-owner-note')).toBeVisible();
   await page.getByTestId('line-restricted').check();

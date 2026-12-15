@@ -14,7 +14,9 @@ import type { ChatConversationRow } from './db';
 import { canAccessTrackProject, createIssue, getProject } from './track-data';
 import { projectWorkspaceId } from './track-labels';
 import { createCustomerRequest } from './track-customers';
-import { createChatMessage, getChatVisitor, listChatMessages } from './chat-data';
+import { createChatMessage, getChatVisitor, listChatMessages, recordFirstResponse, reopenIfResolved } from './chat-data';
+import { canAccessConversation, type ChatAccessUser } from './chat-access';
+import { CHAT_MESSAGE_MAX } from './chat-schema';
 
 export interface LinkedIssue {
   requestId: string;
@@ -166,4 +168,48 @@ export async function unlinkIssue(conversationId: string, requestId: string, sco
       .prepare("DELETE FROM track_customer_requests WHERE id = ? AND source = 'chat' AND source_url = ?")
       .run(requestId, conversationHref(conversationId))).changes > 0
   );
+}
+
+const CONVERSATION_HREF = /^\/app\/chat\/inbox\/([A-Za-z0-9_-]{1,64})$/;
+
+/** Conversaciones de Chat vinculadas al issue (sin repetir), por el link de sus pedidos. */
+export async function linkedConversationIds(issueId: string): Promise<string[]> {
+  const rows = (await getDb()
+    .prepare("SELECT source_url FROM track_customer_requests WHERE issue_id = ? AND source = 'chat' ORDER BY created_at ASC")
+    .all(issueId)) as Array<{ source_url: string }>;
+  const ids: string[] = [];
+  for (const r of rows) {
+    const id = CONVERSATION_HREF.exec(r.source_url)?.[1];
+    if (id && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Responder a todos (los tracker tickets de Intercom): un mismo mensaje del
+ * equipo a cada conversación de Chat vinculada al issue, como si se
+ * respondiera desde el inbox: cuenta como primera respuesta y reabre la
+ * conversación resuelta (si no, el visitante no la ve). Solo a las
+ * conversaciones que la persona puede abrir en Chat; las otras se saltean.
+ */
+export async function replyToLinkedConversations(args: {
+  issueId: string;
+  user: ChatAccessUser;
+  personId: string;
+  body: string;
+}): Promise<{ sent: number; skipped: number }> {
+  const body = args.body.trim();
+  if (!body || body.length > CHAT_MESSAGE_MAX) throw new ChatTrackError('invalid_input');
+  const ids = await linkedConversationIds(args.issueId);
+  if (ids.length === 0) throw new ChatTrackError('no_conversations', 404);
+  let sent = 0;
+  for (const id of ids) {
+    const { ok, conversation } = await canAccessConversation(id, args.user);
+    if (!ok || !conversation) continue;
+    await createChatMessage(id, 'user', { body, userId: args.personId });
+    await recordFirstResponse(id);
+    await reopenIfResolved(conversation);
+    sent++;
+  }
+  return { sent, skipped: ids.length - sent };
 }
