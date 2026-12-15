@@ -141,7 +141,9 @@ test('ajustes: dueño y acceso de una línea', async ({ page, request }) => {
   const card = page.locator('.gr-number', { hasText: `Linea Acceso ${tag}` });
   await openLine(card);
   await card.getByTestId('line-access-btn').click();
+  // La línea es del admin que la agregó: ve la nota común con su nombre, no la de un member dueño.
   await expect(page.getByTestId('line-owner-note')).toBeVisible();
+  await expect(page.getByTestId('line-owner-fixed')).toHaveCount(0);
   await page.getByTestId('line-restricted').check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(card.getByTestId('line-restricted-tag')).toBeVisible();
