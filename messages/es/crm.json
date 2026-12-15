@@ -1785,7 +1785,8 @@
       "forecastCategory": "Categoría de forecast",
       "lostReason": "Motivo de pérdida",
       "closedAt": "Fecha de cierre real",
-      "dealStatus": "Estado del deal"
+      "dealStatus": "Estado del deal",
+      "pipeline": "Pipeline"
     },
     "panelHint": "Un registro entra en un grupo cuando cumple todos sus filtros. Los grupos se suman con O.",
     "addFilter": "Agregar filtro",
@@ -1875,6 +1876,16 @@
       "open": "Abierto",
       "won": "Ganado",
       "lost": "Perdido"
+    },
+    "assoc": {
+      "company": "Empresa asociada",
+      "contact": "Contacto asociado",
+      "deal": "Deal asociado"
+    },
+    "groupAssoc": {
+      "company": "Propiedades de la empresa asociada",
+      "contact": "Propiedades de los contactos asociados",
+      "deal": "Propiedades de los deals asociados"
     }
   },
   "meetings": {

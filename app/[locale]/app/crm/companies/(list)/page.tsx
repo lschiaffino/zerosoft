@@ -11,6 +11,7 @@ import {
   ACTIVITY_DATE_SORTS,
   listCompanies,
   listIndustries,
+  listPipelinesWithStages,
   type CompanyFilter,
   parseCustom,
 } from '@/lib/crm';
@@ -26,7 +27,7 @@ import CompanyFilters from '@/components/crm/CompanyFilters';
 import CompaniesTable, { type CompanyRow } from '@/components/crm/CompaniesTable';
 import { listTags, tagsForRecords } from '@/lib/crm-tags';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { companyFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, companyFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -132,6 +133,18 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
     industries: industries.map((ind) => ({ value: ind, label: ind })),
     lifecycles,
   });
+  // Filtrar por los contactos y los deals asociados (los pipelines que ve quien mira).
+  filterFields.push(
+    ...associatedFilterSets((k) => t(k), ['contact', 'deal'], {
+      owners,
+      lifecycles,
+      leadStatuses: crmOpts.all('leadStatus'),
+      sources: crmOpts.all('source'),
+      priorities: crmOpts.all('priority'),
+      industries: [],
+      pipelines: await listPipelinesWithStages(user.id, scope),
+    }),
+  );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'companies', {
     customTypes,
