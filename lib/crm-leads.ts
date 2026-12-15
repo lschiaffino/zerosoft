@@ -261,6 +261,32 @@ export async function listLeads(
   return { rows: await maskLeads(workspaceId, rows, f.ownerScope, db), total };
 }
 
+/**
+ * "Exportar la vista" del listado de leads: los que la persona ve con los filtros y el orden del listado,
+ * hasta `cap`, y cuántos son en total (puede pasar el tope).
+ */
+export async function listLeadsView(
+  workspaceId: string,
+  f: Omit<LeadFilter, 'page' | 'pageSize' | 'contactId' | 'companyId'>,
+  cap: number,
+  db: Db = getDb(),
+): Promise<{ rows: LeadListRow[]; total: number }> {
+  const { where, args } = leadWhere(workspaceId, f);
+  const total = ((await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM crm_leads l
+       LEFT JOIN crm_lead_stages s ON s.id = l.stage_id
+       LEFT JOIN crm_contacts c ON c.id = l.contact_id
+       LEFT JOIN crm_companies co ON co.id = l.company_id
+       WHERE ${where}`,
+    )
+    .get(...args)) as { n: number }).n;
+  const rows = (await db
+    .prepare(`${LEAD_SELECT} WHERE ${where} ORDER BY ${LEAD_ORDER[f.sort ?? 'newest'] ?? LEAD_ORDER.newest} LIMIT ?`)
+    .all(...args, cap)) as LeadListRow[];
+  return { rows: await maskLeads(workspaceId, rows, f.ownerScope, db), total };
+}
+
 /** Todos los leads que la persona ve, para el export (lib/crm-export-records.ts), del más nuevo al más viejo. */
 export async function listLeadsForExport(workspaceId: string, ownerScope: OwnerScope | undefined, db: Db = getDb()): Promise<LeadListRow[]> {
   const { where, args } = leadWhere(workspaceId, { ownerScope });

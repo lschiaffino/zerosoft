@@ -6,10 +6,10 @@ import { createContact, createCustomField, createDeal, createPipeline, createSta
 import { addMember, createTeam } from '@/lib/teams';
 import { setMemberVisibility } from '@/lib/crm-visibility';
 import { setFieldPermissions } from '@/lib/crm-field-perms';
-import { createLead, ensureLeadStages } from '@/lib/crm-leads';
+import { createLead, ensureLeadStages, listLeadsView } from '@/lib/crm-leads';
 import { addLineItem, createProduct, createQuote } from '@/lib/crm-products';
-import { createObject, createRecord, objectEntity } from '@/lib/crm-objects';
-import { isRecordExportEntity } from '@/lib/crm-export-records';
+import { createObject, createRecord, listRecordsView, objectEntity } from '@/lib/crm-objects';
+import { isRecordExportEntity, leadViewFilter } from '@/lib/crm-export-records';
 import enCrm from '@/messages/en/crm.json';
 import { makeUser } from './helpers';
 
@@ -181,5 +181,79 @@ describe('export de leads, productos, quotes y objetos propios', () => {
     const stranger = await makeUser('rcx-other');
     actAs(stranger, stranger, 'owner');
     expect((await exportRoute.GET(get(`http://x/api/crm/export?entity=${encodeURIComponent(`obj:${obj.object.id}`)}&format=csv`))).status).toBe(404);
+  });
+
+  it('Exportar la vista de leads: filtros, búsqueda y orden del listado, con el total; el board ignora etapa y estado', async () => {
+    const { owner, m1, m2 } = await workspace();
+    const stages = await ensureLeadStages(owner.id);
+    const open = stages.find((s) => s.kind === 'open')!;
+    const other = stages.find((s) => s.kind === 'open' && s.id !== open.id) ?? stages.find((s) => s.id !== open.id)!;
+    await createLead(owner.id, { name: 'Beta lead', ownerId: m1.id, stageId: open.id });
+    await createLead(owner.id, { name: 'Alpha lead', ownerId: m1.id, stageId: open.id });
+    await createLead(owner.id, { name: 'Gamma other', ownerId: m2.id, stageId: other.id });
+    actAs(owner, owner, 'owner');
+    const list = new URLSearchParams({ owner: m1.id, sort: 'name', stage: open.id });
+    const res = await exportRoute.GET(get(`http://x/api/crm/export?entity=leads&format=csv&list=${encodeURIComponent(list.toString())}`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-export-total')).toBe('2');
+    expect(res.headers.get('x-export-count')).toBe('2');
+    const rows = await csv(res);
+    expect(rows.slice(1).map((_, i) => byHeader(rows, i + 1)['Lead name'])).toEqual(['Alpha lead', 'Beta lead']);
+
+    const q = await csv(await exportRoute.GET(get(`http://x/api/crm/export?entity=leads&format=csv&list=${encodeURIComponent('q=gamma')}`)));
+    expect(q.slice(1).map((_, i) => byHeader(q, i + 1)['Lead name'])).toEqual(['Gamma other']);
+
+    expect(leadViewFilter(new URLSearchParams({ view: 'board', stage: open.id, status: 'open', sort: 'name' }))).toMatchObject({ stageId: undefined, status: undefined, sort: 'newest' });
+    expect(leadViewFilter(new URLSearchParams({ status: 'bogus', sort: 'bogus' }))).toMatchObject({ status: undefined, sort: 'newest' });
+    // Con tope: devuelve hasta `cap` y el total de la vista.
+    const capped = await listLeadsView(owner.id, {}, 1);
+    expect(capped.rows).toHaveLength(1);
+    expect(capped.total).toBe(3);
+  });
+
+  it('Exportar la vista de un objeto propio: filtro avanzado sobre propiedades visibles, orden, scope y tope', async () => {
+    const { owner, m1, m2 } = await workspace();
+    const obj = await createObject(owner.id, { singular: 'Vehicle', plural: 'Vehicles', primaryLabel: 'Plate' });
+    if (!obj.ok) throw new Error('object');
+    const entity = objectEntity(obj.object.id);
+    const secret = await createCustomField(owner.id, { entity, name: 'cost', label: 'Cost', type: 'text' });
+    await createCustomField(owner.id, { entity, name: 'color', label: 'Color', type: 'text' });
+    await setFieldPermissions(owner.id, secret.id, [{ subject: 'role:member', access: 'hidden' }]);
+    await createRecord(owner.id, obj.object.id, { name: 'AA111', ownerId: m1.id, custom: { color: 'red', cost: 'high' } });
+    await createRecord(owner.id, obj.object.id, { name: 'BB222', ownerId: m1.id, custom: { color: 'blue', cost: 'low' } });
+    await createRecord(owner.id, obj.object.id, { name: 'CC333', ownerId: m2.id, custom: { color: 'red', cost: 'low' } });
+    const url = (list: string) => `http://x/api/crm/export?entity=${encodeURIComponent(`obj:${obj.object.id}`)}&format=csv&list=${encodeURIComponent(list)}`;
+    const names = async (res: Response) => {
+      const rows = await csv(res);
+      return rows.slice(1).map((_, i) => byHeader(rows, i + 1)['Plate']);
+    };
+
+    actAs(owner, owner, 'owner');
+    const red = new URLSearchParams({ filters: JSON.stringify([{ f: 'custom:color', o: 'equals', v: 'red' }]), sort: 'name_desc' });
+    const res = await exportRoute.GET(get(url(red.toString())));
+    expect(res.headers.get('x-export-total')).toBe('2');
+    expect(await names(res)).toEqual(['CC333', 'AA111']);
+
+    // Un member con el permiso: solo lo suyo, y un filtro sobre una propiedad oculta no cuenta (no filtra por ella).
+    await setMemberVisibility(owner.id, 'mine');
+    actAs(owner, m1, 'member', ['crm.export']);
+    const byCost = new URLSearchParams({ filters: JSON.stringify([{ f: 'custom:cost', o: 'equals', v: 'high' }]) });
+    const mine = await exportRoute.GET(get(url(byCost.toString())));
+    expect(mine.headers.get('x-export-total')).toBe('2');
+    expect((await names(mine)).sort()).toEqual(['AA111', 'BB222']);
+
+    const capped = await listRecordsView(owner.id, obj.object.id, {}, 2);
+    expect(capped.rows).toHaveLength(2);
+    expect(capped.total).toBe(3);
+  });
+
+  it('`list` solo vale en leads y objetos propios', async () => {
+    const { owner } = await workspace();
+    actAs(owner, owner, 'owner');
+    expect((await exportRoute.GET(get('http://x/api/crm/export?entity=products&format=csv&list=q%3Dx'))).status).toBe(400);
+    expect((await exportRoute.GET(get('http://x/api/crm/export?entity=quotes&format=xlsx&list='))).status).toBe(400);
+    expect((await exportRoute.GET(get(`http://x/api/crm/export?entity=leads&format=csv&list=${'a'.repeat(4001)}`))).status).toBe(400);
+    const full = await exportRoute.GET(get('http://x/api/crm/export?entity=leads&format=csv'));
+    expect(full.headers.get('x-export-total')).toBeNull();
   });
 });

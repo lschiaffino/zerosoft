@@ -9,15 +9,19 @@
  * privado" y sin los campos ocultos por permisos por campo. Los productos son
  * del workspace (el catálogo es uno solo).
  *
- * La ruta es /api/crm/export con `entity=leads|products|quotes|obj:<id>`.
+ * La ruta es /api/crm/export con `entity=leads|products|quotes|obj:<id>`. En leads y objetos propios,
+ * `list` (la query del listado) exporta la vista: los mismos filtros, búsqueda y orden que la tabla,
+ * hasta EXPORT_VIEW_CAP filas, con el total para avisar si la vista tiene más.
  */
 import { parseCustom } from './crm';
 import { fieldAccessFor, redactCustomJson, type FieldViewer } from './crm-field-perms';
 import type { OwnerScope } from './crm-visibility';
 import type { CrmT, OptionHelpers } from './crm-property-options';
-import { listLeadsForExport } from './crm-leads';
+import { listLeadsForExport, listLeadsView, type LeadFilter } from './crm-leads';
 import { listProductsForExport, listQuotesForExport, parseQuoteItems } from './crm-products';
-import { getObject, listRecordsForExport, objectEntity } from './crm-objects';
+import { getObject, listRecordsForExport, listRecordsView, objectEntity, type RecordFilter } from './crm-objects';
+import { parseFilterRules } from './crm-filters';
+import { filterTypeFor } from './crm-custom-fields';
 import { customValue, localDateTime, type ReadableTable } from './crm-export-readable';
 import type { XlsxCell } from './xlsx-writer';
 
@@ -44,6 +48,42 @@ export interface RecordExport extends ReadableTable {
   /** Nombre de la hoja de Excel y del archivo (`crm-<file>-<fecha>`). */
   sheet: string;
   file: string;
+  /** "Exportar la vista": cuántos registros tiene la vista (puede pasar el tope). */
+  viewTotal?: number;
+}
+
+/** Entidades con "Exportar la vista" desde su listado: leads y objetos propios. */
+export function hasRecordViewExport(entity: RecordExportEntity): boolean {
+  return entity === 'leads' || entity.startsWith('obj:');
+}
+
+/** La query del listado ("Exportar la vista") y el tope de filas. */
+export interface RecordViewQuery {
+  list: URLSearchParams;
+  cap: number;
+}
+
+const LEAD_STATUSES = ['open', 'qualified', 'disqualified'] as const;
+const LEAD_SORTS = ['newest', 'oldest', 'name', 'last_activity'] as const;
+const RECORD_SORTS = ['newest', 'oldest', 'name', 'name_desc'] as const;
+
+function pick<T extends string>(v: string | null, allowed: readonly T[]): T | undefined {
+  return v && (allowed as readonly string[]).includes(v) ? (v as T) : undefined;
+}
+
+/**
+ * Los filtros del listado de leads (app/[locale]/app/crm/leads/(list)/page.tsx) desde su query. En el
+ * board no cuentan la etapa ni el estado, como en la página.
+ */
+export function leadViewFilter(list: URLSearchParams): Omit<LeadFilter, 'ownerScope' | 'page' | 'pageSize' | 'contactId' | 'companyId'> {
+  const board = list.get('view') === 'board';
+  return {
+    q: list.get('q')?.trim() || undefined,
+    owner: list.get('owner') || undefined,
+    stageId: board ? undefined : list.get('stage') || undefined,
+    status: board ? undefined : pick(list.get('status'), LEAD_STATUSES),
+    sort: board ? 'newest' : pick(list.get('sort'), LEAD_SORTS) ?? 'newest',
+  };
 }
 
 const enumLabel = (t: CrmT, prop: string, v: string) => (t.has(`enums.${prop}.${v}`) ? t(`enums.${prop}.${v}`) : v);
@@ -81,14 +121,22 @@ async function customCols<R extends { custom: string }>(ctx: RecordExportContext
  * La tabla del export, o null si el objeto propio no existe en el workspace.
  * Sin tope de filas, como el export completo de contactos, empresas y deals.
  */
-export async function recordExportTable(entity: RecordExportEntity, ctx: RecordExportContext): Promise<RecordExport | null> {
+export async function recordExportTable(entity: RecordExportEntity, ctx: RecordExportContext, view?: RecordViewQuery): Promise<RecordExport | null> {
   const { t, timeZone, users } = ctx;
   const when = (v: string | null | undefined) => localDateTime(v, timeZone);
   const person = (id: string | null | undefined, fallback?: string | null) => (id ? users.get(id) ?? fallback ?? '' : '');
   const priv = t('common.privateRecord');
 
   if (entity === 'leads') {
-    const rows = await listLeadsForExport(ctx.workspaceId, ctx.scope);
+    let viewTotal: number | undefined;
+    let rows: Awaited<ReturnType<typeof listLeadsForExport>>;
+    if (view) {
+      const res = await listLeadsView(ctx.workspaceId, { ...leadViewFilter(view.list), ownerScope: ctx.scope }, view.cap);
+      rows = res.rows;
+      viewTotal = res.total;
+    } else {
+      rows = await listLeadsForExport(ctx.workspaceId, ctx.scope);
+    }
     type R = (typeof rows)[number];
     const L = (k: string) => t(`leads.export.${k}`);
     const cols: Array<Col<R>> = [
@@ -109,7 +157,7 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
       { label: L('updated'), value: (r) => when(r.updated_at), date: true },
       ...(await customCols<R>(ctx, 'leads')),
     ];
-    return build(rows, cols, t('settings.entities.leads'), 'leads');
+    return { ...build(rows, cols, t('settings.entities.leads'), 'leads'), viewTotal };
   }
 
   if (entity === 'products') {
@@ -165,7 +213,27 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
 
   const object = await getObject(ctx.workspaceId, entity.slice(4));
   if (!object) return null;
-  const rows = await listRecordsForExport(ctx.workspaceId, object.id, ctx.scope);
+  let viewTotal: number | undefined;
+  let rows: Awaited<ReturnType<typeof listRecordsForExport>>;
+  if (view) {
+    // El filtro avanzado solo sobre propiedades que la persona ve (las demás se descartan, como en la página).
+    const visible = (await fieldAccessFor(ctx.viewer, objectEntity(object.id))).visible;
+    const customTypes = Object.fromEntries(visible.map((d) => [d.name, filterTypeFor(d.type)]));
+    const filters = parseFilterRules(view.list.get('filters') ?? undefined).filter((r) => !r.f.startsWith('custom:') || r.f.slice(7) in customTypes);
+    const f: Omit<RecordFilter, 'page' | 'pageSize'> = {
+      q: view.list.get('q')?.trim() || undefined,
+      owner: view.list.get('owner') || undefined,
+      filters,
+      customTypes,
+      ownerScope: ctx.scope,
+      sort: pick(view.list.get('sort'), RECORD_SORTS) ?? 'newest',
+    };
+    const res = await listRecordsView(ctx.workspaceId, object.id, f, view.cap);
+    rows = res.rows;
+    viewTotal = res.total;
+  } else {
+    rows = await listRecordsForExport(ctx.workspaceId, object.id, ctx.scope);
+  }
   type R = (typeof rows)[number];
   const L = (k: string) => t(`objects.export.${k}`);
   const cols: Array<Col<R>> = [
@@ -176,5 +244,5 @@ export async function recordExportTable(entity: RecordExportEntity, ctx: RecordE
     { label: L('updated'), value: (r) => when(r.updated_at), date: true },
     ...(await customCols<R>(ctx, objectEntity(object.id))),
   ];
-  return build(rows, cols, object.plural, object.slug);
+  return { ...build(rows, cols, object.plural, object.slug), viewTotal };
 }
