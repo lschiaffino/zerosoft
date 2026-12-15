@@ -6,6 +6,7 @@ import {
   listMessages,
   listPinnedMessages,
   listScheduled,
+  presenceOf,
   renameThread,
   saveDraft,
   saveNotes,
@@ -35,7 +36,7 @@ export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
 /** Lo que hace falta del chat para la versión y para saber qué armar: una fila por clave primaria. */
-type ThreadKey = Pick<ThreadRow, 'id' | 'channel' | 'kind' | 'handle' | 'external_id' | 'account_id' | 'info_at' | 'removed_at'> & { rev: number };
+type ThreadKey = Pick<ThreadRow, 'id' | 'channel' | 'kind' | 'handle' | 'external_id' | 'account_id' | 'info_at' | 'removed_at' | 'presence' | 'presence_at'> & { rev: number };
 
 /** Desde cuánto se anota una apertura en los logs (la pantalla consulta el chat abierto cada pocos segundos). */
 const SLOW_MS = 300;
@@ -79,7 +80,7 @@ export async function GET(req: Request, ctx: Ctx) {
     // Sin cambios desde la última vez: 304 sin armar el chat. Quién es interno es del workspace
     // (lib/internal-contacts.ts): su versión va primero; lo interno se lee solo si hay que armar el chat.
     const [key, iv] = await Promise.all([
-      timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
+      timer.step('key', getDb().prepare('SELECT id, rev, channel, kind, handle, external_id, account_id, info_at, removed_at, presence, presence_at FROM inbox_threads WHERE id = ? AND owner_id = ?').get(id, owner) as Promise<ThreadKey | undefined>),
       timer.step('internalVersion', internalVersion(ws, { inboxOwner: owner })),
     ]);
     // No existe o no es de la persona: el 404 de siempre.
@@ -88,7 +89,10 @@ export async function GET(req: Request, ctx: Ctx) {
     const siblings = key ? ((await timer.step('siblings', inboxSiblingsByKey(owner, [key]))).get(threadKey(key)) ?? []) : [];
     const others = siblings.filter((s) => s.id !== id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const extraRev = others.map((s) => `,${s.id}=${Number(s.rev ?? 0)}`).join('');
-    const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}`);
+    // La presencia que se muestra depende del reloj (escribiendo 25 s, en línea 5 min: presenceOf) y no sube la
+    // versión al vencer: va en la etiqueta, así "Escribiendo…" pasa a "en línea" (o se apaga) en la consulta siguiente.
+    const shown = key ? presenceOf(key) : '';
+    const tag = versionTag('t', Number(key?.rev ?? 0), `${iv},${id},${around ?? ''}${extraRev}${shown ? `,p=${shown}` : ''}`);
     const res = await versioned(req, tag, () => buildDetail(owner, ws, key!, inboxLineRefs(siblings), around, timer));
     timer.log(res.status === 304 ? '304' : 'build');
     return res;
