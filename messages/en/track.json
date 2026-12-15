@@ -765,7 +765,8 @@
       "import": "import",
       "recurring": "recurring issue",
       "form": "a request form",
-      "email": "email"
+      "email": "email",
+      "msteams": "Microsoft Teams"
     },
     "emptyBody": "Issues from the API, Chat, Flow or GitHub wait here until someone accepts them.",
     "createdInApp": "Created in app"
@@ -1523,6 +1524,41 @@
       },
       "deletes": "Copy deletions both ways",
       "deletesHelp": "An issue deleted in Track goes to the Linear trash, where it can be restored. An issue in the Linear trash is deleted in Track. Deleted comments are deleted on the other side too."
+    },
+    "msteams": {
+      "help": "Post issue activity from a team to a Microsoft Teams channel, and create issues by mentioning Track in a channel.",
+      "channels": "Channel notifications",
+      "noChannels": "No Teams channels yet.",
+      "addChannel": "Add channel",
+      "addChannelForm": "Add Microsoft Teams channel",
+      "added": "Channel added.",
+      "webhookHowTo": "In the Teams channel, open Workflows, pick \"Post to a channel when a webhook request is received\" and paste the URL it gives you here. The URL stays encrypted in Track.",
+      "channelName": "Channel name",
+      "channelNamePlaceholder": "Engineering, General",
+      "webhookUrl": "Webhook URL",
+      "invalidWebhook": "That is not a Teams webhook URL. It should start with https:// and end in webhook.office.com, logic.azure.com or powerplatform.com.",
+      "invalidToken": "That is not a Teams security token. Copy the whole token Teams showed when you created the outgoing webhook.",
+      "test": "Send test",
+      "testSent": "Test sent to {channel}.",
+      "testFailed": "Teams did not accept the test ({error}). Check the webhook URL.",
+      "createTitle": "Create issues from Teams",
+      "createHelp": "Mention Track in a channel with the issue title, for example \"@Track Login fails on Safari\", and Track replies in the thread with the link. Teams does not share the author's email: the issue is created by whoever set this up, with the Teams author in the description.",
+      "enable": "Set up",
+      "pending": "Waiting for the security token from Teams.",
+      "ready": "Ready: mentions in Teams create issues.",
+      "lastMessage": "Last message:",
+      "callbackUrl": "Callback URL",
+      "defaultProject": "Team for new issues",
+      "noDefault": "Choose a team",
+      "token": "Security token",
+      "saveToken": "Save token",
+      "tokenSaved": "Token saved.",
+      "setupTitle": "How to set it up in Teams",
+      "setupHint": "An owner of the Teams team does this once",
+      "step1": "In Teams, open the team, then Manage team, Apps, and \"Create an outgoing webhook\".",
+      "step2": "Name it Track and paste the callback URL above.",
+      "step3": "Teams shows a security token once: paste it here and save.",
+      "disconnectConfirm": "Stop creating issues from Teams? Channel notifications keep working."
     }
   },
   "apiSettings": {
@@ -1649,7 +1685,8 @@
       "email": "email",
       "zendesk": "Zendesk",
       "intercom": "Intercom",
-      "scim": "SCIM"
+      "scim": "SCIM",
+      "msteams": "Microsoft Teams"
     },
     "person": "Person",
     "allPeople": "Everyone",

@@ -19,6 +19,7 @@ import type { TrackGuest, ProjectAccessMember } from '@/lib/track-access';
 import { CopyField } from './TrackSettingsClient';
 import WorkspaceInviteForm from './WorkspaceInviteForm';
 import LinearSyncSettings from './LinearSyncSettings';
+import MsteamsSection from './TrackMsteamsSettings';
 import { useRefetchOnReturn } from '@/lib/use-refetch-on-return';
 
 async function send<T>(url: string, method: string, body?: unknown): Promise<{ ok: boolean; status: number; data: T }> {
@@ -143,6 +144,7 @@ export function IntegrationsSettings({ locale }: { locale: string }) {
     <div className="ui-page" data-testid="track-integrations-settings">
       <LinearSyncSettings locale={locale} />
       <SlackSection data={data} projects={projects} reload={load} locale={locale} />
+      <MsteamsSection projects={projects} />
       <SentrySection data={data} projects={projects} reload={load} locale={locale} />
       <SupportSection provider="zendesk" data={data} reload={load} locale={locale} />
       <SupportSection provider="intercom" data={data} reload={load} locale={locale} />
@@ -317,7 +319,7 @@ function SlackSection({ data, projects, reload, locale }: { data: IntegrationsDa
           </ul>
         )}
         {isAdmin ? (
-          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')}>
+          <form className="track-int-form" onSubmit={(e) => void addSub(e)} aria-label={t('integrations.slack.addChannel')} data-testid="track-slack-add-form">
             <div className="ui-fields-2">
               <div className="ui-field">
                 <label className="label" htmlFor="slack-sub-project">

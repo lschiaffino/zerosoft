@@ -5,7 +5,8 @@
  *   2. los webhooks salientes (issue.created desde fuera de la app,
  *      issue.deleted, comment.created, project.*; issue.updated y
  *      issue.status_changed ya los emite updateIssue),
- *   3. Slack (avisos por canal e hilos sincronizados), los tickets de
+ *   3. Slack (avisos por canal e hilos sincronizados), Microsoft Teams
+ *      (avisos por canal, lib/track-msteams), los tickets de
  *      soporte vinculados (Sentry, Zendesk, Intercom) y la sincronización con
  *      Linear (lib/track-linear-sync), por la cola con reintentos de
  *      lib/track-integrations.
@@ -357,6 +358,14 @@ export async function handleTrackEvent(event: TrackEventInput, ctx: TrackEventCo
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('[track-events] slack', err);
+  }
+  // Microsoft Teams: avisos a los canales (webhooks entrantes) del team.
+  try {
+    const { msteamsOnTrackEvent } = await import('./track-msteams');
+    queued += await msteamsOnTrackEvent(ws, event, ctx, issue, project);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[track-events] msteams', err instanceof Error ? err.name : 'error');
   }
   // Vistas que publican en un canal de Slack (como Linear): solo issues de teams abiertos a todo el workspace.
   if (event.type === 'issue.created' || event.type === 'issue.updated') {

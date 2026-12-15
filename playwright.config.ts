@@ -156,9 +156,10 @@ export default defineConfig({
       IMPORT_JIRA_API_URL: `http://127.0.0.1:${PORT + 1}/jira`,
       IMPORT_ASANA_API_URL: `http://127.0.0.1:${PORT + 1}/asana`,
       IMPORT_SHORTCUT_API_URL: `http://127.0.0.1:${PORT + 1}/shortcut`,
-      // Track: Slack, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
-      // (lib/track-slack.ts, lib/track-github-app.ts, lib/track-support.ts).
+      // Track: Slack, Microsoft Teams, GitHub App y Sentry/Zendesk/Intercom sin salir a internet
+      // (lib/track-slack.ts, lib/track-msteams.ts, lib/track-github-app.ts, lib/track-support.ts).
       SLACK_FAKE: '1',
+      TRACK_MSTEAMS_FAKE: '1',
       GITHUB_APP_FAKE: '1',
       TRACK_SUPPORT_FAKE: '1',
       // Bookmarks de Docs sin salir a internet (lib/docs-unfurl.ts arma un HTML fijo por dominio).

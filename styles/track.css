@@ -3936,6 +3936,41 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   }
 }
 
+/* Microsoft Teams (components/track/TrackMsteamsSettings.tsx) */
+.track-msteams-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.track-msteams-host {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.track-msteams-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.track-int-form > .track-int-row {
+  width: 100%;
+}
+
+.track-msteams-token {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.track-msteams-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
 .track-audit-filters .ui-field.track-audit-date {
   flex: 0 1 150px;
 }

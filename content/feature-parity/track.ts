@@ -380,6 +380,18 @@ const parity: ProductParity = {
       weight: 2,
     },
     {
+      id: 'msteams',
+      area: 'integrations',
+      label: { en: 'Microsoft Teams: channel notifications and issues from a mention', es: 'Microsoft Teams: avisos a canales e issues desde una mención', pt: 'Microsoft Teams: avisos em canais e issues a partir de uma menção' },
+      detail: {
+        en: 'Each team posts issue created, status changed, completed and comments to Teams channels through a Workflows webhook (an adaptive card with a link), with a test button. Mentioning Track in a channel through an outgoing webhook creates the issue in a chosen team and replies in the thread. Missing next to Linear: a Teams app with personal notifications, synced threads and the author as the creator (Teams does not send the email to an outgoing webhook)',
+        es: 'Cada team publica issue creado, cambio de estado, completado y comentarios en canales de Teams con un webhook de Workflows (una tarjeta adaptativa con link), con botón de prueba. Mencionar a Track en un canal con un outgoing webhook crea el issue en el team elegido y responde en el hilo. Falta frente a Linear: una app de Teams con avisos personales, hilos sincronizados y el autor como creador (Teams no manda el email a un outgoing webhook)',
+        pt: 'Cada team publica issue criado, mudança de status, concluído e comentários em canais do Teams com um webhook do Workflows (um cartão adaptável com link), com botão de teste. Mencionar o Track em um canal com um outgoing webhook cria o issue no team escolhido e responde na conversa. Falta em relação ao Linear: um app do Teams com avisos pessoais, conversas sincronizadas e o autor como criador (o Teams não manda o email para um outgoing webhook)',
+      },
+      status: 'partial',
+      competitorHas: true,
+    },
+    {
       id: 'other-integrations',
       area: 'integrations',
       label: { en: 'Intercom, Zendesk, Sentry and Figma integrations', es: 'Integraciones con Intercom, Zendesk, Sentry y Figma', pt: 'Integrações com Intercom, Zendesk, Sentry e Figma' },

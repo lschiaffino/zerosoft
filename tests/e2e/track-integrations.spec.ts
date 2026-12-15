@@ -137,12 +137,17 @@ test('API v1 de Track, webhook firmado con log de entregas y MCP', async ({ page
 test('Slack (fake): conectar, aviso a canal, /track firmado y vista en el log', async ({ page, request }) => {
   const project = await newProject(request, `Slack ${uid()}`);
   await page.goto('/en/app/track/settings?tab=integrations');
-  await page.getByTestId('track-slack-connect').click();
-  await expect(page.getByTestId('track-slack-settings')).toBeVisible();
+  // Un reintento encuentra Slack ya conectado: conectar solo si hace falta.
+  const settings = page.getByTestId('track-slack-settings');
+  const connect = page.getByTestId('track-slack-connect');
+  await expect(settings.or(connect).first()).toBeVisible();
+  if (await connect.isVisible()) await connect.click();
+  await expect(settings).toBeVisible();
 
-  const form = page.getByRole('form', { name: 'Add channel' });
-  await form.getByLabel('Team').selectOption(project.id);
-  await form.getByLabel('Channel').selectOption('C_ENG');
+  // Por testid: Teams también tiene un formulario para agregar canal.
+  const form = page.getByTestId('track-slack-add-form');
+  await form.getByLabel('Team', { exact: true }).selectOption(project.id);
+  await form.getByLabel('Channel', { exact: true }).selectOption('C_ENG');
   await page.getByTestId('track-slack-add-channel').click();
   await expect(page.getByTestId('track-slack-subs')).toContainText('#eng');
 

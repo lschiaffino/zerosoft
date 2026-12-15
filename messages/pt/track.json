@@ -765,7 +765,8 @@
       "import": "importação",
       "recurring": "issue recorrente",
       "form": "um formulário de pedidos",
-      "email": "e-mail"
+      "email": "e-mail",
+      "msteams": "Microsoft Teams"
     },
     "emptyBody": "Os issues que chegam pela API, Chat, Flow ou GitHub esperam aqui até alguém aceitá-los.",
     "createdInApp": "Criado no app"
@@ -1523,6 +1524,41 @@
       },
       "deletes": "Copiar as exclusões nos dois sentidos",
       "deletesHelp": "Um issue excluído no Track vai para a lixeira do Linear, de onde pode ser restaurado. Um issue na lixeira do Linear é excluído no Track. Comentários excluídos também são excluídos do outro lado."
+    },
+    "msteams": {
+      "help": "Publique a atividade de issues de um team em um canal do Microsoft Teams e crie issues mencionando o Track em um canal.",
+      "channels": "Avisos em canais",
+      "noChannels": "Ainda não há canais do Teams.",
+      "addChannel": "Adicionar canal",
+      "addChannelForm": "Adicionar canal do Microsoft Teams",
+      "added": "Canal adicionado.",
+      "webhookHowTo": "No canal do Teams, abra Workflows, escolha \"Post to a channel when a webhook request is received\" e cole aqui a URL que ele mostrar. A URL fica criptografada no Track.",
+      "channelName": "Nome do canal",
+      "channelNamePlaceholder": "Engenharia, Geral",
+      "webhookUrl": "URL do webhook",
+      "invalidWebhook": "Essa não é uma URL de webhook do Teams. Ela deve começar com https:// e terminar em webhook.office.com, logic.azure.com ou powerplatform.com.",
+      "invalidToken": "Esse não é um token de segurança do Teams. Copie o token inteiro que o Teams mostrou ao criar o outgoing webhook.",
+      "test": "Enviar teste",
+      "testSent": "Teste enviado para {channel}.",
+      "testFailed": "O Teams não aceitou o teste ({error}). Confira a URL do webhook.",
+      "createTitle": "Criar issues pelo Teams",
+      "createHelp": "Mencione o Track em um canal com o título do issue, por exemplo \"@Track Login falha no Safari\", e o Track responde na conversa com o link. O Teams não compartilha o email de quem escreve: o issue fica no nome de quem configurou, com o autor do Teams na descrição.",
+      "enable": "Configurar",
+      "pending": "Falta o token de segurança do Teams.",
+      "ready": "Pronto: as menções no Teams criam issues.",
+      "lastMessage": "Última mensagem:",
+      "callbackUrl": "URL de callback",
+      "defaultProject": "Team dos issues novos",
+      "noDefault": "Escolha um team",
+      "token": "Token de segurança",
+      "saveToken": "Salvar token",
+      "tokenSaved": "Token salvo.",
+      "setupTitle": "Como configurar no Teams",
+      "setupHint": "Um dono do team do Teams faz isso uma vez",
+      "step1": "No Teams, abra o team, depois Gerenciar equipe, Aplicativos e \"Criar um webhook de saída\".",
+      "step2": "Dê o nome Track e cole a URL de callback acima.",
+      "step3": "O Teams mostra um token de segurança uma única vez: cole aqui e salve.",
+      "disconnectConfirm": "Parar de criar issues pelo Teams? Os avisos em canais continuam funcionando."
     }
   },
   "apiSettings": {
@@ -1649,7 +1685,8 @@
       "email": "e-mail",
       "zendesk": "Zendesk",
       "intercom": "Intercom",
-      "scim": "SCIM"
+      "scim": "SCIM",
+      "msteams": "Microsoft Teams"
     },
     "person": "Pessoa",
     "allPeople": "Todos",

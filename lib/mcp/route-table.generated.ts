@@ -1157,6 +1157,7 @@ const PATHS: string[] = [
   "/api/track/insights",
   "/api/track/integrations",
   "/api/track/integrations/linear",
+  "/api/track/integrations/msteams",
   "/api/track/integrations/slack/asks",
   "/api/track/integrations/slack/channels",
   "/api/track/issues",
