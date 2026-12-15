@@ -34,13 +34,20 @@ async function slowPhone(page: Page) {
 test('la lista se pide una vez, desde el HTML, y la bandeja la usa', async ({ page, request }) => {
   const name = `Pre Uno ${uid()}`;
   await setup(request, name);
+  const isFirstPage = (url: string) => /\/api\/groups\/chats\?.*&cursor=&limit=60$/.test(url);
   const firstPages: string[] = [];
+  // Cuántos pedidos de la primera página había cuando llegó la primera respuesta (después, las relecturas de fondo
+  // piden la misma URL y no cuentan).
+  let atFirstResponse = -1;
   page.on('request', (r) => {
-    if (r.method() === 'GET' && /\/api\/groups\/chats\?.*&cursor=&limit=60$/.test(r.url())) firstPages.push(r.url());
+    if (r.method() === 'GET' && isFirstPage(r.url())) firstPages.push(r.url());
+  });
+  page.on('response', (r) => {
+    if (atFirstResponse < 0 && isFirstPage(r.url())) atFirstResponse = firstPages.length;
   });
   await page.goto('/en/app/lines/inbox');
   await expect(page.locator('.gr-row', { hasText: name })).toBeVisible();
-  expect(firstPages.length, firstPages.join('\n')).toBe(1);
+  expect(atFirstResponse, firstPages.join('\n')).toBe(1);
 });
 
 test('celular lento: lista a la vista con y sin el pedido anticipado (medición)', async ({ browser, request, browserName }) => {
