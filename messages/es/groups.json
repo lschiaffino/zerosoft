@@ -2660,9 +2660,8 @@
     "filterOwner": "Filtrar por dueño",
     "allOwners": "Todos los dueños",
     "branch": {
-      "branchEmpty": "Todavía no tenés carpetas. Las que crees las ves solo vos.",
+      "mineTip": "Solo vos ves tus carpetas.",
       "newTeam": "Carpeta del equipo nueva",
-      "teamEmpty": "Todavía no hay carpetas del equipo. Las que crees acá las ve todo el workspace.",
       "teamLabel": "Carpetas del equipo",
       "mineLabel": "Mis carpetas",
       "new": "Carpeta nueva",
