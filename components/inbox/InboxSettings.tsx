@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
 import { Link, useRouter } from '@/i18n/navigation';
+import { AUTO_REMIND_DAYS } from '@/lib/inbox/auto-remind-days';
 import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
@@ -422,6 +423,7 @@ function EmailCard({ provider, accounts, available, onChange }: { provider: 'gma
               </span>
               <SignatureField account={a} onSaved={onChange} />
               <ReadReceiptsField account={a} onSaved={onChange} />
+              <AutoRemindField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -824,6 +826,55 @@ function ReadReceiptsField({ account, onSaved }: { account: InboxAccountDto; onS
         <span>{t('readReceipts')}</span>
       </label>
       <p className="ib-help">{t('readReceiptsHelp')}</p>
+      {err && (
+        <p className="ui-error" role="alert">
+          {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Recordatorios automáticos de una cuenta de correo (lib/inbox/auto-remind.ts): apagados por defecto. Con días, un
+ * correo mandado que pide respuesta deja el hilo con "Recordame si no contesta".
+ */
+function AutoRemindField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const saved = account.autoRemindDays ?? 0;
+  const [value, setValue] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  useEffect(() => setValue(saved), [saved]);
+  const change = async (next: number) => {
+    const prev = value;
+    setValue(next);
+    setBusy(true);
+    setErr(false);
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, autoRemindDays: next } });
+    setBusy(false);
+    if (!r.ok) {
+      setValue(prev);
+      setErr(true);
+      return;
+    }
+    onSaved();
+  };
+  const id = `ib-ar-${account.id}`;
+  return (
+    <div className="ib-signature ib-receipts">
+      <label className="label" htmlFor={id}>
+        {t('autoRemind')}
+      </label>
+      <select id={id} className="select ib-auto-remind" value={value} disabled={busy} onChange={(e) => void change(Number(e.target.value))} data-testid="email-auto-remind">
+        {AUTO_REMIND_DAYS.map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? t('autoRemindOff') : t('autoRemindDays', { n })}
+          </option>
+        ))}
+      </select>
+      <p className="ib-help">{t('autoRemindHelp')}</p>
       {err && (
         <p className="ui-error" role="alert">
           {te('generic')}

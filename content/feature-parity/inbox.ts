@@ -90,7 +90,11 @@ const parity: ProductParity = {
       ],
     }),
     row('follow-up', 'triage', ['Remind me if there is no reply', 'Recordame si no contesta', 'Lembrar se não responder'], 'have', {
-      detail: ['F. If they reply in the meantime the reminder clears by itself', 'F. Si contesta antes, el recordatorio se borra solo', 'F. Se responderem antes, o lembrete some sozinho'],
+      detail: [
+        'F. If they reply in the meantime the reminder clears by itself. Automatic reminders, like Superhuman: each email account can set one after 1, 2, 3 or 7 days on every email you send that asks something (a question, or a request like "let me know"), with Undo; a reminder set by hand stays. A rule on your own text decides (question marks and common requests in English, Spanish and Portuguese), not AI. Tested with the test Gmail account',
+        'F. Si contesta antes, el recordatorio se borra solo. Recordatorios automáticos, como en Superhuman: cada cuenta de correo puede ponerlo a los 1, 2, 3 o 7 días en cada correo que mandás que pregunta algo (una pregunta, o un pedido como "avisame"), con Deshacer; uno puesto a mano queda. Lo decide una regla sobre tu texto (signos de pregunta y pedidos comunes en inglés, español y portugués), no la IA. Probado con la cuenta de Gmail de prueba',
+        'F. Se responderem antes, o lembrete some sozinho. Lembretes automáticos, como no Superhuman: cada conta de e-mail pode colocar um depois de 1, 2, 3 ou 7 dias em cada e-mail que você envia que pergunta algo (uma pergunta, ou um pedido como "me avise"), com Desfazer; um posto à mão fica. Quem decide é uma regra sobre o seu texto (pontos de interrogação e pedidos comuns em inglês, espanhol e português), não a IA. Testado com a conta de Gmail de teste',
+      ],
     }),
     row('splits', 'triage', ['Split inbox', 'Bandeja dividida (splits)', 'Caixa dividida (splits)'], 'have', {
       weight: 2,

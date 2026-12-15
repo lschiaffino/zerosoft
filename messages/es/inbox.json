@@ -389,6 +389,7 @@
     "keysSnooze": "posponer"
   },
   "toast": {
+    "autoReminder": "Recordatorio para {when} si no contestan",
     "done": "{n, plural, one {Archivado} other {# chats archivados}}",
     "undone": "{n, plural, one {De vuelta en la bandeja} other {# chats de vuelta en la bandeja}}",
     "read": "{n, plural, one {Marcado como leído} other {# chats marcados como leídos}}",
@@ -705,6 +706,10 @@
       "signatureSaved": "Firma guardada",
       "readReceipts": "Confirmación de lectura",
       "readReceiptsHelp": "Los correos que mandás desde Inbox con esta cuenta llevan una imagen diminuta. Cuando la app de correo de quien lo recibe la carga, el hilo muestra cuándo se abrió, y la primera apertura te llega como aviso. Algunas apps cargan las imágenes al recibir el correo (Protección de privacidad de Apple Mail), y con las imágenes bloqueadas no se ve la apertura.",
+      "autoRemind": "Recordarme si no contestan",
+      "autoRemindHelp": "Cuando un correo que mandás desde Inbox con esta cuenta pregunta algo (una pregunta, o \"avisame\"), el hilo queda con un recordatorio. Si nadie contesta para entonces, vuelve arriba de la bandeja. Una respuesta lo borra, y un recordatorio que pusiste a mano queda.",
+      "autoRemindOff": "Apagado",
+      "autoRemindDays": "{n, plural, one {A los # día} other {A los # días}}",
       "intro": "Conectá Gmail con Google. Archivar también archiva en Gmail y lo leído queda sincronizado.",
       "synced": "Sincronizado {when}",
       "syncPending": "Primer sync en curso",

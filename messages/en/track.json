@@ -1212,7 +1212,8 @@
       "relations": "Relations",
       "attachments": "Links",
       "initiatives": "Initiatives",
-      "documents": "Documents"
+      "documents": "Documents",
+      "views": "Views"
     },
     "already": "{count, plural, one {# issue was imported before and will be skipped.} other {# issues were imported before and will be skipped.}}",
     "truncated": "The source has more issues than one import accepts. The rest were left out.",
@@ -1255,12 +1256,15 @@
       "read_attachments": "Reading links",
       "read_relations": "Reading relations",
       "read_initiatives": "Reading initiatives",
-      "read_documents": "Reading documents"
+      "read_documents": "Reading documents",
+      "read_labels": "Reading labels",
+      "read_views": "Reading saved views"
     },
     "doneTitle": "Import finished.",
     "doneSummary": "{issues, plural, one {# issue} other {# issues}} and {comments, plural, one {# comment} other {# comments}} imported, {skipped, number} skipped.",
     "doneCreated": "Created {list}.",
     "doneUnassigned": "{count, plural, one {# issue had an assignee who is not a member and was left unassigned.} other {# issues had an assignee who is not a member and were left unassigned.}}",
+    "doneViewsPartial": "{count, plural, one {# saved view used a condition Track can't express yet and came in without it. Check its filters.} other {# saved views used conditions Track can't express yet and came in without them. Check their filters.}}",
     "openProject": "Open {name}",
     "again": "Import more",
     "failedTitle": "The import stopped.",
@@ -1276,7 +1280,8 @@
       "milestones": "{count, plural, one {# milestone} other {# milestones}}",
       "plans": "{count, plural, one {# project} other {# projects}}",
       "initiatives": "{count, plural, one {# initiative} other {# initiatives}}",
-      "documents": "{count, plural, one {# document} other {# documents}}"
+      "documents": "{count, plural, one {# document} other {# documents}}",
+      "views": "{count, plural, one {# saved view} other {# saved views}}"
     },
     "jiraSite": "Jira site",
     "jiraEmail": "Atlassian account email",

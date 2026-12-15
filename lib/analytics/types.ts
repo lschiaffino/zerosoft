@@ -43,6 +43,26 @@ export const propertyFilterSchema = z.object({
 });
 export type PropertyFilter = z.infer<typeof propertyFilterSchema>;
 
+/** Filtros de la pestaña Actividad por pedido. */
+export const MAX_EVENTS_FILTERS = 10;
+
+/**
+ * Filtros de propiedades de ?filters= (JSON). Sin parámetro, []; null si el
+ * JSON o algún filtro no es válido (el pedido responde 400).
+ */
+export function parseEventsFilters(raw: string | null): PropertyFilter[] | null {
+  if (!raw) return [];
+  if (raw.length > 20_000) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const parsed = z.array(propertyFilterSchema).max(MAX_EVENTS_FILTERS).safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
 /** Operadores que aceptan varios valores: igual a cualquiera, distinto de todos. */
 export const MULTI_VALUE_OPS: readonly PropertyOp[] = ['eq', 'neq'];
 
