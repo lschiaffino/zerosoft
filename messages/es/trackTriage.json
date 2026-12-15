@@ -160,7 +160,17 @@
     "crmAdd": "Enlazar a un issue",
     "issueLabel": "Issue",
     "issuePlaceholder": "ID del issue, por ejemplo WEB-12",
-    "issueNotFound": "No hay un issue con ese ID en este workspace."
+    "issueNotFound": "No hay un issue con ese ID en este workspace.",
+    "replyAll": "Responder en {count, plural, one {# chat} other {# chats}}",
+    "replyTitle": "Responder en cada conversación de Chat vinculada",
+    "replyHelp": "Sale como respuesta del equipo en cada conversación. Las resueltas se reabren para que el cliente la vea.",
+    "replyDoneHint": "Este issue está terminado. Avisale {count, plural, one {al cliente que lo pidió} other {a los # clientes que lo pidieron}}.",
+    "replyLabel": "Mensaje",
+    "replyDefault": "Buenas noticias: lo que nos pediste ya está listo. Gracias por avisarnos, y respondé acá si algo todavía no anda bien.",
+    "replySend": "Enviar",
+    "replySent": "Enviado a {count, plural, one {# conversación} other {# conversaciones}}.",
+    "replySkipped": "{count, plural, one {Se salteó # conversación} other {Se saltearon # conversaciones}} que no podés abrir en Chat.",
+    "replyError": "No se pudo enviar la respuesta."
   },
   "agents": {
     "tab": "Agentes",

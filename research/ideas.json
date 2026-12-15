@@ -1634,7 +1634,9 @@
     "title": "Chat: Create or link a Track issue from a conversation and reply to all when it ships",
     "description": "Intercom has back-office and tracker tickets: one ticket groups many conversations and a note can be posted to all of them at once (https://www.intercom.com/help/en/articles/6436600-tickets-explained, https://intercom.com/help/en/articles/8300306-how-to-manage-tracker-tickets). Track is in the same suite but a human agent cannot file a bug from the conversation (only the AI agent can, with track_create_issue). First scope: 'Create issue' and 'Link issue' in the conversation panel with the title prefilled from the last visitor message and a transcript link, a linked-conversations list on the issue, and when the issue moves to Done a one-click reply to every linked open conversation.",
     "product": "chat",
-    "kind": "idea"
+    "kind": "idea",
+    "status": "done",
+    "changelog": "2026-12-15-0822-track-reply-linked-chats"
   },
   {
     "title": "Chat: Report bot deflection, tags, busiest hours and SLA compliance",

@@ -160,7 +160,17 @@
     "crmAdd": "Link to issue",
     "issueLabel": "Issue",
     "issuePlaceholder": "Issue ID, e.g. WEB-12",
-    "issueNotFound": "No issue with that ID in this workspace."
+    "issueNotFound": "No issue with that ID in this workspace.",
+    "replyAll": "Reply in {count, plural, one {# chat} other {# chats}}",
+    "replyTitle": "Reply to every linked Chat conversation",
+    "replyHelp": "Goes out as a team reply in each conversation. Resolved ones reopen so the customer sees it.",
+    "replyDoneHint": "This issue is done. Let the {count, plural, one {customer} other {# customers}} who asked know.",
+    "replyLabel": "Message",
+    "replyDefault": "Good news: what you asked us about is now done. Thanks for letting us know, and reply here if anything still looks off.",
+    "replySend": "Send",
+    "replySent": "Sent to {count, plural, one {# conversation} other {# conversations}}.",
+    "replySkipped": "{count, plural, one {# conversation was} other {# conversations were}} skipped because you can't open {count, plural, one {it} other {them}} in Chat.",
+    "replyError": "Could not send the reply."
   },
   "agents": {
     "tab": "Agents",
