@@ -328,6 +328,15 @@ export async function listImportItems<T = Record<string, unknown>>(
   return rows.map((r) => ({ seq: Number(r.seq), kind: r.kind, data: parse<T>(r.data, {} as T) }));
 }
 
+/** Solo los items de ciertos tipos (p. ej. lo que hace falta para resolver ids de la fuente). */
+export async function listImportItemsOfKinds<T = Record<string, unknown>>(jobId: string, kinds: string[]): Promise<StagedItem<T>[]> {
+  if (!kinds.length) return [];
+  const rows = (await getDb()
+    .prepare(`SELECT seq, kind, data FROM import_job_items WHERE job_id = ? AND kind IN (${kinds.map(() => '?').join(', ')}) ORDER BY seq`)
+    .all(jobId, ...kinds)) as Array<{ seq: number; kind: string; data: string }>;
+  return rows.map((r) => ({ seq: Number(r.seq), kind: r.kind, data: parse<T>(r.data, {} as T) }));
+}
+
 export async function deleteImportItems(jobId: string): Promise<void> {
   await getDb().prepare('DELETE FROM import_job_items WHERE job_id = ?').run(jobId);
 }
