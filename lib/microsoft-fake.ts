@@ -85,6 +85,8 @@ interface FakeState {
   /** Lo archivado (Inbox: "Hecho" mueve acá) y lo borrado. */
   archive: FakeMessage[];
   deleted: FakeMessage[];
+  /** Correo no deseado (Inbox: reportar spam mueve acá). */
+  junk: FakeMessage[];
   /** Lo que salió de una carpeta (para el "@removed" del delta). */
   removed: Array<{ id: string; folder: 'inbox' | 'sentitems'; at: number }>;
   drafts: Map<string, FakeMessage>;
@@ -180,6 +182,7 @@ function state(): FakeState {
       ],
       archive: old.archive,
       deleted: old.deleted,
+      junk: [],
       removed: [],
       drafts: new Map(),
       uploads: new Map(),
@@ -278,11 +281,12 @@ function folderList(s: FakeState, folderId: string): FakeMessage[] | null {
   if (folderId === FAKE_FOLDERS.sentitems) return s.sent;
   if (folderId === FAKE_FOLDERS.archive) return s.archive;
   if (folderId === FAKE_FOLDERS.deleteditems) return s.deleted;
+  if (folderId === FAKE_FOLDERS.junkemail) return (s.junk ??= []);
   return null;
 }
 
 function allMessages(s: FakeState): FakeMessage[] {
-  return [...s.inbox, ...s.sent, ...s.archive, ...s.deleted];
+  return [...s.inbox, ...s.sent, ...s.archive, ...s.deleted, ...(s.junk ?? [])];
 }
 
 function touch(s: FakeState, m: FakeMessage): void {

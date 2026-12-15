@@ -28,6 +28,7 @@ import {
   type ThreadRow,
 } from './core';
 import { InboxError } from './types';
+import { backFromBin, inInboxNow, type EmailBin } from './email-bin';
 import { wantsReceipts, type EmailComposeInput, type EmailSendOpts, type QuotedEmail } from './email-provider';
 import { moveToBcc, replyRecipients } from './reply-recipients';
 import { FAKE_GOOGLE_INVITE_UID } from '../google-calendar-fake';
@@ -263,6 +264,9 @@ export async function applyGmailThread(account: AccountRow, threadId: string, me
   }
   // Gmail manda: si en Gmail ya no está en la bandeja, acá queda en Hecho; leído igual.
   const inInbox = sorted.some((m) => m.labelIds.includes('INBOX'));
+  // Uno mandado a la papelera o al spam desde acá que el proveedor volvió a poner en la bandeja (una respuesta nueva,
+  // o se lo recuperó en Gmail u Outlook): vuelve a Inbox (lib/inbox/email-bin.ts).
+  if (existed?.email_bin && inInboxNow(sorted.map((m) => m.labelIds))) await backFromBin(thread.id);
   const unread = sorted.filter((m) => m.labelIds.includes('UNREAD')).length;
   await getDb()
     .prepare(
@@ -490,6 +494,36 @@ export async function pushGmailLabels(account: AccountRow, threadExternalId: str
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ addLabelIds: change.add ?? [], removeLabelIds: change.remove ?? [] }),
   }).catch(() => null);
+}
+
+/** Lo que la cuenta falsa mandó a la papelera o al spam y sacó de ahí (tests). */
+const fakeBins: Array<{ threadId: string; bin: EmailBin; back: boolean; toInbox: boolean }> = ((globalThis as unknown as { __inboxGmailFakeBins?: typeof fakeBins }).__inboxGmailFakeBins ??= []);
+
+export function fakeGmailBins(): ReadonlyArray<(typeof fakeBins)[number]> {
+  return fakeBins;
+}
+
+/**
+ * Papelera o spam en Gmail (lib/inbox/email-bin.ts): trash/untrash del hilo, o la etiqueta SPAM sin la bandeja.
+ * Volver de ahí lo pone en la bandeja con `toInbox` (si no, queda archivado, como estaba en Hecho).
+ */
+export async function binGmailThread(account: AccountRow, threadExternalId: string, bin: EmailBin, opts: { back: boolean; toInbox?: boolean }): Promise<void> {
+  if (account.provider === 'fake') {
+    fakeBins.push({ threadId: threadExternalId, bin, back: opts.back, toInbox: !!opts.toInbox });
+    return;
+  }
+  if (account.provider !== 'google' || account.status !== 'connected') return;
+  const token = await accessToken(account);
+  const path = `/threads/${encodeURIComponent(threadExternalId)}`;
+  const modify = (add: string[], remove: string[]) =>
+    gmail(token, `${path}/modify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addLabelIds: add, removeLabelIds: remove }) });
+  if (bin === 'trash') {
+    await gmail(token, `${path}/${opts.back ? 'untrash' : 'trash'}`, { method: 'POST' });
+    if (opts.back && opts.toInbox) await modify(['INBOX'], []);
+    return;
+  }
+  if (opts.back) await modify(opts.toInbox ? ['INBOX'] : [], ['SPAM']);
+  else await modify(['SPAM'], ['INBOX']);
 }
 
 const fakeSent: Array<{ to: string; cc?: string; bcc?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; mimetype: string; size: number }>; inline?: Array<{ cid: string; filename: string; mimetype: string; size: number }> }> = ((globalThis as unknown as { __inboxGmailFake?: typeof fakeSent }).__inboxGmailFake ??= []);

@@ -123,9 +123,9 @@ export function MoveDialog({
   );
 }
 
-export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'delete';
+export type MoreAction = 'unread' | 'pin' | 'mute8h' | 'muteWeek' | 'unmute' | 'clearFollowUp' | 'unsnooze' | 'aiDraft' | 'trash' | 'spam' | 'delete';
 
-/** Más acciones del chat: leído, fijar, silenciar, quitar recordatorio, sacar de Inbox. */
+/** Más acciones del chat: leído, fijar, silenciar, quitar recordatorio, papelera y spam (correo), sacar de Inbox. */
 export function MoreDialog({ open, thread, onClose, onAction, startConfirm = false }: { open: boolean; thread: ThreadDto | null; onClose: () => void; onAction: (a: MoreAction) => void; startConfirm?: boolean }) {
   const t = useTranslations('inbox.more');
   const [confirm, setConfirm] = useState(false);
@@ -165,6 +165,17 @@ export function MoreDialog({ open, thread, onClose, onAction, startConfirm = fal
                 </button>
               </li>
             ))}
+            {thread.channel === 'gmail' &&
+              (['trash', 'spam'] as const).map((a) => (
+                <li key={a}>
+                  <button type="button" className="ib-pick" onClick={() => onAction(a)} data-testid={`inbox-more-${a}`}>
+                    <span className="ib-pick-name">{t(a)}</span>
+                    <span className="kbd" aria-hidden>
+                      {a === 'trash' ? '#' : '!'}
+                    </span>
+                  </button>
+                </li>
+              ))}
             <li>
               <button type="button" className="ib-pick ib-danger" onClick={() => setConfirm(true)}>
                 {t('delete')}
