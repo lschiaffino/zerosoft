@@ -179,7 +179,7 @@ test('delegar el issue a Crew desde la propiedad Agente: arranca la tarea, asign
   // La tarea sale del issue sin pasar por el diálogo de Crew, con el identificador en el título y la rama.
   const panel = page.getByTestId('track-issue-crew');
   await expect(panel.getByTestId('track-crew-task')).toHaveCount(1);
-  const { tasks } = await ok<{ tasks: Array<{ branch: string; title: string; prompt: string; repo: string }> }>(
+  const { tasks } = await ok<{ tasks: Array<{ id: string; branch: string; title: string; prompt: string; repo: string; status: string }> }>(
     page.request.get(`/api/crew/tasks?issue=${issue.id}`),
   );
   expect(tasks).toHaveLength(1);
@@ -193,7 +193,14 @@ test('delegar el issue a Crew desde la propiedad Agente: arranca la tarea, asign
   expect(after.assignee_id).toBeTruthy();
   expect(after.status_category).toBe('in_progress');
   await expect(page.getByTestId('track-side-assignee')).not.toHaveClass(/is-empty/);
+  // Mientras la tarea no terminó (el corredor falso la cierra al leerla), la propiedad Agente muestra Crew en ese repo.
+  if (tasks[0].status !== 'done') await expect(page.getByTestId('track-agent-trigger')).toHaveAttribute('data-crew', 'acme/web');
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/crew/tasks/${tasks[0].id}`)).json()) as { task?: { status: string } }).task?.status, { timeout: 30_000 })
+    .toBe('done');
+  // El panel la sigue sondeando mientras corre: llega a "hecha" sin recargar y la propiedad vuelve a quedar libre.
   await expect(panel.getByTestId('track-crew-task')).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(page.getByTestId('track-agent-trigger')).not.toHaveAttribute('data-crew', /.+/);
 
   // Un issue terminado no vuelve a "en curso" al delegarlo otra vez, y su responsable no cambia.
   const { rows: statuses } = await ok<{ rows: Array<{ id: string; category: string }> }>(page.request.get(`/api/track/projects/${after.project_id}/statuses`));
