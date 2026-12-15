@@ -769,7 +769,8 @@ export default function NumbersSettings({
         }}
       />
       <LineAccess
-        isOwner={Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
+        // "Solo un admin la pasa a otra persona" es para un member dueño; un admin dueño ve la nota común (con su nombre).
+        isOwner={!isAdmin && Boolean(accessFor?.ownerId) && accessFor?.ownerId === me}
         groupName={groups.find((g) => g.id === accessFor?.groupId)?.name ?? ''}
         number={accessFor}
         people={people}
