@@ -5,30 +5,68 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import CrmIcon from './CrmIcon';
 import EmptyState from '@/components/ui/EmptyState';
+import type { ListEntity } from '@/lib/crm-list-shared';
 
+/** Una celda de la tabla de miembros: texto, o un badge (`badge` = clase de color, p. ej. stage-lead). */
+export interface MemberCell {
+  text: string;
+  className?: string;
+  badge?: string;
+}
+
+export interface MemberColumn {
+  label: string;
+  className?: string;
+}
+
+/** Un miembro de la lista: contacto, empresa o deal, con su link y sus celdas en el orden de las columnas. */
 export interface MemberRow {
   id: string;
   name: string;
-  email: string;
-  company: string;
-  lifecycle: string;
-  lifecycleLabel: string;
-  created: string;
+  href: string;
+  cells: MemberCell[];
 }
 
 interface SearchResult {
   id: string;
   name: string;
-  email: string;
+  detail: string;
 }
 
 interface ListMembersProps {
   listId: string;
+  entity: ListEntity;
+  columns: MemberColumn[];
   members: MemberRow[];
+  /** Lista estática: se agregan y sacan miembros a mano. Una dinámica solo muestra la tabla. */
+  editable: boolean;
+  emptyTitle: string;
+  emptyBody: string;
 }
 
-/** Miembros de una lista estática: quitar + agregar (search contra /api/crm/contacts). */
-export default function ListMembers({ listId, members }: ListMembersProps) {
+/** Busca registros del objeto de la lista para agregarlos (contactos por su índice; empresas y deals por la búsqueda del CRM). */
+async function searchRecords(entity: ListEntity, q: string): Promise<SearchResult[]> {
+  if (entity === 'contacts') {
+    const res = await fetch(`/api/crm/contacts?q=${encodeURIComponent(q)}&pageSize=6`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { rows: Array<{ id: string; first_name: string; last_name: string; email: string }> };
+    return data.rows.map((c) => ({ id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email, detail: c.email }));
+  }
+  const res = await fetch(`/api/crm/search?q=${encodeURIComponent(q)}`);
+  if (!res.ok) return [];
+  const data = (await res.json()) as {
+    companies?: Array<{ id: string; name: string; domain: string | null }>;
+    deals?: Array<{ id: string; name: string }>;
+  };
+  if (entity === 'companies') return (data.companies ?? []).map((c) => ({ id: c.id, name: c.name, detail: c.domain ?? '' }));
+  return (data.deals ?? []).map((d) => ({ id: d.id, name: d.name, detail: '' }));
+}
+
+/**
+ * Miembros de una lista: la tabla del objeto de la lista (contactos, empresas
+ * o deals) y, en una estática, buscar para agregar y quitar.
+ */
+export default function ListMembers({ listId, entity, columns, members, editable, emptyTitle, emptyBody }: ListMembersProps) {
   const t = useTranslations('crm');
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -38,7 +76,7 @@ export default function ListMembers({ listId, members }: ListMembersProps) {
   const [searching, setSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Búsqueda con debounce de contactos para agregar.
+  // Búsqueda con debounce de registros para agregar.
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const q = search.trim();
@@ -49,35 +87,24 @@ export default function ListMembers({ listId, members }: ListMembersProps) {
     }
     setSearching(true);
     debounceRef.current = setTimeout(() => {
-      fetch(`/api/crm/contacts?q=${encodeURIComponent(q)}&pageSize=6`)
-        .then((r) => (r.ok ? r.json() : { rows: [] }))
-        .then(
-          (data: {
-            rows: Array<{ id: string; first_name: string; last_name: string; email: string }>;
-          }) => {
-            setResults(
-              data.rows.map((c) => ({
-                id: c.id,
-                name: [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email,
-                email: c.email,
-              })),
-            );
-            setSearching(false);
-          },
-        )
+      searchRecords(entity, q)
+        .then((rows) => {
+          setResults(rows);
+          setSearching(false);
+        })
         .catch(() => setSearching(false));
     }, 300);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [search]);
+  }, [search, entity]);
 
-  async function addMember(contactId: string) {
-    setBusyId(contactId);
+  async function addMember(recordId: string) {
+    setBusyId(recordId);
     await fetch(`/api/crm/lists/${listId}/members`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ contactIds: [contactId] }),
+      body: JSON.stringify({ recordIds: [recordId] }),
     }).catch(() => null);
     setBusyId(null);
     setSearch('');
@@ -85,38 +112,40 @@ export default function ListMembers({ listId, members }: ListMembersProps) {
     router.refresh();
   }
 
-  async function removeMember(contactId: string) {
-    setBusyId(contactId);
+  async function removeMember(recordId: string) {
+    setBusyId(recordId);
     await fetch(`/api/crm/lists/${listId}/members`, {
       method: 'DELETE',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ contactId }),
+      body: JSON.stringify({ recordId }),
     }).catch(() => null);
     setBusyId(null);
     router.refresh();
   }
 
   const memberIds = new Set(members.map((m) => m.id));
+  const addLabel = entity === 'companies' ? t('lists.addCompanies') : entity === 'deals' ? t('lists.addDeals') : t('lists.addMembers');
+  const fresh = results.filter((r) => !memberIds.has(r.id));
 
   return (
-    <div className="list-members">
-      <div className="member-add">
-        <input
-          className="input"
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('lists.addMembers')}
-          aria-label={t('lists.addMembers')}
-        />
-        {(searching || results.length > 0) && (
-          <div className="member-results">
-            {results
-              .filter((r) => !memberIds.has(r.id))
-              .map((r) => (
-                <div className="member-result" key={r.id}>
+    <div className="list-members" data-testid="list-members" data-entity={entity}>
+      {editable && (
+        <div className="member-add">
+          <input
+            className="input"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={addLabel}
+            aria-label={addLabel}
+            data-testid="list-member-search"
+          />
+          {(searching || results.length > 0) && (
+            <div className="member-results">
+              {fresh.map((r) => (
+                <div className="member-result" key={r.id} data-testid="list-member-result">
                   <span>
-                    {r.name} <span className="muted">{r.email}</span>
+                    {r.name} {r.detail && <span className="muted">{r.detail}</span>}
                   </span>
                   <button
                     type="button"
@@ -124,63 +153,67 @@ export default function ListMembers({ listId, members }: ListMembersProps) {
                     disabled={busyId === r.id}
                     aria-busy={busyId === r.id || undefined}
                     onClick={() => addMember(r.id)}
+                    data-testid="list-member-add"
                   >
                     {t('common.add')}
                   </button>
                 </div>
               ))}
-            {!searching && results.filter((r) => !memberIds.has(r.id)).length === 0 && (
-              <p className="muted member-result-empty">{t('record.noResults')}</p>
-            )}
-          </div>
-        )}
-      </div>
+              {!searching && fresh.length === 0 && <p className="muted member-result-empty">{t('record.noResults')}</p>}
+            </div>
+          )}
+        </div>
+      )}
 
       {members.length === 0 ? (
-        <EmptyState quiet title={t('record.empty.staticListTitle')} body={t('record.empty.staticListBody')} />
+        <EmptyState quiet={editable} title={emptyTitle} body={emptyBody} />
       ) : (
         <div className="table-wrap">
           <table className="table crm-table">
             <caption className="sr-only">{t('lists.membersTitle')}</caption>
             <thead>
               <tr>
-                <th scope="col">{t('contacts.table.name')}</th>
-                <th scope="col">{t('contacts.table.email')}</th>
-                <th scope="col">{t('contacts.table.company')}</th>
-                <th scope="col">{t('contacts.table.lifecycle')}</th>
-                <th className="num cell-date" scope="col">{t('contacts.table.created')}</th>
-                <th scope="col">
-                  <span className="sr-only">{t('common.actions')}</span>
-                </th>
+                {columns.map((c, i) => (
+                  <th key={i} className={c.className} scope="col">
+                    {c.label}
+                  </th>
+                ))}
+                {editable && (
+                  <th scope="col">
+                    <span className="sr-only">{t('common.actions')}</span>
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {members.map((m) => (
-                <tr key={m.id} className={busyId === m.id ? 'row-busy' : undefined}>
+                <tr key={m.id} className={busyId === m.id ? 'row-busy' : undefined} data-testid="list-member-row" data-record-id={m.id}>
                   <td>
-                    <Link href={`/app/crm/contacts/${m.id}`} className="cell-name">
+                    <Link href={m.href} className="cell-name">
                       {m.name}
                     </Link>
                   </td>
-                  <td className="muted cell-email">{m.email || '—'}</td>
-                  <td className="muted">{m.company || '—'}</td>
-                  <td>
-                    <span className={`badge stage-${m.lifecycle}`}>{m.lifecycleLabel}</span>
-                  </td>
-                  <td className="num muted cell-date">{m.created}</td>
-                  <td>
-                    <div className="cell-actions">
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon btn-sm row-delete"
-                        title={t('lists.removeMember')}
-                        aria-label={t('lists.removeMember')}
-                        onClick={() => removeMember(m.id)}
-                      >
-                        <CrmIcon name="x" />
-                      </button>
-                    </div>
-                  </td>
+                  {m.cells.map((c, i) => (
+                    <td key={i} className={c.className}>
+                      {c.badge ? <span className={`badge ${c.badge}`}>{c.text}</span> : c.text || '—'}
+                    </td>
+                  ))}
+                  {editable && (
+                    <td>
+                      <div className="cell-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon btn-sm row-delete"
+                          title={t('lists.removeMember')}
+                          aria-label={`${t('lists.removeMember')}: ${m.name}`}
+                          onClick={() => removeMember(m.id)}
+                          data-testid="list-member-remove"
+                        >
+                          <CrmIcon name="x" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

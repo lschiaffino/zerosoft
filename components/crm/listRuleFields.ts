@@ -82,3 +82,88 @@ export function listRuleFields(opts: {
   ];
   return [...props, ...custom, ...activity];
 }
+
+/** Lo que piden los campos de las listas de empresas y de deals. */
+interface ObjectRuleOpts {
+  t: (key: string) => string;
+  owners: Option[];
+  tags: Option[];
+  /** Otras listas estáticas del mismo objeto ("Miembro de la lista"). */
+  staticLists: Option[];
+  customDefs: CrmCustomFieldRow[];
+}
+
+function activityDateRules(t: (key: string) => string): RuleField[] {
+  return [
+    { group: 'activity', key: 'lastActivity', label: t('activityDates.lastActivity'), type: 'date' },
+    { group: 'activity', key: 'lastContacted', label: t('activityDates.lastContacted'), type: 'date' },
+    { group: 'activity', key: 'nextActivity', label: t('activityDates.nextActivity'), type: 'date' },
+  ];
+}
+
+/** Campos propios, fechas de actividad y "Miembro de la lista" (empresas y deals). */
+function sharedTail(opts: ObjectRuleOpts): RuleField[] {
+  const { t } = opts;
+  return [
+    ...customBuilderFields(opts.customDefs, { yes: t('common.yes'), no: t('common.no') }, opts.owners).map((f) => ({ ...f, group: 'custom' as const })),
+    ...activityDateRules(t),
+    ...(opts.staticLists.length
+      ? [{ group: 'activity' as const, key: 'list', label: t('listFilters.fields.list'), type: 'select' as const, options: opts.staticLists }]
+      : []),
+  ];
+}
+
+function tagRule(t: (key: string) => string, tags: Option[]): RuleField[] {
+  return tags.length ? [{ group: 'props', key: 'tag', label: t('listFilters.fields.tag'), type: 'select', options: tags }] : [];
+}
+
+/**
+ * Campos del filtro de una lista dinámica de empresas. Las claves son las de
+ * COMPANY_ADV_FIELDS en lib/crm.ts (las mismas del filtro avanzado del índice).
+ */
+export function companyRuleFields(opts: ObjectRuleOpts & { industries: Option[]; lifecycles: Option[] }): RuleField[] {
+  const { t } = opts;
+  return [
+    { group: 'props', key: 'name', label: t('companies.form.name'), type: 'text' },
+    { group: 'props', key: 'domain', label: t('companies.form.domain'), type: 'text' },
+    { group: 'props', key: 'industry', label: t('companies.form.industry'), type: 'select', options: opts.industries },
+    { group: 'props', key: 'lifecycle', label: t('companies.form.lifecycle'), type: 'select', options: opts.lifecycles },
+    { group: 'props', key: 'owner', label: t('companies.form.owner'), type: 'select', options: opts.owners },
+    { group: 'props', key: 'city', label: t('companies.form.city'), type: 'text' },
+    { group: 'props', key: 'country', label: t('companies.form.country'), type: 'text' },
+    { group: 'props', key: 'employees', label: t('companies.form.employees'), type: 'number' },
+    { group: 'props', key: 'annualRevenue', label: t('companies.form.annualRevenue'), type: 'number' },
+    { group: 'props', key: 'contactCount', label: t('filters.field.contactCount'), type: 'number' },
+    { group: 'props', key: 'created', label: t('listFilters.fields.createdDate'), type: 'date' },
+    ...tagRule(t, opts.tags),
+    ...sharedTail(opts),
+  ];
+}
+
+/**
+ * Campos del filtro de una lista dinámica de deals (de todos los pipelines que
+ * la persona ve). Las claves son las de DEAL_ADV_FIELDS en lib/crm.ts.
+ */
+export function dealRuleFields(opts: ObjectRuleOpts & { pipelines: Option[]; stages: Option[]; priorities: Option[] }): RuleField[] {
+  const { t } = opts;
+  return [
+    { group: 'props', key: 'name', label: t('deals.form.name'), type: 'text' },
+    { group: 'props', key: 'amount', label: t('deals.form.amount'), type: 'number' },
+    { group: 'props', key: 'pipeline', label: t('lists.pipeline'), type: 'select', options: opts.pipelines },
+    { group: 'props', key: 'stage', label: t('deals.form.stage'), type: 'select', options: opts.stages },
+    {
+      group: 'props',
+      key: 'status',
+      label: t('filters.field.dealStatus'),
+      type: 'select',
+      options: (['open', 'won', 'lost'] as const).map((v) => ({ value: v, label: t(`filters.dealStatus.${v}`) })),
+    },
+    { group: 'props', key: 'owner', label: t('deals.form.owner'), type: 'select', options: opts.owners },
+    { group: 'props', key: 'closeDate', label: t('deals.form.closeDate'), type: 'date' },
+    { group: 'props', key: 'priority', label: t('deals.form.priority'), type: 'select', options: opts.priorities },
+    { group: 'props', key: 'companyName', label: t('filters.field.companyName'), type: 'text' },
+    { group: 'props', key: 'created', label: t('listFilters.fields.createdDate'), type: 'date' },
+    ...tagRule(t, opts.tags),
+    ...sharedTail(opts),
+  ];
+}

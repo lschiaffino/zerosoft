@@ -330,11 +330,18 @@ export function compileRule(ctx: FilterContext, rule: FilterCond): SqlCondition 
     const f = followingSql(alias, entity, ctx.viewerId);
     return { sql: op === 'true' ? f.sql : `NOT (${f.sql})`, args: f.args };
   }
-  // Miembro de una lista estática (solo contactos).
+  // Miembro de una lista estática de su objeto (contactos, empresas o deals).
   if (rule.f === 'list') {
-    if ((op !== 'is' && op !== 'isnot') || !values.length || alias !== 'c') return null;
-    const cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
+    if ((op !== 'is' && op !== 'isnot') || !values.length) return null;
+    const listEntity = alias === 'co' ? 'companies' : alias === 'd' ? 'deals' : null;
+    let cond: string;
+    if (alias === 'c') {
+      cond = `EXISTS (SELECT 1 FROM crm_list_members xlm JOIN crm_lists xl ON xl.id = xlm.list_id
       WHERE xlm.contact_id = c.id AND xlm.list_id IN (${marks(values.length)}) AND xl.kind = 'static')`;
+    } else if (listEntity) {
+      cond = `EXISTS (SELECT 1 FROM crm_list_records xlr JOIN crm_lists xl ON xl.id = xlr.list_id
+      WHERE xlr.record_id = ${alias}.id AND xlr.list_id IN (${marks(values.length)}) AND xl.kind = 'static' AND xl.entity = '${listEntity}')`;
+    } else return null;
     return { sql: op === 'is' ? cond : `NOT ${cond}`, args: values };
   }
   // Lead scores (lib/crm-scoring.ts): `score:<id>` por puntos y `scoreTier:<id>` por tramo ("min|max").

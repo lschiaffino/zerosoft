@@ -30,6 +30,7 @@ import { companyFilterFields, filterFieldShapes } from '@/components/crm/advance
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { listsForViewer } from '@/lib/crm-list-access';
 
 import CrmQuickCreate from '@/components/crm/CrmQuickCreate';
 import ViewTabs from '@/components/crm/ViewTabs';
@@ -124,7 +125,10 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
 
   // Las propiedades del panel de filtros avanzados se arman antes de consultar: el filtro de la URL
   // se valida contra ellas (una regla que el panel no ofrece ni se aplica ni aparece como chip).
+  // Listas estáticas de companies que la persona ve: "Agregar a lista" y el filtro "Miembro de la lista".
+  const staticLists = (await listsForViewer(sessionFieldViewer(user), scope, 'companies')).filter((l) => l.kind === 'static');
   const filterFields = companyFilterFields({
+    staticLists: staticLists.map((l) => ({ value: l.id, label: l.name })),
     t: (k) => t(k),
     owners,
     tags: allTags.map((x) => ({ value: x.id, label: x.name })),
@@ -391,6 +395,7 @@ export default async function CompaniesPage(props: CompaniesPageProps) {
             owners={owners}
             canDelete={admin}
             canExport={canExportCrm(user)}
+            lists={staticLists.map((l) => ({ id: l.id, name: l.name }))}
             total={total}
           />
           <div className="hs-pager-row">

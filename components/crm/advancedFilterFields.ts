@@ -137,8 +137,15 @@ export function contactFilterFields(
   ];
 }
 
+/** "Miembro de la lista" (listas estáticas del mismo objeto), si hay alguna. */
+function listField(t: T, lists: AdvFilterOption[] | undefined): AdvFilterField[] {
+  return lists?.length
+    ? [{ key: 'list', label: t('listFilters.fields.list'), type: 'select', group: t('filters.groupActivity'), options: lists, ops: ['is', 'isnot'] }]
+    : [];
+}
+
 export function companyFilterFields(
-  opts: Common & { industries: AdvFilterOption[]; lifecycles: AdvFilterOption[] },
+  opts: Common & { industries: AdvFilterOption[]; lifecycles: AdvFilterOption[]; staticLists?: AdvFilterOption[] },
 ): AdvFilterField[] {
   const { t } = opts;
   const group = t('filters.groupCompany');
@@ -174,6 +181,7 @@ export function companyFilterFields(
     { key: 'updated', label: t('filters.field.updated'), type: 'date', group },
     ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
     ...activityFields(t),
+    ...listField(t, opts.staticLists),
   ];
 }
 
@@ -186,6 +194,8 @@ export function dealFilterFields(
     forecastCategories: AdvFilterOption[];
     /** Deal type: las opciones del workspace (archivadas incluidas, para filtrar); sin ellas, las de fábrica. */
     dealTypes?: AdvFilterOption[];
+    /** Listas estáticas de deals ("Miembro de la lista"). */
+    staticLists?: AdvFilterOption[];
   },
 ): AdvFilterField[] {
   const { t } = opts;
@@ -227,6 +237,7 @@ export function dealFilterFields(
     { key: 'closedAt', label: t('filters.field.closedAt'), type: 'date', group },
     ...customFilterFields(opts.customDefs, opts.owners, t('filters.groupCustom')),
     ...activityFields(t),
+    ...listField(t, opts.staticLists),
   ];
 }
 

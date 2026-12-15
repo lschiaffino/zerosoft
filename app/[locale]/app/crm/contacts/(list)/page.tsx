@@ -88,7 +88,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const membersP = workspaceTeamId(user) ? listMembers(workspaceTeamId(user)!) : null;
   const sequencesP = listSequences(user.id);
   // "Agregar a lista": las estáticas que la persona ve.
-  const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
+  const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope, 'contacts'));
   for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).

@@ -3123,7 +3123,9 @@
     "description": "HubSpot: Active and static lists (now called segments) for contacts, companies, deals and custom objects (https://knowledge.hubspot.com/segments/create-active-or-static-lists). Today: crm_list_members references contacts only (lib/schema/baseline.ts:227-231); lib/crm.ts:2832-3040. HubSpot segments exist for contacts, companies and deals; account-based teams keep company lists. First scope: an entity on the list (the column exists) honoured by members, dynamic filters and the list page, for companies and deals.",
     "product": "crm",
     "kind": "idea",
-    "parity": "contact-lists"
+    "parity": "contact-lists",
+    "status": "done",
+    "changelog": "2026-12-15-1439-crm-company-deal-lists"
   },
   {
     "title": "CRM: Stop a second contact with the same email from being created",
