@@ -968,6 +968,7 @@
     "waiting": "Waiting for reply"
   },
   "errors": {
+    "personal_space_hidden": "Your lines go in your team's workspace. Open the workspace and add the line there.",
     "event_name": "Write the event name.",
     "event_start": "Pick when the event starts.",
     "event_end": "The end has to be after the start.",
@@ -2700,6 +2701,8 @@
     },
     "ownerFixed": "You are the owner of this line. Only an admin can pass it to someone else.",
     "scopePersonal": "Your personal space: you see the lines added here. Lines in a workspace are listed in that workspace.",
+    "scopeSolo": "You see every line added here.",
+    "strandedPersonal": "{count, plural, one {You have # line in your personal space, which is now hidden. Your team doesn't see it here.} other {You have # lines in your personal space, which is now hidden. Your team doesn't see them here.}}",
     "scopeAdmin": "You see every line in {workspace}, as an admin.",
     "scopeThisWorkspace": "this workspace",
     "scopeMember": "You see the lines open to everyone in {workspace}, the ones you own and the ones shared with you.",
