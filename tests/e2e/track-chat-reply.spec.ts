@@ -1,3 +1,4 @@
+import { e2eDb } from './helpers/db';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
@@ -21,11 +22,24 @@ async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/
 /** Widget, dos visitantes con su conversación y un issue de Track vinculado a las dos. */
 async function setup(request: APIRequestContext) {
   const widget = await ok<{ id: string }>(request.post('/api/chat/widgets', { data: { name: `Reply ${uid()}` } }));
-  for (const n of [1, 2]) {
-    await ok(request.post('/api/chat/messages', { data: { widgetId: widget.id, visitorId: `v-${uid()}`, body: `Need PDF export ${n}`, name: `Visitor ${uid()}` } }));
+  // Conversaciones directo en la base: /api/chat/messages tiene un tope por IP que comparten todos los specs.
+  const db = e2eDb();
+  const rows: Array<{ id: string }> = [];
+  try {
+    for (const n of [1, 2]) {
+      const visitor = `vis_${uid()}${uid()}`;
+      const id = crypto.randomUUID();
+      await db.execute({ sql: 'INSERT INTO chat_visitors (id, widget_id, external_id, name) VALUES (?, ?, ?, ?)', args: [visitor, widget.id, visitor, `Visitor ${uid()}`] });
+      await db.execute({ sql: 'INSERT INTO chat_conversations (id, widget_id, visitor_id) VALUES (?, ?, ?)', args: [id, widget.id, visitor] });
+      await db.execute({
+        sql: "INSERT INTO chat_messages (id, conversation_id, sender_type, body, created_at) VALUES (?, ?, 'visitor', ?, ?)",
+        args: [crypto.randomUUID(), id, `Need PDF export ${n}`, new Date().toISOString()],
+      });
+      rows.push({ id });
+    }
+  } finally {
+    db.close();
   }
-  const { rows } = await ok<{ rows: Array<{ id: string }> }>(request.get(`/api/chat/conversations?widgetIds=${widget.id}`));
-  expect(rows).toHaveLength(2);
   const project = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Support ${uid()}` } }));
   const { issue } = await ok<{ issue: { issueId: string; identifier: string } }>(
     request.post(`/api/chat/conversations/${rows[0].id}/track`, { data: { projectId: project.id, title: `Export to PDF ${uid()}` } }),
