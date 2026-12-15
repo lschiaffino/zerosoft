@@ -59,7 +59,9 @@ async function measure(page: Page, label: string, limits: { list: number; open: 
   await expect(page.getByText(text).first()).toBeVisible({ timeout: limits.send });
   const send = Date.now() - t2;
 
-  test.info().annotations.push({ type: 'perf', description: `${label}: list ${list} ms, open ${open} ms, send ${send} ms` });
+  const line = `PERF lines ${label}: list ${list} ms, open ${open} ms, send ${send} ms`;
+  console.log(line);
+  test.info().annotations.push({ type: 'perf', description: line });
   expect(list).toBeLessThan(limits.list);
   expect(open).toBeLessThan(limits.open);
   expect(send).toBeLessThan(limits.send);
@@ -86,7 +88,11 @@ test.describe('Lines: velocidad', () => {
     const n = await fakeNumber(request);
     const name = `Perf Beacon ${uid()}`;
     await seedChats(request, n, [name]);
-    await page.addInitScript(() => window.localStorage.setItem('zs.speed.sample', '1'));
+    await page.addInitScript(() => {
+      window.localStorage.setItem('zs.speed.sample', '1');
+      // Sin sendBeacon sale por fetch (keepalive), cuyo cuerpo Playwright sí deja leer.
+      Object.defineProperty(Navigator.prototype, 'sendBeacon', { value: undefined, configurable: true });
+    });
     await page.goto('/en/app/lines/inbox');
     await page.locator('.gr-row', { hasText: name }).click();
     await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
