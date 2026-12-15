@@ -208,10 +208,11 @@ test('seguir con el agente: misma rama, las rondas arriba y los cambios nuevos a
   const after = await ok<{ task: { prRound: number } }>(page.request.get(`/api/crew/tasks/${task.id}`));
   expect(after.task.prRound).toBe(1);
 
-  // A 390 tampoco hay scroll lateral con las rondas abiertas.
+  // A 390, cargada desde arriba como la ve la persona, tampoco hay scroll lateral con las rondas abiertas.
   await page.setViewportSize(PHONE);
-  await page.getByTestId('crew-tab-terminal').click();
+  await page.goto(`/en/app/crew/t/${task.id}`, { waitUntil: 'networkidle' });
   await settle(page);
+  await page.getByTestId('crew-history').locator('summary').first().click();
   await check(page, 'crew follow-up 390', { tap: true });
 });
 
