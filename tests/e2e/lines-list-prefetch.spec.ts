@@ -48,6 +48,9 @@ test('la lista se pide una vez, desde el HTML, y la bandeja la usa', async ({ pa
   await page.goto('/en/app/lines/inbox');
   await expect(page.locator('.gr-row', { hasText: name })).toBeVisible();
   expect(atFirstResponse, firstPages.join('\n')).toBe(1);
+  // La bandeja usó esa respuesta: no la volvió a pedir al hidratar (sin cambios, la lista no se relee sola).
+  await page.waitForTimeout(1500);
+  expect(firstPages.length, firstPages.join('\n')).toBe(1);
 });
 
 test('celular lento: lista a la vista con y sin el pedido anticipado (medición)', async ({ browser, request, browserName }) => {
