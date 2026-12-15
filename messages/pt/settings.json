@@ -1705,9 +1705,11 @@
   },
   "dailyBrief": {
     "title": "Resumo do dia",
-    "desc": "O que espera por você no Lines e no Inbox: conversas para responder, SLAs prestes a vencer, grupos sem resposta, tickets e tarefas novos, e menções. Também aparece no topo dos dois apps.",
+    "desc": "O que espera por você no Lines e no Inbox: conversas para responder, SLAs prestes a vencer, grupos sem resposta, tickets e tarefas novos, e menções.",
     "label": "Me enviar por e-mail toda manhã",
     "help": "Por volta das 8:00 no seu fuso horário, só nos dias com algo pendente.",
+    "cardLabel": "Mostrar o cartão Hoje no topo do Lines e do Inbox",
+    "cardHelp": "Desligado por padrão. O X do cartão esconde até amanhã.",
     "saveError": "Não foi possível salvar. Tente de novo."
   },
   "emailPrefs": {
