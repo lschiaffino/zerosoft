@@ -69,7 +69,8 @@ test('empezar en Crew desde el issue: diálogo lleno, link de vuelta, panel con 
 
   // Vuelta al issue: el panel Crew con la tarea, su estado y el PR.
   await page.getByTestId('crew-track-issue').click();
-  await expect(page).toHaveURL(new RegExp(`/app/track/issues/${issue.identifier}$`));
+  // Track redirige al link canónico del issue (/app/track/issue/<id>/<slug>).
+  await expect(page).toHaveURL(new RegExp(`/app/track/issues?/${issue.identifier}(/|$)`));
   const panel = page.getByTestId('track-issue-crew');
   await expect(panel.getByTestId('track-crew-task')).toHaveCount(1);
   await expect(panel.getByTestId('track-crew-task')).toHaveAttribute('data-status', 'done');
