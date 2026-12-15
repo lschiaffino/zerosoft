@@ -249,6 +249,7 @@
   },
   "scheduled": {
     "onlySender": "Só para quem escreveu",
+    "bcc": "Cco: {list}",
     "title": "Mensagens agendadas",
     "at": "Sai {when}",
     "status": { "pending": "Pendente", "sending": "Enviando", "sent": "Enviada", "failed": "Não saiu", "missed": "Passou do horário", "cancelled": "Cancelada" },
@@ -538,8 +539,7 @@
     "bccNobody": "Ninguém",
     "bccTo": "Cco: {name}",
     "bccMenu": "Passar alguém para Cco",
-    "bccLine": "(Passando {name} para Cco)",
-    "bccLaterHint": "Envie agora para passar alguém para Cco. As respostas agendadas vão para todos em Para e Cc."
+    "bccLine": "(Passando {name} para Cco)"
   },
   "compose": {
     "forwardTitle": "Encaminhar",

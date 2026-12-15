@@ -107,7 +107,7 @@ describe('Gmail de prueba', () => {
     expect(JSON.parse(mine.meta)).toMatchObject({ bcc: sender });
   });
 
-  it('por la ruta: bcc mueve a la persona; con sendAt no se acepta', async () => {
+  it('por la ruta: bcc mueve a la persona; programada, lo recuerda y sale igual', async () => {
     const { POST } = await import('@/lib/routes/inbox/threads/[id]/messages/route');
     session.user = asMember(w.owner, w.member);
     const post = (json: unknown) =>
@@ -119,7 +119,37 @@ describe('Gmail de prueba', () => {
     expect(sent.to).toBe(`${sender}, bruno@example.test`);
     expect(sent.cc).toBeUndefined();
     expect(sent.bcc).toBe('carla@example.test');
-    expect((await post({ body: 'Más tarde', bcc: ['carla@example.test'], sendAt: new Date(Date.now() + 3_600_000).toISOString() })).status).toBe(400);
+    // De nuevo el último correo es el de la otra persona (con Carla en copia).
+    await getDb().prepare('DELETE FROM inbox_messages WHERE thread_id = ? AND from_me = 1').run(threadId);
+    const later = await post({ body: 'Más tarde', bcc: ['carla@example.test'], sendAt: new Date(Date.now() + 3_600_000).toISOString() });
+    expect(later.status).toBe(201);
+    const plan = ((await later.json()) as { scheduled: { id: string; bcc: string[] } }).scheduled;
+    expect(plan.bcc).toEqual(['carla@example.test']);
+    const { sendScheduled } = await import('@/lib/inbox/send');
+    expect(await sendScheduled(plan.id, new Date(), true)).toBe('sent');
+    const out = fakeGmailSent().at(-1)!;
+    expect(out.text).toContain('Más tarde');
+    expect(out.bcc).toBe('carla@example.test');
+    expect(out.cc).toBeUndefined();
+  });
+
+  it('una secuencia programada con Cco: cada parte sale así, y editarla la conserva', async () => {
+    const { createBatch, replaceBatch, cancelBatch } = await import('@/lib/inbox/schedule');
+    const { sendScheduled } = await import('@/lib/inbox/send');
+    const later = () => new Date(Date.now() + 3_600_000).toISOString();
+    const [s] = await createBatch(w.member.id, { threadId, sendAt: later(), parts: [{ body: 'Uno' }], bcc: [sender.toUpperCase()] });
+    expect(s.bcc).toEqual([sender]);
+    const after = (await replaceBatch(w.member.id, s.id, { sendAt: later(), parts: [{ body: 'Uno, corregido' }] })).filter((x) => x.status === 'pending');
+    expect(after.map((x) => x.bcc)).toEqual([[sender]]);
+    expect(await sendScheduled(after[0].id, new Date(), true)).toBe('sent');
+    const out = fakeGmailSent().at(-1)!;
+    expect(out.text).toContain('Uno, corregido');
+    expect(out.bcc).toBe(sender);
+    expect(out.to).toBe('bruno@example.test');
+    // Sin Cco, nada de más.
+    const [plain] = await createBatch(w.member.id, { threadId, sendAt: later(), parts: [{ body: 'Dos' }] });
+    expect(plain.bcc).toEqual([]);
+    await cancelBatch(w.member.id, plain.id);
   });
 
   it('alguien que no estaba en la respuesta no se suma', async () => {

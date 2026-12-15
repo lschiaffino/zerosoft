@@ -2133,6 +2133,17 @@ export interface ScheduledRow {
   mentions?: string | null;
   /** Correo: 0 sale solo a quien escribió, 1 (o sin la columna todavía) a todos. */
   reply_all?: number | null;
+  /** Correo: direcciones que salen en Cco, separadas por comas ('' si nadie). */
+  reply_bcc?: string | null;
+}
+
+/** Las direcciones en Cco de un programado (columna reply_bcc). */
+export function scheduledBcc(raw: string | null | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((a) => a.trim().toLowerCase())
+    .filter((a) => a.includes('@'))
+    .slice(0, 20);
 }
 
 export async function listScheduled(owner: string, threadId?: string): Promise<ScheduledDto[]> {
@@ -2163,14 +2174,15 @@ export async function listScheduled(owner: string, threadId?: string): Promise<S
     replyTo: r.reply_to ?? '',
     mentions: cleanWaMentionPicks(r.mentions),
     replyAll: Number(r.reply_all ?? 1) !== 0,
+    bcc: scheduledBcc(r.reply_bcc),
   }));
 }
 
 /**
  * Programa un mensaje. `opts.replyAll: false` (correo): sale solo a quien escribió, como se eligió en el campo de
- * respuesta; sin él, a todos. En WhatsApp no cambia nada.
+ * respuesta; sin él, a todos. `opts.bcc` (correo): quienes salen en Cco (moveToBcc). En WhatsApp no cambia nada.
  */
-export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean } = {}): Promise<ScheduledDto> {
+export async function createScheduled(owner: string, threadId: string, body: string, sendAt: string, now = new Date(), opts: { replyAll?: boolean; bcc?: string[] } = {}): Promise<ScheduledDto> {
   const thread = await getThreadRow(owner, threadId);
   const text = body.trim().slice(0, LIMITS.message);
   if (!text) throw new InboxError('invalid_input', 400);
@@ -2178,8 +2190,8 @@ export async function createScheduled(owner: string, threadId: string, body: str
   const id = newId('ibq');
   const nowS = nowIso(now);
   await getDb()
-    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)")
-    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1);
+    .prepare("INSERT INTO inbox_scheduled (id, owner_id, thread_id, body, send_at, status, created_at, updated_at, reply_all, reply_bcc) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
+    .run(id, owner, threadId, text, at, nowS, nowS, thread.channel === 'gmail' && opts.replyAll === false ? 0 : 1, thread.channel === 'gmail' ? scheduledBcc((opts.bcc ?? []).join(',')).join(',') : '');
   return (await listScheduled(owner, threadId)).find((s) => s.id === id)!;
 }
 

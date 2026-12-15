@@ -403,6 +403,8 @@ export interface ScheduledDto {
   mentions: Array<{ phone: string; label: string }>;
   /** Correo: false sale solo a quien escribió (se eligió así al programarlo); true, a todos. */
   replyAll: boolean;
+  /** Correo: quienes salen en Cco (se pasaron a Cco en el campo de respuesta). */
+  bcc: string[];
 }
 
 export const FOLDER_COLORS = ['#3d5a80', '#0e9f6e', '#7b4dff', '#e23d7f', '#c2700a', '#0284c7', '#6b7280', '#b91c1c'] as const;

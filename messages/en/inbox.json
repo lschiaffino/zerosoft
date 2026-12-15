@@ -249,6 +249,7 @@
   },
   "scheduled": {
     "onlySender": "Only to the sender",
+    "bcc": "Bcc: {list}",
     "title": "Scheduled messages",
     "at": "Sends {when}",
     "status": { "pending": "Pending", "sending": "Sending", "sent": "Sent", "failed": "Did not send", "missed": "Missed its time", "cancelled": "Cancelled" },
@@ -538,8 +539,7 @@
     "bccNobody": "Nobody",
     "bccTo": "Bcc: {name}",
     "bccMenu": "Move someone to Bcc",
-    "bccLine": "(Moving {name} to Bcc)",
-    "bccLaterHint": "Send now to move someone to Bcc. Scheduled replies go to everyone in To and Cc."
+    "bccLine": "(Moving {name} to Bcc)"
   },
   "compose": {
     "forwardTitle": "Forward",
