@@ -92,8 +92,9 @@ export default async function ContactsPage(props: ContactsPageProps) {
   // "Agregar a lista": las estáticas que la persona ve.
   const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
   // Para filtrar por la empresa y los deals asociados: industrias y pipelines que ve quien mira.
-  const assocP = scopeP.then((scope) => Promise.all([listIndustries(user.id, scope), listPipelinesWithStages(user.id, scope)]));
-  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, assocP]) p?.catch(() => {});
+  const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
+  const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));
+  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);
@@ -166,7 +167,7 @@ export default async function ContactsPage(props: ContactsPageProps) {
         })),
     ],
   });
-  const [assocIndustries, assocPipelines] = await assocP;
+  const [assocIndustries, assocPipelines] = await Promise.all([industriesP, pipelinesP]);
   filterFields.push(
     ...associatedFilterSets((k) => t(k), ['company', 'deal'], {
       owners,

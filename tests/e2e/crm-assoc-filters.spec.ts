@@ -96,6 +96,8 @@ for (const [name, viewport] of [
       await noHorizontalScroll(page);
       await panel.getByTestId('adv-filters-apply').click();
       await expect(panel).toBeHidden();
+      // El filtro queda en la URL (y es lo que el server aplica).
+      await expect(page).toHaveURL(/assoc\.company\.industry/, NAV);
 
       await expect(contact('Beto')).toHaveCount(0, NAV);
       await expect(contact('Ana')).toBeVisible();
