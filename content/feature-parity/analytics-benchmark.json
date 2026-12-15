@@ -4158,8 +4158,13 @@
         "es": "Pestaña de feature flags de la persona",
         "pt": "Aba de feature flags da pessoa"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "have",
+      "competitorHas": true,
+      "detail": {
+        "en": "The person page lists every flag of the project with its value for them (on, off, variant or disabled), from their properties, cohorts and the distinct_id of their last event, and links to each flag",
+        "es": "La página de la persona lista cada flag del proyecto con su valor para ella (activado, desactivado, variante o apagado), según sus propiedades, cohortes y el distinct_id de su último evento, y lleva a cada flag",
+        "pt": "A página da pessoa lista cada flag do projeto com seu valor para ela (ativada, desativada, variante ou desligada), pelas propriedades, coortes e o distinct_id do último evento, e leva a cada flag"
+      }
     },
     {
       "id": "person-tab-history",

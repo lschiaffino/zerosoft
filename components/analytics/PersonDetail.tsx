@@ -8,19 +8,22 @@ import PageHeader from '@/components/ui/PageHeader';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { personLabel, type LiveEvent, type PersonRow } from '@/lib/analytics/types';
 import type { PersonCohort } from '@/lib/analytics/persons';
+import type { PersonFlag } from '@/lib/analytics/person-flags';
 import { api, fmtTime } from './client';
 
-/** Una persona: propiedades, distinct_ids, cohortes, línea de tiempo de eventos y borrar (admins). */
+/** Una persona: propiedades, distinct_ids, cohortes, feature flags, línea de tiempo de eventos y borrar (admins). */
 export default function PersonDetail({
   person,
   events: initial,
   cohorts,
+  flags,
   canDelete,
   recordings,
 }: {
   person: PersonRow;
   events: LiveEvent[];
   cohorts?: { cohorts: PersonCohort[]; truncated: boolean };
+  flags?: { distinctId: string | null; flags: PersonFlag[] };
   canDelete: boolean;
   recordings?: ReactNode;
 }) {
@@ -112,6 +115,42 @@ export default function PersonDetail({
                 </ul>
               )}
               {cohorts.truncated && <p className="an-muted an-small">{t('cohortsTruncated', { count: 100 })}</p>}
+            </>
+          )}
+          {flags && (
+            <>
+              <h3 className="an-h4" id="an-person-flags-h">
+                {t('flags')}
+              </h3>
+              {flags.flags.length === 0 ? (
+                <p className="an-muted an-small" data-testid="an-person-flags-empty">
+                  {t('noFlags')}
+                </p>
+              ) : (
+                <>
+                  <ul className="an-person-flags" role="list" aria-labelledby="an-person-flags-h" data-testid="an-person-flags">
+                    {flags.flags.map((f) => (
+                      <li key={f.id} data-testid="an-person-flag" data-flag-key={f.key} data-value={String(f.value)} data-active={f.active}>
+                        <Link href={`/app/pulse/flags/${encodeURIComponent(f.id)}`} className="an-link an-mono" title={f.name || undefined}>
+                          {f.key}
+                        </Link>
+                        {!f.active ? (
+                          <span className="badge badge-outline an-badge">{t('flagDisabled')}</span>
+                        ) : f.value === false ? (
+                          <span className="badge badge-outline an-badge">{t('flagOff')}</span>
+                        ) : f.value === true ? (
+                          <span className="badge badge-ok an-badge">{t('flagOn')}</span>
+                        ) : (
+                          <span className="badge badge-ok an-badge" title={f.value}>
+                            <span className="an-person-flag-variant">{t('flagVariant', { variant: f.value })}</span>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {flags.distinctId && <p className="an-muted an-small an-person-flags-note">{t('flagsFor', { id: flags.distinctId })}</p>}
+                </>
+              )}
             </>
           )}
           <p className="an-muted an-small">

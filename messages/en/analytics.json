@@ -706,7 +706,14 @@
     "noCohorts": "Not in any cohort of this project.",
     "cohortStatic": "static",
     "cohortDynamic": "dynamic",
-    "cohortsTruncated": "Only the first {count} cohorts by name are checked."
+    "cohortsTruncated": "Only the first {count} cohorts by name are checked.",
+    "flags": "Feature flags",
+    "noFlags": "This project has no feature flags.",
+    "flagOn": "On",
+    "flagOff": "Off",
+    "flagDisabled": "Flag disabled",
+    "flagVariant": "Variant {variant}",
+    "flagsFor": "Values for distinct_id {id}, with their current properties and cohorts."
   },
   "cohorts": {
     "title": "Cohorts",
