@@ -209,7 +209,7 @@ export function CycleDetail({ cycle, reviews, hr, focus, reports = [], people = 
                 </button>
               )}
               {cycle.status === 'active' && (
-                <button type="button" className="btn btn-secondary" onClick={() => patch({ status: 'closed' }, t('reviews.closed'))}>
+                <button type="button" className="btn btn-secondary" onClick={() => patch({ status: 'closed' }, t('reviews.closed'))} data-testid="people-cycle-close">
                   {t('reviews.close')}
                 </button>
               )}

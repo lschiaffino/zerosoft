@@ -43,7 +43,22 @@ export const LIMITS = {
   filesBytes: 1_500_000,
   /** Minutos que puede correr un agente antes de que se corte. */
   runMinutes: 30,
+  /** Pedidos de seguimiento por tarea. */
+  followUps: 20,
+  /** Salida que se guarda de cada ronda anterior (el final), en caracteres. */
+  turnLog: 20_000,
 } as const;
+
+/** Una ronda anterior de una tarea: el pedido original o un seguimiento, ya terminada. */
+export interface TurnDto {
+  prompt: string;
+  status: CrewStatus;
+  error: string;
+  /** El final de su salida (sin secretos: viene de la salida ya limpia). */
+  log: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
 
 export interface TaskDto {
   id: string;
@@ -64,6 +79,12 @@ export interface TaskDto {
   deletions: number;
   prUrl: string;
   prNumber: number | null;
+  /** Seguimientos que lleva (0 = solo el pedido original). */
+  round: number;
+  /** El pedido de la ronda actual: el seguimiento, o el pedido original en la ronda 0. */
+  currentPrompt: string;
+  /** El pull request tiene los cambios hasta esta ronda (si es menor que `round`, hay cambios para subir). */
+  prRound: number;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string;
@@ -245,4 +266,48 @@ export function parsePatch(patch: string): DiffFile[] {
     }
   }
   return files;
+}
+
+// ---------- Seguimientos ----------
+
+/** El final de un texto (la salida importa por cómo terminó). */
+export function tail(text: unknown, max: number): string {
+  if (typeof text !== 'string') return '';
+  return text.length <= max ? text : text.slice(text.length - max);
+}
+
+/** Las rondas anteriores guardadas en crew_tasks.turns. Lo que no tiene forma de ronda, afuera. */
+export function parseTurns(raw: unknown): TurnDto[] {
+  let list: unknown;
+  try {
+    list = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(list)) return [];
+  const out: TurnDto[] = [];
+  for (const r of list) {
+    const o = r && typeof r === 'object' ? (r as Record<string, unknown>) : null;
+    if (!o || typeof o.prompt !== 'string') continue;
+    const status = CREW_STATUSES.find((s) => s === o.status) ?? 'failed';
+    out.push({
+      prompt: clip(o.prompt, LIMITS.prompt),
+      status: isActive(status) ? 'failed' : status,
+      error: typeof o.error === 'string' ? clip(o.error, 80) : '',
+      log: tail(o.log, LIMITS.turnLog),
+      startedAt: typeof o.startedAt === 'string' ? o.startedAt : null,
+      finishedAt: typeof o.finishedAt === 'string' ? o.finishedAt : null,
+    });
+  }
+  return out.slice(-LIMITS.followUps);
+}
+
+/** Se le puede mandar un seguimiento: es tuya, terminó y no se pasó del tope. */
+export function canFollowUp(task: Pick<TaskDto, 'mine' | 'status' | 'round'>): boolean {
+  return task.mine && !isActive(task.status) && task.round < LIMITS.followUps;
+}
+
+/** El PR ya existe y un seguimiento dejó cambios que todavía no subieron. */
+export function canPushPr(task: Pick<TaskDto, 'mine' | 'status' | 'round' | 'prRound' | 'prUrl' | 'filesChanged'>): boolean {
+  return task.mine && task.status === 'done' && !!task.prUrl && task.round > task.prRound && task.filesChanged > 0;
 }

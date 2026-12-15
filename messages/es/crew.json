@@ -106,7 +106,14 @@
     "noLog": "No quedó salida guardada de esta tarea.",
     "changesLater": "Los cambios aparecen acá cuando el agente termina.",
     "loadingDiff": "Cargando cambios…",
-    "noChanges": "El agente no cambió ningún archivo."
+    "noChanges": "El agente no cambió ningún archivo.",
+    "prompts": "Pedidos ({n})",
+    "original": "Pedido original",
+    "followUpN": "Seguimiento {n}",
+    "current": "Actual",
+    "roundOutput": "Salida de esta ronda",
+    "pushPr": "Subir cambios al PR",
+    "pushingPr": "Subiendo…"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -127,7 +134,8 @@
     "how": {
       "vm": "Cada tarea tiene su propia VM con un clon nuevo del repositorio. Las tareas nunca comparten archivos, así que varias pueden correr a la vez sobre el mismo repositorio.",
       "branch": "El agente trabaja en su propia rama (crew/…) desde la rama base que elegís, hasta 30 minutos.",
-      "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub."
+      "pr": "Cuando termina ves el diff, y Abrir pull request crea el commit, sube la rama y abre el PR con tu cuenta de GitHub.",
+      "followUp": "Cuando termina, le podés pedir más en la misma tarea. El agente retoma en la misma rama, en una VM nueva, con sus cambios y los pedidos anteriores. Si el pull request ya está abierto, los cambios nuevos suben como otro commit."
     },
     "privacyTitle": "Privacidad y secretos",
     "privacy": {
@@ -135,7 +143,7 @@
       "shared": "Si la compartís, la puede leer la gente del workspace que también tiene ese repositorio en Fleet. Nadie más.",
       "token": "Tu token de GitHub se usa para clonar y para abrir el pull request, desde el servidor. Se borra de la VM antes de que arranque el agente: si sigue ahí, la tarea se corta.",
       "key": "El agente usa una clave de modelo solo para Crew. Las claves y los tokens se sacan de la salida antes de mostrarla o guardarla.",
-      "stored": "Crew guarda el pedido, el final de la salida, el diff y los archivos cambiados hasta que borrás la tarea."
+      "stored": "Crew guarda los pedidos, el final de la salida de cada ronda, el diff y los archivos cambiados hasta que borrás la tarea."
     }
   },
   "errors": {
@@ -172,6 +180,18 @@
     "agent_install_failed": "No se pudo instalar el agente en la VM.",
     "agent_failed": "El agente terminó con un error. Mirá la terminal.",
     "changes_too_large": "Algunos cambios son demasiado grandes para un pull request (más de 300 archivos, un archivo de más de 1 MB o un link simbólico). El diff se puede mirar igual.",
-    "stream_failed": "Se cortó la salida en vivo. Recargá la página."
+    "stream_failed": "Se cortó la salida en vivo. Recargá la página.",
+    "still_running": "El agente sigue trabajando en esta tarea. Esperá a que termine.",
+    "too_many_follow_ups": "Esta tarea llegó a 20 seguimientos. Arrancá una tarea nueva para seguir.",
+    "branch_moved": "Alguien subió commits a esta rama fuera de Crew, así que Crew no la pisó.",
+    "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores."
+  },
+  "follow": {
+    "label": "Seguir con el agente",
+    "placeholder": "Agregale también un test para el estado vacío.",
+    "hint": "El agente retoma en {branch} con los cambios que ya hizo. Ctrl o ⌘ + Enter lo manda.",
+    "hintPr": "Cuando termina, subís los cambios nuevos al mismo pull request.",
+    "send": "Mandar",
+    "sending": "Mandando…"
   }
 }

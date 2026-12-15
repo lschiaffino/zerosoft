@@ -1417,7 +1417,9 @@
       "deals": "Negócios",
       "activities": "Atividades",
       "leads": "Leads",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "products": "Produtos",
+      "quotes": "Cotações"
     },
     "types": {
       "text": "Texto",
@@ -2104,6 +2106,19 @@
       "recurring": "Cobrança",
       "tax": "Imposto",
       "status": "Status"
+    },
+    "export": {
+      "id": "ID do produto",
+      "name": "Nome",
+      "sku": "SKU",
+      "description": "Descrição",
+      "price": "Preço unitário",
+      "currency": "Moeda",
+      "recurring": "Frequência de cobrança",
+      "tax": "Imposto %",
+      "status": "Status",
+      "created": "Criado",
+      "updated": "Última modificação"
     }
   },
   "lineItems": {
@@ -2203,7 +2218,30 @@
     "collectPaymentHint": "O cliente vê um botão Pagar quando assina. Pagar marca a cotação como paga e o negócio como ganho.",
     "collectPaymentNoStripe": "Conecte o Stripe para cobrar as cotações.",
     "connectStripe": "Conectar Stripe",
-    "paidNote": "Paga com Stripe."
+    "paidNote": "Paga com Stripe.",
+    "export": {
+      "id": "ID da cotação",
+      "number": "Número",
+      "title": "Título",
+      "deal": "Negócio",
+      "status": "Status",
+      "currency": "Moeda",
+      "subtotal": "Subtotal",
+      "discount": "Desconto",
+      "tax": "Imposto",
+      "total": "Total",
+      "items": "Itens",
+      "recipientName": "Nome do destinatário",
+      "recipientEmail": "Email do destinatário",
+      "recipientCompany": "Empresa do destinatário",
+      "createdBy": "Criada por",
+      "expires": "Vence",
+      "sent": "Enviada",
+      "accepted": "Aceita",
+      "declined": "Recusada",
+      "declineReason": "Motivo da recusa",
+      "created": "Criada"
+    }
   },
   "quotePublic": {
     "quote": "Orçamento",
@@ -2813,8 +2851,9 @@
   },
   "trash": {
     "title": "Lixeira",
-    "description": "Contatos, empresas, negócios e atividades excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
+    "description": "Contatos, empresas, negócios, leads, tickets e atividades excluídos ficam aqui por {days} dias. Ao restaurar, voltam com suas associações, tags e atividades.",
     "movedNotice": "Movido para a lixeira. Você pode restaurar por 90 dias.",
+    "moveButton": "Mover para a lixeira",
     "empty": "A lixeira está vazia",
     "emptyBody": "Os registros excluídos aparecem aqui por 90 dias.",
     "noMatch": "Nada na lixeira corresponde a esta busca.",
@@ -2824,6 +2863,8 @@
       "contact": "Contato",
       "company": "Empresa",
       "deal": "Negócio",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Atividade"
     },
     "col": {
@@ -3430,7 +3471,13 @@
       "parseError": "Não foi possível ler esse arquivo como CSV.",
       "warnings": "Observações"
     },
-    "groupLabel": "Objetos personalizados"
+    "groupLabel": "Objetos personalizados",
+    "export": {
+      "id": "ID do registro",
+      "owner": "Responsável",
+      "created": "Criado",
+      "updated": "Última modificação"
+    }
   },
   "leads": {
     "title": "Leads",
@@ -3518,7 +3565,7 @@
     "moveUp": "Subir",
     "moveDown": "Descer",
     "deleteTitle": "Excluir este lead",
-    "deleteDesc": "Exclui o lead com suas notas e tarefas. O contato, a empresa e o negócio continuam.",
+    "deleteDesc": "O lead vai para a lixeira com suas notas e tarefas. O contato, a empresa e o negócio continuam. Você pode restaurar por 90 dias.",
     "deleteButton": "Excluir lead",
     "emptyTimeline": "Ainda não há notas, ligações nem tarefas.",
     "back": "Leads",
@@ -3540,6 +3587,23 @@
       "connected": "Conectado",
       "qualified": "Qualificado",
       "disqualified": "Desqualificado"
+    },
+    "export": {
+      "id": "ID do lead",
+      "name": "Nome do lead",
+      "stage": "Etapa",
+      "status": "Tipo de etapa",
+      "source": "Origem",
+      "owner": "Responsável",
+      "contact": "Contato",
+      "contactEmail": "Email do contato",
+      "company": "Empresa",
+      "deal": "Negócio",
+      "disqualifyReason": "Motivo da desqualificação",
+      "converted": "Convertido",
+      "lastActivity": "Última atividade",
+      "created": "Criado",
+      "updated": "Última modificação"
     }
   },
   "tickets": {
@@ -3572,7 +3636,7 @@
     "emptyTimeline": "Este ticket ainda não tem atividade. Registre uma nota, uma ligação ou uma tarefa.",
     "deleteButton": "Excluir ticket",
     "deleteTitle": "Excluir este ticket",
-    "deleteDesc": "O ticket e suas notas, tarefas e ligações são excluídos. O contato, a empresa e o negócio continuam.",
+    "deleteDesc": "O ticket vai para a lixeira com suas notas, tarefas e ligações. O contato, a empresa e o negócio continuam. Você pode restaurar por 90 dias.",
     "stagesTitle": "Pipelines de tickets",
     "stagesDesc": "Cada pipeline tem suas etapas. Ao passar um ticket para uma etapa fechada, a data de fechamento é salva; ao voltar para uma aberta, ela é apagada. Um pipeline pode ser excluído quando não tem tickets.",
     "stageKinds": {
@@ -4130,7 +4194,8 @@
     "nav": {
       "standard": "Relatórios padrão",
       "custom": "Relatórios personalizados",
-      "forecast": "Previsão"
+      "forecast": "Previsão",
+      "attribution": "Atribuição"
     },
     "listDesc": "Monte relatórios com contatos, empresas, negócios, atividades e tarefas, e adicione-os a um dashboard.",
     "newReport": "Novo relatório",
@@ -6678,5 +6743,63 @@
       "sequence": "Uma sequência sua é pausada",
       "follow": "Atividade num registro que você segue"
     }
+  },
+  "attribution": {
+    "typeLabel": "O que atribuir",
+    "types": {
+      "contact": "Criação de contatos",
+      "deal": "Criação de negócios",
+      "revenue": "Receita"
+    },
+    "typeDesc": {
+      "contact": "Quais fontes, campanhas e formulários trouxeram os contatos criados neste período.",
+      "deal": "Quais pontos de contato dos seus contatos vieram antes dos negócios criados neste período, com o valor do negócio.",
+      "revenue": "Como o valor dos negócios ganhos neste período se divide entre os pontos de contato que levaram a eles."
+    },
+    "model": "Modelo",
+    "dimension": "Agrupar por",
+    "models": {
+      "first": "Primeiro toque",
+      "last": "Último toque",
+      "linear": "Linear",
+      "u_shaped": "Em U",
+      "time_decay": "Decaimento temporal"
+    },
+    "modelsShort": {
+      "first": "Primeiro",
+      "last": "Último",
+      "linear": "Linear",
+      "u_shaped": "Em U",
+      "time_decay": "Decaim."
+    },
+    "modelDesc": {
+      "first": "Todo o crédito vai para o primeiro ponto de contato.",
+      "last": "Todo o crédito vai para o último ponto de contato antes da conversão.",
+      "linear": "Cada ponto de contato recebe a mesma parte do crédito.",
+      "u_shaped": "40% para o primeiro ponto de contato, 40% para o último e 20% divididos entre os do meio.",
+      "time_decay": "Os pontos de contato mais perto da conversão recebem mais crédito: a metade a cada 7 dias antes."
+    },
+    "dimensions": {
+      "channel": "Fonte",
+      "campaign": "Campanha",
+      "form": "Formulário"
+    },
+    "conversions": {
+      "contact": "Contatos criados",
+      "deal": "Negócios criados",
+      "revenue": "Negócios ganhos"
+    },
+    "totalAmount": "Valor dos negócios",
+    "totalRevenue": "Receita",
+    "trackedShare": "Com pontos de contato registrados",
+    "channelDirect": "Tráfego direto",
+    "noCampaign": "Sem campanha",
+    "noForm": "Sem formulário (fonte do registro)",
+    "deletedForm": "Formulário excluído",
+    "compare": "Comparar modelos",
+    "share": "Parte",
+    "empty": "Não há nada para atribuir neste período.",
+    "truncated": "Só as 5.000 conversões mais recentes são contadas.",
+    "howItWorks": "Os pontos de contato são os envios de formulários de cada contato, com seus parâmetros UTM e o referrer. Uma conversão sem nenhum conta uma vez com a fonte definida no registro."
   }
 }

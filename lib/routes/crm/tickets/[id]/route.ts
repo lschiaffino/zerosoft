@@ -52,6 +52,6 @@ export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: s
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   if (!(await visibleTicket(user, id))) return notFound();
-  await deleteTicket(user.id, id);
+  await deleteTicket(user.id, id, user.actingUser?.email ?? user.email);
   return new NextResponse(null, { status: 204 });
 }

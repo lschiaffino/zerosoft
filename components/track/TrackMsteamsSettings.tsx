@@ -179,7 +179,7 @@ export default function MsteamsSection({ projects }: { projects: Array<{ id: str
         )}
 
         {isAdmin ? (
-          <form className="track-int-form" onSubmit={(e) => void addChannel(e)} aria-label={t('integrations.msteams.addChannel')} data-testid="track-msteams-add-form">
+          <form className="track-int-form" onSubmit={(e) => void addChannel(e)} aria-label={t('integrations.msteams.addChannelForm')} data-testid="track-msteams-add-form">
             <p className="ui-help">{t('integrations.msteams.webhookHowTo')}</p>
             <div className="ui-fields-2">
               <div className="ui-field">

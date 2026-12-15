@@ -328,6 +328,7 @@
     "proposeOk": "Listo para confirmar: {summary}",
     "proposeFailed": "No se pudo preparar el cambio",
     "names": {
+      "find_features": "las funciones de zerosoft",
       "search_workspace": "la búsqueda del workspace",
       "list_members": "la lista de miembros",
       "list_webhooks": "los webhooks",

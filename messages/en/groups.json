@@ -2660,9 +2660,8 @@
     "filterOwner": "Filter by owner",
     "allOwners": "All owners",
     "branch": {
-      "branchEmpty": "You have no folders yet. Only you see the ones you create.",
+      "mineTip": "Only you see your folders.",
       "newTeam": "New team folder",
-      "teamEmpty": "No team folders yet. Everyone in the workspace sees the ones you create here.",
       "teamLabel": "Team folders",
       "mineLabel": "My folders",
       "new": "New folder",

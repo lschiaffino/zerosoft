@@ -43,6 +43,12 @@ export interface SettingDef {
   access?: SettingAccess;
   app?: ProductKey;
   anchor?: string | false;
+  /**
+   * Párrafos de la misma página (sus claves de mensajes) que explican qué
+   * hace: no se buscan en ⌘K, los lee el asistente (find_features) para
+   * contestar "qué trae", "cómo funciona".
+   */
+  more?: MsgRef[];
 }
 
 const P = (key: SettingsSectionKey): MsgRef => `settings:sections.${key}`;
@@ -113,9 +119,29 @@ const LINES_TAB_KW: Partial<Record<string, SettingDef['kw']>> = {
   numbers: { en: 'whatsapp numbers, phone, connect number, QR', es: 'números de whatsapp, teléfono, conectar número, QR', pt: 'números do whatsapp, telefone, conectar número, QR' },
   quick: { en: 'canned responses, templates, snippets', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' },
   integrations: { en: 'hubspot, slack, webhooks, MCP', es: 'hubspot, slack, webhooks, MCP', pt: 'hubspot, slack, webhooks, MCP' },
-  migrate: { en: 'periskope, import', es: 'periskope, importar, migrar', pt: 'periskope, importar, migrar' },
+  migrate: { en: 'periskope, periscope, import, migrate, chat history, message history', es: 'periskope, periscope, importar, migrar, historial de chats, historial de mensajes', pt: 'periskope, periscope, importar, migrar, histórico de conversas, histórico de mensagens' },
   internal: { en: 'internal, team numbers, teammates, company domain, org members', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' },
   apps: { en: 'mobile app, push notifications', es: 'app móvil, notificaciones push', pt: 'app móvel, notificações push' },
+};
+
+/** Lo que explica cada pestaña (los textos de la propia pestaña), para el asistente. */
+const LINES_TAB_ABOUT: Partial<Record<string, Pick<SettingDef, 'desc' | 'more'>>> = {
+  migrate: {
+    desc: 'groups:migrate.intro',
+    more: [
+      'groups:migrate.api.title',
+      'groups:migrate.kinds.chats',
+      'groups:migrate.kinds.contacts',
+      'groups:migrate.history.title',
+      'groups:migrate.history.intro',
+      'groups:migrate.history.what',
+      'groups:migrate.history.limits',
+      'groups:migrate.csvTitle',
+      'groups:migrate.kinds.labels',
+      'groups:migrate.kinds.quick_replies',
+      'groups:migrate.step1',
+    ],
+  },
 };
 
 const LINES_DEFS: SettingDef[] = [
@@ -127,6 +153,7 @@ const LINES_DEFS: SettingDef[] = [
     anchor: false,
     access: LINES_ADMIN_TABS.has(tab) ? 'admin' : undefined,
     kw: LINES_TAB_KW[tab],
+    ...LINES_TAB_ABOUT[tab],
   })),
   { id: 'lines-ticket-detection', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.keywords', desc: 'groups:rules.keywordsHelp', kw: { en: 'ticket emoji, create ticket', es: 'emoji de ticket, crear ticket', pt: 'emoji de ticket, criar ticket' } },
   { id: 'lines-response-times', area: 'groups', page: linesTab('tickets'), href: lines('tickets'), title: 'groups:rules.unanswered', kw: { en: 'SLA, first response, overdue, resolution time', es: 'SLA, primera respuesta, vencido, tiempo de resolución', pt: 'SLA, primeira resposta, atrasado, tempo de resolução' } },
@@ -158,7 +185,7 @@ const INBOX_DEFS: SettingDef[] = [
   { id: 'inbox-chat-display', area: 'inbox', href: INBOX, title: 'inboxWa:display.title', anchor: 'chat-display', kw: CHAT_DISPLAY_KW() },
   { id: 'inbox-folders', area: 'inbox', href: INBOX, title: 'inbox:folders.title', kw: { en: 'labels, organize', es: 'carpetas, etiquetas, organizar', pt: 'pastas, etiquetas, organizar' } },
   { id: 'inbox-snippets', area: 'inbox', href: INBOX, title: 'inbox:settings.snippets.title', kw: { en: 'quick replies, canned responses, templates', es: 'respuestas rápidas, plantillas', pt: 'respostas rápidas, modelos' } },
-  { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', kw: { en: 'history, old chats, import', es: 'historial, chats viejos, importar', pt: 'histórico, conversas antigas, importar' } },
+  { id: 'inbox-import', area: 'inbox', href: INBOX, title: 'inbox:settings.import.title', desc: 'inbox:settings.import.help', kw: { en: 'history, old chats, import, inbox-zero', es: 'historial, chats viejos, importar, inbox-zero', pt: 'histórico, conversas antigas, importar, inbox-zero' } },
   { id: 'inbox-internal', area: 'inbox', href: INBOX, title: 'groups:wa.internal.title', kw: { en: 'internal, team numbers, teammates, company domain', es: 'internos, números del equipo, compañeros, dominio de la empresa', pt: 'internos, números da equipe, colegas, domínio da empresa' } },
   { id: 'inbox-shortcuts', area: 'inbox', href: INBOX, title: 'inbox:help.title', kw: { en: 'hotkeys, keyboard', es: 'atajos de teclado, teclas', pt: 'atalhos de teclado, teclas' } },
 ];

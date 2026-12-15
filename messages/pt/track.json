@@ -1530,6 +1530,7 @@
       "channels": "Avisos em canais",
       "noChannels": "Ainda não há canais do Teams.",
       "addChannel": "Adicionar canal",
+      "addChannelForm": "Adicionar canal do Microsoft Teams",
       "added": "Canal adicionado.",
       "webhookHowTo": "No canal do Teams, abra Workflows, escolha \"Post to a channel when a webhook request is received\" e cole aqui a URL que ele mostrar. A URL fica criptografada no Track.",
       "channelName": "Nome do canal",
@@ -1652,6 +1653,8 @@
       "comment_created": "comentou em",
       "comment_updated": "editou um comentário em",
       "comment_deleted": "excluiu um comentário em",
+      "relation_created": "relacionou um issue com",
+      "relation_deleted": "removeu uma relação de",
       "project_created": "criou a equipe",
       "project_updated": "alterou a equipe",
       "project_deleted": "excluiu a equipe",
@@ -1665,7 +1668,7 @@
       "integration_connected": "conectou",
       "integration_updated": "alterou a integração",
       "integration_disconnected": "desconectou",
-      "import_started": "iniciou uma importação"
+      "import_started": "iniciou uma importação de"
     },
     "via": {
       "app": "app",
@@ -1684,6 +1687,38 @@
       "intercom": "Intercom",
       "scim": "SCIM",
       "msteams": "Microsoft Teams"
+    },
+    "person": "Pessoa",
+    "allPeople": "Todos",
+    "from": "De",
+    "to": "Até",
+    "detail": {
+      "member": "Membro",
+      "role": "Papel",
+      "relation": "Relação",
+      "related": "Issue",
+      "withReplies": "Respostas",
+      "withSubIssues": "Sub-issues",
+      "visibility": "Visibilidade",
+      "source": "Origem",
+      "excerpt": "Texto",
+      "linked": "Link",
+      "settings": "Ajustes",
+      "labels": "Etiquetas",
+      "templates": "Modelos",
+      "members": "Membros",
+      "projects": "Teams"
+    },
+    "values": {
+      "owner": "Dono",
+      "member": "Membro",
+      "members": "Membros",
+      "owners": "Donos",
+      "blocks": "bloqueia",
+      "related": "relacionado a",
+      "duplicates": "duplica",
+      "private": "Privado",
+      "workspace": "Workspace"
     }
   },
   "issueLinks": {

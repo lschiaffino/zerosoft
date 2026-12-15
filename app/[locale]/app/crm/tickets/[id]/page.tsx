@@ -103,7 +103,7 @@ export default async function TicketPage(props: {
               redirectTo="/app/crm/tickets"
               title={t('tickets.deleteTitle')}
               desc={t('tickets.deleteDesc')}
-              buttonLabel={t('tickets.deleteButton')}
+              buttonLabel={t('trash.moveButton')}
               confirmLabel={t('record.confirmType', { token: ticket.name })}
               errorLabel={t('errors.generic')}
             />

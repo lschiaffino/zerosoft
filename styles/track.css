@@ -3970,3 +3970,7 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   font-size: 0.875rem;
   color: var(--ink);
 }
+
+.track-audit-filters .ui-field.track-audit-date {
+  flex: 0 1 150px;
+}

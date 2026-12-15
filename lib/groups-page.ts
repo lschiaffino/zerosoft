@@ -29,32 +29,66 @@ export function pageViewer(user: SessionUser): Promise<GroupsViewer> {
   return groupsViewer(user.id, user.actingUser?.id ?? user.id, user.role);
 }
 
+/**
+ * Todo lo que muestra un chat abierto. Lo que no depende entre sí sale junto: en Turso cada consulta es una ida
+ * y vuelta, y abrir un chat es lo que más se hace en la bandeja. El acceso se mira en paralelo con las lecturas,
+ * pero nada sale de acá si quien mira no ve el chat.
+ */
 export async function loadChatPage(user: SessionUser, chatId: string) {
   const ws = user.id;
-  const viewer = await pageViewer(user);
-  if (!(await canSeeChat(viewer, chatId))) return null;
-  const [found, rawRow] = await Promise.all([getChat(ws, chatId), getChatRow(ws, chatId)]);
-  if (!found || !rawRow) return null;
-  // El mismo chat en otras líneas que quien mira ve: sus líneas en el chat y sus mensajes en el hilo.
-  const { sameChatIds, withSameChatLines } = await import('./groups-same-chat');
-  const raw = await withSameChatLines(ws, viewer, rawRow, found);
-  const chatIds = raw.lines?.length ? await sameChatIds(ws, viewer, rawRow) : undefined;
-  const chat = maskChat(viewer, raw);
   const db = getDb();
-  const [messages, members, lidMembers, people, labels, quickReplies, properties, number, settings, agents, pinned, teams] = await Promise.all([
-    listMessages(ws, chatId, { chatIds, hiddenFor: viewer.me }),
+  const [viewer, rawRow] = await Promise.all([pageViewer(user), getChatRow(ws, chatId)]);
+  if (!rawRow) return null;
+  // El CRM en los detalles, solo con la app CRM abierta para quien mira (Apps del workspace y sus apps).
+  // Sin ella no se lee ni se manda nada del CRM; los vínculos del chat quedan como están.
+  const crmOn = userCanUseApp(user, 'crm');
+  // Lo que no depende del chat (personas, etiquetas, ajustes...) arranca ya, junto con el acceso y la cabecera.
+  const rest = Promise.all([
     listMembers(ws, chatId),
     // Quienes en el grupo solo se ven por su lid: se mencionan por su nombre (lib/wa-lid-members.ts).
-    raw.kind === 'group' ? listLidMembers(ws, chatId).catch(() => []) : Promise.resolve([]),
+    rawRow.kind === 'group' ? listLidMembers(ws, chatId).catch(() => []) : Promise.resolve([]),
     listPeople(ws),
     listLabels(ws, viewer),
     listQuickReplies(ws),
     listPropertyDefs(ws),
-    getNumberRow(ws, chat.numberId),
+    getNumberRow(ws, rawRow.number_id),
     getSettings(ws),
     db.prepare('SELECT id, name FROM agents WHERE user_id = ? ORDER BY name COLLATE NOCASE').all(ws) as Promise<Array<{ id: string; name: string }>>,
     listPinned(ws, chatId),
     listTeams(ws),
+  ]);
+  // Con la visibilidad del CRM de quien mira: un contacto o una empresa que no ve no se nombra (ni su id).
+  const crm = (async () => {
+    if (!crmOn || (!rawRow.crm_contact_id && !rawRow.crm_company_id)) return { contact: undefined, company: undefined, contactSeen: false, companySeen: false };
+    const crmScope = await sessionScope(user);
+    const [contactSeen, companySeen] = await Promise.all([
+      !!rawRow.crm_contact_id && canSeeRecord(ws, 'crm_contacts', rawRow.crm_contact_id, crmScope),
+      !!rawRow.crm_company_id && canSeeRecord(ws, 'crm_companies', rawRow.crm_company_id, crmScope),
+    ]);
+    const [contact, company] = await Promise.all([
+      contactSeen && rawRow.crm_contact_id
+        ? (db
+            .prepare("SELECT id, TRIM(first_name || ' ' || last_name) AS name, email FROM crm_contacts WHERE id = ? AND user_id = ?")
+            .get(rawRow.crm_contact_id, ws) as Promise<{ id: string; name: string; email: string } | undefined>)
+        : undefined,
+      companySeen && rawRow.crm_company_id
+        ? (db.prepare('SELECT id, name FROM crm_companies WHERE id = ? AND user_id = ?').get(rawRow.crm_company_id, ws) as Promise<{ id: string; name: string } | undefined>)
+        : undefined,
+    ]);
+    return { contact, company, contactSeen, companySeen };
+  })();
+  rest.catch(() => {});
+  crm.catch(() => {});
+  // El mismo chat en otras líneas que quien mira ve: sus líneas en el chat y sus mensajes en el hilo.
+  const { sameChatOpen } = await import('./groups-same-chat');
+  const [visible, found, same] = await Promise.all([canSeeChat(viewer, chatId), getChat(ws, chatId, undefined, rawRow), sameChatOpen(ws, viewer, rawRow)]);
+  if (!visible || !found) return null;
+  const raw = same ? { ...found, lines: same.lines, unread: same.unread } : found;
+  const chat = maskChat(viewer, raw);
+  const [messages, [members, lidMembers, people, labels, quickReplies, properties, number, settings, agents, pinned, teams], crmData] = await Promise.all([
+    listMessages(ws, chatId, { chatIds: same?.chatIds, hiddenFor: viewer.me }),
+    rest,
+    crm,
   ]);
   // Las personas de las tarjetas de contacto (vCard) en la pantalla: sus fotos, como en WhatsApp.
   const { cardPhones } = await import('./wa-contact-pictures');
@@ -70,35 +104,15 @@ export async function loadChatPage(user: SessionUser, chatId: string) {
   // 1:1: la foto de la persona si todavía no hay o venció (antes solo llegaba con la importación o el repaso diario).
   if (raw.kind === 'dm' && number?.status === 'connected') {
     const { dmPerson, refreshDmPictureSoon } = await import('./wa-contact-pictures');
-    const { getChatRow, providerFor } = await import('./groups');
-    const row = await getChatRow(ws, chatId);
-    if (row) {
-      await refreshDmPictureSoon({ app: 'lines', accountId: number.id, userId: number.user_id }, () => providerFor(number), dmPerson(row.phone, row.provider_chat_id), {
-        // Avisa a las pantallas abiertas (la lista y el chat la muestran sin recargar). Solo ids.
-        onChange: () =>
-          db.prepare("INSERT INTO wa_live_events (app, scope_id, chat_id, number_id) VALUES ('lines', ?, ?, ?)").run(row.user_id, row.id, row.number_id),
-        alsoPhones: cards,
-      }).catch(() => null);
-    }
+    const { providerFor } = await import('./groups');
+    const row = rawRow;
+    await refreshDmPictureSoon({ app: 'lines', accountId: number.id, userId: number.user_id }, () => providerFor(number), dmPerson(row.phone, row.provider_chat_id), {
+      // Avisa a las pantallas abiertas (la lista y el chat la muestran sin recargar). Solo ids.
+      onChange: () => db.prepare("INSERT INTO wa_live_events (app, scope_id, chat_id, number_id) VALUES ('lines', ?, ?, ?)").run(row.user_id, row.id, row.number_id),
+      alsoPhones: cards,
+    }).catch(() => null);
   }
-  // El CRM en los detalles, solo con la app CRM abierta para quien mira (Apps del workspace y sus apps).
-  // Sin ella no se lee ni se manda nada del CRM; los vínculos del chat quedan como están.
-  const crmOn = userCanUseApp(user, 'crm');
-  // Con la visibilidad del CRM de quien mira: un contacto o una empresa que no ve no se nombra (ni su id).
-  const crmScope = crmOn ? await sessionScope(user) : null;
-  const seen = async (table: 'crm_contacts' | 'crm_companies', id: string | null) => !!id && (await canSeeRecord(ws, table, id, crmScope));
-  const contactSeen = crmOn && (await seen('crm_contacts', chat.crmContactId));
-  const companySeen = crmOn && (await seen('crm_companies', chat.crmCompanyId));
-  const contact = contactSeen && chat.crmContactId
-    ? ((await db
-        .prepare("SELECT id, TRIM(first_name || ' ' || last_name) AS name, email FROM crm_contacts WHERE id = ? AND user_id = ?")
-        .get(chat.crmContactId, ws)) as { id: string; name: string; email: string } | undefined)
-    : undefined;
-  const company = companySeen && chat.crmCompanyId
-    ? ((await db.prepare('SELECT id, name FROM crm_companies WHERE id = ? AND user_id = ?').get(chat.crmCompanyId, ws)) as
-        | { id: string; name: string }
-        | undefined)
-    : undefined;
+  const { contact, company, contactSeen, companySeen } = crmData;
   return {
     chat: { ...chat, crmContactId: contactSeen ? chat.crmContactId : null, crmCompanyId: companySeen ? chat.crmCompanyId : null },
     messages: messages.map((m) => maskMessage(viewer, m)),

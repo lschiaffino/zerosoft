@@ -2601,13 +2601,13 @@ export async function deleteIssueComment(
 /**
  * Borra un comentario con sus respuestas y sus entradas del timeline, sin
  * mirar el autor (lo llama quien ya lo validó: el autor o la sincronización
- * con Linear). Devuelve los ids borrados.
+ * con Linear). Devuelve los ids borrados, el comentario primero.
  */
 export async function removeIssueComment(issueId: string, commentId: string): Promise<string[]> {
   const db = getDb();
   const ids = ((await db
-    .prepare('SELECT id FROM track_issue_comments WHERE issue_id = ? AND (id = ? OR parent_id = ?)')
-    .all(issueId, commentId, commentId)) as Array<{ id: string }>).map((r) => r.id);
+    .prepare('SELECT id FROM track_issue_comments WHERE issue_id = ? AND (id = ? OR parent_id = ?) ORDER BY id = ? DESC')
+    .all(issueId, commentId, commentId, commentId)) as Array<{ id: string }>).map((r) => r.id);
   if (!ids.length) return [];
   await db
     .prepare(

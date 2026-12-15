@@ -1417,7 +1417,9 @@
       "deals": "Deals",
       "activities": "Actividades",
       "leads": "Leads",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "products": "Productos",
+      "quotes": "Cotizaciones"
     },
     "types": {
       "text": "Texto",
@@ -2104,6 +2106,19 @@
       "recurring": "Facturación",
       "tax": "Impuesto",
       "status": "Estado"
+    },
+    "export": {
+      "id": "ID del producto",
+      "name": "Nombre",
+      "sku": "SKU",
+      "description": "Descripción",
+      "price": "Precio unitario",
+      "currency": "Moneda",
+      "recurring": "Frecuencia de cobro",
+      "tax": "Impuesto %",
+      "status": "Estado",
+      "created": "Creado",
+      "updated": "Última modificación"
     }
   },
   "lineItems": {
@@ -2203,7 +2218,30 @@
     "collectPaymentHint": "El cliente ve un botón de Pagar cuando firma. Pagar marca la cotización como pagada y el deal como ganado.",
     "collectPaymentNoStripe": "Conectá Stripe para cobrar las cotizaciones.",
     "connectStripe": "Conectar Stripe",
-    "paidNote": "Pagada con Stripe."
+    "paidNote": "Pagada con Stripe.",
+    "export": {
+      "id": "ID de la cotización",
+      "number": "Número",
+      "title": "Título",
+      "deal": "Deal",
+      "status": "Estado",
+      "currency": "Moneda",
+      "subtotal": "Subtotal",
+      "discount": "Descuento",
+      "tax": "Impuesto",
+      "total": "Total",
+      "items": "Líneas",
+      "recipientName": "Nombre del destinatario",
+      "recipientEmail": "Email del destinatario",
+      "recipientCompany": "Empresa del destinatario",
+      "createdBy": "Creada por",
+      "expires": "Vence",
+      "sent": "Enviada",
+      "accepted": "Aceptada",
+      "declined": "Rechazada",
+      "declineReason": "Motivo del rechazo",
+      "created": "Creada"
+    }
   },
   "quotePublic": {
     "quote": "Cotización",
@@ -2813,8 +2851,9 @@
   },
   "trash": {
     "title": "Papelera",
-    "description": "Los contactos, empresas, deals y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
+    "description": "Los contactos, empresas, deals, leads, tickets y actividades borrados quedan acá {days} días. Al restaurarlos vuelven con sus asociaciones, tags y actividades.",
     "movedNotice": "Movido a la papelera. Podés restaurarlo durante 90 días.",
+    "moveButton": "Mover a la papelera",
     "empty": "La papelera está vacía",
     "emptyBody": "Los registros borrados aparecen acá durante 90 días.",
     "noMatch": "Nada en la papelera coincide con esta búsqueda.",
@@ -2824,6 +2863,8 @@
       "contact": "Contacto",
       "company": "Empresa",
       "deal": "Deal",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Actividad"
     },
     "col": {
@@ -3430,7 +3471,13 @@
       "parseError": "Ese archivo no se pudo leer como CSV.",
       "warnings": "Notas"
     },
-    "groupLabel": "Objetos propios"
+    "groupLabel": "Objetos propios",
+    "export": {
+      "id": "ID del registro",
+      "owner": "Responsable",
+      "created": "Creado",
+      "updated": "Última modificación"
+    }
   },
   "leads": {
     "title": "Leads",
@@ -3518,7 +3565,7 @@
     "moveUp": "Subir",
     "moveDown": "Bajar",
     "deleteTitle": "Borrar este lead",
-    "deleteDesc": "Borra el lead con sus notas y tareas. El contacto, la empresa y el deal quedan.",
+    "deleteDesc": "El lead va a la papelera con sus notas y tareas. El contacto, la empresa y el deal quedan. Podés restaurarlo durante 90 días.",
     "deleteButton": "Borrar lead",
     "emptyTimeline": "Todavía no hay notas, llamadas ni tareas.",
     "back": "Leads",
@@ -3540,6 +3587,23 @@
       "connected": "Conectado",
       "qualified": "Calificado",
       "disqualified": "Descalificado"
+    },
+    "export": {
+      "id": "ID del lead",
+      "name": "Nombre del lead",
+      "stage": "Etapa",
+      "status": "Tipo de etapa",
+      "source": "Fuente",
+      "owner": "Responsable",
+      "contact": "Contacto",
+      "contactEmail": "Email del contacto",
+      "company": "Empresa",
+      "deal": "Deal",
+      "disqualifyReason": "Motivo de descalificación",
+      "converted": "Convertido",
+      "lastActivity": "Última actividad",
+      "created": "Creado",
+      "updated": "Última modificación"
     }
   },
   "tickets": {
@@ -3572,7 +3636,7 @@
     "emptyTimeline": "Este ticket todavía no tiene actividad. Anotá una nota, una llamada o una tarea.",
     "deleteButton": "Borrar ticket",
     "deleteTitle": "Borrar este ticket",
-    "deleteDesc": "Se borran el ticket y sus notas, tareas y llamadas. Su contacto, empresa y deal quedan.",
+    "deleteDesc": "El ticket va a la papelera con sus notas, tareas y llamadas. Su contacto, empresa y deal quedan. Podés restaurarlo durante 90 días.",
     "stagesTitle": "Pipelines de tickets",
     "stagesDesc": "Cada pipeline tiene sus etapas. Al pasar un ticket a una etapa cerrada se guarda su fecha de cierre; al volver a una abierta se borra. Un pipeline se puede borrar cuando no tiene tickets.",
     "stageKinds": {
@@ -4130,7 +4194,8 @@
     "nav": {
       "standard": "Reportes estándar",
       "custom": "Reportes propios",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "attribution": "Atribución"
     },
     "listDesc": "Armá reportes entre contactos, empresas, deals, actividades y tareas, y sumalos a un dashboard.",
     "newReport": "Nuevo reporte",
@@ -6678,5 +6743,63 @@
       "sequence": "Se pausa una secuencia tuya",
       "follow": "Actividad en un registro que seguís"
     }
+  },
+  "attribution": {
+    "typeLabel": "Qué atribuir",
+    "types": {
+      "contact": "Creación de contactos",
+      "deal": "Creación de deals",
+      "revenue": "Revenue"
+    },
+    "typeDesc": {
+      "contact": "Qué fuentes, campañas y formularios trajeron los contactos creados en este período.",
+      "deal": "Qué puntos de contacto de sus contactos vinieron antes de los deals creados en este período, con el monto del deal.",
+      "revenue": "Cómo se reparte el monto de los deals ganados en este período entre los puntos de contacto que llevaron a ellos."
+    },
+    "model": "Modelo",
+    "dimension": "Agrupar por",
+    "models": {
+      "first": "Primer toque",
+      "last": "Último toque",
+      "linear": "Lineal",
+      "u_shaped": "En U",
+      "time_decay": "Decaimiento temporal"
+    },
+    "modelsShort": {
+      "first": "Primero",
+      "last": "Último",
+      "linear": "Lineal",
+      "u_shaped": "En U",
+      "time_decay": "Decaim."
+    },
+    "modelDesc": {
+      "first": "Todo el crédito va al primer punto de contacto.",
+      "last": "Todo el crédito va al último punto de contacto antes de la conversión.",
+      "linear": "Cada punto de contacto recibe la misma parte del crédito.",
+      "u_shaped": "40% al primer punto de contacto, 40% al último y 20% repartido entre los del medio.",
+      "time_decay": "Los puntos de contacto más cercanos a la conversión reciben más crédito: la mitad por cada 7 días antes."
+    },
+    "dimensions": {
+      "channel": "Fuente",
+      "campaign": "Campaña",
+      "form": "Formulario"
+    },
+    "conversions": {
+      "contact": "Contactos creados",
+      "deal": "Deals creados",
+      "revenue": "Deals ganados"
+    },
+    "totalAmount": "Monto de los deals",
+    "totalRevenue": "Revenue",
+    "trackedShare": "Con puntos de contacto registrados",
+    "channelDirect": "Tráfico directo",
+    "noCampaign": "Sin campaña",
+    "noForm": "Sin formulario (fuente del registro)",
+    "deletedForm": "Formulario borrado",
+    "compare": "Comparar modelos",
+    "share": "Parte",
+    "empty": "No hay nada para atribuir en este período.",
+    "truncated": "Solo se cuentan las 5.000 conversiones más recientes.",
+    "howItWorks": "Los puntos de contacto son los envíos de formularios de cada contacto, con sus parámetros UTM y el referrer. Una conversión sin ninguno cuenta una vez con la fuente cargada en el registro."
   }
 }

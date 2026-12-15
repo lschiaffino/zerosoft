@@ -328,6 +328,7 @@
     "proposeOk": "Ready to confirm: {summary}",
     "proposeFailed": "Could not prepare the change",
     "names": {
+      "find_features": "zerosoft features",
       "search_workspace": "workspace search",
       "list_members": "the member list",
       "list_webhooks": "the webhooks",

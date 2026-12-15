@@ -15,7 +15,7 @@ import { getDb } from './db';
 import { canSeeOneOnOne, canSeeSensitive, isManagerOf, isSelf } from './people-access';
 import { addDays, diffDays, isIsoDate, zonedToday } from './people-time';
 import { audit, getEmployeeRow, newId, nowIso, parseJson, PeopleError, requireHr, type PeopleCtx } from './people';
-import { notifyPeople } from './people-effects';
+import { hrPeople, notifyPeople } from './people-effects';
 import { emailPeople } from './people-email';
 import { seedLocale, type SeedLocale } from './seed-locale';
 
@@ -163,7 +163,10 @@ export async function updateCycle(ctx: PeopleCtx, id: string, input: Record<stri
       nowIso(),
       id,
     );
-  if (input.status === 'closed' && cur.status === 'active') await db().prepare("UPDATE people_cycles SET status = 'closed' WHERE id = ?").run(id);
+  if (input.status === 'closed' && cur.status === 'active') {
+    const closed = await db().prepare("UPDATE people_cycles SET status = 'closed' WHERE id = ? AND status = 'active'").run(id);
+    if (closed.changes) await notifyManagerReviewsReady(ctx.ws, { id, name });
+  }
   return (await getCycle(ctx, id))!;
 }
 
@@ -407,10 +410,62 @@ export async function submitReview(ctx: PeopleCtx, reviewId: string, input: { an
     } else answers[q.id] = String(v).slice(0, 4000);
   }
   if (input.submit && questions.some((q) => answers[q.id] == null)) throw new PeopleError('answers_required');
-  await db()
-    .prepare('UPDATE people_reviews SET answers = ?, status = ?, submitted_at = ? WHERE id = ?')
+  const saved = await db()
+    .prepare("UPDATE people_reviews SET answers = ?, status = ?, submitted_at = ? WHERE id = ? AND status = 'pending'")
     .run(JSON.stringify(answers), input.submit ? 'submitted' : 'pending', input.submit ? nowIso() : null, reviewId);
+  if (!saved.changes) throw new PeopleError('not_editable', 409);
+  if (input.submit) await notifySubmitted(ctx.ws, r);
   return (await listReviews(ctx, { cycleId: String(r.cycle_id) })).find((x) => x.id === reviewId)!;
+}
+
+// ---------- Avisos al completar ----------
+
+/**
+ * Al enviar una evaluación: la autoevaluación le avisa al manager que la
+ * evalúa en ese ciclo (como BambooHR, para que escriba la suya), y la última
+ * del ciclo le avisa a HR que está todo enviado. El texto no lleva respuestas.
+ */
+async function notifySubmitted(ws: string, r: ReviewRow): Promise<void> {
+  try {
+    const cycle = (await db().prepare('SELECT id, name FROM people_cycles WHERE id = ?').get(String(r.cycle_id))) as { id: string; name: string } | undefined;
+    if (!cycle) return;
+    if (r.kind === 'self') {
+      const mgr = (await db()
+        .prepare(
+          `SELECT e.user_id, s.name AS subject_name FROM people_reviews m JOIN people_employees e ON e.id = m.reviewer_id JOIN people_employees s ON s.id = m.subject_id
+           WHERE m.cycle_id = ? AND m.subject_id = ? AND m.kind = 'manager' AND e.status != 'terminated' LIMIT 1`,
+        )
+        .get(cycle.id, String(r.subject_id))) as { user_id: string | null; subject_name: string } | undefined;
+      if (mgr?.user_id) {
+        await notifyPeople([mgr.user_id], { title: localized('reviewSelfDone', { name: mgr.subject_name, cycle: cycle.name }), href: `/app/people/reviews/${cycle.id}`, sourceId: cycle.id });
+        await emailPeople([mgr.user_id], 'review_self_done', String(r.id));
+      }
+    }
+    const left = (await db().prepare("SELECT COUNT(*) AS n FROM people_reviews WHERE cycle_id = ? AND status = 'pending'").get(cycle.id)) as { n: number };
+    if (Number(left.n) === 0) {
+      await notifyPeople(await hrPeople(ws), { title: localized('reviewCycleDone', { name: cycle.name }), href: `/app/people/reviews/${cycle.id}`, sourceId: cycle.id });
+    }
+  } catch (err) {
+    console.error('[people] review notify failed', err instanceof Error ? err.message : 'error');
+  }
+}
+
+/** Al cerrar el ciclo: cada persona con evaluación del manager enviada se entera de que ya la puede leer. */
+async function notifyManagerReviewsReady(ws: string, cycle: { id: string; name: string }): Promise<void> {
+  try {
+    const rows = (await db()
+      .prepare(
+        `SELECT DISTINCT s.user_id FROM people_reviews r JOIN people_employees s ON s.id = r.subject_id
+         WHERE r.cycle_id = ? AND r.workspace_id = ? AND r.kind = 'manager' AND r.status = 'submitted' AND s.user_id IS NOT NULL AND s.status != 'terminated'`,
+      )
+      .all(cycle.id, ws)) as Array<{ user_id: string }>;
+    const users = rows.map((x) => x.user_id);
+    if (!users.length) return;
+    await notifyPeople(users, { title: localized('reviewManagerReady', { name: cycle.name }), href: `/app/people/reviews/${cycle.id}`, sourceId: cycle.id });
+    await emailPeople(users, 'review_manager_ready', cycle.id);
+  } catch (err) {
+    console.error('[people] review notify failed', err instanceof Error ? err.message : 'error');
+  }
 }
 
 // ---------- Objetivos ----------

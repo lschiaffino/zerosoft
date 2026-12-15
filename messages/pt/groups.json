@@ -2660,9 +2660,8 @@
     "filterOwner": "Filtrar por dono",
     "allOwners": "Todos os donos",
     "branch": {
-      "branchEmpty": "Você ainda não tem pastas. As que você criar só você vê.",
+      "mineTip": "Só você vê suas pastas.",
       "newTeam": "Nova pasta da equipe",
-      "teamEmpty": "Ainda não há pastas da equipe. Todo o workspace vê as que você criar aqui.",
       "teamLabel": "Pastas da equipe",
       "mineLabel": "Minhas pastas",
       "new": "Nova pasta",

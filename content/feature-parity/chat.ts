@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Intercom',
   alsoCompared: ['Crisp'],
-  lastReviewed: '2026-12-07',
+  lastReviewed: '2026-12-14',
   areas: [
     { id: 'core', label: { en: 'Inbox and conversations', es: 'Bandeja y conversaciones', pt: 'Caixa de entrada e conversas' } },
     { id: 'collaboration', label: { en: 'Collaboration', es: 'Colaboración', pt: 'Colaboração' } },
@@ -69,6 +69,14 @@ const parity: ProductParity = {
       status: 'have',
       competitorHas: true,
       weight: 2,
+    },
+    {
+      id: 'waiting-time',
+      area: 'core',
+      label: { en: 'Waiting time on each conversation', es: 'Tiempo de espera en cada conversación', pt: 'Tempo de espera em cada conversa' },
+      detail: { en: 'Each inbox row shows how long the visitor has waited for a reply (12m, 3h), and the inbox sorts by longest wait', es: 'Cada fila de la bandeja muestra hace cuánto espera respuesta el visitante (12m, 3h), y la bandeja se ordena por espera más larga', pt: 'Cada linha da caixa mostra há quanto tempo o visitante espera resposta (12m, 3h), e a caixa ordena pela espera mais longa' },
+      status: 'have',
+      competitorHas: true,
     },
     {
       id: 'priority-levels',

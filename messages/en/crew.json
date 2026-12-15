@@ -106,7 +106,14 @@
     "noLog": "No output was saved for this task.",
     "changesLater": "The changes show up here when the agent finishes.",
     "loadingDiff": "Loading changes…",
-    "noChanges": "The agent didn't change any files."
+    "noChanges": "The agent didn't change any files.",
+    "prompts": "Requests ({n})",
+    "original": "Original request",
+    "followUpN": "Follow-up {n}",
+    "current": "Current",
+    "roundOutput": "Output of this round",
+    "pushPr": "Push changes to PR",
+    "pushingPr": "Pushing…"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -127,7 +134,8 @@
     "how": {
       "vm": "Each task gets its own VM with a fresh clone of the repository. Tasks never share files, so several can run on the same repository at once.",
       "branch": "The agent works on its own branch (crew/…) from the base branch you pick, for up to 30 minutes.",
-      "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account."
+      "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account.",
+      "followUp": "When it finishes you can ask for more on the same task. The agent picks up on the same branch, in a new VM, with its changes and the earlier requests. If the pull request is already open, the new changes go up as another commit."
     },
     "privacyTitle": "Privacy and secrets",
     "privacy": {
@@ -135,7 +143,7 @@
       "shared": "If you share it, people in the workspace who also have that repository in Fleet can read it. Nobody else.",
       "token": "Your GitHub token is used to clone and to open the pull request, from the server. It is removed from the VM before the agent starts: if it is still there, the task stops.",
       "key": "The agent uses a model key only for Crew. Keys and tokens are removed from the output before it is shown or saved.",
-      "stored": "Crew stores the prompt, the end of the output, the diff and the changed files until you delete the task."
+      "stored": "Crew keeps the requests, the end of the output of each round, the diff and the changed files until you delete the task."
     }
   },
   "errors": {
@@ -172,6 +180,18 @@
     "agent_install_failed": "The agent could not be installed in the VM.",
     "agent_failed": "The agent stopped with an error. Look at the terminal.",
     "changes_too_large": "Some changes are too large for a pull request (over 300 files, a file over 1 MB or a symbolic link). You can still look at the diff.",
-    "stream_failed": "The live output was cut. Reload the page."
+    "stream_failed": "The live output was cut. Reload the page.",
+    "still_running": "The agent is still working on this task. Wait for it to finish.",
+    "too_many_follow_ups": "This task reached 20 follow-ups. Start a new task to keep going.",
+    "branch_moved": "Someone pushed commits to this branch outside Crew, so Crew did not overwrite it.",
+    "restore_failed": "Could not put the changes from earlier rounds back in the VM."
+  },
+  "follow": {
+    "label": "Keep going",
+    "placeholder": "Also add a test for the empty state.",
+    "hint": "The agent picks up on {branch} with the changes it already made. Ctrl or ⌘ + Enter sends it.",
+    "hintPr": "When it finishes, you push the new changes to the same pull request.",
+    "send": "Send",
+    "sending": "Sending…"
   }
 }

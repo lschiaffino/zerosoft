@@ -397,11 +397,11 @@ const parity: ProductParity = {
     row('esign-reminders', 'documents', ['Signature report and reminders', 'Reporte y recordatorios de firmas', 'Relatório e lembretes de assinatura'], 'missing'),
     row('document-status-report', 'documents', ['Onboarding document status report', 'Estado de documentos de ingreso', 'Relatório de status de documentos'], 'missing'),
     row('tax-documents', 'documents', ['Tax documents', 'Documentos impositivos', 'Documentos fiscais'], 'missing'),
-    row('review-self', 'performance', ['Self-assessment', 'Autoevaluación', 'Autoavaliação'], 'partial', {
-      detail: ['Self reviews in cycles. Built; not yet walked end to end in a browser for each role', 'Autoevaluaciones en ciclos. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Autoavaliações em ciclos. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    row('review-self', 'performance', ['Self-assessment', 'Autoevaluación', 'Autoavaliação'], 'have', {
+      detail: ['Self reviews in cycles, with text and 1 to 5 questions, a draft and a submit. Walked in the browser as the person, the manager and HR', 'Autoevaluaciones en ciclos, con preguntas de texto y de 1 a 5, borrador y envío. Recorrida en el navegador como la persona, el manager y HR', 'Autoavaliações em ciclos, com perguntas de texto e de 1 a 5, rascunho e envio. Percorrida no navegador como a pessoa, o gestor e o RH'],
     }),
-    row('review-manager', 'performance', ['Manager assessment', 'Evaluación del manager', 'Avaliação do gestor'], 'partial', {
-      detail: ['Manager reviews in cycles. Built; not yet walked end to end in a browser for each role', 'Evaluaciones del manager en ciclos. Construido; falta recorrerlo de punta a punta en el navegador con cada rol', 'Avaliações do gestor em ciclos. Construído; falta percorrer de ponta a ponta no navegador com cada papel'],
+    row('review-manager', 'performance', ['Manager assessment', 'Evaluación del manager', 'Avaliação do gestor'], 'have', {
+      detail: ['Manager reviews in cycles; the person reads it when the cycle closes. Walked in the browser as the person, the manager and HR', 'Evaluaciones del manager en ciclos; la persona la lee al cerrar el ciclo. Recorrida en el navegador como la persona, el manager y HR', 'Avaliações do gestor em ciclos; a pessoa lê quando o ciclo fecha. Percorrida no navegador como a pessoa, o gestor e o RH'],
     }),
     row('review-skip-level', 'performance', ['Skip-level review', 'Evaluación de skip-level', 'Avaliação skip-level'], 'missing'),
     row('review-segmentation', 'performance', ['Review segmentation', 'Segmentar revisiones', 'Segmentação de avaliações'], 'missing'),
@@ -412,7 +412,13 @@ const parity: ProductParity = {
         'No app e por email para quem tem uma avaliação por escrever, 7, 3 e 1 dias antes do prazo e no dia, às 9 da manhã no seu horário. O RH também envia um manualmente, uma vez por dia e por ciclo. O BambooHR avisa 30, 10, 3 e 1 dias antes, às 7 da manhã no horário da empresa',
       ],
     }),
-    row('review-notifications', 'performance', ['Review completion alerts', 'Avisos de revisión completa', 'Alertas de avaliação concluída'], 'missing'),
+    row('review-notifications', 'performance', ['Review completion alerts', 'Avisos de revisión completa', 'Alertas de avaliação concluída'], 'have', {
+      detail: [
+        'A submitted self review notifies the manager who reviews that person, in the app and by email. When the last review of a cycle is in, HR gets a notification. On closing, each person with a manager review is told they can read it (BambooHR tells them as soon as the manager submits; here the manager review stays hidden until the cycle closes)',
+        'Una autoevaluación enviada le avisa al manager que evalúa a esa persona, en la app y por email. Cuando entra la última evaluación del ciclo, HR recibe un aviso. Al cerrar, cada persona con evaluación del manager se entera de que ya la puede leer (BambooHR avisa apenas el manager la envía; acá la del manager queda oculta hasta cerrar el ciclo)',
+        'Uma autoavaliação enviada avisa o gestor que avalia essa pessoa, no app e por email. Quando entra a última avaliação do ciclo, o RH recebe um aviso. Ao encerrar, cada pessoa com avaliação do gestor fica sabendo que já pode lê-la (o BambooHR avisa assim que o gestor envia; aqui a do gestor fica oculta até encerrar o ciclo)',
+      ],
+    }),
     row('review-scheduling', 'performance', ['Review scheduling', 'Programar revisiones', 'Agendamento de avaliações'], 'missing'),
     row('goals-cascading', 'performance', ['Cascading goals', 'Objetivos en cascada', 'Metas em cascata'], 'missing'),
     row('goals-milestones', 'performance', ['Goal milestones and attachments', 'Hitos y adjuntos en objetivos', 'Marcos e anexos em metas'], 'missing'),

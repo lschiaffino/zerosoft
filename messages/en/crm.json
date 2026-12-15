@@ -1417,7 +1417,9 @@
       "deals": "Deals",
       "activities": "Activities",
       "leads": "Leads",
-      "tickets": "Tickets"
+      "tickets": "Tickets",
+      "products": "Products",
+      "quotes": "Quotes"
     },
     "types": {
       "text": "Text",
@@ -2104,6 +2106,19 @@
       "recurring": "Billing",
       "tax": "Tax",
       "status": "Status"
+    },
+    "export": {
+      "id": "Product ID",
+      "name": "Name",
+      "sku": "SKU",
+      "description": "Description",
+      "price": "Unit price",
+      "currency": "Currency",
+      "recurring": "Billing frequency",
+      "tax": "Tax %",
+      "status": "Status",
+      "created": "Created",
+      "updated": "Last modified"
     }
   },
   "lineItems": {
@@ -2203,7 +2218,30 @@
     "collectPaymentHint": "The customer sees a Pay button once they sign. Paying marks the quote paid and the deal won.",
     "collectPaymentNoStripe": "Connect Stripe to collect payment on quotes.",
     "connectStripe": "Connect Stripe",
-    "paidNote": "Paid with Stripe."
+    "paidNote": "Paid with Stripe.",
+    "export": {
+      "id": "Quote ID",
+      "number": "Number",
+      "title": "Title",
+      "deal": "Deal",
+      "status": "Status",
+      "currency": "Currency",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "tax": "Tax",
+      "total": "Total",
+      "items": "Line items",
+      "recipientName": "Recipient name",
+      "recipientEmail": "Recipient email",
+      "recipientCompany": "Recipient company",
+      "createdBy": "Created by",
+      "expires": "Expires",
+      "sent": "Sent",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "declineReason": "Decline reason",
+      "created": "Created"
+    }
   },
   "quotePublic": {
     "quote": "Quote",
@@ -2813,8 +2851,9 @@
   },
   "trash": {
     "title": "Recycle bin",
-    "description": "Deleted contacts, companies, deals and activities stay here for {days} days. Restoring brings back their associations, tags and activities.",
+    "description": "Deleted contacts, companies, deals, leads, tickets and activities stay here for {days} days. Restoring brings back their associations, tags and activities.",
     "movedNotice": "Moved to the recycle bin. You can restore it for 90 days.",
+    "moveButton": "Move to recycle bin",
     "empty": "The recycle bin is empty",
     "emptyBody": "Deleted records show up here for 90 days.",
     "noMatch": "Nothing in the recycle bin matches this search.",
@@ -2824,6 +2863,8 @@
       "contact": "Contact",
       "company": "Company",
       "deal": "Deal",
+      "lead": "Lead",
+      "ticket": "Ticket",
       "activity": "Activity"
     },
     "col": {
@@ -3430,7 +3471,13 @@
       "parseError": "That file couldn't be read as CSV.",
       "warnings": "Notes"
     },
-    "groupLabel": "Custom objects"
+    "groupLabel": "Custom objects",
+    "export": {
+      "id": "Record ID",
+      "owner": "Owner",
+      "created": "Created",
+      "updated": "Last modified"
+    }
   },
   "leads": {
     "title": "Leads",
@@ -3518,7 +3565,7 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "deleteTitle": "Delete this lead",
-    "deleteDesc": "Deletes the lead with its notes and tasks. The contact, company and deal stay.",
+    "deleteDesc": "The lead goes to the recycle bin with its notes and tasks. The contact, company and deal stay. You can restore it for 90 days.",
     "deleteButton": "Delete lead",
     "emptyTimeline": "No notes, calls or tasks yet.",
     "back": "Leads",
@@ -3540,6 +3587,23 @@
       "connected": "Connected",
       "qualified": "Qualified",
       "disqualified": "Disqualified"
+    },
+    "export": {
+      "id": "Lead ID",
+      "name": "Lead name",
+      "stage": "Stage",
+      "status": "Stage type",
+      "source": "Source",
+      "owner": "Owner",
+      "contact": "Contact",
+      "contactEmail": "Contact email",
+      "company": "Company",
+      "deal": "Deal",
+      "disqualifyReason": "Disqualification reason",
+      "converted": "Converted",
+      "lastActivity": "Last activity",
+      "created": "Created",
+      "updated": "Last modified"
     }
   },
   "tickets": {
@@ -3572,7 +3636,7 @@
     "emptyTimeline": "No activity on this ticket yet. Log a note, a call or a task.",
     "deleteButton": "Delete ticket",
     "deleteTitle": "Delete this ticket",
-    "deleteDesc": "The ticket and its notes, tasks and calls are deleted. Its contact, company and deal stay.",
+    "deleteDesc": "The ticket goes to the recycle bin with its notes, tasks and calls. Its contact, company and deal stay. You can restore it for 90 days.",
     "stagesTitle": "Ticket pipelines",
     "stagesDesc": "Each pipeline has its own stages. Moving a ticket to a closed stage sets its close date; moving it back to an open one clears it. A pipeline can be deleted once it has no tickets.",
     "stageKinds": {
@@ -4130,7 +4194,8 @@
     "nav": {
       "standard": "Standard reports",
       "custom": "Custom reports",
-      "forecast": "Forecast"
+      "forecast": "Forecast",
+      "attribution": "Attribution"
     },
     "listDesc": "Build reports across contacts, companies, deals, activities and tasks, and add them to a dashboard.",
     "newReport": "New report",
@@ -6678,5 +6743,63 @@
       "sequence": "A sequence of yours pauses",
       "follow": "Activity on a record you follow"
     }
+  },
+  "attribution": {
+    "typeLabel": "What to attribute",
+    "types": {
+      "contact": "Contact creation",
+      "deal": "Deal creation",
+      "revenue": "Revenue"
+    },
+    "typeDesc": {
+      "contact": "Which sources, campaigns and forms brought in the contacts created in this period.",
+      "deal": "Which touchpoints of their contacts came before the deals created in this period, with the deal amount.",
+      "revenue": "How the amount of the deals won in this period splits across the touchpoints that led to them."
+    },
+    "model": "Model",
+    "dimension": "Group by",
+    "models": {
+      "first": "First touch",
+      "last": "Last touch",
+      "linear": "Linear",
+      "u_shaped": "U-shaped",
+      "time_decay": "Time decay"
+    },
+    "modelsShort": {
+      "first": "First",
+      "last": "Last",
+      "linear": "Linear",
+      "u_shaped": "U-shaped",
+      "time_decay": "Decay"
+    },
+    "modelDesc": {
+      "first": "All the credit goes to the first touchpoint.",
+      "last": "All the credit goes to the last touchpoint before the conversion.",
+      "linear": "Every touchpoint gets the same share of the credit.",
+      "u_shaped": "40% to the first touchpoint, 40% to the last and 20% split across the ones in between.",
+      "time_decay": "Touchpoints closer to the conversion get more credit: half as much for every 7 days earlier."
+    },
+    "dimensions": {
+      "channel": "Source",
+      "campaign": "Campaign",
+      "form": "Form"
+    },
+    "conversions": {
+      "contact": "Contacts created",
+      "deal": "Deals created",
+      "revenue": "Deals won"
+    },
+    "totalAmount": "Deal amount",
+    "totalRevenue": "Revenue",
+    "trackedShare": "With tracked touchpoints",
+    "channelDirect": "Direct traffic",
+    "noCampaign": "No campaign",
+    "noForm": "No form (record source)",
+    "deletedForm": "Deleted form",
+    "compare": "Compare models",
+    "share": "Share",
+    "empty": "Nothing to attribute in this period.",
+    "truncated": "Only the 5,000 most recent conversions are counted.",
+    "howItWorks": "Touchpoints are the form submissions of each contact, with their UTM parameters and referrer. A conversion without any counts once with the source set on the record."
   }
 }

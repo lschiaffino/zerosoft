@@ -594,7 +594,12 @@ function builtinValue(entity: ReadableEntity, id: string, row: AnyRow, ctx: Read
   return '';
 }
 
-function customValue(field: CrmCustomFieldRow, raw: unknown, ctx: ReadableContext): XlsxCell {
+/** El valor de un campo propio en una celda (también lo usa lib/crm-export-records.ts). */
+export function customValue(
+  field: Pick<CrmCustomFieldRow, 'type'>,
+  raw: unknown,
+  ctx: Pick<ReadableContext, 't' | 'timeZone'> & { lookups: Pick<ReadableLookups, 'people'> },
+): XlsxCell {
   if (raw === null || raw === undefined || raw === '') return '';
   switch (field.type) {
     case 'number':
