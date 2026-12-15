@@ -1,4 +1,6 @@
 import { getTranslations } from 'next-intl/server';
+import { canExportCrm } from '@/lib/crm-export-access';
+import ExportViewButton from '@/components/crm/ExportViewButton';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { midSentence } from '@/lib/crm-object-text';
 import { notFound } from 'next/navigation';
@@ -186,30 +188,33 @@ export default async function ObjectRecordsPage(props: {
 
       {settings}
 
-      <ListToolbar
-        searchLabel={t('objects.search', { plural: midSentence(object.plural, locale) })}
-        q={q}
-        query={query}
-        selects={[
-          {
-            param: 'owner',
-            label: t('objects.owner'),
-            value: owner,
-            options: [{ value: '', label: t('objects.allOwners') }, ...owners],
-          },
-          {
-            param: 'sort',
-            label: t('common.sortBy'),
-            value: sort === 'newest' ? '' : sort,
-            options: [
-              { value: '', label: t('objects.sortNewest') },
-              { value: 'oldest', label: t('objects.sortOldest') },
-              { value: 'name', label: t('objects.sortName') },
-              { value: 'name_desc', label: t('objects.sortNameDesc') },
-            ],
-          },
-        ]}
-      />
+      <div className="leads-bar crm-objects-bar">
+        <ListToolbar
+          searchLabel={t('objects.search', { plural: midSentence(object.plural, locale) })}
+          q={q}
+          query={query}
+          selects={[
+            {
+              param: 'owner',
+              label: t('objects.owner'),
+              value: owner,
+              options: [{ value: '', label: t('objects.allOwners') }, ...owners],
+            },
+            {
+              param: 'sort',
+              label: t('common.sortBy'),
+              value: sort === 'newest' ? '' : sort,
+              options: [
+                { value: '', label: t('objects.sortNewest') },
+                { value: 'oldest', label: t('objects.sortOldest') },
+                { value: 'name', label: t('objects.sortName') },
+                { value: 'name_desc', label: t('objects.sortNameDesc') },
+              ],
+            },
+          ]}
+        />
+        {canExportCrm(user) && <ExportViewButton entity={`obj:${object.id}`} />}
+      </div>
       <FilterBuilder fields={builderFields} initial={rules} baseQuery={query} />
 
       {rows.length === 0 ? (

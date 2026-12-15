@@ -1,4 +1,6 @@
 import { getTranslations } from 'next-intl/server';
+import { canExportCrm } from '@/lib/crm-export-access';
+import ExportViewButton from '@/components/crm/ExportViewButton';
 import { getUserTimeZone } from '@/lib/user-tz';
 import { Link } from '@/i18n/navigation';
 import { realUserId, requireUser } from '@/lib/session';
@@ -287,6 +289,7 @@ export default async function LeadsPage(props: {
             },
           ]}
         />
+        {canExportCrm(user) && <ExportViewButton entity="leads" />}
       </div>
       <LeadsPreviewProvider owners={owners} locale={locale} ids={previewIds}>
         {body}
