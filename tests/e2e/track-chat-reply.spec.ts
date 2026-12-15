@@ -45,7 +45,8 @@ test('responder en todos los chats vinculados desde el issue', async ({ page }) 
   await page.goto(`/en/app/track/issues/${s.issueId}`, { waitUntil: 'networkidle' });
 
   const block = page.getByTestId('track-chat-reply');
-  await expect(block).toBeVisible();
+  // La sección espera a /insights del issue (bajo next dev, la primera vez compila la ruta).
+  await expect(block).toBeVisible({ timeout: 90_000 });
   await expect(block).not.toHaveAttribute('data-done', 'true');
   // Dos visitantes sin email cuentan como dos clientes.
   await expect(page.getByTestId('track-requests-count')).toHaveText('2');
