@@ -83,7 +83,8 @@ test('elegir el color de cada línea lo muestra como punto en la fila del chat',
   await pickColor(page, w.b.id, 3); // orange
   await expect(page.locator(`[data-number-id="${w.b.id}"]`).getByTestId('line-name').getByTestId('line-dot')).toHaveAttribute('data-line-color', 'orange');
 
-  // El menú de colores cierra con Esc y al tocar afuera.
+  // El menú de colores cierra con Esc y al tocar afuera. Se abre un detalle a la vez: vuelve al de A.
+  await openLine(rowA);
   await rowA.getByTestId('line-color-select').click();
   await expect(page.getByRole('listbox')).toBeVisible();
   await page.keyboard.press('Escape');

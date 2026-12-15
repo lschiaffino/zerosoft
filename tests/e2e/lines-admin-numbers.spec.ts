@@ -97,6 +97,8 @@ test('Administra Lines: en la línea de otra persona, sin QR, conectar, comparti
     await expect(ours.getByTestId('line-owner-only-note')).toHaveCount(0);
 
     // Cambiar el nombre de la ajena en su fila: solo el nombre (sin campos del servidor), y se guarda.
+    // Se abre un detalle a la vez: vuelve al de la línea de Lea.
+    await openLine(theirs);
     await theirs.getByTestId('line-rename-detail').click();
     // Mientras se escribe, la fila muestra el campo en lugar del nombre: se busca en la página (hay uno solo).
     const input = lp.getByTestId('line-name-input');
