@@ -1307,6 +1307,8 @@ const PATHS: string[] = [
   "/api/v1/crm/tags/[id]/records",
   "/api/v1/crm/tasks",
   "/api/v1/crm/tasks/[id]",
+  "/api/v1/crm/timeline-events",
+  "/api/v1/crm/timeline-events/[id]",
   "/api/v1/design",
   "/api/v1/docs/databases",
   "/api/v1/docs/databases/[pageId]/[blockId]",

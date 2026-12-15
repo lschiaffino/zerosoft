@@ -5554,6 +5554,8 @@
     "notePlaceholderSolo": "Escribí una nota",
     "noteTooLong": "La nota es demasiado larga.",
     "changes": "Cambios de propiedades",
+    "appEvents": "Eventos de apps",
+    "openInApp": "Abrir en {app}",
     "change": {
       "changed": "{field} cambió de {from} a {to}",
       "set": "{field} pasó a {to}",

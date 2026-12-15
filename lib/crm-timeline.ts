@@ -453,8 +453,8 @@ export async function pinOnRecord(ws: string, activityId: string, rec: TimelineR
 }
 
 /**
- * El timeline completo de una página: actividades (con rollup), emails y chats de Lines (solo en la
- * primera página), con adjuntos, detalles de llamadas, resúmenes y el origen de las tareas. Lo usan la
+ * El timeline completo de una página: actividades (con rollup), emails, chats de Lines y eventos de apps
+ * (solo en la primera página), con adjuntos, detalles de llamadas, resúmenes y el origen de las tareas. Lo usan la
  * ficha (server) y "Ver más" (GET /api/crm/timeline).
  */
 export async function buildRecordTimeline(
@@ -469,7 +469,8 @@ export async function buildRecordTimeline(
   const { withCallSummaries } = await import('./crm-ai');
   const { withTaskSources } = await import('./tasks');
   const first = offset === 0;
-  const [acts, threads, chats, changes] = await Promise.all([
+  const { listAppEventItems } = await import('./crm-app-events');
+  const [acts, threads, chats, changes, appEvents] = await Promise.all([
     listRecordActivities(user.id, rec, { ownerScope: opts.ownerScope, chatReader: opts.chatReader, offset }),
     // Los threads van en la primera página; en las siguientes solo se usan sus ids para no repetir como
     // tarjeta suelta un email que ya está dentro de un thread.
@@ -480,10 +481,12 @@ export async function buildRecordTimeline(
       ? listRecordChats(user.id, rec, { personId: user.actingUser?.id ?? user.id, role: user.role }, opts.chatReader).catch(() => [])
       : Promise.resolve([] as WhatsappTimelineItem[]),
     first ? listPropertyChanges(user, rec, opts.ownerScope).catch(() => []) : Promise.resolve([] as ChangeTimelineItem[]),
+    // Eventos de apps (lib/crm-app-events.ts): solo los del registro, en la primera página.
+    first ? listAppEventItems(user.id, rec.kind, rec.id).catch(() => []) : Promise.resolve([]),
   ]);
   // Los emails de los contactos cuentan como propios de su empresa y su deal (HubSpot los asocia solo).
   const merged = mergeTimelineWithThreads(acts.rows, threads).map((i) => ('thread' in i && i.thread ? { ...i, rollup: 0 as const } : i));
-  const extra = [...chats, ...changes];
+  const extra = [...chats, ...changes, ...appEvents];
   const withChats = extra.length ? mergeTimelineWithThreads([...merged, ...extra], { threads: [], activityIds: [] }) : merged;
   const { withCommentCounts } = await import('./crm-activity-comments');
   const items = await withCommentCounts(
