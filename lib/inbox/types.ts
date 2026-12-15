@@ -131,6 +131,8 @@ export interface ThreadDto {
   /** Solo en "Sacados de Inbox": cuándo se sacó y cuándo se borra solo (lib/inbox/removed.ts). */
   removedAt?: string;
   purgeAt?: string;
+  /** Solo en Sacados de Inbox: el correo salió porque se mandó a la papelera o se reportó como spam. */
+  bin?: 'trash' | 'spam';
   /**
    * El mismo chat en otras cuentas de WhatsApp (lib/inbox/same-chat.ts): la bandeja lo lista una vez, con `unread`
    * sumado, y la conversación junta los mensajes de todas. Solo si está en más de una cuenta.
@@ -528,6 +530,8 @@ export const SHORTCUTS: ReadonlyArray<{ keys: string; id: string }> = [
   { keys: 'e', id: 'done' },
   { keys: '⇧E', id: 'undone' },
   { keys: 'h', id: 'snooze' },
+  { keys: '#', id: 'trash' },
+  { keys: '!', id: 'spam' },
   { keys: 'f', id: 'followUp' },
   { keys: 'r', id: 'reply' },
   { keys: 'c', id: 'compose' },

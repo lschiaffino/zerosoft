@@ -230,6 +230,8 @@ export interface ThreadRow {
   blocked_hit?: number | null;
   done_at: string | null;
   archived_at?: string | null;
+  /** Correo mandado a la papelera o al spam desde Inbox (lib/inbox/email-bin.ts); NULL en el resto. */
+  email_bin?: string | null;
   snoozed_until: string | null;
   /** 1: "Mantener archivado" (ni un mensaje ni el teléfono lo sacan de Archivados; trigger en la base). */
   keep_archived?: number;

@@ -79,6 +79,14 @@ export default function RemovedList({
                     </span>
                   )}
                   <span className="ib-removed-meta">
+                    {th.bin && (
+                      <>
+                        <span data-testid="inbox-removed-bin" data-bin={th.bin}>
+                          {t(th.bin === 'trash' ? 'inTrash' : 'inSpam')}
+                        </span>
+                        {' · '}
+                      </>
+                    )}
                     {t('removedAt', { date: day(th.removedAt, locale) })} · {t('purgeAt', { date: day(th.purgeAt, locale) })}
                   </span>
                   <span className="ib-removed-actions">

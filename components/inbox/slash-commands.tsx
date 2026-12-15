@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import type { ThreadDto } from '@/lib/inbox/types';
 import type { SlashCommand } from '@/lib/slash-commands';
-import { Bell, CalendarCheck, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, Person, PinIcon, Retry, Smiley } from '@/components/groups/wa/icons';
+import { Bell, CalendarCheck, CheckCircle, ClockIcon, DocIcon, FolderIcon, Mic, MuteIcon, Note, ArchiveIcon, Person, PinIcon, Retry, Smiley, Trash } from '@/components/groups/wa/icons';
 
 /** Palabras sueltas de una cadena de mensajes ("terminar listo resolver"). */
 const words = (s: string) => s.split(/\s+/).filter(Boolean);
@@ -69,6 +69,11 @@ export function useInboxThreadCommands(ctx: {
   if (ctx.rename) out.push(make('rename', ctx.rename));
   if (ctx.attach) out.push(make('attach', ctx.attach, { aliases: ['file', 'photo', 'document'], icon: <DocIcon size={18} /> }));
   if (ctx.unsubscribe) out.push(make('unsubscribe', ctx.unsubscribe, { aliases: ['optout', 'opt-out'] }));
+  // Correo: papelera (#) y spam (!), como Superhuman.
+  if (thread.channel === 'gmail') {
+    out.push(make('trash', act('trash'), { shortcut: '#', aliases: ['delete', 'bin'], icon: <Trash size={18} /> }));
+    out.push(make('spam', act('spam'), { shortcut: '!', aliases: ['junk', 'report'] }));
+  }
   return out;
 }
 

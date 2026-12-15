@@ -359,6 +359,8 @@
     "close": "Fechar",
     "dictation": "Dite em qualquer campo segurando Alt+Espaço (Voice). O atalho muda nas configurações do Voice.",
     "keys": {
+      "trash": "Mover um e-mail para a lixeira",
+      "spam": "Denunciar um e-mail como spam",
       "navigate": "Conversa seguinte ou anterior",
       "open": "Abrir a conversa",
       "back": "Fechar a conversa ou limpar a busca",
@@ -389,6 +391,9 @@
     "keysSnooze": "adiar"
   },
   "toast": {
+    "trash": "{n, plural, one {Movido para a lixeira} other {# e-mails movidos para a lixeira}}",
+    "spam": "{n, plural, one {Denunciado como spam} other {# e-mails denunciados como spam}}",
+    "binEmailOnly": "Lixeira e spam são para e-mails. Para tirar uma conversa do WhatsApp do Inbox, use Remover do Inbox.",
     "autoReminder": "Lembrete para {when} se não responderem",
     "done": "{n, plural, one {Arquivada} other {# conversas arquivadas}}",
     "undone": "{n, plural, one {De volta na caixa} other {# conversas de volta na caixa}}",
@@ -511,6 +516,8 @@
   },
   "move": { "title": "Adicionar à pasta", "filter": "Filtrar pastas", "none": "Ainda não há pastas.", "remove": "Remover", "newFolder": "Nova pasta", "close": "Fechar", "noFolder": "Sem pasta", "noMatch": "Nenhuma pasta corresponde.", "current": "Está aqui", "folderName": "Nome da pasta", "create": "Criar e adicionar" },
   "more": {
+    "trash": "Mover para a lixeira",
+    "spam": "Denunciar spam",
     "deleteConfirm": "A conversa sai do Inbox e fica 30 dias em Removidos do Inbox (dentro de Arquivadas) caso você queira recuperá-la. Nada é apagado no WhatsApp nem no Gmail.",
     "cancel": "Cancelar",
     "deleteYes": "Remover do Inbox",
@@ -862,6 +869,16 @@
     "count": "{n, plural, one {# mensagem} other {# mensagens}}"
   },
   "slash": {
+    "trash": {
+      "name": "lixeira",
+      "desc": "Mover este e-mail para a lixeira",
+      "keys": "apagar excluir lixo"
+    },
+    "spam": {
+      "name": "spam",
+      "desc": "Denunciar este e-mail como spam",
+      "keys": "lixo eletrônico denunciar phishing"
+    },
     "availability": {
       "name": "disponibilidade",
       "desc": "Compartilhar os horários em que você está livre",
@@ -1023,10 +1040,12 @@
     "emptyBody": "Conecte o WhatsApp ou o Gmail nos ajustes do Inbox e seus números aparecem aqui."
   },
   "removed": {
+    "inTrash": "Na lixeira",
+    "inSpam": "Denunciado como spam",
     "title": "Removidos do Inbox",
     "entry": "Removidos do Inbox",
     "back": "Arquivadas",
-    "note": "As conversas que você remove do Inbox ficam aqui por {days} dias e depois são apagadas de vez. Recuperar devolve a conversa para onde estava, com o que chegou nesse meio-tempo.",
+    "note": "As conversas que você remove do Inbox ficam aqui por {days} dias e depois são apagadas de vez. Recuperar devolve a conversa para onde estava, com o que chegou nesse meio-tempo. Recuperar um e-mail que você mandou para a lixeira ou denunciou como spam também o tira de lá no Gmail ou no Outlook.",
     "removedAt": "Removida em {date}",
     "purgeAt": "Apagada em {date}",
     "restore": "Recuperar",

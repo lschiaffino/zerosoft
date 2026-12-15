@@ -248,9 +248,9 @@ const parity: ProductParity = {
     row('shortcuts', 'navigation', ['Keyboard shortcuts', 'Atajos de teclado', 'Atalhos de teclado'], 'have', {
       weight: 2,
       detail: [
-        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N and Ctrl+Alt+Tab), also while typing',
-        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N y Ctrl+Alt+Tab), también mientras escribís',
-        'J, K, E, H, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letter and ? for the list. Also the WhatsApp Web ones on the open chat (Ctrl+Alt+Shift+U, P, E, M and F, Ctrl+Alt+/, Ctrl+Alt+N and Ctrl+Alt+Tab), also while typing',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra y ? para la lista. También los de WhatsApp Web sobre el chat abierto (Ctrl+Alt+Shift+U, P, E, M y F, Ctrl+Alt+/, Ctrl+Alt+N y Ctrl+Alt+Tab), también mientras escribís',
+        'J, K, E, H, #, !, F, R, C, U, P, V, X, Z, /, g + letra e ? para a lista. Também os do WhatsApp Web na conversa aberta (Ctrl+Alt+Shift+U, P, E, M e F, Ctrl+Alt+/, Ctrl+Alt+N e Ctrl+Alt+Tab), também enquanto você digita',
       ],
     }),
     row('command', 'navigation', ['Command palette', 'Paleta de comandos', 'Paleta de comandos'], 'have', {
@@ -321,6 +321,13 @@ const parity: ProductParity = {
         'Removed chats wait 30 days in Removed from Inbox (under Archived), keep receiving messages silently and come back where they were; then they are deleted for good, or sooner by hand',
         'Los chats sacados esperan 30 días en Sacados de Inbox (dentro de Archivados), siguen recibiendo mensajes sin avisar y vuelven a donde estaban; después se borran del todo, o antes a mano',
         'As conversas removidas esperam 30 dias em Removidos do Inbox (dentro de Arquivadas), continuam recebendo mensagens sem avisar e voltam para onde estavam; depois são apagadas de vez, ou antes à mão',
+      ],
+    }),
+    row('trash-spam', 'triage', ['Trash and report spam', 'Papelera y reportar spam', 'Lixeira e denunciar spam'], 'have', {
+      detail: [
+        '# moves an email thread to the Gmail trash or to Deleted Items in Outlook, and ! reports it as spam (Spam in Gmail, Junk Email in Outlook), from the list, the open thread, a selection, the More menu, / and Cmd+K. The thread leaves the inbox right away with Undo (also Z) and waits 30 days in Removed from Inbox marked In the trash or Reported as spam; restoring it takes it out of there in Gmail or Outlook too. If a new reply lands in the inbox, the thread comes back by itself. WhatsApp chats keep Remove from Inbox. Tested with the test Gmail, a mocked Gmail API and a mocked Microsoft Graph',
+        '# manda un hilo de correo a la papelera de Gmail o a Elementos eliminados de Outlook, y ! lo reporta como spam (Spam en Gmail, Correo no deseado en Outlook), desde la lista, el hilo abierto, una selección, el menú Más, / y Cmd+K. El hilo sale de la bandeja al instante con Deshacer (también Z) y espera 30 días en Sacados de Inbox marcado En la papelera o Reportado como spam; recuperarlo también lo saca de ahí en Gmail u Outlook. Si llega una respuesta nueva a la bandeja, el hilo vuelve solo. Los chats de WhatsApp siguen con Sacar de Inbox. Probado con el Gmail de prueba, la API de Gmail simulada y Microsoft Graph simulado',
+        '# manda uma conversa de e-mail para a lixeira do Gmail ou para Itens excluídos do Outlook, e ! a denuncia como spam (Spam no Gmail, Lixo eletrônico no Outlook), pela lista, pela conversa aberta, por uma seleção, pelo menu Mais, por / e por Cmd+K. A conversa sai da caixa na hora com Desfazer (também Z) e espera 30 dias em Removidos do Inbox marcada Na lixeira ou Denunciado como spam; recuperá-la também a tira de lá no Gmail ou no Outlook. Se chegar uma resposta nova na caixa, a conversa volta sozinha. As conversas do WhatsApp seguem com Remover do Inbox. Testado com o Gmail de teste, a API do Gmail simulada e o Microsoft Graph simulado',
       ],
     }),
     row('import', 'platform', ['Import from inbox-zero', 'Importar desde inbox-zero', 'Importar do inbox-zero'], 'have', {
