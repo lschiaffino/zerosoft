@@ -297,6 +297,22 @@ La imagen sale como `ghcr.io/lschiaffino/zerosoft-evolution:<VERSION>-zs<PATCH_L
   endpoint responde bien (`editEvent` en lib/groups-provider-bridge.ts). Un Evolution sin el parche responde 404 y la
   app avisa que hay que cambiarlo desde el teléfono. Falta probarlo con un teléfono real.
 
+- `0023-ack-status-stanza.patch` (sobre el `Dockerfile`, porque Baileys vive en `node_modules`): confirma (ack) los
+  nodos `<status>` que Baileys 7.0.0-rc.9 no conoce. WhatsApp empezó a mandar los estados (historias) de los contactos
+  a algunas cuentas como un `<status>` suelto en vez de `<message from="status@broadcast">`. Sin confirmarlo, WhatsApp
+  retiene todo lo demás detrás (el socket sigue "abierto" y no llega nada), a los 50 minutos corta el stream
+  (`stream errored out` con `<ack class="status" type="media">`), al reconectar entrega de golpe lo retenido y vuelve
+  a mandar el mismo `<status>`. Pasó en la línea de Inbox del dueño desde el 7/12: webhooks en tandas cada 50
+  minutos, con el mismo id de estado pedido una y otra vez. Volver a vincular no lo arregla (el próximo estado de
+  un contacto lo repite). Es [Baileys #2858](https://github.com/WhiskeySockets/Baileys/issues/2858), arreglado en
+  Baileys 7.0.1 (#2958); Evolution 2.3.8 sigue con rc.9, así que actualizar Evolution no alcanza. Acá solo se
+  confirma el `<status>` (sin leerlo, guardarlo ni mandarlo al webhook), también los que llegan en la tanda offline
+  (por `processNode`, con `status` en el mapa de nodos offline, envuelto en `try/catch` para no trabar la cola).
+  Cuenta en `globalThis.__zsStatusAcks`. El build falla si cambian las líneas de referencia. Se saca al pasar a una
+  versión de Evolution con Baileys 7.0.1 o posterior. Del lado de la app, lib/wa-delivery-delay.ts detecta una línea
+  que recibe en tandas, la reinicia sola (`/instance/restart`, hasta 3 veces) y si no alcanza pide volver a
+  vincularla.
+
 **Qué imagen corre.** Cada parche llega a las líneas solo cuando el servicio de Railway usa la etiqueta nueva: el
 workflow publica la imagen pero no cambia Railway. El 15/11 el servicio seguía en `2.3.7-zs4` (sin 0004 ni 0005)
 después de publicarse `zs6`. Para ver cuál corre: `railway deployment list -p <proyecto> -s evolution --json`

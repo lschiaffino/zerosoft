@@ -15,6 +15,7 @@ import { parseSearch, threadIdsMatching } from './message-search';
 import { reArchiveKept, sendUnarchiveMark, snoozeWakeMark } from '../wa-archive-sync';
 import { readHiddenInWhatsapp } from '../wa-privacy';
 import { publicLink } from '../wa-link-thumb';
+import { delayNotice, restartableProvider } from '../wa-delivery-delay';
 import { cleanWaMentionPicks } from '../wa-compose-mentions';
 import { EMPTY_INTERNAL_SET, internalHandleSql, isInternalHandle, type InternalSet } from '../internal-contacts';
 import { canMoveFolder, depthOf, descendantIds, MAX_FOLDER_DEPTH, rollupUnread, siblingOrder } from './folder-tree';
@@ -86,6 +87,10 @@ export interface AccountRow {
   signature?: string;
   /** Gmail: 1 si lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
   email_receipts?: number;
+  /** WhatsApp: el episodio de recepción con demora en curso, JSON ('' = recibe bien; lib/wa-delivery-delay.ts). */
+  wa_delay?: string;
+  /** WhatsApp: el último mensaje recibido en vivo, con 15 minutos de resolución (lib/wa-delivery-delay.ts). */
+  wa_last_inbound_at?: string | null;
   /** Correo: a los cuántos días recordar un correo que pide respuesta si nadie contesta; 0 = apagado (lib/inbox/auto-remind.ts). */
   auto_remind_days?: number;
 }
@@ -124,6 +129,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
+    ...(r.kind === 'whatsapp' ? { deliveryDelay: delayNotice(r.wa_delay, Date.now(), restartableProvider(r.provider)) } : {}),
     ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0) } : {}),
   };
 }

@@ -44,6 +44,7 @@ import WhenDialog, { type WhenKind } from './WhenDialog';
 import ScheduleDialog, { type ScheduleTarget } from './ScheduleDialog';
 import InboxNewChat from './InboxNewChat';
 import ImportBanner from './ImportBanner';
+import WaDelayBanner from './WaDelayBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
 import type { BriefPayload } from '@/lib/daily-brief';
 import RemovedList from './RemovedList';
@@ -1685,6 +1686,8 @@ export default function InboxApp(props: {
         </div>
         {/* El avance de la importación, como en Lines. */}
         {!q && <ImportBanner />}
+        {/* Un WhatsApp que recibe en tandas atrasadas y no se curó solo (lib/wa-delivery-delay.ts). */}
+        {!q && <WaDelayBanner accounts={accounts} onLinked={() => void reloadState()} />}
         {!q && !folder && view !== 'archived' && view !== 'nofolder' && (state.counts.archived ?? 0) > 0 && (
           <Link href={viewHref('archived')} prefetch={false} className="ib-archived-entry" data-testid="inbox-archived-entry">
             <ArchiveIcon size={20} />
