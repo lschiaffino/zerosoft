@@ -205,7 +205,7 @@ export async function replyToLinkedConversations(args: {
   let sent = 0;
   for (const id of ids) {
     const { ok, conversation } = await canAccessConversation(id, args.user);
-    if (!ok || !conversation || conversation.deleted_at) continue;
+    if (!ok || !conversation) continue;
     await createChatMessage(id, 'user', { body, userId: args.personId });
     await recordFirstResponse(id);
     await reopenIfResolved(conversation);
