@@ -68,6 +68,7 @@ import NewChatDialog from './NewChatDialog';
 import { useDetailsHidden } from './details-hidden';
 import { useConversationZoom } from './wa/useConversationZoom';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
+import { LIST_PAGE, takeListPrefetch } from '@/lib/groups-list-prefetch';
 import { useWaLive } from '@/lib/wa-live-client';
 import { linesDraftKey, linesOutbox, unsentLines } from './optimistic';
 import { pushUrl, useShallowLinks } from '@/components/app/shallowNav';
@@ -133,7 +134,7 @@ function readDraft(me: string, chatId: string): string {
 const STORE = 'zs-groups-inbox';
 const NO_HS: HubspotPropFilter[] = [];
 /** Chats por página de la lista (se piden más al llegar al final). */
-const PAGE = 60;
+const PAGE = LIST_PAGE;
 /** Tope de filas que se refrescan de una vez (lo que la API devuelve como máximo). */
 const MAX_HEAD = 1000;
 
@@ -518,7 +519,8 @@ export default function InboxShell({
       listAbort.current = ctrl;
       listInflight.current = url;
       if (!silent) setError(false);
-      const r = await fetchIfChanged<ListData>(url, L.etagUrl === url ? L.etag : null, ctrl.signal);
+      // La primera página puede venir ya pedida por el script del layout (lib/groups-list-prefetch.ts).
+      const r = await fetchIfChanged<ListData>(url, L.etagUrl === url ? L.etag : null, ctrl.signal, silent ? null : takeListPrefetch(url));
       if (listAbort.current === ctrl) {
         listInflight.current = null;
         if (listAgain.current) {

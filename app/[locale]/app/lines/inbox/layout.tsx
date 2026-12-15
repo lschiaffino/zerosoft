@@ -10,6 +10,7 @@ import { pageViewer } from '@/lib/groups-page';
 import { numberManager } from '@/lib/groups-number-perms';
 import { getSelectedLine } from '@/lib/groups-lines';
 import { linesPanelsScript } from '@/lib/groups-panels';
+import { listPrefetchScript } from '@/lib/groups-list-prefetch';
 import { managedAvailable } from '@/lib/groups-provider-managed';
 import { listTeams } from '@/lib/groups-inbox';
 import { listSavedLists } from '@/lib/groups-org';
@@ -74,10 +75,16 @@ export default async function GroupsInboxLayout(props: { children: ReactNode; pa
   // Números agregados que nunca terminaron de conectar: cómo seguir, o probar con el ejemplo.
   // Una línea que ya tuvo chats y se cayó tiene su propio aviso en la lista (reconectar con QR).
   const nothingConnected = !hasSample && numbers.every((n) => n.status !== 'connected') && (await droppedNumbers(user.id, viewer).catch(() => [])).length === 0;
+  // La línea con la que arranca la lista (la misma cuenta que hace InboxShell): una que ya no ve, o un grupo sin
+  // líneas que vea, arranca en todas.
+  const initialLine =
+    numbers.some((n) => n.id === selectedLine) || (selectedLine.startsWith('g:') && numbers.some((n) => n.groupId === selectedLine.slice(2))) ? selectedLine : 'all';
   return (
     <>
       {/* Anchos de paneles guardados: se aplican antes del primer pintado. */}
       <script nonce={hdrs.get(CSP_NONCE_HEADER) ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: linesPanelsScript(me) }} />
+      {/* La primera página de la lista sale ya, sin esperar al JS de la bandeja (lib/groups-list-prefetch.ts). */}
+      {!kanban?.on && <script nonce={hdrs.get(CSP_NONCE_HEADER) ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: listPrefetchScript(initialLine) }} />}
       <InboxShell
         banner={
           hasSample ? (

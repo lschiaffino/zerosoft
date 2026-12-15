@@ -20,9 +20,12 @@ export function withTimeout(signal: AbortSignal | undefined, ms: number): AbortS
   return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
 }
 
-export async function fetchIfChanged<T>(url: string, etag?: string | null, signal?: AbortSignal): Promise<Conditional<T>> {
+export async function fetchIfChanged<T>(url: string, etag?: string | null, signal?: AbortSignal, pending?: Promise<Response> | null): Promise<Conditional<T>> {
   try {
-    const res = await fetch(url, { signal: withTimeout(signal, FETCH_TIMEOUT_MS), headers: etag ? { 'if-none-match': etag } : undefined });
+    // `pending`: la misma consulta ya pedida antes (lib/groups-list-prefetch.ts); se usa su respuesta.
+    const res = pending ? await pending : await fetch(url, { signal: withTimeout(signal, FETCH_TIMEOUT_MS), headers: etag ? { 'if-none-match': etag } : undefined });
+    // La respuesta pedida antes no se corta con `signal`: si quien la pidió ya no la quiere, igual queda descartada.
+    if (pending && signal?.aborted) return { state: 'aborted' };
     if (res.status === 304) return { state: 'same' };
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string };
