@@ -7,8 +7,9 @@
  *   dueño): conectar con QR, reconectar, renombrar, credenciales, traer
  *   grupos, importar historial, desconectar, borrar y con quién la comparte.
  *   Cambiar el dueño de una línea sigue siendo de admins.
- * - Una línea que agrega un member nace a su nombre y privada ('restricted'):
- *   la ven él y los admins, y nadie más hasta que la comparta.
+ * - Una línea nueva nace a nombre de quien la agrega, admins incluidos. La que
+ *   agrega un member además nace privada ('restricted'): la ven él y los
+ *   admins, y nadie más hasta que la comparta. La de un admin nace abierta.
  * - Un member con `lines.admin` (admin de Lines): agrega líneas y administra
  *   todas las que ve (no las que no le compartieron). En las ajenas, sin el QR,
  *   el webhook ni las credenciales (`fullNumberControl`). Cambiar el dueño o el

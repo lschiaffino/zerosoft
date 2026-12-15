@@ -38,7 +38,8 @@ test('dueño, selector de línea y carpetas', async ({ page, request }) => {
 
   // Dueño: la línea lo muestra y se filtra.
   const people = (await (await request.get('/api/groups/numbers')).json()) as { numbers: Array<{ id: string; ownerId: string | null }> };
-  expect(people.numbers.find((n) => n.id === a.id)?.ownerId).toBeNull();
+  // Una línea nueva queda a nombre de quien la agrega, también si es admin.
+  expect(people.numbers.find((n) => n.id === a.id)?.ownerId).toBeTruthy();
   const me = (await (await request.get('/api/groups/availability')).json()) as { me: boolean };
   expect(me).toBeTruthy();
   const patched = await request.patch(`/api/groups/numbers/${a.id}`, { data: { visibility: 'restricted', personIds: [], teamIds: [] } });

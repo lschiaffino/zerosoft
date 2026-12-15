@@ -91,6 +91,10 @@ test('Números: alcance, dueño con borde, asignar dueño a las líneas sin due�
       expect(res.status(), await res.text()).toBe(201);
       ids.push(((await res.json()) as { id: string }).id);
     }
+    // Una línea nueva queda a nombre de quien la agrega, también si es admin, y sigue abierta a todos.
+    expect((await sql("SELECT COUNT(*) AS c FROM groups_numbers WHERE id IN (?, ?, ?) AND owner_id = ? AND visibility = 'all'", [...ids, ws.boss]))[0].c).toBe(3);
+    // Las líneas de antes de ese cambio no tienen dueño: se arma ese caso para la asignación en bloque.
+    await sql('UPDATE groups_numbers SET owner_id = NULL WHERE id IN (?, ?, ?)', ids);
 
     // Espacio personal: lo dice, y no hay asignación en bloque (no hay a quién).
     await page.goto(NUMBERS, { waitUntil: 'networkidle' });

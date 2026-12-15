@@ -67,7 +67,10 @@ test('un admin elige el dueño de una línea en su fila; el member lo ve y no lo
   try {
     const created = await request.post('/api/groups/numbers', { data: { provider: 'fake', name: `Linea Dueño ${tag}` } });
     expect(created.status(), await created.text()).toBe(201);
-    const { id } = (await created.json()) as { id: string };
+    const { id, ownerId } = (await created.json()) as { id: string; ownerId: string | null };
+    // Una línea nueva queda a nombre de quien la agrega, también si es admin. Para elegir el dueño desde cero, se le quita.
+    expect(ownerId).toBeTruthy();
+    expect((await request.patch(`/api/groups/numbers/${id}`, { data: { ownerId: null } })).status()).toBe(200);
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/en/app/lines/settings?tab=numbers', { waitUntil: 'networkidle' });
