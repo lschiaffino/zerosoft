@@ -7,6 +7,7 @@ import { sendToThread } from '@/lib/inbox/send';
 import { InboxError } from '@/lib/inbox/types';
 import { startWhatsappChat } from '@/lib/inbox/whatsapp';
 import { restoreThreads } from '@/lib/inbox/removed';
+import { applyAutoReminder } from '@/lib/inbox/auto-remind';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,8 @@ export async function POST(req: Request) {
     if (!account) throw new InboxError('not_connected', 409);
     if (!body.body.trim() && !body.attachments?.length) throw new InboxError('invalid_input', 400);
     const t = await emailProvider(account).compose(account, { to: body.to, cc: body.cc ?? '', bcc: body.bcc ?? '', subject: body.subject, text: body.body, uploads: body.attachments ?? [], ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}) });
-    return iJson({ thread: await getThread(owner, t.id) }, 201);
+    // Un correo nuevo que pide respuesta deja su recordatorio (lib/inbox/auto-remind.ts); el hilo ya lo trae.
+    const autoReminder = await applyAutoReminder(account, t, body.body);
+    return iJson({ thread: await getThread(owner, t.id), ...(autoReminder ? { autoReminder } : {}) }, 201);
   });
 }

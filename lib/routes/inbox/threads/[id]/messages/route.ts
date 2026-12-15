@@ -49,16 +49,18 @@ export async function POST(req: Request, ctx: Ctx) {
     if (body.sendAt)
       return iJson({ scheduled: await createScheduled(owner, id, body.body, body.sendAt, new Date(), { ...(body.replyAll === false ? { replyAll: false } : {}), ...(body.bcc?.length ? { bcc: body.bcc } : {}) }) }, 201);
     const noPreview = body.linkPreview === false ? { linkPreview: false } : {};
+    // Un correo que pide respuesta puede dejar un recordatorio (lib/inbox/auto-remind.ts): el campo avisa con Deshacer.
+    let autoReminder: string | null = null;
     if (body.replyTo || body.mentions?.length || body.linkPreview === false) {
       await sendWaMessage(owner, id, body.body, { replyTo: body.replyTo, mentions: body.mentions, clientId: body.clientId, ...noPreview });
     } else
-      await sendToThread(owner, id, body.body, body.clientId, uploads, {
+      ({ autoReminder } = await sendToThread(owner, id, body.body, body.clientId, uploads, {
         ...(typeof body.receipts === 'boolean' ? { receipts: body.receipts } : {}),
         ...(body.replyAll === false ? { replyAll: false } : {}),
         ...(body.bcc?.length ? { toBcc: body.bcc } : {}),
-      });
+      }));
     const page = await listMessages(owner, id);
-    return iJson({ messages: page.messages, more: page.more, cursor: page.cursor }, 201);
+    return iJson({ messages: page.messages, more: page.more, cursor: page.cursor, ...(autoReminder ? { autoReminder } : {}) }, 201);
   } catch (err) {
     return iFail(err);
   }

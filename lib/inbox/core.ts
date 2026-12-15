@@ -86,6 +86,8 @@ export interface AccountRow {
   signature?: string;
   /** Gmail: 1 si lo que se manda lleva confirmación de lectura (lib/inbox/read-receipts.ts). */
   email_receipts?: number;
+  /** Correo: a los cuántos días recordar un correo que pide respuesta si nadie contesta; 0 = apagado (lib/inbox/auto-remind.ts). */
+  auto_remind_days?: number;
 }
 
 /** Credenciales de la cuenta, descifradas. */
@@ -122,7 +124,7 @@ export function accountDto(r: AccountRow): InboxAccountDto {
     lastSyncAt: r.last_sync_at,
     backfilling,
     archiveSyncBroken: r.kind === 'whatsapp' && !!r.archive_sync_error,
-    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1 } : {}),
+    ...(r.kind === 'gmail' ? { mail: r.provider === 'microsoft' ? ('outlook' as const) : ('gmail' as const), signature: r.signature ?? '', readReceipts: r.email_receipts === 1, autoRemindDays: Number(r.auto_remind_days ?? 0) } : {}),
   };
 }
 
@@ -140,6 +142,17 @@ export async function setAccountReadReceipts(owner: string, id: string, on: bool
   const account = await getAccount(owner, id);
   if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
   await getDb().prepare('UPDATE inbox_accounts SET email_receipts = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(on ? 1 : 0, nowIso(), id, owner);
+  return getAccount(owner, id);
+}
+
+/** Correo: recordatorios automáticos de la cuenta (días; 0 apaga). Un valor fuera de las opciones es 400. */
+export async function setAccountAutoRemind(owner: string, id: string, raw: unknown): Promise<AccountRow> {
+  const account = await getAccount(owner, id);
+  if (account.kind !== 'gmail') throw new InboxError('invalid_account', 400);
+  const { cleanAutoRemindDays } = await import('./auto-remind-days');
+  const days = cleanAutoRemindDays(raw);
+  if (days === null) throw new InboxError('invalid_input', 400);
+  await getDb().prepare('UPDATE inbox_accounts SET auto_remind_days = ?, updated_at = ? WHERE id = ? AND owner_id = ?').run(days, nowIso(), id, owner);
   return getAccount(owner, id);
 }
 

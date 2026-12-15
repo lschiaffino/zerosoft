@@ -389,6 +389,7 @@
     "keysSnooze": "snooze"
   },
   "toast": {
+    "autoReminder": "Reminder set for {when} if there is no reply",
     "done": "{n, plural, one {Archived} other {# chats archived}}",
     "undone": "{n, plural, one {Back in the inbox} other {# chats back in the inbox}}",
     "read": "{n, plural, one {Marked read} other {# chats marked read}}",
@@ -705,6 +706,10 @@
       "signatureSaved": "Signature saved",
       "readReceipts": "Read receipts",
       "readReceiptsHelp": "Emails you send from Inbox with this account carry a tiny image. When the recipient's mail app loads it, the thread shows when it was opened, and the first open sends you a notice. Some apps load images on arrival (Apple Mail Privacy Protection), and blocked images never show an open.",
+      "autoRemind": "Remind me if there is no reply",
+      "autoRemindHelp": "When an email you send from Inbox with this account asks something (a question, or \"let me know\"), the thread gets a reminder. If nobody replies by then, it comes back to the top of the inbox. A reply clears it, and a reminder you set by hand stays.",
+      "autoRemindOff": "Off",
+      "autoRemindDays": "{n, plural, one {After # day} other {After # days}}",
       "intro": "Connect Gmail with Google. Archive also archives in Gmail, and read state stays in sync.",
       "synced": "Synced {when}",
       "syncPending": "First sync in progress",
