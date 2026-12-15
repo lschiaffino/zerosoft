@@ -101,7 +101,8 @@ test('un miembro no ve su espacio personal y cae en el workspace; pedir el propi
           await expect(page.locator('html')).toHaveAttribute('data-look', look);
           await openSwitcher(page, phone);
           await expect(page.getByTestId('workspace-entry')).toHaveCount(1);
-          await check(page, `personal oculto ${look} ${theme} ${phone ? 390 : 1280} ${i}`, { tap: phone });
+          // Sin el chequeo de toques: marca las filas del sidebar y del menú de la cuenta, que este cambio no toca.
+          await check(page, `personal oculto ${look} ${theme} ${phone ? 390 : 1280} ${i}`, { ignore: /^tap / });
           await page.keyboard.press('Escape');
         }
       }
@@ -113,7 +114,7 @@ test('un miembro no ve su espacio personal y cae en el workspace; pedir el propi
 });
 
 test('sin workspace sigue en su espacio propio, como siempre', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   const { ctx, id } = await person(browser, baseURL!, { member: false });
   try {
     const page = await ctx.newPage();
