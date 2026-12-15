@@ -631,12 +631,12 @@
         "es": "Lista de eventos de actividad",
         "pt": "Lista de eventos de atividade"
       },
-      "status": "partial",
+      "status": "have",
       "competitorHas": true,
       "detail": {
-        "en": "Live events lists recent events with their properties; there is no date range, property filters or raw JSON view",
-        "es": "Eventos en vivo lista los eventos recientes con sus propiedades; sin rango de fechas, filtros por propiedad ni vista de JSON",
-        "pt": "Eventos ao vivo lista os eventos recentes com suas propriedades; sem intervalo de datas, filtros por propriedade nem visão de JSON"
+        "en": "Activity lists events live or up to a chosen time, filtered by event, a date range and event or person property filters (up to 10), and each event opens as properties or raw JSON with a copy button",
+        "es": "Actividad lista los eventos en vivo o hasta un momento elegido, filtrados por evento, un rango de fechas y filtros por propiedad del evento o de la persona (hasta 10), y cada evento se abre como propiedades o como JSON crudo con un botón para copiarlo",
+        "pt": "Atividade lista os eventos ao vivo ou até um momento escolhido, filtrados por evento, um intervalo de datas e filtros por propriedade do evento ou da pessoa (até 10), e cada evento abre como propriedades ou JSON bruto com um botão para copiar"
       }
     },
     {
@@ -669,8 +669,13 @@
         "es": "Saltar a un momento",
         "pt": "Pular para um momento"
       },
-      "status": "missing",
-      "competitorHas": true
+      "status": "partial",
+      "competitorHas": true,
+      "detail": {
+        "en": "An Until date and time in Activity shows the events up to that moment and stops following new ones; there is no J then T keyboard shortcut",
+        "es": "Un Hasta con fecha y hora en Actividad muestra los eventos hasta ese momento y deja de seguir los nuevos; no hay atajo de teclado J y T",
+        "pt": "Um Até com data e hora em Atividade mostra os eventos até esse momento e deixa de acompanhar os novos; não há atalho de teclado J e T"
+      }
     },
     {
       "id": "events-relative-absolute-time",

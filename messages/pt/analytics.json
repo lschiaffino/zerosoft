@@ -108,7 +108,21 @@
     "person": "Pessoa",
     "url": "URL",
     "time": "Hora",
-    "older": "Carregar eventos anteriores"
+    "older": "Carregar eventos anteriores",
+    "filters": "Filtros",
+    "filtersCount": "Filtros ({count})",
+    "since": "De",
+    "until": "Até",
+    "datesHint": "Os horários são os do seu navegador. Com um horário de fim a lista deixa de acompanhar os eventos novos.",
+    "clear": "Limpar filtros",
+    "invalidRange": "O horário de início é depois do horário de fim.",
+    "untilStatus": "Até {date}",
+    "emptyFiltered": "Nenhum evento corresponde a estes filtros.",
+    "detailView": "Visualização do detalhe do evento",
+    "viewProps": "Propriedades",
+    "viewJson": "JSON",
+    "copyJson": "Copiar JSON",
+    "copied": "Copiado"
   },
   "result": {
     "other": "Outros",

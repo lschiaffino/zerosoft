@@ -1,18 +1,21 @@
 'use client';
 
 import { useMounted } from '@/components/ui/useMounted';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { LiveEvent } from '@/lib/analytics/types';
+import type { LiveEvent, PropertyFilter } from '@/lib/analytics/types';
+import { activeFilterCount, activityUrl, EMPTY_ACTIVITY, eventJson, localInputToMs, type ActivityFilters } from '@/lib/analytics/events-explorer';
 import { api, fmtTime } from './client';
-import { EventInput, useProjectMeta } from './Filters';
+import { cleanFilters, EventInput, FilterList, useProjectMeta } from './Filters';
 import { RecordingLink, useSessionRecordings } from './replay/RecordingLink';
 
 const POLL_MS = 3000;
 
 /**
  * Eventos en vivo (la pestaña Activity de PostHog): los últimos 100 y, cada
- * 3 s, lo nuevo arriba. Pausa, filtro por evento y detalle de propiedades.
+ * 3 s, lo nuevo arriba. Pausa, filtro por evento, filtros de propiedades del
+ * evento o la persona, un rango de fechas (con "hasta" se salta a un momento y
+ * deja de seguir lo nuevo) y el detalle de cada evento como propiedades o JSON.
  */
 export default function LiveEvents({ projectId, initial }: { projectId: string; initial: LiveEvent[] }) {
   const t = useTranslations('analytics.events');
@@ -22,34 +25,65 @@ export default function LiveEvents({ projectId, initial }: { projectId: string; 
   const [events, setEvents] = useState<LiveEvent[]>(initial);
   const [paused, setPaused] = useState(false);
   const [filter, setFilter] = useState('');
+  const [propFilters, setPropFilters] = useState<PropertyFilter[]>([]);
+  const [since, setSince] = useState('');
+  const [until, setUntil] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [view, setView] = useState<'props' | 'json'>('props');
+  const [copied, setCopied] = useState<number | null>(null);
   const [error, setError] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [older, setOlder] = useState(initial.length >= 100);
   const latest = useRef(initial[0]?.id ?? 0);
   const recordings = useSessionRecordings(projectId, events);
-  const applied = useRef('');
+  const applied = useRef<ActivityFilters>(EMPTY_ACTIVITY);
+  const [appliedState, setAppliedState] = useState<ActivityFilters>(EMPTY_ACTIVITY);
+  const panelId = useId();
+  // Con un "hasta" se mira un momento del pasado: no se sigue lo nuevo.
+  const frozen = appliedState.until != null;
+  const count = activeFilterCount(appliedState);
 
-  const q = (params: Record<string, string>) => {
-    const sp = new URLSearchParams({ project: projectId, ...params });
-    if (applied.current && applied.current !== '*') sp.set('event', applied.current);
-    return `/api/analytics/events?${sp}`;
-  };
+  const q = (cursor: Record<string, string>) => activityUrl(projectId, applied.current, cursor);
 
   const reload = useCallback(async () => {
+    setLoading(true);
     try {
       const { events: rows } = await api<{ events: LiveEvent[] }>(q({}));
       setEvents(rows);
       latest.current = rows[0]?.id ?? 0;
       setOlder(rows.length >= 100);
+      setOpen(null);
       setError(false);
     } catch {
       setError(true);
+    } finally {
+      setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
 
+  const apply = (next: ActivityFilters) => {
+    if (next.since != null && next.until != null && next.since > next.until) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    applied.current = next;
+    setAppliedState(next);
+    void reload();
+  };
+
+  const clear = () => {
+    setPropFilters([]);
+    setSince('');
+    setUntil('');
+    apply({ ...EMPTY_ACTIVITY, event: filter.trim() });
+  };
+
   useEffect(() => {
-    if (paused) return;
+    if (paused || frozen) return;
     let busy = false;
     const tick = async () => {
       // Pestaña oculta: no se pide nada; al volver se trae lo nuevo enseguida.
@@ -75,40 +109,103 @@ export default function LiveEvents({ projectId, initial }: { projectId: string; 
       document.removeEventListener('visibilitychange', tick);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, projectId]);
+  }, [paused, frozen, projectId]);
 
   const loadOlder = async () => {
     const last = events[events.length - 1];
     if (!last) return;
-    const { events: rows } = await api<{ events: LiveEvent[] }>(q({ before: String(last.id) }));
-    setEvents((prev) => [...prev, ...rows]);
-    setOlder(rows.length >= 100);
+    try {
+      const { events: rows } = await api<{ events: LiveEvent[] }>(q({ before: String(last.id) }));
+      setEvents((prev) => [...prev, ...rows]);
+      setOlder(rows.length >= 100);
+      setError(false);
+    } catch {
+      setError(true);
+    }
   };
 
   return (
     <div className="an-live">
       <form
-        className="an-toolbar"
+        className="an-live-form"
         onSubmit={(e) => {
           e.preventDefault();
-          applied.current = filter.trim();
-          void reload();
+          apply({ event: filter.trim(), filters: cleanFilters(propFilters), since: localInputToMs(since), until: localInputToMs(until) });
         }}
       >
-        <label className="an-live-filter an-inline-field">
-          <span className="label">{t('filter')}</span>
-          <EventInput value={filter} onChange={setFilter} meta={meta} label={t('filter')} />
-        </label>
-        <button type="submit" className="btn btn-sm">
-          {t('apply')}
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-          {paused ? t('resume') : t('pause')}
-        </button>
-        <span className="an-live-status" role="status">
-          {paused ? t('paused') : t('live')}
-        </span>
+        <div className="an-toolbar">
+          <label className="an-live-filter an-inline-field">
+            <span className="label">{t('filter')}</span>
+            <EventInput value={filter} onChange={setFilter} meta={meta} label={t('filter')} />
+          </label>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            aria-expanded={showFilters}
+            aria-controls={panelId}
+            onClick={() => setShowFilters((v) => !v)}
+            data-testid="an-live-filters-toggle"
+          >
+            {count ? t('filtersCount', { count }) : t('filters')}
+          </button>
+          <button type="submit" className="btn btn-sm" disabled={loading} data-testid="an-live-apply">
+            {t('apply')}
+          </button>
+          {!frozen && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
+              {paused ? t('resume') : t('pause')}
+            </button>
+          )}
+          <span className="an-live-status" role="status" data-testid="an-live-status" data-state={frozen ? 'until' : paused ? 'paused' : 'live'}>
+            {frozen ? t('untilStatus', { date: mounted ? fmtTime(appliedState.until ?? 0, locale) : '' }) : paused ? t('paused') : t('live')}
+          </span>
+        </div>
+        {showFilters && (
+          <div id={panelId} className="an-panel an-live-panel" data-testid="an-live-filters">
+            <FilterList filters={propFilters} onChange={setPropFilters} meta={meta} />
+            <div className="an-live-dates">
+              <label className="an-inline-field">
+                <span className="label">{t('since')}</span>
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={since}
+                  onChange={(e) => setSince(e.target.value)}
+                  max={until || undefined}
+                  data-testid="an-live-since"
+                />
+              </label>
+              <label className="an-inline-field">
+                <span className="label">{t('until')}</span>
+                <input
+                  type="datetime-local"
+                  className="input"
+                  value={until}
+                  onChange={(e) => setUntil(e.target.value)}
+                  min={since || undefined}
+                  data-testid="an-live-until"
+                />
+              </label>
+            </div>
+            <p className="an-muted an-small">{t('datesHint')}</p>
+            <div className="an-live-panel-actions">
+              <button type="submit" className="btn btn-sm" disabled={loading}>
+                {t('apply')}
+              </button>
+              {(count > 0 || propFilters.length > 0 || since || until) && (
+                <button type="button" className="btn btn-sm btn-ghost" onClick={clear} data-testid="an-live-clear">
+                  {t('clear')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </form>
+      {invalid && (
+        <p className="ui-error" role="alert">
+          {t('invalidRange')}
+        </p>
+      )}
       {error && (
         <p className="ui-error" role="alert">
           {t('error')}
@@ -116,10 +213,10 @@ export default function LiveEvents({ projectId, initial }: { projectId: string; 
       )}
       {events.length === 0 ? (
         <div className="an-callout" data-testid="an-live-empty">
-          <p>{t('empty')}</p>
+          <p>{count || appliedState.event ? t('emptyFiltered') : t('empty')}</p>
         </div>
       ) : (
-        <div className="table-wrap table-stack">
+        <div className="table-wrap table-stack" aria-busy={loading}>
           <table className="table table-compact an-table an-live-table" data-testid="an-live-table">
             <thead>
               <tr>
@@ -156,24 +253,53 @@ export default function LiveEvents({ projectId, initial }: { projectId: string; 
                     </td>
                   </tr>
                   {open === e.id && (
-                    <tr className="an-live-detail">
+                    <tr className="an-live-detail" data-testid="an-live-detail">
                       <td colSpan={4}>
-                        <dl className="an-props">
-                          {[
-                            ['$browser', e.browser],
-                            ['$os', e.os],
-                            ['$device_type', e.device],
-                            ['$geoip_country_code', e.country],
-                            ...Object.entries(e.properties).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)] as const),
-                          ]
-                            .filter(([, v]) => v !== null && v !== undefined && v !== '')
-                            .map(([k, v]) => (
-                              <Fragment key={k}>
-                                <dt>{k}</dt>
-                                <dd>{String(v)}</dd>
-                              </Fragment>
-                            ))}
-                        </dl>
+                        <div className="an-live-detail-bar">
+                          <div className="btn-group" role="group" aria-label={t('detailView')}>
+                            <button type="button" className="btn btn-sm" aria-pressed={view === 'props'} onClick={() => setView('props')}>
+                              {t('viewProps')}
+                            </button>
+                            <button type="button" className="btn btn-sm" aria-pressed={view === 'json'} onClick={() => setView('json')} data-testid="an-live-view-json">
+                              {t('viewJson')}
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            data-testid="an-live-copy-json"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(eventJson(e)).then(
+                                () => setCopied(e.id),
+                                () => setCopied(null),
+                              );
+                            }}
+                          >
+                            {copied === e.id ? t('copied') : t('copyJson')}
+                          </button>
+                        </div>
+                        {view === 'json' ? (
+                          <pre className="an-code an-live-json" data-testid="an-live-json" tabIndex={0}>
+                            {eventJson(e)}
+                          </pre>
+                        ) : (
+                          <dl className="an-props">
+                            {[
+                              ['$browser', e.browser],
+                              ['$os', e.os],
+                              ['$device_type', e.device],
+                              ['$geoip_country_code', e.country],
+                              ...Object.entries(e.properties).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)] as const),
+                            ]
+                              .filter(([, v]) => v !== null && v !== undefined && v !== '')
+                              .map(([k, v]) => (
+                                <Fragment key={k}>
+                                  <dt>{k}</dt>
+                                  <dd>{String(v)}</dd>
+                                </Fragment>
+                              ))}
+                          </dl>
+                        )}
                       </td>
                     </tr>
                   )}
