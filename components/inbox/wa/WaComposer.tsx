@@ -8,7 +8,7 @@ import { withTimeout } from '@/lib/conditional-fetch';
 import { inboxQueue, pendingSends, tempInboxMessage } from './pending';
 import { hasQueued, queueInboxText } from './outbox';
 import { fillSnippet, type MessageDto, type SnippetDto, type ThreadDto } from '@/lib/inbox/types';
-import EmojiPicker from '@/components/groups/wa/EmojiPicker';
+import { EmojiPicker, preloadEmoji } from '@/components/groups/wa/lazy-panels';
 import type { GifItem } from '@/components/groups/wa/GifPanel';
 import Avatar from '@/components/groups/wa/Avatar';
 import MentionTextarea from '@/components/groups/wa/MentionTextarea';
@@ -578,7 +578,7 @@ const WaComposer = forwardRef<
       )}
       <div className="wa-bar">
         <span className="wa-emoji-wrap">
-          <button type="button" className="wa-icon-btn" data-emoji-toggle aria-label={w('emoji')} title={w('emoji')} aria-expanded={emoji} onClick={() => setEmoji((v) => !v)} disabled={disabled}>
+          <button type="button" className="wa-icon-btn" data-emoji-toggle aria-label={w('emoji')} title={w('emoji')} aria-expanded={emoji} onPointerEnter={preloadEmoji} onFocus={preloadEmoji} onClick={() => setEmoji((v) => !v)} disabled={disabled}>
             <Smiley size={24} />
           </button>
           {emoji && (

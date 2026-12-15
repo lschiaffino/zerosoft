@@ -1841,6 +1841,26 @@ export function evolutionProvider(cfg: BridgeConfig, opts: { fetch?: FetchLike }
     async disconnect() {
       await api(`/instance/logout/${instance}`, 'DELETE').catch(() => null);
     },
+    /** Cierra el socket y reconecta con la misma sesión (no pide QR). Evolution responde 200 con `error` si falla. */
+    async restart() {
+      const r = (await api(`/instance/restart/${instance}`, 'POST')) as Json;
+      if (r && r.error === true) throw new ProviderError('provider_error');
+    },
+    async recentMessages(fromSec, toSec, limit) {
+      const iso = (s: number) => new Date(Math.floor(s) * 1000).toISOString();
+      const r = (await api(
+        `/chat/findMessages/${instance}`,
+        'POST',
+        { where: { messageTimestamp: { gte: iso(fromSec), lte: iso(toSec) } }, offset: Math.max(1, Math.min(Math.floor(limit), 500)), page: 1 },
+        { maxBytes: 16 * 1024 * 1024 },
+      )) as Json;
+      const records = ((r.messages ?? {}) as Json).records;
+      const list = Array.isArray(records) ? (records as Json[]) : [];
+      return list
+        .slice()
+        .sort((a, b) => Number(a.messageTimestamp ?? 0) - Number(b.messageTimestamp ?? 0))
+        .flatMap((m) => evolutionMessageEvents(m, false));
+    },
     /**
      * /chat/sendPresence: Evolution se suscribe a la presencia del chat (llegan
      * "escribiendo" y "en línea" por PRESENCE_UPDATE), manda la nuestra y la

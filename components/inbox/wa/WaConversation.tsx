@@ -12,12 +12,10 @@ import Avatar from '@/components/groups/wa/Avatar';
 import { useNamedLidMembers } from '@/components/groups/wa/useNamedLidMembers';
 import RichText from '@/components/groups/wa/RichText';
 import LongText, { openReadMore } from '@/components/groups/wa/LongText';
-import MediaViewer, { type ViewerItem } from '@/components/groups/wa/MediaViewer';
+import type { ViewerItem } from '@/components/groups/wa/MediaViewer';
 import { useInboxPersonSheet } from './person-sheet';
 import { canReplyPrivately } from '@/lib/wa-person';
-import EmojiPicker from '@/components/groups/wa/EmojiPicker';
 import { FloatingReactPicker, ReactionChip, ReactionDetails } from '@/components/groups/wa/Reactions';
-import MessageInfo from '@/components/groups/wa/MessageInfo';
 import type { WaMessageInfo } from '@/lib/wa-receipts';
 import { useDismiss } from '@/components/groups/wa/useDismiss';
 import type { WaReactor } from '@/lib/wa-reactions';
@@ -67,7 +65,7 @@ import { quoteHasThumb, quoteKind, type QuoteKind } from '@/lib/wa-quote';
 import { discardInboxText, queuedText, retryInboxText } from './outbox';
 import { isTempId, localPreviews, TEMP_PREFIX } from '@/lib/optimistic-send';
 import UploadRing from '@/components/groups/wa/UploadRing';
-import AttachPreview from '@/components/groups/wa/AttachPreview';
+import { AttachPreview, EmojiPicker, MediaViewer, MessageInfo, preloadChatPanels } from '@/components/groups/wa/lazy-panels';
 import type { AttachMenuHandle } from '@/components/groups/wa/AttachMenu';
 import ContactPicker, { type ContactSource } from '@/components/groups/wa/ContactPicker';
 import PollDialog, { type PollDraft } from '@/components/groups/wa/PollDialog';
@@ -311,6 +309,8 @@ const WaConversation = forwardRef<
   };
   // Al dejar el chat, lo ya guardado que se mandó desde acá suelta su copia local (lo que sigue saliendo la conserva).
   useEffect(() => () => localPreviews.releaseScope(`inbox:${thread.id}`), [thread.id]);
+  // Los paneles que se abren a pedido (components/groups/wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
+  useEffect(() => preloadChatPanels(), []);
   // El texto que se acaba de mandar aparece ya (burbuja provisoria, ./pending.ts): la conversación va abajo de todo.
   useEffect(() => pendingSends.subscribe((e) => void (e.type === 'add' && e.threadId === thread.id && anchor.toBottom())), [thread.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Presencia: al abrir se suscribe a la del otro; escribiendo y grabando salen cada 4 s como mucho.

@@ -79,7 +79,7 @@ async function hubspotWithStatus(ws: string) {
   return { ...dto, sync: dto.connected ? await getHubspotSyncStatus(ws) : null };
 }
 
-export default async function GroupsSettingsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ tab?: string; new?: string; reconnect?: string }> }) {
+export default async function GroupsSettingsPage(props: { params: Promise<{ locale: string }>; searchParams: Promise<{ tab?: string; new?: string; reconnect?: string; relink?: string }> }) {
   const { locale } = await props.params;
   const sp = await props.searchParams;
   const user = await requireUser(locale);
@@ -125,6 +125,7 @@ export default async function GroupsSettingsPage(props: { params: Promise<{ loca
         initialGroups={await listLineGroups(user.id, await pageViewer(user))}
         openNew={sp.new === '1'}
         reconnect={sp.reconnect ?? null}
+        focus={sp.relink ?? null}
       />
     );
   }

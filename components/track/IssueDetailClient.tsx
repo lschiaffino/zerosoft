@@ -1803,7 +1803,12 @@ export default function IssueDetailClient({
               onPatch={(patch) => void patchIssue(patch)}
               estimateScale={estimateScale}
             />
-            <IssueSideExtras issueId={issue.id} watch={`${issue.priority}|${issue.status_id}|${issue.triage}`} />
+            <IssueSideExtras
+              issueId={issue.id}
+              watch={`${issue.priority}|${issue.status_id}|${issue.triage}`}
+              crew={crew}
+              onIssueChange={() => void handleIssueChange()}
+            />
           </section>
         </aside>
       </div>

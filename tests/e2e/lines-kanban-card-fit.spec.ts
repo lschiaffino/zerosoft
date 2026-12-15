@@ -108,6 +108,8 @@ test('Lines: las tarjetas del kanban miden lo que tienen, el hover no corre nada
   }
   expect((await request.patch(`/api/groups/chats/${labeledId}`, { data: { labelIds } })).ok()).toBe(true);
 
+  // La tarjeta "Hoy" arranca apagada: se prende para ver que entra en el tablero.
+  expect((await request.patch('/api/daily-brief', { data: { card: true } })).ok()).toBe(true);
   // El kanban prendido con dos etapas del equipo: una con la tarjeta de etiquetas y otra vacía.
   expect((await request.put('/api/groups/kanban', { data: { on: true, board: 'team' } })).ok()).toBe(true);
   const stage = async (name: string, color: string) => {

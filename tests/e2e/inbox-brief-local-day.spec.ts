@@ -23,6 +23,8 @@ test('Inbox: la tarjeta del resumen del día viene con el día de la zona del na
   const tz = new Date().getUTCHours() >= 12 ? 'Pacific/Kiritimati' : 'Etc/GMT+12';
   expect(dayIn(tz)).not.toBe(dayIn('UTC'));
 
+  // La tarjeta arranca apagada (Ajustes › Avisos › Resumen del día › Avanzado): se prende.
+  expect((await request.patch('/api/daily-brief', { data: { card: true } })).ok()).toBe(true);
   // Algo para responder, así la tarjeta se muestra.
   await request.post('/api/inbox/whatsapp', waLinkIp());
   await expect.poll(async () => ((await (await request.get('/api/inbox/whatsapp')).json()) as { state: { status: string } }).state.status, { timeout: 30_000 }).toBe('connected');

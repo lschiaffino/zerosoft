@@ -1705,9 +1705,11 @@
   },
   "dailyBrief": {
     "title": "Resumen del día",
-    "desc": "Lo que te espera en Lines e Inbox: chats por responder, SLA por vencer, grupos sin respuesta, tickets y tareas nuevos, y menciones. También aparece arriba de las dos apps.",
+    "desc": "Lo que te espera en Lines e Inbox: chats por responder, SLA por vencer, grupos sin respuesta, tickets y tareas nuevos, y menciones.",
     "label": "Mandármelo por email cada mañana",
     "help": "Cerca de las 8:00 en tu zona horaria, solo los días con algo pendiente.",
+    "cardLabel": "Mostrar la tarjeta Hoy arriba de Lines e Inbox",
+    "cardHelp": "Arranca apagada. La X de la tarjeta la oculta hasta mañana.",
     "saveError": "No se pudo guardar. Probá de nuevo."
   },
   "emailPrefs": {

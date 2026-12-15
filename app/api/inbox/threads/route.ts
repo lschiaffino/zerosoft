@@ -1,7 +1,8 @@
 import { after } from 'next/server';
 import { listThreadsPage } from '@/lib/inbox/core';
 import { refreshVisible } from '@/lib/inbox/wa-meta';
-import { bulkActionSchema, removedActionSchema, zeroSchema } from '@/lib/inbox/schemas';
+import { bulkActionSchema, emailBinSchema, removedActionSchema, zeroSchema } from '@/lib/inbox/schemas';
+import { binEmailThreads, unbinRestored } from '@/lib/inbox/email-bin';
 import { getToZero, zeroCandidates } from '@/lib/inbox/zero';
 import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 import { iJson, withOwnerWs } from '@/lib/inbox/http';
@@ -86,8 +87,14 @@ export async function POST(req: Request) {
     if (removed.success) {
       const { ids, action } = removed.data;
       const run = action === 'remove' ? removeThreads : action === 'restore' ? restoreThreads : purgeThreads;
-      return iJson({ changed: await run(owner, action === 'remove' ? await withInboxSameChatIds(owner, ids) : ids) });
+      const changed = await run(owner, action === 'remove' ? await withInboxSameChatIds(owner, ids) : ids);
+      // Un correo que había ido a la papelera o al spam sale de ahí también en Gmail u Outlook.
+      if (action === 'restore') await unbinRestored(owner, changed);
+      return iJson({ changed });
     }
+    // Papelera y spam de correo (# y !): sale de Inbox y se mueve en Gmail u Outlook; los chats de WhatsApp no cambian.
+    const bin = emailBinSchema.safeParse(raw);
+    if (bin.success) return iJson({ changed: await binEmailThreads(owner, bin.data.ids, bin.data.action) });
     const parsed = bulkActionSchema.safeParse(raw);
     if (!parsed.success) throw new InboxError('invalid_input', 400);
     const { ids, ...action } = parsed.data;

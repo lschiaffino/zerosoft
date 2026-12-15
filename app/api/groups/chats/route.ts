@@ -74,10 +74,10 @@ export async function GET(req: Request) {
   const viewer = await sessionViewer(s);
   const withMeta = p.get('meta') !== '0';
   const { activeImports, kickImport } = await import('@/lib/groups-import');
-  const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers } = await import('@/lib/groups');
+  const { countUnreadChats, countArchivedChats, countHiddenChats, droppedNumbers, delayedNumbers } = await import('@/lib/groups');
   const { hubspotConnected } = await import('@/lib/groups-hubspot');
   // La lista y lo que la acompaña van juntos: ninguna consulta espera a la otra.
-  const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden] = await Promise.all([
+  const [res, imports, unreadChats, archived, dropped, hubspotOn, hidden, delayed] = await Promise.all([
     listChats(s.ws, s.me, {
       ...base,
       locale: pageLocale(req),
@@ -114,14 +114,16 @@ export async function GET(req: Request) {
     withMeta ? hubspotConnected(s.ws).catch(() => false) : Promise.resolve(false),
     // Eliminados con "Eliminar chat" (la fila "Eliminados" dentro de Archivados).
     withMeta ? countHiddenChats(s.ws, viewer).catch(() => 0) : Promise.resolve(0),
+    // Líneas conectadas que reciben en tandas atrasadas y no se curaron solas: aviso para volver a vincularlas.
+    withMeta ? delayedNumbers(s.ws, viewer).catch(() => []) : Promise.resolve([]),
   ]);
   // Mientras alguien mira la bandeja, la importación avanza sin esperar al cron (cada tanda reclama su fila).
   for (const im of imports) if (im.status === 'queued' || im.status === 'running') await kickImport(im.numberId);
   if (paged) {
     const page = { rows: res.rows, next: res.next ?? null, pinned: res.pinned ?? 0 };
-    return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, hubspot: hubspotOn } : page);
+    return conditionalJson(req, withMeta ? { ...page, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : page);
   }
-  return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, hubspot: hubspotOn } : res);
+  return conditionalJson(req, withMeta ? { ...res, imports, unreadChats, archived, hidden, dropped, delayed, hubspot: hubspotOn } : res);
 }
 
 const startSchema = z

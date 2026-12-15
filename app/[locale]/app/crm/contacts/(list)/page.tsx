@@ -13,6 +13,8 @@ import {
   ACTIVITY_DATE_SORTS,
   listCompanies,
   listContacts,
+  listIndustries,
+  listPipelinesWithStages,
   parseCustom,
   type ContactFilter,
 } from '@/lib/crm';
@@ -27,7 +29,7 @@ import { customCells, customColumns, customFilterTypes, extraSortOptions } from 
 import { isExtraSort, type ExtraSort } from '@/lib/crm-list-sort';
 import { formatActivityDate } from '@/lib/crm-activity-dates';
 import AdvancedFilters, { AdvancedFilterChips } from '@/components/crm/AdvancedFilters';
-import { contactFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
+import { associatedFilterSets, contactFilterFields, filterFieldShapes } from '@/components/crm/advancedFilterFields';
 import { countFilterRules, serializeFilterModel } from '@/lib/crm-filter-model';
 import { listFilterModel } from '@/lib/crm-filter-http';
 import { getUserTimeZone } from '@/lib/user-tz';
@@ -89,7 +91,10 @@ export default async function ContactsPage(props: ContactsPageProps) {
   const sequencesP = listSequences(user.id);
   // "Agregar a lista": las estáticas que la persona ve.
   const listsP = scopeP.then((scope) => listsForViewer(sessionFieldViewer(user), scope));
-  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP]) p?.catch(() => {});
+  // Para filtrar por la empresa y los deals asociados: industrias y pipelines que ve quien mira.
+  const industriesP = scopeP.then((scope) => listIndustries(user.id, scope));
+  const pipelinesP = scopeP.then((scope) => listPipelinesWithStages(user.id, scope));
+  for (const p of [scopeP, fieldAccessP, tagsP, scoresP, companiesP, membersP, sequencesP, listsP, industriesP, pipelinesP]) p?.catch(() => {});
   const scope = await scopeP;
   // Con los nombres propios de las propiedades de fábrica del workspace (Ajustes › Datos).
   const t = await crmTranslations(locale, user.id);
@@ -162,6 +167,18 @@ export default async function ContactsPage(props: ContactsPageProps) {
         })),
     ],
   });
+  const [assocIndustries, assocPipelines] = await Promise.all([industriesP, pipelinesP]);
+  filterFields.push(
+    ...associatedFilterSets((k) => t(k), ['company', 'deal'], {
+      owners,
+      lifecycles: crmOpts.all('lifecycle'),
+      leadStatuses: crmOpts.all('leadStatus'),
+      sources: crmOpts.all('source'),
+      priorities: crmOpts.all('priority'),
+      industries: assocIndustries.map((ind) => ({ value: ind, label: ind })),
+      pipelines: assocPipelines,
+    }),
+  );
   // El mismo filtro que aplican "Seleccionar todos" y "Exportar la vista" (lib/crm-filter-http.ts).
   const filterModel = listFilterModel(rawFilters, 'contacts', {
     customTypes,
