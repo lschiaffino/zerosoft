@@ -17,6 +17,17 @@ export interface SpeedLogEntry {
 export const SPEED_LOG: SpeedLogEntry[] = [
   {
     date: '2026-12-15',
+    pr: 1390,
+    title: {
+      en: 'Lines and Inbox: less JavaScript to open a chat (emoji panel, attachment preview, message info and photo viewer load when needed)',
+      es: 'Lines e Inbox: menos JavaScript para abrir un chat (el panel de emojis, la vista previa de adjuntos, la info de un mensaje y el visor de fotos se cargan cuando hacen falta)',
+      pt: 'Lines e Inbox: menos JavaScript para abrir uma conversa (o painel de emojis, a prévia de anexos, a info de uma mensagem e o visualizador de fotos carregam quando precisa)',
+    },
+    before: '388 kB',
+    after: '372 kB',
+  },
+  {
+    date: '2026-12-15',
     pr: 1388,
     title: {
       en: 'Inbox: the open chat answers "nothing changed" without rebuilding it (sequential database round trips per refresh)',
