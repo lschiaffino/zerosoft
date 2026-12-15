@@ -48,7 +48,8 @@
     "titlePlaceholder": "The first line of the prompt",
     "cancel": "Cancel",
     "start": "Start task",
-    "starting": "Starting…"
+    "starting": "Starting…",
+    "fromIssue": "From {identifier} in Track. The pull request will close it."
   },
   "setup": {
     "title": "Before the first task",
@@ -113,7 +114,8 @@
     "current": "Current",
     "roundOutput": "Output of this round",
     "pushPr": "Push changes to PR",
-    "pushingPr": "Pushing…"
+    "pushingPr": "Pushing…",
+    "trackIssue": "Track issue"
   },
   "diff": {
     "truncated": "The diff is too long to show whole: this is the start.",
@@ -184,7 +186,8 @@
     "still_running": "The agent is still working on this task. Wait for it to finish.",
     "too_many_follow_ups": "This task reached 20 follow-ups. Start a new task to keep going.",
     "branch_moved": "Someone pushed commits to this branch outside Crew, so Crew did not overwrite it.",
-    "restore_failed": "Could not put the changes from earlier rounds back in the VM."
+    "restore_failed": "Could not put the changes from earlier rounds back in the VM.",
+    "issue_not_found": "That Track issue does not exist or you cannot see it."
   },
   "follow": {
     "label": "Keep going",

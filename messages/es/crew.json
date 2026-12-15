@@ -48,7 +48,8 @@
     "titlePlaceholder": "La primera línea del pedido",
     "cancel": "Cancelar",
     "start": "Arrancar tarea",
-    "starting": "Arrancando…"
+    "starting": "Arrancando…",
+    "fromIssue": "Desde {identifier} en Track. El pull request lo va a cerrar."
   },
   "setup": {
     "title": "Antes de la primera tarea",
@@ -113,7 +114,8 @@
     "current": "Actual",
     "roundOutput": "Salida de esta ronda",
     "pushPr": "Subir cambios al PR",
-    "pushingPr": "Subiendo…"
+    "pushingPr": "Subiendo…",
+    "trackIssue": "Issue de Track"
   },
   "diff": {
     "truncated": "El diff es demasiado largo para mostrarlo entero: esto es el principio.",
@@ -184,7 +186,8 @@
     "still_running": "El agente sigue trabajando en esta tarea. Esperá a que termine.",
     "too_many_follow_ups": "Esta tarea llegó a 20 seguimientos. Arrancá una tarea nueva para seguir.",
     "branch_moved": "Alguien subió commits a esta rama fuera de Crew, así que Crew no la pisó.",
-    "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores."
+    "restore_failed": "No se pudieron volver a poner en la VM los cambios de las rondas anteriores.",
+    "issue_not_found": "Ese issue de Track no existe o no lo podés ver."
   },
   "follow": {
     "label": "Seguir con el agente",

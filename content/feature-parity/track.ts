@@ -4,7 +4,7 @@ import type { ProductParity } from './types';
 const parity: ProductParity = {
   competitor: 'Linear',
   alsoCompared: ['Jira', 'GitHub Projects'],
-  lastReviewed: '2026-12-14',
+  lastReviewed: '2026-12-15',
   areas: [
     { id: 'issues', label: { en: 'Issues and data model', es: 'Issues y modelo de datos', pt: 'Issues e modelo de dados' } },
     { id: 'views', label: { en: 'Views and navigation', es: 'Vistas y navegación', pt: 'Visualizações e navegação' } },
@@ -731,8 +731,12 @@ const parity: ProductParity = {
       id: 'coding-sessions',
       area: 'integrations',
       label: { en: 'Cloud coding agent sessions', es: 'Sesiones de un agente de código en la nube', pt: 'Sessões de um agente de código na nuvem' },
-      detail: { en: 'Out of scope: Linear runs a coding agent in its own sandboxes (environments, browser tests, spend limits, your own model key). Here an issue is delegated to an agent from Agents or to an external one through the API, which runs the code elsewhere', es: 'Fuera de alcance: Linear corre un agente de código en sus propios sandboxes (entornos, pruebas en navegador, topes de gasto, tu propia clave de modelo). Acá un issue se delega a un agente de Agents o a uno externo por la API, que corre el código en otro lado', pt: 'Fora do escopo: o Linear roda um agente de código nos próprios sandboxes (ambientes, testes no navegador, limites de gasto, sua própria chave de modelo). Aqui um issue é delegado a um agente do Agents ou a um externo pela API, que roda o código em outro lugar' },
-      status: 'missing',
+      detail: {
+        en: 'From the issue menu, Start in Crew opens a Crew task filled in with the identifier, title and description of the issue: a Claude Code or Codex agent works in its own VM on a branch named after the issue, with their own GitHub token from Fleet. The task links back to the issue, the issue lists its tasks with live status, branch and pull request, and the pull request says Fixes <id> so the GitHub integration closes the issue when it merges. Missing against Linear: environments set up per repository, browser tests, spend limits and your own model key, starting a session by assigning the issue to the agent, and Crew is still an internal preview',
+        es: 'Desde el menú del issue, Empezar en Crew abre una tarea de Crew llena con el identificador, el título y la descripción del issue: un agente Claude Code o Codex trabaja en su propia VM en una rama con el nombre del issue, con el token de GitHub de la persona en Fleet. La tarea tiene el link al issue, el issue lista sus tareas con el estado en vivo, la rama y el pull request, y el pull request dice Fixes <id> para que la integración de GitHub cierre el issue al mergear. Falta frente a Linear: entornos configurados por repositorio, pruebas en navegador, topes de gasto y tu propia clave de modelo, empezar la sesión asignándole el issue al agente, y Crew todavía es una vista previa interna',
+        pt: 'No menu do issue, Começar no Crew abre uma tarefa do Crew preenchida com o identificador, o título e a descrição do issue: um agente Claude Code ou Codex trabalha numa VM própria num branch com o nome do issue, com o token do GitHub da pessoa no Fleet. A tarefa tem o link para o issue, o issue lista as tarefas com o status ao vivo, o branch e o pull request, e o pull request diz Fixes <id> para que a integração do GitHub feche o issue ao fazer merge. Falta em relação ao Linear: ambientes configurados por repositório, testes no navegador, limites de gasto e sua própria chave de modelo, começar a sessão atribuindo o issue ao agente, e o Crew ainda é uma prévia interna',
+      },
+      status: 'partial',
       competitorHas: true,
     },
     {

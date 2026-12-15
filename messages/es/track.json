@@ -2645,5 +2645,19 @@
     "loading": "Cargando…",
     "loadError": "No se pudieron cargar tus borradores.",
     "retry": "Reintentar"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Empezar en Crew",
+    "again": "Nueva tarea",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "En cola",
+      "starting": "Arrancando",
+      "running": "Corriendo",
+      "done": "Lista",
+      "failed": "Falló",
+      "canceled": "Cancelada"
+    }
   }
 }

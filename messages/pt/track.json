@@ -2645,5 +2645,19 @@
     "loading": "Carregando…",
     "loadError": "Não foi possível carregar seus rascunhos.",
     "retry": "Tentar de novo"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Começar no Crew",
+    "again": "Nova tarefa",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "Na fila",
+      "starting": "Iniciando",
+      "running": "Rodando",
+      "done": "Pronta",
+      "failed": "Falhou",
+      "canceled": "Cancelada"
+    }
   }
 }

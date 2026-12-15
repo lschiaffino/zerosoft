@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import LocalText from '@/components/ui/LocalText';
@@ -21,7 +21,13 @@ type FullTask = TaskDto & { log: string; turns: TurnDto[] };
  * Cuando termina, quien la creó le manda un pedido de seguimiento: retoma en la misma rama con los cambios que ya hizo,
  * y las rondas anteriores quedan arriba, con su pedido y su salida. Quien la ve compartida la lee, nada más.
  */
-export default function CrewTask({ initial }: { initial: FullTask }) {
+/** El issue de Track del que salió la tarea, si quien mira lo ve en Track (lo resuelve la página). */
+export interface CrewTrackIssue {
+  id: string;
+  identifier: string;
+}
+
+export default function CrewTask({ initial, trackIssue = null }: { initial: FullTask; trackIssue?: CrewTrackIssue | null }) {
   const t = useTranslations('crew');
   const router = useRouter();
   const errorText = useErrorText();
@@ -120,7 +126,7 @@ export default function CrewTask({ initial }: { initial: FullTask }) {
   const rerun = async () => {
     const r = await act('rerun', '/api/crew/tasks', {
       method: 'POST',
-      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt },
+      json: { repo: task.repo, baseBranch: task.baseBranch, agent: task.agent, title: task.title, prompt: task.prompt, trackIssueId: trackIssue?.id },
     });
     const next = (r?.data as { task?: TaskDto } | undefined)?.task;
     if (next) router.push(`/app/crew/t/${next.id}`);
@@ -247,6 +253,16 @@ export default function CrewTask({ initial }: { initial: FullTask }) {
             {!task.mine && task.ownerName ? ` · ${t('task.sharedBy', { name: task.ownerName })}` : ''}
           </dd>
         </div>
+        {trackIssue && (
+          <div>
+            <dt>{t('task.trackIssue')}</dt>
+            <dd>
+              <Link href={`/app/track/issues/${encodeURIComponent(trackIssue.identifier)}`} className="cw-mono" data-testid="crew-track-issue">
+                {trackIssue.identifier}
+              </Link>
+            </dd>
+          </div>
+        )}
         {task.filesChanged > 0 && (
           <div>
             <dt>{t('task.changes')}</dt>

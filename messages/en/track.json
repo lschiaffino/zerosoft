@@ -2645,5 +2645,19 @@
     "loading": "Loading…",
     "loadError": "Could not load your drafts.",
     "retry": "Retry"
+  },
+  "crew": {
+    "title": "Crew",
+    "start": "Start in Crew",
+    "again": "New task",
+    "pr": "PR #{n}",
+    "status": {
+      "queued": "Queued",
+      "starting": "Starting",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "canceled": "Canceled"
+    }
   }
 }

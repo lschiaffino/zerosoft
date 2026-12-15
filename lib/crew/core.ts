@@ -28,6 +28,7 @@ import {
   isBranchName,
   isRepoName,
   parseTurns,
+  prBodyFor,
   redact,
   tail,
   titleFromPrompt,
@@ -81,6 +82,7 @@ interface TaskRow {
   turns?: string;
   pr_round: number;
   pr_sha: string;
+  track_issue_id?: string;
   claimed_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -92,7 +94,7 @@ interface TaskRow {
 
 const COLS = `t.id, t.workspace_id, t.person_id, t.connection_id, t.repo, t.base_branch, t.base_sha, t.branch, t.title, t.prompt, t.agent,
   t.status, t.shared, t.sandbox_name, t.command_id, t.exit_code, t.error, t.files_changed, t.additions, t.deletions, t.pr_url,
-  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
+  t.pr_number, t.round, t.follow_up, t.pr_round, t.pr_sha, t.track_issue_id, t.claimed_at, t.started_at, t.finished_at, t.created_at, t.updated_at, u.name AS owner_name, u.email AS owner_email`;
 
 function agentOf(v: string): CrewAgent {
   return (CREW_AGENTS as readonly string[]).includes(v) ? (v as CrewAgent) : 'claude-code';
@@ -124,6 +126,7 @@ export function taskDto(r: TaskRow, actor: Pick<CrewActor, 'person'>): TaskDto {
     round: Number(r.round) || 0,
     currentPrompt: r.follow_up || r.prompt,
     prRound: Number(r.pr_round) || 0,
+    trackIssueId: r.track_issue_id ?? '',
     startedAt: r.started_at,
     finishedAt: r.finished_at,
     createdAt: r.created_at,
@@ -178,14 +181,16 @@ async function viewerRepos(actor: CrewActor): Promise<Set<string>> {
 // ---------- Lectura con permisos ----------
 
 /** Tareas de la persona y las compartidas de su workspace con un repo que ella también ve. */
-export async function listTasks(actor: CrewActor): Promise<TaskDto[]> {
+export async function listTasks(actor: CrewActor, opts: { trackIssueId?: string } = {}): Promise<TaskDto[]> {
+  // Con `trackIssueId`: solo las que salieron de ese issue (el panel Crew del issue en Track).
+  const byIssue = opts.trackIssueId ? ' AND t.track_issue_id = ?' : '';
   const rows = (await db()
     .prepare(
       `SELECT ${COLS} FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id
-       WHERE t.workspace_id = ? AND (t.person_id = ? OR t.shared = 1)
+       WHERE t.workspace_id = ? AND (t.person_id = ? OR t.shared = 1)${byIssue}
        ORDER BY t.created_at DESC LIMIT 200`,
     )
-    .all(actor.ws, actor.person)) as TaskRow[];
+    .all(actor.ws, actor.person, ...(opts.trackIssueId ? [opts.trackIssueId] : []))) as TaskRow[];
   const needRepos = rows.some((r) => r.person_id !== actor.person);
   const repos = needRepos ? await viewerRepos(actor) : new Set<string>();
   return rows.filter((r) => r.person_id === actor.person || repos.has(r.repo.toLowerCase())).map((r) => taskDto(r, actor));
@@ -273,6 +278,8 @@ export interface CreateInput {
   prompt: string;
   title?: string;
   agent?: CrewAgent;
+  /** Issue de Track del que sale la tarea; la ruta ya comprobó que la persona lo ve. */
+  trackIssueId?: string;
 }
 
 export async function createTask(actor: CrewActor, input: CreateInput): Promise<TaskDto> {
@@ -300,10 +307,10 @@ export async function createTask(actor: CrewActor, input: CreateInput): Promise<
   const ts = nowIso();
   await db()
     .prepare(
-      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)`,
+      `INSERT INTO crew_tasks (id, workspace_id, person_id, connection_id, repo, base_branch, branch, title, prompt, agent, status, track_issue_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
     )
-    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, ts, ts);
+    .run(id, actor.ws, actor.person, conn.id, input.repo, baseBranch, branch, title, prompt, agent, input.trackIssueId ?? '', ts, ts);
   const row = await loadRow(actor.ws, id);
   return taskDto(row!, actor);
 }
@@ -564,11 +571,11 @@ export async function openTaskPr(actor: CrewActor, id: string, opts: { draft?: b
     .prepare("SELECT id, account, token, config FROM fleet_connections WHERE id = ? AND workspace_id = ? AND person_id = ? AND kind = 'github'")
     .get(row.connection_id, actor.ws, actor.person)) as ConnRow | undefined;
   if (!conn || !reposOf(conn).some((r) => r.toLowerCase() === row.repo.toLowerCase())) throw new CrewError('repo_not_connected', 400);
-  const body = [
-    clip(row.prompt, 3000),
-    '',
-    `Made by a ${row.agent === 'codex' ? 'Codex' : 'Claude Code'} agent in Crew (zerosoft), branch \`${row.branch}\` from \`${row.base_branch}\`.`,
-  ].join('\n');
+  // Desde un issue de Track: "Fixes <id>" para que la integración de GitHub de Track lo vincule y lo cierre al mergear.
+  const issue = row.track_issue_id
+    ? ((await db().prepare('SELECT identifier FROM track_issues WHERE id = ?').get(row.track_issue_id)) as { identifier: string } | undefined)
+    : undefined;
+  const body = prBodyFor({ prompt: row.prompt, agent: row.agent, branch: row.branch, baseBranch: row.base_branch, closes: issue?.identifier });
   if (row.pr_url) {
     // Ya hay PR: los cambios de los seguimientos van como un commit nuevo en la misma rama.
     const pushed = await pushToBranch(open(conn.token), {

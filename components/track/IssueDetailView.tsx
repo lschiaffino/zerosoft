@@ -18,6 +18,7 @@ import { isIssueFavorite } from '@/lib/track-issue-favorites';
 import { listMilestones } from '@/lib/track-milestones';
 import { getIssueReminder } from '@/lib/track-notify';
 import { listIssueReactions } from '@/lib/track-ux';
+import { canUseCrew } from '@/lib/crew-track';
 import IssueDetailClient from './IssueDetailClient';
 import { buildTrackUiLabels } from './ui-labels';
 
@@ -79,6 +80,7 @@ export default async function IssueDetailView({ locale, idParam, panel = false }
       estimateScale={project.estimate_scale ?? 'fibonacci'}
       ui={buildTrackUiLabels(t)}
       canDelete={isWorkspaceAdmin(user)}
+      crew={canUseCrew(user)}
       panel={panel}
       labels={{
         back: t('issues.breadcrumb'),
