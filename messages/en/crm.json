@@ -1785,7 +1785,8 @@
       "forecastCategory": "Forecast category",
       "lostReason": "Closed lost reason",
       "closedAt": "Closed date",
-      "dealStatus": "Deal status"
+      "dealStatus": "Deal status",
+      "pipeline": "Pipeline"
     },
     "panelHint": "A record matches a group when it meets every filter in it. Groups are joined with OR.",
     "addFilter": "Add filter",
@@ -1875,6 +1876,16 @@
       "open": "Open",
       "won": "Won",
       "lost": "Lost"
+    },
+    "assoc": {
+      "company": "Associated company",
+      "contact": "Associated contact",
+      "deal": "Associated deal"
+    },
+    "groupAssoc": {
+      "company": "Associated company properties",
+      "contact": "Associated contact properties",
+      "deal": "Associated deal properties"
     }
   },
   "meetings": {
