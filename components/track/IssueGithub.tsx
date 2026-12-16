@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { TrackIssueLink } from '@/lib/track-github';
-
-// El diff solo se carga al abrir una revisión.
-const IssuePrReview = dynamic(() => import('./IssuePrReview'), { ssr: false });
+import IssuePrReview from './IssuePrReview';
 
 export interface GithubData {
   branchName: string;

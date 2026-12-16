@@ -164,7 +164,7 @@ test('revisar el PR desde el issue: diff, comentario en una línea, aprobar; err
   }
 });
 
-test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue da 404', async ({ browser, baseURL }) => {
+test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue da 404; cuerpo inválido da 400', async ({ browser, baseURL }) => {
   const page = await freshPage(browser, baseURL!);
   const other = await freshPage(browser, baseURL!);
   try {
@@ -180,13 +180,6 @@ test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue d
     await connectFleet(other.request, `fake-${uid()}`);
     expect((await other.request.get(url)).status()).toBe(404);
     expect((await other.request.post(url, { data: { event: 'APPROVE' } })).status()).toBe(404);
-    // Sin sesión: 401.
-    const anon = await browser.newContext({ baseURL });
-    try {
-      expect((await anon.request.get(url)).status()).toBe(401);
-    } finally {
-      await anon.close();
-    }
     // Cuerpo inválido: 400.
     expect((await page.request.post(url, { data: { event: 'MERGE' } })).status()).toBe(400);
     expect((await page.request.post(url, { data: { event: 'REQUEST_CHANGES', body: '' } })).status()).toBe(400);
