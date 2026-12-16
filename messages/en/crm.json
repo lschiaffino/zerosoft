@@ -6989,5 +6989,100 @@
       "lifecycleAuto": "Automatic lifecycle stage",
       "autoCreateCompany": "Create companies from email domains"
     }
+  },
+  "dataQuality": {
+    "title": "Data quality",
+    "description": "Formatting issues, duplicates, unused properties and imports that need a look, across the whole workspace.",
+    "forbidden": "Only admins can see data quality.",
+    "settingsLink": "Open data quality",
+    "cards": {
+      "formatting": "Formatting issues",
+      "dupContacts": "Duplicate contacts",
+      "dupCompanies": "Duplicate companies",
+      "unused": "Unused properties",
+      "imports": "Imports with errors"
+    },
+    "tabs": {
+      "formatting": "Formatting",
+      "properties": "Properties",
+      "imports": "Imports"
+    },
+    "col": {
+      "issue": "Issue",
+      "count": "Records",
+      "actions": "Actions",
+      "record": "Record",
+      "property": "Property",
+      "current": "Current value",
+      "suggestion": "Suggested fix",
+      "object": "Object",
+      "filled": "Records with a value",
+      "status": "Status",
+      "file": "File",
+      "imported": "Imported",
+      "failed": "Not imported",
+      "when": "Imported on"
+    },
+    "kind": {
+      "whitespace": "Extra spaces",
+      "capitalization": "Capitalization",
+      "email_case": "Email in capitals",
+      "email_invalid": "Invalid email",
+      "domain_format": "Domain format"
+    },
+    "kindHelp": {
+      "whitespace": "Spaces at the start or end, or two in a row.",
+      "capitalization": "First or last names written all in lowercase or all in capitals.",
+      "email_case": "Emails with capital letters. They are stored in lowercase.",
+      "email_invalid": "Emails without a valid address. They have to be fixed by hand.",
+      "domain_format": "Company domains with http://, www or a path."
+    },
+    "field": {
+      "first_name": "First name",
+      "last_name": "Last name",
+      "email": "Email",
+      "name": "Company name",
+      "domain": "Domain"
+    },
+    "entity": {
+      "contact": "Contact",
+      "company": "Company"
+    },
+    "objects": {
+      "contacts": "Contacts",
+      "companies": "Companies",
+      "deals": "Deals"
+    },
+    "fix": "Fix",
+    "fixAll": "Fix all",
+    "edit": "Edit",
+    "manual": "Fix by hand",
+    "unnamed": "(no name)",
+    "capped": "Showing {shown} of {total}. Fix these to see the rest.",
+    "fixError": "Couldn't apply the fix. Try again.",
+    "fixFailed": "Couldn't apply the fix: another record already has that value.",
+    "formatting": {
+      "empty": "No formatting issues",
+      "emptyBody": "Names, emails and domains of your contacts and companies look clean."
+    },
+    "properties": {
+      "empty": "No custom properties yet",
+      "emptyBody": "Custom properties of contacts, companies and deals show here with how many records use them.",
+      "create": "Create a property",
+      "help": "Custom properties of contacts, companies and deals, least used first. A property nobody fills in can be archived or deleted in Settings › Data."
+    },
+    "unused": "Unused",
+    "low": "Rarely used",
+    "ok": "In use",
+    "filled": "{filled} of {total} ({pct}%)",
+    "imports": {
+      "empty": "No imports with errors",
+      "emptyBody": "Your latest imports brought in every row.",
+      "history": "See import history",
+      "help": "Recent imports with rows that did not come in or with warnings. Undo or retry them from <link>import history</link>.",
+      "noName": "Import",
+      "failed": "{rows} rows, {errors} messages",
+      "errorFile": "Error file"
+    }
   }
 }
