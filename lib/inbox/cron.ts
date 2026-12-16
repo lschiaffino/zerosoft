@@ -126,11 +126,14 @@ export async function runInboxCron(now = new Date(), budgetMs = 40_000): Promise
   // Borradores automáticos de la IA en los correos que piden respuesta (lib/inbox/auto-drafts.ts).
   const { runAutoDrafts } = await import('./auto-drafts');
   const autoDrafts = await runAutoDrafts(now, Math.min(deadline, Date.now() + 15_000)).catch(() => ({ drafted: 0, skipped: 0, failed: 0 }));
+  // Respuesta automática de ausencia a los correos nuevos (lib/inbox/away.ts).
+  const { runAwayReplies } = await import('./away');
+  const away = await runAwayReplies(now, Math.min(deadline, Date.now() + 15_000)).catch(() => ({ sent: 0, skipped: 0, failed: 0 }));
   const backfill = await backfillWhatsapp(now, deadline).catch(() => 0);
   const imports = await runInboxImports(now, deadline).catch(() => 0);
   // Asunto y foto de los grupos, "info" y foto de los contactos (en tandas, los que faltan primero).
   const chatInfo = await refreshAllStaleInfo(now, Math.min(deadline, Date.now() + 15_000)).catch(() => 0);
   // Repaso diario de cada cuenta de WhatsApp: contactos, nombres, info, asuntos y fotos (despacio, retoma donde quedó).
   const daily = await refreshInboxDaily(now, Math.min(deadline, Date.now() + 10_000)).catch(() => 0);
-  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, aiLabeled: aiLabels.labeled, aiLabelFailed: aiLabels.failed, autoDrafted: autoDrafts.drafted, backfill, imports, chatInfo, daily };
+  return { woke, followUps, purged, sent: scheduled.sent, failed: scheduled.failed, missed: scheduled.missed, gmail, aiLabeled: aiLabels.labeled, aiLabelFailed: aiLabels.failed, autoDrafted: autoDrafts.drafted, awaySent: away.sent, backfill, imports, chatInfo, daily };
 }

@@ -474,3 +474,14 @@ html[data-keyboard="open"] .ib-app { min-height: 0; }
 @media (max-width: 640px) {
   .ib-zero-age { min-height: 44px; }
 }
+/* Respuesta automática de ausencia (lib/inbox/away.ts): el formulario en Ajustes › Cuentas, la marca en el hilo y el aviso arriba de la lista. */
+.ib-mail-away { font-size: 0.75rem; white-space: nowrap; }
+.ib-away-form { display: grid; gap: 6px; min-width: 0; }
+.ib-away-dates { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.ib-away-dates .ui-field { display: grid; gap: 4px; min-width: 0; }
+.ib-away-dates .input { width: auto; max-width: 100%; }
+.ib-away-status[data-active="1"] { color: var(--text); }
+.ib-away-banner { flex-wrap: wrap; }
+.ib-away-banner-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.ib-away-banner-actions { flex: none; gap: 6px; }
+.ib-away-banner-error { margin: 0 12px 8px; }

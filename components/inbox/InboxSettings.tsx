@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import InternalContactsPanel from '@/components/groups/InternalContacts';
 import { Link, useRouter } from '@/i18n/navigation';
 import { AUTO_REMIND_DAYS } from '@/lib/inbox/auto-remind-days';
+import { AWAY_TEXT_MAX, awayDayLabel, dayEndIso, dayStartIso, isoToDay } from '@/lib/inbox/away-rules';
 import { MAX_WHATSAPP_ACCOUNTS, SHORTCUTS, type FolderDto, type InboxAccountDto, type SnippetDto } from '@/lib/inbox/types';
 import { api, longWhen, notifyInboxChanged } from './api';
 import { FolderDialog, Modal } from './InboxDialogs';
@@ -425,6 +426,7 @@ function EmailCard({ provider, accounts, available, onChange }: { provider: 'gma
               <ReadReceiptsField account={a} onSaved={onChange} />
               <AutoRemindField account={a} onSaved={onChange} />
               <AutoDraftsField account={a} onSaved={onChange} />
+              <AwayField account={a} onSaved={onChange} />
             </li>
           ))}
         </ul>
@@ -873,6 +875,130 @@ function AutoDraftsField({ account, onSaved }: { account: InboxAccountDto; onSav
       {err && (
         <p className="ui-error" role="alert">
           {te('generic')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Respuesta automática de ausencia de una cuenta de correo (lib/inbox/away.ts): apagada por defecto. Prenderla abre
+ * el texto y las fechas (opcionales); se guarda con Guardar. Apagarla, si estaba guardada prendida, se guarda en el acto.
+ */
+function AwayField({ account, onSaved }: { account: InboxAccountDto; onSaved: () => void }) {
+  const t = useTranslations('inbox.settings.gmail');
+  const te = useTranslations('inbox.errors');
+  const locale = useLocale();
+  const saved = account.away ?? { on: false, text: '', from: null, until: null, active: false };
+  const [on, setOn] = useState(saved.on);
+  const [text, setText] = useState(saved.text);
+  const [from, setFrom] = useState(isoToDay(saved.from));
+  const [until, setUntil] = useState(isoToDay(saved.until, true));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    setOn(saved.on);
+    setText(saved.text);
+    setFrom(isoToDay(saved.from));
+    setUntil(isoToDay(saved.until, true));
+  }, [saved.on, saved.text, saved.from, saved.until]);
+  const save = async (next: { on: boolean; text: string; from: string; until: string }) => {
+    setBusy(true);
+    setErr('');
+    setDone(false);
+    const away = { on: next.on, text: next.text, from: next.from ? dayStartIso(next.from) : null, until: next.until ? dayEndIso(next.until) : null };
+    const r = await api('/api/inbox/accounts', { method: 'PATCH', json: { id: account.id, away } });
+    setBusy(false);
+    if (!r.ok) {
+      setErr(te.has(r.data.error ?? '') ? te(r.data.error as string) : te('generic'));
+      return false;
+    }
+    setDone(next.on);
+    onSaved();
+    notifyInboxChanged();
+    return true;
+  };
+  const toggle = (next: boolean) => {
+    setOn(next);
+    setDone(false);
+    // Apagarla cuando estaba guardada prendida: en el acto. Prenderla: se completa el texto y se guarda.
+    if (!next && saved.on) void save({ on: false, text, from, until }).then((ok) => ok || setOn(true));
+  };
+  const badDates = !!from && !!until && until < from;
+  const changed = on !== saved.on || text.trim() !== saved.text || from !== isoToDay(saved.from) || until !== isoToDay(saved.until, true);
+  const id = `ib-away-${account.id}`;
+  const status = !saved.on
+    ? ''
+    : saved.active
+      ? saved.until
+        ? t('awayActiveUntil', { when: awayDayLabel(saved.until, locale, true) })
+        : t('awayActive')
+      : saved.from && Date.parse(saved.from) > Date.now()
+        ? t('awayStarts', { when: awayDayLabel(saved.from, locale) })
+        : t('awayEnded');
+  return (
+    <div className="ib-signature ib-receipts ib-away" data-testid="email-away">
+      <label className="ib-row" htmlFor={id}>
+        <span className="ui-switch">
+          <input id={id} type="checkbox" role="switch" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} data-testid="email-away-toggle" />
+        </span>
+        <span>{t('away')}</span>
+      </label>
+      <p className="ib-help">{t('awayHelp')}</p>
+      {status && (
+        <p className="ib-help ib-away-status" data-testid="email-away-status" data-active={saved.active ? '1' : '0'}>
+          {status}
+        </p>
+      )}
+      {on && (
+        <form
+          className="ib-away-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim() || badDates) return;
+            void save({ on: true, text: text.trim(), from, until });
+          }}
+        >
+          <label className="label" htmlFor={`${id}-text`}>
+            {t('awayMessage')}
+          </label>
+          <textarea id={`${id}-text`} className="textarea" rows={4} maxLength={AWAY_TEXT_MAX} value={text} placeholder={t('awayPlaceholder')} onChange={(e) => setText(e.target.value)} data-testid="email-away-text" />
+          <div className="ib-away-dates">
+            <span className="ui-field">
+              <label className="label" htmlFor={`${id}-from`}>
+                {t('awayFrom')}
+              </label>
+              <input id={`${id}-from`} type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="email-away-from" />
+            </span>
+            <span className="ui-field">
+              <label className="label" htmlFor={`${id}-until`}>
+                {t('awayUntil')}
+              </label>
+              <input id={`${id}-until`} type="date" className="input" value={until} min={from || undefined} onChange={(e) => setUntil(e.target.value)} data-testid="email-away-until" />
+            </span>
+          </div>
+          <p className="ib-help">{t('awayDatesHelp')}</p>
+          {badDates && (
+            <p className="ui-error" role="alert">
+              {t('awayBadDates')}
+            </p>
+          )}
+          <span className="ib-row">
+            <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !text.trim() || badDates || !changed} data-testid="email-away-save">
+              {t('awaySave')}
+            </button>
+            {done && !changed && (
+              <span className="ib-help" role="status">
+                {t('awaySaved')}
+              </span>
+            )}
+          </span>
+        </form>
+      )}
+      {err && (
+        <p className="ui-error" role="alert">
+          {err}
         </p>
       )}
     </div>

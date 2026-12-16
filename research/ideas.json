@@ -4045,5 +4045,14 @@
     "product": "track",
     "kind": "idea",
     "parity": "code-review-diffs"
+  },
+  {
+    "title": "Inbox: Automatic reply when you are away (out of office)",
+    "description": "Gmail and Outlook have a vacation responder (https://support.google.com/mail/answer/25922) and Front and Missive offer auto-replies, but Inbox had no way to answer while you are away, so people had to set it up in Gmail and lose track of it. First scope: per email account in Settings, a message and optional first and last day; the Inbox cron replies once in the thread to each person who writes (again only after 4 days), never to newsletters, automated emails (Auto-Submitted, Precedence bulk), no-reply addresses, blocked senders or spam; the reply goes only to the sender with Auto-Submitted: auto-replied, the thread stays in To reply, and a notice above the list says it is on with Turn off.",
+    "product": "inbox",
+    "kind": "idea",
+    "parity": "away-reply",
+    "status": "done",
+    "changelog": "2026-12-16-1633-inbox-away-reply"
   }
 ]

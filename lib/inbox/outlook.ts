@@ -24,6 +24,7 @@
  */
 import type { GmailAttachmentRef, ParsedGmailMessage } from '../gmail';
 import { parseListUnsubscribe } from './unsubscribe-header';
+import { isAutomatedMail } from './away-rules';
 import { getDb } from '../db';
 import { seal } from '../secret-box';
 import {
@@ -192,7 +193,8 @@ const MESSAGE_SELECT = [
   'isRead',
   'parentFolderId',
   'hasAttachments',
-  // Solo para List-Unsubscribe y List-Unsubscribe-Post (la baja de una lista, lib/inbox/unsubscribe.ts).
+  // Solo para List-Unsubscribe y List-Unsubscribe-Post (la baja de una lista, lib/inbox/unsubscribe.ts) y para saber
+  // si lo mandó una máquina (Auto-Submitted, Precedence; lib/inbox/away-rules.ts).
   'internetMessageHeaders',
 ].join(',');
 
@@ -256,6 +258,7 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
   const refs = await attachmentRefs(token, m);
   const header = (name: string) => m.internetMessageHeaders?.find((h) => (h.name ?? '').toLowerCase() === name)?.value ?? '';
   const unsub = mine ? null : parseListUnsubscribe(header('list-unsubscribe'), header('list-unsubscribe-post'));
+  const auto = !mine && isAutomatedMail(header);
   return {
     id: m.id,
     threadId: m.conversationId ?? '',
@@ -276,6 +279,7 @@ async function toParsed(token: string, m: GraphMessage, me: string, folders: Fol
     ...(refs.attachments.length ? { attachments: refs.attachments } : {}),
     ...(refs.inline.length ? { inline: refs.inline } : {}),
     ...(unsub ? { unsub } : {}),
+    ...(auto ? { auto } : {}),
   };
 }
 
