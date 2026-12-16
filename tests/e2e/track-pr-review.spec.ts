@@ -305,7 +305,12 @@ test('la revisión en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll
           // El diálogo entra en la pantalla y el botón de enviar se ve.
           const box = await dialog.boundingBox();
           expect(box!.x + box!.width, `${where}: el diálogo se sale`).toBeLessThanOrEqual(size.width + 1);
-          await expect(dialog.getByTestId('track-pr-submit'), where).toBeInViewport();
+          // Con los comentarios abiertos (autofoco), el título, Cerrar y Enviar se ven enteros: solo scrollea el cuerpo.
+          await expect(dialog.getByTestId('track-pr-submit'), where).toBeInViewport({ ratio: 1 });
+          await expect(dialog.getByTestId('track-pr-review-close'), where).toBeInViewport({ ratio: 1 });
+          const head = await dialog.locator('.ui-modal-head').boundingBox();
+          expect(head!.y, `${where}: el título quedó arriba del diálogo`).toBeGreaterThanOrEqual(box!.y - 1);
+          expect(await dialog.evaluate((d) => d.scrollTop), `${where}: el diálogo scrolleó`).toBe(0);
           await page.screenshot({ path: testInfo.outputPath(`${look}-${theme}-${size.width}.png`) });
           // Esc: el comentario, la respuesta y después la revisión.
           await page.keyboard.press('Escape');

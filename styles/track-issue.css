@@ -917,11 +917,16 @@ dialog.ui-modal.track-pr-review {
 dialog.ui-modal.track-pr-review[open] {
   display: flex;
   flex-direction: column;
+  /* Solo scrollea el cuerpo: el autofoco de un comentario no corre el título ni el pie fuera del diálogo. */
+  overflow: hidden;
 }
-.track-pr-review > .ui-modal-head,
-.track-pr-review > .track-pr-foot {
+/* Más específico que dialog.ui-modal[open] > form de ui.css (en el teléfono deja que el form se achique): el pie
+   es un <form> y achicado tapaba Enviar abajo y corría el título arriba. */
+dialog.ui-modal.track-pr-review[open] > .ui-modal-head,
+dialog.ui-modal.track-pr-review[open] > .track-pr-foot {
   flex-shrink: 0;
 }
+dialog.ui-modal.track-pr-review[open] > .track-pr-foot { display: grid; }
 .track-pr-title {
   min-width: 0;
   overflow: hidden;
@@ -1053,16 +1058,19 @@ dialog.ui-modal.track-pr-review[open] {
 @media (hover: none) {
   .track-pr-add-comment { opacity: 0.6; }
 }
-.track-pr-thread-row td { padding: 0; }
+/* La fila del hilo pinta todo el ancho de la tabla; el texto queda en una columna legible. */
+.track-pr-thread-row td {
+  padding: 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
 .track-pr-thread {
   display: grid;
   gap: 8px;
   padding: 8px 12px;
   font-family: var(--font-body, inherit);
   white-space: normal;
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
   max-width: min(720px, calc(100vw - 64px));
 }
 .track-pr-comment {
