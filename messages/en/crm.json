@@ -2678,7 +2678,8 @@
     "errors": {
       "invalid_parent": "A team can’t go inside itself or one of its sub-teams.",
       "too_deep": "Teams can be nested up to 5 levels."
-    }
+    },
+    "auditLink": "Audit log: exports, imports, bulk deletes and settings changes"
   },
   "assignment": {
     "title": "Lead assignment",
@@ -6869,6 +6870,103 @@
       "failedSubject": "Your CRM export could not be prepared",
       "failedBody": "We couldn't prepare your CRM export. Open your exports to see why, and try again from the view.",
       "open": "Open your exports"
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Who exported, imported, deleted in bulk or changed a CRM setting, and when. Kept for a year. Only admins see it.",
+    "empty": "Nothing logged yet",
+    "emptyBody": "Exports, imports, bulk deletes and changes to CRM settings will show up here.",
+    "emptyFiltered": "Nothing matches these filters",
+    "forbidden": "Only workspace admins can see the audit log.",
+    "filters": {
+      "label": "Filter the audit log",
+      "category": "Category",
+      "allCategories": "All categories",
+      "person": "Person",
+      "allPeople": "Everyone",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "clear": "Clear filters"
+    },
+    "exportCsv": "Export CSV",
+    "loadOlder": "Older events",
+    "newest": "Back to the newest",
+    "col": {
+      "when": "Date",
+      "who": "Person",
+      "category": "Category",
+      "action": "Action",
+      "records": "Records",
+      "details": "Details"
+    },
+    "category": {
+      "export": "Export",
+      "import": "Import",
+      "delete": "Delete",
+      "settings": "Settings"
+    },
+    "entity": {
+      "contacts": "contacts",
+      "companies": "companies",
+      "deals": "deals",
+      "activities": "activities",
+      "leads": "leads",
+      "tickets": "tickets",
+      "products": "products",
+      "quotes": "quotes",
+      "meetings": "meetings",
+      "object": "custom object records",
+      "records": "records"
+    },
+    "action": {
+      "export_file": "Exported {what}",
+      "export_emailed": "Asked for an export of {what} by email",
+      "import_file": "Imported {what}",
+      "import_api": "Started an import from {source}",
+      "import_undone": "Undid an import",
+      "delete_bulk": "Deleted {what} in bulk",
+      "delete_purged": "Permanently deleted records from the recycle bin",
+      "settings_general": "Changed CRM settings",
+      "settings_visibility": "Changed which records members see",
+      "settings_field_permissions": "Changed who can see or edit the property {target}",
+      "settings_pipeline_created": "Created the pipeline {target}",
+      "settings_pipeline_updated": "Edited the pipeline {target}",
+      "settings_pipeline_deleted": "Deleted the pipeline {target}",
+      "settings_property_created": "Created the property {target}",
+      "settings_property_updated": "Edited the property {target}",
+      "settings_property_deleted": "Deleted the property {target}",
+      "settings_team_created": "Created the sales team {target}",
+      "settings_team_updated": "Edited the sales team {target}",
+      "settings_team_deleted": "Deleted the sales team {target}",
+      "settings_hubspot_connected": "Connected the HubSpot sync",
+      "settings_hubspot_disconnected": "Disconnected the HubSpot sync"
+    },
+    "kind": {
+      "all": "Everything",
+      "view": "A view",
+      "selection": "Selected records"
+    },
+    "mode": {
+      "skip": "Duplicates skipped",
+      "update": "Duplicates updated"
+    },
+    "purgedAll": "Emptied the bin",
+    "importCounts": "{created} created, {updated} updated",
+    "rules": "{count, plural, =0 {No rules} one {# rule} other {# rules}}",
+    "visibility": {
+      "all": "Members see all records",
+      "mine": "Members see their own records",
+      "team": "Members see their team’s records"
+    },
+    "setting": {
+      "baseCurrency": "Base currency",
+      "quoteAcceptMovesDeal": "Accepted quotes move the deal",
+      "callOutcomes": "Call outcomes",
+      "whatsappOutcomes": "WhatsApp outcomes",
+      "lifecycleAuto": "Automatic lifecycle stage",
+      "autoCreateCompany": "Create companies from email domains"
     }
   }
 }

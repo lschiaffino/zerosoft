@@ -2678,7 +2678,8 @@
     "errors": {
       "invalid_parent": "Uma equipe não pode ficar dentro de si mesma nem de uma de suas subequipes.",
       "too_deep": "As equipes podem ser aninhadas até 5 níveis."
-    }
+    },
+    "auditLink": "Registro de auditoria: exportações, importações, exclusões em massa e mudanças de configuração"
   },
   "assignment": {
     "title": "Distribuição de leads",
@@ -6869,6 +6870,103 @@
       "failedSubject": "Não foi possível preparar sua exportação do CRM",
       "failedBody": "Não conseguimos preparar sua exportação do CRM. Abra suas exportações para ver o motivo e tente de novo a partir da visualização.",
       "open": "Abrir suas exportações"
+    }
+  },
+  "audit": {
+    "title": "Registro de auditoria",
+    "description": "Quem exportou, importou, excluiu em massa ou mudou uma configuração do CRM, e quando. Fica guardado por um ano. Só os admins veem.",
+    "empty": "Nada registrado ainda",
+    "emptyBody": "Aqui aparecem as exportações, importações, exclusões em massa e mudanças nas configurações do CRM.",
+    "emptyFiltered": "Nada corresponde a esses filtros",
+    "forbidden": "Só os admins do workspace veem o registro de auditoria.",
+    "filters": {
+      "label": "Filtrar o registro",
+      "category": "Categoria",
+      "allCategories": "Todas as categorias",
+      "person": "Pessoa",
+      "allPeople": "Todos",
+      "from": "De",
+      "to": "Até",
+      "apply": "Aplicar",
+      "clear": "Limpar filtros"
+    },
+    "exportCsv": "Exportar CSV",
+    "loadOlder": "Eventos anteriores",
+    "newest": "Voltar aos mais recentes",
+    "col": {
+      "when": "Data",
+      "who": "Pessoa",
+      "category": "Categoria",
+      "action": "Ação",
+      "records": "Registros",
+      "details": "Detalhes"
+    },
+    "category": {
+      "export": "Exportar",
+      "import": "Importar",
+      "delete": "Excluir",
+      "settings": "Configurações"
+    },
+    "entity": {
+      "contacts": "contatos",
+      "companies": "empresas",
+      "deals": "negócios",
+      "activities": "atividades",
+      "leads": "leads",
+      "tickets": "tickets",
+      "products": "produtos",
+      "quotes": "cotações",
+      "meetings": "reuniões",
+      "object": "registros de um objeto personalizado",
+      "records": "registros"
+    },
+    "action": {
+      "export_file": "Exportou {what}",
+      "export_emailed": "Pediu por email uma exportação de {what}",
+      "import_file": "Importou {what}",
+      "import_api": "Iniciou uma importação do {source}",
+      "import_undone": "Desfez uma importação",
+      "delete_bulk": "Excluiu {what} em massa",
+      "delete_purged": "Excluiu registros da lixeira de vez",
+      "settings_general": "Mudou configurações do CRM",
+      "settings_visibility": "Mudou quais registros os members veem",
+      "settings_field_permissions": "Mudou quem vê ou edita a propriedade {target}",
+      "settings_pipeline_created": "Criou o pipeline {target}",
+      "settings_pipeline_updated": "Editou o pipeline {target}",
+      "settings_pipeline_deleted": "Excluiu o pipeline {target}",
+      "settings_property_created": "Criou a propriedade {target}",
+      "settings_property_updated": "Editou a propriedade {target}",
+      "settings_property_deleted": "Excluiu a propriedade {target}",
+      "settings_team_created": "Criou a equipe de vendas {target}",
+      "settings_team_updated": "Editou a equipe de vendas {target}",
+      "settings_team_deleted": "Excluiu a equipe de vendas {target}",
+      "settings_hubspot_connected": "Conectou a sincronização com o HubSpot",
+      "settings_hubspot_disconnected": "Desconectou a sincronização com o HubSpot"
+    },
+    "kind": {
+      "all": "Tudo",
+      "view": "Uma visualização",
+      "selection": "Registros selecionados"
+    },
+    "mode": {
+      "skip": "Duplicados pulados",
+      "update": "Duplicados atualizados"
+    },
+    "purgedAll": "Esvaziou a lixeira",
+    "importCounts": "{created} criados, {updated} atualizados",
+    "rules": "{count, plural, =0 {Sem regras} one {# regra} other {# regras}}",
+    "visibility": {
+      "all": "Os members veem todos os registros",
+      "mine": "Os members veem os próprios registros",
+      "team": "Os members veem os registros da equipe"
+    },
+    "setting": {
+      "baseCurrency": "Moeda base",
+      "quoteAcceptMovesDeal": "Cotação aceita move o negócio",
+      "callOutcomes": "Resultados de ligação",
+      "whatsappOutcomes": "Resultados de WhatsApp",
+      "lifecycleAuto": "Lifecycle stage automático",
+      "autoCreateCompany": "Criar empresas pelo domínio do email"
     }
   }
 }

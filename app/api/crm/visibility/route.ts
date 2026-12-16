@@ -3,6 +3,7 @@ import { getCurrentUser, isWorkspaceAdmin } from '@/lib/session';
 import { getMemberVisibility, setMemberVisibility } from '@/lib/crm-visibility';
 import { visibilitySchema } from '@/lib/crm-schema';
 import { forbidden, invalidBody, unauthorized } from '@/lib/crm-http';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,5 +22,7 @@ export async function PUT(req: NextRequest) {
   const body: unknown = await req.json().catch(() => null);
   const parsed = visibilitySchema.safeParse(body);
   if (!parsed.success) return invalidBody(parsed.error);
-  return NextResponse.json({ visibility: await setMemberVisibility(user.id, parsed.data.visibility) });
+  const visibility = await setMemberVisibility(user.id, parsed.data.visibility);
+  await logCrmAudit(user, 'settings.visibility', { meta: { visibility: parsed.data.visibility }, headers: req.headers });
+  return NextResponse.json({ visibility });
 }

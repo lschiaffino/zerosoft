@@ -4062,3 +4062,20 @@ section.pb-body, section.pb-qs, section.pb-runs { padding: 0; }
 .crm-export-status.is-expired,
 .crm-export-status.is-queued { color: var(--dim); }
 .exp-jobs { margin-top: 12px; }
+
+/* CRM › Registro de auditoría (app/[locale]/app/crm/audit). */
+.crm-audit-filters { align-items: flex-end; }
+.crm-audit-field { min-width: 140px; }
+.crm-audit-field .select { min-width: 160px; }
+.crm-audit-filter-actions { display: flex; gap: 8px; align-items: center; }
+.crm-audit-table .cell-sub { display: block; }
+.crm-audit-table .crm-audit-action { color: var(--ink); }
+.crm-audit-details { max-width: 360px; overflow-wrap: anywhere; }
+.crm-audit-pager { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+@media (max-width: 640px) {
+  .crm-audit-filters { width: 100%; }
+  .crm-audit-field { flex: 1 1 140px; min-width: 0; }
+  .crm-audit-field :is(.select, .input) { width: 100%; min-width: 0; min-height: 40px; }
+  .crm-audit-filter-actions .btn { min-height: 40px; }
+}
+.crm-audit-link-line { display: block; margin-top: 6px; }

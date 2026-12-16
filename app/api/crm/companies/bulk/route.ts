@@ -10,6 +10,7 @@ import { bulkSetProperty } from '@/lib/crm-bulk';
 import { lifecycleAllowedIds } from '@/lib/crm-object-rules';
 import { BULK_TASKS_CAP, bulkCreateTasks, bulkTargetFields, bulkTargetIds, bulkTaskFields } from '@/lib/crm-bulk-target';
 import { getUserTimeZone } from '@/lib/user-tz';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -76,5 +77,7 @@ export async function POST(req: NextRequest) {
   }
   // Borrar en masa es solo para admins.
   if (!isWorkspaceAdmin(user)) return forbidden();
-  return NextResponse.json({ count: await bulkDeleteCompanies(user.id, ids, user.actingUser?.email ?? user.email) });
+  const deleted = await bulkDeleteCompanies(user.id, ids, user.actingUser?.email ?? user.email);
+  await logCrmAudit(user, 'delete.bulk', { entity: 'companies', count: deleted, headers: req.headers });
+  return NextResponse.json({ count: deleted });
 }

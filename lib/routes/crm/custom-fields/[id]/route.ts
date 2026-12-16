@@ -7,6 +7,7 @@ import { fieldDefinitionAccess, sessionFieldViewer } from '@/lib/crm-field-perms
 import { prepareCalcField } from '@/lib/crm-calc';
 import { getDb } from '@/lib/db';
 import { fieldCurrency } from '@/lib/crm-custom-fields';
+import { auditEntity, logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,15 +58,20 @@ export async function PATCH(req: NextRequest, props: { params: Promise<{ id: str
   const field = await catchRef(updateCustomField(user.id, params.id, patch));
   if (field instanceof CrmRefError) return crmError(400, field.code);
   if (!field) return notFound();
+  await logCrmAudit(user, 'settings.property_updated', { entity: auditEntity(current.entity), target: field.label, headers: req.headers });
   return NextResponse.json(field);
 }
 
-export async function DELETE(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const user = await getCurrentUser();
   if (!user) return unauthorized();
   // Borrar configuración compartida del workspace: solo owner/admin.
   if (!isWorkspaceAdmin(user)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const before = (await getDb().prepare('SELECT entity, label FROM crm_custom_fields WHERE id = ? AND user_id = ?').get(params.id, user.id)) as
+    | { entity: string; label: string }
+    | undefined;
   if (!(await deleteCustomField(user.id, params.id))) return notFound();
+  await logCrmAudit(user, 'settings.property_deleted', { entity: auditEntity(before?.entity ?? null), target: before?.label ?? '', headers: req.headers });
   return new NextResponse(null, { status: 204 });
 }

@@ -18,6 +18,7 @@ import { loadReadableLookups, readableCsv, readablePlan, readableTable, MAX_VIEW
 import { buildXlsx, XLSX_MIME } from '@/lib/xlsx-writer';
 import { hasRecordViewExport, isRecordExportEntity, recordExportTable } from '@/lib/crm-export-records';
 import { ownerOptions } from '@/lib/crm-owners';
+import { logCrmAudit } from '@/lib/crm-audit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -91,6 +92,12 @@ export async function GET(req: NextRequest) {
       users: new Map(owners.map((o) => [o.value, o.label])),
     }, listParam !== null ? { list: new URLSearchParams(listParam), cap } : undefined);
     if (!table) return crmError(404, 'not_found');
+    await logCrmAudit(user, 'export.file', {
+      entity: entity.startsWith('obj:') ? 'object' : entity,
+      count: table.rows.length,
+      meta: { format, kind: listParam !== null ? 'view' : 'all', object: entity.startsWith('obj:') ? table.sheet : undefined },
+      headers: req.headers,
+    });
     const headers: Record<string, string> = {
       'content-disposition': `attachment; filename="crm-${table.file}-${new Date().toISOString().slice(0, 10)}.${format}"`,
       // Con tope: el cliente avisa que se exportaron los primeros `cap` de `total` (y ofrece el export por mail).
@@ -169,6 +176,12 @@ export async function GET(req: NextRequest) {
     viewTotal !== null ? { 'x-export-total': String(viewTotal), 'x-export-count': String(rows.length), 'x-export-cap': String(cap) } : {};
   const date = new Date().toISOString().slice(0, 10);
   const filename = `crm-${entity}-${date}.${format}`;
+  await logCrmAudit(user, 'export.file', {
+    entity,
+    count: rows.length,
+    meta: { format, kind: listQuery !== null ? 'view' : idsParam !== null ? 'selection' : 'all' },
+    headers: req.headers,
+  });
 
   if (layout === 'readable') {
     const viewer = sessionFieldViewer(user);
