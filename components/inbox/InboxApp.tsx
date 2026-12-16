@@ -17,10 +17,7 @@ import { aheadWhen } from '@/lib/when-presets';
 import { ASSISTANT_APPLIED_EVENT } from '@/components/assistant/client';
 import ChatRow from './wa/ChatRow';
 import WaConversation, { type WaThreadDetail } from './wa/WaConversation';
-import ContactPanel from './wa/ContactPanel';
-import EmailPersonPanel from './EmailPersonPanel';
 import InboxAgenda, { AgendaButton } from './InboxAgenda';
-import HubspotDock from '@/components/groups/HubspotDock';
 import { ArchiveIcon, ArrowLeft, Chevron, Search, Trash } from '@/components/groups/wa/icons';
 import { useChatStyle } from '@/components/chat-style/ChatStyle';
 import { fetchIfChanged, ListCache, reuseRows } from '@/lib/conditional-fetch';
@@ -38,11 +35,9 @@ import { useChatGestures, type SwipeActions } from '@/components/ui/chat-gesture
 import { ContextMenu, openInNewWindow, useRowContextMenu, type ContextMenuItem } from '@/components/ui/ContextMenu';
 import { dragIds, rowSwipeLayout, swipeActionKey, type RowSwipeKey } from '@/lib/chat-gestures';
 import { flattenTree } from '@/lib/inbox/folder-tree';
-import Conversation from './Conversation';
 import type { ComposerHandle } from './Composer';
 import WhenDialog, { type WhenKind } from './WhenDialog';
 import ScheduleDialog, { type ScheduleTarget } from './ScheduleDialog';
-import InboxNewChat from './InboxNewChat';
 import ImportBanner from './ImportBanner';
 import WaDelayBanner from './WaDelayBanner';
 import DailyBrief, { useDailyBrief } from '@/components/groups/DailyBrief';
@@ -50,8 +45,6 @@ import type { BriefPayload } from '@/lib/daily-brief';
 import RemovedList from './RemovedList';
 import { ComposeDialog, FolderDialog, HelpDialog, MoreDialog, MoveDialog, type ForwardTarget, type MoreAction } from './InboxDialogs';
 import { WhatsappQrDialog } from './InboxSettings';
-import SubscriptionsDialog from './SubscriptionsDialog';
-import ZeroDialog from './ZeroDialog';
 import { ZERO_VIEWS } from '@/lib/inbox/zero-rules';
 // Registra el último clic del mouse antes de abrir un chat (el campo se enfoca al abrirlo: lib/ui/focus-on-open).
 import '@/lib/ui/focus-on-open';
@@ -63,6 +56,8 @@ import { useScrollEdges } from '@/components/groups/wa/useScrollEdges';
 import { useWaShortcuts } from '@/components/groups/wa/wa-shortcuts';
 import { unreadMarkFor, type UnreadMark } from '@/lib/wa-unread-mark';
 import { speedSinceInput, speedSinceLoad } from '@/lib/speed/client';
+import { Conversation, ContactPanel, EmailPersonPanel, InboxNewChat, SubscriptionsDialog, ZeroDialog, preloadInboxParts } from './lazy-parts';
+import { HubspotDock, preloadChatDialogs } from '@/components/groups/wa/lazy-dialogs';
 
 export interface InboxStateDto {
   accounts: InboxAccountDto[];
@@ -660,6 +655,11 @@ export default function InboxApp(props: {
   // Velocidad (lib/speed/client.ts): la lista a la vista en la primera carga (llega armada del servidor), y del toque
   // en un chat a su conversación a la vista (la guardada o la del servidor, lo que llegue primero).
   useEffect(() => speedSinceLoad('inbox.rum.list'), []);
+  // Los paneles y cuadros que no hacen falta para pintar (./lazy-parts.tsx), cuando el navegador queda libre.
+  useEffect(() => {
+    preloadInboxParts();
+    preloadChatDialogs();
+  }, []);
   const shownThreadId = detail?.thread.id ?? '';
   useEffect(() => {
     if (shownThreadId && shownThreadId === openId) speedSinceInput('inbox.rum.open');
