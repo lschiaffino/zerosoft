@@ -402,6 +402,7 @@
     "ok": "Checked {tool}",
     "attention": "Checking what is waiting in {app}",
     "readChats": "Reading your {app} chats",
+    "searchMessages": "Searching your {app} messages",
     "waitingPermission": "Waiting for your permission to read {app}",
     "inboxActions": "Preparing changes in Inbox",
     "featureRecorded": "Recorded a request for the team: {title}",
