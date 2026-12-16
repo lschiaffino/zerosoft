@@ -72,6 +72,6 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
     | { entity: string; label: string }
     | undefined;
   if (!(await deleteCustomField(user.id, params.id))) return notFound();
-  await logCrmAudit(user, 'settings.property_deleted', { entity: auditEntity(before?.entity ?? null), target: before?.label ?? '', headers: req.headers });
+  await logCrmAudit(user, 'settings.property_deleted', { entity: auditEntity(before?.entity ?? null), target: before?.label ?? '', headers: req?.headers });
   return new NextResponse(null, { status: 204 });
 }

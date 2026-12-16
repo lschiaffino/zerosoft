@@ -36,6 +36,6 @@ export async function DELETE(req: NextRequest, props: Ctx) {
   if (!isWorkspaceAdmin(user)) return forbidden();
   const before = (await listSalesTeams(user.id)).find((x) => x.id === id);
   if (!(await deleteSalesTeam(user.id, id))) return notFound();
-  await logCrmAudit(user, 'settings.team_deleted', { target: before?.name ?? '', headers: req.headers });
+  await logCrmAudit(user, 'settings.team_deleted', { target: before?.name ?? '', headers: req?.headers });
   return new NextResponse(null, { status: 204 });
 }

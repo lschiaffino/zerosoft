@@ -92,10 +92,11 @@ export async function GET(req: NextRequest) {
       users: new Map(owners.map((o) => [o.value, o.label])),
     }, listParam !== null ? { list: new URLSearchParams(listParam), cap } : undefined);
     if (!table) return crmError(404, 'not_found');
+    const isObject = String(entity).startsWith('obj:');
     await logCrmAudit(user, 'export.file', {
-      entity: entity.startsWith('obj:') ? 'object' : entity,
+      entity: isObject ? 'object' : String(entity),
       count: table.rows.length,
-      meta: { format, kind: listParam !== null ? 'view' : 'all', object: entity.startsWith('obj:') ? table.sheet : undefined },
+      meta: { format, kind: listParam !== null ? 'view' : 'all', object: isObject ? table.sheet : undefined },
       headers: req.headers,
     });
     const headers: Record<string, string> = {

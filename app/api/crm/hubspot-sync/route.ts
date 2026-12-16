@@ -62,10 +62,10 @@ export async function POST(req: NextRequest) {
 }
 
 /** Desconecta: borra la clave guardada y descarta la vista previa. Solo admins. */
-export async function DELETE(req: NextRequest) {
+export async function DELETE(req?: NextRequest) {
   const a = await syncAdmin();
   if (a instanceof NextResponse) return a;
   if (!(await disconnectSync(a.ws, a.me))) return notFound();
-  await logCrmAudit(a.user, 'settings.hubspot_disconnected', { headers: req.headers });
+  await logCrmAudit(a.user, 'settings.hubspot_disconnected', { headers: req?.headers });
   return NextResponse.json({ ok: true });
 }

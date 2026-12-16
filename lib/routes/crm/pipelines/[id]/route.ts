@@ -51,6 +51,6 @@ export async function DELETE(req: NextRequest, props: { params: Promise<{ id: st
     if (result.reason === 'not_empty') return crmError(409, 'pipeline_not_empty');
     return notFound();
   }
-  await logCrmAudit(user, 'settings.pipeline_deleted', { entity: 'deals', target: before?.name ?? '', headers: req.headers });
+  await logCrmAudit(user, 'settings.pipeline_deleted', { entity: 'deals', target: before?.name ?? '', headers: req?.headers });
   return new NextResponse(null, { status: 204 });
 }

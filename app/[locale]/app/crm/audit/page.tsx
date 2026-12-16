@@ -140,13 +140,13 @@ export default async function CrmAuditPage(props: AuditPageProps) {
           {filtered || before ? <EmptyState title={t('emptyFiltered')} /> : <EmptyState title={t('empty')} body={t('emptyBody')} />}
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap table-stack">
           <table className="table crm-table crm-audit-table" data-testid="crm-audit">
             <thead>
               <tr>
-                <th className="cell-date">{t('col.when')}</th>
-                <th>{t('col.who')}</th>
                 <th>{t('col.action')}</th>
+                <th>{t('col.who')}</th>
+                <th className="cell-date">{t('col.when')}</th>
                 <th className="num">{t('col.records')}</th>
                 <th>{t('col.details')}</th>
               </tr>
@@ -156,16 +156,22 @@ export default async function CrmAuditPage(props: AuditPageProps) {
                 const details = auditDetails(tr, r);
                 return (
                   <tr key={r.id} data-testid="crm-audit-row" data-action={r.action} data-category={auditCategory(r.action) ?? ''}>
-                    <td className="muted cell-date">{when(r.created_at)}</td>
-                    <td>
-                      <span className="cell-name">{r.actor_label || '—'}</span>
-                    </td>
-                    <td>
+                    <td className="crm-audit-what">
                       <span className="crm-audit-action">{describeAudit(tr, r)}</span>
                       <span className="muted cell-sub">{auditCategoryLabel(tr, r)}</span>
                     </td>
-                    <td className="num">{r.count === null ? <span className="muted">—</span> : r.count.toLocaleString(locale)}</td>
-                    <td className="muted crm-audit-details">{details.length ? details.join(' · ') : '—'}</td>
+                    <td className="crm-audit-who" data-label={t('col.who')}>
+                      <span className="cell-name">{r.actor_label || '—'}</span>
+                    </td>
+                    <td className="muted cell-date" data-label={t('col.when')}>
+                      {when(r.created_at)}
+                    </td>
+                    <td className="num" data-label={t('col.records')}>
+                      {r.count === null ? null : r.count.toLocaleString(locale)}
+                    </td>
+                    <td className="muted crm-audit-details" data-label={t('col.details')}>
+                      {details.length ? details.join(' · ') : null}
+                    </td>
                   </tr>
                 );
               })}
