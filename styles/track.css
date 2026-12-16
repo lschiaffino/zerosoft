@@ -4051,3 +4051,172 @@ body:has(.track-bulk-bar) .track-undo-toasts { bottom: 72px; }
   font-size: 0.8125rem;
   white-space: nowrap;
 }
+
+.track-crew-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.track-crew-session-toggle {
+  white-space: nowrap;
+}
+
+/* Sesión del agente de Crew dentro del issue (components/track/IssueCrewSession.tsx). */
+.track-crew-session-slot {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.track-crew-session {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.track-crew-turns {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track-crew-turn {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+
+.track-crew-turn[data-current='true'] {
+  border-left-color: var(--ink);
+}
+
+.track-crew-turn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.track-crew-turn-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.track-crew-turn-prompt {
+  margin: 0;
+  min-width: 0;
+  max-height: 9.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.track-crew-turn-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--bad-ink);
+}
+
+.track-crew-turn-log > summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.track-crew-turn-log > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.track-crew-turn-log > .track-crew-term {
+  margin-top: 6px;
+}
+
+.track-crew-term-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.track-crew-live {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: #e6e6e6;
+}
+
+.track-crew-live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+}
+
+/* Como la terminal de Crew: siempre oscura, en los dos temas. */
+.track-crew-term {
+  margin: 0;
+  min-width: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-1, 3px);
+  background: #111315;
+  color: #e6e6e6;
+  font-family: var(--font-data);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.track-crew-term:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.track-crew-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.track-crew-reply {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track-crew-reply-input {
+  min-height: 64px;
+  resize: vertical;
+  font: inherit;
+}
+
+.track-crew-reply-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.track-crew-reply-foot .ui-help {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

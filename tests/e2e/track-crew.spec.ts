@@ -141,6 +141,19 @@ test('panel Crew del issue en los cinco aspectos, claro y oscuro, 1280 y 390', a
           const row = panel.getByTestId('track-crew-task');
           const [rowBox, statusBox] = await Promise.all([row.boundingBox(), panel.getByTestId('track-crew-status').boundingBox()]);
           expect(statusBox!.x + statusBox!.width, `${where}: el estado se sale`).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+          // La sesión abierta (rondas, salida y caja para responder) entra en la fila, sin scroll lateral.
+          await panel.getByTestId('track-crew-session-toggle').click();
+          const session = panel.getByTestId('track-crew-session');
+          await expect(session, where).toHaveAttribute('data-state', 'ready');
+          const reply = session.getByTestId('track-crew-reply');
+          await expect(reply, where).toBeVisible();
+          const replyBox = await reply.boundingBox();
+          expect(replyBox!.x + replyBox!.width, `${where}: la respuesta se sale`).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 1);
+          expect(await sideScroll(page), `${where}: scroll lateral con la sesión`).toBeLessThanOrEqual(1);
+          if (process.env.TRACK_CREW_SHOTS) {
+            await session.scrollIntoViewIfNeeded();
+            await page.screenshot({ path: `${process.env.TRACK_CREW_SHOTS}/session-${look}-${theme}-${size.width}.png` });
+          }
         }
       }
     }
@@ -148,6 +161,60 @@ test('panel Crew del issue en los cinco aspectos, claro y oscuro, 1280 y 390', a
     await page.request.put('/api/profile/look', { data: { look: 'current' } });
     await page.context().addCookies([{ name: 'zs_theme', value: 'light', url: baseURL! }]);
   }
+});
+
+test('sesión del agente desde el issue: rondas, salida, responderle, PR y Esc', async ({ page }) => {
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request);
+  const issue = await newIssue(page.request);
+  const { task } = await ok<{ task: { id: string } }>(page.request.post('/api/crew/tasks', { data: { repo: 'acme/web', trackIssueId: issue.id } }));
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/crew/tasks/${task.id}`)).json()) as { task?: { status: string } }).task?.status, { timeout: 30_000 })
+    .toBe('done');
+
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+  const panel = page.getByTestId('track-issue-crew');
+  const toggle = panel.getByTestId('track-crew-session-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const session = panel.getByTestId('track-crew-session');
+  await expect(session).toHaveAttribute('data-state', 'ready');
+  // Una ronda (el pedido que salió del issue), terminada, con la salida del agente a la vista.
+  await expect(session.getByTestId('track-crew-turn')).toHaveCount(1);
+  await expect(session.getByTestId('track-crew-turn')).toHaveAttribute('data-status', 'done');
+  await expect(session.getByTestId('track-crew-session-log')).not.toBeEmpty();
+
+  // Responderle al agente desde el issue: vuelve a correr en la misma rama y la sesión suma la ronda.
+  const send = session.getByTestId('track-crew-reply-send');
+  await expect(send).toBeDisabled();
+  await session.getByTestId('track-crew-reply-input').fill('Add a test for the redirect too.');
+  await session.getByTestId('track-crew-reply-input').press('ControlOrMeta+Enter');
+  await expect(session.getByTestId('track-crew-turn')).toHaveCount(2);
+  await expect(session.getByTestId('track-crew-turn').last()).toHaveAttribute('data-current', 'true');
+  // Mientras corre no hay caja para responder; al terminar (el panel la sigue en vivo) vuelve.
+  await expect(session.getByTestId('track-crew-turn').last()).toHaveAttribute('data-status', 'done', { timeout: 30_000 });
+  await expect(session.getByTestId('track-crew-reply-input')).toBeVisible();
+  await expect(session.getByTestId('track-crew-reply-input')).toHaveValue('');
+  const after = await ok<{ task: { round: number; branch: string } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+  expect(after.task.round).toBe(1);
+
+  // El PR se abre desde la sesión y aparece en la fila sin recargar.
+  await session.getByTestId('track-crew-session-open-pr').click();
+  await expect(panel.getByTestId('track-crew-pr')).toHaveAttribute('href', /^https:\/\/github\.com\/acme\/web\/pull\/\d+$/);
+  await expect(session.getByTestId('track-crew-session-open-pr')).toHaveCount(0);
+
+  // Esc dentro de la sesión la cierra y deja el foco en su botón, sin salir del issue.
+  await session.getByTestId('track-crew-reply-input').focus();
+  await page.keyboard.press('Escape');
+  await expect(panel.getByTestId('track-crew-session')).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/app/track/issues?/`));
+
+  // Una tarea de otra persona no se ve ni se responde desde acá: el seguimiento es solo de quien la creó.
+  expect((await page.request.post(`/api/crew/tasks/00000000-0000-4000-8000-000000000000/follow-up`, { data: { prompt: 'x' } })).status()).toBe(404);
 });
 
 type IssueState = { assignee_id: string | null; status_category: string | null; project_id: string };
