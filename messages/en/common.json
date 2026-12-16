@@ -1279,6 +1279,7 @@
     "count": "{n, plural, =0 {No results} one {# result} other {# results}}",
     "checked": "on",
     "placeholder": "{base} or / for commands",
+    "fieldsHelp": "A word in braces, like '{date}', is a field to fill in: it is selected when you insert the reply, and Tab goes to the next one.",
     "menuItem": "Commands",
     "aiCommands": {
       "write": {

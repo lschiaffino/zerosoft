@@ -168,6 +168,8 @@ import { unreadMarkFor } from '@/lib/wa-unread-mark';
 import { showDetailsTab } from './wa/DetailsTabs';
 import { markStuckDays } from './wa/stuck-days';
 import { speedSinceInput } from '@/lib/speed/client';
+import { rememberChat } from './chat-cache';
+import { setLoadedThread } from './thread-loaded';
 
 const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const TRANSLATE_STORE = 'zs-groups-translate';
@@ -256,9 +258,12 @@ export default function ChatThread(props: ThreadProps) {
   const locale = useLocale();
   const errText = useErrorText();
   const mediaText = useMediaText();
-  const { refresh } = useGroupsInbox();
+  const inbox = useGroupsInbox();
+  const { refresh } = inbox;
   const [toast, showToast] = useToast();
   const router = useRouter();
+  // Otro chat: en la bandeja, sin pedir la página (InboxShell); fuera de ella, la navegación de siempre.
+  const openChat = (id: string) => (inbox.openChat ? inbox.openChat(id) : router.push(`/app/lines/inbox/${id}${window.location.search}`));
   // Velocidad (lib/speed/client.ts): del toque en la lista al chat pintado (el componente se arma de nuevo por chat).
   useEffect(() => speedSinceInput('lines.rum.open'), []);
   // Los paneles que se abren a pedido (./wa/lazy-panels.tsx) se bajan cuando el navegador queda libre.
@@ -648,6 +653,27 @@ export default function ChatThread(props: ThreadProps) {
       return [...next.messages].sort(byArrival);
     });
   }, [props.chat.id, props.me]);
+
+  // Abierto desde la copia de la pestaña (./ClientChat.tsx): cuando llega el chat al día, sus mensajes se suman a los
+  // que se ven y el estado del chat (asignado, cerrado, no leídos...) se actualiza, sin volver a armar el hilo.
+  const shownProps = useRef(props);
+  useEffect(() => {
+    const was = shownProps.current;
+    shownProps.current = props;
+    if (props.messages !== was.messages) merge(props.messages);
+    if (props.chat !== was.chat) setChat(props.chat);
+    if (props.pinned !== was.pinned) setPinned(props.pinned);
+  }, [props, merge]);
+  // Al cerrarlo queda su copia (con lo que llegó mientras estaba abierto): volver a abrirlo es instantáneo.
+  const latest = useRef({ chat, messages, pinned });
+  latest.current = { chat, messages, pinned };
+  useEffect(
+    () => () => {
+      const now = latest.current;
+      rememberChat({ ...shownProps.current, chat: now.chat, messages: now.messages, pinned: now.pinned }, isTempId);
+    },
+    [],
+  );
 
   /** Cursor para pedir los anteriores a `first`: con su orden de llegada no se saltea ningún mensaje de la misma hora. */
   const olderCursor = (first: MessageDto) => (typeof first.seq === 'number' ? `${first.createdAt}~${first.seq}` : first.createdAt);
@@ -1893,7 +1919,7 @@ export default function ChatThread(props: ThreadProps) {
   async function openCardChat(m: MessageDto, card: number) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id, card } });
     if (!res.data) return showToast(errText(res.error), true);
-    router.push(`/app/lines/inbox/${res.data.id}${window.location.search}`);
+    openChat(res.data.id);
   }
 
   /**
@@ -1910,7 +1936,7 @@ export default function ChatThread(props: ThreadProps) {
         const res = await api<{ id: string; name?: string }>('/api/groups/join', { body: { numberId, invite: url } });
         return res.data ? { ok: true, id: res.data.id, name: res.data.name } : { ok: false, code: res.error };
       },
-      onOpen: (id) => router.push(`/app/lines/inbox/${id}${window.location.search}`),
+      onOpen: (id) => openChat(id),
     };
   }
 
@@ -1919,7 +1945,7 @@ export default function ChatThread(props: ThreadProps) {
     const res = await api<{ id: string }>(`/api/groups/chats/${chat.id}/members`, { body: { action: 'message', messageId: m.id } });
     if (!res.data) return showToast(errText(res.error), true);
     if (quote) setPendingPrivateReply(res.data.id, m, { id: chat.id, name: chat.name });
-    router.push(`/app/lines/inbox/${res.data.id}${window.location.search}`);
+    openChat(res.data.id);
   }
 
   async function favoriteSticker(messageId: string) {
@@ -3723,3 +3749,5 @@ export default function ChatThread(props: ThreadProps) {
   );
 }
 
+// Ya está en la página: abrir otro chat desde la lista no vuelve a bajar este código (./ClientChat.tsx).
+setLoadedThread(ChatThread);

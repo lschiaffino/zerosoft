@@ -559,3 +559,10 @@ tr:hover .hs-open, .hs-open:focus-visible { opacity: 1; }
 @media (max-width: 640px) {
   .table-stack .lead-ref { display: inline-flex; align-items: center; min-height: 40px; }
 }
+/* Aviso de "Exportar la vista" con el pedido por mail (lib/crm-export-jobs.ts). */
+.export-view-notice-body { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+.export-view-jobs-link { color: var(--accent-ink, var(--ink)); text-decoration: underline; text-underline-offset: 2px; }
+/* En el teléfono el botón puede quedar a la izquierda: el aviso va abajo, de lado a lado, sin salirse de la pantalla. */
+@media (max-width: 640px) {
+  .export-view-notice { position: fixed; top: auto; right: 12px; bottom: 12px; left: 12px; width: auto; }
+}

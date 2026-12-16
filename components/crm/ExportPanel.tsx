@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { listObjects } from '@/lib/crm-objects';
+import { Link } from '@/i18n/navigation';
 
 const ENTITIES = ['contacts', 'companies', 'deals', 'activities'] as const;
 /** Sin JSON: CSV o Excel para leer (lib/crm-export-records.ts). */
@@ -50,6 +51,12 @@ export default async function ExportPanel({ locale, workspaceId }: { locale: str
       {readableRow('tickets', 'export-tickets', t('settings.entities.tickets'), '/api/crm/tickets/export?')}
       {/* Objetos propios: uno por fila, con su nombre en plural. */}
       {objects.map((o) => readableRow(o.id, `export-obj-${o.slug}`, o.plural, `/api/crm/export?entity=${encodeURIComponent(`obj:${o.id}`)}&`))}
+      {/* Los exports por mail de las vistas grandes (lib/crm-export-jobs.ts). */}
+      <p className="ui-help exp-jobs">
+        <Link href="/app/crm/exports" data-testid="export-jobs-link">
+          {t('settings.exportJobsLink')}
+        </Link>
+      </p>
     </div>
   );
 }

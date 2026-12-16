@@ -30,7 +30,7 @@ function row(
 const parity: ProductParity = {
   competitor: 'Superhuman',
   alsoCompared: ['WhatsApp Web', 'inbox-zero'],
-  lastReviewed: '2026-12-15',
+  lastReviewed: '2026-12-16',
   areas: [
     { id: 'channels', label: loc(['Accounts', 'Cuentas', 'Contas']) },
     { id: 'triage', label: loc(['Triage', 'Ordenar', 'Triagem']) },
@@ -177,9 +177,9 @@ const parity: ProductParity = {
     }),
     row('snippets', 'writing', ['Snippets', 'Snippets', 'Snippets'], 'have', {
       detail: [
-        '; and the shortcut (or / and the shortcut), with the chat name as a variable. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
-        '; y el atajo (o / y el atajo), con el nombre del chat como variable. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
-        '; e o atalho (ou / e o atalho), com o nome da conversa como variável. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
+        '; and the shortcut (or / and the shortcut), with the chat name as a variable ({name}, {first_name}, {last_name}). Any other word in braces is a field to fill in, like Superhuman: inserting the snippet selects the first one and Tab goes to the next (Shift+Tab to the previous), also in the quick replies of Lines. Share one with the team from Settings: everyone in the workspace uses it in their Inbox, and only the person who made it edits or deletes it',
+        '; y el atajo (o / y el atajo), con el nombre del chat como variable ({nombre}, {primer_nombre}, {apellido}). Cualquier otra palabra entre llaves es un campo para completar, como en Superhuman: al insertar el snippet queda marcado el primero y Tab pasa al siguiente (Shift+Tab, al anterior), también en las respuestas rápidas de Lines. Uno se comparte con el equipo desde Ajustes: todas las personas del workspace lo usan en su Inbox, y solo quien lo creó lo edita o lo borra',
+        '; e o atalho (ou / e o atalho), com o nome da conversa como variável ({nome}, {primeiro_nome}, {sobrenome}). Qualquer outra palavra entre chaves é um campo para preencher, como no Superhuman: ao inserir o snippet o primeiro fica selecionado e Tab passa para o próximo (Shift+Tab, para o anterior), também nas respostas rápidas do Lines. Compartilhe um com a equipe em Ajustes: todas as pessoas do workspace usam no Inbox delas, e só quem criou edita ou apaga',
       ],
     }),
     row('ai-write', 'writing', ['Write with AI', 'Escribir con IA', 'Escrever com IA'], 'partial', {

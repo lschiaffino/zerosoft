@@ -757,7 +757,7 @@
       "shortcut": "Shortcut",
       "shortcutHelp": "Letters and numbers, no spaces. Typing ;shortcut finds it.",
       "body": "Text",
-      "variables": "'{name}' and '{first_name}' are replaced with the chat name.",
+      "variables": "'{name}', '{first_name}' and '{last_name}' are replaced with the chat name. Any other word in braces, like '{date}', is a field to fill in: it is selected when you insert the snippet, and Tab goes to the next one.",
       "cancel": "Cancel",
       "save": "Save",
       "mineLabel": "Your snippets",

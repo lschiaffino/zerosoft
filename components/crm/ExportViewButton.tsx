@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
 import CrmIcon from './CrmIcon';
 import TimelineMenu from './TimelineMenu';
 import { useIndexColumns } from './EditColumns';
@@ -18,7 +19,20 @@ import { useIndexColumns } from './EditColumns';
  * export (un CSV con sus columnas) y tickets el suyo (CSV o Excel). Leads y
  * objetos propios (`obj:<id>`) bajan sus columnas de export con los filtros,
  * la búsqueda y el orden del listado (lib/crm-export-records.ts).
+ *
+ * Una vista de más de 10.000 filas baja las primeras y el aviso ofrece el
+ * archivo completo por mail (lib/crm-export-jobs.ts): se arma en segundo plano
+ * y queda también en CRM › Exports.
  */
+interface Notice {
+  kind: 'info' | 'error';
+  text: string;
+  /** La vista pasó el tope: ofrece mandar este total por mail. */
+  mailTotal?: number;
+  /** Export por mail pedido: link a CRM › Exports. */
+  jobId?: string;
+}
+
 export default function ExportViewButton({
   entity,
   columns,
@@ -29,7 +43,10 @@ export default function ExportViewButton({
   const t = useTranslations('crm.listBar');
   const params = useSearchParams();
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [queueing, setQueueing] = useState(false);
+  /** Formato de la última descarga: el export por mail sale en el mismo. */
+  const lastFormat = useRef<'csv' | 'xlsx'>('csv');
   const wrapRef = useRef<HTMLSpanElement>(null);
   // El aviso se cierra con Esc, con un clic afuera o con su botón.
   useEffect(() => {
@@ -49,6 +66,7 @@ export default function ExportViewButton({
     };
   }, [notice]);
   const cols = useIndexColumns();
+  const mailable = entity === 'contacts' || entity === 'companies' || entity === 'deals' || entity === 'leads' || entity.startsWith('obj:');
   const list = new URLSearchParams(params.toString());
   list.delete('page');
   list.delete('per');
@@ -71,6 +89,7 @@ export default function ExportViewButton({
 
   async function download(href: string) {
     if (busy) return;
+    lastFormat.current = href.includes('format=xlsx') ? 'xlsx' : 'csv';
     setBusy(true);
     setNotice(null);
     const res = await fetch(href).catch(() => null);
@@ -93,8 +112,31 @@ export default function ExportViewButton({
     const total = Number(res.headers.get('x-export-total') ?? '');
     const count = Number(res.headers.get('x-export-count') ?? '');
     if (Number.isFinite(total) && Number.isFinite(count) && total > count) {
-      setNotice({ kind: 'info', text: t('exportTruncated', { cap: count.toLocaleString(), total: total.toLocaleString() }) });
+      const values = { cap: count.toLocaleString(), total: total.toLocaleString() };
+      // Contactos, empresas, deals, leads y objetos propios: el resto, por mail.
+      if (mailable) setNotice({ kind: 'info', text: t('exportTruncatedMail', values), mailTotal: total });
+      else setNotice({ kind: 'info', text: t('exportTruncated', values) });
     }
+  }
+
+  /** Pide el export completo de la vista: llega por mail y queda en CRM › Exports. */
+  async function emailAll(total: number) {
+    if (queueing) return;
+    setQueueing(true);
+    const body = {
+      entity,
+      format: lastFormat.current,
+      list: list.toString(),
+      ...(entity !== 'leads' && !entity.startsWith('obj:') && cols?.order.length ? { columns: cols.order } : {}),
+    };
+    const res = await fetch('/api/crm/export/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    setQueueing(false);
+    const data = res?.ok ? ((await res.json().catch(() => null)) as { job?: { id: string } } | null) : null;
+    if (!data?.job) {
+      setNotice({ kind: 'error', text: t(res?.status === 429 ? 'exportQueueTooMany' : 'exportQueueError') });
+      return;
+    }
+    setNotice({ kind: 'info', text: t('exportQueued', { total: total.toLocaleString() }), jobId: data.job.id });
   }
 
   const icon = (
@@ -142,7 +184,26 @@ export default function ExportViewButton({
       )}
       {notice && (
         <span className={`export-view-notice${notice.kind === 'error' ? ' is-error' : ''}`} role={notice.kind === 'error' ? 'alert' : 'status'} data-testid="export-view-notice">
-          <span>{notice.text}</span>
+          <span className="export-view-notice-body">
+            <span>{notice.text}</span>
+            {notice.mailTotal !== undefined && (
+              <button
+                type="button"
+                className="btn btn-sm export-view-mail"
+                onClick={() => void emailAll(notice.mailTotal!)}
+                disabled={queueing}
+                aria-busy={queueing || undefined}
+                data-testid="export-view-mail"
+              >
+                {t('exportEmailAll', { total: notice.mailTotal.toLocaleString() })}
+              </button>
+            )}
+            {notice.jobId && (
+              <Link href={{ pathname: '/app/crm/exports', query: { job: notice.jobId } }} className="export-view-jobs-link" data-testid="export-view-jobs">
+                {t('exportQueuedOpen')}
+              </Link>
+            )}
+          </span>
           <button type="button" className="icon-btn" onClick={() => setNotice(null)} aria-label={t('exportNoticeClose')} title={t('exportNoticeClose')}>
             <CrmIcon name="x" size={12} />
           </button>
