@@ -3,8 +3,8 @@ import { z } from 'zod';
 import { issueAccess } from '@/lib/track-triage-http';
 import { invalidBody, trackError } from '@/lib/track-http';
 import { rateLimit } from '@/lib/rate-limit';
-import { PrReviewError, loadPrReview, prLinkOf, submitPrReview } from '@/lib/track-pr-review';
-import { MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS } from '@/lib/track-pr-review-core';
+import { PrReviewError, loadPrReview, prLinkOf, replyToThread, setThreadResolved, submitPrReview } from '@/lib/track-pr-review';
+import { MAX_COMMENT_CHARS, MAX_DRAFT_COMMENTS, isThreadId } from '@/lib/track-pr-review-core';
 import type { SessionUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -66,6 +66,33 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
   try {
     const link = await prLinkOf(a.issue.id, linkId);
     return NextResponse.json(await submitPrReview(ws, person, link, parsed.data), { status: 201 });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+const threadSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('reply'), commentId: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER), body: z.string().trim().min(1).max(MAX_COMMENT_CHARS) }),
+  z.object({ action: z.enum(['resolve', 'unresolve']), threadId: z.string().refine(isThreadId) }),
+]);
+
+/** Un hilo de comentarios del PR, como la persona: responderlo (sale enseguida) o resolverlo y reabrirlo. */
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string; linkId: string }> }) {
+  const { id, linkId } = await props.params;
+  const a = await issueAccess(id);
+  if (!a.ok) return a.res;
+  const parsed = threadSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return invalidBody(parsed.error);
+  const { ws, person } = owner(a.user);
+  const limited = await rateLimit(`track-pr-review:${person}`, 30, 60);
+  if (!limited.ok) return trackError(429, 'rate_limited');
+  try {
+    const link = await prLinkOf(a.issue.id, linkId);
+    const input = parsed.data;
+    if (input.action === 'reply') {
+      return NextResponse.json({ comment: await replyToThread(ws, person, link, input.commentId, input.body) }, { status: 201 });
+    }
+    return NextResponse.json({ thread: await setThreadResolved(ws, person, link, input.threadId, input.action === 'resolve') });
   } catch (err) {
     return fail(err);
   }
