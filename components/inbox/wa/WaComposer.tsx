@@ -19,7 +19,7 @@ import { MENTION_ALL } from '@/lib/wa-mention-all';
 import { useEmojiSuggest } from '@/components/groups/wa/useEmojiSuggest';
 import { MessageMenu, type MenuItem } from '@/components/groups/wa/Menu';
 import { CalendarCheck, ClockIcon, Close, Mic, Plus, SendIcon, Smiley } from '@/components/groups/wa/icons';
-import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
+import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { insertBlock } from '@/lib/availability';
 import { api } from '../api';
 import AiComposeBar, { AiComposeButton, AiComposeChip, PencilSparkle } from '@/components/ai/AiComposeBar';

@@ -19,7 +19,7 @@ import { holdSend, undoSendMs } from '@/lib/undo-send';
 import { AttachButton, AttachmentList, useEmailAttachments } from './EmailAttachments';
 import { EmailFormatBar, formatShortcut } from './EmailFormatBar';
 import { InlineImageStrip, useInlineImages } from './InlineImages';
-import AvailabilityDialog from '@/components/groups/wa/AvailabilityDialog';
+import { AvailabilityDialog } from '@/components/groups/wa/lazy-dialogs';
 import { CalendarCheck } from '@/components/groups/wa/icons';
 import { insertBlock } from '@/lib/availability';
 import ReceiptToggle from './ReceiptToggle';
