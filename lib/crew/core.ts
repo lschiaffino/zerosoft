@@ -35,6 +35,7 @@ import {
   type ChangedFile,
   type CrewAgent,
   type CrewStatus,
+  type RepoEnvDto,
   type RepoOption,
   type TaskDto,
   type TurnDto,
@@ -45,6 +46,8 @@ export interface CrewActor {
   person: string;
   email: string;
   name: string;
+  /** Dueña o admin del workspace: edita los entornos de los repos. */
+  admin?: boolean;
 }
 
 const db = () => getDb();
@@ -83,6 +86,7 @@ interface TaskRow {
   pr_round: number;
   pr_sha: string;
   track_issue_id?: string;
+  setup?: string;
   claimed_at: string | null;
   started_at: string | null;
   finished_at: string | null;
@@ -178,6 +182,58 @@ async function viewerRepos(actor: CrewActor): Promise<Set<string>> {
   return new Set(repos.map((r) => r.repo.toLowerCase()));
 }
 
+// ---------- Entornos de los repos ----------
+
+/** El comando de preparación del entorno de un repo en el workspace ('' si no tiene). */
+export async function repoSetup(ws: string, repo: string): Promise<string> {
+  const row = (await db().prepare('SELECT setup FROM crew_repo_envs WHERE workspace_id = ? AND repo_key = ?').get(ws, repo.toLowerCase())) as
+    | { setup: string }
+    | undefined;
+  return row?.setup ?? '';
+}
+
+/**
+ * Los entornos de los repos que ve la persona (los de sus cuentas de GitHub): el comando de preparación, quién lo
+ * cambió y cuándo. Un repo sin entorno viene con setup ''. `canEdit`: dueñas y admins del workspace.
+ */
+export async function listRepoEnvs(actor: CrewActor): Promise<{ envs: RepoEnvDto[]; canEdit: boolean }> {
+  const { repos } = await listRepos(actor);
+  const rows = (await db()
+    .prepare(
+      `SELECT e.repo_key, e.setup, e.updated_at, u.name AS by_name, u.email AS by_email FROM crew_repo_envs e
+       LEFT JOIN users u ON u.id = e.updated_by WHERE e.workspace_id = ?`,
+    )
+    .all(actor.ws)) as Array<{ repo_key: string; setup: string; updated_at: string; by_name: string | null; by_email: string | null }>;
+  const byRepo = new Map(rows.map((r) => [r.repo_key, r]));
+  const envs = repos.map(({ repo }) => {
+    const r = byRepo.get(repo.toLowerCase());
+    return { repo, setup: r?.setup ?? '', updatedAt: r?.updated_at ?? null, updatedBy: r ? r.by_name || r.by_email || '' : '' };
+  });
+  return { envs, canEdit: !!actor.admin };
+}
+
+/** Guarda (o borra, con '') el entorno de un repo. Solo dueñas y admins, y solo un repo que tienen en su cuenta. */
+export async function saveRepoEnv(actor: CrewActor, repo: string, setupInput: string): Promise<RepoEnvDto> {
+  if (!actor.admin) throw new CrewError('forbidden', 403);
+  if (!isRepoName(repo)) throw new CrewError('repo_not_found', 400);
+  const { repos } = await listRepos(actor);
+  const found = repos.find((r) => r.repo.toLowerCase() === repo.toLowerCase());
+  if (!found) throw new CrewError('repo_not_connected', 400);
+  const setup = clip(setupInput.replace(/\r\n?/g, '\n').trim(), LIMITS.setup);
+  const ts = nowIso();
+  if (!setup) {
+    await db().prepare('DELETE FROM crew_repo_envs WHERE workspace_id = ? AND repo_key = ?').run(actor.ws, found.repo.toLowerCase());
+    return { repo: found.repo, setup: '', updatedAt: null, updatedBy: '' };
+  }
+  await db()
+    .prepare(
+      `INSERT INTO crew_repo_envs (workspace_id, repo_key, repo, setup, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (workspace_id, repo_key) DO UPDATE SET repo = excluded.repo, setup = excluded.setup, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    )
+    .run(actor.ws, found.repo.toLowerCase(), found.repo, setup, actor.person, ts);
+  return { repo: found.repo, setup, updatedAt: ts, updatedBy: actor.name };
+}
+
 // ---------- Lectura con permisos ----------
 
 /** Tareas de la persona y las compartidas de su workspace con un repo que ella también ve. */
@@ -197,7 +253,7 @@ export async function listTasks(actor: CrewActor, opts: { trackIssueId?: string 
 }
 
 async function loadRow(ws: string, id: string): Promise<TaskRow | undefined> {
-  return (await db().prepare(`SELECT ${COLS}, t.log_tail, t.turns FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.id = ? AND t.workspace_id = ?`).get(id, ws)) as
+  return (await db().prepare(`SELECT ${COLS}, t.log_tail, t.turns, t.setup FROM crew_tasks t LEFT JOIN users u ON u.id = t.person_id WHERE t.id = ? AND t.workspace_id = ?`).get(id, ws)) as
     | TaskRow
     | undefined;
 }
@@ -342,6 +398,8 @@ export async function startTask(id: string): Promise<void> {
     const followUp = Number(row.round) > 0;
     const restore = followUp ? await savedFiles(row.id, row.workspace_id) : [];
     const history = followUp ? parseTurns(row.turns).map((x) => x.prompt) : [];
+    // El entorno del repo se lee en cada arranque (un seguimiento usa el de ahora) y queda en la tarea.
+    const setup = await repoSetup(row.workspace_id, row.repo);
     const handle = await startRun(
       {
         id: row.id,
@@ -354,16 +412,17 @@ export async function startTask(id: string): Promise<void> {
         round: Number(row.round) || 0,
         history,
         restore,
+        setup,
       },
       token,
     );
     const done = nowIso();
     const up = await db()
       .prepare(
-        `UPDATE crew_tasks SET status = 'running', sandbox_name = ?, command_id = ?, base_sha = ?, started_at = ?, claimed_at = NULL, updated_at = ?
+        `UPDATE crew_tasks SET status = 'running', sandbox_name = ?, command_id = ?, base_sha = ?, setup = ?, started_at = ?, claimed_at = NULL, updated_at = ?
          WHERE id = ? AND status = 'starting'`,
       )
-      .run(handle.sandboxName, handle.commandId, handle.baseSha, done, done, id);
+      .run(handle.sandboxName, handle.commandId, handle.baseSha, setup, done, done, id);
     if (!up.changes) await stopRun(handle);
   } catch (err) {
     const code = err instanceof CrewError ? err.code : 'sandbox_error';
@@ -390,7 +449,7 @@ export async function settleTask(id: string): Promise<boolean> {
   const overdue = Date.now() - startedAt > (LIMITS.runMinutes + 2) * 60_000;
   let status = { finished: false, exitCode: null as number | null, gone: false };
   try {
-    status = await runStatus({ sandboxName: row.sandbox_name, commandId: row.command_id }, prompt);
+    status = await runStatus({ sandboxName: row.sandbox_name, commandId: row.command_id }, prompt, row.setup ?? '');
   } catch {
     if (!overdue) return false;
   }
@@ -401,7 +460,7 @@ export async function settleTask(id: string): Promise<boolean> {
     .prepare("UPDATE crew_tasks SET claimed_at = ? WHERE id = ? AND status = 'running' AND (claimed_at IS NULL OR claimed_at < ?)")
     .run(ts, id, stale);
   if (!claim.changes) return false;
-  const task = { branch: row.branch, prompt, round, sandboxName: row.sandbox_name, commandId: row.command_id };
+  const task = { branch: row.branch, prompt, round, setup: row.setup ?? '', sandboxName: row.sandbox_name, commandId: row.command_id };
   const result = status.gone ? null : await collectRun(task).catch(() => null);
   const { files, dropped } = cleanFiles(result?.files);
   const incomplete = dropped > 0 || (result?.skipped.length ?? 0) > 0;
@@ -413,6 +472,8 @@ export async function settleTask(id: string): Promise<boolean> {
         ? 'agent_install_failed'
         : status.exitCode === 91
           ? 'restore_failed'
+          : status.exitCode === 92
+          ? 'setup_failed'
           : status.exitCode !== 0
           ? 'agent_failed'
           : incomplete

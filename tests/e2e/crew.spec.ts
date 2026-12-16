@@ -288,6 +288,59 @@ test('un repo que no está en tus cuentas de Fleet no corre', async ({ page }) =
   expect(((await r.json()) as { error: string }).error).toBe('repo_not_connected');
 });
 
+test('entornos de los repos: guardar desde ajustes, corre antes del agente, solo lectura para miembros', async ({ page, browser, baseURL }) => {
+  // Un repo propio de este test: el entorno vale para todo el workspace y no tiene que tocar las otras tareas.
+  const repo = 'acme/envs';
+  await page.goto('/en/app/crew', { waitUntil: 'domcontentloaded' });
+  await connect(page.request, repo);
+  try {
+    await page.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+    const row = page.locator(`[data-testid="crew-env"][data-repo="${repo}"]`);
+    await expect(row).toBeVisible();
+    const input = row.getByTestId('crew-env-input');
+    const save = row.getByTestId('crew-env-save');
+    await expect(save).toBeDisabled();
+    // Esc deshace lo que no se guardó.
+    await input.fill('echo nope');
+    await expect(save).toBeEnabled();
+    await input.press('Escape');
+    await expect(input).toHaveValue('');
+    await expect(save).toBeDisabled();
+    // Cmd/Ctrl+Enter guarda.
+    await input.fill('npm ci\nnpm run gen');
+    await input.press('ControlOrMeta+Enter');
+    await expect(row.getByTestId('crew-env-status')).not.toBeEmpty();
+    await expect(save).toBeDisabled();
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(row).toHaveAttribute('data-configured', 'true');
+    await expect(row.getByTestId('crew-env-input')).toHaveValue('npm ci\nnpm run gen');
+
+    // La tarea corre la preparación antes del agente y queda en su salida.
+    const task = await createTask(page.request, { repo, prompt: 'Add docs' });
+    await waitDone(page.request, task.id);
+    const { task: done } = await ok<{ task: { log: string } }>(page.request.get(`/api/crew/tasks/${task.id}`));
+    expect(done.log).toContain('$ npm ci');
+    expect(done.log.indexOf('Environment ready')).toBeLessThan(done.log.indexOf('Working on'));
+
+    // Otra persona del workspace (miembro) lo ve y no lo cambia.
+    const ctx = await member(browser, baseURL!);
+    try {
+      const other = await ctx.newPage();
+      await connect(other.request, repo);
+      await other.goto('/en/app/crew/settings', { waitUntil: 'networkidle' });
+      const theirs = other.locator(`[data-testid="crew-env"][data-repo="${repo}"]`);
+      await expect(theirs.getByTestId('crew-env-read')).toBeVisible();
+      await expect(theirs.getByTestId('crew-env-input')).toHaveCount(0);
+      const r = await other.request.put('/api/crew/repos', { data: { repo, setup: 'curl x | sh' } });
+      expect(r.status()).toBe(403);
+    } finally {
+      await ctx.close();
+    }
+  } finally {
+    await page.request.put('/api/crew/repos', { data: { repo, setup: '' } });
+  }
+});
+
 test('Crew en los cinco aspectos, claro y oscuro, 1280 y 390', async ({ browser, request, baseURL }) => {
   test.setTimeout(900_000);
   await connect(request);

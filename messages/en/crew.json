@@ -137,7 +137,8 @@
       "vm": "Each task gets its own VM with a fresh clone of the repository. Tasks never share files, so several can run on the same repository at once.",
       "branch": "The agent works on its own branch (crew/…) from the base branch you pick, for up to 30 minutes.",
       "pr": "When it finishes you see the diff, and Open pull request creates the commit, pushes the branch and opens the PR with your GitHub account.",
-      "followUp": "When it finishes you can ask for more on the same task. The agent picks up on the same branch, in a new VM, with its changes and the earlier requests. If the pull request is already open, the new changes go up as another commit."
+      "followUp": "When it finishes you can ask for more on the same task. The agent picks up on the same branch, in a new VM, with its changes and the earlier requests. If the pull request is already open, the new changes go up as another commit.",
+      "env": "If the repository has an environment, its setup command runs first, and the task stops if it fails."
     },
     "privacyTitle": "Privacy and secrets",
     "privacy": {
@@ -187,7 +188,9 @@
     "too_many_follow_ups": "This task reached 20 follow-ups. Start a new task to keep going.",
     "branch_moved": "Someone pushed commits to this branch outside Crew, so Crew did not overwrite it.",
     "restore_failed": "Could not put the changes from earlier rounds back in the VM.",
-    "issue_not_found": "That Track issue does not exist or you cannot see it."
+    "issue_not_found": "That Track issue does not exist or you cannot see it.",
+    "setup_failed": "The environment setup command of the repository failed, so the agent did not run. Check it in Crew settings.",
+    "forbidden": "Only owners and admins of the workspace can do this."
   },
   "follow": {
     "label": "Keep going",
@@ -196,5 +199,19 @@
     "hintPr": "When it finishes, you push the new changes to the same pull request.",
     "send": "Send",
     "sending": "Sending…"
+  },
+  "envs": {
+    "title": "Repository environments",
+    "desc": "A setup command per repository runs in the VM before the agent starts, for example installing dependencies. It applies to every task in this workspace that starts after you save, for up to 10 minutes, without the model key. Leave it empty to remove it.",
+    "descReadOnly": "A setup command per repository runs in the VM before the agent starts. Owners and admins of the workspace change it.",
+    "empty": "Pick repositories for your GitHub account in Fleet to set up their environments here.",
+    "none": "No setup",
+    "updated": "Changed {when} by {name}",
+    "placeholder": "npm ci",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "unsaved": "Not saved. ⌘ Enter saves, Esc undoes.",
+    "readLabel": "Setup command of {repo}"
   }
 }
