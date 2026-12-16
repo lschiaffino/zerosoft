@@ -1,0 +1,229 @@
+import { createHmac } from 'crypto';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+
+/**
+ * Track › revisar un pull request vinculado desde el issue (como Diffs de Linear). Un PR firmado por el webhook de
+ * GitHub queda vinculado al issue; "Revisar cambios" abre el diff con las reviews y los comentarios que ya tiene, se
+ * comenta una línea y se manda la review con la cuenta de GitHub de la persona en Fleet (FLEET_FAKE=1: GitHub falso,
+ * lib/track-pr-review-fake.ts). Sin cuenta de Fleet, o con un token sin escritura, el error lo dice y lleva a Fleet.
+ * Cada test usa un workspace propio (la config de GitHub y el aspecto son del workspace y de la persona). Selectores
+ * por testid, rol y data-*, nunca por texto visible.
+ */
+test.setTimeout(240_000);
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+const LOOKS = ['current', 'lines', 'classic', 'liquid', 'retro'] as const;
+
+async function ok<T = Record<string, unknown>>(res: Promise<import('@playwright/test').APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), `${r.url()} → ${r.status()} ${await r.text().catch(() => '')}`).toBe(true);
+  return (await r.json().catch(() => ({}))) as T;
+}
+
+/** Una persona nueva con su workspace (la config de GitHub de Track es del workspace). */
+async function freshPage(browser: Browser, baseURL: string): Promise<Page> {
+  const ctx = await browser.newContext({ baseURL });
+  await ctx.addCookies([{ name: 'zs_e2e_as', value: `pr-review-${uid()}@darwin-e2e.io`, url: baseURL }]);
+  const page = await ctx.newPage();
+  await ok(page.request.post('/api/onboarding', { data: { kind: 'full', mode: 'team', name: 'PR review', locale: 'en' } }));
+  return page;
+}
+
+async function connectFleet(request: APIRequestContext, token: string): Promise<string> {
+  const { connection } = await ok<{ connection: { id: string } }>(request.post('/api/fleet/connections', { data: { kind: 'github', token, repos: ['acme/e2e'] } }));
+  return connection.id;
+}
+
+/** Un issue con un PR abierto vinculado por la rama (webhook firmado, como lo manda GitHub). Devuelve el issue y el vínculo. */
+async function issueWithPr(request: APIRequestContext) {
+  const team = await ok<{ id: string }>(request.post('/api/track/projects', { data: { name: `Review ${uid()}` } }));
+  const created = await ok<{ id: string }>(request.post(`/api/track/projects/${team.id}/issues`, { data: { title: `Login loop ${uid()}` } }));
+  const issue = await ok<{ id: string; identifier: string }>(request.get(`/api/track/issues/${created.id}`));
+  const conf = await ok<{ secret: string; config: { id: string } }>(request.put('/api/track/github', { data: { repos: ['acme/e2e'], regenerateSecret: true } }));
+  const repo = { name: 'e2e', full_name: 'acme/e2e', private: true, owner: { login: 'acme' } };
+  const raw = JSON.stringify({
+    action: 'opened',
+    number: 7,
+    pull_request: {
+      number: 7,
+      html_url: 'https://github.com/acme/e2e/pull/7',
+      state: 'open',
+      title: 'Fix login redirect loop',
+      body: '',
+      draft: false,
+      merged: false,
+      head: { ref: `octocat/${issue.identifier.toLowerCase()}-fix-login`, sha: '6dcb09b5b57875f334f61aebed695e2e4193db5e', repo },
+      base: { ref: 'main', repo },
+      user: { login: 'octocat' },
+      author_association: 'MEMBER',
+    },
+    repository: repo,
+    sender: { login: 'octocat' },
+  });
+  await ok(
+    request.post(`/api/track/github/webhook/${conf.config.id}`, {
+      headers: {
+        'content-type': 'application/json',
+        'x-github-event': 'pull_request',
+        'x-github-delivery': uid(),
+        'x-hub-signature-256': `sha256=${createHmac('sha256', conf.secret).update(raw).digest('hex')}`,
+      },
+      data: raw,
+    }),
+  );
+  const gh = await ok<{ rows: Array<{ id: string; kind: string }> }>(request.get(`/api/track/issues/${issue.id}/github`));
+  const link = gh.rows.find((r) => r.kind === 'pr');
+  expect(link, 'el PR quedó vinculado').toBeTruthy();
+  return { issue, linkId: link!.id };
+}
+
+async function sideScroll(page: Page) {
+  return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+}
+
+test('revisar el PR desde el issue: diff, comentario en una línea, aprobar; errores de Fleet', async ({ browser, baseURL }) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    const { issue } = await issueWithPr(page.request);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+    const panel = page.getByTestId('track-issue-github');
+    const dialog = page.getByTestId('track-pr-review');
+
+    // Sin cuenta de GitHub en Fleet: el error lo dice y lleva a los ajustes de Fleet. Esc cierra.
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-review-error')).toHaveAttribute('data-error', 'github_not_connected');
+    await expect(dialog.locator('a[href$="/app/fleet/settings"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // Con un token de solo lectura se ve el diff, pero GitHub rechaza la review: el error lo dice.
+    const readonly = await connectFleet(page.request, `fake-readonly-${uid()}`);
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await dialog.getByTestId('track-pr-event-APPROVE').check();
+    await dialog.getByTestId('track-pr-submit').click();
+    await expect(dialog.getByTestId('track-pr-submit-error')).toHaveAttribute('data-error', 'github_no_write');
+    await dialog.getByTestId('track-pr-review-close').click();
+    await expect(dialog).toHaveCount(0);
+    await ok(page.request.delete(`/api/fleet/connections/${readonly}`));
+    await connectFleet(page.request, `fake-${uid()}`);
+
+    // El diff: dos archivos, la review y el comentario en línea que ya tenía el PR.
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(dialog.getByTestId('track-pr-file')).toHaveCount(2);
+    await expect(dialog.getByTestId('track-pr-review-item')).toHaveCount(1);
+    await expect(dialog.getByTestId('track-pr-comment')).toHaveCount(1);
+    await expect(dialog.getByTestId('track-pr-draft-count')).toBeVisible();
+
+    // Comentar una línea nueva: el + del margen abre el comentario; Esc lo cierra sin cerrar la revisión.
+    const file = dialog.locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"]');
+    const line = file.locator('tr[data-line="RIGHT:6"]');
+    await line.hover();
+    await line.getByTestId('track-pr-line-comment').click();
+    await expect(dialog.getByTestId('track-pr-composer')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByTestId('track-pr-composer')).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await line.getByTestId('track-pr-line-comment').click();
+    await dialog.getByTestId('track-pr-composer').fill('Return early here?');
+    await dialog.getByTestId('track-pr-composer-add').click();
+    await expect(dialog.getByTestId('track-pr-draft')).toHaveCount(1);
+
+    // Pedir cambios sin resumen no se puede mandar; aprobar sí.
+    await dialog.getByTestId('track-pr-event-REQUEST_CHANGES').check();
+    await expect(dialog.getByTestId('track-pr-submit')).toBeDisabled();
+    await dialog.getByTestId('track-pr-event-APPROVE').check();
+    await expect(dialog.getByTestId('track-pr-submit')).toBeEnabled();
+
+    // Con un comentario sin enviar, Esc pregunta antes de descartar; "seguir revisando" lo deja todo como estaba.
+    await page.keyboard.press('Escape');
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(confirm).toBeHidden();
+    await expect(dialog.getByTestId('track-pr-draft')).toHaveCount(1);
+
+    await dialog.getByTestId('track-pr-submit').click();
+    await expect(dialog).toHaveCount(0);
+    await expect(panel.getByTestId('track-pr-review-sent')).toBeVisible();
+    await expect(panel.locator('.track-gh-review.is-approved')).toHaveCount(1);
+
+    // La review y el comentario quedaron en GitHub: al abrir de nuevo están en la lista y en la línea.
+    await panel.getByTestId('track-gh-review-open').click();
+    await expect(dialog.locator('[data-testid="track-pr-review-item"][data-state="approved"]')).toHaveCount(1);
+    await expect(file.locator('tr[data-line="RIGHT:6"] + tr').getByTestId('track-pr-comment')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // Tras recargar, la aprobación sigue en el vínculo del issue.
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByTestId('track-issue-github').locator('.track-gh-review.is-approved')).toHaveCount(1);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('accesos: otro workspace no ve ni revisa el PR; un vínculo de otro issue da 404; cuerpo inválido da 400', async ({ browser, baseURL }) => {
+  const page = await freshPage(browser, baseURL!);
+  const other = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue, linkId } = await issueWithPr(page.request);
+    const url = `/api/track/issues/${issue.id}/github/${linkId}/review`;
+    await ok(page.request.get(url));
+    // El mismo vínculo bajo otro issue del workspace: 404.
+    const team = await ok<{ id: string }>(page.request.post('/api/track/projects', { data: { name: `Other ${uid()}` } }));
+    const second = await ok<{ id: string }>(page.request.post(`/api/track/projects/${team.id}/issues`, { data: { title: 'Other issue' } }));
+    expect((await page.request.get(`/api/track/issues/${second.id}/github/${linkId}/review`)).status()).toBe(404);
+    // Otra persona en otro workspace, aunque tenga GitHub en Fleet: 404 al leer y al revisar.
+    await connectFleet(other.request, `fake-${uid()}`);
+    expect((await other.request.get(url)).status()).toBe(404);
+    expect((await other.request.post(url, { data: { event: 'APPROVE' } })).status()).toBe(404);
+    // Cuerpo inválido: 400.
+    expect((await page.request.post(url, { data: { event: 'MERGE' } })).status()).toBe(400);
+    expect((await page.request.post(url, { data: { event: 'REQUEST_CHANGES', body: '' } })).status()).toBe(400);
+  } finally {
+    await page.context().close();
+    await other.context().close();
+  }
+});
+
+test('la revisión en los cinco aspectos, claro y oscuro, 1280 y 390, sin scroll lateral', async ({ browser, baseURL }, testInfo) => {
+  const page = await freshPage(browser, baseURL!);
+  try {
+    await connectFleet(page.request, `fake-${uid()}`);
+    const { issue } = await issueWithPr(page.request);
+    for (const look of LOOKS) {
+      await ok(page.request.put('/api/profile/look', { data: { look } }));
+      for (const theme of ['light', 'dark'] as const) {
+        await page.context().addCookies([{ name: 'zs_theme', value: theme, url: baseURL! }]);
+        for (const size of [{ width: 1280, height: 860 }, { width: 390, height: 844 }]) {
+          const where = `${look} ${theme} ${size.width}`;
+          await page.setViewportSize(size);
+          await page.goto(`/en/app/track/issues/${issue.id}`, { waitUntil: 'networkidle' });
+          await expect(page.locator('html'), where).toHaveAttribute('data-look', look);
+          await page.getByTestId('track-gh-review-open').click();
+          const dialog = page.getByTestId('track-pr-review');
+          await expect(dialog.getByTestId('track-pr-file'), where).toHaveCount(2);
+          await dialog
+            .locator('[data-testid="track-pr-file"][data-path="src/auth/redirect.ts"] tr[data-line="RIGHT:4"]')
+            .getByTestId('track-pr-line-comment')
+            .click();
+          await expect(dialog.getByTestId('track-pr-composer'), where).toBeVisible();
+          expect(await sideScroll(page), `${where}: scroll lateral`).toBeLessThanOrEqual(1);
+          // El diálogo entra en la pantalla y el botón de enviar se ve.
+          const box = await dialog.boundingBox();
+          expect(box!.x + box!.width, `${where}: el diálogo se sale`).toBeLessThanOrEqual(size.width + 1);
+          await expect(dialog.getByTestId('track-pr-submit'), where).toBeInViewport();
+          await page.screenshot({ path: testInfo.outputPath(`${look}-${theme}-${size.width}.png`) });
+          await page.keyboard.press('Escape');
+          await page.keyboard.press('Escape');
+          await expect(dialog, where).toHaveCount(0);
+        }
+      }
+    }
+  } finally {
+    await page.context().close();
+  }
+});
